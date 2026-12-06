@@ -734,9 +734,9 @@ def _window_function(name):
 def test_startup_schedules_the_first_check_and_never_runs_it_in_place():
     src = _window_function("on_startup_finished")
     assert "EditionsIndex(lambda: self.searcher, readers_busy=self._index_readers_busy" in src
-    # Made before the "Index Missing" offer, which can start a main-index build that must
-    # suspend it.
-    assert src.index("EditionsIndex(") < src.index("self.run_indexing()")
+    # Made before the offer to set up a missing index, which can start a main-index build or
+    # download that must suspend it.
+    assert src.index("EditionsIndex(") < src.index("index_download.offer_index_setup(self)")
     assert "QTimer.singleShot(self._EDITIONS_CHECK_DELAY_MS, self._editions_index.check)" in src
     assert "self._editions_index.check()" not in src
 

@@ -14,6 +14,7 @@ import shutil
 import json
 import time
 import pickle
+import uuid
 from collections import defaultdict
 
 try:
@@ -34,13 +35,20 @@ from shared.search_tokenizer import register_search_tokenizers
 from shared.text_normalize import strip_search_diacritics
 from shared.browse_map_utils import dedupe_browse_map
 from shared.index_format import write_index_format
+from shared.index_provenance import input_files, write_provenance
 from shared.index_swap import (
     discard_staged_index, live_index_path, staged_browse_map_path, staged_index_path)
 from shared.index_seams import (
-    REVERSED_WORDS_FIELD, SEAM_SCOPE, SEAM_WORDS_EACH_SIDE, SEAMS_SUBDIR, ChainStats,
+    INDEX_FORMAT_VERSION, REVERSED_WORDS_FIELD, SEAM_SCOPE, SEAM_WORDS_EACH_SIDE, SEAMS_SUBDIR, ChainStats,
     chains_for, hebword_analyzer, reversed_words, seams_of)
 
 LOGGER = logging.getLogger("genizah." + __name__)
+
+#: The version of the code that writes the main index's documents. Raise it with any change to
+#: what a document holds or how it is analysed: a prebuilt index records it
+#: (shared/index_provenance.py) and the app refuses one built by another version.
+#: tests/test_index_provenance.py pins the source it covers.
+INDEX_BUILDER_VERSION = 1
 
 
 def _tr(text: str) -> str:
@@ -436,6 +444,8 @@ class Indexer:
                seams, reversed_field, seam_words):
         started = time.perf_counter()
         self.last_build = build = {'seams': None, 'reversed_field': bool(reversed_field)}
+        # The files the build reads, hashed before it reads them (its provenance record).
+        inputs = input_files([Config.FILE_V8, Config.FILE_V7], Config.LIBRARIES_CSV)
         self._rev_analyzer = hebword_analyzer() if reversed_field else None
         schema = build_main_schema() if reversed_field else build_main_schema(reversed_words=False)
 
@@ -478,9 +488,16 @@ class Indexer:
             LOGGER.info("Removed %d duplicate browse-map entries during indexing", total_before - total_after)
 
         with open(browse_map_path, 'wb') as f: pickle.dump(browse_map, f)
-        # Last: the marker says the index is complete in this format (shared/index_format.py).
+        # Then the build record (shared/index_provenance.py), and last the marker that says the
+        # index is complete in this format (shared/index_format.py) and names the record.
         if seams or reversed_field:
-            write_index_format(db_path, reversed_field=reversed_field, seams=build['seams'])
+            build_id = uuid.uuid4().hex
+            provenance_sha = write_provenance(db_path, build_id=build_id, inputs=inputs,
+                                              page_docs=total_docs, seams=build['seams'],
+                                              reversed_field=reversed_field,
+                                              index_format=INDEX_FORMAT_VERSION)
+            write_index_format(db_path, reversed_field=reversed_field, seams=build['seams'],
+                               build_id=build_id, provenance_sha256=provenance_sha)
         build['total_s'] = round(time.perf_counter() - started, 1)
         build['page_docs'] = total_docs
         self._rev_analyzer = None

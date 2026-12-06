@@ -135,23 +135,39 @@
 - [ ] Open catalog references dialog -- cross-references display
 - [ ] Close all scholarly dialogs cleanly
 
-# 11. Research Data Update
+# 11. Research Data Update and the Data Manager
 
-*Exercises: desktop/data_update.py (DataUpdateRun, DataUpdateDialog, fetch_verified, install_verified). Needs Windows and the installed build: only there is an open database locked against replacement.*
+*Exercises: desktop/data_update.py (DataUpdateRun, DataUpdateDialog, fetch_verified, install_verified), desktop/data_manager.py, the signed list (shared/data_manifest.py, shared/data_signing.py). Needs Windows and the installed build: only there is an open database locked against replacement. Needs a build with the real public keys pinned in shared/data_signing_keys.py.*
 
-Setup: make a prerelease on the GenizahSearch repository (for example tag `data-test`) whose `sidecar-versions.json` lists the real `data-latest` asset URLs with versions above the installed ones; give one entry a wrong `sha256` (64 zeros). Start the app with `GENIZAH_DATA_RELEASE_URL=https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-test`. The app log is under `%LOCALAPPDATA%\GenizahSearchPro`.
+Setup: on the publisher's machine, build a test generation for a prerelease (for example tag `data-test`): `python scripts/build_data_manifest.py --sidecars <dir> --out <out> --tag data-test --previous <the last signed list>` with versions above the installed ones; sign it (`scripts/sign_data_manifest.py`); publish it (`scripts/publish_data_release.py --dir <out> --tag data-test`). For the failure case, build a second folder whose list gives one entry a wrong `sha256` (64 zeros), sign and publish it. Start the app with `GENIZAH_DATA_RELEASE_URL=https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-test`. The app log is under `%LOCALAPPDATA%\GenizahSearchPro`.
 
-- [ ] At startup the "Data Update Available" question lists the files; answer Yes
+- [ ] At startup the "Data Update Available" question lists the files with Yes / Open Data Manager / No; answer Yes
 - [ ] The progress window shows the current file, "N of M", the bar and MB done of MB total; the list shows each file's state
 - [ ] The wrong-sha256 entry ends "Failed — The downloaded file's checksum does not match the update list"; the summary says "Some of the research data could not be updated", never "Update Complete"
 - [ ] The other files show "Updated"; Browse a fragment with PGP / FJMS data at once (no restart) and it reads the new data
 - [ ] No `*.tmp` file is left in `%LOCALAPPDATA%\GenizahSearchPro\data\<subdir>\`; the failed file's previous copy is still there and still opens
-- [ ] Second run (bump the test manifest's versions again, restart): the files now installed in `%LOCALAPPDATA%` are replaced too (no "file is in use" — the connections were closed first, including the metadata manager's, GS-89)
+- [ ] `%LOCALAPPDATA%\GenizahSearchPro\data\data_manager_state.json` holds the list's sequence and each installed file's version
+- [ ] Second run (a newer test list, restart): the files now installed in `%LOCALAPPDATA%` are replaced too (no "file is in use" — the connections were closed first, including the metadata manager's, GS-89)
 - [ ] Cancel during a large download (fgp_transcriptions.db): the window says Cancelling..., then "The update was cancelled"; the partial `.tmp` is gone; the files finished before Cancel are kept and listed as Updated
 - [ ] Pressing Escape or the window's X during a download cancels the same way; once the summary shows, Close closes it
 - [ ] Close the app during a download: it exits cleanly (no crash dialog, no 0xC0000409)
 - [ ] Unplug the network and restart: no question appears, and the log says "Data update check: FAILED", not "up to date"
+- [ ] Settings → General → Manage data...: one row per database and the search index, each with its version, source (bundled / downloaded / built here / missing), size and status; the banner says the list is verified
+- [ ] A missing database reads "Not installed" with an "Install … data" button; installing it shows Waiting / Downloading NN% / Verifying, then Installed (downloaded)
+- [ ] Remove on a downloaded copy: the confirmation names the downloaded version and the bundled one; afterwards the row shows the bundled copy again
+- [ ] Check on a row runs without freezing the window
+- [ ] Publish a list signed with a key that is not pinned (or point the app at a release without a signed list): the banner says the list could not be verified (or is unavailable), nothing is offered, and the installed data stays in use
 - [ ] A Scholarly transcriptions search still works after the update (the editions index was resumed)
+
+Search index download (a test list naming a `main-index` packaged with `scripts/build_index_package.py`):
+
+- [ ] Rename the index folder away and start the app: Search and Analyze are disabled with the reason in their tooltip, the bar at the top says there is no search index, and the question offers Download... / Build from Transcriptions.txt / Later
+- [ ] Download...: the Data Manager opens at the search index row; its Download shows the bar "Downloading the search index: NN% (x of y GB)", then Unpacking, then Checking; Search works when it ends and the row reads downloaded, with its build date
+- [ ] Unplug the network mid-download, plug it in, Download again: it resumes (the log shows a Range request; the parts in `<INDEX_DIR>\downloads` are kept)
+- [ ] With an index installed, Repair downloads again while searching keeps working; start a long search before it ends: the bar says the new index takes over when the search ends, and it does
+- [ ] During a download (or while it waits for a search to end), Settings → Build / Rebuild Index says the index is being downloaded and starts nothing; the index row's Cancel download stops it
+- [ ] Close the app during the download: it exits at once, cleanly; the next start leaves no `tantivy_db.download` folder and the index you had still opens
+- [ ] Settings → Build / Rebuild Index still works (the local build), and writes `tantivy_db\index_provenance.json`
 
 # 12. List Export
 

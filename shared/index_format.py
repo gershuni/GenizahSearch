@@ -6,7 +6,8 @@ main and seam indexes are committed, so its presence says the build finished:
 
     {"format": 2, "build_id": "...", "created": "...",
      "reversed_field": "content_rev" | null,
-     "seams": {"dir": "seams", "words_each_side": 30, "count": N, ...} | null}
+     "seams": {"dir": "seams", "words_each_side": 30, "count": N, ...} | null,
+     "provenance_sha256": "..."}     # the build record index_provenance.json, written just before
 
 ``tantivy_db/seams/seam_format.json`` repeats the build id. The engine trusts what both
 say AND what the index shows (the field in the schema, the seam index opening with its
@@ -42,10 +43,12 @@ def _read_json(path):
     return data if isinstance(data, dict) else None
 
 
-def write_index_format(db_path, *, reversed_field, seams):
+def write_index_format(db_path, *, reversed_field, seams, build_id=None, provenance_sha256=None):
     """Write the seam marker (when *seams*, the seam build's counts) and then the main
-    marker. Returns the main marker's payload."""
-    build_id = uuid.uuid4().hex
+    marker. *build_id*: the build's id, shared with its provenance record
+    (``shared/index_provenance.py``), whose SHA-256 the marker names. Returns the main
+    marker's payload."""
+    build_id = build_id or uuid.uuid4().hex
     created = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
     if seams:
         seams = dict(seams, dir=SEAMS_SUBDIR)
@@ -55,6 +58,8 @@ def write_index_format(db_path, *, reversed_field, seams):
     payload = {'format': INDEX_FORMAT_VERSION, 'build_id': build_id, 'created': created,
                'reversed_field': REVERSED_WORDS_FIELD if reversed_field else None,
                'seams': seams or None}
+    if provenance_sha256:
+        payload['provenance_sha256'] = provenance_sha256
     _write_json(os.path.join(db_path, INDEX_FORMAT_FILE), payload)
     return payload
 

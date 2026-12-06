@@ -149,8 +149,8 @@ from desktop import startup_tips
 from desktop.startup_tips import TipStrip
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
 from shared.index_build_progress import BuildClock
-from shared.index_swap import (discard_staged_index, gib, plan_build, remove_old_index,
-                               remove_old_index_in_background, swap_in_staged_index)
+from shared.index_swap import discard_staged_index, gib, plan_build
+from desktop import data_manager, index_download, index_install  # data on disk, the index's download and swap
 from desktop.filter_text_dialog import FilterTextDialog
 from desktop.column_filter_dialog import ColumnFilterDialog
 from desktop.list_filter_dialog import ListFilterDialog
@@ -2620,17 +2620,7 @@ class GenizahGUI(QMainWindow):
             self._report_lists_load_problem()
             self._watch_lists_saves()
 
-            db_path = os.path.join(Config.INDEX_DIR, "tantivy_db")
-            index_exists = os.path.exists(db_path) and os.listdir(db_path)
-            
-            if not index_exists:
-                msg = tr("Index not found.\nWould you like to build it now?\n(It is built from 'Transcriptions.txt'. If the file is not next to the app, you will be asked where it is.)")
-                reply = QMessageBox.question(self, tr("Index Missing"), msg,
-                                             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-                if reply == QMessageBox.StandardButton.Yes:
-                    self.settings_dialog._tabs.setCurrentIndex(0)  # General tab has Data & Indexing
-                    self.settings_dialog.show()
-                    self.run_indexing()
+            index_download.offer_index_setup(self)   # no index: Search off; download it or build it here
 
             # Automatic Update Check
             self.check_updates_auto()
@@ -34269,7 +34259,7 @@ class GenizahGUI(QMainWindow):
         """The shelf tree has been opened and checked (or refused): the button and the place on the
         shelf follow what it answers."""
         offered = shelf_picker.shelf_tree_service() is not None
-        self.btn_browse_shelf.setVisible(offered)
+        self.btn_browse_shelf.setVisible(data_manager.shelf_button_shown(offered))   # missing: offers to install
         # the chips name a manuscript's library by its own code (#80's code_of); the tooltips carry
         # its title and the details pane reads the catalogue and the text index
         shelf_picker.library_code_of = self._shelf_library_code
@@ -34404,7 +34394,7 @@ class GenizahGUI(QMainWindow):
         ``_browse_open_several_from_shelf``."""
         service = shelf_picker.shelf_tree_service()
         if service is None:
-            return None
+            return data_manager.hint_if_missing(self, 'shelfmark_tree.db') and None   # "Install ... data"
         outcome = shelf_picker.pick_from_shelf_or_several(self, service, start=start, **self._shelf_picker_options())
         return self._shelf_outcome(outcome)
 
@@ -35724,6 +35714,8 @@ class GenizahGUI(QMainWindow):
         closes the index first and blocks the Search buttons until it ends. *at_exit*:
         the build runs from the close path, with the exit window for its progress
         instead of the bar."""
+        if not index_download.build_may_start(self, at_exit=at_exit):
+            return                    # a downloaded index waiting to swap owns the staging
         beside = mode == 'beside'
         # The new browse map makes any editions build stale: stopped now, checked again when
         # this build has ended (_end_index_build).
@@ -35858,7 +35850,7 @@ class GenizahGUI(QMainWindow):
         return busy
 
     def _install_staged_index(self, total_docs):
-        """The swap (shared/index_swap.py::swap_in_staged_index) once nothing reads the
+        """The swap (desktop/index_install.py::swap_staged_now) once nothing reads the
         open index (_index_readers_busy): on Windows a running reader would keep the old
         files from being renamed, so the install waits, a second at a time."""
         state = getattr(self, '_index_build', None)
@@ -35870,39 +35862,21 @@ class GenizahGUI(QMainWindow):
             discard_staged_index(Config.INDEX_DIR, Config.BROWSE_MAP)
             self.on_index_cancelled()
             return
-        if self._index_readers_busy():
+        outcome, detail = index_install.swap_staged_now(self, at_exit=bool(state.get('at_exit')))
+        if outcome == index_install.BUSY:
             if not state.get('at_exit'):
                 self.index_rebuild_bar.set_message(tr(
                     "The new search index is ready; it takes over when the current search ends."))
             QTimer.singleShot(self._INSTALL_RETRY_MS, lambda: self._install_staged_index(total_docs))
             return
-        try:
-            self.searcher.close_index()
-            old = swap_in_staged_index(Config.INDEX_DIR, Config.BROWSE_MAP)
-        except Exception as e:                                   # noqa: BLE001
-            logger.exception("the new search index could not be put in place")
-            # The swap undoes its first rename when its second fails: the index the user
-            # had is still at tantivy_db. Reopen it.
-            self.searcher.reload_index()
+        if outcome == index_install.FAILED:
             self._end_index_build()
             QMessageBox.critical(self, tr("Indexing Error"), tr(
                 "The new search index could not be put in place; the index you had is still "
-                "in use.") + "\n\n" + str(e))
+                "in use.") + "\n\n" + str(detail))
             if state.get('at_exit'):
                 self._finish_exit_rebuild()
             return
-        if state.get('at_exit'):
-            # Nothing reopens the index: the program is closing. The old one's files are
-            # unmapped already, so its folder goes now (what refuses goes at the next start).
-            if old:
-                remove_old_index(Config.INDEX_DIR)
-        else:
-            self.searcher.reload_index()
-            # The browse map was replaced with the index: the map in memory and the FL-id
-            # lookup built from it are rebuilt (SearchEngine.browse_map_replaced).
-            self.searcher.browse_map_replaced()
-            if old:
-                remove_old_index_in_background(Config.INDEX_DIR)
         if hasattr(self, 'index_progress'):
             self.index_progress.setValue(self.index_progress.maximum())
             self.index_progress.setFormat(tr("Indexing complete"))
@@ -38222,6 +38196,7 @@ class GenizahGUI(QMainWindow):
         try:
             if getattr(self, '_data_update', None) is not None:
                 self._data_update.shutdown()   # its download kept until finished, nothing shown
+            index_download.shutdown_for(self)  # the index download: its parts kept for a resume
         except Exception:
             logger.exception("closeEvent: stopping the data update failed")
         for name in ('update_thread', 'sidecar_update_thread'):

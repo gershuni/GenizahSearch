@@ -70,6 +70,12 @@ class Config:
     # 2. External Files (Must be placed NEXT to the EXE by the user)
     FILE_V8 = os.path.join(BASE_DIR, "Transcriptions.txt")
     FILE_V7 = os.path.join(BASE_DIR, "AllGenizah_OLD.txt")
+    # The copy the desktop's Data Manager downloads (shared/data_catalog.py) when none is next
+    # to the app: the local build of the search index reads it from there.
+    DOWNLOADED_CORPUS = os.path.join(os.getenv("LOCALAPPDATA", os.path.expanduser("~")),
+                                     "GenizahSearchPro", "data", "corpus", "Transcriptions.txt")
+    if not os.path.exists(FILE_V8) and os.path.exists(DOWNLOADED_CORPUS):
+        FILE_V8 = DOWNLOADED_CORPUS
 
     # 3. User Data Directory (Index, Caches) - Smart Logic
     _PORTABLE_INDEX_PATH = os.path.join(BASE_DIR, "Genizah_Index")

@@ -2,20 +2,21 @@
 """The desktop's research-data update: from the manifest check to an honest summary.
 
 After install the app can replace its research databases ("sidecars") with newer
-copies listed in ``sidecar-versions.json`` on the ``data-latest`` GitHub release
-(``{name: {version, size_mb, url[, sha256, bytes]}}``). This module owns that path,
-built as the first stage of an in-app data manager:
+copies offered by the signed update list on the ``data-latest`` GitHub release
+(``data-manifest-<seq>.signed.json``: ``shared/data_manifest.py``, ``shared/data_signing.py``).
+The Data Manager (``desktop/data_manager.py``) and the startup offer both run through here:
 
-* ``check_manifest`` -- the manifest check. Its result says whether there are
-  updates, none, or whether the check itself failed or was rate-limited (the
-  unauthenticated GitHub API allows 60 requests an hour per address), so the log
-  never reads a failure as "up to date".
-* ``fetch_verified`` / ``install_verified`` -- one file: streamed to ``<target>.tmp``,
-  its byte count checked against Content-Length and the manifest's optional
-  ``bytes``, its optional ``sha256`` compared, then opened as SQLite and given a
-  ``PRAGMA quick_check``. Only a verified file replaces the installed one, with one
-  ``os.replace`` (the previous file stays until that has succeeded). The ``.tmp``
-  is removed on every failure.
+* ``check_manifest`` -- the list check. Its result says whether there are updates, none,
+  whether the check failed or was rate-limited (the unauthenticated GitHub API allows 60
+  requests an hour per address), whether nothing is published to read now, or whether the
+  list could not be verified (signature, key, floor), so the log never reads a failure as
+  "up to date". The unsigned ``sidecar-versions.json`` that older builds read is never read.
+* ``fetch_verified`` / ``install_verified`` -- one file: its parts streamed in order (each
+  checked against Content-Length, the list's size and SHA-256), decompressed when the list
+  says ``zstd``, written to ``<target>.tmp``; the result's size and SHA-256 compared with the
+  list, then opened as SQLite and given a ``PRAGMA quick_check``. Only a verified file
+  replaces the installed one, with one ``os.replace`` (the previous file stays until that
+  has succeeded). The ``.tmp`` is removed on every failure.
 * ``DataUpdateRun`` -- the run: the queue, each file's state (queued / downloading /
   verifying / replaced / failed with its reason / cancelled), kept apart from the
   file on disk (``InstalledFile``: present, version, bundled or downloaded, opens),
@@ -40,26 +41,27 @@ from typing import Callable, Dict, List, NamedTuple, Optional
 from urllib.parse import urlparse
 
 import requests
+import zstandard
 from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QMessageBox, QProgressBar,
                              QPushButton, QVBoxLayout)
 
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
+from shared import data_catalog, data_state
 from shared.thread_local_db import sqlite_file_uri
+from shared.data_manifest import is_newer, parse_version, url_allowed, version_allows  # noqa: F401
+from version import APP_VERSION
 
 logger = logging.getLogger(__name__)
 
 RELEASE_URL = "https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-latest"
-MANIFEST_ASSET = "sidecar-versions.json"
 # Every download must come from the project's own release assets.
-ALLOWED_HOST = "github.com"
 ALLOWED_PATH_PREFIX = "/gershuni/GenizahSearch/"
 
 CHUNK_BYTES = 256 * 1024
 # (connect, read) seconds: a stalled read gives up after a minute instead of ten.
 DOWNLOAD_TIMEOUT = (15, 60)
-MANIFEST_TIMEOUT = 10
 DISK_MARGIN_BYTES = 50 * 1024 * 1024
 SQLITE_HEADER = b"SQLite format 3\x00"
 
@@ -102,50 +104,11 @@ DOWNLOADED = 'downloaded'
 
 def user_data_dir() -> str:
     """Where downloaded databases go (the bundled location is read-only)."""
-    return os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')),
-                        'GenizahSearchPro', 'data')
+    return data_catalog.user_data_dir()
 
 
 # ── Versions ────────────────────────────────────────────────────────
-
-
-def parse_version(text):
-    """``packaging.version.Version`` of ``text`` (a leading ``v`` allowed), or None.
-
-    A release named outside PEP 440 with a numeric head (``11.6.1-hotfix``,
-    ``11.6.1-hotfix2``) reads as a post-release of that head, so it is later than
-    ``11.6.1``, never earlier; a name with no numeric head (``data-latest``) is None."""
-    import re
-
-    from packaging.version import InvalidVersion, Version
-    if not isinstance(text, str) or not text.strip():
-        return None
-    text = text.strip().lstrip('vV')
-    try:
-        return Version(text)
-    except InvalidVersion:
-        pass
-    m = re.match(r'^(\d+(?:\.\d+)*)[-_.+]?(.*)$', text)
-    if not m:
-        return None
-    digits = re.search(r'\d+', m.group(2) or '')
-    try:
-        return Version(f"{m.group(1)}.post{digits.group(0) if digits else 0}")
-    except InvalidVersion:
-        return None
-
-
-def is_newer(remote: str, local: Optional[str]) -> bool:
-    """True when ``remote`` is a later version than ``local``. Nothing installed (or an
-    unreadable local version) makes any readable remote version newer; an unreadable
-    remote version is never newer."""
-    r = parse_version(remote)
-    if r is None:
-        if remote:
-            logger.warning("Data update: manifest version %r is not a version; skipped", remote)
-        return False
-    loc = parse_version(local) if local else None
-    return loc is None or r > loc
+# parse_version, is_newer and version_allows are shared/data_manifest.py's (imported above).
 
 
 def _service(name: str):
@@ -155,7 +118,20 @@ def _service(name: str):
 
 
 def local_version(name: str) -> Optional[str]:
-    """The version of ``name`` the app reads now, or None (missing or unreadable)."""
+    """The version of ``name`` the app reads now, or None (missing or unreadable). A database
+    without a service version is read as the catalogue reads it (its own version, else the
+    version it was installed as)."""
+    if name not in SIDECARS:
+        spec = data_catalog.spec(name)
+        if spec is None or spec.kind == data_catalog.INDEX:
+            return None
+        try:
+            state, _ = data_state.load_state(data_state.state_path(user_data_dir()))
+            disk = data_catalog.inspect_artifact(spec, state=state)
+        except Exception:
+            logger.debug("Data update: inspecting %s failed", name, exc_info=True)
+            return None
+        return disk.version if disk.status == data_catalog.INSTALLED else None
     try:
         svc = _service(name)
         if svc.is_available():
@@ -181,6 +157,16 @@ class InstalledFile:
 def inspect_installed(name: str, data_dir: Optional[str] = None) -> InstalledFile:
     """What the app reads for ``name`` now: the downloaded copy under ``data_dir`` or the
     bundled one, and whether its service opens it."""
+    if name not in SIDECARS:
+        spec = data_catalog.spec(name)
+        if spec is None or spec.kind == data_catalog.INDEX:
+            return InstalledFile()
+        disk = data_catalog.inspect_artifact(spec, data_dir=data_dir or user_data_dir())
+        if not disk.present:
+            return InstalledFile(path=disk.path)
+        return InstalledFile(present=True, version=disk.version,
+                             source=DOWNLOADED if disk.source == data_catalog.DOWNLOADED else BUNDLED,
+                             path=disk.path, opens=disk.status == data_catalog.INSTALLED)
     downloaded = os.path.join(data_dir or user_data_dir(), SIDECARS[name].subdir, name)
     try:
         svc = _service(name)
@@ -212,6 +198,13 @@ def release_sidecar_handles(on_reset: Optional[Callable[[], None]] = None) -> No
             getattr(importlib.import_module(spec.module), spec.reset)()
         except Exception:
             logger.exception("Data update: closing %s failed", name)
+    for spec in data_catalog.SPECS:           # the listed databases with no entry above
+        if spec.reset and spec.name not in SIDECARS:
+            try:
+                module, _, func = spec.reset.partition(':')
+                getattr(importlib.import_module(module), func)()
+            except Exception:
+                logger.exception("Data update: closing %s failed", spec.name)
     try:
         from shared.metadata_manager import reset_sidecar_services
         reset_sidecar_services()
@@ -239,51 +232,43 @@ class UpdateItem:
     size_mb: float = 0
     sha256: str = ''
     bytes: Optional[int] = None
+    kind: str = 'sqlite'                # 'sqlite' or 'file' (the corpus: no database checks)
+    parts: list = field(default_factory=list)   # [{url, bytes, sha256}], in order
+    compression: str = 'none'
+    sequence: int = 0                   # the signed list's sequence that offered it
     state: str = QUEUED
     reason: str = ''
+    retryable: bool = False
     note: str = ''
+    done: int = 0                       # bytes downloaded so far / expected (0: unknown)
+    total: int = 0
     file_version: Optional[str] = None   # the version the downloaded file itself reports
     on_disk: InstalledFile = field(default_factory=InstalledFile)
 
     @classmethod
     def from_dict(cls, d: dict) -> 'UpdateItem':
         size = d.get('bytes')
+        parts = [dict(p) for p in d.get('parts') or [] if isinstance(p, dict)]
+        seq = d.get('sequence')
         return cls(name=d.get('name', ''), subdir=d.get('subdir', ''), url=d.get('url', ''),
                    current=str(d.get('current', '') or ''), available=str(d.get('available', '') or ''),
                    size_mb=d.get('size_mb') or 0, sha256=str(d.get('sha256') or '').strip().lower(),
-                   bytes=size if isinstance(size, int) and size > 0 else None)
+                   bytes=size if isinstance(size, int) and size > 0 else None, parts=parts,
+                   kind=d.get('kind') or 'sqlite',
+                   compression=d.get('compression') or 'none',
+                   sequence=seq if isinstance(seq, int) and seq > 0 else 0)
 
 
 class ManifestCheck(NamedTuple):
-    status: str          # 'updates' | 'none' | 'rate_limited' | 'failed'
+    status: str          # 'updates' | 'none' | 'rate_limited' | 'failed' | 'unavailable' | 'unverified'
     updates: list        # dicts, as SidecarUpdateThread.update_available carries them
     detail: str = ''
-
-
-def url_allowed(url: str) -> bool:
-    """Only https links to the project's own GitHub releases."""
-    try:
-        p = urlparse(url or '')
-    except ValueError:
-        return False
-    return p.scheme == 'https' and p.hostname == ALLOWED_HOST and p.path.startswith(ALLOWED_PATH_PREFIX)
-
-
-def _rate_limited(resp) -> Optional[str]:
-    """A detail line when ``resp`` is GitHub's rate limit, else None."""
-    headers = getattr(resp, 'headers', {}) or {}
-    if resp.status_code == 429 or (resp.status_code == 403 and headers.get('X-RateLimit-Remaining') == '0'):
-        reset = headers.get('X-RateLimit-Reset', '')
-        when = ''
-        if str(reset).isdigit():
-            import time
-            when = f"; it resets in about {max(0, int(reset) - int(time.time())) // 60 + 1} min"
-        return f"GitHub API rate limit reached (HTTP {resp.status_code}{when})"
-    return None
+    manifest: Optional[dict] = None     # the verified list (for the Data Manager)
+    sequence: Optional[int] = None
 
 
 def release_url() -> str:
-    """The release whose manifest is read: ``data-latest``, or for a hand test another
+    """The release whose list is read: ``data-latest``, or for a hand test another
     release of the same repository named by ``GENIZAH_DATA_RELEASE_URL`` (ignored, with a
     log line, unless it is that repository's releases API)."""
     override = os.environ.get('GENIZAH_DATA_RELEASE_URL', '').strip()
@@ -292,71 +277,41 @@ def release_url() -> str:
     p = urlparse(override)
     if p.scheme == 'https' and p.hostname == 'api.github.com' and \
             p.path.startswith('/repos' + ALLOWED_PATH_PREFIX + 'releases/'):
-        logger.info("Data update: reading the manifest of %s (GENIZAH_DATA_RELEASE_URL)", override)
+        logger.info("Data update: reading the list of %s (GENIZAH_DATA_RELEASE_URL)", override)
         return override
     logger.warning("Data update: GENIZAH_DATA_RELEASE_URL is not this project's releases API; ignored")
     return RELEASE_URL
 
 
 def check_manifest(get=None, versions: Optional[Callable[[str], Optional[str]]] = None,
-                   release_url: str = RELEASE_URL) -> ManifestCheck:
-    """Read the release's manifest and list the databases newer than the installed ones."""
-    get = get or requests.get
+                   release_url: str = RELEASE_URL, *, state_file: Optional[str] = None,
+                   keys=None, revoked=None, shipped_floor: Optional[int] = None,
+                   app_version: str = APP_VERSION) -> ManifestCheck:
+    """Read and verify the newest signed list and list the databases newer than the installed
+    ones (never an older one: ``version_allows``)."""
+    from shared import data_manifest
     versions = versions or local_version
-    try:
-        resp = get(release_url, timeout=MANIFEST_TIMEOUT, headers={'Accept': 'application/vnd.github+json'})
-    except Exception as e:
-        return ManifestCheck('failed', [], f"release lookup failed: {e}")
-    limited = _rate_limited(resp)
-    if limited:
-        return ManifestCheck('rate_limited', [], limited)
-    if resp.status_code != 200:
-        return ManifestCheck('failed', [], f"release lookup returned HTTP {resp.status_code}")
-    try:
-        assets = resp.json().get('assets', [])
-        manifest_url = next((a.get('browser_download_url') for a in assets
-                             if a.get('name') == MANIFEST_ASSET), None)
-    except Exception as e:
-        return ManifestCheck('failed', [], f"release response unreadable: {e}")
-    if not manifest_url:
-        return ManifestCheck('failed', [], f"the release has no {MANIFEST_ASSET}")
-    try:
-        mresp = get(manifest_url, timeout=MANIFEST_TIMEOUT)
-    except Exception as e:
-        return ManifestCheck('failed', [], f"manifest download failed: {e}")
-    if mresp.status_code != 200:
-        return ManifestCheck('failed', [], f"manifest download returned HTTP {mresp.status_code}")
-    try:
-        manifest = mresp.json()
-    except Exception as e:
-        return ManifestCheck('failed', [], f"manifest is not JSON: {e}")
-    if not isinstance(manifest, dict):
-        return ManifestCheck('failed', [], "manifest is not a JSON object")
+    if state_file is None:
+        state_file = data_state.state_path(user_data_dir())
+    result = data_manifest.read_manifest(get, release_url=release_url, state_file=state_file, keys=keys,
+                                         revoked=revoked, shipped_floor=shipped_floor)
+    if result.status != data_manifest.VERIFIED:
+        return ManifestCheck(result.status, [], result.detail, sequence=result.sequence)
+
+    def known(name):
+        spec = data_catalog.spec(name)
+        if spec is not None and spec.kind == data_catalog.FILE:
+            return versions(name) is not None   # offered at startup only once it is installed
+        return spec is not None and spec.kind == data_catalog.SQLITE
 
     updates = []
-    for name, info in manifest.items():
-        spec = SIDECARS.get(name)
-        if spec is None:
-            continue
-        if not isinstance(info, dict):
-            logger.warning("Data update: manifest entry for %s is not an object; skipped", name)
-            continue
-        url = info.get('url', '')
-        if not url_allowed(url):
-            logger.warning("Data update: manifest URL for %s is not a project release asset; skipped", name)
-            continue
+    for name, offer in data_manifest.offers(result.manifest, app_version, known).items():
         current = versions(name)
-        remote = str(info.get('version', '') or '')
-        if not is_newer(remote, current):
+        if not version_allows(offer.version, current, repair=False):
             continue
-        entry = {'name': name, 'current': current or 'not installed', 'available': remote,
-                 'size_mb': info.get('size_mb', 0) or 0, 'url': url, 'subdir': spec.subdir}
-        if info.get('sha256'):
-            entry['sha256'] = str(info['sha256'])
-        if isinstance(info.get('bytes'), int):
-            entry['bytes'] = info['bytes']
-        updates.append(entry)
-    return ManifestCheck('updates' if updates else 'none', updates)
+        updates.append(offer.as_update(data_catalog.spec(name).subdir, current))
+    return ManifestCheck('updates' if updates else 'none', updates, manifest=result.manifest,
+                         sequence=result.sequence)
 
 
 def log_manifest_check(result: ManifestCheck) -> None:
@@ -368,23 +323,33 @@ def log_manifest_check(result: ManifestCheck) -> None:
         logger.info("Data update check: research data is up to date")
     elif result.status == 'rate_limited':
         logger.warning("Data update check: NOT checked -- %s", result.detail)
+    elif result.status == 'unavailable':
+        logger.info("Data update check: NOT checked -- the update list is unavailable now (%s)", result.detail)
+    elif result.status == 'unverified':
+        logger.warning("Data update check: FAILED -- the update list could not be verified: %s", result.detail)
     else:
         logger.warning("Data update check: FAILED -- %s", result.detail)
 
 
 class SidecarUpdateThread(QThread):
-    """The manifest check off the UI thread; ``update_available`` only when there are updates."""
+    """The list check off the UI thread; ``update_available`` only when there are updates,
+    ``checked`` always (with the ManifestCheck)."""
 
-    update_available = pyqtSignal(list)   # dicts: name, current, available, size_mb, url, subdir[, sha256, bytes]
+    update_available = pyqtSignal(list)   # dicts: name, current, available, size_mb, url, subdir, parts, ...
+    checked = pyqtSignal(object)
 
     def run(self):
         for name, spec in SIDECARS.items():   # a .tmp left by a killed app (this check runs before any run)
             _remove(os.path.join(user_data_dir(), spec.subdir, name + '.tmp'))
+        for spec in data_catalog.SPECS:
+            if spec.kind != data_catalog.INDEX and spec.name not in SIDECARS:
+                _remove(os.path.join(user_data_dir(), spec.subdir, spec.name + '.tmp'))
         try:
             result = check_manifest(release_url=release_url())
         except Exception as e:   # never let a convenience check crash the thread
             result = ManifestCheck('failed', [], f"unexpected error: {e}")
         log_manifest_check(result)
+        self.checked.emit(result)
         if result.updates:
             self.update_available.emit(result.updates)
 
@@ -393,7 +358,12 @@ class SidecarUpdateThread(QThread):
 
 
 class UpdateError(Exception):
-    """A failure with a reason fit for the summary."""
+    """A failure with a reason fit for the summary. ``retryable``: trying again later may work
+    (the network, the disk, a file in use); a wrong size or checksum will not."""
+
+    def __init__(self, message: str, retryable: bool = False):
+        super().__init__(message)
+        self.retryable = retryable
 
 
 class DownloadCancelled(Exception):
@@ -415,22 +385,7 @@ def _mb(n: int) -> str:
 
 def file_version(path: str, tables=('meta',)) -> Optional[str]:
     """The version a database file reports, read where its service reads it."""
-    conn = None
-    try:
-        conn = sqlite3.connect(sqlite_file_uri(path, "mode=ro&immutable=1"), uri=True)
-        for table in tables:
-            try:
-                row = conn.execute(f"SELECT value FROM {table} WHERE key = 'version'").fetchone()
-            except sqlite3.Error:
-                continue
-            if row and row[0]:
-                return str(row[0])
-    except sqlite3.Error:
-        return None
-    finally:
-        if conn is not None:
-            conn.close()
-    return None
+    return data_catalog.file_version(path, tables)
 
 
 def check_sqlite(path: str, cancelled: Callable[[], bool] = lambda: False) -> None:
@@ -456,6 +411,18 @@ def check_sqlite(path: str, cancelled: Callable[[], bool] = lambda: False) -> No
             detail="; ".join(str(r[0]) for r in rows[:3])))
 
 
+def check_reader(path: str, name: str) -> None:
+    """Raise UpdateError when this build's reader refuses the verified file (a schema it does
+    not serve): the installed file stays."""
+    spec = data_catalog.spec(name)
+    if spec is None or not spec.check:
+        return
+    status, _version, detail = data_catalog.check_sqlite_file(path, spec)
+    if status != data_catalog.INSTALLED:
+        raise UpdateError(tr("This version of the app cannot read the downloaded file: {detail}").format(
+            detail=detail))
+
+
 def fetch_verified(item: UpdateItem, tmp_path: str, *, get=None,
                    progress: Callable[[int, int], None] = lambda done, total: None,
                    stage: Callable[[str], None] = lambda s: None,
@@ -469,61 +436,113 @@ def fetch_verified(item: UpdateItem, tmp_path: str, *, get=None,
         raise
 
 
+def _parts_of(item: UpdateItem) -> list:
+    if item.parts:
+        return item.parts
+    return [{'url': item.url, 'bytes': item.bytes, 'sha256': item.sha256}]
+
+
+def _content_length(resp) -> Optional[int]:
+    try:
+        return int(resp.headers.get('content-length', ''))
+    except (TypeError, ValueError):
+        return None
+
+
+def _check_disk(folder: str, need: int) -> None:
+    free = shutil.disk_usage(folder).free
+    if need and free < need + DISK_MARGIN_BYTES:
+        raise UpdateError(tr("Not enough disk space: {need} MB needed, {free} MB free.").format(
+            need=_mb(need + DISK_MARGIN_BYTES), free=_mb(free)), retryable=True)
+
+
 def _fetch_verified(item, tmp_path, get, progress, stage, cancelled):
-    if not url_allowed(item.url):
+    parts = _parts_of(item)
+    if any(not url_allowed(p.get('url', '')) for p in parts):
         raise UpdateError(tr("The download link is not a GenizahSearch release."))
     folder = os.path.dirname(tmp_path)
     os.makedirs(folder, exist_ok=True)
-    try:
-        resp = get(item.url, stream=True, timeout=DOWNLOAD_TIMEOUT, allow_redirects=True)
-        resp.raise_for_status()
-    except requests.RequestException as e:
-        raise UpdateError(tr("Network error: {detail}").format(detail=e)) from e
-    try:
-        try:
-            length = int(resp.headers.get('content-length', ''))
-        except (TypeError, ValueError):
-            length = None
-        if length is not None and item.bytes is not None and length != item.bytes:
-            raise UpdateError(tr("The server's file size ({got} bytes) does not match the "
-                                 "update list ({want} bytes).").format(got=length, want=item.bytes))
-        expected = length if length is not None else item.bytes
-        need = expected if expected is not None else int((item.size_mb or 0) * 1024 * 1024)
-        free = shutil.disk_usage(folder).free
-        if need and free < need + DISK_MARGIN_BYTES:
-            raise UpdateError(tr("Not enough disk space: {need} MB needed, {free} MB free.").format(
-                need=_mb(need + DISK_MARGIN_BYTES), free=_mb(free)))
-
-        digest = hashlib.sha256()
-        done = 0
-        with open(tmp_path, 'wb') as f:
+    sizes = [p.get('bytes') for p in parts]
+    expected_total = sum(sizes) if all(isinstance(n, int) and n > 0 for n in sizes) else None
+    decomp = zstandard.ZstdDecompressor().decompressobj() if item.compression == 'zstd' else None
+    out_digest = hashlib.sha256()
+    out_done = 0
+    done = 0
+    with open(tmp_path, 'wb') as f:
+        for index, part in enumerate(parts):
+            want = part.get('bytes') if isinstance(part.get('bytes'), int) and part.get('bytes') > 0 else None
+            want_sha = str(part.get('sha256') or '').lower()
             try:
-                for chunk in resp.iter_content(chunk_size=CHUNK_BYTES):
-                    if cancelled():
-                        raise DownloadCancelled()
-                    if chunk:
-                        f.write(chunk)
-                        digest.update(chunk)
-                        done += len(chunk)
-                        progress(done, expected or 0)
+                resp = get(part['url'], stream=True, timeout=DOWNLOAD_TIMEOUT, allow_redirects=True)
+                resp.raise_for_status()
             except requests.RequestException as e:
-                raise UpdateError(tr("The download stopped: {detail}").format(detail=e)) from e
-    finally:
-        close = getattr(resp, 'close', None)
-        if close is not None:
-            close()
+                raise UpdateError(tr("Network error: {detail}").format(detail=e), retryable=True) from e
+            try:
+                length = _content_length(resp)
+                if length is not None and want is not None and length != want:
+                    raise UpdateError(tr("The server's file size ({got} bytes) does not match the "
+                                         "update list ({want} bytes).").format(got=length, want=want))
+                if index == 0:
+                    need = item.bytes or expected_total or (length if len(parts) == 1 else None) \
+                        or int((item.size_mb or 0) * 1024 * 1024)
+                    _check_disk(folder, need)
+                part_digest = hashlib.sha256()
+                part_done = 0
+                try:
+                    for chunk in resp.iter_content(chunk_size=CHUNK_BYTES):
+                        if cancelled():
+                            raise DownloadCancelled()
+                        if not chunk:
+                            continue
+                        part_digest.update(chunk)
+                        part_done += len(chunk)
+                        done += len(chunk)
+                        try:
+                            data = decomp.decompress(chunk) if decomp is not None else chunk
+                        except zstandard.ZstdError as e:
+                            raise UpdateError(tr("The downloaded file is damaged (it does not "
+                                                 "decompress): {detail}").format(detail=e)) from e
+                        if data:
+                            f.write(data)
+                            out_digest.update(data)
+                            out_done += len(data)
+                            if item.bytes is not None and out_done > item.bytes:
+                                raise UpdateError(tr("The downloaded file is larger than the update list says."))
+                        progress(done, expected_total or (length if len(parts) == 1 else 0) or 0)
+                except requests.RequestException as e:
+                    raise UpdateError(tr("The download stopped: {detail}").format(detail=e), retryable=True) from e
+            finally:
+                close = getattr(resp, 'close', None)
+                if close is not None:
+                    close()
+            if length is not None and part_done != length:
+                raise UpdateError(tr("The download is incomplete: {got} of {want} bytes.").format(
+                    got=part_done, want=length), retryable=True)
+            if want is not None and part_done != want:
+                raise UpdateError(tr("The downloaded file's size ({got} bytes) does not match the update "
+                                     "list ({want} bytes).").format(got=part_done, want=want))
+            if want_sha and part_digest.hexdigest() != want_sha:
+                raise UpdateError(tr("The downloaded file's checksum does not match the update list."))
+    if decomp is not None and not decomp.eof:
+        raise UpdateError(tr("The downloaded file is damaged (it does not decompress): {detail}").format(
+            detail="the compressed data ends early"))
 
     stage(VERIFYING)
-    if length is not None and done != length:
-        raise UpdateError(tr("The download is incomplete: {got} of {want} bytes.").format(got=done, want=length))
-    if item.bytes is not None and done != item.bytes:
+    if item.bytes is not None and out_done != item.bytes:
         raise UpdateError(tr("The downloaded file's size ({got} bytes) does not match the update "
-                             "list ({want} bytes).").format(got=done, want=item.bytes))
-    if item.sha256 and digest.hexdigest() != item.sha256:
+                             "list ({want} bytes).").format(got=out_done, want=item.bytes))
+    if item.sha256 and out_digest.hexdigest() != item.sha256:
         raise UpdateError(tr("The downloaded file's checksum does not match the update list."))
+    if item.kind == data_catalog.FILE:
+        if cancelled():
+            raise DownloadCancelled()
+        return                              # a plain file (the corpus): size and SHA-256 are its check
     check_sqlite(tmp_path, cancelled)
+    check_reader(tmp_path, item.name)
     spec = SIDECARS.get(item.name)
-    item.file_version = file_version(tmp_path, spec.version_tables if spec else ('meta',))
+    cspec = data_catalog.spec(item.name)
+    tables = spec.version_tables if spec else (cspec.version_tables if cspec else ('meta',))
+    item.file_version = file_version(tmp_path, tables) if tables else None
     if cancelled():
         raise DownloadCancelled()
 
@@ -536,7 +555,8 @@ def install_verified(tmp_path: str, target: str) -> None:
         os.replace(tmp_path, target)
     except PermissionError as e:
         _remove(tmp_path)
-        raise UpdateError(tr("The installed file is in use. Restart the app and update again.")) from e
+        raise UpdateError(tr("The installed file is in use. Restart the app and update again."),
+                          retryable=True) from e
     except OSError as e:
         _remove(tmp_path)
         raise UpdateError(tr("Could not install the file: {detail}").format(detail=e)) from e
@@ -568,6 +588,7 @@ class SidecarDownloadThread(QThread):
         except DownloadCancelled:
             self.finished_signal.emit(CANCELLED, '', self.sidecar_name)
         except UpdateError as e:
+            self.item.retryable = e.retryable
             self.finished_signal.emit(FAILED, str(e), self.sidecar_name)
         except Exception as e:
             logger.exception("Data update: downloading %s failed", self.sidecar_name)
@@ -710,18 +731,20 @@ class DataUpdateDialog(QDialog):
 
 
 class DataUpdateRun(QObject):
-    """One update run over ``updates`` (dicts from SidecarUpdateThread)."""
+    """One update run over ``updates`` (dicts from SidecarUpdateThread or the Data Manager)."""
 
     finished = pyqtSignal(list)   # the UpdateItems, each in its final state
+    item_changed = pyqtSignal(object)   # an UpdateItem whose state or progress changed
     WAIT_MS = 500
 
     def __init__(self, parent, updates: list, data_dir: Optional[str] = None, *, editions=None,
                  on_reset: Optional[Callable[[], None]] = None, thread_factory=None,
                  release: Optional[Callable] = None, inspect: Optional[Callable] = None,
-                 dialog: bool = True):
+                 dialog: bool = True, state_file: Optional[str] = None):
         super().__init__(parent)
         self.items = [UpdateItem.from_dict(u) for u in updates]
         self.data_dir = data_dir or user_data_dir()
+        self.state_file = state_file or data_state.state_path(self.data_dir)
         self._editions = editions
         self._on_reset = on_reset
         # Looked up now, not at import: tests replace the module's own names.
@@ -786,6 +809,7 @@ class DataUpdateRun(QObject):
             return
         self._current = item
         item.state = DOWNLOADING
+        self.item_changed.emit(item)
         if self.dialog is not None:
             self.dialog.show_current(item)
         # Called from the previous thread's finished slot, while it may still be running.
@@ -799,12 +823,16 @@ class DataUpdateRun(QObject):
         t.start()
 
     def _on_progress(self, done, total):
+        if self._current is not None:
+            self._current.done, self._current.total = int(done), int(total)
+            self.item_changed.emit(self._current)
         if self.dialog is not None and not self.cancel_requested:
             self.dialog.show_progress(int(done), int(total))
 
     def _on_stage(self, stage):
         if self._current is not None and stage == VERIFYING:
             self._current.state = VERIFYING
+            self.item_changed.emit(self._current)
             if self.dialog is not None and not self.cancel_requested:
                 self.dialog.show_current(self._current)
 
@@ -822,14 +850,27 @@ class DataUpdateRun(QObject):
                     self._release()   # anything reopened since the start lets go first
                     install_verified(detail, self.target(item))
                     item.state = REPLACED
+                    self._record(item)
+                    if item.name == data_catalog.CORPUS_NAME:
+                        data_catalog.use_downloaded_corpus(self.target(item))
                 except UpdateError as e:
-                    item.state, item.reason = FAILED, str(e)
+                    item.state, item.reason, item.retryable = FAILED, str(e), e.retryable
         elif outcome == CANCELLED:
             item.state = CANCELLED
         else:
             item.state, item.reason = FAILED, detail
         logger.info("Data update: %s", item_line(item))
+        self.item_changed.emit(item)
         self._next()
+
+    def _record(self, item: UpdateItem) -> None:
+        """The installed version is the floor for the next update or repair of this file."""
+        if not item.sequence:
+            return
+        try:
+            data_state.record_installed(self.state_file, item.name, item.available, item.sha256, item.sequence)
+        except OSError:
+            logger.exception("Data update: recording the installed version of %s failed", item.name)
 
     def cancel(self):
         """Stop after the file being downloaded; files already installed stay."""
@@ -898,10 +939,24 @@ class DataUpdateRun(QObject):
             self.dialog.hide()
 
 
+MANAGE = 'manage'   # the offer's third answer: open the Data Manager instead
+
+
+def ask_offer(parent, text):
+    """The offer's question: True (Yes), MANAGE (Open Data Manager) or False (No)."""
+    box = QMessageBox(QMessageBox.Icon.Question, tr("Data Update Available"), text, parent=parent)
+    yes = box.addButton(QMessageBox.StandardButton.Yes)
+    manage = box.addButton(tr("Open Data Manager"), QMessageBox.ButtonRole.ActionRole)
+    box.addButton(QMessageBox.StandardButton.No)
+    box.exec()
+    clicked = box.clickedButton()
+    return True if clicked is yes else (MANAGE if clicked is manage else False)
+
+
 def offer_data_update(parent, updates: list, previous: Optional[DataUpdateRun] = None, *,
                       editions=None, on_reset=None, ask=None) -> Optional[DataUpdateRun]:
-    """Ask whether to download ``updates``; on Yes start a run and return it. A run
-    already in progress is left alone and returned."""
+    """Ask whether to download ``updates``; on Yes start a run and return it, on "Open Data
+    Manager" open it. A run already in progress is left alone and returned."""
     if not updates:
         return previous
     if previous is not None and previous.is_active():
@@ -914,13 +969,12 @@ def offer_data_update(parent, updates: list, previous: Optional[DataUpdateRun] =
         total_mb += u.get('size_mb', 0) or 0
     msg = (tr("New research data available:") + "\n\n" + "\n".join(lines)
            + f"\n\n{tr('Total download:')} {total_mb} MB\n\n" + tr("Download now?"))
-    if ask is None:
-        def ask(text):
-            return QMessageBox.question(
-                parent, tr("Data Update Available"), text,
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-            ) == QMessageBox.StandardButton.Yes
-    if not ask(msg):
+    answer = ask(msg) if ask is not None else ask_offer(parent, msg)
+    if answer == MANAGE:
+        from desktop.data_manager import open_data_manager
+        open_data_manager(parent)
+        return previous
+    if not answer:
         return previous
     run = DataUpdateRun(parent, updates, editions=editions, on_reset=on_reset)
     run.start()

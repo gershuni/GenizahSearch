@@ -640,14 +640,25 @@ def test_the_tree_never_opens_a_local_manuscript(svc, monkeypatch):
     assert host.browse_shelf_place.isHidden() and host._browse_shelf_step("970000000123") is None
 
 
-def test_with_the_file_missing_the_button_and_the_place_are_absent(svc, monkeypatch):
+def test_with_the_file_missing_the_button_offers_to_install_it_and_the_place_is_absent(svc, monkeypatch):
+    """A missing tree reads "Install ... data" (desktop/data_manager.py), not an absent button;
+    switched off, the button stays absent."""
+    from desktop import data_manager
     app = _app_module(monkeypatch)
     _served(monkeypatch, None)
+    monkeypatch.setattr(data_manager, 'missing', lambda name, data_dir=None: name == 'shelfmark_tree.db')
+    hints = []
+    monkeypatch.setattr(data_manager, 'install_hint', lambda parent, name, ask=None: hints.append(name) or True)
+    monkeypatch.delenv('SHELFMARK_TREE_ENABLED', raising=False)
     host = _Host(app, sid=SYS["as2"][0])
-    host.btn_browse_shelf.setVisible(True)
+    host.btn_browse_shelf.setVisible(False)
     host._on_shelf_tree_opened(False)
-    assert host.btn_browse_shelf.isHidden() and host.browse_shelf_place.isHidden()
-    assert host.open_shelf_picker() is None
+    assert not host.btn_browse_shelf.isHidden() and host.browse_shelf_place.isHidden()
+    assert host.open_shelf_picker() is None and hints == ['shelfmark_tree.db']
+    monkeypatch.setenv('SHELFMARK_TREE_ENABLED', '0')
+    host._on_shelf_tree_opened(False)
+    assert host.btn_browse_shelf.isHidden()
+    monkeypatch.delenv('SHELFMARK_TREE_ENABLED')
     _served(monkeypatch, svc)
     host._on_shelf_tree_opened(True)
     assert not host.btn_browse_shelf.isHidden() and not host.browse_shelf_place.isHidden()

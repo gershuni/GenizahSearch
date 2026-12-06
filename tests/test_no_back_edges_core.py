@@ -210,6 +210,15 @@ EXTRACTED_MODULES = [
     "shared/fragment_details.py",
     # the parsed NLI MARC / manifest answers kept on disk for an NLI outage.
     "shared/nli_metadata_store.py",
+    # The desktop's research-data update list: signed, verified, its floors and the catalogue.
+    "shared/data_catalog.py",
+    "shared/data_manifest.py",
+    "shared/data_signing.py",
+    "shared/data_signing_keys.py",
+    "shared/data_state.py",
+    # The prebuilt search index: its build record, its package.
+    "shared/index_package.py",
+    "shared/index_provenance.py",
 ]
 
 # Compound statement types whose bodies run at import time

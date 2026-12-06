@@ -16,6 +16,7 @@ from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox, QProgressBar, QPushButton, QWidget  # noqa: E402
 
 import genizah_app  # noqa: E402
+from desktop import index_install  # noqa: E402
 import genizah_core  # noqa: E402
 from desktop.index_rebuild_bar import IndexRebuildBar, progress_line  # noqa: E402
 from genizah_app import GenizahGUI  # noqa: E402
@@ -85,7 +86,7 @@ def _no_modal_boxes_and_no_real_index(tmp_path):
     """Nothing here may block on a real message box (a path a mutation opens would hang the
     run offscreen) or touch the real index folder: the boxes answer at once, the swap helpers
     are stand-ins unless a test patches them itself, and INDEX_DIR is a temp folder."""
-    with patch.object(QMessageBox, 'information'), patch.object(QMessageBox, 'critical'),             patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.No),             patch.object(genizah_app.Config, 'INDEX_DIR', str(tmp_path)),             patch.object(genizah_app.Config, 'BROWSE_MAP', str(tmp_path / "browse_map.pkl")),             patch.object(genizah_app, 'swap_in_staged_index'),             patch.object(genizah_app, 'remove_old_index'),             patch.object(genizah_app, 'remove_old_index_in_background'), \
+    with patch.object(QMessageBox, 'information'), patch.object(QMessageBox, 'critical'),             patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.No),             patch.object(genizah_app.Config, 'INDEX_DIR', str(tmp_path)),             patch.object(genizah_app.Config, 'BROWSE_MAP', str(tmp_path / "browse_map.pkl")),             patch.object(index_install, 'swap_in_staged_index'),             patch.object(index_install, 'remove_old_index'),             patch.object(index_install, 'remove_old_index_in_background'), \
             patch.object(genizah_app, 'discard_staged_index'):
         yield
 
@@ -169,8 +170,8 @@ def test_the_time_left_reads_as_minutes_or_less_than_a_minute():
 def test_a_finished_build_beside_the_live_index_is_swapped_in_and_the_window_returns_to_normal(window, tmp_path):
     th = _started(window, 'beside')
     swaps = []
-    with patch.object(genizah_app, 'swap_in_staged_index', side_effect=lambda d, b: swaps.append((d, b)) or 'old') as swap, \
-            patch.object(genizah_app, 'remove_old_index_in_background') as remove, \
+    with patch.object(index_install, 'swap_in_staged_index', side_effect=lambda d, b: swaps.append((d, b)) or 'old') as swap, \
+            patch.object(index_install, 'remove_old_index_in_background') as remove, \
             patch.object(QMessageBox, 'information') as info:
         th.finished_signal.emit(42)
     assert swap.call_count == 1 and swaps[0][0] == genizah_app.Config.INDEX_DIR
@@ -222,7 +223,7 @@ def test_the_swap_waits_while_a_search_holds_the_index(window, kind):
     th = _started(window, 'beside')
     _reader(window, kind)
     assert window._index_readers_busy() == [kind]
-    with patch.object(genizah_app, 'swap_in_staged_index') as swap, \
+    with patch.object(index_install, 'swap_in_staged_index') as swap, \
             patch.object(genizah_app.QTimer, 'singleShot') as later:
         th.finished_signal.emit(42)
     assert swap.call_count == 0 and later.call_count == 1
@@ -242,7 +243,7 @@ def test_a_build_cancelled_while_its_install_waited_installs_nothing(window):
     assert len(retries) == 1
     window.on_index_cancelled()
     window.is_searching = False
-    with patch.object(genizah_app, 'swap_in_staged_index') as swap:
+    with patch.object(index_install, 'swap_in_staged_index') as swap:
         retries[0]()
     assert swap.call_count == 0 and window.searcher.calls == []
 
@@ -250,7 +251,7 @@ def test_a_build_cancelled_while_its_install_waited_installs_nothing(window):
 def test_a_finished_build_marked_cancelling_is_discarded_not_installed(window):
     th = _started(window, 'beside')
     window._index_build['cancelling'] = True
-    with patch.object(genizah_app, 'swap_in_staged_index') as swap, \
+    with patch.object(index_install, 'swap_in_staged_index') as swap, \
             patch.object(genizah_app, 'discard_staged_index') as discard:
         th.finished_signal.emit(42)
     assert swap.call_count == 0 and discard.call_count == 1
@@ -259,7 +260,7 @@ def test_a_finished_build_marked_cancelling_is_discarded_not_installed(window):
 
 def test_a_swap_that_fails_reopens_the_index_the_user_had(window):
     th = _started(window, 'beside')
-    with patch.object(genizah_app, 'swap_in_staged_index', side_effect=OSError("locked")), \
+    with patch.object(index_install, 'swap_in_staged_index', side_effect=OSError("locked")), \
             patch.object(QMessageBox, 'critical') as crit:
         th.finished_signal.emit(42)
     assert window.searcher.calls == ['close', 'reload']
@@ -376,7 +377,7 @@ def test_a_sidecar_update_stops_the_editions_build_and_checks_them_when_it_ends(
     with patch.object(data_update, 'release_sidecar_handles', side_effect=lambda on_reset=None: releases.append(on_reset)), \
             patch.object(data_update, 'SidecarDownloadThread', _Download), \
             patch.object(data_update.DataUpdateDialog, 'open'), \
-            patch.object(data_update.QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes), \
+            patch.object(data_update, 'ask_offer', return_value=True), \
             patch.object(data_update.QTimer, 'singleShot', side_effect=lambda ms, fn: retries.append(fn)):
         window._on_sidecar_updates([{'name': 'fgp_transcriptions.db', 'subdir': 'fgp_data',
                                      'url': 'https://github.com/gershuni/GenizahSearch/x'}])
@@ -398,7 +399,7 @@ def test_the_swap_waits_for_a_pass_of_the_editions_index(window):
     window._editions_index = _Editions(busy=True)
     th = _started(window, 'beside')
     assert window._index_readers_busy() == ['scholarly transcriptions']
-    with patch.object(genizah_app, 'swap_in_staged_index') as swap,             patch.object(genizah_app.QTimer, 'singleShot') as later:
+    with patch.object(index_install, 'swap_in_staged_index') as swap,             patch.object(genizah_app.QTimer, 'singleShot') as later:
         th.finished_signal.emit(42)
     assert swap.call_count == 0 and later.call_count == 1
     window._editions_index._busy = False

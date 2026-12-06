@@ -1,0 +1,369 @@
+# -*- coding: utf-8 -*-
+"""Every database and index the desktop can use, what is on disk for each, and what may be done.
+
+The Data Manager (``desktop/data_manager.py``) lists one row per :class:`ArtifactSpec`. Three
+things are kept apart, as in ``desktop/data_update.py``:
+
+* **on disk** (:func:`inspect_artifact`, run off the UI thread): absent; installed, bundled with
+  the app or downloaded, with its version; corrupt (the file is there but is not a readable
+  database, or a full check fails); incompatible (this build's reader refuses it, e.g. a schema
+  version it does not serve);
+* **the offer** (``shared/data_manifest.py::Offer``, from the verified list): newer, the same,
+  older, or none;
+* **the attempt** (the run's own states: queued, downloading, verifying, cancelled, failed).
+
+:func:`decide` turns the first two into the row's status word and its actions; the screen
+overlays the attempt. A downloaded copy sits under ``%LOCALAPPDATA%\\GenizahSearchPro\\data\\<dir>``,
+which every service reads before the copy bundled with the app (``Config.INTERNAL_DIR``), so
+removing a downloaded copy brings back the bundled one (or nothing, for an optional database).
+
+The corpus (``Transcriptions.txt``, CC BY) is listed as a download for the local index build: a
+copy beside the program wins over a downloaded one (``shared/config.py``). The dictionaries
+(Blau, Lane, Friedman) and the discovery data are not listed: the desktop does
+not read them. User data (saved joins, the visual-similarity cache, My Library) is never listed.
+"""
+from __future__ import annotations
+
+import importlib
+import logging
+import os
+import sqlite3
+from dataclasses import dataclass, field
+from typing import Callable, Dict, Optional, Tuple
+
+from shared.thread_local_db import sqlite_file_uri
+from shared.data_manifest import is_newer, version_allows
+
+LOGGER = logging.getLogger("genizah." + __name__)
+
+SQLITE = 'sqlite'
+INDEX = 'tantivy-index'
+FILE = 'file'
+CORPUS_NAME = 'Transcriptions.txt'
+
+SQLITE_HEADER = b"SQLite format 3\x00"
+
+# On disk
+ABSENT = 'absent'
+INSTALLED = 'installed'
+CORRUPT = 'corrupt'
+INCOMPATIBLE = 'incompatible'
+# Row status words beyond those (the attempt's words come from the run)
+REMOVABLE = 'removable'
+QUEUED = 'queued'
+DOWNLOADING = 'downloading'
+VERIFYING = 'verifying'
+CANCELLED = 'cancelled'
+RETRYABLE = 'retryable'
+FAILED = 'failed'
+
+BUNDLED = 'bundled'
+DOWNLOADED = 'downloaded'
+BUILT_HERE = 'built here'
+
+# Actions
+DOWNLOAD = 'download'
+UPDATE = 'update'
+REPAIR = 'repair'
+REMOVE = 'remove'
+CHECK = 'check'
+BUILD = 'build'
+
+
+@dataclass(frozen=True)
+class ArtifactSpec:
+    name: str                       # the list's key, and the file name for a file artifact
+    label: str
+    powers: str                     # one line: what it gives the user
+    kind: str = SQLITE
+    subdir: str = ''                # under the data folder and the bundle alike ('' = their root)
+    version_tables: Tuple[str, ...] = ()   # where the file's own version is (key 'version')
+    check: str = ''                 # 'module:function(conn) -> reason or ""': this build's reader
+    reset: str = ''                 # 'module:function()': closes the service's connection
+    optional: bool = True
+    bundle_root: str = 'internal'   # where the copy that comes with the app is: 'internal' (the
+                                    # bundle, Config.INTERNAL_DIR) or 'base' (beside the program)
+
+    @property
+    def filename(self) -> str:
+        return self.name
+
+
+SPECS: Tuple[ArtifactSpec, ...] = (
+    ArtifactSpec('main-index', 'Search index', 'Every text search in the transcriptions',
+                 kind=INDEX, optional=False),
+    ArtifactSpec('pgp.db', 'PGP documents',
+                 'Princeton Geniza Project descriptions, dates, people and tags',
+                 subdir='pgp_data', version_tables=('meta',),
+                 reset='shared.document_service:reset_pgp_service'),
+    ArtifactSpec('fjms_enrichment.db', 'FJMS enrichment', 'Friedberg catalogue details and joins',
+                 subdir='fist_data', version_tables=('meta',),
+                 reset='shared.fjms_service:reset_fjms_service'),
+    ArtifactSpec('visual_similarity.db', 'Visual similarity', 'Similar-looking fragments (join suggestions)',
+                 subdir='fist_data', version_tables=('vs_metadata',),
+                 reset='shared.visual_similarity_service:reset_vs_service'),
+    ArtifactSpec('nli_crossref.db', 'NLI cross-reference', 'National Library of Israel record links',
+                 subdir='nli_data', version_tables=('meta',),
+                 reset='shared.nli_crossref_service:reset_nli_crossref_service'),
+    ArtifactSpec('fgp_transcriptions.db', 'FGP transcriptions',
+                 'Friedberg Genizah Project transcriptions and the scholarly transcriptions search',
+                 subdir='fgp_data', version_tables=('fgp_meta', 'meta'),
+                 reset='shared.fgp_service:reset_fgp_service'),
+    ArtifactSpec('catalog_text.db', 'Catalogue text', 'Catalog mode: search in catalogue descriptions',
+                 subdir='catalog_data', check='shared.catalog_text_service:_validate',
+                 reset='shared.catalog_text_service:reset_catalog_text_service'),
+    ArtifactSpec('shelfmark_tree.db', 'Shelf tree', 'Pick from the shelf; previous and next in shelf order',
+                 subdir='shelfmark_tree_data', check='shared.shelfmark_tree_service:_validate',
+                 reset='shared.shelfmark_tree_service:reset_shelfmark_tree_service'),
+    ArtifactSpec('libraries_translations.db', 'Title translations',
+                 'English and Hebrew translations of catalogue titles'),
+    ArtifactSpec(CORPUS_NAME, 'Transcriptions (MiDRASH)',
+                 'The text the search index is built from on this computer (CC BY 4.0, '
+                 'doi.org/10.5281/zenodo.17734473)', kind=FILE, subdir='corpus', bundle_root='base'),
+)
+
+BY_NAME: Dict[str, ArtifactSpec] = {s.name: s for s in SPECS}
+
+
+def spec(name: str) -> Optional[ArtifactSpec]:
+    return BY_NAME.get(name)
+
+
+def user_data_dir() -> str:
+    """Where downloaded data goes (the bundled location is read-only)."""
+    return os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'GenizahSearchPro', 'data')
+
+
+def bundle_dir(root: str = 'internal') -> str:
+    from shared.config import Config
+    return Config.BASE_DIR if root == 'base' else Config.INTERNAL_DIR
+
+
+def use_downloaded_corpus(path: str) -> None:
+    """After the corpus was downloaded: the local index build reads it, unless a copy beside
+    the program (or one the user located) is there."""
+    from shared.config import Config
+    if not os.path.isfile(getattr(Config, 'FILE_V8', '') or ''):
+        Config.FILE_V8 = path
+
+
+def _resolve(dotted: str) -> Callable:
+    module, _, func = dotted.partition(':')
+    return getattr(importlib.import_module(module), func)
+
+
+def reset_services() -> None:
+    """Close every connection a listed service holds (they reopen on their next use)."""
+    for s in SPECS:
+        if not s.reset:
+            continue
+        try:
+            _resolve(s.reset)()
+        except Exception:
+            LOGGER.exception("Data manager: closing %s failed", s.name)
+
+
+# ── On disk ─────────────────────────────────────────────────────────
+
+
+@dataclass
+class DiskState:
+    status: str = ABSENT            # ABSENT | INSTALLED | CORRUPT | INCOMPATIBLE
+    source: Optional[str] = None    # BUNDLED | DOWNLOADED | BUILT_HERE
+    path: Optional[str] = None
+    version: Optional[str] = None
+    detail: str = ''
+    size: int = 0
+    bundled_exists: bool = False
+    bundled_version: Optional[str] = None
+
+    @property
+    def present(self) -> bool:
+        return self.status != ABSENT
+
+
+def paths(s: ArtifactSpec, data_dir: Optional[str] = None, bundle: Optional[str] = None) -> Tuple[str, str]:
+    """(the downloaded copy's path, the bundled copy's path)."""
+    data_dir = data_dir or user_data_dir()
+    bundle = bundle or bundle_dir(s.bundle_root)
+    return (os.path.join(data_dir, s.subdir, s.filename), os.path.join(bundle, s.subdir, s.filename))
+
+
+def file_version(path: str, tables=('meta',)) -> Optional[str]:
+    """The version a database file reports (key ``version`` in the first table that has it)."""
+    conn = None
+    try:
+        conn = sqlite3.connect(sqlite_file_uri(path, "mode=ro&immutable=1"), uri=True)
+        for table in tables:
+            try:
+                row = conn.execute(f"SELECT value FROM {table} WHERE key = 'version'").fetchone()
+            except sqlite3.Error:
+                continue
+            if row and row[0]:
+                return str(row[0])
+    except sqlite3.Error:
+        return None
+    finally:
+        if conn is not None:
+            conn.close()
+    return None
+
+
+def check_sqlite_file(path: str, s: ArtifactSpec, deep: bool = False,
+                      cancelled: Callable[[], bool] = lambda: False) -> Tuple[str, Optional[str], str]:
+    """``(INSTALLED | CORRUPT | INCOMPATIBLE, version, detail)`` for the database at ``path``.
+    ``deep`` runs ``PRAGMA quick_check`` (seconds on a large file: never on the UI thread)."""
+    try:
+        with open(path, 'rb') as f:
+            if f.read(len(SQLITE_HEADER)) != SQLITE_HEADER:
+                return CORRUPT, None, "not a database"
+    except OSError as e:
+        return CORRUPT, None, f"cannot be read: {e}"
+    conn = None
+    try:
+        conn = sqlite3.connect(sqlite_file_uri(path, "mode=ro&immutable=1"), uri=True)
+        conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        if deep:
+            conn.set_progress_handler(lambda: 1 if cancelled() else 0, 100_000)
+            rows = [r[0] for r in conn.execute("PRAGMA quick_check").fetchall()]
+            conn.set_progress_handler(None, 0)
+            if rows != ['ok']:
+                return CORRUPT, None, "damaged: " + "; ".join(str(r) for r in rows[:3])
+        if s.check:
+            reason, _meta = _resolve(s.check)(conn)
+            if reason:
+                return INCOMPATIBLE, None, reason
+    except sqlite3.Error as e:
+        return CORRUPT, None, f"damaged: {e}"
+    finally:
+        if conn is not None:
+            conn.close()
+    return INSTALLED, (file_version(path, s.version_tables) if s.version_tables else None), ''
+
+
+def _inspect_index(index_dir: Optional[str]) -> DiskState:
+    from shared.index_swap import live_index_path
+    db = live_index_path(index_dir)
+    try:
+        present = os.path.isdir(db) and bool(os.listdir(db))
+    except OSError:
+        present = False
+    if not present:
+        return DiskState(detail="no search index on this computer")
+    source = BUILT_HERE
+    version = None
+    detail = "built on this computer (no build record)"
+    try:
+        import json
+        with open(os.path.join(db, 'index_source.json'), encoding='utf-8') as f:
+            src = json.load(f)
+        if isinstance(src, dict) and src.get('source') == DOWNLOADED:
+            source, version = DOWNLOADED, src.get('version')
+            detail = f"downloaded, built {src.get('built', '?')}"
+    except (OSError, ValueError):
+        if os.path.isfile(os.path.join(db, 'index_provenance.json')):
+            detail = "built on this computer"
+    return DiskState(status=INSTALLED, source=source, path=db, version=version, detail=detail)
+
+
+def inspect_artifact(s: ArtifactSpec, data_dir: Optional[str] = None, bundle: Optional[str] = None,
+                     state: Optional[dict] = None, deep: bool = False, index_dir: Optional[str] = None,
+                     cancelled: Callable[[], bool] = lambda: False) -> DiskState:
+    """What the app reads for ``s`` now. Off the UI thread: it opens the file."""
+    if s.kind == INDEX:
+        return _inspect_index(index_dir)
+    downloaded, bundled = paths(s, data_dir, bundle)
+    bundled_exists = os.path.isfile(bundled)
+    bundled_version = None
+    if os.path.isfile(downloaded):
+        path, source = downloaded, DOWNLOADED
+    elif bundled_exists:
+        path, source = bundled, BUNDLED
+    else:
+        return DiskState(bundled_exists=False)
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        size = 0
+    if s.kind == SQLITE:
+        status, version, detail = check_sqlite_file(path, s, deep, cancelled)
+        if source == DOWNLOADED and bundled_exists and s.version_tables:
+            bundled_version = file_version(bundled, s.version_tables)
+    else:
+        status, version, detail = INSTALLED, None, ''
+    if version is None and source == DOWNLOADED and state:
+        rec = (state.get('installed') or {}).get(s.name)
+        if isinstance(rec, dict) and isinstance(rec.get('version'), str):
+            version = rec['version']
+    return DiskState(status=status, source=source, path=path, version=version, detail=detail, size=size,
+                     bundled_exists=bundled_exists, bundled_version=bundled_version)
+
+
+# ── What the row says and offers ────────────────────────────────────
+
+
+@dataclass
+class Row:
+    name: str
+    status: str
+    detail: str = ''
+    actions: Tuple[str, ...] = ()
+    disk: DiskState = field(default_factory=DiskState)
+    offer: object = None
+
+
+def decide(s: ArtifactSpec, disk: DiskState, offer=None, list_note: str = '',
+           corpus_available: bool = False) -> Row:
+    """The row's status word, detail and actions from the disk and the verified offer (None: the
+    list does not offer it, or no verified list). The attempt's state is overlaid by the screen."""
+    actions = []
+    detail = disk.detail
+    status = disk.status
+    if s.kind == INDEX:
+        if offer is not None and not disk.present:
+            actions.append(DOWNLOAD)
+        elif offer is not None and disk.source == DOWNLOADED and is_newer(offer.version, disk.version):
+            actions.append(UPDATE)
+            detail = f"version {offer.version} available"
+        elif offer is not None and disk.present and version_allows(offer.version, disk.version, repair=True):
+            actions.append(REPAIR)
+        if corpus_available:
+            actions.append(BUILD)
+        return Row(s.name, status, detail, tuple(actions), disk, offer)
+
+    if status == ABSENT:
+        detail = "not installed"
+        if offer is not None:
+            actions.append(DOWNLOAD)
+    elif status in (CORRUPT, INCOMPATIBLE):
+        if offer is not None and version_allows(offer.version, disk.version, repair=True):
+            actions.append(REPAIR)
+    else:
+        if offer is not None:
+            if version_allows(offer.version, disk.version, repair=False):
+                actions.append(UPDATE)
+                detail = f"version {offer.version} available"
+            elif disk.version and not version_allows(offer.version, disk.version, repair=True):
+                detail = "installed version is newer than the update list"
+            else:
+                actions.append(REPAIR)
+        if disk.source == DOWNLOADED and UPDATE not in actions and offer is None:
+            status = REMOVABLE
+            detail = detail or "downloaded copy; the update list does not offer it now"
+    if disk.present:
+        actions.append(CHECK)
+    if disk.source == DOWNLOADED:
+        actions.append(REMOVE)
+    if list_note and not actions:
+        detail = f"{detail} ({list_note})" if detail else list_note
+    return Row(s.name, status, detail, tuple(actions), disk, offer)
+
+
+def remove_confirmation(s: ArtifactSpec, disk: DiskState) -> str:
+    """The sentence the Remove confirmation shows, naming what goes and what comes back."""
+    gone = f"the downloaded version {disk.version}" if disk.version else "the downloaded copy"
+    if disk.bundled_exists:
+        back = (f"the version it came with, {disk.bundled_version}" if disk.bundled_version
+                else "the copy it came with")
+        return f"Remove {gone} of {s.label}; the app will use {back}."
+    return f"Remove {gone} of {s.label}; the app will have none until it is downloaded again."

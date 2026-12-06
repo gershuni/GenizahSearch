@@ -1,0 +1,212 @@
+# -*- coding: utf-8 -*-
+"""shared/index_package.py: the prebuilt index packed, unpacked, checked, staged and swapped in.
+
+A tiny index built by the real Indexer is packed into several parts, unpacked into a fresh index
+folder, checked and swapped in through shared/index_swap.py. Every package a publisher never
+makes (an absolute path, ``..``, a link, an unknown name, more bytes than listed, a damaged
+stream) is refused with the staging removed; a file that differs from FILES.json, a list entry
+that differs from the package, or a build record that does not fit this build is refused; an
+interrupted unpack leaves the live index as it was and the next start clears the leftovers.
+"""
+import io
+import json
+import os
+import shutil
+import tarfile
+
+import pytest
+import zstandard
+
+from shared import index_package as ip
+from shared import index_provenance as prov
+from shared import index_swap
+from tests.index_build_fixture import build_index
+
+
+@pytest.fixture(scope='module')
+def package(tmp_path_factory):
+    base = tmp_path_factory.mktemp('pkg')
+    index_dir, corpus, libs = build_index(base / 'built')
+    out = base / 'out'
+    entry = ip.pack(index_dir, str(out), corpus=corpus, libraries_csv=libs, version='2026.12.6',
+                    tag='index-2026.12.6', level=3, limit=4096, log=lambda *a: None)
+    parts = [str(out / p['url'].rsplit('/', 1)[1]) for p in entry['parts']]
+    return {'index_dir': index_dir, 'libs': libs, 'entry': entry, 'parts': parts, 'corpus': corpus}
+
+
+def fresh(tmp_path, with_live=False, package=None):
+    target = tmp_path / 'target'
+    target.mkdir()
+    if with_live:
+        shutil.copytree(os.path.join(package['index_dir'], 'tantivy_db'), target / 'tantivy_db')
+        (target / 'browse_map.pkl').write_bytes(b'old map')
+        (target / 'tantivy_db' / 'live-marker').write_text('the index you had')
+    return str(target)
+
+
+def test_the_package_is_split_carries_the_record_and_names_every_part(package):
+    entry = package['entry']
+    assert len(entry['parts']) > 1 and all(p['bytes'] <= 4096 for p in entry['parts'])
+    assert entry['parts'][0]['url'].startswith('https://github.com/gershuni/GenizahSearch/releases/download/index-2026.12.6/')
+    record, raw = prov.read_provenance(os.path.join(package['index_dir'], 'tantivy_db'))
+    assert entry['provenance'] == record and entry['provenance_sha256'] == prov.sha256_bytes(raw)
+    assert 'CC BY 4.0' in entry['attribution']['license']
+
+
+def test_unpacked_checked_staged_and_swapped_in_it_is_the_index_that_was_built(package, tmp_path):
+    target = fresh(tmp_path, with_live=True, package=package)
+    ip.extract(package['parts'], target, max_bytes=package['entry']['unpacked_bytes'])
+    assert ip.verify_staged(target, package['entry'], package['libs']) == ''
+    ip.write_source(target, package['entry'], sequence=7)
+    ip.promote_download(target)
+    old = index_swap.swap_in_staged_index(target, os.path.join(target, 'browse_map.pkl'))
+    db = os.path.join(target, 'tantivy_db')
+    assert old and not os.path.exists(os.path.join(db, 'live-marker'))
+    assert prov.num_docs_of(db) == package['entry']['provenance']['num_docs']
+    source = json.load(open(os.path.join(db, ip.SOURCE_FILE)))
+    assert source['source'] == 'downloaded' and source['sequence'] == 7
+    assert 'MiDRASH' in open(os.path.join(db, ip.ATTRIBUTION_NAME), encoding='utf-8').read()
+    assert open(os.path.join(target, 'browse_map.pkl'), 'rb').read() == \
+        open(os.path.join(package['index_dir'], 'browse_map.pkl'), 'rb').read()
+
+
+def test_another_catalogue_installs_with_a_note(package, tmp_path):
+    target = fresh(tmp_path)
+    ip.extract(package['parts'], target, max_bytes=package['entry']['unpacked_bytes'])
+    other = tmp_path / 'libraries.csv'
+    other.write_text('system_number\n1\n')
+    assert 'another version of the catalogue' in ip.verify_staged(target, package['entry'], str(other))
+
+
+def evil_package(tmp_path, members):
+    """A one-part package holding ``members``: (TarInfo-maker, data) pairs."""
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode='w') as tar:
+        for make, data in members:
+            info = make()
+            if data is not None:
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+            else:
+                tar.addfile(info)
+    path = tmp_path / 'evil.tar.zst'
+    path.write_bytes(zstandard.ZstdCompressor().compress(raw.getvalue()))
+    return [str(path)]
+
+
+def _file(name):
+    return lambda: tarfile.TarInfo(name)
+
+
+def _link(name, target):
+    def make():
+        info = tarfile.TarInfo(name)
+        info.type = tarfile.SYMTYPE
+        info.linkname = target
+        return info
+    return make
+
+
+@pytest.mark.parametrize('members, words', [
+    ([(_file('/etc/passwd'), b'x')], 'absolute path'),
+    ([(_file('tantivy_db/../../escape'), b'x')], 'should not'),
+    ([(_file('somewhere/else'), b'x')], 'should not'),
+    ([(_link('tantivy_db/meta.json', '/etc/passwd'), None)], 'link'),
+    ([(_file('tantivy_db/big'), b'x' * 5000)], 'more than the update list'),
+    ([(_file('tantivy_db/a'), b'1'), (_file('tantivy_db/a'), b'2')], 'twice'),
+])
+def test_a_package_a_publisher_never_makes_is_refused_and_leaves_nothing(tmp_path, members, words):
+    target = fresh(tmp_path)
+    with pytest.raises(ip.PackageError, match=words):
+        ip.extract(evil_package(tmp_path, members), target, max_bytes=1000)
+    assert os.listdir(target) == []
+    assert not os.path.exists(os.path.join(os.path.dirname(target), 'escape'))
+
+
+def test_a_damaged_stream_is_refused(package, tmp_path):
+    target = fresh(tmp_path)
+    bad = tmp_path / 'bad.part'
+    data = bytearray(open(package['parts'][0], 'rb').read())
+    data[40:80] = os.urandom(40)
+    bad.write_bytes(bytes(data))
+    with pytest.raises(ip.PackageError, match='damaged'):
+        ip.extract([str(bad)] + package['parts'][1:], target, max_bytes=package['entry']['unpacked_bytes'])
+    assert os.listdir(target) == []
+
+
+@pytest.mark.parametrize('damage, words', [
+    ('file', 'does not match the package'),
+    ('extra', 'not the ones the package lists'),
+    ('files_sha', 'file list does not match the update list'),
+    ('provenance_entry', 'build record does not match the update list'),
+])
+def test_a_staged_index_that_differs_from_its_lists_is_refused(package, tmp_path, damage, words):
+    target = fresh(tmp_path)
+    ip.extract(package['parts'], target, max_bytes=package['entry']['unpacked_bytes'])
+    entry = json.loads(json.dumps(package['entry']))
+    db, _bmap = ip.staging_paths(target)
+    if damage == 'file':
+        name = next(n for n in os.listdir(db) if n.endswith('.store'))
+        with open(os.path.join(db, name), 'r+b') as f:
+            f.seek(10)
+            f.write(b'\x00\x01\x02')
+    elif damage == 'extra':
+        open(os.path.join(db, 'planted.py'), 'w').write('print(1)')
+    elif damage == 'files_sha':
+        entry['files_sha256'] = '0' * 64
+    elif damage == 'provenance_entry':
+        entry['provenance']['num_docs'] += 1
+    with pytest.raises(ip.PackageError, match=words):
+        ip.verify_staged(target, entry)
+
+
+def test_an_index_built_by_another_builder_is_refused_before_the_swap(package, tmp_path, monkeypatch):
+    import shared.indexer as indexer
+    target = fresh(tmp_path)
+    ip.extract(package['parts'], target, max_bytes=package['entry']['unpacked_bytes'])
+    monkeypatch.setattr(indexer, 'INDEX_BUILDER_VERSION', indexer.INDEX_BUILDER_VERSION + 1)
+    with pytest.raises(ip.PackageError, match='does not fit this version'):
+        ip.verify_staged(target, package['entry'])
+
+
+def test_an_interrupted_unpack_leaves_the_live_index_and_the_next_start_clears_it(package, tmp_path):
+    target = fresh(tmp_path, with_live=True, package=package)
+    calls = []
+
+    def cancelled():
+        calls.append(1)
+        return len(calls) > 5
+    with pytest.raises(ip.ExtractCancelled):
+        ip.extract(package['parts'], target, max_bytes=package['entry']['unpacked_bytes'], cancelled=cancelled)
+    assert os.path.exists(os.path.join(target, 'tantivy_db', 'live-marker'))
+    # a crash (no cleanup) leaves the staging: the next start moves it aside
+    os.makedirs(os.path.join(target, 'tantivy_db.download', 'x'))
+    open(os.path.join(target, 'browse_map.pkl.download'), 'w').write('half')
+    actions = index_swap.recover_index_dirs(target, os.path.join(target, 'browse_map.pkl'))
+    assert 'discarded-download' in actions and 'discarded-download-file' in actions
+    assert not os.path.exists(os.path.join(target, 'tantivy_db.download'))
+    assert os.path.exists(os.path.join(target, 'tantivy_db', 'live-marker'))
+
+
+def test_an_index_without_its_record_is_not_packed(tmp_path, monkeypatch):
+    import shared.indexer as indexer
+    monkeypatch.setattr(indexer, 'write_provenance', lambda *a, **k: None)
+    index_dir, corpus, libs = build_index(tmp_path / 'old')
+    with pytest.raises(ip.PackageError, match='no build provenance'):
+        ip.pack(index_dir, str(tmp_path / 'out'), corpus=corpus, libraries_csv=libs, version='1.0',
+                tag='index-1.0', log=lambda *a: None)
+
+
+def test_the_packaging_script_self_checks_and_writes_the_next_list(package, tmp_path):
+    from scripts import build_index_package
+    prev = tmp_path / 'prev.json'
+    prev.write_text(json.dumps({'format': 2, 'sequence': 3, 'artifacts': {'pgp.db': {'kind': 'sqlite'}}}))
+    out = tmp_path / 'out'
+    entry = build_index_package.build(package['index_dir'], str(out), corpus=package['corpus'],
+                                      libraries_csv=package['libs'], version='2026.12.7', level=3,
+                                      previous=str(prev), log=lambda *a: None)
+    assert json.load(open(out / 'index-entry.json'))['files_sha256'] == entry['files_sha256']
+    manifest = json.load(open(out / 'manifest-00000004.json'))
+    assert set(manifest['artifacts']) == {'pgp.db', 'main-index'}
+    sizes = build_index_package.measure(package['index_dir'], levels=(1,), log=lambda *a: None)
+    assert sizes['raw'] > 0 and sizes[1]['parts'] == 1

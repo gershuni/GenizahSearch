@@ -1,0 +1,499 @@
+# -*- coding: utf-8 -*-
+"""The Data Manager: every database and index the app can use, with what is installed and why.
+
+One row per ``shared/data_catalog.py::SPECS`` entry: what it gives the user, the installed
+version, where it comes from (bundled with the app, downloaded, built on this computer, or
+missing), its size, a status word and the actions that are valid now:
+
+* *Install … data* / *Update* / *Repair*: a run of ``desktop/data_update.py::DataUpdateRun``
+  over the verified list's offer (never an older version than the installed one);
+* *Remove*: only a downloaded copy; the app falls back to the copy it came with, and the
+  confirmation names both versions;
+* *Check*: a full ``PRAGMA quick_check``, off the UI thread;
+* *Build from Transcriptions.txt*: the search index's local build (the main window's own
+  confirmation follows; nothing starts from here without that click).
+
+Opening the screen inspects the files off the UI thread (cheap checks only) and reads the signed
+update list (``shared/data_manifest.py``) in another thread. A list that cannot be verified shows a
+banner and offers nothing; what is installed stays. The attempt's states (queued, downloading,
+verifying, cancelled, failed or retryable) overlay the row while a run is active.
+
+Opened from Settings → General → Data & Index ("Manage data…") and from the update offer's
+"Open Data Manager" (``open_data_manager``).
+"""
+from __future__ import annotations
+
+import logging
+import os
+import sys
+from typing import Dict, Optional
+
+from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6.QtWidgets import (QAbstractItemView, QDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
+                             QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from desktop import data_update
+from desktop.gui_threads import _keep_until_finished
+from genizah_core import tr
+from shared import data_catalog as dc
+from shared import data_manifest, data_state
+from version import APP_VERSION
+
+logger = logging.getLogger(__name__)
+
+COLUMNS = ("Data", "Installed", "Source", "Size", "Status", "")
+CANCEL_DOWNLOAD = 'cancel'      # the index row's action while its download runs
+
+
+def _mb(n: int) -> str:
+    return f"{n / (1024 * 1024):.1f} MB" if n else ""
+
+
+def corpus_available() -> bool:
+    from shared.config import Config
+    return os.path.isfile(getattr(Config, 'FILE_V8', '') or '')
+
+
+def window_on_reset(main_win):
+    """The window's cache reset after databases are replaced (``reset_catalog_filter_sets`` of
+    the module that defines the window; found without importing it a second time)."""
+    module = sys.modules.get(type(main_win).__module__) if main_win is not None else None
+    return getattr(module, 'reset_catalog_filter_sets', None)
+
+
+# ── Background work ─────────────────────────────────────────────────
+
+
+class InspectThread(QThread):
+    """Every artifact's state on disk; ``deep`` names one to give a full quick_check."""
+
+    inspected = pyqtSignal(object)   # {name: DiskState}
+
+    def __init__(self, data_dir: str, deep: Optional[str] = None, index_dir: Optional[str] = None):
+        super().__init__()
+        self.data_dir, self.deep, self.index_dir = data_dir, deep, index_dir
+        self._cancelled = False
+
+    def cancel(self):
+        self._cancelled = True
+
+    def run(self):
+        state, _ = data_state.load_state(data_state.state_path(self.data_dir))
+        out = {}
+        for s in dc.SPECS:
+            try:
+                out[s.name] = dc.inspect_artifact(s, self.data_dir, state=state, deep=(s.name == self.deep),
+                                                  index_dir=self.index_dir, cancelled=lambda: self._cancelled)
+            except Exception as e:                                   # noqa: BLE001
+                logger.exception("Data manager: inspecting %s failed", s.name)
+                out[s.name] = dc.DiskState(status=dc.CORRUPT, detail=f"could not be inspected: {e}")
+        self.inspected.emit(out)
+
+
+class ListResult:
+    def __init__(self, status: str, offers: Optional[dict] = None, detail: str = '',
+                 sequence: Optional[int] = None, problems: Optional[dict] = None):
+        self.status, self.offers, self.detail = status, offers or {}, detail
+        self.sequence, self.problems = sequence, problems or {}
+
+
+def read_list(data_dir: str, get=None, release_url: Optional[str] = None, keys=None, revoked=None,
+              shipped_floor=None, app_version: str = APP_VERSION) -> ListResult:
+    """The verified list's offers for every artifact this build lists."""
+    result = data_manifest.read_manifest(get, release_url=release_url or data_update.release_url(),
+                                         state_file=data_state.state_path(data_dir), keys=keys,
+                                         revoked=revoked, shipped_floor=shipped_floor)
+    if result.status != data_manifest.VERIFIED:
+        return ListResult(result.status, detail=result.detail, sequence=result.sequence)
+    problems = {}
+    offers = data_manifest.offers(result.manifest, app_version, lambda n: dc.spec(n) is not None, problems)
+    return ListResult(result.status, offers, sequence=result.sequence, problems=problems)
+
+
+class ListThread(QThread):
+    listed = pyqtSignal(object)   # ListResult
+
+    def __init__(self, data_dir: str):
+        super().__init__()
+        self.data_dir = data_dir
+
+    def run(self):
+        try:
+            result = read_list(self.data_dir)
+        except Exception as e:                                       # noqa: BLE001
+            logger.exception("Data manager: reading the update list failed")
+            result = ListResult(data_manifest.FAILED, detail=f"unexpected error: {e}")
+        self.listed.emit(result)
+
+
+# ── Wording ─────────────────────────────────────────────────────────
+
+
+def status_label(status: str) -> str:
+    return {dc.ABSENT: tr("Not installed"), dc.INSTALLED: tr("Installed"), dc.CORRUPT: tr("Damaged"),
+            dc.INCOMPATIBLE: tr("Incompatible"), dc.REMOVABLE: tr("Installed (removable)"),
+            dc.QUEUED: tr("Waiting"), dc.DOWNLOADING: tr("Downloading"), dc.VERIFYING: tr("Verifying"),
+            dc.CANCELLED: tr("Cancelled"), dc.RETRYABLE: tr("Failed (try again)"),
+            dc.FAILED: tr("Failed")}.get(status, status)
+
+
+def source_label(source: Optional[str]) -> str:
+    return {dc.BUNDLED: tr("bundled"), dc.DOWNLOADED: tr("downloaded"),
+            dc.BUILT_HERE: tr("built here")}.get(source, tr("missing"))
+
+
+def action_label(action: str, spec: dc.ArtifactSpec) -> str:
+    if action == dc.DOWNLOAD:
+        return tr("Install {label} data").format(label=tr(spec.label)) if spec.kind != dc.INDEX \
+            else tr("Download")
+    return {CANCEL_DOWNLOAD: tr("Cancel download"), dc.UPDATE: tr("Update"), dc.REPAIR: tr("Repair"),
+            dc.REMOVE: tr("Remove"),
+            dc.CHECK: tr("Check"), dc.BUILD: tr("Build from Transcriptions.txt")}.get(action, action)
+
+
+def banner_text(result: Optional[ListResult]) -> str:
+    if result is None:
+        return tr("Reading the update list...")
+    if result.status == data_manifest.VERIFIED:
+        return tr("Update list {seq} verified.").format(seq=result.sequence)
+    if result.status == data_manifest.UNVERIFIED:
+        return tr("The update list could not be verified; nothing was downloaded and the installed data "
+                  "stays in use.") + f" ({result.detail})"
+    if result.status == data_manifest.UNAVAILABLE:
+        return tr("The update list is unavailable right now; try later. Your installed data is unchanged.")
+    if result.status == data_manifest.RATE_LIMITED:
+        return tr("GitHub is limiting requests from this address; try again later.") + f" ({result.detail})"
+    return tr("The update list could not be read; your installed data is unchanged.") + f" ({result.detail})"
+
+
+def overlay(row: dc.Row, item) -> dc.Row:
+    """The row while a run holds ``item`` (an UpdateItem) for it."""
+    if item is None:
+        return row
+    state = item.state
+    if state in (data_update.QUEUED, data_update.DOWNLOADING, data_update.VERIFYING):
+        detail = row.detail
+        if state == data_update.DOWNLOADING and item.total:
+            detail = f"{item.done * 100 // max(item.total, 1)}%"
+        return dc.Row(row.name, state, detail, (), row.disk, row.offer)
+    if state == data_update.CANCELLED:
+        return dc.Row(row.name, dc.CANCELLED, row.detail, row.actions, row.disk, row.offer)
+    if state == data_update.FAILED:
+        return dc.Row(row.name, dc.RETRYABLE if item.retryable else dc.FAILED, item.reason, row.actions,
+                      row.disk, row.offer)
+    return row
+
+
+# ── The window ──────────────────────────────────────────────────────
+
+
+class DataManagerDialog(QDialog):
+    """The table of artifacts. ``start_inspection`` / ``start_list`` are explicit (the window's
+    construction starts nothing); ``open_data_manager`` starts both."""
+
+    def __init__(self, main_win=None, data_dir: Optional[str] = None, parent=None):
+        super().__init__(parent if parent is not None else (main_win if isinstance(main_win, QWidget) else None))
+        self.main_win = main_win
+        self.data_dir = data_dir or dc.user_data_dir()
+        self.setWindowTitle(tr("Data Manager"))
+        self.setMinimumSize(820, 420)
+        self.disk: Dict[str, dc.DiskState] = {}
+        self.list_result: Optional[ListResult] = None
+        self.rows: Dict[str, dc.Row] = {}
+        self.run = None
+        self._threads = []
+        lay = QVBoxLayout(self)
+        self.banner = QLabel(banner_text(None))
+        self.banner.setWordWrap(True)
+        lay.addWidget(self.banner)
+        self.table = QTableWidget(len(dc.SPECS), len(COLUMNS))
+        self.table.setHorizontalHeaderLabels([tr(c) if c else "" for c in COLUMNS])
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        lay.addWidget(self.table)
+        bottom = QHBoxLayout()
+        self.btn_check = QPushButton(tr("Check for updates"))
+        self.btn_check.clicked.connect(self.start_list)
+        bottom.addWidget(self.btn_check)
+        self.btn_update_all = QPushButton(tr("Update all"))
+        self.btn_update_all.clicked.connect(self.update_all)
+        bottom.addWidget(self.btn_update_all)
+        bottom.addStretch(1)
+        close = QPushButton(tr("Close"))
+        close.clicked.connect(self.close)
+        bottom.addWidget(close)
+        lay.addLayout(bottom)
+        self.refresh()
+
+    # -- background work
+    def _keep(self, thread: QThread) -> QThread:
+        self._threads = [t for t in self._threads if t.isRunning()]
+        self._threads.append(thread)
+        return thread
+
+    def start_inspection(self, deep: Optional[str] = None):
+        from shared.config import Config
+        t = self._keep(InspectThread(self.data_dir, deep, Config.INDEX_DIR))
+        t.inspected.connect(self._on_inspected)
+        t.start()
+
+    def start_list(self):
+        self.list_result = None
+        self.banner.setText(banner_text(None))
+        t = self._keep(ListThread(self.data_dir))
+        t.listed.connect(self._on_listed)
+        t.start()
+
+    def _on_inspected(self, disk):
+        self.disk.update(disk)
+        self.refresh()
+
+    def _on_listed(self, result):
+        self.list_result = result
+        self.banner.setText(banner_text(result))
+        self.refresh()
+
+    # -- rows
+    def _run_item(self, name):
+        """This window's run's item for ``name`` (its states overlay the row), or None."""
+        for item in (self.run.items if self.run is not None else []):
+            if item.name == name:
+                return item
+        return None
+
+    def active_run(self):
+        run = getattr(self.main_win, '_data_update', None) if self.main_win is not None else None
+        if run is None:
+            run = self.run
+        return run if run is not None and run.is_active() else None
+
+    def _index_downloading(self) -> bool:
+        from desktop import index_download
+        return self.main_win is not None and index_download.active(self.main_win) is not None
+
+    def compute_rows(self) -> Dict[str, dc.Row]:
+        offers = self.list_result.offers if self.list_result is not None else {}
+        rows = {}
+        for s in dc.SPECS:
+            disk = self.disk.get(s.name, dc.DiskState(detail=tr("checking...")))
+            row = dc.decide(s, disk, offers.get(s.name), corpus_available=corpus_available())
+            if s.kind == dc.INDEX and self.index_busy():
+                downloading = self._index_downloading()
+                row = dc.Row(row.name, dc.DOWNLOADING if downloading else row.status,
+                             tr("in progress: see the bar at the top of the main window"),
+                             (CANCEL_DOWNLOAD,) if downloading else (), row.disk, row.offer)
+            rows[s.name] = overlay(row, self._run_item(s.name))
+        return rows
+
+    def refresh(self):
+        self.rows = self.compute_rows()
+        busy = self.active_run() is not None
+        for r, s in enumerate(dc.SPECS):
+            row = self.rows[s.name]
+            label = QTableWidgetItem(tr(s.label))
+            label.setToolTip(tr(s.powers))
+            self.table.setItem(r, 0, label)
+            self.table.setItem(r, 1, QTableWidgetItem(row.disk.version or ""))
+            self.table.setItem(r, 2, QTableWidgetItem(source_label(row.disk.source) if row.disk.present
+                                                      else source_label(None)))
+            size = _mb(row.disk.size)
+            if row.offer is not None and row.offer.download_bytes:
+                size = (size + " / " if size else "") + tr("{mb} to download").format(
+                    mb=_mb(row.offer.download_bytes))
+            self.table.setItem(r, 3, QTableWidgetItem(size))
+            status = QTableWidgetItem(status_label(row.status))
+            status.setToolTip(row.detail)
+            self.table.setItem(r, 4, status)
+            self.table.setCellWidget(r, 5, self._buttons(s, row, busy))
+        self.btn_update_all.setEnabled(any(
+            dc.UPDATE in row.actions and not (self.index_busy() if dc.spec(n).kind == dc.INDEX else busy)
+            for n, row in self.rows.items()))
+
+    def _buttons(self, s: dc.ArtifactSpec, row: dc.Row, busy: bool) -> QWidget:
+        box = QWidget()
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(2, 0, 2, 0)
+        index_busy = self.index_busy()
+        for action in row.actions:
+            b = QPushButton(action_label(action, s))
+            b.setObjectName(f"{s.name}:{action}")
+            if s.kind == dc.INDEX:
+                b.setEnabled(action == CANCEL_DOWNLOAD or not index_busy)
+            else:
+                b.setEnabled(not busy or action == dc.CHECK)
+            b.clicked.connect(lambda _=False, name=s.name, a=action: self.act(name, a))
+            lay.addWidget(b)
+        lay.addStretch(1)
+        return box
+
+    # -- actions
+    def act(self, name: str, action: str):
+        s = dc.spec(name)
+        row = self.rows.get(name)
+        if s is None or row is None or action not in row.actions:
+            return
+        if action == CANCEL_DOWNLOAD:
+            from desktop import index_download
+            dl = index_download.active(self.main_win)
+            if dl is not None:
+                dl.cancel()
+        elif action in (dc.DOWNLOAD, dc.UPDATE, dc.REPAIR) and s.kind == dc.INDEX:
+            self.start_index_download(row.offer)
+        elif action in (dc.DOWNLOAD, dc.UPDATE, dc.REPAIR):
+            self.start_run([row.offer.as_update(s.subdir, row.disk.version or '')])
+        elif action == dc.REMOVE:
+            self.remove(s, row.disk)
+        elif action == dc.CHECK:
+            self.start_inspection(deep=name)
+        elif action == dc.BUILD and self.main_win is not None and hasattr(self.main_win, 'run_indexing'):
+            self.main_win.run_indexing()
+
+    def index_busy(self) -> bool:
+        """A download of the index or a local build is running."""
+        from desktop import index_download
+        win = self.main_win
+        return win is not None and (index_download.active(win) is not None
+                                    or getattr(win, '_index_build_running', lambda: False)())
+
+    def start_index_download(self, offer):
+        from desktop import index_download
+        if self.main_win is None or self.index_busy():
+            return None
+        dl = index_download.start_index_download(self.main_win, offer)
+        if dl is not None:
+            dl.finished.connect(lambda *_: self.start_inspection())
+        self.refresh()
+        return dl
+
+    def update_all(self):
+        """Every database with an update goes to one run; the index (a package, not a database)
+        to its own download, which runs beside the database run."""
+        updates, index_offer = [], None
+        for n, row in self.rows.items():
+            if dc.UPDATE not in row.actions:
+                continue
+            if dc.spec(n).kind == dc.INDEX:
+                index_offer = row.offer
+            else:
+                updates.append(row.offer.as_update(dc.spec(n).subdir, row.disk.version or ''))
+        if updates:
+            self.start_run(updates)
+        if index_offer is not None:
+            self.start_index_download(index_offer)
+
+    def start_run(self, updates):
+        if self.active_run() is not None:
+            QMessageBox.information(self, tr("Data Manager"), tr("An update is already running."))
+            return None
+        run = data_update.DataUpdateRun(
+            self.main_win, updates, self.data_dir,
+            editions=getattr(self.main_win, '_editions_index', None) if self.main_win is not None else None,
+            on_reset=window_on_reset(self.main_win), dialog=False)
+        self.run = run
+        if self.main_win is not None:
+            self.main_win._data_update = run       # closeEvent stops it (shutdown)
+        run.item_changed.connect(lambda _item: self.refresh())
+        run.finished.connect(self._on_run_finished)
+        run.start()
+        self.refresh()
+        return run
+
+    def _on_run_finished(self, items):
+        headline, lines = data_update.summarize(items)
+        self.banner.setText(headline + "\n" + "\n".join(lines))
+        self.start_inspection()
+
+    def remove(self, s: dc.ArtifactSpec, disk: dc.DiskState, confirm=None):
+        if disk.source != dc.DOWNLOADED or not disk.path:
+            return False
+        text = tr(dc.remove_confirmation(s, disk))
+        if confirm is None:
+            def confirm(t):
+                return QMessageBox.question(self, tr("Remove"), t) == QMessageBox.StandardButton.Yes
+        if not confirm(text):
+            return False
+        data_update.release_sidecar_handles(window_on_reset(self.main_win))
+        try:
+            for suffix in ('', '-wal', '-shm'):
+                if os.path.exists(disk.path + suffix):
+                    os.remove(disk.path + suffix)
+        except OSError as e:
+            QMessageBox.warning(self, tr("Remove"), tr("The file is in use. Restart the app and remove it "
+                                                       "again.") + f"\n\n{e}")
+            return False
+        data_state.forget_installed(data_state.state_path(self.data_dir), s.name)
+        logger.info("Data manager: removed the downloaded %s (%s)", s.name, disk.version or 'no version')
+        self.start_inspection()
+        return True
+
+    def closeEvent(self, event):
+        for t in self._threads:
+            if t.isRunning():
+                if hasattr(t, 'cancel'):
+                    t.cancel()
+                _keep_until_finished(t)
+        self._threads = []
+        super().closeEvent(event)
+
+
+def open_data_manager(main_win, focus: Optional[str] = None) -> DataManagerDialog:
+    """Show the window's Data Manager (one per window), inspecting and reading the list anew."""
+    dlg = getattr(main_win, '_data_manager', None) if main_win is not None else None
+    if dlg is None:
+        dlg = DataManagerDialog(main_win)
+        if main_win is not None:
+            main_win._data_manager = dlg
+    dlg.start_inspection()
+    dlg.start_list()
+    dlg.show()
+    dlg.raise_()
+    if focus is not None:
+        names = [s.name for s in dc.SPECS]
+        if focus in names:
+            dlg.table.selectRow(names.index(focus))
+    return dlg
+
+
+def missing(name: str, data_dir: Optional[str] = None) -> bool:
+    """Neither a downloaded nor a bundled copy of ``name`` is on disk (no file is opened)."""
+    s = dc.spec(name)
+    if s is None or s.kind == dc.INDEX:
+        return False
+    downloaded, bundled = dc.paths(s, data_dir)
+    return not os.path.isfile(downloaded) and not os.path.isfile(bundled)
+
+
+def shelf_button_shown(offered: bool) -> bool:
+    """Pick from the shelf shows when the tree is served, and also when it is switched on but its
+    file is missing (the click then offers to install it, rather than the button being absent)."""
+    if offered:
+        return True
+    from shared.shelfmark_tree_service import shelfmark_tree_enabled
+    return shelfmark_tree_enabled() and missing('shelfmark_tree.db')
+
+
+def hint_if_missing(parent, name: str, ask=None) -> bool:
+    """``install_hint`` when ``name`` is missing from disk; False (nothing shown) otherwise."""
+    return missing(name) and install_hint(parent, name, ask=ask)
+
+
+def install_hint(parent, name: str, ask=None) -> bool:
+    """"<label> data is not installed": offer to open the Data Manager at its row. True when
+    the manager was opened."""
+    s = dc.spec(name)
+    if s is None:
+        return False
+    text = tr("{label} data is not installed on this computer.").format(label=tr(s.label)) + "\n\n" + \
+        tr("Open the Data Manager to install it?")
+    if ask is None:
+        def ask(t):
+            return QMessageBox.question(parent, tr("Install {label} data").format(label=tr(s.label)), t) \
+                == QMessageBox.StandardButton.Yes
+    if not ask(text):
+        return False
+    main_win = parent.window() if isinstance(parent, QWidget) else parent
+    open_data_manager(main_win, focus=name)
+    return True
+

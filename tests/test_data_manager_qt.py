@@ -1,0 +1,242 @@
+# -*- coding: utf-8 -*-
+"""desktop/data_manager.py: the rows, their actions, the banner, Remove, and nothing at construction.
+
+The background threads run synchronously here (``run()`` called directly); the list comes from a
+fake release signed with a throwaway key.
+"""
+import sqlite3
+import sys
+
+import pytest
+
+pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
+
+from PyQt6.QtWidgets import QApplication, QPushButton  # noqa: E402
+
+APP = QApplication.instance() or QApplication(sys.argv)
+
+import genizah_core  # noqa: E402
+from desktop import data_manager as dmg  # noqa: E402
+from desktop import data_update as du  # noqa: E402
+from shared import data_catalog as dc  # noqa: E402
+from shared import data_manifest, data_signing  # noqa: E402
+from tests.data_release_fakes import FakeRelease, manifest_bytes, new_key, sqlite_entry  # noqa: E402
+
+KEY_ID, KEY, KEYS = new_key()
+
+
+@pytest.fixture(autouse=True)
+def _english(monkeypatch):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'en')
+
+
+@pytest.fixture(autouse=True)
+def _slot_errors_fail(monkeypatch):
+    errors = []
+    monkeypatch.setattr(sys, 'excepthook', lambda *a: errors.append(a))
+    yield
+    assert not errors, errors
+
+
+def make_db(path, version):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path))
+    conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+    conn.execute("INSERT INTO meta VALUES ('version', ?)", (version,))
+    conn.commit()
+    conn.close()
+    return path.read_bytes()
+
+
+def buttons(dlg):
+    return {b.objectName(): b for b in dlg.findChildren(QPushButton) if ':' in b.objectName()}
+
+
+def listed(offers=None, status=data_manifest.VERIFIED, detail=''):
+    return dmg.ListResult(status, offers or {}, detail, sequence=3)
+
+
+def test_constructing_the_window_starts_no_thread(monkeypatch):
+    started = []
+    monkeypatch.setattr(dmg.InspectThread, 'start', lambda self: started.append('inspect'))
+    monkeypatch.setattr(dmg.ListThread, 'start', lambda self: started.append('list'))
+    dmg.DataManagerDialog(None, data_dir='/nonexistent')
+    assert started == []
+
+
+def test_a_missing_optional_database_reads_install_data_and_a_verified_offer_enables_it(tmp_path):
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    offer = data_manifest.parse_offer('pgp.db', sqlite_entry(b'x' * 10, 'pgp.db', '2.0.0'))
+    dlg._on_listed(listed({'pgp.db': offer}))
+    b = buttons(dlg)
+    assert b['pgp.db:download'].text() == 'Install PGP documents data' and b['pgp.db:download'].isEnabled()
+    assert 'nli_crossref.db:download' not in b              # not offered: no button, not an empty result
+    names = [s.name for s in dc.SPECS]
+    assert dlg.table.item(names.index('pgp.db'), 4).text() == 'Not installed'
+    assert 'verified' in dlg.banner.text()
+
+
+@pytest.mark.parametrize('status, words', [
+    (data_manifest.UNVERIFIED, 'could not be verified'),
+    (data_manifest.UNAVAILABLE, 'unavailable right now'),
+    (data_manifest.RATE_LIMITED, 'limiting requests'),
+    (data_manifest.FAILED, 'could not be read'),
+])
+def test_a_list_that_cannot_be_used_shows_why_and_offers_nothing(tmp_path, status, words):
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg._on_listed(listed(status=status, detail='no signing key pinned in this build'))
+    assert words in dlg.banner.text()
+    assert not any(n.endswith(':download') for n in buttons(dlg))
+
+
+def test_reading_the_list_from_a_signed_release(tmp_path):
+    rel = FakeRelease()
+    body = manifest_bytes(4, {'pgp.db': sqlite_entry(b'p' * 9, 'pgp.db', '2.0.0'),
+                              'blau.db': sqlite_entry(b'b', 'blau.db', '1.0.0')})
+    rel.put(data_signing.envelope_name(4), data_signing.make_envelope(body, [(KEY_ID, KEY)]))
+    result = dmg.read_list(str(tmp_path), get=rel.get, release_url=du.RELEASE_URL, keys=KEYS, revoked=(),
+                           shipped_floor=0)
+    assert result.status == data_manifest.VERIFIED and set(result.offers) == {'pgp.db'}
+    unsigned = dmg.read_list(str(tmp_path / 'other'), get=rel.get, release_url=du.RELEASE_URL, keys={},
+                             revoked=(), shipped_floor=0)
+    assert unsigned.status == data_manifest.UNVERIFIED and data_signing.NO_KEY_PINNED in unsigned.detail
+
+
+def test_inspection_runs_off_the_ui_thread_object_and_fills_the_rows(tmp_path, monkeypatch):
+    data_dir, bundle = tmp_path / 'data', tmp_path / 'bundle'
+    make_db(bundle / 'pgp_data' / 'pgp.db', '1.0.0')
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
+    dlg = dmg.DataManagerDialog(None, data_dir=str(data_dir))
+    t = dmg.InspectThread(str(data_dir), index_dir=str(tmp_path / 'index'))
+    t.inspected.connect(dlg._on_inspected)
+    t.run()
+    row = dlg.rows['pgp.db']
+    assert row.status == dc.INSTALLED and row.disk.source == dc.BUNDLED and row.disk.version == '1.0.0'
+    assert dlg.rows['main-index'].status == dc.ABSENT
+
+
+def test_remove_names_both_versions_deletes_only_the_downloaded_copy_and_forgets_it(tmp_path, monkeypatch):
+    data_dir, bundle = tmp_path / 'data', tmp_path / 'bundle'
+    make_db(bundle / 'pgp_data' / 'pgp.db', '1.0.0')
+    make_db(data_dir / 'pgp_data' / 'pgp.db', '2.3.0')
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
+    monkeypatch.setattr(du, 'release_sidecar_handles', lambda on_reset=None: None)
+    monkeypatch.setattr(dmg.DataManagerDialog, 'start_inspection', lambda self, deep=None: None)
+    from shared import data_state
+    data_state.record_installed(data_state.state_path(str(data_dir)), 'pgp.db', '2.3.0', 'a' * 64, 3)
+    dlg = dmg.DataManagerDialog(None, data_dir=str(data_dir))
+    disk = dc.inspect_artifact(dc.spec('pgp.db'), str(data_dir), str(bundle))
+    asked = []
+    assert dlg.remove(dc.spec('pgp.db'), disk, confirm=lambda t: asked.append(t) or True)
+    assert '2.3.0' in asked[0] and '1.0.0' in asked[0]
+    assert not (data_dir / 'pgp_data' / 'pgp.db').exists() and (bundle / 'pgp_data' / 'pgp.db').exists()
+    state, _ = data_state.load_state(data_state.state_path(str(data_dir)))
+    assert 'pgp.db' not in state['installed']
+    bundled = dc.inspect_artifact(dc.spec('pgp.db'), str(data_dir), str(bundle))
+    assert not dlg.remove(dc.spec('pgp.db'), bundled, confirm=lambda t: True)   # a bundled copy stays
+
+
+class SyncDownload(du.SidecarDownloadThread):
+    responses = {}
+
+    def __init__(self, it, tmp, get=None):
+        super().__init__(it, tmp, get=lambda url, **k: SyncDownload.responses[url])
+
+    def start(self):
+        self.run()
+
+
+def test_an_install_runs_through_the_update_run_and_the_row_follows_it(tmp_path, monkeypatch):
+    data = make_db(tmp_path / 'src' / 'pgp.db', '2.0.0')
+    entry = sqlite_entry(data, 'pgp.db', '2.0.0')
+
+    class Resp:
+        status_code = 200
+        headers = {'content-length': str(len(data))}
+
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, chunk_size=None):
+            yield data
+
+        def close(self):
+            pass
+
+    SyncDownload.responses = {entry['parts'][0]['url']: Resp()}
+    monkeypatch.setattr(du, 'SidecarDownloadThread', SyncDownload)
+    monkeypatch.setattr(du, 'release_sidecar_handles', lambda on_reset=None: None)
+    monkeypatch.setattr(dmg.DataManagerDialog, 'start_inspection', lambda self, deep=None: None)
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path / 'data'))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    entry['sequence'] = 3
+    dlg._on_listed(listed({'pgp.db': data_manifest.parse_offer('pgp.db', entry, sequence=3)}))
+    dlg.act('pgp.db', dc.DOWNLOAD)
+    assert dlg.run.items[0].state == du.REPLACED
+    assert (tmp_path / 'data' / 'pgp_data' / 'pgp.db').read_bytes() == data
+    assert 'updated' in dlg.banner.text()
+
+
+def test_a_failed_attempt_is_shown_as_retryable_or_failed():
+    row = dc.Row('pgp.db', dc.ABSENT, '', (dc.DOWNLOAD,))
+    item = du.UpdateItem(name='pgp.db', subdir='pgp_data', url='', state=du.FAILED, reason='offline',
+                         retryable=True)
+    assert dmg.overlay(row, item).status == dc.RETRYABLE
+    item.retryable = False
+    assert dmg.overlay(row, item).status == dc.FAILED
+    item.state = du.DOWNLOADING
+    item.done, item.total = 50, 200
+    over = dmg.overlay(row, item)
+    assert over.status == dc.DOWNLOADING and over.detail == '25%' and over.actions == ()
+
+
+def test_the_install_hint_opens_the_manager_at_its_row(monkeypatch):
+    opened = []
+    monkeypatch.setattr(dmg, 'open_data_manager', lambda win, focus=None: opened.append(focus))
+    assert dmg.install_hint(None, 'catalog_text.db', ask=lambda t: 'Catalogue text data is not installed' in t)
+    assert opened == ['catalog_text.db']
+    assert not dmg.install_hint(None, 'catalog_text.db', ask=lambda t: False)
+
+
+def test_the_update_offer_can_open_the_manager_instead(monkeypatch):
+    opened = []
+    monkeypatch.setattr(dmg, 'open_data_manager', lambda win, focus=None: opened.append(win))
+    upd = {'name': 'pgp.db', 'current': '1.0.0', 'available': '2.0.0', 'size_mb': 1, 'url': 'x', 'subdir': 'pgp_data'}
+    assert du.offer_data_update(None, [upd], ask=lambda t: du.MANAGE) is None
+    assert opened == [None]
+
+
+def test_a_missing_database_is_told_from_one_that_is_there(tmp_path, monkeypatch):
+    data_dir, bundle = tmp_path / 'data', tmp_path / 'bundle'
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
+    monkeypatch.setattr(dc, 'user_data_dir', lambda: str(data_dir))
+    assert dmg.missing('shelfmark_tree.db')
+    make_db(bundle / 'shelfmark_tree_data' / 'shelfmark_tree.db', '1')
+    assert not dmg.missing('shelfmark_tree.db')
+    assert not dmg.missing('main-index')                     # the index has its own offer
+
+
+def test_pick_from_the_shelf_shows_and_offers_to_install_a_missing_tree(tmp_path, monkeypatch):
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(tmp_path / 'bundle'))
+    monkeypatch.setattr(dc, 'user_data_dir', lambda: str(tmp_path / 'data'))
+    monkeypatch.delenv('SHELFMARK_TREE_ENABLED', raising=False)
+    assert dmg.shelf_button_shown(True)
+    assert dmg.shelf_button_shown(False)                     # switched on, file missing: shown
+    monkeypatch.setenv('SHELFMARK_TREE_ENABLED', '0')
+    assert not dmg.shelf_button_shown(False)                 # switched off: absent, as before
+    opened = []
+    monkeypatch.setattr(dmg, 'open_data_manager', lambda win, focus=None: opened.append(focus))
+    assert dmg.hint_if_missing(None, 'shelfmark_tree.db', ask=lambda t: True)
+    assert opened == ['shelfmark_tree.db']
+
+
+def test_settings_lists_a_missing_source_with_its_install_button(monkeypatch):
+    """The Data & Index section names how to get a database it lists as missing."""
+    import inspect
+
+    from desktop import settings_dialogs
+    src = inspect.getsource(settings_dialogs)
+    assert "install:{artifact}" in src and "Install {label} data" in src
+    assert "self._open_data_manager(focus=a)" in src

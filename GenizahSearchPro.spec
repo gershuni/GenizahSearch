@@ -56,7 +56,8 @@ if os.environ.get("GENIZAH_SKIP_SIDECAR_CHECK") != "1":
 # on-the-fly build when needed.
 datas = [('icon.ico', '.'), ('Help.html', '.'), ('oxford_full_db.json', '.'), ('libraries.csv', '.'), ('ie_volume_map.json', '.'), ('bodleian_master_index.csv', '.'), ('shared_export_utils.py', '.'), ('shared\\export_utils.py', 'shared'), ('shared', 'shared'), ('libraries_translations.db', '.'), ('fist_data\\fjms_enrichment.db', 'fist_data'), ('fist_data\\visual_similarity.db', 'fist_data'), ('fist_data\\vs_manifest.txt', 'fist_data'), ('nli_data\\nli_crossref.db', 'nli_data'), ('pgp_data\\pgp.db', 'pgp_data'), ('fgp_data\\fgp_transcriptions.db', 'fgp_data'), ('catalog_data\\catalog_text.db', 'catalog_data'), ('shelfmark_tree_data\\shelfmark_tree.db', 'shelfmark_tree_data')]
 binaries = []
-hiddenimports = ['tantivy', 'numpy', 'PIL', 'fitz', 'pymupdf', 'openpyxl', 'defusedxml']
+hiddenimports = ['tantivy', 'numpy', 'PIL', 'fitz', 'pymupdf', 'openpyxl', 'defusedxml',
+                 'cryptography.hazmat.primitives.asymmetric.ed25519']  # the signed data update list
 tmp_ret = collect_all('tantivy')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 # Phase 95 D-43 — PyMuPDF C-extension binaries must be explicitly collected.

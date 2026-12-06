@@ -25,3 +25,4 @@ rapidfuzz==3.14.5   # Phase 143 -- Levenshtein for the passage matcher (shared/p
 regex==2026.9.10  # Bounded, GIL-releasing query matching
 psutil==7.2.2  # Research worker resource supervision
 mcp==2.3.0  # Public MCP server at /mcp (web/mcp_server.py, docs/plans/MCP_SERVER_PLAN.md); 2.3.0 is the first release with MCPServer(subscriptions=False)
+cryptography==50.0.2  # Ed25519 signatures of the desktop's research-data update list (shared/data_signing.py)

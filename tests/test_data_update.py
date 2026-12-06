@@ -26,6 +26,8 @@ APP = QApplication.instance() or QApplication(sys.argv)
 
 import genizah_core  # noqa: E402
 from desktop import data_update as du  # noqa: E402
+from shared import data_catalog, data_signing, data_signing_keys  # noqa: E402
+from tests.data_release_fakes import FakeRelease, manifest_bytes, new_key, sha, sqlite_entry  # noqa: E402
 
 URL = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
 
@@ -235,43 +237,56 @@ def test_parse_version_reads_hotfix_names_and_rejects_tags_that_are_no_version()
     assert du.parse_version('') is None
 
 
-# ── The manifest check ──────────────────────────────────────────────
+# ── The list check ──────────────────────────────────────────────────
 
 
-def _release(manifest, manifest_status=200):
-    murl = URL + du.MANIFEST_ASSET
-    return {
-        du.RELEASE_URL: FakeResp(json_data={'assets': [{'name': du.MANIFEST_ASSET, 'browser_download_url': murl}]}),
-        murl: FakeResp(json_data=manifest, status=manifest_status),
-    }
+KEY_ID, KEY, KEYS = new_key()
 
 
-def test_the_manifest_lists_only_newer_known_databases_with_their_optional_fields():
-    manifest = {
-        'pgp.db': {'version': '2.0.0', 'size_mb': 120, 'url': URL + 'pgp.db', 'sha256': 'AB' * 32, 'bytes': 5},
-        'nli_crossref.db': {'version': '1.0.0', 'size_mb': 3, 'url': URL + 'nli_crossref.db'},
-        'fjms_enrichment.db': {'version': '3.0.0', 'size_mb': 7, 'url': 'https://evil.example/fjms.db'},
-        'unknown.db': {'version': '9.0.0', 'size_mb': 1, 'url': URL + 'unknown.db'},
-        'fgp_transcriptions.db': {'version': '1.1.0', 'size_mb': 400, 'url': URL + 'fgp_transcriptions.db'},
+def _release(artifacts, sequence=1, envelope=None):
+    """A fake data-latest release holding one signed list of ``artifacts``."""
+    rel = FakeRelease()
+    body = manifest_bytes(sequence, artifacts)
+    rel.put(data_signing.envelope_name(sequence),
+            envelope if envelope is not None else data_signing.make_envelope(body, [(KEY_ID, KEY)]))
+    return rel
+
+
+def _check(rel, tmp_path, versions, **kw):
+    kw.setdefault('keys', KEYS)
+    kw.setdefault('revoked', ())
+    kw.setdefault('shipped_floor', 0)
+    return du.check_manifest(get=rel.get, versions=versions, state_file=str(tmp_path / 'state.json'), **kw)
+
+
+def test_the_list_offers_only_newer_known_databases_with_their_parts(tmp_path):
+    pgp, nli, fgp = b'p' * 50, b'n' * 40, b'f' * 30
+    artifacts = {
+        'pgp.db': sqlite_entry(pgp, 'pgp.db', '2.0.0'),
+        'nli_crossref.db': sqlite_entry(nli, 'nli_crossref.db', '1.0.0'),
+        'fjms_enrichment.db': dict(sqlite_entry(b'j' * 9, 'fjms_enrichment.db', '3.0.0'),
+                                   parts=[{'url': 'https://evil.example/fjms.db', 'bytes': 9, 'sha256': 'a' * 64}]),
+        'unknown.db': sqlite_entry(b'u', 'unknown.db', '9.0.0'),
+        'fgp_transcriptions.db': sqlite_entry(fgp, 'fgp_transcriptions.db', '1.1.0'),
+        'shelfmark_tree.db': sqlite_entry(b's' * 7, 'shelfmark_tree.db', '0.5.0'),
     }
     local = {'pgp.db': '1.0.0', 'nli_crossref.db': '1.0.0', 'fjms_enrichment.db': '1.0.0',
-             'fgp_transcriptions.db': None}
-    result = du.check_manifest(get=getter(_release(manifest)), versions=local.get)
-    assert result.status == 'updates'
+             'fgp_transcriptions.db': None, 'shelfmark_tree.db': '1.0.0'}
+    result = _check(_release(artifacts, sequence=4), tmp_path, local.get)
+    assert result.status == 'updates' and result.sequence == 4
     by_name = {u['name']: u for u in result.updates}
-    assert set(by_name) == {'pgp.db', 'fgp_transcriptions.db'}
-    assert by_name['pgp.db']['sha256'] == 'AB' * 32 and by_name['pgp.db']['bytes'] == 5
-    assert by_name['pgp.db']['subdir'] == 'pgp_data'
+    assert set(by_name) == {'pgp.db', 'fgp_transcriptions.db'}   # never an older shelf tree
+    assert by_name['pgp.db']['sha256'] == sha(pgp) and by_name['pgp.db']['bytes'] == len(pgp)
+    assert by_name['pgp.db']['subdir'] == 'pgp_data' and by_name['pgp.db']['sequence'] == 4
     assert by_name['fgp_transcriptions.db']['current'] == 'not installed'
-    assert by_name['fgp_transcriptions.db']['subdir'] == 'fgp_data'
     it = du.UpdateItem.from_dict(by_name['pgp.db'])
-    assert it.sha256 == 'ab' * 32 and it.bytes == 5
+    assert it.parts[0]['bytes'] == len(pgp) and it.compression == 'none' and it.sequence == 4
 
 
-def test_up_to_date_is_none(caplog):
-    manifest = {'pgp.db': {'version': '1.0.0', 'size_mb': 1, 'url': URL + 'pgp.db'}}
-    result = du.check_manifest(get=getter(_release(manifest)), versions=lambda n: '1.0.0')
-    assert result == du.ManifestCheck('none', [])
+def test_up_to_date_is_none(tmp_path, caplog):
+    rel = _release({'pgp.db': sqlite_entry(b'p', 'pgp.db', '1.0.0')})
+    result = _check(rel, tmp_path, lambda n: '1.0.0')
+    assert result.status == 'none' and result.updates == []
     with caplog.at_level(logging.INFO, logger=du.logger.name):
         du.log_manifest_check(result)
     assert 'up to date' in caplog.text
@@ -282,24 +297,44 @@ def test_up_to_date_is_none(caplog):
     ({du.RELEASE_URL: FakeResp(status=429, headers={})}, 'rate_limited', 'rate limit'),
     ({du.RELEASE_URL: FakeResp(status=500, headers={})}, 'failed', 'HTTP 500'),
     ({du.RELEASE_URL: requests.ConnectionError('offline')}, 'failed', 'offline'),
-    ({du.RELEASE_URL: FakeResp(json_data={'assets': []})}, 'failed', 'no sidecar-versions.json'),
+    ({du.RELEASE_URL: FakeResp(json_data={'assets': []})}, 'unavailable', 'no signed update list'),
     ({du.RELEASE_URL: FakeResp(json_data=ValueError('bad json'))}, 'failed', 'unreadable'),
 ])
-def test_a_failed_or_rate_limited_check_is_not_read_as_no_updates(caplog, responses, status, words):
-    result = du.check_manifest(get=getter(responses), versions=lambda n: '1.0.0')
+def test_a_failed_or_rate_limited_check_is_not_read_as_no_updates(tmp_path, caplog, responses, status, words):
+    result = du.check_manifest(get=getter(responses), versions=lambda n: '1.0.0', keys=KEYS, revoked=(),
+                               state_file=str(tmp_path / 'state.json'))
     assert result.status == status and result.updates == []
     assert words in result.detail
     with caplog.at_level(logging.INFO, logger=du.logger.name):
         du.log_manifest_check(result)
     assert 'up to date' not in caplog.text
-    assert ('NOT checked' if status == 'rate_limited' else 'FAILED') in caplog.text
+    assert ('FAILED' if status == 'failed' else 'NOT checked') in caplog.text
 
 
-def test_a_manifest_that_is_not_an_object_fails():
-    result = du.check_manifest(get=getter(_release(['pgp.db'])), versions=lambda n: None)
-    assert result.status == 'failed'
-    result = du.check_manifest(get=getter(_release({}, manifest_status=404)), versions=lambda n: None)
-    assert result.status == 'failed' and 'HTTP 404' in result.detail
+def test_a_list_that_does_not_verify_is_reported_as_such_and_offers_nothing(tmp_path, caplog):
+    _, other, _ = new_key('someone-else')
+    forged = data_signing.make_envelope(manifest_bytes(1, {'pgp.db': sqlite_entry(b'p', 'pgp.db', '9.0.0')}),
+                                        [('someone-else', other)])
+    result = _check(_release({}, envelope=forged), tmp_path, lambda n: '1.0.0')
+    assert result.status == 'unverified' and result.updates == []
+    with caplog.at_level(logging.INFO, logger=du.logger.name):
+        du.log_manifest_check(result)
+    assert 'could not be verified' in caplog.text and 'up to date' not in caplog.text
+
+
+def test_this_build_with_no_key_pinned_refuses_cleanly(tmp_path):
+    result = du.check_manifest(get=_release({}).get, versions=lambda n: None,
+                               state_file=str(tmp_path / 'state.json'), shipped_floor=0)
+    if not any(data_signing_keys.KEYS.values()):
+        assert result.status == 'unverified' and data_signing.NO_KEY_PINNED in result.detail
+
+
+def test_a_list_older_than_one_accepted_is_refused(tmp_path):
+    rel = _release({'pgp.db': sqlite_entry(b'p', 'pgp.db', '2.0.0')}, sequence=7)
+    assert _check(rel, tmp_path, lambda n: '1.0.0').status == 'updates'
+    old = _release({'pgp.db': sqlite_entry(b'p', 'pgp.db', '1.5.0')}, sequence=5)
+    result = _check(old, tmp_path, lambda n: '1.0.0')
+    assert result.status == 'unverified' and 'older than one already accepted' in result.detail
 
 
 # ── The sidecar map ─────────────────────────────────────────────────
@@ -321,10 +356,14 @@ def test_releasing_closes_every_service_the_metadata_manager_and_the_window_cach
     for name, spec in du.SIDECARS.items():
         monkeypatch.setattr(importlib.import_module(spec.module), spec.reset,
                             lambda name=name: calls.append(name))
+    extra = [s for s in data_catalog.SPECS if s.reset and s.name not in du.SIDECARS]
+    for spec in extra:
+        module, _, func = spec.reset.partition(':')
+        monkeypatch.setattr(importlib.import_module(module), func, lambda name=spec.name: calls.append(name))
     import shared.metadata_manager as mm
     monkeypatch.setattr(mm, 'reset_sidecar_services', lambda: calls.append('metadata_manager'))
     du.release_sidecar_handles(lambda: calls.append('window'))
-    assert calls == list(du.SIDECARS) + ['metadata_manager', 'window']
+    assert calls == list(du.SIDECARS) + [s.name for s in extra] + ['metadata_manager', 'window']
 
 
 def test_the_metadata_managers_own_services_are_closed_and_dropped(monkeypatch):

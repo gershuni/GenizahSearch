@@ -1389,6 +1389,11 @@ class SettingsDialog(QDialog):
         btn_dl = QPushButton(tr("Download Transcriptions (Zenodo)"))
         btn_dl.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://doi.org/10.5281/zenodo.17734473")))
         btn_row1.addWidget(btn_dl)
+        # Every database and index, installed, downloadable or missing (desktop/data_manager.py).
+        btn_manage = QPushButton(tr("Manage data..."))
+        btn_manage.setObjectName("btn_manage_data")
+        btn_manage.clicked.connect(lambda: self._open_data_manager())
+        btn_row1.addWidget(btn_manage)
         btn_row1.addStretch()
         layout.addLayout(btn_row1)
         layout.addSpacing(4)
@@ -1465,23 +1470,23 @@ class SettingsDialog(QDialog):
             pgp_ver = pgp_svc.get_version() if pgp_svc.is_available() else None
         except Exception:
             pgp_ver = None  # Version query failed; show None in About dialog
-        sources.append(("PGP Documents", pgp_ver))
+        sources.append(("PGP Documents", pgp_ver, 'pgp.db'))
         try:
             from shared.fjms_service import get_fjms_service
             fjms_svc = get_fjms_service()
             fjms_ver = fjms_svc.get_version() if fjms_svc.is_available() else None
         except Exception:
             fjms_ver = None  # Version query failed; show None in About dialog
-        sources.append(("FJMS Catalog", fjms_ver))
+        sources.append(("FJMS Catalog", fjms_ver, 'fjms_enrichment.db'))
         try:
             from shared.nli_crossref_service import get_nli_crossref_service
             nli_svc = get_nli_crossref_service(thread_safe=True)   # one per process: as the window asks it
             nli_ver = nli_svc.get_version() if nli_svc.is_available() else None
         except Exception:
             nli_ver = None  # Version query failed; show None in About dialog
-        sources.append(("NLI Crossref", nli_ver))
+        sources.append(("NLI Crossref", nli_ver, 'nli_crossref.db'))
 
-        for name, ver in sources:
+        for name, ver, artifact in sources:
             row = QHBoxLayout()
             row.setSpacing(6)
             icon = QLabel("\u2713" if ver else "\u2014")
@@ -1492,6 +1497,13 @@ class SettingsDialog(QDialog):
             vlbl = QLabel(f"v{ver}" if ver else "")
             vlbl.setStyleSheet(f"color: {self._muted}; font-size: 11px;")
             row.addWidget(vlbl)
+            if not ver:
+                # Missing: say how to get it rather than leaving a dash (desktop/data_manager.py).
+                from shared.data_catalog import spec as artifact_spec
+                install = QPushButton(tr("Install {label} data").format(label=tr(artifact_spec(artifact).label)))
+                install.setObjectName(f"install:{artifact}")
+                install.clicked.connect(lambda _=False, a=artifact: self._open_data_manager(focus=a))
+                row.addWidget(install)
             row.addStretch()
             layout.addLayout(row)
 
@@ -1691,6 +1703,10 @@ class SettingsDialog(QDialog):
         show_next = getattr(self.main_win, '_show_next_tip', None)
         if show_next is not None:
             show_next()
+
+    def _open_data_manager(self, focus=None):
+        from desktop.data_manager import open_data_manager
+        open_data_manager(self.main_win, focus=focus)
 
     def _section_label(self, text):
         lbl = QLabel(text)

@@ -24,8 +24,9 @@ crash or a shutdown can leave are told apart by what exists:
 * ``tantivy_db`` missing, only ``.old`` -- restored.
 * ``tantivy_db`` and ``.old`` present, no ``.new`` dir, ``browse_map.pkl.new`` present -- a swap
   interrupted after its renames and before its browse-map replace; the staged map is applied.
-* otherwise every ``.new`` (a build that did not finish, or was never installed) and every
-  ``.old`` (a swap whose cleanup did not finish) is junk: renamed aside at once and deleted
+* otherwise every ``.new`` (a build that did not finish, or was never installed), every
+  ``.old`` (a swap whose cleanup did not finish) and every ``.download`` (a downloaded index
+  being unpacked or checked, ``shared/index_package.py``) is junk: renamed aside at once and deleted
   in the background (``tantivy_db.discard-*``), so a user is never left without an index
   and never waits on a 14 GB deletion.
 
@@ -50,6 +51,7 @@ LOGGER = logging.getLogger("genizah." + __name__)
 LIVE_INDEX_DIRNAME = 'tantivy_db'
 STAGED_SUFFIX = '.new'
 OLD_SUFFIX = '.old'
+DOWNLOAD_SUFFIX = '.download'      # an index being unpacked from a download (shared/index_package.py)
 DISCARD_INFIX = '.discard-'
 BESIDE_BUILD_HEADROOM = int(1.5 * 1024 ** 3)
 GIB = 1024 ** 3
@@ -287,6 +289,16 @@ def recover_index_dirs(index_dir=None, browse_map=None):
         if os.path.isfile(staged_map):
             os.remove(staged_map)
             actions.append('discarded-staged-browse-map')
+        # A downloaded index that was being unpacked or checked when the app stopped
+        # (shared/index_package.py): never installed, so junk; its parts stay for a resume.
+        download = live + DOWNLOAD_SUFFIX
+        if os.path.isdir(download):
+            _rename_retry(download, _discard_name(index_dir))
+            actions.append('discarded-download')
+        for leftover in (target + DOWNLOAD_SUFFIX, os.path.join(index_dir, 'FILES.json' + DOWNLOAD_SUFFIX)):
+            if os.path.isfile(leftover):
+                os.remove(leftover)
+                actions.append('discarded-download-file')
     except OSError:
         LOGGER.exception("Recovering the index folders under %s failed", index_dir)
     if actions:
