@@ -4,7 +4,7 @@
 
 ## How to work here
 
-**Start with `powershell -File scripts/init.ps1`.** It prints repo state,
+**Start with `powershell -File scripts/init.ps1`.** (No PowerShell: `python scripts/init.py`.) It prints repo state,
 the tracker's newest entry, recent `_tmp/` working notes, and every gate's exit code. Run it
 instead of reading documentation to re-orient.
 

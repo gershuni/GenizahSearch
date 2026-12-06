@@ -12,6 +12,8 @@
     files are now split and capped; this script covers the rest, and its output is a
     few hundred tokens.
 
+    Its twin is scripts/init.py (no PowerShell needed): change both together.
+
 .EXAMPLE
     powershell -File scripts/init.ps1
     powershell -File scripts/init.ps1 -NoGates    # skip the gate run (faster)
