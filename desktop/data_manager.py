@@ -12,7 +12,10 @@ size, a status word and the actions that are valid now:
   any, and the confirmation names both versions;
 * *Check*: a full ``PRAGMA quick_check``, off the UI thread;
 * *Build from Transcriptions.txt*: the search index's local build (the main window's own
-  confirmation follows; nothing starts from here without that click).
+  confirmation follows; nothing starts from here without that click);
+* *Install from file...* (below the table): an offline data pack the user picks, checked as a
+  download is (``desktop/offline_pack.py``); its run overlays the rows ("Installing from the
+  file").
 
 Opening the screen inspects the files off the UI thread (cheap checks only) and reads the signed
 update list (``shared/data_manifest.py``) in another thread. A list that cannot be verified shows a
@@ -49,6 +52,7 @@ logger = logging.getLogger(__name__)
 
 COLUMNS = ("Data", "Installed", "Source", "Size", "Status", "")
 CANCEL_DOWNLOAD = 'cancel'      # the index row's action while its download runs
+INSTALLING = 'installing'       # a row's status while a run reads it from an offline data pack
 
 
 def corpus_available() -> bool:
@@ -137,6 +141,7 @@ def status_label(status: str) -> str:
     return {dc.ABSENT: tr("Not installed"), dc.INSTALLED: tr("Installed"), dc.CORRUPT: tr("Damaged"),
             dc.INCOMPATIBLE: tr("Incompatible"), dc.REMOVABLE: tr("Installed (removable)"),
             dc.QUEUED: tr("Waiting"), dc.DOWNLOADING: tr("Downloading"), dc.VERIFYING: tr("Verifying"),
+            INSTALLING: tr("Installing from the file..."),
             dc.CANCELLED: tr("Cancelled"), dc.RETRYABLE: tr("Failed (try again)"),
             dc.FAILED: tr("Failed")}.get(status, status)
 
@@ -176,8 +181,9 @@ def banner_text(result: Optional[ListResult]) -> str:
     return tr("The update list could not be read; your installed data is unchanged.") + f" ({ltr(result.detail)})"
 
 
-def overlay(row: dc.Row, item) -> dc.Row:
-    """The row while a run holds ``item`` (an UpdateItem) for it."""
+def overlay(row: dc.Row, item, from_file: bool = False) -> dc.Row:
+    """The row while a run holds ``item`` (an UpdateItem) for it; ``from_file``: the run reads an
+    offline data pack, so the row says "Installing from the file", not "Downloading"."""
     if item is None:
         return row
     state = item.state
@@ -185,6 +191,8 @@ def overlay(row: dc.Row, item) -> dc.Row:
         detail = row.detail
         if state == data_update.DOWNLOADING and item.total:
             detail = ltr(f"{item.done * 100 // max(item.total, 1)}%")
+        if state == data_update.DOWNLOADING and from_file:
+            state = INSTALLING
         return dc.Row(row.name, state, detail, (), row.disk, row.offer)
     if state == data_update.CANCELLED:
         return dc.Row(row.name, dc.CANCELLED, row.detail, row.actions, row.disk, row.offer)
@@ -238,6 +246,10 @@ class DataManagerDialog(QDialog):
         self.btn_update_all = QPushButton(tr("Update all"))
         self.btn_update_all.clicked.connect(self.update_all)
         bottom.addWidget(self.btn_update_all)
+        self.btn_from_file = QPushButton(tr("Install from file..."))
+        self.btn_from_file.setObjectName('from file')
+        self.btn_from_file.clicked.connect(lambda _=False: self.install_from_file())
+        bottom.addWidget(self.btn_from_file)
         bottom.addStretch(1)
         close = QPushButton(tr("Close"))
         close.clicked.connect(self.close)
@@ -302,7 +314,7 @@ class DataManagerDialog(QDialog):
                 row = dc.Row(row.name, dc.DOWNLOADING if downloading else row.status,
                              tr("in progress: see the bar at the top of the main window"),
                              (CANCEL_DOWNLOAD,) if downloading else (), row.disk, row.offer)
-            rows[s.name] = overlay(row, self._run_item(s.name))
+            rows[s.name] = overlay(row, self._run_item(s.name), getattr(self.run, 'from_file', False))
         return rows
 
     def refresh(self):
@@ -485,6 +497,23 @@ class DataManagerDialog(QDialog):
         run.start()
         self.refresh()
         return run
+
+    def install_from_file(self, pick=None):
+        """"Install from file...": an offline data pack the user picks (``desktop/offline_pack.py``).
+        Its run overlays the rows as this window's own runs do; the files are inspected again when
+        it has ended."""
+        from desktop import offline_pack
+        dlg = offline_pack.install_from_file(self.main_win, parent=self, pick=pick, data_dir=self.data_dir)
+        if dlg is not None:
+            dlg.run_created.connect(self._adopt_run)
+            dlg.install_ended.connect(lambda _names: self.start_inspection())
+        return dlg
+
+    def _adopt_run(self, run):
+        self.run = run
+        run.item_changed.connect(lambda _item: self.refresh())
+        run.finished.connect(lambda _items: self.refresh())
+        self.refresh()
 
     def _on_run_finished(self, items):
         headline, lines = data_update.summarize(items)

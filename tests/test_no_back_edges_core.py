@@ -214,6 +214,7 @@ EXTRACTED_MODULES = [
     "shared/data_catalog.py",
     "shared/data_http.py",
     "shared/data_manifest.py",
+    "shared/offline_pack.py",
     "shared/data_signing.py",
     "shared/data_signing_keys.py",
     "shared/data_state.py",

@@ -294,7 +294,20 @@ def test_a_list_that_cannot_be_used_offers_no_download_and_says_why(disk, status
     assert b.btn_download.isHidden() and b.btn_manage.isHidden() and b.items_box.isHidden()
     assert shown(b.btn_later) and shown(b.btn_retry)
     assert b.btn_build.isHidden()                             # no Transcriptions.txt here
-    assert b.btn_from_file.isHidden()                         # the offline pack is not built yet
+    assert shown(b.btn_from_file)                             # an offline data pack, picked by the user
+    assert shown(b.offline_hint) and 'https://github.com/gershuni/GenizahSearch/releases' in b.offline_hint.text()
+    assert b.offline_hint.text().startswith("On another computer, download the offline data pack from ")
+
+
+def test_install_from_file_is_there_while_the_list_is_read_and_opens_the_pack_window(disk, monkeypatch):
+    from desktop import offline_pack
+    assert fr.INSTALL_FROM_FILE is offline_pack.install_from_file
+    b = fr.FirstRunDialog(Window(), True, DATABASES, data_dir=str(disk.data))
+    assert shown(b.btn_from_file) and b.offline_hint.isHidden()   # an offline computer need not wait
+    opened = []
+    monkeypatch.setattr(fr, 'INSTALL_FROM_FILE', lambda win: opened.append(win))
+    b.btn_from_file.click()
+    assert fr.act(b.win, b) == fr.FROM_FILE and opened == [b.win]
 
 
 def test_the_reason_is_hebrew_in_a_hebrew_window(disk, monkeypatch):

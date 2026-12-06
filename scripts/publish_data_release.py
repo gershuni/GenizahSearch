@@ -3,6 +3,7 @@
 
     python scripts/publish_data_release.py --dir <out dir of build_data_manifest + sign_data_manifest>
     python scripts/publish_data_release.py --dir <dir> --prune     # afterwards, once verified
+    python scripts/publish_data_release.py --offline <out of build_offline_pack> [--prune]
 
 Run on the publisher's machine with ``gh`` signed in (``publish_data_release.ps1`` wraps it).
 ``--dir`` holds the signed list ``data-manifest-<seq>.signed.json``, every asset it names (under
@@ -27,6 +28,14 @@ only what is left:
 
 A reader therefore sees the old generation (before step 2), the new one (after), or for a moment
 "unavailable"; never a list without its signature or a list naming a missing file.
+
+``--offline <out>``, once the list is live: the offline data pack ``scripts/build_offline_pack.py``
+wrote goes to the prerelease ``offline-<seq>`` (a prerelease, as every data release is, so it never
+becomes ``/releases/latest``, which the app's own update check reads). It refuses unless every
+file is a pack of one sequence and carries, byte for byte, the list published on ``data-latest``
+under that sequence. Each file follows step 1's rule: skipped when published with the same size
+and SHA-256, refused when published with other content. ``--prune`` then keeps the newest two
+``offline-*`` releases, after ``verify_data_release.py --offline`` passes for this one.
 
 Nothing is uploaded from a development container: this is the publisher's tool.
 """
@@ -190,15 +199,93 @@ def prune(client, *, keys=None, revoked=None, shipped_floor=None, deep=False, ta
     return removed
 
 
+# ── The offline data pack ──────────────────────────────────────────
+
+#: Offline pack releases kept by ``--prune``.
+OFFLINE_KEEP = 2
+
+
+def offline_files(folder: str):
+    """``(sequence, [paths])`` of the pack files in ``folder``; PublishRefused unless there are
+    some, all of one sequence."""
+    from shared import offline_pack
+    names = sorted(n for n in os.listdir(folder) if offline_pack.PACK_RE.match(n))
+    if not names:
+        raise PublishRefused(f"{folder} holds no offline data pack file (GenizahSearch-data-<seq>-<set>.zip)")
+    seqs = {int(offline_pack.PACK_RE.match(n).group('seq')) for n in names}
+    if len(seqs) != 1:
+        raise PublishRefused(f"{folder} holds pack files of several lists ({', '.join(map(str, sorted(seqs)))})")
+    return seqs.pop(), [os.path.join(folder, n) for n in names]
+
+
+def publish_offline(client, folder: str, *, tag: str = TAG, log=print) -> dict:
+    """The pack files in ``folder`` to the prerelease ``offline-<seq>``, once the list they carry
+    is the one published on ``tag``."""
+    from shared import offline_pack
+    seq, paths = offline_files(folder)
+    env_name = data_signing.envelope_name(seq)
+    listing = {a['name']: a for a in client.list_assets(tag)}
+    live = listing.get(env_name)
+    if live is None or live.get('state') != 'uploaded':
+        raise PublishRefused(f"{tag}/{env_name} is not published: publish the list (--dir) before its offline pack")
+    published = client.download(live['url'])
+    for path in paths:
+        try:
+            pack = offline_pack.open_pack([path])
+        except offline_pack.PackError as e:
+            raise PublishRefused(str(e)) from e
+        if pack.envelope != published:
+            raise PublishRefused(f"{os.path.basename(path)} does not carry the list published as {tag}/{env_name}")
+    off = offline_pack.offline_tag(seq)
+    client.ensure_release(off, f"Offline data pack {seq}")
+    done = {'uploaded': [], 'skipped': []}
+    log(f"The offline data pack of list {seq}")
+    for path in paths:
+        name = os.path.basename(path)
+        done[put_asset(client, off, path, name, log)].append((off, name))
+    return done
+
+
+def prune_offline(client, *, keep: int = OFFLINE_KEEP, log=print) -> List[str]:
+    """Delete the ``offline-*`` releases older than the newest ``keep``."""
+    from shared import offline_pack
+    tags = []
+    for tag in client.list_tags():
+        rest = (tag or '')[len(offline_pack.OFFLINE_TAG_PREFIX):]
+        if (tag or '').startswith(offline_pack.OFFLINE_TAG_PREFIX) and rest.isdigit():
+            tags.append((int(rest), tag))
+    removed = []
+    for _seq, tag in sorted(tags, reverse=True)[keep:]:
+        log(f"  deleting the release {tag}")
+        client.delete_release(tag)
+        removed.append(tag)
+    return removed
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--dir', required=True, help='the folder build_data_manifest.py and sign_data_manifest.py wrote')
-    ap.add_argument('--prune', action='store_true', help='afterwards, delete what the newest two lists do not name')
+    what = ap.add_mutually_exclusive_group(required=True)
+    what.add_argument('--dir', help='the folder build_data_manifest.py and sign_data_manifest.py wrote')
+    what.add_argument('--offline', metavar='OUT', help='the folder build_offline_pack.py wrote: its files go to '
+                      'the prerelease offline-<seq>')
+    ap.add_argument('--prune', action='store_true', help='afterwards, delete what the newest two lists do not name '
+                    '(with --offline: the offline-* releases but the newest two)')
     ap.add_argument('--deep', action='store_true', help='hash assets GitHub gives no digest for when verifying')
     ap.add_argument('--tag', default=TAG, help='the release holding the list (a test prerelease for a hand test)')
     args = ap.parse_args(argv)
     client = GhClient()
     try:
+        if args.offline:
+            from scripts.verify_data_release import verify_offline
+            publish_offline(client, args.offline, tag=args.tag)
+            if args.prune:
+                seq, _paths = offline_files(args.offline)
+                problems = verify_offline(client, out=args.offline, deep=args.deep, tag=args.tag, sequence=seq)
+                if problems:
+                    raise PublishRefused("not pruning: the offline pack does not verify: " + "; ".join(problems))
+                prune_offline(client)
+            print("Published. Check it with: python scripts/verify_data_release.py --offline " + args.offline)
+            return 0
         publish(client, args.dir, tag=args.tag)
         if args.prune:
             prune(client, deep=args.deep, tag=args.tag)

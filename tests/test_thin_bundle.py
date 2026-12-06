@@ -5,7 +5,9 @@ The research databases and the search index reach a user only through the signed
 a build is refused until this checkout pins its keys and a floor (``scripts/check_thin_bundle.py
 --source``, run by the spec before it builds), a built tree that still holds research data is
 never packaged (``--dist``, run by ``build_app.bat`` and by the installer script), and before a
-release the published list must serve this version's first run (``--online``).
+release the published list must serve this version's first run, online and from its offline data
+pack (``--online``). Setup copies pack files found beside it into the program folder, for a
+computer that never goes online, and the uninstaller removes them.
 
 The uninstaller offers to delete what the program downloaded, or built from its downloads, for
 the user running it, default No. Its list is compared here with the data catalogue and the index
@@ -188,10 +190,51 @@ def test_the_installer_says_where_the_data_comes_from_in_both_languages():
     assert messages.index('[Messages]') < messages.index('english.FinishedLabel=')
 
 
+def _iss_section(name):
+    """The live lines of one ``[Section]`` of the installer script."""
+    lines, inside = [], False
+    for ln in _iss_lines():
+        if ln.startswith('[') and ln.endswith(']'):
+            inside = ln == f'[{name}]'
+        elif inside:
+            lines.append(ln)
+    return lines
+
+
+def _iss_entry(line):
+    """``{parameter: value}`` of one ``Name: "value"; ...`` entry."""
+    return {k.strip(): v.strip().strip('"') for k, v in (part.split(':', 1) for part in line.split(';') if ':' in part)}
+
+
 def test_an_install_never_deletes_and_an_uninstall_deletes_only_through_its_question():
     # An upgrade must never hurt an older install: its bundled copies stay until it is uninstalled.
     sections = {ln for ln in _iss_lines() if ln.startswith('[') and ln.endswith(']')}
-    assert '[InstallDelete]' not in sections and '[UninstallDelete]' not in sections
+    assert '[InstallDelete]' not in sections
+    # The one [UninstallDelete]: the offline data pack files Setup copied beside the program.
+    # The user's downloaded data goes only through the uninstaller's question ([Code]).
+    assert [_iss_entry(ln) for ln in _iss_section('UninstallDelete')] == [
+        {'Type': 'filesandordirs', 'Name': '{app}\\data-packs'}]
+
+
+def test_setup_copies_the_pack_files_beside_it_into_the_program_folder():
+    """A computer that never goes online: pack files in one folder with Setup are copied beside the
+    program at install time (never compiled in), and none there is not an error."""
+    from shared import offline_pack as op
+    copies = [_iss_entry(ln) for ln in _iss_section('Files') if '{src}' in ln]
+    assert len(copies) == 1
+    entry = copies[0]
+    folder, pattern = entry['Source'].rsplit('\\', 1)
+    assert folder == '{src}' and entry['DestDir'] == '{app}\\' + op.BESIDE_DIRNAME
+    flags = set(entry['Flags'].split())
+    assert {'external', 'skipifsourcedoesntexist'} <= flags
+    assert not flags & {'uninsneveruninstall', 'deleteafterinstall', 'onlyifdoesntexist'}
+    for s in op.SETS:                                      # every pack file name, and nothing else
+        for name in (op.pack_name(17, s), op.pack_name(17, s, 2, 3)):
+            assert fnmatch.fnmatchcase(name, pattern)
+    assert not fnmatch.fnmatchcase('GenizahSearchPro_V11.7.0_Setup.exe', pattern)
+    # After the program's own files: the folder is inside the program's.
+    files = _iss_section('Files')
+    assert files.index(next(ln for ln in files if '{src}' in ln)) > 0
 
 
 # ── The uninstaller's offer ─────────────────────────────────────────
@@ -483,8 +526,13 @@ def test_the_first_run_set_is_the_index_and_every_database_but_visual_similarity
         {s.name for s in dc.SPECS if s.kind != dc.FILE} - {'visual_similarity.db'}
 
 
+OFFLINE_PACK = ['GenizahSearch-data-5-index-1of2.zip', 'GenizahSearch-data-5-index-2of2.zip',
+                'GenizahSearch-data-5-databases.zip', 'GenizahSearch-data-5-visual.zip']
+
+
 def test_online_check_passes_a_list_that_serves_the_first_run(ctb):
     release = _published(_complete_artifacts(ctb))
+    release.put_release('offline-5', OFFLINE_PACK)
     assert ctb.online_problems(release.get, keys=KEYS, revoked=(), floor=5, app_version='11.7.0') == []
 
 
@@ -495,11 +543,22 @@ def test_online_check_names_each_gap(ctb):
     artifacts['main-index']['provenance'] = dict(artifacts['main-index']['provenance'], analyzer_hash='other')
     release = _published(artifacts, sequence=5)
     problems = ctb.online_problems(release.get, keys=KEYS, revoked=(), floor=6, app_version='11.7.0')
-    assert len(problems) == 4, problems
+    assert len(problems) == 5, problems
     assert 'below this build\'s floor' in problems[0]
     assert any(p.startswith('pgp.db') and 'not in list 5' in p for p in problems)
     assert any(p.startswith('fjms_enrichment.db') and '>=99.0' in p for p in problems)
     assert any(p.startswith('main-index 1.0') and 'analyzer_hash' in p for p in problems)
+    assert any('offline data pack of list 5 is not published (offline-5)' in p for p in problems)
+
+
+def test_online_check_requires_every_file_of_the_offline_packs_first_run_sets(ctb):
+    release = _published(_complete_artifacts(ctb))
+    release.put_release('offline-5', ['GenizahSearch-data-5-index-2of2.zip', 'GenizahSearch-data-5-visual.zip'])
+    problems = ctb.online_problems(release.get, keys=KEYS, revoked=(), floor=5, app_version='11.7.0')
+    assert problems == ['the offline data pack offline-5: the index set lacks file(s) 1of2',
+                        'the offline data pack offline-5: no databases set for list 5']
+    assert ctb.offline_release_url('https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-test', 9) \
+        == 'https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/offline-9'
 
 
 def test_online_check_refuses_a_list_this_build_cannot_verify(ctb):

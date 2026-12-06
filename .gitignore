@@ -47,6 +47,9 @@ build/
 # Pipeline reports are kept in the private repository at the same paths; the one
 # tracked file here, reports/leading_zero_collisions.csv, is negated at the end.
 Genizah_Index/
+# Offline data pack files placed beside the program (shared/offline_pack.py::beside_dir): run from
+# source, the checkout's root plays the program folder.
+/data-packs/
 genizah.log
 backend.log
 web.log

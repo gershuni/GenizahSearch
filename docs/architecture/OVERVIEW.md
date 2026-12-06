@@ -201,7 +201,13 @@ Details, one row per artifact, in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md). The sh
   holds research data (`--dist`, run by `build_app.bat` and the installer script); the data's gates
   run where it is published (`scripts/build_data_manifest.py`). An upgrade leaves the copies an
   earlier installer bundled in the program folder; the uninstaller offers, default No, to delete
-  what the program downloaded for the user running it.
+  what the program downloaded for the user running it. A computer that cannot reach GitHub gets the
+  same signed list and parts as an offline data pack (`scripts/build_offline_pack.py`, the
+  prerelease `offline-<seq>`): "Install from file..." in the Data Manager and the first-run box,
+  or pack files put beside Setup, which copies them into `{app}\data-packs\` and the first start
+  installs without a click. The import is [shared/offline_pack.py](../../shared/offline_pack.py)
+  and [desktop/offline_pack.py](../../desktop/offline_pack.py): the network path's verification
+  (`data_manifest.accept_envelope`) and the download's own runs, reading the pack's files.
 - **Supabase** holds the community data, and hosts the PGP reference tables that
   `scripts/export_pgp_sidecar.py` turns into `pgp_data/pgp.db`; the apps read PGP from the sidecar
   at runtime, never from Supabase ([docs/guides/SUPABASE_GUIDE.md](../guides/SUPABASE_GUIDE.md)).

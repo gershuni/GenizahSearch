@@ -451,3 +451,84 @@ def test_settings_lists_every_recommended_database():
     src = inspect.getsource(settings_dialogs)
     assert "recommended_specs(kind=data_catalog.SQLITE)" in src and "settings_state(artifact)" in src
     assert "sources.append" not in src
+
+
+# ── Install from file (an offline data pack) ────────────────────────
+
+
+@pytest.fixture
+def pack(tmp_path, monkeypatch):
+    """A pack holding pgp.db (not installed: complete), nli_crossref.db (one of its two parts:
+    incomplete) and fjms_enrichment.db (an older one than installed); the test key pinned and
+    every thread run on the caller's thread."""
+    from desktop import offline_pack as dop
+    from shared import data_signing_keys
+    from shared import offline_pack as op
+    from tests.offline_pack_fakes import KEYS as PACK_KEYS
+    from tests.offline_pack_fakes import db_bytes, db_entry, envelope, write_pack
+    monkeypatch.setattr(data_signing_keys, 'KEYS', PACK_KEYS)
+    monkeypatch.setattr(data_signing_keys, 'REVOKED', frozenset())
+    monkeypatch.setattr(data_signing_keys, 'MIN_MANIFEST_SEQUENCE', 0)
+    monkeypatch.setattr(dop.LookThread, 'start', lambda self: self.run())
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(tmp_path / 'bundle'))
+    data_dir = tmp_path / 'data'
+    make_db(data_dir / 'fist_data' / 'fjms_enrichment.db', '6.0.0')
+    pgp, pgp_parts = db_entry('pgp.db', db_bytes('2.0.0'), '2.0.0', subdir='pgp_data')
+    nli, nli_parts = db_entry('nli_crossref.db', db_bytes('1.5.0'), '1.5.0', parts=2, subdir='nli_data')
+    fjms, fjms_parts = db_entry('fjms_enrichment.db', db_bytes('5.0.0'), '5.0.0', subdir='fist_data')
+    first = sorted(nli_parts)[0]
+    path = write_pack(tmp_path / 'GenizahSearch-data-4-databases-1of2.zip',
+                      envelope(4, {'pgp.db': pgp, 'nli_crossref.db': nli, 'fjms_enrichment.db': fjms}),
+                      {**pgp_parts, first: nli_parts[first], **fjms_parts},
+                      readme=op.readme_text(4, 'databases', [('GenizahSearch-data-4-databases-2of2.zip',
+                                                              [sorted(nli_parts)[1]])]))
+    return str(data_dir), path
+
+
+def test_install_from_file_lists_each_artifact_with_what_the_files_hold(pack, monkeypatch):
+    data_dir, path = pack
+    dlg = dmg.DataManagerDialog(None, data_dir=data_dir)
+    assert dlg.btn_from_file.text() == 'Install from file...'
+    picked = []
+    box = dlg.install_from_file(pick=lambda parent: picked.append(parent) or [path])
+    assert picked == [dlg] and box.parent() is dlg and box.windowTitle() == 'Install from file'
+    states = {name: label.text() for name, label in box.states.items()}
+    assert states == {
+        'pgp.db': 'complete in these files: install version 2.0.0 (0.0 MB)',            # a few KB
+        'fjms_enrichment.db': 'the installed version is newer',
+        'nli_crossref.db': 'incomplete: part 2 is in another file of this pack (GenizahSearch-data-4-databases-2of2.zip)'}
+    assert set(box.checks) == {'pgp.db'} and box.checks['pgp.db'].isChecked()
+    assert box.btn_install.isEnabled() and 'verified' in box.status.text()
+    box.checks['pgp.db'].setChecked(False)
+    assert not box.btn_install.isEnabled()
+    box.close()
+
+
+def test_install_from_file_runs_the_update_run_with_the_packs_get(pack, monkeypatch):
+    data_dir, path = pack
+    made = []
+
+    class Run(du.DataUpdateRun):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            made.append((self, kw))
+
+        def start(self):
+            self.started = True
+    monkeypatch.setattr(du, 'DataUpdateRun', Run)
+    inspected = []
+    monkeypatch.setattr(dmg.DataManagerDialog, 'start_inspection', lambda self, deep=None: inspected.append(1))
+    dlg = dmg.DataManagerDialog(None, data_dir=data_dir)
+    box = dlg.install_from_file(pick=lambda parent: [path])
+    box.btn_install.click()
+    [(run, kw)] = made
+    assert kw['from_file'] and not kw['dialog'] and [i.name for i in run.items] == ['pgp.db']
+    thread = kw['thread_factory'](run.items[0], str(dlg.data_dir) + '/pgp.db.tmp')
+    assert thread._get == box.result_look.pack.get                 # the pack's files, never the network
+    assert dlg.run is run                                          # the manager's rows follow it
+    run.items[0].state, run.items[0].done, run.items[0].total = du.DOWNLOADING, 1, 4
+    run.item_changed.emit(run.items[0])
+    assert dlg.table.item([s.name for s in dc.SPECS].index('pgp.db'), 4).text() == 'Installing from the file...'
+    from shared import data_state
+    assert data_state.load_state(data_state.state_path(data_dir))[0]['max_sequence'] == 4   # floor on Install
+    box.close()

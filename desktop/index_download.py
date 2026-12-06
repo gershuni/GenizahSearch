@@ -17,6 +17,11 @@ the thread is done promotes the download to ``tantivy_db.new`` and swaps it in t
 resumed and checked against the new browse map. An interrupted download, unpack or check leaves
 the index the user had; ``shared/index_swap.py::recover_index_dirs`` clears a crash's leftovers.
 
+**From an offline data pack** (``desktop/offline_pack.py``): the same lifecycle with
+``from_file`` (its words only) and a thread whose ``get`` reads the pack, so each part is copied
+into the parts folder through :func:`fetch_part`, which hashes it, and the package's checks are
+the same.
+
 **No index at all** (:func:`offer_index_setup`, at startup): Search and Analyze are turned off
 with the reason (:func:`mark_no_index`), the index bar says so, and the first-run box
 (``desktop/first_run_data.py``) offers the index with the research databases that are missing,
@@ -41,6 +46,7 @@ from shared import data_http
 from shared import index_package as ip
 from shared.config import Config
 from shared.data_manifest import url_allowed
+from shared.offline_pack import PackReadError
 from shared.index_swap import discard_staged_index, live_index_path
 
 logger = logging.getLogger(__name__)
@@ -133,6 +139,9 @@ def fetch_part(get, part, folder: str, number: int, cancelled, progress) -> str:
                         if got > part.bytes:
                             break
                         progress(got)
+        except PackReadError as e:
+            # An offline data pack (shared/offline_pack.py): its file, not the network.
+            raise DownloadError(tr("The file could not be read: {detail}").format(detail=e)) from e
         except requests.RequestException as e:
             raise DownloadError(tr("Network error: {detail}").format(detail=e)) from e
         finally:
@@ -220,10 +229,13 @@ class IndexDownload(QObject):
 
     finished = pyqtSignal(bool, str)     # installed?, note or reason ('' when cancelled)
 
-    def __init__(self, win, offer, *, index_dir: Optional[str] = None, thread_factory=None, ask=None):
+    def __init__(self, win, offer, *, index_dir: Optional[str] = None, thread_factory=None, ask=None,
+                 from_file: bool = False):
         super().__init__(win if isinstance(win, QObject) else None)
         self.win = win
         self.offer = offer
+        # From an offline data pack: the thread factory reads its files; only the words differ.
+        self.from_file = from_file
         self.index_dir = index_dir or Config.INDEX_DIR
         self._thread_factory = thread_factory or IndexDownloadThread
         self._ask = ask                      # tests: message boxes replaced
@@ -264,7 +276,8 @@ class IndexDownload(QObject):
         editions = getattr(self.win, '_editions_index', None)
         if editions is not None:
             editions.suspend('index download')
-        self._bar(tr("Downloading the search index..."), 0)
+        self._bar(tr("Installing the search index from the file...") if self.from_file
+                  else tr("Downloading the search index..."), 0)
         t = self._thread_factory(self.offer, self.index_dir, getattr(self.offer, 'sequence', 0),
                                  libraries_csv=Config.LIBRARIES_CSV)
         t.progress.connect(self._on_progress)
@@ -280,8 +293,11 @@ class IndexDownload(QObject):
             tr("Searching is unavailable until it is installed.")
         if stage == DOWNLOAD and total:
             pct = int(int(done) * 100 / int(total))
-            self._bar(tr("Downloading the search index: {pct}% ({done} of {total} GB). {keep}").format(
-                pct=pct, done=f"{int(done) / 1024 ** 3:.1f}", total=f"{int(total) / 1024 ** 3:.1f}", keep=keep), pct)
+            text = (tr("Copying the search index from the file: {pct}% ({done} of {total} GB). {keep}")
+                    if self.from_file else
+                    tr("Downloading the search index: {pct}% ({done} of {total} GB). {keep}"))
+            self._bar(text.format(pct=pct, done=f"{int(done) / 1024 ** 3:.1f}", total=f"{int(total) / 1024 ** 3:.1f}",
+                                  keep=keep), pct)
         elif stage == UNPACK:
             pct = int(int(done) * 100 / int(total)) if total else 0
             self._bar(tr("Unpacking the search index: {pct}%. {keep}").format(pct=pct, keep=keep), pct)
@@ -358,7 +374,9 @@ class IndexDownload(QObject):
                 text += "\n\n" + tr("Note: {note}").format(note=tr(detail))
             self._say('info', text)
         elif installed is False:
-            self._say('error', tr("The search index could not be downloaded; the index you had is unchanged.")
+            self._say('error', (tr("The search index could not be installed from the file; the index you had is "
+                                   "unchanged.") if self.from_file else
+                                tr("The search index could not be downloaded; the index you had is unchanged."))
                       + f"\n\n{detail}")
         logger.info("Index download ended: %s %s", {True: 'installed', False: 'failed', None: 'cancelled'}[installed],
                     detail)

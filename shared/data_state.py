@@ -141,13 +141,20 @@ def effective_floor(state: dict, shipped: Optional[int] = None) -> int:
     return max(int(state.get('max_sequence', 0) or 0), shipped)
 
 
-def accept_sequence(path: str, sequence: int, shipped: Optional[int] = None) -> dict:
-    """Accept a verified list of ``sequence``: refuse one below the floor, else raise the saved
-    floor to it (written durably before anything downloads). Returns the state."""
+def check_sequence(path: str, sequence: int, shipped: Optional[int] = None) -> dict:
+    """Refuse a verified list of ``sequence`` below the floor, writing nothing (a look at an offline
+    data pack: the floor is raised only when the user installs from it). Returns the state."""
     state, _status = load_state(path)
     floor = effective_floor(state, shipped)
     if sequence < floor:
         raise RollbackRefused(f"this update list ({sequence}) is older than one already accepted ({floor})")
+    return state
+
+
+def accept_sequence(path: str, sequence: int, shipped: Optional[int] = None) -> dict:
+    """Accept a verified list of ``sequence``: refuse one below the floor, else raise the saved
+    floor to it (written durably before anything downloads). Returns the state."""
+    state = check_sequence(path, sequence, shipped)
     if sequence > int(state.get('max_sequence', 0) or 0):
         state['max_sequence'] = sequence
         write_state_durable(path, state)

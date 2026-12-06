@@ -14,7 +14,7 @@ from scripts import build_data_manifest as bdm
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = ('data_signing_keygen', 'sign_data_manifest', 'build_data_manifest', 'build_index_package',
-           'publish_data_release', 'verify_data_release', 'check_thin_bundle')
+           'publish_data_release', 'verify_data_release', 'check_thin_bundle', 'build_offline_pack')
 
 
 def run(script, cwd):

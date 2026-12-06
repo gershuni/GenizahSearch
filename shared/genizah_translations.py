@@ -4158,6 +4158,55 @@ TRANSLATIONS.update({
         "חלקים מהתוכנה קוראים את הנתונים רק בעת ההפעלה (מצב קטלוג, רשימת תגיות PGP, תרגומי כותרות). להפעיל מחדש כעת?",
     "The application cannot restart itself right now. The new data will be used the next time you start it.":
         "התוכנה אינה יכולה להפעיל את עצמה מחדש כרגע. הנתונים החדשים ישמשו בהפעלה הבאה.",
+    # Offline data packs: Install from file, and the pack files beside the program
+    # (shared/offline_pack.py, desktop/offline_pack.py)
+    "On another computer, download the offline data pack from {url}, then choose Install from file...":
+        "במחשב אחר הורד את חבילת הנתונים הלא-מקוונת מ-{url}, ואז בחר \"התקן מקובץ...\".",
+    "Install from file": "התקנה מקובץ",
+    "Data packs": "חבילות נתונים",
+    "All files": "כל הקבצים",
+    "Install": "התקן",
+    "Install research data from these files": "התקנת נתוני מחקר מקבצים אלה",
+    "Reading the files...": "קורא את הקבצים...",
+    "Update list {seq} verified. Tick what to install; what is not complete in these files cannot be installed from them.":
+        "רשימת העדכונים מס' {seq} אומתה. סמן את מה שברצונך להתקין; מה שאינו שלם בקבצים אלה אי אפשר להתקין מהם.",
+    "complete in these files: install version {version}": "שלם בקבצים אלה: התקנת גרסה {version}",
+    "complete in these files: update to version {version}": "שלם בקבצים אלה: עדכון לגרסה {version}",
+    "complete in these files: install version {version} again (repair)":
+        "שלם בקבצים אלה: התקנה חוזרת של גרסה {version} (תיקון)",
+    "incomplete: part {n} is in another file of this pack": "לא שלם: חלק {n} נמצא בקובץ אחר של החבילה",
+    "incomplete: part {n} is in another file of this pack ({file})":
+        "לא שלם: חלק {n} נמצא בקובץ אחר של החבילה ({file})",
+    "not for this version of the app": "לא מיועד לגרסה זו של התוכנה",
+    "the installed version is newer": "הגרסה המותקנת חדשה יותר",
+    "not in these files": "לא נמצא בקבצים אלה",
+    "not chosen": "לא נבחר",
+    "Installing from the file...": "מתקין מהקובץ...",
+    "Installing {name} from the file ({n} of {total})...": "מתקין את {name} מהקובץ ({n} מתוך {total})...",
+    "Installing the research data from the files...": "מתקין את נתוני המחקר מהקבצים...",
+    "Installing the research data from the data pack files beside the program...":
+        "מתקין את נתוני המחקר מקובצי חבילת הנתונים שליד התוכנה...",
+    "Installing the search index from the file...": "מתקין את אינדקס החיפוש מהקובץ...",
+    "Copying the search index from the file: {pct}% ({done} of {total} GB). {keep}":
+        "מעתיק את אינדקס החיפוש מהקובץ: {pct}% ({done} מתוך {total} GB). {keep}",
+    "The search index could not be installed from the file; the index you had is unchanged.":
+        "לא ניתן היה להתקין את אינדקס החיפוש מהקובץ; האינדקס שהיה לך לא השתנה.",
+    "The search index is already being downloaded.": "אינדקס החיפוש כבר מורד כעת.",
+    "The file could not be read: {detail}": "לא ניתן היה לקרוא את הקובץ: {detail}",
+    "The research data from the files is installed.": "נתוני המחקר מהקבצים הותקנו.",
+    "Some of the research data could not be installed from the files.": "חלק מנתוני המחקר לא הותקנו מהקבצים.",
+    "The research data could not be installed from the files.": "לא ניתן היה להתקין את נתוני המחקר מהקבצים.",
+    "The installation was cancelled. What was already installed is in use.":
+        "ההתקנה בוטלה. מה שכבר הותקן נמצא בשימוש.",
+    "The installation was cancelled. Nothing was changed.": "ההתקנה בוטלה. דבר לא שונה.",
+    "The data pack files beside the program": "קובצי חבילת הנתונים שליד התוכנה",
+    "The data pack files beside the program hold none of the missing data.":
+        "קובצי חבילת הנתונים שליד התוכנה אינם מכילים אף אחד מהנתונים החסרים.",
+    "These files could not be read.": "לא ניתן היה לקרוא את הקבצים האלה.",
+    "{name} is not a GenizahSearch data pack.": "{name} אינו חבילת נתונים של GenizahSearch.",
+    "{name} could not be read: {detail}": "לא ניתן היה לקרוא את {name}: {detail}",
+    "These files hold different update lists ({a} and {b}).": "בקבצים אלה יש רשימות עדכונים שונות ({a} ו-{b}).",
+    "No file was chosen.": "לא נבחר קובץ.",
     # A row's detail (the status's tooltip)
     "not installed": "לא מותקן",
     "not a database": "אינו מסד נתונים",

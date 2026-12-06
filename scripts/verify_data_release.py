@@ -3,6 +3,7 @@
 
     python scripts/verify_data_release.py                # data-latest on GitHub, through gh
     python scripts/verify_data_release.py --deep         # also download and hash assets with no digest
+    python scripts/verify_data_release.py --offline [<out>]   # the offline data pack of the newest list
 
 It picks the generation exactly as the app does (``shared/data_manifest.py::select_generation``),
 verifies its signatures with the keys pinned in this checkout, checks the sequence against the
@@ -10,6 +11,13 @@ shipped floor, then checks every part the list names: present in its release, fu
 the listed size and, from the asset's ``digest`` in the releases API, of the listed SHA-256 (with
 ``--deep`` an asset without a digest is downloaded and hashed). Every asset the legacy
 ``sidecar-versions.json`` names is checked the same way. Exit 0 when nothing is wrong.
+
+``--offline`` checks the offline data pack of the newest list instead (``offline-<seq>``,
+``scripts/build_offline_pack.py``): the release is there; every asset is a pack file of that
+sequence, fully uploaded; each set's files ``1of<n>`` to ``<n>of<n>`` are all there, and the index
+and the recommended databases have a set; with the folder ``build_offline_pack.py`` wrote, every
+file in it is published with the same size and SHA-256 (from the asset's ``digest``, or hashed
+with ``--deep``).
 
 Nothing is changed on the release.
 """
@@ -116,12 +124,91 @@ def verify(client, *, keys=None, revoked=None, shipped_floor: Optional[int] = No
     return problems
 
 
+#: The sets a first run on a computer that never goes online needs (the index and the
+#: recommended databases); the others are optional.
+OFFLINE_REQUIRED = ('index', 'databases')
+
+
+def newest_sequence(client, tag: str = TAG) -> Optional[int]:
+    listing = [{'name': a['name'], 'state': a['state'], 'browser_download_url': a['url']}
+               for a in client.list_assets(tag)]
+    chosen = data_manifest.select_generation(listing)
+    return chosen[0] if chosen else None
+
+
+def pack_series_problems(names, sequence: int, required=OFFLINE_REQUIRED) -> List[str]:
+    """What a set of pack file names lacks: a file of another sequence or not a pack, a set
+    without all its ``k of n`` files, a required set absent."""
+    from shared import offline_pack
+    problems, sets = [], {}
+    for name in sorted(names):
+        m = offline_pack.PACK_RE.match(name)
+        if m is None or int(m.group('seq')) != sequence:
+            problems.append(f"{name}: not a pack file of list {sequence}")
+            continue
+        n = int(m.group('n') or 1)
+        sets.setdefault(m.group('set'), {}).setdefault(n, set()).add(int(m.group('k') or 1))
+    for set_name, series in sorted(sets.items()):
+        if len(series) != 1:
+            problems.append(f"the {set_name} set is split two ways ({', '.join(f'of {n}' for n in sorted(series))})")
+            continue
+        (n, ks), = series.items()
+        missing = sorted(set(range(1, n + 1)) - ks)
+        if missing:
+            problems.append(f"the {set_name} set lacks file(s) {', '.join(f'{k}of{n}' for k in missing)}")
+    for set_name in required:
+        if set_name not in sets:
+            problems.append(f"no {set_name} set for list {sequence}")
+    return problems
+
+
+def verify_offline(client, *, out: Optional[str] = None, deep: bool = False, tag: str = TAG,
+                   sequence: Optional[int] = None) -> List[str]:
+    """Every problem with the offline data pack of ``sequence`` (default: the newest list on
+    ``tag``); empty when a computer that never goes online could install from it."""
+    from shared import offline_pack
+    seq = sequence if sequence is not None else newest_sequence(client, tag)
+    if seq is None:
+        return [f"{tag}: no fully uploaded signed list"]
+    off = offline_pack.offline_tag(seq)
+    if not client.release_exists(off):
+        return [f"{off}: missing (python scripts/build_offline_pack.py ..., then "
+                f"python scripts/publish_data_release.py --offline <out>)"]
+    listing = {a['name']: a for a in client.list_assets(off)}
+    problems = [f"{off}/{n}: not fully uploaded (state {a.get('state')})"
+                for n, a in sorted(listing.items()) if a.get('state') != 'uploaded']
+    problems += [f"{off}: {p}" for p in pack_series_problems(listing, seq)]
+    if out:
+        for name in sorted(n for n in os.listdir(out) if offline_pack.PACK_RE.match(n)):
+            path = os.path.join(out, name)
+            want = {'tag': off, 'name': name, 'bytes': os.path.getsize(path), 'sha256': _sha256_file(path)}
+            problem = check_asset(client, want, listing, deep)
+            if problem:
+                problems.append(problem)
+    return problems
+
+
+def _sha256_file(path: str) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--deep', action='store_true', help='download and hash assets GitHub gives no digest for')
     ap.add_argument('--tag', default=TAG)
+    ap.add_argument('--offline', nargs='?', const='', metavar='OUT',
+                    help="the offline data pack of the newest list (offline-<seq>); with the folder "
+                         "build_offline_pack.py wrote, each file's size and SHA-256 too")
     args = ap.parse_args(argv)
-    problems = verify(GhClient(), deep=args.deep, tag=args.tag)
+    if args.offline is not None:
+        problems = verify_offline(GhClient(), out=args.offline or None, deep=args.deep, tag=args.tag)
+    else:
+        problems = verify(GhClient(), deep=args.deep, tag=args.tag)
     for p in problems:
         print("PROBLEM:", p)
     print("OK: the release reads cleanly" if not problems else f"{len(problems)} problem(s)")

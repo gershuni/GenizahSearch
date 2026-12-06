@@ -28,6 +28,11 @@ The Data Manager (``desktop/data_manager.py``) and the startup offer both run th
   are released and the scholarly transcriptions' index suspended once when the run
   starts, and released and resumed once when it ends, whatever the outcome.
 
+An offline data pack (``shared/offline_pack.py``, ``desktop/offline_pack.py``) goes through the same
+run: its thread factory gives each download thread the pack's ``get``, so every check above is
+the same; ``from_file`` changes only the words ("Installing ... from the file"), and a read error
+from the pack is "The file could not be read", not a network failure.
+
 Windows keeps an open SQLite file from being replaced, so the order is always:
 close every connection to it (``release_sidecar_handles``), replace, reopen (the
 services open lazily on their next use).
@@ -54,6 +59,7 @@ from desktop.data_wording import ltr, network_reason, size_text
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
 from shared import data_catalog, data_http, data_signing, data_state
+from shared.offline_pack import PackReadError
 from shared.thread_local_db import sqlite_file_uri
 from shared.data_manifest import (NOT_INSTALLED, VERSION_UNKNOWN, is_newer, parse_version,  # noqa: F401
                                   url_allowed, version_allows)
@@ -529,6 +535,8 @@ def _fetch_verified(item, tmp_path, get, progress, stage, cancelled):
             try:
                 resp = get(part['url'], stream=True, timeout=DOWNLOAD_TIMEOUT, allow_redirects=True)
                 resp.raise_for_status()
+            except PackReadError as e:
+                raise UpdateError(tr("The file could not be read: {detail}").format(detail=e)) from e
             except requests.RequestException as e:
                 raise UpdateError(tr("Network error: {detail}").format(detail=network_reason(e, started=False)),
                                   retryable=True) from e
@@ -564,6 +572,9 @@ def _fetch_verified(item, tmp_path, get, progress, stage, cancelled):
                             if item.bytes is not None and out_done > item.bytes:
                                 raise UpdateError(tr("The downloaded file is larger than the update list says."))
                         progress(done, expected_total or (length if len(parts) == 1 else 0) or 0)
+                except PackReadError as e:
+                    # An offline data pack: a CRC mismatch or a drive taken out, not the network.
+                    raise UpdateError(tr("The file could not be read: {detail}").format(detail=e)) from e
                 except requests.RequestException as e:
                     raise UpdateError(tr("The download stopped: {detail}").format(detail=network_reason(e)),
                                       retryable=True) from e
@@ -712,17 +723,30 @@ def summarize(items: List[UpdateItem]):
 # ── The run ─────────────────────────────────────────────────────────
 
 
+def current_text(item: UpdateItem, n: int, total: int, from_file: bool = False) -> str:
+    """The line naming the file a run is at: downloading it, installing it from an offline data
+    pack (``from_file``), or verifying it."""
+    if item.state == VERIFYING:
+        text = tr("Verifying {name} ({n} of {total})...")
+    elif from_file:
+        text = tr("Installing {name} from the file ({n} of {total})...")
+    else:
+        text = tr("Downloading {name} ({n} of {total})...")
+    return text.format(name=item.name, n=n, total=total)
+
+
 class DataUpdateDialog(QDialog):
     """Current file, bytes, each file's state; Cancel, then the summary and Close."""
 
     cancel_requested = pyqtSignal()
 
-    def __init__(self, parent, items: List[UpdateItem]):
+    def __init__(self, parent, items: List[UpdateItem], from_file: bool = False):
         super().__init__(parent)
         self.setWindowTitle(tr("Research data update"))
         self.setWindowModality(Qt.WindowModality.WindowModal)
         self.setMinimumWidth(460)
         self._items = items
+        self._from_file = from_file
         self._ended = False
         lay = QVBoxLayout(self)
         self.current = QLabel(tr("Preparing..."))
@@ -756,9 +780,7 @@ class DataUpdateDialog(QDialog):
 
     def show_current(self, item: UpdateItem):
         n = next(k for k, i in enumerate(self._items, 1) if i is item)
-        text = (tr("Verifying {name} ({n} of {total})...") if item.state == VERIFYING
-                else tr("Downloading {name} ({n} of {total})..."))
-        self.current.setText(text.format(name=item.name, n=n, total=len(self._items)))
+        self.current.setText(current_text(item, n, len(self._items), self._from_file))
         if item.state == VERIFYING:
             self.bar.setRange(0, 0)   # busy: the check reports no progress
         else:
@@ -818,9 +840,12 @@ class DataUpdateRun(QObject):
     def __init__(self, parent, updates: list, data_dir: Optional[str] = None, *, editions=None,
                  on_reset: Optional[Callable[[], None]] = None, thread_factory=None,
                  release: Optional[Callable] = None, inspect: Optional[Callable] = None,
-                 dialog: bool = True, state_file: Optional[str] = None):
+                 dialog: bool = True, state_file: Optional[str] = None, from_file: bool = False):
         super().__init__(parent)
         self.items = [UpdateItem.from_dict(u) for u in updates]
+        # From an offline data pack (``shared/offline_pack.py``): the thread factory reads its
+        # files; only the words differ ("Installing ... from the file").
+        self.from_file = from_file
         self.data_dir = data_dir or user_data_dir()
         self.state_file = state_file or data_state.state_path(self.data_dir)
         self._editions = editions
@@ -834,7 +859,7 @@ class DataUpdateRun(QObject):
         self.cancel_requested = False
         self.started = False
         self.ended = False
-        self.dialog = DataUpdateDialog(parent, self.items) if dialog else None
+        self.dialog = DataUpdateDialog(parent, self.items, from_file) if dialog else None
         if self.dialog is not None:
             self.dialog.cancel_requested.connect(self.cancel)
 

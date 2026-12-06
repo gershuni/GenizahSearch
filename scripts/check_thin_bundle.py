@@ -30,8 +30,11 @@ decision 0012). Three checks, each naming every gap it finds:
     this checkout's keys, no state file): it verifies; its sequence is not below this build's
     floor; every recommended artifact is offered to this version (``offers``: present, usable,
     its ``app`` range includes ``version.APP_VERSION``); the search index's build record fits
-    this checkout (``shared/index_provenance.py::compat_problems``). ``--release-url`` reads
-    another release of this repository (a ``data-test`` prerelease for the hand test).
+    this checkout (``shared/index_provenance.py::compat_problems``); the offline data pack of that
+    list is published (the prerelease ``offline-<seq>``, ``scripts/build_offline_pack.py``) with
+    every file of its index and recommended-databases sets, so a computer that never goes online
+    can be set up too. ``--release-url`` reads another release of this repository (a
+    ``data-test`` prerelease for the hand test); the pack release is looked up beside it.
 
 Exit codes: 0 fit, 1 refused.
 """
@@ -219,7 +222,39 @@ def online_problems(get=None, *, release_url: Optional[str] = None, keys=None, r
         from shared.index_provenance import compat_problems
         for problem in compat_problems(index.extra.get('provenance') or {}):
             problems.append(f"{INDEX_NAME} {index.version}: its build record does not fit this checkout: {problem}")
+    problems += offline_problems(get, result.sequence, release_url or dm.RELEASE_API)
     return problems
+
+
+def offline_release_url(release_url: str, sequence: int) -> str:
+    """The releases-API address of the offline pack of ``sequence``, beside ``release_url``."""
+    from shared.offline_pack import offline_tag
+    return release_url.rsplit('/tags/', 1)[0] + '/tags/' + offline_tag(sequence)
+
+
+def offline_problems(get, sequence: int, release_url: str) -> List[str]:
+    """What the published offline data pack of ``sequence`` lacks for a first run on a computer
+    that never goes online (the prerelease ``offline-<seq>``: every file of the index and the
+    recommended databases' sets, fully uploaded)."""
+    from scripts.verify_data_release import pack_series_problems
+    from shared import data_http
+    from shared.offline_pack import offline_tag
+    url = offline_release_url(release_url, sequence)
+    try:
+        resp = (get or data_http.get)(url, timeout=10, headers={'Accept': 'application/vnd.github+json'})
+    except Exception as e:                                           # noqa: BLE001
+        return [f"the offline data pack release {offline_tag(sequence)} could not be looked up: {e}"]
+    if resp.status_code == 404:
+        return [f"the offline data pack of list {sequence} is not published ({offline_tag(sequence)}): "
+                "python scripts/build_offline_pack.py, then python scripts/publish_data_release.py --offline <out>"]
+    if resp.status_code != 200:
+        return [f"the offline data pack release {offline_tag(sequence)} lookup returned HTTP {resp.status_code}"]
+    try:
+        assets = resp.json().get('assets') or []
+    except Exception as e:                                           # noqa: BLE001
+        return [f"the offline data pack release {offline_tag(sequence)} answer is unreadable: {e}"]
+    names = [a.get('name', '') for a in assets if isinstance(a, dict) and a.get('state', 'uploaded') == 'uploaded']
+    return [f"the offline data pack {offline_tag(sequence)}: {p}" for p in pack_series_problems(names, sequence)]
 
 
 # ── The command ─────────────────────────────────────────────────────

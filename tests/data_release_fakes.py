@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from shared import data_signing
 
 RELEASE_API = "https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-latest"
+RELEASES_TAGS = "https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/"
 DOWNLOAD = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
 
 
@@ -62,7 +63,12 @@ class FakeRelease:
 
     def __init__(self):
         self.assets = {}          # name -> dict(state, content, digest)
+        self.others = {}          # another release's tag -> [asset names] (listed, all uploaded)
         self.calls = []
+
+    def put_release(self, tag, names):
+        """Another release of the project (an offline pack's), listed by the releases API."""
+        self.others[tag] = list(names)
 
     def put(self, name, content, state='uploaded', digest=True):
         self.assets[name] = {'state': state, 'content': content,
@@ -91,6 +97,9 @@ class FakeRelease:
         self.calls.append(url)
         if url == RELEASE_API:
             return FakeResp(json_data={'assets': self.listing()})
+        if url.startswith(RELEASES_TAGS) and url[len(RELEASES_TAGS):] in self.others:
+            return FakeResp(json_data={'assets': [{'name': n, 'state': 'uploaded'}
+                                                  for n in self.others[url[len(RELEASES_TAGS):]]]})
         if url.startswith(DOWNLOAD):
             a = self.assets.get(url[len(DOWNLOAD):])
             if a is None or a['state'] != 'uploaded':

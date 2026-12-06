@@ -41,7 +41,11 @@ Several of these are named in CLAUDE.md as what a session should run.
 - `check_thin_bundle.py` -- the installer carries no research data: `--source` (run by the spec) refuses a
   build until two data-signing keys and a floor are pinned, `--dist` (`build_app.bat`, the installer script)
   refuses a built tree holding research data, `--online` checks the published list serves this version's
-  first run
+  first run, its offline data pack included
+- `build_offline_pack.py` -- the offline data pack of one published list (store-only zips of at most
+  2,000 MiB with the signed list, whole parts and a README), for computers that cannot reach GitHub; then
+  `publish_data_release.py --offline <out>` (the prerelease `offline-<seq>`) and
+  `verify_data_release.py --offline`
 - `checkpoint_sidecars.py` -- folds each SQLite sidecar's WAL journal into its .db file
   (`build_data_manifest.py` runs it on every file it publishes)
 - `check_shipping_sidecar.py` -- refuses a `pgp.db` that holds withheld translations (run by

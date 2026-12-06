@@ -172,7 +172,7 @@ Search index download (a test list naming a `main-index` packaged with `scripts/
 An installer without research data (`docs/decisions/0013-thin-installer.md`). Each release, before the real one: on the `data-test` prerelease, from a clean Windows machine (a new user account, nothing under `%LOCALAPPDATA%\GenizahSearchPro`).
 
 - [ ] `shared/data_signing_keys.py` pins two keys; `MIN_MANIFEST_SEQUENCE` equals the newest published list; `tests/fixtures/data_manifest_latest.json` is refreshed
-- [ ] `python scripts/check_thin_bundle.py --online` passes for this version (every recommended artifact offered, the index compatible); with `--release-url` for the `data-test` prerelease first
+- [ ] `python scripts/check_thin_bundle.py --online` passes for this version (every recommended artifact offered, the index compatible, the offline data pack `offline-<seq>` of that list published with every file of its index and databases sets); with `--release-url` for the `data-test` prerelease first
 - [ ] `dist\GenizahSearchPro` holds no research database (`python scripts/check_thin_bundle.py --dist`; `build_app.bat` and the `.iss` run it too)
 - [ ] The installer's last page says the program downloads its search index and research data at first start (English and Hebrew)
 - [ ] Fresh Windows user: first-run box → Download → Search works; the restart offer; Catalog mode after the restart
@@ -180,6 +180,19 @@ An installer without research data (`docs/decisions/0013-thin-installer.md`). Ea
 - [ ] Uninstall (English, then Hebrew): the question names the size of the downloaded data and defaults to No; No keeps everything under `%LOCALAPPDATA%\GenizahSearchPro`; Yes removes the `data\<dir>\` databases, `Index\tantivy_db`, `browse_map.pkl`, `downloads\`, `passage_index` and `Editions`, and keeps `joins_data\`, `Index\LocalIndex`, `lists.pkl`, `config.pkl`, `genizah.log`, `images_cache` and `data\data_manager_state.json`
 - [ ] A silent uninstall (`unins000.exe /VERYSILENT`) asks nothing and deletes no downloaded data
 - [ ] A build with `GENIZAH_DEV_THIN_BUILD=1` runs without data and shows its screens; `build_app.bat` then refuses it (`NOT_FOR_RELEASE.txt`), and so does compiling the `.iss`
+
+The offline data pack (`scripts/build_offline_pack.py`; `shared/offline_pack.py`, `desktop/offline_pack.py`). With the files of the published `offline-<seq>` release (real sizes: up to 2,000 MiB each), on a Windows machine with the network turned off.
+
+- [ ] Data Manager → **Install from file...** → choose every pack file at once: the window lists each item (complete, incomplete with the file that holds the rest, not for this version, installed version is newer, not in these files), the complete ones ticked except a repair; Install shows "Installing … from the file" on each row and the index's bar; the summary, then the restart question; Search, Catalog mode and the PGP tags list work after the restart
+- [ ] The same with only the databases file chosen: the index reads "not in these files" and the databases install
+- [ ] A pack file damaged on purpose (one byte changed in the middle with a hex editor): that item reads "The file could not be read: … Bad CRC-32 …", the others install, the installed copy of that item is unchanged
+- [ ] A pack of an older list than this computer has accepted: refused ("older than one already accepted"), nothing installed
+- [ ] Hebrew: the window, its rows and the file names read in order (file names and versions left to right)
+- [ ] First-run box with the network off: the line naming where the offline data pack is, and **Install from file...**, show at once (not after the list read gives up)
+- [ ] Setup run from a folder (or USB drive) holding the installer and the pack files, network off: `{app}\data-packs\` holds the pack files; the first start installs them with no click, showing progress, then asks to restart; no first-run box afterwards. Note whether the copied files were deleted (a standard user usually cannot delete in Program Files: they stay until uninstall)
+- [ ] The same with a pack signed by another key, or one of its files missing: the window names the problem (or installs what is complete), then the first-run box offers what is still missing
+- [ ] Setup run from a folder without pack files installs as before (no error); an in-app update (`/VERYSILENT`) copies nothing
+- [ ] Uninstall removes `{app}\data-packs\`
 
 # 12. List Export
 

@@ -236,11 +236,14 @@ RELEASE CHECKLIST — vX.Y.Z
 FOR DESKTOP (the installer carries no research data: docs/decisions/0013-thin-installer.md):
 [ ] KEYS has two keys; MIN_MANIFEST_SEQUENCE = the newest published list; tests/fixtures/data_manifest_latest.json refreshed
 [ ] Data published with scripts/build_data_manifest.py (it checkpoints each file and runs the pgp, catalogue, shelf tree and FGP gates; --app only for a new entry)
-[ ] check_thin_bundle.py --online passes for this version (every recommended artifact offered, index compatible)
+[ ] Offline data pack of the newest list built and published: build_offline_pack.py --dir <publish folder> --out <out>, then publish_data_release.py --offline <out> (prerelease offline-<seq>; --prune keeps two), verify_data_release.py --offline <out>; the release notes name offline-<seq>
+[ ] check_thin_bundle.py --online passes for this version (every recommended artifact offered, index compatible, the offline pack of that list published)
 [ ] dist\GenizahSearchPro holds no research database (check_thin_bundle.py --dist; build_app.bat and the .iss run it too)
 [ ] End to end on a data-test prerelease, from a clean Windows machine, BEFORE the real release: install, first-run box -> Download -> Search works; restart offer; Catalog mode after the restart
 [ ] Upgrade over the previous installer: no first-run box, old databases still read, Data Manager labels them "from an earlier version"
 [ ] Uninstall: the question about the downloaded data names its size, defaults to No; Yes deletes only the data and index files (puzzles, My Library, lists, settings stay)
+[ ] Install from file... with the published offline pack on a computer with the network off: the confirmation lists complete / incomplete / newer; Install works; Search works after it
+[ ] Setup run from a folder holding the installer and the pack files, network off: {app}\data-packs filled; the first start installs without a click, then the restart offer; Setup from a folder without packs still installs
 
 FOR WEB:
 [ ] No breaking changes to web-only features

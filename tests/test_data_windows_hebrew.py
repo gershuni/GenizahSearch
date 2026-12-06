@@ -2,9 +2,10 @@
 """The Data Manager and the research-data update window in Hebrew.
 
 1. Every literal ``tr()`` key in desktop/data_manager.py, desktop/data_update.py,
-   desktop/data_wording.py, desktop/first_run_data.py, desktop/index_download.py, the Settings
-   data rows, the items of shared/data_catalog.py, its source words and its Remove templates has
-   a Hebrew entry naming the same placeholders.
+   desktop/data_wording.py, desktop/first_run_data.py, desktop/index_download.py,
+   desktop/offline_pack.py, the Settings data rows, the items of shared/data_catalog.py, its source
+   words and its Remove templates, and the offline data pack's refusals (shared/offline_pack.py)
+   has a Hebrew entry naming the same placeholders.
 2. The Remove confirmation is Hebrew in Hebrew (its template is translated before it is
    filled; the English sentence it used to build matched no key).
 3. A figure with its unit, or a version, sits in a left-to-right isolate in Hebrew, and
@@ -36,6 +37,7 @@ from desktop import first_run_data as fr  # noqa: E402
 from desktop import index_download as idl  # noqa: E402
 from shared import data_catalog as dc  # noqa: E402
 from shared import data_manifest  # noqa: E402
+from shared import offline_pack  # noqa: E402
 from shared.genizah_translations import TRANSLATIONS  # noqa: E402
 from tests.data_release_fakes import sqlite_entry  # noqa: E402
 
@@ -67,7 +69,7 @@ def literal_tr_keys(path):
 
 
 MODULES = ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wording.py',
-           'desktop/first_run_data.py', 'desktop/index_download.py')
+           'desktop/first_run_data.py', 'desktop/index_download.py', 'desktop/offline_pack.py')
 
 
 def all_keys():
@@ -79,6 +81,7 @@ def all_keys():
     keys |= set(dc.REMOVE_TEMPLATES.values()) | {dc.bundled_word(True), dc.bundled_word(False)}
     keys |= set(dw._FIXED) | {k for _, k in dw._FILLED} | {k for _, k in dw._PREFIXED}
     keys |= set(SETTINGS_KEYS) | {idl.NO_INDEX}
+    keys |= set(offline_pack.MESSAGES)          # translated before they are filled
     return keys
 
 
@@ -88,7 +91,9 @@ def test_the_scan_finds_the_keys_it_is_meant_to_check():
     assert {"Update all", "Open Data Manager", "PGP documents", "Data", "the connection was lost.",
             "Manage data...", "Set up the research data", "Do not ask again", "Install from file...",
             "from an earlier version of the app", "installed (version unknown)",
-            "The search index is installed."} <= keys
+            "The search index is installed.", "Installing {name} from the file ({n} of {total})...",
+            "The file could not be read: {detail}", "incomplete: part {n} is in another file of this pack",
+            offline_pack.NOT_A_PACK} <= keys
     assert len(keys) > 120
 
 
@@ -298,3 +303,24 @@ def test_no_connection_and_a_refusal(english, tmp_path):
 def test_the_hebrew_reason_has_no_english(hebrew, tmp_path):
     text, _ = fetch(Resp(requests.exceptions.ConnectionError(RAW_RESET)), tmp_path)
     assert text == "ההורדה נעצרה: החיבור לשרת נותק."
+
+
+def test_the_pack_window_is_hebrew_with_its_names_isolated(hebrew, tmp_path):
+    from desktop import offline_pack as dop
+    from shared.data_manifest import Offer, Part
+    look = offline_pack.Look(True, pack=type('P', (), {'sequence': 4})(), rows=[
+        offline_pack.Row('pgp.db', offline_pack.COMPLETE, dc.DOWNLOAD,
+                         Offer('pgp.db', 'sqlite', '2.0.0', [Part(URL + 'p', 3 * 1024 * 1024, 'a' * 64)])),
+        offline_pack.Row('nli_crossref.db', offline_pack.INCOMPLETE, missing_part=2,
+                         holder='GenizahSearch-data-4-databases-2of2.zip'),
+        offline_pack.Row('fjms_enrichment.db', offline_pack.NEWER_INSTALLED)])
+    box = dop.PackDialog(None, [str(tmp_path / 'GenizahSearch-data-4-databases-1of2.zip')], data_dir=str(tmp_path))
+    box._on_looked(look)
+    assert box.windowTitle() == "התקנה מקובץ" and box.btn_install.text() == "התקן"
+    assert box.states['pgp.db'].text() == f"שלם בקבצים אלה: התקנת גרסה {LRI}2.0.0{PDI} ({LRI}3.0 MB{PDI})"
+    assert box.states['nli_crossref.db'].text() == (
+        f"לא שלם: חלק 2 נמצא בקובץ אחר של החבילה ({LRI}GenizahSearch-data-4-databases-2of2.zip{PDI})")
+    assert box.states['fjms_enrichment.db'].text() == "הגרסה המותקנת חדשה יותר"
+    assert box.status.text().startswith(f"רשימת העדכונים מס' {LRI}4{PDI} אומתה.")
+    refused = dop.message(offline_pack.PackError(offline_pack.NOT_A_PACK, name='notes.zip'))
+    assert refused == f"{LRI}notes.zip{PDI} אינו חבילת נתונים של GenizahSearch."

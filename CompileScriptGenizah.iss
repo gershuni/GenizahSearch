@@ -87,7 +87,20 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "C:\GenizahSearch\dist\GenizahSearchPro\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "C:\GenizahSearch\dist\GenizahSearchPro\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; A computer that never goes online: offline data pack files put in one folder with this Setup are
+; copied beside the program, and its first start installs them through the same signed check as a
+; download, with no click and no network (shared\offline_pack.py, desktop\offline_pack.py). They are
+; read from the folder Setup runs from ({src}) at install time, never compiled in: external.
+; skipifsourcedoesntexist: no pack beside Setup (the usual case, and every in-app update) is not an
+; error. ignoreversion: a zip has no version to compare. They are removed with the program
+; ([UninstallDelete] below).
+Source: "{src}\GenizahSearch-data-*.zip"; DestDir: "{app}\data-packs"; Flags: external skipifsourcedoesntexist ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
+
+[UninstallDelete]
+; The offline data pack files copied beside the program, whichever Setup copied them (an upgrade
+; keeps the ones an earlier Setup copied), and the folder.
+Type: filesandordirs; Name: "{app}\data-packs"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

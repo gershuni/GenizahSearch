@@ -11,6 +11,11 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    installation keeps the copies an earlier version left in the program's folder, so it sees no
    question.
 2. With no index, Search and Analyze are turned off with the reason (``index_download.mark_no_index``).
+   Then, when Setup copied offline data pack files beside the program (``data-packs``: a computer
+   that never goes online), they are installed at once, without a click and without the network,
+   through the same check as "Install from file..." (``desktop/offline_pack.py::install_beside``);
+   the restart question follows when a database went in. Whatever is still missing afterwards
+   (a pack that did not verify, an incomplete set) goes on to the steps below.
 3. With only databases missing and "Do not ask again" ticked earlier (app config
    ``data_setup_declined``), nothing is shown. While the index is missing the box always shows.
 4. The modal box reads the update list in a thread (``data_manager.ListThread``; a read of the last
@@ -19,9 +24,10 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    similarity, the corpus) not. **Download (N MB)** follows the ticks; it is off when nothing is
    ticked or the disk is short (the run's own sentence). **Choose in the Data Manager...** and
    **Later**. A recommended item the list does not offer is named on a line of its own. A list
-   that cannot be used says why in the Data Manager's words, with **Build from Transcriptions.txt**
-   (when that file is on this computer and the index is missing), **Try again** (a fresh read)
-   and **Later**.
+   that cannot be used says why in the Data Manager's words and where the offline data pack is,
+   with **Build from Transcriptions.txt** (when that file is on this computer and the index is
+   missing), **Try again** (a fresh read) and **Later**. **Install from file...** is there
+   throughout, also while the list is being read (``desktop/offline_pack.py``).
 5. Download opens the Data Manager with the list already read and calls its ``install(names)``:
    one run for the databases and the index's own download, the machinery of "Update all". When
    both have ended and a database that was missing is installed, :func:`offer_restart` asks to
@@ -39,10 +45,11 @@ import shutil
 from dataclasses import dataclass
 from typing import Callable, Iterable, List, Optional, Tuple
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout,
                              QWidget)
 
-from desktop import data_manager, index_download
+from desktop import data_manager, index_download, offline_pack
 from desktop.data_update import DISK_MARGIN_BYTES
 from desktop.data_wording import ltr, size_text
 from desktop.gui_threads import _keep_until_finished
@@ -50,6 +57,7 @@ from desktop.single_instance import relaunch_looks_possible, request_restart
 from genizah_core import load_app_config, save_app_config, tr
 from shared import data_catalog as dc
 from shared import data_manifest
+from shared.offline_pack import PACKS_URL, beside_packs, newest_generation
 
 logger = logging.getLogger(__name__)
 
@@ -61,11 +69,11 @@ MANAGE = 'manage'
 BUILD = 'build'
 LATER = 'later'
 FROM_FILE = 'from file'
+PACKS = 'packs'          # installed from the pack files beside the program, with no box
 
-#: Extension point, unused for now: a callable ``(win) -> None`` that installs research data from
-#: a file the user picks (an offline data pack, checked like a download). While it is None the
-#: box shows no "Install from file..." button.
-INSTALL_FROM_FILE: Optional[Callable] = None
+#: A callable ``(win) -> None`` that installs research data from files the user picks (an
+#: offline data pack, checked as a download is). None: the box shows no "Install from file...".
+INSTALL_FROM_FILE: Optional[Callable] = offline_pack.install_from_file
 
 
 @dataclass
@@ -204,6 +212,11 @@ class FirstRunDialog(QDialog):
         self.not_offered_label = QLabel()
         self.not_offered_label.setWordWrap(True)
         lay.addWidget(self.not_offered_label)
+        self.offline_hint = QLabel()
+        self.offline_hint.setWordWrap(True)
+        self.offline_hint.setTextInteractionFlags(self.offline_hint.textInteractionFlags()
+                                                  | Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(self.offline_hint)
         self.disk_label = QLabel()
         self.disk_label.setWordWrap(True)
         self.disk_label.setStyleSheet("color: #c0392b;")
@@ -321,7 +334,10 @@ class FirstRunDialog(QDialog):
                                   else tr("Download"))
         self.btn_download.setEnabled(bool(chosen) and not problem)
         self.btn_manage.setVisible(verified)
-        self.btn_from_file.setVisible(INSTALL_FROM_FILE is not None and result is not None)
+        self.btn_from_file.setVisible(INSTALL_FROM_FILE is not None)
+        self.offline_hint.setVisible(failed and INSTALL_FROM_FILE is not None)
+        self.offline_hint.setText(tr("On another computer, download the offline data pack from {url}, then choose "
+                                     "Install from file...").format(url=ltr(PACKS_URL)))
         self.btn_build.setVisible(failed and self.index_absent and data_manager.corpus_available())
         self.btn_retry.setVisible(failed)
 
@@ -350,16 +366,33 @@ def _run_modal(box: FirstRunDialog) -> None:
 
 
 def offer_setup(win, *, data_dir: Optional[str] = None, index_dir: Optional[str] = None,
-                run_box: Optional[Callable[[FirstRunDialog], None]] = None, volume: Callable = None) -> Optional[str]:
-    """At startup: the first-run box when the index or a recommended database is missing (see the
-    module docstring). Returns the answer (None when nothing was shown). ``run_box`` shows the
-    box and returns when it is closed (tests replace it)."""
+                run_box: Optional[Callable[[FirstRunDialog], None]] = None, volume: Callable = None,
+                packs_dir: Optional[str] = None, run_packs: Optional[Callable] = None) -> Optional[str]:
+    """At startup: the pack files beside the program, then the first-run box, when the index or a
+    recommended database is missing (see the module docstring). Returns the answer (None when
+    nothing was shown; ``PACKS`` when the pack files beside the program left nothing missing).
+    ``run_box`` / ``run_packs`` show the box / the pack window and return when it is closed
+    (tests replace them); ``packs_dir`` is the folder Setup copies pack files into."""
     index_absent, absent = missing_now(data_dir, index_dir)
     if not index_absent and not absent:
         return None
     if index_absent:
         index_download.mark_no_index(win)
-    elif load_app_config().get(DECLINED_KEY):
+    found = beside_packs(packs_dir)
+    packs = newest_generation(found)     # an earlier release's packs may still be there
+    if len(packs) < len(found):
+        logger.info("First run: an earlier release's data pack files stay unused: %s",
+                    ", ".join(os.path.basename(p) for p in found if p not in packs))
+    if packs:
+        beside = offline_pack.install_beside(win, packs, data_dir=data_dir, index_dir=index_dir, run_box=run_packs)
+        if beside.installed and after_install(win, beside.installed):
+            return PACKS                                   # restarting
+        index_absent, absent = missing_now(data_dir, index_dir)
+        if not index_absent and not absent:
+            return PACKS
+        logger.info("First run: still missing after the data pack files: %s",
+                    ", ".join((['main-index'] if index_absent else []) + absent))
+    if not index_absent and load_app_config().get(DECLINED_KEY):
         logger.info("First run: %s missing; not asked (Do not ask again)", ", ".join(absent))
         return None
     logger.info("First run: %s missing; asking", ", ".join((['main-index'] if index_absent else []) + absent))

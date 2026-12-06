@@ -13,6 +13,10 @@ The list lives on the ``data-latest`` GitHub release as one immutable asset per 
    equal the name's; a failure here is reported as one, with no fall-back to a lower generation;
 5. refuses a sequence below this computer's floor (``shared/data_state.py``) and raises the floor.
 
+Steps 4-5 are :func:`accept_envelope`, which an offline data pack's envelope goes through too
+(``shared/offline_pack.py``: the same keys and checks, the floor checked there and written only
+when the user installs).
+
 A new generation is uploaded beside the old one and old ones are pruned last, so the asset list
 is the pointer: a reader gets the old generation, the new one, or ``unavailable``, never a list
 without its signature. Older clients keep reading the unsigned ``sidecar-versions.json``, which
@@ -353,7 +357,7 @@ def read_manifest(get=None, *, release_url: str = RELEASE_API, state_file: Optio
                   shipped_floor: Optional[int] = None, fresh: bool = False) -> ManifestResult:
     """Find, download, verify and accept the newest generation of the list. With no ``get``, the
     read goes through the data session and is kept for later readers (``fresh`` reads anew)."""
-    from shared import data_signing, data_state
+    from shared import data_signing
     if not data_signing.pinned_keys(keys):
         # Nothing could be verified: say so at once, without asking GitHub (whose answer,
         # "no list yet", read as "unavailable right now; try later").
@@ -362,6 +366,20 @@ def read_manifest(get=None, *, release_url: str = RELEASE_API, state_file: Optio
     if isinstance(fetched, ManifestResult):
         return fetched
     seq, envelope = fetched
+    return accept_envelope(envelope, seq, keys=keys, revoked=revoked, state_file=state_file,
+                           shipped_floor=shipped_floor)
+
+
+def accept_envelope(envelope: bytes, seq: int, *, keys: Optional[Mapping[str, str]] = None, revoked=None,
+                    state_file: Optional[str] = None, shipped_floor: Optional[int] = None,
+                    write_floor: bool = True) -> ManifestResult:
+    """Steps 4-5 for an envelope named for ``seq``, however it arrived: from the release
+    (:func:`read_manifest`) or from an offline data pack (``shared/offline_pack.py``). The
+    signatures by a pinned, non-revoked key, then the format, then the name's sequence against
+    the list's own, then this computer's floor (with ``state_file``). ``write_floor`` raises the
+    saved floor to ``seq``; without it the floor is only checked (a pack being looked at: its
+    floor is written when the user installs from it)."""
+    from shared import data_signing, data_state
     try:
         manifest_bytes, key_id = data_signing.verify_envelope(envelope, keys, revoked)
     except data_signing.VerificationError as e:
@@ -378,7 +396,8 @@ def read_manifest(get=None, *, release_url: str = RELEASE_API, state_file: Optio
                               detail=f"the list says sequence {manifest.get('sequence')!r} but is named {seq}")
     if state_file:
         try:
-            data_state.accept_sequence(state_file, seq, shipped_floor)
+            (data_state.accept_sequence if write_floor else data_state.check_sequence)(
+                state_file, seq, shipped_floor)
         except data_state.RollbackRefused as e:
             return ManifestResult(UNVERIFIED, sequence=seq, detail=str(e))
         except OSError as e:

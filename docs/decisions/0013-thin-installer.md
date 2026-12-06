@@ -13,7 +13,8 @@ and the marker every service's lookup of a bundled copy walks up to), `oxford_fu
 (everything `shared/data_catalog.py::SPECS` lists), `vs_manifest.txt` and
 `bodleian_master_index.csv` are not in it, and the search index never was. Research data reaches
 a user only through the signed update list (decision 0012): the first run, the Data Manager and
-the update check download it into `%LOCALAPPDATA%\GenizahSearchPro\data\` and the index folder.
+the update check download it into `%LOCALAPPDATA%\GenizahSearchPro\data\` and the index folder,
+or an offline data pack carries that same list and its parts to a computer that cannot reach GitHub.
 
 - **A build is refused until its users could get the data.** `GenizahSearchPro.spec` runs
   `scripts/check_thin_bundle.py --source` before it builds: two valid, non-revoked keys pinned; a
@@ -34,6 +35,31 @@ the update check download it into `%LOCALAPPDATA%\GenizahSearchPro\data\` and th
 - **An upgrade never hurts an older install.** The installer has no `[InstallDelete]`: copies an
   earlier installer bundled stay in the program folder, are still read (after a downloaded copy),
   and go when the program is uninstalled.
+- **An offline data pack is the list and its parts in zip files, installed as a download is.**
+  `scripts/build_offline_pack.py` writes, for one published list, store-only zips of at most
+  2,000 MiB (`GenizahSearch-data-<seq>-<set>[-<k>of<n>].zip`; the sets: the index, the recommended
+  databases, the optional ones, the corpus), each holding the signed envelope byte for byte, whole
+  parts under their release asset names and a `README.txt` (English and Hebrew; the set's files;
+  the CC BY attribution). Two builds of one list are byte-identical. They are published as the
+  prerelease `offline-<seq>` (`publish_data_release.py --offline`, the newest two kept), and
+  `check_thin_bundle.py --online` refuses a release whose list has no such pack.
+  The import (`shared/offline_pack.py`, `desktop/offline_pack.py`) trusts nothing in the files
+  but the signed list: the envelope goes through `data_manifest.accept_envelope`, the network
+  path's own function (keys, revocations, sequence; the floor checked when the files are read and
+  written only on Install, so a pack older than the floor is refused); the parts go through the
+  download's own runs with a `get` that reads the pack, so every size, SHA-256, decompression,
+  database and index check is the download's; members are opened only by names from the verified
+  list. "Install from file..." is in the Data Manager and the first-run box; each artifact the list
+  names reads complete, incomplete, not for this version, installed version is newer, or not in
+  these files, and only complete ones install.
+- **A computer that never goes online: pack files beside Setup.** One installer for everyone.
+  `CompileScriptGenizah.iss` copies any `GenizahSearch-data-*.zip` in the folder Setup runs from
+  into `{app}\data-packs\` (`external skipifsourcedoesntexist`: none there is not an error), and
+  the uninstaller removes that folder. At the first start with data missing, the program installs
+  what those files hold without a click and without the network, through the same check; a pack
+  that does not verify is named and the first-run box follows for whatever is still missing.
+  After a fully successful install the copied files are deleted where Windows allows it (a
+  standard user usually cannot in Program Files; they then stay until uninstall).
 - **Uninstall asks before it deletes downloaded data.** The uninstaller asks, default No and in
   the installer's language, whether to delete the data the program downloaded or built from its
   downloads, with its size, for the user running the uninstaller only (`{localappdata}`). It
@@ -55,9 +81,12 @@ the release checklist requires the published list to serve the new version's fir
 
 ## Consequences
 
-- A computer with no internet access needs the data some other way (an offline pack, or a
-  second installer that carries it); until one is chosen, such a user builds the index from
-  `Transcriptions.txt` and has no databases.
+- A computer with no internet access gets the data from an offline data pack: copied beside
+  Setup (installed at the first start) or chosen with "Install from file...". The packs carry the
+  index, so such a user no longer builds it from `Transcriptions.txt`. A pack is built and
+  published for every list generation, because an app refuses a pack older than its floor.
+- The offline data pack doubles the disk the data takes while its copied files stay in the
+  program folder.
 - `MIN_MANIFEST_SEQUENCE` and `tests/fixtures/data_manifest_latest.json` are raised at every
   release (decision 0012); `--source` refuses a floor below the fixture.
 - A publishing mistake (a missing entry, an `app` range that excludes the new version, an index
@@ -75,4 +104,8 @@ check on `dist\` in `build_app.bat` and the installer script).
 [tests/test_thin_bundle.py](../../tests/test_thin_bundle.py) (the spec, `build_app.bat`, the
 installer script and its uninstall list, `check_thin_bundle.py`),
 [tests/test_data_scripts_run.py](../../tests/test_data_scripts_run.py) (the publishing gates and
-`--app`), [tests/test_shipping_sidecar_guard.py](../../tests/test_shipping_sidecar_guard.py).
+`--app`), [tests/test_shipping_sidecar_guard.py](../../tests/test_shipping_sidecar_guard.py),
+[tests/test_offline_pack.py](../../tests/test_offline_pack.py) (the import, its refusals, the
+first start with pack files beside the program) and
+[tests/test_build_offline_pack.py](../../tests/test_build_offline_pack.py) (the builder,
+publishing and its check).
