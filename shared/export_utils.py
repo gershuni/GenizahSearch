@@ -91,6 +91,27 @@ MIDRASH_INLINE_CITATION: str = (
 )
 
 
+def midrash_attribution(what: str) -> str:
+    """The CC BY credit that goes with MiDRASH's text wherever this project hands it on: ``what``
+    says what the reader holds (the file as published, or an index made from it), then the full
+    citation and the licence with its link. English, as the citation is cited as published."""
+    return '\n'.join([
+        what,
+        f"Citation: {MIDRASH_INLINE_CITATION}",
+        f"Licence: {MIDRASH_LICENCE_NAME} ({MIDRASH_LICENCE_URL}). Provided as is, without "
+        "warranties: see the licence.",
+    ]) + '\n'
+
+
+#: The credit of the transcriptions file itself, wherever this project redistributes it: its
+#: entry in the signed update list (and so the offline data pack's README), ATTRIBUTION.txt
+#: beside the installed copy, and the data releases' notes. The file is MiDRASH's own, unchanged,
+#: so it says so rather than describing changes.
+MIDRASH_CORPUS_ATTRIBUTION: str = midrash_attribution(
+    "Transcriptions.txt is the MiDRASH Automatic Transcriptions file as published, unchanged: it "
+    "is only compressed and split for the download.")
+
+
 # ============================================================================
 # The site's own credit -- ONE canonical copy, for the same reason
 # ============================================================================

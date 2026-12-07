@@ -40,7 +40,9 @@ or an offline data pack carries that same list and its parts to a computer that 
   2,000 MiB (`GenizahSearch-data-<seq>-<set>[-<k>of<n>].zip`; the sets: the index, the recommended
   databases, the optional ones, the corpus), each holding the signed envelope byte for byte, whole
   parts under their release asset names and a `README.txt` (English and Hebrew; the set's files;
-  the CC BY attribution). Two builds of one list are byte-identical. They are published as the
+  the CC BY attribution: the full citation and the licence with its link, as the list entry gives
+  it; the same credit is written as `ATTRIBUTION.txt` beside the installed transcriptions and in
+  every data release's notes). Two builds of one list are byte-identical. They are published as the
   prerelease `offline-<seq>` (`publish_data_release.py --offline`, the newest two kept), and
   `check_thin_bundle.py --online` refuses a release whose list has no such pack.
   The import (`shared/offline_pack.py`, `desktop/offline_pack.py`) trusts nothing in the files

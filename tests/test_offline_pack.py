@@ -254,6 +254,20 @@ def test_a_crc_error_is_a_read_error_not_a_network_one(tmp_path, dirs):
     assert not issubclass(op.PackReadError, (requests.RequestException, OSError))
 
 
+def test_the_readme_prints_a_credit_of_several_lines_whole_and_once():
+    from shared.export_utils import MIDRASH_CORPUS_ATTRIBUTION, MIDRASH_INLINE_CITATION
+    att = {'text': MIDRASH_CORPUS_ATTRIBUTION.strip(), 'license': 'CC BY 4.0',
+           'url': 'https://doi.org/10.5281/zenodo.17734473'}
+    text = op.readme_text(7, 'corpus', [('GenizahSearch-data-7-corpus.zip', ['t.part001'])],
+                          [('Transcriptions (MiDRASH)', att)])
+    assert "  Transcriptions (MiDRASH):" in text
+    assert f"    Citation: {MIDRASH_INLINE_CITATION}" in text
+    assert "    Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)" in text
+    assert text.count('zenodo.17734473') == 1                # in the citation, not again after it
+    assert '(CC BY 4.0)' not in text                         # the licence is in the text already
+    assert op.readme_holders(text) == {'t.part001': 'GenizahSearch-data-7-corpus.zip'}
+
+
 def test_the_readme_names_the_files_and_the_attribution_in_both_languages():
     text = op.readme_text(7, 'index', [('GenizahSearch-data-7-index-1of2.zip', ['a.part001']),
                                        ('GenizahSearch-data-7-index-2of2.zip', ['a.part002', 'a.part003'])],

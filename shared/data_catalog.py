@@ -155,6 +155,29 @@ def bundle_dir(root: str = 'internal') -> str:
     return Config.BASE_DIR if root == 'base' else Config.INTERNAL_DIR
 
 
+#: The credit written beside the installed transcriptions file (CC BY: the credit goes with the
+#: copy). Removed with it, by the Data Manager and by the uninstaller.
+CORPUS_ATTRIBUTION_NAME = 'ATTRIBUTION.txt'
+
+
+def corpus_attribution_path(corpus_path: str) -> str:
+    return os.path.join(os.path.dirname(corpus_path), CORPUS_ATTRIBUTION_NAME)
+
+
+def write_corpus_attribution(corpus_path: str) -> bool:
+    """The transcriptions' credit beside ``corpus_path`` (shared/export_utils.py). A failure is
+    logged and does not undo the install."""
+    from shared.export_utils import MIDRASH_CORPUS_ATTRIBUTION
+    path = corpus_attribution_path(corpus_path)
+    try:
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(MIDRASH_CORPUS_ATTRIBUTION)
+        return True
+    except OSError:
+        LOGGER.warning("Could not write %s beside the transcriptions", path, exc_info=True)
+        return False
+
+
 def use_downloaded_corpus(path: str) -> None:
     """After the corpus was downloaded: the local index build reads it, unless a copy beside
     the program (or one the user located) is there."""

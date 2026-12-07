@@ -469,6 +469,12 @@ def test_the_corpus_goes_into_the_list_as_a_compressed_file(tmp_path):
     entry = json.load(open(path))['artifacts']['Transcriptions.txt']
     offer = data_manifest.parse_offer('Transcriptions.txt', entry)
     assert offer.kind == 'file' and offer.compression == 'zstd' and offer.bytes == corpus.stat().st_size
+    # The CC BY credit travels with it (into the offline pack's README too): the full citation,
+    # the licence with its link, and that the file is unchanged.
+    from shared.export_utils import MIDRASH_CORPUS_ATTRIBUTION, MIDRASH_INLINE_CITATION, MIDRASH_LICENCE_URL
+    assert entry['attribution']['text'] == MIDRASH_CORPUS_ATTRIBUTION.strip()
+    assert MIDRASH_INLINE_CITATION in entry['attribution']['text']
+    assert MIDRASH_LICENCE_URL in entry['attribution']['text'] and entry['attribution']['license'] == 'CC BY 4.0'
     with pytest.raises(ValueError, match='corpus-version'):
         build_data_manifest.build(str(tmp_path / 'none'), str(tmp_path / 'out2'), corpus=str(corpus),
                                   app='', log=lambda *a: None)

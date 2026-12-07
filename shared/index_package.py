@@ -38,6 +38,7 @@ from typing import Callable, Iterable, List, Optional, Tuple
 import zstandard
 
 from shared import index_provenance as prov
+from shared.export_utils import midrash_attribution
 from shared.index_swap import DOWNLOAD_SUFFIX
 
 FILES_NAME = 'FILES.json'
@@ -46,11 +47,9 @@ SOURCE_FILE = 'index_source.json'
 DB_ROOT = 'tantivy_db'
 BROWSE_MAP_NAME = 'browse_map.pkl'
 LOCK_FILES = ('.tantivy-meta.lock', '.tantivy-writer.lock')
-ATTRIBUTION = (
-    "This search index is built from: Stoekl Ben Ezra, Daniel, Luigi Bambaci, Benjamin Kiessling, "
-    "Hayim Lapin, Nurit Ezer, Elena Lolli, Marina Rustow, et al. MiDRASH Automatic Transcriptions. "
-    "Data set. Zenodo, 2025. https://doi.org/10.5281/zenodo.17734473, licensed CC BY 4.0 "
-    "(https://creativecommons.org/licenses/by/4.0/). Indexed for Dicta Genizah Search Pro.\n")
+ATTRIBUTION = midrash_attribution(
+    "This search index is made from the MiDRASH Automatic Transcriptions: it holds their text "
+    "arranged for searching (indexed for Dicta Genizah Search Pro), not the file as published.")
 ATTRIBUTION_ENTRY = {'text': ATTRIBUTION.strip(), 'url': 'https://doi.org/10.5281/zenodo.17734473',
                      'license': 'CC BY 4.0'}
 

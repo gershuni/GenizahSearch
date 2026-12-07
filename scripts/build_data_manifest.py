@@ -56,6 +56,7 @@ if REPO_ROOT not in sys.path:
 
 from shared import data_catalog as dc  # noqa: E402
 from shared.data_manifest import PART_LIMIT, parse_version  # noqa: E402
+from shared.export_utils import MIDRASH_CORPUS_ATTRIBUTION, MIDRASH_LICENCE_NAME  # noqa: E402
 from shared.index_package import part_entries, split_file  # noqa: E402
 
 TAG = 'data-latest'
@@ -218,7 +219,8 @@ def build(sidecars: str, out: str, *, previous: Optional[str] = None, sequence: 
                                      'app': ranges[dc.CORPUS_NAME],
                                      'compression': 'zstd', 'bytes': size, 'sha256': sha,
                                      'parts': part_entries(files, tag),
-                                     'attribution': {'license': 'CC BY 4.0',
+                                     'attribution': {'text': MIDRASH_CORPUS_ATTRIBUTION.strip(),
+                                                     'license': MIDRASH_LICENCE_NAME,
                                                      'url': 'https://doi.org/10.5281/zenodo.17734473'}}
         log(f"{dc.CORPUS_NAME} {corpus_version}: {size:,} bytes -> {sum(os.path.getsize(f) for f in files):,}")
     manifest = {'format': 2, 'sequence': seq,

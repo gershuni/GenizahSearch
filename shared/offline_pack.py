@@ -194,9 +194,15 @@ def readme_text(sequence: int, set_name: str, files: Sequence[Tuple[str, Sequenc
     listing = [f"  {name}: {', '.join(parts)}" for name, parts in files]
     credit = []
     for label, att in attributions:
-        words = ' '.join(str(att.get(k) or '') for k in ('text', 'url') if att.get(k))
-        lic = att.get('license')
-        credit.append(f"  {label}: {words}" + (f" ({lic})" if lic else ''))
+        text = str(att.get('text') or '').strip()
+        lines_of = text.splitlines() if text else []
+        url, lic = str(att.get('url') or ''), str(att.get('license') or '')
+        if url and url not in text:
+            lines_of.append(url)
+        if lic and lic not in text:
+            lines_of.append(f"({lic})")
+        credit.append(f"  {label}:")
+        credit += [f"    {line}" for line in lines_of]
     lines = [
         "Dicta Genizah Search Pro -- offline data pack",
         f"Update list {sequence}, set \"{set_name}\": {en}.",

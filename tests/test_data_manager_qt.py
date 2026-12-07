@@ -212,6 +212,22 @@ def test_remove_names_both_versions_deletes_only_the_downloaded_copy_and_forgets
     assert not dlg.remove(dc.spec('pgp.db'), bundled, confirm=lambda t: True)   # a bundled copy stays
 
 
+def test_removing_the_transcriptions_removes_their_credit_too(tmp_path, monkeypatch):
+    data_dir, bundle = tmp_path / 'data', tmp_path / 'bundle'
+    corpus = data_dir / 'corpus' / dc.CORPUS_NAME
+    corpus.parent.mkdir(parents=True)
+    corpus.write_text('==> x <==\n', encoding='utf-8')
+    assert dc.write_corpus_attribution(str(corpus))
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
+    monkeypatch.setattr(du, 'release_sidecar_handles', lambda on_reset=None: None)
+    monkeypatch.setattr(dmg.DataManagerDialog, 'start_inspection', lambda self, deep=None: None)
+    dlg = dmg.DataManagerDialog(None, data_dir=str(data_dir))
+    disk = dc.inspect_artifact(dc.spec(dc.CORPUS_NAME), str(data_dir), str(bundle))
+    assert disk.source == dc.DOWNLOADED
+    assert dlg.remove(dc.spec(dc.CORPUS_NAME), disk, confirm=lambda t: True)
+    assert not corpus.exists() and not (corpus.parent / dc.CORPUS_ATTRIBUTION_NAME).exists()
+
+
 @pytest.mark.parametrize('removable', [True, False])
 def test_remove_opens_the_shelf_tree_again_whether_or_not_the_file_went(tmp_path, monkeypatch, removable):
     """Remove closes every database first (release_sidecar_handles), the shelf tree with them."""

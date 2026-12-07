@@ -976,6 +976,7 @@ class DataUpdateRun(QObject):
                     item.state = REPLACED
                     self._record(item)
                     if item.name == data_catalog.CORPUS_NAME:
+                        data_catalog.write_corpus_attribution(self.target(item))
                         data_catalog.use_downloaded_corpus(self.target(item))
                 except UpdateError as e:
                     item.state, item.reason, item.retryable = FAILED, str(e), e.retryable

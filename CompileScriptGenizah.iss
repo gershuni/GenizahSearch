@@ -185,6 +185,7 @@ begin
   AddDownloaded(DataDir + 'libraries_translations.db.tmp');
   AddDownloaded(DataDir + 'corpus\Transcriptions.txt');
   AddDownloaded(DataDir + 'corpus\Transcriptions.txt.tmp');
+  AddDownloaded(DataDir + 'corpus\ATTRIBUTION.txt');
   // The search index, downloaded or built here, with its browse map, and a build, a swap or a
   // download left beside them (shared/index_swap.py, shared/index_package.py).
   AddDownloaded(IndexDir + 'tantivy_db');

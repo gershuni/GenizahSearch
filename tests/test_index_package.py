@@ -51,6 +51,10 @@ def test_the_package_is_split_carries_the_record_and_names_every_part(package):
     record, raw = prov.read_provenance(os.path.join(package['index_dir'], 'tantivy_db'))
     assert entry['provenance'] == record and entry['provenance_sha256'] == prov.sha256_bytes(raw)
     assert 'CC BY 4.0' in entry['attribution']['license']
+    # The full citation, never "et al.", and the licence's link (shared/export_utils.py).
+    from shared.export_utils import MIDRASH_INLINE_CITATION, MIDRASH_LICENCE_URL
+    assert MIDRASH_INLINE_CITATION in entry['attribution']['text']
+    assert MIDRASH_LICENCE_URL in entry['attribution']['text']
 
 
 def test_unpacked_checked_staged_and_swapped_in_it_is_the_index_that_was_built(package, tmp_path):

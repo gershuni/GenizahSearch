@@ -696,6 +696,8 @@ class DataManagerDialog(QDialog):
             for suffix in ('', '-wal', '-shm'):
                 if os.path.exists(disk.path + suffix):
                     os.remove(disk.path + suffix)
+            if s.name == dc.CORPUS_NAME and os.path.exists(dc.corpus_attribution_path(disk.path)):
+                os.remove(dc.corpus_attribution_path(disk.path))   # its credit goes with it
         except OSError:
             # The OS's own words and the path go to the log; the window says what to do.
             logger.warning("Data manager: removing %s failed", s.name, exc_info=True)

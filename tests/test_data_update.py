@@ -614,6 +614,26 @@ def test_a_run_with_mixed_outcomes_installs_only_the_verified_files_and_says_whi
     assert disk_after['b.db'] == bundled('1.0.0') and not disk_after['d.db'].present
 
 
+def test_the_transcriptions_go_in_with_their_credit_beside_them(tmp_path, monkeypatch):
+    """CC BY: the credit goes with the copy. ATTRIBUTION.txt beside the installed
+    Transcriptions.txt holds the full citation, the licence with its link, and says the file is
+    MiDRASH's own, unchanged."""
+    from shared.config import Config
+    from shared.export_utils import MIDRASH_INLINE_CITATION, MIDRASH_LICENCE_URL
+    monkeypatch.setattr(Config, 'FILE_V8', str(tmp_path / 'not-beside-the-program.txt'))
+    text = '==> 990001_IE1_P000001_FL1 <==\nשלום\n'.encode('utf-8') * 50
+    SyncDownload.get = getter({URL + 'Transcriptions.txt': FakeResp(text)})
+    upd = _upd('Transcriptions.txt', subdir='corpus', kind='file', current='', available='0.8',
+               bytes=len(text), sha256=hashlib.sha256(text).hexdigest())
+    run, _r, _e = _run(tmp_path, [upd], inspect=lambda n, d: du.InstalledFile())
+    run.start()
+    assert run.items[0].state == du.REPLACED
+    folder = tmp_path / 'data' / 'corpus'
+    assert (folder / 'Transcriptions.txt').read_bytes() == text
+    credit = (folder / data_catalog.CORPUS_ATTRIBUTION_NAME).read_text(encoding='utf-8')
+    assert MIDRASH_INLINE_CITATION in credit and MIDRASH_LICENCE_URL in credit and 'unchanged' in credit
+
+
 def test_a_run_where_everything_fails_never_says_complete(tmp_path):
     SyncDownload.get = getter({URL + 'a.db': requests.ConnectionError('offline')})
     run, _releases, _ended = _run(tmp_path, [_upd('a.db')])

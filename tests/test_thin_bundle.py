@@ -280,6 +280,8 @@ def _expected_downloaded(tmp_path):
             continue
         rel = posixpath.join(s.subdir, s.filename) if s.subdir else s.filename
         data |= {rel, rel + '.tmp'}          # desktop/data_update.py: a download goes to <target>.tmp
+    corpus = dc.spec(dc.CORPUS_NAME)
+    data.add(posixpath.join(corpus.subdir, dc.CORPUS_ATTRIBUTION_NAME))   # the credit beside it
     fjms = dc.spec('fjms_enrichment.db')
     data.add(FjmsService._browse_cache_path(types.SimpleNamespace(
         _db_path=posixpath.join(fjms.subdir, fjms.filename))))
