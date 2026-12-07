@@ -21,21 +21,23 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    and a new installation (the index missing, What's New never dismissed) does not show the What's
    New bar as well: its news are about the version, not for someone who has not used it yet.
 4. The window (:class:`FirstRunDialog`), modal while the user chooses, reads the update list in a
-   thread (``data_manager.ListThread``; a read of the last few minutes serves). It offers one or
-   two ways, each with its tickboxes, shown only under the chosen way:
-   **Download the index and the research data** (recommended: the index, the missing recommended
-   databases under one tickbox that ticks or unticks them all, visual similarity unticked) and, when the index is missing, the list
-   offers it and the transcriptions and ``Transcriptions.txt`` is not on this computer, **Slow
-   connection? Build the index on this computer** (the transcriptions, the same databases, visual
-   similarity). Each way's line gives what it downloads and its size on disk; **Download (N GB)**
-   follows the ticks; it is off when nothing is ticked or the disk is short (the run's own
-   sentence). Links: **No internet on this computer? Install from file...** and **Choose the
-   databases one by one** (their own tickboxes under that line; **Hide the list of databases**);
-   and **Later**. A recommended item the list does not offer is
-   named on a line of its own. A list that cannot be used says why in the Data Manager's words and
-   where the offline data pack is, with **Build from Transcriptions.txt** (when that file is on this
-   computer and the index is missing), **Try again** (a fresh read) and **Later**. English | עברית
-   in the corner saves the other language and restarts the app (nothing has started yet).
+   thread (``data_manager.ListThread``; a read of the last few minutes serves). One option, one
+   panel (2026-12-07; there were two ways): **Indexes** (the missing search index the list offers,
+   ticked; the **MiDRASH transcriptions file** under it, unticked, its line saying it is not needed
+   while every index is downloaded, and highlighted as recommended when an index is left out, which
+   is then built from it on this computer) and **Research data** (the missing recommended databases
+   under one tickbox that ticks or unticks them all, with **choose one by one** on the same line for
+   their own tickboxes; visual similarity unticked). A note says a slow connection can leave an
+   index out. The panel's last line gives what is downloaded and its size on disk (with the index
+   built here counted); **Download (N GB)** follows the ticks, and is off when nothing is ticked or
+   the disk is short (the run's own sentence). **No internet on this computer?** opens a page in
+   the same window: where the offline data is, three steps, and **Choose the folder...** /
+   **Choose a zip file...** (the folder the files were saved in, or a zip of it), with **Back**.
+   A recommended item the list does not offer is named on a line of its own. A list that cannot be
+   used says why in the Data Manager's words, with **Build from Transcriptions.txt** (when that
+   file is on this computer and the index is missing), **Try again** (a fresh read) and **Later**.
+   English | עברית in the corner saves the other language and restarts the app (nothing has
+   started yet).
 5. Download closes the modal choice and shows the same window again, not modal, at its second
    stage (:class:`FirstRunInstall`): one run for the databases (``data_update.DataUpdateRun``) and
    the index's own download, the machinery of the Data Manager's "Update all"; one bar for all of
@@ -45,12 +47,13 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    with **Restart now** / **Restart later** when a database that was missing went in (Catalog mode,
    the PGP tags list and the title translations read their data only when the app starts; the
    restart is the language change's path); failures with their reasons; or the cancel.
-7. With "build here", the run takes the transcriptions in place of the index's download, and the
-   disk check counts the index the build will write (its size on disk, as the list gives it, and
-   the index download's margin). When the transcriptions are installed, the window's own build
-   starts (``run_indexing``, as **Build from Transcriptions.txt** does: its confirmation, then
-   ``desktop/index_rebuild_bar.py``), and the last stage says so instead of offering a restart: a
-   restart while the build runs would wait for it to end.
+7. With the search index left out, the run takes the transcriptions (ticked, or already here) in
+   place of the index's download, and the disk check counts the index the build will write (its
+   size on disk, as the list gives it, and the index download's margin). When the run has ended,
+   the window's own build starts (``run_indexing``, as **Build from Transcriptions.txt** does: its
+   confirmation, then ``desktop/index_rebuild_bar.py``), and the last stage says so instead of
+   offering a restart: a restart while the build runs would wait for it to end. With nothing to
+   download, the button is **Build from Transcriptions.txt** and the build starts at once.
 
 Nothing is downloaded without a click; constructing the window starts nothing, and the list is read
 in a thread.
@@ -62,12 +65,12 @@ import os
 import shutil
 import time
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
-from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QMessageBox,
-                             QProgressBar, QPushButton, QRadioButton, QVBoxLayout, QWidget)
+from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QMessageBox,
+                             QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 import genizah_core
 from desktop import data_manager, data_update, index_download, offline_pack
@@ -95,9 +98,7 @@ FROM_FILE = 'from file'
 LANGUAGE = 'language'    # the other language was chosen: saved, then the app restarts
 PACKS = 'packs'          # installed from the pack files beside the program, with no box
 
-# The two ways, and the one tickbox for the missing recommended databases
-WAY_DOWNLOAD = 'download'
-WAY_BUILD = 'build'
+# The one tickbox for the missing recommended databases (each has its own under it, on request)
 DATABASES = 'databases'
 
 # The window's stages
@@ -107,10 +108,12 @@ FINISHED = 'finished'
 
 LANGUAGES = (('en', 'English'), ('he', 'עברית'))
 
-#: A callable ``(win, pick=...) -> None`` that installs research data from files the user picks
-#: (an offline data pack, checked as a download is). None: the box shows no "Install from file...".
+#: A callable ``(win, pick=...) -> None`` that installs research data from files the user brought
+#: (the offline data, checked as a download is). None: the box offers no "No internet on this computer?".
 INSTALL_FROM_FILE: Optional[Callable] = offline_pack.install_from_file
-#: The file picker "Install from file..." opens over the window (tests replace it).
+#: The pickers of the "No internet on this computer?" page (tests replace them): the folder the
+#: files were saved in, and a zip of it (or the files themselves).
+PICK_FOLDER: Callable = offline_pack.pick_folder
 PICK_FILES: Callable = offline_pack.pick_files
 
 
@@ -232,7 +235,7 @@ def part_label(key: str, names: Iterable[str] = ()) -> str:
 def item_label(key: str, names: Iterable[str] = ()) -> str:
     """A tickbox's words: its name, and what an optional one is for."""
     if key == dc.CORPUS_NAME:
-        return tr("Transcriptions, to build the index from")
+        return tr("MiDRASH transcriptions file")
     s = dc.spec(key)
     if key == DATABASES or s is None or s.kind == dc.INDEX or s.recommended:
         return part_label(key, names)
@@ -253,16 +256,15 @@ def time_left_text(seconds: Optional[float]) -> str:
     return tr("about {n} hours left").format(n=int(round(minutes / 60)))
 
 
-@dataclass
-class Way:
-    """One way to set up, as the window shows it."""
-    radio: Optional[QRadioButton]
-    frame: QFrame
-    line: QLabel
-    ticks: QWidget
-    checks: Dict[str, QCheckBox] = field(default_factory=dict)   # item -> its tickbox
-    group: Optional[QCheckBox] = None     # the missing recommended databases, all at once (tick or untick all)
-    children: Optional[QWidget] = None    # their own tickboxes, shown by "Choose the databases one by one"
+def corpus_caption(left_out: List[str], shown: List[str], corpus_ticked: bool) -> str:
+    """The transcriptions' line under their tickbox: recommended when an index left out is built
+    from them here, not needed when every index shown is downloaded."""
+    if left_out:
+        words = tr("Recommended: the search index will be built from it on this computer.")
+        if not corpus_ticked:
+            words += " " + tr("Without it, nothing is built now; you can set it up later.")
+        return words
+    return tr("Not needed: the search index will be downloaded. Useful if you ever want to rebuild it.")
 
 
 class FirstRunDialog(QDialog):
@@ -281,10 +283,17 @@ class FirstRunDialog(QDialog):
         self.list_result = None
         self.items: List[Item] = []
         self.not_offered: List[str] = []
-        self.ways: Dict[str, Way] = {}
-        self.way = WAY_DOWNLOAD
-        self.radio_download: Optional[QRadioButton] = None
-        self.radio_build: Optional[QRadioButton] = None
+        # The choice: every item's own tickbox (the databases' each, under their one tickbox)
+        self.picks: Dict[str, QCheckBox] = {}
+        self.db_group: Optional[QCheckBox] = None
+        self.db_children: Optional[QWidget] = None
+        self.db_link: Optional[QPushButton] = None
+        self.databases_open = False
+        self.corpus_caption: Optional[QLabel] = None
+        self.corpus_row: Optional[QFrame] = None
+        self.build_note: Optional[QLabel] = None
+        self.line: Optional[QLabel] = None
+        self.offline_open = False             # the "No internet on this computer?" page
         self._databases: List[str] = []
         self.choice: Optional[str] = None
         self.language: Optional[str] = None
@@ -336,11 +345,6 @@ class FirstRunDialog(QDialog):
         self.not_offered_label = QLabel()
         self.not_offered_label.setWordWrap(True)
         choose.addWidget(self.not_offered_label)
-        self.offline_hint = QLabel()
-        self.offline_hint.setWordWrap(True)
-        self.offline_hint.setTextInteractionFlags(self.offline_hint.textInteractionFlags()
-                                                  | Qt.TextInteractionFlag.TextSelectableByMouse)
-        choose.addWidget(self.offline_hint)
         self.disk_label = QLabel()
         self.disk_label.setWordWrap(True)
         self.disk_label.setStyleSheet("color: #c0392b;")
@@ -349,6 +353,8 @@ class FirstRunDialog(QDialog):
         self.dont_ask.setVisible(not index_absent)     # while the index is missing the window always shows
         choose.addWidget(self.dont_ask)
         lay.addWidget(self.choose_box)
+        self.offline_box = self._offline_page()
+        lay.addWidget(self.offline_box)
 
         # The download
         self.progress_box = QWidget()
@@ -392,18 +398,14 @@ class FirstRunDialog(QDialog):
         lay.addStretch(1)
         foot = QHBoxLayout()
         links = QVBoxLayout()
-        self.btn_from_file = self._link(FROM_FILE, tr("No internet on this computer? Install from file..."), links)
-        # The databases one by one, in this window (2026-12-07): the Data Manager it used to open
-        # was more than a list of tickboxes, and closing it left the first run.
-        self.databases_open = False
-        self.btn_one_by_one = self._action('one by one', '', self.toggle_databases, links)
-        self.btn_one_by_one.setFlat(True)
-        self.btn_one_by_one.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_one_by_one.setStyleSheet("QPushButton { border: none; padding: 0; color: palette(link); }"
-                                          "QPushButton:hover { text-decoration: underline; }")
-        links.setAlignment(self.btn_one_by_one, Qt.AlignmentFlag.AlignLeft)
+        self.btn_from_file = self._link(FROM_FILE, tr("No internet on this computer?"), links)
         foot.addLayout(links)
         foot.addStretch(1)
+        self.btn_back = self._action('back', tr("Back"), self.close_offline, foot)
+        self.btn_pick_folder = self._action('pick folder', tr("Choose the folder..."),
+                                            lambda: self.choose_files(PICK_FOLDER), foot)
+        self.btn_pick_zip = self._action('pick zip', tr("Choose a zip file..."),
+                                         lambda: self.choose_files(PICK_FILES), foot)
         self.btn_build = self._action(BUILD, tr("Build from Transcriptions.txt"), self.build_here, foot)
         self.btn_retry = QPushButton(tr("Try again"))
         self.btn_retry.setObjectName('retry')
@@ -428,14 +430,55 @@ class FirstRunDialog(QDialog):
         return b
 
     def _link(self, choice: str, text: str, column) -> QPushButton:
-        b = (self._action(choice, text, self.choose_files, column) if choice == FROM_FILE
+        b = (self._action(choice, text, self.open_offline, column) if choice == FROM_FILE
              else self._button(choice, text, column))
+        self._as_link(b)
+        column.setAlignment(b, Qt.AlignmentFlag.AlignLeft)
+        return b
+
+    @staticmethod
+    def _as_link(b: QPushButton):
         b.setFlat(True)
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.setStyleSheet("QPushButton { border: none; padding: 0; color: palette(link); }"
                         "QPushButton:hover { text-decoration: underline; }")
-        column.setAlignment(b, Qt.AlignmentFlag.AlignLeft)
-        return b
+
+    def _offline_page(self) -> QWidget:
+        """"No internet on this computer?": where the research data comes from on a computer without
+        internet, in three steps, and the folder or zip file to choose."""
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(8)
+        intro = QLabel(tr("Bring the research data from another computer, on a USB drive or a shared folder."))
+        intro.setWordWrap(True)
+        v.addWidget(intro)
+        steps = (
+            tr("On a computer with internet, open {url} and download all the files of the newest offline "
+               "data pack. Do not unzip them.").format(url=ltr(PACKS_URL)),
+            tr("Save them all in one folder, for example on a USB drive. A zip file of that folder works too."),
+            tr("Bring it to this computer and choose the folder or the zip file here. The program checks every "
+               "file before it uses it, as it checks a download."),
+        )
+        for n, words in enumerate(steps, 1):
+            row = QHBoxLayout()
+            num = QLabel(f"{n}.")
+            num.setAlignment(Qt.AlignmentFlag.AlignTop)
+            row.addWidget(num)
+            text = QLabel(words)
+            text.setObjectName(f"step {n}")
+            text.setWordWrap(True)
+            text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            row.addWidget(text, 1)
+            v.addLayout(row)
+        tip = QLabel(tr("Installing the program on a computer without internet? Put these files in the same folder "
+                        "as the installer and run it there: they go in with it, with no clicks."))
+        tip.setObjectName('offline tip')
+        tip.setWordWrap(True)
+        tip.setFrameShape(QFrame.Shape.StyledPanel)
+        tip.setContentsMargins(8, 6, 8, 6)
+        v.addWidget(tip)
+        return page
 
     def _action(self, name: str, text: str, slot, row) -> QPushButton:
         b = QPushButton(text)
@@ -487,188 +530,214 @@ class FirstRunDialog(QDialog):
         self.refresh()
 
     def _fill_items(self):
-        self.ways = {}
-        self.radio_download = self.radio_build = None
-        self.way_group = QButtonGroup(self)       # the ways' radio buttons sit in frames of their own
+        """One panel: the indexes, with the transcriptions they can be built from, and the research
+        data. Every recommended item is ticked; the transcriptions are not, being needed only when
+        an index is left out (2026-12-07: one option where there were two ways)."""
+        self.picks = {}
+        self.db_group = self.db_children = self.db_link = None
+        self.corpus_caption = self.corpus_row = self.build_note = self.line = None
         while self.items_layout.count():
             w = self.items_layout.takeAt(0).widget()
             if w is not None:
                 w.deleteLater()
+        if not self.items:
+            return
         self._databases = [it.name for it in self.items if it.kind == dc.SQLITE and it.recommended]
+        indexes = self.index_names()
+        corpus = self._item(dc.CORPUS_NAME) is not None and bool(indexes)
         rest = [it.name for it in self.items
                 if it.kind != dc.INDEX and it.name not in self._databases and it.name != dc.CORPUS_NAME]
-        index = self._item(INDEX_NAME) is not None
-        build = self.build_offered()
-        download = ([INDEX_NAME] if index else []) + ([DATABASES] if self._databases else []) + rest
-        if not build and self._item(dc.CORPUS_NAME) is not None:
-            download.append(dc.CORPUS_NAME)
-        ways = [(WAY_DOWNLOAD, download)]
-        if build:
-            ways.append((WAY_BUILD, [dc.CORPUS_NAME] + ([DATABASES] if self._databases else []) + rest))
-        ways = [(way, keys) for way, keys in ways if keys]
-        if self.way not in dict(ways):
-            self.way = WAY_DOWNLOAD
-        for way, keys in ways:
-            self.ways[way] = self._way(way, keys, choose=len(ways) > 1, titled=index)
-            self.items_layout.addWidget(self.ways[way].frame)
-
-    def _way(self, way: str, keys: List[str], choose: bool, titled: bool) -> Way:
-        frame = QFrame()
-        frame.setObjectName(f"way_{way}")
-        v = QVBoxLayout(frame)
+        panel = QFrame()
+        panel.setObjectName('choice')
+        panel.setStyleSheet("QFrame#choice { border: 1px solid palette(mid); border-radius: 8px; }")
+        v = QVBoxLayout(panel)
         v.setContentsMargins(14, 10, 14, 10)
         v.setSpacing(4)
-        title = (tr("Slow connection? Build the index on this computer") if way == WAY_BUILD
-                 else tr("Download the index and the research data (recommended)"))
-        radio = None
-        if choose:
-            radio = QRadioButton(title)
-            radio.setObjectName(f"index:{way}")
-            radio.setChecked(way == self.way)
-            font = radio.font()
-            font.setBold(True)
-            radio.setFont(font)
-            radio.toggled.connect(lambda on, chosen=way: self.choose_way(chosen) if on else None)
-            self.way_group.addButton(radio)
-            v.addWidget(radio)
-            if way == WAY_DOWNLOAD:
-                self.radio_download = radio
-            else:
-                self.radio_build = radio
-        elif titled:
-            label = QLabel(title)
-            font = label.font()
-            font.setBold(True)
-            label.setFont(font)
-            v.addWidget(label)
-        indent = 24 if choose else 0
-        line = QLabel()
-        line.setObjectName(f"line:{way}")
-        line.setWordWrap(True)
-        row = QHBoxLayout()
-        row.addSpacing(indent)
-        row.addWidget(line, 1)
-        v.addLayout(row)
-        ticks = QWidget()
-        tl = QVBoxLayout(ticks)
-        tl.setContentsMargins(indent, 4, 0, 0)
-        tl.setSpacing(2)
-        result = Way(radio, frame, line, ticks)
-        for key in keys:
-            names = self._databases if key == DATABASES else [key]
-            box = QCheckBox(item_label(key, names))
-            box.setObjectName(f"{way}:{key}")
-            box.setToolTip("\n".join(f"{tr(dc.spec(n).label)}: {tr(dc.spec(n).powers)}" for n in names))
-            needed = key == dc.CORPUS_NAME and way == WAY_BUILD           # the build reads them
-            box.setChecked(needed or key in (INDEX_NAME, DATABASES))
-            box.setEnabled(not needed)
-            size = QLabel(size_text(sum(self._item(n).download for n in names)))
-            size.setObjectName(f"size:{way}:{key}")
-            line_row = QHBoxLayout()
-            line_row.addWidget(box)
-            line_row.addStretch(1)
-            line_row.addWidget(size)
-            tl.addLayout(line_row)
-            if key == DATABASES and len(names) > 1:
-                result.group = box                    # ticks or unticks them all; partly ticked shows so
-                result.children = QWidget()
-                cl = QVBoxLayout(result.children)
-                cl.setContentsMargins(0, 0, 0, 0)     # the indent is a leading space: margins do not mirror in Hebrew
-                cl.setSpacing(2)
-                for n in names:
-                    child = QCheckBox(tr(dc.spec(n).label))
-                    child.setObjectName(f"{way}:{n}")
-                    child.setToolTip(tr(dc.spec(n).powers))
-                    child.setChecked(True)
-                    child.toggled.connect(lambda _on, w=result: self._child_toggled(w))
-                    one = QLabel(size_text(self._item(n).download))
-                    child_row = QHBoxLayout()
-                    child_row.addSpacing(24)
-                    child_row.addWidget(child)
-                    child_row.addStretch(1)
-                    child_row.addWidget(one)
-                    cl.addLayout(child_row)
-                    result.checks[n] = child
-                box.clicked.connect(lambda _on, w=result: self._group_clicked(w))
-                tl.addWidget(result.children)
-            else:
-                box.toggled.connect(lambda _on: self.refresh())
-                for n in names:
-                    result.checks[n] = box
-        v.addWidget(ticks)
-        return result
+        if indexes:
+            v.addWidget(self._group_label(tr("Indexes")))
+            for name in indexes:
+                v.addLayout(self._pick_row(name, checked=True))
+            if corpus:
+                self.corpus_row = QFrame()           # a frame paints the highlight's background
+                self.corpus_row.setObjectName('corpus_row')
+                cv = QVBoxLayout(self.corpus_row)
+                cv.setContentsMargins(0, 3, 0, 3)      # its tickbox in line with the others
+                cv.setSpacing(1)
+                cv.addLayout(self._pick_row(dc.CORPUS_NAME, checked=False))
+                self.corpus_caption = QLabel()
+                self.corpus_caption.setObjectName('corpus caption')
+                self.corpus_caption.setWordWrap(True)
+                caption_row = QHBoxLayout()
+                caption_row.addSpacing(24)          # under the tickbox's words, on either side
+                caption_row.addWidget(self.corpus_caption, 1)
+                cv.addLayout(caption_row)
+                v.addWidget(self.corpus_row)
+            if self.buildable() and (corpus or data_manager.corpus_available()):
+                self.build_note = QLabel(tr("Slow connection? Leave an index out, and it is built on this computer "
+                                            "from the transcriptions file instead."))
+                self.build_note.setObjectName('build note')
+                self.build_note.setWordWrap(True)
+                v.addWidget(self.build_note)
+        if self._databases or rest:
+            v.addWidget(self._group_label(tr("Research data")))
+            if self._databases:
+                v.addLayout(self._databases_row())
+                if self.db_children is not None:
+                    v.addWidget(self.db_children)
+            for name in rest:
+                v.addLayout(self._pick_row(name, checked=False))
+        self.line = QLabel()
+        self.line.setObjectName('line')
+        self.line.setWordWrap(True)
+        v.addSpacing(4)
+        v.addWidget(self.line)
+        self.items_layout.addWidget(panel)
 
-    def _sync_group(self, way: Way):
+    @staticmethod
+    def _group_label(text: str) -> QLabel:
+        label = QLabel(text)
+        font = label.font()
+        font.setBold(True)
+        label.setFont(font)
+        return label
+
+    def _pick_row(self, name: str, checked: bool) -> QHBoxLayout:
+        box = QCheckBox(item_label(name))
+        box.setObjectName(f"pick:{name}")
+        s = dc.spec(name)
+        if s is not None:
+            box.setToolTip(f"{tr(s.label)}: {tr(s.powers)}")
+        box.setChecked(checked)
+        box.toggled.connect(lambda _on: self.refresh())
+        self.picks[name] = box
+        size = QLabel(size_text(self._item(name).download))
+        size.setObjectName(f"size:{name}")
+        row = QHBoxLayout()
+        row.addWidget(box)
+        row.addStretch(1)
+        row.addWidget(size)
+        return row
+
+    def _databases_row(self) -> QHBoxLayout:
+        """The missing recommended databases: one alone by its name; several under one tickbox that
+        ticks or unticks them all (partly ticked when some are), each with its own tickbox shown by
+        "choose one by one" on the same line."""
+        names = self._databases
+        if len(names) == 1:
+            return self._pick_row(names[0], checked=True)
+        self.db_group = QCheckBox(part_label(DATABASES, names))
+        self.db_group.setObjectName(f"pick:{DATABASES}")
+        self.db_group.setToolTip("\n".join(f"{tr(dc.spec(n).label)}: {tr(dc.spec(n).powers)}" for n in names))
+        self.db_group.setChecked(True)
+        self.db_group.clicked.connect(lambda _on: self._group_clicked())
+        self.db_link = QPushButton()
+        self.db_link.setObjectName('one by one')
+        self._as_link(self.db_link)
+        self.db_link.clicked.connect(lambda _=False: self.toggle_databases())
+        size = QLabel(size_text(sum(self._item(n).download for n in names)))
+        size.setObjectName(f"size:{DATABASES}")
+        row = QHBoxLayout()
+        row.addWidget(self.db_group)
+        row.addSpacing(8)
+        row.addWidget(self.db_link)
+        row.addStretch(1)
+        row.addWidget(size)
+        self.db_children = QWidget()
+        cl = QVBoxLayout(self.db_children)
+        cl.setContentsMargins(0, 0, 0, 0)     # the indent is a leading space: margins do not mirror in Hebrew
+        cl.setSpacing(2)
+        for n in names:
+            child = QCheckBox(tr(dc.spec(n).label))
+            child.setObjectName(f"pick:{n}")
+            child.setToolTip(tr(dc.spec(n).powers))
+            child.setChecked(True)
+            child.toggled.connect(lambda _on: self._child_toggled())
+            one = QLabel(size_text(self._item(n).download))
+            child_row = QHBoxLayout()
+            child_row.addSpacing(24)
+            child_row.addWidget(child)
+            child_row.addStretch(1)
+            child_row.addWidget(one)
+            cl.addLayout(child_row)
+            self.picks[n] = child
+        return row
+
+    def _sync_group(self):
         """The databases' own tickbox: ticked, unticked, or partly ticked as theirs are."""
-        boxes = [way.checks[n] for n in self._databases]
+        boxes = [self.picks[n] for n in self._databases]
         on = sum(b.isChecked() for b in boxes)
         state = (Qt.CheckState.Checked if on == len(boxes) else Qt.CheckState.Unchecked if not on
                  else Qt.CheckState.PartiallyChecked)
-        way.group.blockSignals(True)
-        way.group.setCheckState(state)
-        way.group.blockSignals(False)
+        self.db_group.blockSignals(True)
+        self.db_group.setCheckState(state)
+        self.db_group.blockSignals(False)
 
-    def _group_clicked(self, way: Way):
+    def _group_clicked(self):
         """All of them in, or (when all were in) all out."""
-        boxes = [way.checks[n] for n in self._databases]
+        boxes = [self.picks[n] for n in self._databases]
         target = not all(b.isChecked() for b in boxes)
         for b in boxes:
             b.blockSignals(True)
             b.setChecked(target)
             b.blockSignals(False)
-        self._sync_group(way)
+        self._sync_group()
         self.refresh()
 
-    def _child_toggled(self, way: Way):
-        self._sync_group(way)
+    def _child_toggled(self):
+        self._sync_group()
         self.refresh()
 
     def toggle_databases(self):
-        """"Choose the databases one by one": their own tickboxes under the databases' line."""
+        """"choose one by one": the databases' own tickboxes under their line."""
         self.databases_open = not self.databases_open
-        self.refresh()
-
-    def choose_way(self, way: str):
-        self.way = way
         self.refresh()
 
     def _item(self, name: str) -> Optional[Item]:
         return next((it for it in self.items if it.name == name), None)
 
-    def build_offered(self) -> bool:
-        """The index is missing, the list offers it and the transcriptions, which are not on this
-        computer, and the window can build: the second way, build the index here."""
-        return (self.index_absent and self._item(INDEX_NAME) is not None
-                and self._item(dc.CORPUS_NAME) is not None and not data_manager.corpus_available()
-                and callable(getattr(self.win, 'run_indexing', None)))
+    def index_names(self) -> List[str]:
+        """The missing indexes the list offers, in the list's order."""
+        return [it.name for it in self.items if it.kind == dc.INDEX]
+
+    def buildable(self) -> List[str]:
+        """The offered indexes this window can build here from the transcriptions."""
+        can = callable(getattr(self.win, 'run_indexing', None))
+        return [n for n in self.index_names() if n == INDEX_NAME and can]
+
+    def left_out(self) -> List[str]:
+        """The indexes left out that could be built here instead."""
+        return [n for n in self.buildable() if n in self.picks and not self.picks[n].isChecked()]
+
+    def corpus_coming(self) -> bool:
+        """The transcriptions will be on this computer: ticked, or there already."""
+        box = self.picks.get(dc.CORPUS_NAME)
+        return (box is not None and box.isChecked()) or data_manager.corpus_available()
+
+    def builds(self) -> List[str]:
+        """The indexes built here after the download: left out, with the transcriptions coming."""
+        return self.left_out() if self.corpus_coming() else []
 
     @property
     def checks(self) -> Dict[str, QCheckBox]:
-        """The chosen way's tickboxes, by item."""
-        way = self.ways.get(self.way)
-        return way.checks if way is not None else {}
+        """Every item's tickbox, by item."""
+        return self.picks
 
     def building(self) -> bool:
-        """"Build the index on this computer" is the chosen way."""
-        return self.way == WAY_BUILD and WAY_BUILD in self.ways
+        """The search index is built here once the download has ended."""
+        return INDEX_NAME in self.builds()
 
     def selected(self) -> List[str]:
-        """What Download installs: the chosen way's ticked items."""
-        checks = self.checks
-        return [it.name for it in self.items if it.name in checks and checks[it.name].isChecked()]
-
-    def _chosen_in(self, way: str) -> List[Item]:
-        """What a way's totals and the disk check count: its ticked items, and for "build here" the
-        index the build writes (nothing to download, its size on disk)."""
-        w = self.ways[way]
-        items = [it for it in self.items if it.name in w.checks and w.checks[it.name].isChecked()]
-        index = self._item(INDEX_NAME)
-        if way == WAY_BUILD and index is not None:
-            items.append(Item(index.name, index.kind, index.recommended, 0, index.disk))
-        return items
+        """What Download installs: the ticked items."""
+        return [it.name for it in self.items if it.name in self.picks and self.picks[it.name].isChecked()]
 
     def selected_items(self) -> List[Item]:
-        return self._chosen_in(self.way) if self.way in self.ways else []
+        """What the totals and the disk check count: the ticked items, and each index built here
+        (nothing to download, its size on disk)."""
+        items = [it for it in self.items if it.name in self.picks and self.picks[it.name].isChecked()]
+        for name in self.builds():
+            index = self._item(name)
+            items.append(Item(index.name, index.kind, index.recommended, 0, index.disk))
+        return items
 
     def disk_problem(self) -> str:
         return disk_problem(self.selected_items(), self.data_dir, self.index_dir, self._volume)
@@ -694,6 +763,13 @@ class FirstRunDialog(QDialog):
             lay = self.layout()
         except RuntimeError:          # the window was deleted before the fit came round
             return
+        # A change climbs one layout an event pass (a row, the panel, the box, the window), each
+        # keeping its old measure until then: dropping them all settles the height sooner (two
+        # passes, not four), and a layout request that still finds it unfitting asks again.
+        for child in self.findChildren(QWidget):
+            if child.layout() is not None:
+                child.layout().invalidate()
+        lay.invalidate()
         lay.activate()
         # As wide as its widest row needs (the footer's link and three buttons, when the list
         # cannot be read and Transcriptions.txt is here), never narrower than MIN_WIDTH.
@@ -710,29 +786,46 @@ class FirstRunDialog(QDialog):
         super().showEvent(event)
         self._fit_later()         # shown, the window's text is measured with its own style
 
+    def event(self, e):
+        """A layout that changed after the fit (new rows measured once Qt has laid them out) asks
+        for another, but only when the height no longer fits: the fit's own layout requests find
+        it fitting and stop there (Codex on #260: answering every one kept the window re-fitting
+        while idle, about 2,500 times a second)."""
+        handled = super().event(e)
+        if e.type() == QEvent.Type.LayoutRequest and not self._fit_pending:
+            lay = self.layout()
+            if lay is not None and lay.hasHeightForWidth() and \
+                    lay.totalHeightForWidth(self.width()) != self.height():
+                self._fit_later()
+        return handled
+
     def _show_stage(self):
         stage = self.stage
         choosing = stage == CHOOSE
-        self.choose_box.setVisible(choosing)
+        offline = choosing and self.offline_open
+        self.choose_box.setVisible(choosing and not offline)
+        self.offline_box.setVisible(offline)
         self.progress_box.setVisible(stage == DOWNLOADING)
         self.finished_box.setVisible(stage == FINISHED)
-        self.language_box.setVisible(choosing)
-        self.subtitle.setVisible(choosing)
+        self.language_box.setVisible(choosing and not offline)
+        self.subtitle.setVisible(choosing and not offline)
         self.btn_cancel.setVisible(stage == DOWNLOADING)
         self.btn_hide.setVisible(stage == DOWNLOADING)
         self.btn_restart_later.setVisible(stage == FINISHED and self.needs_restart)
         self.btn_restart.setVisible(stage == FINISHED and self.needs_restart)
         self.btn_close.setVisible(stage == FINISHED and not self.needs_restart)
-        for b in (self.btn_download, self.btn_one_by_one, self.btn_from_file, self.btn_build, self.btn_retry,
-                  self.btn_later):
-            b.setVisible(choosing)
-        if not choosing:
+        for b in (self.btn_download, self.btn_from_file, self.btn_build, self.btn_retry, self.btn_later):
+            b.setVisible(choosing and not offline)
+        for b in (self.btn_back, self.btn_pick_folder, self.btn_pick_zip):
+            b.setVisible(offline)
+        if not choosing or offline:
             return
         result = self.list_result
         verified = result is not None and result.status == data_manifest.VERIFIED
         failed = result is not None and not verified
         chosen = self.selected_items() if verified else []
         download = sum(it.download for it in chosen)
+        builds = self.builds() if verified else []
         problem = self.disk_problem() if chosen else ''
         if result is None:
             self.status.setText(data_manager.banner_text(None))
@@ -740,17 +833,20 @@ class FirstRunDialog(QDialog):
             self.status.setText(data_manager.banner_text(result))
         else:
             self.status.setText(tr("The update list offers none of the missing data now."))
-        self.status.setVisible(not (verified and self.ways))
-        self.items_box.setVisible(verified and bool(self.ways))
-        for name, way in self.ways.items():
-            on = name == self.way
-            way.ticks.setVisible(on)
-            way.frame.setStyleSheet(f"QFrame#{way.frame.objectName()} {{ border: "
-                                    f"{'2px solid palette(highlight)' if on else '1px solid palette(mid)'}; "
-                                    "border-radius: 8px; }")
-            items = self._chosen_in(name)
-            way.line.setText(size_line(sum(it.download for it in items), sum(it.disk for it in items),
-                                       build=name == WAY_BUILD))
+        self.status.setVisible(not (verified and self.items))
+        self.items_box.setVisible(verified and bool(self.items))
+        if self.line is not None:
+            self.line.setText(size_line(download, sum(it.disk for it in chosen), build=bool(builds)))
+        if self.corpus_caption is not None:
+            left = self.left_out()
+            ticked = self.picks[dc.CORPUS_NAME].isChecked()
+            self.corpus_caption.setText(corpus_caption(left, self.index_names(), ticked))
+            # Highlighted while an index left out is built from it: a tint both themes can read.
+            self.corpus_row.setStyleSheet("QFrame#corpus_row { background: rgba(240, 190, 60, 0.20); "
+                                          "border-radius: 6px; }" if left else "")
+        if self.db_children is not None:
+            self.db_children.setVisible(self.databases_open)
+            self.db_link.setText(tr("hide the list") if self.databases_open else tr("choose one by one"))
         names = ", ".join(tr(dc.spec(n).label) for n in self.not_offered)
         self.not_offered_label.setVisible(verified and bool(self.not_offered))
         self.not_offered_label.setText(tr("The update list does not offer these now: {names}.").format(names=names)
@@ -758,33 +854,41 @@ class FirstRunDialog(QDialog):
         self.disk_label.setVisible(bool(problem))
         self.disk_label.setText(problem)
         self.btn_download.setVisible(verified)
-        self.btn_download.setText(tr("Download ({size})").format(size=size_text(download)) if chosen
-                                  else tr("Download"))
+        if download:
+            self.btn_download.setText(tr("Download ({size})").format(size=size_text(download)))
+        elif builds:
+            self.btn_download.setText(tr("Build from Transcriptions.txt"))     # all there but the build
+        else:
+            self.btn_download.setText(tr("Download"))
         self.btn_download.setEnabled(bool(chosen) and not problem)
-        way = self.ways.get(self.way)
-        grouped = verified and way is not None and way.group is not None
-        self.btn_one_by_one.setVisible(grouped)
-        self.btn_one_by_one.setText(tr("Hide the list of databases") if self.databases_open
-                                    else tr("Choose the databases one by one"))
-        for each in self.ways.values():
-            if each.children is not None:
-                each.children.setVisible(self.databases_open)
         self.btn_from_file.setVisible(INSTALL_FROM_FILE is not None)
-        self.offline_hint.setVisible(failed and INSTALL_FROM_FILE is not None)
-        self.offline_hint.setText(tr("On another computer, download the offline data pack from {url}, then choose "
-                                     "Install from file...").format(url=ltr(PACKS_URL)))
         self.btn_build.setVisible(failed and self.index_absent and data_manager.corpus_available())
         self.btn_retry.setVisible(failed)
 
+    # -- the page for a computer without internet
+    def open_offline(self):
+        """"No internet on this computer?": the steps, and the folder or zip file to choose."""
+        self.offline_open = True
+        self.heading.setText(tr("No internet on this computer?"))
+        self.refresh()
+
+    def close_offline(self):
+        self.offline_open = False
+        self.heading.setText(heading_text(self.index_absent, bool(self.absent)))
+        self.refresh()
+
     # -- answers
     def answer(self, choice: str):
+        if choice == DOWNLOAD and not self.selected() and self.building():
+            self.build_here()                 # nothing to download: the build alone
+            return
         self.choice = choice
         self.accept()
 
-    def choose_files(self):
-        """"Install from file...": the file picker over the window; it closes only once files
-        are chosen (a cancelled picker leaves the window as it was)."""
-        paths = PICK_FILES(self)
+    def choose_files(self, picker: Optional[Callable] = None):
+        """The folder or zip picker over the window; it closes only once something is chosen (a
+        cancelled picker leaves the window as it was)."""
+        paths = (picker or PICK_FILES)(self)
         if not paths:
             return
         self.picked = list(paths)
@@ -851,7 +955,8 @@ class FirstRunDialog(QDialog):
 
     def show_finished(self):
         job = self.job
-        build = self.building() and dc.CORPUS_NAME in job.installed and not job.cancelled
+        build = (self.building() and not job.cancelled
+                 and (dc.CORPUS_NAME in job.installed or data_manager.corpus_available()))
         declined = False
         if build and callable(getattr(self.win, 'run_indexing', None)):
             logger.info("First run: the transcriptions are in; building the search index here")

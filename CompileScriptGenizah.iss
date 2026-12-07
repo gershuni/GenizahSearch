@@ -186,6 +186,8 @@ begin
   AddDownloaded(DataDir + 'corpus\Transcriptions.txt');
   AddDownloaded(DataDir + 'corpus\Transcriptions.txt.tmp');
   AddDownloaded(DataDir + 'corpus\ATTRIBUTION.txt');
+  // A zip of the offline data, unpacked while it is read (desktop/offline_pack.py::unpack_dir).
+  AddDownloaded(DataDir + 'offline-unpack');
   // The search index, downloaded or built here, with its browse map, and a build, a swap or a
   // download left beside them (shared/index_swap.py, shared/index_package.py).
   AddDownloaded(IndexDir + 'tantivy_db');

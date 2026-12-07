@@ -13,9 +13,9 @@ size, a status word and the actions that are valid now:
 * *Check*: a full ``PRAGMA quick_check``, off the UI thread;
 * *Build from Transcriptions.txt*: the search index's local build (the main window's own
   confirmation follows; nothing starts from here without that click);
-* *Install from file...* (below the table): an offline data pack the user picks, checked as a
-  download is (``desktop/offline_pack.py``); its run overlays the rows ("Installing from the
-  file").
+* *From a folder or zip file...* (below the table): the offline data the user brought, the
+  folder the pack files were saved in or a zip of it, checked as a download is
+  (``desktop/offline_pack.py``); its run overlays the rows ("Installing from the file").
 
 Opening the screen inspects the files off the UI thread (cheap checks only) and reads the signed
 update list (``shared/data_manifest.py``) in another thread. A list that cannot be verified shows a
@@ -38,7 +38,7 @@ from typing import Dict, Iterable, Optional, Tuple
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QHBoxLayout, QHeaderView, QLabel,
-                             QMessageBox, QProgressBar, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                             QMenu, QMessageBox, QProgressBar, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
 
 from desktop import data_update
@@ -59,6 +59,12 @@ INSTALLING = 'installing'       # a row's status while a run reads it from an of
 def corpus_available() -> bool:
     from shared.config import Config
     return os.path.isfile(getattr(Config, 'FILE_V8', '') or '')
+
+
+def offline_pack_pickers():
+    """``(the folder picker, the zip picker)`` of ``desktop/offline_pack.py``, looked up when used."""
+    from desktop import offline_pack
+    return offline_pack.pick_folder, offline_pack.pick_files
 
 
 def window_on_reset(main_win):
@@ -278,9 +284,14 @@ class DataManagerDialog(QDialog):
         self.btn_update_all = QPushButton(tr("Update all"))
         self.btn_update_all.clicked.connect(self.update_all)
         bottom.addWidget(self.btn_update_all)
-        self.btn_from_file = QPushButton(tr("Install from file..."))
+        # The research data from files brought on a USB drive: the folder they were saved in, or a
+        # zip of it (or the files themselves). Not "install" or "file": it is a folder of several.
+        self.btn_from_file = QPushButton(tr("From a folder or zip file..."))
         self.btn_from_file.setObjectName('from file')
-        self.btn_from_file.clicked.connect(lambda _=False: self.install_from_file())
+        menu = QMenu(self.btn_from_file)
+        menu.addAction(tr("A folder..."), lambda: self.install_from_file(pick=offline_pack_pickers()[0]))
+        menu.addAction(tr("A zip file..."), lambda: self.install_from_file(pick=offline_pack_pickers()[1]))
+        self.btn_from_file.setMenu(menu)
         bottom.addWidget(self.btn_from_file)
         bottom.addStretch(1)
         close = QPushButton(tr("Close"))
@@ -661,7 +672,7 @@ class DataManagerDialog(QDialog):
         return run
 
     def install_from_file(self, pick=None):
-        """"Install from file...": an offline data pack the user picks (``desktop/offline_pack.py``).
+        """"From a folder or zip file...": the offline data the user picks (``desktop/offline_pack.py``).
         Its run overlays the rows as this window's own runs do; the files are inspected again when
         it has ended."""
         from desktop import offline_pack

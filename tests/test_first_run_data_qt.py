@@ -215,31 +215,35 @@ def test_the_box_lists_every_missing_item_with_the_recommended_ones_ticked(disk)
     ticked = {n for n, c in b.checks.items() if c.isChecked()}
     assert ticked == {s.name for s in dc.recommended_specs()}
     assert not b.checks['visual_similarity.db'].isChecked()
-    assert dc.CORPUS_NAME not in b.checks              # the second way's, not the first's
+    # The transcriptions sit with the indexes, unticked: not needed while the index is downloaded.
+    assert not b.checks[dc.CORPUS_NAME].isChecked() and b.checks[dc.CORPUS_NAME].text() == "MiDRASH transcriptions file"
+    assert b.corpus_caption.text() == ("Not needed: the search index will be downloaded. Useful if you ever want "
+                                       "to rebuild it.")
     # The recommended databases come under one tickbox; each has its own, shown on request.
-    group = b.ways[fr.WAY_DOWNLOAD].group
-    assert group.text() == f"Research databases ({len(DATABASES)})" and group.isChecked()
+    assert b.db_group.text() == f"Research databases ({len(DATABASES)})" and b.db_group.isChecked()
     assert len({id(b.checks[n]) for n in DATABASES}) == len(DATABASES)
     assert b.checks['pgp.db'].text() == "PGP documents"
     assert b.checks['visual_similarity.db'].text() == "Visual similarity: Similar-looking fragments (join suggestions)"
-    assert b.findChild(QWidget, 'size:download:main-index').text() == "100.0 MB"
-    assert b.findChild(QWidget, 'size:download:databases').text() == f"{10 * len(DATABASES):.1f} MB"
-    assert b.findChild(QWidget, 'line:download').text() == (
+    assert b.findChild(QWidget, 'size:main-index').text() == "100.0 MB"
+    assert b.findChild(QWidget, 'size:databases').text() == f"{10 * len(DATABASES):.1f} MB"
+    assert b.findChild(QWidget, 'line').text() == (
         f"{100 + 10 * len(DATABASES):.1f} MB to download, about {300 + 20 * len(DATABASES):.1f} MB on disk")
+    assert shown(b.build_note) and b.build_note.text().startswith("Slow connection? Leave an index out")
 
 
 def test_the_window_fits_its_content_with_no_empty_space_above_the_buttons(disk):
     """The window grew to its layout's size hint when the list arrived -- the wrapped lines
     measured at a narrow width, about twice the height they need -- and never shrank, so the
-    space between the ways and the buttons stayed empty (2026-12-07, owner's clean-machine test).
-    Now it fits its content each time the content changes: opening the databases' list grows it,
-    hiding the list shrinks it back."""
+    space between the choice and the buttons stayed empty (2026-12-07, owner's clean-machine test).
+    Now it fits its content each time the content changes, and again when Qt has laid out new
+    rows: opening the databases' list grows it, hiding the list shrinks it back."""
     _index_absent, absent = fr.missing_now(str(disk.data))
     b = fr.FirstRunDialog(Window(), True, absent, data_dir=str(disk.data), volume=plenty)
     b.show()                                                   # shown while the list is read, as at startup
 
     def empty():
-        QApplication.processEvents()
+        for _ in range(3):
+            QApplication.processEvents()
         return b.height() - b.layout().totalHeightForWidth(b.width())
 
     assert empty() == 0
@@ -250,8 +254,28 @@ def test_the_window_fits_its_content_with_no_empty_space_above_the_buttons(disk)
     assert empty() == 0 and b.height() > folded
     b.toggle_databases()
     assert empty() == 0 and b.height() == folded
-    b.choose_way(fr.WAY_BUILD)
+    b.checks['main-index'].setChecked(False)                  # the transcriptions' line grows a sentence
     assert empty() == 0
+    b.open_offline()
+    assert empty() == 0
+    b.close()
+
+
+def test_the_window_does_not_keep_fitting_itself_while_idle(disk):
+    """Codex on #260: answering every layout request with a fit, when the fit's own invalidation
+    posts one, kept the window re-fitting about 2,500 times a second while idle."""
+    import time
+    b = box_for(disk, verified())
+    b.show()
+    for _ in range(5):
+        QApplication.processEvents()
+    fits = []
+    real = b._fit_height
+    b._fit_height = lambda: fits.append(1) or real()
+    end = time.monotonic() + 0.3
+    while time.monotonic() < end:
+        QApplication.processEvents()
+    assert len(fits) <= 1
     b.close()
 
 
@@ -284,11 +308,9 @@ def test_the_download_button_shows_the_sum_of_the_ticked_offers_and_follows_the_
     assert b.btn_download.text() == f"Download ({recommended:.1f} MB)" and b.btn_download.isEnabled()
     b.checks['visual_similarity.db'].setChecked(True)
     assert b.btn_download.text() == f"Download ({recommended + 50:.1f} MB)"
-    assert b.findChild(QWidget, 'line:download').text().startswith(f"{recommended + 50:.1f} MB to download")
-    b.checks['main-index'].setChecked(False)
-    assert b.btn_download.text() == f"Download ({recommended + 50 - 100:.1f} MB)"
-    b.ways[fr.WAY_DOWNLOAD].group.click()                      # the databases' tickbox: every one out
-    assert b.selected() == ['visual_similarity.db']
+    assert b.findChild(QWidget, 'line').text().startswith(f"{recommended + 50:.1f} MB to download")
+    b.db_group.click()                                         # the databases' tickbox: every one out
+    assert b.selected() == ['main-index', 'visual_similarity.db']
 
 
 def test_unticking_everything_disables_download(disk):
@@ -296,7 +318,10 @@ def test_unticking_everything_disables_download(disk):
     for c in b.checks.values():
         c.setChecked(False)
     assert not b.btn_download.isEnabled() and b.btn_download.text() == "Download"
-    assert b.findChild(QWidget, 'line:download').text() == "0.0 MB to download, about 0.0 MB on disk"
+    assert b.findChild(QWidget, 'line').text() == "0.0 MB to download, about 0.0 MB on disk"
+    # The search index left out, the transcriptions unticked: nothing is built, and the line says so.
+    assert b.builds() == [] and b.corpus_caption.text().endswith(
+        "Without it, nothing is built now; you can set it up later.")
 
 
 def test_only_missing_items_are_listed_and_one_not_offered_is_named(disk):
@@ -351,28 +376,44 @@ def test_a_list_that_cannot_be_used_offers_no_download_and_says_why(disk, status
     detail = data_signing.NO_KEY_PINNED if detail == 'no-key' else detail
     b = box_for(disk, dmg.ListResult(status, detail=detail))
     assert words in b.status.text()
-    assert b.btn_download.isHidden() and b.btn_one_by_one.isHidden() and b.items_box.isHidden()
+    assert b.btn_download.isHidden() and b.items_box.isHidden()
     assert shown(b.btn_later) and shown(b.btn_retry)
     assert b.btn_build.isHidden()                             # no Transcriptions.txt here
-    assert shown(b.btn_from_file)                             # an offline data pack, picked by the user
-    assert shown(b.offline_hint) and 'https://github.com/gershuni/GenizahSearch/releases' in b.offline_hint.text()
-    assert b.offline_hint.text().startswith("On another computer, download the offline data pack from ")
+    assert shown(b.btn_from_file) and b.btn_from_file.text() == "No internet on this computer?"
 
 
-def test_install_from_file_is_there_while_the_list_is_read_and_opens_the_pack_window(disk, monkeypatch):
+def test_no_internet_opens_a_page_in_the_window_and_its_choice_goes_to_the_pack_window(disk, monkeypatch):
+    """"No internet on this computer?" is there while the list is read (an offline computer need
+    not wait): a page in the same window with the steps and the folder or zip to choose; Back
+    returns to the choice; a cancelled picker leaves the page as it was."""
     from desktop import offline_pack
     assert fr.INSTALL_FROM_FILE is offline_pack.install_from_file
+    assert fr.PICK_FOLDER is offline_pack.pick_folder and fr.PICK_FILES is offline_pack.pick_files
     b = fr.FirstRunDialog(Window(), True, DATABASES, data_dir=str(disk.data))
-    assert shown(b.btn_from_file) and b.offline_hint.isHidden()   # an offline computer need not wait
-    opened, picks = [], [[], ['C:/packs/GenizahSearch-data-2-databases.zip']]
-    monkeypatch.setattr(fr, 'PICK_FILES', lambda parent: picks.pop(0))
-    monkeypatch.setattr(fr, 'INSTALL_FROM_FILE', lambda win, pick: opened.append((win, pick(None))))
-    b.btn_from_file.click()                                   # the picker cancelled: the window stays
-    assert b.choice is None and b.result() == 0
+    assert shown(b.btn_from_file) and b.offline_box.isHidden()
     b.btn_from_file.click()
-    assert b.choice == fr.FROM_FILE and b.picked == ['C:/packs/GenizahSearch-data-2-databases.zip']
+    assert shown(b.offline_box) and b.choose_box.isHidden() and b.heading.text() == "No internet on this computer?"
+    assert b.btn_download.isHidden() and b.btn_later.isHidden() and b.btn_from_file.isHidden()
+    assert shown(b.btn_back) and shown(b.btn_pick_folder) and shown(b.btn_pick_zip)
+    step1 = b.findChild(QWidget, 'step 1').text()
+    assert 'https://github.com/gershuni/GenizahSearch/releases' in step1 and 'Do not unzip them' in step1
+    b.btn_back.click()
+    assert b.offline_box.isHidden() and shown(b.choose_box) and b.heading.text().startswith("Before you can search")
+    opened, folders = [], [[], ['D:/research data']]
+    monkeypatch.setattr(fr, 'PICK_FOLDER', lambda parent: folders.pop(0))
+    monkeypatch.setattr(fr, 'PICK_FILES', lambda parent: ['D:/data.zip'])
+    monkeypatch.setattr(fr, 'INSTALL_FROM_FILE', lambda win, pick: opened.append((win, pick(None))))
+    b.open_offline()
+    b.btn_pick_folder.click()                                  # the picker cancelled: the page stays
+    assert b.choice is None and b.result() == 0 and shown(b.offline_box)
+    b.btn_pick_folder.click()
+    assert b.choice == fr.FROM_FILE and b.picked == ['D:/research data']
     assert fr.act(b.win, b) == fr.FROM_FILE
-    assert opened == [(b.win, ['C:/packs/GenizahSearch-data-2-databases.zip'])]   # not picked twice
+    assert opened == [(b.win, ['D:/research data'])]          # not picked twice
+    zipped = fr.FirstRunDialog(Window(), True, DATABASES, data_dir=str(disk.data))
+    zipped.open_offline()
+    zipped.btn_pick_zip.click()
+    assert zipped.choice == fr.FROM_FILE and zipped.picked == ['D:/data.zip']
 
 
 def test_the_reason_is_hebrew_in_a_hebrew_window(disk, monkeypatch):
@@ -569,27 +610,25 @@ def test_closing_the_box_is_later(disk, fakes):
 
 
 def test_the_databases_one_by_one_open_in_the_window_and_close_again(disk, fakes):
-    """"Choose the databases one by one" shows their own tickboxes under the databases' line, in
-    this window (the Data Manager it used to open was more than a list, and closing it left the
-    first run); "Hide the list of databases" folds them away, their ticks kept."""
+    """"choose one by one", on the databases' own line, shows their own tickboxes under it;
+    "hide the list" folds them away, their ticks kept."""
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
-    way = b.ways[fr.WAY_DOWNLOAD]
-    assert shown(b.btn_one_by_one) and b.btn_one_by_one.text() == "Choose the databases one by one"
-    assert way.children.isHidden()
-    b.btn_one_by_one.click()
-    assert shown(way.children) and shown(b.checks['pgp.db'])
-    assert b.btn_one_by_one.text() == "Hide the list of databases"
+    assert shown(b.db_link) and b.db_link.text() == "choose one by one"
+    assert b.db_children.isHidden()
+    b.db_link.click()
+    assert shown(b.db_children) and shown(b.checks['pgp.db'])
+    assert b.db_link.text() == "hide the list"
     b.checks['pgp.db'].setChecked(False)
-    b.btn_one_by_one.click()
-    assert way.children.isHidden() and not b.checks['pgp.db'].isChecked()
+    b.db_link.click()
+    assert b.db_children.isHidden() and not b.checks['pgp.db'].isChecked()
     assert 'pgp.db' not in b.selected() and getattr(b.win, '_data_manager', None) is None
     assert b.result() == 0 and runs == [] and downloads == []             # the window stays open
 
 
 def test_the_databases_tickbox_is_partly_ticked_when_some_are_and_ticks_all_on_a_click(disk):
     b = box_for(disk, verified())
-    group = b.ways[fr.WAY_DOWNLOAD].group
+    group = b.db_group
     recommended = 100 + 10 * len(DATABASES)
     b.checks['pgp.db'].setChecked(False)
     assert group.checkState() == Qt.CheckState.PartiallyChecked
@@ -609,7 +648,9 @@ def test_one_database_missing_has_no_group_and_no_one_by_one_link(disk):
     disk.put(*[n for n in DATABASES if n != 'pgp.db'])
     b = box_for(disk, verified(), index_absent=False)
     assert b.checks['pgp.db'].text() == "PGP documents"
-    assert b.ways[fr.WAY_DOWNLOAD].group is None and b.btn_one_by_one.isHidden()
+    assert b.db_group is None and b.db_link is None
+    # No index missing: no Indexes group, so neither the transcriptions nor the note.
+    assert dc.CORPUS_NAME not in b.checks and b.corpus_caption is None and b.build_note is None
 
 
 def test_the_restart_question_restarts_as_the_language_change_does(monkeypatch):
@@ -646,22 +687,34 @@ def test_the_index_question_at_startup_is_the_first_run_box(monkeypatch):
 LRI, PDI = "⁦", "⁩"
 
 
-def test_build_here_is_the_second_way_with_download_chosen(disk):
+def leave_index_out(b, corpus=True):
+    """Untick the search index and tick (or not) the transcriptions it is then built from."""
+    b.checks['main-index'].setChecked(False)
+    b.checks[dc.CORPUS_NAME].setChecked(corpus)
+
+
+def test_an_index_left_out_is_built_from_the_transcriptions_which_are_then_recommended(disk):
+    """One option (2026-12-07): no way to choose; the transcriptions' line says whether they are
+    needed, and is highlighted while an index left out is built from them."""
     b = box_for(disk, verified())
-    assert shown(b.radio_download) and shown(b.radio_build)
-    assert b.radio_download.isChecked() and not b.radio_build.isChecked() and not b.building()
-    assert b.radio_download.text() == "Download the index and the research data (recommended)"
-    assert b.radio_build.text() == "Slow connection? Build the index on this computer"
-    # Only the chosen way shows its tickboxes.
-    assert shown(b.ways[fr.WAY_DOWNLOAD].ticks) and not shown(b.ways[fr.WAY_BUILD].ticks)
-    assert dc.CORPUS_NAME not in b.checks and b.findChild(QWidget, f"download:{dc.CORPUS_NAME}") is None
-    corpus = b.findChild(QWidget, f"build:{dc.CORPUS_NAME}")
-    assert corpus.text() == "Transcriptions, to build the index from"
-    assert corpus.isChecked() and not corpus.isEnabled()      # the build reads them
+    assert b.findChild(QRadioButton) is None and not b.building()
+    assert b.corpus_row.styleSheet() == ""
+    b.checks['main-index'].setChecked(False)
+    assert not b.building() and b.left_out() == ['main-index'] and b.builds() == []
+    assert b.corpus_row.styleSheet() != ""                    # highlighted
+    assert b.corpus_caption.text() == ("Recommended: the search index will be built from it on this computer. "
+                                       "Without it, nothing is built now; you can set it up later.")
+    b.checks[dc.CORPUS_NAME].setChecked(True)
+    assert b.building() and b.builds() == ['main-index']
+    assert b.corpus_caption.text() == "Recommended: the search index will be built from it on this computer."
+    b.checks['main-index'].setChecked(True)                   # downloaded after all: the file is not needed
+    assert not b.building() and b.corpus_row.styleSheet() == ""
+    assert b.corpus_caption.text().startswith("Not needed: ")
+    assert dc.CORPUS_NAME in b.selected()                      # still ticked, so still downloaded
 
 
 @pytest.mark.parametrize('case', ['index here', 'no transcriptions offer', 'no index offer'])
-def test_build_here_is_offered_only_when_the_index_is_missing_and_both_are_offered(disk, case):
+def test_the_transcriptions_and_the_note_show_only_with_an_index_that_can_be_built(disk, case):
     offers = every_offer()
     if case == 'index here':
         disk.put_index()
@@ -670,49 +723,43 @@ def test_build_here_is_offered_only_when_the_index_is_missing_and_both_are_offer
     else:
         del offers['main-index']
     b = box_for(disk, verified(offers), index_absent=case != 'index here')
-    assert b.radio_build is None and b.findChild(QRadioButton) is None and not b.building()
-    if case != 'no transcriptions offer':
-        assert not b.checks[dc.CORPUS_NAME].isChecked()        # its own row, unticked, as before
+    assert dc.CORPUS_NAME not in b.checks and b.corpus_caption is None and b.build_note is None
+    if case == 'no transcriptions offer':
+        b.checks['main-index'].setChecked(False)              # left out, with nothing to build it from
+        assert b.builds() == [] and not b.building()
 
 
-def test_build_here_is_not_offered_when_transcriptions_txt_is_here(disk, tmp_path, monkeypatch):
+def test_with_transcriptions_txt_here_an_index_left_out_is_built_from_it(disk, tmp_path, monkeypatch):
     beside = tmp_path / 'Transcriptions.txt'
     beside.write_text('x')
     monkeypatch.setattr(Config, 'FILE_V8', str(beside))
     b = box_for(disk, verified())
-    assert b.radio_build is None and b.findChild(QRadioButton) is None
-    assert b.checks['main-index'].isChecked()
-    assert b.btn_download.text() == f"Download ({100 + 10 * len(DATABASES):.1f} MB)"
+    assert dc.CORPUS_NAME not in b.checks and shown(b.build_note)  # nothing to download: it is here
+    b.checks['main-index'].setChecked(False)
+    assert b.builds() == ['main-index']
+    assert b.btn_download.text() == f"Download ({10 * len(DATABASES):.1f} MB)"
+    b.db_group.click()                                         # nothing left to download: the build alone
+    assert b.btn_download.text() == "Build from Transcriptions.txt" and b.btn_download.isEnabled()
+    b.win._index_build_running = lambda: True
+    b.btn_download.click()
+    assert b.win.built == [1] and b.choice == fr.BUILD
 
 
-def test_choosing_build_here_changes_the_download_size_and_its_line(disk):
+def test_leaving_the_index_out_changes_the_download_size_and_its_line(disk):
     """The transcriptions (30 MB, 90 on disk) in place of the index's download; the built index
     still takes its 300 MB on disk."""
     n = len(DATABASES)
     b = box_for(disk, verified())
-    b.radio_build.setChecked(True)
-    assert b.building() and shown(b.ways[fr.WAY_BUILD].ticks) and not shown(b.ways[fr.WAY_DOWNLOAD].ticks)
+    leave_index_out(b)
     assert b.btn_download.text() == f"Download ({10 * n + 30:.1f} MB)" and b.btn_download.isEnabled()
-    assert b.findChild(QWidget, 'line:build').text() == (
+    assert b.findChild(QWidget, 'line').text() == (
         f"{10 * n + 30:.1f} MB to download, about {20 * n + 90 + 300:.1f} MB on disk once built. The build takes "
         "a while; you can keep using the app.")
-    b.radio_download.setChecked(True)
-    assert b.btn_download.text() == f"Download ({10 * n + 100:.1f} MB)"
+    b.checks['main-index'].setChecked(True)
+    assert b.btn_download.text() == f"Download ({10 * n + 100 + 30:.1f} MB)"   # both, as ticked
 
 
-def test_each_way_keeps_its_own_ticks(disk):
-    b = box_for(disk, verified())
-    b.checks['main-index'].setChecked(False)
-    assert b.selected() == DATABASES
-    assert b.btn_download.text() == f"Download ({10 * len(DATABASES):.1f} MB)"
-    b.radio_build.setChecked(True)
-    assert b.selected() == DATABASES + [dc.CORPUS_NAME]
-    b.checks['visual_similarity.db'].setChecked(True)
-    b.radio_download.setChecked(True)
-    assert b.selected() == DATABASES                          # the first way's ticks as they were
-
-
-def test_the_disk_check_for_build_here_counts_the_built_index_and_the_transcriptions(disk):
+def test_the_disk_check_for_an_index_built_here_counts_it_and_the_transcriptions(disk):
     """The index volume: the download needs 100 + 300 + 512 MB, the build 300 + 512 MB (the built
     size and the margin). The data volume: the transcriptions' 90 + 50 MB beside the databases'."""
     free = {'index volume': 850 * MB}
@@ -722,7 +769,7 @@ def test_the_disk_check_for_build_here_counts_the_built_index_and_the_transcript
         return key, free.get(key, 10 ** 15)
     b = box_for(disk, verified(), volume=volume)
     assert b.disk_label.text() == "Not enough disk space: 912.0 MB needed, 850.0 MB free."
-    b.radio_build.setChecked(True)
+    leave_index_out(b)
     assert b.disk_label.isHidden() and b.btn_download.isEnabled()
     free['index volume'] = 800 * MB
     b.refresh()
@@ -731,14 +778,14 @@ def test_the_disk_check_for_build_here_counts_the_built_index_and_the_transcript
     free.update({'index volume': 10 ** 15, 'data volume': len(DATABASES) * (20 + 50) * MB})
     b.refresh()
     assert not b.btn_download.isEnabled() and " needed, " in b.disk_label.text()     # + 90 + 50 MB
-    b.radio_download.setChecked(True)
+    b.checks[dc.CORPUS_NAME].setChecked(False)
     assert b.btn_download.isEnabled() and b.disk_label.isHidden()
 
 
-def test_download_with_build_here_installs_the_databases_and_the_transcriptions_and_no_index(disk, fakes):
+def test_download_with_the_index_left_out_installs_the_databases_and_the_transcriptions_and_no_index(disk, fakes):
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
-    b.radio_build.setChecked(True)
+    leave_index_out(b)
     b.btn_download.click()
     assert fr.act(b.win, b) == fr.DOWNLOAD
     assert len(runs) == 1 and downloads == [] and listed == []
@@ -752,7 +799,7 @@ def test_the_build_starts_once_when_the_transcriptions_are_in_and_the_window_say
     last stage says the build runs, and that the parts read at start come with the next start."""
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
-    b.radio_build.setChecked(True)
+    leave_index_out(b)
     b.btn_download.click()
     fr.act(b.win, b)
     runs[0].end()
@@ -766,7 +813,7 @@ def test_the_build_starts_once_when_the_transcriptions_are_in_and_the_window_say
 def test_no_build_when_the_transcriptions_could_not_be_downloaded(disk, fakes):
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
-    b.radio_build.setChecked(True)
+    leave_index_out(b)
     b.btn_download.click()
     fr.act(b.win, b)
     runs[0].end({dc.CORPUS_NAME: du.FAILED})
@@ -781,7 +828,7 @@ def test_build_here_with_every_database_here_asks_no_restart(disk, fakes):
     runs, downloads, listed, restarts = fakes
     disk.put(*DATABASES)
     b = box_for(disk, verified())
-    b.radio_build.setChecked(True)
+    leave_index_out(b)
     b.btn_download.click()
     fr.act(b.win, b)
     assert [u['name'] for u in runs[0].updates] == [dc.CORPUS_NAME] and downloads == []
@@ -790,20 +837,23 @@ def test_build_here_with_every_database_here_asks_no_restart(disk, fakes):
     b.close()
 
 
-def test_the_two_ways_are_hebrew_with_their_sizes_isolated(disk, monkeypatch):
+def test_the_choice_is_hebrew_with_its_sizes_isolated(disk, monkeypatch):
     monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
     b = box_for(disk, verified())
-    assert b.radio_download.text() == "הורד את האינדקס ואת נתוני המחקר (מומלץ)"
-    assert b.radio_build.text() == "חיבור איטי? בנה את האינדקס במחשב הזה"
-    b.radio_build.setChecked(True)
+    assert b.checks[dc.CORPUS_NAME].text() == "קובץ התעתיקים של MiDRASH"
+    assert b.corpus_caption.text() == "לא הכרחי: אינדקס החיפוש יגיע בהורדה. שימושי לבנייה מחדש שלו בעתיד."
+    assert b.build_note.text().startswith("חיבור איטי? אפשר להשאיר אינדקס לא מסומן")
+    assert b.db_link.text() == "בחירה אחד אחד" and b.btn_from_file.text() == "אין אינטרנט במחשב הזה?"
+    leave_index_out(b)
     n = len(DATABASES)
-    assert b.findChild(QWidget, 'line:build').text() == (
+    assert b.corpus_caption.text() == "מומלץ: אינדקס החיפוש ייבנה ממנו במחשב הזה."
+    assert b.findChild(QWidget, 'line').text() == (
         f"{LRI}{10 * n + 30:.1f} MB{PDI} להורדה, כ-{LRI}{20 * n + 90 + 300:.1f} MB{PDI} בכונן אחרי הבנייה. "
         "הבנייה לוקחת זמן, ואפשר להמשיך לעבוד בתוכנה בינתיים.")
-    assert b.findChild(QWidget, f"build:{dc.CORPUS_NAME}").text() == "התעתיקים, שמהם נבנה האינדקס"
     assert b.lang_buttons['he'].isChecked() and not b.lang_buttons['en'].isChecked()
-
-
+    b.open_offline()
+    assert b.btn_pick_folder.text() == "בחירת התיקייה..." and b.btn_pick_zip.text() == "בחירת קובץ zip..."
+    assert b.findChild(QWidget, 'offline tip').text().startswith("מתקינים את התוכנה במחשב בלי אינטרנט? שימו")
 
 
 # ── The download's progress, Hide, Cancel (the window's second stage) ─
@@ -947,7 +997,7 @@ def test_no_restart_offer_while_the_index_builds_even_when_a_database_failed(dis
     are listed and the build is named, with no restart offer."""
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
-    b.radio_build.setChecked(True)
+    leave_index_out(b)
     b.btn_download.click()
     fr.act(b.win, b)
     runs[0].end({'pgp.db': du.FAILED})
@@ -964,7 +1014,7 @@ def test_a_declined_build_is_not_reported_as_running(disk, fakes):
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
     b.win._index_build_running = lambda: False            # run_indexing asked, and was told No
-    b.radio_build.setChecked(True)
+    leave_index_out(b)
     b.btn_download.click()
     fr.act(b.win, b)
     runs[0].end()

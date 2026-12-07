@@ -157,6 +157,99 @@ def test_a_folder_with_a_list_works_as_a_zip_does(tmp_path, dirs):
     assert look([tmp_path / 'release-copy'], dirs).ok                   # the folder itself
 
 
+# ── What the user chose: a folder of the pack files, or a zip of it ──
+
+
+def two_packs(tmp_path):
+    """The databases in two pack files of one list, in a folder of their own."""
+    artifacts, members = pgp_nli()
+    env = envelope(7, artifacts)
+    folder = tmp_path / 'research data'
+    folder.mkdir()
+    names = sorted(members)
+    first = write_pack(folder / 'GenizahSearch-data-7-databases-1of2.zip', env, {names[0]: members[names[0]]})
+    second = write_pack(folder / 'GenizahSearch-data-7-databases-2of2.zip', env,
+                        {n: members[n] for n in names[1:]})
+    return folder, [first, second]
+
+
+def test_a_folder_gives_its_pack_files_and_reads_as_they_do(tmp_path, dirs):
+    folder, files = two_packs(tmp_path)
+    (folder / 'notes.txt').write_text('not a pack')
+    assert op.expand([str(folder)], str(tmp_path / 'scratch')) == [str(p) for p in files]
+    assert look(op.expand([str(folder)], str(tmp_path / 'scratch')), dirs).ok
+    # One level down too: the folder a USB drive holds them in.
+    outer = tmp_path / 'usb'
+    outer.mkdir()
+    (folder).rename(outer / 'research data')
+    assert [os.path.basename(p) for p in op.expand([str(outer)], str(tmp_path / 'scratch'))] == [
+        'GenizahSearch-data-7-databases-1of2.zip', 'GenizahSearch-data-7-databases-2of2.zip']
+
+
+def test_a_folder_without_pack_files_is_refused_by_name_and_a_release_folder_is_kept(tmp_path, dirs):
+    empty = tmp_path / 'holiday photos'
+    empty.mkdir()
+    with pytest.raises(op.PackError) as e:
+        op.expand([str(empty)], str(tmp_path / 'scratch'))
+    assert e.value.key == op.NO_PACK_FILES and 'holiday photos' in str(e.value)
+    artifacts, members = pgp_nli()
+    release = write_folder(tmp_path / 'release-copy', envelope(7, artifacts), members)
+    folder = os.path.dirname(release)
+    assert op.expand([folder], str(tmp_path / 'scratch')) == [folder]     # read as published
+
+
+def test_a_zip_of_the_folder_is_unpacked_beside_the_data_and_reads_as_the_files_do(tmp_path, dirs):
+    folder, files = two_packs(tmp_path)
+    zipped = tmp_path / 'research data.zip'
+    with zipfile.ZipFile(zipped, 'w', zipfile.ZIP_DEFLATED) as zf:     # as Windows' "Compressed folder"
+        for f in files:
+            zf.write(f, 'research data/' + os.path.basename(f))
+    scratch = tmp_path / 'data' / op.UNPACK_DIRNAME
+    scratch.mkdir(parents=True)
+    (scratch / 'left from before.zip').write_bytes(b'x')
+    told = []
+    got = op.expand([str(zipped)], str(scratch), on_unpack=told.append)
+    assert told == ['research data.zip']
+    assert not (scratch / 'left from before.zip').exists()                              # emptied first
+    assert sorted(os.path.basename(p) for p in got) == ['GenizahSearch-data-7-databases-1of2.zip',
+                                                        'GenizahSearch-data-7-databases-2of2.zip']
+    assert [open(p, 'rb').read() for p in got] == [open(f, 'rb').read() for f in files]
+    assert look(got, dirs).ok
+    # A pack file itself is read as it is, never unpacked; so is anything else, for look to judge.
+    assert op.expand([str(files[0])], str(scratch)) == [str(files[0])]
+    other = tmp_path / 'notes.zip'
+    other.write_bytes(b'not a zip at all')
+    assert op.expand([str(other)], str(scratch)) == [str(other)]
+
+
+def test_two_zips_chosen_together_both_stay_readable(tmp_path, dirs):
+    """Codex on #260: the second zip's unpacking emptied the folder the first had been unpacked
+    into, and the whole choice was refused."""
+    folder, files = two_packs(tmp_path)
+    zips = []
+    for n, f in enumerate(files, 1):
+        z = tmp_path / f'part {n}.zip'
+        with zipfile.ZipFile(z, 'w') as zf:
+            zf.write(f, os.path.basename(f))
+        zips.append(str(z))
+    got = op.expand(zips, str(tmp_path / 'scratch'))
+    assert len(got) == 2 and all(os.path.isfile(p) for p in got)
+    assert look(got, dirs).ok
+
+
+def test_a_zip_too_big_for_the_disk_is_refused_before_anything_is_written(tmp_path, dirs):
+    folder, files = two_packs(tmp_path)
+    zipped = tmp_path / 'research data.zip'
+    with zipfile.ZipFile(zipped, 'w') as zf:
+        for f in files:
+            zf.write(f, os.path.basename(f))
+    scratch = tmp_path / 'scratch'
+    with pytest.raises(op.PackError) as e:
+        op.expand([str(zipped)], str(scratch), free=lambda folder: 10)
+    assert e.value.key == op.UNPACK_SPACE and 'research data.zip' in str(e.value)
+    assert not scratch.exists()
+
+
 # ── What the files hold, against what is installed ──────────────────
 
 
@@ -273,7 +366,8 @@ def test_the_readme_names_the_files_and_the_attribution_in_both_languages():
                                        ('GenizahSearch-data-7-index-2of2.zip', ['a.part002', 'a.part003'])],
                           [('Search index', {'text': 'MiDRASH Automatic Transcriptions', 'license': 'CC BY 4.0',
                                              'url': 'https://doi.org/10.5281/zenodo.17734473'})])
-    assert 'Install from file...' in text and 'התקן מקובץ...' in text
+    assert 'From a folder or zip file...' in text and 'מתיקייה או מקובץ zip...' in text
+    assert 'שמרו את כל הקבצים' in text and 'שימו את הקבצים' in text       # plural, as the app's page
     assert 'CC BY 4.0' in text and 'zenodo.17734473' in text
     assert op.readme_holders(text) == {'a.part001': 'GenizahSearch-data-7-index-1of2.zip',
                                        'a.part002': 'GenizahSearch-data-7-index-2of2.zip',
@@ -437,6 +531,57 @@ def test_a_pack_installs_the_bytes_the_online_path_installs_and_records_the_sequ
     assert online.read_bytes() == from_pack['pgp.db']
     assert dlg.status.text() == "The research data from the files is installed."
     assert qt.restarts == [dlg]                                   # missing databases went in: restart?
+
+
+@pytest.mark.gui
+def test_a_zip_of_the_folder_installs_as_the_files_do_and_what_it_unpacked_goes_when_the_window_closes(
+        tmp_path, dirs, qt):
+    """"Choose a zip file..." with a zip of the folder the pack files were saved in: unpacked beside
+    the data in the window's reading thread (it says so), read, installed, and the unpacked copies
+    removed when the window closes."""
+    folder, files = two_packs(tmp_path)
+    zipped = tmp_path / 'research data.zip'
+    with zipfile.ZipFile(zipped, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for f in files:
+            zf.write(f, 'research data/' + os.path.basename(f))
+    win = window()
+    dlg = qt.dop.install_from_file(win, pick=lambda parent: [str(zipped)], data_dir=str(dirs))
+    root = dirs / op.UNPACK_DIRNAME
+    assert dlg.result_look is not None and dlg.result_look.ok, dlg.refusal
+    assert {r.name for r in dlg.selected()} == {'pgp.db', 'nli_crossref.db'}
+    assert os.path.dirname(dlg.scratch) == str(root)          # the window's own folder
+    assert len([f for _d, _s, fs in os.walk(dlg.scratch) for f in fs]) == 2
+    dlg.start_install()
+    assert installed(dirs, 'pgp.db') and installed(dirs, 'nli_crossref.db')
+    dlg.close()
+    assert not os.path.exists(dlg.scratch) and not root.exists()
+
+
+@pytest.mark.gui
+def test_two_pack_windows_open_together_never_remove_each_others_files(tmp_path, dirs, qt):
+    """Codex on #260: one unpack folder for every window, so closing one removed what the other
+    was reading. Each window has its own; a folder a crash left goes when it is days old."""
+    folder, files = two_packs(tmp_path)
+    zipped = tmp_path / 'research data.zip'
+    with zipfile.ZipFile(zipped, 'w') as zf:
+        for f in files:
+            zf.write(f, os.path.basename(f))
+    root = dirs / op.UNPACK_DIRNAME
+    stale = root / 'left by a crash'
+    stale.mkdir(parents=True)
+    old = __import__('time').time() - qt.dop.UNPACK_STALE_S - 60
+    os.utime(stale, (old, old))
+    win = window()
+    first = qt.dop.install_from_file(win, pick=lambda parent: [str(zipped)], data_dir=str(dirs))
+    assert not stale.exists()
+    second = qt.dop.install_from_file(win, pick=lambda parent: [str(zipped)], data_dir=str(dirs))
+    assert first.scratch != second.scratch and first.result_look.ok and second.result_look.ok
+    second.close()
+    assert not os.path.exists(second.scratch) and os.path.isdir(first.scratch)
+    first.start_install()
+    assert installed(dirs, 'pgp.db') and installed(dirs, 'nli_crossref.db')
+    first.close()
+    assert not root.exists()
 
 
 @pytest.mark.gui

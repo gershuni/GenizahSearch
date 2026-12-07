@@ -524,10 +524,12 @@ def pack(tmp_path, monkeypatch):
 def test_install_from_file_lists_each_artifact_with_what_the_files_hold(pack, monkeypatch):
     data_dir, path = pack
     dlg = dmg.DataManagerDialog(None, data_dir=data_dir)
-    assert dlg.btn_from_file.text() == 'Install from file...'
+    assert dlg.btn_from_file.text() == 'From a folder or zip file...'
+    # Its menu: the folder the files were saved in, or a zip of it (or the files themselves).
+    assert [a.text() for a in dlg.btn_from_file.menu().actions()] == ['A folder...', 'A zip file...']
     picked = []
     box = dlg.install_from_file(pick=lambda parent: picked.append(parent) or [path])
-    assert picked == [dlg] and box.parent() is dlg and box.windowTitle() == 'Install from file'
+    assert picked == [dlg] and box.parent() is dlg and box.windowTitle() == 'From a folder or zip file'
     states = {name: label.text() for name, label in box.states.items()}
     assert states == {
         'pgp.db': 'complete in these files: install version 2.0.0 (0.0 MB)',            # a few KB

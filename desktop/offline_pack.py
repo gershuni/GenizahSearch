@@ -31,6 +31,9 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
+import time
+import uuid
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional
 
@@ -57,30 +60,78 @@ def message(e: op.PackError) -> str:
 
 
 def pick_files(parent=None) -> List[str]:
-    """The files the user chooses: pack zips, or an update list whose folder holds the assets."""
+    """"A zip file...": a zip of the folder the pack files were saved in, or the pack files
+    themselves (several may be chosen), or an update list whose folder holds the assets."""
     start = op.beside_dir() if op.beside_packs() else ''
     paths, _filter = QFileDialog.getOpenFileNames(
-        parent, tr("Install from file"), start,
-        tr("Data packs") + " (*.zip data-manifest-*.signed.json);;" + tr("All files") + " (*)")
+        parent, tr("Choose a zip file"), start,
+        tr("Zip files") + " (*.zip data-manifest-*.signed.json);;" + tr("All files") + " (*)")
     return list(paths)
 
 
+def pick_folder(parent=None) -> List[str]:
+    """"A folder...": the folder the pack files were saved in."""
+    start = op.beside_dir() if op.beside_packs() else ''
+    path = QFileDialog.getExistingDirectory(parent, tr("Choose the folder"), start)
+    return [path] if path else []
+
+
+def unpack_dir(data_dir: str) -> str:
+    """Where a zip of the pack files is unpacked while they are read and installed: one folder
+    in it for each window (:func:`own_unpack_dir`)."""
+    return os.path.join(data_dir, op.UNPACK_DIRNAME)
+
+
+#: A window's unpack folder older than this is one a crash left: no window stays open so long.
+UNPACK_STALE_S = 2 * 24 * 3600
+
+
+def own_unpack_dir(data_dir: str) -> str:
+    """A folder of its own for one window, so two windows open together never remove each other's
+    files (Codex on #260); the folders a crash left, days old, go first."""
+    root = unpack_dir(data_dir)
+    now = time.time()
+    try:
+        for entry in os.scandir(root):
+            if entry.is_dir() and now - entry.stat().st_mtime > UNPACK_STALE_S:
+                shutil.rmtree(entry.path, ignore_errors=True)
+    except OSError:
+        pass
+    return os.path.join(root, uuid.uuid4().hex[:12])
+
+
 class LookThread(QThread):
-    """``shared/offline_pack.py::look`` off the UI thread."""
+    """``shared/offline_pack.py::look`` off the UI thread, after the chosen folder or zip has
+    given its pack files (``op.expand``: a zip of them is unpacked first, which takes a while)."""
 
     looked = pyqtSignal(object)   # op.Look
+    unpacking = pyqtSignal(str)   # the zip being unpacked
 
-    def __init__(self, paths, data_dir: str, index_dir: Optional[str] = None):
+    def __init__(self, paths, data_dir: str, index_dir: Optional[str] = None, scratch: Optional[str] = None):
         super().__init__()
         self.paths, self.data_dir, self.index_dir = list(paths), data_dir, index_dir
+        self.scratch = scratch
+        self.stopped = False
 
     def run(self):
         try:
-            result = op.look(self.paths, data_dir=self.data_dir, index_dir=self.index_dir)
+            result = look_chosen(self.paths, self.data_dir, self.index_dir, on_unpack=self.unpacking.emit,
+                                 cancelled=lambda: self.stopped, scratch=self.scratch)
         except Exception as e:                                       # noqa: BLE001
             logger.exception("Offline data pack: reading the files failed")
             result = op.Look(False, f"unexpected error: {e}")
         self.looked.emit(result)
+
+
+def look_chosen(paths, data_dir: str, index_dir: Optional[str] = None, *, on_unpack=lambda name: None,
+                cancelled=lambda: False, scratch: Optional[str] = None) -> op.Look:
+    """What the user chose (a folder, a zip of the pack files, the files), read and verified; a zip
+    is unpacked into ``scratch`` (the window's own folder)."""
+    try:
+        files = op.expand(paths, scratch or own_unpack_dir(data_dir), on_unpack=on_unpack, cancelled=cancelled)
+    except op.PackError as e:
+        return op.Look(False, str(e), error=e)
+    return op.look(files, data_dir=data_dir, index_dir=index_dir)
 
 
 # ── The install ─────────────────────────────────────────────────────
@@ -300,6 +351,7 @@ class PackDialog(QDialog):
         self.data_dir = data_dir or dc.user_data_dir()
         self.index_dir = index_dir
         self.ask_restart = ask_restart
+        self.scratch = own_unpack_dir(self.data_dir)     # a zip of the pack files is unpacked here
         self.result_look: Optional[op.Look] = None
         self.install: Optional[PackInstall] = None
         self.checks: Dict[str, QCheckBox] = {}
@@ -307,7 +359,7 @@ class PackDialog(QDialog):
         self.refusal = ''
         self.installed: List[str] = []
         self._threads = []
-        self.setWindowTitle(tr("Set up the research data") if auto else tr("Install from file"))
+        self.setWindowTitle(tr("Set up the research data") if auto else tr("From a folder or zip file"))
         self.setMinimumWidth(620)
         lay = QVBoxLayout(self)
         self.heading = QLabel(tr("Installing the research data from the data pack files beside the program...")
@@ -354,14 +406,19 @@ class PackDialog(QDialog):
 
     # -- the look
     def start_look(self):
-        t = LookThread(self.paths, self.data_dir, self.index_dir)
+        t = LookThread(self.paths, self.data_dir, self.index_dir, scratch=self.scratch)
         t.looked.connect(self._on_looked)
+        t.unpacking.connect(self._on_unpacking)
         self._threads = [x for x in self._threads if x.isRunning()] + [t]
         t.start()
 
     def look_now(self):
         """The look on this thread (tests, and nothing else)."""
-        self._on_looked(op.look(self.paths, data_dir=self.data_dir, index_dir=self.index_dir))
+        self._on_looked(look_chosen(self.paths, self.data_dir, self.index_dir, on_unpack=self._on_unpacking,
+                                    scratch=self.scratch))
+
+    def _on_unpacking(self, name: str):
+        self.status.setText(tr("Unpacking {name}... This takes a few minutes.").format(name=ltr(name)))
 
     def _on_looked(self, result: op.Look):
         self.result_look = result
@@ -530,11 +587,20 @@ class PackDialog(QDialog):
     def done(self, r):
         for t in self._threads:
             if t.isRunning():
+                t.stopped = True
                 try:
                     t.looked.disconnect(self._on_looked)
                 except (TypeError, RuntimeError):
                     pass
                 _keep_until_finished(t)
+        if not any(t.isRunning() for t in self._threads):
+            # What a zip gave up while it was read and installed: this window's folder only (a
+            # thread still unpacking keeps it; a crash's is cleared days later by own_unpack_dir).
+            shutil.rmtree(self.scratch, ignore_errors=True)
+            try:
+                os.rmdir(unpack_dir(self.data_dir))          # the parent too, once no window has one
+            except OSError:
+                pass
         self._threads = []
         super().done(r)
 

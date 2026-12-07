@@ -146,7 +146,7 @@ def test_every_file_is_within_the_limit_and_every_set_is_complete(tmp_path, smal
                      'visual': ['visual_similarity.db']}[set_name]:
             assert presence[name].status == op.COMPLETE
     readme = zipfile.ZipFile(written['index'][0]).read(op.README_NAME).decode('utf-8')
-    assert 'CC BY 4.0' in readme and 'zenodo.17734473' in readme and 'התקן מקובץ' in readme
+    assert 'CC BY 4.0' in readme and 'zenodo.17734473' in readme and 'מתיקייה או מקובץ zip' in readme
     holders = op.readme_holders(zipfile.ZipFile(written['databases'][0]).read(op.README_NAME).decode('utf-8'))
     assert set(holders) == {p for n in ('pgp.db', 'nli_crossref.db') for p in
                             (op.part_name(x['url']) for x in artifacts[n]['parts'])}

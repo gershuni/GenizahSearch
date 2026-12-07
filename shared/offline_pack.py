@@ -91,7 +91,14 @@ NOT_A_PACK = "{name} is not a GenizahSearch data pack."
 UNREADABLE = "{name} could not be read: {detail}"
 DIFFERENT_LISTS = "These files hold different update lists ({a} and {b})."
 NOTHING_CHOSEN = "No file was chosen."
-MESSAGES = (NOT_A_PACK, UNREADABLE, DIFFERENT_LISTS, NOTHING_CHOSEN)
+NO_PACK_FILES = "{name} holds no GenizahSearch data pack files."
+UNPACK_SPACE = "Not enough disk space to unpack {name}: {need} needed, {free} free."
+MESSAGES = (NOT_A_PACK, UNREADABLE, DIFFERENT_LISTS, NOTHING_CHOSEN, NO_PACK_FILES, UNPACK_SPACE)
+
+#: Where a zip holding the pack files is unpacked before they are read: beside the data, removed
+#: when the window that read them closes (``desktop/offline_pack.py``).
+UNPACK_DIRNAME = 'offline-unpack'
+UNPACK_MARGIN = 50 * 1024 * 1024
 
 
 class PackError(Exception):
@@ -208,10 +215,11 @@ def readme_text(sequence: int, set_name: str, files: Sequence[Tuple[str, Sequenc
         f"Update list {sequence}, set \"{set_name}\": {en}.",
         "",
         "How to install",
-        "1. Copy every file of this set to the computer, as they are (do not unzip them).",
-        "2. In the program: Settings, then Manage data..., then Install from file... Choose the",
-        "   files together. The program checks the signed update list inside them as it checks a",
-        "   download, and installs what they hold.",
+        "1. Save every file of this set in one folder, as they are (do not unzip them), and bring",
+        "   the folder to the computer (a zip file of the folder works too).",
+        "2. In the program: Settings, then Manage data..., then From a folder or zip file... Choose",
+        "   the folder (or the zip file). The program checks the signed update list inside the files",
+        "   as it checks a download, and installs what they hold.",
         "On a computer that never goes online: put these files in one folder with the program's",
         "installer (GenizahSearchPro_..._Setup.exe) and run Setup there. When the program first",
         "starts, it installs them without asking.",
@@ -229,11 +237,12 @@ def readme_text(sequence: int, set_name: str, files: Sequence[Tuple[str, Sequenc
         f"רשימת עדכונים {sequence}, ערכה \"{set_name}\": {he}.",
         "",
         "התקנה",
-        "1. העתק את כל הקבצים של ערכה זו למחשב כמו שהם (אל תחלץ אותם).",
-        "2. בתוכנה: הגדרות, \"ניהול נתונים...\", \"התקן מקובץ...\". בחר את כל הקבצים יחד.",
-        "   התוכנה בודקת את רשימת העדכונים החתומה שבתוכם כפי שהיא בודקת הורדה, ומתקינה את מה שיש בהם.",
-        "במחשב שאינו מתחבר לאינטרנט: שים את הקבצים בתיקייה אחת עם קובץ ההתקנה של התוכנה",
-        "(GenizahSearchPro_..._Setup.exe) והפעל את ההתקנה משם. בהפעלה הראשונה התוכנה מתקינה אותם",
+        "1. שמרו את כל הקבצים של ערכה זו בתיקייה אחת כמו שהם (אל תחלצו אותם), והביאו את התיקייה למחשב",
+        "   (אפשר גם קובץ zip של התיקייה).",
+        "2. בתוכנה: הגדרות, \"ניהול נתונים...\", \"מתיקייה או מקובץ zip...\". בחרו את התיקייה (או את קובץ ה-zip).",
+        "   התוכנה בודקת את רשימת העדכונים החתומה שבקבצים כפי שהיא בודקת הורדה, ומתקינה את מה שיש בהם.",
+        "במחשב שאינו מתחבר לאינטרנט: שימו את הקבצים בתיקייה אחת עם קובץ ההתקנה של התוכנה",
+        "(GenizahSearchPro_..._Setup.exe) והפעילו את ההתקנה משם. בהפעלה הראשונה התוכנה מתקינה אותם",
         "בלי לשאול.",
         "",
         "רשימת הקבצים של ערכה זו, והחלקים שבכל אחד מהם, מופיעה למעלה.",
@@ -375,6 +384,120 @@ def _source(path: str):
     if not os.path.isfile(path):
         raise PackError(UNREADABLE, name=os.path.basename(path) or path, detail="no such file")
     return _ZipSource(path)
+
+
+# ── What the user chose: a folder, a zip of the pack files, or the files ──
+
+
+def pack_files_in(folder: str) -> List[str]:
+    """The pack files in ``folder`` and in the folders directly inside it, sorted by name."""
+    found = []
+    try:
+        entries = sorted(os.scandir(folder), key=lambda e: e.name)
+    except OSError:
+        return []
+    for entry in entries:
+        if entry.is_file() and PACK_RE.match(entry.name):
+            found.append(entry.path)
+        elif entry.is_dir():
+            try:
+                found += [e.path for e in sorted(os.scandir(entry.path), key=lambda e: e.name)
+                          if e.is_file() and PACK_RE.match(e.name)]
+            except OSError:
+                continue
+    return found
+
+
+def zipped_packs(path: str) -> List[Tuple[str, int]]:
+    """The pack files a zip holds (a zip of the folder they were saved in), with their sizes;
+    [] when ``path`` is not a zip, is a pack file itself, or holds none."""
+    if PACK_RE.match(os.path.basename(path)):
+        return []
+    try:
+        with zipfile.ZipFile(path) as zf:
+            infos = zf.infolist()
+    except (zipfile.BadZipFile, OSError, ValueError, EOFError):
+        return []
+    if any(ENVELOPE_RE.match(posixpath.basename(i.filename)) for i in infos):
+        return []                                    # a pack itself, whatever its name
+    return [(i.filename, i.file_size) for i in infos
+            if not i.is_dir() and PACK_RE.match(posixpath.basename(i.filename))]
+
+
+def expand(paths: Iterable[str], scratch: str, *, free: Callable[[str], Optional[int]] = None,
+           cancelled: Callable[[], bool] = lambda: False,
+           on_unpack: Callable[[str], None] = lambda name: None) -> List[str]:
+    """What the user chose, as the files to read. A folder that holds pack files gives them; a zip
+    that holds them (a zip of that folder) gives them unpacked into ``scratch``, emptied first, when
+    the disk has room (scratch is emptied once, and each zip goes into a folder of its own, so
+    several chosen together all stay readable); anything else is kept for :func:`open_pack` to
+    accept or refuse (a pack file, a folder of published assets, an update list)."""
+    free = free or _free_bytes
+    out: List[str] = []
+    unpacked = 0                      # zips unpacked so far: each into its own folder under scratch
+    for path in paths:
+        if not path:
+            continue
+        if os.path.isdir(path):
+            if any(ENVELOPE_RE.match(n) for n in _names(path)):
+                out.append(path)                         # the published assets, as a release has them
+                continue
+            found = pack_files_in(path)
+            if not found:
+                raise PackError(NO_PACK_FILES, name=os.path.basename(os.path.normpath(path)) or path)
+            out += found
+            continue
+        members = zipped_packs(path) if os.path.isfile(path) else []
+        if not members:
+            out.append(path)
+            continue
+        need = sum(size for _n, size in members) + UNPACK_MARGIN
+        have = free(scratch)
+        if have is not None and need > have:
+            raise PackError(UNPACK_SPACE, name=os.path.basename(path), need=_size(need), free=_size(have))
+        on_unpack(os.path.basename(path))
+        if not unpacked:
+            shutil.rmtree(scratch, ignore_errors=True)     # what an earlier reading left, once
+        unpacked += 1
+        into = os.path.join(scratch, str(unpacked))        # two zips may hold files of one name
+        os.makedirs(into, exist_ok=True)
+        with zipfile.ZipFile(path) as zf:
+            for name, _size_ in members:
+                target = os.path.join(into, posixpath.basename(name))
+                with zf.open(name) as src, open(target, 'wb') as dst:
+                    while True:
+                        if cancelled():
+                            raise PackError(NOTHING_CHOSEN)
+                        block = src.read(CHUNK)
+                        if not block:
+                            break
+                        dst.write(block)
+                out.append(target)
+    return out
+
+
+def _names(folder: str) -> List[str]:
+    try:
+        return os.listdir(folder)
+    except OSError:
+        return []
+
+
+def _free_bytes(folder: str) -> Optional[int]:
+    where = os.path.abspath(folder)
+    while not os.path.exists(where):
+        parent = os.path.dirname(where)
+        if parent == where:
+            break
+        where = parent
+    try:
+        return shutil.disk_usage(where).free
+    except OSError:
+        return None
+
+
+def _size(n: int) -> str:
+    return f"{n / 1024 ** 3:.1f} GB" if n >= 1024 ** 3 else f"{n / 1024 ** 2:.1f} MB"
 
 
 @dataclass

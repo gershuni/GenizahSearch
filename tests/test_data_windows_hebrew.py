@@ -95,7 +95,8 @@ def test_the_scan_finds_the_keys_it_is_meant_to_check():
     """The control: an empty scan would pass the test below."""
     keys = all_keys()
     assert {"Update all", "Open Data Manager", "PGP documents", "Data", "the connection was lost.",
-            "Manage data...", "Set up the research data", "Do not ask again", "Install from file...",
+            "Manage data...", "Set up the research data", "Do not ask again", "From a folder or zip file...",
+            "No internet on this computer?", "MiDRASH transcriptions file", "Choose a zip file...",
             "from an earlier version of the app", "installed (version unknown)",
             "The search index is installed.", "Installing {name} from the file ({n} of {total})...",
             "The file could not be read: {detail}", "incomplete: part {n} is in another file of this pack",
@@ -178,10 +179,10 @@ def test_the_first_run_box_is_hebrew_with_its_figures_isolated(hebrew, tmp_path,
     # One database missing: its tickbox goes by its own name, not "the research databases (1)".
     assert box.checks['pgp.db'].text() == "מסמכי PGP" and box.checks['pgp.db'].isChecked()
     assert box.btn_download.text() == f"הורד ({LRI}3.0 MB{PDI})"
-    assert box.findChild(QWidget, 'size:download:databases').text() == f"{LRI}3.0 MB{PDI}"
-    assert box.findChild(QWidget, 'line:download').text() == f"{LRI}3.0 MB{PDI} להורדה, כ-{LRI}5.0 MB{PDI} בכונן"
-    assert box.btn_one_by_one.isHidden() and box.dont_ask.text() == "אל תשאל שוב"   # one database: no list
-    assert box.btn_from_file.text() == "אין אינטרנט במחשב הזה? התקן מקובץ..."
+    assert box.findChild(QWidget, 'size:pgp.db').text() == f"{LRI}3.0 MB{PDI}"
+    assert box.findChild(QWidget, 'line').text() == f"{LRI}3.0 MB{PDI} להורדה, כ-{LRI}5.0 MB{PDI} בכונן"
+    assert box.db_link is None and box.dont_ask.text() == "אל תשאל שוב"   # one database: no list
+    assert box.btn_from_file.text() == "אין אינטרנט במחשב הזה?"
     assert all(HEBREW.search(w.text()) for w in (box.status, box.btn_later, box.heading, box.subtitle))
 
 
@@ -332,7 +333,7 @@ def test_the_pack_window_is_hebrew_with_its_names_isolated(hebrew, tmp_path):
         offline_pack.Row('fjms_enrichment.db', offline_pack.NEWER_INSTALLED)])
     box = dop.PackDialog(None, [str(tmp_path / 'GenizahSearch-data-4-databases-1of2.zip')], data_dir=str(tmp_path))
     box._on_looked(look)
-    assert box.windowTitle() == "התקנה מקובץ" and box.btn_install.text() == "התקן"
+    assert box.windowTitle() == "מתיקייה או מקובץ zip" and box.btn_install.text() == "התקן"
     assert box.states['pgp.db'].text() == f"שלם בקבצים אלה: התקנת גרסה {LRI}2.0.0{PDI} ({LRI}3.0 MB{PDI})"
     assert box.states['nli_crossref.db'].text() == (
         f"לא שלם: חלק 2 נמצא בקובץ אחר של החבילה ({LRI}GenizahSearch-data-4-databases-2of2.zip{PDI})")

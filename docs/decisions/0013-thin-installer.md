@@ -51,7 +51,9 @@ or an offline data pack carries that same list and its parts to a computer that 
   written only on Install, so a pack older than the floor is refused); the parts go through the
   download's own runs with a `get` that reads the pack, so every size, SHA-256, decompression,
   database and index check is the download's; members are opened only by names from the verified
-  list. "Install from file..." is in the Data Manager and the first-run box; each artifact the list
+  list. "From a folder or zip file..." is in the Data Manager, and "No internet on this computer?" in
+  the first-run box: the folder the pack files were saved in, a zip of it (unpacked beside the data
+  first, then removed), or the files themselves; each artifact the list
   names reads complete, incomplete, not for this version, installed version is newer, or not in
   these files, and only complete ones install.
 - **A computer that never goes online: pack files beside Setup.** One installer for everyone.
