@@ -51,6 +51,12 @@ def size_text(n: int) -> str:
     return ltr(f"{mb_number(n)} MB")
 
 
+def amount_text(done: int, total: int) -> str:
+    """"1.2 GB of 4.8 GB": how far a download is, each figure isolated."""
+    return tr("{done} of {total}").format(done=size_text(done) or ltr("0.0 MB"),
+                                          total=size_text(total) or ltr("0.0 MB"))
+
+
 # ── Network errors ──────────────────────────────────────────────────
 
 

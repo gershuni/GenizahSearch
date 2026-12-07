@@ -169,12 +169,14 @@ def test_the_first_run_box_is_hebrew_with_its_figures_isolated(hebrew, tmp_path,
     box._on_listed(dmg.ListResult(data_manifest.VERIFIED, offers, sequence=2))
     assert box.windowTitle() == "הגדרת נתוני המחקר"
     assert box.heading.text() == "חלק ממאגרי המחקר עדיין אינם במחשב זה."
+    # One database missing: its tickbox goes by its own name, not "the research databases (1)".
     assert box.checks['pgp.db'].text() == "מסמכי PGP" and box.checks['pgp.db'].isChecked()
     assert box.btn_download.text() == f"הורד ({LRI}3.0 MB{PDI})"
-    assert box.findChild(QWidget, 'size:pgp.db').text() == f"{LRI}3.0 MB{PDI} להורדה, {LRI}5.0 MB{PDI} בכונן"
-    assert box.total.text() == f"בסך הכול: {LRI}3.0 MB{PDI} להורדה, כ-{LRI}5.0 MB{PDI} בכונן."
-    assert box.btn_manage.text() == "בחר במנהל הנתונים..." and box.dont_ask.text() == "אל תשאל שוב"
-    assert all(HEBREW.search(w.text()) for w in (box.status, box.btn_later, box.heading))
+    assert box.findChild(QWidget, 'size:download:databases').text() == f"{LRI}3.0 MB{PDI}"
+    assert box.findChild(QWidget, 'line:download').text() == f"{LRI}3.0 MB{PDI} להורדה, כ-{LRI}5.0 MB{PDI} בכונן"
+    assert box.btn_manage.text() == "בחר פריטים אחד אחד במנהל הנתונים..." and box.dont_ask.text() == "אל תשאל שוב"
+    assert box.btn_from_file.text() == "אין אינטרנט במחשב הזה? התקן מקובץ..."
+    assert all(HEBREW.search(w.text()) for w in (box.status, box.btn_later, box.heading, box.subtitle))
 
 
 def test_a_refused_remove_shows_no_os_text_or_path(english, tmp_path, monkeypatch, caplog):
@@ -219,12 +221,19 @@ def test_the_size_column_keeps_its_figures_in_order(hebrew, tmp_path):
     offer = data_manifest.parse_offer('pgp.db', sqlite_entry(b'x' * (3 * 1024 * 1024), 'pgp.db', '2.0.0'))
     dlg._on_listed(dmg.ListResult(data_manifest.VERIFIED, {'pgp.db': offer}, '', sequence=3))
     row = [s.name for s in dc.SPECS].index('pgp.db')
-    size = dlg.table.item(row, 3).text()
-    assert size.startswith(f"{LRI}1.0 MB{PDI} / {LRI}") and size.endswith(f" MB{PDI} להורדה")
+    # Installed: its size on disk only (the update's download size is no longer beside it).
+    assert dlg.table.item(row, 3).text() == f"{LRI}1.0 MB{PDI}"
     assert dlg.table.item(row, 1).text() == f"{LRI}1.0.0{PDI}"
     assert dlg.table.item(row, 0).text() == "מסמכי PGP"
     assert dlg.table.item(row, 4).toolTip() == f"גרסה {LRI}2.0.0{PDI} זמינה"
     assert dlg.windowTitle() == "מנהל הנתונים"
+    # Not installed: what it downloads.
+    missing = [s.name for s in dc.SPECS].index('fjms_enrichment.db')
+    offer = data_manifest.parse_offer('fjms_enrichment.db', sqlite_entry(b'x' * (2 * 1024 * 1024),
+                                                                         'fjms_enrichment.db', '2.0.0'))
+    dlg._on_listed(dmg.ListResult(data_manifest.VERIFIED, {'fjms_enrichment.db': offer}, '', sequence=4))
+    size = dlg.table.item(missing, 3).text()
+    assert size.startswith(LRI) and size.endswith(f" MB{PDI} להורדה")
 
 
 def test_the_update_window_isolates_its_megabytes(hebrew):

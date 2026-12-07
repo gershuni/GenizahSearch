@@ -469,9 +469,9 @@ def test_the_run_says_installing_from_the_file():
     item = du.UpdateItem(name='pgp.db', subdir='pgp_data', url='', state=du.DOWNLOADING)
     dlg = du.DataUpdateDialog(None, [item], from_file=True)
     dlg.show_current(item)
-    assert dlg.current.text() == "Installing pgp.db from the file (1 of 1)..."
+    assert dlg.current.text() == "Installing PGP documents from the file (1 of 1)..."
     assert du.DataUpdateDialog(None, [item]).current.text() == "Preparing..."
-    assert du.current_text(item, 1, 1) == "Downloading pgp.db (1 of 1)..."
+    assert du.current_text(item, 1, 1) == "Downloading PGP documents (1 of 1)..."
 
 
 # ── The index ───────────────────────────────────────────────────────

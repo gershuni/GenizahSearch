@@ -215,21 +215,28 @@ def test_the_box_lists_every_missing_item_with_the_recommended_ones_ticked(disk)
     ticked = {n for n, c in b.checks.items() if c.isChecked()}
     assert ticked == {s.name for s in dc.recommended_specs()}
     assert not b.checks['visual_similarity.db'].isChecked()
-    assert dc.CORPUS_NAME not in b.checks              # the index row's second way, not a row of its own
-    size = b.findChild(QWidget, 'size:main-index').text()
-    assert size == "100.0 MB to download, 300.0 MB on disk"
+    assert dc.CORPUS_NAME not in b.checks              # the second way's, not the first's
+    # The recommended databases share one tickbox; the index and visual similarity have their own.
+    assert len({id(b.checks[n]) for n in DATABASES}) == 1
+    assert b.checks[DATABASES[0]].text() == f"Research databases ({len(DATABASES)})"
+    assert b.checks['visual_similarity.db'].text() == "Visual similarity: Similar-looking fragments (join suggestions)"
+    assert b.findChild(QWidget, 'size:download:main-index').text() == "100.0 MB"
+    assert b.findChild(QWidget, 'size:download:databases').text() == f"{10 * len(DATABASES):.1f} MB"
+    assert b.findChild(QWidget, 'line:download').text() == (
+        f"{100 + 10 * len(DATABASES):.1f} MB to download, about {300 + 20 * len(DATABASES):.1f} MB on disk")
 
 
 def test_the_download_button_shows_the_sum_of_the_ticked_offers_and_follows_the_ticks(disk):
     b = box_for(disk, verified())
     recommended = 100 + 10 * len(DATABASES)
     assert b.btn_download.text() == f"Download ({recommended:.1f} MB)" and b.btn_download.isEnabled()
-    assert b.total.text() == (f"In all: {recommended:.1f} MB to download, about "
-                              f"{300 + 20 * len(DATABASES):.1f} MB on disk.")
     b.checks['visual_similarity.db'].setChecked(True)
     assert b.btn_download.text() == f"Download ({recommended + 50:.1f} MB)"
+    assert b.findChild(QWidget, 'line:download').text().startswith(f"{recommended + 50:.1f} MB to download")
     b.checks['main-index'].setChecked(False)
     assert b.btn_download.text() == f"Download ({recommended + 50 - 100:.1f} MB)"
+    b.checks[DATABASES[0]].setChecked(False)                  # the one tickbox: every database out
+    assert b.selected() == ['visual_similarity.db']
 
 
 def test_unticking_everything_disables_download(disk):
@@ -237,7 +244,7 @@ def test_unticking_everything_disables_download(disk):
     for c in b.checks.values():
         c.setChecked(False)
     assert not b.btn_download.isEnabled() and b.btn_download.text() == "Download"
-    assert b.total.isHidden()
+    assert b.findChild(QWidget, 'line:download').text() == "0.0 MB to download, about 0.0 MB on disk"
 
 
 def test_only_missing_items_are_listed_and_one_not_offered_is_named(disk):
@@ -317,7 +324,8 @@ def test_the_reason_is_hebrew_in_a_hebrew_window(disk, monkeypatch):
     assert b.status.text() == "רשימת העדכונים אינה זמינה כרגע; נסו מאוחר יותר. הנתונים המותקנים לא השתנו."
     assert b.btn_later.text() == "מאוחר יותר" and b.btn_retry.text() == "נסה שוב"
     assert b.windowTitle() == "הגדרת נתוני המחקר"
-    assert b.heading.text() == "אינדקס החיפוש ומאגרי המחקר עדיין אינם במחשב זה."
+    assert b.heading.text() == "כדי לחפש, התוכנה צריכה את נתוני המחקר שלה"
+    assert b.subtitle.text() == "הנתונים יורדים פעם אחת מ־GitHub ונבדקים לפני השימוש."
 
 
 def test_build_shows_when_transcriptions_txt_is_here_and_runs_the_window_build(disk, tmp_path, monkeypatch):
@@ -359,6 +367,9 @@ class FakeRun(QObject):
     def is_active(self):
         return self.started and not self.ended
 
+    def cancel(self):
+        self.cancel_asked = True
+
     def end(self, states=None):
         self.ended = True
         for item in self.items:
@@ -368,14 +379,24 @@ class FakeRun(QObject):
 
 class FakeDownload(QObject):
     finished = pyqtSignal(bool, str)
+    progressed = pyqtSignal(str, object, object)
 
     def __init__(self, offer):
         super().__init__()
         self.offer = offer
         self.ended = False
+        self.cancelled = False
+        self.stage, self.done, self.total = '', 0, 0
 
     def is_active(self):
         return not self.ended
+
+    def report(self, stage, done, total):
+        self.stage, self.done, self.total = stage, done, total
+        self.progressed.emit(stage, done, total)
+
+    def cancel(self):
+        self.cancelled = True
 
     def end(self, installed=True):
         self.ended = True
@@ -412,9 +433,13 @@ def test_download_starts_one_run_with_the_ticked_databases_and_one_index_downloa
     assert [u['name'] for u in runs[0].updates] == [s.name for s in dc.SPECS if s.kind == dc.SQLITE]
     assert all(u['current'] == 'not installed' for u in runs[0].updates)
     assert downloads[0].offer.name == 'main-index'
-    manager = b.win._data_manager
-    assert manager.list_result is b.list_result and b.win._data_update is runs[0]
-    b.win._data_manager.reject()
+    assert b.win._data_update is runs[0] and b.win._first_run_box is b
+    # The same window, now not modal, follows the download; no Data Manager is opened.
+    assert b.stage == fr.DOWNLOADING and not b.isModal() and b.isVisible()
+    assert getattr(b.win, '_data_manager', None) is None
+    assert b.heading.text() == "Downloading the research data"
+    assert shown(b.btn_cancel) and shown(b.btn_hide) and not shown(b.btn_download) and not shown(b.language_box)
+    b.close()
 
 
 def test_the_restart_question_comes_after_both_have_ended_and_a_missing_database_is_installed(disk, fakes):
@@ -423,10 +448,17 @@ def test_the_restart_question_comes_after_both_have_ended_and_a_missing_database
     b.btn_download.click()
     fr.act(b.win, b)
     runs[0].end()
-    assert restarts == []                                     # the index is still downloading
+    assert b.stage == fr.DOWNLOADING                          # the index is still downloading
     downloads[0].end(installed=True)
-    assert restarts == [b.win._data_manager]
-    b.win._data_manager.reject()
+    assert b.stage == fr.FINISHED and b.isVisible()
+    assert b.heading.text() == "The research data is installed"
+    assert b.finished_text.text() == ("Searching works now. Catalog mode, the PGP tags list and the title "
+                                      "translations start working after a restart.")
+    assert shown(b.btn_restart) and shown(b.btn_restart_later) and not shown(b.btn_close)
+    assert restarts == []
+    b.btn_restart.click()
+    assert restarts == [b]
+    b.close()
 
 
 def test_no_restart_question_when_only_the_index_was_installed(disk, fakes):
@@ -436,23 +468,27 @@ def test_no_restart_question_when_only_the_index_was_installed(disk, fakes):
     fr.act(b.win, b)
     runs[0].end({n: du.FAILED for n in DATABASES})
     downloads[0].end(installed=True)
-    assert restarts == []
-    b.win._data_manager.reject()
+    assert b.stage == fr.FINISHED and not b.needs_restart and shown(b.btn_close) and not shown(b.btn_restart)
+    assert b.heading.text() == "Some of the research data could not be installed"
+    assert "PGP documents: " in b.finished_text.text()       # by its plain name, with the reason
+    b.close()
 
 
 def test_no_restart_question_when_nothing_that_was_missing_was_installed(disk, fakes):
     runs, downloads, listed, restarts = fakes
     disk.put_index()
     b = box_for(disk, verified(), index_absent=False)
-    for name in b.checks:
-        b.checks[name].setChecked(name == 'pgp.db')
+    for box in b.checks.values():
+        box.setChecked(False)
+    b.checks['pgp.db'].setChecked(True)          # the databases' one tickbox
     b.btn_download.click()
-    disk.put('pgp.db')                                        # there by the time the run starts
+    disk.put(*DATABASES)                                      # there by the time the run starts
     fr.act(b.win, b)
     assert len(runs) == 1 and downloads == []
     runs[0].end()
-    assert restarts == []
-    b.win._data_manager.reject()
+    assert b.stage == fr.FINISHED and not b.needs_restart and shown(b.btn_close)
+    assert b.finished_text.isHidden()                         # nothing that was missing went in
+    b.close()
 
 
 def test_later_starts_nothing(disk, fakes):
@@ -515,16 +551,18 @@ def test_the_index_question_at_startup_is_the_first_run_box(monkeypatch):
 LRI, PDI = "⁦", "⁩"
 
 
-def test_build_here_is_the_index_rows_second_way_with_download_chosen(disk):
+def test_build_here_is_the_second_way_with_download_chosen(disk):
     b = box_for(disk, verified())
-    assert shown(b.radio_download) and shown(b.radio_build) and shown(b.build_note)
+    assert shown(b.radio_download) and shown(b.radio_build)
     assert b.radio_download.isChecked() and not b.radio_build.isChecked() and not b.building()
-    assert b.radio_download.text() == "Download the search index (100.0 MB)"
-    assert b.radio_build.text() == ("Slow connection? Download the transcriptions (30.0 MB) and build the index "
-                                    "on this computer")
-    assert b.build_note.text() == "The build starts when the download ends; it takes a while and keeps the " \
-                                  "processor busy."
-    assert dc.CORPUS_NAME not in b.checks and b.findChild(QWidget, f"item:{dc.CORPUS_NAME}") is None
+    assert b.radio_download.text() == "Download the index and the research data (recommended)"
+    assert b.radio_build.text() == "Slow connection? Build the index on this computer"
+    # Only the chosen way shows its tickboxes.
+    assert shown(b.ways[fr.WAY_DOWNLOAD].ticks) and not shown(b.ways[fr.WAY_BUILD].ticks)
+    assert dc.CORPUS_NAME not in b.checks and b.findChild(QWidget, f"download:{dc.CORPUS_NAME}") is None
+    corpus = b.findChild(QWidget, f"build:{dc.CORPUS_NAME}")
+    assert corpus.text() == "Transcriptions, to build the index from"
+    assert corpus.isChecked() and not corpus.isEnabled()      # the build reads them
 
 
 @pytest.mark.parametrize('case', ['index here', 'no transcriptions offer', 'no index offer'])
@@ -552,28 +590,31 @@ def test_build_here_is_not_offered_when_transcriptions_txt_is_here(disk, tmp_pat
     assert b.btn_download.text() == f"Download ({100 + 10 * len(DATABASES):.1f} MB)"
 
 
-def test_choosing_build_here_changes_the_download_size_and_the_in_all_line(disk):
+def test_choosing_build_here_changes_the_download_size_and_its_line(disk):
     """The transcriptions (30 MB, 90 on disk) in place of the index's download; the built index
     still takes its 300 MB on disk."""
     n = len(DATABASES)
     b = box_for(disk, verified())
     b.radio_build.setChecked(True)
-    assert b.building()
+    assert b.building() and shown(b.ways[fr.WAY_BUILD].ticks) and not shown(b.ways[fr.WAY_DOWNLOAD].ticks)
     assert b.btn_download.text() == f"Download ({10 * n + 30:.1f} MB)" and b.btn_download.isEnabled()
-    assert b.total.text() == f"In all: {10 * n + 30:.1f} MB to download, about {20 * n + 90 + 300:.1f} MB on disk."
-    assert b.findChild(QWidget, 'size:main-index').text() == "30.0 MB to download, 390.0 MB on disk"
+    assert b.findChild(QWidget, 'line:build').text() == (
+        f"{10 * n + 30:.1f} MB to download, about {20 * n + 90 + 300:.1f} MB on disk once built. The build takes "
+        "a while; you can keep using the app.")
     b.radio_download.setChecked(True)
     assert b.btn_download.text() == f"Download ({10 * n + 100:.1f} MB)"
-    assert b.findChild(QWidget, 'size:main-index').text() == "100.0 MB to download, 300.0 MB on disk"
 
 
-def test_unticking_the_index_turns_its_two_ways_off(disk):
+def test_each_way_keeps_its_own_ticks(disk):
     b = box_for(disk, verified())
-    b.radio_build.setChecked(True)
     b.checks['main-index'].setChecked(False)
-    assert not b.radio_build.isEnabled() and not b.radio_download.isEnabled() and not b.building()
     assert b.selected() == DATABASES
     assert b.btn_download.text() == f"Download ({10 * len(DATABASES):.1f} MB)"
+    b.radio_build.setChecked(True)
+    assert b.selected() == DATABASES + [dc.CORPUS_NAME]
+    b.checks['visual_similarity.db'].setChecked(True)
+    b.radio_download.setChecked(True)
+    assert b.selected() == DATABASES                          # the first way's ticks as they were
 
 
 def test_the_disk_check_for_build_here_counts_the_built_index_and_the_transcriptions(disk):
@@ -608,28 +649,23 @@ def test_download_with_build_here_installs_the_databases_and_the_transcriptions_
     assert len(runs) == 1 and downloads == [] and listed == []
     assert [u['name'] for u in runs[0].updates] == DATABASES + [dc.CORPUS_NAME]
     assert b.win.built == []                                  # not before the transcriptions are in
-    b.win._data_manager.reject()
+    b.close()
 
 
-def test_the_build_starts_once_when_the_transcriptions_are_in_with_a_note_not_the_restart_question(
-        disk, fakes, monkeypatch):
+def test_the_build_starts_once_when_the_transcriptions_are_in_and_the_window_says_so(disk, fakes):
     """A restart during the build would wait for all of it (the close waits, with no Cancel): the
-    databases that went in get a note that the parts read at start come with the next start."""
+    last stage says the build runs, and that the parts read at start come with the next start."""
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
-    notes = []
-    real = fr.after_download
-    monkeypatch.setattr(fr, 'after_download', lambda win, installed, build, parent=None: real(
-        win, installed, build, parent=parent, inform=lambda t: notes.append((list(win.built), t))))
     b.radio_build.setChecked(True)
     b.btn_download.click()
     fr.act(b.win, b)
     runs[0].end()
     assert b.win.built == [1] and restarts == []
-    assert len(notes) == 1 and notes[0][0] == [1] and "next time you start" in notes[0][1]
-    b.win._data_manager.install_ended.emit([dc.CORPUS_NAME])          # a later end reaches nothing
-    assert b.win.built == [1] and len(notes) == 1
-    b.win._data_manager.reject()
+    assert b.stage == fr.FINISHED and not b.needs_restart and shown(b.btn_close)
+    assert b.heading.text() == "The search index is being built"
+    assert "next time you start" in b.next_text.text()
+    b.close()
 
 
 def test_no_build_when_the_transcriptions_could_not_be_downloaded(disk, fakes):
@@ -639,8 +675,10 @@ def test_no_build_when_the_transcriptions_could_not_be_downloaded(disk, fakes):
     b.btn_download.click()
     fr.act(b.win, b)
     runs[0].end({dc.CORPUS_NAME: du.FAILED})
-    assert b.win.built == [] and restarts == [b.win._data_manager]     # the databases still ask
-    b.win._data_manager.reject()
+    assert b.win.built == []
+    assert b.needs_restart and shown(b.btn_restart)          # the databases still ask
+    assert b.finished_text.text().startswith("Transcriptions (MiDRASH): ")
+    b.close()
 
 
 def test_build_here_with_every_database_here_asks_no_restart(disk, fakes):
@@ -653,15 +691,190 @@ def test_build_here_with_every_database_here_asks_no_restart(disk, fakes):
     fr.act(b.win, b)
     assert [u['name'] for u in runs[0].updates] == [dc.CORPUS_NAME] and downloads == []
     runs[0].end()
-    assert b.win.built == [1] and restarts == []
-    b.win._data_manager.reject()
+    assert b.win.built == [1] and not b.needs_restart and b.next_text.isHidden()
+    b.close()
 
 
 def test_the_two_ways_are_hebrew_with_their_sizes_isolated(disk, monkeypatch):
     monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
     b = box_for(disk, verified())
-    assert b.radio_download.text() == f"הורד את אינדקס החיפוש ({LRI}100.0 MB{PDI})"
-    assert b.radio_build.text() == f"חיבור איטי? הורד את התעתיקים ({LRI}30.0 MB{PDI}) ובנה את האינדקס במחשב זה"
-    assert b.build_note.text() == "הבנייה תתחיל כשההורדה תסתיים; היא אורכת זמן ומעסיקה את המעבד."
+    assert b.radio_download.text() == "הורד את האינדקס ואת נתוני המחקר (מומלץ)"
+    assert b.radio_build.text() == "חיבור איטי? בנה את האינדקס במחשב הזה"
     b.radio_build.setChecked(True)
-    assert b.findChild(QWidget, 'size:main-index').text() == f"{LRI}30.0 MB{PDI} להורדה, {LRI}390.0 MB{PDI} בכונן"
+    n = len(DATABASES)
+    assert b.findChild(QWidget, 'line:build').text() == (
+        f"{LRI}{10 * n + 30:.1f} MB{PDI} להורדה, כ-{LRI}{20 * n + 90 + 300:.1f} MB{PDI} בכונן אחרי הבנייה. "
+        "הבנייה לוקחת זמן, ואפשר להמשיך לעבוד בתוכנה בינתיים.")
+    assert b.findChild(QWidget, f"build:{dc.CORPUS_NAME}").text() == "התעתיקים, שמהם נבנה האינדקס"
+    assert b.lang_buttons['he'].isChecked() and not b.lang_buttons['en'].isChecked()
+
+
+
+
+# ── The download's progress, Hide, Cancel (the window's second stage) ─
+
+
+def test_one_bar_for_everything_with_each_lines_state(disk, fakes):
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.btn_download.click()
+    fr.act(b.win, b)
+    n = len(DATABASES)
+    total = (100 + 10 * n) * MB
+    assert b.job.total == total and b.bar.value() == 0
+    assert b.part_labels['main-index'].text() == "Waiting" and b.part_labels[fr.DATABASES].text() == "Waiting"
+    downloads[0].report(idl.DOWNLOAD, 50 * MB, 100 * MB)
+    assert b.part_labels['main-index'].text() == "Downloading: 50.0 MB of 100.0 MB"
+    assert b.bar.value() == int(50 * MB * 1000 / total)
+    item = runs[0].items[0]
+    item.state, item.done, item.total = du.DOWNLOADING, 5 * MB, 10 * MB
+    runs[0].item_changed.emit(item)
+    assert b.part_labels[fr.DATABASES].text() == f"0 of {n} installed"
+    assert b.amount.text().startswith(f"55.0 MB of {(100 + 10 * n):.1f} MB")
+    assert b.percent.text() == f"{int(55 * MB * 100 / total)}%"
+    downloads[0].report(idl.UNPACK, 1, 2)
+    assert b.part_labels['main-index'].text() == "Unpacking"
+    b.close()
+
+
+def test_the_time_left_comes_once_the_rate_can_be_told(disk, fakes):
+    runs, downloads, listed, restarts = fakes
+    now = [0.0]
+    job = fr.FirstRunInstall(Window(), verified(), ['main-index'], str(disk.data), clock=lambda: now[0])
+    assert job.start() and job.time_left() is None
+    now[0] = 2.0
+    downloads[0].report(idl.DOWNLOAD, 10 * MB, 100 * MB)
+    assert job.time_left() is None                            # not five seconds yet
+    now[0] = 10.0
+    downloads[0].report(idl.DOWNLOAD, 20 * MB, 100 * MB)
+    assert job.time_left() == pytest.approx(40.0)             # 2 MB a second, 80 MB to go
+    assert fr.time_left_text(40) == "less than a minute left"
+    assert fr.time_left_text(70) == "about a minute left"
+    assert fr.time_left_text(6 * 60) == "about 6 minutes left"
+    assert fr.time_left_text(3 * 3600) == "about 3 hours left"
+    assert fr.time_left_text(None) == ""
+
+
+def test_hide_keeps_it_going_and_the_end_shows_the_window_again(disk, fakes):
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.btn_download.click()
+    fr.act(b.win, b)
+    b.btn_hide.click()
+    assert not b.isVisible() and b.win._first_run_box is b
+    runs[0].end()
+    downloads[0].end(installed=True)
+    assert b.isVisible() and b.stage == fr.FINISHED
+    assert b.next_text.text() == ("Later updates are offered at startup, and Settings › Manage data shows "
+                                  "everything that is installed.")
+    b.btn_restart_later.click()
+    assert not b.isVisible() and restarts == []
+
+
+def test_cancel_stops_both_and_says_what_stays(disk, fakes):
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.btn_download.click()
+    fr.act(b.win, b)
+    b.btn_cancel.click()
+    assert getattr(runs[0], 'cancel_asked', False) and downloads[0].cancelled
+    assert not b.btn_cancel.isEnabled() and b.amount.text() == "Cancelling..."
+    runs[0].end({n: du.CANCELLED for n in DATABASES})
+    downloads[0].end(installed=False)                         # a cancelled download has no reason
+    assert b.stage == fr.FINISHED and b.heading.text() == "The download was cancelled"
+    assert not b.needs_restart and b.part_labels['main-index'].text() == "Cancelled"
+    b.close()
+
+
+# ── The language in the corner ──────────────────────────────────────
+
+
+def test_the_other_language_is_saved_and_the_app_restarts(disk, monkeypatch):
+    saved, restarted = [], []
+    monkeypatch.setattr(fr, 'save_language', saved.append)
+    monkeypatch.setattr(fr, 'relaunch_looks_possible', lambda: True)
+    monkeypatch.setattr(fr, 'request_restart', lambda: restarted.append(1))
+    b = box_for(disk, verified())
+    assert b.lang_buttons['en'].isChecked() and shown(b.language_box)
+    b.lang_buttons['en'].click()                              # the language it is in: nothing
+    assert b.choice is None and b.lang_buttons['en'].isChecked()
+    b.lang_buttons['he'].click()
+    assert b.choice == fr.LANGUAGE and b.language == 'he'
+    assert fr.act(b.win, b) == fr.LANGUAGE
+    assert saved == ['he'] and restarted == [1] and b.win.closed == [1]
+
+
+def test_without_a_restart_the_language_comes_at_the_next_start(disk, monkeypatch):
+    saved, told = [], []
+    monkeypatch.setattr(fr, 'save_language', saved.append)
+    monkeypatch.setattr(fr, 'relaunch_looks_possible', lambda: False)
+    monkeypatch.setattr(fr.QMessageBox, 'information', lambda *a: told.append(a[2]))
+    assert not fr.change_language(Window(), 'he')
+    assert saved == ['he'] and told == ["The language changes the next time you start the app."]
+
+
+# ── What's New on a new installation ────────────────────────────────
+
+
+@pytest.mark.parametrize('index_here, seen, hidden', [(False, False, True), (False, True, False),
+                                                       (True, False, False)])
+def test_a_new_installation_does_not_show_whats_new_as_well(disk, monkeypatch, index_here, seen, hidden):
+    monkeypatch.setattr(fr, 'load_app_config', lambda: {fr.WHATS_NEW_KEY: 'x'} if seen else {})
+    win = Window()
+    dismissed = []
+    win.on_whats_new_dismissed = lambda: dismissed.append(1)
+    if index_here:
+        disk.put_index()
+    fr.offer_setup(win, data_dir=str(disk.data), run_box=lambda box: None)
+    assert bool(dismissed) == hidden
+
+
+def test_a_database_the_run_has_installed_counts_at_once(disk, fakes):
+    """The run marks each item as it goes; its end comes after the last one (Codex, PR 254): the
+    bar must not move back when a database goes in."""
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.btn_download.click()
+    fr.act(b.win, b)
+    first = runs[0].items[0]
+    first.state, first.done, first.total = du.DOWNLOADING, 10 * MB, 10 * MB
+    runs[0].item_changed.emit(first)
+    before = b.bar.value()
+    first.state = du.REPLACED
+    runs[0].item_changed.emit(first)
+    assert b.bar.value() == before and b.job.part_done(first.name) == 10 * MB
+    assert b.part_labels[fr.DATABASES].text() == f"1 of {len(DATABASES)} installed"
+    b.close()
+
+
+def test_no_restart_offer_while_the_index_builds_even_when_a_database_failed(disk, fakes):
+    """Restart now would wait for the whole build (Codex, PR 254): with "build here", the failures
+    are listed and the build is named, with no restart offer."""
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.radio_build.setChecked(True)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    runs[0].end({'pgp.db': du.FAILED})
+    assert b.win.built == [1]
+    assert b.heading.text() == "Some of the research data could not be installed"
+    assert not b.needs_restart and shown(b.btn_close) and not shown(b.btn_restart)
+    assert b.next_text.text().startswith("The search index is being built on this computer")
+    b.close()
+
+
+def test_a_declined_build_is_not_reported_as_running(disk, fakes):
+    """The build asks first ("Start indexing?"); No starts nothing (Codex, PR 254): the window says
+    the index is not built yet and where to build it, and the databases still offer the restart."""
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.win._index_build_running = lambda: False            # run_indexing asked, and was told No
+    b.radio_build.setChecked(True)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    runs[0].end()
+    assert b.win.built == [1]
+    assert b.heading.text() == "The research data is installed"
+    assert b.next_text.text().startswith("The search index is not built yet")
+    assert b.needs_restart and shown(b.btn_restart)
+    b.close()

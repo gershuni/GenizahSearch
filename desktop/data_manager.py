@@ -38,10 +38,11 @@ from typing import Dict, Iterable, Optional, Tuple
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QHBoxLayout, QHeaderView, QLabel,
-                             QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                             QMessageBox, QProgressBar, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                             QWidget)
 
 from desktop import data_update
-from desktop.data_wording import detail_text, ltr, size_text
+from desktop.data_wording import amount_text, detail_text, ltr, size_text
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
 from shared import data_catalog as dc
@@ -146,6 +147,33 @@ def status_label(status: str) -> str:
             dc.FAILED: tr("Failed")}.get(status, status)
 
 
+def row_label(s: dc.ArtifactSpec) -> str:
+    """The Data column: the item's name; for the transcriptions, also what they are for."""
+    if s.name == dc.CORPUS_NAME:
+        return tr(s.label) + "\n" + tr("Only to build the index on this computer")
+    return tr(s.label)
+
+
+def index_fraction(dl) -> Optional[float]:
+    """How far the index download is (0 to 1) while it downloads, else None."""
+    total = getattr(dl, 'total', 0) or 0
+    if dl is None or getattr(dl, 'stage', '') != 'download' or not total:
+        return None
+    return min(1.0, max(0.0, (getattr(dl, 'done', 0) or 0) / total))
+
+
+def index_progress_text(dl) -> str:
+    """The index row's words while it downloads, unpacks or is checked; '' before it reports."""
+    stage, done, total = getattr(dl, 'stage', ''), getattr(dl, 'done', 0) or 0, getattr(dl, 'total', 0) or 0
+    if stage == 'download' and total:
+        return tr("Downloading {pct}%: {amount}").format(pct=int(done * 100 / total), amount=amount_text(done, total))
+    if stage == 'unpack':
+        return tr("Unpacking")
+    if stage == 'check':
+        return tr("Checking")
+    return ''
+
+
 def source_label(source: Optional[str], frozen: Optional[bool] = None) -> str:
     """Where the copy the app reads comes from. A copy in the program's folder was left by an
     earlier version of the installed app (the installer carries no research data), or is the
@@ -156,8 +184,7 @@ def source_label(source: Optional[str], frozen: Optional[bool] = None) -> str:
 
 def action_label(action: str, spec: dc.ArtifactSpec) -> str:
     if action == dc.DOWNLOAD:
-        return tr("Install {label} data").format(label=tr(spec.label)) if spec.kind != dc.INDEX \
-            else tr("Download")
+        return tr("Download")
     return {CANCEL_DOWNLOAD: tr("Cancel download"), dc.UPDATE: tr("Update"), dc.REPAIR: tr("Repair"),
             dc.REMOVE: tr("Remove"),
             dc.CHECK: tr("Check"), dc.BUILD: tr("Build from Transcriptions.txt")}.get(action, action)
@@ -223,6 +250,10 @@ class DataManagerDialog(QDialog):
         self.rows: Dict[str, dc.Row] = {}
         self.run = None
         self._threads = []
+        self.checking: Optional[str] = None      # the item a Check is reading
+        self.checked: set = set()                # items whose Check found nothing wrong
+        self._followed = None                    # the index download whose progress the row shows
+        self._followed_run = None                # a database run another window started
         lay = QVBoxLayout(self)
         self.banner = QLabel(banner_text(None))
         self.banner.setWordWrap(True)
@@ -266,7 +297,7 @@ class DataManagerDialog(QDialog):
     def start_inspection(self, deep: Optional[str] = None):
         from shared.config import Config
         t = self._keep(InspectThread(self.data_dir, deep, Config.INDEX_DIR))
-        t.inspected.connect(self._on_inspected)
+        t.inspected.connect(lambda disk, checked=deep: self._on_inspected(disk, checked))
         t.start()
 
     def start_list(self, fresh: bool = False):
@@ -276,8 +307,13 @@ class DataManagerDialog(QDialog):
         t.listed.connect(self._on_listed)
         t.start()
 
-    def _on_inspected(self, disk):
+    def _on_inspected(self, disk, checked: Optional[str] = None):
         self.disk.update(disk)
+        if checked is not None and checked == self.checking:
+            self.checking = None
+            ok = disk.get(checked)
+            if ok is not None and ok.status in (dc.INSTALLED, dc.REMOVABLE):
+                self.checked.add(checked)
         self.refresh()
 
     def _on_listed(self, result):
@@ -287,8 +323,10 @@ class DataManagerDialog(QDialog):
 
     # -- rows
     def _run_item(self, name):
-        """This window's run's item for ``name`` (its states overlay the row), or None."""
-        for item in (self.run.items if self.run is not None else []):
+        """This window's run's item for ``name`` (its states overlay the row), or the item of the
+        window's active run (the first-run window's), or None."""
+        run = self.run if self.run is not None else self.active_run()
+        for item in (getattr(run, 'items', None) or []):
             if item.name == name:
                 return item
         return None
@@ -320,28 +358,123 @@ class DataManagerDialog(QDialog):
     def refresh(self):
         self.rows = self.compute_rows()
         busy = self.active_run() is not None
+        self._follow_index_download()
+        self._follow_run()
         for r, s in enumerate(dc.SPECS):
             row = self.rows[s.name]
-            label = QTableWidgetItem(tr(s.label))
+            label = QTableWidgetItem(row_label(s))
             label.setToolTip(tr(s.powers))
             self.table.setItem(r, 0, label)
             self.table.setItem(r, 1, QTableWidgetItem(ltr(row.disk.version or "")))
             self.table.setItem(r, 2, QTableWidgetItem(source_label(row.disk.source) if row.disk.present
                                                       else source_label(None)))
-            size = size_text(row.disk.size)
-            if row.offer is not None and row.offer.download_bytes:
-                download = size_text(row.offer.download_bytes)
-                size = (tr("{size} / {mb} to download").format(size=size, mb=download) if size
-                        else tr("{mb} to download").format(mb=download))
+            size = size_text(row.disk.size)          # installed: its size on disk
+            if not row.disk.present and row.offer is not None and row.offer.download_bytes:
+                size = tr("{mb} to download").format(mb=size_text(row.offer.download_bytes))
             self.table.setItem(r, 3, QTableWidgetItem(size))
-            status = QTableWidgetItem(status_label(row.status))
-            status.setToolTip(detail_text(row.detail))
-            self.table.setItem(r, 4, status)
+            self._set_status(r, s, row)
             self.table.setCellWidget(r, 5, self._buttons(s, row, busy))
+        self.table.resizeRowsToContents()
         self.btn_update_all.setEnabled(any(
             dc.UPDATE in row.actions and not (self.index_busy() if dc.spec(n).kind == dc.INDEX else busy)
             for n, row in self.rows.items()))
         self.widen_to_contents()
+
+    def status_text(self, s: dc.ArtifactSpec, row: dc.Row) -> str:
+        """The Status column: a Check's progress and its result, the transcriptions when the index
+        is there, the index download's figures, else the state's word."""
+        if s.name == self.checking:
+            return tr("Checking...")
+        if s.name in self.checked and row.status in (dc.INSTALLED, dc.REMOVABLE):
+            return tr("Checked just now: OK")
+        if s.name == dc.CORPUS_NAME and row.status == dc.ABSENT and any(
+                other.disk.present for n, other in self.rows.items() if dc.spec(n).kind == dc.INDEX):
+            return tr("Not needed: the index is installed")
+        if s.kind == dc.INDEX and row.status == dc.DOWNLOADING:
+            return index_progress_text(self._followed) or status_label(row.status)
+        return status_label(row.status)
+
+    def _set_status(self, r: int, s: dc.ArtifactSpec, row: dc.Row):
+        text = self.status_text(s, row)
+        item = QTableWidgetItem(text)
+        item.setToolTip(detail_text(row.detail))
+        self.table.setItem(r, 4, item)
+        dl = self._followed if s.kind == dc.INDEX and row.status == dc.DOWNLOADING else None
+        fraction = index_fraction(dl)
+        if fraction is None:
+            self.table.removeCellWidget(r, 4)
+            return
+        item.setText("")                          # the cell's own words, above the bar
+        holder = QWidget()
+        v = QVBoxLayout(holder)
+        v.setContentsMargins(4, 2, 4, 2)
+        v.setSpacing(2)
+        words = QLabel(text)
+        words.setObjectName('index progress')
+        bar = QProgressBar()
+        bar.setObjectName('index bar')
+        bar.setRange(0, 1000)
+        bar.setTextVisible(False)
+        bar.setMaximumHeight(6)
+        bar.setValue(int(fraction * 1000))
+        v.addWidget(words)
+        v.addWidget(bar)
+        self.table.setCellWidget(r, 4, holder)
+
+    def _follow_index_download(self):
+        """Follow the window's index download, whoever started it (this window, or the first-run
+        window), so its row shows how far it is."""
+        from desktop import index_download
+        dl = index_download.active(self.main_win) if self.main_win is not None else None
+        if dl is not None and dl is not self._followed:
+            self._follow(dl)
+        elif dl is None and self._followed is not None and not self._followed.is_active():
+            self._followed = None
+
+    def _follow_run(self):
+        """Follow the window's database run when another window started it (the first-run
+        window's): its rows change with it, and the files are read again when it ends."""
+        run = self.active_run()
+        if run is None or run is self.run or run is self._followed_run:
+            return
+        self._followed_run = run
+        run.item_changed.connect(self._on_followed_item)
+        run.finished.connect(self._on_followed_run_finished)
+
+    def _on_followed_item(self, *_):
+        if not sip.isdeleted(self):
+            self.refresh()
+
+    def _on_followed_run_finished(self, *_):
+        if not sip.isdeleted(self):
+            self.start_inspection()
+
+    def _follow(self, dl):
+        """Show ``dl``'s progress on the index row, and read the files again when it ends."""
+        self._followed = dl
+        for signal, slot in (('progressed', self._on_index_progress), ('finished', self._on_index_finished)):
+            if getattr(dl, signal, None) is not None:
+                getattr(dl, signal).connect(slot)
+
+    def _on_index_finished(self, *_):
+        """The followed download has ended (this window's or the first-run window's): read the
+        files again, so the row shows the index installed, or as it was."""
+        if not sip.isdeleted(self):
+            self.start_inspection()
+
+    def _on_index_progress(self, *_):
+        if sip.isdeleted(self):
+            return
+        r = next(i for i, s in enumerate(dc.SPECS) if s.kind == dc.INDEX)
+        holder = self.table.cellWidget(r, 4)
+        words = holder.findChild(QLabel, 'index progress') if holder is not None else None
+        bar = holder.findChild(QProgressBar, 'index bar') if holder is not None else None
+        fraction = index_fraction(self._followed)
+        if words is None or bar is None or fraction is None:
+            self.refresh()                        # the bar comes, or goes with its stage
+            return
+        words.setText(index_progress_text(self._followed))
+        bar.setValue(int(fraction * 1000))
 
     def widen_to_contents(self, available=None):
         """Wide enough for every column's contents and the names, up to the screen's free
@@ -374,7 +507,7 @@ class DataManagerDialog(QDialog):
             if s.kind == dc.INDEX:
                 b.setEnabled(action == CANCEL_DOWNLOAD or not index_busy)
             else:
-                b.setEnabled(not busy or action == dc.CHECK)
+                b.setEnabled((not busy or action == dc.CHECK) and not (action == dc.CHECK and self.checking == s.name))
             b.clicked.connect(lambda _=False, name=s.name, a=action: self.act(name, a))
             lay.addWidget(b)
         lay.addStretch(1)
@@ -398,6 +531,9 @@ class DataManagerDialog(QDialog):
         elif action == dc.REMOVE:
             self.remove(s, row.disk)
         elif action == dc.CHECK:
+            self.checking = name                  # "Checking...", then "Checked just now: OK" or the problem
+            self.checked.discard(name)
+            self.refresh()
             self.start_inspection(deep=name)
         elif action == dc.BUILD and self.main_win is not None and hasattr(self.main_win, 'run_indexing'):
             self.main_win.run_indexing()
@@ -415,7 +551,7 @@ class DataManagerDialog(QDialog):
             return None
         dl = index_download.start_index_download(self.main_win, offer)
         if dl is not None:
-            dl.finished.connect(lambda *_: self.start_inspection())
+            self._follow(dl)              # its progress, and its end (_on_index_finished)
         self.refresh()
         return dl
 

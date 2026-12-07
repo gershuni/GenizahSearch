@@ -64,13 +64,13 @@ def test_constructing_the_window_starts_no_thread(monkeypatch):
     assert started == []
 
 
-def test_a_missing_optional_database_reads_install_data_and_a_verified_offer_enables_it(tmp_path):
+def test_a_missing_optional_database_reads_download_and_a_verified_offer_enables_it(tmp_path):
     dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
     dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
     offer = data_manifest.parse_offer('pgp.db', sqlite_entry(b'x' * 10, 'pgp.db', '2.0.0'))
     dlg._on_listed(listed({'pgp.db': offer}))
     b = buttons(dlg)
-    assert b['pgp.db:download'].text() == 'Install PGP documents data' and b['pgp.db:download'].isEnabled()
+    assert b['pgp.db:download'].text() == 'Download' and b['pgp.db:download'].isEnabled()
     assert 'nli_crossref.db:download' not in b              # not offered: no button, not an empty result
     names = [s.name for s in dc.SPECS]
     assert dlg.table.item(names.index('pgp.db'), 4).text() == 'Not installed'
@@ -270,7 +270,8 @@ def test_an_install_runs_through_the_update_run_and_the_row_follows_it(tmp_path,
     dlg.act('pgp.db', dc.DOWNLOAD)
     assert dlg.run.items[0].state == du.REPLACED
     assert (tmp_path / 'data' / 'pgp_data' / 'pgp.db').read_bytes() == data
-    assert 'updated' in dlg.banner.text()
+    # It was not on this computer: installed, by its plain name.
+    assert dlg.banner.text().startswith('The research data is installed.\nPGP documents ')
 
 
 def test_a_failed_attempt_is_shown_as_retryable_or_failed():
@@ -532,3 +533,129 @@ def test_install_from_file_runs_the_update_run_with_the_packs_get(pack, monkeypa
     from shared import data_state
     assert data_state.load_state(data_state.state_path(data_dir))[0]['max_sequence'] == 4   # floor on Install
     box.close()
+
+
+# ── After the first clean-machine test (2026-12-07) ─────────────────
+
+
+def test_check_says_checking_then_ok(tmp_path, monkeypatch):
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    started = []
+    monkeypatch.setattr(dlg, 'start_inspection', lambda deep=None: started.append(deep))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.disk['pgp.db'] = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, version='1.0.0', size=10)
+    dlg.refresh()
+    names = [s.name for s in dc.SPECS]
+    row = names.index('pgp.db')
+    buttons(dlg)['pgp.db:check'].click()
+    assert started == ['pgp.db'] and dlg.table.item(row, 4).text() == "Checking..."
+    assert not buttons(dlg)['pgp.db:check'].isEnabled()
+    fine = dict(dlg.disk)
+    dlg._on_inspected(fine, 'pgp.db')
+    assert dlg.table.item(row, 4).text() == "Checked just now: OK" and buttons(dlg)['pgp.db:check'].isEnabled()
+    dlg._on_inspected(fine)                                   # a later plain inspection keeps the result
+    assert dlg.table.item(row, 4).text() == "Checked just now: OK"
+    buttons(dlg)['pgp.db:check'].click()
+    damaged = dict(fine, **{'pgp.db': dc.DiskState(status=dc.CORRUPT, source=dc.DOWNLOADED, size=10)})
+    dlg._on_inspected(damaged, 'pgp.db')
+    assert dlg.table.item(row, 4).text() == "Damaged"
+
+
+def test_the_transcriptions_row_says_what_it_is_for_and_is_not_needed_with_an_index(tmp_path):
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.refresh()
+    row = [s.name for s in dc.SPECS].index(dc.CORPUS_NAME)
+    assert dlg.table.item(row, 0).text() == "Transcriptions (MiDRASH)\nOnly to build the index on this computer"
+    assert dlg.table.item(row, 4).text() == "Not installed"
+    index = next(s.name for s in dc.SPECS if s.kind == dc.INDEX)
+    dlg.disk[index] = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, size=10)
+    dlg.refresh()
+    assert dlg.table.item(row, 4).text() == "Not needed: the index is installed"
+
+
+def test_the_index_row_follows_its_download_with_figures_and_a_bar(tmp_path, monkeypatch):
+    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtWidgets import QLabel, QProgressBar
+
+    from desktop import index_download as idl
+
+    class Download(QObject):
+        progressed = pyqtSignal(str, object, object)
+        finished = pyqtSignal(bool, str)
+        stage, done, total = '', 0, 0
+
+        def is_active(self):
+            return True
+
+    dl = Download()
+    window = type('Window', (), {'_index_build_running': lambda self: False})()
+    monkeypatch.setattr(idl, 'active', lambda win: dl)
+    dlg = dmg.DataManagerDialog(window, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.refresh()
+    row = next(i for i, s in enumerate(dc.SPECS) if s.kind == dc.INDEX)
+    assert dlg.table.item(row, 4).text() == "Downloading" and dlg.table.cellWidget(row, 4) is None
+    mb = 1024 * 1024
+    dl.stage, dl.done, dl.total = idl.DOWNLOAD, 512 * mb, 1024 * 3 * mb
+    dl.progressed.emit(dl.stage, dl.done, dl.total)
+    holder = dlg.table.cellWidget(row, 4)
+    assert holder.findChild(QLabel, 'index progress').text() == "Downloading 16%: 512.0 MB of 3.0 GB"
+    assert holder.findChild(QProgressBar, 'index bar').value() == 166
+    dl.done = 1024 * mb
+    dl.progressed.emit(dl.stage, dl.done, dl.total)
+    assert dlg.table.cellWidget(row, 4) is holder                 # updated in place
+    assert holder.findChild(QLabel, 'index progress').text() == "Downloading 33%: 1.0 GB of 3.0 GB"
+    dl.stage = idl.UNPACK
+    dl.progressed.emit(dl.stage, 1, 2)
+    assert dlg.table.cellWidget(row, 4) is None and dlg.table.item(row, 4).text() == "Unpacking"
+    # Started by the first-run window, not this one: its end still reads the files again (Codex, PR 254).
+    inspected = []
+    monkeypatch.setattr(dlg, 'start_inspection', lambda deep=None: inspected.append(deep))
+    dl.finished.emit(True, '')
+    assert inspected == [None]
+
+
+def test_the_summary_names_a_new_install_plainly():
+    item = du.UpdateItem(name='pgp.db', subdir='pgp_data', url='', current=data_manifest.NOT_INSTALLED,
+                         available='1.1.0', state=du.REPLACED)
+    headline, lines = du.summarize([item])
+    assert headline == "The research data is installed." and lines == ["PGP documents 1.1.0: Installed"]
+    item.current = '1.0.0'
+    headline, lines = du.summarize([item])
+    assert headline.startswith("Research data has been updated") and lines == ["PGP documents 1.1.0: Updated"]
+
+
+def test_a_run_another_window_started_is_followed_to_its_end(tmp_path, monkeypatch):
+    """The first-run window's database run (Codex, PR 254): the rows change with it, and its end
+    reads the files again, so nothing stays at Downloading."""
+    from PyQt6.QtCore import QObject, pyqtSignal
+
+    class Run(QObject):
+        item_changed = pyqtSignal(object)
+        finished = pyqtSignal(list)
+        from_file = False
+
+        def __init__(self, items):
+            super().__init__()
+            self.items, self.active = items, True
+
+        def is_active(self):
+            return self.active
+
+    item = du.UpdateItem(name='pgp.db', subdir='pgp_data', url='', current=data_manifest.NOT_INSTALLED)
+    run = Run([item])
+    window = type('Window', (), {'_data_update': run, '_index_build_running': lambda self: False})()
+    dlg = dmg.DataManagerDialog(window, data_dir=str(tmp_path))
+    inspected = []
+    monkeypatch.setattr(dlg, 'start_inspection', lambda deep=None: inspected.append(deep))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.refresh()
+    row = [s.name for s in dc.SPECS].index('pgp.db')
+    item.state = du.DOWNLOADING
+    run.item_changed.emit(item)
+    assert dlg.table.item(row, 4).text().startswith("Downloading")
+    run.active = False
+    item.state = du.REPLACED
+    run.finished.emit([item])
+    assert inspected == [None]

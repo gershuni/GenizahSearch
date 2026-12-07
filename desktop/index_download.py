@@ -228,6 +228,9 @@ class IndexDownload(QObject):
     """One download of the index for the window ``win`` (see the module docstring)."""
 
     finished = pyqtSignal(bool, str)     # installed?, note or reason ('' when cancelled)
+    # stage (DOWNLOAD, UNPACK, CHECK), bytes done, bytes in all: the first-run window and the Data
+    # Manager follow it (``stage``, ``done``, ``total`` hold the last).
+    progressed = pyqtSignal(str, object, object)
 
     def __init__(self, win, offer, *, index_dir: Optional[str] = None, thread_factory=None, ask=None,
                  from_file: bool = False):
@@ -245,6 +248,7 @@ class IndexDownload(QObject):
         self._worker_done = False        # the worker has reported: an install may be waiting
         self._promoted = False           # the download is tantivy_db.new, waiting to swap
         self._cancel_requested = False
+        self.stage, self.done, self.total = '', 0, 0
 
     def is_active(self) -> bool:
         return self.started and not self.ended
@@ -289,6 +293,8 @@ class IndexDownload(QObject):
     def _on_progress(self, stage, done, total):
         if self.ended:
             return
+        self.stage, self.done, self.total = stage, int(done or 0), int(total or 0)
+        self.progressed.emit(stage, self.done, self.total)
         keep = tr("Searching uses the current index meanwhile.") if index_present(self.index_dir) else \
             tr("Searching is unavailable until it is installed.")
         if stage == DOWNLOAD and total:

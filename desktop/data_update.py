@@ -694,8 +694,21 @@ def disk_line(item: UpdateItem) -> str:
     return tr("Not updated; the installed copy stays in use.")
 
 
+def new_install(item: UpdateItem) -> bool:
+    """The item was not on this computer before the run (``Offer.as_update``)."""
+    return item.current == NOT_INSTALLED
+
+
+def item_name(item: UpdateItem) -> str:
+    """The item's plain name (``data_catalog``'s label), or its file name when the catalogue has none."""
+    s = data_catalog.spec(item.name)
+    return tr(s.label) if s is not None else item.name
+
+
 def item_line(item: UpdateItem) -> str:
-    line = f"{ltr(f'{item.name} {item.available}'.strip())}: {state_label(item.state)}"
+    state = tr("Installed") if item.state == REPLACED and new_install(item) else state_label(item.state)
+    version = f" {ltr(item.available)}" if item.available else ""
+    line = f"{item_name(item)}{version}: {state}"
     if item.reason:
         line += f" — {item.reason}"
     if item.state in (FAILED, CANCELLED):
@@ -715,6 +728,8 @@ def summarize(items: List[UpdateItem]):
     elif CANCELLED in states:
         headline = (tr("The update was cancelled. The files already updated are in use.") if installed
                     else tr("The update was cancelled. Nothing was changed."))
+    elif items and all(new_install(i) for i in items):
+        headline = tr("The research data is installed.")
     else:
         headline = tr("Research data has been updated. New data will be used immediately.")
     return headline, [item_line(i) for i in items]
@@ -732,7 +747,7 @@ def current_text(item: UpdateItem, n: int, total: int, from_file: bool = False) 
         text = tr("Installing {name} from the file ({n} of {total})...")
     else:
         text = tr("Downloading {name} ({n} of {total})...")
-    return text.format(name=item.name, n=n, total=total)
+    return text.format(name=item_name(item), n=n, total=total)
 
 
 class DataUpdateDialog(QDialog):
