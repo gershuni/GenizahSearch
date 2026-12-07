@@ -15,6 +15,7 @@ Usage:
       --fgp-db .../fgp_transcriptions.db --pgp-db .../pgp.db --nli-db .../nli_crossref.db ^
       [--index-dir <INDEX_DIR>] [--pages 600] [--limit 50]
   python scripts/measure_search_recall.py ... --split holdout --ledger L.jsonl --registration R.json
+  (then: python scripts/decide_search_recall.py --registration R.json --run <out>)
 
 Exit codes: 0 complete; 3 stopped early by --limit, --max-minutes or --max-rss-mb (rerun the
 same command to continue); 2 refused (the message says why).
@@ -48,7 +49,8 @@ SELF_CHECK_MIN = 0.5
 MAX_ERROR_SHARE = 0.05
 #: Placed pages the index does not hold, above this share of those looked at, stop the run.
 MAX_MISSING_PAGES = 0.01
-DEFAULTS = {"pages": 600, "seed": sr.DEFAULT_SEED, "rank_sample": 200, "rank_k": 50, "sources": "fgp,pgp"}
+DEFAULTS = {"pages": 600, "seed": sr.DEFAULT_SEED, "rank_sample": 200, "rank_k": 50, "sources": "fgp,pgp",
+            "query_timeout": 60.0, "resamples": 1000, "training_overlap": "unknown"}
 
 
 def parse_args(argv=None):
@@ -73,23 +75,25 @@ def parse_args(argv=None):
     ap.add_argument("--rank-sample", type=int, default=None,
                     help="queries also searched unrestricted, as the website shows them (default 200; 0: none)")
     ap.add_argument("--rank-k", type=int, default=None, help="rows shown by the unrestricted search (default 50)")
-    ap.add_argument("--query-timeout", type=float, default=60.0, help="seconds before a search is stopped")
+    ap.add_argument("--query-timeout", type=float, default=None,
+                    help=f"seconds before a search is stopped (default {DEFAULTS['query_timeout']:g})")
     ap.add_argument("--limit", type=int, default=0, help="stop after this many queries in this run (0: no limit)")
     ap.add_argument("--max-minutes", type=float, default=0, help="stop cleanly after this long (0: no limit)")
     ap.add_argument("--max-rss-mb", type=int, default=4096, help="stop cleanly above this resident memory")
-    ap.add_argument("--native-matching", action="store_true",
+    ap.add_argument("--native-matching", action="store_true", default=None,
                     help="match generated patterns with stdlib re, as the Linux server does (faster, but a "
                          "long match cannot be stopped)")
-    ap.add_argument("--resamples", type=int, default=1000, help="cluster-bootstrap resamples")
+    ap.add_argument("--resamples", type=int, default=None,
+                    help=f"cluster-bootstrap resamples (default {DEFAULTS['resamples']})")
     ap.add_argument("--ledger", default=None, help="the evaluation ledger (shared/retrieval_eval.py)")
     ap.add_argument("--registration", default=None, help="the holdout question's registration file (JSON)")
     ap.add_argument("--another-look", action="store_true",
                     help="look at a registration's holdout slice again; recorded as look 2, 3, ...")
     ap.add_argument("--placement-audit", default=None,
                     help="placement_audit.csv with the verdicts a person marked (right / wrong)")
-    ap.add_argument("--training-overlap", default="unknown", choices=sorted(ss.TRAINING_OVERLAP_LABELS),
+    ap.add_argument("--training-overlap", default=None, choices=sorted(ss.TRAINING_OVERLAP_LABELS),
                     help="whether the gold pages are in the transcription model's training data; every "
-                         "output carries the matching label (default unknown)")
+                         f"output carries the matching label (default {DEFAULTS['training_overlap']})")
     return ap.parse_args(argv)
 
 
@@ -112,6 +116,41 @@ def git_commit() -> str:
                               timeout=20).stdout.strip() or "unknown"
     except (OSError, subprocess.SubprocessError):
         return "unknown"
+
+
+def is_ancestor(commit: str, repo: str = ROOT):
+    """True when *commit* is HEAD or an ancestor of it in *repo*, False when it is a commit that
+    is not, None when git cannot tell (no such commit here, or no git)."""
+    try:
+        rc = subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=repo,
+                            capture_output=True, text=True, timeout=30).returncode
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {0: True, 1: False}.get(rc)
+
+
+def check_frozen_commit(commit: str) -> None:
+    """The registration's freeze.dev_commit names the harness the question was frozen with: the
+    code that runs it must be that commit or a later one built on it."""
+    verdict = is_ancestor(commit)
+    if verdict is None:
+        raise sr.HarnessError(f"freeze.dev_commit {commit} cannot be checked: it is not a commit of this "
+                              "repository (fetch it), or git is not available")
+    if not verdict:
+        raise sr.HarnessError(f"freeze.dev_commit {commit} is not an ancestor of HEAD: this code is not the "
+                              "harness the registration was frozen with, nor built on it")
+
+
+def check_index(registered: dict, identity: dict) -> None:
+    """Refuse an index other than the registered one: its meta.json's sha256, its documents and
+    its format."""
+    got = {"meta_json_sha256": (identity.get("meta_json") or {}).get("sha256"),
+           "num_docs": identity.get("num_docs"),
+           "format": (identity.get("format") or {}).get("format")}
+    differ = [f"{k} {got[k]!r}, registered {registered[k]!r}" for k in ss.INDEX_KEYS if got[k] != registered[k]]
+    if differ:
+        raise sr.HarnessError(f"the index at {identity.get('index_dir')} is not the registered one: "
+                              f"{'; '.join(differ)}")
 
 
 def open_engine(index_dir):
@@ -167,7 +206,11 @@ def read_json(path: str):
 
 def resolve(args) -> None:
     """Fill in the defaults; for a holdout run, take them from the registration and refuse any
-    argument given that differs from it."""
+    argument given that differs from it. A holdout registration must also fix the search
+    conditions (time limit, matching route), the training-overlap label and the bootstrap's
+    resamples, give a decision the harness can compute (search_recall_stats.decision_rules), and
+    be frozen on a commit this code descends from; it may name a candidate configuration only
+    while the candidates' switch is on. The index is checked once it is open (check_index)."""
     names = [m.strip() for m in (args.modes or ",".join(sr.MODES)).split(",") if m.strip()]
     skip = {m.strip() for m in (args.skip_modes or "").split(",") if m.strip()}
     unknown = skip - set(sr.MODES)
@@ -185,12 +228,18 @@ def resolve(args) -> None:
         args.rank_sample = args.rank_sample if args.rank_sample is not None else DEFAULTS["rank_sample"]
         args.rank_k = args.rank_k if args.rank_k is not None else DEFAULTS["rank_k"]
         args.source_list = [s.strip() for s in (args.sources or DEFAULTS["sources"]).split(",") if s.strip()]
+        args.query_timeout = args.query_timeout if args.query_timeout is not None else DEFAULTS["query_timeout"]
+        args.native_matching = bool(args.native_matching)
+        args.resamples = args.resamples if args.resamples is not None else DEFAULTS["resamples"]
+        args.training_overlap = args.training_overlap or DEFAULTS["training_overlap"]
         args.configs = sr.mode_configs(mode_names)
         return
     if not args.ledger or not args.registration:
         raise sr.HarnessError("--split holdout needs --ledger and --registration: an unregistered or unledgered "
                               "holdout run is unaccountable")
     reg, reg_id = ss.load_registration(args.registration)
+    ss.check_holdout_registration(reg)
+    check_frozen_commit(reg["freeze"]["dev_commit"])
     differ = []
     if args.pages is not None:
         differ.append("--pages (the holdout sample is the registered slice)")
@@ -204,7 +253,24 @@ def resolve(args) -> None:
         differ.append("--rank-k")
     if args.sources is not None and [s.strip() for s in args.sources.split(",") if s.strip()] != reg["sources"]:
         differ.append("--sources")
+    if args.query_timeout is not None and float(args.query_timeout) != float(reg["query_timeout_s"]):
+        differ.append(f"--query-timeout (registered {reg['query_timeout_s']:g} s)")
+    if args.native_matching is not None and bool(args.native_matching) != reg["native_matching"]:
+        differ.append(f"--native-matching (registered {'on' if reg['native_matching'] else 'off'})")
+    if args.training_overlap is not None and args.training_overlap != reg["training_overlap"]:
+        differ.append(f"--training-overlap (registered {reg['training_overlap']})")
+    if args.resamples is not None and args.resamples != reg["resamples"]:
+        differ.append(f"--resamples (registered {reg['resamples']})")
     known = {c.config_id: c for c in sr.mode_configs(sr.MODES)}
+    candidate_ids = {cid: name for name, cid in sr.CANDIDATES.items()}
+    named = [cid for cid in reg["configs"] if cid in candidate_ids]
+    if named:
+        from shared.fuzzy_profiles import SWITCH_ENV, switch_on
+        if not switch_on():
+            raise sr.HarnessError(f"the registration names the candidate configuration(s) {', '.join(named)}, which "
+                                  f"are measured only with {SWITCH_ENV}=1 (docs/guides/SEARCH_RECALL_HARNESS.md, "
+                                  "'Candidate modes'); set it to run this registration")
+        known.update({c.config_id: c for c in sr.mode_configs([candidate_ids[cid] for cid in named])})
     if args.modes is not None or args.skip_modes is not None:
         if [c.config_id for c in sr.mode_configs(mode_names)] != list(reg["configs"]):
             differ.append("--modes / --skip-modes")
@@ -217,6 +283,8 @@ def resolve(args) -> None:
     args.seed, args.rank_sample, args.rank_k = reg["seed"], reg["rank_sample"], reg["rank_k"]
     args.no_phrases = not reg["phrases"]
     args.source_list = list(reg["sources"])
+    args.query_timeout, args.native_matching = float(reg["query_timeout_s"]), reg["native_matching"]
+    args.training_overlap, args.resamples = reg["training_overlap"], reg["resamples"]
     args.configs = [known[cid] for cid in reg["configs"]]
     args.pages = reg["slice_pages"]
     args.registration_data, args.registration_id = reg, reg_id
@@ -284,7 +352,8 @@ def run_definition(args, identity) -> dict:
 
 def ensure_run(out: str, definition: dict) -> dict:
     """The run's record: refused when this directory holds another run; each invocation's code
-    commit appended, so a run resumed on other code says so (``invocations``)."""
+    commit appended, so a run resumed on other code says so (``invocations``). A holdout run (a
+    registration's) resumes only on the commit that started it."""
     path = os.path.join(out, "run.json")
     invocation = {"started": time.strftime("%Y-%m-%d %H:%M:%S"), "git_commit": git_commit()}
     if os.path.exists(path):
@@ -294,6 +363,13 @@ def ensure_run(out: str, definition: dict) -> dict:
             raise sr.HarnessError(
                 f"{out} holds a different run (it differs in: {', '.join(differ)}). Use a new --out, "
                 "or the same arguments and the same index and sidecars to resume it.")
+        started_on = old.get("git_commit")
+        if definition.get("registration_id") and (started_on != invocation["git_commit"]
+                                                  or started_on in (None, "unknown")):
+            raise sr.HarnessError(
+                f"{out} is a holdout run started on commit {started_on}: it resumes only on the commit that "
+                f"started it, and this checkout is at {invocation['git_commit']}. Check out {started_on} to "
+                "finish it.")
         old.setdefault("invocations", []).append(invocation)
         write_json(path, old)
         commits = {i["git_commit"] for i in old["invocations"]} | {old.get("git_commit")}
@@ -311,7 +387,8 @@ def ensure_run(out: str, definition: dict) -> dict:
                             "'possible_misplacement' and kept in the gold; the headline is also given without "
                             "flagged pages as a sensitivity estimate, not a bound",
                "placement_bound": "a bound on the recall of correctly placed pages is claimed only from a "
-                                  "marked placement audit, at the upper limit of its error rate's interval"}}
+                                  "marked placement audit, at the upper limit of its error rate's interval",
+               "overrun": sr.OVERRUN_RULE}}
     write_json(path, run)
     return run
 
@@ -656,7 +733,7 @@ def paired_dump(path, configs, done, queries_by_id):
 
 
 def write_summary(out, args, run, queries, sample_meta, gold_meta, restricted_done, ranked_done, gold_path,
-                  complete, stop_reason, placement, look):
+                  complete, stop_reason, placement, look, overruns=None):
     queries_by_id = {q.query_id: q for q in queries}
     judge = judge_factory(gold_path, args.split, queries_by_id, ranked_done, gold_meta.get("refused_pages", ()))
     per_config = {}
@@ -683,6 +760,7 @@ def write_summary(out, args, run, queries, sample_meta, gold_meta, restricted_do
                "training_overlap": {"setting": args.training_overlap,
                                     "label": ss.TRAINING_OVERLAP_LABELS[args.training_overlap]},
                "native_matching": args.native_matching, "query_timeout_s": args.query_timeout,
+               "overruns": overruns,
                "estimators": "page_weighted (headline): mean over pages of each page's mean outcome; "
                              "occurrence_weighted: each query weighted by the occurrences of its band on its page",
                "configs": per_config,
@@ -772,6 +850,8 @@ def run(args, *, engine_factory=None, folio_images_for=None) -> int:
         raise sr.HarnessError(f"the index at {args.index_dir} holds no documents")
     identity = {"index": index_identity(engine, args.index_dir, browse_map),
                 "gold_inputs": gold_identity(args, browse_map)}
+    if args.registration_data is not None:
+        check_index(args.registration_data["index"], identity["index"])
     run_info = ensure_run(out, run_definition(args, identity))
 
     gold_path, gold_meta = ensure_gold(out, args, browse_map, folio_images_for)
@@ -806,6 +886,29 @@ def run(args, *, engine_factory=None, folio_images_for=None) -> int:
     stopper = Stopper(args)
     stop_reason = None
     started = time.monotonic()
+    o_path = os.path.join(out, "overruns.jsonl")
+    dropped = sr.read_jsonl(o_path)
+    once = {(r["kind"], r["config_id"], r["query_id"]) for r in dropped}
+    dropped_now = 0
+
+    def kept(o, kind, cfg, q) -> bool:
+        """Store the outcome? Not on a search's first overrun of the limit (sr.OVERRUN_RULE):
+        recorded in overruns.jsonl, it is run again by the next invocation."""
+        nonlocal dropped_now
+        if not sr.overran(o, args.query_timeout):
+            return True
+        if (kind, cfg.config_id, q.query_id) in once:
+            o["overrun"] = True
+            return True
+        record = {"kind": kind, "config_id": cfg.config_id, "query_id": q.query_id, "seconds": o["seconds"],
+                  "limit_s": sr.overrun_limit(args.query_timeout), "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        with open(o_path, "a", encoding="utf-8") as of:
+            append(of, record)
+        dropped.append(record)
+        once.add((kind, cfg.config_id, q.query_id))
+        dropped_now += 1
+        return False
+
     with open(r_path, "a", encoding="utf-8") as rf, open(k_path, "a", encoding="utf-8") as kf:
         for q in queries:
             todo = [c for c in args.configs if (c.config_id, q.query_id) not in restricted_done]
@@ -817,12 +920,16 @@ def run(args, *, engine_factory=None, folio_images_for=None) -> int:
                 break
             for cfg in todo:
                 o = sr.restricted_outcome(engine, cfg, q, timeout=args.query_timeout, native=args.native_matching)
+                if not kept(o, "restricted", cfg, q):
+                    continue
                 restricted_done[(cfg.config_id, q.query_id)] = o
                 append(rf, o)
                 tally.add(o)
             for cfg in todo_k:
                 o = sr.ranked_outcome(engine, cfg, q, k=args.rank_k, timeout=args.query_timeout,
                                       native=args.native_matching)
+                if not kept(o, "ranked", cfg, q):
+                    continue
                 ranked_done[(cfg.config_id, q.query_id)] = o
                 append(kf, o)
             stopper.worked += 1
@@ -832,9 +939,16 @@ def run(args, *, engine_factory=None, folio_images_for=None) -> int:
 
     complete = all((c.config_id, q.query_id) in restricted_done for c in args.configs for q in queries) and all(
         (c.config_id, qid) in ranked_done for c in args.configs for qid in ranked)
+    if dropped_now and not stop_reason:
+        stop_reason = (f"{dropped_now} search(es) took longer than {sr.overrun_limit(args.query_timeout):g} s and "
+                       "were not stored (overruns.jsonl); the next invocation runs them again")
+    overruns = sr.overrun_counts(dropped, restricted_done, ranked_done, args.query_timeout)
+    run_info["overruns"] = overruns
+    write_json(os.path.join(out, "run.json"), run_info)
     summary = write_summary(out, args, run_info, queries, sample_meta, gold_meta, restricted_done, ranked_done,
-                            gold_path, complete, stop_reason, placement, look)
+                            gold_path, complete, stop_reason, placement, look, overruns)
     print_table(summary)
+    say(sr.overrun_line(overruns))
     say(f"gold hash {gold_meta['hash']}; the holdout split affords "
         f"{summary['holdout_slices_afforded']['slices']} slice(s) of {ss.SLICE_PAGES} pages")
     marker = os.path.join(out, "ledger_recorded.json")

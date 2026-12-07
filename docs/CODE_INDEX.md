@@ -5040,7 +5040,8 @@ The search recall harness's words, gold and searches (2026-12-05, revised 2026-1
 - **Function** `align_readings` / `count_confusions` / `letter_events` — each occurrence's HTR reading and the letter confusions and spacing errors between anchors
 - **Function** `gold_units_from_documents` / `genuzot_rows` / `edition_documents` / `collect_gold` / `read_gold` / `file_hash` — the located parts of `shared/editions_indexer.py`'s documents as `GoldUnit`s (tokens with tags; parts of one edition on one page joined, `PART_BREAK`); the convention checked by reproducing the builder's text
 - **Function** `split_of` / `page_order` / `choose_unit` / `page_queries` / `page_readings` — the split by manuscript, the seeded page order (a page with two texts of one source left out), one occurrence per band with its `weight` and one phrase per page (`Query`), the `FLAG_MISPLACED` flag
-- **Function** `mode_configs` / `fresh_variants` / `run_search` / `restricted_outcome` / `ranked_outcome` / `page_versions` — each mode as `web/variant_preferences.py::default_search` runs it (`ModeConfig`), searched restricted and complete (`budget_cut`: the variant budget), or as the website shows it
+- **Function** `mode_configs` / `fresh_variants` / `run_search` / `restricted_outcome` / `ranked_outcome` / `page_versions` — each mode as `web/variant_preferences.py::default_search` runs it (`ModeConfig`), searched restricted and complete (`budget_cut`: the variant budget), or as the website shows it (each row's page, snippet, sys_id and shelfmark kept for the review's sheet)
+- **Function** `overran` / `overrun_limit` / `overrun_counts` / `overrun_line` — a search longer than the time limit and `OVERRUN_GRACE_S` (`OVERRUN_RULE`): dropped on its first overrun (`overruns.jsonl`), stored flagged on its second; the counts `dropped_and_rerun`, `kept_after_second_overrun`, `awaiting_rerun`
 - **Function** `write_queries_csv` / `write_confusions_csv` / `read_jsonl` — the files for reading
 
 ## scripts/search_recall_stats.py
@@ -5053,13 +5054,31 @@ The search recall harness's numbers (2026-12-06).
 - **Function** `audit_pages` / `write_placement_audit` / `read_placement_audit` / `placement_bound` / `placement_bounds` — `placement_audit.csv` (`AUDIT_PAGES`, `AUDIT_COLUMNS`), its verdicts' error rate, and the bound on the recall of correctly placed pages, claimed only from a marked audit
 - **Constant** `TRAINING_OVERLAP_LABELS` / `BUDGET_SIGNAL_NOTE` — the labels every output carries for `--training-overlap`, and how a restricted search's cut-off signal is read
 - **Function** `load_registration` / `holdout_slice` / `recall_ledger` — the holdout registration (its hash its id), slices of `SLICE_PAGES`, and `EvalLedger` with the pages a registration consumed (`CONSUMED`)
+- **Function** `check_holdout_registration` / `decision_rules` — what a holdout run is held to (`HOLDOUT_REQUIRED`: time limit, matching route, training overlap, resamples, the index's `INDEX_KEYS`, a non-empty freeze) and the registration's `cells` and `guards` as rules a program applies (`RULE_STATISTICS`, `RULE_KEYS`); refused, naming the rule, when one could not be computed
+- **Function** `paired_items` / `paired_share_bootstrap` — a paired difference on the same queries as `estimate` items; the difference of two pooled shares with its bound, words resampled (the review guard)
 
 ## scripts/measure_search_recall.py
 
 The search recall harness's run (2026-12-05, revised 2026-12-06): gold, sample, the searches, the summary, all under `--out` (refused inside the repository); resumable by (mode, query), bounded by `--limit`, `--max-minutes`, `--max-rss-mb`, `--query-timeout`. Exit 0 complete, 3 stopped early, 2 refused.
 
 - **Function** `main(argv, engine_factory=None, folio_images_for=None)` / `run` — the run; the tests inject the engine and the NLI images
-- **Function** `resolve` / `check_inputs` / `ensure_run` / `ensure_gold` / `ensure_sample` — defaults, or a holdout registration's values with any differing argument refused; refusals before anything is written; a directory holding another run is refused (`run.json`); the gold, the sample and `placement_audit.csv` made once and reused on resume
+- **Function** `resolve` / `check_inputs` / `ensure_run` / `ensure_gold` / `ensure_sample` — defaults, or a holdout registration's values with any differing argument refused; refusals before anything is written; a directory holding another run is refused (`run.json`), and a holdout run resumed on another commit than the one that started it; the gold, the sample and `placement_audit.csv` made once and reused on resume
+- **Function** `check_frozen_commit` / `is_ancestor` / `check_index` — a holdout registration's `freeze.dev_commit` must be HEAD or an ancestor of it; the index must be the registered one (meta.json's sha256, documents, format), checked before `run.json` is written
 - **Function** `holdout_guard` — before the first query: the slice's pages recorded as consumed; a page any earlier run consumed refuses the run unless `--another-look`, then recorded and reported as look N; this directory's run resumed
 - **Class** `Tally` — the gates: Exact must find the words the HTR page holds exactly (`SELF_CHECK_AFTER`, `SELF_CHECK_MIN`), and errors stay under `MAX_ERROR_SHARE`
 - **Function** `judge_factory` / `write_summary` / `paired_dump` / `print_table` / `page_image` — the gold-judged precision, `summary.json`, the unweighted paired files, the console tables, an audited page's NLI image
+
+## scripts/decide_search_recall.py
+
+The decision of a registered holdout question (2026-12-07; `docs/guides/SEARCH_RECALL_HARNESS.md`, "Deciding a holdout question"): reads the registration, the holdout run's own files and a scored review, recomputes every bound with the registered seed and resamples, prints and writes `decision.json`. Exit 0 PASS, 1 NOT PASSED, 2 refused. Tests: `tests/test_search_recall.py` (runs written by hand).
+
+- **Function** `main` / `decide` / `load_run` / `load_run_files` — refused unless the run is this registration's (`holdout.json`), complete and recorded in its ledger; the run's files, complete, with its searches over the time limit (`load_run_files` asks nothing of `holdout.json`)
+- **Function** `paired_rule` / `time_rule` / `review_rule` — a paired difference's one-sided bound (restricted: errors left out; unrestricted `user_recall@k`: an error a miss); mean seconds, the second configuration over the first, in each kind of search named; the share of judgeable rows that hold the word
+- **Function** `read_review` / `run_rows` — the scored review (`REVIEW_FORMAT`, `VERDICTS`) checked against the run's own rows: every word of the registered length, every row 1..rows_per_word at its place
+
+## scripts/search_recall_review.py
+
+The blind review of a registration's review guard (2026-12-07; `docs/guides/SEARCH_RECALL_HARNESS.md`, "The blind review"). Exit 0 done, 2 refused. Tests: `tests/test_search_recall.py` (runs written by hand).
+
+- **Function** `main` / `write_sheet` / `build_sheet` / `load_run_for_sheet` — `sheet`: the guard's rows from the complete run (this registration's holdout run, or a trial run drawn as the registration draws), pooled by word, page and matched text, ordered by the guard's `sheet_seed`; `sheet.csv` (`SHEET_COLUMNS`, no configuration, no rank), `key.jsonl`, `sheet_meta.json` (`SHEET_FORMAT`)
+- **Function** `score` / `read_verdicts` / `verdict_of` — `score`: the judged sheet (CSV or JSON lines) joined with the key into the scored review `decide_search_recall.py --review` reads; `VERDICT_ALIASES`; refused on an unjudged, doubled or foreign item, an unknown verdict, moved rows, or another key or guard

@@ -201,11 +201,20 @@ python scripts/measure_search_recall.py --out <out> \
 - Start with `--limit 50`: it stops after 50 queries and prints per-mode times, from which
   the full run's length can be judged. Rerun the same command to continue; a run resumes by
   (mode, query) and never repeats one. Exit code 3 means stopped early (by `--limit`,
-  `--max-minutes` or `--max-rss-mb`), 0 complete, 2 refused with the reason.
+  `--max-minutes` or `--max-rss-mb`, or with a search to run again, below), 0 complete, 2
+  refused with the reason.
 - The run is bounded: `--query-timeout` (60 s; the website's limit is 180 s; it stops a search
   between operations and inside a single regex match), `--max-minutes`,
   `--max-rss-mb` (4,096: a clean stop, then a fresh process continues), `--rank-sample`
   (queries also searched unrestricted; Extended and Maximum are slow there on common words).
+- **A search over the limit is run again.** A search that takes longer than `--query-timeout`
+  and 5 s overran it: the limit did not stop it in time, or the machine stalled (sleep, a
+  swap storm). Its first overrun is not stored. It is written to `overruns.jsonl`, the run ends
+  incomplete (exit 3), and the next invocation runs it again. If it overruns a second time, it
+  is stored, flagged `"overrun": true`, and counted. Every run, tune or holdout, does this.
+  `run.json`, `summary.json` and the console give the counts: `dropped_and_rerun` (searches
+  dropped once and since run again, whatever their second time), `kept_after_second_overrun`
+  (those of them stored flagged) and `awaiting_rerun` (dropped, not yet run again).
 - `--modes` picks modes (default all five), `--skip-modes` leaves some out (for example
   `variants_maximum`); `--sources fgp` or `pgp` uses one sidecar; `--no-phrases` words only.
 - `--training-overlap` records whether the gold pages are in the transcription model's training
@@ -215,8 +224,10 @@ python scripts/measure_search_recall.py --out <out> \
   that can change an outcome (the sample's, the modes', `--rank-sample`, `--rank-k`,
   `--query-timeout`, `--native-matching`) or a different index or sidecars is refused. The stop
   rules, `--resamples`, `--placement-audit` and `--training-overlap` may change between
-  invocations. Each invocation's code commit is listed in `run.json`, with a warning when a run
-  was resumed on other code.
+  invocations of a `tune` run; a holdout run takes `--resamples` and `--training-overlap` from
+  its registration. Each invocation's code commit is listed in `run.json`, with a warning when
+  a tune run was resumed on other code. A holdout run resumes only on the commit that started
+  it (`run.json`'s `git_commit`); on any other it is refused before anything is written.
 
 ### Candidate modes
 
@@ -238,7 +249,8 @@ more times there; the letter of the word as typed, then what the transcription r
 two letters thus matches one measured confusion away (יי also matches ייי, י, ויי, יוי ...),
 and a word of five letters or more has 1.8 to 2 times as many near spellings as under Fuzzy.
 
-A candidate is a measurement, not a mode: a holdout registration names the five modes only.
+A candidate is a measurement, not a mode. A holdout registration may name a candidate by its
+configuration id (`fuzzy-maxshort-v1`); the run is then refused unless the switch is on.
 
 ### The development sample and the holdout
 
@@ -251,20 +263,140 @@ The holdout answers one registered question once:
 
 1. The holdout's usable pages are ranked once by seeded hash; slice *k* is ranks
    [1000*k*, 1000(*k*+1)). A question consumes one slice.
-2. Write the registration first, as a JSON file: `question`, `configs` (mode configuration ids
-   such as `exact`, `variants-p30x1`), `metric`, `margin`, `cells`, `seed`, `slice`,
-   `gold_hash`; optionally `slice_pages` (1,000), `phrases`, `rank_sample`, `rank_k`,
-   `sources`. Its hash is the registration id: any change makes it another registration.
-3. Run `--split holdout --ledger <ledger.jsonl> --registration <file>`. Any argument that
-   differs from the file is refused, as is a gold whose hash is not the registered one. The
-   slice is chosen from the gold alone; before anything is read from its transcriptions, the
+2. Write the registration first, as a JSON file. Its hash is the registration id: any change
+   makes it another registration.
+   - **The question:** `question`, `metric`, `configs` (configuration ids such as `exact`,
+     `variants-p30x1`, or a candidate's such as `fuzzy-maxshort-v1`; this order is the run's
+     order), `margin`, `cells` and `guards` (the decision's rules, below).
+   - **The sample:** `seed`, `slice`, `gold_hash`; optionally `slice_pages` (1,000), `phrases`,
+     `rank_sample` (200), `rank_k` (50), `sources`.
+   - **The conditions,** required: `query_timeout_s`, `native_matching` (true or false),
+     `training_overlap` (`unknown`, `yes`, `none`), `resamples` (the bootstrap's).
+   - **The index,** required: `index` with `meta_json_sha256` (the sha256 of
+     `tantivy_db/meta.json`), `num_docs` and `format`, as `run.json` records them.
+   - **The freeze,** required: `freeze` with `dev_commit` (this repository's commit holding the
+     harness the question is run with) and `private_commit` (the commit holding the review's
+     instructions and scripts). Both are filled once the harness change has merged; the file is
+     then committed and never changed.
+3. Run `--split holdout --ledger <ledger.jsonl> --registration <file>`. These are refused, before
+   anything is written:
+   - a registration that lacks a condition, the index or the freeze, or whose `freeze.dev_commit`
+     or `freeze.private_commit` is empty;
+   - a `freeze.dev_commit` that is not HEAD or an ancestor of HEAD (`git merge-base
+     --is-ancestor`), or that git cannot find here;
+   - a candidate configuration while `GENIZAH_RECALL_HARNESS_CANDIDATES=1` is not set;
+   - `cells` or `guards` the decision step could not compute: an unknown kind or key, a rule it
+     cannot read, a configuration outside `configs`, unrestricted searches with `rank_sample` 0,
+     phrases with `phrases` false, more than one review guard (the step reads one scored
+     review), or a review guard without `sheet_seed`;
+   - any argument that differs from the file: the sample's, `--modes`, `--query-timeout`,
+     `--native-matching`, `--training-overlap`, `--resamples`. Left out, each is taken from
+     the file;
+   - an index that is not the registered one (checked once it is open, before `run.json`), and
+     a gold whose hash is not the registered one.
+
+   The slice is chosen from the gold alone; before anything is read from its transcriptions, the
    ledger (`shared/retrieval_eval.py::EvalLedger`, extended in the harness) records every page
    of the slice as consumed by the run, and reserves every mode. A refused run measures nothing
    and writes no sample (only `run.json` and the gold files, which come from the sidecars). A run that
    would touch a page any earlier run consumed, under this registration or another, is refused
    unless `--another-look` is given; such a run is recorded and reported as look 2, 3, … (one
    more than the most any of its pages has been looked at), and every output says which look it
-   is. The same registration in the same directory resumes.
+   is. The same registration in the same directory resumes, on the commit that started it.
+4. For a review guard, build the blind sheet from the complete run, have it judged, and score
+   it (`scripts/search_recall_review.py`, "The blind review" below).
+5. Decide it with `scripts/decide_search_recall.py` (below).
+
+### Deciding a holdout question
+
+```
+python scripts/decide_search_recall.py --registration <file> --run <the run's --out> \
+    [--review <scored_review.json>] [--write <decision.json>]
+```
+
+- It is refused (exit 2) unless the run directory holds this registration's holdout run
+  (`holdout.json` has its id), complete and recorded in the ledger.
+- Every bound is recomputed from the run's own files (`sample.jsonl`, `outcomes.jsonl`,
+  `outcomes_ranked.jsonl`), with each rule's seed and resamples (the registration's `seed` and
+  `resamples` unless the rule gives its own). No figure is read from `summary.json`.
+- It prints and writes the run's searches over the time limit (`overruns`: dropped and rerun,
+  kept after a second overrun), read from `overruns.jsonl` and the stored outcomes.
+- **PASS** (exit 0) only if every cell and every guard meets its rule. Otherwise **NOT PASSED**
+  (exit 1), naming each rule that failed. A rule that cannot be computed fails, with the reason.
+- It prints every rule's figure and writes `decision.json` (in the run directory unless
+  `--write` names another file): the decision, each rule's value, threshold, estimate, interval
+  and counts, the look, and the sha256 of the registration, of the run's files and of the
+  review.
+
+**The rules.** Each cell and guard has an `id`, a `kind`, a `pair` and a `rule`. The pair is the
+baseline, then the configuration compared with it; every difference and ratio is the second
+minus, or over, the first. A rule reads `<statistic> <op> <threshold>`. The threshold is a number,
+`margin` or `-margin` (the registration's `margin`). A cell is always `paired`; a guard without
+`kind` is `paired`. Unknown keys are refused, so a misspelt key cannot pass unnoticed.
+
+| `kind` | Its keys | The statistic | What it computes |
+|---|---|---|---|
+| `paired` | `unit` (`word`, `phrase`), `searches` (`restricted`, `unrestricted`), `estimator` | `lb95_one_sided`, with `>=` or `>` | The paired difference on the same queries, by `scripts/search_recall_stats.py::estimate` (manuscripts resampled). `estimator` is `page_weighted` or `occurrence_weighted`, followed for unrestricted searches by ` user_recall@<k>` (k at most `rank_k`). Restricted: found or not; a query either configuration answered with an error is left out, as in `summary.json`'s paired block. Unrestricted: the target among the first k rows; an error counts as not found, as in `summary.json`'s `user_recall@k`. |
+| `time` | `searches`: a list of `restricted`, `unrestricted` | `mean_seconds_ratio`, with `<=` or `<` | Mean seconds per search, the second configuration over the first, on the searches (words and phrases) both answered without an error. Computed in each kind of search listed; the value is the largest ratio, so the rule holds only if it holds in each. Medians, 95th percentiles, searches stopped at the limit and stored searches more than 5 s over it (kept after a second overrun) are reported beside it. |
+| `review` | `word_letters`, `rows_per_word`, `min_judgeable_per_mode`, `sheet_seed` (the sheet's shuffle, a whole number); `judging`, `words` are kept as written | `lb95_one_sided`, with `>=` or `>` | The share of judgeable rows that hold the word, the second configuration minus the first, pooled over the words. The bound comes from resampling words with replacement (the same draw for both configurations; `search_recall_stats.py::paired_share_bootstrap`). It fails when the review cannot be used, or when a configuration has fewer judgeable rows than `min_judgeable_per_mode`. |
+
+**The scored review** (`--review`), a JSON file. The decision step reads it;
+`scripts/search_recall_review.py score` writes it (below).
+
+```json
+{"format": "search-recall-review/1", "registration_id": "<the registration id>",
+ "guard": "<the review guard's id>", "words": ["<word>", "..."],
+ "rows": [{"word": "<word>", "mode": "<configuration id>", "rank": 1, "uid": "<page uid>",
+           "verdict": "holds"}]}
+```
+
+- **`words`** must be exactly the words the guard covers: the distinct texts of the
+  unrestricted word queries with `word_letters` Hebrew letters.
+- **`rows`** must hold every row the run showed for each word in each configuration of the
+  pair, ranks 1 to `rows_per_word` (fewer when the search returned fewer), each once. A word's
+  rows are those of its first unrestricted query in query-id order. Each row's `uid` must be the
+  page the run showed at that rank (`top_uids` in `outcomes_ranked.jsonl`).
+- **`verdict`** is `holds` (the row holds the word), `lacks` (it does not) or `unjudgeable`
+  (judgeable rows are the first two).
+- Further keys (sheet ids, the judge, notes) are kept and ignored.
+
+Any mismatch fails the guard, with the reason: a review of another registration, other words,
+a missing or extra row, or a row that is not the run's.
+
+### The blind review
+
+```
+python scripts/search_recall_review.py sheet --registration <file> --run <the run's --out> --out <dir>
+python scripts/search_recall_review.py score --registration <file> --sheet-dir <dir> \
+    --verdicts <the judged sheet.csv> [--write <scored_review.json>]
+```
+
+- **sheet** reads the registration's review guard and the complete run: this registration's
+  holdout run, or, as a trial, a run with no `holdout.json` whose `seed` and `rank_sample` are the
+  registration's. It takes every distinct word of `word_letters` letters among the unrestricted
+  word searches (each word's first search in query-id order) and rows 1 to `rows_per_word` of
+  each configuration in `pair`.
+  - It pools them: a row both configurations return alike (the same word, page and matched text)
+    is one item. It orders the items by sha256(`<sheet_seed>|<word>|<page>|<matched text>`) and
+    numbers them R0001, R0002, ….
+  - It writes `sheet.csv` for the judges: item, word, matched text, its line, the snippet, the
+    shelfmark, the page's link, and empty `verdict` and `note` columns. The sheet names no
+    configuration and no rank. The link names the page's volume as well as its number, since a
+    multi-volume manuscript numbers its pages per volume; a page whose uid names no volume gets
+    no link.
+  - It writes `key.jsonl` (item, word, configuration, rank counted from 1, page): keep it from the
+    judges. `sheet_meta.json` holds the registration, the guard, the words, the counts and the
+    sha256 of the sheet and the key.
+  - The text comes from what the run stored of each row (`top_snippets`, `top_sys_ids`,
+    `top_shelfmarks` in `outcomes_ranked.jsonl`). A run made before the harness stored them has
+    the page alone: the sheet says how many rows lack the text, and pools by word and page.
+- **The judges** fill `verdict` with `holds` (the row's page holds the word), `lacks` (it does
+  not) or `unjudgeable` (it cannot be told); `does not` and `cannot tell` are read as `lacks`
+  and `unjudgeable`. Save it as CSV UTF-8, or give a `.jsonl` of `{item, verdict}`.
+- **score** joins the verdicts with the key into the scored review: every key row with its
+  item's verdict. It is refused when an item is unjudged, judged twice or not the sheet's, a
+  verdict is none of the three, a row's word is not its item's (rows moved), the key is not
+  the one the sheet step wrote, or the sheet is another registration's or guard's.
 
 ## How to read the output
 
@@ -272,16 +404,19 @@ Everything is under `--out`:
 
 | File | What it holds |
 |---|---|
-| `run.json` | the run's definition: arguments, seed, mode settings, time limit, matching route, the index's and the sidecars' fingerprints, the registration id; each invocation's code commit; the rules the run applies |
+| `run.json` | the run's definition: arguments, seed, mode settings, time limit, matching route, the index's and the sidecars' fingerprints, the registration id; each invocation's code commit; the rules the run applies; the searches over the time limit (`overruns`) |
 | `gold.jsonl`, `gold_meta.json` | the placed edition texts with every token's form and tag; what was left out and why; the pages refused by the text checks; the word frequencies; the gold's hash |
 | `sample.jsonl`, `sample_meta.json` | the queries with their weight, strata, HTR class and page flag; the sample's counts, the tags of the sampled pages' words, the holdout slice |
 | `placement_audit.csv` | 60 sampled pages for a person to mark `right` / `wrong` in the `verdict` column |
 | `outcomes.jsonl` | one line per mode and query, restricted search: found, pages matched, seconds, variant budget, stopped, error |
-| `outcomes_ranked.jsonl` | the subsample searched unrestricted: rank, total, the rows shown |
+| `outcomes_ranked.jsonl` | the subsample searched unrestricted: rank, total, the rows shown (page, snippet, sys_id, shelfmark) |
+| `overruns.jsonl` | the searches dropped on their first overrun of the time limit, one line each: kind, configuration, query, seconds, the limit |
 | `summary.json` | per mode: words (both estimators, the sensitivity estimate without flagged pages, by stratum, misses by group) and phrases; the page-weighted placement bound once audited; recall as a user gets it with its causes; expansion share; gold-judged precision; times; the paired differences; the placement audit; the training-overlap label; the holdout look |
 | `queries.csv` | one row per query, a column per mode: for reading in a spreadsheet |
 | `confusions.csv` | letter substitutions, insertions, deletions and spacing errors, by count |
 | `paired_restricted.jsonl`, `paired_ranked.jsonl` | the queries every mode answered without error, in `scripts/analyze_paired_outcomes.py`'s format (unweighted) |
+| `holdout.json` | a holdout run: its registration, look and configurations, and whether it is recorded in the ledger |
+| `decision.json` | written by `scripts/decide_search_recall.py`: PASS or NOT PASSED, every rule's figure, the searches over the time limit, the inputs' sha256 |
 
 The console shows a progress line every 25 queries (rate, time left, memory, found so far,
 unweighted) and, at the end, the training-overlap label and the tables: words per mode with

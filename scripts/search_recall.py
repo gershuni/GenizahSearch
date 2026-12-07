@@ -1124,7 +1124,9 @@ def restricted_outcome(engine, cfg: ModeConfig, q: Query, *, timeout=None, nativ
 def ranked_outcome(engine, cfg: ModeConfig, q: Query, *, k: int = 50, timeout=None, native=False) -> Dict[str, Any]:
     """The search as the website shows it: unrestricted, the first *k* rows. The target's
     rank, the total, and for each row shown its page, whether the page holds the query exactly
-    (what the mode added over Exact) and its HTR letter count (for judging)."""
+    (what the mode added over Exact) and its HTR letter count (for judging), and what the results
+    page shows of it: the engine's snippet with the match between '*', the manuscript's sys_id
+    and shelfmark (the blind review's sheet reads them: scripts/search_recall_review.py)."""
     res = run_search(engine, cfg, q.text, max_rows=k, timeout=timeout, native=native)
     rows = res["rows"][:k]
     rank = None
@@ -1135,9 +1137,14 @@ def ranked_outcome(engine, cfg: ModeConfig, q: Query, *, k: int = 50, timeout=No
     total = rows[0].get("result_total", len(res["rows"])) if rows else 0
     words = q.text.split()
     top, letters, exact_rows = [], [], 0
+    snippets, sys_ids, shelfmarks = [], [], []
     for row in rows:
         uid = row.get("uid")
         top.append(uid)
+        display = row.get("display") or {}
+        snippets.append(row.get("raw_file_hl") or row.get("snippet") or "")
+        sys_ids.append(str(display.get("id") or ""))
+        shelfmarks.append(display.get("shelfmark") or "")
         texts = [t for _s, t in page_versions(engine, uid)] if uid else []
         letters.append(max((hebrew_letters(t) for t in texts), default=0))
         if any(contains_query(htr_tokens(t), words) for t in texts):
@@ -1146,10 +1153,59 @@ def ranked_outcome(engine, cfg: ModeConfig, q: Query, *, k: int = 50, timeout=No
             "rank": rank if not res["error"] else None, "n_returned": len(rows), "result_total": total,
             "seconds": round(res["seconds"], 4), "capped": res["capped"], "interrupted": res["interrupted"],
             "error": res["error"], "top_uids": top, "top_htr_letters": letters, "exact_rows": exact_rows,
+            "top_snippets": snippets, "top_sys_ids": sys_ids, "top_shelfmarks": shelfmarks,
             "strata": dict(q.strata), "weight": q.weight}
 
 
 # --- files -----------------------------------------------------------------------------------
+
+# --- searches that overrun the time limit ------------------------------------------------------
+
+#: A search that takes longer than the time limit and this many seconds has overrun it (the time
+#: limit stops a search between operations and inside a match, so this is a search the limit did
+#: not stop in time, or a machine that stalled). Its first overrun is not stored: the next
+#: invocation runs it again. Overrunning again, it is stored, flagged ``overrun``, and counted.
+OVERRUN_GRACE_S = 5.0
+#: What an overrun is and what the harness does with one, as run.json and the guide state it.
+OVERRUN_RULE = ("a search longer than the time limit and 5 s is not stored on its first overrun but recorded in "
+                "overruns.jsonl, and the next invocation runs it again; overrunning again, it is stored, "
+                "flagged 'overrun', and counted")
+
+
+def overrun_limit(timeout) -> float:
+    return float(timeout) + OVERRUN_GRACE_S
+
+
+def overran(outcome: Dict[str, Any], timeout) -> bool:
+    return float(outcome.get("seconds") or 0) > overrun_limit(timeout)
+
+
+def overrun_counts(dropped: Sequence[Dict[str, Any]], restricted_done: Dict, ranked_done: Dict,
+                   timeout) -> Dict[str, Any]:
+    """The run's searches over the limit, from overruns.jsonl (*dropped*, one record per search
+    dropped on its first overrun) and the stored outcomes: ``dropped_and_rerun`` the dropped
+    searches since run again (whatever their second time), ``kept_after_second_overrun`` those
+    of them that overran again and were stored flagged, ``awaiting_rerun`` those not yet run
+    again (only in an incomplete run)."""
+    done = {"restricted": restricted_done, "ranked": ranked_done}
+    once = {(r["kind"], r["config_id"], r["query_id"]) for r in dropped}
+    rerun = {key for key in once if (key[1], key[2]) in done[key[0]]}
+    kept = {(kind, cid, qid) for kind, d in done.items() for (cid, qid), o in d.items() if o.get("overrun")}
+    by_config: Dict[str, Counter] = defaultdict(Counter)
+    for kind, cid, _qid in rerun:
+        by_config[cid][f"{kind}_dropped_and_rerun"] += 1
+    for kind, cid, _qid in kept:
+        by_config[cid][f"{kind}_kept_after_second_overrun"] += 1
+    return {"limit_s": overrun_limit(timeout), "dropped_and_rerun": len(rerun),
+            "kept_after_second_overrun": len(kept), "awaiting_rerun": len(once - rerun),
+            "by_config": {cid: dict(sorted(c.items())) for cid, c in sorted(by_config.items())}}
+
+
+def overrun_line(counts: Dict[str, Any]) -> str:
+    return (f"searches over the time limit ({counts['limit_s']:g} s): {counts['dropped_and_rerun']} dropped and "
+            f"rerun, {counts['kept_after_second_overrun']} kept after a second overrun"
+            + (f", {counts['awaiting_rerun']} dropped and awaiting a rerun" if counts["awaiting_rerun"] else ""))
+
 
 def read_jsonl(path: str) -> List[Dict[str, Any]]:
     if not os.path.exists(path):

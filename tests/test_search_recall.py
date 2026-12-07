@@ -6,6 +6,7 @@ sidecars has."""
 import json
 import os
 import sqlite3
+import subprocess
 import types
 from collections import Counter
 from unittest.mock import patch
@@ -14,8 +15,10 @@ import pytest
 
 tantivy = pytest.importorskip("tantivy")
 
+from scripts import decide_search_recall as dsr  # noqa: E402
 from scripts import measure_search_recall as cli  # noqa: E402
 from scripts import search_recall as sr  # noqa: E402
+from scripts import search_recall_review as srr  # noqa: E402
 from scripts import search_recall_stats as ss  # noqa: E402
 from shared.config import Config  # noqa: E402
 from shared.edition_search_text import search_text  # noqa: E402
@@ -743,6 +746,10 @@ def test_a_mode_finds_what_the_htr_misread_and_exact_does_not(world):
     assert got == {"exact": False, "variants": True, "fuzzy": True}
     ranked = sr.ranked_outcome(world["engine"], sr.mode_configs(["fuzzy"])[0], q, k=50)
     assert ranked["rank"] is not None and page in ranked["top_uids"] and ranked["result_total"] >= 1
+    # What the results page shows of each row is kept for the blind review's sheet.
+    n = len(ranked["top_uids"])
+    assert len(ranked["top_snippets"]) == len(ranked["top_sys_ids"]) == len(ranked["top_shelfmarks"]) == n
+    assert ranked["top_snippets"][ranked["rank"]].count("*") >= 2 and ranked["top_sys_ids"][ranked["rank"]] == s
 
 
 def test_the_page_versions_are_both_htr_versions(world):
@@ -815,10 +822,90 @@ def test_a_resume_under_other_search_conditions_is_refused(world, tmp_path):
     assert run["definition"]["query_timeout_s"] == 30.0 and run["definition"]["native_matching"] is False
 
 
-def _register(tmp_path, gold_hash, name="r1", **over):
+def _overrunning(monkeypatch, kind, times):
+    """sr.<kind>_outcome, with Fuzzy's first search of that kind reported as taking 5.5 s past
+    the time limit the first *times* times it is run."""
+    name = f"{kind}_outcome"
+    original = getattr(sr, name)
+    state = {"target": None, "overran": 0, "runs": 0}
+
+    def outcome(engine, cfg, q, **kw):
+        o = original(engine, cfg, q, **kw)
+        if cfg.config_id == "fuzzy-p30x2":
+            state["target"] = state["target"] or q.query_id
+            if q.query_id == state["target"]:
+                state["runs"] += 1
+                if state["overran"] < times:
+                    state["overran"] += 1
+                    o = dict(o, seconds=kw["timeout"] + 5.5)
+        return o
+    monkeypatch.setattr(sr, name, outcome)
+    return state
+
+
+def _counts(path):
+    c = json.loads(path.read_text(encoding="utf-8"))["overruns"]
+    return c["dropped_and_rerun"], c["kept_after_second_overrun"], c["awaiting_rerun"]
+
+
+@pytest.mark.parametrize("kind, file", [("restricted", "outcomes.jsonl"), ("ranked", "outcomes_ranked.jsonl")])
+def test_a_search_over_its_limit_is_dropped_and_run_again_by_the_next_invocation(world, tmp_path, monkeypatch,
+                                                                                  kind, file):
+    state = _overrunning(monkeypatch, kind, times=1)
+    out = tmp_path / "over"
+    assert run_cli(world, out) == cli.EXIT_STOPPED
+    key = ("fuzzy-p30x2", state["target"])
+    assert key not in {(o["config_id"], o["query_id"]) for o in read_lines(out / file)}
+    dropped = read_lines(out / "overruns.jsonl")
+    assert [(r["kind"], r["config_id"], r["query_id"]) for r in dropped] == [(kind, *key)]
+    assert dropped[0]["seconds"] > dropped[0]["limit_s"] == 65.0
+    assert _counts(out / "run.json") == _counts(out / "summary.json") == (0, 0, 1)
+    # The next invocation runs it again; within the limit now, it is stored as any search is.
+    assert run_cli(world, out) == cli.EXIT_COMPLETE
+    stored = [o for o in read_lines(out / file) if (o["config_id"], o["query_id"]) == key]
+    assert len(stored) == 1 and not stored[0].get("overrun") and state["runs"] == 2
+    assert _counts(out / "run.json") == _counts(out / "summary.json") == (1, 0, 0)
+
+
+def test_a_search_over_its_limit_twice_is_kept_flagged_and_counted(world, tmp_path, monkeypatch):
+    state = _overrunning(monkeypatch, "restricted", times=2)
+    out = tmp_path / "twice"
+    assert run_cli(world, out) == cli.EXIT_STOPPED
+    assert run_cli(world, out) == cli.EXIT_COMPLETE
+    stored = [o for o in read_lines(out / "outcomes.jsonl") if (o["config_id"], o["query_id"]) ==
+              ("fuzzy-p30x2", state["target"])]
+    assert len(stored) == 1 and stored[0]["overrun"] is True and stored[0]["seconds"] == 65.5
+    assert _counts(out / "run.json") == _counts(out / "summary.json") == (1, 1, 0)
+    assert len(read_lines(out / "overruns.jsonl")) == 1
+    assert run_cli(world, out) == cli.EXIT_COMPLETE and state["runs"] == 2          # nothing runs a third time
+
+
+def test_a_search_at_its_limit_and_five_seconds_is_stored():
+    assert not sr.overran({"seconds": 65.0}, 60) and sr.overran({"seconds": 65.0001}, 60)
+
+
+DROP = object()     # _register(..., key=DROP) leaves the key out
+
+
+def _index_of(world):
+    from shared.editions_indexer import file_fingerprint
+    engine = world["engine"]
+    return {"meta_json_sha256": file_fingerprint(os.path.join(world["index"], "tantivy_db", "meta.json"))["sha256"],
+            "num_docs": engine.searcher.num_docs, "format": engine.index_format_status()["format"]}
+
+
+def _register(world, tmp_path, gold_hash, name="r1", **over):
+    """A complete, frozen registration of the tiny world: its index, the conditions run_cli
+    runs under, frozen on this checkout's HEAD."""
     reg = dict({"question": "Is Fuzzy no worse than Exact?", "configs": ["exact", "variants-p30x1", "fuzzy-p30x2"],
-                "metric": "page_weighted restricted recall", "margin": 0.03, "cells": [], "seed": sr.DEFAULT_SEED,
-                "slice": 0, "slice_pages": 2, "gold_hash": gold_hash, "rank_sample": 0}, **over)
+                "metric": "page_weighted restricted recall", "margin": 0.03,
+                "cells": [{"id": "words", "pair": ["exact", "fuzzy-p30x2"], "unit": "word", "searches": "restricted",
+                           "estimator": "page_weighted", "rule": "lb95_one_sided >= -margin"}],
+                "seed": sr.DEFAULT_SEED, "slice": 0, "slice_pages": 2, "gold_hash": gold_hash, "rank_sample": 0,
+                "query_timeout_s": 60, "native_matching": False, "training_overlap": "unknown", "resamples": 30,
+                "index": _index_of(world), "freeze": {"dev_commit": cli.git_commit(), "private_commit": "0" * 40}},
+               **over)
+    reg = {k: v for k, v in reg.items() if v is not DROP}
     path = tmp_path / f"{name}.json"
     path.write_text(json.dumps(reg), encoding="utf-8")
     return str(path)
@@ -829,7 +916,7 @@ def test_the_holdout_is_registered_ledgered_and_looked_at_once(world, tmp_path):
     assert run_cli(world, dev, "--rank-sample", "0") == cli.EXIT_COMPLETE
     gold_hash = json.loads((dev / "summary.json").read_text(encoding="utf-8"))["gold_hash"]
     ledger = tmp_path / "ledger.jsonl"
-    r1 = _register(tmp_path, gold_hash)
+    r1 = _register(world, tmp_path, gold_hash)
 
     def holdout(out, *extra):
         return run_cli(world, tmp_path / out, "--split", "holdout", "--ledger", str(ledger), *extra, defaults=False)
@@ -839,7 +926,7 @@ def test_the_holdout_is_registered_ledgered_and_looked_at_once(world, tmp_path):
     # Refused when an argument differs from the registration.
     assert holdout("h1", "--registration", r1, "--seed", "7") == cli.EXIT_REFUSED
     assert holdout("h1", "--registration", r1, "--modes", "exact") == cli.EXIT_REFUSED
-    assert holdout("h1", "--registration", _register(tmp_path, "0" * 64, "bad")) == cli.EXIT_REFUSED
+    assert holdout("h1", "--registration", _register(world, tmp_path, "0" * 64, "bad")) == cli.EXIT_REFUSED
     # Registered, stopped, resumed from its own reservation, recorded.
     assert holdout("h2", "--registration", r1, "--limit", "1") == cli.EXIT_STOPPED
     assert holdout("h2", "--registration", r1) == cli.EXIT_COMPLETE
@@ -853,12 +940,12 @@ def test_the_holdout_is_registered_ledgered_and_looked_at_once(world, tmp_path):
     assert sample and all(sr.split_of(q["sys_id"]) == "holdout" for q in sample)
     # A larger sample overlapping the consumed pages, under another registration: refused, unless
     # asked for as another look, and then recorded and reported as look 2.
-    r2 = _register(tmp_path, gold_hash, "r2", slice_pages=3)
+    r2 = _register(world, tmp_path, gold_hash, "r2", slice_pages=3)
     assert holdout("h3", "--registration", r2) == cli.EXIT_REFUSED
     assert holdout("h3b", "--registration", r2, "--another-look") == cli.EXIT_COMPLETE
     assert json.loads((tmp_path / "h3b" / "summary.json").read_text(encoding="utf-8"))["holdout"]["look"] == 2
     # A slice no run has touched is a first look.
-    assert holdout("h4", "--registration", _register(tmp_path, gold_hash, "r3", slice_pages=1, slice=4)) \
+    assert holdout("h4", "--registration", _register(world, tmp_path, gold_hash, "r3", slice_pages=1, slice=4)) \
         == cli.EXIT_COMPLETE
     # r1 again: refused, its directory complete; with --another-look its pages' third look.
     assert holdout("h5", "--registration", r1) == cli.EXIT_REFUSED
@@ -874,7 +961,7 @@ def test_a_refused_holdout_run_measures_and_writes_nothing(world, tmp_path):
     dev = tmp_path / "dev"
     assert run_cli(world, dev, "--rank-sample", "0") == cli.EXIT_COMPLETE
     gold_hash = json.loads((dev / "summary.json").read_text(encoding="utf-8"))["gold_hash"]
-    ledger, r1 = tmp_path / "ledger.jsonl", _register(tmp_path, gold_hash)
+    ledger, r1 = tmp_path / "ledger.jsonl", _register(world, tmp_path, gold_hash)
     args = ("--split", "holdout", "--ledger", str(ledger), "--registration", r1)
     assert run_cli(world, tmp_path / "first", *args, defaults=False) == cli.EXIT_COMPLETE
     # The slice is consumed: a new directory without --another-look is refused before anything
@@ -941,3 +1028,536 @@ def test_refusals(world, tmp_path):
     assert run_cli(world, tmp_path / "nogold", "--sources", "fgp", images=lambda s: []) == cli.EXIT_REFUSED
     assert run_cli(world, tmp_path / "toomany", "--pages", "500", defaults=False) == cli.EXIT_REFUSED
     assert run_cli(world, tmp_path / "tunereg", "--registration", "x.json") == cli.EXIT_REFUSED
+
+
+# --- a holdout registration holds the run to its conditions, its index and its freeze ----------
+
+@pytest.fixture(scope="module")
+def gold_hash(world, tmp_path_factory):
+    out = tmp_path_factory.mktemp("gold-hash") / "dev"
+    assert run_cli(world, out, "--modes", "exact", "--pages", "1", "--no-phrases", "--rank-sample", "0",
+                   defaults=False) == cli.EXIT_COMPLETE
+    return json.loads((out / "summary.json").read_text(encoding="utf-8"))["gold_hash"]
+
+
+def _holdout(world, tmp_path, out, reg, *extra):
+    return run_cli(world, tmp_path / out, "--split", "holdout", "--ledger", str(tmp_path / "ledger.jsonl"),
+                   "--registration", reg, *extra, defaults=False)
+
+
+def _untouched(tmp_path, out):
+    """Refused before anything is written: no run in the directory, no page consumed."""
+    ledger = tmp_path / "ledger.jsonl"
+    entries = read_lines(ledger) if ledger.exists() else []
+    return not (tmp_path / out / "run.json").exists() and not any(e.get("type") == ss.CONSUMED for e in entries)
+
+
+def test_a_holdout_run_is_held_to_the_registered_search_conditions(world, gold_hash, tmp_path, capsys):
+    reg = _register(world, tmp_path, gold_hash)
+    for extra, said in ((("--query-timeout", "30"), "--query-timeout (registered 60 s)"),
+                        (("--native-matching",), "--native-matching (registered off)"),
+                        (("--training-overlap", "yes"), "--training-overlap (registered unknown)"),
+                        (("--resamples", "50"), "--resamples (registered 30)")):
+        assert _holdout(world, tmp_path, "h", reg, *extra) == cli.EXIT_REFUSED, extra
+        assert said in capsys.readouterr().err and _untouched(tmp_path, "h"), extra
+    for key in ss.HOLDOUT_REQUIRED:
+        lacking = _register(world, tmp_path, gold_hash, "lacking", **{key: DROP})
+        assert _holdout(world, tmp_path, "h", lacking) == cli.EXIT_REFUSED, key
+        assert f"lacks {key}" in capsys.readouterr().err and _untouched(tmp_path, "h"), key
+    # A decision the harness could not compute is refused before the slice is consumed.
+    prose = _register(world, tmp_path, gold_hash, "prose", guards=[
+        {"id": "time", "kind": "time", "pair": ["exact", "fuzzy-p30x2"], "searches": ["restricted"],
+         "rule": "no more than a quarter slower"}])
+    assert _holdout(world, tmp_path, "h", prose) == cli.EXIT_REFUSED
+    assert "is not 'mean_seconds_ratio" in capsys.readouterr().err and _untouched(tmp_path, "h")
+    # Not given, or given as registered: the registration's.
+    reg = _register(world, tmp_path, gold_hash, "r45", query_timeout_s=45, training_overlap="yes")
+    assert _holdout(world, tmp_path, "h45", reg, "--query-timeout", "45") == cli.EXIT_COMPLETE
+    run = json.loads((tmp_path / "h45" / "run.json").read_text(encoding="utf-8"))
+    assert run["definition"]["query_timeout_s"] == 45.0 and run["definition"]["native_matching"] is False
+    summary = json.loads((tmp_path / "h45" / "summary.json").read_text(encoding="utf-8"))
+    assert summary["training_overlap"]["setting"] == "yes" and summary["query_timeout_s"] == 45.0
+
+
+def test_a_holdout_run_resumes_only_on_the_commit_that_started_it(world, gold_hash, tmp_path, capsys, monkeypatch):
+    reg = _register(world, tmp_path, gold_hash)
+    assert _holdout(world, tmp_path, "h", reg, "--limit", "1") == cli.EXIT_STOPPED
+    started = (tmp_path / "h" / "run.json").read_text(encoding="utf-8")
+    capsys.readouterr()
+    monkeypatch.setattr(cli, "git_commit", lambda: "f" * 40)
+    assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_REFUSED
+    said = capsys.readouterr().err
+    assert "resumes only on the commit that started it" in said and "f" * 12 in said
+    assert (tmp_path / "h" / "run.json").read_text(encoding="utf-8") == started       # no invocation added
+    monkeypatch.undo()
+    assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_COMPLETE
+    # A tune run may still be resumed on other code: it says so, and run.json lists each invocation.
+    assert run_cli(world, tmp_path / "tune", "--limit", "1") == cli.EXIT_STOPPED
+    monkeypatch.setattr(cli, "git_commit", lambda: "f" * 40)
+    capsys.readouterr()
+    assert run_cli(world, tmp_path / "tune") == cli.EXIT_COMPLETE
+    assert "resumed on other code" in capsys.readouterr().out
+
+
+def test_a_holdout_run_is_held_to_the_registered_index(world, gold_hash, tmp_path, capsys):
+    index = _index_of(world)
+    for key, value in (("meta_json_sha256", "0" * 64), ("num_docs", index["num_docs"] + 1),
+                       ("format", 3 - index["format"])):
+        reg = _register(world, tmp_path, gold_hash, key, index=dict(index, **{key: value}))
+        assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_REFUSED, key
+        err = capsys.readouterr().err
+        assert "is not the registered one" in err and key in err and _untouched(tmp_path, "h"), key
+
+
+def test_a_holdout_registration_must_be_frozen_on_this_code(world, gold_hash, tmp_path, capsys, monkeypatch):
+    head = cli.git_commit()
+    for freeze, said in (({"dev_commit": None, "private_commit": "a" * 40}, "freeze.dev_commit is empty"),
+                         ({"dev_commit": head, "private_commit": None}, "freeze.private_commit is empty"),
+                         ({}, "freeze.dev_commit and freeze.private_commit are empty"),
+                         (None, "is not frozen"),
+                         ({"dev_commit": "HEAD", "private_commit": "a" * 40}, "must be a commit id"),
+                         ({"dev_commit": "f" * 40, "private_commit": "a" * 40}, "cannot be checked")):
+        reg = _register(world, tmp_path, gold_hash, "unfrozen", freeze=freeze)
+        assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_REFUSED, freeze
+        assert said in capsys.readouterr().err and _untouched(tmp_path, "h"), freeze
+    monkeypatch.setattr(cli, "is_ancestor", lambda commit, repo=cli.ROOT: False)
+    assert _holdout(world, tmp_path, "h", _register(world, tmp_path, gold_hash)) == cli.EXIT_REFUSED
+    assert "is not an ancestor of HEAD" in capsys.readouterr().err and _untouched(tmp_path, "h")
+
+
+def test_the_freeze_check_reads_the_repositorys_history(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    empty = tmp_path / "gitconfig"
+    empty.write_text("", encoding="utf-8")
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=str(empty), GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t",
+               GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=repo, env=env, capture_output=True, text=True,
+                              check=True).stdout.strip()
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "first")
+    first = git("rev-parse", "HEAD")
+    git("commit", "-q", "--allow-empty", "-m", "second")
+    second = git("rev-parse", "HEAD")
+    git("checkout", "-q", "--detach", first)
+    assert cli.is_ancestor(first, repo=str(repo)) is True
+    assert cli.is_ancestor(second, repo=str(repo)) is False        # a commit this HEAD is not built on
+    assert cli.is_ancestor("f" * 40, repo=str(repo)) is None        # no such commit here
+
+
+def test_a_holdout_registration_names_a_candidate_only_with_its_switch(world, gold_hash, tmp_path, capsys,
+                                                                       monkeypatch):
+    from shared.fuzzy_profiles import MAXSHORT, SWITCH_ENV
+    maximum, fuzzy = (c.config_id for c in sr.mode_configs(["variants_maximum", "fuzzy"]))
+    configs = [maximum, MAXSHORT, fuzzy]
+    reg = _register(world, tmp_path, gold_hash, configs=configs, cells=[
+        {"id": "words", "pair": [maximum, MAXSHORT], "unit": "word", "searches": "restricted",
+         "estimator": "page_weighted", "rule": "lb95_one_sided >= -margin"}])
+    monkeypatch.delenv(SWITCH_ENV, raising=False)
+    assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_REFUSED
+    err = capsys.readouterr().err
+    assert MAXSHORT in err and f"{SWITCH_ENV}=1" in err and _untouched(tmp_path, "h")
+    monkeypatch.setenv(SWITCH_ENV, "1")
+    assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_COMPLETE
+    # The registered order is the run's order.
+    run = json.loads((tmp_path / "h" / "run.json").read_text(encoding="utf-8"))
+    assert [c["config_id"] for c in run["definition"]["configs"]] == configs
+    assert [e["policy_id"] for e in read_lines(tmp_path / "ledger.jsonl") if e.get("type") == "reservation"] == configs
+    assert set(json.loads((tmp_path / "h" / "summary.json").read_text(encoding="utf-8"))["configs"]) == set(configs)
+
+
+# --- the decision's rules, and the decision on a run written by hand -----------------------------
+
+A, B, F = "variants_maximum-p150x2", "fuzzy-maxshort-v1", "fuzzy-p30x2"
+TWO_LETTERS = ("על", "כי", "לא")
+
+
+def _decision_registration(**over):
+    reg = {"question": "q", "configs": [A, B, F], "metric": "m", "margin": 0.01, "seed": 11, "slice": 0,
+           "slice_pages": 40, "gold_hash": "g", "phrases": True, "rank_sample": 160, "rank_k": 50,
+           "sources": ["fgp", "pgp"], "query_timeout_s": 60, "native_matching": False, "training_overlap": "yes",
+           "resamples": 200, "index": {"meta_json_sha256": "0" * 64, "num_docs": 1, "format": 2},
+           "freeze": {"dev_commit": "a" * 40, "private_commit": "b" * 40},
+           "cells": [{"id": "words", "pair": [A, B], "unit": "word", "searches": "restricted",
+                      "estimator": "page_weighted", "rule": "lb95_one_sided >= -margin"}],
+           "guards": [{"id": "first-50", "pair": [F, B], "unit": "word", "searches": "unrestricted",
+                       "estimator": "page_weighted user_recall@50", "rule": "lb95_one_sided >= -0.02"},
+                      {"id": "time", "kind": "time", "pair": [F, B], "searches": ["restricted", "unrestricted"],
+                       "rule": "mean_seconds_ratio <= 1.25"},
+                      {"id": "two-letter-review", "kind": "review", "pair": [F, B], "word_letters": 2,
+                       "rows_per_word": 3, "min_judgeable_per_mode": 6, "seed": 7, "resamples": 200,
+                       "sheet_seed": 5, "rule": "lb95_one_sided >= -0.05"}]}
+    reg.update(over)
+    return reg
+
+
+def test_the_decisions_rules_are_read_from_the_registration():
+    rules = {r["id"]: r for r in ss.decision_rules(_decision_registration())}
+    assert rules["words"]["threshold"] == -0.01 and rules["words"]["group"] == "cell"
+    assert (rules["words"]["seed"], rules["words"]["resamples"]) == (11, 200)          # the registration's
+    assert (rules["first-50"]["kind"], rules["first-50"]["k"], rules["first-50"]["threshold"]) == ("paired", 50, -0.02)
+    assert rules["time"]["threshold"] == 1.25 and rules["time"]["searches"] == ["restricted", "unrestricted"]
+    assert (rules["two-letter-review"]["seed"], rules["two-letter-review"]["threshold"]) == (7, -0.05)
+
+
+def _guard(i, **over):
+    def change(reg):
+        guards = [dict(g) for g in reg["guards"]]
+        guards[i].update(over)
+        reg["guards"] = [{k: v for k, v in g.items() if v is not DROP} for g in guards]
+    return change
+
+
+@pytest.mark.parametrize("change, said", [
+    (lambda reg: reg.update(cells=[]), "at least one rule"),
+    (_guard(1, kind="speed"), "kind 'speed'"),
+    (_guard(1, rule="mean seconds no more than 1.25 times"), "is not 'mean_seconds_ratio"),
+    (_guard(2, modes=[B, F], pair=DROP), "unknown key(s) modes"),
+    (_guard(0, pair=[F, "exact"]), "pair must name two different configurations"),
+    (_guard(0, estimator="page_weighted"), "user_recall@<k>"),
+    (_guard(0, estimator="page_weighted user_recall@60"), "outside the 50 rows"),
+    (_guard(0, rule="lb95_one_sided <= 0.02"), "is not 'lb95_one_sided >= or >"),
+    (_guard(1, searches=["restricted", "everywhere"]), "searches must list"),
+    (_guard(2, min_judgeable_per_mode=DROP), "min_judgeable_per_mode"),
+    (_guard(2, sheet_seed=DROP), "sheet_seed"),
+    (_guard(2, id="first-50"), "share the id"),
+    (lambda reg: reg.update(rank_sample=0), "rank_sample is 0"),
+    (lambda reg: reg.update(phrases=False, cells=[dict(reg["cells"][0], unit="phrase")]), "phrases is false"),
+    (lambda reg: reg.update(guards=reg["guards"] + [dict(reg["guards"][2], id="second-review")]),
+     "a registration takes one review guard"),
+])
+def test_a_decision_the_harness_cannot_compute_is_refused(change, said):
+    reg = _decision_registration()
+    change(reg)
+    with pytest.raises(sr.HarnessError) as err:
+        ss.decision_rules(reg)
+    assert said in str(err.value)
+
+
+def _decision_run(tmp_path, reg=None, *, found=None, seconds=None, rank=None, recorded=True):
+    """A holdout run's files written by hand: 40 manuscripts of one page, each with three words
+    (one of two letters) and a phrase, all searched unrestricted too. Every configuration finds
+    every query, at the top, in 1 s, unless *found(config, k)*, *seconds(config, searches)* or
+    *rank(config, k)* say otherwise. Returns (registration file, its id, the run directory)."""
+    from dataclasses import asdict
+    reg = reg or _decision_registration()
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    reg_path = tmp_path / "registration.json"
+    reg_path.write_text(json.dumps(reg, ensure_ascii=False), encoding="utf-8")
+    reg_id = ss.load_registration(str(reg_path))[1]
+    out = tmp_path / "run"
+    out.mkdir()
+    queries = []
+    for k in range(40):
+        s, page = sid(k), f"IE{k}_P000001_FL{k}1"
+        for slot, text, unit in (("rare", TWO_LETTERS[k % 3], "word"), ("mid", "הדברים", "word"),
+                                 ("common", "ישראל", "word"), ("p2", "על הדבר", "phrase2")):
+            queries.append(sr.Query(sr.query_id(s, page, slot), text, unit, slot, page, s, "fgp", "1",
+                                    {"unit": unit}, {}, 1 + k % 2))
+    with open(out / "sample.jsonl", "w", encoding="utf-8") as fh:
+        for q in queries:
+            fh.write(json.dumps(asdict(q), ensure_ascii=False) + "\n")
+    restricted, ranked = [], []
+    for k_q, q in enumerate(queries):
+        k = k_q // 4
+        for cid in reg["configs"]:
+            restricted.append({"config_id": cid, "query_id": q.query_id, "error": None, "interrupted": False,
+                               "found": found(cid, k) if found else True, "budget_cut": False,
+                               "seconds": seconds(cid, "restricted") if seconds else 1.0, "strata": q.strata})
+            ranked.append({"config_id": cid, "query_id": q.query_id, "error": None, "interrupted": False,
+                           "capped": False, "rank": rank(cid, k) if rank else 0, "n_returned": 3,
+                           "result_total": 3, "seconds": seconds(cid, "unrestricted") if seconds else 1.0,
+                           "top_uids": [f"{cid}:{q.text}:{i}" for i in range(3)], "top_htr_letters": [9, 9, 9],
+                           "exact_rows": 0, "strata": q.strata})
+    for name, rows in (("outcomes.jsonl", restricted), ("outcomes_ranked.jsonl", ranked)):
+        with open(out / name, "w", encoding="utf-8") as fh:
+            for o in rows:
+                fh.write(json.dumps(o, ensure_ascii=False) + "\n")
+    (out / "holdout.json").write_text(json.dumps({"registration_id": reg_id, "look": 1, "recorded": recorded}),
+                                      encoding="utf-8")
+    return str(reg_path), reg_id, out
+
+
+def _review(tmp_path, reg_id, verdict=None, words=TWO_LETTERS, drop=0, uid=None, **over):
+    """The scored review of the run _decision_run writes: every word's three rows in each mode."""
+    rows = [{"word": w, "mode": m, "rank": r, "uid": uid or f"{m}:{w}:{r - 1}",
+             "verdict": verdict(m, w, r) if verdict else "holds"}
+            for w in TWO_LETTERS for m in (F, B) for r in (1, 2, 3)]
+    review = dict({"format": dsr.REVIEW_FORMAT, "registration_id": reg_id, "guard": "two-letter-review",
+                   "words": list(words), "rows": rows[drop:]}, **over)
+    path = tmp_path / "review.json"
+    path.write_text(json.dumps(review, ensure_ascii=False), encoding="utf-8")
+    return str(path)
+
+
+def _decide(reg_path, out, review=None):
+    return dsr.main(["--registration", reg_path, "--run", str(out)] + (["--review", review] if review else []))
+
+
+def test_a_holdout_question_passes_only_when_every_rule_is_met(tmp_path, capsys):
+    # The candidate finds every word; the baseline misses the words of every fifth manuscript.
+    reg_path, reg_id, out = _decision_run(tmp_path, found=lambda cid, k: cid != A or k % 5 != 0)
+    review = _review(tmp_path, reg_id)
+    assert _decide(reg_path, out, review) == dsr.EXIT_PASS
+    said = capsys.readouterr().out
+    assert "== PASS" in said and all(rid in said for rid in ("words", "first-50", "time", "two-letter-review"))
+    decision = json.loads((out / "decision.json").read_text(encoding="utf-8"))
+    assert decision["decision"] == "PASS" and decision["failed"] == [] and decision["look"] == 1
+    rules = {r["id"]: r for r in decision["rules"]}
+    assert all(r["met"] for r in rules.values())
+    # The cell is the harness's own paired estimate, recomputed with the registered seed and resamples.
+    queries = {d["query_id"]: sr.Query(**d) for d in read_lines(out / "sample.jsonl")}
+    done = {(o["config_id"], o["query_id"]): o for o in read_lines(out / "outcomes.jsonl")}
+    paired = ss.summarize_paired([types.SimpleNamespace(config_id=A), types.SimpleNamespace(config_id=B)], done,
+                                 queries, resamples=200, seed=11)[f"{B} - {A}"]["all"]["page_weighted"]
+    assert rules["words"]["value"] == paired["lb95_one_sided"] > 0
+    assert rules["words"]["estimate"] == paired["estimate"] == 0.2
+    assert rules["time"]["by_searches"]["unrestricted"]["ratio"] == 1.0
+    assert rules["two-letter-review"]["judgeable"] == {F: 9, B: 9}
+    assert decision["rules"][3]["review"]["sha256"] == dsr.sha256_of(review)
+    assert decision["inputs"]["outcomes.jsonl"] == dsr.sha256_of(str(out / "outcomes.jsonl"))
+
+
+def test_a_decision_reports_the_searches_that_overran(tmp_path, capsys):
+    reg_path, reg_id, out = _decision_run(tmp_path)
+    ranked = read_lines(out / "outcomes_ranked.jsonl")
+    ranked[0].update(seconds=70.0, overrun=True)
+    (out / "outcomes_ranked.jsonl").write_text("".join(json.dumps(o, ensure_ascii=False) + "\n" for o in ranked),
+                                               encoding="utf-8")
+    first = read_lines(out / "outcomes.jsonl")[0]
+    dropped = [{"kind": "restricted", "config_id": first["config_id"], "query_id": first["query_id"],
+                "seconds": 66.0, "limit_s": 65.0},
+               {"kind": "ranked", "config_id": ranked[0]["config_id"], "query_id": ranked[0]["query_id"],
+                "seconds": 71.0, "limit_s": 65.0}]
+    (out / "overruns.jsonl").write_text("".join(json.dumps(r) + "\n" for r in dropped), encoding="utf-8")
+    assert _decide(reg_path, out, _review(tmp_path, reg_id)) in (dsr.EXIT_PASS, dsr.EXIT_NOT_PASSED)
+    assert "over the time limit (65 s): 2 dropped and rerun, 1 kept after a second overrun" in capsys.readouterr().out
+    decision = json.loads((out / "decision.json").read_text(encoding="utf-8"))
+    o = decision["overruns"]
+    assert (o["dropped_and_rerun"], o["kept_after_second_overrun"], o["awaiting_rerun"], o["limit_s"]) == (2, 1, 0, 65.0)
+    assert decision["inputs"]["overruns.jsonl"] == dsr.sha256_of(str(out / "overruns.jsonl"))
+
+
+def test_a_holdout_question_not_passed_names_every_rule_that_failed(tmp_path, capsys):
+    reg_path, reg_id, out = _decision_run(
+        tmp_path,
+        found=lambda cid, k: cid != B or k % 3 != 0,                          # the cell: B loses a third
+        rank=lambda cid, k: 60 if cid == B and k % 2 == 0 else 0,           # the first page: half below 50
+        seconds=lambda cid, searches: 2.0 if cid == B and searches == "unrestricted" else 1.0)
+    review = _review(tmp_path, reg_id, verdict=lambda m, w, r: "lacks" if m == B else "holds")
+    assert _decide(reg_path, out, review) == dsr.EXIT_NOT_PASSED
+    assert "NOT PASSED: words, first-50, time, two-letter-review" in capsys.readouterr().out
+    rules = {r["id"]: r for r in json.loads((out / "decision.json").read_text(encoding="utf-8"))["rules"]}
+    assert rules["words"]["value"] < -0.01 and rules["first-50"]["value"] < -0.02
+    # The time guard holds in each kind of search: restricted alike, unrestricted twice as slow.
+    by = rules["time"]["by_searches"]
+    assert (by["restricted"]["ratio"], by["unrestricted"]["ratio"], rules["time"]["value"]) == (1.0, 2.0, 2.0)
+    assert rules["two-letter-review"]["share"] == {F: 1.0, B: 0.0} and rules["two-letter-review"]["value"] == -1.0
+
+
+@pytest.mark.parametrize("review, said", [
+    (None, "no scored review was given"),
+    (dict(over={"registration_id": "0" * 16}), "registration_id"),
+    (dict(uid="elsewhere"), "is not the run's row at that place"),
+    (dict(drop=1), "not judged"),
+    (dict(words=TWO_LETTERS[:2]), "its words are not the run's 3 words of 2 letters"),
+    (dict(verdict=lambda m, w, r: "maybe"), "verdict must be one of"),
+    (dict(verdict=lambda m, w, r: "holds" if r == 1 else "unjudgeable"), "below 6 judgeable rows"),
+])
+def test_a_review_guard_that_cannot_be_computed_fails(tmp_path, capsys, review, said):
+    reg_path, reg_id, out = _decision_run(tmp_path)
+    path = None if review is None else _review(tmp_path, reg_id, **{k: v for k, v in review.items() if k != "over"},
+                                               **review.get("over", {}))
+    assert _decide(reg_path, out, path) == dsr.EXIT_NOT_PASSED
+    decision = json.loads((out / "decision.json").read_text(encoding="utf-8"))
+    assert decision["failed"] == ["two-letter-review"]
+    assert said in decision["rules"][3]["reason"] and said in capsys.readouterr().out
+
+
+def test_a_decision_is_made_on_the_registered_complete_run_only(tmp_path, capsys):
+    reg_path, reg_id, out = _decision_run(tmp_path / "a")
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps(_decision_registration(margin=0.02)), encoding="utf-8")
+    assert _decide(str(other), out) == dsr.EXIT_REFUSED
+    assert "not of this file" in capsys.readouterr().err
+    reg_path, reg_id, out = _decision_run(tmp_path / "b", recorded=False)
+    assert _decide(reg_path, out) == dsr.EXIT_REFUSED
+    assert "not complete and recorded" in capsys.readouterr().err
+    reg_path, reg_id, out = _decision_run(tmp_path / "c")
+    lines = (out / "outcomes_ranked.jsonl").read_text(encoding="utf-8").splitlines()
+    (out / "outcomes_ranked.jsonl").write_text("\n".join(lines[1:]) + "\n", encoding="utf-8")
+    assert _decide(reg_path, out) == dsr.EXIT_REFUSED
+    assert "the run is incomplete" in capsys.readouterr().err
+    assert not any((tmp_path / d / "run" / "decision.json").exists() for d in "abc")
+
+
+# --- the blind review: its sheet from the run, and its score -----------------------------------
+
+def _with_snippets(out):
+    """The run's unrestricted rows as the harness now keeps them, with Fuzzy and the candidate
+    both returning one shared page, alike, as their first row for every word."""
+    texts = {q["query_id"]: q["text"] for q in read_lines(out / "sample.jsonl")}
+    ranked = read_lines(out / "outcomes_ranked.jsonl")
+    for o in ranked:
+        text = texts[o["query_id"]]
+        if o["config_id"] in (F, B):
+            o["top_uids"][0] = f"IE7_P000003_FL71:{text}"
+        o["top_snippets"] = [f"line before\nthe line *{text}* here\nline after" for _u in o["top_uids"]]
+        o["top_sys_ids"] = ["990000000000000007" for _u in o["top_uids"]]
+        o["top_shelfmarks"] = ["T-S 0.1" for _u in o["top_uids"]]
+    (out / "outcomes_ranked.jsonl").write_text("".join(json.dumps(o, ensure_ascii=False) + "\n" for o in ranked),
+                                               encoding="utf-8")
+
+
+def _sheet(tmp_path, reg_path, out, name="sheet"):
+    assert srr.main(["sheet", "--registration", reg_path, "--run", str(out), "--out", str(tmp_path / name)]) == 0
+    return tmp_path / name
+
+
+def _sheet_rows(sheet_dir):
+    import csv
+    with open(sheet_dir / "sheet.csv", encoding="utf-8-sig", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _write_sheet_rows(path, rows):
+    import csv
+    with open(path, "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=srr.SHEET_COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+    return str(path)
+
+
+def _judged(sheet_dir, verdict, name="judged.csv"):
+    """The sheet with its verdict column filled by *verdict(the item's key rows)*."""
+    key = read_lines(sheet_dir / "key.jsonl")
+    rows = _sheet_rows(sheet_dir)
+    for row in rows:
+        row["verdict"] = verdict([k for k in key if k["item"] == row["item"]])
+    return _write_sheet_rows(sheet_dir / name, rows)
+
+
+def _score(reg_path, sheet_dir, judged):
+    return srr.main(["score", "--registration", reg_path, "--sheet-dir", str(sheet_dir), "--verdicts", judged])
+
+
+def test_the_blind_sheet_names_no_configuration_and_its_key_does(tmp_path, capsys):
+    reg_path, reg_id, out = _decision_run(tmp_path)
+    _with_snippets(out)
+    sheet_dir = _sheet(tmp_path, reg_path, out)
+    rows, key = _sheet_rows(sheet_dir), read_lines(sheet_dir / "key.jsonl")
+    # Three words, three rows of each of the pair: 18 rows; the shared first row is one item per word.
+    assert len(key) == 18 and len(rows) == 15
+    assert list(rows[0]) == list(srr.SHEET_COLUMNS) and all(r["verdict"] == "" for r in rows)
+    text = (sheet_dir / "sheet.csv").read_text(encoding="utf-8-sig")
+    assert not any(cid in text for cid in (A, B, F)) and "rank" not in text
+    shared = [r for r in rows if len([k for k in key if k["item"] == r["item"]]) == 2]
+    assert len(shared) == 3 and all({k["mode"] for k in key if k["item"] == r["item"]} == {F, B} for r in shared)
+    assert {(r["word"], r["matched"]) for r in shared} == {(w, w) for w in TWO_LETTERS}
+    assert shared[0]["line"] == f"the line *{shared[0]['word']}* here"
+    # The link names the page's volume too: a multi-volume manuscript numbers its pages per volume.
+    assert shared[0]["page_link"].endswith("/browse?sys_id=990000000000000007&page=3&volume_ie=IE7")
+    assert srr.uid_address("IE7_P000003_FL71") == (3, "IE7") and srr.uid_address("P3") == (None, None)
+    word = TWO_LETTERS[0]
+    assert sorted((k["mode"], k["rank"]) for k in key if k["word"] == word) == sorted(
+        (m, r) for m in (F, B) for r in (1, 2, 3))
+    meta = json.loads((sheet_dir / "sheet_meta.json").read_text(encoding="utf-8"))
+    assert (meta["registration_id"], meta["guard"], meta["holdout_run"], meta["words"]) == (
+        reg_id, "two-letter-review", True, sorted(TWO_LETTERS))
+    # The order is the sheet seed's: the same seed gives the same sheet, another seed another order.
+    assert _sheet_rows(_sheet(tmp_path, reg_path, out, "again")) == rows
+    reg = json.loads(open(reg_path, encoding="utf-8").read())
+    rule, run = srr.review_guard(reg), dsr.load_run(str(out), reg, reg_id)
+    sheet = srr.build_sheet(rule, run)[0]
+    assert [r["item"] for r in sheet] == [r["item"] for r in rows] and [r["line"] for r in sheet] == [
+        r["line"] for r in rows]
+    reseeded = srr.build_sheet(dict(rule, sheet_seed=6), run)[0]
+    assert [r["line"] for r in reseeded] != [r["line"] for r in sheet]
+    assert sorted(r["line"] for r in reseeded) == sorted(r["line"] for r in sheet)
+
+
+def test_a_judged_sheet_is_scored_into_the_review_the_decision_reads(tmp_path, capsys):
+    reg_path, reg_id, out = _decision_run(tmp_path)
+    _with_snippets(out)
+    sheet_dir = _sheet(tmp_path, reg_path, out)
+
+    def verdict(keys):          # the candidate's own rows 2 and 3, in the judges' own words
+        if all(k["mode"] == B and k["rank"] == 3 for k in keys):
+            return "Does not"
+        if all(k["mode"] == B and k["rank"] == 2 for k in keys):
+            return "cannot tell"
+        return "holds"
+    assert _score(reg_path, sheet_dir, _judged(sheet_dir, verdict)) == srr.EXIT_DONE
+    review = json.loads((sheet_dir / "scored_review.json").read_text(encoding="utf-8"))
+    assert review["format"] == dsr.REVIEW_FORMAT and review["registration_id"] == reg_id and len(review["rows"]) == 18
+    got = {(r["word"], r["mode"], r["rank"]): r["verdict"] for r in review["rows"]}
+    word = TWO_LETTERS[0]
+    assert (got[(word, B, 3)], got[(word, B, 2)], got[(word, B, 1)]) == ("lacks", "unjudgeable", "holds")
+    assert got[(word, F, 1)] == "holds"              # the shared item's verdict is both configurations'
+    assert _decide(reg_path, out, str(sheet_dir / "scored_review.json")) == dsr.EXIT_NOT_PASSED
+    rule = {r["id"]: r for r in json.loads((out / "decision.json").read_text(encoding="utf-8"))["rules"]}[
+        "two-letter-review"]
+    assert rule["judgeable"] == {F: 9, B: 6} and rule["share"] == {F: 1.0, B: 0.5} and rule["value"] == -0.5
+
+
+def _spoil_word(rows):
+    rows[0]["word"] = next(r["word"] for r in rows if r["word"] != rows[0]["word"])
+
+
+@pytest.mark.parametrize("spoil, said", [
+    (lambda rows: rows.pop(), "not judged"),
+    (lambda rows: rows.append(dict(rows[0])), "judged twice"),
+    (lambda rows: rows[0].update(verdict="maybe"), "is not one of holds, lacks, unjudgeable"),
+    (lambda rows: rows[0].update(verdict=""), "is not one of holds, lacks, unjudgeable"),
+    (lambda rows: rows[0].update(item="R9999"), "is not the sheet's"),
+    (_spoil_word, "rows moved"),
+])
+def test_a_judged_sheet_that_cannot_be_scored_is_refused(tmp_path, capsys, spoil, said):
+    reg_path, reg_id, out = _decision_run(tmp_path)
+    _with_snippets(out)
+    sheet_dir = _sheet(tmp_path, reg_path, out)
+    rows = [dict(r, verdict="holds") for r in _sheet_rows(sheet_dir)]
+    spoil(rows)
+    assert _score(reg_path, sheet_dir, _write_sheet_rows(sheet_dir / "judged.csv", rows)) == srr.EXIT_REFUSED
+    assert said in capsys.readouterr().err and not (sheet_dir / "scored_review.json").exists()
+
+
+def test_a_sheet_is_scored_against_its_own_key_and_registration(tmp_path, capsys):
+    reg_path, reg_id, out = _decision_run(tmp_path)
+    _with_snippets(out)
+    sheet_dir = _sheet(tmp_path, reg_path, out)
+    judged = _judged(sheet_dir, lambda keys: "holds")
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps(_decision_registration(margin=0.02)), encoding="utf-8")
+    assert _score(str(other), sheet_dir, judged) == srr.EXIT_REFUSED
+    assert "not this guard's sheet" in capsys.readouterr().err
+    key = read_lines(sheet_dir / "key.jsonl")
+    key[0]["rank"], key[1]["rank"] = key[1]["rank"], key[0]["rank"]
+    (sheet_dir / "key.jsonl").write_text("".join(json.dumps(k, ensure_ascii=False) + "\n" for k in key),
+                                         encoding="utf-8")
+    assert _score(reg_path, sheet_dir, judged) == srr.EXIT_REFUSED
+    assert "not the key the sheet step wrote" in capsys.readouterr().err
+
+
+def test_a_trial_sheet_is_drawn_as_the_registration_draws_it(tmp_path, capsys):
+    reg_path, reg_id, out = _decision_run(tmp_path)
+    reg = json.loads(open(reg_path, encoding="utf-8").read())
+    (out / "holdout.json").unlink()
+    (out / "run.json").write_text(json.dumps({"definition": {"split": "tune", "seed": reg["seed"],
+                                                             "rank_sample": reg["rank_sample"]}}), encoding="utf-8")
+    sheet_dir = _sheet(tmp_path, reg_path, out)
+    said = capsys.readouterr().out
+    meta = json.loads((sheet_dir / "sheet_meta.json").read_text(encoding="utf-8"))
+    assert meta["holdout_run"] is False and "not a holdout run" in said
+    # The run's rows kept no snippet: the sheet says so, and pools by page alone.
+    assert meta["rows_without_snippet"] == 18 and "no stored snippet" in said and meta["items"] == 18
+    for definition, refusal in (({"split": "tune", "seed": 1, "rank_sample": reg["rank_sample"]}, "seed"),
+                                ({"split": "holdout", "seed": reg["seed"], "rank_sample": reg["rank_sample"]},
+                                 "no holdout.json")):
+        (out / "run.json").write_text(json.dumps({"definition": definition}), encoding="utf-8")
+        assert srr.main(["sheet", "--registration", reg_path, "--run", str(out), "--out", str(tmp_path / "x")]) \
+            == srr.EXIT_REFUSED
+        assert refusal in capsys.readouterr().err

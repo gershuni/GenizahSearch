@@ -19,6 +19,7 @@ import json
 import math
 import os
 import random
+import re
 from collections import Counter, defaultdict
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -446,6 +447,231 @@ def load_registration(path: str) -> Tuple[Dict[str, Any], str]:
         raise HarnessError("the registration's slice must be an index from 0, slice_pages a positive number")
     reg_id = hashlib.sha256(json.dumps(full, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     return full, reg_id
+
+
+#: What a holdout RUN needs beyond REGISTRATION_REQUIRED: the search conditions, the summary's
+#: bootstrap and the index are fixed by the file, and the file is frozen (docs/guides/
+#: SEARCH_RECALL_HARNESS.md, "The holdout").
+HOLDOUT_REQUIRED = ("query_timeout_s", "native_matching", "training_overlap", "resamples", "index", "freeze")
+INDEX_KEYS = ("meta_json_sha256", "num_docs", "format")
+_COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def check_holdout_registration(reg: Dict[str, Any]) -> None:
+    """Refuse a registration a holdout run cannot be held to: a missing or ill-typed search
+    condition or index, an empty freeze, or a decision the harness could not compute
+    (decision_rules)."""
+    missing = [k for k in HOLDOUT_REQUIRED if k not in reg]
+    if missing:
+        raise HarnessError(f"the registration lacks {', '.join(missing)}: a holdout run is held to every one")
+    t = reg["query_timeout_s"]
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or t <= 0:
+        raise HarnessError(f"the registration's query_timeout_s must be a positive number of seconds, not {t!r}")
+    if not isinstance(reg["native_matching"], bool):
+        raise HarnessError("the registration's native_matching must be true or false")
+    if reg["training_overlap"] not in TRAINING_OVERLAP_LABELS:
+        raise HarnessError(f"the registration's training_overlap must be one of "
+                           f"{', '.join(sorted(TRAINING_OVERLAP_LABELS))}")
+    _positive_int(reg["resamples"], "resamples")
+    index = reg["index"]
+    if not isinstance(index, dict) or any(index.get(k) in (None, "") for k in INDEX_KEYS):
+        raise HarnessError(f"the registration's index must give {', '.join(INDEX_KEYS)}")
+    freeze = reg["freeze"]
+    commits = {k: (freeze or {}).get(k) if isinstance(freeze, dict) else None
+               for k in ("dev_commit", "private_commit")}
+    empty = [k for k, v in commits.items() if not v]
+    if empty:
+        raise HarnessError(f"the registration is not frozen: freeze.{' and freeze.'.join(empty)} "
+                           f"{'is' if len(empty) == 1 else 'are'} empty. A holdout run reads a frozen file only.")
+    bad = [k for k, v in commits.items() if not isinstance(v, str) or not _COMMIT_RE.match(v)]
+    if bad:
+        raise HarnessError(f"freeze.{', freeze.'.join(bad)} must be a commit id (7 to 40 lowercase hex)")
+    decision_rules(reg)
+
+
+def _positive_int(value, what: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise HarnessError(f"the registration's {what} must be a whole number of at least 1, not {value!r}")
+    return value
+
+
+# --- the decision's rules (scripts/decide_search_recall.py computes them) -------------------------
+
+#: The statistic each kind of rule compares, and the comparisons it takes.
+RULE_STATISTICS = {"paired": ("lb95_one_sided", (">=", ">")), "review": ("lb95_one_sided", (">=", ">")),
+                   "time": ("mean_seconds_ratio", ("<=", "<"))}
+RULE_KEYS = {
+    "paired": {"id", "kind", "pair", "unit", "searches", "estimator", "rule", "seed", "resamples", "note"},
+    "time": {"id", "kind", "pair", "searches", "rule", "note"},
+    "review": {"id", "kind", "pair", "word_letters", "rows_per_word", "min_judgeable_per_mode", "rule", "seed",
+               "resamples", "sheet_seed", "judging", "words", "note"},
+}
+_RULE_RE = re.compile(r"^\s*([a-z0-9_]+)\s*(>=|<=|>|<)\s*(-?)\s*(margin|\d+(?:\.\d+)?)\s*$")
+_ESTIMATOR_RE = re.compile(r"^(page_weighted|occurrence_weighted)(?:\s+user_recall@(\d+))?$")
+SEARCHES = ("restricted", "unrestricted")
+
+
+def decision_rules(reg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The registration's ``cells`` and ``guards`` as rules a program applies, each with its
+    statistic, comparison and threshold. Refused, naming the rule, when one could not be
+    computed from the run: an unknown kind or key, a rule that is not ``<statistic> <op>
+    <number | margin | -margin>``, a mode outside ``configs``, unrestricted searches without
+    a rank sample. Cells are paired rules; a guard without ``kind`` is a paired rule."""
+    cells, guards = reg.get("cells"), reg.get("guards", [])
+    if not isinstance(cells, list) or not cells:
+        raise HarnessError("the registration's cells must list at least one rule: a holdout question is decided "
+                           "by its cells")
+    if not isinstance(guards, list):
+        raise HarnessError("the registration's guards must be a list")
+    configs = list(reg.get("configs") or ())
+    out, seen = [], set()
+    for group, entries in (("cell", cells), ("guard", guards)):
+        for entry in entries:
+            rule = _decision_rule(entry, group, reg, configs)
+            if rule["id"] in seen:
+                raise HarnessError(f"two rules share the id {rule['id']!r}")
+            seen.add(rule["id"])
+            out.append(rule)
+    reviews = [r["id"] for r in out if r["kind"] == "review"]
+    if len(reviews) > 1:
+        raise HarnessError(f"the registration has {len(reviews)} review guards ({', '.join(reviews)}); the decision "
+                           "step reads one scored review (--review), so a registration takes one review guard")
+    return out
+
+
+def _decision_rule(entry, group: str, reg: Dict[str, Any], configs: List[str]) -> Dict[str, Any]:
+    if not isinstance(entry, dict) or not entry.get("id"):
+        raise HarnessError(f"every {group} needs an id: {entry!r}")
+    rid = entry["id"]
+    kind = entry.get("kind", "paired")
+    if kind not in RULE_KEYS or (group == "cell" and kind != "paired"):
+        raise HarnessError(f"{group} {rid!r}: kind {kind!r} is not one of "
+                           f"{'paired' if group == 'cell' else ', '.join(RULE_KEYS)}")
+    unknown = set(entry) - RULE_KEYS[kind]
+    if unknown:
+        raise HarnessError(f"{group} {rid!r} ({kind}): unknown key(s) {', '.join(sorted(unknown))}")
+    pair = entry.get("pair")
+    if not isinstance(pair, list) or len(pair) != 2 or pair[0] == pair[1] \
+            or any(p not in configs for p in pair):
+        raise HarnessError(f"{group} {rid!r}: pair must name two different configurations of configs "
+                           f"(the baseline, then the configuration compared with it), not {pair!r}")
+    m = _RULE_RE.match(str(entry.get("rule") or ""))
+    statistic, ops = RULE_STATISTICS[kind]
+    if not m or m.group(1) != statistic or m.group(2) not in ops:
+        raise HarnessError(f"{group} {rid!r}: rule {entry.get('rule')!r} is not '{statistic} "
+                           f"{' or '.join(ops)} <number | margin | -margin>'")
+    if m.group(4) == "margin":
+        margin = reg.get("margin")
+        if isinstance(margin, bool) or not isinstance(margin, (int, float)):
+            raise HarnessError(f"{group} {rid!r}: the rule names the margin, and the registration's margin is "
+                               f"{margin!r}")
+        threshold = float(margin)
+    else:
+        threshold = float(m.group(4))
+    threshold = -threshold if m.group(3) else threshold
+    rule = {"id": rid, "group": group, "kind": kind, "pair": list(pair), "rule": entry["rule"],
+            "statistic": statistic, "op": m.group(2), "threshold": threshold}
+    if kind == "time":
+        searches = entry.get("searches")
+        if not isinstance(searches, list) or not searches or any(s not in SEARCHES for s in searches) \
+                or len(set(searches)) != len(searches):
+            raise HarnessError(f"guard {rid!r}: searches must list restricted, unrestricted or both")
+        rule["searches"] = list(searches)
+    else:
+        rule["seed"] = _positive_or_zero_int(entry.get("seed", reg.get("seed")), f"{rid}: seed")
+        rule["resamples"] = _positive_int(entry.get("resamples", reg.get("resamples")), f"{rid}: resamples")
+    if kind == "paired":
+        if entry.get("unit") not in ("word", "phrase"):
+            raise HarnessError(f"{group} {rid!r}: unit must be word or phrase")
+        if entry["unit"] == "phrase" and not reg.get("phrases", True):
+            raise HarnessError(f"{group} {rid!r} reads phrases, and the registration's phrases is false: the run "
+                               "would sample none")
+        if entry.get("searches") not in SEARCHES:
+            raise HarnessError(f"{group} {rid!r}: searches must be restricted or unrestricted")
+        em = _ESTIMATOR_RE.match(str(entry.get("estimator") or "").strip())
+        if not em or (entry["searches"] == "unrestricted") != (em.group(2) is not None):
+            raise HarnessError(f"{group} {rid!r}: estimator {entry.get('estimator')!r} is not page_weighted or "
+                               "occurrence_weighted, followed by ' user_recall@<k>' for unrestricted searches "
+                               "(and only for them)")
+        rule.update(unit=entry["unit"], searches=entry["searches"], weighting=em.group(1),
+                    k=int(em.group(2)) if em.group(2) else None)
+        if rule["k"] is not None and not 1 <= rule["k"] <= int(reg.get("rank_k") or 0):
+            raise HarnessError(f"{group} {rid!r}: user_recall@{rule['k']} is outside the {reg.get('rank_k')} rows "
+                               "the unrestricted searches keep (rank_k)")
+    if kind == "review":
+        rule.update(word_letters=_positive_int(entry.get("word_letters"), f"{rid}: word_letters"),
+                    rows_per_word=_positive_int(entry.get("rows_per_word"), f"{rid}: rows_per_word"),
+                    min_judgeable_per_mode=_positive_int(entry.get("min_judgeable_per_mode"),
+                                                         f"{rid}: min_judgeable_per_mode"),
+                    sheet_seed=_positive_or_zero_int(entry.get("sheet_seed"), f"{rid}: sheet_seed"))
+        if rule["rows_per_word"] > int(reg.get("rank_k") or 0):
+            raise HarnessError(f"guard {rid!r}: rows_per_word {rule['rows_per_word']} is more than the "
+                               f"{reg.get('rank_k')} rows the unrestricted searches keep (rank_k)")
+    searches = rule.get("searches")
+    unrestricted = kind == "review" or "unrestricted" in (searches if isinstance(searches, list) else [searches])
+    if unrestricted and not reg.get("rank_sample"):
+        raise HarnessError(f"{group} {rid!r} reads unrestricted searches, and the registration's rank_sample is "
+                           f"{reg.get('rank_sample')!r}")
+    return rule
+
+
+def _positive_or_zero_int(value, what: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise HarnessError(f"the registration's {what} must be a whole number, not {value!r}")
+    return value
+
+
+def paired_items(done: Dict[Tuple[str, str], Dict[str, Any]], queries_by_id: Dict[str, Query], a: str, b: str, *,
+                 unit: str, outcome: Callable[[Dict[str, Any]], float], skip_errors: bool) -> List[Item]:
+    """The paired difference *b* minus *a* on the same queries of *unit* ('word' or
+    'phrase'), as items for estimate(): (manuscript, page, weight, outcome(b) - outcome(a)).
+    A query is left out when either mode has no outcome, or (*skip_errors*) when either search
+    was an error; otherwise *outcome* decides what an error counts as. summarize_paired's
+    restricted difference is this with skip_errors and the found flag."""
+    items = []
+    for qid in sorted(queries_by_id):
+        q = queries_by_id[qid]
+        if (q.unit == "word") != (unit == "word"):
+            continue
+        oa, ob = done.get((a, qid)), done.get((b, qid))
+        if not oa or not ob or (skip_errors and (oa.get("error") or ob.get("error"))):
+            continue
+        items.append((group_of(qid), page_of(qid), float(q.weight), float(outcome(ob)) - float(outcome(oa))))
+    return items
+
+
+def paired_share_bootstrap(clusters: Sequence[Tuple[float, float, float, float]], *, resamples: int,
+                           seed: int) -> Dict[str, Any]:
+    """The difference of two pooled shares, the second minus the first, with its percentile
+    interval and one-sided lower 95% bound from resampling *clusters* with replacement (the
+    same draw for both: the comparison is paired). A cluster is (hits_a, judged_a, hits_b,
+    judged_b); a share with nothing judged in a resample counts as 0, as bootstrap() does.
+    The percentiles are bootstrap()'s."""
+    n = len(clusters)
+    ha, ja, hb, jb = (sum(c[i] for c in clusters) for i in range(4))
+    share_a, share_b = (ha / ja if ja else None), (hb / jb if jb else None)
+    computable = share_a is not None and share_b is not None
+    out = {"estimate": round(share_b - share_a, 4) if computable else None,
+           "share_a": None if share_a is None else round(share_a, 4),
+           "share_b": None if share_b is None else round(share_b, 4),
+           "judged_a": int(ja), "judged_b": int(jb), "clusters": n, "ci95": None, "lb95_one_sided": None}
+    if n < 2 or resamples <= 0 or not computable:
+        return out
+    rng = random.Random(seed)
+    stats = []
+    for _ in range(resamples):
+        s = [0.0, 0.0, 0.0, 0.0]
+        for _ in range(n):
+            c = clusters[rng.randrange(n)]
+            for i in range(4):
+                s[i] += c[i]
+        stats.append((s[2] / s[3] if s[3] else 0.0) - (s[0] / s[1] if s[1] else 0.0))
+    stats.sort()
+
+    def q(p):
+        return round(stats[min(len(stats) - 1, int(p * len(stats)))], 4)
+    out.update(ci95=[q(0.025), q(0.975)], lb95_one_sided=q(0.05))
+    return out
 
 
 def holdout_slice(order: Sequence[Tuple[int, str, str]], index: int, size: int) -> List[Tuple[int, str, str]]:
