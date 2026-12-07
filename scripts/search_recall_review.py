@@ -15,6 +15,10 @@ scripts/decide_search_recall.py --review reads (format search-recall-review/1): 
 key with its item's verdict. Refused when an item is unjudged, judged twice, not the sheet's, or
 its verdict is not one of the three.
 
+For a holdout run both steps run only on the registration's frozen code: HEAD exactly
+freeze.dev_commit and no change to a tracked file (as the run and its decision). A trial sheet,
+from a run with no holdout.json, is not checked.
+
 Usage:
   python scripts/search_recall_review.py sheet --registration R.json --run <the run's --out> --out <dir>
   python scripts/search_recall_review.py score --registration R.json --sheet-dir <dir> ^
@@ -68,6 +72,13 @@ def parse_args(argv=None):
     return ap.parse_args(argv)
 
 
+def check_holdout_code(reg: Dict[str, Any]) -> None:
+    """The review of a holdout run is part of the holdout: built and scored only on the
+    registration's frozen code, exactly (measure_search_recall.check_exact_code)."""
+    ss.check_holdout_registration(reg)
+    cli.check_exact_code(reg["freeze"]["dev_commit"])
+
+
 def review_guard(reg: Dict[str, Any]) -> Dict[str, Any]:
     rules = [r for r in ss.decision_rules(reg) if r["kind"] == "review"]
     if not rules:
@@ -81,8 +92,10 @@ def load_run_for_sheet(run_dir: str, reg: Dict[str, Any], reg_id: str) -> Tuple[
     """(the run, whether it is this registration's holdout run). A holdout run must be this
     registration's, complete and recorded (decide_search_recall.load_run); a run with no
     holdout.json is read as a trial when its run.json drew the unrestricted subsample as the
-    registration does, so the sheet is the one a holdout run of the registration would give."""
+    registration does, so the sheet is the one a holdout run of the registration would give.
+    A holdout run's sheet is built only on the frozen code (check_holdout_code); a trial's on any."""
     if os.path.isfile(os.path.join(run_dir, "holdout.json")):
+        check_holdout_code(reg)
         return dsr.load_run(run_dir, reg, reg_id), True
     definition = (cli.read_json(os.path.join(run_dir, "run.json")) if os.path.isfile(os.path.join(run_dir, "run.json"))
                   else {}).get("definition") or {}
@@ -219,6 +232,8 @@ def score(reg: Dict[str, Any], reg_id: str, sheet_dir: str, verdicts_path: str) 
     for k, want in (("format", SHEET_FORMAT), ("registration_id", reg_id), ("guard", rule["id"])):
         if meta.get(k) != want:
             raise sr.HarnessError(f"the sheet's {k} is {meta.get(k)!r}, not {want!r}: it is not this guard's sheet")
+    if meta.get("holdout_run"):
+        check_holdout_code(reg)
     key_path = os.path.join(sheet_dir, "key.jsonl")
     if dsr.sha256_of(key_path) != meta.get("key_sha256"):
         raise sr.HarnessError(f"{key_path} is not the key the sheet step wrote (its sha256 differs)")

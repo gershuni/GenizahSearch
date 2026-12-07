@@ -110,13 +110,27 @@ def load_run_files(run_dir: str, reg: Dict[str, Any]) -> Dict[str, Any]:
 
 # --- the rules -------------------------------------------------------------------------------
 
+def _r4(value):
+    """A figure as it is printed and written: floats to 4 places, inside lists and dicts too."""
+    if isinstance(value, float):
+        return round(value, 4)
+    if isinstance(value, list):
+        return [_r4(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _r4(v) for k, v in value.items()}
+    return value
+
+
 def _verdict(rule: Dict[str, Any], value: Optional[float], **figures) -> Dict[str, Any]:
+    """The rule decided on its unrounded *value*: a bound of -0.01004 does not meet '>= -0.01'.
+    ``value`` is written to 4 places, ``value_unrounded`` as computed."""
     met = value is not None and _OPS[rule["op"]](value, rule["threshold"])
     reason = figures.pop("reason", None)
     if value is None and not reason:
         reason = "cannot be computed"
     return dict({k: rule[k] for k in ("id", "group", "kind", "pair", "rule", "statistic", "op", "threshold")},
-                value=value, met=met, reason=None if met else (reason or "the rule is not met"), **figures)
+                value=_r4(value), value_unrounded=value, met=met,
+                reason=None if met else (reason or "the rule is not met"), **figures)
 
 
 def paired_rule(rule: Dict[str, Any], run: Dict[str, Any]) -> Dict[str, Any]:
@@ -140,11 +154,13 @@ def paired_rule(rule: Dict[str, Any], run: Dict[str, Any]) -> Dict[str, Any]:
     items = ss.paired_items(done, run["queries"], a, b, unit=rule["unit"], outcome=outcome, skip_errors=skip)
     errors = sum(1 for qid, q in run["queries"].items() if (q.unit == "word") == (rule["unit"] == "word")
                  and any((done.get((c, qid)) or {}).get("error") for c in (a, b)))
-    est = ss.estimate(items, resamples=rule["resamples"], seed=rule["seed"])
+    est = ss.estimate(items, resamples=rule["resamples"], seed=rule["seed"], rounded=False)
     block = est[rule["weighting"]]
-    return _verdict(rule, block.get("lb95_one_sided"), estimate=block.get("estimate"), ci95=block.get("ci95"),
-                    n_queries=est["n_queries"], n_pages=est["n_pages"], manuscripts=est["manuscripts"],
-                    errors=errors, seed=rule["seed"], resamples=rule["resamples"],
+    return _verdict(rule, block.get("lb95_one_sided"), estimate=_r4(block.get("estimate")),
+                    ci95=_r4(block.get("ci95")), n_queries=est["n_queries"], n_pages=est["n_pages"],
+                    manuscripts=est["manuscripts"], searches=rule["searches"], errors=errors,
+                    left_out_for_errors=errors if skip else 0, errors_counted_as_misses=0 if skip else errors,
+                    seed=rule["seed"], resamples=rule["resamples"],
                     estimator=rule["weighting"] + (f" user_recall@{rule['k']}" if rule["k"] else ""),
                     reason=None if est["n_queries"] else "no query has an outcome for both configurations")
 
@@ -166,11 +182,11 @@ def time_rule(rule: Dict[str, Any], run: Dict[str, Any], timeout_s: float) -> Di
         n = len(secs[a])
         mean_a = sum(secs[a]) / n if n else None
         mean_b = sum(secs[b]) / n if n else None
-        ratio = round(mean_b / mean_a, 4) if n and mean_a else None
+        ratio = mean_b / mean_a if n and mean_a else None
         if ratio is None:
             reasons.append(f"{searches}: no search both answered" if not n else f"{searches}: a mean of 0 s")
         per[searches] = {
-            "n": n, "ratio": ratio,
+            "n": n, "ratio": _r4(ratio), "ratio_unrounded": ratio,
             "mean_s": {a: None if mean_a is None else round(mean_a, 4), b: None if mean_b is None else round(mean_b, 4)},
             "p50_s": {c: ss._percentile(secs[c], 0.5) for c in (a, b)},
             "p95_s": {c: ss._percentile(secs[c], 0.95) for c in (a, b)},
@@ -178,7 +194,7 @@ def time_rule(rule: Dict[str, Any], run: Dict[str, Any], timeout_s: float) -> Di
                             for c in (a, b)},
             "over_limit_by_5s": {c: sum(1 for (cid, _q), o in done.items() if cid == c and sr.overran(o, timeout_s))
                                  for c in (a, b)}}
-    value = None if reasons else max(p["ratio"] for p in per.values())
+    value = None if reasons else max(p["ratio_unrounded"] for p in per.values())
     return _verdict(rule, value, by_searches=per, reason="; ".join(reasons) or None)
 
 
@@ -275,10 +291,11 @@ def review_rule(rule: Dict[str, Any], run: Dict[str, Any], reg_id: str, review_p
         cell[0] += 1 if r["verdict"] == "holds" else 0
         cell[1] += 1
     clusters = [(c[a][0], c[a][1], c[b][0], c[b][1]) for _w, c in sorted(counts.items())]
-    boot = ss.paired_share_bootstrap(clusters, resamples=rule["resamples"], seed=rule["seed"])
+    boot = ss.paired_share_bootstrap(clusters, resamples=rule["resamples"], seed=rule["seed"], rounded=False)
     judged = {a: boot["judged_a"], b: boot["judged_b"]}
     short = [m for m in (a, b) if judged[m] < rule["min_judgeable_per_mode"]]
-    figures.update(estimate=boot["estimate"], ci95=boot["ci95"], share={a: boot["share_a"], b: boot["share_b"]},
+    figures.update(estimate=_r4(boot["estimate"]), ci95=_r4(boot["ci95"]),
+                   share={a: _r4(boot["share_a"]), b: _r4(boot["share_b"])},
                    judgeable=judged, unjudgeable=unjudgeable, seed=rule["seed"], resamples=rule["resamples"],
                    min_judgeable_per_mode=rule["min_judgeable_per_mode"])
     if short:
@@ -288,12 +305,18 @@ def review_rule(rule: Dict[str, Any], run: Dict[str, Any], reg_id: str, review_p
 
 
 def decide(reg: Dict[str, Any], reg_id: str, run_dir: str, review_path: Optional[str] = None) -> Dict[str, Any]:
+    """PASS only if every cell and guard meets its rule. The secondary claims are computed as
+    paired rules and reported apart (``secondary``); they never change the decision. Refused
+    unless this checkout is exactly the registration's frozen code (cli.check_exact_code)."""
     ss.check_holdout_registration(reg)
     rules = ss.decision_rules(reg)
+    cli.check_exact_code(reg["freeze"]["dev_commit"])
     run = load_run(run_dir, reg, reg_id)
-    results = []
+    results, secondary = [], []
     for rule in rules:
-        if rule["kind"] == "paired":
+        if rule["group"] == "secondary":
+            secondary.append(paired_rule(rule, run))
+        elif rule["kind"] == "paired":
             results.append(paired_rule(rule, run))
         elif rule["kind"] == "time":
             results.append(time_rule(rule, run, float(reg["query_timeout_s"])))
@@ -302,7 +325,7 @@ def decide(reg: Dict[str, Any], reg_id: str, run_dir: str, review_path: Optional
     failed = [r["id"] for r in results if not r["met"]]
     return {"format": DECISION_FORMAT, "decision": NOT_PASSED if failed else PASS, "failed": failed,
             "registration_id": reg_id, "look": run["holdout"].get("look"), "run": os.path.abspath(run_dir),
-            "inputs": run["inputs"], "overruns": run["overruns"], "rules": results,
+            "inputs": run["inputs"], "overruns": run["overruns"], "rules": results, "secondary": secondary,
             "decided": time.strftime("%Y-%m-%d %H:%M:%S"),
             "git_commit": cli.git_commit(), "git_clean": _git_clean()}
 
@@ -320,25 +343,44 @@ def _num(v) -> str:
     return "-" if v is None else f"{v:+.4f}"
 
 
+def _value(r: Dict[str, Any]) -> str:
+    """The rule's value as printed: 4 places, and unrounded as well when the 4 places alone
+    would read as the other verdict (a bound of -0.01004 printed -0.0100 against >= -0.01)."""
+    shown, raw = r["value"], r.get("value_unrounded")
+    if shown is None or raw is None or _OPS[r["op"]](shown, r["threshold"]) == r["met"]:
+        return _num(shown)
+    return f"{_num(shown)} (unrounded {raw:+.6g})"
+
+
+def _print_rule(say, r: Dict[str, Any]) -> None:
+    mark = "met" if r["met"] else "NOT MET"
+    head = f"{r['id']:<20} {r['group']:<5} {r['statistic']} {_value(r)} {r['op']} {r['threshold']:+g}"
+    if r["kind"] == "time":
+        a, b = r["pair"]
+        detail = "; ".join(f"{s} {p['ratio'] if p['ratio'] is not None else '-'} (mean {p['mean_s'][b]} s over "
+                           f"{p['mean_s'][a]} s, {p['n']} searches)" for s, p in r["by_searches"].items())
+    elif r["kind"] == "review":
+        detail = (f"estimate {_num(r.get('estimate'))} {r.get('ci95')}; judgeable {r.get('judgeable')}; "
+                  f"{r['words']} words")
+    else:
+        errors = (f"{r['left_out_for_errors']} queries left out (an error in either configuration)"
+                  if r["searches"] == "restricted" else f"{r['errors_counted_as_misses']} errors counted as misses")
+        detail = (f"{r['estimator']}, estimate {_num(r['estimate'])} {r['ci95']}; {r['n_queries']} queries, "
+                  f"{r['manuscripts']} manuscripts, {errors}")
+    say(f"{head}  {mark}: {detail}")
+    if not r["met"]:
+        say(f"{'':<20}       why: {r['reason']}")
+
+
 def print_decision(d: Dict[str, Any]) -> None:
     say = cli.say
     say(f"== {d['decision']} -- registration {d['registration_id']}, holdout look {d['look']}")
     for r in d["rules"]:
-        mark = "met" if r["met"] else "NOT MET"
-        head = f"{r['id']:<20} {r['group']:<5} {r['statistic']} {_num(r['value'])} {r['op']} {r['threshold']:+g}"
-        if r["kind"] == "time":
-            a, b = r["pair"]
-            detail = "; ".join(f"{s} {p['ratio'] if p['ratio'] is not None else '-'} (mean {p['mean_s'][b]} s over "
-                               f"{p['mean_s'][a]} s, {p['n']} searches)" for s, p in r["by_searches"].items())
-        elif r["kind"] == "review":
-            detail = (f"estimate {_num(r.get('estimate'))} {r.get('ci95')}; judgeable {r.get('judgeable')}; "
-                      f"{r['words']} words")
-        else:
-            detail = (f"{r['estimator']}, estimate {_num(r['estimate'])} {r['ci95']}; {r['n_queries']} queries, "
-                      f"{r['manuscripts']} manuscripts, {r['errors']} errors")
-        say(f"{head}  {mark}: {detail}")
-        if not r["met"]:
-            say(f"{'':<20}       why: {r['reason']}")
+        _print_rule(say, r)
+    if d.get("secondary"):
+        say("== secondary, not decisive (reported; they do not change the decision)")
+        for r in d["secondary"]:
+            _print_rule(say, r)
     say(sr.overrun_line(d["overruns"]))
     if d["failed"]:
         say(f"NOT PASSED: {', '.join(d['failed'])}")

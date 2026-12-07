@@ -31,6 +31,7 @@ import sys
 import time
 from collections import Counter, defaultdict
 from dataclasses import asdict
+from typing import List, Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -118,27 +119,55 @@ def git_commit() -> str:
         return "unknown"
 
 
-def is_ancestor(commit: str, repo: str = ROOT):
-    """True when *commit* is HEAD or an ancestor of it in *repo*, False when it is a commit that
-    is not, None when git cannot tell (no such commit here, or no git)."""
+def _git(repo: str, *args: str) -> Optional[str]:
+    """git's output in *repo*, or None when it fails or git is not available."""
     try:
-        rc = subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=repo,
-                            capture_output=True, text=True, timeout=30).returncode
+        out = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return None
-    return {0: True, 1: False}.get(rc)
+    return out.stdout if out.returncode == 0 else None
 
 
-def check_frozen_commit(commit: str) -> None:
-    """The registration's freeze.dev_commit names the harness the question was frozen with: the
-    code that runs it must be that commit or a later one built on it."""
-    verdict = is_ancestor(commit)
-    if verdict is None:
-        raise sr.HarnessError(f"freeze.dev_commit {commit} cannot be checked: it is not a commit of this "
-                              "repository (fetch it), or git is not available")
-    if not verdict:
-        raise sr.HarnessError(f"freeze.dev_commit {commit} is not an ancestor of HEAD: this code is not the "
-                              "harness the registration was frozen with, nor built on it")
+def head_commit(repo: str = ROOT) -> Optional[str]:
+    out = _git(repo, "rev-parse", "HEAD")
+    return out.strip() if out else None
+
+
+def resolve_commit(commit: str, repo: str = ROOT) -> Optional[str]:
+    """The full id of *commit* (a short id resolved) in *repo*, or None when it is not one there."""
+    out = _git(repo, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+    return out.strip() if out else None
+
+
+def changed_tracked_files(repo: str = ROOT) -> Optional[List[str]]:
+    """The tracked files with changes (staged or not) in *repo*; None when git cannot tell."""
+    out = _git(repo, "status", "--porcelain", "--untracked-files=no")
+    if out is None:
+        return None
+    return [line[3:].strip() for line in out.splitlines() if line.strip()]
+
+
+def check_exact_code(commit: str, repo: str = ROOT) -> None:
+    """A holdout run, its review and its decision run only on the code the registration was
+    frozen with: HEAD exactly freeze.dev_commit (a short id resolved, full ids compared), and no
+    change to a tracked file. Untracked files are not the code and are not looked at."""
+    full = resolve_commit(commit, repo)
+    if full is None:
+        raise sr.HarnessError(f"freeze.dev_commit {commit} is not a commit of this repository (fetch it), or git is "
+                              "not available")
+    head = head_commit(repo)
+    if head != full:
+        raise sr.HarnessError(f"this checkout is at {head}, not freeze.dev_commit {full}: a holdout run, its review "
+                              f"and its decision run only on the frozen code. Check out {full}.")
+    changed = changed_tracked_files(repo)
+    if changed is None:
+        raise sr.HarnessError("git cannot say whether the tracked files have changes: the frozen code cannot be "
+                              "checked")
+    if changed:
+        raise sr.HarnessError(f"tracked files have changes: {', '.join(changed[:10])}"
+                              + (f" and {len(changed) - 10} more" if len(changed) > 10 else "")
+                              + f". A holdout run, its review and its decision run only on freeze.dev_commit {full} "
+                              "as committed.")
 
 
 def check_index(registered: dict, identity: dict) -> None:
@@ -239,7 +268,7 @@ def resolve(args) -> None:
                               "holdout run is unaccountable")
     reg, reg_id = ss.load_registration(args.registration)
     ss.check_holdout_registration(reg)
-    check_frozen_commit(reg["freeze"]["dev_commit"])
+    check_exact_code(reg["freeze"]["dev_commit"])
     differ = []
     if args.pages is not None:
         differ.append("--pages (the holdout sample is the registered slice)")

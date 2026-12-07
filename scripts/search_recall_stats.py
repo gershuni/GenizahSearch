@@ -93,9 +93,14 @@ def _per_manuscript(items: Sequence[Item]) -> List[Tuple[float, int, float, floa
     return out
 
 
-def bootstrap(items: Sequence[Item], *, resamples: int, seed: int) -> Dict[str, Any]:
+def _rounded(value: Optional[float], rounded: bool) -> Optional[float]:
+    return value if value is None or not rounded else round(value, 4)
+
+
+def bootstrap(items: Sequence[Item], *, resamples: int, seed: int, rounded: bool = True) -> Dict[str, Any]:
     """Both estimators' 95% percentile intervals, and the one-sided lower 95% bound, from
-    resampling manuscripts with replacement. None with fewer than two manuscripts."""
+    resampling manuscripts with replacement. None with fewer than two manuscripts. *rounded*
+    False keeps every figure unrounded: a rule is decided on those (decide_search_recall.py)."""
     cells = _per_manuscript(items)
     if len(cells) < 2 or resamples <= 0:
         return {"page_weighted": None, "occurrence_weighted": None}
@@ -117,22 +122,22 @@ def bootstrap(items: Sequence[Item], *, resamples: int, seed: int) -> Dict[str, 
         stats.sort()
 
         def q(p):
-            return round(stats[min(len(stats) - 1, int(p * len(stats)))], 4)
+            return _rounded(stats[min(len(stats) - 1, int(p * len(stats)))], rounded)
         return {"ci95": [q(0.025), q(0.975)], "lb95_one_sided": q(0.05)}
     return {"page_weighted": summary(pw), "occurrence_weighted": summary(ow)}
 
 
-def estimate(items: Sequence[Item], *, resamples: int, seed: int) -> Dict[str, Any]:
+def estimate(items: Sequence[Item], *, resamples: int, seed: int, rounded: bool = True) -> Dict[str, Any]:
     """Both estimators of a proportion (or of a paired difference, outcomes -1/0/1), with their
-    cluster-bootstrap intervals."""
+    cluster-bootstrap intervals; *rounded* False keeps the figures unrounded."""
     pw, ow = point_estimates(items)
-    boot = bootstrap(items, resamples=resamples, seed=seed)
+    boot = bootstrap(items, resamples=resamples, seed=seed, rounded=rounded)
     return {"n_queries": len(items), "n_pages": len({p for _g, p, _w, _y in items}),
             "manuscripts": len({g for g, _p, _w, _y in items}),
-            "sum_outcome": round(sum(y for _g, _p, _w, y in items), 4),
-            "page_weighted": {"estimate": None if pw is None else round(pw, 4),
+            "sum_outcome": _rounded(sum(y for _g, _p, _w, y in items), rounded),
+            "page_weighted": {"estimate": _rounded(pw, rounded),
                               **(boot["page_weighted"] or {"ci95": None, "lb95_one_sided": None})},
-            "occurrence_weighted": {"estimate": None if ow is None else round(ow, 4),
+            "occurrence_weighted": {"estimate": _rounded(ow, rounded),
                                     **(boot["occurrence_weighted"] or {"ci95": None, "lb95_one_sided": None})}}
 
 
@@ -512,20 +517,26 @@ SEARCHES = ("restricted", "unrestricted")
 
 
 def decision_rules(reg: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The registration's ``cells`` and ``guards`` as rules a program applies, each with its
-    statistic, comparison and threshold. Refused, naming the rule, when one could not be
-    computed from the run: an unknown kind or key, a rule that is not ``<statistic> <op>
-    <number | margin | -margin>``, a mode outside ``configs``, unrestricted searches without
-    a rank sample. Cells are paired rules; a guard without ``kind`` is a paired rule."""
-    cells, guards = reg.get("cells"), reg.get("guards", [])
+    """The registration's ``cells``, ``guards`` and ``secondary`` claims as rules a program
+    applies, each with its statistic, comparison and threshold, and its ``group`` ('cell',
+    'guard', 'secondary'). Refused, naming the rule, when one could not be computed from the
+    run: an unknown kind or key, a rule that is not ``<statistic> <op> <number | margin |
+    -margin>``, a mode outside ``configs``, unrestricted searches without a rank sample. Cells
+    and secondary claims are paired rules; a guard without ``kind`` is a paired rule. A
+    secondary claim is computed and reported, and never decides (decide_search_recall.py); no
+    ``secondary`` is none."""
+    cells, guards, secondary = reg.get("cells"), reg.get("guards", []), reg.get("secondary", [])
     if not isinstance(cells, list) or not cells:
         raise HarnessError("the registration's cells must list at least one rule: a holdout question is decided "
                            "by its cells")
     if not isinstance(guards, list):
         raise HarnessError("the registration's guards must be a list")
+    if not isinstance(secondary, list):
+        raise HarnessError("the registration's secondary must be a list of paired rules written as cells are, or "
+                           "left out")
     configs = list(reg.get("configs") or ())
     out, seen = [], set()
-    for group, entries in (("cell", cells), ("guard", guards)):
+    for group, entries in (("cell", cells), ("guard", guards), ("secondary", secondary)):
         for entry in entries:
             rule = _decision_rule(entry, group, reg, configs)
             if rule["id"] in seen:
@@ -544,9 +555,10 @@ def _decision_rule(entry, group: str, reg: Dict[str, Any], configs: List[str]) -
         raise HarnessError(f"every {group} needs an id: {entry!r}")
     rid = entry["id"]
     kind = entry.get("kind", "paired")
-    if kind not in RULE_KEYS or (group == "cell" and kind != "paired"):
+    paired_only = group in ("cell", "secondary")
+    if kind not in RULE_KEYS or (paired_only and kind != "paired"):
         raise HarnessError(f"{group} {rid!r}: kind {kind!r} is not one of "
-                           f"{'paired' if group == 'cell' else ', '.join(RULE_KEYS)}")
+                           f"{'paired' if paired_only else ', '.join(RULE_KEYS)}")
     unknown = set(entry) - RULE_KEYS[kind]
     if unknown:
         raise HarnessError(f"{group} {rid!r} ({kind}): unknown key(s) {', '.join(sorted(unknown))}")
@@ -641,19 +653,18 @@ def paired_items(done: Dict[Tuple[str, str], Dict[str, Any]], queries_by_id: Dic
 
 
 def paired_share_bootstrap(clusters: Sequence[Tuple[float, float, float, float]], *, resamples: int,
-                           seed: int) -> Dict[str, Any]:
+                           seed: int, rounded: bool = True) -> Dict[str, Any]:
     """The difference of two pooled shares, the second minus the first, with its percentile
     interval and one-sided lower 95% bound from resampling *clusters* with replacement (the
     same draw for both: the comparison is paired). A cluster is (hits_a, judged_a, hits_b,
     judged_b); a share with nothing judged in a resample counts as 0, as bootstrap() does.
-    The percentiles are bootstrap()'s."""
+    The percentiles are bootstrap()'s; *rounded* False keeps the figures unrounded."""
     n = len(clusters)
     ha, ja, hb, jb = (sum(c[i] for c in clusters) for i in range(4))
     share_a, share_b = (ha / ja if ja else None), (hb / jb if jb else None)
     computable = share_a is not None and share_b is not None
-    out = {"estimate": round(share_b - share_a, 4) if computable else None,
-           "share_a": None if share_a is None else round(share_a, 4),
-           "share_b": None if share_b is None else round(share_b, 4),
+    out = {"estimate": _rounded(share_b - share_a, rounded) if computable else None,
+           "share_a": _rounded(share_a, rounded), "share_b": _rounded(share_b, rounded),
            "judged_a": int(ja), "judged_b": int(jb), "clusters": n, "ci95": None, "lb95_one_sided": None}
     if n < 2 or resamples <= 0 or not computable:
         return out
@@ -669,7 +680,7 @@ def paired_share_bootstrap(clusters: Sequence[Tuple[float, float, float, float]]
     stats.sort()
 
     def q(p):
-        return round(stats[min(len(stats) - 1, int(p * len(stats)))], 4)
+        return _rounded(stats[min(len(stats) - 1, int(p * len(stats)))], rounded)
     out.update(ci95=[q(0.025), q(0.975)], lb95_one_sided=q(0.05))
     return out
 

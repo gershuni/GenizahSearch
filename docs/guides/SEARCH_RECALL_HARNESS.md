@@ -267,7 +267,8 @@ The holdout answers one registered question once:
    makes it another registration.
    - **The question:** `question`, `metric`, `configs` (configuration ids such as `exact`,
      `variants-p30x1`, or a candidate's such as `fuzzy-maxshort-v1`; this order is the run's
-     order), `margin`, `cells` and `guards` (the decision's rules, below).
+     order), `margin`, `cells` and `guards` (the decision's rules, below); optionally
+     `secondary` (claims computed and reported beside the decision, never deciding it; below).
    - **The sample:** `seed`, `slice`, `gold_hash`; optionally `slice_pages` (1,000), `phrases`,
      `rank_sample` (200), `rank_k` (50), `sources`.
    - **The conditions,** required: `query_timeout_s`, `native_matching` (true or false),
@@ -277,18 +278,22 @@ The holdout answers one registered question once:
    - **The freeze,** required: `freeze` with `dev_commit` (this repository's commit holding the
      harness the question is run with) and `private_commit` (the commit holding the review's
      instructions and scripts). Both are filled once the harness change has merged; the file is
-     then committed and never changed.
+     then committed and never changed. The run, its review and its decision run on exactly that
+     commit.
 3. Run `--split holdout --ledger <ledger.jsonl> --registration <file>`. These are refused, before
    anything is written:
    - a registration that lacks a condition, the index or the freeze, or whose `freeze.dev_commit`
      or `freeze.private_commit` is empty;
-   - a `freeze.dev_commit` that is not HEAD or an ancestor of HEAD (`git merge-base
-     --is-ancestor`), or that git cannot find here;
+   - a checkout that is not exactly `freeze.dev_commit`: HEAD must be that commit (a short id is
+     resolved, full ids compared) and `git status --porcelain --untracked-files=no` empty. The
+     refusal names the commit, or the changed files. A `freeze.dev_commit` git cannot find here
+     is refused too. Untracked files are not looked at;
    - a candidate configuration while `GENIZAH_RECALL_HARNESS_CANDIDATES=1` is not set;
-   - `cells` or `guards` the decision step could not compute: an unknown kind or key, a rule it
-     cannot read, a configuration outside `configs`, unrestricted searches with `rank_sample` 0,
-     phrases with `phrases` false, more than one review guard (the step reads one scored
-     review), or a review guard without `sheet_seed`;
+   - `cells`, `guards` or `secondary` the decision step could not compute: an unknown kind or
+     key, a rule it cannot read, a configuration outside `configs`, unrestricted searches with
+     `rank_sample` 0, phrases with `phrases` false, more than one review guard (the step reads one
+     scored review), a review guard without `sheet_seed`, or a secondary claim that is not a
+     paired rule;
    - any argument that differs from the file: the sample's, `--modes`, `--query-timeout`,
      `--native-matching`, `--training-overlap`, `--resamples`. Left out, each is taken from
      the file;
@@ -315,7 +320,8 @@ python scripts/decide_search_recall.py --registration <file> --run <the run's --
 ```
 
 - It is refused (exit 2) unless the run directory holds this registration's holdout run
-  (`holdout.json` has its id), complete and recorded in the ledger.
+  (`holdout.json` has its id), complete and recorded in the ledger, and unless this checkout is
+  exactly `freeze.dev_commit` with no change to a tracked file (as for the run).
 - Every bound is recomputed from the run's own files (`sample.jsonl`, `outcomes.jsonl`,
   `outcomes_ranked.jsonl`), with each rule's seed and resamples (the registration's `seed` and
   `resamples` unless the rule gives its own). No figure is read from `summary.json`.
@@ -323,16 +329,34 @@ python scripts/decide_search_recall.py --registration <file> --run <the run's --
   kept after a second overrun), read from `overruns.jsonl` and the stored outcomes.
 - **PASS** (exit 0) only if every cell and every guard meets its rule. Otherwise **NOT PASSED**
   (exit 1), naming each rule that failed. A rule that cannot be computed fails, with the reason.
+- Each rule is decided on its unrounded value. Figures are printed and written to 4 places;
+  `decision.json` also has `value_unrounded`, and the printed line gives the unrounded value
+  where the 4 places alone would read as the other verdict.
+- For each paired rule it prints how many queries an error left out (restricted searches: an
+  error in either configuration) or counted as a miss (unrestricted), and writes them as
+  `left_out_for_errors` and `errors_counted_as_misses`.
 - It prints every rule's figure and writes `decision.json` (in the run directory unless
   `--write` names another file): the decision, each rule's value, threshold, estimate, interval
   and counts, the look, and the sha256 of the registration, of the run's files and of the
   review.
+- The registration's `secondary` claims are computed as paired rules (the registration's seed and
+  resamples unless the claim gives its own), printed in their own block, "secondary, not
+  decisive", and written under `secondary` in `decision.json`. They never change PASS or NOT
+  PASSED. No `secondary` is none.
 
 **The rules.** Each cell and guard has an `id`, a `kind`, a `pair` and a `rule`. The pair is the
 baseline, then the configuration compared with it; every difference and ratio is the second
 minus, or over, the first. A rule reads `<statistic> <op> <threshold>`. The threshold is a number,
 `margin` or `-margin` (the registration's `margin`). A cell is always `paired`; a guard without
-`kind` is `paired`. Unknown keys are refused, so a misspelt key cannot pass unnoticed.
+`kind` is `paired`. Unknown keys are refused, so a misspelt key cannot pass unnoticed. A
+secondary claim is written as a cell is and is always `paired`; ids are unique across cells,
+guards and secondary claims, for example:
+
+```json
+"secondary": [{"id": "better-than-maximum", "pair": ["variants_maximum-p150x2", "fuzzy-maxshort-v1"],
+               "unit": "word", "searches": "restricted", "estimator": "page_weighted",
+               "rule": "lb95_one_sided > 0"}]
+```
 
 | `kind` | Its keys | The statistic | What it computes |
 |---|---|---|---|
@@ -397,6 +421,9 @@ python scripts/search_recall_review.py score --registration <file> --sheet-dir <
   item's verdict. It is refused when an item is unjudged, judged twice or not the sheet's, a
   verdict is none of the three, a row's word is not its item's (rows moved), the key is not
   the one the sheet step wrote, or the sheet is another registration's or guard's.
+- For a holdout run both steps are refused unless this checkout is exactly `freeze.dev_commit`
+  with no change to a tracked file, as for the run and the decision. A trial sheet is not
+  checked.
 
 ## How to read the output
 

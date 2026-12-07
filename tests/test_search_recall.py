@@ -887,6 +887,18 @@ def test_a_search_at_its_limit_and_five_seconds_is_stored():
 DROP = object()     # _register(..., key=DROP) leaves the key out
 
 
+@pytest.fixture(autouse=True)
+def _this_checkout_counts_as_clean(monkeypatch):
+    """A holdout run refuses tracked files with changes (cli.check_exact_code). The holdout
+    tests run on this checkout's HEAD while it is being edited, so here this checkout's own
+    changes are not seen; any other repository's are (test_the_exact_code_check_reads_the_repository),
+    and a test that needs this checkout dirty says so."""
+    real = getattr(cli, "changed_tracked_files", None)
+    monkeypatch.setattr(cli, "changed_tracked_files",
+                        lambda repo=cli.ROOT: [] if os.path.realpath(repo) == os.path.realpath(cli.ROOT)
+                        else real(repo), raising=False)
+
+
 def _index_of(world):
     from shared.editions_indexer import file_fingerprint
     engine = world["engine"]
@@ -1084,12 +1096,13 @@ def test_a_holdout_run_resumes_only_on_the_commit_that_started_it(world, gold_ha
     assert _holdout(world, tmp_path, "h", reg, "--limit", "1") == cli.EXIT_STOPPED
     started = (tmp_path / "h" / "run.json").read_text(encoding="utf-8")
     capsys.readouterr()
+    real_commit = cli.git_commit
     monkeypatch.setattr(cli, "git_commit", lambda: "f" * 40)
     assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_REFUSED
     said = capsys.readouterr().err
     assert "resumes only on the commit that started it" in said and "f" * 12 in said
     assert (tmp_path / "h" / "run.json").read_text(encoding="utf-8") == started       # no invocation added
-    monkeypatch.undo()
+    monkeypatch.setattr(cli, "git_commit", real_commit)
     assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_COMPLETE
     # A tune run may still be resumed on other code: it says so, and run.json lists each invocation.
     assert run_cli(world, tmp_path / "tune", "--limit", "1") == cli.EXIT_STOPPED
@@ -1116,16 +1129,29 @@ def test_a_holdout_registration_must_be_frozen_on_this_code(world, gold_hash, tm
                          ({}, "freeze.dev_commit and freeze.private_commit are empty"),
                          (None, "is not frozen"),
                          ({"dev_commit": "HEAD", "private_commit": "a" * 40}, "must be a commit id"),
-                         ({"dev_commit": "f" * 40, "private_commit": "a" * 40}, "cannot be checked")):
+                         ({"dev_commit": "f" * 40, "private_commit": "a" * 40}, "is not a commit of this repository")):
         reg = _register(world, tmp_path, gold_hash, "unfrozen", freeze=freeze)
         assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_REFUSED, freeze
         assert said in capsys.readouterr().err and _untouched(tmp_path, "h"), freeze
-    monkeypatch.setattr(cli, "is_ancestor", lambda commit, repo=cli.ROOT: False)
-    assert _holdout(world, tmp_path, "h", _register(world, tmp_path, gold_hash)) == cli.EXIT_REFUSED
-    assert "is not an ancestor of HEAD" in capsys.readouterr().err and _untouched(tmp_path, "h")
+    # Frozen on this commit, given short, while the checkout is at a later one (built on it or
+    # not): refused, naming both. (The real history: test_the_exact_code_check_reads_the_repository.)
+    reg = _register(world, tmp_path, gold_hash, "short", freeze={"dev_commit": head[:12], "private_commit": "a" * 40})
+    real_head = cli.head_commit
+    monkeypatch.setattr(cli, "head_commit", lambda repo=cli.ROOT: "e" * 40)
+    assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_REFUSED
+    said = capsys.readouterr().err
+    assert f"this checkout is at {'e' * 40}, not freeze.dev_commit {head}" in said and _untouched(tmp_path, "h")
+    monkeypatch.setattr(cli, "head_commit", real_head)
+    # A tracked file changed: refused, naming the file.
+    monkeypatch.setattr(cli, "changed_tracked_files", lambda repo=cli.ROOT: ["scripts/search_recall.py"])
+    assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_REFUSED
+    said = capsys.readouterr().err
+    assert "tracked files have changes: scripts/search_recall.py" in said and _untouched(tmp_path, "h")
+    monkeypatch.setattr(cli, "changed_tracked_files", lambda repo=cli.ROOT: [])
+    assert _holdout(world, tmp_path, "h", reg) == cli.EXIT_COMPLETE      # the short id is HEAD's
 
 
-def test_the_freeze_check_reads_the_repositorys_history(tmp_path):
+def _git_repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     empty = tmp_path / "gitconfig"
@@ -1137,14 +1163,31 @@ def test_the_freeze_check_reads_the_repositorys_history(tmp_path):
         return subprocess.run(["git", *a], cwd=repo, env=env, capture_output=True, text=True,
                               check=True).stdout.strip()
     git("init", "-q")
-    git("commit", "-q", "--allow-empty", "-m", "first")
+    return repo, git
+
+
+def test_the_exact_code_check_reads_the_repository(tmp_path):
+    repo, git = _git_repo(tmp_path)
+    (repo / "a.py").write_text("a = 1\n", encoding="utf-8")
+    git("add", "a.py")
+    git("commit", "-q", "-m", "first")
     first = git("rev-parse", "HEAD")
     git("commit", "-q", "--allow-empty", "-m", "second")
     second = git("rev-parse", "HEAD")
-    git("checkout", "-q", "--detach", first)
-    assert cli.is_ancestor(first, repo=str(repo)) is True
-    assert cli.is_ancestor(second, repo=str(repo)) is False        # a commit this HEAD is not built on
-    assert cli.is_ancestor("f" * 40, repo=str(repo)) is None        # no such commit here
+    r = str(repo)
+    cli.check_exact_code(second, repo=r)
+    cli.check_exact_code(second[:9], repo=r)                        # a short id is resolved
+    for commit, said in ((first, f"this checkout is at {second}, not freeze.dev_commit {first}"),
+                         ("f" * 40, "is not a commit of this repository")):
+        with pytest.raises(sr.HarnessError) as err:
+            cli.check_exact_code(commit, repo=r)
+        assert said in str(err.value)
+    (repo / "notes.txt").write_text("untracked\n", encoding="utf-8")
+    cli.check_exact_code(second, repo=r)                            # an untracked file is not the code
+    (repo / "a.py").write_text("a = 2\n", encoding="utf-8")
+    with pytest.raises(sr.HarnessError) as err:
+        cli.check_exact_code(second, repo=r)
+    assert "tracked files have changes: a.py" in str(err.value)
 
 
 def test_a_holdout_registration_names_a_candidate_only_with_its_switch(world, gold_hash, tmp_path, capsys,
@@ -1179,7 +1222,7 @@ def _decision_registration(**over):
            "slice_pages": 40, "gold_hash": "g", "phrases": True, "rank_sample": 160, "rank_k": 50,
            "sources": ["fgp", "pgp"], "query_timeout_s": 60, "native_matching": False, "training_overlap": "yes",
            "resamples": 200, "index": {"meta_json_sha256": "0" * 64, "num_docs": 1, "format": 2},
-           "freeze": {"dev_commit": "a" * 40, "private_commit": "b" * 40},
+           "freeze": {"dev_commit": cli.git_commit(), "private_commit": "b" * 40},
            "cells": [{"id": "words", "pair": [A, B], "unit": "word", "searches": "restricted",
                       "estimator": "page_weighted", "rule": "lb95_one_sided >= -margin"}],
            "guards": [{"id": "first-50", "pair": [F, B], "unit": "word", "searches": "unrestricted",
@@ -1236,11 +1279,15 @@ def test_a_decision_the_harness_cannot_compute_is_refused(change, said):
     assert said in str(err.value)
 
 
-def _decision_run(tmp_path, reg=None, *, found=None, seconds=None, rank=None, recorded=True):
+def _decision_run(tmp_path, reg=None, *, found=None, seconds=None, rank=None, recorded=True, weight=None,
+                  error=None):
     """A holdout run's files written by hand: 40 manuscripts of one page, each with three words
     (one of two letters) and a phrase, all searched unrestricted too. Every configuration finds
-    every query, at the top, in 1 s, unless *found(config, k)*, *seconds(config, searches)* or
-    *rank(config, k)* say otherwise. Returns (registration file, its id, the run directory)."""
+    every query, at the top, in 1 s, without an error, unless *found(config, k[, slot])*,
+    *seconds(config, searches)*, *rank(config, k)* or *error(config, k, slot)* say otherwise; a
+    query weighs 1 + k % 2 unless *weight(slot)* says otherwise. Returns (registration file, its
+    id, the run directory)."""
+    import inspect
     from dataclasses import asdict
     reg = reg or _decision_registration()
     tmp_path.mkdir(parents=True, exist_ok=True)
@@ -1255,16 +1302,19 @@ def _decision_run(tmp_path, reg=None, *, found=None, seconds=None, rank=None, re
         for slot, text, unit in (("rare", TWO_LETTERS[k % 3], "word"), ("mid", "הדברים", "word"),
                                  ("common", "ישראל", "word"), ("p2", "על הדבר", "phrase2")):
             queries.append(sr.Query(sr.query_id(s, page, slot), text, unit, slot, page, s, "fgp", "1",
-                                    {"unit": unit}, {}, 1 + k % 2))
+                                    {"unit": unit}, {}, weight(slot) if weight else 1 + k % 2))
     with open(out / "sample.jsonl", "w", encoding="utf-8") as fh:
         for q in queries:
             fh.write(json.dumps(asdict(q), ensure_ascii=False) + "\n")
     restricted, ranked = [], []
+    by_slot = found is not None and len(inspect.signature(found).parameters) == 3
     for k_q, q in enumerate(queries):
         k = k_q // 4
         for cid in reg["configs"]:
-            restricted.append({"config_id": cid, "query_id": q.query_id, "error": None, "interrupted": False,
-                               "found": found(cid, k) if found else True, "budget_cut": False,
+            hit = (found(cid, k, q.slot) if by_slot else found(cid, k)) if found else True
+            restricted.append({"config_id": cid, "query_id": q.query_id, "interrupted": False,
+                               "error": error(cid, k, q.slot) if error else None,
+                               "found": hit, "budget_cut": False,
                                "seconds": seconds(cid, "restricted") if seconds else 1.0, "strata": q.strata})
             ranked.append({"config_id": cid, "query_id": q.query_id, "error": None, "interrupted": False,
                            "capped": False, "rank": rank(cid, k) if rank else 0, "n_returned": 3,
@@ -1561,3 +1611,119 @@ def test_a_trial_sheet_is_drawn_as_the_registration_draws_it(tmp_path, capsys):
         assert srr.main(["sheet", "--registration", reg_path, "--run", str(out), "--out", str(tmp_path / "x")]) \
             == srr.EXIT_REFUSED
         assert refusal in capsys.readouterr().err
+
+
+# --- a rule is decided on its unrounded figure; secondary claims; the exact frozen code -----------
+
+@pytest.mark.parametrize("offset, met", [(0.00004, True), (-0.00004, False)])
+def test_a_paired_rule_is_decided_on_its_unrounded_bound(tmp_path, offset, met):
+    # B misses each manuscript's rare word, weighted so the difference is -0.01 + offset in every
+    # manuscript, hence in every resample: the bound is -0.01 + offset, which rounds to -0.01.
+    w = (1 / (0.01 - offset) - 1) / 2
+    reg = _decision_registration(cells=[{"id": "words", "pair": [A, B], "unit": "word", "searches": "restricted",
+                                         "estimator": "occurrence_weighted", "rule": "lb95_one_sided >= -0.01"}])
+    reg_path, reg_id, out = _decision_run(tmp_path, reg, found=lambda cid, k, slot: not (cid == B and slot == "rare"),
+                                          weight=lambda slot: 1.0 if slot == "rare" else w)
+    rule = {r["id"]: r for r in dsr.decide(ss.load_registration(reg_path)[0], reg_id, str(out))["rules"]}["words"]
+    assert rule["met"] is met
+    assert rule["value"] == -0.01 and rule["value_unrounded"] == pytest.approx(-0.01 + offset, abs=1e-9)
+
+
+@pytest.mark.parametrize("offset, met", [(-0.00004, True), (0.00004, False)])
+def test_a_time_rule_is_decided_on_its_unrounded_ratio(tmp_path, offset, met):
+    reg_path, reg_id, out = _decision_run(tmp_path, seconds=lambda cid, searches: 1.25 + offset if cid == B else 1.0)
+    rule = {r["id"]: r for r in dsr.decide(ss.load_registration(reg_path)[0], reg_id, str(out))["rules"]}["time"]
+    assert rule["met"] is met
+    assert rule["value"] == 1.25 and rule["value_unrounded"] == pytest.approx(1.25 + offset, abs=1e-9)
+    assert rule["by_searches"]["restricted"]["ratio"] == 1.25
+
+
+SECONDARY = [{"id": "better-than-maximum", "pair": [A, B], "unit": "word", "searches": "restricted",
+              "estimator": "page_weighted", "rule": "lb95_one_sided > 0"},
+             {"id": "better-than-fuzzy", "pair": [F, B], "unit": "word", "searches": "restricted",
+              "estimator": "page_weighted", "rule": "lb95_one_sided > 0"}]
+
+
+def test_the_secondary_claims_are_read_with_the_cells_checks():
+    rules = ss.decision_rules(_decision_registration(secondary=SECONDARY))
+    secondary = [r for r in rules if r["group"] == "secondary"]
+    assert [r["id"] for r in secondary] == ["better-than-maximum", "better-than-fuzzy"]
+    assert secondary[0]["threshold"] == 0.0 and secondary[0]["op"] == ">" and secondary[0]["seed"] == 11
+    assert not any(r["group"] == "secondary" for r in ss.decision_rules(_decision_registration()))
+
+
+@pytest.mark.parametrize("secondary, said", [
+    ("Fuzzy-maxshort is better than Maximum", "secondary must be a list"),
+    (["Fuzzy-maxshort is better than Maximum"], "every secondary needs an id"),
+    ([dict(SECONDARY[0], kind="time", searches=["restricted"])], "kind 'time' is not one of paired"),
+    ([dict(SECONDARY[0], id="words")], "share the id"),
+    ([dict(SECONDARY[0], pair=[A, "exact"])], "pair must name two different configurations"),
+    ([dict(SECONDARY[0], rule="lb95_one_sided <= 0")], "is not 'lb95_one_sided >= or >"),
+    ([dict(SECONDARY[0], claim="better")], "unknown key(s) claim"),
+])
+def test_a_secondary_claim_the_harness_cannot_compute_is_refused(secondary, said):
+    with pytest.raises(sr.HarnessError) as err:
+        ss.decision_rules(_decision_registration(secondary=secondary))
+    assert said in str(err.value)
+
+
+def test_a_secondary_claim_is_computed_and_never_decides(tmp_path, capsys):
+    # B finds every word; A misses every fifth manuscript's; F finds them all: B is better than A,
+    # not better than F (the second claim fails), and the question still passes.
+    reg = _decision_registration(secondary=SECONDARY)
+    reg_path, reg_id, out = _decision_run(tmp_path, reg, found=lambda cid, k: cid != A or k % 5 != 0)
+    assert _decide(reg_path, out, _review(tmp_path, reg_id)) == dsr.EXIT_PASS
+    said = capsys.readouterr().out
+    assert "== PASS" in said and "secondary, not decisive" in said
+    assert said.index("secondary, not decisive") < said.index("better-than-maximum")
+    decision = json.loads((out / "decision.json").read_text(encoding="utf-8"))
+    assert decision["decision"] == "PASS" and decision["failed"] == []
+    assert [r["id"] for r in decision["rules"]] == ["words", "first-50", "time", "two-letter-review"]
+    claims = {r["id"]: r for r in decision["secondary"]}
+    assert claims["better-than-maximum"]["met"] is True and claims["better-than-maximum"]["value"] > 0
+    assert claims["better-than-fuzzy"]["met"] is False and claims["better-than-fuzzy"]["estimate"] == 0
+    # The same run under a registration with no secondary claims: the same decision, none listed.
+    plain = _decision_registration()
+    reg_path, reg_id, out = _decision_run(tmp_path / "plain", plain, found=lambda cid, k: cid != A or k % 5 != 0)
+    assert _decide(reg_path, out, _review(tmp_path / "plain", reg_id)) == dsr.EXIT_PASS
+    assert json.loads((out / "decision.json").read_text(encoding="utf-8"))["secondary"] == []
+
+
+def test_a_paired_rule_says_how_many_queries_an_error_left_out(tmp_path, capsys):
+    reg_path, reg_id, out = _decision_run(tmp_path, error=lambda cid, k, slot: "boom" if cid == B and k < 3
+                                          and slot == "mid" else None)
+    _decide(reg_path, out, _review(tmp_path, reg_id))
+    said = capsys.readouterr().out
+    line = next(x for x in said.splitlines() if x.startswith("words "))
+    assert "3 queries left out (an error in either configuration)" in line
+    rules = {r["id"]: r for r in json.loads((out / "decision.json").read_text(encoding="utf-8"))["rules"]}
+    assert rules["words"]["left_out_for_errors"] == 3 and rules["words"]["n_queries"] == 117
+
+
+def test_a_decision_and_a_review_run_only_on_the_exact_frozen_code(tmp_path, capsys, monkeypatch):
+    reg_path, reg_id, out = _decision_run(tmp_path)
+    _with_snippets(out)
+    review = _review(tmp_path, reg_id)
+    sheet = _sheet(tmp_path, reg_path, out)
+    judged = _judged(sheet, lambda keys: "holds")
+    monkeypatch.setattr(cli, "changed_tracked_files", lambda repo=cli.ROOT: ["scripts/decide_search_recall.py"])
+    for step in (lambda: _decide(reg_path, out, review),
+                 lambda: srr.main(["sheet", "--registration", reg_path, "--run", str(out), "--out",
+                                   str(tmp_path / "sheet2")]),
+                 lambda: _score(reg_path, sheet, judged)):
+        assert step() == 2
+        assert "tracked files have changes: scripts/decide_search_recall.py" in capsys.readouterr().err
+    assert not (tmp_path / "sheet2").exists() and not (sheet / "scored_review.json").exists()
+    assert not (out / "decision.json").exists()
+    # The checkout at another commit than the frozen one: refused, naming both.
+    monkeypatch.setattr(cli, "changed_tracked_files", lambda repo=cli.ROOT: [])
+    monkeypatch.setattr(cli, "head_commit", lambda repo=cli.ROOT: "e" * 40)
+    for step in (lambda: _decide(reg_path, out, review), lambda: _score(reg_path, sheet, judged)):
+        assert step() == 2
+        assert f"this checkout is at {'e' * 40}, not freeze.dev_commit" in capsys.readouterr().err
+    # A trial sheet from a tune run is a tune run's: not held to the freeze.
+    monkeypatch.setattr(cli, "changed_tracked_files", lambda repo=cli.ROOT: ["scripts/decide_search_recall.py"])
+    (out / "holdout.json").unlink()
+    (out / "run.json").write_text(json.dumps({"definition": {"split": "tune", "seed": 11, "rank_sample": 160}}),
+                                  encoding="utf-8")
+    assert srr.main(["sheet", "--registration", reg_path, "--run", str(out), "--out", str(tmp_path / "trial")]) == 0
