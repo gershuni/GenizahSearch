@@ -36,6 +36,7 @@ def test_no_env_var_override_and_no_eager_mkdir(tmp_path, monkeypatch):
     fake_appdata = tmp_path / "appdata"
     fake_home.mkdir()
     monkeypatch.delenv("HOME", raising=False)
+    monkeypatch.delenv("GENIZAH_INDEX_DIR", raising=False)
     monkeypatch.setenv("USERPROFILE", str(fake_home))
     monkeypatch.setenv("LOCALAPPDATA", str(fake_appdata))
 

@@ -417,8 +417,8 @@ def test_free_space_is_read_from_the_nearest_existing_parent(tmp_path):
 def test_build_index_dot_py_still_builds_in_place_without_the_flag(tmp_path):
     """build_index.py calls create_index without *beside*: the in-place build it has
     always run (the server builds into a relocated INDEX_DIR, not a staged folder).
-    Read as text, never imported: importing build_index.py creates ``Genizah_Index``
-    beside the code, which the app then prefers over the real index."""
+    Read as text, never imported: the script decides its index folder only when run
+    (prepare_index_dir), and importing it would load all of genizah_core for nothing."""
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(here, "build_index.py"), encoding="utf-8") as f:
         src = f.read()

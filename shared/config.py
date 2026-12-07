@@ -85,8 +85,15 @@ class Config:
         "Index",
     )
     _LEGACY_PATH = os.path.join(os.path.expanduser("~"), "Genizah_Tantivy_Index")
+    # GENIZAH_INDEX_DIR names the folder outright, ahead of the three above. build_index.py
+    # --index-dir sets it before importing anything, so the log files opened at import go
+    # into that folder, and neither <repo>/Genizah_Index nor the live folder is created or
+    # written (docs/guides/ENV_VARS.md).
+    _OVERRIDE_PATH = os.getenv("GENIZAH_INDEX_DIR", "").strip()
 
-    if os.path.exists(_PORTABLE_INDEX_PATH):
+    if _OVERRIDE_PATH:
+        INDEX_DIR = os.path.abspath(_OVERRIDE_PATH)
+    elif os.path.exists(_PORTABLE_INDEX_PATH):
         INDEX_DIR = _PORTABLE_INDEX_PATH
     elif os.path.exists(_LEGACY_PATH) and not os.path.exists(_APPDATA_PATH):
         INDEX_DIR = _LEGACY_PATH
@@ -97,6 +104,8 @@ class Config:
     try:
         os.makedirs(INDEX_DIR, exist_ok=True)
     except Exception:
+        if _OVERRIDE_PATH:
+            raise  # A folder named outright is never swapped for the one beside the code.
         # Registry/env path failed; fall back to portable index location
         INDEX_DIR = _PORTABLE_INDEX_PATH
         os.makedirs(INDEX_DIR, exist_ok=True)

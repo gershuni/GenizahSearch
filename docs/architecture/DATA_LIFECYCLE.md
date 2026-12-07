@@ -24,15 +24,18 @@
 
 1. **`Config`** ([shared/config.py](../../shared/config.py)) decides the desktop's roots: `BASE_DIR`
    (repo root from source; the executable's directory when frozen), `INTERNAL_DIR` (`_internal/`
-   beside the EXE, or `_MEIPASS`), and `INDEX_DIR`, chosen at import in this order: a portable
-   `Genizah_Index/` under `BASE_DIR` if it exists, else the legacy `~/Genizah_Tantivy_Index` if
-   the AppData path does not exist yet, else `%LOCALAPPDATA%\GenizahSearchPro\Index`. Every
+   beside the EXE, or `_MEIPASS`), and `INDEX_DIR`, chosen at import in this order: the folder
+   `GENIZAH_INDEX_DIR` names if it is set, else a portable `Genizah_Index/` under `BASE_DIR` if
+   it exists, else the legacy `~/Genizah_Tantivy_Index` if the AppData path does not exist yet,
+   else `%LOCALAPPDATA%\GenizahSearchPro\Index`. Every
    derived path (`CONFIG_FILE`, `SESSION_FILE`, `LAB_INDEX_DIR`, `LOCAL_INDEX_DIR`, ...) hangs off
    `INDEX_DIR`. Only three reference assets are `Config` attributes: `LIBRARIES_CSV`, `OXFORD_DB`,
    `HELP_FILE`. The one derived path that does not hang off `INDEX_DIR` is `REPORTS_DIR`, which
    prefers `Documents\GenizahSearchPro\Reports` and falls back to `INDEX_DIR/Reports`.
    `build_index.py` creates the portable `Genizah_Index/` before importing anything, which is why
-   the web server uses the repo-root copy rather than AppData.
+   the web server uses the repo-root copy rather than AppData. With `--index-dir` it creates
+   nothing there and sets `GENIZAH_INDEX_DIR` to that folder instead, so the build's logs go into
+   it and the live index folder is not written.
 2. **Module-private root finders.** Eight `shared/*_service.py` modules walk up to five parents
    looking for `libraries.csv` and treat that directory as the project root. Six of them
    (`document_service`, `fgp_service`, `fjms_service`, `nli_crossref_service`,

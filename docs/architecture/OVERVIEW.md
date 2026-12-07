@@ -152,10 +152,12 @@ Details, one row per artifact, in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md). The sh
   frozen; `INTERNAL_DIR` is where bundled resources are read (`_internal/` next to the EXE, or
   `_MEIPASS`). The transcription inputs `Transcriptions.txt` / `AllGenizah_OLD.txt` are expected
   in `BASE_DIR` (next to the executable; at the checkout root on the server). `INDEX_DIR` is
-  chosen at start-up -- a portable `Genizah_Index/` under `BASE_DIR` wins if it exists; otherwise
-  the legacy `~\Genizah_Tantivy_Index` if it exists and `%LOCALAPPDATA%\GenizahSearchPro\Index`
-  does not; otherwise that AppData path (and the portable path again if creating the chosen
-  directory fails) -- and it is a **container**, not an index: the main
+  chosen at start-up -- the folder `GENIZAH_INDEX_DIR` names wins when it is set (`build_index.py
+  --index-dir` sets it); otherwise a portable `Genizah_Index/` under `BASE_DIR` if it exists;
+  otherwise the legacy `~\Genizah_Tantivy_Index` if it exists and
+  `%LOCALAPPDATA%\GenizahSearchPro\Index` does not; otherwise that AppData path (and the
+  portable path again if creating the chosen directory fails, unless `GENIZAH_INDEX_DIR` named
+  it) -- and it is a **container**, not an index: the main
   Tantivy index is `INDEX_DIR/tantivy_db/`, the Lab index `INDEX_DIR/lab_index/`, and every piece
   of **mutable personal state** hangs off the same directory: the My Library side-indexes
   (`LocalIndex/`, `LocalLabIndex/`), the desktop's own passage index, `config.pkl`,

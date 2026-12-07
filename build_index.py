@@ -12,9 +12,10 @@ Building the main index into a NEW folder, while the live one keeps serving:
         --corpus-v8 Transcriptions.txt --v08-only \\
         --caches-from Genizah_Index
 
---index-dir moves every path the build writes (tantivy_db, browse_map.pkl, caches)
-into that folder; the live Genizah_Index is not touched. --no-seams and
---no-reversed-field build today's format-1 index (no marker).
+--index-dir moves every path the build writes (tantivy_db, browse_map.pkl, caches,
+and the logs genizah.log and lab/lab_genizah.log) into that folder; nothing is made
+or written in a Genizah_Index next to the code or in the live index folder. --no-seams
+and --no-reversed-field build today's format-1 index (no marker).
 """
 import argparse
 import json
@@ -22,11 +23,8 @@ import os
 import sys
 import time
 
-# Set up the index directory before importing genizah_core
-# This ensures the portable path is used
-os.makedirs(os.path.join(os.path.dirname(__file__), "Genizah_Index"), exist_ok=True)
-
-from genizah_core import Indexer, MetadataManager, VariantManager, LabEngine, Config
+# shared/config.py names the folder that overrides its own choice of index folder.
+INDEX_DIR_ENV = "GENIZAH_INDEX_DIR"
 
 
 def positive_int(text):
@@ -35,6 +33,49 @@ def positive_int(text):
     if value < 1:
         raise argparse.ArgumentTypeError(f"must be at least 1, not {value}")
     return value
+
+
+def build_parser():
+    """main()'s arguments. Read before genizah_core is imported (prepare_index_dir)."""
+    ap = argparse.ArgumentParser(description="Build the GenizahSearch Tantivy indexes.")
+    ap.add_argument('which', nargs='?', default='both', choices=['both', 'main', 'lab'])
+    ap.add_argument('--index-dir', help='build into this folder instead of Config.INDEX_DIR')
+    ap.add_argument('--corpus-v8', help='Transcriptions.txt (default: next to the code)')
+    ap.add_argument('--corpus-v7', help='AllGenizah_OLD.txt (default: next to the code)')
+    ap.add_argument('--v08-only', action='store_true',
+                    help='leave the V0.7 file out even if it exists (production publishes V0.8 only)')
+    ap.add_argument('--caches-from',
+                    help="with --index-dir: copy metadata_cache.pkl and nli_cache.pkl from this folder "
+                         "(the live Genizah_Index) first; they decide the shelfmark field")
+    ap.add_argument('--no-seams', action='store_true', help='no seam index (format 1 unless the field is on)')
+    ap.add_argument('--no-reversed-field', action='store_true', help='no reversed-words field')
+    ap.add_argument('--seam-words', type=positive_int, default=None, help='words on each side of a seam')
+    return ap
+
+
+def prepare_index_dir(args):
+    """Decide the index folder before genizah_core is imported.
+
+    shared/config.py chooses it once, at that import, and the loggers open genizah.log and
+    lab/lab_genizah.log in it at once. With --index-dir (or GENIZAH_INDEX_DIR already set),
+    GENIZAH_INDEX_DIR names the folder and no Genizah_Index is made next to the code: an
+    empty one there would become the index folder of the app and of every script run from
+    the repository. Without either, <repo>/Genizah_Index is made so that the portable
+    folder is used, as the server expects."""
+    if args.index_dir:
+        os.environ[INDEX_DIR_ENV] = os.path.abspath(args.index_dir)
+    elif not os.environ.get(INDEX_DIR_ENV, "").strip():
+        os.makedirs(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Genizah_Index"),
+                    exist_ok=True)
+
+
+# Only when run as a script: importing this module reads no arguments and makes no
+# Genizah_Index next to the code.
+ARGS = build_parser().parse_args() if __name__ == "__main__" else None
+if ARGS is not None:
+    prepare_index_dir(ARGS)
+
+from genizah_core import Indexer, MetadataManager, VariantManager, LabEngine, Config  # noqa: E402
 
 
 def progress_callback(current, total, message=""):
@@ -99,21 +140,9 @@ def build_lab_index():
         traceback.print_exc()
         return False
 
-def main():
-    ap = argparse.ArgumentParser(description="Build the GenizahSearch Tantivy indexes.")
-    ap.add_argument('which', nargs='?', default='both', choices=['both', 'main', 'lab'])
-    ap.add_argument('--index-dir', help='build into this folder instead of Config.INDEX_DIR')
-    ap.add_argument('--corpus-v8', help='Transcriptions.txt (default: next to the code)')
-    ap.add_argument('--corpus-v7', help='AllGenizah_OLD.txt (default: next to the code)')
-    ap.add_argument('--v08-only', action='store_true',
-                    help='leave the V0.7 file out even if it exists (production publishes V0.8 only)')
-    ap.add_argument('--caches-from',
-                    help="with --index-dir: copy metadata_cache.pkl and nli_cache.pkl from this folder "
-                         "(the live Genizah_Index) first; they decide the shelfmark field")
-    ap.add_argument('--no-seams', action='store_true', help='no seam index (format 1 unless the field is on)')
-    ap.add_argument('--no-reversed-field', action='store_true', help='no reversed-words field')
-    ap.add_argument('--seam-words', type=positive_int, default=None, help='words on each side of a seam')
-    args = ap.parse_args()
+def main(args=None):
+    if args is None:
+        args = build_parser().parse_args()
 
     if args.index_dir:
         Config.relocate_index_dir(args.index_dir)
@@ -179,4 +208,4 @@ def main():
     sys.exit(0 if success else 1)
 
 if __name__ == "__main__":
-    main()
+    main(ARGS)
