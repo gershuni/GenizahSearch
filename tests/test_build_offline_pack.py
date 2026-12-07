@@ -107,7 +107,7 @@ def test_a_missing_carried_over_part_is_named_with_the_command_that_fetches_it(t
             f"--dir {folder}") in text
     assert "gh release download index-1.0 --repo gershuni/GenizahSearch --pattern main-index-1.0.tar.zst.part001" in text
     written = build(folder, tmp_path / 'out', assets=[str(assets)])          # with the assets folder: built
-    assert set(written) == set(op.SETS) - {'corpus'}
+    assert set(written) == set(op.SETS) - {'corpus', 'letter-level'}      # the sets this list carries
 
 
 # ── What it writes ──────────────────────────────────────────────────

@@ -412,7 +412,8 @@ def qt(tmp_path, monkeypatch, dirs):
     monkeypatch.setattr(data_signing_keys, 'MIN_MANIFEST_SEQUENCE', 0)
     errors = []
     monkeypatch.setattr(sys, 'excepthook', lambda *a: errors.append(a))
-    for cls in (du.SidecarDownloadThread, idl.IndexDownloadThread, dop.LookThread):
+    from desktop import passage_download as pd
+    for cls in (du.SidecarDownloadThread, idl.IndexDownloadThread, dop.LookThread, pd.PassageDownloadThread):
         monkeypatch.setattr(cls, 'start', lambda self: self.run())
     network = []
 
@@ -447,8 +448,10 @@ def qt(tmp_path, monkeypatch, dirs):
 
 
 def window():
+    from PyQt6.QtCore import pyqtSignal
     from PyQt6.QtWidgets import QPushButton, QWidget
 
+    from desktop import passage_lifecycle as pl
     from desktop.index_rebuild_bar import IndexRebuildBar
 
     class Searcher:
@@ -465,6 +468,8 @@ def window():
             self.calls.append('browse_map')
 
     class Window(QWidget):
+        _passage_release_requested = pyqtSignal(int)
+
         def __init__(self):
             super().__init__()
             self.searcher = Searcher()
@@ -487,6 +492,13 @@ def window():
 
         def run_indexing(self):
             self.built.append(1)
+
+        # The letter-level release seam; the thread runs on this thread here, so it closes in place.
+        def _passage_release_seam(self, generation):
+            return self._on_passage_release_requested(generation)
+
+        def _on_passage_release_requested(self, generation):
+            return pl.close_passage_state(int(generation))
     return Window()
 
 
@@ -692,6 +704,49 @@ def test_the_index_installs_from_a_pack_and_is_swapped_in(tmp_path, dirs, qt, in
     assert source['source'] == 'downloaded' and source['version'] == '1.0' and source['sequence'] == 7
     assert win.searcher.calls == ['close', 'reload', 'browse_map'] and win.available == [True]
     assert qt.restarts == []                                      # the index needs no restart
+
+
+@pytest.fixture(scope='module')
+def letter_package(tmp_path_factory):
+    from tests import passage_package_fixture as fx
+    return fx.package(str(tmp_path_factory.mktemp('pack-letter')))
+
+
+@pytest.fixture
+def passage_slot():
+    from desktop import passage_lifecycle as pl
+    pl.close_passage_state()
+    yield pl
+    pl.close_passage_state()
+
+
+@pytest.mark.gui
+def test_the_letter_level_index_installs_from_its_own_pack_and_is_swapped_in(tmp_path, dirs, qt, letter_package,
+                                                                            passage_slot):
+    from shared import passage_package as pp
+    artifacts = {pp.NAME: letter_package['entry']}
+    path = write_pack(tmp_path / 'GenizahSearch-data-7-letter-level.zip', envelope(7, artifacts),
+                      letter_package['files'])
+    dlg = qt.dop.PackDialog(window(), [path], data_dir=str(dirs), index_dir=str(qt.index))
+    dlg.look_now()
+    assert by_name(dlg.result_look)[pp.NAME].action == dc.DOWNLOAD and dlg.checks[pp.NAME].isChecked()
+    dlg.btn_install.click()
+    assert dlg.install.states == {pp.NAME: qt.du.REPLACED}, dlg.install.reasons
+    live = qt.index / 'passage_index' / pp.LIVE_DIRNAME
+    assert pp.source_record(str(live))['sequence'] == 7 and passage_slot.passage_available()
+    disk = dc.inspect_artifact(dc.spec(pp.NAME), index_dir=str(qt.index))
+    assert (disk.status, disk.source, disk.version) == (dc.INSTALLED, dc.DOWNLOADED, '2026.12.7')
+    assert qt.restarts == []                                      # the index needs no restart
+
+
+@pytest.mark.gui
+def test_a_letter_level_index_of_another_layout_is_not_for_this_version(tmp_path, dirs, qt, letter_package):
+    from shared import passage_package as pp
+    entry = dict(letter_package['entry'], layout=dict(letter_package['entry']['layout'], layout_version=99))
+    path = write_pack(tmp_path / 'GenizahSearch-data-7-letter-level.zip', envelope(7, {pp.NAME: entry}),
+                      letter_package['files'])
+    row = by_name(look([path], dirs))[pp.NAME]
+    assert row.status == op.NOT_FOR_APP and 'another layout' in row.detail
 
 
 @pytest.mark.gui

@@ -223,6 +223,8 @@ EXTRACTED_MODULES = [
     # The prebuilt search index: its build record, its package.
     "shared/index_package.py",
     "shared/index_provenance.py",
+    # The letter-level index's package.
+    "shared/passage_package.py",
 ]
 
 # Compound statement types whose bodies run at import time

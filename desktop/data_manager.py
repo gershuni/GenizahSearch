@@ -196,6 +196,8 @@ def index_progress_text(dl) -> str:
         return tr("Unpacking")
     if stage == 'check':
         return tr("Checking")
+    if stage == 'install':
+        return tr("Putting it in place")
     return ''
 
 
@@ -278,6 +280,7 @@ class DataManagerDialog(QDialog):
         self.checking: Optional[str] = None      # the item a Check is reading
         self.checked: set = set()                # items whose Check found nothing wrong
         self._followed = None                    # the index download whose progress the row shows
+        self._followed_passage = None            # the letter-level index's download, likewise
         self._followed_run = None                # a database run another window started
         self._button_rows: Dict[int, tuple] = {}  # row -> its buttons as shown, rebuilt only when they change
         lay = QVBoxLayout(self)
@@ -383,6 +386,11 @@ class DataManagerDialog(QDialog):
                 row = dc.Row(row.name, dc.DOWNLOADING if downloading else row.status,
                              tr("in progress: see the bar at the top of the main window"),
                              (CANCEL_DOWNLOAD,) if downloading else (), row.disk, row.offer)
+            elif s.kind == dc.PASSAGE and self.passage_busy():
+                downloading = self._passage_downloading()
+                row = dc.Row(row.name, dc.DOWNLOADING if downloading else row.status,
+                             '' if downloading else tr("being built on this computer"),
+                             (CANCEL_DOWNLOAD,) if downloading else (), row.disk, row.offer)
             rows[s.name] = overlay(row, self._run_item(s.name), getattr(self.run, 'from_file', False))
         return rows
 
@@ -390,6 +398,7 @@ class DataManagerDialog(QDialog):
         self.rows = self.compute_rows()
         busy = self.active_run() is not None
         self._follow_index_download()
+        self._follow_passage_download()
         self._follow_run()
         for r, s in enumerate(dc.SPECS):
             row = self.rows[s.name]
@@ -412,7 +421,7 @@ class DataManagerDialog(QDialog):
                 self.table.setCellWidget(r, 5, self._buttons(s, buttons))
         self.table.resizeRowsToContents()
         self.btn_update_all.setEnabled(any(
-            dc.UPDATE in row.actions and not (self.index_busy() if dc.spec(n).kind == dc.INDEX else busy)
+            dc.UPDATE in row.actions and not self._busy_for(dc.spec(n), busy)
             for n, row in self.rows.items()))
         self.widen_to_contents()
 
@@ -426,18 +435,19 @@ class DataManagerDialog(QDialog):
         if s.name == dc.CORPUS_NAME and row.status == dc.ABSENT and any(
                 other.disk.present for n, other in self.rows.items() if dc.spec(n).kind == dc.INDEX):
             return tr("Not needed: the index is installed")
-        if s.kind == dc.INDEX and row.status == dc.DOWNLOADING:
-            return index_progress_text(self._followed) or status_label(row.status)
+        if s.kind in dc.INDEX_KINDS and row.status == dc.DOWNLOADING:
+            return index_progress_text(self._download_of(s)) or status_label(row.status)
         return status_label(row.status)
 
     def row_progress(self, s: dc.ArtifactSpec, row: dc.Row) -> Optional[Tuple[str, float]]:
         """``(words, fraction)`` while ``s`` downloads (or is installed from a file) with a known
         size: the index through its followed download, a database through its run's item."""
-        if s.kind == dc.INDEX:
+        if s.kind in dc.INDEX_KINDS:
             if row.status != dc.DOWNLOADING:
                 return None
-            fraction = index_fraction(self._followed)
-            return None if fraction is None else (index_progress_text(self._followed), fraction)
+            dl = self._download_of(s)
+            fraction = index_fraction(dl)
+            return None if fraction is None else (index_progress_text(dl), fraction)
         item = self._run_item(s.name)
         if item is None or item.state != data_update.DOWNLOADING or not item.total:
             return None
@@ -488,6 +498,21 @@ class DataManagerDialog(QDialog):
             self._follow(dl)
         elif dl is None and self._followed is not None and not self._followed.is_active():
             self._followed = None
+
+    def _follow_passage_download(self):
+        """Follow the window's letter-level download, whoever started it, as the index's."""
+        from desktop import passage_download
+        dl = passage_download.active(self.main_win) if self.main_win is not None else None
+        if dl is not None and dl is not self._followed_passage:
+            self._followed_passage = dl
+            dl.progressed.connect(self._on_index_progress)
+            dl.finished.connect(self._on_index_finished)
+        elif dl is None and self._followed_passage is not None and not self._followed_passage.is_active():
+            self._followed_passage = None
+
+    def _download_of(self, s: dc.ArtifactSpec):
+        """The followed download of an index row."""
+        return self._followed_passage if s.kind == dc.PASSAGE else self._followed
 
     def _follow_run(self):
         """Follow the window's database run when another window started it (the first-run
@@ -546,11 +571,10 @@ class DataManagerDialog(QDialog):
 
     def button_states(self, s: dc.ArtifactSpec, row: dc.Row, busy: bool) -> tuple:
         """``((action, words, enabled), ...)`` for the row's buttons."""
-        index_busy = self.index_busy()
         out = []
         for action in row.actions:
-            if s.kind == dc.INDEX:
-                enabled = action == CANCEL_DOWNLOAD or not index_busy
+            if s.kind in dc.INDEX_KINDS:
+                enabled = action == CANCEL_DOWNLOAD or not self._busy_for(s, busy)
             else:
                 enabled = (not busy or action == dc.CHECK) and not (action == dc.CHECK and self.checking == s.name)
             out.append((action, action_label(action, s), enabled))
@@ -576,13 +600,18 @@ class DataManagerDialog(QDialog):
         if s is None or row is None or action not in row.actions:
             return
         if action == CANCEL_DOWNLOAD:
-            from desktop import index_download
-            dl = index_download.active(self.main_win)
+            from desktop import index_download, passage_download
+            dl = (passage_download if s.kind == dc.PASSAGE else index_download).active(self.main_win)
             if dl is not None:
                 dl.cancel()
         elif action in (dc.DOWNLOAD, dc.UPDATE, dc.REPAIR) and s.kind == dc.INDEX:
             if confirm_replace_index(self, row.disk):
                 self.start_index_download(row.offer)
+        elif action in (dc.DOWNLOAD, dc.UPDATE, dc.REPAIR) and s.kind == dc.PASSAGE:
+            self.start_passage_download(row.offer)
+        elif action == dc.BUILD and s.kind == dc.PASSAGE:
+            if self.main_win is not None and hasattr(self.main_win, 'run_passage_index_build'):
+                self.main_win.run_passage_index_build()
         elif action in (dc.DOWNLOAD, dc.UPDATE, dc.REPAIR):
             self.start_run([row.offer.as_update(s.subdir, row.disk.version or '')])
         elif action == dc.REMOVE:
@@ -601,6 +630,34 @@ class DataManagerDialog(QDialog):
         win = self.main_win
         return win is not None and (index_download.active(win) is not None
                                     or getattr(win, '_index_build_running', lambda: False)())
+
+    def passage_busy(self) -> bool:
+        """A download of the letter-level index or a local build of it is running."""
+        from desktop import passage_download
+        win = self.main_win
+        return win is not None and (passage_download.active(win) is not None
+                                    or bool(getattr(win, '_passage_build_in_flight', False)))
+
+    def _passage_downloading(self) -> bool:
+        from desktop import passage_download
+        return self.main_win is not None and passage_download.active(self.main_win) is not None
+
+    def _busy_for(self, s: dc.ArtifactSpec, run_busy: bool) -> bool:
+        """Whether ``s``'s row waits: an index for its own download or build, a database for
+        the database run."""
+        if s.kind == dc.INDEX:
+            return self.index_busy()
+        if s.kind == dc.PASSAGE:
+            return self.passage_busy()
+        return run_busy
+
+    def start_passage_download(self, offer):
+        from desktop import passage_download
+        if self.main_win is None or self.passage_busy():
+            return None
+        dl = passage_download.start_passage_download(self.main_win, offer)
+        self.refresh()                    # follows it (_follow_passage_download)
+        return dl
 
     def start_index_download(self, offer):
         from desktop import index_download
@@ -621,6 +678,8 @@ class DataManagerDialog(QDialog):
                 continue
             if dc.spec(n).kind == dc.INDEX:
                 index_offer = row.offer
+            elif dc.spec(n).kind == dc.PASSAGE:
+                self.start_passage_download(row.offer)
             else:
                 updates.append(row.offer.as_update(dc.spec(n).subdir, row.disk.version or ''))
         if updates:
@@ -629,19 +688,23 @@ class DataManagerDialog(QDialog):
             self.start_index_download(index_offer)
 
     def install(self, names: Iterable[str]) -> bool:
-        """Install ``names`` from the list this window has read: the databases in one run, the
+        """Install ``names`` from the list this window has read: the databases in one run, each
         index in its own download beside it (what Update all does, for a chosen set). When both
         have ended, ``install_ended`` names those that had no file before and are installed now.
         False when nothing could start (no verified offer for any of them, or a run already
         active)."""
         from desktop import index_download
         offers = self.list_result.offers if self.list_result is not None else {}
-        updates, index_offer, absent = [], None, set()
+        updates, index_offer, passage_offer, absent = [], None, None, set()
         for name in names:
             s, offer = dc.spec(name), offers.get(name)
             if s is None or offer is None:
                 continue
-            if s.kind == dc.INDEX:
+            if s.kind == dc.PASSAGE:
+                passage_offer = offer
+                if not dc.inspect_artifact(s).present:
+                    absent.add(name)
+            elif s.kind == dc.INDEX:
                 index_offer = offer
                 if not index_download.index_present():
                     absent.add(name)
@@ -664,6 +727,12 @@ class DataManagerDialog(QDialog):
                 job['pending'].add('index')
                 dl.finished.connect(lambda ok, _detail, j=job: self._install_part_ended(
                     j, 'index', ['main-index'] if ok else []))
+        if passage_offer is not None:
+            dl = self.start_passage_download(passage_offer)
+            if dl is not None:
+                job['pending'].add('letter-level')
+                dl.finished.connect(lambda ok, _detail, j=job: self._install_part_ended(
+                    j, 'letter-level', [dc.LETTER_LEVEL_NAME] if ok else []))
         return bool(job['pending'])
 
     def _install_part_ended(self, job, part: str, installed):

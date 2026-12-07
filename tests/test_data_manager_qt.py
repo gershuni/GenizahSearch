@@ -788,3 +788,123 @@ def test_a_database_download_shows_its_figures_over_a_bar_and_the_buttons_stay_p
     item.state = du.REPLACED
     dlg.refresh()
     assert dlg.table.cellWidget(pgp, 4) is None                  # the bar goes with the download
+
+
+# ── The letter-level index ──────────────────────────────────────────
+
+
+def letter_offer(layout=None):
+    from shared.passage_index import layout_fingerprint
+    return type('Offer', (), {'version': '2026.12.7', 'bytes': 0, 'download_bytes': 3 * 1024 ** 3,
+                              'extra': {'layout': layout or layout_fingerprint()}})()
+
+
+def letter_window(**kw):
+    attrs = {'_index_build_running': lambda self: False, '_passage_build_in_flight': False}
+    attrs.update(kw)
+    return type('Window', (), attrs)()
+
+
+def letter_row(dlg):
+    return [s.name for s in dc.SPECS].index(dc.LETTER_LEVEL_NAME)
+
+
+def test_the_letter_level_row_offers_its_download_and_starts_it(tmp_path, monkeypatch):
+    from desktop import passage_download
+    started = []
+    monkeypatch.setattr(passage_download, 'start_passage_download', lambda win, offer: started.append(offer))
+    dlg = dmg.DataManagerDialog(letter_window(), data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    offer = letter_offer()
+    dlg._on_listed(listed({dc.LETTER_LEVEL_NAME: offer}))
+    r = letter_row(dlg)
+    assert dlg.table.item(r, 0).text() == "Letter-level index"
+    assert dlg.table.item(r, 3).text() == "3.0 GB to download" and dlg.table.item(r, 4).text() == "Not installed"
+    buttons(dlg)[f'{dc.LETTER_LEVEL_NAME}:download'].click()
+    assert started == [offer]
+
+
+def test_a_letter_level_index_of_another_layout_is_not_offered(tmp_path):
+    dlg = dmg.DataManagerDialog(letter_window(), data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg._on_listed(listed({dc.LETTER_LEVEL_NAME: letter_offer(layout={'layout_version': 99})}))
+    row = dlg.rows[dc.LETTER_LEVEL_NAME]
+    assert row.actions == () and row.offer is None and 'another version of the app' in row.detail
+
+
+def test_a_letter_level_index_built_here_is_rebuilt_from_its_row(tmp_path, monkeypatch):
+    built = []
+    win = letter_window(run_passage_index_build=lambda self: built.append(1))
+    monkeypatch.setattr(dmg, 'corpus_available', lambda: True)
+    dlg = dmg.DataManagerDialog(win, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.disk[dc.LETTER_LEVEL_NAME] = dc.DiskState(status=dc.INSTALLED, source=dc.BUILT_HERE, size=3 * 1024 ** 3,
+                                                  detail="built on this computer")
+    dlg.refresh()
+    r = letter_row(dlg)
+    assert dlg.table.item(r, 2).text() == "built here" and dlg.table.item(r, 3).text() == "3.0 GB"
+    buttons(dlg)[f'{dc.LETTER_LEVEL_NAME}:build'].click()
+    assert built == [1]
+    win._passage_build_in_flight = True                     # while it builds, the row waits
+    dlg.refresh()
+    row = dlg.rows[dc.LETTER_LEVEL_NAME]
+    assert row.actions == () and row.detail == "being built on this computer"
+
+
+def test_the_letter_level_row_follows_its_download_and_cancels_it(tmp_path, monkeypatch):
+    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtWidgets import QLabel
+
+    from desktop import passage_download
+
+    class Download(QObject):
+        progressed = pyqtSignal(str, object, object)
+        finished = pyqtSignal(bool, str)
+        stage, done, total = '', 0, 0
+        cancelled = 0
+
+        def is_active(self):
+            return True
+
+        def cancel(self):
+            Download.cancelled += 1
+
+    dl = Download()
+    monkeypatch.setattr(passage_download, 'active', lambda win: dl)
+    dlg = dmg.DataManagerDialog(letter_window(), data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.refresh()
+    r = letter_row(dlg)
+    assert dlg.table.item(r, 4).text() == "Downloading"
+    mb = 1024 * 1024
+    dl.stage, dl.done, dl.total = 'download', 1024 * mb, 1024 * 3 * mb
+    dl.progressed.emit(dl.stage, dl.done, dl.total)
+    holder = dlg.table.cellWidget(r, 4)
+    assert holder.findChild(QLabel, 'progress words').text() == "Downloading 33%: 1.0 GB of 3.0 GB"
+    dl.stage = 'install'
+    dl.progressed.emit(dl.stage, 0, 0)
+    assert dlg.table.item(r, 4).text() == "Putting it in place"
+    buttons(dlg)[f'{dc.LETTER_LEVEL_NAME}:cancel'].click()
+    assert Download.cancelled == 1
+    inspected = []
+    monkeypatch.setattr(dlg, 'start_inspection', lambda deep=None: inspected.append(deep))
+    dl.finished.emit(True, '')
+    assert inspected == [None]
+
+
+def test_the_letter_level_index_on_disk_reads_downloaded_or_built_here(tmp_path):
+    import json
+
+    from shared import passage_package as pp
+    live = tmp_path / 'passage_index' / pp.LIVE_DIRNAME
+    s = dc.spec(dc.LETTER_LEVEL_NAME)
+    assert dc.inspect_artifact(s, index_dir=str(tmp_path)).status == dc.ABSENT
+    live.mkdir(parents=True)
+    for name in pp.FILES:
+        (live / name).write_bytes(b'x' * 10)
+    d = dc.inspect_artifact(s, index_dir=str(tmp_path))
+    assert (d.status, d.source, d.size) == (dc.INSTALLED, dc.BUILT_HERE, 60)
+    (live / pp.SOURCE_FILE).write_text(json.dumps({'source': 'downloaded', 'version': '2026.12.7'}))
+    d = dc.inspect_artifact(s, index_dir=str(tmp_path))
+    assert (d.source, d.version) == (dc.DOWNLOADED, '2026.12.7')
+    assert not dc.missing(dc.LETTER_LEVEL_NAME)              # an index has its own check, never "missing"

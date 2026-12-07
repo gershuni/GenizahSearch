@@ -211,7 +211,8 @@ def test_constructing_the_box_starts_nothing_and_the_modal_path_reads_the_list_f
 
 def test_the_box_lists_every_missing_item_with_the_recommended_ones_ticked(disk):
     b = box_for(disk, verified())
-    assert [it.name for it in b.items] == [s.name for s in dc.SPECS]       # all missing, all offered
+    # All missing, all offered; the letter-level index joins this window with its own row (not yet).
+    assert [it.name for it in b.items] == [s.name for s in dc.SPECS if s.kind != dc.PASSAGE]
     ticked = {n for n, c in b.checks.items() if c.isChecked()}
     assert ticked == {s.name for s in dc.recommended_specs()}
     assert not b.checks['visual_similarity.db'].isChecked()

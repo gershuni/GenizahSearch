@@ -47,7 +47,11 @@ LOGGER = logging.getLogger("genizah." + __name__)
 
 SQLITE = 'sqlite'
 INDEX = 'tantivy-index'
+PASSAGE = 'passage-index'          # the letter-level index (shared/passage_package.py)
 FILE = 'file'
+#: The indexes: folders with a download and a local build each, never a database's file.
+INDEX_KINDS = (INDEX, PASSAGE)
+LETTER_LEVEL_NAME = 'letter-level-index'
 CORPUS_NAME = 'Transcriptions.txt'
 
 SQLITE_HEADER = b"SQLite format 3\x00"
@@ -107,6 +111,9 @@ class ArtifactSpec:
 SPECS: Tuple[ArtifactSpec, ...] = (
     ArtifactSpec('main-index', 'Search index', 'Every text search in the transcriptions',
                  kind=INDEX, optional=False, recommended=True),
+    ArtifactSpec(LETTER_LEVEL_NAME, 'Letter-level index',
+                 'Letter-level search in Composition Search: parallels found letter by letter',
+                 kind=PASSAGE),
     ArtifactSpec('pgp.db', 'PGP documents',
                  'Princeton Geniza Project descriptions, dates, people and tags',
                  subdir='pgp_data', version_tables=('meta',),
@@ -197,7 +204,7 @@ def missing(name: str, data_dir: Optional[str] = None) -> bool:
     copy beside the program, or one the user located (``Config.FILE_V8``). The index is never
     "missing" here: it has its own check (``desktop/index_download.py::index_present``)."""
     s = spec(name)
-    if s is None or s.kind == INDEX:
+    if s is None or s.kind in INDEX_KINDS:
         return False
     downloaded, bundled = paths(s, data_dir)
     if os.path.isfile(downloaded) or os.path.isfile(bundled):
@@ -369,12 +376,41 @@ def replacing_built_index(disk: DiskState) -> str:
     return REPLACE_BUILT_V07 if V07_CORPUS_NAME in disk.built_from else REPLACE_BUILT_V08
 
 
+def passage_root(index_dir: Optional[str] = None) -> str:
+    """The letter-level index's folder (``Config.PASSAGE_INDEX_DIR``, under the index folder)."""
+    from shared.config import Config
+    return os.path.join(index_dir, 'passage_index') if index_dir else Config.PASSAGE_INDEX_DIR
+
+
+def _inspect_passage(root: str) -> DiskState:
+    """The letter-level index in ``root/current``: downloaded (its ``index_source.json``) or
+    built here. File checks only; Check opens it (``check_passage``)."""
+    from shared import passage_package as pp
+    live = os.path.join(root, pp.LIVE_DIRNAME)
+    if not all(os.path.isfile(os.path.join(live, n)) for n in pp.FILES):
+        return DiskState(detail="no letter-level index on this computer")
+    size = pp.index_bytes(live)
+    src = pp.source_record(live)
+    if src is not None and src.get('source') == DOWNLOADED:
+        return DiskState(status=INSTALLED, source=DOWNLOADED, path=live, version=src.get('version'), size=size)
+    return DiskState(status=INSTALLED, source=BUILT_HERE, path=live, detail="built on this computer", size=size)
+
+
+def passage_offer_fits(offer) -> bool:
+    """The list's letter-level index has this build's layout (another is refused after the
+    download: offer none)."""
+    from shared.passage_index import layout_fingerprint
+    return (getattr(offer, 'extra', None) or {}).get('layout') == layout_fingerprint()
+
+
 def inspect_artifact(s: ArtifactSpec, data_dir: Optional[str] = None, bundle: Optional[str] = None,
                      state: Optional[dict] = None, deep: bool = False, index_dir: Optional[str] = None,
                      cancelled: Callable[[], bool] = lambda: False) -> DiskState:
     """What the app reads for ``s`` now. Off the UI thread: it opens the file."""
     if s.kind == INDEX:
         return _inspect_index(index_dir)
+    if s.kind == PASSAGE:
+        return _inspect_passage(passage_root(index_dir))
     downloaded, bundled = paths(s, data_dir, bundle)
     bundled_exists = os.path.isfile(bundled)
     bundled_version = None
@@ -422,7 +458,9 @@ def decide(s: ArtifactSpec, disk: DiskState, offer=None, list_note: str = '',
     actions = []
     detail = disk.detail
     status = disk.status
-    if s.kind == INDEX:
+    if s.kind == PASSAGE and offer is not None and not passage_offer_fits(offer):
+        offer, detail = None, "the update list's copy is for another version of the app"
+    if s.kind in INDEX_KINDS:
         if offer is not None and not disk.present:
             actions.append(DOWNLOAD)
         elif offer is not None and disk.source == DOWNLOADED and is_newer(offer.version, disk.version):

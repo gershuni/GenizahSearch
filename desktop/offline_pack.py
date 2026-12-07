@@ -14,7 +14,8 @@ computer that cannot reach GitHub. Three ways in, one window (:class:`PackDialog
   file of the pack), not for this version of the app, installed version is newer, or not in these
   files. A list that does not verify refuses everything, in the online words.
 * **Install** (:class:`PackInstall`): the pack's sequence becomes this computer's floor, then the
-  databases go in one ``DataUpdateRun`` and the index in its own ``IndexDownload``, each with a
+  databases go in one ``DataUpdateRun``, the index in its own ``IndexDownload`` and the
+  letter-level index in its own ``PassageDownload`` (``desktop/passage_download.py``), each with a
   thread that reads the pack (``Pack.get``) instead of the network. So every check is the
   download's own; only the words say "from the file". The window shows each item's progress and
   what happened to it; one failure does not stop the others. When a database that was missing is
@@ -41,7 +42,7 @@ from PyQt6.QtCore import QObject, Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                              QVBoxLayout, QWidget)
 
-from desktop import data_manager, data_update, index_download
+from desktop import data_manager, data_update, index_download, passage_download
 from desktop.data_wording import ltr, rtl, size_text
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
@@ -158,6 +159,7 @@ class PackInstall(QObject):
         self.current: Optional[str] = None      # the line naming the file the run is at
         self.run = None
         self.index = None
+        self.letter = None                      # the letter-level index's PassageDownload
         self._pending = set()
         self.done = False
 
@@ -166,6 +168,9 @@ class PackInstall(QObject):
 
     def _index_thread(self, offer, index_dir, sequence=0, **kw):
         return index_download.IndexDownloadThread(offer, index_dir, sequence, get=self.pack.get, **kw)
+
+    def _passage_thread(self, offer, root, sequence=0, **kw):
+        return passage_download.PassageDownloadThread(offer, root, sequence, get=self.pack.get, **kw)
 
     def start(self) -> str:
         """Write the pack's floor, then start; '' when started, else why nothing started."""
@@ -177,14 +182,18 @@ class PackInstall(QObject):
                       "stays in use.") + f" ({ltr(str(e))})"
         except OSError as e:
             return tr("The update list could not be read; your installed data is unchanged.") + f" ({ltr(str(e))})"
-        databases = [r for r in self.rows if dc.spec(r.name).kind != dc.INDEX]
+        databases = [r for r in self.rows if dc.spec(r.name).kind not in dc.INDEX_KINDS]
         index_rows = [r for r in self.rows if dc.spec(r.name).kind == dc.INDEX]
-        # Both parts are pending before either starts: one may end before the other has begun.
-        self._pending = ({'run'} if databases else set()) | ({'index'} if index_rows else set())
+        letter_rows = [r for r in self.rows if dc.spec(r.name).kind == dc.PASSAGE]
+        # Every part is pending before any starts: one may end before another has begun.
+        self._pending = (({'run'} if databases else set()) | ({'index'} if index_rows else set())
+                         | ({'letter-level'} if letter_rows else set()))
         if databases:
             self._start_run(databases)
         for row in index_rows:
             self._start_index(row)
+        for row in letter_rows:
+            self._start_passage(row)
         if not self._pending:
             self._finish()
         return ''
@@ -231,6 +240,41 @@ class PackInstall(QObject):
         self.win._index_download = dl              # the window's own: closeEvent stops it
         if dl.thread is not None and not dl.ended:
             dl.thread.progress.connect(lambda stage, done, total, n=row.name: self._on_index_progress(n, done, total))
+
+    def _start_passage(self, row):
+        """The letter-level index: its own download reading the pack, swapped in like a build."""
+        if self.win is None or passage_download.active(self.win) is not None or \
+                getattr(self.win, '_passage_build_in_flight', False):
+            self._set(row.name, data_update.FAILED,
+                      tr("The letter-level index is already being downloaded or built."))
+            self._pending.discard('letter-level')
+            return
+        said = []
+        self._set(row.name, INSTALLING)
+        dl = passage_download.PassageDownload(self.win, row.offer, root=dc.passage_root(self.index_dir),
+                                              thread_factory=self._passage_thread, from_file=True,
+                                              ask=lambda kind, text: said.append((kind, text)))
+        dl.finished.connect(lambda ok, detail, n=row.name: self._on_passage_finished(n, said, ok, detail))
+        dl.progressed.connect(lambda stage, done, total, n=row.name: self._on_index_progress(n, done, total))
+        self.letter = dl
+        if not dl.start():
+            self.letter = None
+            self._pending.discard('letter-level')
+            self._set(row.name, data_update.FAILED, said[-1][1] if said else tr("Failed"))
+            return
+        if not dl.ended:
+            self.win._passage_download = dl        # the window's own: the Data Manager follows it
+
+    def _on_passage_finished(self, name, said, ok, detail):
+        if ok:
+            self._set(name, data_update.REPLACED)
+        elif detail:
+            self._set(name, data_update.FAILED, detail)
+        else:
+            self._set(name, data_update.CANCELLED)
+        for kind, text in said:
+            logger.info("Offline data pack: the letter-level index: %s: %s", kind, text)
+        self._part_ended('letter-level')
 
     def _set(self, name, state, reason=''):
         self.states[name] = state
@@ -297,6 +341,8 @@ class PackInstall(QObject):
             self.run.cancel()
         if self.index is not None and self.index.is_active():
             self.index.cancel()
+        if self.letter is not None and self.letter.is_active():
+            self.letter.cancel()
 
 
 # ── The window ──────────────────────────────────────────────────────

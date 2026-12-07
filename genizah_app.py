@@ -151,6 +151,7 @@ from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_but
 from shared.index_build_progress import BuildClock
 from shared.index_swap import discard_staged_index, gib, plan_build
 from desktop import data_manager, index_download, index_install  # data on disk, the index's download and swap
+from desktop import passage_download  # the letter-level index's download
 from desktop.filter_text_dialog import FilterTextDialog
 from desktop.column_filter_dialog import ColumnFilterDialog
 from desktop.list_filter_dialog import ListFilterDialog
@@ -19907,6 +19908,8 @@ class GenizahGUI(QMainWindow):
             return                      # there is one; nothing to offer
         if getattr(self, '_passage_build_in_flight', False):
             return
+        if passage_download.active(self) is not None:
+            return                      # one is on its way
         engine = getattr(self, 'searcher', None)
         if (engine is None or getattr(engine, 'index', None) is None):
             # The MAIN index is missing too, and `on_startup_finished` has
@@ -20588,6 +20591,15 @@ class GenizahGUI(QMainWindow):
             QMessageBox.information(
                 self, tr("Already running"),
                 tr("The letter-level index is already being built."))
+            return
+        if passage_download.active(self) is not None:
+            # A build beside it would take the same lock and staging; the
+            # download puts a complete index in place when it ends.
+            QMessageBox.information(
+                self, tr("Already running"),
+                tr("The letter-level index is being downloaded. Build it on "
+                   "this computer when the download has ended, or cancel the "
+                   "download in the Data Manager."))
             return
 
         corpus_path = getattr(Config, 'FILE_V8', '')
@@ -37901,6 +37913,10 @@ class GenizahGUI(QMainWindow):
         th = getattr(self, 'passage_build_thread', None)
         if th is not None and th.isRunning():
             reasons.append(tr("the letter-level index is being built"))
+        # A download may be swapping its index in (the lock held, the live
+        # index released): it is cancelled below and waited for, like a build.
+        if passage_download.running(self):
+            reasons.append(tr("the letter-level index is being downloaded"))
         # The load thread holds an open index and may be mid-rename inside
         # recovery; letting the process exit under it is exactly the
         # half-swapped state the recovery walk exists to clean up.
@@ -37943,6 +37959,8 @@ class GenizahGUI(QMainWindow):
         th = getattr(self, 'local_passage_build_thread', None)
         if th is not None and th.isRunning():
             th.request_cancel()
+        # The letter-level download: its parts stay for a later download.
+        passage_download.cancel_for_close(self)
         event.ignore()
         if not getattr(self, '_close_pending', False):
             self._close_pending = True
@@ -38197,6 +38215,7 @@ class GenizahGUI(QMainWindow):
             if getattr(self, '_data_update', None) is not None:
                 self._data_update.shutdown()   # its download kept until finished, nothing shown
             index_download.shutdown_for(self)  # the index download: its parts kept for a resume
+            passage_download.shutdown_for(self)  # the letter-level one (the close waited for it)
         except Exception:
             logger.exception("closeEvent: stopping the data update failed")
         for name in ('update_thread', 'sidecar_update_thread'):

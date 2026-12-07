@@ -4214,6 +4214,34 @@ TRANSLATIONS.update({
     "no search index on this computer": "אין אינדקס חיפוש במחשב זה",
     "built on this computer (no build record)": "נבנה במחשב זה (ללא רישום של הבנייה)",
     "built on this computer": "נבנה במחשב זה",
+    "Letter-level search in Composition Search: parallels found letter by letter":
+        "חיפוש ברמת האות בחיפוש חיבורים: מקבילות שנמצאות אות אחר אות",
+    "Putting it in place": "מתקין",
+    "The letter-level index is already being downloaded or built.": "האינדקס לחיפוש ברמת האות כבר יורד או נבנה.",
+    "being built on this computer": "נבנה עכשיו במחשב הזה",
+    "no letter-level index on this computer": "אין במחשב הזה אינדקס לחיפוש ברמת האות",
+    "the update list's copy is for another version of the app": "העותק שברשימת העדכונים מיועד לגרסה אחרת של התוכנה",
+    "A part of the letter-level index does not match the update list.": "חלק מהאינדקס לחיפוש ברמת האות אינו תואם לרשימת העדכונים.",
+    "The letter-level index is being built on this computer; download it when the build has ended.":
+        "האינדקס לחיפוש ברמת האות נבנה עכשיו במחשב הזה; הורידו אותו כשהבנייה תסתיים.",
+    "Installing the letter-level index from the file...": "מתקין את האינדקס לחיפוש ברמת האות מהקובץ...",
+    "Downloading the letter-level index...": "מוריד את האינדקס לחיפוש ברמת האות...",
+    "The letter-level index is being built or replaced by another window; download it again when that has ended.":
+        "האינדקס לחיפוש ברמת האות נבנה או מוחלף עכשיו בחלון אחר; הורידו אותו שוב כשזה יסתיים.",
+    "The downloaded letter-level index could not be put in place; the index you had is still in use.":
+        "לא ניתן היה להציב את האינדקס לחיפוש ברמת האות שהורד; האינדקס הקודם עדיין בשימוש.",
+    "The letter-level index is installed.": "האינדקס לחיפוש ברמת האות הותקן.",
+    "The letter-level index's folder cannot be written to: {detail}":
+        "אי אפשר לכתוב לתיקייה של האינדקס לחיפוש ברמת האות: {detail}",
+    "The letter-level index is being downloaded by another window of the app.":
+        "האינדקס לחיפוש ברמת האות יורד עכשיו בחלון אחר של התוכנה.",
+    "The letter-level index could not be installed from the file; the index you had is unchanged.":
+        "לא ניתן היה להתקין את האינדקס לחיפוש ברמת האות מהקובץ; האינדקס הקודם לא השתנה.",
+    "The letter-level index could not be downloaded; the index you had is unchanged.":
+        "לא ניתן היה להוריד את האינדקס לחיפוש ברמת האות; האינדקס הקודם לא השתנה.",
+    "the letter-level index is being downloaded": "האינדקס לחיפוש ברמת האות יורד",
+    "The letter-level index is being downloaded. Build it on this computer when the download has ended, or cancel the download in the Data Manager.":
+        "האינדקס לחיפוש ברמת האות יורד עכשיו. בנו אותו במחשב הזה כשההורדה תסתיים, או בטלו את ההורדה במנהל הנתונים.",
     "built on this computer, with the V0.7 transcriptions": "נבנה במחשב זה, עם התעתיקים של V0.7",
     "Replace the search index?": "להחליף את אינדקס החיפוש?",
     "Replace it": "להחליף",

@@ -228,16 +228,18 @@ else:
             pass
 
 
-def acquire_lock(root: str):
+def acquire_lock(root: str, name: str = LOCK_NAME):
     """Non-blocking attempt at the cross-process passage-index lock.
 
     Returns an open, retained file handle on success (closing it releases
     the lock) or None when another process holds it. The lock file sits
     BESIDE the swapped directory, in `root` itself -- never inside `current`,
-    which is exactly the directory a rebuild renames away.
+    which is exactly the directory a rebuild renames away. `name`: another
+    lock file in the same place (a download's own, held for its whole run,
+    `desktop/passage_download.py::DOWNLOAD_LOCK_NAME`).
     """
     os.makedirs(root, exist_ok=True)
-    fh = open(os.path.join(root, LOCK_NAME), 'a+b')
+    fh = open(os.path.join(root, name), 'a+b')
     if _try_lock(fh):
         return fh
     fh.close()
@@ -572,6 +574,16 @@ def _release_lease(s: _Slot) -> None:
 def _leases_outstanding(s: _Slot) -> bool:
     with s.lease_lock:
         return s.outstanding_leases > 0
+
+
+def readers_active(slot: str = SLOT_GENIZAH) -> bool:
+    """Whether a letter-level search holds the live index now: a look at the
+    lease count under its lock, from any thread, that never waits. A
+    download checks it before asking for a release, so the UI thread's drain
+    (`close_passage_state`, up to `LEASE_DRAIN_TIMEOUT_SECONDS`) is not
+    started while a search is known to be running; the drain stays the guard
+    against one starting in between."""
+    return _leases_outstanding(_get_slot(slot))
 
 
 def _begin_drain(s: _Slot) -> None:
@@ -1634,50 +1646,124 @@ def run_build_and_swap(root: str, records, source_paths: list,
                                       index=recovered.index,
                                       live_dir=recovered.live_dir)
 
-        # Two-phase handoff: caller releases on the UI thread. `is False`,
-        # never bare falsiness -- see the docstring above for why `None`
-        # (a seam that does not yet return anything) must NOT be read as a
-        # refusal. Bounded (`_call_release_seam`) because this thread holds
-        # the cross-process lock through the whole `try` -- a seam that
-        # never answers must not be allowed to hold it forever.
-        released = _call_release_seam(release_live_state,
-                                      current_state_generation(slot))
-        if released is _RELEASE_SEAM_TIMED_OUT:
-            _cleanup_staging(staging)
-            return BuildAndSwapResult(status='release_timed_out')
-        if released is False:
-            _cleanup_staging(staging)
-            return BuildAndSwapResult(status='readers_active')
-        swap = perform_swap(root, staging, cancel_check=cancel_check)
-
-        if swap.status == 'installed':
-            if swap.prev_dir:
-                _delete_generation_background(swap.prev_dir)
-            _delete_stale_quarantines_background(root)
-            return BuildAndSwapResult(status='installed', index=swap.index,
-                                      live_dir=swap.live_dir, stats=build.stats)
-        if swap.status == 'reload_failed_rolled_back':
-            return BuildAndSwapResult(status=swap.status, index=swap.index,
-                                      live_dir=swap.live_dir)
-        if swap.status == 'reload_failed_first_install':
-            return BuildAndSwapResult(status=swap.status,
-                                      quarantine_dir=swap.quarantine_dir)
-
-        # rename_blocked / cancelled / reload_failed_no_recovery /
-        # rollback_failed -- `current/` may be ABSENT here (rollback_failed
-        # leaves it missing while a perfectly good `_prev-*` still sits on
-        # disk), so a bare open of `current/` is not enough. Route through
-        # the same validate-newest-to-oldest walk startup recovery uses --
-        # one recovery implementation, not two that can disagree -- so the
-        # caller still ends up with the best index actually recoverable.
-        # `_recover_at_startup` deletes nothing until a candidate proves
-        # openable, and never touches the lock (already held here).
-        recovered = _recover_at_startup(root)
-        return BuildAndSwapResult(status=swap.status, index=recovered.index,
-                                  live_dir=recovered.live_dir,
-                                  quarantine_dir=swap.quarantine_dir)
+        return _release_and_swap(root, staging, slot=slot, cancel_check=cancel_check,
+                                 release_live_state=release_live_state,
+                                 stats=build.stats)
     finally:
         release_lock(lock)
+
+
+def run_install_and_swap(root: str, download_dir: str, *,
+                         release_live_state: Callable[..., Optional[bool]],
+                         cancel_check: Optional[Callable[[], bool]] = None,
+                         slot: str = SLOT_GENIZAH) -> BuildAndSwapResult:
+    """A downloaded index (``shared/passage_package.py``: unpacked into
+    `download_dir` and checked there) put in place like a local build:
+    the cross-process lock held throughout, `download_dir` renamed to the
+    staging folder, proven to open, then the same release seam and swap as
+    `run_build_and_swap` (`_release_and_swap`), with every outcome routed the
+    same way. A local build holding the lock refuses it ('locked'), and the
+    download stays where it is for the caller to retry or discard; so does
+    a release that readers refuse ('readers_active': a letter-level search
+    still running), which the caller retries once it may have ended.
+    `download_dir` must be on the same drive as `root` (it is under it).
+    There is no corpus to re-fingerprint: the download was checked against
+    the signed list instead."""
+    _get_slot(slot)
+    lock = acquire_lock(root)
+    if lock is None:
+        return BuildAndSwapResult(status='locked')
+    try:
+        staging = os.path.join(root, STAGING_DIRNAME)
+        _cleanup_staging(staging)          # a build that died left it; the lock is ours
+        try:
+            _retry_rename(download_dir, staging)
+        except PermissionError:
+            recovered = _reopen_live(root)
+            return BuildAndSwapResult(status='rename_blocked', index=recovered.index,
+                                      live_dir=recovered.live_dir)
+        idx = _open_with_retry(staging)
+        if idx is None:
+            _cleanup_staging(staging)
+            recovered = _reopen_live(root)
+            return BuildAndSwapResult(status=VALIDATION_INVALID_STAGING, index=recovered.index,
+                                      live_dir=recovered.live_dir)
+        _release_index_handles(idx)
+        del idx
+        gc.collect()
+        if cancel_check is not None and cancel_check():
+            _cleanup_staging(staging)
+            recovered = _reopen_live(root)
+            return BuildAndSwapResult(status='cancelled', index=recovered.index,
+                                      live_dir=recovered.live_dir)
+        return _release_and_swap(root, staging, slot=slot, cancel_check=cancel_check,
+                                 release_live_state=release_live_state, restore_to=download_dir)
+    finally:
+        release_lock(lock)
+
+
+def _release_and_swap(root: str, staging: str, *, slot: str,
+                      cancel_check: Optional[Callable[[], bool]],
+                      release_live_state: Callable[..., Optional[bool]],
+                      stats: Optional[BuildStats] = None,
+                      restore_to: Optional[str] = None
+                      ) -> BuildAndSwapResult:
+    """The swap's second half, shared by a local build (`run_build_and_swap`)
+    and a downloaded index (`run_install_and_swap`): `staging` is already
+    validated, and the caller holds the lock. Asks the caller to release the
+    live index, swaps, and routes every outcome as described there.
+
+    `restore_to`: when readers refuse the release ('readers_active'),
+    staging goes back there instead of being deleted, so a download can try
+    again once the search has ended (nothing was released or renamed)."""
+    # Two-phase handoff: caller releases on the UI thread. `is False`,
+    # never bare falsiness -- see the docstring above for why `None`
+    # (a seam that does not yet return anything) must NOT be read as a
+    # refusal. Bounded (`_call_release_seam`) because this thread holds
+    # the cross-process lock through the whole `try` -- a seam that
+    # never answers must not be allowed to hold it forever.
+    released = _call_release_seam(release_live_state,
+                                  current_state_generation(slot))
+    if released is _RELEASE_SEAM_TIMED_OUT:
+        _cleanup_staging(staging)
+        return BuildAndSwapResult(status='release_timed_out')
+    if released is False:
+        if restore_to is not None:
+            try:
+                _retry_rename(staging, restore_to)
+            except PermissionError:
+                _cleanup_staging(staging)
+        else:
+            _cleanup_staging(staging)
+        return BuildAndSwapResult(status='readers_active')
+    swap = perform_swap(root, staging, cancel_check=cancel_check)
+
+    if swap.status == 'installed':
+        if swap.prev_dir:
+            _delete_generation_background(swap.prev_dir)
+        _delete_stale_quarantines_background(root)
+        return BuildAndSwapResult(status='installed', index=swap.index,
+                                  live_dir=swap.live_dir, stats=stats)
+    if swap.status == 'reload_failed_rolled_back':
+        return BuildAndSwapResult(status=swap.status, index=swap.index,
+                                  live_dir=swap.live_dir)
+    if swap.status == 'reload_failed_first_install':
+        return BuildAndSwapResult(status=swap.status,
+                                  quarantine_dir=swap.quarantine_dir)
+
+    # rename_blocked / cancelled / reload_failed_no_recovery /
+    # rollback_failed -- `current/` may be ABSENT here (rollback_failed
+    # leaves it missing while a perfectly good `_prev-*` still sits on
+    # disk), so a bare open of `current/` is not enough. Route through
+    # the same validate-newest-to-oldest walk startup recovery uses --
+    # one recovery implementation, not two that can disagree -- so the
+    # caller still ends up with the best index actually recoverable.
+    # `_recover_at_startup` deletes nothing until a candidate proves
+    # openable, and never touches the lock (already held here).
+    recovered = _recover_at_startup(root)
+    return BuildAndSwapResult(status=swap.status, index=recovered.index,
+                              live_dir=recovered.live_dir,
+                              quarantine_dir=swap.quarantine_dir)
 
 
 # ---------------------------------------------------------------------------

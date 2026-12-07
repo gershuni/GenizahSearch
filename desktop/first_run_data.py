@@ -1345,9 +1345,9 @@ def change_language(win, lang: str) -> bool:
 
 def after_install(win, installed: List[str], parent=None, ask=None) -> bool:
     """After data went in from the pack files beside the program: the restart question when a
-    database that was missing is installed (the index is swapped in while the app runs; it needs no
-    restart)."""
-    if not any(dc.spec(n) is not None and dc.spec(n).kind != dc.INDEX for n in installed):
+    database that was missing is installed (the indexes are swapped in while the app runs; they need
+    no restart)."""
+    if not any(dc.spec(n) is not None and dc.spec(n).kind not in dc.INDEX_KINDS for n in installed):
         return False
     return offer_restart(win, parent=parent, ask=ask)
 

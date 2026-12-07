@@ -37,7 +37,7 @@ BAT = REPO / 'build_app.bat'
 ISS = REPO / 'CompileScriptGenizah.iss'
 
 CORE = {'libraries.csv', 'oxford_full_db.json', 'ie_volume_map.json', 'Help.html', 'icon.ico', 'shared'}
-RESEARCH = {s.filename for s in dc.SPECS if s.kind != dc.INDEX}
+RESEARCH = {s.filename for s in dc.SPECS if s.kind not in dc.INDEX_KINDS}
 ALSO_LEFT = {'vs_manifest.txt', 'bodleian_master_index.csv'}
 
 
@@ -276,7 +276,7 @@ def _expected_downloaded(tmp_path):
     from shared.local_index_leases import index_leases
     data = set()
     for s in dc.SPECS:
-        if s.kind == dc.INDEX:
+        if s.kind in dc.INDEX_KINDS:          # folders under the index folder (below)
             continue
         rel = posixpath.join(s.subdir, s.filename) if s.subdir else s.filename
         data |= {rel, rel + '.tmp'}          # desktop/data_update.py: a download goes to <target>.tmp
@@ -302,6 +302,7 @@ def _expected_downloaded(tmp_path):
     index |= {rel(p) for p in index_package.staging_paths(root)}
     index.add(index_package.FILES_NAME + index_swap.DOWNLOAD_SUFFIX)
     index.add(rel(index_download.parts_dir(root, '*')))
+    # The letter-level index, its download's parts and staging all under it (desktop/passage_download.py).
     index.add(os.path.relpath(Config.PASSAGE_INDEX_DIR, Config.INDEX_DIR).replace(os.sep, '/'))
     editions = os.path.join(root, EDITIONS_DIRNAME)
     index |= {rel(editions), rel(editions_index.staged_dir(editions)),
@@ -311,7 +312,7 @@ def _expected_downloaded(tmp_path):
         pass
     index |= set(os.listdir(root)) - before   # the readers' lease file beside the generation
     return ({('DataDir', p) for p in data} | {('IndexDir', p) for p in index},
-            {('DataDir', s.subdir) for s in dc.SPECS if s.kind != dc.INDEX and s.subdir}
+            {('DataDir', s.subdir) for s in dc.SPECS if s.kind not in dc.INDEX_KINDS and s.subdir}
             | {('IndexDir', posixpath.dirname(rel(index_download.parts_dir(root, '*'))))})
 
 
@@ -537,8 +538,9 @@ def _published(artifacts, sequence=5, key=(KEY_ID, KEY)):
 
 
 def test_the_first_run_set_is_the_index_and_every_database_but_visual_similarity(ctb):
+    # The letter-level index joins the first run with its own row there (not yet).
     assert {s.name for s in dc.SPECS if ctb.recommended(s)} == \
-        {s.name for s in dc.SPECS if s.kind != dc.FILE} - {'visual_similarity.db'}
+        {s.name for s in dc.SPECS if s.kind not in (dc.FILE, dc.PASSAGE)} - {'visual_similarity.db'}
 
 
 OFFLINE_PACK = ['GenizahSearch-data-5-index-1of2.zip', 'GenizahSearch-data-5-index-2of2.zip',

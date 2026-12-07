@@ -3068,3 +3068,24 @@ def test_help_names_the_length_choices_by_their_labels(label):
     web = io.open(os.path.join(REPO_ROOT, 'web', 'pages', 'help.py'),
                   encoding='utf-8').read()
     assert web.count('option_help.help_markdown(option_help.LETTER_LEVEL') == 2
+
+
+# ---------------------------------------------------------------------------
+# The letter-level index as a download (desktop/passage_download.py): a build
+# and a download never overlap, and a close waits for the download as for a
+# build -- its swap holds the lifecycle's lock and may have released the
+# live index.
+# ---------------------------------------------------------------------------
+
+def test_a_build_is_refused_while_the_index_downloads():
+    seg = _function_source('run_passage_index_build')
+    assert seg.index('passage_download.active') < seg.index('_start_passage_build_worker')
+
+
+def test_the_build_offer_is_silent_while_the_index_downloads():
+    assert 'passage_download.active' in _function_source('_maybe_offer_passage_build')
+
+
+def test_a_close_cancels_the_download_and_waits_for_it():
+    assert 'passage_download.running' in _function_source('_passage_workers_busy')
+    assert 'passage_download.cancel_for_close' in _function_source('_defer_close_for_passage')

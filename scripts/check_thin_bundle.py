@@ -74,9 +74,9 @@ RELEASES_API = 'https://api.github.com/repos/gershuni/GenizahSearch/releases/'
 
 
 def research_files() -> frozenset:
-    """Every file the data catalogue lists (``shared/data_catalog.py::SPECS``; the index is a
-    folder that was never bundled)."""
-    return frozenset(s.filename for s in dc.SPECS if s.kind != dc.INDEX)
+    """Every file the data catalogue lists (``shared/data_catalog.py::SPECS``; the indexes are
+    folders that were never bundled)."""
+    return frozenset(s.filename for s in dc.SPECS if s.kind not in dc.INDEX_KINDS)
 
 
 def left_the_bundle() -> frozenset:

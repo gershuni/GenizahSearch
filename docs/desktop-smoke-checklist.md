@@ -173,6 +173,15 @@ Search index download (a test list naming a `main-index` packaged with `scripts/
 - [ ] Close the app during the download: it exits at once, cleanly; the next start leaves no `tantivy_db.download` folder and the index you had still opens
 - [ ] Settings → Build / Rebuild Index still works (the local build), and writes `tantivy_db\index_provenance.json`
 
+Letter-level index download (a test list naming a `letter-level-index` packaged with `scripts/build_passage_package.py`):
+
+- [ ] Data Manager: the Letter-level index row reads Not installed with its download size; Download shows "Downloading NN%: x of y GB" over a bar, then Unpacking, Checking, "Putting it in place"; then "The letter-level index is installed.", the row reads downloaded with its version and size, and letter-level search works at once, without a restart
+- [ ] With a letter-level search running when the download reaches "Putting it in place": the index is replaced once the search has ended, and the search's results are complete
+- [ ] With a letter-level index built here, the row reads built here and offers Repair and Build from Transcriptions.txt; Repair replaces it with the downloaded one
+- [ ] During the download, Settings → Build / Rebuild of the letter-level index says it is being downloaded and starts nothing; the row's Cancel download stops it (the parts stay in `<INDEX_DIR>\passage_index\downloads`); Download again resumes
+- [ ] Close the app during the download: it waits a moment, then exits; the next start opens the index you had and leaves no `passage_index.download` folder
+- [ ] From a folder or zip file... with the `letter-level` pack: the row is ticked, Install shows its bar, and letter-level search works when it ends, without the restart question
+
 An installer without research data (`docs/decisions/0013-thin-installer.md`). Each release, before the real one: on the `data-test` prerelease, from a clean Windows machine (a new user account, nothing under `%LOCALAPPDATA%\GenizahSearchPro`).
 
 - [ ] `shared/data_signing_keys.py` pins two keys; `MIN_MANIFEST_SEQUENCE` equals the newest published list; `tests/fixtures/data_manifest_latest.json` is refreshed

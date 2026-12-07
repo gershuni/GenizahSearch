@@ -64,8 +64,8 @@ LOGGER = logging.getLogger("genizah." + __name__)
 #: One pack file at most: under GitHub's 2 GiB per release asset. A part is at most
 #: ``data_manifest.PART_LIMIT`` (1,900 MiB), so any part fits with room for the envelope.
 PACK_LIMIT = 2000 * 1024 * 1024
-SETS = ('index', 'databases', 'visual', 'corpus')
-PACK_RE = re.compile(r'^GenizahSearch-data-(?P<seq>\d+)-(?P<set>index|databases|visual|corpus)'
+SETS = ('index', 'letter-level', 'databases', 'visual', 'corpus')
+PACK_RE = re.compile(r'^GenizahSearch-data-(?P<seq>\d+)-(?P<set>index|letter-level|databases|visual|corpus)'
                      r'(?:-(?P<k>\d+)of(?P<n>\d+))?\.zip$')
 README_NAME = 'README.txt'
 #: Where the packs are published (the ``offline-<seq>`` prereleases).
@@ -128,10 +128,12 @@ def offline_tag(sequence: int) -> str:
 
 
 def set_of(spec: dc.ArtifactSpec) -> str:
-    """The set an artifact is packed in: the index, the recommended databases, the optional
-    ones (visual similarity), or the corpus."""
+    """The set an artifact is packed in: the index, the letter-level index, the recommended
+    databases, the optional ones (visual similarity), or the corpus."""
     if spec.kind == dc.INDEX:
         return 'index'
+    if spec.kind == dc.PASSAGE:
+        return 'letter-level'
     if spec.kind == dc.FILE:
         return 'corpus'
     return 'databases' if spec.recommended else 'visual'
@@ -187,6 +189,7 @@ def newest_generation(paths: Sequence[str]) -> List[str]:
 
 _SET_WORDS = {
     'index': ("the search index", "אינדקס החיפוש"),
+    'letter-level': ("the letter-level index", "האינדקס לחיפוש ברמת האות"),
     'databases': ("the recommended research databases", "מאגרי המחקר המומלצים"),
     'visual': ("the optional databases (visual similarity)", "המאגרים שאינם חובה (דמיון חזותי)"),
     'corpus': ("the transcriptions (Transcriptions.txt)", "התעתיקים (Transcriptions.txt)"),
@@ -681,7 +684,7 @@ def action_for(spec: dc.ArtifactSpec, disk: dc.DiskState, offer: dm.Offer) -> Op
     """What installing ``offer`` would do (never an older version than the installed one), or
     None when the installed version is newer. The Data Manager's own rule
     (``data_catalog.decide``)."""
-    if spec.kind == dc.INDEX:
+    if spec.kind in dc.INDEX_KINDS:
         if not disk.present:
             return dc.DOWNLOAD
         if disk.source == dc.DOWNLOADED and dm.is_newer(offer.version, disk.version):
@@ -713,6 +716,8 @@ def rows(pack: Pack, disk: Mapping[str, dc.DiskState], app_version: str) -> List
             out.append(Row(s.name, NOT_IN_FILES, disk=here))
             continue
         offer = offers.get(s.name)
+        if offer is not None and s.kind == dc.PASSAGE and not dc.passage_offer_fits(offer):
+            offer, problems[s.name] = None, "made with another layout than this version of the app reads"
         if offer is None:
             out.append(Row(s.name, NOT_FOR_APP, detail=problems.get(s.name, ''), disk=here))
             continue

@@ -98,6 +98,8 @@ _FIXED = (
     "downloaded copy; the update list does not offer it now",
     "no search index on this computer",
     "built on this computer (no build record)",
+    "no letter-level index on this computer",
+    "the update list's copy is for another version of the app",
     "built on this computer, with the V0.7 transcriptions",
     "built on this computer",
 )

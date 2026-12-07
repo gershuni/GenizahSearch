@@ -65,6 +65,13 @@ or an offline data pack carries that same list and its parts to a computer that 
   After a fully successful install the copied files are deleted: Setup makes that one folder
   writable for users (`[Dirs]`, `Permissions: users-modify`), which is safe because nothing there
   is installed unless the signed list names and verifies it.
+- **The letter-level index is a download too** (2026-12-07). It is published in the signed
+  list as `letter-level-index` (packaged by `scripts/build_passage_package.py` from an index
+  built from the same `Transcriptions.txt` as the published search index, its parts in the same
+  `index-<version>` release) and offered in the Data Manager and as its own offline pack set
+  (`letter-level`). A download is put in place through the letter-level lifecycle's own swap
+  (`desktop/passage_lifecycle.py::run_install_and_swap`), so a failure leaves the index the user
+  had. Building it on the computer stays the other way. Its row in the first-run window follows.
 - **Uninstall asks before it deletes downloaded data.** The uninstaller asks, default No and in
   the installer's language, whether to delete the data the program downloaded or built from its
   downloads, with its size, for the user running the uninstaller only (`{localappdata}`), and

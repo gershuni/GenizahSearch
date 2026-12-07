@@ -96,8 +96,13 @@ def _sha256_of(path: str) -> str:
     return h.hexdigest()
 
 
-def fetch_part(get, part, folder: str, number: int, cancelled, progress) -> str:
-    """The part's file, downloaded or resumed and checked. Raises DownloadError / Cancelled."""
+#: What a part that never matches its SHA-256 is said to be part of (``fetch_part``'s ``mismatch``).
+PART_MISMATCH = "A part of the search index does not match the update list."
+
+
+def fetch_part(get, part, folder: str, number: int, cancelled, progress, mismatch: str = PART_MISMATCH) -> str:
+    """The part's file, downloaded or resumed and checked. Raises DownloadError / Cancelled.
+    ``mismatch``: the words (a translation key) for a part that does not match, twice."""
     done_path = os.path.join(folder, f"part{number:03d}")
     ok_path = done_path + '.ok'
     if os.path.isfile(done_path) and os.path.isfile(ok_path):
@@ -155,8 +160,8 @@ def fetch_part(get, part, folder: str, number: int, cancelled, progress) -> str:
             return done_path
         os.remove(partial)                                  # wrong size or checksum: once more, whole
         if attempt == 2:
-            raise DownloadError(tr("A part of the search index does not match the update list."))
-    raise DownloadError(tr("A part of the search index does not match the update list."))
+            raise DownloadError(tr(mismatch))
+    raise DownloadError(tr(mismatch))
 
 
 class IndexDownloadThread(QThread):

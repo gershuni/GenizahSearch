@@ -75,7 +75,8 @@ def literal_tr_keys(path):
 
 
 MODULES = ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wording.py',
-           'desktop/first_run_data.py', 'desktop/index_download.py', 'desktop/offline_pack.py')
+           'desktop/first_run_data.py', 'desktop/index_download.py', 'desktop/offline_pack.py',
+           'desktop/passage_download.py')
 
 
 def all_keys():
@@ -88,6 +89,8 @@ def all_keys():
     keys |= set(dw._FIXED) | {k for _, k in dw._FILLED} | {k for _, k in dw._PREFIXED}
     keys |= set(SETTINGS_KEYS) | {idl.NO_INDEX}
     keys |= set(offline_pack.MESSAGES)          # translated before they are filled
+    from desktop import passage_download
+    keys |= {idl.PART_MISMATCH, passage_download.PART_MISMATCH}   # fetch_part's words, per index
     keys |= {dc.REPLACE_BUILT_V07, dc.REPLACE_BUILT_UNKNOWN, dc.REPLACE_BUILT_V08}
     return keys
 

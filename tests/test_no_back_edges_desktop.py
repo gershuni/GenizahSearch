@@ -136,6 +136,8 @@ DESKTOP_MODULES = [
     "desktop/data_wording.py",
     "desktop/index_download.py",
     "desktop/index_install.py",
+    # the letter-level index's download, swapped in through passage_lifecycle.
+    "desktop/passage_download.py",
     # the first run without research data: one question, then the Data Manager.
     "desktop/first_run_data.py",
     # an offline data pack: Install from file, and the pack files beside the program.

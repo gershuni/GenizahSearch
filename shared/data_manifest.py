@@ -231,6 +231,14 @@ def parse_offer(name: str, entry, *, sequence: int = 0, app_version: Optional[st
             raise ValueError("the index entry has no file-list or build-record SHA-256")
         if not isinstance(entry.get('provenance'), dict) or not _is_size(entry.get('unpacked_bytes')):
             raise ValueError("the index entry has no build record or unpacked size")
+    if kind == 'passage-index':
+        if compression != 'zstd' or entry.get('format') != 'tar':
+            raise ValueError("an index comes as a zstd-compressed tar")
+        if not _SHA256_RE.match(str(entry.get('files_sha256') or '')) or \
+                not _SHA256_RE.match(str(entry.get('manifest_sha256') or '')):
+            raise ValueError("the index entry has no file-list or manifest SHA-256")
+        if not _is_size(entry.get('unpacked_bytes')):
+            raise ValueError("the index entry has no unpacked size")
     app = entry.get('app', '')
     if not isinstance(app, str):
         raise ValueError("the entry's app range is not text")
