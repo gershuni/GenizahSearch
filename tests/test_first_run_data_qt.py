@@ -228,6 +228,56 @@ def test_the_box_lists_every_missing_item_with_the_recommended_ones_ticked(disk)
         f"{100 + 10 * len(DATABASES):.1f} MB to download, about {300 + 20 * len(DATABASES):.1f} MB on disk")
 
 
+def test_the_window_fits_its_content_with_no_empty_space_above_the_buttons(disk):
+    """The window grew to its layout's size hint when the list arrived -- the wrapped lines
+    measured at a narrow width, about twice the height they need -- and never shrank, so the
+    space between the ways and the buttons stayed empty (2026-12-07, owner's clean-machine test).
+    Now it fits its content each time the content changes: opening the databases' list grows it,
+    hiding the list shrinks it back."""
+    _index_absent, absent = fr.missing_now(str(disk.data))
+    b = fr.FirstRunDialog(Window(), True, absent, data_dir=str(disk.data), volume=plenty)
+    b.show()                                                   # shown while the list is read, as at startup
+
+    def empty():
+        QApplication.processEvents()
+        return b.height() - b.layout().totalHeightForWidth(b.width())
+
+    assert empty() == 0
+    b._on_listed(verified())
+    assert empty() == 0
+    folded = b.height()
+    b.toggle_databases()
+    assert empty() == 0 and b.height() > folded
+    b.toggle_databases()
+    assert empty() == 0 and b.height() == folded
+    b.choose_way(fr.WAY_BUILD)
+    assert empty() == 0
+    b.close()
+
+
+def test_the_window_is_as_wide_as_its_widest_row_needs(disk, monkeypatch):
+    """When the list cannot be read and Transcriptions.txt is here, the footer holds the
+    install-from-file link and three buttons: wider than 640 with larger fonts. The window's
+    least width is what its rows need, so no button is squeezed (Codex on #257; the fixed
+    640 overrode the layout's own minimum before as well)."""
+    monkeypatch.setattr(dmg, 'corpus_available', lambda: True)
+    _index_absent, absent = fr.missing_now(str(disk.data))
+    b = fr.FirstRunDialog(Window(), True, absent, data_dir=str(disk.data), volume=plenty)
+    font = b.font()
+    font.setPointSizeF(font.pointSizeF() * 1.5)               # a larger system font
+    b.setFont(font)
+    b.show()
+    b._on_listed(dmg.ListResult(data_manifest.FAILED, detail='network unreachable'))
+    QApplication.processEvents()
+    QApplication.processEvents()
+    assert shown(b.btn_build) and shown(b.btn_retry) and shown(b.btn_later) and shown(b.btn_from_file)
+    needed = b.layout().totalMinimumSize().width()
+    assert needed > fr.MIN_WIDTH                               # the case the fix is for
+    assert b.minimumWidth() >= needed and b.width() >= needed
+    assert b.height() == b.layout().totalHeightForWidth(b.width())   # and still no empty space
+    b.close()
+
+
 def test_the_download_button_shows_the_sum_of_the_ticked_offers_and_follows_the_ticks(disk):
     b = box_for(disk, verified())
     recommended = 100 + 10 * len(DATABASES)

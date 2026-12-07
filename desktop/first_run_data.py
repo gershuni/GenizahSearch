@@ -65,8 +65,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QMessageBox,
+from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QMessageBox,
                              QProgressBar, QPushButton, QRadioButton, QVBoxLayout, QWidget)
 
 import genizah_core
@@ -85,6 +85,7 @@ logger = logging.getLogger(__name__)
 DECLINED_KEY = 'data_setup_declined'
 WHATS_NEW_KEY = 'whats_new_seen'          # genizah_app.py's What's New bar
 INDEX_NAME = next(s.name for s in dc.SPECS if s.kind == dc.INDEX)
+MIN_WIDTH = 640                           # the window's least width; wider when a row needs it
 
 # The window's answers (FirstRunDialog.choice)
 DOWNLOAD = 'download'
@@ -295,8 +296,12 @@ class FirstRunDialog(QDialog):
         self._threads = []
         self.setWindowTitle(tr("Set up the research data"))
         self.setModal(True)
-        self.setMinimumWidth(640)
+        self.setMinimumWidth(MIN_WIDTH)
+        self._fit_pending = False
         lay = QVBoxLayout(self)
+        # Its own minimum is the content's height at the window's width (_fit_height): the layout's
+        # would be the wrapped lines' height at a narrow width, about twice that.
+        lay.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         lay.setSpacing(10)
 
         top = QHBoxLayout()
@@ -670,6 +675,42 @@ class FirstRunDialog(QDialog):
 
     # -- what shows
     def refresh(self):
+        self._show_stage()
+        self._fit_later()
+
+    def _fit_later(self):
+        """The window's height is its content's, at its width, each time the content changes. Left
+        to Qt, the window grew to its layout's size hint when the list arrived (the wrapped lines
+        measured at a narrow width: about twice the height they need) and never shrank, so the
+        space above the buttons stayed empty (2026-12-07). Measured once Qt has laid out what
+        changed: measured at once, new lines read the height they would have at a narrow width."""
+        if not self._fit_pending:
+            self._fit_pending = True
+            QTimer.singleShot(0, self._fit_height)
+
+    def _fit_height(self):
+        try:
+            self._fit_pending = False
+            lay = self.layout()
+        except RuntimeError:          # the window was deleted before the fit came round
+            return
+        lay.activate()
+        # As wide as its widest row needs (the footer's link and three buttons, when the list
+        # cannot be read and Transcriptions.txt is here), never narrower than MIN_WIDTH.
+        least = max(MIN_WIDTH, lay.totalMinimumSize().width())
+        self.setMinimumWidth(least)
+        width = max(self.width(), least)
+        need = (lay.totalHeightForWidth(width) if lay.hasHeightForWidth()
+                else lay.totalSizeHint().height())
+        self.setMinimumHeight(need)
+        if (width, need) != (self.width(), self.height()):
+            self.resize(width, need)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._fit_later()         # shown, the window's text is measured with its own style
+
+    def _show_stage(self):
         stage = self.stage
         choosing = stage == CHOOSE
         self.choose_box.setVisible(choosing)

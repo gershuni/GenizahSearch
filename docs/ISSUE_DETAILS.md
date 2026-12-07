@@ -4625,3 +4625,34 @@ the server's exact total, so the count on a closed card would disagree with the
 list. Nothing reaches this yet: replies had never worked before this fix. Fix
 sketch: page the same way the count does, or read a bounded newest set and say how
 many are older.
+
+## GS-327
+
+**A one-file offline installer that builds the index on the computer, kept for if users without internet find the six pack files hard** · idea · Desktop app · ⏸ Deferred · opened 2026-12-07
+
+Where: `CompileScriptGenizah.iss`, `desktop/first_run_data.py`, `shared/offline_pack.py`
+
+The owner's decision (2026-12-07): for now, the thin installer and the offline data pack
+(decision 0013). Come back to this if users without internet find the pack hard to use.
+
+**Why one file is possible.** GitHub takes release files of up to 2 GiB each, so the
+search index (about 5.2 GB to download) needs a pack of several files. Without the index it
+fits in one: the recommended databases are about 420 MB to download (FJMS 198, catalogue
+text 126, FGP 35, PGP 24, NLI 19, titles 9, shelf tree 9), the transcriptions about 300 MB
+(1.47 GB unpacked), visual similarity 258 MB, plus the program. Roughly 1 to 1.3 GB in all,
+estimated from those download sizes, not from a built Setup.
+
+**Sketch.** A second Setup that carries the databases and the transcriptions as the same
+signed pack files that can sit beside Setup today (`{app}\data-packs`), so they go through
+the signed list's checks as a download does. At the first start without internet they
+install without a click, and the index build starts or is offered with one button (today
+that path lands on the "list cannot be read" screen with a separate Build button).
+"Install from file..." could then leave the first-run window and stay in the Data Manager.
+
+**Costs.** A second installer of about 1 GB to build and upload, with every app release or
+only when the data changes; the user waits for the index build and needs room for the
+index; decision 0013's "one installer for everyone" would be amended; the download page
+names the two by situation ("Setup" and "Setup with data, for computers without internet").
+
+**Open questions.** Visual similarity in it or not; with every release or only with new
+data; whether "Install from file..." leaves the first-run window.
