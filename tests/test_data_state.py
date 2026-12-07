@@ -14,6 +14,17 @@ import pytest
 from shared import data_manifest, data_signing_keys, data_state
 
 
+@pytest.fixture(autouse=True)
+def _app_logger_reaches_caplog(monkeypatch):
+    """Records of the 'genizah' loggers reach caplog, whatever ran before.
+
+    Importing genizah_core anywhere earlier in the run configures the app's 'genizah' logger
+    with propagate=False (genizah_core.configure_logger), and caplog listens on the root
+    logger: the log assertions here would then depend on which test files share the process.
+    """
+    monkeypatch.setattr(logging.getLogger("genizah"), "propagate", True)
+
+
 @pytest.fixture
 def path(tmp_path):
     return str(tmp_path / data_state.STATE_FILENAME)
