@@ -9,7 +9,7 @@ live index (``shared/index_swap.py``), and it does not when the build had to run
 place. Hidden when no build runs.
 """
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton
 
 from genizah_core import tr
 
@@ -45,7 +45,9 @@ def progress_line(percent, minutes, mode, phase=None):
 
 class IndexRebuildBar(QFrame):
     """A narrow bar: the sentence and a small progress bar. ``begin(mode)`` shows it,
-    ``set_progress(percent, minutes)`` updates it, ``finish()`` hides it."""
+    ``set_progress(percent, minutes)`` updates it, ``finish()`` hides it. ``set_action(text,
+    slot)`` puts a button in place of the progress bar (no index: "Set up the research data...");
+    any later sentence or progress takes it away."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -64,11 +66,36 @@ class IndexRebuildBar(QFrame):
         self.bar.setTextVisible(False)
         self.bar.setFixedWidth(160)
         self.bar.setFixedHeight(14)
+        self.btn_action = QPushButton()
+        self.btn_action.setObjectName('index bar action')
+        self.btn_action.setStyleSheet("QPushButton { background: #ffffff; color: #664d03; border: 1px solid #c9a227; "
+                                      "border-radius: 5px; padding: 2px 12px; font-weight: 600; }")
+        self.btn_action.clicked.connect(self._on_action)
+        self.btn_action.setVisible(False)
+        self._action = None
         layout.addWidget(self.lbl_msg, 1)
         layout.addWidget(self.bar)
+        layout.addWidget(self.btn_action)
         self.setVisible(False)
 
+    def set_action(self, text, slot):
+        """A button at the bar's end in place of the progress bar; ``slot()`` runs on a click."""
+        self._action = slot
+        self.btn_action.setText(text)
+        self.btn_action.setVisible(True)
+        self.bar.setVisible(False)
+
+    def clear_action(self):
+        self._action = None
+        self.btn_action.setVisible(False)
+        self.bar.setVisible(True)
+
+    def _on_action(self):
+        if self._action is not None:
+            self._action()
+
     def begin(self, mode):
+        self.clear_action()
         self.mode = mode
         self.bar.setValue(0)
         self.lbl_msg.setText(progress_line(0, None, mode))
@@ -81,8 +108,10 @@ class IndexRebuildBar(QFrame):
 
     def set_message(self, text):
         """A sentence in place of the progress line (waiting for a search to end)."""
+        self.clear_action()
         self.lbl_msg.setText(text)
 
     def finish(self):
+        self.clear_action()
         self.mode = None
         self.setVisible(False)

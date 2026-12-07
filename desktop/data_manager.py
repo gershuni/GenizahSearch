@@ -765,6 +765,29 @@ def settings_state(name: str, data_dir: Optional[str] = None) -> Tuple[bool, Opt
     return True, version if isinstance(version, str) else None
 
 
+def settings_summary(data_dir: Optional[str] = None, index_dir: Optional[str] = None):
+    """The Settings "Research data" box: ``(words, state, installed)`` for the search index, the
+    recommended databases together, and each optional database. File checks only (the index's
+    own record is a small file): fit for the UI thread."""
+    index = next(s for s in dc.SPECS if s.kind == dc.INDEX)
+    disk = dc.inspect_artifact(index, data_dir, index_dir=index_dir)
+    state = tr("Installed")
+    if not disk.present:
+        state = tr("Not installed")
+    elif disk.version:
+        state = tr("Installed · {version}").format(version=ltr(disk.version))
+    lines = [(tr(index.label), state, disk.present)]
+    recommended = dc.recommended_specs(kind=dc.SQLITE)
+    have = sum(not missing(s.name, data_dir) for s in recommended)
+    lines.append((tr("Research databases"), tr("{done} of {count} installed").format(done=have, count=len(recommended)),
+                  have == len(recommended)))
+    for s in dc.SPECS:
+        if s.kind == dc.SQLITE and not s.recommended:
+            present = not missing(s.name, data_dir)
+            lines.append((tr(s.label), tr("Installed") if present else tr("Not installed (optional)"), present))
+    return lines
+
+
 def shelf_button_shown(offered: bool) -> bool:
     """Pick from the shelf shows when the tree is served, and also when it is switched on but its
     file is missing (the click then offers to install it, rather than the button being absent)."""

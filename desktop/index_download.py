@@ -471,8 +471,8 @@ def build_may_start(win, *, at_exit: bool = False, say=None) -> bool:
     return False
 
 
-NO_INDEX = ("There is no search index on this computer, so searching is off. Open Settings, then "
-            "Manage data..., to download it, or build it from Transcriptions.txt.")
+NO_INDEX = "There is no search index on this computer yet, so searching is off."
+SET_UP = "Set up the research data..."
 
 
 def mark_no_index(win) -> None:
@@ -485,7 +485,15 @@ def mark_no_index(win) -> None:
     bar = getattr(win, 'index_rebuild_bar', None)
     if bar is not None:
         bar.set_message(tr(NO_INDEX))
+        if hasattr(bar, 'set_action'):
+            bar.set_action(tr(SET_UP), lambda: reopen_setup(win))   # the first-run window again
         bar.setVisible(True)
+
+
+def reopen_setup(win):
+    """The no-index bar's button: the first-run window again, for what is still missing."""
+    from desktop.first_run_data import reopen_setup as reopen
+    return reopen(win)
 
 
 def offer_index_setup(win):

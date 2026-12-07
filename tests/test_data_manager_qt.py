@@ -327,14 +327,32 @@ def test_pick_from_the_shelf_shows_and_offers_to_install_a_missing_tree(tmp_path
     assert opened == ['shelfmark_tree.db']
 
 
-def test_settings_lists_a_missing_source_with_its_install_button(monkeypatch):
-    """The Data & Index section names how to get a database it lists as missing."""
+def test_settings_summarizes_the_data_and_leaves_the_items_to_the_manager(tmp_path, monkeypatch):
+    """The Settings "Research data" box (2026-12-07): the index, the databases together, the optional
+    ones; one Manage data... button, no row per database, no Zenodo button."""
     import inspect
 
     from desktop import settings_dialogs
+    from shared.config import Config
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(tmp_path / 'program'))
+    monkeypatch.setattr(Config, 'INDEX_DIR', str(tmp_path / 'Index'))
+    data = tmp_path / 'data'
+    lines = dmg.settings_summary(str(data))
+    n = len(dc.recommended_specs(kind=dc.SQLITE))
+    assert lines[0] == ("Search index", "Not installed", False)
+    assert lines[1] == ("Research databases", f"0 of {n} installed", False)
+    assert ("Visual similarity", "Not installed (optional)", False) in lines
+    pgp = dc.spec('pgp.db')
+    (data / pgp.subdir).mkdir(parents=True)
+    (data / pgp.subdir / pgp.name).write_bytes(b'x')
+    (tmp_path / 'Index' / 'tantivy_db').mkdir(parents=True)
+    (tmp_path / 'Index' / 'tantivy_db' / 'index_source.json').write_text('{"source": "downloaded", "version": "2026.12.6"}')
+    lines = dmg.settings_summary(str(data))
+    assert lines[0] == ("Search index", "Installed · 2026.12.6", True)
+    assert lines[1] == ("Research databases", f"1 of {n} installed", False)
     src = inspect.getsource(settings_dialogs)
-    assert "install:{artifact}" in src and "Install {label} data" in src
-    assert "self._open_data_manager(focus=a)" in src
+    assert "settings_summary()" in src and "self._open_data_manager()" in src
+    assert "install:{artifact}" not in src and 'tr("Download Transcriptions (Zenodo)")' not in src
 
 
 # ── Opened from Settings ────────────────────────────────────────────
@@ -444,14 +462,15 @@ def test_settings_rows_ask_the_disk_and_the_recorded_version(tmp_path, monkeypat
     assert dmg.settings_state('pgp.db', str(tmp_path)) == (True, '1.0.0')
 
 
-def test_settings_lists_every_recommended_database():
-    """One loop over the recommended databases: each missing one has its Install button."""
+def test_settings_counts_every_recommended_database():
+    """The Settings box counts the recommended databases together (one line), through
+    ``settings_summary``; each item is installed in the Data Manager."""
     import inspect
 
+    src = inspect.getsource(dmg.settings_summary)
+    assert "dc.recommended_specs(kind=dc.SQLITE)" in src and "missing(s.name, data_dir)" in src
     from desktop import settings_dialogs
-    src = inspect.getsource(settings_dialogs)
-    assert "recommended_specs(kind=data_catalog.SQLITE)" in src and "settings_state(artifact)" in src
-    assert "sources.append" not in src
+    assert "sources.append" not in inspect.getsource(settings_dialogs)
 
 
 # ── Install from file (an offline data pack) ────────────────────────

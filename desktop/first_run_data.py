@@ -106,9 +106,11 @@ FINISHED = 'finished'
 
 LANGUAGES = (('en', 'English'), ('he', 'עברית'))
 
-#: A callable ``(win) -> None`` that installs research data from files the user picks (an
-#: offline data pack, checked as a download is). None: the box shows no "Install from file...".
+#: A callable ``(win, pick=...) -> None`` that installs research data from files the user picks
+#: (an offline data pack, checked as a download is). None: the box shows no "Install from file...".
 INSTALL_FROM_FILE: Optional[Callable] = offline_pack.install_from_file
+#: The file picker "Install from file..." opens over the window (tests replace it).
+PICK_FILES: Callable = offline_pack.pick_files
 
 
 @dataclass
@@ -283,6 +285,7 @@ class FirstRunDialog(QDialog):
         self._databases: List[str] = []
         self.choice: Optional[str] = None
         self.language: Optional[str] = None
+        self.picked: List[str] = []           # "Install from file...": the files chosen
         self.stage = CHOOSE
         self.job: Optional['FirstRunInstall'] = None
         self.needs_restart = False
@@ -386,7 +389,7 @@ class FirstRunDialog(QDialog):
         self.btn_manage = self._link(MANAGE, tr("Choose items one by one in the Data Manager..."), links)
         foot.addLayout(links)
         foot.addStretch(1)
-        self.btn_build = self._button(BUILD, tr("Build from Transcriptions.txt"), foot)
+        self.btn_build = self._action(BUILD, tr("Build from Transcriptions.txt"), self.build_here, foot)
         self.btn_retry = QPushButton(tr("Try again"))
         self.btn_retry.setObjectName('retry')
         self.btn_retry.clicked.connect(lambda _=False: self.start_list(fresh=True))
@@ -410,7 +413,8 @@ class FirstRunDialog(QDialog):
         return b
 
     def _link(self, choice: str, text: str, column) -> QPushButton:
-        b = self._button(choice, text, column)
+        b = (self._action(choice, text, self.choose_files, column) if choice == FROM_FILE
+             else self._button(choice, text, column))
         b.setFlat(True)
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.setStyleSheet("QPushButton { border: none; padding: 0; color: palette(link); }"
@@ -666,6 +670,27 @@ class FirstRunDialog(QDialog):
         self.choice = choice
         self.accept()
 
+    def choose_files(self):
+        """"Install from file...": the file picker over the window; it closes only once files
+        are chosen (a cancelled picker leaves the window as it was)."""
+        paths = PICK_FILES(self)
+        if not paths:
+            return
+        self.picked = list(paths)
+        self.answer(FROM_FILE)
+
+    def build_here(self):
+        """"Build from Transcriptions.txt": the window's build, which asks first; the window
+        closes only once the build has started."""
+        run = getattr(self.win, 'run_indexing', None)
+        if not callable(run):
+            return
+        run()
+        running = getattr(self.win, '_index_build_running', None)
+        if callable(running) and not running():
+            return                            # "Start indexing?" was answered No
+        self.answer(BUILD)
+
     def done(self, r):
         """Closed (any button, Escape, the window's X): a list read still running is kept until it
         ends, and its answer no longer reaches this box. While it downloads, closing hides it."""
@@ -777,8 +802,8 @@ def finished_texts(job: 'FirstRunInstall', build: bool, declined: bool = False) 
     then = tr("Later updates are offered at startup, and Settings › Manage data shows everything that is "
               "installed.")
     if declined:
-        then = tr("The search index is not built yet: Build / Rebuild Index in Settings builds it from the "
-                  "transcriptions.")
+        then = tr("The search index is not built yet; the bar at the top of the main window offers to set it "
+                  "up again.")
     return tr("The research data is installed"), text, then, databases
 
 
@@ -1044,12 +1069,29 @@ def act(win, box: FirstRunDialog) -> str:
         change_language(win, box.language)
     elif choice == MANAGE:
         data_manager.open_data_manager(win, list_result=box.list_result)
-    elif choice == BUILD and hasattr(win, 'run_indexing'):
-        win.run_indexing()
-    elif choice == FROM_FILE and INSTALL_FROM_FILE is not None:
-        INSTALL_FROM_FILE(win)
+    elif choice == FROM_FILE and INSTALL_FROM_FILE is not None and box.picked:
+        INSTALL_FROM_FILE(win, pick=lambda _parent, paths=list(box.picked): paths)
     logger.info("First run: %s", choice)
     return choice
+
+
+def reopen_setup(win, *, data_dir: Optional[str] = None, index_dir: Optional[str] = None,
+                 run_box: Optional[Callable[[FirstRunDialog], None]] = None, volume: Callable = None) -> Optional[str]:
+    """The no-index bar's "Set up the research data...": the first-run window again, for what is
+    still missing (nothing, when nothing is). A window still downloading is shown instead."""
+    box = getattr(win, '_first_run_box', None)
+    if box is not None and box.stage == DOWNLOADING:
+        box.show()
+        box.raise_()
+        box.activateWindow()
+        return None
+    index_absent, absent = missing_now(data_dir, index_dir)
+    if not index_absent and not absent:
+        return None
+    logger.info("First run: set up again from the bar")
+    box = FirstRunDialog(win, index_absent, absent, data_dir=data_dir, index_dir=index_dir, volume=volume)
+    (run_box or _run_modal)(box)
+    return act(win, box)
 
 
 def start_download(win, box: FirstRunDialog) -> 'FirstRunInstall':

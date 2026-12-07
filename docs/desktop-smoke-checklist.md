@@ -179,6 +179,9 @@ An installer without research data (`docs/decisions/0013-thin-installer.md`). Ea
 - [ ] The installer's last page says the program downloads its search index and research data at first start (English and Hebrew)
 - [ ] Fresh Windows user: the first-run window (no What's New bar behind it), two ways with the tickboxes only under the chosen one; Download → the same window shows one bar, the bytes, a time left and each line's state; Hide, then it comes back when done; "The research data is installed", Restart now → Catalog mode works
 - [ ] The first-run window's English | עברית: the other language restarts the app in it, before anything is downloaded
+- [ ] In the first-run window, "Install from file..." then Cancel in the file picker, and "Build from Transcriptions.txt" then No: the window stays. After Later, the bar under the tabs says there is no search index yet, with "Set up the research data...", which opens the window again
+- [ ] Settings → Data & Index: three boxes (Research data with its status lines and Manage data...; the indexes built on this computer, each with what it is for; the image cache); no row per database and no Zenodo button
+- [ ] The installer's last page has no "Download Transcriptions File" tick
 - [ ] Cancel download in the first-run window: "The download was cancelled", what was installed stays
 - [ ] Fresh Windows user, "Slow connection? Build the index on this computer" chosen (English and Hebrew): its line gives what it downloads and the size on disk once built; Download fetches the databases and the transcriptions, no index; then "Start indexing?", the build's bar, and the window's last stage says the index is being built (no restart offer); Search works when the build ends
 - [ ] Upgrade over the previous installer: no first-run box, the old databases are still read, the Data Manager labels them "from an earlier version"

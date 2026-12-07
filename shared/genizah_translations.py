@@ -359,7 +359,6 @@ TRANSLATIONS = {
 
     # --- Settings Tab ---
     "Data & Index": "נתונים ואינדקס",
-    "Download Transcriptions (Zenodo)": "הורד תעתיקים (Zenodo)",
     "Build / Rebuild Index": "בנייה / בנייה מחדש של אינדקס",
     "Search index: current format.": "אינדקס החיפוש: בפורמט העדכני.",
     "Search index: built by an earlier version. It works as before; rebuilding it makes a * at the start of a word fast in Responsa search.": "אינדקס החיפוש נבנה בגרסה קודמת. הוא פועל כמו קודם; בנייה מחדש תאיץ בחיפוש השו\"ת כוכבית בתחילת מילה.",
@@ -4117,8 +4116,6 @@ TRANSLATIONS.update({
     # The search index as a download, and no index at all (desktop/index_download.py)
     "There is no search index on this computer, and searching needs one.":
         "אין אינדקס חיפוש במחשב זה, והחיפוש זקוק לו.",
-    "There is no search index on this computer, so searching is off. Open Settings, then Manage data..., to download it, or build it from Transcriptions.txt.":
-        "אין אינדקס חיפוש במחשב זה, ולכן החיפוש כבוי. כדי להוריד אותו פתח את ההגדרות ואז \"ניהול נתונים...\", או בנה אותו מתוך Transcriptions.txt.",
     "The search index is being built on this computer; download it when the build has ended.":
         "אינדקס החיפוש נבנה כעת במחשב זה; הורד אותו כשהבנייה תסתיים.",
     "The search index is being downloaded. Build it on this computer when the download has ended, or cancel the download in the Data Manager.":
@@ -4298,7 +4295,21 @@ TRANSLATIONS.update({
     "Some of the research data could not be installed": "חלק מנתוני המחקר לא הותקנו",
     "You can try again from Settings › Manage data.": "אפשר לנסות שוב בהגדרות › ניהול נתונים.",
     "The search index is being built": "אינדקס החיפוש נבנה",
-    "The search index is not built yet: Build / Rebuild Index in Settings builds it from the transcriptions.": "אינדקס החיפוש עדיין לא נבנה: \"בנייה / בנייה מחדש של אינדקס\" בהגדרות בונה אותו מהתעתיקים.",
+    "There is no search index on this computer yet, so searching is off.": "אין עדיין אינדקס חיפוש במחשב הזה, ולכן החיפוש כבוי.",
+    "Set up the research data...": "הגדרת נתוני המחקר...",
+    "The search index is not built yet; the bar at the top of the main window offers to set it up again.": "אינדקס החיפוש עדיין לא נבנה; הפס בראש החלון הראשי מציע להגדיר אותו שוב.",
+    "Research data": "נתוני המחקר",
+    "Research databases": "מאגרי המחקר",
+    "Installed · {version}": "מותקן · {version}",
+    "Not installed (optional)": "לא מותקן (רשות)",
+    "Download, update, check or remove each item, or install from a file.": "הורדה, עדכון, בדיקה והסרה של כל פריט, וגם התקנה מקובץ.",
+    "Indexes built on this computer": "אינדקסים שנבנים במחשב הזה",
+    "Letter-level index": "אינדקס לחיפוש ברמת האות",
+    "Letter-level index for My Library": "אינדקס ברמת האות לספרייה שלי",
+    "Build / Rebuild": "בנייה / בנייה מחדש",
+    "Usually downloaded. Building it here reads the transcriptions and takes a while.": "בדרך כלל מורידים אותו. בנייה כאן היא מהתעתיקים, ולוקחת זמן.",
+    "For letter-level composition search. About 3.5 GB; needs about 11 GB free while it builds.": "לחיפוש חיבורים ברמת האות. כ-3.5 גיגהבייט; צריך כ-11 גיגהבייט פנויים בזמן הבנייה.",
+    "For the texts in My Library. It does not update by itself: rebuild it after My Library changes.": "לטקסטים שבספרייה שלי. אינו מתעדכן לבד: בונים אותו מחדש אחרי שינוי בספרייה.",
     "The search index is being built on this computer; the bar at the top of the main window shows how far it is.": "אינדקס החיפוש נבנה עכשיו במחשב הזה; הפס בראש החלון הראשי מראה את ההתקדמות.",
     "The research data is installed, and the search index is being built on this computer; the bar at the top of the main window shows how far it is. Searching works when it ends.": "נתוני המחקר הותקנו, ואינדקס החיפוש נבנה עכשיו במחשב הזה; הפס בראש החלון הראשי מראה את ההתקדמות. החיפוש יפעל כשהבנייה תסתיים.",
     "The search index could not be downloaded now.": "לא ניתן להוריד את אינדקס החיפוש כעת.",
@@ -5779,8 +5790,6 @@ TRANSLATIONS.update({
 # its Hebrew (see tests/test_desktop_passage_gate.py, which fails if
 # either surface reworders a shared string on its own).
 TRANSLATIONS.update({
-    'Build / Rebuild Letter-Level Index':
-        'בנייה / בנייה מחדש של אינדקס לחיפוש ברמת האות',
     'Builds the index used by letter-level search, from the transcriptions already on this computer. Needs about 11 GB free while it runs; the finished index is about 3.5 GB.':
         'בונה את האינדקס המשמש לחיפוש ברמת האות, מתוך התעתיקים שכבר נמצאים במחשב הזה. דורש כ‑11 גיגהבייט פנויים בזמן הריצה; האינדקס המוגמר תופס כ‑3.5 גיגהבייט.',
     'Build letter-level index':
@@ -6488,8 +6497,6 @@ TRANSLATIONS.update({
 
 # Letter-level search for My Library (desktop/passage_local.py).
 TRANSLATIONS.update({
-    'Build / Rebuild Letter-Level Index for My Library':
-        'בנייה / בנייה מחדש של אינדקס לחיפוש ברמת האות בספרייה המקומית',
     'Builds the index used by letter-level search in My Library, from the '
     'texts My Library has already extracted. It does not update by itself: '
     'rebuild it when My Library changes.':

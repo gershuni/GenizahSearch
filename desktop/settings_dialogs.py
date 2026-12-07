@@ -51,8 +51,8 @@ from PyQt6.QtWidgets import (
     QApplication,
     QStyle,
 )
-from PyQt6.QtCore import Qt, QTimer, QUrl, QEvent
-from PyQt6.QtGui import QIcon, QCursor, QPalette, QDesktopServices
+from PyQt6.QtCore import Qt, QTimer, QEvent
+from PyQt6.QtGui import QIcon, QCursor, QPalette
 
 from version import APP_VERSION
 
@@ -1123,7 +1123,41 @@ class SettingsDialog(QDialog):
         # Before QDialog.showEvent, which places the dialog over its parent with this size.
         if not event.spontaneous():
             self._fit_to_screen()
+            self.refresh_data_summary()   # what is installed now, not when the dialog was built
         super().showEvent(event)
+
+    def refresh_data_summary(self):
+        """The "Research data" box's lines, read again (``data_manager.settings_summary``)."""
+        lines_box = getattr(self, '_summary_lines', None)
+        if lines_box is None:
+            return
+        while lines_box.count():
+            w = lines_box.takeAt(0).widget()
+            if w is not None:
+                w.setParent(None)         # gone at once, not at the next event loop pass
+                w.deleteLater()
+        from desktop.data_manager import settings_summary
+        try:
+            lines = settings_summary()
+        except Exception:
+            lines = []                    # its state could not be read; the manager shows it
+        for words, state, installed in lines:
+            line = QWidget()
+            line.setObjectName("data_summary_line")
+            row = QHBoxLayout(line)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
+            icon = QLabel("\u2713" if installed else "\u2014")
+            icon.setStyleSheet(("color: #27ae60; font-weight: bold;" if installed else f"color: {self._muted};")
+                               + " font-size: 13px;")
+            icon.setFixedWidth(16)
+            row.addWidget(icon)
+            row.addWidget(QLabel(words))
+            row.addStretch()
+            status = QLabel(state)
+            status.setStyleSheet(f"color: {self._muted};")
+            row.addWidget(status)
+            lines_box.addWidget(line)
 
     def refresh_config_snapshot(self):
         """Snapshot config so Cancel can restore it. Taken again each time the
@@ -1437,47 +1471,50 @@ class SettingsDialog(QDialog):
         layout.addWidget(self._section_label(tr("Data & Index")))
         layout.addSpacing(6)
 
-        btn_row1 = QHBoxLayout()
-        btn_dl = QPushButton(tr("Download Transcriptions (Zenodo)"))
-        btn_dl.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://doi.org/10.5281/zenodo.17734473")))
-        btn_row1.addWidget(btn_dl)
-        # Every database and index, installed, downloadable or missing (desktop/data_manager.py).
+        # Three boxes (after the clean-machine test, 2026-12-07): what is installed, with the Data
+        # Manager, where every item is downloaded, updated, checked or removed; the indexes this
+        # computer builds, each with what it is for; the image cache.
+        box, lay = self._data_box(tr("Research data"))
+        # Filled again each time the dialog opens and when the Data Manager closes: the dialog is
+        # built once at startup, before the first run installs anything (refresh_data_summary).
+        self._summary_lines = QVBoxLayout()
+        self._summary_lines.setSpacing(6)
+        lay.addLayout(self._summary_lines)
+        self.refresh_data_summary()
+        manage_row = QHBoxLayout()
         btn_manage = QPushButton(tr("Manage data..."))
         btn_manage.setObjectName("btn_manage_data")
         btn_manage.clicked.connect(lambda: self._open_data_manager())
-        btn_row1.addWidget(btn_manage)
-        btn_row1.addStretch()
-        layout.addLayout(btn_row1)
-        layout.addSpacing(4)
-        from desktop.image_cache_settings import image_cache_row  # noqa: PLC0415
-        layout.addLayout(image_cache_row(self))
-        layout.addSpacing(4)
+        manage_row.addWidget(btn_manage)
+        hint = QLabel(tr("Download, update, check or remove each item, or install from a file."))
+        hint.setWordWrap(True)
+        hint.setStyleSheet(f"color: {self._muted};")
+        manage_row.addWidget(hint, 1)
+        lay.addLayout(manage_row)
+        layout.addWidget(box)
+        layout.addSpacing(8)
 
-        btn_row2 = QHBoxLayout()
-        self.main_win.btn_build_index = QPushButton(tr("Build / Rebuild Index"))
+        box, lay = self._data_box(tr("Indexes built on this computer"))
+        self.main_win.btn_build_index = QPushButton(tr("Build / Rebuild"))
+        self.main_win.btn_build_index.setObjectName("btn_build_index")
         self.main_win.btn_build_index.clicked.connect(self.main_win.run_indexing)
         self.main_win.btn_build_index.setEnabled(False)
-        btn_row2.addWidget(self.main_win.btn_build_index)
-        btn_row2.addStretch()
-        layout.addLayout(btn_row2)
+        lay.addLayout(self._index_row(
+            tr("Search index"),
+            tr("Usually downloaded. Building it here reads the transcriptions and takes a while."),
+            self.main_win.btn_build_index))
         # Which format the index on this computer has: filled once
         # the index is open, and again after a rebuild (GenizahGUI._show_index_format).
         self.main_win.lbl_index_format = QLabel("")
         self.main_win.lbl_index_format.setWordWrap(True)
         self.main_win.lbl_index_format.setStyleSheet(f"color: {self._muted}; font-size: 11px;")
-        layout.addWidget(self.main_win.lbl_index_format)
+        lay.addWidget(self.main_win.lbl_index_format)
         if hasattr(self.main_win, '_show_index_format'):
             self.main_win._show_index_format()
-        layout.addSpacing(4)
-
-        # The letter-level (passage) index. Modelled on
-        # btn_build_index directly above -- stored on main_win, disabled at
-        # creation, re-enabled in on_startup_finished's shared block. NOT
-        # modelled on the Zenodo button, which is a bare local with no
-        # enable/disable logic at all and could not carry a startup gate.
-        btn_row3 = QHBoxLayout()
-        self.main_win.btn_build_passage_index = QPushButton(
-            tr("Build / Rebuild Letter-Level Index"))
+        # The letter-level (passage) index: stored on main_win, disabled at creation and enabled in
+        # on_startup_finished's shared block, as btn_build_index is.
+        self.main_win.btn_build_passage_index = QPushButton(tr("Build / Rebuild"))
+        self.main_win.btn_build_passage_index.setObjectName("btn_build_passage_index")
         self.main_win.btn_build_passage_index.setToolTip(tr(
             "Builds the index used by letter-level search, from the "
             "transcriptions already on this computer. Needs about 11 GB free "
@@ -1485,16 +1522,13 @@ class SettingsDialog(QDialog):
         self.main_win.btn_build_passage_index.clicked.connect(
             self.main_win.run_passage_index_build)
         self.main_win.btn_build_passage_index.setEnabled(False)
-        btn_row3.addWidget(self.main_win.btn_build_passage_index)
-        btn_row3.addStretch()
-        layout.addLayout(btn_row3)
-        layout.addSpacing(4)
-        # The My Library letter-level index: same gate as the button above
-        # (disabled at creation, enabled once startup completes). Its own
-        # row: beside the button above, the Hebrew labels were cut off.
-        btn_row4 = QHBoxLayout()
-        self.main_win.btn_build_local_passage_index = QPushButton(
-            tr("Build / Rebuild Letter-Level Index for My Library"))
+        lay.addLayout(self._index_row(
+            tr("Letter-level index"),
+            tr("For letter-level composition search. About 3.5 GB; needs about 11 GB free while it builds."),
+            self.main_win.btn_build_passage_index))
+        # The My Library letter-level index: the same gate (enabled once startup completes).
+        self.main_win.btn_build_local_passage_index = QPushButton(tr("Build / Rebuild"))
+        self.main_win.btn_build_local_passage_index.setObjectName("btn_build_local_passage_index")
         self.main_win.btn_build_local_passage_index.setToolTip(tr(
             "Builds the index used by letter-level search in My Library, "
             "from the texts My Library has already extracted. It does not "
@@ -1503,46 +1537,20 @@ class SettingsDialog(QDialog):
             lambda: self.main_win.run_local_passage_index_build())
         self.main_win.btn_build_local_passage_index.setEnabled(
             bool(getattr(self.main_win, 'startup_complete', False)))
-        btn_row4.addWidget(self.main_win.btn_build_local_passage_index)
-        btn_row4.addStretch()
-        layout.addLayout(btn_row4)
-        layout.addSpacing(4)
-
+        lay.addLayout(self._index_row(
+            tr("Letter-level index for My Library"),
+            tr("For the texts in My Library. It does not update by itself: rebuild it after My Library changes."),
+            self.main_win.btn_build_local_passage_index))
         self.main_win.index_progress = QProgressBar()
         self.main_win.index_progress.setVisible(False)
-        layout.addWidget(self.main_win.index_progress)
-
+        lay.addWidget(self.main_win.index_progress)
+        layout.addWidget(box)
         layout.addSpacing(8)
 
-        # The research databases a new installation is offered (shared/data_catalog.py
-        # ``recommended``): each with its version where one can be read, and each missing one with
-        # its "Install ..." button, which opens the Data Manager at its row.
-        from desktop.data_manager import settings_state
-        from shared import data_catalog
-        for artifact_spec in data_catalog.recommended_specs(kind=data_catalog.SQLITE):
-            artifact = artifact_spec.name
-            try:
-                installed, ver = settings_state(artifact)
-            except Exception:
-                installed, ver = False, None   # its state could not be read; offer the manager
-            row = QHBoxLayout()
-            row.setSpacing(6)
-            icon = QLabel("\u2713" if installed else "\u2014")
-            icon.setStyleSheet(("color: #27ae60; font-weight: bold;" if installed else f"color: {self._muted};") + " font-size: 13px;")
-            icon.setFixedWidth(16)
-            row.addWidget(icon)
-            row.addWidget(QLabel(tr(artifact_spec.label)))
-            vlbl = QLabel(ltr(f"v{ver}") if ver else "")
-            vlbl.setStyleSheet(f"color: {self._muted}; font-size: 11px;")
-            row.addWidget(vlbl)
-            if not installed:
-                # Missing: say how to get it rather than leaving a dash (desktop/data_manager.py).
-                install = QPushButton(tr("Install {label} data").format(label=tr(artifact_spec.label)))
-                install.setObjectName(f"install:{artifact}")
-                install.clicked.connect(lambda _=False, a=artifact: self._open_data_manager(focus=a))
-                row.addWidget(install)
-            row.addStretch()
-            layout.addLayout(row)
+        box, lay = self._data_box(None)
+        from desktop.image_cache_settings import image_cache_row  # noqa: PLC0415
+        lay.addLayout(image_cache_row(self))
+        layout.addWidget(box)
 
         # The server route /api/visual_similarity_db was removed on 2026-09-25; any future download needs a new, rate-limited delivery path, so do not re-enable this as is.
         # — Visual Similarity Download — deferred (nginx proxy_max_temp_file_size blocks 1.3GB)
@@ -1743,7 +1751,41 @@ class SettingsDialog(QDialog):
 
     def _open_data_manager(self, focus=None):
         from desktop.data_manager import open_data_manager
-        open_data_manager(self.main_win, focus=focus, over=self)   # in front of Settings, closed first
+        dlg = open_data_manager(self.main_win, focus=focus, over=self)   # in front of Settings, closed first
+        finished = getattr(dlg, 'finished', None)
+        if finished is not None:
+            finished.connect(lambda *_: self.refresh_data_summary())   # what it installed or removed
+        return dlg
+
+    def _data_box(self, title):
+        """A framed box of the Data & Index section, with its title; returns it and its layout."""
+        box = QFrame()
+        box.setObjectName("data_box")
+        box.setStyleSheet(f"QFrame#data_box {{ border: 1px solid {self._border}; border-radius: 8px; }}")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(8)
+        if title:
+            head = QLabel(title)
+            font = head.font()
+            font.setBold(True)
+            head.setFont(font)
+            lay.addWidget(head)
+        return box, lay
+
+    def _index_row(self, title, hint, button):
+        """An index built here: its name and what it is for, and its button."""
+        row = QHBoxLayout()
+        words = QVBoxLayout()
+        words.setSpacing(2)
+        words.addWidget(QLabel(title))
+        what = QLabel(hint)
+        what.setWordWrap(True)
+        what.setStyleSheet(f"color: {self._muted}; font-size: 11px;")
+        words.addWidget(what)
+        row.addLayout(words, 1)
+        row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        return row
 
     def _section_label(self, text):
         lbl = QLabel(text)

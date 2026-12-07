@@ -635,3 +635,13 @@ def test_setup_leaves_its_language_for_the_programs_first_start():
     # {language} is the [Languages] entry's name: the two names the program maps.
     names = set(re.findall(r'^Name: "(\w+)"; MessagesFile:', _iss_text(), re.M))
     assert names == set(first_language.SETUP_NAMES)
+
+
+def test_the_last_page_offers_no_browser_download_of_the_transcriptions():
+    """The program downloads, and checks, the transcriptions itself when it builds the index here
+    (desktop/first_run_data.py); the old tick that opened Zenodo in a browser is gone."""
+    run = _iss_section('Run')
+    assert not [ln for ln in run if 'zenodo' in ln.lower()]
+    assert 'DownloadTranscriptions' not in _iss_text()
+    assert [_iss_entry(ln)['Description'] for ln in run] == [
+        "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}", "{cm:VisitWebsite}"]

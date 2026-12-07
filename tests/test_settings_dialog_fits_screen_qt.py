@@ -54,7 +54,8 @@ def general_page(dlg):
 def test_the_general_tab_scrolls_and_holds_every_row(dialog):
     area, page = general_page(dialog)
     names = {b.text() for b in page.findChildren(QPushButton)}
-    assert {"Manage data...", "Clear image cache", "Build / Rebuild Index"} <= names
+    assert {"Manage data...", "Clear image cache", "Build / Rebuild"} <= names
+    assert "Download Transcriptions (Zenodo)" not in names          # the Data Manager downloads them
     # The tab no longer sets the dialog's least height: the old layout needed ~740 px.
     assert dialog.minimumSizeHint().height() <= 500
     assert dialog.layout().totalMinimumSize().height() <= 500
@@ -99,3 +100,35 @@ def test_a_size_the_user_chose_is_kept_on_the_next_opening(dialog):
     assert (dialog.width(), dialog.height()) == chosen
     dialog._fit_to_screen(QRect(0, 0, 1152, 682))       # a smaller screen: it shrinks to fit
     assert dialog.height() <= 682 - dialog._TITLE_BAR_ALLOWANCE
+
+
+def test_the_research_data_box_is_read_again_when_settings_opens(dialog, monkeypatch):
+    """The dialog is built once at startup, before the first run installs anything (Codex, PR 255):
+    its summary is read again each time it opens and when the Data Manager closes."""
+    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtWidgets import QLabel, QWidget
+
+    from desktop import data_manager
+
+    def texts():
+        return [[lbl.text() for lbl in w.findChildren(QLabel)][1:]
+                for w in dialog.findChildren(QWidget, "data_summary_line")]
+    now = [[("Search index", "Not installed", False)]]
+    monkeypatch.setattr(data_manager, 'settings_summary', lambda: now[0])
+    dialog.refresh_data_summary()
+    APP.processEvents()
+    assert texts() == [["Search index", "Not installed"]]
+    now[0] = [("Search index", "Installed · 2026.12.6", True)]
+    dialog.show()
+    APP.processEvents()
+    assert texts() == [["Search index", "Installed · 2026.12.6"]]
+
+    class Manager(QObject):
+        finished = pyqtSignal(int)
+    manager = Manager()
+    monkeypatch.setattr(data_manager, 'open_data_manager', lambda *a, **k: manager)
+    dialog._open_data_manager()
+    now[0] = [("Search index", "Not installed", False)]
+    manager.finished.emit(0)
+    APP.processEvents()
+    assert texts() == [["Search index", "Not installed"]]

@@ -61,8 +61,6 @@ english.FinishedLabelNoIcons=Setup has finished installing [name] on your comput
 hebrew.FinishedLabelNoIcons=התקנת [name] במחשב הסתיימה. בהפעלה הראשונה התוכנה מורידה את אינדקס החיפוש ואת נתוני המחקר.
 
 [CustomMessages]
-english.DownloadTranscriptions=Download Transcriptions File
-hebrew.DownloadTranscriptions=להורדת קובץ התעתיקים
 english.VisitWebsite=Visit Dicta Genizah Search website
 hebrew.VisitWebsite=לאתר הגניזה של דיקטה
 ; The uninstaller's question about the data the program downloaded ([Code] below); %1 is its size.
@@ -124,7 +122,6 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall
-Filename: "https://zenodo.org/records/17734473"; Description: "{cm:DownloadTranscriptions}"; Flags: postinstall shellexec nowait unchecked
 Filename: "https://www.GenizahSearch.com/"; Description: "{cm:VisitWebsite}"; Flags: postinstall shellexec nowait unchecked
 
 [Code]

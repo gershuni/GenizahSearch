@@ -312,10 +312,15 @@ def test_install_from_file_is_there_while_the_list_is_read_and_opens_the_pack_wi
     assert fr.INSTALL_FROM_FILE is offline_pack.install_from_file
     b = fr.FirstRunDialog(Window(), True, DATABASES, data_dir=str(disk.data))
     assert shown(b.btn_from_file) and b.offline_hint.isHidden()   # an offline computer need not wait
-    opened = []
-    monkeypatch.setattr(fr, 'INSTALL_FROM_FILE', lambda win: opened.append(win))
+    opened, picks = [], [[], ['C:/packs/GenizahSearch-data-2-databases.zip']]
+    monkeypatch.setattr(fr, 'PICK_FILES', lambda parent: picks.pop(0))
+    monkeypatch.setattr(fr, 'INSTALL_FROM_FILE', lambda win, pick: opened.append((win, pick(None))))
+    b.btn_from_file.click()                                   # the picker cancelled: the window stays
+    assert b.choice is None and b.result() == 0
     b.btn_from_file.click()
-    assert fr.act(b.win, b) == fr.FROM_FILE and opened == [b.win]
+    assert b.choice == fr.FROM_FILE and b.picked == ['C:/packs/GenizahSearch-data-2-databases.zip']
+    assert fr.act(b.win, b) == fr.FROM_FILE
+    assert opened == [(b.win, ['C:/packs/GenizahSearch-data-2-databases.zip'])]   # not picked twice
 
 
 def test_the_reason_is_hebrew_in_a_hebrew_window(disk, monkeypatch):
@@ -334,8 +339,13 @@ def test_build_shows_when_transcriptions_txt_is_here_and_runs_the_window_build(d
     monkeypatch.setattr(Config, 'FILE_V8', str(beside))
     b = box_for(disk, dmg.ListResult(data_manifest.FAILED, detail='offline'))
     assert shown(b.btn_build)
+    b.win._index_build_running = lambda: False                # "Start indexing?" answered No
     b.btn_build.click()
-    assert fr.act(b.win, b) == fr.BUILD and b.win.built == [1]
+    assert b.win.built == [1] and b.choice is None            # the window stays
+    b.win._index_build_running = lambda: True
+    b.btn_build.click()
+    assert b.choice == fr.BUILD
+    assert fr.act(b.win, b) == fr.BUILD and b.win.built == [1, 1]     # started once each click, not again
 
 
 def test_try_again_reads_the_list_anew(disk, monkeypatch):
@@ -877,4 +887,43 @@ def test_a_declined_build_is_not_reported_as_running(disk, fakes):
     assert b.heading.text() == "The research data is installed"
     assert b.next_text.text().startswith("The search index is not built yet")
     assert b.needs_restart and shown(b.btn_restart)
+    b.close()
+
+
+# ── The way back: the no-index bar's button ─────────────────────────
+
+
+def test_the_no_index_bar_offers_to_set_up_the_data_again(disk, monkeypatch):
+    win = Window()
+    idl.mark_no_index(win)
+    bar = win.index_rebuild_bar
+    assert bar.lbl_msg.text() == "There is no search index on this computer yet, so searching is off."
+    assert not bar.btn_action.isHidden() and bar.btn_action.text() == "Set up the research data..."
+    assert bar.bar.isHidden()
+    reopened = []
+    monkeypatch.setattr(fr, 'reopen_setup', lambda w: reopened.append(w))
+    bar.btn_action.click()
+    assert reopened == [win]
+    bar.set_message("Downloading the search index: 5%")       # any progress takes the button away
+    assert bar.btn_action.isHidden() and not bar.bar.isHidden()
+
+
+def test_reopen_shows_the_window_for_what_is_still_missing(disk):
+    shown_boxes = []
+    assert fr.reopen_setup(Window(), data_dir=str(disk.data), run_box=shown_boxes.append) == fr.LATER
+    assert len(shown_boxes) == 1 and shown_boxes[0].index_absent
+    disk.put_all_recommended()
+    assert fr.reopen_setup(Window(), data_dir=str(disk.data), run_box=shown_boxes.append) is None
+    assert len(shown_boxes) == 1                              # nothing missing: nothing shown
+
+
+def test_reopen_brings_back_a_hidden_download(disk, fakes):
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.btn_download.click()
+    fr.act(b.win, b)
+    b.btn_hide.click()
+    boxes = []
+    assert fr.reopen_setup(b.win, data_dir=str(disk.data), run_box=boxes.append) is None
+    assert boxes == [] and b.isVisible() and b.stage == fr.DOWNLOADING
     b.close()

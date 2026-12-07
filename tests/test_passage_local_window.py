@@ -582,7 +582,8 @@ def test_the_build_texts_say_the_index_does_not_update_by_itself():
     change says to rebuild."""
     texts = _build_texts()
     assert not [s for s in texts if 'never changed' in s]
-    assert len([s for s in texts if 'does not update by itself' in s]) == 4
+    # Four, and the Settings row's own line under the button (2026-12-07).
+    assert len([s for s in texts if 'does not update by itself' in s]) == 5
 
 
 def test_every_build_text_is_translated():

@@ -48,7 +48,13 @@ PLACEHOLDER = re.compile(r"\{[^{}\s]*\}")
 URL = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
 
 #: The Settings window's data rows (desktop/settings_dialogs.py, "Data & Index" and "Updates").
-SETTINGS_KEYS = ("Manage data...", "Install {label} data", "Version: {version}")
+SETTINGS_KEYS = ("Manage data...", "Install {label} data", "Version: {version}", "Research data",
+                 "Download, update, check or remove each item, or install from a file.",
+                 "Indexes built on this computer", "Letter-level index", "Letter-level index for My Library",
+                 "Build / Rebuild",
+                 "Usually downloaded. Building it here reads the transcriptions and takes a while.",
+                 "For letter-level composition search. About 3.5 GB; needs about 11 GB free while it builds.",
+                 "For the texts in My Library. It does not update by itself: rebuild it after My Library changes.")
 
 
 @pytest.fixture
