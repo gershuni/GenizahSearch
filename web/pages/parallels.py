@@ -127,6 +127,7 @@ from web.passage_assets import (passage_available, get_passage_searcher,
 # one dedicated ThreadPoolExecutor, one timeout ceiling, for BOTH surfaces.
 from web.research_jobs import ResearchJobError, run_research_call, with_request_settings
 from web.pages import parallels_cues, parallels_stages
+from web.pages.search_results import page_browse_url
 from web import variant_preferences
 from shared.api_errors import APIError
 
@@ -228,6 +229,14 @@ def fetch_sefaria_text(ref: str, use_cache: bool = True) -> str:
 
     return ""
 
+
+
+def _match_url(item, sys_id) -> str:
+    """Browse at the page a parallel matched (its ``raw_header``), with its matched words.
+
+    A bare ``/browse?sys_id=`` opens page 1 of the first volume, which in a manuscript of many
+    pages is rarely the page that matched."""
+    return page_browse_url(sys_id, item, state.meta_mgr, item.get('text', ''))
 
 def create_parallels_page(initial_text: str = None):
     """Create the parallels (composition) search page."""
@@ -6029,7 +6038,7 @@ def create_parallels_page(initial_text: str = None):
                         # Clickable shelfmark — opens browse page
                         shelfmark_color = 'color: var(--accent-amber);' if is_filtered else 'color: var(--primary-700);'
                         if sys_id:
-                            ui.link(display_shelfmark, f'/browse?sys_id={sys_id}', new_tab=True).classes(
+                            ui.link(display_shelfmark, _match_url(max(items, key=lambda i: i.get('score', 0), default={}), sys_id), new_tab=True).classes(
                                 'text-lg font-bold no-underline hover:underline'
                             ).style(f'{shelfmark_color} cursor: pointer;')
                         else:
@@ -6259,7 +6268,7 @@ def create_parallels_page(initial_text: str = None):
                         ui.button(
                             tr('Browse'),
                             icon='menu_book',
-                            on_click=lambda: ui.navigate.to(f'/browse?sys_id={sys_id}')
+                            on_click=lambda: ui.navigate.to(_match_url(item, sys_id))
                         ).props('flat dense size=sm color=primary')
 
                         # Metadata button
@@ -6509,7 +6518,7 @@ def create_parallels_page(initial_text: str = None):
                     ui.button(
                         tr('View manuscript'),
                         icon='menu_book',
-                        on_click=lambda sid=sys_id: ui.navigate.to(f'/browse?sys_id={sid}')
+                        on_click=lambda sid=sys_id, i=item: ui.navigate.to(_match_url(i, sid))
                     ).props('flat dense').style('color: var(--primary-700);')
 
                 # Check if item is in any list

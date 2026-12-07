@@ -2545,6 +2545,7 @@ Variant and Lab preferences of one website visitor, kept in that visitor's stora
 - **Function** `copy_result_text` — async; copy text to the clipboard through `web.clipboard.copy_text_to_clipboard`
 - **Function** `show_add_to_list_dialog` (Line 61)
 - **Function** `toggle_expansion` (Line 86) — Toggle inline accordion expansion for a result card.
+- **Function** `page_browse_url` — `/browse` at the page a result matched (fl_id, volume, page from `raw_header`/`uid`) with its `*marked*` words as `highlight`; the Search cards (`result_browse_url`) and the Parallels cards (`parallels.py::_match_url`) both use it (2026-12-07)
 - **Function** `render_results` (Line 115)
 - **Function** `render_preview_results` — the rows found so far, shown under "Still searching" while a search runs (no export/filter/pagination; the result re-renders)
 - **Function** `create_result_card` (Line 345)

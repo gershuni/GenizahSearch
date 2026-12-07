@@ -145,6 +145,19 @@ def result_browse_url(result, meta_mgr) -> str:
     sys_id = (result.get('display') or {}).get('id')
     if not sys_id:
         return ''
+    url = page_browse_url(sys_id, result, meta_mgr, result.get('snippet', ''))
+    if result.get('edition'):
+        # A scholarly transcription leads this result: open that edition, its match mapped
+        # from the search (editions plan section 3.4).
+        url = editions_browse_url(result, meta_mgr) or url
+    return url
+
+
+def page_browse_url(sys_id, result, meta_mgr, snippet: str = '') -> str:
+    """``/browse`` for the page ``result`` matched in manuscript ``sys_id``: its fl_id, volume
+    and page (``result_page_ids``), and the phrase ``*marked*`` in ``snippet``, so the browse
+    page's version chooser defaults to whichever source actually contains it. Shared by the
+    Search cards and the Parallels cards; with no page known it is the bare manuscript."""
     fl_id, ie_id, p_num = result_page_ids(result, meta_mgr)
     url = f'/browse?sys_id={sys_id}'
     if fl_id:
@@ -153,15 +166,7 @@ def result_browse_url(result, meta_mgr) -> str:
         url += f'&volume_ie={ie_id}'
     if p_num:
         url += f'&page={p_num}'
-    # Carry the matched phrase so the browse page's version chooser can
-    # default to whichever source actually contains it.
-    snippet = result.get('snippet', '')
-    url += _browse_match_params(result, snippet)
-    if result.get('edition'):
-        # A scholarly transcription leads this result: open that edition, its match mapped
-        # from the search (editions plan section 3.4).
-        url = editions_browse_url(result, meta_mgr) or url
-    return url
+    return url + _browse_match_params(result, snippet)
 
 
 def keep_results_trail(search_state, results) -> None:
