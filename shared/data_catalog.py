@@ -70,6 +70,11 @@ BUNDLED = 'bundled'
 DOWNLOADED = 'downloaded'
 BUILT_HERE = 'built here'
 
+#: The older (V0.7) transcriptions' file. A search index built on the computer also holds its pages
+#: when it sits beside the program (``shared/indexer.py::iter_corpus_pages``); the published index
+#: never does, so a download in place of such an index loses them (``replacing_built_index``).
+V07_CORPUS_NAME = 'AllGenizah_OLD.txt'
+
 # Actions
 DOWNLOAD = 'download'
 UPDATE = 'update'
@@ -232,6 +237,8 @@ class DiskState:
     size: int = 0
     bundled_exists: bool = False
     bundled_version: Optional[str] = None
+    built_from: Optional[Tuple[str, ...]] = None   # an index built here: the corpus files its build
+                                                   # record names (None: no record to read)
 
     @property
     def present(self) -> bool:
@@ -308,6 +315,7 @@ def _inspect_index(index_dir: Optional[str]) -> DiskState:
         return DiskState(detail="no search index on this computer")
     source = BUILT_HERE
     version = None
+    built_from = None
     detail = "built on this computer (no build record)"
     try:
         import json
@@ -317,9 +325,48 @@ def _inspect_index(index_dir: Optional[str]) -> DiskState:
             source, version = DOWNLOADED, src.get('version')
             detail = f"downloaded, built {src.get('built', '?')}"
     except (OSError, ValueError):
-        if os.path.isfile(os.path.join(db, 'index_provenance.json')):
-            detail = "built on this computer"
-    return DiskState(status=INSTALLED, source=source, path=db, version=version, detail=detail)
+        built_from = _built_from(db)
+        if built_from is not None:
+            detail = ("built on this computer, with the V0.7 transcriptions" if V07_CORPUS_NAME in built_from
+                      else "built on this computer")
+    return DiskState(status=INSTALLED, source=source, path=db, version=version, detail=detail,
+                     built_from=built_from)
+
+
+def _built_from(db: str) -> Optional[Tuple[str, ...]]:
+    """The corpus files the build record of the index at ``db`` names (``shared/index_provenance.py``),
+    or None when there is no record or it cannot be read."""
+    import json
+
+    from shared.index_provenance import PROVENANCE_FILE
+    try:
+        with open(os.path.join(db, PROVENANCE_FILE), encoding='utf-8') as f:
+            corpus = json.load(f).get('corpus')
+        return tuple(str(c.get('name')) for c in corpus if isinstance(c, dict))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+
+
+#: What the app says before a download replaces the search index built on this computer.
+REPLACE_BUILT_V07 = ("The search index on this computer was built here, and it includes the older V0.7 "
+                     "transcriptions. The downloaded index has the V0.8 transcriptions only, so searches "
+                     "would no longer find the V0.7 pages. To get them back, the index would have to be "
+                     "built here again.")
+REPLACE_BUILT_UNKNOWN = ("The search index on this computer was built here, and there is no record of what it "
+                         "was built from. If it includes the older V0.7 transcriptions, those pages would be "
+                         "lost: the downloaded index has the V0.8 transcriptions only.")
+REPLACE_BUILT_V08 = "The search index on this computer was built here. The downloaded index will replace it."
+
+
+def replacing_built_index(disk: DiskState) -> str:
+    """The warning (English; the window translates it) before a download replaces ``disk``, the
+    search index: '' when it was not built on this computer. An index built here may hold the V0.7
+    pages, which the published one never does."""
+    if disk.source != BUILT_HERE or not disk.present:
+        return ''
+    if disk.built_from is None:
+        return REPLACE_BUILT_UNKNOWN
+    return REPLACE_BUILT_V07 if V07_CORPUS_NAME in disk.built_from else REPLACE_BUILT_V08
 
 
 def inspect_artifact(s: ArtifactSpec, data_dir: Optional[str] = None, bundle: Optional[str] = None,

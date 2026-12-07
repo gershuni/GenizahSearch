@@ -88,6 +88,7 @@ def all_keys():
     keys |= set(dw._FIXED) | {k for _, k in dw._FILLED} | {k for _, k in dw._PREFIXED}
     keys |= set(SETTINGS_KEYS) | {idl.NO_INDEX}
     keys |= set(offline_pack.MESSAGES)          # translated before they are filled
+    keys |= {dc.REPLACE_BUILT_V07, dc.REPLACE_BUILT_UNKNOWN, dc.REPLACE_BUILT_V08}
     return keys
 
 

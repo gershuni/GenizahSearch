@@ -98,6 +98,7 @@ _FIXED = (
     "downloaded copy; the update list does not offer it now",
     "no search index on this computer",
     "built on this computer (no build record)",
+    "built on this computer, with the V0.7 transcriptions",
     "built on this computer",
 )
 #: Details with a value: (pattern, key). The key's one placeholder takes the value, isolated.

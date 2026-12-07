@@ -655,6 +655,45 @@ def test_the_index_row_follows_its_download_with_figures_and_a_bar(tmp_path, mon
     assert inspected == [None]
 
 
+@pytest.mark.parametrize('answer', [False, True], ids=['kept', 'replaced'])
+def test_repair_on_an_index_built_here_asks_first_with_keeping_it_the_default(tmp_path, monkeypatch, answer):
+    """The V0.7 pages: an index built here may hold them and the downloaded one does not."""
+    from PyQt6.QtWidgets import QMessageBox
+    window = type('Window', (), {'_index_build_running': lambda self: False})()
+    dlg = dmg.DataManagerDialog(window, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.disk['main-index'] = dc.DiskState(status=dc.INSTALLED, source=dc.BUILT_HERE, path=str(tmp_path),
+                                          built_from=('Transcriptions.txt', dc.V07_CORPUS_NAME))
+    offer = type('Offer', (), {'version': '2026.12.6', 'bytes': 10, 'download_bytes': 10})()
+    dlg._on_listed(listed({'main-index': offer}))
+    started = []
+    monkeypatch.setattr(dlg, 'start_index_download', lambda o: started.append(o))
+    shown = []
+
+    def exec_(box):
+        shown.append((box.windowTitle(), box.text(), box.defaultButton().objectName()))
+        box.findChild(QPushButton, 'replace index' if answer else 'keep index').click()
+        return 0
+    monkeypatch.setattr(QMessageBox, 'exec', exec_)
+    buttons(dlg)['main-index:repair'].click()
+    assert shown == [("Replace the search index?", dc.REPLACE_BUILT_V07, 'keep index')]
+    assert started == ([offer] if answer else [])
+
+
+def test_repair_on_a_downloaded_index_asks_nothing(tmp_path, monkeypatch):
+    window = type('Window', (), {'_index_build_running': lambda self: False})()
+    dlg = dmg.DataManagerDialog(window, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.disk['main-index'] = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, version='2026.12.6')
+    offer = type('Offer', (), {'version': '2026.12.6', 'bytes': 10, 'download_bytes': 10})()
+    dlg._on_listed(listed({'main-index': offer}))
+    started = []
+    monkeypatch.setattr(dlg, 'start_index_download', lambda o: started.append(o))
+    monkeypatch.setattr(dmg, 'QMessageBox', None)          # any question would fail
+    buttons(dlg)['main-index:repair'].click()
+    assert started == [offer]
+
+
 def test_the_summary_names_a_new_install_plainly():
     item = du.UpdateItem(name='pgp.db', subdir='pgp_data', url='', current=data_manifest.NOT_INSTALLED,
                          available='1.1.0', state=du.REPLACED)

@@ -541,6 +541,10 @@ class PackDialog(QDialog):
         rows = self.selected()
         if not rows or self.install is not None or self.result_look is None:
             return
+        for r in rows:
+            if dc.spec(r.name).kind == dc.INDEX and not data_manager.confirm_replace_index(self, r.disk):
+                self.checks[r.name].setChecked(False)   # the index built here stays, unticked;
+                return                                  # the rest is installed when asked again
         self.install = PackInstall(self.win, self.result_look.pack, rows, data_dir=self.data_dir,
                                    index_dir=self.index_dir)
         self.install.run_created.connect(self.run_created)

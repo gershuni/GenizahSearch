@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-05 (archived GS-318). 193 open: P1 0, P2 36, P3 157.
+> **Last Updated:** 2026-12-07 (archived GS-37, GS-111, GS-179). 191 open: P1 0, P2 35, P3 156.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -25,15 +25,15 @@ the private repository; grep only).
 | Search | 0 | 4 | 22 | 26 |
 | Browse and viewer | 0 | 3 | 8 | 11 |
 | Desktop app | 0 | 5 | 36 | 41 |
-| Website | 0 | 5 | 29 | 34 |
+| Website | 0 | 5 | 28 | 33 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
 | Accounts and community | 0 | 7 | 30 | 37 |
 | Data and sidecars | 0 | 5 | 11 | 16 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 2 | 2 |
-| Server and operations | 0 | 3 | 1 | 4 |
-| **Total** | **0** | **36** | **157** | **193** |
+| Server and operations | 0 | 2 | 1 | 3 |
+| **Total** | **0** | **35** | **156** | **191** |
 
 ## P1 - Critical
 
@@ -119,7 +119,6 @@ _None open._
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
 | [GS-289](ISSUE_DETAILS.md#gs-289) | A forced worktree removal walks junctions into the main checkout's data folders | `.claude/worktrees/*` cleanup (`git worktree remove --force`, `rm -rf`); `scripts/init.ps1`, `scripts/check_worktree_links.ps1` | 2026-11-04 | ❌ Open |
-| [GS-37](ISSUE_DETAILS.md#gs-37) | deploy.sh runs git reset --hard before pip, so a failed pip leaves new code on disk under the old process | `deploy.sh` | 2026-10-20 | ❌ Partly fixed |
 | [GS-38](ISSUE_DETAILS.md#gs-38) | Server hygiene follow-up | the production server | 2026-10-20 | ❌ Open |
 
 ## P3 - Low Priority
@@ -237,7 +236,6 @@ _None open._
 | [GS-108](ISSUE_DETAILS.md#gs-108) | Web `/lists`: unpaged list reads, and "Add page to list" leaves `page` empty | `web/supabase_client.py::get_list_items`, `web/pages/browse.py` (Add page to list) | 2026-09-27 | ❌ Open |
 | [GS-109](ISSUE_DETAILS.md#gs-109) | Copy may be refused on Safari/iOS: the clipboard write runs after a server round trip, outside the click's user activation | `web/clipboard.py::copy_text_to_clipboard` and its callers | 2026-09-25 | ⏳ Needs a check |
 | [GS-110](ISSUE_DETAILS.md#gs-110) | Bulk "Copy Selected Text" fetches each result's full text synchronously on the event loop | `web/pages/search.py::bulk_copy_text` (`state.searcher.get_full_text_by_id`) | 2026-09-25 | ❌ Open |
-| [GS-111](ISSUE_DETAILS.md#gs-111) | Non-NLI image/manifest fetches (CUDL, Manchester, JTS, external IIIF) have no circuit breaker and keep long timeouts | `web/api.py:1191/1259/1316`, `genizah_core.py:4626` | 2026-05-25 | ❌ Open |
 
 ### API and AI
 

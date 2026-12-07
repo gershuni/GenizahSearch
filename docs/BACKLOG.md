@@ -1,6 +1,6 @@
 # GenizahSearch - Backlog
 
-> **Last Updated:** 2026-12-07 (added GS-327, an idea). 112 items.
+> **Last Updated:** 2026-12-07 (archived GS-37, GS-111, GS-179). 111 items.
 
 What is not an open defect: deferred defects, code debt, test gaps, ideas and extensions,
 and server or owner tasks. Same row form and the same ID space as
@@ -15,14 +15,14 @@ move one to the tracker by moving its row and changing its section to a priority
 |------|------|------|------|------|------|------|
 | Search | 0 | 5 | 0 | 7 | 0 | 12 |
 | Browse and viewer | 0 | 0 | 0 | 2 | 1 | 3 |
-| Desktop app | 2 | 12 | 1 | 9 | 0 | 24 |
+| Desktop app | 2 | 11 | 1 | 9 | 0 | 23 |
 | Website | 0 | 7 | 0 | 3 | 2 | 12 |
 | Discovery | 0 | 3 | 0 | 2 | 2 | 7 |
 | Accounts and community | 0 | 7 | 3 | 5 | 3 | 18 |
 | Data and sidecars | 2 | 0 | 0 | 0 | 2 | 4 |
 | Build, CI and tests | 0 | 5 | 24 | 0 | 0 | 29 |
 | Server and operations | 0 | 0 | 0 | 0 | 3 | 3 |
-| **Total** | **4** | **39** | **28** | **28** | **13** | **112** |
+| **Total** | **4** | **38** | **28** | **28** | **13** | **111** |
 
 ## Deferred defects
 
@@ -67,7 +67,6 @@ move one to the tracker by moving its row and changing its section to a priority
 | [GS-176](ISSUE_DETAILS.md#gs-176) | Phase 111 telemetry — Codex review F6: default distinct_id substitution conflates NLI-breaker operational events with user identity | `shared/posthog_server.py:184-187` (`enqueue_event` `distinct_id=='system'` substitution) | 2026-06-14 | ❌ Open |
 | [GS-177](ISSUE_DETAILS.md#gs-177) | View All page-block matching falls back to substring matching in _mark_blocks_for_pages (fragile; deferred refactor) | `desktop/widgets/line_number_text_edit.py:283-323` (_mark_blocks_for_pages) | 2026-05-24 | ⏸ Deferred |
 | [GS-178](ISSUE_DETAILS.md#gs-178) | View All helpers _aggregate_local_pages_with_separators / _get_local_full_text_for_sys_id are vestigial; renderer hand-builds <p> blocks | `genizah_app.py:280`, :27201 | 2026-05-24 | ⏸ Deferred |
-| [GS-179](ISSUE_DETAILS.md#gs-179) | `images_cache/` grows without bound | `desktop/image_loader.py` | — | ❌ Open |
 
 ### Website
 

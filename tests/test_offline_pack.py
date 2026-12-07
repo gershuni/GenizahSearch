@@ -694,6 +694,37 @@ def test_the_index_installs_from_a_pack_and_is_swapped_in(tmp_path, dirs, qt, in
     assert qt.restarts == []                                      # the index needs no restart
 
 
+@pytest.mark.gui
+def test_replacing_an_index_built_here_asks_first_and_keeping_it_installs_nothing(
+        tmp_path, dirs, qt, index_package, libraries, monkeypatch):
+    """An index built here may hold the V0.7 pages the packed one lacks: Repair is not ticked,
+    and ticking it asks before anything is replaced."""
+    db = qt.index / 'tantivy_db'
+    db.mkdir(parents=True)
+    (db / 'meta.json').write_text('{}')
+    (db / 'index_provenance.json').write_text(json.dumps(
+        {'corpus': [{'name': 'Transcriptions.txt'}, {'name': dc.V07_CORPUS_NAME}]}))
+    artifacts = {'main-index': index_package['entry']}
+    path = write_pack(tmp_path / 'GenizahSearch-data-7-index.zip', envelope(7, artifacts), index_package['files'])
+    asked, answer = [], [False]
+    monkeypatch.setattr(qt.dop.data_manager, 'confirm_replace_index',
+                        lambda parent, disk: asked.append(dc.replacing_built_index(disk)) or answer[0])
+    dlg = qt.dop.PackDialog(window(), [path], data_dir=str(dirs), index_dir=str(qt.index))
+    dlg.look_now()
+    assert by_name(dlg.result_look)['main-index'].action == dc.REPAIR
+    assert not dlg.checks['main-index'].isChecked()
+    dlg.checks['main-index'].setChecked(True)
+    dlg.btn_install.click()
+    assert asked == [dc.REPLACE_BUILT_V07]
+    assert dlg.install is None and not dlg.checks['main-index'].isChecked()     # kept, and unticked
+    assert not (db / 'index_source.json').exists()
+    dlg.checks['main-index'].setChecked(True)
+    answer[0] = True
+    dlg.btn_install.click()
+    assert len(asked) == 2 and dlg.install.states == {'main-index': qt.du.REPLACED}, dlg.install.reasons
+    assert json.loads((db / 'index_source.json').read_text())['source'] == 'downloaded'
+
+
 # ── The first start, with pack files beside the program ─────────────
 
 

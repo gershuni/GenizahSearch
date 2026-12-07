@@ -420,21 +420,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 *Triage 2026-10-25:* partly fixed. The hash-guarded repair manifest exists (data/v08_repair_manifest.json, commit 318cf117, applied by scripts/apply_v08_repair.py per DATA_LIFECYCLE.md:101); the 2026-08-16 server apply and reindex cannot be seen from the repo. The second half (V0.7-only absent) is an owner decision, not a bug. **Still open:** The ingest bug itself (MiDRASH team, upstream); three weak cases left unrepaired on purpose; the Lab index serves pre-repair text until rebuilt (server).
 
-## GS-37
-
-**deploy.sh runs git reset --hard before pip, so a failed pip leaves new code on disk under the old process** · P2 · Server and operations · ❌ Partly fixed · opened 2026-10-20
-
-Where: `deploy.sh`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
-
-- **Issue:** **`deploy.sh` still lets anyio, python-multipart, aiohttp, multidict and Pygments float, and runs `git reset --hard` before `pip`**
-- **File:** `deploy.sh`
-- **Status:** ⏸ Owner decision (2026-10-20)
-- **Notes:** `requirements.txt` pins Starlette / python-socketio / python-engineio to the lock since 2026-10-20, but NiceGUI 3.18's floors still raise these five to whatever is newest at deploy time, which CI never ran. Recommended: `pip install -q -r requirements.txt -c requirements-lock.txt` (constraints only: no lock-only dev package is installed). A failed `pip` after the reset leaves new code on disk under the old process.
-
-*Triage 2026-10-25:* partly fixed. Fixed part: deploy.sh:21 now runs 'pip install -q -r requirements.txt -c requirements-lock.txt' (commit 906e310b, v9.8.1), so anyio, python-multipart, aiohttp, multidict and Pygments no longer float. Still open: deploy.sh:13 'git reset --hard origin/$BRANCH' precedes pip at line 21; with set -e a pip failure aborts before the restart at line 24, leaving new code on disk while the old process keeps serving. **Still open:** Move the checkout after a successful install (or install from a staging checkout) so a failed pip does not leave new code under the old process.
-
 ## GS-38
 
 **Server hygiene follow-up** · P2 · Server and operations · ❌ Open · opened 2026-10-20
@@ -1495,21 +1480,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. web/pages/search.py:3478-3482 calls state.searcher.get_full_text_by_id(...) inside the loop of an `async def`, with no run.io_bound; only the final clipboard write is awaited.
 
-## GS-111
-
-**Non-NLI image/manifest fetches (CUDL, Manchester, JTS, external IIIF) have no circuit breaker and keep long timeouts** · P3 · Website · ❌ Open · opened 2026-05-25
-
-Where: `web/api.py:1191/1259/1316`, `genizah_core.py:4626`
-
-Moved 2026-10-25 from `2026-05-29 Audit Follow-up (fan-out codebase audit + Codex review) / Open (logged 2026-05-29, deferred)`, where it read:
-
-- **Issue:** Non-NLI image/manifest fetches lack a circuit breaker — `cambridge_image`/`manchester_image`/`jts_image` use `timeout=30`, `fetch_external_iiif_data` uses single-float `timeout=5` (~10s) — reproducing the 2026-05-25 NLI threadpool-saturation class against CUDL/Figgy if those hosts degrade
-- **File:** `web/api.py:1191/1259/1316`, `genizah_core.py:4626`
-- **Severity:** P2 Med
-- **Notes:** ❌ Open. Deliberate prior scoping (D-18/D-20). **Design decision before fixing:** the breaker is a single global key, so tripping it on a CUDL failure would also blank NLI for 60s (cross-host coupling); a per-host breaker needs the singleton refactored to keyed state; shortening the 30s timeout risks breaking legitimately-slow large IIIF tiles.
-
-*Triage 2026-10-25:* still open. web/api.py:1341, 1410, 1467, 1586 still call get_with_checked_redirects(..., timeout=30) with no breaker check; shared/metadata_manager.py:242,1422 external IIIF timeout is still 5 s; shared/nli_circuit_breaker.py is still the single global NLI key (D-01) and web/api.py uses it only on NLI paths.
-
 ## GS-112
 
 **Per-IP limits: IPv6 keying follow-up** · P3 · API and AI · ❌ Open · opened 2026-10-07
@@ -2436,21 +2406,6 @@ Moved 2026-10-25 from `Deferred to v7.15+ (Phase 95 follow-up backlog)`, where i
 - **Priority:** P3
 
 *Triage 2026-10-25:* still open. git grep: both names appear only at their definitions, in docstrings (genizah_app.py:27231-27232) and in tests/test_local_browse_panel.py; _open_local_browse (genizah_app.py:27225+) calls _get_local_pages_for_sys_id and builds blocks itself, never the full-text helper.
-
-## GS-179
-
-**`images_cache/` grows without bound** · debt · Desktop app · ❌ Open · opened —
-
-Where: `desktop/image_loader.py`
-
-Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2026-09-18)`, where it read:
-
-- **Issue:** **`images_cache/` grows without bound**
-- **File:** `desktop/image_loader.py`
-- **Status:** ❌ Open
-- **Notes:** No eviction, no size cap, no clear action; the `_v2` filename bump orphaned the older 600px files instead of deleting them.
-
-*Triage 2026-10-25:* still open. desktop/image_loader.py:68,73,128 only writes FL{id}_v2.jpg / ext_{hash}.jpg; git grep of images_cache/IMAGE_CACHE_DIR in desktop/, shared/, genizah_app.py finds no pruning, cap or clear action (docs/architecture/DATA_LIFECYCLE.md:162 says the same).
 
 ## GS-180
 

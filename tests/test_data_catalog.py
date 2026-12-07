@@ -179,6 +179,47 @@ def test_the_index_with_no_build_record_still_reads_as_installed(tmp_path):
     assert dc.inspect_artifact(dc.spec('main-index'), index_dir=str(tmp_path / 'none')).status == dc.ABSENT
 
 
+def built_index(tmp_path, corpus=None, downloaded=False):
+    """A search index in ``tmp_path``: built here (with a build record naming ``corpus``, or none
+    when it is None), or downloaded."""
+    import json
+    db = tmp_path / 'tantivy_db'
+    db.mkdir()
+    (db / 'meta.json').write_text('{}')
+    if corpus is not None:
+        (db / 'index_provenance.json').write_text(json.dumps(
+            {'corpus': [{'name': n, 'bytes': 1, 'sha256': 'a' * 64} for n in corpus]}))
+    if downloaded:
+        (db / 'index_source.json').write_text(json.dumps({'source': dc.DOWNLOADED, 'version': '2026.12.6'}))
+    return dc.inspect_artifact(dc.spec('main-index'), index_dir=str(tmp_path))
+
+
+def test_the_older_transcriptions_file_is_the_one_the_indexer_reads_after_the_v08_file():
+    import os
+
+    from shared.config import Config
+    assert os.path.basename(Config.FILE_V7) == dc.V07_CORPUS_NAME
+
+
+@pytest.mark.parametrize('corpus, downloaded, detail, warning', [
+    (['Transcriptions.txt', 'AllGenizah_OLD.txt'], False,
+     "built on this computer, with the V0.7 transcriptions", dc.REPLACE_BUILT_V07),
+    (None, False, "built on this computer (no build record)", dc.REPLACE_BUILT_UNKNOWN),
+    (['Transcriptions.txt'], False, "built on this computer", dc.REPLACE_BUILT_V08),
+    (None, True, "downloaded, built ?", ''),
+], ids=['with V0.7', 'no build record', 'V0.8 only', 'downloaded'])
+def test_replacing_an_index_built_here_is_warned_about_with_what_it_would_lose(tmp_path, corpus, downloaded,
+                                                                               detail, warning):
+    d = built_index(tmp_path, corpus, downloaded)
+    assert d.detail == detail
+    assert dc.replacing_built_index(d) == warning
+    # the Data Manager still offers Repair on it: the warning comes when it is clicked
+    offer = type('Offer', (), {'version': '2026.12.6'})()
+    if not downloaded:
+        assert dc.REPAIR in dc.decide(dc.spec('main-index'), d, offer).actions
+    assert dc.replacing_built_index(dc.DiskState()) == ''
+
+
 # ── The list's entries ──────────────────────────────────────────────
 
 

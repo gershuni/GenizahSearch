@@ -67,6 +67,25 @@ def offline_pack_pickers():
     return offline_pack.pick_folder, offline_pack.pick_files
 
 
+def confirm_replace_index(parent, disk: dc.DiskState) -> bool:
+    """Before a download replaces the search index: when it was built on this computer, ask
+    (``data_catalog.replacing_built_index``), with keeping it the default. An index built here may
+    hold the V0.7 pages, which the downloaded one does not. True: go ahead."""
+    text = dc.replacing_built_index(disk)
+    if not text:
+        return True
+    box = QMessageBox(QMessageBox.Icon.Warning, tr("Replace the search index?"), tr(text),
+                      QMessageBox.StandardButton.NoButton, parent)
+    replace = box.addButton(tr("Replace it"), QMessageBox.ButtonRole.AcceptRole)
+    keep = box.addButton(tr("Keep the one built here"), QMessageBox.ButtonRole.RejectRole)
+    replace.setObjectName('replace index')
+    keep.setObjectName('keep index')
+    box.setDefaultButton(keep)
+    box.setEscapeButton(keep)
+    box.exec()
+    return box.clickedButton() is replace
+
+
 def window_on_reset(main_win):
     """The window's cache reset after databases are replaced (``reset_catalog_filter_sets`` of
     the module that defines the window; found without importing it a second time)."""
@@ -562,7 +581,8 @@ class DataManagerDialog(QDialog):
             if dl is not None:
                 dl.cancel()
         elif action in (dc.DOWNLOAD, dc.UPDATE, dc.REPAIR) and s.kind == dc.INDEX:
-            self.start_index_download(row.offer)
+            if confirm_replace_index(self, row.disk):
+                self.start_index_download(row.offer)
         elif action in (dc.DOWNLOAD, dc.UPDATE, dc.REPAIR):
             self.start_run([row.offer.as_update(s.subdir, row.disk.version or '')])
         elif action == dc.REMOVE:

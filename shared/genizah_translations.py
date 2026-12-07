@@ -4214,6 +4214,16 @@ TRANSLATIONS.update({
     "no search index on this computer": "אין אינדקס חיפוש במחשב זה",
     "built on this computer (no build record)": "נבנה במחשב זה (ללא רישום של הבנייה)",
     "built on this computer": "נבנה במחשב זה",
+    "built on this computer, with the V0.7 transcriptions": "נבנה במחשב זה, עם התעתיקים של V0.7",
+    "Replace the search index?": "להחליף את אינדקס החיפוש?",
+    "Replace it": "להחליף",
+    "Keep the one built here": "להשאיר את מה שנבנה כאן",
+    "The search index on this computer was built here, and it includes the older V0.7 transcriptions. The downloaded index has the V0.8 transcriptions only, so searches would no longer find the V0.7 pages. To get them back, the index would have to be built here again.":
+        "אינדקס החיפוש במחשב הזה נבנה כאן, והוא כולל גם את התעתיקים הישנים של V0.7. האינדקס שיורד כולל רק את התעתיקים של V0.8, ולכן החיפוש לא ימצא עוד את הדפים של V0.7. כדי להחזיר אותם, יהיה צורך לבנות את האינדקס כאן מחדש.",
+    "The search index on this computer was built here, and there is no record of what it was built from. If it includes the older V0.7 transcriptions, those pages would be lost: the downloaded index has the V0.8 transcriptions only.":
+        "אינדקס החיפוש במחשב הזה נבנה כאן, ואין רישום של מה שממנו נבנה. אם הוא כולל את התעתיקים הישנים של V0.7, הדפים האלה יאבדו: האינדקס שיורד כולל רק את התעתיקים של V0.8.",
+    "The search index on this computer was built here. The downloaded index will replace it.":
+        "אינדקס החיפוש במחשב הזה נבנה כאן. האינדקס שיורד יחליף אותו.",
     "version {version} available": "גרסה {version} זמינה",
     "downloaded, built {date}": "הורד, נבנה בתאריך {date}",
     "damaged": "פגום",
