@@ -1127,7 +1127,13 @@ def estimate_build_bytes(corpus_path: str) -> int:
     characters (punctuation, non-Hebrew runs, vowel points) -- so raw file
     bytes // 2 can only over-estimate. Passing raw bytes instead would
     roughly double the demand and refuse users who actually have room."""
-    letters_ub = os.path.getsize(corpus_path) // 2
+    return estimate_build_bytes_for(os.path.getsize(corpus_path))
+
+
+def estimate_build_bytes_for(corpus_bytes: int) -> int:
+    """`estimate_build_bytes` for a transcriptions file of `corpus_bytes`
+    (one not downloaded yet: the first-run window's disk check)."""
+    letters_ub = corpus_bytes // 2
     return estimate_artifact_bytes(letters_ub) + 8 * letters_ub
 
 

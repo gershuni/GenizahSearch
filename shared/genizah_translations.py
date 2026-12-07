@@ -4299,6 +4299,35 @@ TRANSLATIONS.update({
     "Recommended: the search index will be built from it on this computer.": "מומלץ: אינדקס החיפוש ייבנה ממנו במחשב הזה.",
     "Without it, nothing is built now; you can set it up later.": "בלעדיו לא ייבנה כלום עכשיו; אפשר להגדיר זאת מאוחר יותר.",
     "Not needed: the search index will be downloaded. Useful if you ever want to rebuild it.": "לא הכרחי: אינדקס החיפוש יגיע בהורדה. שימושי לבנייה מחדש שלו בעתיד.",
+    "Letter-level search index": "אינדקס לחיפוש ברמת האות",
+    "Fast parallels in Composition Search": "מקבילות מהירות בחיפוש חיבורים",
+    "Recommended: both indexes will be built from it on this computer.": "מומלץ: שני האינדקסים ייבנו ממנו במחשב הזה.",
+    "Recommended: the letter-level index will be built from it on this computer (about 10 minutes).":
+        "מומלץ: האינדקס לחיפוש ברמת האות ייבנה ממנו במחשב הזה (כ-10 דקות).",
+    "Not needed: both indexes will be downloaded. Useful if you ever want to rebuild them.":
+        "לא הכרחי: שני האינדקסים יורדו. שימושי לבנייה מחדש של האינדקסים בעתיד.",
+    "Not needed: the letter-level index will be downloaded. Useful if you ever want to rebuild it.":
+        "לא הכרחי: האינדקס לחיפוש ברמת האות יגיע בהורדה. שימושי לבנייה מחדש שלו בעתיד.",
+    "Letter-level search works now.": "החיפוש ברמת האות פועל עכשיו.",
+    "Letter-level search needs its index": "החיפוש ברמת האות צריך את האינדקס שלו",
+    "It finds parallels in Composition Search much faster than chunk search, with far fewer unrelated results. Its index is not on this computer yet.":
+        "הוא מוצא מקבילות בחיפוש חיבורים מהר בהרבה מחיפוש מקטעים, עם הרבה פחות תוצאות לא רלוונטיות. האינדקס שלו עדיין לא נמצא במחשב הזה.",
+    "Download: {download}, about {disk} on disk.": "הורדה: {download}, כ-{disk} בכונן.",
+    "Build here instead: about 10 minutes, with about 11 GB free while it runs.":
+        "בנייה כאן במקום זאת: כ-10 דקות, עם כ-11 GB פנויים בזמן הבנייה.",
+    "Build here: about 10 minutes, with about 11 GB free while it runs.":
+        "בנייה כאן: כ-10 דקות, עם כ-11 GB פנויים בזמן הבנייה.",
+    "The transcriptions ({size}) are downloaded first, as they are not on this computer.":
+        "קובץ התעתיקים של MiDRASH ({size}) יורד קודם, כי הוא לא נמצא במחשב הזה.",
+    "Letter-level search needs its index, which is not on this computer. The update list does not offer it now, and the transcriptions it is built from are not here either; Settings › Manage data shows both when they are offered.":
+        "החיפוש ברמת האות צריך את האינדקס שלו, והוא לא נמצא במחשב הזה. רשימת העדכונים לא מציעה אותו עכשיו, וגם קובץ התעתיקים שממנו הוא נבנה לא נמצא כאן; כששניהם מוצעים, הם מופיעים בהגדרות › ניהול נתונים.",
+    "Build here instead": "לבנות כאן במקום זאת",
+    "Build here": "לבנות כאן",
+    "The letter-level index could not be downloaded now.": "לא ניתן להוריד עכשיו את האינדקס לחיפוש ברמת האות.",
+    "The letter-level index is built on this computer after the search index (about 10 minutes more).":
+        "האינדקס לחיפוש ברמת האות ייבנה במחשב הזה אחרי אינדקס החיפוש (כ-10 דקות נוספות).",
+    "The letter-level index is being built on this computer (about 10 minutes); its window shows how far it is.":
+        "האינדקס לחיפוש ברמת האות נבנה עכשיו במחשב הזה (כ-10 דקות); החלון שלו מראה את ההתקדמות.",
     "Indexes": "אינדקסים",
     "Slow connection? Leave an index out, and it is built on this computer from the transcriptions file instead.": "חיבור איטי? אפשר להשאיר אינדקס לא מסומן, והוא ייבנה במחשב הזה מקובץ התעתיקים במקום להוריד אותו.",
     "choose one by one": "בחירה אחד אחד",
@@ -4363,7 +4392,9 @@ TRANSLATIONS.update({
     "Letter-level index for My Library": "אינדקס ברמת האות לספרייה שלי",
     "Build / Rebuild": "בנייה / בנייה מחדש",
     "Usually downloaded. Building it here reads the transcriptions and takes a while.": "בדרך כלל מורידים אותו. בנייה כאן היא מהתעתיקים, ולוקחת זמן.",
-    "For letter-level composition search. About 3.5 GB; needs about 11 GB free while it builds.": "לחיפוש חיבורים ברמת האות. כ-3.5 גיגהבייט; צריך כ-11 גיגהבייט פנויים בזמן הבנייה.",
+    "Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about 11 GB free while it runs; the index is about 3.5 GB.":
+        "בדרך כלל מורידים אותו. בנייה כאן היא מהתעתיקים: כ-10 דקות, עם כ-11 גיגהבייט פנויים בזמן הבנייה; האינדקס תופס כ-3.5 גיגהבייט.",
+    "Download...": "הורדה...",
     "For the texts in My Library. It does not update by itself: rebuild it after My Library changes.": "לטקסטים שבספרייה שלי. אינו מתעדכן לבד: בונים אותו מחדש אחרי שינוי בספרייה.",
     "The search index is being built on this computer; the bar at the top of the main window shows how far it is.": "אינדקס החיפוש נבנה עכשיו במחשב הזה; הפס בראש החלון הראשי מראה את ההתקדמות.",
     "The research data is installed, and the search index is being built on this computer; the bar at the top of the main window shows how far it is. Searching works when it ends.": "נתוני המחקר הותקנו, ואינדקס החיפוש נבנה עכשיו במחשב הזה; הפס בראש החלון הראשי מראה את ההתקדמות. החיפוש יפעל כשהבנייה תסתיים.",
@@ -5947,16 +5978,10 @@ TRANSLATIONS.update({
         'טקסט העד ארוך מדי (עד {cap} תווים)',
     'a letter-level search is running':
         'חיפוש ברמת האות פועל כעת',
-    'Build letter-level index?':
-        'לבנות אינדקס לחיפוש ברמת האות?',
-    'Letter-level search is a new way to find parallels in the Composition Search tab. It is much faster than chunk search and returns far fewer unrelated results.\n\nIt needs an index that has not been built on this computer yet. Building it takes about 10 minutes and needs about 11 GB of free disk space while it runs; the finished index is about 3.5 GB. You can always build it later from Settings.':
-        'חיפוש ברמת האות הוא דרך חדשה למצוא מקבילות בלשונית חיפוש חיבורים. הוא מהיר בהרבה מחיפוש מקטעים ומחזיר הרבה פחות תוצאות לא רלוונטיות.\n\nהוא זקוק לאינדקס שעדיין לא נבנה במחשב הזה. הבנייה אורכת כ‑10 דקות ודורשת כ‑11 גיגהבייט פנויים בדיסק בזמן הריצה; האינדקס המוגמר תופס כ‑3.5 גיגהבייט. תמיד אפשר לבנות אותו מאוחר יותר מההגדרות.',
     'Build now':
         'בנה עכשיו',
     'Ask me later':
         'שאל אותי מאוחר יותר',
-    "Don't ask again":
-        'אל תשאל שוב',
     'the letter-level index is being opened':
         'האינדקס לחיפוש ברמת האות נפתח כעת',
     'Letter-level search':

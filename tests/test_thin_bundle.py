@@ -538,9 +538,8 @@ def _published(artifacts, sequence=5, key=(KEY_ID, KEY)):
 
 
 def test_the_first_run_set_is_the_index_and_every_database_but_visual_similarity(ctb):
-    # The letter-level index joins the first run with its own row there (not yet).
     assert {s.name for s in dc.SPECS if ctb.recommended(s)} == \
-        {s.name for s in dc.SPECS if s.kind not in (dc.FILE, dc.PASSAGE)} - {'visual_similarity.db'}
+        {s.name for s in dc.SPECS if s.kind != dc.FILE} - {'visual_similarity.db'}
 
 
 OFFLINE_PACK = ['GenizahSearch-data-5-index-1of2.zip', 'GenizahSearch-data-5-index-2of2.zip',

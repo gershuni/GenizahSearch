@@ -12,7 +12,7 @@ import pytest
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton, QRadioButton, QWidget  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox, QPushButton, QRadioButton, QWidget  # noqa: E402
 
 APP = QApplication.instance() or QApplication(sys.argv)
 
@@ -97,13 +97,20 @@ def offer(name, download, disk=None):
     if s.kind == dc.INDEX:
         return Offer(name, s.kind, '1.0', [part], 'zstd', extra={'unpacked_bytes': disk or 3 * download},
                      sequence=3)
+    if s.kind == dc.PASSAGE:
+        from shared.passage_index import layout_fingerprint
+        return Offer(name, s.kind, '1.0', [part], 'zstd', sequence=3,
+                     extra={'unpacked_bytes': disk or 2 * download, 'layout': layout_fingerprint()})
     return Offer(name, s.kind, '2.0.0', [part], 'none', bytes=disk or download, sha256='b' * 64, sequence=3)
 
 
-def every_offer():
+def every_offer(letter=False):
     """The index (100 MB, 300 on disk), each database (10 MB, 20 on disk), visual similarity
-    (50 MB) and the corpus (30 MB)."""
+    (50 MB) and the corpus (30 MB); with ``letter``, the letter-level index too (60 MB, 120 on
+    disk). Without it, the list as published before the letter-level index was."""
     offers = {'main-index': offer('main-index', 100 * MB, 300 * MB)}
+    if letter:
+        offers[dc.LETTER_LEVEL_NAME] = offer(dc.LETTER_LEVEL_NAME, 60 * MB, 120 * MB)
     offers.update({n: offer(n, 10 * MB, 20 * MB) for n in DATABASES})
     offers['visual_similarity.db'] = offer('visual_similarity.db', 50 * MB, 60 * MB)
     offers[dc.CORPUS_NAME] = offer(dc.CORPUS_NAME, 30 * MB, 90 * MB)
@@ -211,10 +218,10 @@ def test_constructing_the_box_starts_nothing_and_the_modal_path_reads_the_list_f
 
 def test_the_box_lists_every_missing_item_with_the_recommended_ones_ticked(disk):
     b = box_for(disk, verified())
-    # All missing, all offered; the letter-level index joins this window with its own row (not yet).
+    # All missing, all offered but the letter-level index, which this list does not carry yet.
     assert [it.name for it in b.items] == [s.name for s in dc.SPECS if s.kind != dc.PASSAGE]
     ticked = {n for n, c in b.checks.items() if c.isChecked()}
-    assert ticked == {s.name for s in dc.recommended_specs()}
+    assert ticked == {s.name for s in dc.recommended_specs()} - {dc.LETTER_LEVEL_NAME}
     assert not b.checks['visual_similarity.db'].isChecked()
     # The transcriptions sit with the indexes, unticked: not needed while the index is downloaded.
     assert not b.checks[dc.CORPUS_NAME].isChecked() and b.checks[dc.CORPUS_NAME].text() == "MiDRASH transcriptions file"
@@ -243,8 +250,12 @@ def test_the_window_fits_its_content_with_no_empty_space_above_the_buttons(disk)
     b.show()                                                   # shown while the list is read, as at startup
 
     def empty():
-        for _ in range(3):
+        # Until the fit has settled: one more pass when a wrapped line (the items the list does not
+        # offer) is laid out late, never an endless one (test_..._does_not_keep_fitting_itself_while_idle).
+        for n in range(10):
             QApplication.processEvents()
+            if n >= 2 and not b._fit_pending:
+                break
         return b.height() - b.layout().totalHeightForWidth(b.width())
 
     assert empty() == 0
@@ -333,7 +344,8 @@ def test_only_missing_items_are_listed_and_one_not_offered_is_named(disk):
     b = box_for(disk, verified(offers), index_absent=False)
     assert [it.name for it in b.items] == ['pgp.db', 'visual_similarity.db', dc.CORPUS_NAME]
     assert shown(b.not_offered_label)
-    assert b.not_offered_label.text() == "The update list does not offer these now: FGP transcriptions."
+    assert b.not_offered_label.text() == ("The update list does not offer these now: Letter-level index, "
+                                          "FGP transcriptions.")
     assert b.btn_download.text() == "Download (10.0 MB)"
 
 
@@ -1076,3 +1088,205 @@ def test_the_restart_question_has_yes_as_its_default(monkeypatch):
     assert fr.offer_restart(Window()) is False
     yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
     assert asked == [(yes | no, yes)]
+
+
+
+# ── The letter-level index (B2, the approved one-option boards) ─────
+
+
+class LetterWindow(Window):
+    """A window that also builds the letter-level index (``run_passage_index_build``)."""
+
+    def __init__(self):
+        super().__init__()
+        self.letter_builds = []
+        self.building = False
+
+    def run_passage_index_build(self, confirm=True):
+        self.letter_builds.append(confirm)
+
+    def _index_build_running(self):
+        return self.building
+
+
+def letter_box(disk, offers=None, win=None):
+    _index_absent, absent = fr.missing_now(str(disk.data))
+    b = fr.FirstRunDialog(win or LetterWindow(), True, absent, data_dir=str(disk.data), index_dir=str(disk.index),
+                          volume=plenty)
+    b._on_listed(verified(offers or every_offer(letter=True)))
+    return b
+
+
+def test_the_letter_level_index_is_offered_ticked_under_the_search_index(disk):
+    b = letter_box(disk)
+    assert b.index_names() == ['main-index', dc.LETTER_LEVEL_NAME]
+    assert [it.name for it in b.items][:2] == ['main-index', dc.LETTER_LEVEL_NAME]
+    box = b.checks[dc.LETTER_LEVEL_NAME]
+    assert box.isChecked() and box.text() == "Letter-level search index"
+    assert b.findChild(QLabel, 'letter caption').text() == "Fast parallels in Composition Search"
+    assert b.findChild(QWidget, f'size:{dc.LETTER_LEVEL_NAME}').text() == "60.0 MB"
+    assert b.corpus_caption.text() == ("Not needed: both indexes will be downloaded. Useful if you ever want to "
+                                       "rebuild them.")
+    assert not shown(b.not_offered_label)
+    assert b.findChild(QWidget, 'line').text() == (
+        f"{160 + 10 * len(DATABASES):.1f} MB to download, about {420 + 20 * len(DATABASES):.1f} MB on disk")
+
+
+@pytest.mark.parametrize('left, words', [
+    ([dc.LETTER_LEVEL_NAME], "Recommended: the letter-level index will be built from it on this computer "
+                             "(about 10 minutes)."),
+    (['main-index', dc.LETTER_LEVEL_NAME], "Recommended: both indexes will be built from it on this computer."),
+], ids=['letter-level', 'both'])
+def test_an_index_left_out_is_built_here_and_the_transcriptions_say_which(disk, left, words):
+    b = letter_box(disk)
+    for name in left:
+        b.checks[name].setChecked(False)
+    assert b.corpus_row.styleSheet() != ""                    # highlighted
+    assert b.corpus_caption.text() == words + " Without it, nothing is built now; you can set it up later."
+    b.checks[dc.CORPUS_NAME].setChecked(True)
+    assert b.corpus_caption.text() == words and b.builds() == left
+    assert b.building_letter() and b.building() == ('main-index' in left)
+    assert dc.LETTER_LEVEL_NAME not in b.selected()
+    # Its size on disk is counted, with nothing to download for it; the line says it is built.
+    assert any(it.name == dc.LETTER_LEVEL_NAME and it.download == 0 and it.disk == 120 * MB
+               for it in b.selected_items())
+    assert "once built" in b.findChild(QWidget, 'line').text()
+
+
+def test_without_a_window_that_builds_it_the_letter_level_index_is_only_downloaded(disk):
+    b = letter_box(disk, win=Window())                         # no run_passage_index_build
+    assert b.buildable() == ['main-index']
+    b.checks[dc.LETTER_LEVEL_NAME].setChecked(False)
+    assert b.left_out() == [] and b.corpus_caption.text().startswith("Not needed: ")
+
+
+def test_a_letter_level_entry_of_another_layout_is_not_offered(disk):
+    offers = every_offer(letter=True)
+    offers[dc.LETTER_LEVEL_NAME].extra['layout'] = {'layout_version': 99}
+    b = letter_box(disk, offers)
+    assert dc.LETTER_LEVEL_NAME not in b.checks
+    assert b.not_offered_label.text() == "The update list does not offer these now: Letter-level index."
+
+
+def test_the_letter_level_index_alone_missing_opens_no_window(disk):
+    """It has its own question at startup (genizah_app.py): the first-run window opens for the search
+    index or the databases, and lists the letter-level index when it does."""
+    disk.put_all_recommended()
+    assert fr.missing_now(str(disk.data), str(disk.index)) == (False, [])
+    shown_boxes = []
+    assert fr.offer_setup(Window(), data_dir=str(disk.data), index_dir=str(disk.index),
+                          run_box=shown_boxes.append) is None and shown_boxes == []
+
+
+@pytest.fixture
+def letter_fakes(fakes, monkeypatch):
+    letters = []
+
+    def start_passage_download(win, offer, **kw):
+        dl = FakeDownload(offer)
+        letters.append(dl)
+        return dl
+    monkeypatch.setattr(fr.passage_download, 'start_passage_download', start_passage_download)
+    return fakes + (letters,)
+
+
+def test_download_starts_the_letter_level_download_beside_the_index_and_says_it_works(disk, letter_fakes):
+    runs, downloads, _listed, _restarts, letters = letter_fakes
+    b = letter_box(disk)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    assert [d.offer.name for d in downloads] == ['main-index']
+    assert [d.offer.name for d in letters] == [dc.LETTER_LEVEL_NAME]
+    job = b.job
+    assert [key for key, _w, _s in job.parts()][:2] == ['main-index', dc.LETTER_LEVEL_NAME]
+    letters[0].report('download', 30 * MB, 60 * MB)
+    assert dict((k, s) for k, _w, s in job.parts())[dc.LETTER_LEVEL_NAME] == "Downloading: 30.0 MB of 60.0 MB"
+    letters[0].report('install', 0, 0)
+    assert dict((k, s) for k, _w, s in job.parts())[dc.LETTER_LEVEL_NAME] == "Putting it in place"
+    assert job.part_done(dc.LETTER_LEVEL_NAME) == 60 * MB
+    runs[0].end()
+    downloads[0].end()
+    assert b.stage == fr.DOWNLOADING                          # the letter-level index still to come
+    letters[0].end()
+    assert b.stage == fr.FINISHED and dc.LETTER_LEVEL_NAME in job.installed
+    assert "Letter-level search works now." in b.finished_text.text()
+    b.close()
+
+
+def test_left_out_the_letter_level_index_is_built_after_the_search_index_build(disk, letter_fakes):
+    runs, downloads, _listed, _restarts, letters = letter_fakes
+    b = letter_box(disk)
+    for name in ('main-index', dc.LETTER_LEVEL_NAME):
+        b.checks[name].setChecked(False)
+    b.checks[dc.CORPUS_NAME].setChecked(True)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    assert downloads == [] and letters == []                  # both built here
+    b.win.building = True                                      # run_indexing started the search index's build
+    runs[0].end()
+    assert b.win.built == [1] and b.win.letter_builds == []   # not two builds at once
+    assert callable(b.win._after_index_build)
+    b.win._after_index_build()                                 # the search index's build has ended
+    assert b.win.letter_builds == [False]                      # the window stated the figures
+    assert "after the search index" in b.finished_text.text() and not b.needs_restart
+    b.close()
+
+
+def test_with_the_search_index_downloaded_the_letter_level_build_starts_at_once(disk, letter_fakes):
+    runs, downloads, _listed, _restarts, letters = letter_fakes
+    b = letter_box(disk)
+    b.checks[dc.LETTER_LEVEL_NAME].setChecked(False)
+    b.checks[dc.CORPUS_NAME].setChecked(True)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    runs[0].end()
+    downloads[0].end()
+    assert b.win.letter_builds == [False] and not hasattr(b.win, '_after_index_build')
+    assert "being built on this computer (about 10 minutes)" in b.finished_text.text()
+    b.close()
+
+
+
+def test_the_disk_check_counts_what_the_letter_level_build_needs_while_it_runs(disk):
+    """Codex on #264: its finished size (120 MB here) passed where its build (about 11 GB on the
+    full corpus) would be refused after the download."""
+    from desktop.passage_lifecycle import estimate_build_bytes_for
+    b = letter_box(disk)
+    b.checks[dc.LETTER_LEVEL_NAME].setChecked(False)
+    b.checks[dc.CORPUS_NAME].setChecked(True)
+    need = estimate_build_bytes_for(90 * MB)                 # the transcriptions' size on disk
+    built = next(it for it in b.space_items() if it.name == dc.LETTER_LEVEL_NAME)
+    assert built.disk == need > 120 * MB
+    listed = next(it for it in b.selected_items() if it.name == dc.LETTER_LEVEL_NAME)
+    assert listed.disk == 120 * MB                           # the line still says the finished size
+    others = sum(it.download + it.disk for it in b.space_items() if it.name != dc.LETTER_LEVEL_NAME)
+    margin = 2 * 1024 * MB
+
+    def volume(folder, free=others + need - 1):
+        return 'one volume', free
+    b._volume = volume
+    b.refresh()
+    assert b.disk_problem().startswith("Not enough disk space") and not b.btn_download.isEnabled()
+    b._volume = lambda folder: ('one volume', others + need + margin)
+    b.refresh()
+    assert b.disk_problem() == ''
+
+
+def test_a_letter_level_build_refused_at_once_is_not_called_building(disk, letter_fakes):
+    runs, downloads, _listed, _restarts, _letters = letter_fakes
+    win = LetterWindow()
+
+    def refused(confirm=True):
+        win.letter_builds.append(confirm)
+        win._passage_build_in_flight = False              # its own preflight said no (and why)
+    win.run_passage_index_build = refused
+    b = letter_box(disk, win=win)
+    b.checks[dc.LETTER_LEVEL_NAME].setChecked(False)
+    b.checks[dc.CORPUS_NAME].setChecked(True)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    runs[0].end()
+    downloads[0].end()
+    assert win.letter_builds == [False]
+    assert "letter-level index is being built" not in b.finished_text.text()
+    b.close()

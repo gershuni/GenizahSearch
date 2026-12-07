@@ -11,6 +11,7 @@ lane is for tests that genuinely need a window; these do not.
 from __future__ import annotations
 
 import ast
+import inspect
 import textwrap
 import io
 import os
@@ -1071,6 +1072,7 @@ def _offer_window(monkeypatch, **kw):
                    if k in ('scope', 'lab', 'engine_ready', 'building')})
     w._maybe_offer_passage_build = APP._maybe_offer_passage_build
     monkeypatch.setattr(genizah_app, 'QMessageBox', _NoDialog)
+    monkeypatch.setattr(genizah_app.passage_offer, 'ask', _NoDialog)   # the question itself
     return w
 
 
@@ -1095,14 +1097,23 @@ def test_the_offer_stays_silent_when_it_would_be_useless(monkeypatch, case):
     APP._maybe_offer_passage_build(w)      # must not construct a dialog
 
 
-def test_the_offer_is_silent_with_no_corpus_to_build_from(monkeypatch, tmp_path):
+def test_with_no_corpus_to_build_from_the_question_still_comes(monkeypatch, tmp_path):
+    """It used to be silent: there was nothing to build from. The index is a
+    download now (desktop/passage_offer.py), which needs no transcriptions."""
     monkeypatch.setattr(pl, 'passage_available', lambda: False)
     monkeypatch.setattr(genizah_app, 'load_app_config', lambda: {})
     monkeypatch.setattr(genizah_app.Config, 'FILE_V8',
                         str(tmp_path / 'absent.txt'))
     w = _offer_window(monkeypatch)
+    asked = []
+    monkeypatch.setattr(genizah_app.passage_offer, 'ask',
+                        lambda win, explicit=False: asked.append(explicit))
     w._passage_offer_shown = False
     APP._maybe_offer_passage_build(w)
+    assert asked == [False] and w._passage_offer_shown
+    APP._maybe_offer_passage_build(w)                  # once per launch
+    APP._maybe_offer_passage_build(w, explicit=True)   # unless asked for
+    assert asked == [False, True]
 
 
 def test_the_offer_only_fires_once_the_load_has_reported():
@@ -1120,7 +1131,8 @@ def test_build_now_does_not_ask_the_same_question_twice():
     its body leaves that text in place and the branch falls through to the
     dialog anyway. The branch has to start the build and return."""
     assert 'def run_passage_index_build(self, confirm=True)' in _app_source()
-    assert 'confirm=False' in _function_source('_maybe_offer_passage_build')
+    from desktop import passage_offer
+    assert 'run_passage_index_build(confirm=False)' in inspect.getsource(passage_offer.act)
 
     src = _app_source()
     fn = next(n for n in ast.walk(ast.parse(src))
@@ -1167,10 +1179,11 @@ def test_an_explicit_click_overrides_dont_ask_again():
 
 
 def test_the_offer_says_what_it_should_say():
-    seg = _function_source('_maybe_offer_passage_build')
-    for phrase in ('a new way to find parallels', 'Composition Search tab',
+    from desktop import passage_offer
+    words = passage_offer.HEADING + ' ' + passage_offer.BODY
+    for phrase in ('needs its index', 'finds parallels in Composition Search',
                    'much faster', 'far fewer unrelated results'):
-        assert phrase in seg, ('the offer no longer says %r' % phrase)
+        assert phrase in words, ('the offer no longer says %r' % phrase)
 
 
 def test_the_method_row_leads_the_panel():
@@ -3089,3 +3102,27 @@ def test_the_build_offer_is_silent_while_the_index_downloads():
 def test_a_close_cancels_the_download_and_waits_for_it():
     assert 'passage_download.running' in _function_source('_passage_workers_busy')
     assert 'passage_download.cancel_for_close' in _function_source('_defer_close_for_passage')
+
+
+def test_a_build_waiting_for_the_search_index_starts_when_that_build_ends():
+    """The first-run window's letter-level build waits for the search index's
+    (desktop/first_run_data.py::build_letter_level): one build at a time, and
+    nothing more after a cancel or at exit."""
+    end = _function_source('_end_index_build')
+    assert '_after_index_build' in end and 'QTimer.singleShot(0, then)' in end and 'at_exit' in end
+    assert '_after_index_build = None' in _function_source('on_index_cancelled')
+
+
+def test_settings_offers_the_download_beside_the_build():
+    """Settings > Data & Index: the letter-level index is usually downloaded
+    now; Download... opens the Data Manager at its row, which offers Download,
+    Update or Repair as the list and the disk allow."""
+    src = io.open(os.path.join(REPO_ROOT, 'desktop', 'settings_dialogs.py'), encoding='utf-8').read()
+    assert "_open_data_manager(focus='letter-level-index')" in src
+    row = src[src.index('self.btn_download_passage_index = QPushButton'):]
+    row = row[:row.index('))') + 2]
+    assert 'tr("Download...")' in row
+    call = src[src.index('tr("Letter-level index"),'):]
+    assert 'self.btn_download_passage_index, self.main_win.btn_build_passage_index' in call[:400]
+    from shared import data_catalog as dc
+    assert dc.spec('letter-level-index') is not None

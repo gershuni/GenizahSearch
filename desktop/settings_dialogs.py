@@ -1522,10 +1522,17 @@ class SettingsDialog(QDialog):
         self.main_win.btn_build_passage_index.clicked.connect(
             self.main_win.run_passage_index_build)
         self.main_win.btn_build_passage_index.setEnabled(False)
+        # Usually downloaded since 2026-12-07 (desktop/passage_download.py): the Data Manager at its
+        # row, which offers Download, Update or Repair as the list and the disk allow.
+        self.btn_download_passage_index = QPushButton(tr("Download..."))
+        self.btn_download_passage_index.setObjectName("btn_download_passage_index")
+        self.btn_download_passage_index.clicked.connect(
+            lambda: self._open_data_manager(focus='letter-level-index'))
         lay.addLayout(self._index_row(
             tr("Letter-level index"),
-            tr("For letter-level composition search. About 3.5 GB; needs about 11 GB free while it builds."),
-            self.main_win.btn_build_passage_index))
+            tr("Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about 11 GB "
+               "free while it runs; the index is about 3.5 GB."),
+            self.btn_download_passage_index, self.main_win.btn_build_passage_index))
         # The My Library letter-level index: the same gate (enabled once startup completes).
         self.main_win.btn_build_local_passage_index = QPushButton(tr("Build / Rebuild"))
         self.main_win.btn_build_local_passage_index.setObjectName("btn_build_local_passage_index")
@@ -1773,8 +1780,8 @@ class SettingsDialog(QDialog):
             lay.addWidget(head)
         return box, lay
 
-    def _index_row(self, title, hint, button):
-        """An index built here: its name and what it is for, and its button."""
+    def _index_row(self, title, hint, *buttons):
+        """An index built here: its name and what it is for, and its buttons."""
         row = QHBoxLayout()
         words = QVBoxLayout()
         words.setSpacing(2)
@@ -1784,7 +1791,8 @@ class SettingsDialog(QDialog):
         what.setStyleSheet(f"color: {self._muted}; font-size: 11px;")
         words.addWidget(what)
         row.addLayout(words, 1)
-        row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        for button in buttons:
+            row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
         return row
 
     def _section_label(self, text):

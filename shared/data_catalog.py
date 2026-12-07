@@ -113,7 +113,7 @@ SPECS: Tuple[ArtifactSpec, ...] = (
                  kind=INDEX, optional=False, recommended=True),
     ArtifactSpec(LETTER_LEVEL_NAME, 'Letter-level index',
                  'Letter-level search in Composition Search: parallels found letter by letter',
-                 kind=PASSAGE),
+                 kind=PASSAGE, recommended=True),
     ArtifactSpec('pgp.db', 'PGP documents',
                  'Princeton Geniza Project descriptions, dates, people and tags',
                  subdir='pgp_data', version_tables=('meta',),

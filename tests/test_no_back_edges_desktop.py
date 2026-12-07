@@ -138,6 +138,8 @@ DESKTOP_MODULES = [
     "desktop/index_install.py",
     # the letter-level index's download, swapped in through passage_lifecycle.
     "desktop/passage_download.py",
+    # the question when the letter-level index is missing: download, build here, or later.
+    "desktop/passage_offer.py",
     # the first run without research data: one question, then the Data Manager.
     "desktop/first_run_data.py",
     # an offline data pack: Install from file, and the pack files beside the program.

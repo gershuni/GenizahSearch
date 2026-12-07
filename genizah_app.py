@@ -152,6 +152,7 @@ from shared.index_build_progress import BuildClock
 from shared.index_swap import discard_staged_index, gib, plan_build
 from desktop import data_manager, index_download, index_install  # data on disk, the index's download and swap
 from desktop import passage_download  # the letter-level index's download
+from desktop import passage_offer  # the question when the letter-level index is missing
 from desktop.filter_text_dialog import FilterTextDialog
 from desktop.column_filter_dialog import ColumnFilterDialog
 from desktop.list_filter_dialog import ListFilterDialog
@@ -19888,18 +19889,18 @@ class GenizahGUI(QMainWindow):
         self._show_passage_reason(None)
 
     def _maybe_offer_passage_build(self, explicit=False):
-        """Offer to build the letter-level index when there is none, once per
-        launch. Modelled on the main index's own "Index not found" prompt in
-        `on_startup_finished`, with three choices --
-        a plain Yes/No leaves a user who is not ready right now with no way
-        to stop being asked every single launch.
+        """When letter-level search has no index: the question that offers to
+        download it or build it here, or neither now
+        (desktop/passage_offer.py; the approved board, 2026-12-07). It replaces
+        the old build-only box and the silent switch back to chunk search: the
+        download needs no transcriptions file on this computer.
 
-        Deliberately silent in several cases: an offer the user cannot act
-        on is worse than no offer.
-        """
-        # An explicit click on the letter-level option overrides both the
-        # once-per-launch guard and "don't ask again": those exist to stop
-        # US nagging, and the user just asked for this on purpose.
+        Asked once per launch at startup, unless "Do not ask again" was ticked;
+        every time letter-level search is picked without the index (`explicit`,
+        which overrides both: those exist to stop US nagging, and the user just
+        asked for this on purpose). Silent while an index is there or on its way,
+        while the window closes, and while the MAIN index is missing too: the
+        first-run window offers both then."""
         if not explicit and getattr(self, '_passage_offer_shown', False):
             return
         if getattr(self, '_close_pending', False):
@@ -19912,57 +19913,19 @@ class GenizahGUI(QMainWindow):
             return                      # one is on its way
         engine = getattr(self, 'searcher', None)
         if (engine is None or getattr(engine, 'index', None) is None):
-            # The MAIN index is missing too, and `on_startup_finished` has
-            # already asked about that. Stacking a second modal on a user
-            # who has no index at all is noise, and the letter-level one is
-            # the less urgent of the two.
+            # The MAIN index is missing too, and the first-run window offers
+            # the letter-level index with it. Stacking a second modal on a
+            # user who has no index at all is noise.
             return
-        corpus = getattr(Config, 'FILE_V8', '')
-        if not corpus or not os.path.exists(corpus):
-            return                      # nothing to build FROM
         if not explicit:
             try:
-                if load_app_config().get('passage_build_prompt') == 'never':
+                if load_app_config().get(passage_offer.NEVER_KEY) == 'never':
                     return
             except Exception:                                # noqa: BLE001
                 logger.exception(
                     'could not read the passage build preference')
-
         self._passage_offer_shown = True
-        box = QMessageBox(self)
-        box.setWindowTitle(tr("Build letter-level index?"))
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setText(tr(
-            "Letter-level search is a new way to find parallels in the "
-            "Composition Search tab. It is much faster than chunk search "
-            "and returns far fewer unrelated results.\n\n"
-            "It needs an index that has not been built on this computer "
-            "yet. Building it takes about 10 minutes and needs about 11 "
-            "GB of free disk space while it runs; the finished index is "
-            "about 3.5 GB. You can always build it later from Settings."))
-        btn_build = box.addButton(tr("Build now"),
-                                  QMessageBox.ButtonRole.AcceptRole)
-        box.addButton(tr("Ask me later"), QMessageBox.ButtonRole.RejectRole)
-        btn_never = None
-        if not explicit:
-            # Offering "don't ask again" to someone who just clicked the
-            # option would answer a question they did not ask.
-            btn_never = box.addButton(tr("Don't ask again"),
-                                      QMessageBox.ButtonRole.DestructiveRole)
-        box.setDefaultButton(btn_build)
-        box.exec()
-
-        clicked = box.clickedButton()
-        if btn_never is not None and clicked is btn_never:
-            try:
-                save_app_config({'passage_build_prompt': 'never'})
-            except Exception:                                # noqa: BLE001
-                logger.exception('could not save the passage build preference')
-            return
-        if clicked is btn_build:
-            # `confirm=False`: this dialog already carried the same figures
-            # and got an explicit yes.
-            self.run_passage_index_build(confirm=False)
+        passage_offer.ask(self, explicit=explicit)
 
     def _passage_release_seam(self, expect_generation):
         """Called ON THE WORKER THREAD. Hops to the UI thread, releases
@@ -35911,9 +35874,16 @@ class GenizahGUI(QMainWindow):
         editions = getattr(self, '_editions_index', None)
         if editions is not None and not at_exit:
             editions.resume('main index')
+        # What waited for this build (the first-run window's letter-level build,
+        # desktop/first_run_data.py::build_letter_level): one build at a time.
+        then = getattr(self, '_after_index_build', None)
+        self._after_index_build = None
+        if callable(then) and not at_exit and not getattr(self, '_close_pending', False):
+            QTimer.singleShot(0, then)
 
     def on_index_cancelled(self):
         state = getattr(self, '_index_build', None) or {}
+        self._after_index_build = None      # a cancelled build: nothing more starts after it
         if hasattr(self, 'index_progress'):
             self.index_progress.setFormat(tr("Indexing cancelled"))
         self._end_index_build()

@@ -53,7 +53,8 @@ SETTINGS_KEYS = ("Manage data...", "Install {label} data", "Version: {version}",
                  "Indexes built on this computer", "Letter-level index", "Letter-level index for My Library",
                  "Build / Rebuild",
                  "Usually downloaded. Building it here reads the transcriptions and takes a while.",
-                 "For letter-level composition search. About 3.5 GB; needs about 11 GB free while it builds.",
+                 "Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about 11 GB "
+                 "free while it runs; the index is about 3.5 GB.", "Download...",
                  "For the texts in My Library. It does not update by itself: rebuild it after My Library changes.")
 
 
@@ -76,7 +77,7 @@ def literal_tr_keys(path):
 
 MODULES = ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wording.py',
            'desktop/first_run_data.py', 'desktop/index_download.py', 'desktop/offline_pack.py',
-           'desktop/passage_download.py')
+           'desktop/passage_download.py', 'desktop/passage_offer.py')
 
 
 def all_keys():
@@ -91,6 +92,11 @@ def all_keys():
     keys |= set(offline_pack.MESSAGES)          # translated before they are filled
     from desktop import passage_download
     keys |= {idl.PART_MISMATCH, passage_download.PART_MISMATCH}   # fetch_part's words, per index
+    from desktop import first_run_data
+    keys.add(first_run_data.LETTER_CAPTION)
+    from desktop import passage_offer
+    keys |= {passage_offer.HEADING, passage_offer.BODY, passage_offer.DOWNLOAD_LINE, passage_offer.BUILD_LINE,
+             passage_offer.BUILD_INSTEAD_LINE, passage_offer.CORPUS_FIRST, passage_offer.NOTHING}
     keys |= {dc.REPLACE_BUILT_V07, dc.REPLACE_BUILT_UNKNOWN, dc.REPLACE_BUILT_V08}
     return keys
 

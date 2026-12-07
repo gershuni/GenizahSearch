@@ -287,7 +287,7 @@ def test_a_downloaded_corpus_is_used_only_when_none_is_beside_the_program(tmp_pa
 
 def test_the_recommended_set_is_the_index_and_every_database_the_installer_carried_but_visual_similarity():
     assert {s.name for s in dc.recommended_specs()} == {
-        'main-index', 'pgp.db', 'fjms_enrichment.db', 'nli_crossref.db', 'fgp_transcriptions.db',
+        'main-index', dc.LETTER_LEVEL_NAME, 'pgp.db', 'fjms_enrichment.db', 'nli_crossref.db', 'fgp_transcriptions.db',
         'catalog_text.db', 'shelfmark_tree.db', 'libraries_translations.db'}
     assert not dc.spec('visual_similarity.db').recommended and not dc.spec(dc.CORPUS_NAME).recommended
     assert [s.name for s in dc.recommended_specs(kind=dc.INDEX)] == ['main-index']

@@ -71,7 +71,11 @@ or an offline data pack carries that same list and its parts to a computer that 
   `index-<version>` release) and offered in the Data Manager and as its own offline pack set
   (`letter-level`). A download is put in place through the letter-level lifecycle's own swap
   (`desktop/passage_lifecycle.py::run_install_and_swap`), so a failure leaves the index the user
-  had. Building it on the computer stays the other way. Its row in the first-run window follows.
+  had. Building it on the computer stays the other way. The first-run window offers it ticked,
+  beside the search index, and builds it here when it is left out (after the search index's build,
+  one build at a time). When it is missing and letter-level search is picked, or at startup, one
+  question offers Download, Build here instead or Later (`desktop/passage_offer.py`), where the
+  app used to fall back to chunk search without a word.
 - **Uninstall asks before it deletes downloaded data.** The uninstaller asks, default No and in
   the installer's language, whether to delete the data the program downloaded or built from its
   downloads, with its size, for the user running the uninstaller only (`{localappdata}`), and

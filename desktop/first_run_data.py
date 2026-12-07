@@ -23,9 +23,11 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
 4. The window (:class:`FirstRunDialog`), modal while the user chooses, reads the update list in a
    thread (``data_manager.ListThread``; a read of the last few minutes serves). One option, one
    panel (2026-12-07; there were two ways): **Indexes** (the missing search index the list offers,
-   ticked; the **MiDRASH transcriptions file** under it, unticked, its line saying it is not needed
-   while every index is downloaded, and highlighted as recommended when an index is left out, which
-   is then built from it on this computer) and **Research data** (the missing recommended databases
+   ticked; the **Letter-level search index**, ticked, with "Fast parallels in Composition Search",
+   when it is missing too and the list offers one of this build's layout; the **MiDRASH
+   transcriptions file** under them, unticked, its line saying it is not needed while every index
+   is downloaded, and highlighted as recommended, naming which, when an index is left out, which is
+   then built from it on this computer) and **Research data** (the missing recommended databases
    under one tickbox that ticks or unticks them all, with **choose one by one** on the same line for
    their own tickboxes; visual similarity unticked). A note says a slow connection can leave an
    index out. The panel's last line gives what is downloaded and its size on disk (with the index
@@ -53,7 +55,12 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    the window's own build starts (``run_indexing``, as **Build from Transcriptions.txt** does: its
    confirmation, then ``desktop/index_rebuild_bar.py``), and the last stage says so instead of
    offering a restart: a restart while the build runs would wait for it to end. With nothing to
-   download, the button is **Build from Transcriptions.txt** and the build starts at once.
+   download, the button is **Build from Transcriptions.txt** and the build starts at once. The
+   letter-level index left out is built the same way (``run_passage_index_build``, its figures
+   already stated), after the search index's build when there is one
+   (``GenizahGUI._after_index_build``): one build at a time. Downloaded, it comes in its own
+   download beside the search index's (``desktop/passage_download.py``). The letter-level index
+   alone missing never opens this window: its own question does (``desktop/passage_offer.py``).
 
 Nothing is downloaded without a click; constructing the window starts nothing, and the list is read
 in a thread.
@@ -73,7 +80,7 @@ from PyQt6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QL
                              QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 import genizah_core
-from desktop import data_manager, data_update, index_download, offline_pack
+from desktop import data_manager, data_update, index_download, offline_pack, passage_download
 from desktop.data_update import DISK_MARGIN_BYTES
 from desktop.data_wording import amount_text, ltr, size_text
 from desktop.gui_threads import _keep_until_finished
@@ -88,6 +95,7 @@ logger = logging.getLogger(__name__)
 DECLINED_KEY = 'data_setup_declined'
 WHATS_NEW_KEY = 'whats_new_seen'          # genizah_app.py's What's New bar
 INDEX_NAME = next(s.name for s in dc.SPECS if s.kind == dc.INDEX)
+LETTER_NAME = dc.LETTER_LEVEL_NAME        # the letter-level index (decision 0013, 2026-12-07)
 MIN_WIDTH = 640                           # the window's least width; wider when a row needs it
 
 # The window's answers (FirstRunDialog.choice)
@@ -137,20 +145,30 @@ def missing_now(data_dir: Optional[str] = None, index_dir: Optional[str] = None)
     return index_absent, absent
 
 
-def offered_items(list_result, index_absent: bool, data_dir: Optional[str] = None) -> Tuple[List[Item], List[str]]:
-    """``(the missing items the list offers, the recommended missing ones it does not)``."""
+def offered_items(list_result, index_absent: bool, data_dir: Optional[str] = None,
+                  index_dir: Optional[str] = None) -> Tuple[List[Item], List[str]]:
+    """``(the missing items the list offers, the recommended missing ones it does not)``. The
+    letter-level index is missing when its folder holds no index (file checks only); it never
+    opens this window on its own (``missing_now``: the question at startup does)."""
     offers = list_result.offers if list_result is not None else {}
     items, not_offered = [], []
     for s in dc.SPECS:
-        absent = index_absent if s.kind == dc.INDEX else dc.missing(s.name, data_dir)
+        if s.kind == dc.INDEX:
+            absent = index_absent
+        elif s.kind == dc.PASSAGE:
+            absent = not dc.inspect_artifact(s, index_dir=index_dir).present
+        else:
+            absent = dc.missing(s.name, data_dir)
         if not absent:
             continue
         offer = offers.get(s.name)
+        if offer is not None and s.kind == dc.PASSAGE and not dc.passage_offer_fits(offer):
+            offer = None                                  # made for another version of the app
         if offer is None:
             if s.recommended:
                 not_offered.append(s.name)
             continue
-        disk = int(offer.extra.get('unpacked_bytes') or 0) if s.kind == dc.INDEX else offer.bytes
+        disk = int(offer.extra.get('unpacked_bytes') or 0) if s.kind in dc.INDEX_KINDS else offer.bytes
         items.append(Item(s.name, s.kind, s.recommended, offer.download_bytes, disk))
     return items, not_offered
 
@@ -186,7 +204,7 @@ def disk_problem(items: Iterable[Item], data_dir: str, index_dir: Optional[str] 
     volume = volume or volume_free
     needs = {}
     for it in items:
-        if it.kind == dc.INDEX:
+        if it.kind in dc.INDEX_KINDS:
             folder, need = index_dir or Config.INDEX_DIR, it.download + it.disk + index_download.DISK_MARGIN
         else:
             folder, need = data_dir, it.disk + DISK_MARGIN_BYTES
@@ -236,6 +254,8 @@ def item_label(key: str, names: Iterable[str] = ()) -> str:
     """A tickbox's words: its name, and what an optional one is for."""
     if key == dc.CORPUS_NAME:
         return tr("MiDRASH transcriptions file")
+    if key == LETTER_NAME:
+        return tr("Letter-level search index")
     s = dc.spec(key)
     if key == DATABASES or s is None or s.kind == dc.INDEX or s.recommended:
         return part_label(key, names)
@@ -256,14 +276,29 @@ def time_left_text(seconds: Optional[float]) -> str:
     return tr("about {n} hours left").format(n=int(round(minutes / 60)))
 
 
+#: The letter-level index's line under its tickbox (the approved board).
+LETTER_CAPTION = "Fast parallels in Composition Search"
+
+
 def corpus_caption(left_out: List[str], shown: List[str], corpus_ticked: bool) -> str:
     """The transcriptions' line under their tickbox: recommended when an index left out is built
-    from them here, not needed when every index shown is downloaded."""
+    from them here (which ones), not needed when every index shown is downloaded."""
     if left_out:
-        words = tr("Recommended: the search index will be built from it on this computer.")
+        if INDEX_NAME in left_out and LETTER_NAME in left_out:
+            words = tr("Recommended: both indexes will be built from it on this computer.")
+        elif LETTER_NAME in left_out:
+            words = tr("Recommended: the letter-level index will be built from it on this computer "
+                       "(about 10 minutes).")
+        else:
+            words = tr("Recommended: the search index will be built from it on this computer.")
         if not corpus_ticked:
             words += " " + tr("Without it, nothing is built now; you can set it up later.")
         return words
+    if INDEX_NAME in shown and LETTER_NAME in shown:
+        return tr("Not needed: both indexes will be downloaded. Useful if you ever want to rebuild them.")
+    if LETTER_NAME in shown:
+        return tr("Not needed: the letter-level index will be downloaded. Useful if you ever want to rebuild "
+                  "it.")
     return tr("Not needed: the search index will be downloaded. Useful if you ever want to rebuild it.")
 
 
@@ -523,7 +558,7 @@ class FirstRunDialog(QDialog):
     def _on_listed(self, result):
         self.list_result = result
         if result.status == data_manifest.VERIFIED:
-            self.items, self.not_offered = offered_items(result, self.index_absent, self.data_dir)
+            self.items, self.not_offered = offered_items(result, self.index_absent, self.data_dir, self.index_dir)
         else:
             self.items, self.not_offered = [], []
         self._fill_items()
@@ -546,7 +581,7 @@ class FirstRunDialog(QDialog):
         indexes = self.index_names()
         corpus = self._item(dc.CORPUS_NAME) is not None and bool(indexes)
         rest = [it.name for it in self.items
-                if it.kind != dc.INDEX and it.name not in self._databases and it.name != dc.CORPUS_NAME]
+                if it.kind not in dc.INDEX_KINDS and it.name not in self._databases and it.name != dc.CORPUS_NAME]
         panel = QFrame()
         panel.setObjectName('choice')
         panel.setStyleSheet("QFrame#choice { border: 1px solid palette(mid); border-radius: 8px; }")
@@ -557,6 +592,8 @@ class FirstRunDialog(QDialog):
             v.addWidget(self._group_label(tr("Indexes")))
             for name in indexes:
                 v.addLayout(self._pick_row(name, checked=True))
+                if name == LETTER_NAME:
+                    v.addLayout(self._caption_row(tr(LETTER_CAPTION), 'letter caption'))
             if corpus:
                 self.corpus_row = QFrame()           # a frame paints the highlight's background
                 self.corpus_row.setObjectName('corpus_row')
@@ -616,6 +653,18 @@ class FirstRunDialog(QDialog):
         row.addWidget(box)
         row.addStretch(1)
         row.addWidget(size)
+        return row
+
+    @staticmethod
+    def _caption_row(text: str, name: str) -> QHBoxLayout:
+        """A line under a tickbox, in line with its words on either side."""
+        label = QLabel(text)
+        label.setObjectName(name)
+        label.setWordWrap(True)
+        label.setStyleSheet("color: palette(placeholder-text);")
+        row = QHBoxLayout()
+        row.addSpacing(24)
+        row.addWidget(label, 1)
         return row
 
     def _databases_row(self) -> QHBoxLayout:
@@ -696,13 +745,14 @@ class FirstRunDialog(QDialog):
         return next((it for it in self.items if it.name == name), None)
 
     def index_names(self) -> List[str]:
-        """The missing indexes the list offers, in the list's order."""
-        return [it.name for it in self.items if it.kind == dc.INDEX]
+        """The missing indexes the list offers, in the list's order (the search index first)."""
+        return [it.name for it in self.items if it.kind in dc.INDEX_KINDS]
 
     def buildable(self) -> List[str]:
         """The offered indexes this window can build here from the transcriptions."""
-        can = callable(getattr(self.win, 'run_indexing', None))
-        return [n for n in self.index_names() if n == INDEX_NAME and can]
+        can = {INDEX_NAME: callable(getattr(self.win, 'run_indexing', None)),
+               LETTER_NAME: callable(getattr(self.win, 'run_passage_index_build', None))}
+        return [n for n in self.index_names() if can.get(n)]
 
     def left_out(self) -> List[str]:
         """The indexes left out that could be built here instead."""
@@ -726,6 +776,11 @@ class FirstRunDialog(QDialog):
         """The search index is built here once the download has ended."""
         return INDEX_NAME in self.builds()
 
+    def building_letter(self) -> bool:
+        """The letter-level index is built here once the download (and the search index's build)
+        has ended."""
+        return LETTER_NAME in self.builds()
+
     def selected(self) -> List[str]:
         """What Download installs: the ticked items."""
         return [it.name for it in self.items if it.name in self.picks and self.picks[it.name].isChecked()]
@@ -739,8 +794,31 @@ class FirstRunDialog(QDialog):
             items.append(Item(index.name, index.kind, index.recommended, 0, index.disk))
         return items
 
+    def space_items(self) -> List[Item]:
+        """What the disk check counts: the selected items, with the letter-level index built here
+        counted at what its build needs while it runs (``passage_lifecycle.estimate_build_bytes``,
+        about 11 GB on the full corpus), not its finished size (Codex on #264: a computer with
+        room for the index but not for its build was promised a build it would refuse)."""
+        items = self.selected_items()
+        if LETTER_NAME not in self.builds():
+            return items
+        from desktop.passage_lifecycle import estimate_build_bytes_for
+        corpus = self._item(dc.CORPUS_NAME)
+        if corpus is not None and self.picks.get(dc.CORPUS_NAME) is not None and \
+                self.picks[dc.CORPUS_NAME].isChecked():
+            size = corpus.disk
+        else:
+            from shared.config import Config
+            try:
+                size = os.path.getsize(Config.FILE_V8)
+            except (OSError, TypeError):
+                size = 0
+        need = estimate_build_bytes_for(size) if size else 0
+        return [Item(it.name, it.kind, it.recommended, it.download, max(it.disk, need))
+                if it.name == LETTER_NAME and it.download == 0 else it for it in items]
+
     def disk_problem(self) -> str:
-        return disk_problem(self.selected_items(), self.data_dir, self.index_dir, self._volume)
+        return disk_problem(self.space_items(), self.data_dir, self.index_dir, self._volume)
 
     # -- what shows
     def refresh(self):
@@ -879,8 +957,8 @@ class FirstRunDialog(QDialog):
 
     # -- answers
     def answer(self, choice: str):
-        if choice == DOWNLOAD and not self.selected() and self.building():
-            self.build_here()                 # nothing to download: the build alone
+        if choice == DOWNLOAD and not self.selected() and self.builds():
+            self.build_here()                 # nothing to download: the builds alone
             return
         self.choice = choice
         self.accept()
@@ -895,15 +973,20 @@ class FirstRunDialog(QDialog):
         self.answer(FROM_FILE)
 
     def build_here(self):
-        """"Build from Transcriptions.txt": the window's build, which asks first; the window
-        closes only once the build has started."""
-        run = getattr(self.win, 'run_indexing', None)
-        if not callable(run):
-            return
-        run()
-        running = getattr(self.win, '_index_build_running', None)
-        if callable(running) and not running():
-            return                            # "Start indexing?" was answered No
+        """"Build from Transcriptions.txt": the builds this window would start (the search index
+        when the list could not be read), the search index's asking first; the window closes only
+        once a build has started. The letter-level index follows the search index's build."""
+        builds = self.builds() or [INDEX_NAME]
+        if INDEX_NAME in builds:
+            run = getattr(self.win, 'run_indexing', None)
+            if not callable(run):
+                return
+            run()
+            running = getattr(self.win, '_index_build_running', None)
+            if callable(running) and not running():
+                return                        # "Start indexing?" was answered No
+        if LETTER_NAME in builds and not build_letter_level(self.win) and INDEX_NAME not in builds:
+            return                            # refused (it said why): the window stays
         self.answer(BUILD)
 
     def done(self, r):
@@ -955,8 +1038,9 @@ class FirstRunDialog(QDialog):
 
     def show_finished(self):
         job = self.job
-        build = (self.building() and not job.cancelled
-                 and (dc.CORPUS_NAME in job.installed or data_manager.corpus_available()))
+        corpus = not job.cancelled and (dc.CORPUS_NAME in job.installed or data_manager.corpus_available())
+        build = self.building() and corpus
+        letter = self.building_letter() and corpus
         declined = False
         if build and callable(getattr(self.win, 'run_indexing', None)):
             logger.info("First run: the transcriptions are in; building the search index here")
@@ -965,7 +1049,11 @@ class FirstRunDialog(QDialog):
             if callable(running) and not running():
                 build, declined = False, True
                 logger.info("First run: the build was not started")
-        heading, text, then, restart = finished_texts(job, build, declined)
+        if letter:
+            logger.info("First run: building the letter-level index here%s",
+                        " after the search index" if build else "")
+            letter = build_letter_level(self.win)
+        heading, text, then, restart = finished_texts(job, build, declined, letter)
         self.heading.setText(heading)
         self.finished_text.setText(text)
         self.finished_text.setVisible(bool(text))
@@ -990,10 +1078,40 @@ class FirstRunDialog(QDialog):
         offer_restart(self.win, parent=self, ask=lambda _text: True)
 
 
-def finished_texts(job: 'FirstRunInstall', build: bool, declined: bool = False) -> Tuple[str, str, str, bool]:
+def finished_texts(job: 'FirstRunInstall', build: bool, declined: bool = False,
+                   letter: bool = False) -> Tuple[str, str, str, bool]:
     """``(heading, text, what comes next, offer a restart)`` for the window's last stage.
     ``build``: the index is being built here; ``declined``: it was to be, and the build was not
-    started."""
+    started; ``letter``: the letter-level index is built here too (after the search index's
+    build, when there is one)."""
+    heading, text, then, restart = _finished_texts(job, build, declined)
+    if letter and not job.cancelled:
+        words = (tr("The letter-level index is built on this computer after the search index (about 10 "
+                    "minutes more).") if build else
+                 tr("The letter-level index is being built on this computer (about 10 minutes); its window "
+                    "shows how far it is."))
+        text = f"{text} {words}".strip()
+        restart = False               # a restart now would wait for the build to end
+    return heading, text, then, restart
+
+
+def build_letter_level(win) -> bool:
+    """The letter-level index built here: at once, or after the search index's build when one is
+    running (``GenizahGUI._after_index_build``, called when that build has ended). The build
+    states its figures in this window's place (``confirm=False``). False when it was refused at
+    once (its own preflight, the disk: it said why), so the window does not say it is building."""
+    run = getattr(win, 'run_passage_index_build', None)
+    if not callable(run):
+        return False
+    running = getattr(win, '_index_build_running', None)
+    if callable(running) and running():
+        win._after_index_build = lambda: run(confirm=False)
+        return True
+    run(confirm=False)
+    return getattr(win, '_passage_build_in_flight', True) is not False
+
+
+def _finished_texts(job: 'FirstRunInstall', build: bool, declined: bool = False) -> Tuple[str, str, str, bool]:
     databases = any(dc.spec(n).kind == dc.SQLITE for n in job.installed if n in job.was_missing)
     at_start = tr("Catalog mode, the PGP tags list and the title translations start working after a restart.")
     if job.cancelled:
@@ -1014,6 +1132,7 @@ def finished_texts(job: 'FirstRunInstall', build: bool, declined: bool = False) 
                 tr("Catalog mode, the PGP tags list and the title translations start working the next time you "
                    "start the app.") if databases else '', False)
     text = " ".join(t for t in ((tr("Searching works now.") if INDEX_NAME in job.installed else ''),
+                                (tr("Letter-level search works now.") if LETTER_NAME in job.installed else ''),
                                 (at_start if databases else '')) if t)
     then = tr("Later updates are offered at startup, and Settings › Manage data shows everything that is "
               "installed.")
@@ -1046,13 +1165,14 @@ class FirstRunInstall(QObject):
         self.data_dir = data_dir
         self.run = None
         self.download = None
+        self.letter = None              # the letter-level index's download (desktop/passage_download.py)
         self.pending = set()
         self.installed: List[str] = []
         self.failed: List[Tuple[str, str]] = []
         self.cancelled = False
         self.total = sum(self.offers[n].download_bytes for n in self.names)
         # What had no file when Download was clicked: only a database among these asks for a restart
-        self.was_missing = {n for n in self.names if dc.spec(n).kind == dc.INDEX or dc.missing(n, data_dir)}
+        self.was_missing = {n for n in self.names if dc.spec(n).kind in dc.INDEX_KINDS or dc.missing(n, data_dir)}
         self._clock = clock or time.monotonic
         self._samples = deque()
         self._starting = False
@@ -1060,11 +1180,13 @@ class FirstRunInstall(QObject):
     def start(self) -> bool:
         """Start both parts; False when neither could start (``failed`` says why)."""
         self._starting = True
-        updates, index_offer = [], None
+        updates, index_offer, letter_offer = [], None, None
         for name in self.names:
             s, offer = dc.spec(name), self.offers[name]
             if s.kind == dc.INDEX:
                 index_offer = offer
+            elif s.kind == dc.PASSAGE:
+                letter_offer = offer
             else:
                 updates.append(offer.as_update(s.subdir, '', installed=not dc.missing(name, self.data_dir)))
         if updates:
@@ -1093,6 +1215,15 @@ class FirstRunInstall(QObject):
                 if progressed is not None:
                     progressed.connect(lambda *_: self._changed())
                 dl.finished.connect(self._index_ended)
+        if letter_offer is not None:
+            dl = passage_download.start_passage_download(self.win, letter_offer)
+            if dl is None:
+                self.failed.append((LETTER_NAME, tr("The letter-level index could not be downloaded now.")))
+            else:
+                self.letter = dl
+                self.pending.add('letter-level')
+                dl.progressed.connect(lambda *_: self._changed())
+                dl.finished.connect(self._letter_ended)
         self._starting = False
         self._sample()
         if self.pending:
@@ -1101,7 +1232,7 @@ class FirstRunInstall(QObject):
 
     def cancel(self):
         self.cancelled = True
-        for part in (self.run, self.download):
+        for part in (self.run, self.download, self.letter):
             if part is not None and part.is_active() and hasattr(part, 'cancel'):
                 part.cancel()
 
@@ -1124,6 +1255,15 @@ class FirstRunInstall(QObject):
             self.cancelled = True        # a cancelled download ends with no reason
         self._part_ended('index')
 
+    def _letter_ended(self, ok, detail):
+        if ok:
+            self.installed.append(LETTER_NAME)
+        elif detail:
+            self.failed.append((LETTER_NAME, detail))
+        else:
+            self.cancelled = True
+        self._part_ended('letter-level')
+
     def _part_ended(self, part: str):
         self.pending.discard(part)
         self._changed()
@@ -1142,11 +1282,12 @@ class FirstRunInstall(QObject):
         full = self.offers[name].download_bytes
         if name in self.installed:
             return full
-        if dc.spec(name).kind == dc.INDEX:
-            stage = getattr(self.download, 'stage', '')
+        if dc.spec(name).kind in dc.INDEX_KINDS:
+            dl = self.letter if name == LETTER_NAME else self.download
+            stage = getattr(dl, 'stage', '')
             if stage == index_download.DOWNLOAD:
-                return min(int(getattr(self.download, 'done', 0) or 0), full)
-            return full if stage in (index_download.UNPACK, index_download.CHECK) else 0
+                return min(int(getattr(dl, 'done', 0) or 0), full)
+            return full if stage in (index_download.UNPACK, index_download.CHECK, passage_download.INSTALL) else 0
         item = self._run_item(name)
         if item is None:
             return 0
@@ -1188,13 +1329,13 @@ class FirstRunInstall(QObject):
             return tr("Failed")
         if self.cancelled and not self.pending:
             return tr("Cancelled")
-        if dc.spec(name).kind == dc.INDEX:
-            dl = self.download
+        if dc.spec(name).kind in dc.INDEX_KINDS:
+            dl = self.letter if name == LETTER_NAME else self.download
             stage = getattr(dl, 'stage', '')
             if stage == index_download.DOWNLOAD and getattr(dl, 'total', 0):
                 return tr("Downloading: {amount}").format(amount=amount_text(dl.done, dl.total))
-            return {index_download.UNPACK: tr("Unpacking"),
-                    index_download.CHECK: tr("Checking")}.get(stage, tr("Waiting"))
+            return {index_download.UNPACK: tr("Unpacking"), index_download.CHECK: tr("Checking"),
+                    passage_download.INSTALL: tr("Putting it in place")}.get(stage, tr("Waiting"))
         item = self._run_item(name)
         if item is not None and item.state == data_update.DOWNLOADING and item.total:
             return tr("Downloading: {amount}").format(amount=amount_text(item.done, item.total))
@@ -1206,8 +1347,9 @@ class FirstRunInstall(QObject):
         then each other item."""
         databases = [n for n in self.names if dc.spec(n).kind == dc.SQLITE and dc.spec(n).recommended]
         lines = []
-        if INDEX_NAME in self.names:
-            lines.append((INDEX_NAME, part_label(INDEX_NAME), self._state(INDEX_NAME)))
+        for index in (INDEX_NAME, LETTER_NAME):
+            if index in self.names:
+                lines.append((index, part_label(index), self._state(index)))
         if databases:
             installed = sum(self._done(n) for n in databases)
             if installed == len(databases):
@@ -1223,7 +1365,7 @@ class FirstRunInstall(QObject):
                 state = tr("Waiting")
             lines.append((DATABASES, part_label(DATABASES, databases), state))
         for name in self.names:
-            if name != INDEX_NAME and name not in databases:
+            if name not in (INDEX_NAME, LETTER_NAME) and name not in databases:
                 lines.append((name, part_label(name), self._state(name)))
         return lines
 
@@ -1316,8 +1458,9 @@ def start_download(win, box: FirstRunDialog) -> 'FirstRunInstall':
     box.follow(job)
     if win is not None:
         win._first_run_box = box
-    if box.building():
-        logger.info("First run: the search index is built here once the transcriptions are in")
+    if box.building() or box.building_letter():
+        logger.info("First run: %s built here once the transcriptions are in",
+                    " and ".join(n for n in box.builds()))
     if not job.start():
         logger.warning("First run: nothing could start for %s", ", ".join(names))
         box.show_finished()
