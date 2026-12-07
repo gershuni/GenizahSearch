@@ -1,4 +1,4 @@
 {
  "about": "The sequence of the newest published research-data update list (data-manifest-<seq>.signed.json on the data-latest release). Refresh it when a list is published; shared/data_signing_keys.py::MIN_MANIFEST_SEQUENCE must not be below it (tests/test_data_state.py). 0: no signed list is published yet.",
- "sequence": 0
+ "sequence": 3
 }

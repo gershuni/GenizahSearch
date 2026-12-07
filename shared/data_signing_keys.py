@@ -30,4 +30,4 @@ KEYS: dict[str, str] = {
 
 REVOKED: frozenset[str] = frozenset()
 
-MIN_MANIFEST_SEQUENCE = 0
+MIN_MANIFEST_SEQUENCE = 3

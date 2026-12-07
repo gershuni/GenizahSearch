@@ -4981,7 +4981,7 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 
 ## shared/data_signing_keys.py
 
-- The pinned public keys (`KEYS`, empty until `scripts/data_signing_keygen.py` has been run: every list is then refused), `REVOKED`, and `MIN_MANIFEST_SEQUENCE` (the floor with no saved state; raised at each release, checked against `tests/fixtures/data_manifest_latest.json`)
+- The pinned public keys (`KEYS`: `gs-data-1`, the primary, and `gs-data-2`, the offline backup, pinned 2026-12-06; a build with none refuses every list), `REVOKED`, and `MIN_MANIFEST_SEQUENCE` (the floor with no saved state; 3 since 2026-12-07; raised at each release, checked against `tests/fixtures/data_manifest_latest.json`)
 
 ## shared/data_state.py
 
