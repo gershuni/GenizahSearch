@@ -3,12 +3,20 @@
 
 **The package** (``pack``, run by ``scripts/build_index_package.py``): a tar of
 
-    tantivy_db/...        the main index with its seams, its marker and its build record
+    tantivy_db/...        the main index with its seams, its marker and its build record:
+                          exactly the files they use (``index_files``)
     browse_map.pkl        the browse map built with it
     FILES.json            {name: {"bytes": N, "sha256": "..."}} for every file above
     ATTRIBUTION.txt       the corpus's CC BY attribution
 
-compressed with zstd and split into parts of at most 1,900 MiB. It is refused unless the index's
+compressed with zstd and split into parts of at most 1,900 MiB. ``tantivy_db/`` holds two Tantivy
+indexes, the main one and ``seams/``; of each, the package takes ``meta.json``, ``.managed.json``
+and the files of the segments ``meta.json`` names, and beside them the marker
+(``index_format.json``), the build record (``index_provenance.json``) and ``seams/seam_format.json``.
+Any other file in the folder stops the packaging, named (``stray_files``): a folder is published
+whole, so a note, a backup or an old segment left there would reach every user. The lock files,
+and the two files the app writes into an index it installed (``ATTRIBUTION.txt``,
+``index_source.json``), are left out. It is refused unless the index's
 build record (``shared/index_provenance.py``) agrees with the index, with the corpus and catalogue
 given, and with the packaging checkout. The list entry carries the record unchanged and the
 SHA-256 of its bytes.
@@ -39,6 +47,8 @@ import zstandard
 
 from shared import index_provenance as prov
 from shared.export_utils import midrash_attribution
+from shared.index_format import INDEX_FORMAT_FILE, SEAM_FORMAT_FILE
+from shared.index_seams import SEAMS_SUBDIR
 from shared.index_swap import DOWNLOAD_SUFFIX
 
 FILES_NAME = 'FILES.json'
@@ -47,6 +57,11 @@ SOURCE_FILE = 'index_source.json'
 DB_ROOT = 'tantivy_db'
 BROWSE_MAP_NAME = 'browse_map.pkl'
 LOCK_FILES = ('.tantivy-meta.lock', '.tantivy-writer.lock')
+# The files of one Tantivy segment, ``<segment id>.<part>`` (and ``<segment id>.<opstamp>.del``
+# when meta.json records deletes for it).
+SEGMENT_PARTS = ('idx', 'pos', 'term', 'store', 'fast', 'fieldnorm')
+# What the app writes into an index it installed: never packed, written again at the install.
+INSTALLED_FILES = (ATTRIBUTION_NAME, SOURCE_FILE)
 ATTRIBUTION = midrash_attribution(
     "This search index is made from the MiDRASH Automatic Transcriptions: it holds their text "
     "arranged for searching (indexed for Dicta Genizah Search Pro), not the file as published.")
@@ -103,20 +118,63 @@ def part_entries(files: List[str], tag: str) -> List[dict]:
              'sha256': _sha256_file(p)} for p in files]
 
 
-def index_files(index_dir: str) -> List[Tuple[str, str]]:
-    """``(archive name, path)`` of every file the package holds, in a stable order."""
+def _segment_files(folder: str) -> set:
+    """The names of the files the Tantivy index in ``folder`` uses: ``meta.json``,
+    ``.managed.json`` and the files of every segment its ``meta.json`` names (empty without a
+    readable ``meta.json``)."""
+    try:
+        with open(os.path.join(folder, 'meta.json'), encoding='utf-8') as f:
+            meta = json.load(f)
+        segments = meta.get('segments') or []
+    except (OSError, ValueError, UnicodeDecodeError, AttributeError):
+        return set()
+    names = {'meta.json', '.managed.json'}
+    for segment in segments:
+        if not isinstance(segment, dict):
+            continue
+        sid = str(segment.get('segment_id') or '').replace('-', '')
+        if not sid:
+            continue
+        names.update(f"{sid}.{part}" for part in SEGMENT_PARTS)
+        deletes = segment.get('deletes')
+        if isinstance(deletes, dict) and deletes.get('opstamp') is not None:
+            names.add(f"{sid}.{deletes['opstamp']}.del")
+    return names
+
+
+def _sorted_files(index_dir: str) -> Tuple[List[Tuple[str, str]], List[str]]:
+    """``(packed, strays)``: ``(archive name, path)`` of every file the index uses, in a stable
+    order, and the archive names of every other file under ``tantivy_db/``."""
     db = os.path.join(index_dir, DB_ROOT)
-    out = []
+    uses = {'': _segment_files(db) | {INDEX_FORMAT_FILE, prov.PROVENANCE_FILE},
+            SEAMS_SUBDIR: _segment_files(os.path.join(db, SEAMS_SUBDIR)) | {SEAM_FORMAT_FILE}}
+    packed, strays = [], []
     for root, dirs, files in os.walk(db):
         dirs.sort()
+        folder = os.path.relpath(root, db).replace(os.sep, '/')
+        folder = '' if folder == '.' else folder
         for name in sorted(files):
-            if name in LOCK_FILES:
+            if name in LOCK_FILES or (not folder and name in INSTALLED_FILES):
                 continue
-            path = os.path.join(root, name)
-            rel = os.path.relpath(path, db).replace(os.sep, '/')
-            out.append((f"{DB_ROOT}/{rel}", path))
-    out.append((BROWSE_MAP_NAME, os.path.join(index_dir, BROWSE_MAP_NAME)))
-    return out
+            rel = f"{folder}/{name}" if folder else name
+            if name in uses.get(folder, ()):
+                packed.append((f"{DB_ROOT}/{rel}", os.path.join(root, name)))
+            else:
+                strays.append(f"{DB_ROOT}/{rel}")
+    packed.append((BROWSE_MAP_NAME, os.path.join(index_dir, BROWSE_MAP_NAME)))
+    return packed, strays
+
+
+def index_files(index_dir: str) -> List[Tuple[str, str]]:
+    """``(archive name, path)`` of every file the package holds, in a stable order: the files
+    the index uses (the module docstring), never a stray one."""
+    return _sorted_files(index_dir)[0]
+
+
+def stray_files(index_dir: str) -> List[str]:
+    """The files under ``tantivy_db/`` that are not part of the index (``tantivy_db/<name>``):
+    anything but the two Tantivy indexes' own files, the marker and the build record."""
+    return _sorted_files(index_dir)[1]
 
 
 def packing_problems(index_dir: str, corpus: Iterable[str], libraries_csv: str) -> List[str]:
@@ -124,7 +182,13 @@ def packing_problems(index_dir: str, corpus: Iterable[str], libraries_csv: str) 
     db = os.path.join(index_dir, DB_ROOT)
     if not os.path.isdir(db):
         return [f"no index at {db}"]
-    problems = prov.check_against_index(db)
+    problems = []
+    strays = stray_files(index_dir)
+    if strays:
+        shown = ", ".join(strays[:10]) + (f" and {len(strays) - 10} more" if len(strays) > 10 else "")
+        problems.append(f"the index folder holds files that are not part of the index: {shown} "
+                        "(move them out of the folder, then package again)")
+    problems += prov.check_against_index(db)
     record, _raw = prov.read_provenance(db)
     if record is None:
         return problems

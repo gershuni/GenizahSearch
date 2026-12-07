@@ -214,3 +214,102 @@ def test_the_packaging_script_self_checks_and_writes_the_next_list(package, tmp_
     assert set(manifest['artifacts']) == {'pgp.db', 'main-index'}
     sizes = build_index_package.measure(package['index_dir'], levels=(1,), log=lambda *a: None)
     assert sizes['raw'] > 0 and sizes[1]['parts'] == 1
+
+
+# ── Exactly the files the index uses ────────────────────────────────
+
+
+def _copy(package, tmp_path):
+    index_dir = tmp_path / 'idx'
+    shutil.copytree(package['index_dir'], index_dir)
+    return index_dir
+
+
+def _all_files(db):
+    out = set()
+    for root, _dirs, files in os.walk(db):
+        for name in files:
+            out.add('tantivy_db/' + os.path.relpath(os.path.join(root, name), db).replace(os.sep, '/'))
+    return out
+
+
+def test_a_clean_build_packs_every_file_but_the_locks(package):
+    """No file of a real build is taken for a stray, and none is dropped: a new kind of file
+    Tantivy writes stops the packaging here instead of leaving it out of every user's index."""
+    db = os.path.join(package['index_dir'], 'tantivy_db')
+    assert ip.stray_files(package['index_dir']) == []
+    names = {name for name, _path in ip.index_files(package['index_dir'])}
+    locks = {n for n in _all_files(db) if n.rsplit('/', 1)[1] in ip.LOCK_FILES}
+    assert names == (_all_files(db) - locks) | {'browse_map.pkl'}
+    assert {'tantivy_db/meta.json', 'tantivy_db/index_format.json', 'tantivy_db/index_provenance.json',
+            'tantivy_db/seams/meta.json', 'tantivy_db/seams/seam_format.json'} <= names
+
+
+def test_a_file_that_is_not_part_of_the_index_stops_the_packaging(package, tmp_path):
+    index_dir = _copy(package, tmp_path)
+    db = index_dir / 'tantivy_db'
+    (db / 'notes.txt').write_text('private notes')
+    (db / 'seams' / 'old.bak').write_text('a backup')
+    (db / '0123456789abcdef0123456789abcdef.idx').write_bytes(b'a segment meta.json does not name')
+    (db / 'index_provenance.json.tmp').write_text('{}')
+    (db / 'backup').mkdir()
+    (db / 'backup' / 'meta.json').write_text('{}')
+    strays = ['tantivy_db/0123456789abcdef0123456789abcdef.idx', 'tantivy_db/backup/meta.json',
+              'tantivy_db/index_provenance.json.tmp', 'tantivy_db/notes.txt', 'tantivy_db/seams/old.bak']
+    assert sorted(ip.stray_files(str(index_dir))) == strays
+    assert not set(strays) & {name for name, _p in ip.index_files(str(index_dir))}
+    out = tmp_path / 'out'
+    with pytest.raises(ip.PackageError, match='not part of the index') as e:
+        ip.pack(str(index_dir), str(out), corpus=package['corpus'], libraries_csv=package['libs'],
+                version='2026.12.8', tag='index-2026.12.8', level=3, log=lambda *a: None)
+    assert all(s in str(e.value) for s in strays)
+    assert not out.exists() or not os.listdir(out)
+
+
+def test_a_long_list_of_strays_is_shortened(package, tmp_path):
+    index_dir = _copy(package, tmp_path)
+    for i in range(12):
+        (index_dir / 'tantivy_db' / f'stray{i:02d}.txt').write_text('x')
+    problems = ip.packing_problems(str(index_dir), package['corpus'], package['libs'])
+    assert len(problems) == 1 and 'and 2 more' in problems[0] and 'stray11.txt' not in problems[0]
+
+
+def test_an_installed_index_packs_without_the_apps_own_files_and_installs_again(package, tmp_path):
+    """ATTRIBUTION.txt and index_source.json, which the install writes into the index, are left
+    out: packed, ATTRIBUTION.txt would be in the package twice and the install would refuse it."""
+    index_dir = _copy(package, tmp_path)
+    db = index_dir / 'tantivy_db'
+    (db / 'ATTRIBUTION.txt').write_text('written by the install')
+    (db / 'index_source.json').write_text('{"source": "downloaded"}')
+    assert ip.stray_files(str(index_dir)) == []
+    out = tmp_path / 'out'
+    entry = ip.pack(str(index_dir), str(out), corpus=package['corpus'], libraries_csv=package['libs'],
+                    version='2026.12.8', tag='index-2026.12.8', level=3, log=lambda *a: None)
+    assert entry['files_sha256'] == package['entry']['files_sha256']
+    parts = [str(out / p['url'].rsplit('/', 1)[1]) for p in entry['parts']]
+    target = tmp_path / 'target'
+    target.mkdir()
+    ip.extract(parts, str(target), max_bytes=entry['unpacked_bytes'])
+    assert ip.verify_staged(str(target), entry, package['libs']) == ''
+
+
+def test_a_segment_with_deletes_keeps_only_its_current_deletes_file(package, tmp_path):
+    index_dir = _copy(package, tmp_path)
+    db = index_dir / 'tantivy_db'
+    meta = json.loads((db / 'meta.json').read_text())
+    segment = meta['segments'][0]
+    segment['deletes'] = {'num_deleted_docs': 0, 'opstamp': 12}
+    (db / 'meta.json').write_text(json.dumps(meta))
+    sid = segment['segment_id'].replace('-', '')
+    (db / f'{sid}.12.del').write_bytes(b'')
+    (db / f'{sid}.11.del').write_bytes(b'')
+    assert f'tantivy_db/{sid}.12.del' in {name for name, _p in ip.index_files(str(index_dir))}
+    assert ip.stray_files(str(index_dir)) == [f'tantivy_db/{sid}.11.del']
+
+
+def test_without_a_readable_meta_json_every_segment_file_is_a_stray(package, tmp_path):
+    index_dir = _copy(package, tmp_path)
+    (index_dir / 'tantivy_db' / 'seams' / 'meta.json').write_text('not json')
+    strays = ip.stray_files(str(index_dir))
+    assert strays and all(s.startswith('tantivy_db/seams/') for s in strays)
+    assert 'tantivy_db/seams/seam_format.json' not in strays
