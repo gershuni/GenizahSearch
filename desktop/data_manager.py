@@ -254,6 +254,7 @@ class DataManagerDialog(QDialog):
         self.checked: set = set()                # items whose Check found nothing wrong
         self._followed = None                    # the index download whose progress the row shows
         self._followed_run = None                # a database run another window started
+        self._button_rows: Dict[int, tuple] = {}  # row -> its buttons as shown, rebuilt only when they change
         lay = QVBoxLayout(self)
         self.banner = QLabel(banner_text(None))
         self.banner.setWordWrap(True)
@@ -373,7 +374,12 @@ class DataManagerDialog(QDialog):
                 size = tr("{mb} to download").format(mb=size_text(row.offer.download_bytes))
             self.table.setItem(r, 3, QTableWidgetItem(size))
             self._set_status(r, s, row)
-            self.table.setCellWidget(r, 5, self._buttons(s, row, busy))
+            # A new cell widget shows at the table's top-left until Qt places it: rebuilt on every
+            # progress tick, the buttons flickered over the first row (2026-12-07). Only when they change.
+            buttons = self.button_states(s, row, busy)
+            if self._button_rows.get(r) != buttons:
+                self._button_rows[r] = buttons
+                self.table.setCellWidget(r, 5, self._buttons(s, buttons))
         self.table.resizeRowsToContents()
         self.btn_update_all.setEnabled(any(
             dc.UPDATE in row.actions and not (self.index_busy() if dc.spec(n).kind == dc.INDEX else busy)
@@ -394,32 +400,54 @@ class DataManagerDialog(QDialog):
             return index_progress_text(self._followed) or status_label(row.status)
         return status_label(row.status)
 
+    def row_progress(self, s: dc.ArtifactSpec, row: dc.Row) -> Optional[Tuple[str, float]]:
+        """``(words, fraction)`` while ``s`` downloads (or is installed from a file) with a known
+        size: the index through its followed download, a database through its run's item."""
+        if s.kind == dc.INDEX:
+            if row.status != dc.DOWNLOADING:
+                return None
+            fraction = index_fraction(self._followed)
+            return None if fraction is None else (index_progress_text(self._followed), fraction)
+        item = self._run_item(s.name)
+        if item is None or item.state != data_update.DOWNLOADING or not item.total:
+            return None
+        fraction = min(1.0, max(0.0, item.done / item.total))
+        if row.status == INSTALLING:
+            return tr("Installing from the file: {pct}%").format(pct=int(fraction * 100)), fraction
+        return tr("Downloading {pct}%: {amount}").format(pct=int(fraction * 100),
+                                                         amount=amount_text(item.done, item.total)), fraction
+
     def _set_status(self, r: int, s: dc.ArtifactSpec, row: dc.Row):
-        text = self.status_text(s, row)
-        item = QTableWidgetItem(text)
+        """The Status column: its words, or while a download runs its figures over a thin bar.
+        The bar's cell widget is made once and updated in place (see refresh)."""
+        progress = self.row_progress(s, row)
+        item = QTableWidgetItem("" if progress else self.status_text(s, row))
         item.setToolTip(detail_text(row.detail))
         self.table.setItem(r, 4, item)
-        dl = self._followed if s.kind == dc.INDEX and row.status == dc.DOWNLOADING else None
-        fraction = index_fraction(dl)
-        if fraction is None:
-            self.table.removeCellWidget(r, 4)
+        holder = self.table.cellWidget(r, 4)
+        if progress is None:
+            if holder is not None:
+                self.table.removeCellWidget(r, 4)
             return
-        item.setText("")                          # the cell's own words, above the bar
-        holder = QWidget()
-        v = QVBoxLayout(holder)
-        v.setContentsMargins(4, 2, 4, 2)
-        v.setSpacing(2)
-        words = QLabel(text)
-        words.setObjectName('index progress')
-        bar = QProgressBar()
-        bar.setObjectName('index bar')
-        bar.setRange(0, 1000)
-        bar.setTextVisible(False)
-        bar.setMaximumHeight(6)
-        bar.setValue(int(fraction * 1000))
-        v.addWidget(words)
-        v.addWidget(bar)
-        self.table.setCellWidget(r, 4, holder)
+        words = holder.findChild(QLabel, 'progress words') if holder is not None else None
+        bar = holder.findChild(QProgressBar, 'progress bar') if holder is not None else None
+        if words is None or bar is None:
+            holder = QWidget()
+            v = QVBoxLayout(holder)
+            v.setContentsMargins(4, 2, 4, 2)
+            v.setSpacing(2)
+            words = QLabel()
+            words.setObjectName('progress words')
+            bar = QProgressBar()
+            bar.setObjectName('progress bar')
+            bar.setRange(0, 1000)
+            bar.setTextVisible(False)
+            bar.setMaximumHeight(6)
+            v.addWidget(words)
+            v.addWidget(bar)
+            self.table.setCellWidget(r, 4, holder)
+        words.setText(progress[0])
+        bar.setValue(int(progress[1] * 1000))
 
     def _follow_index_download(self):
         """Follow the window's index download, whoever started it (this window, or the first-run
@@ -463,18 +491,8 @@ class DataManagerDialog(QDialog):
             self.start_inspection()
 
     def _on_index_progress(self, *_):
-        if sip.isdeleted(self):
-            return
-        r = next(i for i, s in enumerate(dc.SPECS) if s.kind == dc.INDEX)
-        holder = self.table.cellWidget(r, 4)
-        words = holder.findChild(QLabel, 'index progress') if holder is not None else None
-        bar = holder.findChild(QProgressBar, 'index bar') if holder is not None else None
-        fraction = index_fraction(self._followed)
-        if words is None or bar is None or fraction is None:
-            self.refresh()                        # the bar comes, or goes with its stage
-            return
-        words.setText(index_progress_text(self._followed))
-        bar.setValue(int(fraction * 1000))
+        if not sip.isdeleted(self):
+            self.refresh()                        # cells are updated in place, buttons only when they change
 
     def widen_to_contents(self, available=None):
         """Wide enough for every column's contents and the names, up to the screen's free
@@ -496,18 +514,26 @@ class DataManagerDialog(QDialog):
         if width > self.width():
             self.resize(width, self.height())
 
-    def _buttons(self, s: dc.ArtifactSpec, row: dc.Row, busy: bool) -> QWidget:
+    def button_states(self, s: dc.ArtifactSpec, row: dc.Row, busy: bool) -> tuple:
+        """``((action, words, enabled), ...)`` for the row's buttons."""
+        index_busy = self.index_busy()
+        out = []
+        for action in row.actions:
+            if s.kind == dc.INDEX:
+                enabled = action == CANCEL_DOWNLOAD or not index_busy
+            else:
+                enabled = (not busy or action == dc.CHECK) and not (action == dc.CHECK and self.checking == s.name)
+            out.append((action, action_label(action, s), enabled))
+        return tuple(out)
+
+    def _buttons(self, s: dc.ArtifactSpec, buttons: tuple) -> QWidget:
         box = QWidget()
         lay = QHBoxLayout(box)
         lay.setContentsMargins(2, 0, 2, 0)
-        index_busy = self.index_busy()
-        for action in row.actions:
-            b = QPushButton(action_label(action, s))
+        for action, words, enabled in buttons:
+            b = QPushButton(words)
             b.setObjectName(f"{s.name}:{action}")
-            if s.kind == dc.INDEX:
-                b.setEnabled(action == CANCEL_DOWNLOAD or not index_busy)
-            else:
-                b.setEnabled((not busy or action == dc.CHECK) and not (action == dc.CHECK and self.checking == s.name))
+            b.setEnabled(enabled)
             b.clicked.connect(lambda _=False, name=s.name, a=action: self.act(name, a))
             lay.addWidget(b)
         lay.addStretch(1)

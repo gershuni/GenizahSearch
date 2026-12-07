@@ -180,7 +180,7 @@ def test_the_first_run_box_is_hebrew_with_its_figures_isolated(hebrew, tmp_path,
     assert box.btn_download.text() == f"הורד ({LRI}3.0 MB{PDI})"
     assert box.findChild(QWidget, 'size:download:databases').text() == f"{LRI}3.0 MB{PDI}"
     assert box.findChild(QWidget, 'line:download').text() == f"{LRI}3.0 MB{PDI} להורדה, כ-{LRI}5.0 MB{PDI} בכונן"
-    assert box.btn_manage.text() == "בחר פריטים אחד אחד במנהל הנתונים..." and box.dont_ask.text() == "אל תשאל שוב"
+    assert box.btn_one_by_one.isHidden() and box.dont_ask.text() == "אל תשאל שוב"   # one database: no list
     assert box.btn_from_file.text() == "אין אינטרנט במחשב הזה? התקן מקובץ..."
     assert all(HEBREW.search(w.text()) for w in (box.status, box.btn_later, box.heading, box.subtitle))
 

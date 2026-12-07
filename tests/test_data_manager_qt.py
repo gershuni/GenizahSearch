@@ -548,7 +548,9 @@ def test_install_from_file_runs_the_update_run_with_the_packs_get(pack, monkeypa
     assert dlg.run is run                                          # the manager's rows follow it
     run.items[0].state, run.items[0].done, run.items[0].total = du.DOWNLOADING, 1, 4
     run.item_changed.emit(run.items[0])
-    assert dlg.table.item([s.name for s in dc.SPECS].index('pgp.db'), 4).text() == 'Installing from the file...'
+    from PyQt6.QtWidgets import QLabel
+    holder = dlg.table.cellWidget([s.name for s in dc.SPECS].index('pgp.db'), 4)    # its figures, over a bar
+    assert holder.findChild(QLabel, 'progress words').text() == 'Installing from the file: 25%'
     from shared import data_state
     assert data_state.load_state(data_state.state_path(data_dir))[0]['max_sequence'] == 4   # floor on Install
     box.close()
@@ -619,12 +621,12 @@ def test_the_index_row_follows_its_download_with_figures_and_a_bar(tmp_path, mon
     dl.stage, dl.done, dl.total = idl.DOWNLOAD, 512 * mb, 1024 * 3 * mb
     dl.progressed.emit(dl.stage, dl.done, dl.total)
     holder = dlg.table.cellWidget(row, 4)
-    assert holder.findChild(QLabel, 'index progress').text() == "Downloading 16%: 512.0 MB of 3.0 GB"
-    assert holder.findChild(QProgressBar, 'index bar').value() == 166
+    assert holder.findChild(QLabel, 'progress words').text() == "Downloading 16%: 512.0 MB of 3.0 GB"
+    assert holder.findChild(QProgressBar, 'progress bar').value() == 166
     dl.done = 1024 * mb
     dl.progressed.emit(dl.stage, dl.done, dl.total)
     assert dlg.table.cellWidget(row, 4) is holder                 # updated in place
-    assert holder.findChild(QLabel, 'index progress').text() == "Downloading 33%: 1.0 GB of 3.0 GB"
+    assert holder.findChild(QLabel, 'progress words').text() == "Downloading 33%: 1.0 GB of 3.0 GB"
     dl.stage = idl.UNPACK
     dl.progressed.emit(dl.stage, 1, 2)
     assert dlg.table.cellWidget(row, 4) is None and dlg.table.item(row, 4).text() == "Unpacking"
@@ -678,3 +680,54 @@ def test_a_run_another_window_started_is_followed_to_its_end(tmp_path, monkeypat
     item.state = du.REPLACED
     run.finished.emit([item])
     assert inspected == [None]
+
+
+def test_a_database_download_shows_its_figures_over_a_bar_and_the_buttons_stay_put(tmp_path):
+    """Seen 2026-12-07: on each progress tick the buttons were made anew and flickered over the
+    first row, and a database's progress was only in a tooltip."""
+    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtWidgets import QLabel, QProgressBar
+
+    class Run(QObject):
+        item_changed = pyqtSignal(object)
+        finished = pyqtSignal(list)
+        from_file = False
+
+        def __init__(self, items):
+            super().__init__()
+            self.items = items
+
+        def is_active(self):
+            return True
+
+    mb = 1024 * 1024
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.disk['fgp_transcriptions.db'] = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, version='1', size=5)
+    dlg.refresh()
+    names = [s.name for s in dc.SPECS]
+    fgp = names.index('fgp_transcriptions.db')
+    buttons_before = dlg.table.cellWidget(fgp, 5)
+    item = du.UpdateItem(name='pgp.db', subdir='pgp_data', url='', state=du.DOWNLOADING, done=5 * mb, total=10 * mb)
+    dlg.run = Run([item])
+    dlg.refresh()
+    pgp = names.index('pgp.db')
+    holder = dlg.table.cellWidget(pgp, 4)
+    assert holder.findChild(QLabel, 'progress words').text() == "Downloading 50%: 5.0 MB of 10.0 MB"
+    assert holder.findChild(QProgressBar, 'progress bar').value() == 500
+    assert dlg.table.item(pgp, 4).text() == ""
+    item.done = 8 * mb
+    dlg.refresh()                                              # a progress tick
+    assert dlg.table.cellWidget(pgp, 4) is holder                # updated in place
+    assert holder.findChild(QProgressBar, 'progress bar').value() == 800
+    assert dlg.table.cellWidget(fgp, 5) is not buttons_before    # the run made it busy: new buttons once
+    kept = dlg.table.cellWidget(fgp, 5)
+    item.done = 9 * mb
+    dlg.refresh()
+    assert dlg.table.cellWidget(fgp, 5) is kept                  # the same buttons: not made anew
+    dlg.run.from_file = True
+    dlg.refresh()
+    assert dlg.table.cellWidget(pgp, 4).findChild(QLabel, 'progress words').text() == "Installing from the file: 90%"
+    item.state = du.REPLACED
+    dlg.refresh()
+    assert dlg.table.cellWidget(pgp, 4) is None                  # the bar goes with the download

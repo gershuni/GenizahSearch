@@ -157,7 +157,8 @@ Setup: on the publisher's machine, build a test generation for a prerelease (for
 - [ ] Remove on a downloaded copy: the confirmation names the downloaded version and the bundled one; afterwards the row shows the bundled copy again
 - [ ] Check on a row runs without freezing the window: "Checking...", then "Checked just now: OK" (or the problem); an installed row's Size is its size on disk only
 - [ ] The Transcriptions row says it is only to build the index on this computer, and reads "Not needed: the index is installed" when the index is there
-- [ ] While the index downloads, its row reads "Downloading NN%: x of y GB" over a thin bar
+- [ ] While the index downloads, its row reads "Downloading NN%: x of y GB" over a thin bar; a database downloading (Download, Repair, Update) reads "Downloading NN%: x of y MB" over a bar too, and no button flickers over the first row while it runs
+- [ ] The restart question after data went in has Yes as its default (Enter restarts)
 - [ ] Publish a list signed with a key that is not pinned (or point the app at a release without a signed list): the banner says the list could not be verified (or is unavailable), nothing is offered, and the installed data stays in use
 - [ ] A Scholarly transcriptions search still works after the update (the editions index was resumed)
 
@@ -178,6 +179,7 @@ An installer without research data (`docs/decisions/0013-thin-installer.md`). Ea
 - [ ] `dist\GenizahSearchPro` holds no research database (`python scripts/check_thin_bundle.py --dist`; `build_app.bat` and the `.iss` run it too)
 - [ ] The installer's last page says the program downloads its search index and research data at first start (English and Hebrew)
 - [ ] Fresh Windows user: the first-run window (no What's New bar behind it), two ways with the tickboxes only under the chosen one; Download → the same window shows one bar, the bytes, a time left and each line's state; Hide, then it comes back when done; "The research data is installed", Restart now → Catalog mode works
+- [ ] In the first-run window, "Choose the databases one by one" shows each database's own tickbox under "Research databases (N)", in the same window; untick one: the databases' tickbox is partly ticked and Download drops by its size; click that tickbox: all ticked again; "Hide the list of databases" folds them away, the ticks kept
 - [ ] The first-run window's English | עברית: the other language restarts the app in it, before anything is downloaded
 - [ ] In the first-run window, "Install from file..." then Cancel in the file picker, and "Build from Transcriptions.txt" then No: the window stays. After Later, the bar under the tabs says there is no search index yet, with "Set up the research data...", which opens the window again
 - [ ] Settings → Data & Index: three boxes (Research data with its status lines and Manage data...; the indexes built on this computer, each with what it is for; the image cache); no row per database and no Zenodo button

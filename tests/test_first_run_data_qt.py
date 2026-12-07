@@ -11,7 +11,7 @@ import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
 
-from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
+from PyQt6.QtCore import QObject, Qt, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton, QRadioButton, QWidget  # noqa: E402
 
 APP = QApplication.instance() or QApplication(sys.argv)
@@ -216,9 +216,11 @@ def test_the_box_lists_every_missing_item_with_the_recommended_ones_ticked(disk)
     assert ticked == {s.name for s in dc.recommended_specs()}
     assert not b.checks['visual_similarity.db'].isChecked()
     assert dc.CORPUS_NAME not in b.checks              # the second way's, not the first's
-    # The recommended databases share one tickbox; the index and visual similarity have their own.
-    assert len({id(b.checks[n]) for n in DATABASES}) == 1
-    assert b.checks[DATABASES[0]].text() == f"Research databases ({len(DATABASES)})"
+    # The recommended databases come under one tickbox; each has its own, shown on request.
+    group = b.ways[fr.WAY_DOWNLOAD].group
+    assert group.text() == f"Research databases ({len(DATABASES)})" and group.isChecked()
+    assert len({id(b.checks[n]) for n in DATABASES}) == len(DATABASES)
+    assert b.checks['pgp.db'].text() == "PGP documents"
     assert b.checks['visual_similarity.db'].text() == "Visual similarity: Similar-looking fragments (join suggestions)"
     assert b.findChild(QWidget, 'size:download:main-index').text() == "100.0 MB"
     assert b.findChild(QWidget, 'size:download:databases').text() == f"{10 * len(DATABASES):.1f} MB"
@@ -235,7 +237,7 @@ def test_the_download_button_shows_the_sum_of_the_ticked_offers_and_follows_the_
     assert b.findChild(QWidget, 'line:download').text().startswith(f"{recommended + 50:.1f} MB to download")
     b.checks['main-index'].setChecked(False)
     assert b.btn_download.text() == f"Download ({recommended + 50 - 100:.1f} MB)"
-    b.checks[DATABASES[0]].setChecked(False)                  # the one tickbox: every database out
+    b.ways[fr.WAY_DOWNLOAD].group.click()                      # the databases' tickbox: every one out
     assert b.selected() == ['visual_similarity.db']
 
 
@@ -299,7 +301,7 @@ def test_a_list_that_cannot_be_used_offers_no_download_and_says_why(disk, status
     detail = data_signing.NO_KEY_PINNED if detail == 'no-key' else detail
     b = box_for(disk, dmg.ListResult(status, detail=detail))
     assert words in b.status.text()
-    assert b.btn_download.isHidden() and b.btn_manage.isHidden() and b.items_box.isHidden()
+    assert b.btn_download.isHidden() and b.btn_one_by_one.isHidden() and b.items_box.isHidden()
     assert shown(b.btn_later) and shown(b.btn_retry)
     assert b.btn_build.isHidden()                             # no Transcriptions.txt here
     assert shown(b.btn_from_file)                             # an offline data pack, picked by the user
@@ -330,7 +332,7 @@ def test_the_reason_is_hebrew_in_a_hebrew_window(disk, monkeypatch):
     assert b.btn_later.text() == "מאוחר יותר" and b.btn_retry.text() == "נסה שוב"
     assert b.windowTitle() == "הגדרת נתוני המחקר"
     assert b.heading.text() == "כדי לחפש, התוכנה צריכה את נתוני המחקר שלה"
-    assert b.subtitle.text() == "הנתונים יורדים פעם אחת מ־GitHub ונבדקים לפני השימוש."
+    assert b.subtitle.text() == "הנתונים יורדים פעם אחת ונבדקים לפני השימוש."
 
 
 def test_build_shows_when_transcriptions_txt_is_here_and_runs_the_window_build(disk, tmp_path, monkeypatch):
@@ -490,7 +492,7 @@ def test_no_restart_question_when_nothing_that_was_missing_was_installed(disk, f
     b = box_for(disk, verified(), index_absent=False)
     for box in b.checks.values():
         box.setChecked(False)
-    b.checks['pgp.db'].setChecked(True)          # the databases' one tickbox
+    b.checks['pgp.db'].setChecked(True)          # one database, chosen on its own
     b.btn_download.click()
     disk.put(*DATABASES)                                      # there by the time the run starts
     fr.act(b.win, b)
@@ -516,15 +518,48 @@ def test_closing_the_box_is_later(disk, fakes):
     assert fr.act(b.win, b) == fr.LATER and runs == [] and downloads == []
 
 
-def test_choose_in_the_data_manager_hands_over_the_list(disk, fakes):
+def test_the_databases_one_by_one_open_in_the_window_and_close_again(disk, fakes):
+    """"Choose the databases one by one" shows their own tickboxes under the databases' line, in
+    this window (the Data Manager it used to open was more than a list, and closing it left the
+    first run); "Hide the list of databases" folds them away, their ticks kept."""
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
-    b.btn_manage.click()
-    assert fr.act(b.win, b) == fr.MANAGE
-    manager = b.win._data_manager
-    assert manager.list_result is b.list_result and listed == [] and runs == [] and downloads == []
-    assert dc.DOWNLOAD in manager.rows['pgp.db'].actions
-    manager.reject()
+    way = b.ways[fr.WAY_DOWNLOAD]
+    assert shown(b.btn_one_by_one) and b.btn_one_by_one.text() == "Choose the databases one by one"
+    assert way.children.isHidden()
+    b.btn_one_by_one.click()
+    assert shown(way.children) and shown(b.checks['pgp.db'])
+    assert b.btn_one_by_one.text() == "Hide the list of databases"
+    b.checks['pgp.db'].setChecked(False)
+    b.btn_one_by_one.click()
+    assert way.children.isHidden() and not b.checks['pgp.db'].isChecked()
+    assert 'pgp.db' not in b.selected() and getattr(b.win, '_data_manager', None) is None
+    assert b.result() == 0 and runs == [] and downloads == []             # the window stays open
+
+
+def test_the_databases_tickbox_is_partly_ticked_when_some_are_and_ticks_all_on_a_click(disk):
+    b = box_for(disk, verified())
+    group = b.ways[fr.WAY_DOWNLOAD].group
+    recommended = 100 + 10 * len(DATABASES)
+    b.checks['pgp.db'].setChecked(False)
+    assert group.checkState() == Qt.CheckState.PartiallyChecked
+    assert b.btn_download.text() == f"Download ({recommended - 10:.1f} MB)"
+    group.click()                                              # partly ticked: all of them in
+    assert group.checkState() == Qt.CheckState.Checked and all(b.checks[n].isChecked() for n in DATABASES)
+    group.click()                                              # all ticked: all of them out
+    assert group.checkState() == Qt.CheckState.Unchecked and not any(b.checks[n].isChecked() for n in DATABASES)
+    assert b.selected() == ['main-index']
+    for n in DATABASES:
+        b.checks[n].setChecked(True)
+    assert group.checkState() == Qt.CheckState.Checked
+
+
+def test_one_database_missing_has_no_group_and_no_one_by_one_link(disk):
+    disk.put_index()
+    disk.put(*[n for n in DATABASES if n != 'pgp.db'])
+    b = box_for(disk, verified(), index_absent=False)
+    assert b.checks['pgp.db'].text() == "PGP documents"
+    assert b.ways[fr.WAY_DOWNLOAD].group is None and b.btn_one_by_one.isHidden()
 
 
 def test_the_restart_question_restarts_as_the_language_change_does(monkeypatch):
@@ -927,3 +962,16 @@ def test_reopen_brings_back_a_hidden_download(disk, fakes):
     assert fr.reopen_setup(b.win, data_dir=str(disk.data), run_box=boxes.append) is None
     assert boxes == [] and b.isVisible() and b.stage == fr.DOWNLOADING
     b.close()
+
+
+def test_the_restart_question_has_yes_as_its_default(monkeypatch):
+    """On Windows the question settled on No (2026-12-07): Yes is set as the default."""
+    asked = []
+
+    def question(parent, title, text, buttons=None, default=None):
+        asked.append((buttons, default))
+        return QMessageBox.StandardButton.No
+    monkeypatch.setattr(fr.QMessageBox, 'question', question)
+    assert fr.offer_restart(Window()) is False
+    yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
+    assert asked == [(yes | no, yes)]

@@ -24,13 +24,14 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    thread (``data_manager.ListThread``; a read of the last few minutes serves). It offers one or
    two ways, each with its tickboxes, shown only under the chosen way:
    **Download the index and the research data** (recommended: the index, the missing recommended
-   databases as one tickbox, visual similarity unticked) and, when the index is missing, the list
+   databases under one tickbox that ticks or unticks them all, visual similarity unticked) and, when the index is missing, the list
    offers it and the transcriptions and ``Transcriptions.txt`` is not on this computer, **Slow
    connection? Build the index on this computer** (the transcriptions, the same databases, visual
    similarity). Each way's line gives what it downloads and its size on disk; **Download (N GB)**
    follows the ticks; it is off when nothing is ticked or the disk is short (the run's own
-   sentence). Links: **No internet on this computer? Install from file...** and **Choose items one
-   by one in the Data Manager...**; and **Later**. A recommended item the list does not offer is
+   sentence). Links: **No internet on this computer? Install from file...** and **Choose the
+   databases one by one** (their own tickboxes under that line; **Hide the list of databases**);
+   and **Later**. A recommended item the list does not offer is
    named on a line of its own. A list that cannot be used says why in the Data Manager's words and
    where the offline data pack is, with **Build from Transcriptions.txt** (when that file is on this
    computer and the index is missing), **Try again** (a fresh read) and **Later**. English | עברית
@@ -87,7 +88,6 @@ INDEX_NAME = next(s.name for s in dc.SPECS if s.kind == dc.INDEX)
 
 # The window's answers (FirstRunDialog.choice)
 DOWNLOAD = 'download'
-MANAGE = 'manage'
 BUILD = 'build'
 LATER = 'later'
 FROM_FILE = 'from file'
@@ -259,7 +259,9 @@ class Way:
     frame: QFrame
     line: QLabel
     ticks: QWidget
-    checks: Dict[str, QCheckBox] = field(default_factory=dict)   # item -> its tickbox (the databases share one)
+    checks: Dict[str, QCheckBox] = field(default_factory=dict)   # item -> its tickbox
+    group: Optional[QCheckBox] = None     # the missing recommended databases, all at once (tick or untick all)
+    children: Optional[QWidget] = None    # their own tickboxes, shown by "Choose the databases one by one"
 
 
 class FirstRunDialog(QDialog):
@@ -306,7 +308,7 @@ class FirstRunDialog(QDialog):
         font.setPointSizeF(font.pointSizeF() * 1.25)
         self.heading.setFont(font)
         heads.addWidget(self.heading)
-        self.subtitle = QLabel(tr("It is downloaded once, from GitHub, and checked before use."))
+        self.subtitle = QLabel(tr("It is downloaded once and checked before use."))
         self.subtitle.setWordWrap(True)
         heads.addWidget(self.subtitle)
         top.addLayout(heads, 1)
@@ -386,7 +388,15 @@ class FirstRunDialog(QDialog):
         foot = QHBoxLayout()
         links = QVBoxLayout()
         self.btn_from_file = self._link(FROM_FILE, tr("No internet on this computer? Install from file..."), links)
-        self.btn_manage = self._link(MANAGE, tr("Choose items one by one in the Data Manager..."), links)
+        # The databases one by one, in this window (2026-12-07): the Data Manager it used to open
+        # was more than a list of tickboxes, and closing it left the first run.
+        self.databases_open = False
+        self.btn_one_by_one = self._action('one by one', '', self.toggle_databases, links)
+        self.btn_one_by_one.setFlat(True)
+        self.btn_one_by_one.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_one_by_one.setStyleSheet("QPushButton { border: none; padding: 0; color: palette(link); }"
+                                          "QPushButton:hover { text-decoration: underline; }")
+        links.setAlignment(self.btn_one_by_one, Qt.AlignmentFlag.AlignLeft)
         foot.addLayout(links)
         foot.addStretch(1)
         self.btn_build = self._action(BUILD, tr("Build from Transcriptions.txt"), self.build_here, foot)
@@ -547,7 +557,6 @@ class FirstRunDialog(QDialog):
             needed = key == dc.CORPUS_NAME and way == WAY_BUILD           # the build reads them
             box.setChecked(needed or key in (INDEX_NAME, DATABASES))
             box.setEnabled(not needed)
-            box.toggled.connect(lambda _on: self.refresh())
             size = QLabel(size_text(sum(self._item(n).download for n in names)))
             size.setObjectName(f"size:{way}:{key}")
             line_row = QHBoxLayout()
@@ -555,10 +564,64 @@ class FirstRunDialog(QDialog):
             line_row.addStretch(1)
             line_row.addWidget(size)
             tl.addLayout(line_row)
-            for n in names:
-                result.checks[n] = box
+            if key == DATABASES and len(names) > 1:
+                result.group = box                    # ticks or unticks them all; partly ticked shows so
+                result.children = QWidget()
+                cl = QVBoxLayout(result.children)
+                cl.setContentsMargins(0, 0, 0, 0)     # the indent is a leading space: margins do not mirror in Hebrew
+                cl.setSpacing(2)
+                for n in names:
+                    child = QCheckBox(tr(dc.spec(n).label))
+                    child.setObjectName(f"{way}:{n}")
+                    child.setToolTip(tr(dc.spec(n).powers))
+                    child.setChecked(True)
+                    child.toggled.connect(lambda _on, w=result: self._child_toggled(w))
+                    one = QLabel(size_text(self._item(n).download))
+                    child_row = QHBoxLayout()
+                    child_row.addSpacing(24)
+                    child_row.addWidget(child)
+                    child_row.addStretch(1)
+                    child_row.addWidget(one)
+                    cl.addLayout(child_row)
+                    result.checks[n] = child
+                box.clicked.connect(lambda _on, w=result: self._group_clicked(w))
+                tl.addWidget(result.children)
+            else:
+                box.toggled.connect(lambda _on: self.refresh())
+                for n in names:
+                    result.checks[n] = box
         v.addWidget(ticks)
         return result
+
+    def _sync_group(self, way: Way):
+        """The databases' own tickbox: ticked, unticked, or partly ticked as theirs are."""
+        boxes = [way.checks[n] for n in self._databases]
+        on = sum(b.isChecked() for b in boxes)
+        state = (Qt.CheckState.Checked if on == len(boxes) else Qt.CheckState.Unchecked if not on
+                 else Qt.CheckState.PartiallyChecked)
+        way.group.blockSignals(True)
+        way.group.setCheckState(state)
+        way.group.blockSignals(False)
+
+    def _group_clicked(self, way: Way):
+        """All of them in, or (when all were in) all out."""
+        boxes = [way.checks[n] for n in self._databases]
+        target = not all(b.isChecked() for b in boxes)
+        for b in boxes:
+            b.blockSignals(True)
+            b.setChecked(target)
+            b.blockSignals(False)
+        self._sync_group(way)
+        self.refresh()
+
+    def _child_toggled(self, way: Way):
+        self._sync_group(way)
+        self.refresh()
+
+    def toggle_databases(self):
+        """"Choose the databases one by one": their own tickboxes under the databases' line."""
+        self.databases_open = not self.databases_open
+        self.refresh()
 
     def choose_way(self, way: str):
         self.way = way
@@ -619,7 +682,7 @@ class FirstRunDialog(QDialog):
         self.btn_restart_later.setVisible(stage == FINISHED and self.needs_restart)
         self.btn_restart.setVisible(stage == FINISHED and self.needs_restart)
         self.btn_close.setVisible(stage == FINISHED and not self.needs_restart)
-        for b in (self.btn_download, self.btn_manage, self.btn_from_file, self.btn_build, self.btn_retry,
+        for b in (self.btn_download, self.btn_one_by_one, self.btn_from_file, self.btn_build, self.btn_retry,
                   self.btn_later):
             b.setVisible(choosing)
         if not choosing:
@@ -657,7 +720,14 @@ class FirstRunDialog(QDialog):
         self.btn_download.setText(tr("Download ({size})").format(size=size_text(download)) if chosen
                                   else tr("Download"))
         self.btn_download.setEnabled(bool(chosen) and not problem)
-        self.btn_manage.setVisible(verified)
+        way = self.ways.get(self.way)
+        grouped = verified and way is not None and way.group is not None
+        self.btn_one_by_one.setVisible(grouped)
+        self.btn_one_by_one.setText(tr("Hide the list of databases") if self.databases_open
+                                    else tr("Choose the databases one by one"))
+        for each in self.ways.values():
+            if each.children is not None:
+                each.children.setVisible(self.databases_open)
         self.btn_from_file.setVisible(INSTALL_FROM_FILE is not None)
         self.offline_hint.setVisible(failed and INSTALL_FROM_FILE is not None)
         self.offline_hint.setText(tr("On another computer, download the offline data pack from {url}, then choose "
@@ -1067,8 +1137,6 @@ def act(win, box: FirstRunDialog) -> str:
         start_download(win, box)
     elif choice == LANGUAGE and box.language:
         change_language(win, box.language)
-    elif choice == MANAGE:
-        data_manager.open_data_manager(win, list_result=box.list_result)
     elif choice == FROM_FILE and INSTALL_FROM_FILE is not None and box.picked:
         INSTALL_FROM_FILE(win, pick=lambda _parent, paths=list(box.picked): paths)
     logger.info("First run: %s", choice)
@@ -1146,7 +1214,9 @@ def offer_restart(win, parent=None, ask=None) -> bool:
               "title translations). Restart now?")
     if ask is None:
         def ask(t):
-            return QMessageBox.question(owner, tr("Set up the research data"), t) == QMessageBox.StandardButton.Yes
+            yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
+            # Yes is the default: on Windows the question otherwise settled on No (2026-12-07).
+            return QMessageBox.question(owner, tr("Set up the research data"), t, yes | no, yes) == yes
     if not ask(text):
         return False
     if not relaunch_looks_possible():
