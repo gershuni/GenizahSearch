@@ -549,14 +549,20 @@ LAB_LOGGER = configure_lab_logger()
 Config.HELP_FILE = Config.resource_path("Help.html")
 
 def load_language():
-    """Load language preference. Returns 'en' or 'he'."""
+    """Load language preference. Returns 'en' or 'he'. With none saved, the installed program's
+    first start takes Setup's language (shared/first_language.py) and saves it; a program that ran
+    here before (its config.pkl is there) keeps English, the old default, and saves that."""
     try:
         if os.path.exists(Config.LANGUAGE_FILE):
             with open(Config.LANGUAGE_FILE, 'rb') as f:
                 return pickle.load(f)
     except Exception as e:
         LOGGER.warning("Failed to load language preference from %s: %s", Config.LANGUAGE_FILE, e)
-    return 'en'
+    from shared import first_language
+    lang = first_language.first_language(Config.BASE_DIR, returning=os.path.exists(Config.CONFIG_FILE))
+    if first_language.installed():
+        save_language(lang)    # a later Setup in another language does not change it
+    return lang
 
 def save_language(lang):
     """Save language preference."""

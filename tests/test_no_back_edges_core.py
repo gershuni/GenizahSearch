@@ -127,6 +127,7 @@ EXTRACTED_MODULES = [
     "shared/export_utils.py",
     "shared/fgp_service.py",
     "shared/fgp_marks_legend.py",      # the Genuzot marks legend (GS-274)
+    "shared/first_language.py",        # the installed program's first interface language (decision 0013)
     "shared/fist_cudl_bridge.py",
     "shared/fjms_service.py",
     "shared/joins_lab.py",

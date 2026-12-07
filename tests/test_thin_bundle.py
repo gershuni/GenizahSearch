@@ -210,10 +210,12 @@ def test_an_install_never_deletes_and_an_uninstall_deletes_only_through_its_ques
     # An upgrade must never hurt an older install: its bundled copies stay until it is uninstalled.
     sections = {ln for ln in _iss_lines() if ln.startswith('[') and ln.endswith(']')}
     assert '[InstallDelete]' not in sections
-    # The one [UninstallDelete]: the offline data pack files Setup copied beside the program.
-    # The user's downloaded data goes only through the uninstaller's question ([Code]).
+    # [UninstallDelete]: only what Setup itself put beside the program, the offline data pack files
+    # it copied and its language file ([INI]). The user's downloaded data goes only through the
+    # uninstaller's question ([Code]).
     assert [_iss_entry(ln) for ln in _iss_section('UninstallDelete')] == [
-        {'Type': 'filesandordirs', 'Name': '{app}\\data-packs'}]
+        {'Type': 'filesandordirs', 'Name': '{app}\\data-packs'},
+        {'Type': 'files', 'Name': '{app}\\setup.ini'}]
 
 
 def test_only_the_pack_folder_is_writable_for_users():
@@ -587,3 +589,49 @@ def test_online_reads_only_this_repositorys_releases(ctb):
         ctb.main(['--online', '--release-url', 'https://example.com/repos/gershuni/GenizahSearch/releases/'])
     with pytest.raises(SystemExit):
         ctb.main(['--source', '--release-url', 'https://api.github.com/repos/gershuni/GenizahSearch/releases/x'])
+
+
+def _procedure(code, header):
+    start = code.index(header)
+    return code[start:code.index('\nend;', start)]
+
+
+def test_the_uninstaller_offers_the_deletion_only_to_the_signed_in_user():
+    # A standard user who types an administrator's password runs the uninstaller as the
+    # administrator: {localappdata} is then the administrator's, and the question would count and
+    # delete their data in the signed-in user's name (seen 2026-12-07 on a test account).
+    code = _iss_code()
+    step = _procedure(code, 'procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);')
+    guard = step.index('if not RunsAsSignedInUser then')
+    assert step.index('if CurUninstallStep <> usPostUninstall then') < guard < step.index('ListDownloadedData;')
+    assert guard < step.index('SuppressibleMsgBox(') < step.index('DelTree(')
+    assert 'Exit;' in step[guard:step.index('ListDownloadedData;')]
+    check = _procedure(code, 'function RunsAsSignedInUser: Boolean;')
+    # The owner of this session's desktop against the uninstaller's own owner; unreadable is "no".
+    assert check.split('begin', 1)[1].lstrip().startswith('Result := False;')
+    assert "Name = ''explorer.exe'' AND SessionId = " in check
+    assert 'ProcessId = ' in check and 'GetCurrentProcessId' in check
+    assert check.count('ProcessOwner(') == 2 and 'Result := Desktop = Me;' in check
+    assert 'except' in check and check.split('except', 1)[1].count('Result := False;') == 1
+    owner = _procedure(code, 'function ProcessOwner(Proc: Variant): String;')
+    assert "ExecMethod_('GetOwner')" in owner and "Result := ''" in owner
+
+
+def test_the_size_in_the_question_uses_marks_the_message_box_can_draw():
+    # U+2066/U+2069 (isolates) show as boxes in the Windows message box; U+200E (LRM) shows as nothing.
+    text = _iss_text()
+    assert '#$2066' not in text and '#$2069' not in text
+    assert 'SizeLabel := #$200E + SizeLabel + #$200E;' in _iss_code()
+
+
+def test_setup_leaves_its_language_for_the_programs_first_start():
+    from shared import first_language
+    lines = _iss_lines()
+    ini = [ln for ln in lines if ln.startswith('Filename: "{app}\\' + first_language.SETUP_INI + '"')]
+    assert ini == ['Filename: "{app}\\setup.ini"; Section: "Setup"; Key: "Language"; String: "{language}"; '
+                   'Flags: uninsdeletesection']
+    assert lines.index('[INI]') < lines.index(ini[0])
+    assert 'Type: files; Name: "{app}\\setup.ini"' in lines
+    # {language} is the [Languages] entry's name: the two names the program maps.
+    names = set(re.findall(r'^Name: "(\w+)"; MessagesFile:', _iss_text(), re.M))
+    assert names == set(first_language.SETUP_NAMES)

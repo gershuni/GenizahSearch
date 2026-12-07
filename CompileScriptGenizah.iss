@@ -105,10 +105,18 @@ Source: "C:\GenizahSearch\dist\GenizahSearchPro\*"; DestDir: "{app}"; Flags: ign
 Source: "{src}\GenizahSearch-data-*.zip"; DestDir: "{app}\data-packs"; Flags: external skipifsourcedoesntexist ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
+[INI]
+; The language this Setup ran in ({language}: a name in [Languages] above), for the program's first
+; start before the user has chosen one (shared\first_language.py). The program saves its own choice
+; then, so a later Setup in another language (an in-app update) does not change it.
+Filename: "{app}\setup.ini"; Section: "Setup"; Key: "Language"; String: "{language}"; Flags: uninsdeletesection
+
 [UninstallDelete]
 ; The offline data pack files copied beside the program, whichever Setup copied them (an upgrade
 ; keeps the ones an earlier Setup copied), and the folder.
 Type: filesandordirs; Name: "{app}\data-packs"
+; Setup's language for the first start ([INI] above), whatever is left of the file.
+Type: files; Name: "{app}\setup.ini"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -239,6 +247,63 @@ begin
   end;
 end;
 
+// The uninstaller counts and deletes the data of the account it runs as ({localappdata}). That is
+// the signed-in user's only when Windows ran it as that user: a standard user who types an
+// administrator's password runs it as the administrator, whose data the question would then count
+// and delete in the signed-in user's name. So the question is asked only when the uninstaller runs
+// as the owner of this session's desktop (explorer.exe); when that cannot be read, nothing is
+// offered and everything is kept.
+
+function GetCurrentProcessId: Cardinal;
+  external 'GetCurrentProcessId@kernel32.dll stdcall delayload';
+
+// "DOMAIN\USER" a process runs as (a Win32_Process from WMI), or '' when it cannot be read.
+function ProcessOwner(Proc: Variant): String;
+var
+  Owner: Variant;
+  UserName, Domain: String;
+begin
+  Result := '';
+  Owner := Proc.ExecMethod_('GetOwner');
+  if Owner.ReturnValue <> 0 then
+    Exit;
+  UserName := Owner.User;
+  Domain := Owner.Domain;
+  if UserName <> '' then
+    Result := Uppercase(Domain + '\' + UserName);
+end;
+
+function RunsAsSignedInUser: Boolean;
+var
+  Locator, Wmi, Found, Proc: Variant;
+  Me, Desktop: String;
+  Session: Integer;
+begin
+  Result := False;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Wmi := Locator.ConnectServer('.', 'root\CIMV2');
+    Found := Wmi.ExecQuery('SELECT * FROM Win32_Process WHERE ProcessId = ' + IntToStr(GetCurrentProcessId));
+    if Found.Count > 0 then
+    begin
+      Proc := Found.ItemIndex(0);
+      Session := Proc.SessionId;
+      Me := ProcessOwner(Proc);
+      Found := Wmi.ExecQuery('SELECT * FROM Win32_Process WHERE Name = ''explorer.exe'' AND SessionId = ' +
+        IntToStr(Session));
+      if (Me <> '') and (Found.Count > 0) then
+      begin
+        Proc := Found.ItemIndex(0);
+        Desktop := ProcessOwner(Proc);
+        Result := Desktop = Me;
+      end;
+    end;
+  except
+    Log('Uninstall: the signed-in user could not be read: ' + GetExceptionMessage);
+    Result := False;
+  end;
+end;
+
 function SizeText(Bytes: Int64): String;
 var
   Tenths: Int64;
@@ -260,6 +325,11 @@ var
 begin
   if CurUninstallStep <> usPostUninstall then
     Exit;
+  if not RunsAsSignedInUser then
+  begin
+    Log('Uninstall: not run as the signed-in user; the downloaded data is kept and not offered.');
+    Exit;
+  end;
   ListDownloadedData;
   Total := 0;
   for I := 0 to GetArrayLength(DownloadedData) - 1 do
@@ -268,7 +338,8 @@ begin
     Exit;
   SizeLabel := SizeText(Total);
   if ActiveLanguage = 'hebrew' then
-    SizeLabel := #$2066 + SizeLabel + #$2069;   // the size reads left to right in a Hebrew sentence
+    SizeLabel := #$200E + SizeLabel + #$200E;   // left to right in a Hebrew sentence; the message box
+                                                // draws U+200E as nothing (U+2066/U+2069 as boxes)
   Question := FmtMessage(CustomMessage('DeleteDownloadedData'), [SizeLabel]) + #13#10#13#10 +
     CustomMessage('DownloadedDataKept');
   if SuppressibleMsgBox(Question, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then

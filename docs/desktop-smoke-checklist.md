@@ -180,6 +180,9 @@ An installer without research data (`docs/decisions/0013-thin-installer.md`). Ea
 - [ ] Upgrade over the previous installer: no first-run box, the old databases are still read, the Data Manager labels them "from an earlier version"
 - [ ] Uninstall (English, then Hebrew): the question names the size of the downloaded data and defaults to No; No keeps everything under `%LOCALAPPDATA%\GenizahSearchPro`; Yes removes the `data\<dir>\` databases, `Index\tantivy_db`, `browse_map.pkl`, `downloads\`, `passage_index` and `Editions`, and keeps `joins_data\`, `Index\LocalIndex`, `lists.pkl`, `config.pkl`, `genizah.log`, `images_cache` and `data\data_manager_state.json`
 - [ ] A silent uninstall (`unins000.exe /VERYSILENT`) asks nothing and deletes no downloaded data
+- [ ] Uninstall from a standard account (an administrator types the password): no question about the data, and nothing is deleted, neither the standard user's data nor the administrator's
+- [ ] The Hebrew question shows the size as `(1.4 GB)`, with no boxes around it
+- [ ] Setup in Hebrew on a fresh account: the first start, the first-run box included, is in Hebrew; Setup in English: English. Switch the language in the app, then run Setup again in the other language: the app keeps the language chosen
 - [ ] A build with `GENIZAH_DEV_THIN_BUILD=1` runs without data and shows its screens; `build_app.bat` then refuses it (`NOT_FOR_RELEASE.txt`), and so does compiling the `.iss`
 
 The offline data pack (`scripts/build_offline_pack.py`; `shared/offline_pack.py`, `desktop/offline_pack.py`). With the files of the published `offline-<seq>` release (real sizes: up to 2,000 MiB each), on a Windows machine with the network turned off.

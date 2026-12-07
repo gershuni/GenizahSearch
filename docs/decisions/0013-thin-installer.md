@@ -63,12 +63,19 @@ or an offline data pack carries that same list and its parts to a computer that 
   is installed unless the signed list names and verifies it.
 - **Uninstall asks before it deletes downloaded data.** The uninstaller asks, default No and in
   the installer's language, whether to delete the data the program downloaded or built from its
-  downloads, with its size, for the user running the uninstaller only (`{localappdata}`). It
+  downloads, with its size, for the user running the uninstaller only (`{localappdata}`), and
+  only when that is the signed-in user: when a standard user types an administrator's password,
+  Windows runs the uninstaller as the administrator, so it asks nothing and keeps everything. It
   deletes only the listed files and folders: the catalogue's databases and the corpus with their
   unfinished downloads, the search index with its browse map, staged builds and downloaded parts,
   the letter-level index and the scholarly transcriptions' index. Never the user's own data
   (puzzles and joins, My Library and its indexes, lists, settings, logs, the image cache) or the
   update list's rollback floor (`data_manager_state.json`).
+- **The first start speaks Setup's language.** Setup leaves its language in `{app}\setup.ini`;
+  with no choice saved yet, the program's first start takes it (else the Windows display
+  language) and saves it (`shared/first_language.py`). A program that ran before in that Windows
+  profile (its `config.pkl` is there) keeps English, the old default, so an update's silent Setup
+  never switches a returning user.
 
 ## Why
 

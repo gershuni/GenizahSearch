@@ -1691,6 +1691,10 @@ The Supabase reads of the /lists page and the two "Add from List" dialogs (searc
 - **Function** `read_lists_with_items` / `load_lists_with_items` — the dialogs: lists, then every list's items in one paged read (`web/supabase_client.py::get_items_for_lists`); None when not read
 - **Function** `load_deleted_lists` — the trash off the loop; None when not read
 
+## shared/first_language.py
+
+- The interface language of the installed program's first start (2026-12-07, the installer without research data). **Function** `first_language(base_dir, frozen=None, system=None)` — with no saved choice: Setup's language from `setup.ini` beside the program (`setup_language`; the `.iss` `[INI]` section writes Inno's `{language}`, `SETUP_NAMES`), else the Windows display language (`windows_language`), else English; a run from source (`installed()` false) or a returning user (`returning`: `config.pkl` is there; the in-app update's silent Setup takes the Windows language) stays English. `genizah_core.load_language` calls it and, in the installed program, saves the result so a later Setup in another language does not change it. Tests: `tests/test_first_language.py`
+
 ## shared/fgp_marks_legend.py
 
 The Genuzot team's legend of transcription marks (GS-274 option A), one table for both apps.
