@@ -736,3 +736,22 @@ def test_a_search_s_titles_are_not_fetched_while_the_queue_loads_the_catalogue(b
         mgr.nli_executor.shutdown(wait=True)
     assert fetched == ['990000000000000009']        # the one id libraries.csv does not cover
     assert mgr.nli_cache['990000000000000002']['title'] == 'תורה : ; עם ניקוד וטעמים'
+
+
+def test_the_queue_ends_quietly_when_its_qt_object_is_gone_first(queue, monkeypatch):
+    """At the program's end PyQt deletes the C++ side of every object it owns while this daemon
+    thread may still be building; reading a signal of the deleted object raised RuntimeError in
+    the thread, outside _emit's guard ("wrapped C/C++ object of type StartupWork has been
+    deleted"), which telemetry's thread hook reports as a crash."""
+    from PyQt6 import sip
+    errors = []
+    monkeypatch.setattr(threading, 'excepthook', errors.append)
+    work, _log = queue()
+    work.start()
+    assert _wait(lambda: work.phase1_done)
+    sip.delete(work)
+    work.open_gate()
+    work._thread.join(5)
+    assert not work._thread.is_alive()
+    assert errors == [] and work.done
+    assert len(work.steps_done) == 9

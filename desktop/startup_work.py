@@ -133,10 +133,12 @@ class StartupWork(QObject):
             ('file map', self.meta_mgr._build_file_map_background),
         ]
 
-    def _emit(self, signal, *args):
-        # At the app's end the window and this object may be gone before the thread is.
+    def _emit(self, name, *args):
+        # At the app's end the window and this object may be gone before the thread is: PyQt
+        # deletes the C++ side of the objects it owns, and then even reading the signal raises
+        # ("wrapped C/C++ object ... has been deleted"), so it is read here, by name.
         try:
-            signal.emit(*args)
+            getattr(self, name).emit(*args)
         except RuntimeError:
             LOGGER.debug("Startup work: the window is gone", exc_info=True)
 
@@ -145,7 +147,7 @@ class StartupWork(QObject):
             self.searcher._load_browse_map()
         finally:
             self.browse_map_loaded = True
-            self._emit(self.browse_map_ready)
+            self._emit('browse_map_ready')
 
     def _browse_resolver(self):
         try:
@@ -156,12 +158,12 @@ class StartupWork(QObject):
     def _resolver_settled(self):
         if not self.browse_resolver_built:
             self.browse_resolver_built = True
-            self._emit(self.browse_resolver_ready)
+            self._emit('browse_resolver_ready')
 
     def _completer_rows(self):
         rows = shelfmark_completer_rows(self.meta_mgr)
         if rows:
-            self._emit(self.completer_rows_ready, rows)
+            self._emit('completer_rows_ready', rows)
 
     def _step(self, name, fn):
         try:
@@ -185,7 +187,7 @@ class StartupWork(QObject):
                     ended = getattr(self.meta_mgr, 'catalogue_loads_ended', None)
                     if ended is not None:
                         ended()
-                    self._emit(self.phase1_ready)
+                    self._emit('phase1_ready')
                 self._gate.wait(self.gate_timeout)
                 with background_work.yielding():
                     for name, fn in self.phase2_steps():
@@ -193,4 +195,4 @@ class StartupWork(QObject):
         finally:
             self._resolver_settled()      # a waiter never waits for a step that did not run
             self.done = True
-            self._emit(self.finished)
+            self._emit('finished')
