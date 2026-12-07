@@ -57,6 +57,12 @@ SPLIT_HOLDOUT = "holdout"
 
 #: The website's modes, by the names its search page and API use.
 MODES = ("exact", "variants", "variants_extended", "variants_maximum", "fuzzy")
+#: Candidate modes no app offers (shared/fuzzy_profiles.py), by harness name -> configuration id:
+#: measured only when --modes names them, and only with GENIZAH_RECALL_HARNESS_CANDIDATES=1.
+#: Each runs the engine's Fuzzy with the candidate's near spellings; fuzzy_maxshort's
+#: VariantManager is at Variants Maximum's settings, for its short words.
+CANDIDATES = {"fuzzy_maxshort": "fuzzy-maxshort-v1", "fuzzy_weighted": "fuzzy-weighted-v1"}
+_CANDIDATE_BASE = {"fuzzy_maxshort": "variants_maximum", "fuzzy_weighted": "fuzzy"}
 
 #: Occurrences per million gold words: below RARE_BELOW is rare, from COMMON_FROM common.
 RARE_BELOW = 10
@@ -347,7 +353,7 @@ def edition_tokens(st, convention: str, counts: Optional[Counter] = None
     for k, (a, b) in enumerate(_original_words(original)):
         for j in range(a, b):
             word_of[j] = k
-    mask = provenance_mask(original, convention, counts)
+    char_tags = provenance_mask(original, convention, counts)
     out = []
     last = -1
     for a, b in clean_spans(st.text):
@@ -355,7 +361,7 @@ def edition_tokens(st, convention: str, counts: Optional[Counter] = None
         if len(words) != 1 or -1 in words or min(words) < last:
             raise TextRefused("token_mismatch", f"token {st.text[a:b]!r}")
         last = min(words)
-        tag = strongest(mask[origs[k]] for k in range(a, b))
+        tag = strongest(char_tags[origs[k]] for k in range(a, b))
         out.append((a, b, make_token(st.text[a:b], tag)))
     return out
 
@@ -954,13 +960,25 @@ class ModeConfig:
 def mode_configs(names: Sequence[str]) -> List[ModeConfig]:
     """Each mode as a visitor who has chosen nothing runs it: Exact is the engine's
     'literal' (web/pages/search_state.py::engine_mode), the variant levels and Fuzzy take
-    web/variant_preferences.py::default_search's pairs and x1-x3."""
+    web/variant_preferences.py::default_search's pairs and x1-x3. A candidate (CANDIDATES) is
+    the engine's 'fuzzy' with its profile named in its settings (``fuzzy_profile``), refused
+    while the candidates' switch is off."""
     from web.variant_preferences import default_search, website_defaults
 
     out = []
     for name in names:
+        if name in CANDIDATES:
+            from shared.fuzzy_profiles import SWITCH_ENV, switch_on
+            if not switch_on():
+                raise HarnessError(f"{name} is a candidate mode: it is measured only with {SWITCH_ENV}=1 "
+                                   "(docs/guides/ENV_VARS.md)")
+            _engine_mode, settings = default_search(_CANDIDATE_BASE[name])
+            out.append(ModeConfig(name, CANDIDATES[name], "fuzzy",
+                                  dict(settings, fuzzy_profile=CANDIDATES[name])))
+            continue
         if name not in MODES:
-            raise HarnessError(f"unknown mode {name!r}; the modes are {', '.join(MODES)}")
+            raise HarnessError(f"unknown mode {name!r}; the modes are {', '.join(MODES)} "
+                               f"(and the candidates {', '.join(CANDIDATES)})")
         if name == "exact":
             engine_mode, settings = "literal", website_defaults()
             cid = "exact"
@@ -1048,12 +1066,19 @@ def run_search(engine, cfg: ModeConfig, text: str, *, sys_id: Optional[str] = No
     from shared.search_regex import SearchBudgetExceeded, isolated_matching, search_budget
 
     engine.var_mgr = fresh_variants(cfg)
+    profile = cfg.settings.get("fuzzy_profile")
+    candidate = nullcontext()
+    if profile:
+        from shared.fuzzy_profiles import SWITCH_ENV, harness_profile, switch_on
+        if not switch_on():
+            raise HarnessError(f"{cfg.config_id} is a candidate mode: {SWITCH_ENV}=1 is needed")
+        candidate = harness_profile(profile, var_mgr=engine.var_mgr)
     consume_last_search_cutoff()
     started = time.perf_counter()
     error = None
     rows: List[Dict[str, Any]] = []
     try:
-        with isolated_matching(native=native), (search_budget(timeout) if timeout else nullcontext()):
+        with isolated_matching(native=native), (search_budget(timeout) if timeout else nullcontext()), candidate:
             if sys_id is not None:
                 rows = engine.execute_search(text, cfg.engine_mode, 0, progress_callback=_deadline_callback(timeout),
                                              restrict_sys_ids={str(sys_id)}, corpus_scope="genizah",

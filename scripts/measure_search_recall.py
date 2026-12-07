@@ -62,7 +62,9 @@ def parse_args(argv=None):
     ap.add_argument("--nli-db", default=None, help="the NLI crossref, which places FGP rows on their images")
     ap.add_argument("--sources", default=None, help="which editions are gold: fgp, pgp or both (default both)")
     ap.add_argument("--libraries-csv", default=os.path.join(ROOT, "libraries.csv"))
-    ap.add_argument("--modes", default=None, help=f"default: {','.join(sr.MODES)}")
+    ap.add_argument("--modes", default=None, help=f"default: {','.join(sr.MODES)}; also the candidates "
+                                                  f"{','.join(sr.CANDIDATES)}, which need "
+                                                  "GENIZAH_RECALL_HARNESS_CANDIDATES=1")
     ap.add_argument("--skip-modes", default=None, help="modes left out of the default set, e.g. variants_maximum")
     ap.add_argument("--split", default=sr.SPLIT_TUNE, choices=[sr.SPLIT_TUNE, sr.SPLIT_HOLDOUT])
     ap.add_argument("--pages", type=int, default=None, help="gold pages in a tune sample (default 600)")

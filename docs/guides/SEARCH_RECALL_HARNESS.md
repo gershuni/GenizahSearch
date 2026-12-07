@@ -218,6 +218,28 @@ python scripts/measure_search_recall.py --out <out> \
   invocations. Each invocation's code commit is listed in `run.json`, with a warning when a run
   was resumed on other code.
 
+### Candidate modes
+
+Two variations of Fuzzy can be measured beside the five modes, by the harness alone
+(`shared/fuzzy_profiles.py`). They are reached only with the switch
+`GENIZAH_RECALL_HARNESS_CANDIDATES=1` and by naming them in `--modes`; they are never in the
+default modes, and the website, the desktop, the API and MCP cannot name them. With the switch
+off, naming one is refused (exit 2), and a run that started with it on stops with an error
+if it is turned off.
+
+| `--modes` name | Configuration id | What it does |
+|---|---|---|
+| `fuzzy_maxshort` | `fuzzy-maxshort-v1` | A word under 3 letters takes Variants Maximum's spellings (Maximum's pairs and budget); a longer word takes Fuzzy's near spellings. Per word: a phrase mixing short and long words gives each word its own set. Ranks as Fuzzy: the word, then one edit, then two (a Maximum spelling by its distance from the word, two or more counting as two). |
+| `fuzzy_weighted` | `fuzzy-weighted-v1` | Fuzzy's edits cost one each, except the measured confusions below, which cost half. A spelling is near when its cheapest sequence of edits costs at most the word's budget: 1 letter 0, 2 letters 0.5, 3-4 letters 1, 5 or more 2. Ranks by that cost: the word, 0.5, 1, 1.5, 2. |
+
+The half-cost confusions, from `confusions.csv` on the `tune` sample (every one counted 60 or
+more times there; the letter of the word as typed, then what the transcription reads):
+י→ו, ו→י, ר→ד, ד→ר, כ→ב, ב→כ, ח→ה, ת→ה; a י or ו added; a י, ו or א lost. A word of
+two letters thus matches one measured confusion away (יי also matches ייי, י, ויי, יוי ...),
+and a word of five letters or more has 1.8 to 2 times as many near spellings as under Fuzzy.
+
+A candidate is a measurement, not a mode: a holdout registration names the five modes only.
+
 ### The development sample and the holdout
 
 Manuscripts are split half and half into `tune` and `holdout` by a hash of the sys_id

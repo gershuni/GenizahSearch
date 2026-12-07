@@ -61,6 +61,7 @@ from shared.responsa_match import (
 )
 from shared.search_mode_signs import MODE_SIGNS
 from shared import background_work
+from shared import fuzzy_profiles as _fuzzy_profiles
 from shared.gc_pause import gc_paused
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -1148,6 +1149,23 @@ def _near_spelling_tiers(term):
     return tuple(frozenset(t) for t in tiers)
 
 
+def _spellings_now(term):
+    """*term*'s near spellings for the Fuzzy search running now: Fuzzy's own
+    (_near_spellings), unless the search recall harness runs one of its candidates
+    (shared/fuzzy_profiles.py: only with its switch on, and only inside its harness_profile)."""
+    profile = _fuzzy_profiles.active()
+    return _near_spellings(term) if profile is None else profile.spellings(term)
+
+
+def _tiers_now(term):
+    """((score, spellings), ...) of *term*'s retrieval tiers, best first: Fuzzy's
+    (_near_spelling_tiers, scored _FUZZY_TIER_SCORES) unless a harness candidate runs."""
+    profile = _fuzzy_profiles.active()
+    if profile is None:
+        return tuple(zip(SearchEngine._FUZZY_TIER_SCORES, _near_spelling_tiers(term)))
+    return profile.tiers(term)
+
+
 @functools.lru_cache(maxsize=4096)
 def _fuzzy_pattern(forms_per_term, as_typed, max_gap):
     """Regex text for these forms: per query word an alternation of its forms,
@@ -1215,7 +1233,7 @@ class _FuzzyMatcher:
 
     def __init__(self, terms, max_gap):
         self._terms = tuple(terms)
-        self._spellings = tuple(_near_spellings(t) for t in self._terms)
+        self._spellings = tuple(_spellings_now(t) for t in self._terms)
         typed = tuple(s is None for s in self._spellings)
         # A word that is not plain Hebrew letters is matched as typed, as Exact does.
         self._typed_rx = tuple(
@@ -2950,15 +2968,15 @@ class SearchEngine:
         """The forms build_regex_pattern accepts for *term* (Variants modes); for
         Fuzzy, its near spellings (VariantManager has no Fuzzy tier)."""
         if mode == 'fuzzy':
-            return sorted(_near_spellings(term) or (term,))
+            return sorted(_spellings_now(term) or (term,))
         forms = set(_variants_noting_cutoff(self.var_mgr, term, mode, Config.REGEX_VARIANTS_LIMIT))
         forms.add(term)
         return sorted(f for f in forms if f)
 
     def _folded_forms(self, term, mode):
         """*term*'s forms folded as the index's content_search field is."""
-        if mode == 'fuzzy' and _near_spellings(term) is not None:
-            return _near_spellings(term)    # Hebrew letters only: nothing to fold
+        if mode == 'fuzzy' and _spellings_now(term) is not None:
+            return _spellings_now(term)     # Hebrew letters only: nothing to fold
         return frozenset(f for f in (strip_search_diacritics(v).lower() for v in self._verifier_forms(term, mode)) if f)
 
     # Constant scores of a near spelling by its distance: the word itself, one
@@ -2977,8 +2995,9 @@ class SearchEngine:
         index = index or self.index
         should = tantivy.Occur.Should
         clauses = [(should, index.parse_query(self.build_tantivy_query([term], 'fuzzy'), [exact_field]))]
-        typed = _near_spellings(term) is None
-        for distance, forms in enumerate(_near_spelling_tiers(term)):
+        typed = _spellings_now(term) is None
+        # (score, spellings) per tier: Fuzzy's by distance, or a harness candidate's (_tiers_now).
+        for score, forms in _tiers_now(term):
             if not forms:
                 continue
             # Near spellings are bare letters: _add_bracket_variants' forms are its
@@ -2987,8 +3006,7 @@ class SearchEngine:
                       [a + f + z for f in forms for a, z in _BRACKET_AFFIXES])
             for field in fields:
                 clauses.append((should, tantivy.Query.const_score_query(
-                    tantivy.Query.term_set_query(index.schema, field, tokens),
-                    self._FUZZY_TIER_SCORES[distance])))
+                    tantivy.Query.term_set_query(index.schema, field, tokens), score)))
         return tantivy.Query.boolean_query(clauses)
 
     def _position_folds_case(self, text_position):
@@ -3056,7 +3074,7 @@ class SearchEngine:
         A form with a Latin letter or a digit is never a run of Hebrew letters, so
         such forms come apart as (Hebrew forms, others), the others looked for as
         text (a crossing of `abc def` was never found)."""
-        if mode == 'fuzzy' and _near_spellings(term) is None:
+        if mode == 'fuzzy' and _spellings_now(term) is None:
             return term
         forms = self._folded_forms(term, mode)
         others = frozenset(f.lower() for f in forms if not _HEB_LETTER_RUN_RE.fullmatch(f))
