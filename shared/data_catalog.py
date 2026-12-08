@@ -40,6 +40,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Optional, Tuple
 
+from shared import data_location
 from shared.thread_local_db import sqlite_file_uri
 from shared.data_manifest import is_newer, version_allows
 
@@ -159,7 +160,7 @@ def recommended_specs(kind: Optional[str] = None) -> Tuple[ArtifactSpec, ...]:
 
 def user_data_dir() -> str:
     """Where downloaded data goes (the bundled location is read-only)."""
-    return os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'GenizahSearchPro', 'data')
+    return data_location.data_dir()
 
 
 def bundle_dir(root: str = 'internal') -> str:

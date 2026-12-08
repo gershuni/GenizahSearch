@@ -1722,6 +1722,34 @@ def _assert_db_outside_index_dir(db_path: str, index_dir: str) -> None:
         )
 
 
+# The name a quarantined folder gets, after its live folder's name, per pending_dir_cleanup kind.
+_QUARANTINE_SUFFIX = {"rebuild_old": ".old-", "reset_quarantine": ".reset-quarantine-"}
+_QUARANTINE_TAIL = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def pending_cleanup_target(stored: str, kind: str, live_dirs) -> Optional[str]:
+    """The folder a pending_dir_cleanup row asks to delete, resolved by name, or None.
+
+    The row's last name must be ``<live>.old-<tail>`` ('rebuild_old') or
+    ``<live>.reset-quarantine-<tail>`` ('reset_quarantine'), where ``<live>`` is the name of one
+    of ``live_dirs`` (LocalIndex, LocalLabIndex) and ``<tail>`` holds only letters, digits, '.',
+    '_' and '-'. The answer is that name beside the matching live folder, wherever the stored
+    path pointed: rows are written as absolute paths, and the folders may since have been copied
+    to another drive. Rows written on Windows are read with either separator.
+    """
+    suffix = _QUARANTINE_SUFFIX.get(kind)
+    if not suffix or not stored:
+        return None
+    name = re.split(r"[\\/]", stored.rstrip("\\/"))[-1]
+    for live in live_dirs:
+        live = os.path.abspath(live)
+        prefix = os.path.basename(live) + suffix
+        tail = name[len(prefix):]
+        if name.startswith(prefix) and _QUARANTINE_TAIL.fullmatch(tail):
+            return os.path.join(os.path.dirname(live), name)
+    return None
+
+
 # ---------------------------------------------------------------------------
 # LocalIndexer class
 # ---------------------------------------------------------------------------
@@ -3977,25 +4005,42 @@ class LocalIndexer:
 
         Covers BOTH kinds — 'rebuild_old' (.old-<ts> from
         an atomic rebuild) AND 'reset_quarantine' (.reset-quarantine-<ts> from
-        reset_my_library). Previously only 'rebuild_old' was selected, so reset
-        quarantines leaked on disk indefinitely. Idempotent + best-effort
-        (rmtree ignore_errors); rows are removed only after a successful rmtree.
+        reset_my_library, for LocalIndex and LocalLabIndex). Previously only
+        'rebuild_old' was selected, so reset quarantines leaked on disk
+        indefinitely. Idempotent + best-effort (rmtree ignore_errors); rows are
+        removed only after the rmtree.
+
+        A row is resolved by its last name, never by the absolute path it holds
+        (``pending_cleanup_target``): the folder deleted is the one of that name
+        beside this indexer's current folder. A data folder copied to another
+        drive then cleans its own quarantines and never reaches back to the old
+        drive. A row of any other form is logged and forgotten; nothing is
+        deleted for it.
         """
         import shutil
         rows = self._conn.execute(
-            "SELECT path FROM pending_dir_cleanup "
+            "SELECT path, kind FROM pending_dir_cleanup "
             "WHERE kind IN ('rebuild_old', 'reset_quarantine')"
         ).fetchall()
         for r in rows:
+            target = pending_cleanup_target(
+                r["path"], r["kind"], (self._index_dir, self._lab_index_dir))
             try:
-                shutil.rmtree(r["path"], ignore_errors=True)
+                if target is None:
+                    logger.warning(
+                        "clean_pending_rebuild_dirs: %r (%s) is not a quarantine of %r or %r; "
+                        "the row is dropped and nothing is deleted",
+                        r["path"], r["kind"], self._index_dir, self._lab_index_dir,
+                    )
+                else:
+                    shutil.rmtree(target, ignore_errors=True)
                 self._conn.execute(
                     "DELETE FROM pending_dir_cleanup WHERE path = ?", (r["path"],)
                 )
             except Exception as exc:
                 logger.warning(
                     "Phase 97: clean_pending_rebuild_dirs: remove %r failed: %r",
-                    r["path"], exc,
+                    target, exc,
                 )
         self._conn.commit()
 

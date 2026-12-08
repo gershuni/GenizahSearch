@@ -227,8 +227,9 @@ def test_old_dir_cleanup_via_pending_dir_cleanup(tmp_path):
 
     indexer = LocalIndexer(index_dir, lab_dir, db_path)
 
-    # Directly insert a pending_dir_cleanup row with a real directory path
-    old_dir = str(tmp_path / "old_idx_to_delete")
+    # Directly insert a pending_dir_cleanup row with a real directory path, named as a
+    # rebuild names it (<index dir>.old-<ts>-<run id>): rows are resolved by that name.
+    old_dir = str(tmp_path / "idx.old-1700000000-0123abcd")
     os.makedirs(old_dir, exist_ok=True)
     # Write a file in it to verify shutil.rmtree works
     with open(os.path.join(old_dir, "dummy.txt"), "w") as f:

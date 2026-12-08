@@ -24,6 +24,7 @@ import sqlite3
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from shared import data_location
 from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
@@ -880,14 +881,9 @@ class TranslationService:
     @staticmethod
     def _find_pgp_db() -> Optional[str]:
         """Auto-detect pgp.db location."""
-        # Check LOCALAPPDATA first (user-updated sidecar)
-        user_path = os.path.join(
-            os.environ.get("LOCALAPPDATA", ""),
-            "GenizahSearchPro",
-            "data",
-            "pgp_data",
-            "pgp.db",
-        )
+        # Check the user's data folder first (user-updated sidecar)
+        user_path = data_location.data_path("pgp_data", "pgp.db",
+                                            without_localappdata=data_location.RELATIVE)
         if os.path.isfile(user_path):
             return user_path
 
@@ -902,13 +898,9 @@ class TranslationService:
     @staticmethod
     def _find_titles_db() -> Optional[str]:
         """Auto-detect libraries_translations.db location."""
-        # Check LOCALAPPDATA first
-        user_path = os.path.join(
-            os.environ.get("LOCALAPPDATA", ""),
-            "GenizahSearchPro",
-            "data",
-            "libraries_translations.db",
-        )
+        # Check the user's data folder first
+        user_path = data_location.data_path("libraries_translations.db",
+                                            without_localappdata=data_location.RELATIVE)
         if os.path.isfile(user_path):
             return user_path
 
@@ -923,14 +915,9 @@ class TranslationService:
     @staticmethod
     def _find_fjms_db() -> Optional[str]:
         """Auto-detect fjms_enrichment.db location."""
-        # Check LOCALAPPDATA first
-        user_path = os.path.join(
-            os.environ.get("LOCALAPPDATA", ""),
-            "GenizahSearchPro",
-            "data",
-            "fist_data",
-            "fjms_enrichment.db",
-        )
+        # Check the user's data folder first
+        user_path = data_location.data_path("fist_data", "fjms_enrichment.db",
+                                            without_localappdata=data_location.RELATIVE)
         if os.path.isfile(user_path):
             return user_path
 

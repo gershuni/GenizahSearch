@@ -72,6 +72,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Optional, Union
 
+from shared import data_location
 from shared.blau_normalize import matching_paths, analysis_paths, evidence_cost, grammatical_placeholder, plural_analyses, query_stems
 from shared.blau_normalize import BROKEN_PLURAL, FEMININE_PLURAL, PLURAL, PRONOUN_SUFFIXES
 from shared.blau_normalize import ACCUSATIVE, DUAL, bare_keys, feminine_heading, preposition_candidates, spelling_variant
@@ -228,11 +229,10 @@ def default_sidecar_path() -> Optional[str]:
     override = os.environ.get(ENV_DB_PATH, "").strip()
     if override:
         return override
-    local = os.environ.get("LOCALAPPDATA", "")
-    if local:
-        user_path = os.path.join(local, "GenizahSearchPro", "data", SIDECAR_DIR, SIDECAR_FILENAME)
-        if os.path.isfile(user_path):
-            return user_path
+    user_path = data_location.data_path(SIDECAR_DIR, SIDECAR_FILENAME,
+                                        without_localappdata=data_location.NONE)
+    if user_path and os.path.isfile(user_path):
+        return user_path
     return str(Path(__file__).resolve().parents[1] / SIDECAR_DIR / SIDECAR_FILENAME)
 
 

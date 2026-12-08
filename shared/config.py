@@ -1,12 +1,14 @@
 """Config class extracted from genizah_core.py (v8.3.0 decomposition).
 
-Stdlib-only leaf module — no imports from genizah_core or any project module.
-Both the web process and the desktop app import Config from here directly
-(web and desktop via the genizah_core.py permanent facade, shared/ modules
-directly from shared.config).
+A leaf module: it imports only the standard library and shared/data_location.py (itself
+stdlib-only), never genizah_core. Both the web process and the desktop app import Config
+from here directly (web and desktop via the genizah_core.py permanent facade, shared/
+modules directly from shared.config).
 """
 import os
 import sys
+
+from shared import data_location
 
 
 # ==============================================================================
@@ -72,18 +74,13 @@ class Config:
     FILE_V7 = os.path.join(BASE_DIR, "AllGenizah_OLD.txt")
     # The copy the desktop's Data Manager downloads (shared/data_catalog.py) when none is next
     # to the app: the local build of the search index reads it from there.
-    DOWNLOADED_CORPUS = os.path.join(os.getenv("LOCALAPPDATA", os.path.expanduser("~")),
-                                     "GenizahSearchPro", "data", "corpus", "Transcriptions.txt")
+    DOWNLOADED_CORPUS = data_location.data_path("corpus", "Transcriptions.txt")
     if not os.path.exists(FILE_V8) and os.path.exists(DOWNLOADED_CORPUS):
         FILE_V8 = DOWNLOADED_CORPUS
 
     # 3. User Data Directory (Index, Caches) - Smart Logic
     _PORTABLE_INDEX_PATH = os.path.join(BASE_DIR, "Genizah_Index")
-    _APPDATA_PATH = os.path.join(
-        os.getenv("LOCALAPPDATA", os.path.expanduser("~")),
-        "GenizahSearchPro",
-        "Index",
-    )
+    _APPDATA_PATH = data_location.index_dir()
     _LEGACY_PATH = os.path.join(os.path.expanduser("~"), "Genizah_Tantivy_Index")
     # GENIZAH_INDEX_DIR names the folder outright, ahead of the three above. build_index.py
     # --index-dir sets it before importing anything, so the log files opened at import go

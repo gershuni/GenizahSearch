@@ -14,10 +14,8 @@ class DesktopVSCache:
 
     def __init__(self):
         import sqlite3 as _sqlite3
-        cache_dir = os.path.join(
-            os.environ.get('LOCALAPPDATA', os.path.expanduser('~')),
-            'GenizahSearchPro', 'data'
-        )
+        from shared import data_location
+        cache_dir = data_location.data_dir()
         os.makedirs(cache_dir, exist_ok=True)
         self._db_path = os.path.join(cache_dir, 'vs_cache.db')
         self._conn = _sqlite3.connect(self._db_path, check_same_thread=False)

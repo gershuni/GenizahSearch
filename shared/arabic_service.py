@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
 from urllib.parse import quote
 
+from shared import data_location
 from shared.arabic_method import (
     BACKOFF_ENCLITICS,
     BACKOFF_PROCLITICS,
@@ -149,11 +150,10 @@ def root_url(root: str) -> str:
 def default_sidecar_path() -> Optional[str]:
     """Where the sidecar lives: the user's updated copy first (as for the Blau, FGP and PGP
     sidecars), then the repository's ``arabic_data/arabic.db``."""
-    local = os.environ.get("LOCALAPPDATA", "")
-    if local:
-        user_path = os.path.join(local, "GenizahSearchPro", "data", SIDECAR_DIR, SIDECAR_FILENAME)
-        if os.path.isfile(user_path):
-            return user_path
+    user_path = data_location.data_path(SIDECAR_DIR, SIDECAR_FILENAME,
+                                        without_localappdata=data_location.NONE)
+    if user_path and os.path.isfile(user_path):
+        return user_path
     return str(Path(__file__).resolve().parents[1] / SIDECAR_DIR / SIDECAR_FILENAME)
 
 

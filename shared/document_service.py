@@ -127,12 +127,11 @@ class PgpService:
 
         # Resolve db_path
         if db_path is None:
-            # Check user-updated sidecar location first (LOCALAPPDATA)
+            # Check user-updated sidecar location first (the user's data folder)
             import os
-            user_path = os.path.join(
-                os.environ.get('LOCALAPPDATA', ''),
-                'GenizahSearchPro', 'data', _SIDECAR_DIR, _SIDECAR_FILENAME
-            )
+            from shared import data_location
+            user_path = data_location.data_path(_SIDECAR_DIR, _SIDECAR_FILENAME,
+                                                without_localappdata=data_location.RELATIVE)
             if os.path.isfile(user_path):
                 db_path = user_path
             else:

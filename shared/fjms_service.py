@@ -967,11 +967,10 @@ class FjmsService:
             if configured_path:
                 db_path = configured_path
             else:
-                # Check user-updated sidecar location first (LOCALAPPDATA)
-                user_path = os.path.join(
-                    os.environ.get('LOCALAPPDATA', ''),
-                    'GenizahSearchPro', 'data', _SIDECAR_DIR, _SIDECAR_FILENAME
-                )
+                # Check user-updated sidecar location first (the user's data folder)
+                from shared import data_location
+                user_path = data_location.data_path(_SIDECAR_DIR, _SIDECAR_FILENAME,
+                                                    without_localappdata=data_location.RELATIVE)
                 root = _find_project_root()
                 bundled = str(root / _SIDECAR_DIR / _SIDECAR_FILENAME) if root else None
                 db_path = _choose_sidecar(user_path, bundled)

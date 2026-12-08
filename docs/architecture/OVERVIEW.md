@@ -165,6 +165,11 @@ Details, one row per artifact, in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md). The sh
   settings, caches and logs. Reports go to `Documents\GenizahSearchPro\Reports`, falling back to
   `INDEX_DIR/Reports` when that is not writable. Two things live elsewhere: the desktop Supabase
   session under `~/.genizah_corrections/` and the saved password in the OS keyring.
+- **Every path under `%LOCALAPPDATA%\GenizahSearchPro`** -- the AppData `INDEX_DIR`, the
+  downloaded `data\`, `cache\puzzle\`, the per-user `joins_data\` and `update-floor.json` --
+  comes from [shared/data_location.py](../../shared/data_location.py); no other module reads
+  `LOCALAPPDATA` (`tests/test_data_location.py`). It is where the folder that holds the data can
+  later be chosen by the user.
 - **Eight `shared/*_service.py` modules find their own root** by walking up until they see
   `libraries.csv` (after checking a `%LOCALAPPDATA%\GenizahSearchPro\data\...` override). None of
   the sidecar databases is a `Config` attribute. That is why the root data assets stay where they

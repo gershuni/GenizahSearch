@@ -107,6 +107,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional, Union
 from urllib.parse import quote
 
+from shared import data_location
 from shared.blau_normalize import matching_paths, evidence_cost, plural_analyses, query_stems
 from shared.blau_normalize import ACCUSATIVE, BROKEN_PLURAL, DUAL, FEMININE_PLURAL, PLURAL, feminine_heading
 from shared.blau_normalize import analysis_paths, article_candidates, bare_keys, preposition_candidates, spelling_variant
@@ -369,11 +370,10 @@ def default_sidecar_path() -> Optional[str]:
     override = os.environ.get(ENV_DB_PATH, "").strip()
     if override:
         return override
-    local = os.environ.get("LOCALAPPDATA", "")
-    if local:
-        user_path = os.path.join(local, "GenizahSearchPro", "data", SIDECAR_DIR, SIDECAR_FILENAME)
-        if os.path.isfile(user_path):
-            return user_path
+    user_path = data_location.data_path(SIDECAR_DIR, SIDECAR_FILENAME,
+                                        without_localappdata=data_location.NONE)
+    if user_path and os.path.isfile(user_path):
+        return user_path
     return str(Path(__file__).resolve().parents[1] / SIDECAR_DIR / SIDECAR_FILENAME)
 
 

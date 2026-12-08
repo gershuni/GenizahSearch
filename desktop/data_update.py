@@ -403,6 +403,7 @@ class SidecarUpdateThread(QThread):
 
     def run(self):
         clean_stale_tmp()   # a .tmp left by a killed app; never one a run of this process writes
+        data_state.seed_base_floor()   # the floor outside the data folder (shared/data_state.py)
         try:
             result = check_manifest(release_url=release_url())
         except Exception as e:   # never let a convenience check crash the thread

@@ -53,16 +53,12 @@ def _user_data_db_path() -> str:
 
     Used when the auto-detected project root is read-only — notably a frozen
     PyInstaller build where `_find_project_root()` resolves to the install dir
-    (e.g. under Program Files, not writable for a standard user). Mirrors the
-    ``%LOCALAPPDATA%\\GenizahSearchPro`` convention used by genizah_core.Config so
-    joins.db lands alongside the app's other per-user data.
+    (e.g. under Program Files, not writable for a standard user). The folder is
+    ``shared/data_location.py::joins_dir``, so joins.db lands alongside the app's
+    other per-user data.
     """
-    base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
-    if base:
-        base = os.path.join(base, "GenizahSearchPro")
-    else:
-        base = os.path.join(os.path.expanduser("~"), ".genizahsearch")
-    return os.path.join(base, _SIDECAR_DIR, _SIDECAR_FILENAME)
+    from shared import data_location
+    return os.path.join(data_location.joins_dir(), _SIDECAR_FILENAME)
 
 
 class PuzzleService:

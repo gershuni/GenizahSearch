@@ -1568,10 +1568,8 @@ class SettingsDialog(QDialog):
 
     def _start_vs_download(self):
         """Start downloading the full visual_similarity.db with robustness checks."""
-        dest_dir = os.path.join(
-            os.environ.get('LOCALAPPDATA', os.path.expanduser('~')),
-            'GenizahSearchPro', 'data'
-        )
+        from shared import data_location
+        dest_dir = data_location.data_dir()
         server_url = "https://genizahsearch.com"
         self._vs_download_btn.setEnabled(False)
         self._vs_download_btn.setText(tr("Downloading..."))

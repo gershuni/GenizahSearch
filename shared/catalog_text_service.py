@@ -41,6 +41,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Optional
 
+from shared import data_location
 from shared.catalog_text_normalize import (
     NORMALIZER_VERSION,
     Term,
@@ -98,11 +99,10 @@ def catalog_text_enabled(default: bool = False) -> bool:
 def default_sidecar_path() -> Optional[str]:
     """Where the sidecar lives: the user's updated copy first (as for the other sidecars), then
     the repository's ``catalog_data/catalog_text.db``."""
-    local = os.environ.get("LOCALAPPDATA", "")
-    if local:
-        user_path = os.path.join(local, "GenizahSearchPro", "data", SIDECAR_DIR, SIDECAR_FILENAME)
-        if os.path.isfile(user_path):
-            return user_path
+    user_path = data_location.data_path(SIDECAR_DIR, SIDECAR_FILENAME,
+                                        without_localappdata=data_location.NONE)
+    if user_path and os.path.isfile(user_path):
+        return user_path
     return str(Path(__file__).resolve().parents[1] / SIDECAR_DIR / SIDECAR_FILENAME)
 
 

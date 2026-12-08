@@ -220,6 +220,8 @@ EXTRACTED_MODULES = [
     "shared/data_signing.py",
     "shared/data_signing_keys.py",
     "shared/data_state.py",
+    # Every path under the program's per-user folder (Config imports it).
+    "shared/data_location.py",
     # The prebuilt search index: its build record, its package.
     "shared/index_package.py",
     "shared/index_provenance.py",

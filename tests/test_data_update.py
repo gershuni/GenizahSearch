@@ -26,7 +26,7 @@ APP = QApplication.instance() or QApplication(sys.argv)
 
 import genizah_core  # noqa: E402
 from desktop import data_update as du  # noqa: E402
-from shared import data_catalog, data_signing  # noqa: E402
+from shared import data_catalog, data_signing, data_state  # noqa: E402
 from tests.data_release_fakes import FakeRelease, manifest_bytes, new_key, sha, sqlite_entry  # noqa: E402
 
 URL = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
@@ -1039,6 +1039,18 @@ def test_the_startup_check_removes_a_temporary_file_left_by_a_killed_app(tmp_pat
     monkeypatch.setattr(du, 'check_manifest', lambda **kw: du.ManifestCheck('none', []))
     du.SidecarUpdateThread().run()
     assert not left.exists() and installed.read_bytes() == b'kept'
+
+
+def test_the_startup_check_seeds_the_update_floor_outside_the_data_folder(tmp_path, monkeypatch):
+    """shared/data_state.py: the highest list accepted is kept at <base>/update-floor.json too, so a
+    data folder replaced later never lowers it. An upgraded install copies it at its first check."""
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    from shared import data_location
+    data_state.write_state_durable(data_state.state_path(du.user_data_dir()),
+                                   {'state_format': 1, 'max_sequence': 20, 'installed': {}})
+    monkeypatch.setattr(du, 'check_manifest', lambda **kw: du.ManifestCheck('none', []))
+    du.SidecarUpdateThread().run()
+    assert data_state.load_base_floor(data_location.update_floor_path()) == 20
 
 
 def test_the_startup_cleanup_never_removes_a_file_a_run_of_this_process_writes(tmp_path, monkeypatch):

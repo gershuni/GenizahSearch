@@ -112,9 +112,10 @@ def _get_default_cache_dir() -> Path:
     Windows: {LOCALAPPDATA}/GenizahSearchPro/cache/puzzle/
     Other: {project_root}/cache/puzzle/
     """
-    local_app_data = os.environ.get('LOCALAPPDATA')
-    if local_app_data:
-        return Path(local_app_data) / 'GenizahSearchPro' / 'cache' / 'puzzle'
+    from shared import data_location
+    user_cache = data_location.cache_dir('puzzle')
+    if user_cache:
+        return Path(user_cache)
 
     # Fallback: project root
     current = Path(__file__).resolve().parent
