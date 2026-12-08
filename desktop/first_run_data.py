@@ -90,7 +90,7 @@ from shared import data_catalog as dc
 from shared import data_manifest
 from shared.offline_pack import PACKS_URL, beside_packs, newest_generation
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 DECLINED_KEY = 'data_setup_declined'
 WHATS_NEW_KEY = 'whats_new_seen'          # genizah_app.py's What's New bar

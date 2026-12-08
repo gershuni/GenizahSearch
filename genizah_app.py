@@ -9082,7 +9082,7 @@ class GenizahGUI(QMainWindow):
             volume_suffix = 1
             if sys_id not in type(self)._desktop_nli_fallback_warned:
                 import logging as _logging
-                _logging.getLogger(__name__).warning(
+                _logging.getLogger("genizah." + __name__).warning(
                     "_build_nli_iiif_url_for_page: current_browse_volume_ie "
                     "is None for sys_id=%s — using suffix=1 (single-IE "
                     "default). If this shelfmark is multi-IE, the NLI "
@@ -14075,7 +14075,7 @@ class GenizahGUI(QMainWindow):
                 # fail-open if resolution is empty.
                 if not library_ids:
                     import logging as _log
-                    _log.getLogger(__name__).warning(
+                    _log.getLogger("genizah." + __name__).warning(
                         "library filter %s resolved to empty on the hand-off -- skipping (fail-open)",
                         selection,
                     )

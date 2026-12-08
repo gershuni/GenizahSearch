@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import QPushButton
 from genizah_core import tr
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 ICON = "\U0001F4DA"
 

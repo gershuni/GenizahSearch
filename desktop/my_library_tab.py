@@ -68,7 +68,7 @@ from shared.local_indexer import (
 )
 from genizah_core import Config, tr, CURRENT_LANG
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 # ---------------------------------------------------------------------------
 # Constants

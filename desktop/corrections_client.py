@@ -20,7 +20,7 @@ from shared.synthetic_sys_id import is_synthetic_sys_id
 # LOCAL sys_ids never reach the corrections cloud surface.
 from shared.local_sys_id import is_local_sys_id
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 
 @dataclass

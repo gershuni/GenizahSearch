@@ -65,7 +65,7 @@ from shared.data_manifest import (NOT_INSTALLED, VERSION_UNKNOWN, is_newer, pars
                                   url_allowed, version_allows)
 from version import APP_VERSION
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 RELEASE_URL = "https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-latest"
 # Every download must come from the project's own release assets.

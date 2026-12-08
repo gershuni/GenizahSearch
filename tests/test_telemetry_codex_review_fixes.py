@@ -26,6 +26,18 @@ import shared.posthog_server as ph
 
 
 @pytest.fixture(autouse=True)
+def _app_logger_reaches_caplog(monkeypatch):
+    """Records of the 'genizah' loggers reach caplog, whatever ran before.
+
+    The desktop modules log under 'genizah.desktop.*', so their lines reach genizah.log.
+    Importing genizah_core anywhere earlier in the run configures the app's 'genizah' logger
+    with propagate=False (genizah_core.configure_logger), and caplog listens on the root
+    logger: the log assertions here would then depend on which test files share the process.
+    """
+    monkeypatch.setattr(logging.getLogger("genizah"), "propagate", True)
+
+
+@pytest.fixture(autouse=True)
 def _reset_telemetry_state(monkeypatch):
     """Reset desktop.telemetry + posthog_server state before/after each test."""
     fake_config: dict = {}
@@ -244,7 +256,7 @@ def test_opt_out_failed_persist_is_not_silent(monkeypatch, caplog):
     monkeypatch.setattr(tel, 'load_app_config',
                         lambda: {tel.TELEMETRY_ENABLED_KEY: True})
 
-    with caplog.at_level(logging.WARNING, logger='desktop.telemetry'):
+    with caplog.at_level(logging.WARNING, logger='genizah.desktop.telemetry'):
         tel.set_consent(False)
 
     # Fail-closed in memory for this session regardless of the failed write

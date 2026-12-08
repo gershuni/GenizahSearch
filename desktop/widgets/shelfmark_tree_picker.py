@@ -80,7 +80,7 @@ from shared.shelfmark_tree_limits import SelectionLimit, chip_name, refusal_mess
 from shared.shelfmark_tree_signs import SIGNS, signs_text
 from shared.shelfmark_tree_view import PAGE_SIZE, direct_index, display_name, start_at
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 #: How long a filter box waits for the typing to pause (ms), as the web's ``debounce=250``.
 FILTER_DELAY_MS = 250

@@ -2269,7 +2269,7 @@ class FilterCountWorker(QThread):
                 import logging as _log
                 lib_ids = resolve_library_sys_ids(self.filters['library'], self._meta_mgr)
                 if not lib_ids:
-                    _log.getLogger(__name__).warning(
+                    _log.getLogger("genizah." + __name__).warning(
                         "FilterCountWorker: library filter %s resolved to empty — skipping (fail-open)",
                         self.filters['library'],
                     )

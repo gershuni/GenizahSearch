@@ -58,13 +58,13 @@ import fitz  # PyMuPDF; already a desktop dependency
 try:
     fitz.TOOLS.mupdf_display_warnings(False)
 except Exception as _e:  # noqa: BLE001
-    logging.getLogger(__name__).debug(
+    logging.getLogger("genizah." + __name__).debug(
         "mupdf_display_warnings unavailable: %s", _e
     )
 try:
     fitz.TOOLS.mupdf_display_errors(False)
 except Exception as _e:  # noqa: BLE001
-    logging.getLogger(__name__).debug(
+    logging.getLogger("genizah." + __name__).debug(
         "mupdf_display_errors unavailable: %s", _e
     )
 

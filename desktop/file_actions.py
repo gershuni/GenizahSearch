@@ -16,7 +16,7 @@ import logging
 import os
 import subprocess
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 
 def is_openable_local_file(filepath: str | None) -> bool:

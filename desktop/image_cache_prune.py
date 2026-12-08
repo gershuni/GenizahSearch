@@ -45,7 +45,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-LOGGER = logging.getLogger(__name__)
+LOGGER = logging.getLogger("genizah." + __name__)
 
 #: The app setting holding the cap in MB.
 MAX_MB_KEY = 'image_cache_max_mb'

@@ -32,7 +32,7 @@ from shared.passage_local_corpus import (
 )
 from shared.sys_id_patterns import ANY_SYS_ID_RE, LOCAL_SYS_ID_RE
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 REASON_LOCAL_NOT_BUILT = 'passage_disabled_local_not_built'
 REASON_LOCAL_INDEX_MISSING = 'passage_disabled_local_index_missing'

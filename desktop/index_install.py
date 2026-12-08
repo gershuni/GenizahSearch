@@ -22,7 +22,7 @@ import logging
 from shared.config import Config
 from shared.index_swap import remove_old_index, remove_old_index_in_background, swap_in_staged_index
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 BUSY = 'busy'
 FAILED = 'failed'

@@ -30,7 +30,7 @@ import queue
 import threading
 import time
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 POLL_MS = 50
 # What an upload that succeeded can still leave for the next one to send: memberships it

@@ -35,7 +35,7 @@ from genizah_core import save_app_config, tr
 from shared import data_catalog as dc
 from shared import data_manifest
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 NEVER_KEY = 'passage_build_prompt'      # = 'never': not asked at startup again (as before)
 DOWNLOAD = 'download'

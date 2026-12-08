@@ -41,7 +41,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from shared import background_work
 
-LOGGER = logging.getLogger(__name__)
+LOGGER = logging.getLogger("genizah." + __name__)
 
 GATE_TIMEOUT = 8.0
 

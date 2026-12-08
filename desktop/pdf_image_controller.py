@@ -41,7 +41,7 @@ from PyQt6.QtCore import QObject, QTimer
 
 from desktop.pdf_page_renderer import PdfRenderFailure
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 # ---------------------------------------------------------------------------
 # Module-level localized placeholder text map

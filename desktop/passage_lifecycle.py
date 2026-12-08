@@ -55,7 +55,7 @@ from shared.passage_policy import (
 # Layout constants.
 # ---------------------------------------------------------------------------
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 LIVE_DIRNAME = 'current'
 STAGING_DIRNAME = 'passage_index.building'

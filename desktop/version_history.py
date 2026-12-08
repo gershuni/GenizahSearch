@@ -41,7 +41,7 @@ def _lang() -> str:
     """The interface language now (read at call time, as tr() does)."""
     return genizah_core.CURRENT_LANG
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 #: Where an installed copy reads the entries it does not have.
 WHATS_NEW_API_URL = 'https://genizahsearch.com/api/whats-new'

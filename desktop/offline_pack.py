@@ -50,7 +50,7 @@ from shared import data_catalog as dc
 from shared import data_state
 from shared import offline_pack as op
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 INSTALLING = 'installing'      # a row's state while its parts are read from the file
 

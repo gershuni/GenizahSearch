@@ -22,7 +22,7 @@ import requests
 import genizah_core
 from genizah_core import tr
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 LRI = "⁦"     # left-to-right isolate
 PDI = "⁩"     # pop directional isolate

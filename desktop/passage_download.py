@@ -47,7 +47,7 @@ from shared import data_http
 from shared import index_package as ip
 from shared import passage_package as pp
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 INSTALL = 'install'          # the stage after the check: the swap, once no search reads the index
 #: While a letter-level search holds the open index, the swap is tried again this often (seconds).

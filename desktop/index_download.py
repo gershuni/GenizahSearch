@@ -49,7 +49,7 @@ from shared.data_manifest import url_allowed
 from shared.offline_pack import PackReadError
 from shared.index_swap import discard_staged_index, live_index_path
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 CHUNK = 1024 * 1024
 TIMEOUT = (15, 60)

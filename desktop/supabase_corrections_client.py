@@ -46,7 +46,7 @@ except ImportError:
             cleaned = cleaned[2:]
         return cleaned
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 
 # ============================================================================

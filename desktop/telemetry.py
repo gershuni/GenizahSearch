@@ -53,7 +53,7 @@ from shared.posthog_server import (
     send_crash_event_direct,  # module-top import (no in-hook import)
 )
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 # ---------------------------------------------------------------------------
 # Internal version constant (used in consent audit + BASE_PROPS)

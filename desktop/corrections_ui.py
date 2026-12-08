@@ -42,7 +42,7 @@ def safe_date_str(date_value, default: str = "") -> str:
         return date_value[:10]
     return str(date_value) if date_value else default
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 
 def _comment_scope_label(comment) -> str:

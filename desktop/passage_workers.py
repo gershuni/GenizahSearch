@@ -17,7 +17,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from desktop import passage_lifecycle
 from shared.passage_corpus import iter_records
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 # See `docs/specs/passage-index-build-measurements.md`: peak RSS 3.5 GB at
 # P=8; the doc's own instruction for a memory-constrained machine is to

@@ -41,6 +41,18 @@ from shared import offline_pack  # noqa: E402
 from shared.genizah_translations import TRANSLATIONS  # noqa: E402
 from tests.data_release_fakes import sqlite_entry  # noqa: E402
 
+@pytest.fixture(autouse=True)
+def _app_logger_reaches_caplog(monkeypatch):
+    """Records of the 'genizah' loggers reach caplog, whatever ran before.
+
+    The desktop modules log under 'genizah.desktop.*', so their lines reach genizah.log.
+    Importing genizah_core anywhere earlier in the run configures the app's 'genizah' logger
+    with propagate=False (genizah_core.configure_logger), and caplog listens on the root
+    logger: the log assertions here would then depend on which test files share the process.
+    """
+    monkeypatch.setattr(logging.getLogger("genizah"), "propagate", True)
+
+
 ROOT = Path(__file__).resolve().parent.parent
 LRI, PDI = "⁦", "⁩"
 HEBREW = re.compile(r"[֐-׿]")
@@ -210,7 +222,7 @@ def test_a_refused_remove_shows_no_os_text_or_path(english, tmp_path, monkeypatc
     monkeypatch.setattr(QMessageBox, 'warning', lambda parent, title, text: shown.append(text))
     dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
     disk = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, path=str(path), version='2.0.0')
-    with caplog.at_level(logging.WARNING, logger='desktop.data_manager'):
+    with caplog.at_level(logging.WARNING, logger='genizah.desktop.data_manager'):
         assert not dlg.remove(dc.spec('pgp.db'), disk, confirm=lambda t: True)
     assert shown == ["The file is in use. Restart the app and remove it again."]
     assert "cannot access the file" in caplog.text
@@ -297,14 +309,14 @@ def fetch(response_or_error, tmp_path):
 
 
 def test_a_connection_reset_reads_as_a_plain_sentence(english, tmp_path, caplog):
-    with caplog.at_level(logging.WARNING, logger='desktop.data_wording'):
+    with caplog.at_level(logging.WARNING, logger='genizah.desktop.data_wording'):
         text, retryable = fetch(Resp(requests.exceptions.ConnectionError(RAW_RESET)), tmp_path)
     assert text == "The download stopped: the connection was lost." and retryable
     assert "10054" in caplog.text
 
 
 def test_a_read_timeout_reads_as_a_plain_sentence(english, tmp_path, caplog):
-    with caplog.at_level(logging.WARNING, logger='desktop.data_wording'):
+    with caplog.at_level(logging.WARNING, logger='genizah.desktop.data_wording'):
         text, _ = fetch(requests.exceptions.ReadTimeout(RAW_TIMEOUT), tmp_path)
     assert text == "Network error: the server did not answer in time."
     assert "Read timed out" in caplog.text

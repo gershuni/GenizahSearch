@@ -30,7 +30,7 @@ from desktop.export_save import safe_file_stem, save_export, write_text
 from genizah_core import Config, get_library_display, tr
 from shared_export_utils import sanitize_text_for_excel as sanitize_excel
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 SHEET_TITLE_LIMIT = 31          # Excel's limit
 _SHEET_FORBIDDEN = re.compile(r'[\[\]:*?/\\\x00-\x1f]')

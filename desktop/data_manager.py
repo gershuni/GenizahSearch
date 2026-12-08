@@ -49,7 +49,7 @@ from shared import data_catalog as dc
 from shared import data_manifest, data_signing, data_state
 from version import APP_VERSION
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 COLUMNS = ("Data", "Installed", "Source", "Size", "Status", "")
 CANCEL_DOWNLOAD = 'cancel'      # the index row's action while its download runs
