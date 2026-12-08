@@ -262,7 +262,7 @@ class _MetaWithLibraries(_Meta):
     csv_bank = {sid: {'library_code': code} for sid, code in LIBRARY.items()}
 
 
-HIDE_NOTICE = "Library Hide filter not applied to search/composition"
+HIDE_NOTICE = "Library Hide filter not applied to Search or Parallels Search"
 
 
 @pytest.mark.parametrize('at_click,edit,scope,notice', [

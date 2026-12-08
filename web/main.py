@@ -2473,7 +2473,7 @@ def create_layout():
                     ('/', 'home', tr('Home'), None),
                     ('/search', 'search', tr('Search'), None),
                     ('/browse', 'menu_book', tr('Browse by Shelfmark'), None),
-                    ('/parallels', 'compare_arrows', tr('Find Parallels'), None),
+                    ('/parallels', 'compare_arrows', tr('Parallels Search'), None),
                     ('/catalog-browse', 'category', tr('Browse by Identification'), None),
                     ('/joins-lab', 'join_inner', tr('Joins Lab'), None),
                 ]

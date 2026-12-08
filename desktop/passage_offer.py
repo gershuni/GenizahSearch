@@ -43,7 +43,7 @@ BUILD = 'build'
 LATER = 'later'
 
 HEADING = "Letter-level search needs its index"
-BODY = ("It finds parallels in Composition Search much faster than chunk search, with far fewer "
+BODY = ("It finds parallels in Parallels Search much faster than chunk search, with far fewer "
         "unrelated results. Its index is not on this computer yet.")
 DOWNLOAD_LINE = "Download: {download}, about {disk} on disk."
 # {need}: what the build needs free while it runs, in GB, from the transcriptions it will read

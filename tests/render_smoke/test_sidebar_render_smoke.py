@@ -28,7 +28,7 @@ from tests.render_smoke.test_home_teaser_render_smoke import (
     _run_home_smoke,
 )
 
-WORK_ORDER = ['Home', 'Search', 'Browse by Shelfmark', 'Find Parallels', 'Browse by Identification',
+WORK_ORDER = ['Home', 'Search', 'Browse by Shelfmark', 'Parallels Search', 'Browse by Identification',
               'Joins Lab', 'Community', 'My Lists']
 EXPLAIN_ORDER = ['Start Here', 'About the Genizah', 'AI tools', 'Help Center', 'Download App', 'Settings',
                  'Keyboard shortcuts']

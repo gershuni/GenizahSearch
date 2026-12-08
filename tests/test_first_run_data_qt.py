@@ -52,6 +52,7 @@ def disk(tmp_path, monkeypatch):
     monkeypatch.setattr(dc, 'user_data_dir', lambda: str(data))
     monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
     monkeypatch.setattr(Config, 'INDEX_DIR', str(index))
+    monkeypatch.setattr(Config, 'PASSAGE_INDEX_DIR', str(index / 'passage_index'))   # not this computer's
     monkeypatch.setattr(Config, 'FILE_V8', str(tmp_path / 'no' / 'Transcriptions.txt'))
 
     class Disk:
@@ -1123,7 +1124,7 @@ def test_the_letter_level_index_is_offered_ticked_under_the_search_index(disk):
     assert [it.name for it in b.items][:2] == ['main-index', dc.LETTER_LEVEL_NAME]
     box = b.checks[dc.LETTER_LEVEL_NAME]
     assert box.isChecked() and box.text() == "Letter-level search index"
-    assert b.findChild(QLabel, 'letter caption').text() == "Fast parallels in Composition Search"
+    assert b.findChild(QLabel, 'letter caption').text() == "Fast parallels in Parallels Search"
     assert b.findChild(QWidget, f'size:{dc.LETTER_LEVEL_NAME}').text() == "60.0 MB"
     assert b.corpus_caption.text() == ("Not needed: both indexes will be downloaded. Useful if you ever want to "
                                        "rebuild them.")

@@ -446,7 +446,7 @@ def expand_under_guard(components, variants_on, ja_on, variant_mode, var_mgr):
 GUARD_REFUSAL_CODE = 'responsa_query_too_large'
 PATTERN_REFUSAL_TEXT = (
     "This query is too long for Responsa search. Use fewer or shorter words "
-    "(Composition Search takes a longer passage)."
+    "(Parallels Search takes a longer passage)."
 )
 
 

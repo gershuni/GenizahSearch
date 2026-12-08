@@ -85,7 +85,7 @@ def test_with_a_download_it_is_the_default_and_the_build_is_the_alternative():
     box = po.LetterLevelQuestion(None, offer=letter_offer(), corpus_here=True)
     assert box.windowTitle() == "Letter-level search"
     assert words(box, 'heading') == "Letter-level search needs its index"
-    assert words(box, 'body').startswith("It finds parallels in Composition Search much faster than chunk search")
+    assert words(box, 'body').startswith("It finds parallels in Parallels Search much faster than chunk search")
     assert words(box, 'details') == ("Download: 2.9 GB, about 3.4 GB on disk.\n"
                                      "Build here instead: about 10 minutes, with about 7.8 GB free while it runs.")
     assert box.btn_download.text() == "Download (2.9 GB)" and box.btn_download.isDefault()

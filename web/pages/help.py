@@ -1165,7 +1165,7 @@ def _create_english_content(precision=None, band_counts=None):
                 ('search-within', 'Search Within Results'),
                 ('exclude-manuscripts', 'Exclude Known Manuscripts'),
                 ('translations', 'Catalog & Metadata Translations'),
-                ('parallels', 'Find Parallels'),
+                ('parallels', 'Parallels Search'),
                 ('joins-lab', 'Joins Lab'),
                 ('pgp', 'Princeton Geniza Project (PGP) Data'),
                 ('reading-desk', 'Reading Desk'),
@@ -1470,19 +1470,19 @@ When enabled, translated text appears with a clickable **Translated/Original** b
 > **Important:** Translations are machine-generated scholarly aids and may contain errors, including incorrect terminology, hallucinated content, or inconsistent transliterations. Always verify against the original text for research purposes. If you encounter a problematic translation, click the small flag icon next to the translated text to help us improve quality.
         ''').style('color: var(--text-secondary); background: var(--bg-tertiary); border-left: 3px solid var(--warning, #f59e0b); padding: 8px 12px; border-radius: 4px; margin-top: 4px;')
 
-    # === Find Parallels ===
+    # === Parallels Search ===
     with ui.card().classes('w-full p-6'):
         ui.element('a').props(f'name="help-parallels"')
         with ui.row().classes('items-center gap-3 mb-4'):
             ui.icon('compare_arrows').classes('text-2xl text-primary')
-            h2('Find Parallels', classes='text-xl font-bold', style='color: var(--text-primary);')
+            h2('Parallels Search', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
 This tool is designed for researchers wishing to find **parallel texts** for a complete literary composition
 (such as a Piyyut, medieval commentary, or other rare work) within the Genizah, thereby locating additional
 textual witnesses\u2014both direct and indirect.
 
-The desktop app calls this tool Composition Search.
+Earlier versions of the desktop app called this tool Composition Search.
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
         if passage_available():
@@ -1815,7 +1815,7 @@ This page enables convenient continuous reading of a full manuscript, synchroniz
 - **Images:** An image viewer displays the manuscript page. You can zoom, rotate, and view in full screen. To straighten a tilted fragment, open **Image adjustments** and drag the rotation slider (or use the arrow keys, one degree at a time)
 - **Page Navigation:** Use the arrows or page dropdown to navigate between pages
 - **View All:** Click to display all manuscript pages in one long scrollable view
-- **Search for Parallels:** Send the current page text to **Find Parallels**
+- **Parallels Search:** Search for parallels to the current page's text
 - **Ktiv:** Opens the manuscript in the National Library of Israel's online catalog
 - **Edit & Comment:** Submit corrections or add scholarly comments for the benefit of the entire research community, or for yourself (requires login)
 - **PGP Info:** If Princeton Geniza Project data is available, an information panel is displayed with transcriptions, description, tags, and dating (see [PGP Data](#help-pgp) above)
@@ -1998,7 +1998,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
                 ('search-within', 'חיפוש בתוך תוצאות'),
                 ('exclude-manuscripts', 'החרגת כתבי יד מוכרים'),
                 ('translations', 'תרגומי קטלוג ומטא-נתונים'),
-                ('parallels', 'מציאת מקבילות'),
+                ('parallels', 'חיפוש מקבילות'),
                 ('joins-lab', 'מעבדת צירופים'),
                 ('pgp', 'מידע מפרויקט הגניזה של פרינסטון (PGP)'),
                 ('reading-desk', 'שולחן עיון (Reading Desk)'),
@@ -2303,17 +2303,17 @@ def _create_hebrew_content(precision=None, band_counts=None):
 > **חשוב:** התרגומים הם כלי עזר ממוחשבים ועלולים להכיל שגיאות, לרבות מונחים שגויים, תוכן שאינו מופיע במקור, או תעתיקים לא עקביים. יש לאמת תמיד מול הטקסט המקורי לצורכי מחקר. אם נתקלתם בתרגום בעייתי, לחצו על סמל הדגל הקטן ליד הטקסט המתורגם כדי לסייע לנו לשפר את האיכות.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right; background: var(--bg-tertiary); border-right: 3px solid var(--warning, #f59e0b); padding: 8px 12px; border-radius: 4px; margin-top: 4px;')
 
-    # === Find Parallels ===
+    # === Parallels Search ===
     with ui.card().classes('w-full p-6'):
         ui.element('a').props(f'name="help-parallels"')
         with ui.row().classes('items-center gap-3 mb-4'):
             ui.icon('compare_arrows').classes('text-2xl text-primary')
-            h2('מציאת מקבילות', classes='text-xl font-bold', style='color: var(--text-primary);')
+            h2('חיפוש מקבילות', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
 כלי זה מיועד לחוקרים המעוניינים למצוא **טקסטים מקבילים** לחיבור ספרותי שלם (כגון פיוט, פירוש מימי הביניים או יצירה נדירה אחרת) בתוך הגניזה, ובכך לאתר עדי נוסח נוספים – ישירים ועקיפים.
 
-בתוכנה למחשב נקרא כלי זה "חיפוש חיבורים".
+בגרסאות קודמות של התוכנה למחשב נקרא כלי זה "חיפוש חיבורים".
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         if passage_available():
@@ -2612,7 +2612,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - **תמונות:** מציג התמונות מראה את עמוד כתב היד. ניתן לעשות זום, לסובב, ולצפות במסך מלא. כדי ליישר קטע עקום, פתחו את **כוונון תמונה** וגררו את פס הסיבוב (או השתמשו במקשי החצים, מעלה אחת בכל לחיצה)
 - **ניווט בעמודים:** השתמשו בחצים או בתפריט העמודים לניווט בין עמודים
 - **הצג הכל:** לחצו להצגת כל עמודי כתב היד ברצף אחד לגלילה
-- **חפש מקבילות:** שליחת טקסט העמוד הנוכחי ל**מציאת מקבילות**
+- **חיפוש מקבילות:** חיפוש מקבילות לטקסט העמוד הנוכחי
 - **כתיב (Ktiv):** פתיחת כתב היד באתר "כתיב" של הספרייה הלאומית
 - **עריכה והערות:** הגישו תיקונים או הוסיפו הערות מחקריות לטובת כלל קהילת החוקרים, או לעצמכם (דורש התחברות)
 - **מידע PGP:** אם קיים מידע מפרויקט הגניזה של פרינסטון, יוצג פאנל מידע עם תעתוקים, תיאור, תגיות ותיארוך (ראו [מידע PGP](#help-pgp) לעיל)

@@ -1618,7 +1618,6 @@ TRANSLATIONS = {
     "Clear and start a new search": "נקה והתחל חיפוש חדש",
     "Search reset": "החיפוש אופס",
     "Enter a search query": "הזן שאילתת חיפוש",
-    "New Composition Search": "חיפוש הרכב חדש",
     "Clear and start a new composition search": "נקה והתחל חיפוש הרכב חדש",
     "Composition reset": "חיפוש ההרכב אופס",
     "Filter by lists": "סינון לפי רשימות",
@@ -2686,9 +2685,9 @@ TRANSLATIONS = {
         "מילה עם כוכבית ובה רק אות אחת או שתיים משלה מתאימה למילים רבות מאוד: "
         "הרשימה עשויה להיקטע (N+).",
     "This query is too long for Responsa search. Use fewer or shorter words "
-    "(Composition Search takes a longer passage).":
+    "(Parallels Search takes a longer passage).":
         "השאילתא ארוכה מדי לחיפוש שו\"ת. השתמשו במילים מעטות או קצרות יותר "
-        "(חיפוש חיבורים מקבל קטע ארוך יותר).",
+        "(חיפוש מקבילות מקבל קטע ארוך יותר).",
 
     # --- Explosion guard warnings ---
     "Variant mode downgraded to basic (30 pairs)": "מצב וריאנטים הורד לרמה בסיסית (30 זוגות)",
@@ -4213,8 +4212,8 @@ TRANSLATIONS.update({
     "no search index on this computer": "אין אינדקס חיפוש במחשב זה",
     "built on this computer (no build record)": "נבנה במחשב זה (ללא רישום של הבנייה)",
     "built on this computer": "נבנה במחשב זה",
-    "Letter-level search in Composition Search: parallels found letter by letter":
-        "חיפוש ברמת האות בחיפוש חיבורים: מקבילות שנמצאות אות אחר אות",
+    "Letter-level search in Parallels Search: parallels found letter by letter":
+        "חיפוש ברמת האות בחיפוש מקבילות: מקבילות שנמצאות אות אחר אות",
     "Putting it in place": "מתקין",
     "The letter-level index is already being downloaded or built.": "האינדקס לחיפוש ברמת האות כבר יורד או נבנה.",
     "being built on this computer": "נבנה עכשיו במחשב הזה",
@@ -4299,7 +4298,7 @@ TRANSLATIONS.update({
     "Without it, nothing is built now; you can set it up later.": "בלעדיו לא ייבנה כלום עכשיו; אפשר להגדיר זאת מאוחר יותר.",
     "Not needed: the search index will be downloaded. Useful if you ever want to rebuild it.": "לא הכרחי: אינדקס החיפוש יגיע בהורדה. שימושי לבנייה מחדש שלו בעתיד.",
     "Letter-level search index": "אינדקס לחיפוש ברמת האות",
-    "Fast parallels in Composition Search": "מקבילות מהירות בחיפוש חיבורים",
+    "Fast parallels in Parallels Search": "מקבילות מהירות בחיפוש מקבילות",
     "Recommended: both indexes will be built from it on this computer.": "מומלץ: שני האינדקסים ייבנו ממנו במחשב הזה.",
     "Recommended: the letter-level index will be built from it on this computer (about 10 minutes).":
         "מומלץ: האינדקס לחיפוש ברמת האות ייבנה ממנו במחשב הזה (כ-10 דקות).",
@@ -4309,8 +4308,8 @@ TRANSLATIONS.update({
         "לא הכרחי: האינדקס לחיפוש ברמת האות יגיע בהורדה. שימושי לבנייה מחדש שלו בעתיד.",
     "Letter-level search works now.": "החיפוש ברמת האות פועל עכשיו.",
     "Letter-level search needs its index": "החיפוש ברמת האות צריך את האינדקס שלו",
-    "It finds parallels in Composition Search much faster than chunk search, with far fewer unrelated results. Its index is not on this computer yet.":
-        "הוא מוצא מקבילות בחיפוש חיבורים מהר בהרבה מחיפוש מקטעים, עם הרבה פחות תוצאות לא רלוונטיות. האינדקס שלו עדיין לא נמצא במחשב הזה.",
+    "It finds parallels in Parallels Search much faster than chunk search, with far fewer unrelated results. Its index is not on this computer yet.":
+        "הוא מוצא מקבילות בחיפוש מקבילות מהר בהרבה מחיפוש מקטעים, עם הרבה פחות תוצאות לא רלוונטיות. האינדקס שלו עדיין לא נמצא במחשב הזה.",
     "Download: {download}, about {disk} on disk.": "הורדה: {download}, כ-{disk} בכונן.",
     "Build here instead: about 10 minutes, with about {need} GB free while it runs.":
         "בנייה כאן במקום זאת: כ-10 דקות, עם כ-{need} GB פנויים בזמן הבנייה.",

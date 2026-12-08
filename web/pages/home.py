@@ -502,8 +502,7 @@ def create_page():
                     ):
                         ui.icon('compare_arrows').classes('text-3xl text-white')
                         with ui.column().classes('gap-0'):
-                            h3(tr('Find Parallels'), classes='text-base font-bold text-white')
-                            ui.label(tr('Composition Search')).classes('text-xs text-white/80')
+                            h3(tr('Parallels Search'), classes='text-base font-bold text-white')
 
                     with ui.column().classes('p-3 gap-2'):
                         ui.label(tr('Enter a long text and find parallel texts in the Genizah')).classes('text-sm').style(

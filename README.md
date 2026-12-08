@@ -21,7 +21,7 @@ policy, linked from the side menu.
 
 **Very short passages and marked words**
 
-Letter-level parallels search, on the website and in the desktop's Composition Search, finds
+Letter-level parallels search, in Parallels Search on the website and in the desktop app, finds
 very short passages and lets you mark the words that matter.
 
 - **Also very short passages:** a new Passage length choice that also finds very short
@@ -104,7 +104,7 @@ Earlier releases: [CHANGELOG.md](CHANGELOG.md).
   corpus and the FGP and PGP scholarly transcriptions, with fuzzy and spelling-variant matching for Hebrew and Judeo-Arabic, a
   **Responsa mode** and a **tabular query builder**; results span page boundaries
 - **Letter-level parallels**: paste a passage, or several witnesses of one work, and find the
-  manuscripts that carry it (website and desktop; also via the API); **Composition Search** by chunks
+  manuscripts that carry it (website and desktop; also via the API); **Parallels Search** by chunks
 - **Lab Mode**: parallel detection after Shmidman, Koppel and Porat (2016), with rare-letter
   encoding for spelling tolerance
 - **Library filter** (show only / hide), exclusion lists per tab, and export to Excel, CSV and DOCX

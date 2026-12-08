@@ -23,7 +23,7 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
 4. The window (:class:`FirstRunDialog`), modal while the user chooses, reads the update list in a
    thread (``data_manager.ListThread``; a read of the last few minutes serves). One option, one
    panel (2026-12-07; there were two ways): **Indexes** (the missing search index the list offers,
-   ticked; the **Letter-level search index**, ticked, with "Fast parallels in Composition Search",
+   ticked; the **Letter-level search index**, ticked, with "Fast parallels in Parallels Search",
    when it is missing too and the list offers one of this build's layout; the **MiDRASH
    transcriptions file** under them, unticked, its line saying it is not needed while every index
    is downloaded, and highlighted as recommended, naming which, when an index is left out, which is
@@ -277,7 +277,7 @@ def time_left_text(seconds: Optional[float]) -> str:
 
 
 #: The letter-level index's line under its tickbox (the approved board).
-LETTER_CAPTION = "Fast parallels in Composition Search"
+LETTER_CAPTION = "Fast parallels in Parallels Search"
 
 
 def corpus_caption(left_out: List[str], shown: List[str], corpus_ticked: bool) -> str:

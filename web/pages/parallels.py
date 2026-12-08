@@ -912,7 +912,7 @@ def create_parallels_page(initial_text: str = None):
         with ui.row().classes('w-full items-center justify-between'):
             with ui.column().classes('gap-1'):
                 # Changed to H1
-                h1(tr('Find Parallels'), classes='text-3xl font-bold', style='color: var(--text-primary);')
+                h1(tr('Parallels Search'), classes='text-3xl font-bold', style='color: var(--text-primary);')
                 ui.label(tr('Discover parallel texts in the Genizah corpus')).style('color: var(--text-secondary);')
 
         # === Input Section ===
@@ -1723,7 +1723,7 @@ def create_parallels_page(initial_text: str = None):
 
                         ui.button(icon='restart_alt', on_click=lambda: _reset_parallels()).props(
                             'flat dense round'
-                        ).tooltip(tr('New Composition Search'))
+                        ).tooltip(tr('New Search'))
 
                     # Stop Button (hidden by default) - shows partial results
                     with ui.column().classes('w-full items-center gap-0').style('display: none;') as cancel_btn:

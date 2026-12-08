@@ -1184,7 +1184,7 @@ def test_an_explicit_click_overrides_dont_ask_again():
 def test_the_offer_says_what_it_should_say():
     from desktop import passage_offer
     words = passage_offer.HEADING + ' ' + passage_offer.BODY
-    for phrase in ('needs its index', 'finds parallels in Composition Search',
+    for phrase in ('needs its index', 'finds parallels in Parallels Search',
                    'much faster', 'far fewer unrelated results'):
         assert phrase in words, ('the offer no longer says %r' % phrase)
 

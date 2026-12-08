@@ -338,6 +338,10 @@ every session's context.
   bypass the session-cookie middleware and are cacheable; page HTML, APIs and auth are unchanged.
 - **The discovery beta is LIVE in production** (`DISCOVERY_ENABLED=1` since 2026-08-08). A planning
   note in the private repository that says the flag must not be flipped is historical.
+- **The parallels tool is Parallels Search / חיפוש מקבילות in both apps** since v12.0.0 (the
+  desktop called it Composition Search, the website's page Find Parallels). Code, flags, settings
+  keys and routes keep the old names (`composition_tab`, `COMPOSITION_*`, `/parallels`), and so do
+  older docs and changelog entries; the website's run button still reads Find Parallels.
 
 ### Releases
 

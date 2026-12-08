@@ -462,7 +462,7 @@ the cap and the number of suppressed records. Unbounded, this stage becomes the 
 
 ### 9.4 Quoted texts — a text the researcher says the query quotes (2026-12-03)
 
-The desktop Composition Search takes "Quoted texts": a text the researcher names (a Bible book, a
+The desktop's Parallels Search takes "Quoted texts": a text the researcher names (a Bible book, a
 tractate) that the pasted text quotes. A manuscript that matched only the quoted lines is a copy
 of the quoted text, or a work that quotes the same lines, and goes to the Filtered group with
 `filter_reason = 'source_text'`. A manuscript stays in the main list when it matched **at least one

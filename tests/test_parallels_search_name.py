@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Composition Search is Parallels Search on the desktop, as on the website.
+"""One name in both apps: Parallels Search / חיפוש מקבילות (the desktop's Composition Search and
+the website's Find Parallels until 2026-12).
 
 The words only; where the buttons sit and when the link under the results shows
 are tested on real widgets in tests/test_parallels_search_layout_qt.py.
@@ -96,3 +97,33 @@ def test_help_describes_the_buttons_where_they_are_now():
         assert gone not in html, gone
     assert '<b>Search again with the results:</b>' in html
     assert '<b>חפש שוב בעזרת התוצאות:</b>' in html
+
+
+def test_the_website_calls_the_page_by_the_same_name():
+    """The website's menu, page heading, home card and Help say Parallels Search too; only its run
+    button keeps "Find Parallels", which names the action. (The menu, rendered:
+    tests/render_smoke/test_sidebar_render_smoke.py.)"""
+    assert "('/parallels', 'compare_arrows', tr('Parallels Search'), None)" in _read('web/main.py')
+    assert "h1(tr('Parallels Search')" in _read('web/pages/parallels.py')
+    assert "h3(tr('Parallels Search')" in _read('web/pages/home.py')
+    for rel in ('web/pages/home.py', 'web/pages/parallels.py'):
+        assert 'Composition Search' not in _read(rel), rel
+    help_src = _read('web/pages/help.py')
+    assert 'Find Parallels' not in help_src and 'מציאת מקבילות' not in help_src
+    assert "h2('Parallels Search'" in help_src and "h2('חיפוש מקבילות'" in help_src
+    # The old desktop name once in each language, so searching Help for it lands on the section.
+    assert help_src.count('Composition Search') == 1 and help_src.count('חיפוש חיבורים') == 1
+
+
+def test_the_letter_level_texts_and_the_responsa_hint_say_parallels_search():
+    """Four texts #273's file list did not cover: the first-start window's caption, the offer of
+    the letter-level index, its line in the Data Manager, and Responsa's "too long" hint (both apps)."""
+    from desktop import first_run_data, passage_offer
+    from shared import data_catalog, responsa_match
+    letter = next(s for s in data_catalog.SPECS if s.name == data_catalog.LETTER_LEVEL_NAME)
+    for en in (first_run_data.LETTER_CAPTION, passage_offer.BODY, letter.powers,
+               responsa_match.PATTERN_REFUSAL_TEXT):
+        assert 'Composition Search' not in en and 'Parallels Search' in en, en
+        he = TRANSLATIONS[en]
+        assert 'חיפוש מקבילות' in he and 'חיבורים' not in he, he
+    assert 'New Composition Search' not in TRANSLATIONS
