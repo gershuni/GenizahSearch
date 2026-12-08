@@ -85,7 +85,8 @@ or an offline data pack carries that same list and its parts to a computer that 
   unfinished downloads, the search index with its browse map, staged builds and downloaded parts,
   the letter-level index and the scholarly transcriptions' index. Never the user's own data
   (puzzles and joins, My Library and its indexes, lists, settings, logs, the image cache) or the
-  update list's rollback floor (`data_manager_state.json`).
+  update list's rollback floor (`data_manager_state.json`). With the data moved to another drive, that drive's
+  entries are added only after the identity check of [decision 0014](0014-data-location.md).
 - **The first start speaks Setup's language.** Setup leaves its language in `{app}\setup.ini`;
   with no choice saved yet, the program's first start takes it (else the Windows display
   language) and saves it (`shared/first_language.py`). A program that ran before in that Windows

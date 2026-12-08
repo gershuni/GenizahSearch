@@ -165,11 +165,19 @@ Details, one row per artifact, in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md). The sh
   settings, caches and logs. Reports go to `Documents\GenizahSearchPro\Reports`, falling back to
   `INDEX_DIR/Reports` when that is not writable. Two things live elsewhere: the desktop Supabase
   session under `~/.genizah_corrections/` and the saved password in the OS keyring.
-- **Every path under `%LOCALAPPDATA%\GenizahSearchPro`** -- the AppData `INDEX_DIR`, the
-  downloaded `data\`, `cache\puzzle\`, the per-user `joins_data\` and `update-floor.json` --
-  comes from [shared/data_location.py](../../shared/data_location.py); no other module reads
-  `LOCALAPPDATA` (`tests/test_data_location.py`). It is where the folder that holds the data can
-  later be chosen by the user.
+- **Every path under the desktop's data folder** -- the AppData `INDEX_DIR`, the downloaded
+  `data\`, `cache\puzzle\` and the per-user `joins_data\` -- and under the base folder
+  `%LOCALAPPDATA%\GenizahSearchPro` (`update-floor.json`, the pointer `location.txt`, the move
+  journal) comes from [shared/data_location.py](../../shared/data_location.py); no other module
+  reads `LOCALAPPDATA` (`tests/test_data_location.py`). The data folder is the base folder unless
+  the user moved it to another drive ([decision 0014](../decisions/0014-data-location.md)): the
+  pointer names it, a marker inside it names the copy, and only the program run as itself reads the
+  pointer. Before anything is opened, the start gate
+  ([desktop/data_location_gate.py](../../desktop/data_location_gate.py)) checks that the folder
+  holds the right copy and runs or resumes a move
+  ([desktop/data_move.py](../../desktop/data_move.py)); the folder checks are
+  [desktop/data_location_pick.py](../../desktop/data_location_pick.py), and the questions that ask
+  for a move [desktop/data_move_ask.py](../../desktop/data_move_ask.py).
 - **Eight `shared/*_service.py` modules find their own root** by walking up until they see
   `libraries.csv` (after checking a `%LOCALAPPDATA%\GenizahSearchPro\data\...` override). None of
   the sidecar databases is a `Config` attribute. That is why the root data assets stay where they

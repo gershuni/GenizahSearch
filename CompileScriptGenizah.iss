@@ -68,6 +68,13 @@ english.DeleteDownloadedData=Also delete the research data and the search index 
 hebrew.DeleteDownloadedData=למחוק גם את נתוני המחקר ואת אינדקס החיפוש שהתוכנה הורידה או בנתה עבורך (%1)?
 english.DownloadedDataKept=Your own work is kept either way: puzzles, My Library, lists and settings. If you keep the data, a new installation uses it again.
 hebrew.DownloadedDataKept=העבודה שלך נשמרת בכל מקרה: פאזלים, הספרייה שלי, רשימות והגדרות. אם תשאיר את הנתונים, התקנה חדשה תשתמש בהם שוב.
+; The data moved to another drive (docs\decisions\0014-data-location.md); %1 is its folder.
+english.OtherDataIncluded=This includes the data in %1.
+hebrew.OtherDataIncluded=כולל הנתונים בתיקייה %1.
+english.OtherDataNotChecked=The research data in %1 was not checked, so it is kept.
+hebrew.OtherDataNotChecked=נתוני המחקר בתיקייה %1 לא נבדקו, ולכן הם נשמרים.
+english.OtherDataNotCheckedNoFolder=Research data on another drive was not checked, so it is kept.
+hebrew.OtherDataNotCheckedNoFolder=נתוני מחקר בכונן אחר לא נבדקו, ולכן הם נשמרים.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -128,18 +135,33 @@ Filename: "https://www.GenizahSearch.com/"; Description: "{cm:VisitWebsite}"; Fl
 // Uninstall: offer to delete what the program downloaded, or built from its downloads, for the
 // user running the uninstaller only ({localappdata} of that user; never another profile). The
 // question defaults to No and is not asked when nothing is there; a silent uninstall keeps
-// everything. Only the paths ListDownloadedData names are deleted. Never: puzzles and joins,
-// My Library and its indexes, lists, settings, logs, the image cache, data_manager_state.json
-// (the update list's rollback floor). tests/test_thin_bundle.py compares this list with
-// shared/data_catalog.py::SPECS and the index layout, so the two cannot drift apart.
+// everything. Only the paths ListDownloadedIn names are deleted, in the base folder and, when
+// the data was moved to another drive, in that folder once CheckOtherFolder has accepted it. Never:
+// puzzles and joins, My Library and its indexes, lists, settings, logs, the image cache,
+// data_manager_state.json (the update list's rollback floor), the marker, the pointer and the
+// locks (so a new installation finds the data again). tests/test_thin_bundle.py compares this list
+// with shared/data_catalog.py::SPECS and the index layout, so the two cannot drift apart.
 
 const
   FileAttrDirectory = $10;
   FileAttrReparsePoint = $400;
+  // shared/data_location.py: the pointer and the move journal in the base folder, the marker in a
+  // data folder, their format, and a marker's state while its copy is in use.
+  PointerFile = 'location.txt';
+  JournalFile = 'move.json';
+  MarkerFile = 'GenizahSearchPro-data.txt';
+  FieldsFormat = '1';
+  ActiveState = 'active';
 
 var
   DownloadedData: TArrayOfString;
   EmptiedFolders: TArrayOfString;
+  // The data folder on another drive whose entries are listed too (CheckOtherFolder), or ''.
+  OtherFolder: String;
+  // A pointer names another folder that was not checked: its data is kept, and the question says
+  // so. NotCheckedFolder is that folder, or '' when the pointer could not be read.
+  OtherNotChecked: Boolean;
+  NotCheckedFolder: String;
 
 procedure AddPath(var List: TArrayOfString; const Path: String);
 begin
@@ -157,12 +179,14 @@ begin
   AddPath(EmptiedFolders, Path);
 end;
 
-procedure ListDownloadedData;
+// The entries in Root, a data folder ending in a backslash: the base folder
+// ({localappdata}\GenizahSearchPro\) or the folder on another drive (CheckOtherFolder).
+procedure ListDownloadedIn(const Root: String);
 var
   DataDir, IndexDir: String;
 begin
-  DataDir := ExpandConstant('{localappdata}\GenizahSearchPro\data\');
-  IndexDir := ExpandConstant('{localappdata}\GenizahSearchPro\Index\');
+  DataDir := Root + 'data\';
+  IndexDir := Root + 'Index\';
   // The research databases and the corpus (shared/data_catalog.py::SPECS), each with the .tmp
   // of a download that did not finish (desktop/data_update.py), and the FJMS browse cache
   // built from the downloaded copy beside it (shared/fjms_service.py).
@@ -247,6 +271,170 @@ begin
   end;
 end;
 
+// The value of Key in the lines of a key=value file (shared/data_location.py), or '' when the key
+// is missing or given more than once. The byte-order mark before the first key is skipped.
+function FieldValue(const Lines: TArrayOfString; const Key: String): String;
+var
+  I, Found, Sep: Integer;
+  Line: String;
+begin
+  Result := '';
+  Found := 0;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    Line := Lines[I];
+    if (I = 0) and (Length(Line) > 0) then
+      if Line[1] = #$FEFF then
+        Delete(Line, 1, 1);
+    Sep := Pos('=', Line);
+    if Sep > 0 then
+      if Trim(Copy(Line, 1, Sep - 1)) = Key then
+      begin
+        Found := Found + 1;
+        Result := Trim(Copy(Line, Sep + 1, Length(Line)));
+      end;
+  end;
+  if Found <> 1 then
+    Result := '';
+end;
+
+// The lines of a key=value file of the format this uninstaller reads; False when the file cannot
+// be read or has another format. The program writes it in UTF-8 with a byte-order mark, which
+// LoadStringsFromFile reads as UTF-8 (a folder with a Hebrew name).
+function LoadFields(const FileName: String; var Lines: TArrayOfString): Boolean;
+begin
+  Result := False;
+  if LoadStringsFromFile(FileName, Lines) then
+    Result := FieldValue(Lines, 'format') = FieldsFormat;
+end;
+
+// Whether Path is a full path on a drive with a letter, as the program writes the pointer's folder.
+function OnALetterDrive(const Path: String): Boolean;
+begin
+  Result := False;
+  if Length(Path) >= 3 then
+    Result := (Path[2] = ':') and (Path[3] = '\');
+end;
+
+// Whether Path is a junction, a symbolic link or another reparse point. FindFirst reads the link
+// itself, not what it leads to; a drive's root is not one.
+function IsLink(const Path: String): Boolean;
+var
+  Rec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(RemoveBackslashUnlessRoot(Path), Rec) then
+  begin
+    try
+      Result := (Rec.Attributes and FileAttrReparsePoint) <> 0;
+    finally
+      FindClose(Rec);
+    end;
+  end;
+end;
+
+// Whether anything directly in Folder (ending in a backslash) is a link.
+function LinkIn(const Folder: String): Boolean;
+var
+  Rec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(Folder + '*', Rec) then
+  begin
+    try
+      repeat
+        if (Rec.Name <> '.') and (Rec.Name <> '..') and ((Rec.Attributes and FileAttrReparsePoint) <> 0) then
+          Result := True;
+      until Result or not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+end;
+
+// Whether a link is on the way to the entries in Folder (ending in a backslash): Folder, a folder
+// above it, data or Index, or a folder directly in them, which holds every entry ListDownloadedIn
+// names. DelTree never walks into a link it deletes, but it would delete through one on the way.
+// The program refuses such a folder too (shared/data_location.py::adoption_problems).
+function LinkOnTheWay(const Folder: String): Boolean;
+var
+  Current, Up: String;
+begin
+  Result := IsLink(Folder + 'data') or IsLink(Folder + 'Index') or LinkIn(Folder + 'data\') or
+    LinkIn(Folder + 'Index\');
+  Current := RemoveBackslashUnlessRoot(Folder);
+  while not Result do
+  begin
+    Result := IsLink(Current);
+    Up := ExtractFileDir(Current);
+    if Length(Up) >= Length(Current) then
+      Break;
+    Current := Up;
+  end;
+end;
+
+// The data moved to another drive (docs\decisions\0014-data-location.md). The pointer,
+// Base + PointerFile, names the folder that holds it. The uninstaller lists that folder's entries
+// only when all of these hold: no move is unfinished (no Base + JournalFile), the pointer names a
+// full path other than Base, that folder's marker carries the pointer's data set and copy and is in
+// use, and no link is on the way to its entries. Otherwise the folder is not touched, and the
+// question says that its data was not checked and is kept.
+procedure CheckOtherFolder(const Base: String);
+var
+  PointerLines, MarkerLines: TArrayOfString;
+  Root, DataSetId, CopyId: String;
+begin
+  OtherFolder := '';
+  OtherNotChecked := False;
+  NotCheckedFolder := '';
+  if not FileOrDirExists(Base + PointerFile) then
+    Exit;
+  OtherNotChecked := True;
+  if not LoadFields(Base + PointerFile, PointerLines) then
+  begin
+    Log('Uninstall: the pointer cannot be read; no other folder is touched.');
+    Exit;
+  end;
+  Root := FieldValue(PointerLines, 'root');
+  DataSetId := FieldValue(PointerLines, 'dataset_id');
+  CopyId := FieldValue(PointerLines, 'copy_id');
+  if (DataSetId = '') or (CopyId = '') or not OnALetterDrive(Root) then
+  begin
+    Log('Uninstall: the pointer names no folder and copy; no other folder is touched.');
+    Exit;
+  end;
+  Root := AddBackslash(Root);
+  if CompareText(Root, Base) = 0 then
+  begin
+    OtherNotChecked := False;      // the data is in the base folder, listed already
+    Exit;
+  end;
+  NotCheckedFolder := RemoveBackslashUnlessRoot(Root);
+  if FileOrDirExists(Base + JournalFile) then
+  begin
+    Log('Uninstall: a move of the data has not finished; ' + Root + ' is not touched.');
+    Exit;
+  end;
+  if not LoadFields(Root + MarkerFile, MarkerLines) then
+  begin
+    Log('Uninstall: no marker can be read in ' + Root + '; it is not touched.');
+    Exit;
+  end;
+  if (FieldValue(MarkerLines, 'dataset_id') <> DataSetId) or (FieldValue(MarkerLines, 'copy_id') <> CopyId) or
+     (FieldValue(MarkerLines, 'state') <> ActiveState) then
+  begin
+    Log('Uninstall: the marker in ' + Root + ' is not the pointer''s copy in use; it is not touched.');
+    Exit;
+  end;
+  if LinkOnTheWay(Root) then
+  begin
+    Log('Uninstall: a junction or link is on the way to the data in ' + Root + '; it is not touched.');
+    Exit;
+  end;
+  OtherFolder := Root;
+  OtherNotChecked := False;
+end;
+
 // The uninstaller counts and deletes the data of the account it runs as ({localappdata}). That is
 // the signed-in user's only when Windows ran it as that user: a standard user who types an
 // administrator's password runs it as the administrator, whose data the question would then count
@@ -304,6 +492,24 @@ begin
   end;
 end;
 
+// A folder or a size in a sentence, left to right in a Hebrew one. The message box draws U+200E as
+// nothing, and U+2066/U+2069 as boxes.
+function LeftToRight(const Text: String): String;
+begin
+  Result := Text;
+  if ActiveLanguage = 'hebrew' then
+    Result := #$200E + Text + #$200E;
+end;
+
+// The line saying that the data in another folder was not checked, so it is kept.
+function NotCheckedText: String;
+begin
+  if NotCheckedFolder <> '' then
+    Result := FmtMessage(CustomMessage('OtherDataNotChecked'), [LeftToRight(NotCheckedFolder)])
+  else
+    Result := CustomMessage('OtherDataNotCheckedNoFolder');
+end;
+
 function SizeText(Bytes: Int64): String;
 var
   Tenths: Int64;
@@ -319,9 +525,9 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  I: Integer;
-  Total: Int64;
-  SizeLabel, Question: String;
+  I, BaseCount: Integer;
+  Size, Total, BaseTotal: Int64;
+  Base, SizeLabel, Question: String;
 begin
   if CurUninstallStep <> usPostUninstall then
     Exit;
@@ -330,18 +536,35 @@ begin
     Log('Uninstall: not run as the signed-in user; the downloaded data is kept and not offered.');
     Exit;
   end;
-  ListDownloadedData;
+  Base := ExpandConstant('{localappdata}\GenizahSearchPro\');
+  ListDownloadedIn(Base);
+  BaseCount := GetArrayLength(DownloadedData);
+  CheckOtherFolder(Base);
+  if OtherFolder <> '' then
+    ListDownloadedIn(OtherFolder);
+  // The base folder's entries come first; what is counted after them is in the other folder.
   Total := 0;
+  BaseTotal := 0;
   for I := 0 to GetArrayLength(DownloadedData) - 1 do
-    Total := Total + SizeOfMatches(DownloadedData[I]);
+  begin
+    Size := SizeOfMatches(DownloadedData[I]);
+    Total := Total + Size;
+    if I < BaseCount then
+      BaseTotal := BaseTotal + Size;
+  end;
   if Total = 0 then
+  begin
+    if OtherNotChecked then
+      SuppressibleMsgBox(NotCheckedText, mbInformation, MB_OK, IDOK);
     Exit;
-  SizeLabel := SizeText(Total);
-  if ActiveLanguage = 'hebrew' then
-    SizeLabel := #$200E + SizeLabel + #$200E;   // left to right in a Hebrew sentence; the message box
-                                                // draws U+200E as nothing (U+2066/U+2069 as boxes)
-  Question := FmtMessage(CustomMessage('DeleteDownloadedData'), [SizeLabel]) + #13#10#13#10 +
-    CustomMessage('DownloadedDataKept');
+  end;
+  SizeLabel := LeftToRight(SizeText(Total));
+  Question := FmtMessage(CustomMessage('DeleteDownloadedData'), [SizeLabel]);
+  if Total > BaseTotal then
+    Question := Question + ' ' + FmtMessage(CustomMessage('OtherDataIncluded'), [LeftToRight(RemoveBackslashUnlessRoot(OtherFolder))]);
+  if OtherNotChecked then
+    Question := Question + #13#10#13#10 + NotCheckedText;
+  Question := Question + #13#10#13#10 + CustomMessage('DownloadedDataKept');
   if SuppressibleMsgBox(Question, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
     Exit;
   // Each entry is a file, a folder or a pattern; DelTree deletes what matches (a folder with

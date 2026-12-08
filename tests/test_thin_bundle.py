@@ -11,7 +11,9 @@ computer that never goes online, and the uninstaller removes them.
 
 The uninstaller offers to delete what the program downloaded, or built from its downloads, for
 the user running it, default No. Its list is compared here with the data catalogue and the index
-layout, so the two cannot drift apart, and with the user's own files, which it never reaches.
+layout, so the two cannot drift apart, and with the user's own files, which it never reaches. When
+the data was moved to another drive, that drive's entries are added only after the identity check
+of decision 0014, whose names and keys are compared here with ``shared/data_location.py``.
 """
 from __future__ import annotations
 
@@ -326,13 +328,27 @@ def test_the_uninstall_list_is_the_catalogue_and_the_index_layout(tmp_path, monk
     assert lists['Folder'] == folders
 
 
+def _routine(code, name):
+    """The text of the [Code] procedure or function ``name``, up to its closing ``end;``."""
+    start = re.search(rf"^(procedure|function) {name}\b", code, re.M)
+    assert start, f"{name} is not in the [Code] section"
+    return code[start.start():code.index('\nend;\n', start.start()) + len('\nend;\n')]
+
+
 def test_the_uninstaller_reads_only_its_own_users_local_app_data(monkeypatch):
     from shared.config import Config
     code = _iss_code()
-    roots = dict(re.findall(r"(DataDir|IndexDir) := ExpandConstant\('([^']*)'\);", code))
-    assert roots == {'DataDir': r'{localappdata}\GenizahSearchPro\data' + '\\',
-                     'IndexDir': r'{localappdata}\GenizahSearchPro\Index' + '\\'}
-    assert code.count('ExpandConstant(') == 2, "no other folder is read or deleted"
+    roots = dict(re.findall(r"(DataDir|IndexDir) := Root \+ '([^']*)';", code))
+    assert roots == {'DataDir': 'data\\', 'IndexDir': 'Index\\'}
+    assert code.count('ExpandConstant(') == 1, "no other folder is read or deleted"
+    assert "Base := ExpandConstant('{localappdata}\\GenizahSearchPro\\');" in code
+    # The lists are made only by ListDownloadedIn, of the base folder and of the folder the identity
+    # check accepted (test_the_other_drive_is_touched_only_after_the_identity_check).
+    assert code.count('DataDir :=') == 1 and code.count('IndexDir :=') == 1
+    adds = [ln for ln in code.splitlines()
+            if re.search(r'\bAdd(Downloaded|Folder)\(', ln) and not ln.startswith('procedure ')]
+    assert all(_ADD.match(ln) for ln in adds), [ln for ln in adds if not _ADD.match(ln)]
+    assert all(ln in _routine(code, 'ListDownloadedIn') for ln in adds)
     # The same folders as the program's (a portable or legacy index folder is not this user's data).
     assert Config._APPDATA_PATH.replace('\\', '/').endswith('/GenizahSearchPro/Index')
     monkeypatch.setenv('LOCALAPPDATA', os.environ.get('LOCALAPPDATA', os.path.expanduser('~')))
@@ -370,6 +386,140 @@ def test_the_uninstall_list_never_reaches_the_users_own_data():
         assert pattern and '..' not in pattern.split('/') and pattern.strip('*/')
         for own_root, path in own:
             assert not (root == own_root and _hits(pattern, path)), f"{pattern} would delete {path}"
+
+
+def test_the_uninstall_list_never_names_what_finds_the_data_again():
+    """The marker, the pointer, the locks and the saved puzzles stay, on the other drive too: a new
+    installation finds the data by them, and the question promises the puzzles. Only folders the
+    deletion emptied are removed, never a data folder itself."""
+    from shared import data_location as dl
+    keep = {dl.MARKER_FILENAME, dl.DATA_LOCK_FILENAME, dl.POINTER_FILENAME, dl.JOURNAL_FILENAME,
+            dl.BASE_LOCK_FILENAME, dl.UPDATE_FLOOR_FILENAME, 'joins_data', 'cache'}
+    lists = _uninstall_lists()
+    for root, pattern in lists['Downloaded'] | lists['Folder']:
+        assert root in ('DataDir', 'IndexDir') and pattern.strip('*/')
+        assert not any(_hits(pattern, name) or fnmatch.fnmatchcase(name, pattern.split('/')[0])
+                       for name in keep), pattern
+    code = _iss_code()
+    for name in ('MarkerFile', 'PointerFile', 'JournalFile'):
+        assert not re.search(rf"(DelTree|RemoveDir|Add\w*)\([^)]*\b{name}\b", code)
+
+
+def test_the_uninstaller_reads_the_pointer_and_the_marker_the_program_writes(tmp_path, monkeypatch):
+    """The uninstaller's names and keys are the program's (shared/data_location.py): the pointer,
+    the journal and the marker, their format, and the fields it compares."""
+    import codecs
+    from shared import data_location as dl
+    code = _iss_code()
+    names = dict(re.findall(r"^\s*(PointerFile|JournalFile|MarkerFile|FieldsFormat|ActiveState) = '([^']*)';",
+                            code, re.M))
+    assert names == {'PointerFile': dl.POINTER_FILENAME, 'JournalFile': dl.JOURNAL_FILENAME,
+                     'MarkerFile': dl.MARKER_FILENAME, 'FieldsFormat': str(dl.FORMAT),
+                     'ActiveState': dl.ACTIVE}
+    read = {}
+    for lines, key in re.findall(r"FieldValue\((PointerLines|MarkerLines), '([^']+)'\)", code):
+        read.setdefault(lines, set()).add(key)
+    assert read == {'PointerLines': {'root', 'dataset_id', 'copy_id'},
+                    'MarkerLines': {'dataset_id', 'copy_id', 'state'}}
+    assert "FieldValue(Lines, 'format') = FieldsFormat" in _routine(code, 'LoadFields')
+
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path / 'local'))
+    folder = str(tmp_path / 'other' / 'Genizah data')
+    os.makedirs(folder)
+    marker = dl.new_marker()
+    dl.write_marker(folder, marker)
+    dl.write_pointer(dl.Pointer(root=folder, dataset_id=marker.dataset_id, copy_id=marker.copy_id))
+    for path, lines in ((dl.pointer_path(), 'PointerLines'), (dl.marker_path(folder), 'MarkerLines')):
+        raw = Path(path).read_bytes()
+        # LoadStringsFromFile reads UTF-8 by its byte-order mark (a Hebrew folder name), and the
+        # uninstaller skips the mark before the first key (FieldValue).
+        assert raw.startswith(codecs.BOM_UTF8)
+        rows = [ln for ln in raw[len(codecs.BOM_UTF8):].decode('utf-8').split('\r\n') if ln]
+        fields = dict(ln.split('=', 1) for ln in rows)
+        assert len(fields) == len(rows), "each key once: the uninstaller reads a key given twice as none"
+        assert fields['format'] == str(dl.FORMAT)
+        assert read[lines] <= set(fields)
+    assert dl.read_marker(folder).state == dl.ACTIVE
+
+
+def test_the_other_drive_is_touched_only_after_the_identity_check():
+    """Decision 0014: the other drive's entries are listed only when no move is
+    unfinished, the pointer names a folder other than the base, that folder's marker carries the
+    pointer's data set and copy and is in use, and no link is on the way. The base folder's are
+    listed as before."""
+    code = _iss_code()
+    check = _routine(code, 'CheckOtherFolder')
+    accept = check.index('OtherFolder := Root;')
+    assert check.count('OtherFolder := ') == 2 and check.index("OtherFolder := '';") < accept
+    for condition in ("FileOrDirExists(Base + PointerFile)",
+                      "LoadFields(Base + PointerFile, PointerLines)",
+                      "OnALetterDrive(Root)",
+                      "CompareText(Root, Base) = 0",
+                      "FileOrDirExists(Base + JournalFile)",
+                      "LoadFields(Root + MarkerFile, MarkerLines)",
+                      "FieldValue(MarkerLines, 'dataset_id') <> DataSetId",
+                      "FieldValue(MarkerLines, 'copy_id') <> CopyId",
+                      "FieldValue(MarkerLines, 'state') <> ActiveState",
+                      "LinkOnTheWay(Root)"):
+        assert condition in check[:accept], condition
+    # Each refusal ends the check: as many Exits as refusals, all before the folder is accepted.
+    assert check[:accept].count('Exit;') == check.count('Exit;') == 8
+    assert 'OtherFolder :=' not in code.replace(check, '')
+    # The link check: the folder, every folder above it, data and Index and what is directly in them.
+    way = _routine(code, 'LinkOnTheWay')
+    for part in ("IsLink(Folder + 'data')", "IsLink(Folder + 'Index')", "LinkIn(Folder + 'data\\')",
+                 "LinkIn(Folder + 'Index\\')", 'ExtractFileDir(Current)'):
+        assert part in way, part
+    loop = way[way.index('while not Result do'):]
+    assert 'Result := IsLink(Current);' in loop and 'Current := Up;' in loop
+    assert 'FileAttrReparsePoint' in _routine(code, 'IsLink') and 'FileAttrReparsePoint' in _routine(code, 'LinkIn')
+    # A key given twice reads as none, as the program's reader refuses it; the byte-order mark before
+    # the first key is skipped, whether or not LoadStringsFromFile keeps it.
+    field = _routine(code, 'FieldValue')
+    assert 'if Found <> 1 then' in field and field.index('if Found <> 1 then') > field.index('Found := Found + 1;')
+    assert re.search(r"if Line\[1\] = #\$FEFF then\s+Delete\(Line, 1, 1\);", field)
+    # The folder counts as not checked from the moment a pointer is found, until it is accepted or
+    # found to be the base folder.
+    found = check.index('if not FileOrDirExists(Base + PointerFile) then')
+    assert check.index('OtherNotChecked := True;') > found
+    assert check.index('OtherNotChecked := True;') < check.index('LoadFields(Base + PointerFile, PointerLines)')
+    assert check.count('OtherNotChecked := False;') == 3
+    assert check.index('OtherNotChecked := False;', accept) > accept
+
+    step = _routine(code, 'CurUninstallStepChanged')
+    assert step.count('ListDownloadedIn(') == 2 and step.count('CheckOtherFolder(') == 1
+    order = [step.index(s) for s in ('RunsAsSignedInUser', 'ListDownloadedIn(Base);', 'CheckOtherFolder(Base);',
+                                     "if OtherFolder <> '' then", 'ListDownloadedIn(OtherFolder);',
+                                     'SuppressibleMsgBox(Question', 'DelTree(')]
+    assert order == sorted(order)
+    assert step[step.index("if OtherFolder <> '' then"):].split('\n', 2)[1].strip() == 'ListDownloadedIn(OtherFolder);'
+
+
+def test_the_question_names_the_other_drive_and_what_was_not_checked():
+    text = _iss_text()
+    code = _iss_code()
+
+    def message(lang, key):
+        return next(ln for ln in text.splitlines() if ln.startswith(f'{lang}.{key}='))
+
+    for lang in ('english', 'hebrew'):
+        assert '%1' in message(lang, 'OtherDataIncluded')
+        assert '%1' in message(lang, 'OtherDataNotChecked')
+        assert '%1' not in message(lang, 'OtherDataNotCheckedNoFolder')
+    step = _routine(code, 'CurUninstallStepChanged')
+    # The other folder is named only when something there is counted; the folder not checked is
+    # named whenever there is one, in the question or, with nothing to delete, alone.
+    assert "FmtMessage(CustomMessage('OtherDataIncluded'), [LeftToRight(" in step
+    assert 'if Total > BaseTotal then' in step
+    nothing = step[step.index('if Total = 0 then'):step.index('SizeLabel :=')]
+    assert 'SuppressibleMsgBox(NotCheckedText, mbInformation, MB_OK, IDOK)' in nothing and 'Exit;' in nothing
+    assert re.search(r"if OtherNotChecked then\s+Question := Question \+ #13#10#13#10 \+ NotCheckedText;", step)
+    texts = _routine(code, 'NotCheckedText')
+    assert "FmtMessage(CustomMessage('OtherDataNotChecked'), [LeftToRight(NotCheckedFolder)])" in texts
+    assert "CustomMessage('OtherDataNotCheckedNoFolder')" in texts
+    # A folder and a size are left to right in a Hebrew sentence.
+    assert "Result := #$200E + Text + #$200E;" in _routine(code, 'LeftToRight')
+    assert 'SizeLabel := LeftToRight(SizeText(Total));' in step
 
 
 def test_the_uninstaller_asks_first_with_no_as_the_default_and_names_the_size():
@@ -608,9 +758,10 @@ def test_the_uninstaller_offers_the_deletion_only_to_the_signed_in_user():
     code = _iss_code()
     step = _procedure(code, 'procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);')
     guard = step.index('if not RunsAsSignedInUser then')
-    assert step.index('if CurUninstallStep <> usPostUninstall then') < guard < step.index('ListDownloadedData;')
+    assert step.index('if CurUninstallStep <> usPostUninstall then') < guard < step.index('ListDownloadedIn(Base);')
+    assert guard < step.index('CheckOtherFolder(Base);')
     assert guard < step.index('SuppressibleMsgBox(') < step.index('DelTree(')
-    assert 'Exit;' in step[guard:step.index('ListDownloadedData;')]
+    assert 'Exit;' in step[guard:step.index('ListDownloadedIn(Base);')]
     check = _procedure(code, 'function RunsAsSignedInUser: Boolean;')
     # The owner of this session's desktop against the uninstaller's own owner; unreadable is "no".
     assert check.split('begin', 1)[1].lstrip().startswith('Result := False;')
@@ -626,7 +777,9 @@ def test_the_size_in_the_question_uses_marks_the_message_box_can_draw():
     # U+2066/U+2069 (isolates) show as boxes in the Windows message box; U+200E (LRM) shows as nothing.
     text = _iss_text()
     assert '#$2066' not in text and '#$2069' not in text
-    assert 'SizeLabel := #$200E + SizeLabel + #$200E;' in _iss_code()
+    code = _iss_code()
+    assert 'Result := #$200E + Text + #$200E;' in _routine(code, 'LeftToRight')
+    assert 'SizeLabel := LeftToRight(SizeText(Total));' in code
 
 
 def test_setup_leaves_its_language_for_the_programs_first_start():
