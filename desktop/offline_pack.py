@@ -424,6 +424,18 @@ class PackDialog(QDialog):
         self.status = QLabel(tr("Reading the files..."))
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        # Board 9: no room to unpack a zip beside the data, which can be moved.
+        moving = QHBoxLayout()
+        self.move_line = QLabel()
+        self.move_line.setWordWrap(True)
+        self.move_line.setVisible(False)
+        moving.addWidget(self.move_line, 1)
+        self.btn_move_data = QPushButton()
+        self.btn_move_data.setObjectName('move data')
+        self.btn_move_data.setVisible(False)
+        self.btn_move_data.clicked.connect(lambda _=False: self.move_data())
+        moving.addWidget(self.btn_move_data)
+        lay.addLayout(moving)
         self.items_box = QWidget()
         self.items_layout = QVBoxLayout(self.items_box)
         self.items_layout.setContentsMargins(12, 4, 4, 4)
@@ -471,6 +483,8 @@ class PackDialog(QDialog):
         if not result.ok:
             self.refusal = self._refusal_text(result)
             logger.warning("Offline data pack refused: %s", result.detail)
+            if result.error is not None and result.error.key == op.UNPACK_SPACE:
+                self._offer_move(self.scratch)
         self._fill_rows()
         self.refresh()
         if self.auto and result.ok:
@@ -479,6 +493,25 @@ class PackDialog(QDialog):
             else:
                 self.refusal = tr("The data pack files beside the program hold none of the missing data.")
                 self.refresh()
+
+    def _offer_move(self, folder: str):
+        """No room in ``folder``: "Or move the research data to a drive with more room." and "Move
+        the data to another drive..." under the refusal, when the data, and ``folder`` with it,
+        can be moved."""
+        from desktop import data_move_ask  # noqa: PLC0415 (it imports the start gate and the move)
+        if not data_move_ask.can_offer(folder):
+            return
+        self.move_line.setText(data_move_ask.offer_text(folder))
+        self.btn_move_data.setText(data_move_ask.move_label())
+        self.move_line.setVisible(True)
+        self.btn_move_data.setVisible(True)
+
+    def move_data(self):
+        """"Move the data to another drive...": the move's questions; the restart closes this window
+        and the main window."""
+        from desktop import data_move_ask  # noqa: PLC0415
+        return data_move_ask.ask(self, restart=lambda: data_move_ask.restart_program(
+            self, self.win if isinstance(self.win, QWidget) else None))
 
     @staticmethod
     def _refusal_text(result: op.Look) -> str:

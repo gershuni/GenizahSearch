@@ -41,7 +41,8 @@ from PyQt6.QtWidgets import QMessageBox
 
 from desktop import passage_lifecycle
 from desktop.gui_threads import _keep_until_finished
-from desktop.index_download import CHECK, DISK_MARGIN, DOWNLOAD, UNPACK, Cancelled, DownloadError, fetch_part
+from desktop.index_download import (CHECK, DISK_MARGIN, DOWNLOAD, UNPACK, Cancelled, DownloadError, fetch_part,
+                                     offer_move_for_room)
 from genizah_core import tr
 from shared import data_http
 from shared import index_package as ip
@@ -84,6 +85,7 @@ class PassageDownloadThread(QThread):
         self._get = get
         self._release = release_live_state
         self._cancel = False
+        self.room_folder: Optional[str] = None     # set when it failed for want of room there
 
     def request_cancel(self):
         self._cancel = True
@@ -118,6 +120,7 @@ class PassageDownloadThread(QThread):
             self.finished_signal.emit('cancelled', None)
         except (DownloadError, ip.PackageError) as e:
             pp.discard_download(self.root)
+            self.room_folder = getattr(e, 'room_folder', None)
             self.finished_signal.emit('failed', str(e))
         except Exception as e:                                       # noqa: BLE001
             logger.exception("Letter-level index download failed")
@@ -138,7 +141,7 @@ class PassageDownloadThread(QThread):
         free = shutil.disk_usage(self.root).free
         if free < need:
             raise DownloadError(tr("Not enough disk space: {need} GB needed, {free} GB free.").format(
-                need=f"{need / 1024 ** 3:.1f}", free=f"{free / 1024 ** 3:.1f}"))
+                need=f"{need / 1024 ** 3:.1f}", free=f"{free / 1024 ** 3:.1f}"), room_folder=self.root)
         get = self._get or data_http.get
         files, before = [], 0
         for n, part in enumerate(offer.parts, 1):
@@ -320,20 +323,29 @@ class PassageDownload(QObject):
         if self.ended:
             return
         self.ended = True
+        room = None
         if installed:
             self._status(tr("The letter-level index is ready."))
             self._say('info', tr("The letter-level index is installed."))
         elif installed is False:
             self._status('')
-            self._say('error', (tr("The letter-level index could not be installed from the file; the index you "
-                                   "had is unchanged.") if self.from_file else
-                                tr("The letter-level index could not be downloaded; the index you had is "
-                                   "unchanged.")) + (f"\n\n{detail}" if detail else ''))
+            text = (tr("The letter-level index could not be installed from the file; the index you "
+                       "had is unchanged.") if self.from_file else
+                    tr("The letter-level index could not be downloaded; the index you had is "
+                       "unchanged.")) + (f"\n\n{detail}" if detail else '')
+            room = getattr(self.thread, 'room_folder', None)
+            if not room:
+                self._say('error', text)
         else:
             self._status('')
         logger.info("Letter-level index download ended: %s %s",
                     {True: 'installed', False: 'failed', None: 'cancelled'}[installed], detail)
         self.finished.emit(bool(installed), detail)
+        # Not enough room: said once the download has ended (never during a close), with the move
+        # when it can be offered.
+        if room and not getattr(self.win, '_close_pending', False) \
+                and not offer_move_for_room(self.win, tr("Letter-level index"), text, room):
+            self._say('error', text)
 
     def cancel(self):
         """Stop it: the parts stay for a later download, what was unpacked goes. A swap already

@@ -326,3 +326,61 @@ def test_the_window_waits_for_a_running_download_when_it_closes():
     assert pd.running(win) and pd.active(win) is dl
     pd.cancel_for_close(win)
     assert dl.thread.cancelled
+
+
+# ── Not enough disk space: the message can move the data (data location, board 9) ──
+
+from unittest.mock import patch  # noqa: E402
+
+from desktop import data_move_ask  # noqa: E402
+
+
+def _offer_seams(monkeypatch, offer=True):
+    seen = {'offered': [], 'warned': [], 'restarts': []}
+    monkeypatch.setattr(pd.shutil, 'disk_usage', lambda p: type('U', (), {'free': 10})())
+    monkeypatch.setattr(data_move_ask, 'can_offer', lambda folder: seen['offered'].append(folder) or offer)
+    monkeypatch.setattr(data_move_ask, 'space_warning',
+                        lambda parent, title, text, **kw: seen['warned'].append((parent, title, text, kw))
+                        or 'cancelled')
+    monkeypatch.setattr(data_move_ask, 'restart_program',
+                        lambda dialog, window: seen['restarts'].append((dialog, window)) or True)
+    return seen
+
+
+def _download(package, root):
+    return pd.PassageDownload(Window(), offer_of(package['entry']), root=root,
+                              thread_factory=sync_thread(Server(package['served'])))
+
+
+def test_a_download_without_room_offers_to_move_the_data(package, built_here, monkeypatch):
+    seen = _offer_seams(monkeypatch)
+    dl = _download(package, built_here)
+    dl.finished.connect(lambda ok, detail: seen['warned'].append(('ended', ok)))
+    with patch.object(pd.QMessageBox, 'warning') as warning:
+        assert dl.start()
+    assert warning.call_count == 0 and not dl.is_active()
+    assert seen['offered'] == [built_here]
+    assert seen['warned'][0] == ('ended', False), "the message comes once the download has ended"
+    parent, title, text, kw = seen['warned'][1]
+    assert parent is None and title == "Letter-level index"
+    assert "could not be downloaded" in text and "Not enough disk space" in text
+    assert kw['folder'] == built_here
+    assert kw['restart']() is True and seen['restarts'] == [(None, dl.win)]
+    assert live_records(built_here) == 7
+
+
+def test_without_a_move_to_offer_the_message_is_as_it_was(package, built_here, monkeypatch):
+    seen = _offer_seams(monkeypatch, offer=False)
+    with patch.object(pd.QMessageBox, 'warning') as warning:
+        _download(package, built_here).start()
+    assert seen['warned'] == [] and warning.call_count == 1
+    assert "Not enough disk space" in warning.call_args[0][2]
+
+
+def test_during_a_close_no_move_is_offered(package, built_here, monkeypatch):
+    seen = _offer_seams(monkeypatch)
+    dl = _download(package, built_here)
+    dl.win._close_pending = True
+    with patch.object(pd.QMessageBox, 'warning') as warning:
+        dl.start()
+    assert seen['warned'] == [] and warning.call_count == 0

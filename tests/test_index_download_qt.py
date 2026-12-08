@@ -491,3 +491,64 @@ def test_the_cancel_button_reaches_a_download_waiting_to_install(package, target
     next(b for b in dlg.findChildren(QPushButton) if b.objectName() == 'main-index:cancel').click()
     win._busy = []
     _assert_cancelled_cleanly(dl, finished, win, target, retries)
+
+
+# ── Not enough disk space: the message can move the data (data location, board 9) ──
+# A download refused for room in the index folder ends as before; then, when the data (and that
+# folder with it) can be moved, the message is data_move_ask.space_warning's, with "Move the data
+# to another drive...". Otherwise, and for any other failure, the message is as it was.
+
+from desktop import data_move_ask  # noqa: E402
+
+
+def _no_room(monkeypatch):
+    monkeypatch.setattr(idl.shutil, 'disk_usage', lambda p: type('U', (), {'free': 10})())
+
+
+def _offer_seams(monkeypatch, offer=True):
+    seen = {'offered': [], 'warned': [], 'restarts': []}
+    monkeypatch.setattr(data_move_ask, 'can_offer', lambda folder: seen['offered'].append(folder) or offer)
+    monkeypatch.setattr(data_move_ask, 'space_warning',
+                        lambda parent, title, text, **kw: seen['warned'].append((parent, title, text, kw))
+                        or 'cancelled')
+    monkeypatch.setattr(data_move_ask, 'restart_program',
+                        lambda dialog, window: seen['restarts'].append((dialog, window)) or True)
+    return seen
+
+
+def test_a_download_without_room_offers_to_move_the_data(package, target, monkeypatch):
+    _no_room(monkeypatch)
+    seen = _offer_seams(monkeypatch)
+    win = Window()
+    dl = idl.IndexDownload(win, offer_of(package['entry']), thread_factory=sync_thread(Server(package['files'])))
+    dl.finished.connect(lambda ok, detail: seen['warned'].append(('ended', ok)))
+    with patch.object(idl.QMessageBox, 'critical') as critical:
+        assert dl.start()
+    assert critical.call_count == 0 and not dl.is_active()
+    assert seen['offered'] == [str(target)]
+    assert seen['warned'][0] == ('ended', False), "the message comes once the download has ended"
+    parent, title, text, kw = seen['warned'][1]
+    assert parent is None and title == "Search index"
+    assert "could not be downloaded" in text and "Not enough disk space" in text
+    assert kw['folder'] == str(target)
+    assert kw['restart']() is True and seen['restarts'] == [(None, win)]
+    assert (target / 'tantivy_db' / 'live-marker').exists()
+
+
+def test_without_a_move_to_offer_the_message_is_as_it_was(package, target, monkeypatch):
+    _no_room(monkeypatch)
+    seen = _offer_seams(monkeypatch, offer=False)
+    dl = idl.IndexDownload(Window(), offer_of(package['entry']), thread_factory=sync_thread(Server(package['files'])))
+    with patch.object(idl.QMessageBox, 'critical') as critical:
+        dl.start()
+    assert seen['warned'] == [] and critical.call_count == 1
+    assert "Not enough disk space" in critical.call_args[0][2]
+
+
+def test_another_failure_offers_no_move(package, target, monkeypatch):
+    seen = _offer_seams(monkeypatch)
+    entry = dict(package['entry'], provenance_sha256='0' * 64)
+    dl = idl.IndexDownload(Window(), offer_of(entry), thread_factory=sync_thread(Server(package['files'])))
+    with patch.object(idl.QMessageBox, 'critical') as critical:
+        dl.start()
+    assert seen['offered'] == [] and seen['warned'] == [] and critical.call_count == 1

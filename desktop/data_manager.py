@@ -287,6 +287,17 @@ class DataManagerDialog(QDialog):
         self.banner = QLabel(banner_text(None))
         self.banner.setWordWrap(True)
         lay.addWidget(self.banner)
+        # Board 9: a database that failed for want of room in a folder that moves with the data.
+        moving = QHBoxLayout()
+        self.move_line = QLabel()
+        self.move_line.setWordWrap(True)
+        self.move_line.setVisible(False)
+        moving.addWidget(self.move_line, 1)
+        self.btn_move_data = QPushButton()
+        self.btn_move_data.setVisible(False)
+        self.btn_move_data.clicked.connect(lambda _=False: self.move_data())
+        moving.addWidget(self.btn_move_data)
+        lay.addLayout(moving)
         self.table = QTableWidget(len(dc.SPECS), len(COLUMNS))
         self.table.setHorizontalHeaderLabels([tr(c) if c else "" for c in COLUMNS])
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -752,6 +763,7 @@ class DataManagerDialog(QDialog):
             editions=getattr(self.main_win, '_editions_index', None) if self.main_win is not None else None,
             on_reset=window_on_reset(self.main_win), dialog=False)
         self.run = run
+        self._offer_move(())                      # an earlier run's offer goes with its summary
         if self.main_win is not None:
             self.main_win._data_update = run       # closeEvent stops it (shutdown)
         run.item_changed.connect(lambda _item: self.refresh())
@@ -780,7 +792,27 @@ class DataManagerDialog(QDialog):
     def _on_run_finished(self, items):
         headline, lines = data_update.summarize(items)
         self.banner.setText(headline + "\n" + "\n".join(lines))
+        self._offer_move(items)
         self.start_inspection()
+
+    def _offer_move(self, items):
+        """Board 9: when a database failed for want of room in a folder that moves with the data,
+        "Or move the research data to a drive with more room." and "Move the data to another
+        drive..." under the summary; otherwise neither."""
+        from desktop import data_move_ask  # noqa: PLC0415 (it imports the start gate and the move)
+        folder = next((i.room_folder for i in items or () if i.state == data_update.FAILED and i.room_folder), '')
+        offer = bool(folder) and data_move_ask.can_offer(folder)
+        self.move_line.setText(data_move_ask.offer_text(folder) if offer else '')
+        self.btn_move_data.setText(data_move_ask.move_label())
+        self.move_line.setVisible(offer)
+        self.btn_move_data.setVisible(offer)
+
+    def move_data(self):
+        """"Move the data to another drive...": the move's questions; the restart closes this window
+        and the main window."""
+        from desktop import data_move_ask  # noqa: PLC0415
+        return data_move_ask.ask(self, restart=lambda: data_move_ask.restart_program(
+            self, self.main_win if isinstance(self.main_win, QWidget) else None))
 
     def remove(self, s: dc.ArtifactSpec, disk: dc.DiskState, confirm=None):
         if disk.source != dc.DOWNLOADED or not disk.path:

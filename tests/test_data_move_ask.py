@@ -463,6 +463,60 @@ def test_restart_program_closes_an_open_settings_window_first(home):
         si.cancel_restart()
 
 
+def test_restart_program_closes_the_windows_the_asking_one_was_opened_from(home):
+    """The pack window opened from the Data Manager, which Settings opened: the Data Manager is
+    window-modal over Settings, and the main window's close waits while any modal window is open,
+    so the restart waited until the Data Manager was closed by hand (Codex, PR 291). Each window
+    the asking one was opened from is closed as the user would close it (the Data Manager stops
+    its threads in its closeEvent); Settings is accepted; a window that is not on the way is left."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QDialog, QWidget
+
+    closed = []
+
+    class Main(QWidget):
+        def close(self):
+            closed.append("main")
+            return True
+
+    class Manager(QDialog):
+        def closeEvent(self, event):
+            closed.append("manager closeEvent")
+            super().closeEvent(event)
+
+    main = Main()
+    settings = QDialog(main)
+    settings.setModal(True)
+    main.settings_dialog = settings
+    manager = Manager(settings)
+    manager.setWindowModality(Qt.WindowModality.WindowModal)
+    pack = QDialog(manager)
+    other = QDialog(main)            # a window that is not on the way: left as it is
+    try:
+        for w in (settings, manager, pack, other):
+            w.show()
+        assert QApplication.activeModalWidget() is not None
+        assert ask.restart_program(pack, main) is True
+        assert not pack.isVisible() and not manager.isVisible() and not settings.isVisible()
+        assert pack.result() == QDialog.DialogCode.Accepted
+        assert settings.result() == QDialog.DialogCode.Accepted
+        assert closed == ["manager closeEvent", "main"]
+        assert QApplication.activeModalWidget() is None, "nothing modal is left to hold the close"
+        assert other.isVisible()
+        # The manager opened straight from the main window: its parent is the window, not a dialog.
+        closed.clear()
+        for w in (manager, pack):
+            w.setParent(main if w is manager else manager, w.windowFlags())
+            w.show()
+        assert ask.restart_program(pack, main) is True
+        assert not manager.isVisible() and closed == ["manager closeEvent", "main"]
+    finally:
+        si.cancel_restart()
+        for w in (pack, manager, other, settings, main):
+            w.hide()
+            w.deleteLater()
+
+
 # --------------------------------------------------------------------------- the dialogs themselves
 
 def test_the_check_runs_off_the_ui_thread_and_its_error_reaches_the_caller(home):

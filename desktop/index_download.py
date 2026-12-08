@@ -61,7 +61,24 @@ CHECK = 'check'
 
 
 class DownloadError(Exception):
-    """A failure with a reason for the user."""
+    """A failure with a reason for the user. ``room_folder``: the folder that has not enough
+    room, so the window can offer to move the data."""
+
+    def __init__(self, message: str = '', room_folder: Optional[str] = None):
+        super().__init__(message)
+        self.room_folder = room_folder
+
+
+def offer_move_for_room(win, title: str, text: str, folder: Optional[str]) -> bool:
+    """After a download ended for want of room in ``folder``: the message with "Move the data to
+    another drive..." (desktop/data_move_ask.py), when the data, and ``folder`` with it, can be
+    moved. Whether it was shown; when not, the caller says the failure as before."""
+    from desktop import data_move_ask  # noqa: PLC0415 (it imports the start gate and the move)
+    if not folder or not data_move_ask.can_offer(folder):
+        return False
+    data_move_ask.space_warning(win if hasattr(win, 'isVisible') else None, title, text, folder=folder,
+                                restart=lambda: data_move_ask.restart_program(None, win))
+    return True
 
 
 class Cancelled(Exception):
@@ -176,6 +193,7 @@ class IndexDownloadThread(QThread):
         self._get = get
         self.libraries_csv = libraries_csv
         self._cancel = False
+        self.room_folder: Optional[str] = None     # set when it failed for want of room there
 
     def request_cancel(self):
         self._cancel = True
@@ -191,6 +209,7 @@ class IndexDownloadThread(QThread):
             self.finished_signal.emit('cancelled', '')
         except (DownloadError, ip.PackageError) as e:
             ip.discard_download(self.index_dir)
+            self.room_folder = getattr(e, 'room_folder', None)
             self.finished_signal.emit('failed', str(e))
         except Exception as e:                                       # noqa: BLE001
             logger.exception("Index download failed")
@@ -211,7 +230,7 @@ class IndexDownloadThread(QThread):
         free = shutil.disk_usage(self.index_dir).free
         if free < need:
             raise DownloadError(tr("Not enough disk space: {need} GB needed, {free} GB free.").format(
-                need=f"{need / 1024 ** 3:.1f}", free=f"{free / 1024 ** 3:.1f}"))
+                need=f"{need / 1024 ** 3:.1f}", free=f"{free / 1024 ** 3:.1f}"), room_folder=self.index_dir)
         get = self._get or data_http.get
         files, before = [], 0
         for n, part in enumerate(offer.parts, 1):
@@ -379,19 +398,25 @@ class IndexDownload(QObject):
                 show()
         else:
             mark_no_index(self.win)
+        room = None
         if installed:
             text = tr("The search index is installed.")
             if detail:
                 text += "\n\n" + tr("Note: {note}").format(note=tr(detail))
             self._say('info', text)
         elif installed is False:
-            self._say('error', (tr("The search index could not be installed from the file; the index you had is "
-                                   "unchanged.") if self.from_file else
-                                tr("The search index could not be downloaded; the index you had is unchanged."))
-                      + f"\n\n{detail}")
+            text = (tr("The search index could not be installed from the file; the index you had is "
+                       "unchanged.") if self.from_file else
+                    tr("The search index could not be downloaded; the index you had is unchanged.")) + f"\n\n{detail}"
+            room = getattr(self.thread, 'room_folder', None)
+            if not room:
+                self._say('error', text)
         logger.info("Index download ended: %s %s", {True: 'installed', False: 'failed', None: 'cancelled'}[installed],
                     detail)
         self.finished.emit(bool(installed), detail)
+        # Not enough room: said once the download has ended, with the move when it can be offered.
+        if room and not offer_move_for_room(self.win, tr("Search index"), text, room):
+            self._say('error', text)
 
     def cancel(self):
         """Stop the download, or an install still waiting (for a local build or a search to end):

@@ -380,16 +380,26 @@ class ConfirmWindow(QDialog):
 
 def restart_program(dialog=None, window=None) -> bool:
     """Close the program for a restart, as the language change does: ask for the restart, close
-    ``dialog`` (Settings, whose changes are already saved, or the window that asked), the window's
-    Settings when it is open, and the main ``window``, whose closeEvent saves the session. Whether
-    the restart still stands once the close has run."""
+    ``dialog`` (Settings, whose changes are already saved, or the window that asked), the windows
+    it was opened from, the window's Settings when it is open, and the main ``window``, whose
+    closeEvent saves the session. Whether the restart still stands once the close has run."""
     si.request_restart()
+    settings = getattr(window, 'settings_dialog', None)
     if dialog is not None:
         dialog.accept()
+        # The windows the asking one was opened from (the Data Manager under a pack window, Settings
+        # under the Data Manager): one left open and modal holds the window's close, which waits
+        # for every modal window (Codex, PR 291). Each is closed as the user would close it, so the
+        # Data Manager stops its threads; Settings is accepted below.
+        parent = dialog.parentWidget() if hasattr(dialog, 'parentWidget') else None
+        while parent is not None and parent is not window:
+            up = parent.parentWidget()       # read first: the Data Manager, closed, returns to the window
+            if isinstance(parent, QDialog) and parent is not settings and parent.isVisible():
+                parent.close()
+            parent = up
     # A move asked for from a question Settings opened (Build / Rebuild there, a download from the
     # Data Manager it opened): Settings is modal, and the window's close waits for every modal
     # window, so it is closed too (Codex, PR 288).
-    settings = getattr(window, 'settings_dialog', None)
     if settings is not None and settings is not dialog and settings.isVisible():
         settings.accept()
     if window is not None:

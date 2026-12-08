@@ -290,6 +290,82 @@ def test_an_install_runs_through_the_update_run_and_the_row_follows_it(tmp_path,
     assert dlg.banner.text().startswith('The research data is installed.\nPGP documents ')
 
 
+# Not enough disk space for a database: the line and "Move the data to another drive..." under the
+# summary, when the data (and the folder that lacked room) can be moved (data location, board 9).
+
+def _install_pgp(tmp_path, monkeypatch, *, free=None, offer=True):
+    """Download pgp.db through the Data Manager's run; ``free``: the disk's free space."""
+    from desktop import data_move_ask
+    data = make_db(tmp_path / 'src' / 'pgp.db', '2.0.0')
+    entry = sqlite_entry(data, 'pgp.db', '2.0.0')
+
+    class Resp:
+        status_code = 200
+        headers = {'content-length': str(len(data))}
+
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, chunk_size=None):
+            yield data
+
+        def close(self):
+            pass
+
+    seen = {'offered': [], 'asked': [], 'restarts': []}
+    SyncDownload.responses = {entry['parts'][0]['url']: Resp()}
+    monkeypatch.setattr(du, 'SidecarDownloadThread', SyncDownload)
+    monkeypatch.setattr(du, 'release_sidecar_handles', lambda on_reset=None: None)
+    monkeypatch.setattr(dmg.DataManagerDialog, 'start_inspection', lambda self, deep=None: None)
+    if free is not None:
+        monkeypatch.setattr(du.shutil, 'disk_usage', lambda p: type('U', (), {'free': free})())
+    monkeypatch.setattr(data_move_ask, 'can_offer', lambda folder: seen['offered'].append(folder) or offer)
+    monkeypatch.setattr(data_move_ask, 'ask', lambda parent, **kw: seen['asked'].append((parent, kw)) or 'cancelled')
+    monkeypatch.setattr(data_move_ask, 'restart_program',
+                        lambda dialog, window: seen['restarts'].append((dialog, window)) or True)
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path / 'data'))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    entry['sequence'] = 3
+    dlg._on_listed(listed({'pgp.db': data_manifest.parse_offer('pgp.db', entry, sequence=3)}))
+    assert dlg.btn_move_data.isHidden() and dlg.move_line.isHidden(), "nothing offered before a run"
+    dlg.act('pgp.db', dc.DOWNLOAD)
+    return dlg, seen
+
+
+def test_a_database_without_room_offers_to_move_the_data(tmp_path, monkeypatch):
+    dlg, seen = _install_pgp(tmp_path, monkeypatch, free=10)
+    assert dlg.run.items[0].state == du.FAILED
+    assert seen['offered'] == [str(tmp_path / 'data' / 'pgp_data')]
+    assert not dlg.btn_move_data.isHidden() and dlg.btn_move_data.text() == "Move the data to another drive..."
+    assert not dlg.move_line.isHidden()
+    assert dlg.move_line.text().startswith("Or move the research data to a drive with more room.")
+    dlg.btn_move_data.click()
+    assert len(seen['asked']) == 1 and seen['asked'][0][0] is dlg
+    assert seen['asked'][0][1]['restart']() is True and seen['restarts'] == [(dlg, None)]
+
+
+def test_without_a_move_to_offer_the_summary_is_as_it_was(tmp_path, monkeypatch):
+    dlg, seen = _install_pgp(tmp_path, monkeypatch, free=10, offer=False)
+    assert dlg.run.items[0].state == du.FAILED and seen['offered']
+    assert dlg.btn_move_data.isHidden() and dlg.move_line.isHidden()
+
+
+def test_a_run_with_room_offers_no_move(tmp_path, monkeypatch):
+    dlg, seen = _install_pgp(tmp_path, monkeypatch)
+    assert dlg.run.items[0].state == du.REPLACED
+    assert seen['offered'] == [] and dlg.btn_move_data.isHidden() and dlg.move_line.isHidden()
+
+
+def test_only_a_failed_attempt_offers_the_move(tmp_path, monkeypatch):
+    from desktop import data_move_ask
+    monkeypatch.setattr(data_move_ask, 'can_offer', lambda folder: True)
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path / 'data'))
+    room = str(tmp_path / 'data' / 'pgp_data')
+    for state, shown in ((du.CANCELLED, False), (du.REPLACED, False), (du.FAILED, True)):
+        dlg._offer_move([du.UpdateItem(name='pgp.db', subdir='pgp_data', url='', state=state, room_folder=room)])
+        assert dlg.btn_move_data.isHidden() is not shown, state
+
+
 def test_a_failed_attempt_is_shown_as_retryable_or_failed():
     row = dc.Row('pgp.db', dc.ABSENT, '', (dc.DOWNLOAD,))
     item = du.UpdateItem(name='pgp.db', subdir='pgp_data', url='', state=du.FAILED, reason='offline',

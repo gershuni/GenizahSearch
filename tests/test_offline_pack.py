@@ -901,3 +901,61 @@ def test_a_partial_pack_installs_what_is_complete_and_the_box_offers_the_rest(tm
     assert len(qt.restarts) == 1
     assert len(os.listdir(packs)) == 2, "not everything went in: the files stay for another try"
     assert "incomplete: part 2 is in another file of this pack" in shown[0].states['main-index'].text()
+
+
+# ── Not enough room to unpack: the window can move the data (data location, board 9) ──
+
+def _zipped_packs(tmp_path):
+    _folder, files = two_packs(tmp_path)
+    zipped = tmp_path / 'research data.zip'
+    with zipfile.ZipFile(zipped, 'w') as zf:
+        for f in files:
+            zf.write(f, os.path.basename(f))
+    return str(zipped)
+
+
+def _move_seams(monkeypatch, offer=True):
+    from desktop import data_move_ask
+    seen = {'offered': [], 'asked': [], 'restarts': []}
+    monkeypatch.setattr(data_move_ask, 'can_offer', lambda folder: seen['offered'].append(folder) or offer)
+    monkeypatch.setattr(data_move_ask, 'ask', lambda parent, **kw: seen['asked'].append((parent, kw)) or 'cancelled')
+    monkeypatch.setattr(data_move_ask, 'restart_program',
+                        lambda dialog, window: seen['restarts'].append((dialog, window)) or True)
+    return seen
+
+
+@pytest.mark.gui
+def test_a_zip_without_room_to_unpack_offers_to_move_the_data(tmp_path, dirs, qt, monkeypatch):
+    monkeypatch.setattr(op, '_free_bytes', lambda folder: 10)
+    seen = _move_seams(monkeypatch)
+    dlg = qt.dop.PackDialog(None, [_zipped_packs(tmp_path)], data_dir=str(dirs))
+    assert dlg.btn_move_data.isHidden() and dlg.move_line.isHidden()
+    dlg.look_now()
+    assert dlg.status.text().startswith("Not enough disk space to unpack")
+    assert seen['offered'] == [dlg.scratch]
+    assert not dlg.btn_move_data.isHidden() and dlg.btn_move_data.text() == "Move the data to another drive..."
+    assert dlg.move_line.text().startswith("Or move the research data to a drive with more room.")
+    dlg.btn_move_data.click()
+    assert len(seen['asked']) == 1 and seen['asked'][0][0] is dlg
+    assert seen['asked'][0][1]['restart']() is True and seen['restarts'] == [(dlg, None)]
+
+
+@pytest.mark.gui
+def test_without_a_move_to_offer_the_refusal_is_as_it_was(tmp_path, dirs, qt, monkeypatch):
+    monkeypatch.setattr(op, '_free_bytes', lambda folder: 10)
+    seen = _move_seams(monkeypatch, offer=False)
+    dlg = qt.dop.PackDialog(None, [_zipped_packs(tmp_path)], data_dir=str(dirs))
+    dlg.look_now()
+    assert dlg.status.text().startswith("Not enough disk space to unpack") and seen['offered']
+    assert dlg.btn_move_data.isHidden() and dlg.move_line.isHidden()
+
+
+@pytest.mark.gui
+def test_another_refusal_offers_no_move(tmp_path, dirs, qt, monkeypatch):
+    seen = _move_seams(monkeypatch)
+    other = tmp_path / 'notes.txt'
+    other.write_text('not a pack', encoding='utf-8')
+    dlg = qt.dop.PackDialog(None, [str(other)], data_dir=str(dirs))
+    dlg.look_now()
+    assert dlg.refusal and seen['offered'] == []
+    assert dlg.btn_move_data.isHidden() and dlg.move_line.isHidden()

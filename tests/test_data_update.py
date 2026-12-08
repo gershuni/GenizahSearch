@@ -224,6 +224,24 @@ def test_not_enough_disk_space_fails_before_downloading(tmp_path, monkeypatch):
     assert 'disk space' in str(exc.value)
 
 
+def test_not_enough_disk_space_names_the_folder_that_lacks_room(tmp_path, monkeypatch):
+    """So the Data Manager can offer to move the data there (data location, board 9)."""
+    data = make_db(tmp_path / 'src.db')
+    monkeypatch.setattr(du.shutil, 'disk_usage', lambda p: type('U', (), {'free': 10})())
+    it = item()
+    with pytest.raises(du.UpdateError) as exc:
+        du.fetch_verified(it, str(tmp_path / 'pgp_data' / 'x.tmp'), get=getter({it.url: FakeResp(data)}))
+    assert exc.value.room_folder == str(tmp_path / 'pgp_data') and exc.value.retryable
+
+
+def test_other_failures_name_no_folder(tmp_path):
+    it = item()
+    with pytest.raises(du.UpdateError) as exc:
+        du.fetch_verified(it, str(tmp_path / 'x.tmp'),
+                          get=getter({it.url: requests.ConnectionError("refused")}))
+    assert exc.value.room_folder is None
+
+
 # ── Versions ────────────────────────────────────────────────────────
 
 
@@ -582,6 +600,24 @@ def _upd(name, **kw):
          'size_mb': 1}
     d.update(kw)
     return d
+
+
+def test_a_run_s_item_keeps_the_folder_that_lacked_room(tmp_path, monkeypatch):
+    data = make_db(tmp_path / 'src.db')
+    SyncDownload.get = getter({URL + 'a.db': FakeResp(data), URL + 'b.db': FakeResp(data)})
+    real = du.shutil.disk_usage
+
+    def usage(path):
+        if os.path.basename(os.path.normpath(path)) == 'other_data':
+            return type('U', (), {'free': 10})()
+        return real(path)
+
+    monkeypatch.setattr(du.shutil, 'disk_usage', usage)
+    run, _releases, ended = _run(tmp_path, [_upd('a.db', subdir='other_data'), _upd('b.db')])
+    run.start()
+    a, b = run.items
+    assert a.state == du.FAILED and a.room_folder == str(tmp_path / 'data' / 'other_data')
+    assert b.state == du.REPLACED and b.room_folder == ''
 
 
 def test_a_run_with_mixed_outcomes_installs_only_the_verified_files_and_says_which_failed(tmp_path):

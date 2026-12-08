@@ -258,6 +258,7 @@ class UpdateItem:
     state: str = QUEUED
     reason: str = ''
     retryable: bool = False
+    room_folder: str = ''                # the attempt failed for room in this folder
     note: str = ''
     done: int = 0                       # bytes downloaded so far / expected (0: unknown)
     total: int = 0
@@ -419,11 +420,13 @@ class SidecarUpdateThread(QThread):
 
 class UpdateError(Exception):
     """A failure with a reason fit for the summary. ``retryable``: trying again later may work
-    (the network, the disk, a file in use); a wrong size or checksum will not."""
+    (the network, the disk, a file in use); a wrong size or checksum will not. ``room_folder``:
+    the folder that has not enough room, so the window can offer to move the data."""
 
-    def __init__(self, message: str, retryable: bool = False):
+    def __init__(self, message: str, retryable: bool = False, room_folder: Optional[str] = None):
         super().__init__(message)
         self.retryable = retryable
+        self.room_folder = room_folder
 
 
 class DownloadCancelled(Exception):
@@ -514,7 +517,8 @@ def _check_disk(folder: str, need: int) -> None:
     free = shutil.disk_usage(folder).free
     if need and free < need + DISK_MARGIN_BYTES:
         raise UpdateError(tr("Not enough disk space: {need} needed, {free} free.").format(
-            need=size_text(need + DISK_MARGIN_BYTES), free=size_text(free) or ltr("0.0 MB")), retryable=True)
+            need=size_text(need + DISK_MARGIN_BYTES), free=size_text(free) or ltr("0.0 MB")), retryable=True,
+            room_folder=folder)
 
 
 def _fetch_verified(item, tmp_path, get, progress, stage, cancelled):
@@ -668,6 +672,7 @@ class SidecarDownloadThread(QThread):
                 self.finished_signal.emit(CANCELLED, '', self.sidecar_name)
                 return
             self.item.retryable = e.retryable
+            self.item.room_folder = e.room_folder or ''
             self.finished_signal.emit(FAILED, str(e), self.sidecar_name)
         except Exception as e:
             logger.exception("Data update: downloading %s failed", self.sidecar_name)
