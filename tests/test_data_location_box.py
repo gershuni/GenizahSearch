@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """The "Where the data is kept" box, first in Settings, Data & Index (desktop/data_location_box.py).
 
-Read-only: the folder in a read-only left-to-right field with Open folder; what the data uses
-(counted on a worker thread, each time Settings opens) and its drive's free space; and, when the
-index folder is not in the data folder, where it is and why (GENIZAH_INDEX_DIR, a portable copy,
-the folder earlier versions used).
+The folder in a read-only left-to-right field with Open folder; what the data uses (counted on a
+worker thread, each time Settings opens) and its drive's free space; when the index folder is not
+in the data folder, where it is and why (GENIZAH_INDEX_DIR, a portable copy, the folder earlier
+versions used); and "Move to another drive..." with what moves and what stays, only when a move
+can be asked for (desktop/data_move_ask.py).
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ APP = QApplication.instance() or QApplication(sys.argv)
 
 import genizah_core  # noqa: E402
 from desktop import data_location_box as box  # noqa: E402
+from desktop import data_move_ask  # noqa: E402
 from desktop import settings_dialogs  # noqa: E402
 from shared import data_location as dl  # noqa: E402
 
@@ -136,7 +138,7 @@ def test_what_the_data_uses_is_counted_over_the_folders_it_owns(base, monkeypatc
 class Holder:
     """A box in a widget of its own, with a count the test releases."""
 
-    def __init__(self, folder, used=1 * GB, fail=False):
+    def __init__(self, folder, used=1 * GB, fail=False, move=None, can_move=lambda: False):
         self.widget = QWidget()
         layout = QVBoxLayout(self.widget)
         self.release = threading.Event()
@@ -151,7 +153,8 @@ class Holder:
             return used
 
         self.box = box.DataLocationBox(layout, self.widget, place=box.Where(str(folder)),
-                                       count=count, opener=lambda f: self.opened.append(f) or True)
+                                       count=count, opener=lambda f: self.opened.append(f) or True,
+                                       move=move, can_move=can_move)
 
 
 def test_the_folder_is_read_only_left_to_right_and_opens(base):
@@ -198,6 +201,32 @@ def test_a_note_shows_when_the_index_folder_is_elsewhere(base, tmp_path):
     assert shown.note.text() == box.note_text(place)
 
 
+def _move_shown(held):
+    return [w.isVisibleTo(held.widget) for w in (held.box.move_button, held.box.together, held.box.stays)]
+
+
+def test_the_move_shows_only_when_a_move_can_be_asked_for(base):
+    allowed = [False]
+    held = Holder(base, move=lambda: None, can_move=lambda: allowed[0])
+    assert _move_shown(held) == [False, False, False]
+    allowed[0] = True
+    held.release.set()
+    held.box.refresh()                       # checked again each time Settings opens
+    assert _move_shown(held) == [True, True, True]
+    assert held.box.move_button.text() == "Move to another drive..."
+    assert "My Library" in held.box.together.text() and "Login details" in held.box.stays.text()
+    enabled = []
+    held.box._move = lambda: enabled.append(held.box.move_button.isEnabled())
+    held.box.move_button.click()
+    assert enabled == [False], "a second click waits while the questions run"
+    assert held.box.move_button.isEnabled()
+
+
+def test_no_move_button_without_a_move_to_ask(base):
+    held = Holder(base, move=None, can_move=lambda: True)
+    assert _move_shown(held) == [False, False, False]
+
+
 # ----------------------------------------------------------------------------- in Settings
 
 class Main(QMainWindow):
@@ -228,6 +257,31 @@ def test_settings_shows_the_box_first_in_data_and_index_and_counts_on_opening(ba
         dlg.show()
         assert wait_for(lambda: dlg._data_location.usage.text().startswith("Uses 7.0 GB."))
         assert counted == [1]
+    finally:
+        dlg.hide()
+        dlg.deleteLater()
+        main.deleteLater()
+
+
+def test_settings_asks_for_the_move_and_restarts_through_the_main_window(base, monkeypatch):
+    from desktop import image_cache_settings
+    for module in (settings_dialogs, image_cache_settings):
+        monkeypatch.setattr(module, 'CURRENT_LANG', 'en')
+    monkeypatch.setattr(settings_dialogs, 'load_app_config', lambda: {})
+    monkeypatch.setattr(settings_dialogs, 'save_app_config', lambda data: None)
+    monkeypatch.setattr(box, "count_used", lambda: 0)
+    monkeypatch.setattr(data_move_ask, "can_ask", lambda: True)
+    asked, restarted = [], []
+    monkeypatch.setattr(data_move_ask, "ask", lambda parent, restart: asked.append(parent) or restart())
+    monkeypatch.setattr(data_move_ask, "restart_program",
+                        lambda dialog, window: restarted.append((dialog, window)) or True)
+    main = Main()
+    dlg = settings_dialogs.SettingsDialog(main)
+    try:
+        dlg._data_location.refresh()
+        assert dlg._data_location.move_button.isVisibleTo(dlg)
+        dlg._data_location.move_button.click()
+        assert asked == [dlg] and restarted == [(dlg, main)]
     finally:
         dlg.hide()
         dlg.deleteLater()

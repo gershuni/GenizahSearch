@@ -535,6 +535,34 @@ def test_main_relaunches_after_the_event_loop_and_before_exiting():
     assert relaunch == len(body) - 2, "nothing may run between the relaunch and the exit"
 
 
+def test_main_writes_a_move_asked_for_after_the_threads_settle_and_before_the_relaunch():
+    body = _main_block()
+    settle = _first(body, lambda n: isinstance(n, ast.Expr) and _calls(n, "settle_running_threads"),
+                    "settle_running_threads()")
+    write = _first(body, lambda n: isinstance(n, ast.Expr) and _calls(n, "data_move_ask.write_asked"),
+                   "data_move_ask.write_asked(...)")
+    relaunch = _first(body, lambda n: isinstance(n, ast.Expr) and _calls(n, "relaunch_if_requested"),
+                      "relaunch_if_requested()")
+    assert settle < write < relaunch
+    gate = body[_gate_statement(body)].targets[0].id
+    assert [ast.unparse(a) for a in body[write].value.args] == [gate, "restart_requested()"]
+
+
+def test_every_request_and_cancel_changes_the_restart_generation(monkeypatch):
+    from desktop import single_instance as si
+
+    monkeypatch.setattr(si, "_restart_requested", False)
+    monkeypatch.setattr(si, "_restart_generation", 0)
+    assert si.restart_requested() is False and si.restart_generation() == 0
+    si.request_restart()
+    assert si.restart_requested() is True and si.restart_generation() == 1
+    assert si.cancel_restart() is True
+    assert si.restart_requested() is False and si.restart_generation() == 2
+    si.request_restart()
+    assert si.restart_generation() == 3
+    si.cancel_restart()
+
+
 def test_main_tells_the_user_when_the_relaunch_fails():
     body = _main_block()
     relaunch = _first(body, lambda n: isinstance(n, ast.Expr) and _calls(n, "relaunch_if_requested"),

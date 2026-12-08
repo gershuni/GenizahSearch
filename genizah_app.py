@@ -73,8 +73,10 @@ from desktop.widgets import (
     ShelfmarkCompleter,
 )
 from desktop.column_chooser import ColumnChooser, ColumnFitter
-from desktop.single_instance import relaunch_if_requested, relaunch_looks_possible, request_restart, restarted_from
+from desktop.single_instance import (relaunch_if_requested, relaunch_looks_possible, request_restart,
+                                     restart_requested, restarted_from)
 from desktop import data_location_gate
+from desktop import data_move_ask
 from desktop.qthread_exit import settle_running_threads
 from desktop.editions_index import EditionsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
@@ -35846,14 +35848,27 @@ class GenizahGUI(QMainWindow):
     _REBUILD_OFFER_TRIES = 20          # 3 s apart, while another window waits on the user
 
     def _index_identity(self):
-        """The index on this computer as the "Later" answer names it: its folder and when
-        its main index was last committed (``meta.json``), or None."""
+        """The index on this computer as the "Later" answer names it: when its main index was
+        last committed (``meta.json``), as ``tantivy_db|<stamp>``, or None. Not its folder: the
+        answer is kept in that folder's own config.pkl, and a move of the data (which keeps the
+        files' times) must not ask again."""
         db = os.path.join(Config.INDEX_DIR, "tantivy_db")
         try:
             stamp = int(os.path.getmtime(os.path.join(db, "meta.json")))
         except OSError:
             return None
-        return f"{os.path.normcase(os.path.abspath(db))}|{stamp}"
+        return f"tantivy_db|{stamp}"
+
+    @staticmethod
+    def _same_index(answer, ident):
+        """Whether a recorded answer names the index ``ident`` names. Earlier versions put the
+        folder first (``<folder>\\tantivy_db|<stamp>``): such an answer is read by its stamp,
+        wherever it was given."""
+        if not isinstance(answer, str) or ident is None:
+            return False
+        head, sep, stamp = answer.rpartition("|")
+        name = head.replace("\\", "/").rsplit("/", 1)[-1]
+        return bool(sep) and name == "tantivy_db" and f"tantivy_db|{stamp}" == ident
 
     def _rebuild_offer_due(self):
         """Whether to offer a rebuild: an open index built by an earlier version, a build
@@ -35881,7 +35896,8 @@ class GenizahGUI(QMainWindow):
         if problem:
             logger.warning("rebuild offer: the config is %s, so no offer this time", problem)
             return False
-        return ident not in (cfg.get(self._REBUILD_LATER_KEY), cfg.get(self._REBUILD_ON_EXIT_KEY))
+        return not any(self._same_index(cfg.get(key), ident)
+                       for key in (self._REBUILD_LATER_KEY, self._REBUILD_ON_EXIT_KEY))
 
     def _rebuild_offer_box(self):
         """The offer: the box and its buttons by answer ('rebuild', 'on_exit', 'later').
@@ -35974,7 +35990,7 @@ class GenizahGUI(QMainWindow):
         except Exception:                                    # noqa: BLE001
             logger.exception("could not read the rebuild-at-exit answer")
             return False
-        if problem or cfg.get(self._REBUILD_ON_EXIT_KEY) != ident:
+        if problem or not self._same_index(cfg.get(self._REBUILD_ON_EXIT_KEY), ident):
             return False
         try:
             save_app_config({self._REBUILD_ON_EXIT_KEY: None})
@@ -38808,6 +38824,10 @@ if __name__ == "__main__":
     # holds, which aborts the process. Bounded, and every window has closed by now
     # (desktop/qthread_exit.py). Before the relaunch, which must stay the last step.
     settle_running_threads()
+    # A move asked for in Settings (desktop/data_move_ask.py) is written now, after the session
+    # was saved and under the gate's base lock, and only if the restart it waited for still
+    # stands; the new copy runs it as it starts.
+    data_move_ask.write_asked(_gate, restart_requested())
     # If a language change asked for a restart, the new copy starts only now,
     # after closeEvent has saved the session. It waits for this process (named
     # on its command line) to exit and release _instance_lock. If it cannot be

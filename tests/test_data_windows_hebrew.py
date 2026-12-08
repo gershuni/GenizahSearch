@@ -6,10 +6,10 @@
    desktop/offline_pack.py, the start gate (desktop/data_location_gate.py), the Settings box
    "Where the data is kept" (desktop/data_location_box.py), the folder checks
    (desktop/data_location_pick.py), the move (desktop/data_move.py) and its window
-   (desktop/data_move_window.py), the Settings data
-   rows, the items of shared/data_catalog.py, its source words and its Remove templates, and the
-   offline data pack's refusals (shared/offline_pack.py) has a Hebrew entry naming the same
-   placeholders.
+   (desktop/data_move_window.py), asking for a move in Settings (desktop/data_move_ask.py), the
+   Settings data rows, the items of shared/data_catalog.py, its source words and its Remove
+   templates, and the offline data pack's refusals (shared/offline_pack.py) has a Hebrew entry
+   naming the same placeholders.
 2. The Remove confirmation is Hebrew in Hebrew (its template is translated before it is
    filled; the English sentence it used to build matched no key).
 3. A figure with its unit, or a version, sits in a left-to-right isolate in Hebrew, and
@@ -95,7 +95,7 @@ MODULES = ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wo
            'desktop/first_run_data.py', 'desktop/index_download.py', 'desktop/offline_pack.py',
            'desktop/passage_download.py', 'desktop/passage_offer.py', 'desktop/data_location_gate.py',
            'desktop/data_location_box.py', 'desktop/data_location_pick.py', 'desktop/data_move.py',
-           'desktop/data_move_window.py')
+           'desktop/data_move_window.py', 'desktop/data_move_ask.py')
 
 
 def all_keys():

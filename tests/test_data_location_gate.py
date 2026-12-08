@@ -159,6 +159,29 @@ def test_with_the_pointer_off_only_the_compatibility_lock_is_taken(place):
     assert not os.path.exists(place.base)
 
 
+def test_the_gate_that_opened_the_data_is_kept_with_its_base_lock(place, monkeypatch):
+    """A move asked for in Settings is written at exit under it (desktop/data_move_ask.py)."""
+    monkeypatch.setattr(gate, "_opened", None)
+    place.start()
+    result = place.open()
+    assert gate.opened() is result
+    assert result.base_lock is not None and result.base_lock.fileName() == dl.base_lock_path()
+    assert result.base_lock in result.locks
+
+
+def test_with_the_pointer_off_the_gate_holds_no_base_lock(place, monkeypatch):
+    monkeypatch.setattr(gate, "_opened", None)
+    result = place.open()
+    assert gate.opened() is result and result.base_lock is None
+
+
+def test_a_gate_that_did_not_open_the_data_is_not_kept(place, monkeypatch):
+    monkeypatch.setattr(gate, "_opened", None)
+    place.point(place.tmp / "D" / dl.APP_FOLDER)
+    assert place.open(Script([gate.QUIT])).outcome == gate.QUIT
+    assert gate.opened() is None
+
+
 def test_a_copy_holding_the_base_lock_is_already_running(place):
     place.start()
     os.makedirs(place.base, exist_ok=True)

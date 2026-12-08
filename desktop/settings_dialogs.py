@@ -1475,10 +1475,12 @@ class SettingsDialog(QDialog):
         layout.addSpacing(6)
 
         # Where the data is kept: the folder, what it uses, its drive's free space
-        # (desktop/data_location_box.py); counted again each time the dialog opens.
+        # (desktop/data_location_box.py); counted again each time the dialog opens. "Move to
+        # another drive..." asks for a move, which runs at the next start.
         box, lay = self._data_box(tr("Where the data is kept"))
         from desktop import data_location_box  # noqa: PLC0415
-        self._data_location = data_location_box.fill(lay, box, muted=self._muted)
+        self._data_location = data_location_box.fill(lay, box, muted=self._muted,
+                                                     move=self._ask_data_move)
         layout.addWidget(box)
         layout.addSpacing(8)
 
@@ -1768,6 +1770,12 @@ class SettingsDialog(QDialog):
         show_next = getattr(self.main_win, '_show_next_tip', None)
         if show_next is not None:
             show_next()
+
+    def _ask_data_move(self):
+        """"Move to another drive...": the questions (desktop/data_move_ask.py); a move asked for
+        closes Settings and the program, which moves the data as it starts again."""
+        from desktop import data_move_ask  # noqa: PLC0415
+        return data_move_ask.ask(self, restart=lambda: data_move_ask.restart_program(self, self.main_win))
 
     def _open_data_manager(self, focus=None):
         from desktop.data_manager import open_data_manager

@@ -7928,3 +7928,55 @@ TRANSLATIONS.update({
     'The program could not remove its record of the move. Try again.':
         'התוכנה לא הצליחה למחוק את הרישום של ההעברה. נסו שוב.',
 })
+
+
+# --- Asking for a move in Settings (desktop/data_move_ask.py, data_location_box.py) ---
+# The folder's questions, the confirmation (board 6) and the box's two lines. Hebrew-first as in
+# the gate's block: plural imperatives, verbal-noun buttons; folders, drives, dates and sizes sit
+# in LTR isolates. "Older copy" is עותק ישן יותר, as in the gate.
+TRANSLATIONS.update({
+    'Move the research data': 'העברת נתוני המחקר',
+    'Move to another drive...': 'העברה לכונן אחר...',
+    'The indexes, databases, settings, lists and My Library move together.':
+        'האינדקסים, מסדי הנתונים, ההגדרות, הרשימות והספרייה שלי עוברים יחד.',
+    'Login details and downloaded program updates are not moved: they stay on drive {drive}.':
+        'פרטי ההתחברות ועדכוני התוכנה שהורדו אינם מועברים: הם נשארים בכונן {drive}.',
+    'Login details and downloaded program updates are not moved: they stay on drives {drive} and {other}.':
+        'פרטי ההתחברות ועדכוני התוכנה שהורדו אינם מועברים: הם נשארים בכוננים {drive} ו-{other}.',
+    'Choose where to keep the research data': 'בחירת המקום לשמירת נתוני המחקר',
+    'Checking the folder...': 'בודקים את התיקייה...',
+    'Choose another folder...': 'בחירת תיקייה אחרת...',
+    'Use this drive': 'שימוש בכונן הזה',
+    '{folder} already holds an older copy of your research data, from {date} ({size}). Lists and puzzles saved only in the copy you use now are not in it.':
+        'התיקייה {folder} כבר מכילה עותק ישן יותר של נתוני המחקר שלכם, מתאריך {date} ({size}). רשימות ופאזלים שנשמרו רק בעותק שבו אתם משתמשים עכשיו אינם נמצאים בו.',
+    'Use it as it is (the copy you use now stays where it is), or delete it and move your data there, or choose another folder.':
+        'אפשר להשתמש בו כפי שהוא (העותק שבו אתם משתמשים עכשיו נשאר במקומו), או למחוק אותו ולהעביר לשם את הנתונים שלכם, או לבחור תיקייה אחרת.',
+    '{folder} already holds other research data, from {date} ({size}). Two sets of data are never merged.':
+        'התיקייה {folder} כבר מכילה נתוני מחקר אחרים, מתאריך {date} ({size}). שני אוספי נתונים לעולם אינם מתמזגים.',
+    'Use that data instead of yours (yours stays in {current}), or choose another folder.':
+        'אפשר להשתמש בנתונים האלה במקום בנתונים שלכם (שלכם נשארים בתיקייה {current}), או לבחור תיקייה אחרת.',
+    'Use the data already there': 'שימוש בנתונים שכבר נמצאים שם',
+    'Delete the older copy, then move': 'מחיקת העותק הישן יותר, ואז העברה',
+    'Delete the older copy of your research data in {folder}, from {date} ({size})? Lists and puzzles saved only in it are lost.':
+        'למחוק את העותק הישן יותר של נתוני המחקר שלכם בתיקייה {folder}, מתאריך {date} ({size})? רשימות ופאזלים שנשמרו רק בו יאבדו.',
+    'Delete it, then move': 'מחיקה, ואז העברה',
+    'Move {size} to drive {drive}?': 'להעביר {size} לכונן {drive}?',
+    'From: {folder}': 'מקור: {folder}',
+    'To: {folder}': 'יעד: {folder}',
+    'Change...': 'שינוי...',
+    'The program closes, moves the data when it starts again, checks the copy, and then opens as usual.':
+        'התוכנה תיסגר, תעביר את הנתונים כשתופעל שוב, תבדוק את העותק, ואז תיפתח כרגיל.',
+    'If the move is cancelled or fails, nothing changes: the data stays in {folder}.':
+        'אם ההעברה תבוטל או תיכשל, דבר לא ישתנה: הנתונים יישארו בתיקייה {folder}.',
+    'Delete the copy on {drive} once the new one is checked (frees {size} on {drive})':
+        'מחיקת העותק שבכונן {drive} אחרי שהעותק החדש נבדק (מפנה {size} בכונן {drive})',
+    'Move and restart': 'העברה והפעלה מחדש',
+    'The program did not close, so the research data was not moved.':
+        'התוכנה לא נסגרה, ולכן נתוני המחקר לא הועברו.',
+    'This copy of the program keeps its data in a folder it was given, so the data cannot be moved from here.':
+        'עותק זה של התוכנה שומר את הנתונים שלו בתיקייה שהוגדרה לו, ולכן אי אפשר להעביר אותם מכאן.',
+    'The program cannot restart itself right now, so it cannot move the research data.':
+        'התוכנה אינה יכולה להפעיל את עצמה מחדש כרגע, ולכן אינה יכולה להעביר את נתוני המחקר.',
+    'The program could not record the move, so the research data was not moved. Try again.':
+        'התוכנה לא הצליחה לרשום את ההעברה, ולכן נתוני המחקר לא הועברו. נסו שוב.',
+})

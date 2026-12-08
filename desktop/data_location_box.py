@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""The "Where the data is kept" box, first in Settings, Data & Index. Read-only for now: it shows
-the folder, how much the data uses and how much its drive has free, and opens the folder. Moving
-the data comes later, from this box.
+"""The "Where the data is kept" box, first in Settings, Data & Index: the folder, how much the data
+uses and how much its drive has free, Open folder, and "Move to another drive..."
+(desktop/data_move_ask.py) with what moves and what stays.
 
 * :func:`where` is what the box shows: the data folder (``data_location.root()``), and the index
   folder when that is not ``<root>\\Index`` (``GENIZAH_INDEX_DIR``, a portable copy, or the
@@ -9,6 +9,8 @@ the data comes later, from this box.
 * :func:`fill` adds the box's widgets to a layout and returns a :class:`DataLocationBox`;
   ``refresh()`` reads the drive's free space at once and counts what the data uses on a worker
   thread (``data_location.entries_size`` over ``owned_entries``), each time Settings opens.
+* The move's button and its two lines show only when a move can be asked for
+  (``data_move_ask.can_ask``: the pointer in use and the base lock held), checked each time too.
 
 Paths, sizes and drives sit in left-to-right isolates in Hebrew (``desktop.data_wording.ltr``).
 """
@@ -25,6 +27,7 @@ from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton
 
 from genizah_core import Config, get_logger, tr
+from desktop import data_move_ask
 from desktop.data_wording import ltr, size_text
 from shared import data_location
 
@@ -130,9 +133,12 @@ class DataLocationBox:
 
     def __init__(self, layout, parent=None, *, muted: str = "gray",
                  place: Optional[Where] = None, count: Optional[Callable[[], int]] = None,
-                 opener: Optional[Callable[[str], bool]] = None):
+                 opener: Optional[Callable[[str], bool]] = None, move: Optional[Callable[[], object]] = None,
+                 can_move: Optional[Callable[[], bool]] = None):
         self._count = count or count_used
         self._open = opener or open_folder
+        self._move = move
+        self._can_move = can_move or data_move_ask.can_ask
         self.place = place or where()
         self._free: Optional[int] = None
         self._used: Optional[int] = None
@@ -165,17 +171,50 @@ class DataLocationBox:
         self.note.setVisible(bool(self.note.text()))
         layout.addWidget(self.note)
 
+        move_row = QHBoxLayout()
+        self.move_button = QPushButton(tr("Move to another drive..."), parent)
+        self.move_button.setObjectName("data_location_move")
+        self.move_button.clicked.connect(self._ask_move)
+        move_row.addWidget(self.move_button)
+        self.together = QLabel(data_move_ask.together_text(), parent)
+        self.together.setWordWrap(True)
+        move_row.addWidget(self.together, 1)
+        layout.addLayout(move_row)
+        self.stays = QLabel(data_move_ask.stays_text(), parent)
+        self.stays.setObjectName("data_location_stays")
+        self.stays.setWordWrap(True)
+        self.stays.setStyleSheet(f"color: {muted};")
+        layout.addWidget(self.stays)
+        self._show_move()
+
         self._bridge = _Bridge(parent)
         self._bridge.counted.connect(self._counted)
 
     def _show(self):
         self.usage.setText(usage_text(self._used, self._free, drive_of(self.place.folder)))
 
+    def _ask_move(self):
+        """The move's questions; the button stays off while they run (a second click waits)."""
+        if self._move is None:
+            return
+        self.move_button.setEnabled(False)
+        try:
+            self._move()
+        finally:
+            self.move_button.setEnabled(True)
+
+    def _show_move(self):
+        """The move's button and lines, when a move can be asked for."""
+        shown = self._move is not None and self._can_move()
+        for widget in (self.move_button, self.together, self.stays):
+            widget.setVisible(shown)
+
     def refresh(self):
         """The drive's free space now; what the data uses, counted on a worker thread. A count
         already under way is not started again: its answer is the one shown."""
         self._free = free_bytes(self.place.folder)
         self._show()
+        self._show_move()
         if self._counting:
             return
         self._counting = True
@@ -200,6 +239,7 @@ class DataLocationBox:
         self._show()
 
 
-def fill(layout, parent=None, *, muted: str = "gray") -> DataLocationBox:
-    """Add the box's widgets to ``layout`` (the framed box's own) and return them."""
-    return DataLocationBox(layout, parent, muted=muted)
+def fill(layout, parent=None, *, muted: str = "gray", move: Optional[Callable[[], object]] = None) -> DataLocationBox:
+    """Add the box's widgets to ``layout`` (the framed box's own) and return them. ``move``:
+    what "Move to another drive..." does (Settings asks for the move)."""
+    return DataLocationBox(layout, parent, muted=muted, move=move)

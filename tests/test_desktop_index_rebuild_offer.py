@@ -198,6 +198,35 @@ class _Event:
         self.ignored = True
 
 
+def test_the_answer_names_the_index_not_its_folder(home):
+    """A move of the data keeps the files' times; the answer, kept in the index folder's own
+    config.pkl, must not ask again at the new place."""
+    assert _window()._index_identity() == f"tantivy_db|{int(os.path.getmtime(home / 'meta.json'))}"
+
+
+@pytest.mark.parametrize("key", [GenizahGUI._REBUILD_LATER_KEY, GenizahGUI._REBUILD_ON_EXIT_KEY])
+@pytest.mark.parametrize("folder", ["here", "elsewhere"])
+def test_an_answer_recorded_with_the_folder_is_still_read(home, key, folder):
+    """Earlier versions named the folder too: the answer still counts, wherever it was given."""
+    stamp = int(os.path.getmtime(home / "meta.json"))
+    path = os.path.normcase(os.path.abspath(home)) if folder == "here" else os.path.join("D:", "Old", "Index", "tantivy_db")
+    genizah_core.save_app_config({key: f"{path}|{stamp}"})
+    w = _window()
+    w._offer_index_rebuild()
+    assert w.asked == []
+
+
+def test_an_answer_for_another_index_or_folder_is_not_this_one(home):
+    stamp = int(os.path.getmtime(home / "meta.json"))
+    for answer in (f"tantivy_db|{stamp + 1}", f"{home}|{stamp + 1}", f"{home.parent / 'other_db'}|{stamp}",
+                   "tantivy_db", f"|{stamp}", None, 7):
+        genizah_core.save_app_config({GenizahGUI._REBUILD_LATER_KEY: answer})
+        w = _window()
+        w._offer_index_rebuild()
+        assert w.asked == [1], answer
+        genizah_core.save_app_config({GenizahGUI._REBUILD_LATER_KEY: None})
+
+
 def _record_start(w):
     def start(mode, at_exit=False):
         w.started.append((mode, at_exit))
@@ -353,6 +382,16 @@ def test_the_exit_build_is_skipped_and_the_answer_spent_when_it_cannot_run_safel
     if why != 'current':
         w._offer_index_rebuild()                               # the offer comes back next start
         assert w.asked == [1]
+
+
+def test_an_exit_answer_recorded_with_the_folder_still_runs_the_build(at_exit, home):
+    """Earlier versions named the folder too; the answer they recorded is still this index's."""
+    w = at_exit
+    stamp = int(os.path.getmtime(home / "meta.json"))
+    genizah_core.save_app_config({GenizahGUI._REBUILD_ON_EXIT_KEY: f"{os.path.join('C:', 'Old', 'tantivy_db')}|{stamp}"})
+    event = _Event()
+    assert w._defer_close_for_index_rebuild(event) is True
+    assert w.started == [('beside', True)]
 
 
 def test_no_exit_build_without_the_answer(at_exit):

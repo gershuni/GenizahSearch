@@ -48,6 +48,9 @@ RESTART_FLAG = "--restarted-from"
 _TRY_STEP_MS = 1000
 
 _restart_requested = False
+# Counts every request and every cancel: what waits for one restart (a move asked for in
+# Settings, desktop/data_move_ask.py) is not carried by a later one.
+_restart_generation = 0
 
 
 def restarted_from(argv):
@@ -136,8 +139,19 @@ def relaunch_looks_possible(executable=None, argv=None, frozen=None):
 
 def request_restart():
     """Relaunch the app once its event loop has ended (see relaunch_if_requested)."""
-    global _restart_requested
+    global _restart_requested, _restart_generation
     _restart_requested = True
+    _restart_generation += 1
+
+
+def restart_requested():
+    """Whether a restart is requested and still stands."""
+    return _restart_requested
+
+
+def restart_generation():
+    """A number that changes with every request_restart() and cancel_restart()."""
+    return _restart_generation
 
 
 def cancel_restart():
@@ -146,9 +160,10 @@ def cancel_restart():
     The close the restart was waiting for was cancelled (the user kept the
     app open), so a later ordinary quit must not relaunch the app.
     """
-    global _restart_requested
+    global _restart_requested, _restart_generation
     was_requested = _restart_requested
     _restart_requested = False
+    _restart_generation += 1
     return was_requested
 
 

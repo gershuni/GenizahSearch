@@ -175,7 +175,9 @@ def test_running_qthreads_held_by_a_module_level_list_are_left_running_at_exit(t
 
 
 def test_genizah_app_settles_running_threads_after_the_event_loop():
-    """The call site: unconditional, right after app.exec() and before the relaunch.
+    """The call site: unconditional, right after app.exec() and before the relaunch. Only
+    the write of a move asked for in Settings comes between them (desktop/data_move_ask.py:
+    after the threads settle, before the new copy starts and reads it).
 
     tests/test_single_instance_lock.py pins the relaunch as the last step before
     sys.exit(), so a relaunched copy never waits on anything but this one's exit."""
@@ -185,5 +187,6 @@ def test_genizah_app_settles_running_threads_after_the_event_loop():
         if isinstance(n, ast.If) and ast.unparse(n.test) == "__name__ == '__main__'"][-1]
     body = [ast.unparse(s) for s in main_block.body]
     exec_at = body.index("_exit_code = app.exec()")
-    assert body[exec_at + 1] == "settle_running_threads()", body[exec_at:exec_at + 3]
-    assert body[exec_at + 2].startswith("relaunch_if_requested("), body[exec_at:exec_at + 3]
+    assert body[exec_at + 1] == "settle_running_threads()", body[exec_at:exec_at + 4]
+    assert body[exec_at + 2].startswith("data_move_ask.write_asked("), body[exec_at:exec_at + 4]
+    assert body[exec_at + 3].startswith("relaunch_if_requested("), body[exec_at:exec_at + 4]

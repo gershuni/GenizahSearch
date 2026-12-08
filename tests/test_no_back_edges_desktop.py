@@ -161,6 +161,8 @@ DESKTOP_MODULES = [
     "desktop/data_move.py",
     # the move's window: its progress, Cancel until the switch, and what it says at the end.
     "desktop/data_move_window.py",
+    # asking for a move in Settings: the folder's questions, the confirmation, written at exit.
+    "desktop/data_move_ask.py",
 ]
 
 # Compound statement types whose bodies run at import time

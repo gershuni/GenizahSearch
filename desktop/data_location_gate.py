@@ -31,9 +31,10 @@ that is not ready (``Config.DATA_LOCATION_STATE``). In order:
 5. **The compatibility lock** (``Index\\app.lock``, desktop/single_instance.py): the only lock an
    older version of the program takes.
 
-The locks are kept for the life of the process. When ``GENIZAH_INDEX_DIR`` or a portable folder
-decides where the index is, the pointer is off and only the compatibility lock is taken, as
-before.
+The locks are kept for the life of the process, and the gate that holds them is ``opened()``:
+a move asked for in Settings (desktop/data_move_ask.py) is written at exit under its base lock.
+When ``GENIZAH_INDEX_DIR`` or a portable folder decides where the index is, the pointer is off
+and only the compatibility lock is taken, as before.
 
 Using a folder this process did not start with needs the base lock and that folder's data lock;
 if either cannot be taken, it is refused. An ordinary start runs unguarded when a lock file
@@ -72,6 +73,9 @@ from shared.config import Config
 logger = logging.getLogger("genizah." + __name__)
 
 SELF_TEST_FLAG = "--self-test-data-location"
+
+#: The gate this process went through (``opened``).
+_opened = None
 
 # What the gate decided.
 GO = "go"            # the data may be opened; the gate's locks are held
@@ -116,6 +120,9 @@ class Gate:
     outcome: str = GO
     state: str = dl.OK
     locks: List[object] = field(default_factory=list)
+    #: The base lock, when it is held: a move asked for in Settings is written under it
+    #: (desktop/data_move_ask.py).
+    base_lock: Optional[object] = None
 
     def end(self, outcome: str) -> "Gate":
         self.outcome = outcome
@@ -128,7 +135,8 @@ class Gate:
         self.locks.clear()
 
 
-def _date(created: str) -> str:
+def date_text(created: str) -> str:
+    """A marker's ``created`` as a date (YYYY-MM-DD) in local time; as it is when it is not one."""
     try:
         return datetime.fromisoformat(created).astimezone().strftime("%Y-%m-%d")
     except (TypeError, ValueError):
@@ -154,7 +162,7 @@ def prompt_for(status: dl.Status) -> Prompt:
         return Prompt(status.state, tr(
             "{folder} holds an older copy of your research data, from {date}, not the copy you were "
             "using. Lists and puzzles saved only in the copy you were using are not in it."
-        ).format(folder=folder, date=ltr(_date(status.marker.created))) + "\n\n" + tr(
+        ).format(folder=folder, date=ltr(date_text(status.marker.created))) + "\n\n" + tr(
             "To keep using the copy you were using, connect the drive that holds it and try again, "
             "or choose its folder."), (TRY_AGAIN, CHOOSE, USE_OLDER, QUIT))
     if status.state == dl.OTHER and status.marker is not None:
@@ -241,7 +249,7 @@ def _refuse(ui: Dialogs, text: str) -> bool:
     return False
 
 
-def _use_folder(folder: str, marker: dl.Marker, base_lock, ui: Dialogs, unprotected: bool = False) -> bool:
+def use_folder(folder: str, marker: dl.Marker, base_lock, ui: Dialogs, unprotected: bool = False) -> bool:
     """Make ``folder``, which holds ``marker``, the data folder: after the adoption check, under
     the base lock and the folder's data lock, write the pointer. Whether it was written."""
     if base_lock is None:
@@ -308,10 +316,10 @@ def _choose(status: dl.Status, base_lock, ui: Dialogs) -> bool:
         if marker.copy_id != pointer.copy_id and not ui.confirm(tr(
                 "This folder holds an older copy of your research data, from {date}, not the copy you were "
                 "using. Lists and puzzles saved only in the copy you were using are not in it. Use this "
-                "older copy?").format(date=ltr(_date(marker.created))), tr("Use this older copy")):
+                "older copy?").format(date=ltr(date_text(marker.created))), tr("Use this older copy")):
             return False
     same_copy = pointer is not None and marker.copy_id == pointer.copy_id
-    return _use_folder(folder, marker, base_lock, ui, unprotected=same_copy and pointer.unprotected)
+    return use_folder(folder, marker, base_lock, ui, unprotected=same_copy and pointer.unprotected)
 
 
 # --------------------------------------------------------------------------- a move
@@ -430,7 +438,7 @@ def _settle(import_state: str, base_lock, ui: Dialogs, gate: Gate) -> str:
             return RESTART
         if (answer in (USE_OLDER, USE_OTHER) and status.marker is not None and status.pointer is not None
                 and status.marker.state == dl.ACTIVE
-                and _use_folder(status.pointer.root, status.marker, base_lock, ui)):
+                and use_folder(status.pointer.root, status.marker, base_lock, ui)):
             return RESTART
         status = dl.inspect()
 
@@ -470,6 +478,7 @@ def open_data(parent_pid: Optional[int] = None, ui: Optional[Dialogs] = None) ->
             return gate.end(QUIT)
         if base_lock is not None:
             gate.locks.append(base_lock)
+            gate.base_lock = base_lock
         if dl.location_changed():
             logger.info("Another copy changed where the data is kept; restarting")
             return gate.end(RESTART)
@@ -494,7 +503,15 @@ def open_data(parent_pid: Optional[int] = None, ui: Optional[Dialogs] = None) ->
         return gate.end(QUIT)
     if lock is not None:
         gate.locks.append(lock)
+    global _opened
+    _opened = gate
     return gate
+
+
+def opened() -> Optional[Gate]:
+    """The gate that let this process open its data, with the locks it holds; ``None`` before
+    then (and when it did not)."""
+    return _opened
 
 
 def leave(gate: Gate, ui: Optional[Dialogs] = None) -> None:
