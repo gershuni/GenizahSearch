@@ -264,6 +264,29 @@ def test_owned_entries_without_localappdata_has_no_cache_or_joins(env):
     assert [e.name for e in dl.owned_entries(str(base / 'Index'))] == ['Index', 'data']
 
 
+def test_entries_size_counts_the_files_of_every_entry_and_follows_no_link(tmp_path):
+    """What Settings says the data uses: the files under each entry, at any depth; a link
+    inside an entry is neither followed nor counted."""
+    index, data, outside = tmp_path / 'Index', tmp_path / 'data', tmp_path / 'elsewhere'
+    (index / 'Lab').mkdir(parents=True)
+    (data / 'pgp_data').mkdir(parents=True)
+    outside.mkdir()
+    (index / 'meta.json').write_bytes(b'x' * 100)
+    (index / 'Lab' / 'lab.log').write_bytes(b'x' * 20)
+    (data / 'pgp_data' / 'pgp.db').write_bytes(b'x' * 3000)
+    (outside / 'big.bin').write_bytes(b'x' * 50000)
+    entries = [dl.Entry('Index', str(index)), dl.Entry('data', str(data))]
+    assert dl.entries_size(entries) == 3120
+    try:
+        os.symlink(str(outside), str(index / 'link'), target_is_directory=True)
+        os.symlink(str(outside / 'big.bin'), str(data / 'big.bin'))
+    except (OSError, NotImplementedError):
+        pytest.skip('this account cannot make links')
+    assert dl.entries_size(entries) == 3120
+    assert dl.entries_size([]) == 0
+    assert dl.entries_size([dl.Entry('data', str(tmp_path / 'gone'))]) == 0   # unreadable: skipped
+
+
 # ── The guard ────────────────────────────────────────────────────────────
 
 _PARTS = {'data', 'cache', 'Index', 'joins_data'}

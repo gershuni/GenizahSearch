@@ -7782,3 +7782,28 @@ TRANSLATIONS.update({
     'The research data in {folder} is in use by another copy of the program, perhaps one started by another user of this computer. Close it, then start the program again.':
         'נתוני המחקר בתיקייה {folder} נמצאים בשימוש בעותק אחר של התוכנה, אולי בעותק שהפעיל משתמש אחר במחשב זה. סגרו אותו, ואז הפעילו את התוכנה שוב.',
 })
+
+
+# --- Settings: where the data is kept (desktop/data_location_box.py) ---
+# The first box of Data & Index. Hebrew-first, so each lays out RTL; folders, sizes, drives and
+# the variable's name sit in LTR isolates.
+TRANSLATIONS.update({
+    'Where the data is kept':
+        'מיקום הנתונים',
+    'Open folder':
+        'פתיחת התיקייה',
+    'Uses {size}. Drive {drive} has {free} free.':
+        'תופסים {size}. בכונן {drive} פנויים {free}.',
+    'Drive {drive} has {free} free.':
+        'בכונן {drive} פנויים {free}.',
+    'Uses {size}.':
+        'תופסים {size}.',
+    'Indexes, settings and lists are kept in {folder}.':
+        'האינדקסים, ההגדרות והרשימות נשמרים בתיקייה {folder}.',
+    'Set by {name}.':
+        'נקבע על ידי {name}.',
+    'This copy keeps them beside the program.':
+        'עותק זה שומר אותם לצד התוכנה.',
+    'Earlier versions kept them there.':
+        'שם שמרו אותם גרסאות קודמות.',
+})

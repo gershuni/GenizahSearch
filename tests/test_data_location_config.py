@@ -101,6 +101,7 @@ def test_with_the_pointer_every_index_path_is_in_the_folder_it_names(place):
     cfg = place.config()
     index = str(place.root / "Index")
     assert cfg["INDEX_DIR"] == index and cfg["DATA_LOCATION_STATE"] == dl.OK
+    assert cfg["INDEX_DIR_SOURCE"] == "pointer"
     paths = _index_paths(cfg)
     assert {"LOG_FILE", "CONFIG_FILE", "LANGUAGE_FILE", "SESSION_FILE", "LAB_DIR", "CACHE_META",
             "IMAGE_CACHE_DIR", "LOCAL_INDEX_DIR", "PASSAGE_INDEX_DIR"} <= set(paths)
@@ -115,7 +116,7 @@ def test_with_the_pointer_every_index_path_is_in_the_folder_it_names(place):
 def test_without_enable_pointer_the_pointer_is_not_followed(place):
     place.pointer()
     cfg = place.config(enable=False)
-    assert cfg["INDEX_DIR"] == str(place.base / "Index")
+    assert cfg["INDEX_DIR"] == str(place.base / "Index") and cfg["INDEX_DIR_SOURCE"] == "default"
     assert cfg["data_dir"] == str(place.base / "data")
     assert not (place.root / "Index").exists()
 
@@ -124,7 +125,7 @@ def test_the_portable_folder_wins_and_turns_the_pointer_off(place):
     (place.app / "Genizah_Index").mkdir()
     place.pointer(root=place.root, marker=False)             # a drive that is not there
     cfg = place.config()
-    assert cfg["INDEX_DIR"] == str(place.app / "Genizah_Index")
+    assert cfg["INDEX_DIR"] == str(place.app / "Genizah_Index") and cfg["INDEX_DIR_SOURCE"] == "portable"
     assert cfg["enabled"] is False and cfg["DATA_LOCATION_STATE"] == dl.OK
     assert cfg["data_dir"] == str(place.base / "data")       # today's paths
     assert not place.root.exists()
@@ -134,7 +135,7 @@ def test_genizah_index_dir_wins_and_turns_the_pointer_off(place, tmp_path):
     place.pointer(root=place.root, marker=False)
     place.env["GENIZAH_INDEX_DIR"] = str(tmp_path / "built")
     cfg = place.config()
-    assert cfg["INDEX_DIR"] == str(tmp_path / "built")
+    assert cfg["INDEX_DIR"] == str(tmp_path / "built") and cfg["INDEX_DIR_SOURCE"] == "GENIZAH_INDEX_DIR"
     assert cfg["enabled"] is False and cfg["DATA_LOCATION_STATE"] == dl.OK
     assert not place.root.exists()
 
@@ -147,7 +148,8 @@ def test_the_pointer_wins_over_the_legacy_folder(place):
 
 def test_with_no_pointer_the_legacy_folder_still_wins(place):
     (place.home / "Genizah_Tantivy_Index").mkdir()
-    assert place.config()["INDEX_DIR"] == str(place.home / "Genizah_Tantivy_Index")
+    cfg = place.config()
+    assert cfg["INDEX_DIR"] == str(place.home / "Genizah_Tantivy_Index") and cfg["INDEX_DIR_SOURCE"] == "legacy"
 
 
 def test_without_localappdata_the_pointer_in_the_home_folder_is_followed(place, monkeypatch):

@@ -153,6 +153,8 @@ DESKTOP_MODULES = [
     "desktop/crash_log.py",
     # the start gate: the data folder's state, its dialogs, and the three locks.
     "desktop/data_location_gate.py",
+    # Settings, Data & Index: where the data is kept, what it uses, its drive's free space.
+    "desktop/data_location_box.py",
 ]
 
 # Compound statement types whose bodies run at import time

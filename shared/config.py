@@ -95,16 +95,18 @@ class Config:
     # Config raises nothing. With no pointer it is OK, as before.
     DATA_LOCATION_STATE = data_location.state()
 
+    # INDEX_DIR_SOURCE says which of them decided it: Settings names the folder and the reason
+    # when it is not <root>\Index (desktop/data_location_box.py).
     if _OVERRIDE_PATH:
-        INDEX_DIR = os.path.abspath(_OVERRIDE_PATH)
+        INDEX_DIR, INDEX_DIR_SOURCE = os.path.abspath(_OVERRIDE_PATH), "GENIZAH_INDEX_DIR"
     elif os.path.exists(_PORTABLE_INDEX_PATH):
-        INDEX_DIR = _PORTABLE_INDEX_PATH
+        INDEX_DIR, INDEX_DIR_SOURCE = _PORTABLE_INDEX_PATH, "portable"
     elif data_location.active_pointer() is not None:
-        INDEX_DIR = _APPDATA_PATH
+        INDEX_DIR, INDEX_DIR_SOURCE = _APPDATA_PATH, "pointer"
     elif os.path.exists(_LEGACY_PATH) and not os.path.exists(_APPDATA_PATH):
-        INDEX_DIR = _LEGACY_PATH
+        INDEX_DIR, INDEX_DIR_SOURCE = _LEGACY_PATH, "legacy"
     else:
-        INDEX_DIR = _APPDATA_PATH
+        INDEX_DIR, INDEX_DIR_SOURCE = _APPDATA_PATH, "default"
 
     # Ensure the directory is created
     if DATA_LOCATION_STATE == data_location.OK:
@@ -116,7 +118,7 @@ class Config:
             # Nor is the folder the pointer names: the data would be split in two.
             if data_location.active_pointer() is None:
                 # Registry/env path failed; fall back to portable index location
-                INDEX_DIR = _PORTABLE_INDEX_PATH
+                INDEX_DIR, INDEX_DIR_SOURCE = _PORTABLE_INDEX_PATH, "portable"
                 os.makedirs(INDEX_DIR, exist_ok=True)
 
     # 3. External Files (Must be placed NEXT to the EXE by the user)

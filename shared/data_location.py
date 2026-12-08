@@ -206,6 +206,32 @@ def owned_entries(index_folder: str) -> List[Entry]:
     return [e for e in candidates if e.source and os.path.isdir(e.source)]
 
 
+def entries_size(entries: Sequence[Entry]) -> int:
+    """The bytes in the files of ``entries`` (``owned_entries``): what Settings says the data
+    uses. A junction or link inside an entry is neither followed nor counted; a file or folder
+    that cannot be read is skipped. Slow on a large folder: call it off the UI thread."""
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    total = 0
+    folders = [e.source for e in entries]
+    while folders:
+        try:
+            with os.scandir(folders.pop()) as items:
+                for item in items:
+                    try:
+                        st = item.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & reparse:
+                        continue
+                    if stat.S_ISDIR(st.st_mode):
+                        folders.append(item.path)
+                    elif stat.S_ISREG(st.st_mode):
+                        total += st.st_size
+        except OSError:
+            continue
+    return total
+
+
 #: The entry names a data folder holds (``owned_entries``), for a folder the program did not
 #: make itself and has not opened yet (``adoption_problems``).
 ENTRY_NAMES = ("Index", "data", os.path.join("cache", "puzzle"), "joins_data")

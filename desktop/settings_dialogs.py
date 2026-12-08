@@ -1124,6 +1124,9 @@ class SettingsDialog(QDialog):
         if not event.spontaneous():
             self._fit_to_screen()
             self.refresh_data_summary()   # what is installed now, not when the dialog was built
+            location = getattr(self, '_data_location', None)
+            if location is not None:
+                location.refresh()        # what the data uses now, counted off the UI thread
         super().showEvent(event)
 
     def refresh_data_summary(self):
@@ -1470,6 +1473,14 @@ class SettingsDialog(QDialog):
         layout.addSpacing(8)
         layout.addWidget(self._section_label(tr("Data & Index")))
         layout.addSpacing(6)
+
+        # Where the data is kept: the folder, what it uses, its drive's free space
+        # (desktop/data_location_box.py); counted again each time the dialog opens.
+        box, lay = self._data_box(tr("Where the data is kept"))
+        from desktop import data_location_box  # noqa: PLC0415
+        self._data_location = data_location_box.fill(lay, box, muted=self._muted)
+        layout.addWidget(box)
+        layout.addSpacing(8)
 
         # Three boxes (after the clean-machine test, 2026-12-07): what is installed, with the Data
         # Manager, where every item is downloaded, updated, checked or removed; the indexes this
