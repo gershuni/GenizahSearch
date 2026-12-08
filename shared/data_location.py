@@ -50,7 +50,7 @@ import tempfile
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Callable, Dict, List, Optional, Sequence, Union
+from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
 #: The program's folder, under ``LOCALAPPDATA`` and inside a folder the user chooses.
 APP_FOLDER = "GenizahSearchPro"
@@ -83,6 +83,11 @@ DATA_LOCK_FILENAME = "GenizahSearchPro.lock"
 
 #: The pointer's and the marker's format. A file of another format is not read.
 FORMAT = 1
+
+#: A move copies each entry into ``<to>\\<entry>.moving-<move_id>`` first, with a ``move_id``
+#: of ``MOVE_ID_LENGTH`` characters (``new_id``). The folder checks count paths with it.
+STAGING_SUFFIX = ".moving-"
+MOVE_ID_LENGTH = 36
 
 #: A marker's ``state``: a copy in use, or one being deleted (never offered for use).
 ACTIVE = "active"
@@ -206,30 +211,36 @@ def owned_entries(index_folder: str) -> List[Entry]:
     return [e for e in candidates if e.source and os.path.isdir(e.source)]
 
 
-def entries_size(entries: Sequence[Entry]) -> int:
-    """The bytes in the files of ``entries`` (``owned_entries``): what Settings says the data
-    uses. A junction or link inside an entry is neither followed nor counted; a file or folder
+def walk_entries(entries: Sequence[Entry]) -> Iterator[Tuple[Entry, str, os.stat_result]]:
+    """Every file and folder inside ``entries``: the entry, the path relative to its source and
+    the ``lstat``. A junction or link inside an entry is neither followed nor listed; a folder
     that cannot be read is skipped. Slow on a large folder: call it off the UI thread."""
     reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-    total = 0
-    folders = [e.source for e in entries]
-    while folders:
-        try:
-            with os.scandir(folders.pop()) as items:
-                for item in items:
-                    try:
-                        st = item.stat(follow_symlinks=False)
-                    except OSError:
-                        continue
-                    if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & reparse:
-                        continue
-                    if stat.S_ISDIR(st.st_mode):
-                        folders.append(item.path)
-                    elif stat.S_ISREG(st.st_mode):
-                        total += st.st_size
-        except OSError:
-            continue
-    return total
+    for entry in entries:
+        folders = [""]
+        while folders:
+            rel = folders.pop()
+            try:
+                with os.scandir(os.path.join(entry.source, rel) if rel else entry.source) as items:
+                    for item in items:
+                        try:
+                            st = item.stat(follow_symlinks=False)
+                        except OSError:
+                            continue
+                        if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & reparse:
+                            continue
+                        path = os.path.join(rel, item.name) if rel else item.name
+                        yield entry, path, st
+                        if stat.S_ISDIR(st.st_mode):
+                            folders.append(path)
+            except OSError:
+                continue
+
+
+def entries_size(entries: Sequence[Entry]) -> int:
+    """The bytes in the files of ``entries`` (``owned_entries``): what Settings says the data
+    uses (``walk_entries``: no link followed or counted)."""
+    return sum(st.st_size for _e, _p, st in walk_entries(entries) if stat.S_ISREG(st.st_mode))
 
 
 #: The entry names a data folder holds (``owned_entries``), for a folder the program did not

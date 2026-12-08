@@ -264,6 +264,18 @@ def test_owned_entries_without_localappdata_has_no_cache_or_joins(env):
     assert [e.name for e in dl.owned_entries(str(base / 'Index'))] == ['Index', 'data']
 
 
+def test_walk_entries_lists_files_and_folders_relative_to_each_entry(tmp_path):
+    index, data = tmp_path / 'Index', tmp_path / 'data'
+    (index / 'Lab').mkdir(parents=True)
+    (data / 'pgp_data').mkdir(parents=True)
+    (index / 'Lab' / 'lab.log').write_bytes(b'x')
+    (data / 'pgp_data' / 'pgp.db').write_bytes(b'x')
+    got = sorted((e.name, rel, os.path.isdir(os.path.join(e.source, rel)))
+                 for e, rel, _st in dl.walk_entries([dl.Entry('Index', str(index)), dl.Entry('data', str(data))]))
+    assert got == [('Index', 'Lab', True), ('Index', os.path.join('Lab', 'lab.log'), False),
+                   ('data', 'pgp_data', True), ('data', os.path.join('pgp_data', 'pgp.db'), False)]
+
+
 def test_entries_size_counts_the_files_of_every_entry_and_follows_no_link(tmp_path):
     """What Settings says the data uses: the files under each entry, at any depth; a link
     inside an entry is neither followed nor counted."""

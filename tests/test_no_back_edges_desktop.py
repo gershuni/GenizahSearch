@@ -155,6 +155,8 @@ DESKTOP_MODULES = [
     "desktop/data_location_gate.py",
     # Settings, Data & Index: where the data is kept, what it uses, its drive's free space.
     "desktop/data_location_box.py",
+    # the checks of a folder chosen for the research data (network, FAT, nested, room...).
+    "desktop/data_location_pick.py",
 ]
 
 # Compound statement types whose bodies run at import time

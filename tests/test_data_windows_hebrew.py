@@ -4,7 +4,8 @@
 1. Every literal ``tr()`` key in desktop/data_manager.py, desktop/data_update.py,
    desktop/data_wording.py, desktop/first_run_data.py, desktop/index_download.py,
    desktop/offline_pack.py, the start gate (desktop/data_location_gate.py), the Settings box
-   "Where the data is kept" (desktop/data_location_box.py), the Settings data
+   "Where the data is kept" (desktop/data_location_box.py), the folder checks
+   (desktop/data_location_pick.py), the Settings data
    rows, the items of shared/data_catalog.py, its source words and its Remove templates, and the
    offline data pack's refusals (shared/offline_pack.py) has a Hebrew entry naming the same
    placeholders.
@@ -92,7 +93,7 @@ def literal_tr_keys(path):
 MODULES = ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wording.py',
            'desktop/first_run_data.py', 'desktop/index_download.py', 'desktop/offline_pack.py',
            'desktop/passage_download.py', 'desktop/passage_offer.py', 'desktop/data_location_gate.py',
-           'desktop/data_location_box.py')
+           'desktop/data_location_box.py', 'desktop/data_location_pick.py')
 
 
 def all_keys():

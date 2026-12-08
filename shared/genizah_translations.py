@@ -7806,3 +7806,38 @@ TRANSLATIONS.update({
     'Earlier versions kept them there.':
         'שם שמרו אותם גרסאות קודמות.',
 })
+
+
+# --- Choosing a folder for the research data (desktop/data_location_pick.py) ---
+# Why a folder cannot hold the data, or what to know before using it. Hebrew-first, so each lays
+# out RTL; folders, sizes and file system names sit in LTR isolates.
+TRANSLATIONS.update({
+    '{folder} is on a network drive. The indexes and databases need a drive in this computer.':
+        'התיקייה {folder} נמצאת בכונן רשת. האינדקסים והמאגרים צריכים כונן שבמחשב זה.',
+    'The research data is already kept in {folder}.':
+        'נתוני המחקר כבר נשמרים בתיקייה {folder}.',
+    '{folder} is inside a folder that holds the research data now.':
+        'התיקייה {folder} נמצאת בתוך תיקייה שמכילה כעת את נתוני המחקר.',
+    '{folder} holds a folder of the research data now.':
+        'התיקייה {folder} מכילה כעת תיקייה של נתוני המחקר.',
+    'The program keeps its own records in {base}. Choose a folder that is neither inside it nor around it.':
+        'התוכנה שומרת את הרישומים שלה בתיקייה {base}. בחרו תיקייה שאינה בתוכה ואינה מכילה אותה.',
+    '{link} is a junction or a link. Choose a folder that is not reached through one.':
+        'הנתיב {link} הוא צומת או קישור. בחרו תיקייה שהדרך אליה אינה עוברת דרך צומת או קישור.',
+    'The program cannot check {folder}. Choose another folder.':
+        'התוכנה אינה יכולה לבדוק את התיקייה {folder}. בחרו תיקייה אחרת.',
+    '{folder} is reached through a drive letter that stands for another folder. Choose that folder itself.':
+        'הגישה לתיקייה {folder} היא דרך אות כונן שמייצגת תיקייה אחרת. בחרו את התיקייה עצמה.',
+    '{folder} is on a {fs} drive, which cannot hold a file larger than 4 GB. Choose a drive formatted as NTFS.':
+        'התיקייה {folder} נמצאת בכונן {fs}, שאינו יכול להכיל קובץ גדול מ-4 GB. בחרו כונן שפורמט כ-NTFS.',
+    '{folder} is on a removable drive. Keep it connected whenever you use the program.':
+        'התיקייה {folder} נמצאת בכונן נשלף. השאירו אותו מחובר בכל פעם שאתם משתמשים בתוכנה.',
+    '{folder} is on a drive without permissions (exFAT): anyone who has the drive can change what the program reads from it.':
+        'התיקייה {folder} נמצאת בכונן ללא הרשאות (exFAT): כל מי שהכונן בידיו יכול לשנות את מה שהתוכנה קוראת ממנו.',
+    "{folder} already holds folders of the program's data, without the record that says which data they are. Choose another folder.":
+        'התיקייה {folder} כבר מכילה תיקיות של נתוני התוכנה, בלי הרישום שמציין של אילו נתונים הן. בחרו תיקייה אחרת.',
+    "Some of the data's files would have paths longer than Windows allows in {folder}. Choose a folder with a shorter path.":
+        'בתיקייה {folder} יהיו לחלק מקובצי הנתונים נתיבים ארוכים ממה ש-Windows מאפשר. בחרו תיקייה עם נתיב קצר יותר.',
+    'There is not enough room for the data in {folder}: the move needs {need}, and the drive has {free} free.':
+        'אין די מקום לנתונים בתיקייה {folder}: ההעברה צריכה {need}, ובכונן פנויים {free}.',
+})
