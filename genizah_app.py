@@ -73,7 +73,7 @@ from desktop.single_instance import (
 from desktop.qthread_exit import settle_running_threads
 from desktop.editions_index import EditionsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
-from desktop import export_save, list_export
+from desktop import crash_log, export_save, list_export
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
 from desktop import result_filters, search_sources
 from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, matched_in_status_note,
@@ -340,40 +340,17 @@ def _aggregate_local_pages_with_separators(pages, is_pdf: bool, lang: str = 'en'
     return "".join(parts)
 
 
-# Global exception handler to log crashes to file
-def _setup_crash_handler():
-    import traceback
-    from datetime import datetime
+# Unhandled exceptions are written to crash_log.txt (desktop/crash_log.py).
+crash_log.install()
 
-    def exception_hook(exc_type, exc_value, exc_tb):
-        # Log to file, in the data folder (next to faulthandler_dump.txt): next to
-        # the program is Program Files in an installed copy, which is read-only, so
-        # nothing was ever written there.
-        try:
-            crash_log = os.path.join(Config.INDEX_DIR, 'crash_log.txt')
-            with open(crash_log, 'a', encoding='utf-8') as f:
-                f.write(f"\n{'='*60}\n")
-                f.write(f"Crash at {datetime.now().isoformat()}\n")
-                f.write(''.join(traceback.format_exception(exc_type, exc_value, exc_tb)))
-        except OSError:
-            pass
-        # Also print to console
-        traceback.print_exception(exc_type, exc_value, exc_tb)
-        # Call default handler
-        sys.__excepthook__(exc_type, exc_value, exc_tb)
-
-    sys.excepthook = exception_hook
-
-_setup_crash_handler()
-
-# install telemetry crash hooks (chained AFTER _setup_crash_handler so
+# install telemetry crash hooks (chained AFTER crash_log.install() so
 # _prior_excepthook captures the crash-log writer, not the bare sys.__excepthook__).
 # Best-effort: never blocks startup.
 try:
     from desktop import telemetry as _telemetry
     _telemetry.install_exception_hooks()
 except Exception:
-    pass  # crash hooks are best-effort; never block app startup
+    _telemetry = None  # crash hooks are best-effort; never block app startup
 
 
 
@@ -38814,6 +38791,9 @@ if __name__ == "__main__":
                "the open window. If none is visible, it is still starting or closing; try "
                "again in a moment."))
         sys.exit(0)
+    # Native crashes are captured into the data folder, now that this copy holds it.
+    if _telemetry is not None:
+        _telemetry.start_fault_handler()
 
     window = GenizahGUI()
     # Where and as large as it was at the last close; maximized the first time.

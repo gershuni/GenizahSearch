@@ -138,6 +138,7 @@ _crash_distinct_id: str | None = None   # snapshot; written by set_consent/ident
 _in_crash_hook: bool = False            # recursion guard; plain bool is GIL-safe for single-thread re-entrancy
 _hooks_installed: bool = False          # idempotency guard for install_exception_hooks()
 _faulthandler_handle = None             # kept open for whole process lifetime
+_fault_handler_started: bool = False     # idempotency guard for start_fault_handler()
 _pending_native_crash: str | None = None  # held when prior native crash but consent not yet True
 _last_reported_tb_id: int | None = None   # lock-free traceback dedup
 _prior_excepthook = None                  # captured at install time; restored by _reset_for_tests
@@ -560,10 +561,18 @@ def _load_consent_state() -> None:
 
     On first run config is empty; _enabled stays False and _install_id stays None.
     Never raises — all exceptions are swallowed.
+
+    Before the start gate, with a data folder that may not be opened
+    (Config.data_may_be_opened: a missing drive, a folder that is not this data set's),
+    config.pkl is not read and telemetry stays off. The gate then quits or restarts the
+    program, and the new process reads it here.
     """
     global _enabled, _install_id, _current_distinct_id, _identified, _crash_distinct_id
     _apply_source_run_block()
     try:
+        from shared.config import Config
+        if not Config.data_may_be_opened():
+            return
         cfg = load_app_config()
         enabled = bool(cfg.get(TELEMETRY_ENABLED_KEY, False))
         with _enabled_lock:
@@ -1410,12 +1419,29 @@ def _setup_faulthandler() -> None:
 # install_exception_hooks
 # ---------------------------------------------------------------------------
 
+def start_fault_handler() -> None:
+    """Start native-crash capture (faulthandler_dump.txt in the data folder). Idempotent.
+    Never raises.
+
+    genizah_app calls it once this copy holds its data folder: after the start gate and the
+    instance lock. At import, as before, a second copy that was about to say "already running"
+    and exit had already reopened the running copy's dump for writing, truncating it; and before
+    the gate the data folder may be a missing drive or another data set's.
+    """
+    global _fault_handler_started
+    if _fault_handler_started:
+        return
+    _fault_handler_started = True
+    _setup_faulthandler()
+
+
 def install_exception_hooks() -> None:
-    """Install crash-capture exception hooks + faulthandler. Idempotent. Never raises.
+    """Install crash-capture exception hooks (the fault handler: start_fault_handler).
+    Idempotent. Never raises.
 
     Wraps sys.excepthook and threading.excepthook to capture uncaught exceptions.
     KeyboardInterrupt and SystemExit are excluded (SC#2).
-    The existing hook chain (crash_log.txt writer set up by _setup_crash_handler) is
+    The existing hook chain (crash_log.txt writer, desktop/crash_log.py) is
     preserved — telemetry is inserted as the outermost wrapper and ALWAYS calls the
     prior hook, even if the telemetry step raises (SC#1).
 
@@ -1447,7 +1473,7 @@ def install_exception_hooks() -> None:
         _hooks_installed = True
 
         # Capture prior hooks BEFORE wrapping so _reset_for_tests can restore.
-        # Called from genizah_app.py AFTER _setup_crash_handler(), so _prior_excepthook
+        # Called from genizah_app.py AFTER crash_log.install(), so _prior_excepthook
         # captures the crash-log writer, not bare sys.__excepthook__.
         # Capture the CURRENT threading.excepthook, NOT
         # threading.__excepthook__ — so an already-installed non-default hook is chained
@@ -1489,8 +1515,8 @@ def install_exception_hooks() -> None:
 
         _threading.excepthook = _telemetry_threading_hook
 
-        # 3. faulthandler — native C-extension crash detection
-        _setup_faulthandler()
+        # 3. faulthandler is not started here: it writes into the data folder, so
+        # genizah_app starts it (start_fault_handler) once the program holds that folder.
 
         # 4. atexit flush for clean exits — registered HERE, NOT in shared/posthog_server
         # (the web process imports posthog_server; registering there would fire

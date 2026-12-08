@@ -550,6 +550,18 @@ def check_root(pointer: Pointer) -> Status:
     return Status(OK, pointer=pointer, marker=marker)
 
 
+def marker_holds(pointer: Optional[Pointer]) -> bool:
+    """Whether ``pointer.root`` still carries an active marker with the pointer's ids, read
+    again now; ``True`` with no pointer (the base folder carries none). For a read just before a
+    pickle there is opened, after ``state()`` said ``OK``: the disk behind a drive letter may
+    have changed in between."""
+    if pointer is None:
+        return True
+    marker = read_marker(pointer.root)
+    return (isinstance(marker, Marker) and marker.state == ACTIVE
+            and marker.dataset_id == pointer.dataset_id and marker.copy_id == pointer.copy_id)
+
+
 # ------------------------------------------------------------------------------------------
 #  Who can change a folder
 # ------------------------------------------------------------------------------------------
@@ -595,8 +607,8 @@ class Security:
 def rule_problem(security: Security, trusted: Sequence[str]) -> Optional[str]:
     """Why ``security`` lets an account outside ``trusted`` change the file, or ``None``.
 
-    The rule (the protection ``%LOCALAPPDATA%\\GenizahSearchPro`` has today): the owner is
-    trusted; there is an access list; and every entry that allows changing the file names a
+    The rule (the protection ``%LOCALAPPDATA%\\GenizahSearchPro`` has today): the folder's
+    owner is trusted; there is an access list; and every entry that allows changing the file names a
     trusted account, whether it is inherited or explicit. Deny entries only take access away,
     and inherit-only entries apply to children only, so both are passed over. An allowing entry
     of a kind this check does not read fails: it cannot be shown to be harmless."""

@@ -149,6 +149,8 @@ DESKTOP_MODULES = [
     "desktop/offline_pack.py",
     # the Lists tab's export, every file through export_save.save_export.
     "desktop/list_export.py",
+    # crash_log.txt: the data folder, or the base folder before the start gate.
+    "desktop/crash_log.py",
 ]
 
 # Compound statement types whose bodies run at import time

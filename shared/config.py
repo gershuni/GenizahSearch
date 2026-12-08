@@ -33,8 +33,12 @@ class Config:
         except Exception:
             pass  # Best-effort path resolution; falls through to next candidate
 
-        # Fallback
-        os.makedirs(fallback, exist_ok=True)
+        # Fallback. If it cannot be made either, importing Config still must not fail: a report
+        # written there later says why.
+        try:
+            os.makedirs(fallback, exist_ok=True)
+        except OSError:
+            pass
         return fallback
 
     def _get_documents_dir() -> str:
@@ -69,49 +73,70 @@ class Config:
         BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         INTERNAL_DIR = BASE_DIR
 
-    # 2. External Files (Must be placed NEXT to the EXE by the user)
-    FILE_V8 = os.path.join(BASE_DIR, "Transcriptions.txt")
-    FILE_V7 = os.path.join(BASE_DIR, "AllGenizah_OLD.txt")
-    # The copy the desktop's Data Manager downloads (shared/data_catalog.py) when none is next
-    # to the app: the local build of the search index reads it from there.
-    DOWNLOADED_CORPUS = data_location.data_path("corpus", "Transcriptions.txt")
-    if not os.path.exists(FILE_V8) and os.path.exists(DOWNLOADED_CORPUS):
-        FILE_V8 = DOWNLOADED_CORPUS
-
-    # 3. User Data Directory (Index, Caches) - Smart Logic
+    # 2. User Data Directory (Index, Caches), first: every other data path follows it.
+    # In this order: GENIZAH_INDEX_DIR, the portable folder beside the program, the data folder
+    # the pointer names (only in the desktop program, which enables it: shared/data_location.py),
+    # the legacy folder, %LOCALAPPDATA%\GenizahSearchPro\Index.
     _PORTABLE_INDEX_PATH = os.path.join(BASE_DIR, "Genizah_Index")
-    _APPDATA_PATH = data_location.index_dir()
     _LEGACY_PATH = os.path.join(os.path.expanduser("~"), "Genizah_Tantivy_Index")
-    # GENIZAH_INDEX_DIR names the folder outright, ahead of the three above. build_index.py
+    # GENIZAH_INDEX_DIR names the folder outright, ahead of the others. build_index.py
     # --index-dir sets it before importing anything, so the log files opened at import go
     # into that folder, and neither <repo>/Genizah_Index nor the live folder is created or
     # written (docs/guides/ENV_VARS.md).
     _OVERRIDE_PATH = os.getenv("GENIZAH_INDEX_DIR", "").strip()
+    if _OVERRIDE_PATH or os.path.exists(_PORTABLE_INDEX_PATH):
+        # The folder is decided here, and with it every data path: no pointer is followed in
+        # this process. A portable copy never reads data from another drive, nor asks for one.
+        data_location.disable_pointer()
+    _APPDATA_PATH = data_location.index_dir()
+    # Whether the data folder may be used. Anything but OK (a missing drive, a folder without
+    # this data set's marker, a pointer that cannot be read, a move not finished) means nothing
+    # under it is created, opened or read until the start gate has dealt with it, and importing
+    # Config raises nothing. With no pointer it is OK, as before.
+    DATA_LOCATION_STATE = data_location.state()
 
     if _OVERRIDE_PATH:
         INDEX_DIR = os.path.abspath(_OVERRIDE_PATH)
     elif os.path.exists(_PORTABLE_INDEX_PATH):
         INDEX_DIR = _PORTABLE_INDEX_PATH
+    elif data_location.active_pointer() is not None:
+        INDEX_DIR = _APPDATA_PATH
     elif os.path.exists(_LEGACY_PATH) and not os.path.exists(_APPDATA_PATH):
         INDEX_DIR = _LEGACY_PATH
     else:
         INDEX_DIR = _APPDATA_PATH
 
     # Ensure the directory is created
-    try:
-        os.makedirs(INDEX_DIR, exist_ok=True)
-    except Exception:
-        if _OVERRIDE_PATH:
-            raise  # A folder named outright is never swapped for the one beside the code.
-        # Registry/env path failed; fall back to portable index location
-        INDEX_DIR = _PORTABLE_INDEX_PATH
-        os.makedirs(INDEX_DIR, exist_ok=True)
+    if DATA_LOCATION_STATE == data_location.OK:
+        try:
+            os.makedirs(INDEX_DIR, exist_ok=True)
+        except Exception:
+            if _OVERRIDE_PATH:
+                raise  # A folder named outright is never swapped for the one beside the code.
+            # Nor is the folder the pointer names: the data would be split in two.
+            if data_location.active_pointer() is None:
+                # Registry/env path failed; fall back to portable index location
+                INDEX_DIR = _PORTABLE_INDEX_PATH
+                os.makedirs(INDEX_DIR, exist_ok=True)
 
-    # 4. Output folders: always use Documents\GenizahSearchPro\Reports
-    REPORTS_DIR = _pick_writable_dir(
-        os.path.join(_get_documents_dir(), "GenizahSearchPro", "Reports"),
-        os.path.join(INDEX_DIR, "Reports"),
-    )
+    # 3. External Files (Must be placed NEXT to the EXE by the user)
+    FILE_V8 = os.path.join(BASE_DIR, "Transcriptions.txt")
+    FILE_V7 = os.path.join(BASE_DIR, "AllGenizah_OLD.txt")
+    # The copy the desktop's Data Manager downloads (shared/data_catalog.py) when none is next
+    # to the app: the local build of the search index reads it from there.
+    DOWNLOADED_CORPUS = data_location.data_path("corpus", "Transcriptions.txt")
+    if (DATA_LOCATION_STATE == data_location.OK and not os.path.exists(FILE_V8)
+            and os.path.exists(DOWNLOADED_CORPUS)):
+        FILE_V8 = DOWNLOADED_CORPUS
+
+    # 4. Output folders: always use Documents\GenizahSearchPro\Reports. Before the start gate,
+    # with the data folder not OK, nothing is created or tried: the folder is made when a report
+    # is first written.
+    _DOCUMENTS_REPORTS = os.path.join(_get_documents_dir(), "GenizahSearchPro", "Reports")
+    if DATA_LOCATION_STATE == data_location.OK:
+        REPORTS_DIR = _pick_writable_dir(_DOCUMENTS_REPORTS, os.path.join(INDEX_DIR, "Reports"))
+    else:
+        REPORTS_DIR = _DOCUMENTS_REPORTS
 
     IMAGE_CACHE_DIR = os.path.join(INDEX_DIR, "images_cache")
 
@@ -197,6 +222,15 @@ class Config:
     NLI_IIIF_BASE = "https://iiif.nli.org.il/IIIFv21"
     USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
     HTTP_HEADERS = {"User-Agent": USER_AGENT}
+
+    @staticmethod
+    def data_may_be_opened() -> bool:
+        """Whether a pickle in the data folder may be opened before the start gate (the language
+        and the telemetry consent, read at import): the folder was OK at import and, with a
+        pointer, its marker still carries the pointer's ids, read again now. Pickle runs what
+        the file holds, so a folder that is no longer this data set's is not read."""
+        return (Config.DATA_LOCATION_STATE == data_location.OK
+                and data_location.marker_holds(data_location.active_pointer()))
 
     @staticmethod
     def resource_path(relative_path: str) -> str:

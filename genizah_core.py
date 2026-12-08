@@ -53,6 +53,7 @@ from shared.nli_circuit_breaker import (  # noqa: F401
 )
 # Config extracted to shared/config.py — permanent compat facade
 from shared.config import Config  # noqa: F401
+from shared import data_location
 from shared.atomic_io import read_bytes, write_bytes_atomic
 # browse_map_utils extracted — permanent compat facade
 from shared.browse_map_utils import (  # noqa: F401
@@ -476,19 +477,35 @@ def resolve_volume_suffix(sys_id, ie_id):
 # ==============================================================================
 
 
+def _startup_log_handler():
+    """The log file before the start gate, when the data folder is not OK (Config.DATA_LOCATION_STATE):
+    startup.log in the base folder (shared/data_location.py), since nothing under the data folder
+    is written then. None when the base folder cannot be written: the program starts without a
+    log file."""
+    try:
+        return SafeRotatingFileHandler(data_location.startup_log_path(), maxBytes=1_000_000,
+                                       backupCount=1, encoding="utf-8")
+    except OSError:
+        return None
+
+
 def configure_logger():
-    """Configure a rotating file logger for the app (quiet for users, verbose for devs)."""
+    """Configure a rotating file logger for the app (quiet for users, verbose for devs). Before the
+    start gate, with the data folder not OK, it writes to startup.log in the base folder instead."""
     logger = logging.getLogger("genizah")
     if logger.handlers:
         return logger
 
     logger.setLevel(logging.DEBUG)
-    os.makedirs(Config.INDEX_DIR, exist_ok=True)
-
-    file_handler = SafeRotatingFileHandler(Config.LOG_FILE, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
-    file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s - %(message)s"))
-    file_handler.setLevel(logging.DEBUG)
-    logger.addHandler(file_handler)
+    if Config.DATA_LOCATION_STATE == data_location.OK:
+        os.makedirs(Config.INDEX_DIR, exist_ok=True)
+        file_handler = SafeRotatingFileHandler(Config.LOG_FILE, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    else:
+        file_handler = _startup_log_handler()
+    if file_handler is not None:
+        file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s - %(message)s"))
+        file_handler.setLevel(logging.DEBUG)
+        logger.addHandler(file_handler)
 
     console = logging.StreamHandler()
     console.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
@@ -557,6 +574,12 @@ def configure_lab_logger():
         if has_real:
             return lab_logger
 
+    if Config.DATA_LOCATION_STATE != data_location.OK:
+        # Before the start gate nothing under the data folder is written, and Lab is not used.
+        if not lab_logger.handlers:
+            lab_logger.addHandler(logging.NullHandler())
+        return lab_logger
+
     lab_logger.setLevel(logging.DEBUG)
 
     # Ensure lab directory exists
@@ -584,7 +607,13 @@ Config.HELP_FILE = Config.resource_path("Help.html")
 def load_language():
     """Load language preference. Returns 'en' or 'he'. With none saved, the installed program's
     first start takes Setup's language (shared/first_language.py) and saves it; a program that ran
-    here before (its config.pkl is there) keeps English, the old default, and saves that."""
+    here before (its config.pkl is there) keeps English, the old default, and saves that.
+
+    Before the start gate, with a data folder that may not be opened (Config.data_may_be_opened),
+    its lang.pkl is not read and nothing is saved: the gate speaks Setup's language."""
+    if not Config.data_may_be_opened():
+        from shared import first_language
+        return first_language.first_language(Config.BASE_DIR)
     try:
         if os.path.exists(Config.LANGUAGE_FILE):
             with open(Config.LANGUAGE_FILE, 'rb') as f:

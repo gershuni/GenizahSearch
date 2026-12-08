@@ -27,7 +27,7 @@ from PyQt6.QtWidgets import QMessageBox
 from desktop import passage_lifecycle, passage_local
 from genizah_core import tr
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 
 def index_in_use(local: bool = False) -> bool:

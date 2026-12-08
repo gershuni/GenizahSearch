@@ -3,7 +3,9 @@
 
 An installed copy lives under Program Files, which is read-only; the write failed
 and was swallowed, so with telemetry declined an unhandled exception left no
-trace. The file now goes to Config.INDEX_DIR, next to faulthandler_dump.txt.
+trace. The file now goes to Config.INDEX_DIR, next to faulthandler_dump.txt
+(desktop/crash_log.py; before the start gate, with the data folder not OK, to the base
+folder instead: tests/test_data_location_config.py).
 """
 from __future__ import annotations
 
@@ -12,13 +14,14 @@ import sys
 import traceback
 
 import genizah_app
+from desktop import crash_log
 
 
 def _fire_crash_hook(monkeypatch, index_dir):
     monkeypatch.setattr(genizah_app.Config, 'INDEX_DIR', str(index_dir))
     original = sys.excepthook
     try:
-        genizah_app._setup_crash_handler()
+        crash_log.install()
         # Keep the console quiet: only the file write is under test.
         monkeypatch.setattr(sys, '__excepthook__', lambda *a: None)
         monkeypatch.setattr(traceback, 'print_exception', lambda *a, **k: None)
