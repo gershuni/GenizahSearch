@@ -151,7 +151,7 @@ from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_but
 from shared.index_build_progress import BuildClock
 from shared.index_swap import discard_staged_index, gib, plan_build
 from desktop import data_manager, index_download, index_install  # data on disk, the index's download and swap
-from desktop import passage_download  # the letter-level index's download
+from desktop import passage_download, passage_build_end  # the letter-level index's download; what a build's end says
 from desktop import passage_offer  # the question when the letter-level index is missing
 from desktop.filter_text_dialog import FilterTextDialog
 from desktop.column_filter_dialog import ColumnFilterDialog
@@ -20091,30 +20091,17 @@ class GenizahGUI(QMainWindow):
                 "the existing index."))
             self._start_passage_load()
         else:
-            # Every REMAINING non-installed status left a working index
-            # behind -- that is the swap protocol's guarantee, and
-            # `release_timed_out` above is the one case it does not cover,
-            # which is why that case is handled separately rather than
-            # here. So this is a report, not an alarm.
-            logger.warning('passage build ended as %r', status)
-            self.status_label.setText(tr(
-                "The letter-level index could not be replaced. The previous "
-                "index is still in use."))
+            # Every other status: what is in use now decides the words.
+            passage_build_end.swap_failed(self, status, index)
 
     def _on_passage_build_cancelled(self):
         self._finish_passage_build()
-        self.status_label.setText(tr(
-            "Letter-level index build cancelled. Your existing index was "
-            "not changed."))
+        passage_build_end.cancelled(self)
 
     def _on_passage_build_error(self, message):
         logger.error('passage index build failed: %s', message)
         self._finish_passage_build()
-        QMessageBox.warning(
-            self, tr("Build failed"),
-            tr("The letter-level index could not be built. Details have "
-               "been written to the log. Your existing index was not "
-               "changed."))
+        passage_build_end.raised(self)
 
     # ------------------------------------------------------------------
     # Letter-level search for My Library: load, freshness, build. The same
@@ -20509,31 +20496,22 @@ class GenizahGUI(QMainWindow):
             self._start_local_passage_load()
             return
         else:
-            logger.warning('My Library passage build ended as %r', status)
-            self.status_label.setText(tr(
-                "The My Library letter-level index could not be replaced. "
-                "The previous index is still in use."))
+            passage_build_end.swap_failed(self, status, index, local=True)
         # Whatever index is installed now, a scan during the build may have
         # left it out of date: the change notices were held while it ran.
         self._start_local_freshness_check()
 
     def _on_local_passage_build_cancelled(self):
         self._finish_local_passage_build()
-        self.status_label.setText(tr(
-            "My Library letter-level index build cancelled. Your existing "
-            "index was not changed."))
-        # The previous index is still installed; a scan during the build may
-        # have changed the library under it.
+        passage_build_end.cancelled(self, local=True)
+        # A previous index is still installed, if there was one; a scan
+        # during the build may have changed the library under it.
         self._start_local_freshness_check()
 
     def _on_local_passage_build_error(self, message):
         logger.error('My Library passage index build failed: %s', message)
         self._finish_local_passage_build()
-        QMessageBox.warning(
-            self, tr("Build failed"),
-            tr("The letter-level index could not be built. Details have "
-               "been written to the log. Your existing index was not "
-               "changed."))
+        passage_build_end.raised(self, local=True)
         self._start_local_freshness_check()
 
     def run_passage_index_build(self, confirm=True):

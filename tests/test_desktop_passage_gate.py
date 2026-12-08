@@ -677,7 +677,8 @@ _UNTRANSLATED_BEFORE_THIS_WORK = {
                                       os.path.join('web', 'pages',
                                                    'parallels.py'),
                                       os.path.join('desktop',
-                                                   'lists_web_removals_dialog.py')])
+                                                   'lists_web_removals_dialog.py'),
+                                      os.path.join('desktop', 'passage_build_end.py')])
 def test_every_tr_string_has_a_hebrew_entry(rel_path):
     """`tr()` returns its ARGUMENT when the table has no entry, so a missing
     translation is invisible on an English machine and shows up as a lone
@@ -1634,9 +1635,13 @@ class _Result:
 
 # --- 1. A timed-out release leaves nothing behind, and must say so ---------
 
-def _finish_window(monkeypatch, status):
+def _finish_window(monkeypatch, status, in_use=True):
     """`_on_passage_build_finished` with no index to install, which is what
-    every failed swap looks like."""
+    every failed swap looks like. `in_use`: the index in the slot when it
+    ends -- a rebuild's, which every failed swap but a timed-out release
+    leaves in place (a first build's ending is
+    `tests/test_passage_build_end_messages.py`)."""
+    monkeypatch.setattr(pl, 'passage_available', lambda *a, **k: in_use)
     w = _Win()
     w._close_pending = False
     w.status_label = _Label()
@@ -1661,11 +1666,12 @@ def test_a_timed_out_release_reloads_the_index(monkeypatch):
 
 @pytest.mark.parametrize('status', ['readers_active', 'rename_blocked',
                                     'cancelled', 'reload_failed_rolled_back'])
-def test_every_other_failed_swap_keeps_its_index_and_does_not_reload(status):
+def test_every_other_failed_swap_keeps_its_index_and_does_not_reload(
+        monkeypatch, status):
     """The reload is for the ONE status whose index may still be closed
     behind us. Reloading after the others would be a pointless ~109 MB scan
     of an index that is already installed and working."""
-    w = _finish_window(None, status)
+    w = _finish_window(monkeypatch, status)
     assert 'reload' not in w.calls, (
         '%s left a working index behind and does not need re-establishing'
         % status)

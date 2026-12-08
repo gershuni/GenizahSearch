@@ -5893,8 +5893,6 @@ TRANSLATIONS.update({
         'האינדקס לחיפוש ברמת האות מוכן.',
     'Letter-level index build cancelled. Your existing index was not changed.':
         'בניית האינדקס לחיפוש ברמת האות בוטלה. האינדקס הקיים לא השתנה.',
-    'The letter-level index could not be replaced. The previous index is still in use.':
-        'לא ניתן היה להחליף את האינדקס לחיפוש ברמת האות. האינדקס הקודם עדיין בשימוש.',
     'Letter-level search covers the Genizah corpus only. My Library and All-corpora searches use chunk search; letter-level search for My Library is planned for a later version.':
         'חיפוש ברמת האות מכסה את קורפוס הגניזה בלבד. חיפושים בספרייה שלי ובכל הקורפוסים משתמשים בחיפוש מקטעים; חיפוש ברמת האות עבור הספרייה שלי מתוכנן לגרסה עתידית.',
     'The letter-level index has not been built on this computer yet. You can build it from Settings.':
@@ -5929,10 +5927,6 @@ TRANSLATIONS.update({
         'דרושים תעתיקים',
     'The letter-level index is built from the transcriptions file on this computer, and it was not found. Download or locate it first.':
         'האינדקס לחיפוש ברמת האות נבנה מתוך קובץ התעתיקים שבמחשב הזה, והוא לא נמצא. יש להוריד או לאתר אותו תחילה.',
-    'Build failed':
-        'הבנייה נכשלה',
-    'The letter-level index could not be built. Details have been written to the log. Your existing index was not changed.':
-        'לא ניתן היה לבנות את האינדקס לחיפוש ברמת האות. הפרטים נכתבו ליומן. האינדקס הקיים לא השתנה.',
     'The letter-level search could not be completed. Details have been written to the log.':
         'לא ניתן היה להשלים את החיפוש ברמת האות. הפרטים נכתבו ליומן.',
     '{} results could not load their text and were left out. Re-index from Settings if this persists.':
@@ -5997,6 +5991,34 @@ TRANSLATIONS.update({
         'אין מספיק מקום בדיסק',
     'Building the letter-level index needs about {} GB free on this drive, and there is about {} GB. Free some space and try again.':
         'בניית האינדקס לחיפוש ברמת האות דורשת כ‑{} גיגהבייט פנויים בכונן הזה, וישנם כ‑{} גיגהבייט. פנו מקום ונסו שוב.',
+})
+
+
+# --- What a letter-level build's end says when it brings no new index
+# (desktop/passage_build_end.py). Every key here is said by that module
+# (tests/test_passage_build_end_messages.py); the two cancel lines it shares
+# with genizah_app.py stay in their blocks.
+TRANSLATIONS.update({
+    'Build failed':
+        'הבנייה נכשלה',
+    'The letter-level index could not be replaced. The previous index is still in use.':
+        'לא ניתן היה להחליף את האינדקס לחיפוש ברמת האות. האינדקס הקודם עדיין בשימוש.',
+    'The letter-level index could not be built. Details have been written to the log. Your existing index was not changed.':
+        'לא ניתן היה לבנות את האינדקס לחיפוש ברמת האות. הפרטים נכתבו ליומן. האינדקס הקיים לא השתנה.',
+    'Letter-level index build cancelled.':
+        'בניית האינדקס לחיפוש ברמת האות בוטלה.',
+    'The letter-level index could not be built. Details have been written to the log.':
+        'לא ניתן היה לבנות את האינדקס לחיפוש ברמת האות. הפרטים נכתבו ליומן.',
+    'The letter-level index could not be built: another window or program is working on it right now. Details have been written to the log.':
+        'לא ניתן היה לבנות את האינדקס לחיפוש ברמת האות: חלון אחר או תוכנה אחרת עובדים עליו עכשיו. הפרטים נכתבו ליומן.',
+    'My Library letter-level index build cancelled.':
+        'בניית האינדקס לחיפוש ברמת האות בספרייה המקומית בוטלה.',
+    'The My Library letter-level index could not be built. Details have been written to the log.':
+        'לא ניתן היה לבנות את האינדקס לחיפוש ברמת האות בספרייה המקומית. הפרטים נכתבו ליומן.',
+    'The My Library letter-level index could not be built: another window or program is working on it right now. Details have been written to the log.':
+        'לא ניתן היה לבנות את האינדקס לחיפוש ברמת האות בספרייה המקומית: חלון אחר או תוכנה אחרת עובדים עליו עכשיו. הפרטים נכתבו ליומן.',
+    'The My Library letter-level index could not be replaced. The previous index is still in use.':
+        'לא ניתן היה להחליף את האינדקס לחיפוש ברמת האות בספרייה המקומית. האינדקס הקודם עדיין בשימוש.',
 })
 
 
@@ -6649,10 +6671,6 @@ TRANSLATIONS.update({
     'existing index.':
         'לא ניתן היה להחליף את האינדקס לחיפוש ברמת האות בספרייה המקומית. טוען מחדש '
         'את האינדקס הקיים.',
-    'The My Library letter-level index could not be replaced. The previous '
-    'index is still in use.':
-        'לא ניתן היה להחליף את האינדקס לחיפוש ברמת האות בספרייה המקומית. האינדקס '
-        'הקודם עדיין בשימוש.',
     'The My Library letter-level index is already being built.':
         'בניית האינדקס לחיפוש ברמת האות בספרייה המקומית כבר מתבצעת.',
     'The My Library letter-level index is ready.':
