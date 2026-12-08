@@ -28,6 +28,7 @@ import json
 import os
 import shutil
 import sqlite3
+import sys
 import uuid
 
 import pytest
@@ -169,12 +170,26 @@ def read(path):
         return handle.read()
 
 
+def link_folder(target, path):
+    """A symbolic link at ``path`` to the folder ``target``; on Windows, where an account
+    without the right to make one gets WinError 1314, a junction (the mover refuses both)."""
+    try:
+        os.symlink(str(target), str(path), target_is_directory=True)
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        import _winapi
+        _winapi.CreateJunction(str(target), str(path))
+
+
 def tree(folder):
     """Every path under ``folder`` and the bytes of each file: for "nothing was changed"."""
     found = {}
     for top, dirs, files in os.walk(str(folder)):
         for name in dirs:
             found[os.path.relpath(os.path.join(top, name), str(folder))] = None
+        # Listed, never entered: os.walk enters a junction on Windows (Python 3.11).
+        dirs[:] = [name for name in dirs if not dl.is_link(os.path.join(top, name))]
         for name in files:
             path = os.path.join(top, name)
             found[os.path.relpath(path, str(folder))] = None if os.path.islink(path) else read(path)
@@ -265,13 +280,15 @@ def data_at(root, index=None):
     found = {}
     for name in dl.ENTRY_NAMES:
         folder = (index or os.path.join(root, "Index")) if name == "Index" else os.path.join(root, name)
-        if not os.path.isdir(folder) or os.path.islink(folder):
+        if not os.path.isdir(folder) or dl.is_link(folder):
             continue
         for top, dirs, files in os.walk(folder):
+            # dl.is_link, not os.path.islink: a junction too (os.walk enters one on Python 3.11).
+            dirs[:] = [d for d in dirs if not dl.is_link(os.path.join(top, d))]
             for item in files:
                 path = os.path.join(top, item)
                 rel = os.path.relpath(path, folder).replace(os.sep, "/")
-                if os.path.islink(path) or (name == "Index" and rel == "app.lock"):
+                if dl.is_link(path) or (name == "Index" and rel == "app.lock"):
                     continue
                 found[name.replace(os.sep, "/") + "/" + rel] = read(path)
     return found
@@ -534,7 +551,7 @@ def test_a_link_in_the_source_is_refused_before_anything_is_copied(world, tmp_pa
     outside = tmp_path / "outside"
     write(outside / "keep.txt", b"mine")
     link = os.path.join(world.root, "data", "link")
-    os.symlink(str(outside), link)
+    link_folder(outside, link)
     journal = world.ask()
     disk = Disk()
     outcome = world.mover(disk=disk).run()
@@ -1261,7 +1278,7 @@ def test_the_deletion_never_goes_through_a_link(world, tmp_path):
     journal = crash_after_the_switch(world)
     outside = tmp_path / "outside"
     write(outside / "keep.txt", b"mine")
-    os.symlink(str(outside), os.path.join(world.root, "data", "link"))
+    link_folder(outside, os.path.join(world.root, "data", "link"))
     write(os.path.join(journal.to, "data", "link", "keep.txt"), b"mine")
     assert world.mover().run().result == dm.MOVED
     assert read(outside / "keep.txt") == b"mine"

@@ -88,6 +88,9 @@ def _point(tmp_path, monkeypatch, root):
     return tmp_path / "local" / dl.APP_FOLDER
 
 
+NULL_DEVICE = os.path.abspath(os.devnull)
+
+
 def _under(path, folder):
     folder = os.path.abspath(str(folder))
     return path == folder or path.startswith(folder + os.sep)
@@ -95,7 +98,9 @@ def _under(path, folder):
 
 def _untouched(report, root, base):
     """Only the start log written; under the folder, only its marker read."""
-    writes = sorted({p for kind, p in report["events"] if kind == "write"})
+    # Not a write to any folder: on Windows platform.system() (keyring imports it) runs
+    # `cmd /c ver`, and subprocess opens the null device for its stdin.
+    writes = sorted({p for kind, p in report["events"] if kind == "write"} - {NULL_DEVICE})
     assert all(p.startswith(os.path.abspath(str(base / dl.STARTUP_LOG_FILENAME))) for p in writes), writes
     marker = os.path.abspath(str(root / dl.MARKER_FILENAME))
     assert sorted({p for kind, p in report["events"] if _under(p, root)} - {marker}) == []

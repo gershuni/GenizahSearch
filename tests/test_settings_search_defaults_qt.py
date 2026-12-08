@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Settings, Search, Defaults (2026-12-08, the owner): the modes a session opens with when the last
+"""Settings, Search, Defaults (2026-12-08): the modes a session opens with when the last
 one is not restored. A restored session wins; New keeps the mode in use; a default never set
 changes nothing (the method and the letter-level options keep following the last session)."""
 import inspect

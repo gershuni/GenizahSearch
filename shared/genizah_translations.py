@@ -7819,7 +7819,7 @@ TRANSLATIONS.update({
 # out RTL; folders, sizes and file system names sit in LTR isolates.
 TRANSLATIONS.update({
     '{folder} is on a network drive. The indexes and databases need a drive in this computer.':
-        'התיקייה {folder} נמצאת בכונן רשת. האינדקסים והמאגרים צריכים כונן שבמחשב זה.',
+        'התיקייה {folder} נמצאת בכונן רשת. האינדקסים ומסדי הנתונים צריכים כונן שבמחשב זה.',
     'The research data is already kept in {folder}.':
         'נתוני המחקר כבר נשמרים בתיקייה {folder}.',
     '{folder} is inside a folder that holds the research data now.':
@@ -7987,7 +7987,7 @@ TRANSLATIONS.update({
         'התוכנה לא הצליחה לרשום את ההעברה, ולכן נתוני המחקר לא הועברו. נסו שוב.',
 })
 
-# The Settings window's six tabs (2026-12-08, the owner): Display, Search (the variant settings that
+# The Settings window's six tabs (2026-12-08): Display, Search (the variant settings that
 # were the Search Settings window), Data and Indexes; the pair list; "Do not ask again" answered.
 # A command the app carries out may be masculine singular (שאל שוב); what tells the user to do
 # something is plural (הוסיפו).
@@ -8055,7 +8055,7 @@ TRANSLATIONS.update({
         'הגדרת הנתונים כאן',
 })
 
-# Settings, Search, Defaults (2026-12-08, the owner): the modes a session opens with when the last
+# Settings, Search, Defaults (2026-12-08): the modes a session opens with when the last
 # one is not restored.
 TRANSLATIONS.update({
     'Defaults': 'ברירות מחדל',

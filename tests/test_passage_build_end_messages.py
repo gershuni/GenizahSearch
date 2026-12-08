@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ast
 import io
+import logging
 import os
 import sys
 from types import SimpleNamespace
@@ -65,6 +66,16 @@ EXISTING_UNCHANGED = ('The letter-level index could not be built. Details have '
 FIRST_BUILD_STATUSES = ('locked', 'invalid_staging', 'corpus_changed',
                         'readers_active', 'rename_blocked',
                         'reload_failed_first_install')
+
+
+@pytest.fixture(autouse=True)
+def _app_logger_reaches_caplog(monkeypatch):
+    """The warning these tests read reaches caplog.
+
+    desktop/passage_build_end.py logs to a child of the app's 'genizah' logger, which
+    genizah_core.configure_logger sets to propagate=False; caplog listens on the root logger.
+    """
+    monkeypatch.setattr(logging.getLogger("genizah"), "propagate", True)
 
 
 @pytest.fixture(autouse=True)

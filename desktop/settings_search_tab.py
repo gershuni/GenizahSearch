@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Settings, Search (2026-12-08, the owner): the defaults a session opens with, the variants, and
+"""Settings, Search (2026-12-08): the defaults a session opens with, the variants, and
 "Advanced variant settings...", a window with the rest of what the ⚙ beside the search box opened
 as its own Search Settings window until then.
 
@@ -175,7 +175,7 @@ def parse_custom_pairs(text: str) -> dict:
 
 class SearchSettingsPanel(QWidget):
     """The Search tab's page: the defaults, the variants (levels or slider, and the default of
-    each), and "Advanced variant settings...", a window with the rest (2026-12-08, the owner: the
+    each), and "Advanced variant settings...", a window with the rest (2026-12-08: the
     tab was too tall)."""
 
     def __init__(self, parent=None, *, open_scoring: Optional[Callable[[], object]] = None,

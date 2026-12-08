@@ -34,6 +34,11 @@ repo, app_dir, enable = sys.argv[1:4]
 sys.path.insert(0, repo)
 sys.frozen = True                     # the installed program, in a folder of the test's own
 sys.executable = os.path.join(app_dir, "GenizahSearchPro.exe")
+if sys.platform == "win32":
+    # Windows names Documents by the account, not by HOME: with that lookup finding nothing,
+    # Config takes the test's home\Documents, as it does on Linux.
+    import ctypes
+    ctypes.windll.shell32.SHGetFolderPathW = lambda *args: 1
 from shared import data_location
 if enable == "1":
     data_location.enable_pointer()

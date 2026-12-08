@@ -49,7 +49,8 @@ class TestTheUri:
 
     def test_a_path_object_and_other_query_parameters(self):
         p = Path("/d/a#b/x.db")
-        assert sqlite_file_uri(p, "mode=ro&immutable=1") == f"file:{p.as_posix().replace('#', '%23')}?mode=ro&immutable=1"
+        # As the caller prepared it: str(p) has backslashes on Windows.
+        assert sqlite_file_uri(p, "mode=ro&immutable=1") == f"file:{str(p).replace('#', '%23')}?mode=ro&immutable=1"
         assert sqlite_file_uri("/d/x.db", "") == "file:/d/x.db"
 
 

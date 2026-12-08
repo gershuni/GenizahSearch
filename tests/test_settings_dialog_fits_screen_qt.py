@@ -6,7 +6,7 @@ about 740 px, so on Windows the dialog grew past its fixed size, and on a 1920x1
 150 % (a 1280x720 work area less the taskbar) OK and Cancel were under the taskbar. The image
 cache row made it taller still.
 
-Data & Index was its own tab on 2026-12-08 (the owner), then the same day six tabs: General (set once),
+Data & Index was its own tab on 2026-12-08, then the same day six tabs: General (set once),
 Display, Search (the variant settings), Data, Indexes (Data & Index divided in two) and About.
 """
 import sys

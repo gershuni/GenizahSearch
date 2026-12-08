@@ -894,7 +894,7 @@ class SettingsDialog(QDialog):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
 
-        # Six tabs (2026-12-08, the owner): General (set once), Display (how the window looks),
+        # Six tabs (2026-12-08): General (set once), Display (how the window looks),
         # Search (the variant settings, the ⚙ beside the search box), Data and Indexes (Data &
         # Index divided in two), About. Every tab but About scrolls on a short screen.
         self._tabs = QTabWidget()
@@ -1085,7 +1085,7 @@ class SettingsDialog(QDialog):
 
     def _build_general_tab(self):
         """What is set once: the language, what happens when the program starts, notifications,
-        the history, updates and telemetry (2026-12-08, the owner: the menu, the text sizes and
+        the history, updates and telemetry (2026-12-08: the menu, the text sizes and
         the translations went to Display, the variant settings to Search)."""
         page = QWidget()
         layout = QVBoxLayout(page)
@@ -1312,7 +1312,7 @@ class SettingsDialog(QDialog):
         layout.addLayout(telemetry_row)
         layout.addSpacing(12)
 
-        # Every setting of this window back to its default (2026-12-08, the owner), but what is
+        # Every setting of this window back to its default (2026-12-08), but what is
         # the user's own: the language, telemetry, where the data is kept, the custom pairs.
         sep = QFrame(); sep.setFrameShape(QFrame.Shape.HLine)
         sep.setStyleSheet(f"color: {self._border};")
@@ -1609,7 +1609,7 @@ class SettingsDialog(QDialog):
     # ── Data Tab ─────────────────────────────────────────────────
     def _build_data_tab(self):
         """Where the data is kept, the research data, the image cache. Data & Index became Data and
-        Indexes on 2026-12-08 (the owner)."""
+        Indexes on 2026-12-08."""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(20, 16, 20, 16)
@@ -1651,7 +1651,7 @@ class SettingsDialog(QDialog):
         box, lay = self._data_box(None)
         from desktop.image_cache_settings import image_cache_limit_row, image_cache_row  # noqa: PLC0415
         lay.addLayout(image_cache_row(self))
-        # The cache's cap (2026-12-08, the owner): saved as it changes, as the other settings are.
+        # The cache's cap (2026-12-08): saved as it changes, as the other settings are.
         self._image_cache_limit = image_cache_limit_row(self, load=load_app_config, save=save_app_config)
         lay.addLayout(self._image_cache_limit)
         layout.addWidget(box)

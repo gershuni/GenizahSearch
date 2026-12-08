@@ -685,10 +685,12 @@ def test_the_queue_announces_the_catalogue_and_ends_it_with_its_first_phase(fail
     work.phase2_steps = lambda: []
     meta.catalogue_loads_ended = lambda: ended.append(list(work.steps_done))
     work.start()
+    # No second stage here: with the gate shut, done would come only at gate_timeout, the
+    # same 5 seconds _wait gives up after.
+    work.open_gate()
     try:
         assert _wait(lambda: work.done)
     finally:
-        work.open_gate()
         work._thread.join(5)
     assert log[:2] == ['expected', 'catalogue expected']
     assert ended == [['browse map', 'catalogue', 'oxford parts']]

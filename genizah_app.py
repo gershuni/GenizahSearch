@@ -24959,7 +24959,7 @@ class GenizahGUI(QMainWindow):
         # 3. Clear query input
         self.query_input.setText("")
 
-        # 4. The mode stays as it is (the owner, 2026-12-08: New keeps the mode in use; it reset
+        # 4. The mode stays as it is (2026-12-08: New keeps the mode in use; it reset
         #    to Exact before).
 
         # 5. Clear results table and related state
@@ -31451,7 +31451,7 @@ class GenizahGUI(QMainWindow):
         if hasattr(self, 'btn_comp_recursive'):
             self._update_recursive_button_state()
 
-        # 12. Chunk search's mode stays as it is (the owner, 2026-12-08: New keeps the mode in
+        # 12. Chunk search's mode stays as it is (2026-12-08: New keeps the mode in
         #     use; it reset to Exact before).
 
         # 13. Reset composition timing state
@@ -37784,7 +37784,7 @@ class GenizahGUI(QMainWindow):
             self._restoring_session = False
             self._restore_notices = None
             if not restored:
-                # Settings, Search, Defaults (the owner, 2026-12-08): the modes a session opens
+                # Settings, Search, Defaults (2026-12-08): the modes a session opens
                 # with when the last one is not replayed. Before the deferred method below, so a
                 # default of chunk search is not turned back into letter-level.
                 try:

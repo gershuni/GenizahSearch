@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Settings' six tabs (2026-12-08, the owner): General / Display / Search / Data / Indexes / About.
+"""Settings' six tabs (2026-12-08): General / Display / Search / Data / Indexes / About.
 
 * Search is the variant search settings (the ⚙ beside the search box opened them as their own
   window): filled from the Lab settings each time Settings opens, saved only on OK.
@@ -308,7 +308,7 @@ def test_the_hebrew_tab_names(config, monkeypatch):
 
 def test_the_advanced_window_holds_the_rest_and_its_cancel_puts_it_back(dialog, monkeypatch):
     """The tab keeps the defaults and the variants; the rest is in "Advanced variant settings..."
-    (2026-12-08, the owner: the window was too tall)."""
+    (2026-12-08: the window was too tall)."""
     settings, saved = lab_settings()
     dialog.main_win.lab_engine = SimpleNamespace(settings=settings)
     dialog.refresh_search()

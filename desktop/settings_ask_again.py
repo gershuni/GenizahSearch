@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Settings, General: the questions answered "Do not ask again", asked again (2026-12-08, the owner).
+"""Settings, General: the questions answered "Do not ask again", asked again (2026-12-08).
 
 Two startup questions have a "Do not ask again" box, and nothing took the answer back:
 
