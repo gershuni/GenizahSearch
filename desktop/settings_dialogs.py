@@ -1977,3 +1977,25 @@ class SettingsDialog(QDialog):
         lbl = QLabel(text)
         lbl.setStyleSheet(f"font-weight: bold; font-size: 13px; color: {self._text};")
         return lbl
+
+
+def restore_display(win, cfg: dict) -> None:
+    """After Cancel in Settings (``GenizahGUI.cancel_settings``): the main window shows the
+    restored *cfg* again. The menu layout, the text sizes and the Display tab's other settings
+    apply as they change, so Cancel puts them back on the window too."""
+    from desktop.result_dialog import reading_text_size  # noqa: PLC0415
+    from desktop.widgets.line_number_text_edit import (  # noqa: PLC0415
+        is_line_numbers_enabled, refresh_visibility,
+    )
+    win._apply_nav_layout(cfg.get('nav_layout', 'tabs'))
+    win._apply_results_text_level(cfg.get(win.RESULTS_TEXT_KEY, 0))
+    nav = getattr(win, 'side_nav', None)
+    if nav is not None:
+        nav.set_expanded(bool(cfg.get('side_nav_expanded', True)))
+    reading_text_size().set(reading_text_size().value())     # the views follow the restored size
+    if hasattr(win, 'btn_b_line_numbers'):
+        win.btn_b_line_numbers.setChecked(is_line_numbers_enabled())
+        refresh_visibility(win.browse_text)
+    if hasattr(win, 'chk_show_translations'):     # made by the Settings dialog, on this window
+        # Its handler syncs the Translations buttons.
+        win.chk_show_translations.setChecked(bool(cfg.get('show_translations', False)))

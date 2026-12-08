@@ -511,7 +511,9 @@ def test_without_curl_a_health_target_changes_nothing(server, tmp_path):
 
 # --- Interruptions and output ---------------------------------------------------------------------
 
-@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGHUP])
+# Read when the file is imported, before `pytestmark` skips it: Windows has no SIGHUP, and naming
+# it there stopped the whole collection (the public CI runs on Windows too).
+@pytest.mark.parametrize("sig", [signal.SIGINT, getattr(signal, "SIGHUP", signal.SIGINT)])
 def test_an_interrupted_deploy_still_restarts_and_records_nothing(server, sig):
     s = with_git_shim(server, server["b"], "slow")
     parent = subprocess.Popen(["bash", "deploy.sh", "master-main", server["b"]], cwd=s["work"],

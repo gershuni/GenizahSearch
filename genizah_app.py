@@ -18561,7 +18561,8 @@ class GenizahGUI(QMainWindow):
         entry point.
         """
         if self.settings_dialog.save_search():
-            self._after_search_settings_saved()
+            from desktop.settings_search_tab import after_search_settings_saved
+            after_search_settings_saved(self)
         self.settings_dialog.accept()
 
     def cancel_settings(self):
@@ -18573,20 +18574,8 @@ class GenizahGUI(QMainWindow):
         to the restored ones.
         """
         self.settings_dialog._on_cancel()
-        cfg = load_app_config()
-        self._apply_nav_layout(cfg.get('nav_layout', 'tabs'))
-        self._apply_results_text_level(cfg.get(self.RESULTS_TEXT_KEY, 0))
-        # The Display tab's other settings apply at once too (desktop/settings_dialogs.py).
-        nav = getattr(self, 'side_nav', None)
-        if nav is not None:
-            nav.set_expanded(bool(cfg.get('side_nav_expanded', True)))
-        reading_text_size().set(reading_text_size().value())     # the views follow the restored size
-        if hasattr(self, 'btn_b_line_numbers'):
-            self.btn_b_line_numbers.setChecked(is_line_numbers_enabled())
-            refresh_line_number_visibility(self.browse_text)
-        if hasattr(self, 'chk_show_translations'):     # made by the Settings dialog, on this window
-            # Its handler syncs the Translations buttons.
-            self.chk_show_translations.setChecked(bool(cfg.get('show_translations', False)))
+        from desktop.settings_dialogs import restore_display
+        restore_display(self, load_app_config())
 
     def _on_language_combo_changed(self, index):
         """Handle language combo box change — close settings dialog first to
@@ -19313,21 +19302,6 @@ class GenizahGUI(QMainWindow):
             return
         self.settings_dialog.show_tab('search')
         self._open_settings_dialog()
-
-    def _after_search_settings_saved(self):
-        """The variant settings were saved (Settings, Search, OK): the variant manager and the
-        search bar follow them."""
-        if getattr(self, 'var_mgr', None) is not None and getattr(self, 'lab_engine', None) is not None:
-            self.var_mgr.set_settings(self.lab_engine.settings)
-        # Buttons or the slider, as the settings now say.
-        use_slider = getattr(self.lab_engine.settings, 'variant_use_slider', False)
-        if hasattr(self, 'variant_presets_widget'):
-            self.variant_presets_widget.setVisible(not use_slider)
-        if hasattr(self, 'variant_slider_widget'):
-            self.variant_slider_widget.setVisible(use_slider)
-        # The tab may have changed the shown level's x1-x3, or switched between buttons
-        # and slider (another level shown): the search bar shows what the next search uses.
-        self._show_level_max_changes()
 
     def _on_search_mode_changed(self, index):
         """Show/hide variant controls and swap query/tag input based on selected mode."""
@@ -36938,38 +36912,9 @@ class GenizahGUI(QMainWindow):
     # ------------------------------------------------------------------
 
     def _apply_start_defaults(self, cfg=None):
-        """The defaults set in Settings, Search (desktop/settings_search_tab.py ``start_defaults``):
-        the Search mode, the variant level, Parallels Search's method, chunk search's mode and the
-        letter-level options. Each only when it is set: one never set leaves today's behaviour
-        (Exact, Extended, and the method and options of the last session)."""
-        from desktop.settings_search_tab import start_defaults
-        found = start_defaults(load_app_config() if cfg is None else cfg,
-                               catalog=bool(getattr(self, '_catalog_offered', False)))
-        if 'search_mode' in found and hasattr(self, 'mode_combo') \
-                and found['search_mode'] < self.mode_combo.count():
-            self.mode_combo.setCurrentIndex(found['search_mode'])
-        if 'variant_level' in found:
-            lab = getattr(self, 'lab_engine', None)
-            if not getattr(getattr(lab, 'settings', None), 'variant_use_slider', False):
-                self._set_variant_preset(found['variant_level'])
-        if 'comp_mode' in found and hasattr(self, 'comp_mode_combo'):
-            self.comp_mode_combo.setCurrentIndex(found['comp_mode'])
-        for axis in ('width', 'length', 'depth'):
-            combo = getattr(self, 'comp_passage_%s_combo' % axis, None)
-            if axis in found and combo is not None:
-                index = combo.findData(found[axis])
-                if index >= 0:
-                    combo.setCurrentIndex(index)
-        method = found.get('comp_method')
-        combo = getattr(self, 'comp_method_combo', None)
-        if method == 'chunk' and combo is not None:
-            self._comp_method_deferred = None              # not turned to letter-level later
-            combo.setCurrentIndex(combo.findData('chunk'))
-            self._comp_method_user_choice_seen = True
-        elif method == 'passage':
-            # Letter-level once its index answers (now, or when it has loaded or been built).
-            self._comp_method_user_choice_seen = False
-            self._comp_method_deferred = 'passage'
+        """Settings, Search, Defaults on this window (desktop/settings_search_tab.py)."""
+        from desktop.settings_search_tab import apply_start_defaults
+        apply_start_defaults(self, load_app_config() if cfg is None else cfg)
 
     def _apply_persistent_session_preferences(self, state: dict) -> None:
         """Apply lightweight preferences that must survive even when full

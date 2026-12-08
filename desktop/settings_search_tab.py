@@ -8,7 +8,8 @@ as its own Search Settings window until then.
   "Never", "Ask" answered No, or nothing to restore). A restored session wins; New keeps the mode
   in use. Each is kept in config.pkl (:data:`DEFAULT_KEYS`) only once it is changed here, on OK:
   one never set changes nothing, so the method and the options keep following the last session
-  ("As last used"). :func:`start_defaults` reads them for ``GenizahGUI._apply_start_defaults``.
+  ("As last used"). :func:`start_defaults` reads them and :func:`apply_start_defaults` puts them
+  on the main window.
 * **Variants**: the level buttons or the slider, and the default of the one chosen: a level
   (``default_variant_level``, as above) or the slider's number of pairs (the Lab settings').
 * **Advanced variant settings...**: short words, changes per word, aggressive mode, "Pairs at each
@@ -111,6 +112,55 @@ def start_defaults(config: dict, *, catalog: bool = False) -> dict:
         else:
             out[name] = value
     return out
+
+
+def apply_start_defaults(win, config: dict) -> None:
+    """Put the defaults set here on the main window (``GenizahGUI._apply_start_defaults``): the
+    Search mode, the variant level, Parallels Search's method, chunk search's mode and the
+    letter-level options. Each only when it is set: one never set leaves today's behaviour (Exact,
+    Extended, and the method and options of the last session)."""
+    found = start_defaults(config, catalog=bool(getattr(win, '_catalog_offered', False)))
+    if 'search_mode' in found and hasattr(win, 'mode_combo') \
+            and found['search_mode'] < win.mode_combo.count():
+        win.mode_combo.setCurrentIndex(found['search_mode'])
+    if 'variant_level' in found:
+        lab = getattr(win, 'lab_engine', None)
+        if not getattr(getattr(lab, 'settings', None), 'variant_use_slider', False):
+            win._set_variant_preset(found['variant_level'])
+    if 'comp_mode' in found and hasattr(win, 'comp_mode_combo'):
+        win.comp_mode_combo.setCurrentIndex(found['comp_mode'])
+    for axis in ('width', 'length', 'depth'):
+        combo = getattr(win, 'comp_passage_%s_combo' % axis, None)
+        if axis in found and combo is not None:
+            index = combo.findData(found[axis])
+            if index >= 0:
+                combo.setCurrentIndex(index)
+    method = found.get('comp_method')
+    combo = getattr(win, 'comp_method_combo', None)
+    if method == 'chunk' and combo is not None:
+        win._comp_method_deferred = None              # not turned to letter-level later
+        combo.setCurrentIndex(combo.findData('chunk'))
+        win._comp_method_user_choice_seen = True
+    elif method == 'passage':
+        # Letter-level once its index answers (now, or when it has loaded or been built).
+        win._comp_method_user_choice_seen = False
+        win._comp_method_deferred = 'passage'
+
+
+def after_search_settings_saved(win) -> None:
+    """The variant settings were saved (Settings, Search, OK; ``GenizahGUI.apply_settings``): the
+    main window's variant manager and search bar follow them."""
+    if getattr(win, 'var_mgr', None) is not None and getattr(win, 'lab_engine', None) is not None:
+        win.var_mgr.set_settings(win.lab_engine.settings)
+    # Buttons or the slider, as the settings now say.
+    use_slider = getattr(win.lab_engine.settings, 'variant_use_slider', False)
+    if hasattr(win, 'variant_presets_widget'):
+        win.variant_presets_widget.setVisible(not use_slider)
+    if hasattr(win, 'variant_slider_widget'):
+        win.variant_slider_widget.setVisible(use_slider)
+    # The tab may have changed the shown level's x1-x3, or switched between buttons
+    # and slider (another level shown): the search bar shows what the next search uses.
+    win._show_level_max_changes()
 
 
 def parse_custom_pairs(text: str) -> dict:
