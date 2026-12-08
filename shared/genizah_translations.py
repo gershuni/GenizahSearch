@@ -4155,7 +4155,6 @@ TRANSLATIONS.update({
         "הבנייה תתחיל כשההורדה תסתיים; היא אורכת זמן ומעסיקה את המעבד.",
     "Catalog mode, the PGP tags list and title translations will be ready the next time you start the app.": "מצב קטלוג, רשימת תגיות PGP ותרגומי הכותרות יהיו זמינים בהפעלה הבאה של התוכנה.",
     "Choose in the Data Manager...": "בחר במנהל הנתונים...",
-    "Try again": "נסה שוב",
     "Do not ask again": "אל תשאל שוב",
     "Some parts of the app read their data only when it starts (Catalog mode, the PGP tags list, title translations). Restart now?":
         "חלקים מהתוכנה קוראים את הנתונים רק בעת ההפעלה (מצב קטלוג, רשימת תגיות PGP, תרגומי כותרות). להפעיל מחדש כעת?",

@@ -37,7 +37,7 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    **Choose a zip file...** (the folder the files were saved in, or a zip of it), with **Back**.
    A recommended item the list does not offer is named on a line of its own. A list that cannot be
    used says why in the Data Manager's words, with **Build from Transcriptions.txt** (when that
-   file is on this computer and the index is missing), **Try again** (a fresh read) and **Later**.
+   file is on this computer and the index is missing), **Retry** (a fresh read) and **Later**.
    English | עברית in the corner saves the other language and restarts the app (nothing has
    started yet).
 5. Download closes the modal choice and shows the same window again, not modal, at its second
@@ -442,7 +442,9 @@ class FirstRunDialog(QDialog):
         self.btn_pick_zip = self._action('pick zip', tr("Choose a zip file..."),
                                          lambda: self.choose_files(PICK_FILES), foot)
         self.btn_build = self._action(BUILD, tr("Build from Transcriptions.txt"), self.build_here, foot)
-        self.btn_retry = QPushButton(tr("Try again"))
+        # "Retry", not "Try again": the website's discovery strings own that key
+        # (tests/test_discovery_display_strings.py), and both read "נסה שוב".
+        self.btn_retry = QPushButton(tr("Retry"))
         self.btn_retry.setObjectName('retry')
         self.btn_retry.clicked.connect(lambda _=False: self.start_list(fresh=True))
         foot.addWidget(self.btn_retry)

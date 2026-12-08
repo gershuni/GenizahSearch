@@ -300,7 +300,7 @@ def test_the_window_is_as_wide_as_its_widest_row_needs(disk, monkeypatch):
     _index_absent, absent = fr.missing_now(str(disk.data))
     b = fr.FirstRunDialog(Window(), True, absent, data_dir=str(disk.data), volume=plenty)
     font = b.font()
-    font.setPointSizeF(font.pointSizeF() * 1.5)               # a larger system font
+    font.setPointSizeF(font.pointSizeF() * 2)                 # a larger system font
     b.setFont(font)
     b.show()
     b._on_listed(dmg.ListResult(data_manifest.FAILED, detail='network unreachable'))
