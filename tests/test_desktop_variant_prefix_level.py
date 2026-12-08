@@ -296,6 +296,11 @@ def test_startup_shows_the_saved_value_of_the_shown_level(monkeypatch, tmp_path)
     monkeypatch.setattr(genizah_app, 'QMessageBox', MagicMock())
     monkeypatch.setattr(genizah_app.Config, 'REPORTS_DIR', str(tmp_path / 'reports'))
     monkeypatch.setattr(genizah_app.Config, 'INDEX_DIR', str(tmp_path))
+    # With no index in tmp_path the startup opens the first-run window (since 2026-12-06), a real
+    # QDialog: with no QApplication that aborts the process, with one it waits for an answer.
+    # The window is not what this test is about; that the startup reached it is.
+    offered = []
+    monkeypatch.setattr(genizah_app.index_download, 'offer_index_setup', offered.append)
     host = MagicMock()                        # the window init_ui built
     host.spin_max_changes = _Spin(2)          # built before the settings were read: the defaults
     host._current_variant_preset = 70         # Extended
@@ -303,6 +308,7 @@ def test_startup_shows_the_saved_value_of_the_shown_level(monkeypatch, tmp_path)
                  '_get_current_variant_pairs_count'):
         setattr(host, name, getattr(APP, name).__get__(host))
     APP.on_startup_finished(host, MagicMock(), MagicMock(), MagicMock(), MagicMock())
+    assert offered == [host], 'the startup stopped before the first-run offer'
     assert host.lab_engine.settings is saved
     assert host.spin_max_changes.value() == 3, 'the spin box shows the default x2'
 
