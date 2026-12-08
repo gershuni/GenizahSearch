@@ -159,6 +159,8 @@ DESKTOP_MODULES = [
     "desktop/data_location_pick.py",
     # the move of the research data: copy, check, switch, delete, and every recovery (no window).
     "desktop/data_move.py",
+    # the move's window: its progress, Cancel until the switch, and what it says at the end.
+    "desktop/data_move_window.py",
 ]
 
 # Compound statement types whose bodies run at import time

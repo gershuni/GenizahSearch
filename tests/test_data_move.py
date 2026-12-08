@@ -417,6 +417,34 @@ def test_progress_is_reported_for_each_phase(world):
     assert (dm.DELETING, size, size) in seen
 
 
+def test_the_window_sets_progress_and_cancel_on_a_mover_already_made(world):
+    """desktop/data_move_window.py hooks a mover the start gate made."""
+    journal = world.ask()
+    mover = world.mover()
+    seen = []
+    mover.progress = lambda phase, done, total: seen.append(phase)
+    mover.cancelled = lambda: dm.COPYING in seen
+    outcome = mover.run()
+    assert outcome.result == dm.CANCELLED and seen[0] == dm.COPYING
+    assert_as_before(world, journal)
+
+
+def test_forget_removes_the_journal_and_its_manifest_and_nothing_else(world):
+    journal = world.ask()
+    staging = dm.staging_path(world.to, "Index", journal.move_id)
+    os.makedirs(staging)
+    write(dm.manifest_path(journal.move_id), b"{}")
+    dm.forget(journal)
+    assert not os.path.lexists(dl.journal_path()) and not os.path.lexists(dm.manifest_path(journal.move_id))
+    assert os.path.isdir(staging) and world.source() == FILES
+
+
+def test_forget_with_no_journal_read_removes_the_journal_file(world):
+    write(dl.journal_path(), b'{"step": ')
+    dm.forget(None)
+    assert not os.path.lexists(dl.journal_path()) and world.source() == FILES
+
+
 # --------------------------------------------------------------------------- rule 1, and the check
 
 def test_every_file_is_flushed_before_the_step_checked(world):

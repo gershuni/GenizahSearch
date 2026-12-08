@@ -274,6 +274,53 @@ def test_a_pending_move_from_the_base_folder_too(_base):
     assert dl.state() == dl.PENDING_MOVE
 
 
+def _journal(_base, pointer, **changes):
+    """A move journal (desktop/data_move.py's format) whose new copy is ``pointer``'s."""
+    import json
+    fields = {"format": 1, "move_id": dl.new_id(), "dataset_id": pointer.dataset_id,
+              "from_root": str(_base), "from_copy_id": dl.new_id(), "new_copy_id": pointer.copy_id,
+              "to": pointer.root, "to_serial": 1, "entries": [], "delete_source": True,
+              "step": "deleting"}
+    fields.update(changes)
+    _base.mkdir(parents=True, exist_ok=True)
+    (_base / dl.JOURNAL_FILENAME).write_text(json.dumps(fields), encoding="utf-8")
+
+
+def test_after_the_switch_the_journal_does_not_keep_the_new_copy_closed(_base, tmp_path, safe):
+    """The pointer names the move's new copy: only the old copy is left to delete, and the
+    program opens the new one (the start gate deletes the old copy before it goes on)."""
+    pointer = _pointer(tmp_path / "D" / dl.APP_FOLDER)
+    _data_set(pointer.root, pointer)
+    dl.write_pointer(pointer)
+    _journal(_base, pointer)
+    dl.enable_pointer()
+    assert dl.state() == dl.OK
+    assert dl.journal_switched(pointer) is True
+
+
+def test_after_the_switch_the_new_copy_is_still_checked(_base, tmp_path, safe):
+    pointer = _pointer(tmp_path / "D" / dl.APP_FOLDER)
+    dl.write_pointer(pointer)
+    _journal(_base, pointer)
+    dl.enable_pointer()
+    assert dl.state() == dl.MISSING             # the drive is not connected: as with no journal
+
+
+@pytest.mark.parametrize("change", ["new_copy_id", "dataset_id", "to", "broken"])
+def test_before_the_switch_or_unreadable_the_journal_is_a_pending_move(_base, tmp_path, safe, change):
+    pointer = _pointer(tmp_path / "D" / dl.APP_FOLDER)
+    _data_set(pointer.root, pointer)
+    dl.write_pointer(pointer)
+    if change == "broken":
+        _base.mkdir(parents=True, exist_ok=True)
+        (_base / dl.JOURNAL_FILENAME).write_text('{"step": ', encoding="utf-8")
+    else:
+        _journal(_base, pointer, **{change: dl.new_id() if change != "to" else str(tmp_path / "E")})
+    dl.enable_pointer()
+    assert dl.state() == dl.PENDING_MOVE
+    assert dl.journal_switched(pointer) is False
+
+
 def test_a_root_that_is_not_there_is_missing(_base, tmp_path, safe):
     dl.write_pointer(_pointer(tmp_path / "no-such-drive" / dl.APP_FOLDER))
     dl.enable_pointer()

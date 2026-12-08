@@ -35,7 +35,9 @@ Before the switch, Cancel or a failure undoes the move (:meth:`Mover.cancel`); a
 no Cancel. A crash at any point is resumed from the journal by :meth:`Mover.run` (Continue).
 
 Every file-system call goes through one seam, :class:`Disk`, so tests can fail any one of them.
-This module has no window: ``desktop/data_move_window.py`` and the start gate drive it (PR c3).
+This module has no window: the start gate (desktop/data_location_gate.py) runs a move in
+desktop/data_move_window.py, which sets ``Mover.progress`` and ``Mover.cancelled``. :func:`forget`
+drops a journal the gate cannot read or attribute, and deletes nothing else.
 """
 from __future__ import annotations
 
@@ -393,6 +395,21 @@ def read_journal() -> Optional[Journal]:
     return Journal.from_bytes(raw)
 
 
+def forget(journal: Optional[Journal], disk: Optional[Disk] = None) -> None:
+    """Forget a move: remove its journal and its manifest, and nothing else. For a journal that
+    cannot be read (``journal`` is ``None``) or one the pointer does not match: what the move
+    may have copied stays where it is, and the pointer decides where the data is. The caller
+    holds the base lock."""
+    disk = disk or Disk()
+    if journal is not None:
+        manifest = manifest_path(journal.move_id)
+        if os.path.lexists(manifest):
+            disk.remove(manifest)
+    if os.path.lexists(dl.journal_path()):
+        disk.remove(dl.journal_path())
+    logger.info("Forgot the move %s", journal.move_id if journal is not None else "(unreadable)")
+
+
 # --------------------------------------------------------------------------- what a run ends with
 
 @dataclass
@@ -427,8 +444,11 @@ class Mover:
         self.disk = disk or Disk()
         self.system = system or pick.system()
         self.locks = locks or Locks()
-        self._progress = progress or (lambda phase, done, total: None)
-        self._cancelled = cancelled or (lambda: False)
+        #: ``(phase, done, total)``, called from the thread that runs the move. The window
+        #: (desktop/data_move_window.py) sets this and ``cancelled`` on a mover already made.
+        self.progress = progress or (lambda phase, done, total: None)
+        #: Asked between chunks of the copy and the check: ``True`` stops the move (Cancel).
+        self.cancelled = cancelled or (lambda: False)
         self._sums: Dict[str, Files] = {}
         self._checked_here = False        # the check ran in this session, under its locks
         self._kept: List[str] = []
@@ -612,7 +632,7 @@ class Mover:
                     continue
                 self.disk.remove(os.path.join(top, rel))
                 done += st.st_size
-                self._progress(RETIRING, done, total)
+                self.progress(RETIRING, done, total)
             self._remove_empty(top, keep_top=top == index)
         self._release_compat(index)
         self._remove_empty_parents(j.to)
@@ -757,7 +777,7 @@ class Mover:
         digest, size = hashlib.sha256(), 0
         with self.disk.open_read(src) as fin, self.disk.create(dst) as fout:
             while True:
-                if self._cancelled():
+                if self.cancelled():
                     raise Cancelled()
                 chunk = fin.read(CHUNK)
                 if not chunk:
@@ -766,7 +786,7 @@ class Mover:
                 digest.update(chunk)
                 size += len(chunk)
                 done += len(chunk)
-                self._progress(COPYING, done, total)
+                self.progress(COPYING, done, total)
             self.disk.fsync(fout)
         self.disk.copystat(src, dst)
         return size, digest.hexdigest(), done
@@ -776,7 +796,7 @@ class Mover:
         digest, size = hashlib.sha256(), 0
         with self.disk.open_read(path) as handle:
             while True:
-                if phase and self._cancelled():
+                if phase and self.cancelled():
                     raise Cancelled()
                 chunk = handle.read(CHUNK)
                 if not chunk:
@@ -785,7 +805,7 @@ class Mover:
                 size += len(chunk)
                 if phase:
                     done += len(chunk)
-                    self._progress(phase, done, total)
+                    self.progress(phase, done, total)
         return size, digest.hexdigest(), done
 
     def _matches(self, folder: str, expected: Files, phase: Optional[str] = None, done: int = 0,
@@ -947,7 +967,7 @@ class Mover:
                 if self._safe(e.source, path):
                     self._delete(path)
                 done += size
-                self._progress(DELETING, done, total)
+                self.progress(DELETING, done, total)
             return
         units = []
         for e in j.entries:
@@ -973,7 +993,7 @@ class Mover:
                         self._kept.append(path)
                         logger.warning("Kept %s: the active copy does not hold the same bytes", path)
             done += sum(size for _r, size in members)
-            self._progress(DELETING, done, total)
+            self.progress(DELETING, done, total)
 
     def _same_in_active(self, e: JournalEntry, rel: str) -> bool:
         try:

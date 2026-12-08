@@ -7873,3 +7873,58 @@ TRANSLATIONS.update({
     'What the move left in {folder} was not removed: that folder is not on the drive the data was being moved to, or the drive is not connected.':
         'מה שההעברה השאירה בתיקייה {folder} לא הוסר: התיקייה אינה בכונן שאליו מועברים הנתונים, או שהכונן אינו מחובר.',
 })
+
+# --- The move's window and the start gate's resume (desktop/data_move_window.py, data_location_gate.py) ---
+# Hebrew-first, plural imperatives and verbal-noun buttons as in the gate's block; folders and
+# files sit in LTR isolates. "Forget the move" drops the record only: ויתור, not מחיקה.
+TRANSLATIONS.update({
+    'Moving the research data': 'העברת נתוני המחקר',
+    'Moving the research data to {folder}': 'מעבירים את נתוני המחקר לתיקייה {folder}',
+    'Cancelling the move to {folder}': 'מבטלים את ההעברה לתיקייה {folder}',
+    'Deleting the old copy of the research data in {folder}':
+        'מוחקים את העותק הישן של נתוני המחקר בתיקייה {folder}',
+    'Copy the data': 'העתקת הנתונים',
+    'Check the copy': 'בדיקת העותק',
+    'Delete the old copy': 'מחיקת העותק הישן',
+    'Delete the older copy there': 'מחיקת העותק הישן יותר שם',
+    'Cancel leaves everything in {folder}, as it was.': 'ביטול ישאיר הכול בתיקייה {folder}, כפי שהיה.',
+    'The research data stays in {folder}, as it was.': 'נתוני המחקר נשארים בתיקייה {folder}, כפי שהיו.',
+    'The research data is kept in {folder}.': 'נתוני המחקר נשמרים בתיקייה {folder}.',
+    'The research data is now in {folder}. The old copy is being deleted.':
+        'נתוני המחקר נמצאים עכשיו בתיקייה {folder}. העותק הישן נמחק כעת.',
+    "The move stopped because of a fault in the program. The details are in the program's log.":
+        'ההעברה נעצרה בגלל תקלה בתוכנה. הפרטים נמצאים ביומן של התוכנה.',
+    'The research data was moved': 'נתוני המחקר הועברו',
+    'The move was cancelled': 'ההעברה בוטלה',
+    'The move did not finish': 'ההעברה לא הסתיימה',
+    'The research data is now kept in {folder}.': 'נתוני המחקר נשמרים עכשיו בתיקייה {folder}.',
+    'Some files of the old copy in {folder} could not be deleted yet. The program tries again each time it starts.':
+        'חלק מקובצי העותק הישן שבתיקייה {folder} עדיין לא נמחקו. התוכנה תנסה שוב בכל הפעלה.',
+    'The copy in {folder} was kept. It is an older copy now: what you save from now on is not in it.':
+        'העותק שבתיקייה {folder} נשמר. מעתה הוא עותק ישן: מה שתשמרו מעכשיו לא יהיה בו.',
+    'The copy in {folder} was deleted.': 'העותק שבתיקייה {folder} נמחק.',
+    'These files of the old copy in {folder} were kept, because the new copy does not hold the same bytes:':
+        'הקבצים האלה של העותק הישן שבתיקייה {folder} נשמרו, כי העותק החדש אינו מכיל אותם בדיוק כפי שהם:',
+    'These folders in {folder} were kept, because they may hold work saved after the move stopped:':
+        'התיקיות האלה שבתיקייה {folder} נשמרו, כי ייתכן שיש בהן עבודה שנשמרה אחרי שההעברה נעצרה:',
+    'and {n} more': 'ועוד {n}',
+    'The move was cancelled. The research data is still in {folder}, as it was.':
+        'ההעברה בוטלה. נתוני המחקר עדיין בתיקייה {folder}, כפי שהיו.',
+    'The research data is still in {folder}. The move is not finished: the program asks what to do with it.':
+        'נתוני המחקר עדיין בתיקייה {folder}. ההעברה לא הסתיימה: התוכנה תשאל מה לעשות בה.',
+    'The move did not run. Nothing was changed.': 'ההעברה לא בוצעה. דבר לא שונה.',
+    'Continue the move': 'המשך ההעברה',
+    'Cancel the move': 'ביטול ההעברה',
+    'Forget the move': 'ויתור על ההעברה',
+    'A move of the research data to {to} did not finish.': 'העברת נתוני המחקר לתיקייה {to} לא הסתיימה.',
+    'Continue it, or cancel it: the data then stays in {folder}, as it was.':
+        'אפשר להמשיך בה או לבטל אותה: אז הנתונים יישארו בתיקייה {folder}, כפי שהיו.',
+    'A move of the research data to {to} did not finish, and the record of where the data is kept names neither the folder it was moving from nor the one it was moving to.':
+        'העברת נתוני המחקר לתיקייה {to} לא הסתיימה, והרישום של המקום שבו נשמרים הנתונים אינו מציין לא את התיקייה שממנה הם הועברו ולא את התיקייה שאליה הם הועברו.',
+    'The record of a move of the research data cannot be read.':
+        'לא ניתן לקרוא את הרישום של העברת נתוני המחקר.',
+    'Forget the move: nothing is deleted, and the program uses the folder the record names.':
+        'ויתור על ההעברה: דבר אינו נמחק, והתוכנה משתמשת בתיקייה שמצוינת ברישום.',
+    'The program could not remove its record of the move. Try again.':
+        'התוכנה לא הצליחה למחוק את הרישום של ההעברה. נסו שוב.',
+})

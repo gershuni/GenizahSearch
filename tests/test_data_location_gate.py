@@ -9,6 +9,11 @@ the pointer under the base lock and that folder's data lock, after the adoption 
 restarts. A broken pointer never falls back to the default folder; a copy being deleted is
 never offered.
 
+A move asked for runs at the next start without asking (desktop/data_move.py, the real engine on
+temporary folders); one that did not finish asks to continue, cancel or quit; one the gate cannot
+read or attribute can be forgotten, which deletes nothing. After the switch the new copy opens,
+and the gate first deletes what is left of the old one.
+
 The dialogs are replaced by a script, except in the tests of the dialogs themselves.
 """
 from __future__ import annotations
@@ -26,6 +31,7 @@ from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 APP = QApplication.instance() or QApplication(sys.argv)
 
 from desktop import data_location_gate as gate  # noqa: E402
+from desktop import data_move as dm  # noqa: E402
 from desktop import single_instance as si  # noqa: E402
 from shared import data_location as dl  # noqa: E402
 from shared.config import Config  # noqa: E402
@@ -40,7 +46,7 @@ class Script(gate.Dialogs):
 
     def __init__(self, answers=(), picks=(), confirms=()):
         self.answers, self.picks, self.confirms = list(answers), list(picks), list(confirms)
-        self.asked, self.told, self.confirmed = [], [], []
+        self.asked, self.told, self.confirmed, self.moved = [], [], [], []
 
     def ask(self, prompt):
         self.asked.append(prompt)
@@ -56,6 +62,11 @@ class Script(gate.Dialogs):
 
     def tell(self, title, text, warning=True):
         self.told.append(text)
+
+    def move(self, mover, cancel=False):
+        """The move's window: here the move runs at once, with no window."""
+        self.moved.append("cancel" if cancel else "run")
+        return mover.cancel() if cancel else mover.run()
 
 
 @pytest.fixture
@@ -386,16 +397,229 @@ def test_a_broken_pointer_accepts_any_data_set_chosen(place):
     assert dl.read_pointer() == dl.Pointer(root=chosen, dataset_id=marker.dataset_id, copy_id=marker.copy_id)
 
 
-def test_a_pending_move_only_quits(place):
-    root, marker = place.data_set("D")
-    os.makedirs(place.base)
-    with open(dl.journal_path(), "w", encoding="utf-8") as f:
-        f.write("{}")
-    assert place.point(root, marker.dataset_id, marker.copy_id)[0] == dl.PENDING_MOVE
+# ---------------------------------------------------------------------------
+# A move: asked for, unfinished, unreadable, after the switch
+# ---------------------------------------------------------------------------
+
+HOME_FILES = {"Index/meta.json": b'{"segments": []}', "data/lists/lists.db": b"lists" * 50,
+              "joins_data/joins.db": b"joins" * 20}
+
+
+class Killed(BaseException):
+    """The process dies here."""
+
+
+def _files(root):
+    found = {}
+    for top in dl.ENTRY_NAMES:
+        for folder, _dirs, names in os.walk(os.path.join(root, top)):
+            for name in names:
+                path = os.path.join(folder, name)
+                rel = os.path.relpath(path, root).replace(os.sep, "/")
+                if name not in ("app.lock", dl.DATA_LOCK_FILENAME):
+                    with open(path, "rb") as f:
+                        found[rel] = f.read()
+    return found
+
+
+def _home_data(place):
+    """The data in the default folder (no pointer), marked as the gate marks it."""
+    for rel, data in HOME_FILES.items():
+        path = os.path.join(place.base, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
+    marker = dl.new_marker()
+    dl.write_marker(place.base, marker)
+    return marker
+
+
+def _ask_move(place, marker, delete_source=True):
+    """Move and restart, as Settings asks for it: the journal of a move to D."""
+    to = str(place.tmp / "D" / dl.APP_FOLDER)
+    os.makedirs(os.path.dirname(to), exist_ok=True)
+    entries = [dl.Entry(name, os.path.join(place.base, name)) for name in dl.ENTRY_NAMES
+               if os.path.isdir(os.path.join(place.base, name))]
+    journal = dm.new_journal(entries=entries, from_root=place.base, current=marker, to=to,
+                             delete_source=delete_source)
+    dm.write_journal(journal)
+    return journal
+
+
+def _interrupted(place, step):
+    """A move that was under way when the program stopped: killed at the first file flushed
+    (``copying``), or right after the switch (``checked`` with the new pointer)."""
+    marker = _home_data(place)
+    journal = _ask_move(place, marker)
+
+    class Crash(dm.Disk):
+        switched = False
+
+        def fsync(self, handle):
+            if step == dm.COPYING:
+                raise Killed()
+            super().fsync(handle)
+
+        def write_pointer(self, pointer):
+            super().write_pointer(pointer)
+            self.switched = True
+
+        def remove(self, path):
+            if self.switched:
+                raise Killed()
+            super().remove(path)
+
+    with pytest.raises(Killed):
+        dm.Mover(dm.read_journal(), disk=Crash()).run()
+    return journal
+
+
+def test_a_move_asked_for_runs_at_the_next_start_without_asking(place):
+    journal = _ask_move(place, _home_data(place))
+    assert place.start() == dl.PENDING_MOVE
+    ui = Script()
+    result = place.open(ui)
+    assert result.outcome == gate.RESTART
+    assert ui.asked == [] and ui.moved == ["run"]
+    assert dl.read_pointer().root == journal.to
+    assert _files(journal.to) == HOME_FILES and _files(place.base) == {}
+    assert not os.path.exists(dl.journal_path())
+    assert len(ui.told) == 1 and journal.to in ui.told[0]
+
+
+def test_a_move_runs_under_the_gate_s_base_lock(place):
+    """The gate holds the base lock; the move does not take it a second time (which fails in
+    one process) and does not release it."""
+    _ask_move(place, _home_data(place))
+    place.start()
+    result = place.open(Script())
+    assert result.outcome == gate.RESTART
+    assert [lock.isLocked() for lock in result.locks] == [True]
+    assert si.acquire_lock(dl.base_lock_path(), wait_ms=0)[1] is True
+
+
+@pytest.mark.parametrize("answer", [gate.CONTINUE, gate.CANCEL_MOVE, gate.QUIT])
+def test_a_move_that_did_not_finish_asks_to_continue_cancel_or_quit(place, answer):
+    journal = _interrupted(place, dm.COPYING)
+    assert place.start() == dl.PENDING_MOVE
+    ui = Script([answer])
+    result = place.open(ui)
+    assert ui.asked[0].answers == (gate.CONTINUE, gate.CANCEL_MOVE, gate.QUIT)
+    assert journal.to in ui.asked[0].text
+    if answer == gate.QUIT:
+        assert result.outcome == gate.QUIT and ui.moved == []
+        assert dm.read_journal().step == dm.COPYING and _files(place.base) == HOME_FILES
+    elif answer == gate.CANCEL_MOVE:
+        assert result.outcome == gate.RESTART and ui.moved == ["cancel"]
+        assert dl.read_pointer() is None and _files(place.base) == HOME_FILES
+        assert not os.path.exists(journal.to) and not os.path.exists(dl.journal_path())
+        assert place.base in ui.told[0]
+    else:
+        assert result.outcome == gate.RESTART and ui.moved == ["run"]
+        assert dl.read_pointer().root == journal.to and _files(journal.to) == HOME_FILES
+
+
+def test_a_move_that_stops_asks_rather_than_trying_again(place):
+    """Another account holds the data: the move changes nothing, says why, and asks."""
+    _ask_move(place, _home_data(place))
+    place.start()
+    place.hold(dl.data_lock_path(place.base))
     ui = Script([gate.QUIT])
     assert place.open(ui).outcome == gate.QUIT
-    assert ui.asked[0].answers == (gate.QUIT,)
-    assert not os.path.exists(dl.data_lock_path(root))
+    assert ui.moved == ["run"] and len(ui.told) == 1
+    assert ui.asked[0].answers == (gate.CONTINUE, gate.CANCEL_MOVE, gate.QUIT)
+    assert _files(place.base) == HOME_FILES and dm.read_journal().step == dm.ASKED
+
+
+@pytest.mark.parametrize("answer", [gate.FORGET, gate.QUIT])
+def test_a_journal_that_cannot_be_read_can_be_forgotten(place, answer):
+    _home_data(place)
+    os.makedirs(str(place.tmp / "D" / dl.APP_FOLDER / "Index.moving-x"))
+    with open(dl.journal_path(), "w", encoding="utf-8") as f:
+        f.write('{"step": ')
+    assert place.start() == dl.PENDING_MOVE
+    ui = Script([answer])
+    result = place.open(ui)
+    assert ui.asked[0].answers == (gate.FORGET, gate.QUIT) and ui.moved == []
+    assert os.path.exists(dl.journal_path()) == (answer == gate.QUIT)
+    assert result.outcome == (gate.RESTART if answer == gate.FORGET else gate.QUIT)
+    assert _files(place.base) == HOME_FILES
+    assert os.path.isdir(str(place.tmp / "D" / dl.APP_FOLDER / "Index.moving-x")), "forgetting deletes nothing"
+
+
+def test_a_move_the_pointer_does_not_match_can_only_be_forgotten(place):
+    """The pointer names neither the copy the move started from nor the one it made."""
+    journal = _interrupted(place, dm.COPYING)
+    other, other_marker = place.data_set("E")
+    dl.write_pointer(dl.Pointer(root=other, dataset_id=other_marker.dataset_id, copy_id=other_marker.copy_id))
+    assert place.start() == dl.PENDING_MOVE
+    ui = Script([gate.FORGET])
+    assert place.open(ui).outcome == gate.RESTART
+    assert ui.asked[0].answers == (gate.FORGET, gate.QUIT) and ui.moved == []
+    assert not os.path.exists(dl.journal_path()) and not os.path.exists(dm.manifest_path(journal.move_id))
+    assert os.path.isdir(dm.staging_path(journal.to, "Index", journal.move_id)), "nothing is deleted"
+    assert _files(place.base) == HOME_FILES
+
+
+def test_after_the_switch_the_old_copy_is_deleted_then_the_new_one_opens(place):
+    journal = _interrupted(place, dm.CHECKED)
+    assert dl.read_pointer().root == journal.to
+    assert place.start() == dl.OK, "the new copy is the data: the import opened it"
+    ui = Script()
+    result = place.open(ui)
+    assert result.outcome == gate.GO and ui.asked == [] and ui.moved == ["run"]
+    assert ui.told == [], "the first session already said the data moved"
+    assert _files(place.base) == {} and _files(journal.to) == HOME_FILES
+    assert not os.path.exists(dl.journal_path())
+    assert os.path.exists(dl.data_lock_path(journal.to)), "then the data lock, as on any start"
+
+
+def test_after_the_switch_a_file_that_cannot_be_deleted_waits_for_the_next_start(place, monkeypatch):
+    journal = _interrupted(place, dm.CHECKED)
+    place.start()
+    held = os.path.join(place.base, "data", "lists", "lists.db")
+    real_remove = dm.Disk.remove
+
+    def remove(disk, path):
+        if path == held:
+            raise PermissionError(13, "held by another program", path)
+        real_remove(disk, path)
+
+    monkeypatch.setattr(dm.Disk, "remove", remove)
+    ui = Script()
+    assert place.open(ui).outcome == gate.GO
+    assert ui.asked == [] and ui.told == []
+    assert dm.read_journal().step == dm.DELETING and os.path.exists(held)
+    for lock in place.held:
+        lock.unlock()
+    place.held.clear()
+    monkeypatch.setattr(dm.Disk, "remove", real_remove)
+    assert place.start() == dl.OK
+    assert place.open(Script()).outcome == gate.GO
+    assert not os.path.exists(held) and not os.path.exists(dl.journal_path())
+    assert _files(journal.to) == HOME_FILES
+
+
+def test_after_the_switch_an_old_file_the_new_copy_does_not_hold_is_kept_and_said(place):
+    """Saved to the new copy since the switch: the old file differs, so it is kept (rule 4), and
+    the user is told once."""
+    journal = _interrupted(place, dm.CHECKED)
+    with open(os.path.join(journal.to, "data", "lists", "lists.db"), "wb") as f:
+        f.write(b"saved after the move")
+    place.start()
+    ui = Script()
+    assert place.open(ui).outcome == gate.GO
+    assert len(ui.told) == 1 and "lists.db" in ui.told[0]
+    assert _files(place.base) == {"data/lists/lists.db": HOME_FILES["data/lists/lists.db"]}
+
+
+def test_the_self_test_never_runs_a_move(place, capsys):
+    _ask_move(place, _home_data(place))
+    place.start()
+    assert gate.self_test() == 0
+    out = capsys.readouterr().out.strip()
+    assert out.startswith("DATA_LOCATION_OK outcome=quit state=pending_move")
+    assert _files(place.base) == HOME_FILES and dm.read_journal().step == dm.ASKED
 
 
 def test_not_ready_at_import_but_ready_now_restarts_without_asking(place, monkeypatch):

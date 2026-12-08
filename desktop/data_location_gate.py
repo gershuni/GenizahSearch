@@ -16,6 +16,15 @@ that is not ready (``Config.DATA_LOCATION_STATE``). In order:
    quit. Every answer that uses a folder writes the pointer and restarts the program, which then
    reads the folder from the start. None goes on in this process, whose paths were fixed at
    import.
+
+   A **move** asked for (``move.json``, desktop/data_move.py) runs here, in its window
+   (desktop/data_move_window.py), without asking: the user asked for it before the restart. One
+   that did not finish asks to continue, cancel or quit; one whose journal cannot be read, or
+   that the pointer does not match, can be forgotten, which deletes nothing. A run that ends
+   with the data in one place restarts the program; one that stops says why and asks again.
+   After a move's switch the new copy is the data (``data_location.journal_switched``), so the
+   state is ``ok``; what is left of the old copy is deleted here first, under the move's own
+   locks, and a file that cannot be deleted yet waits for the next start.
 4. **The data lock** (``GenizahSearchPro.lock`` in the data folder): two accounts pointed at one
    folder exclude each other. Then, the first time, the default folder's marker: a new data
    set's ids, which a copy of the data carries.
@@ -51,6 +60,8 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import genizah_core
+from desktop import data_move as dm
+from desktop import data_move_window
 from desktop.data_wording import ltr
 from desktop.single_instance import (acquire_instance_lock, acquire_lock, relaunch_if_requested,
                                      request_restart)
@@ -72,6 +83,9 @@ TRY_AGAIN = "try_again"
 CHOOSE = "choose"
 USE_OLDER = "use_older"
 USE_OTHER = "use_other"
+CONTINUE = "continue"          # a move that did not finish
+CANCEL_MOVE = "cancel_move"
+FORGET = "forget"              # a move the gate cannot read or attribute
 
 _MISSING_ANSWERS = (TRY_AGAIN, CHOOSE, QUIT)
 
@@ -82,7 +96,8 @@ def label(answer: str) -> str:
     # (tests/test_discovery_display_strings.py), and both read "נסה שוב".
     return {TRY_AGAIN: tr("Retry"), CHOOSE: tr("Choose the folder..."),
             USE_OLDER: tr("Use this older copy"), USE_OTHER: tr("Use this data"),
-            QUIT: tr("Quit")}[answer]
+            CONTINUE: tr("Continue the move"), CANCEL_MOVE: tr("Cancel the move"),
+            FORGET: tr("Forget the move"), QUIT: tr("Quit")}[answer]
 
 
 @dataclass(frozen=True)
@@ -135,10 +150,6 @@ def prompt_for(status: dl.Status) -> Prompt:
         return Prompt(status.state, tr("The program's record of where its data is kept cannot be read.")
                       + "\n\n" + tr("If you know which folder holds your research data, choose it."),
                       _MISSING_ANSWERS)
-    if status.state == dl.PENDING_MOVE:
-        return Prompt(status.state, tr(
-            "A move of the research data has not finished, and this version of the program cannot "
-            "finish it. Install the latest version of the program, then start it again."), (QUIT,))
     if status.state == dl.STALE and status.marker is not None:
         return Prompt(status.state, tr(
             "{folder} holds an older copy of your research data, from {date}, not the copy you were "
@@ -182,7 +193,7 @@ class Dialogs:
         buttons = {}
         for answer in prompt.answers:
             role = (QMessageBox.ButtonRole.RejectRole if answer == QUIT
-                    else QMessageBox.ButtonRole.AcceptRole if answer in (USE_OLDER, USE_OTHER)
+                    else QMessageBox.ButtonRole.AcceptRole if answer in (USE_OLDER, USE_OTHER, CONTINUE)
                     else QMessageBox.ButtonRole.ActionRole)
             buttons[box.addButton(label(answer), role)] = answer
         first = next(iter(buttons))
@@ -203,6 +214,10 @@ class Dialogs:
         box.setEscapeButton(box.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole))
         box.exec()
         return box.clickedButton() is accept
+
+    def move(self, mover: dm.Mover, cancel: bool = False) -> dm.Outcome:
+        """Run the move, or Cancel it, in its window."""
+        return data_move_window.run(mover, cancel=cancel)
 
     def tell(self, title: str, text: str, warning: bool = True) -> None:
         box = QMessageBox()
@@ -299,14 +314,112 @@ def _choose(status: dl.Status, base_lock, ui: Dialogs) -> bool:
     return _use_folder(folder, marker, base_lock, ui, unprotected=same_copy and pointer.unprotected)
 
 
+# --------------------------------------------------------------------------- a move
+
+def _mover(journal: dm.Journal, base_lock) -> dm.Mover:
+    """A mover under the gate's base lock: it takes the move's other locks itself, and never
+    takes the base lock a second time (which fails in one process) or releases it."""
+    held = {dl.base_lock_path(): base_lock} if base_lock is not None else None
+    return dm.Mover(journal, locks=dm.Locks(held=held))
+
+
+def _move_prompt(journal: dm.Journal, mover: dm.Mover) -> Prompt:
+    to, source = ltr(journal.to), ltr(journal.from_root)
+    if mover.side() is None:
+        return Prompt(dl.PENDING_MOVE, tr(
+            "A move of the research data to {to} did not finish, and the record of where the data is kept "
+            "names neither the folder it was moving from nor the one it was moving to.").format(to=to)
+            + "\n\n" + _forget_text(), (FORGET, QUIT))
+    text = tr("A move of the research data to {to} did not finish.").format(to=to)
+    if mover.can_cancel():
+        return Prompt(dl.PENDING_MOVE, text + "\n\n" + tr(
+            "Continue it, or cancel it: the data then stays in {folder}, as it was.").format(folder=source),
+            (CONTINUE, CANCEL_MOVE, QUIT))
+    return Prompt(dl.PENDING_MOVE, text, (CONTINUE, QUIT))
+
+
+def _forget_text() -> str:
+    return tr("Forget the move: nothing is deleted, and the program uses the folder the record names.")
+
+
+def _forget(journal: Optional[dm.Journal], ui: Dialogs) -> bool:
+    try:
+        dm.forget(journal)
+    except OSError as e:
+        logger.error("Could not forget the move: %s", e)
+        return _refuse(ui, tr("The program could not remove its record of the move. Try again."))
+    return True
+
+
+def _pending_move(base_lock, ui: Dialogs, ran: List[str]) -> Optional[str]:
+    """``move.json`` is there and its switch has not happened. RESTART when the data is in one
+    place again, QUIT, or ``None`` to look again. ``ran``: whether a run was tried in this
+    process; after one, the gate always asks, so a move that stops is not run again unasked."""
+    try:
+        journal = dm.read_journal()
+    except dm.JournalBroken as e:
+        logger.warning("The move journal cannot be read: %s", e)
+        answer = ui.ask(Prompt(dl.PENDING_MOVE, tr("The record of a move of the research data cannot be read.")
+                               + "\n\n" + _forget_text(), (FORGET, QUIT)))
+        if answer == FORGET:
+            return RESTART if _forget(None, ui) else None
+        return QUIT
+    if journal is None:
+        return None
+    mover = _mover(journal, base_lock)
+    if journal.step == dm.ASKED and mover.side() == "old" and not ran:
+        answer = CONTINUE                  # asked for before the restart: it runs now
+    else:
+        answer = ui.ask(_move_prompt(journal, mover))
+    if answer == FORGET:
+        return RESTART if _forget(journal, ui) else None
+    if answer not in (CONTINUE, CANCEL_MOVE):
+        return QUIT
+    ran.append(answer)
+    outcome = ui.move(mover, cancel=answer == CANCEL_MOVE)
+    logger.info("The move %s ended: %s", journal.move_id, outcome.result)
+    ui.tell(data_move_window.outcome_title(outcome), data_move_window.outcome_text(journal, outcome),
+            warning=outcome.result not in (dm.MOVED, dm.CANCELLED))
+    if outcome.result in (dm.MOVED, dm.UNFINISHED, dm.CANCELLED):
+        return RESTART
+    return None
+
+
+def _delete_old_copy(base_lock, ui: Dialogs) -> None:
+    """After a move's switch: delete what is left of the old copy before the new one is opened
+    (the import opened nothing of the old one). A file that cannot be deleted yet waits for the
+    next start; a file the new copy does not hold is kept and named once."""
+    try:
+        journal = dm.read_journal()
+    except dm.JournalBroken as e:
+        logger.warning("The move journal cannot be read: %s", e)
+        return
+    if journal is None:
+        return
+    mover = _mover(journal, base_lock)
+    if mover.side() != "new":
+        return
+    outcome = ui.move(mover)
+    logger.info("Deleting the old copy of the move %s: %s", journal.move_id, outcome.result)
+    if outcome.kept:
+        ui.tell(data_move_window.outcome_title(outcome), data_move_window.outcome_text(journal, outcome))
+
+
 def _settle(import_state: str, base_lock, ui: Dialogs, gate: Gate) -> str:
     """Step 3: GO when the data may be opened now; otherwise the dialog, until QUIT or RESTART."""
     status = dl.inspect()
     gate.state = status.state
+    ran: List[str] = []
     while True:
         if status.state == dl.OK:
             # Not ready at import, so the import opened nothing in it: start again.
             return GO if import_state == dl.OK else RESTART
+        if status.state == dl.PENDING_MOVE:
+            outcome = _pending_move(base_lock, ui, ran)
+            if outcome is not None:
+                return outcome
+            status = dl.inspect()
+            continue
         logger.warning("The data cannot be opened (%s): %s", status.state, status.reason)
         answer = ui.ask(prompt_for(status))
         if answer == QUIT:
@@ -363,6 +476,8 @@ def open_data(parent_pid: Optional[int] = None, ui: Optional[Dialogs] = None) ->
         outcome = _settle(Config.DATA_LOCATION_STATE, base_lock, ui, gate)
         if outcome != GO:
             return gate.end(outcome)
+        if dl.journal_present():
+            _delete_old_copy(base_lock, ui)
         data_lock, busy = acquire_lock(dl.data_lock_path(), parent_pid=parent_pid)
         if busy:
             ui.tell(tr("Research data"), tr(
@@ -412,6 +527,11 @@ class _Answering(Dialogs):
 
     def tell(self, title: str, text: str, warning: bool = True) -> None:
         self.shown.append("notice")
+
+    def move(self, mover: dm.Mover, cancel: bool = False) -> dm.Outcome:
+        """Never runs a move: says it did not run."""
+        self.shown.append("move")
+        return dm.Outcome(dm.STOPPED)
 
 
 def self_test() -> int:

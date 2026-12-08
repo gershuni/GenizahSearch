@@ -43,6 +43,7 @@ is the program's to read, copy or delete: a developer's machine may keep unrelat
 """
 from __future__ import annotations
 
+import json
 import os
 import stat
 import sys
@@ -100,7 +101,7 @@ STALE = "stale"                # the right data set, another copy: an older copy
 OTHER = "other"                # another data set, or a copy being deleted
 UNSAFE = "unsafe"              # other accounts can change the root
 BROKEN = "broken"              # the pointer cannot be read
-PENDING_MOVE = "pending_move"  # the move journal is present
+PENDING_MOVE = "pending_move"  # a move journal whose switch has not happened (journal_switched)
 STATES = (OK, MISSING, STALE, OTHER, UNSAFE, BROKEN, PENDING_MOVE)
 
 
@@ -424,6 +425,25 @@ def journal_present() -> bool:
     return os.path.lexists(journal_path())
 
 
+def journal_switched(pointer: Union["Pointer", "PointerBroken", None]) -> bool:
+    """Whether the move journal records a move whose switch has happened: ``pointer`` names the
+    journal's new copy (its data set, its ``new_copy_id``, its target folder). Only the old copy
+    is then left to delete, which the program never opens, so the new copy may be opened; the
+    start gate deletes the old one first. ``False`` for a journal that cannot be read: that one
+    is a pending move. The journal's format is desktop/data_move.py's."""
+    if not isinstance(pointer, Pointer):
+        return False
+    try:
+        with open(journal_path(), "rb") as handle:
+            fields = json.loads(handle.read().decode("utf-8"))
+        same = (isinstance(fields, dict) and fields.get("dataset_id") == pointer.dataset_id
+                and fields.get("new_copy_id") == pointer.copy_id and isinstance(fields.get("to"), str))
+        return same and (os.path.normcase(os.path.abspath(fields["to"]))
+                         == os.path.normcase(os.path.abspath(pointer.root)))
+    except (OSError, ValueError):
+        return False
+
+
 # The pointer as this process read it when it was enabled. ``root()`` and everything under it
 # come from this one reading, so a pointer another copy rewrites later changes nothing here:
 # the start gate compares it with the file (``location_changed``) and restarts.
@@ -566,14 +586,14 @@ def inspect() -> Status:
 
     With the pointer not enabled, or no pointer (the base folder, as always), the state is
     ``OK`` without further checks. Otherwise it reads the pointer as this process read it, the
-    journal's presence, the root's marker (text) and the root's access list -- and opens
-    nothing else. No pickle is read to decide it."""
+    journal (whether its switch has happened: ``journal_switched``), the root's marker (text)
+    and the root's access list -- and opens nothing else. No pickle is read to decide it."""
     if not _pointer_on:
         return Status(OK, reason="the pointer is not enabled in this process")
     read = _pointer_read
     if isinstance(read, PointerBroken):
         return Status(BROKEN, reason=f"{POINTER_FILENAME}: {read.reason}")
-    if journal_present():
+    if journal_present() and not journal_switched(read):
         return Status(PENDING_MOVE, pointer=read, reason=f"{JOURNAL_FILENAME} is present")
     if read is None:
         return Status(OK, reason="no pointer: the base folder")
