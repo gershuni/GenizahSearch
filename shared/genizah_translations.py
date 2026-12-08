@@ -7714,3 +7714,71 @@ TRANSLATIONS.update({
     "Formerly Composition Search":
         "לשעבר: חיפוש חיבורים",
 })
+
+
+# --- Desktop start gate (desktop/data_location_gate.py) ---
+# The data folder is missing, is an older copy or another data set, can be changed by other
+# accounts, or is in use; and the answers. Hebrew-first, so each lays out RTL; folders, dates and
+# drives sit in LTR isolates.
+TRANSLATIONS.update({
+    'Quit':
+        'יציאה',
+    'The program could not restart itself. Start it again.':
+        'התוכנה לא הצליחה להפעיל את עצמה מחדש. הפעילו אותה שוב.',
+    'Use this older copy':
+        'שימוש בעותק הישן יותר',
+    'Use this data':
+        'שימוש בנתונים אלה',
+    "The program's record of where its data is kept cannot be read.":
+        'לא ניתן לקרוא את הרישום של התוכנה על המקום שבו נשמרים הנתונים שלה.',
+    'If you know which folder holds your research data, choose it.':
+        'אם ידוע לכם איזו תיקייה מכילה את נתוני המחקר שלכם, בחרו בה.',
+    'A move of the research data has not finished, and this version of the program cannot finish it. Install the latest version of the program, then start it again.':
+        'העברה של נתוני המחקר לא הסתיימה, וגרסה זו של התוכנה אינה יכולה להשלים אותה. התקינו את הגרסה העדכנית של התוכנה, ואז הפעילו אותה שוב.',
+    '{folder} holds an older copy of your research data, from {date}, not the copy you were using. Lists and puzzles saved only in the copy you were using are not in it.':
+        'התיקייה {folder} מכילה עותק ישן יותר של נתוני המחקר שלכם, מתאריך {date}, ולא את העותק שבו השתמשתם. רשימות ופאזלים שנשמרו רק בעותק שבו השתמשתם אינם נמצאים בו.',
+    'To keep using the copy you were using, connect the drive that holds it and try again, or choose its folder.':
+        'כדי להמשיך להשתמש בעותק שבו השתמשתם, חברו את הכונן שמכיל אותו ונסו שוב, או בחרו בתיקייה שלו.',
+    '{folder} holds other research data, not the data you were using.':
+        'התיקייה {folder} מכילה נתוני מחקר אחרים, ולא את הנתונים שבהם השתמשתם.',
+    'To keep using your own data, connect the drive that holds it and try again, or choose its folder.':
+        'כדי להמשיך להשתמש בנתונים שלכם, חברו את הכונן שמכיל אותם ונסו שוב, או בחרו בתיקייה שלהם.',
+    '{folder} holds a copy of the research data that was being deleted.':
+        'התיקייה {folder} מכילה עותק של נתוני המחקר שהיה בתהליך מחיקה.',
+    'If your research data is in another folder, choose it.':
+        'אם נתוני המחקר שלכם נמצאים בתיקייה אחרת, בחרו בה.',
+    'Other accounts on this computer can change {folder}, so the program will not open the settings in it.':
+        'חשבונות אחרים במחשב זה יכולים לשנות את התיקייה {folder}, ולכן התוכנה לא תפתח את ההגדרות שבה.',
+    'The research data cannot be found. It is kept in {folder}, and drive {drive} is not connected. Connect the drive and try again.':
+        'לא ניתן למצוא את נתוני המחקר. הם נשמרים בתיקייה {folder}, והכונן {drive} אינו מחובר. חברו את הכונן ונסו שוב.',
+    "The research data cannot be found. It is kept in {folder}, which is not there or does not hold the program's data.":
+        'לא ניתן למצוא את נתוני המחקר. הם נשמרים בתיקייה {folder}, אך התיקייה אינה קיימת או שאינה מכילה את נתוני התוכנה.',
+    'If the drive now has another letter, choose the folder on it.':
+        'אם לכונן יש כעת אות אחרת, בחרו בתיקייה שבו.',
+    'Choose the folder that holds your research data':
+        'בחירת התיקייה שמכילה את נתוני המחקר שלכם',
+    'The program cannot change where its research data is kept, because it cannot write to {folder}.':
+        'התוכנה אינה יכולה לשנות את המקום שבו נשמרים נתוני המחקר שלה, כי אינה יכולה לכתוב לתיקייה {folder}.',
+    'The research data in this folder is in use by another copy of the program, perhaps one started by another user of this computer. Close it, then try again.':
+        'נתוני המחקר בתיקייה זו נמצאים בשימוש בעותק אחר של התוכנה, אולי בעותק שהפעיל משתמש אחר במחשב זה. סגרו אותו ונסו שוב.',
+    'The program cannot write to {folder}, so it cannot use it.':
+        'התוכנה אינה יכולה לכתוב לתיקייה {folder}, ולכן אינה יכולה להשתמש בה.',
+    'Other accounts on this computer can change this folder, so the program will not open the settings in it. Choose another folder.':
+        'חשבונות אחרים במחשב זה יכולים לשנות תיקייה זו, ולכן התוכנה לא תפתח את ההגדרות שבה. בחרו בתיקייה אחרת.',
+    'The folder changed while it was being checked. Choose it again.':
+        'התיקייה השתנתה בזמן שנבדקה. בחרו בה שוב.',
+    'The program could not record where its research data is kept. Try again.':
+        'התוכנה לא הצליחה לרשום את המקום שבו נשמרים נתוני המחקר שלה. נסו שוב.',
+    "This folder does not hold the program's research data. Choose the folder named GenizahSearchPro that holds it.":
+        'תיקייה זו אינה מכילה את נתוני המחקר של התוכנה. בחרו בתיקייה בשם GenizahSearchPro שמכילה אותם.',
+    'The record of the research data in this folder cannot be read.':
+        'לא ניתן לקרוא את רישום נתוני המחקר בתיקייה זו.',
+    'This folder holds a copy of the research data that was being deleted.':
+        'תיקייה זו מכילה עותק של נתוני המחקר שהיה בתהליך מחיקה.',
+    'This folder holds other research data, not the data you were using.':
+        'תיקייה זו מכילה נתוני מחקר אחרים, ולא את הנתונים שבהם השתמשתם.',
+    'This folder holds an older copy of your research data, from {date}, not the copy you were using. Lists and puzzles saved only in the copy you were using are not in it. Use this older copy?':
+        'תיקייה זו מכילה עותק ישן יותר של נתוני המחקר שלכם, מתאריך {date}, ולא את העותק שבו השתמשתם. רשימות ופאזלים שנשמרו רק בעותק שבו השתמשתם אינם נמצאים בו. להשתמש בעותק הישן יותר?',
+    'The research data in {folder} is in use by another copy of the program, perhaps one started by another user of this computer. Close it, then start the program again.':
+        'נתוני המחקר בתיקייה {folder} נמצאים בשימוש בעותק אחר של התוכנה, אולי בעותק שהפעיל משתמש אחר במחשב זה. סגרו אותו, ואז הפעילו את התוכנה שוב.',
+})

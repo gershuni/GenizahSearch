@@ -385,9 +385,11 @@ def journal_present() -> bool:
 
 # The pointer as this process read it when it was enabled. ``root()`` and everything under it
 # come from this one reading, so a pointer another copy rewrites later changes nothing here:
-# the start gate compares it with the file (``pointer_changed``) and restarts.
+# the start gate compares it with the file (``location_changed``) and restarts.
 _pointer_on = False
 _pointer_read: Union[Pointer, PointerBroken, None] = None
+# Whether the move journal was there when the pointer was read.
+_journal_seen = False
 
 
 def enable_pointer() -> None:
@@ -396,16 +398,18 @@ def enable_pointer() -> None:
     Only the desktop program calls this, as it starts. ``Config`` turns it off again
     (``disable_pointer``) when ``GENIZAH_INDEX_DIR`` or the portable folder decides the index
     folder: a portable copy never reads data from another drive."""
-    global _pointer_on, _pointer_read
+    global _pointer_on, _pointer_read, _journal_seen
     _pointer_read = read_pointer()
+    _journal_seen = journal_present()
     _pointer_on = True
 
 
 def disable_pointer() -> None:
     """Back to the base folder, whatever pointer is on disk."""
-    global _pointer_on, _pointer_read
+    global _pointer_on, _pointer_read, _journal_seen
     _pointer_on = False
     _pointer_read = None
+    _journal_seen = False
 
 
 def pointer_enabled() -> bool:
@@ -426,6 +430,19 @@ def pointer_changed() -> bool:
     """Whether the pointer on disk differs from what this process read (another copy of the
     program changed it). Always ``False`` when the pointer is not enabled."""
     return _pointer_on and read_pointer() != _pointer_read
+
+
+def location_changed() -> bool:
+    """Whether the pointer on disk, or the move journal's presence, differs from what this
+    process read when the pointer was enabled: another copy of the program changed where the
+    data is kept. Always ``False`` when the pointer is not enabled."""
+    return _pointer_on and (pointer_changed() or journal_present() != _journal_seen)
+
+
+def data_lock_path(folder: Optional[str] = None) -> str:
+    """The data lock of ``folder`` (of ``root()`` by default): ``GenizahSearchPro.lock`` beside
+    the entries, outside them, so a copy of the entries never carries it."""
+    return os.path.join(root() if folder is None else folder, DATA_LOCK_FILENAME)
 
 
 # ------------------------------------------------------------------------------------------

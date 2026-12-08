@@ -4,8 +4,9 @@ hands over to the new copy only after the old one has saved and exited.
 
 Two copies each keep a full in-memory lists/settings state and every save
 writes one copy's whole state over the shared files, so the last save wins.
-The lock is a QLockFile at INDEX_DIR/app.lock, taken in genizah_app's
-__main__ after the headless self-test branches and before GenizahGUI().
+The lock is a QLockFile at INDEX_DIR/app.lock, taken by the start gate
+(desktop/data_location_gate.py, after its own locks) in genizah_app's __main__
+after the headless self-test branches and before GenizahGUI().
 """
 import ast
 import logging
@@ -435,9 +436,11 @@ def test_a_relaunch_that_fails_tells_the_user_to_start_the_app_again(monkeypatch
 # ---------------------------------------------------------------------------
 
 def _main_block():
+    """The start, at the end of the module (the first ``__main__`` block only enables the
+    pointer before the core import)."""
     tree = ast.parse((REPO / "genizah_app.py").read_text(encoding="utf-8"))
-    return next(n for n in tree.body
-                if isinstance(n, ast.If) and ast.unparse(n.test) == "__name__ == '__main__'").body
+    return [n for n in tree.body
+            if isinstance(n, ast.If) and ast.unparse(n.test) == "__name__ == '__main__'"][-1].body
 
 
 def _first(body, pred, what):
@@ -451,52 +454,75 @@ def _calls(node, func):
     return isinstance(value, ast.Call) and ast.unparse(value.func) == func
 
 
-def _lock_statement(body):
-    return _first(body, lambda n: isinstance(n, ast.Assign) and _calls(n, "acquire_instance_lock"),
-                  "acquire_instance_lock(...) bound to names")
+def _gate_statement(body):
+    return _first(body, lambda n: isinstance(n, ast.Assign) and _calls(n, "data_location_gate.open_data"),
+                  "data_location_gate.open_data(...) bound to a name")
 
 
-def test_main_takes_the_lock_after_the_self_tests_and_before_the_window():
+def test_main_passes_the_start_gate_after_the_self_tests_and_before_the_window():
     body = _main_block()
     self_tests = [
         _first(body, lambda n, f=flag: isinstance(n, ast.If) and f in ast.unparse(n.test), flag)
-        for flag in ("--telemetry-selftest", "--self-test-pymupdf", "--self-test-imports")]
+        for flag in ("--telemetry-selftest", "--self-test-pymupdf", "--self-test-imports",
+                     "data_location_gate.SELF_TEST_FLAG")]
     qapp = _first(body, lambda n: isinstance(n, ast.Assign) and _calls(n, "QApplication"), "QApplication(...)")
-    lock = _lock_statement(body)
+    gate = _gate_statement(body)
     gui = _first(body, lambda n: isinstance(n, ast.Assign) and _calls(n, "GenizahGUI"), "GenizahGUI()")
+    fault = _first(body, lambda n: isinstance(n, ast.If) and "start_fault_handler" in ast.unparse(n),
+                   "the fault handler's start")
 
-    assert max(self_tests) < lock, "the lock would block the headless self-test runs"
-    assert qapp < lock < gui, "the refusal message needs a QApplication and no window yet"
-    call = body[lock].value
-    assert [ast.unparse(a) for a in call.args] == ["Config.INDEX_DIR"]
+    assert max(self_tests) < gate, "the locks would block the headless self-test runs"
+    assert qapp < gate < fault < gui, "the gate's dialogs need a QApplication and no window yet"
+    call = body[gate].value
+    assert not call.args
     assert {k.arg: ast.unparse(k.value) for k in call.keywords} == {"parent_pid": "restarted_from(sys.argv)"}
-    target = body[lock].targets[0]
-    assert isinstance(target, ast.Tuple) and all(isinstance(e, ast.Name) for e in target.elts)
-    other_running = target.elts[1].id
-    refusals = [n for n in body[lock + 1:gui]
-                if isinstance(n, ast.If) and ast.unparse(n.test) == other_running]
-    assert refusals, "a second copy must be refused before the window is built"
-    refusal = ast.unparse(refusals[0])
-    # A box whose OK button reads tr("OK") (QMessageBox.information's is English).
-    assert "sys.exit(0)" in refusal and "_show_ok_notice(None, 'information'" in refusal
-    assert "setLayoutDirection(Qt.LayoutDirection.RightToLeft)" in refusal
+    name = body[gate].targets[0].id
+    leave = body[gate + 1]
+    assert isinstance(leave, ast.If) and ast.unparse(leave.test) == f"{name}.outcome != data_location_gate.GO"
+    assert [ast.unparse(n) for n in leave.body] == [
+        f"data_location_gate.leave({name})", "sys.exit(0)"]
 
 
 def test_the_refusal_message_is_translated_hebrew_first():
+    from desktop import data_location_gate
     from shared.genizah_translations import TRANSLATIONS
 
-    body = _main_block()
-    lock = _lock_statement(body)
-    messages = [n.args[0].value for n in ast.walk(ast.Module(body=body[lock:], type_ignores=[]))
+    tree = ast.parse(Path(data_location_gate.__file__).read_text(encoding="utf-8"))
+    running = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_tell_running")
+    messages = [n.args[0].value for n in ast.walk(running)
                 if isinstance(n, ast.Call) and ast.unparse(n.func) == "tr"
                 and n.args and isinstance(n.args[0], ast.Constant)]
     assert "Already running" in messages
     long_texts = [m for m in messages if "already open" in m]
-    assert long_texts, "no refusal message after the lock"
+    assert long_texts, "no refusal message"
     for text in long_texts:
         hebrew = TRANSLATIONS.get(text, "")
         # A Hebrew label that starts with the Latin product name lays out LTR.
-        assert hebrew and "֐" <= hebrew[0] <= "׿", text
+        assert hebrew and "\u0590" <= hebrew[0] <= "\u05ff", text
+
+
+def test_a_second_copy_is_refused_with_the_notice_and_quits(tmp_path, monkeypatch):
+    """The compatibility lock held by another copy: the gate says so and quits."""
+    from desktop import data_location_gate as gate
+    from desktop import single_instance as si
+    from shared import data_location as dl
+
+    monkeypatch.setattr(dl, "_pointer_on", False)
+    told = []
+
+    class Dialogs(gate.Dialogs):
+        def tell(self, title, text, warning=True):
+            told.append((title, warning))
+
+    holder, _ = si.acquire_instance_lock(str(tmp_path), wait_ms=0)
+    monkeypatch.setattr(gate, "acquire_instance_lock",
+                        lambda index_dir, parent_pid=None: si.acquire_instance_lock(index_dir, wait_ms=0))
+    try:
+        result = gate.open_data(ui=Dialogs())
+    finally:
+        holder.unlock()
+    assert result.outcome == gate.QUIT and not result.locks
+    assert told == [(gate.tr("Already running"), False)]
 
 
 def test_main_relaunches_after_the_event_loop_and_before_exiting():
@@ -517,22 +543,22 @@ def test_main_tells_the_user_when_the_relaunch_fails():
     assert {k.arg: ast.unparse(k.value) for k in call.keywords} == {"on_failure": "_report_failed_relaunch"}
 
 
-def test_the_instance_lock_is_held_until_the_process_exits():
-    """Bound at module level in __main__ (so it lives until interpreter exit:
+def test_the_start_gate_s_locks_are_held_until_the_process_exits():
+    """Bound at module level in __main__ (so they live until interpreter exit:
     no second copy starts while this one tears down) and never released,
     rebound or deleted there."""
     body = _main_block()
-    lock = _lock_statement(body)
-    lock_name = body[lock].targets[0].elts[0].id
+    gate = _gate_statement(body)
+    name = body[gate].targets[0].id
     exec_at = _first(body, lambda n: isinstance(n, ast.Assign) and _calls(n, "app.exec"), "rc = app.exec()")
-    assert lock < exec_at
+    assert gate < exec_at
     main = ast.Module(body=body, type_ignores=[])
     for node in ast.walk(main):
         if isinstance(node, ast.Delete):
-            assert lock_name not in ast.unparse(node), "the instance lock is deleted in __main__"
-        if isinstance(node, ast.Call) and ast.unparse(node.func) in (f"{lock_name}.unlock",):
-            pytest.fail("the instance lock is unlocked in __main__")
-        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and node is not body[lock]:
+            assert name not in ast.unparse(node), "the gate is deleted in __main__"
+        if isinstance(node, ast.Call) and ast.unparse(node.func).startswith(f"{name}."):
+            pytest.fail(f"__main__ calls {ast.unparse(node.func)}")
+        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and node is not body[gate]:
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             names = {n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)}
-            assert lock_name not in names, "the instance lock is rebound in __main__"
+            assert name not in names, "the gate is rebound in __main__"

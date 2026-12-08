@@ -151,6 +151,8 @@ DESKTOP_MODULES = [
     "desktop/list_export.py",
     # crash_log.txt: the data folder, or the base folder before the start gate.
     "desktop/crash_log.py",
+    # the start gate: the data folder's state, its dialogs, and the three locks.
+    "desktop/data_location_gate.py",
 ]
 
 # Compound statement types whose bodies run at import time

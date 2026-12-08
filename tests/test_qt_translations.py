@@ -81,11 +81,12 @@ def test_startup_installs_it_before_any_dialog():
     with open(os.path.join(REPO_ROOT, "genizah_app.py"),
               encoding="utf-8") as fh:
         src = fh.read()
-    main = src[src.index('\nif __name__ == "__main__":'):]     # top level
-    at_app = main.index("app = QApplication(sys.argv)")
+    # The start, the last top-level __main__ block (the first only enables the data pointer).
+    main = src[src.rindex('\nif __name__ == "__main__":'):]
+    at_app = main.index("\n    app = QApplication(sys.argv)")
     at_install = main.index("install_qt_translations(app, CURRENT_LANG)")
-    at_lock = main.index("acquire_instance_lock(")   # may show "already open"
-    assert at_app < at_install < at_lock
+    at_gate = main.index("data_location_gate.open_data(")   # may show "already open", or ask where the data is
+    assert at_app < at_install < at_gate
     code_before = [line for line in main[:at_install].splitlines()
                    if not line.strip().startswith("#")]
     assert not [line for line in code_before if "QMessageBox" in line]

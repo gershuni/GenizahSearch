@@ -193,6 +193,34 @@ def test_the_pointer_is_read_once_per_process(_base, tmp_path):
     assert dl.root() == first and dl.pointer_changed()
 
 
+def test_the_location_changed_when_the_pointer_or_the_journal_did(_base, tmp_path):
+    """The start gate restarts when another copy changed either since this process read them."""
+    dl.write_pointer(_pointer(tmp_path / "D" / dl.APP_FOLDER))
+    assert not dl.location_changed(), "not enabled: nothing to compare"
+    dl.enable_pointer()
+    assert not dl.location_changed()
+    with open(dl.journal_path(), "w", encoding="utf-8") as f:
+        f.write("{}")
+    assert dl.location_changed() and not dl.pointer_changed()
+    dl.enable_pointer()                       # a new process, started with the journal there
+    assert not dl.location_changed()
+    os.remove(dl.journal_path())
+    assert dl.location_changed()
+    dl.enable_pointer()
+    dl.write_pointer(_pointer(tmp_path / "E" / dl.APP_FOLDER))
+    assert dl.location_changed()
+
+
+def test_the_data_lock_sits_beside_the_entries(_base, tmp_path):
+    assert dl.data_lock_path() == os.path.join(str(_base), dl.DATA_LOCK_FILENAME)
+    root = str(tmp_path / "D" / dl.APP_FOLDER)
+    dl.write_pointer(_pointer(root))
+    dl.enable_pointer()
+    assert dl.data_lock_path() == os.path.join(root, dl.DATA_LOCK_FILENAME)
+    assert dl.data_lock_path(str(tmp_path / "E")) == os.path.join(str(tmp_path / "E"), dl.DATA_LOCK_FILENAME)
+    assert dl.DATA_LOCK_FILENAME not in [e.name for e in dl.owned_entries(dl.index_dir())]
+
+
 def test_disable_pointer_goes_back_to_the_base_folder(_base, tmp_path):
     dl.write_pointer(_pointer(tmp_path / "D"))
     dl.enable_pointer()

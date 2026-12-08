@@ -792,8 +792,10 @@ def test_every_letter_level_string_has_real_hebrew():
 
 def test_no_phase146_translation_is_dead():
     """A key nothing calls is a string that was reworded on one side only."""
+    # "Already running" and its text sit in this block; the start gate shows them now.
     used = _tr_strings('genizah_app.py') | _tr_strings(
-        os.path.join('desktop', 'settings_dialogs.py'))
+        os.path.join('desktop', 'settings_dialogs.py')) | _tr_strings(
+        os.path.join('desktop', 'data_location_gate.py'))
     for en, _he in _phase146_translation_keys():
         assert en in used, (
             'nothing calls tr() with %r any more; if it was reworded, the '

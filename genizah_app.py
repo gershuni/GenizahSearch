@@ -31,6 +31,12 @@ from version import APP_VERSION
 
 from functools import partial
 
+# Run as the program, it follows the pointer to its data folder (shared/data_location.py), before
+# Config decides its paths; a test or a tool that imports this module does not.
+if __name__ == "__main__":
+    from shared import data_location as _data_location
+    _data_location.enable_pointer()
+
 _CORE_IMPORT_ERROR = None
 try:
     from genizah_core import Config, MetadataManager, VariantManager, SearchEngine, LabEngine, ListsManager, JoinsManager, tr, save_language, CURRENT_LANG, get_logger, natural_sort_key, load_app_config, save_app_config, get_library_display, normalize_shelfmark, generate_tabular_syntax, LIBRARY_CODES, send_app_packages_to_log  # noqa: F401 (VariantManager used at lines 880, 12908 -- ruff can't see through try/except)
@@ -67,9 +73,8 @@ from desktop.widgets import (
     ShelfmarkCompleter,
 )
 from desktop.column_chooser import ColumnChooser, ColumnFitter
-from desktop.single_instance import (
-    acquire_instance_lock, relaunch_if_requested, relaunch_looks_possible, request_restart, restarted_from,
-)
+from desktop.single_instance import relaunch_if_requested, relaunch_looks_possible, request_restart, restarted_from
+from desktop import data_location_gate
 from desktop.qthread_exit import settle_running_threads
 from desktop.editions_index import EditionsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
@@ -38750,6 +38755,11 @@ if __name__ == "__main__":
         print("IMPORTS_OK")
         sys.exit(0)
 
+    # The start gate's packaged check: the real start below, with every dialog answered Quit.
+    if data_location_gate.SELF_TEST_FLAG in sys.argv:
+        app = QApplication(sys.argv)
+        sys.exit(data_location_gate.self_test())
+
     # The desktop/ and shared/ modules' own loggers write to genizah.log too (genizah_core).
     send_app_packages_to_log()
     try:
@@ -38772,24 +38782,15 @@ if __name__ == "__main__":
         app_icon = QIcon(icon_path)
         app.setWindowIcon(app_icon)
 
-    # One running copy per data folder: two copies each save their whole lists
-    # and settings over the same files, so the last save silently drops the
-    # other window's edits. Taken after the headless self-tests above (the
-    # packaging smoke runs them while the app may be open) and before any
-    # window exists. _instance_lock is never released by hand: it lives until
-    # the process exits, because no second copy may start while this one tears
-    # down.
-    _instance_lock, _other_copy_running = acquire_instance_lock(
-        Config.INDEX_DIR, parent_pid=restarted_from(sys.argv))
-    if _other_copy_running:
-        if CURRENT_LANG == 'he':
-            app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        _show_ok_notice(
-            None, 'information', tr("Already running"),
-            tr("Dicta Genizah Search Pro is already open. Only one copy can run at a time, "
-               "because two copies would overwrite each other's lists and settings. Switch to "
-               "the open window. If none is visible, it is still starting or closing; try "
-               "again in a moment."))
+    # The start gate (desktop/data_location_gate.py): the data folder is there and is this
+    # data set's, and this copy is the only one using it. Two copies each save their whole lists
+    # and settings over the same files, so the last save would silently drop the other window's
+    # edits. After the headless self-tests above (the packaging smoke runs them while the app may
+    # be open) and before any window exists. _gate holds the locks until the process exits, because
+    # no second copy may start while this one tears down; it is never released by hand.
+    _gate = data_location_gate.open_data(parent_pid=restarted_from(sys.argv))
+    if _gate.outcome != data_location_gate.GO:
+        data_location_gate.leave(_gate)
         sys.exit(0)
     # Native crashes are captured into the data folder, now that this copy holds it.
     if _telemetry is not None:

@@ -3,9 +3,10 @@
 
 1. Every literal ``tr()`` key in desktop/data_manager.py, desktop/data_update.py,
    desktop/data_wording.py, desktop/first_run_data.py, desktop/index_download.py,
-   desktop/offline_pack.py, the Settings data rows, the items of shared/data_catalog.py, its source
-   words and its Remove templates, and the offline data pack's refusals (shared/offline_pack.py)
-   has a Hebrew entry naming the same placeholders.
+   desktop/offline_pack.py, the start gate (desktop/data_location_gate.py), the Settings data
+   rows, the items of shared/data_catalog.py, its source words and its Remove templates, and the
+   offline data pack's refusals (shared/offline_pack.py) has a Hebrew entry naming the same
+   placeholders.
 2. The Remove confirmation is Hebrew in Hebrew (its template is translated before it is
    filled; the English sentence it used to build matched no key).
 3. A figure with its unit, or a version, sits in a left-to-right isolate in Hebrew, and
@@ -89,7 +90,7 @@ def literal_tr_keys(path):
 
 MODULES = ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wording.py',
            'desktop/first_run_data.py', 'desktop/index_download.py', 'desktop/offline_pack.py',
-           'desktop/passage_download.py', 'desktop/passage_offer.py')
+           'desktop/passage_download.py', 'desktop/passage_offer.py', 'desktop/data_location_gate.py')
 
 
 def all_keys():

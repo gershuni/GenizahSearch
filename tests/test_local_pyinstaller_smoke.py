@@ -251,6 +251,47 @@ def test_packaged_exe_self_test_imports():
     )
 
 
+def _unused_drive() -> str:
+    """A drive letter with no drive behind it on this machine, such as ``Q:``."""
+    import string
+    for letter in reversed(string.ascii_uppercase[3:]):
+        if not os.path.exists(f"{letter}:\\"):
+            return f"{letter}:"
+    pytest.skip("every drive letter from D: to Z: is in use")
+
+
+@pytest.mark.parametrize("where", ["a drive that is not there", "an empty folder"])
+def test_packaged_exe_self_test_data_location(tmp_path, monkeypatch, where):
+    """Tier 2: the frozen start gate, through the real start, with every dialog answered Quit.
+
+    ``--self-test-data-location`` with a temporary LOCALAPPDATA whose pointer names a folder that
+    is not ready: the gate must choose the missing-data dialog, and must leave the folder as it
+    was (tests/test_data_location_self_test.py runs the same from source).
+    """
+    from shared import data_location as dl
+
+    exe_path = _require_exe()
+    if where == "an empty folder":
+        root = tmp_path / "empty" / dl.APP_FOLDER
+        root.mkdir(parents=True)
+    else:
+        root = pathlib.Path(_unused_drive() + "\\" + dl.APP_FOLDER)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    dl.write_pointer(dl.Pointer(root=str(root), dataset_id=dl.new_id(), copy_id=dl.new_id()))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GENIZAH_")}
+    try:
+        result = subprocess.run([str(exe_path), "--self-test-data-location"], capture_output=True,
+                                timeout=120, env=env)
+    except subprocess.TimeoutExpired:
+        pytest.fail("GenizahSearchPro.exe --self-test-data-location timed out after 120s")
+    assert result.returncode == 0, (
+        f"--self-test-data-location returned {result.returncode}. stdout={result.stdout!r} stderr={result.stderr!r}")
+    assert b"DATA_LOCATION_OK outcome=quit state=missing shown=missing" in result.stdout, (
+        f"stdout={result.stdout!r} stderr={result.stderr!r}")
+    if where == "an empty folder":
+        assert list(root.iterdir()) == [], "the gate wrote into a folder that is not this data set's"
+
+
 def test_packaged_bundle_carries_no_bytecode_cache_of_this_checkout():
     """Tier 2: no ``__pycache__`` ships. Two builds of one commit must not differ by what this
     checkout imported in between (GenizahSearchPro.spec, ``_without_bytecode_caches``)."""

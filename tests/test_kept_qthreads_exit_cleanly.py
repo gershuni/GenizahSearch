@@ -180,9 +180,9 @@ def test_genizah_app_settles_running_threads_after_the_event_loop():
     tests/test_single_instance_lock.py pins the relaunch as the last step before
     sys.exit(), so a relaunched copy never waits on anything but this one's exit."""
     tree = ast.parse((ROOT / "genizah_app.py").read_text(encoding="utf-8"))
-    main_block = next(
+    main_block = [  # the start: the last one (the first only enables the data pointer)
         n for n in tree.body
-        if isinstance(n, ast.If) and ast.unparse(n.test) == "__name__ == '__main__'")
+        if isinstance(n, ast.If) and ast.unparse(n.test) == "__name__ == '__main__'"][-1]
     body = [ast.unparse(s) for s in main_block.body]
     exec_at = body.index("_exit_code = app.exec()")
     assert body[exec_at + 1] == "settle_running_threads()", body[exec_at:exec_at + 3]

@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """One running copy of the desktop app per data folder.
 
+acquire_lock takes any of the start gate's lock files
+(desktop/data_location_gate.py); acquire_instance_lock is the one in the index
+folder that every version of the program takes.
+
 Two running copies each keep their own lists, settings and session in memory,
 and every save writes one copy's whole state over the shared files in
 Config.INDEX_DIR, so the last save silently discards the other window's edits.
@@ -66,16 +70,27 @@ def restart_argv(executable, argv, pid):
 
 def acquire_instance_lock(index_dir, wait_ms=LAUNCH_WAIT_MS, parent_pid=None,
                           parent_wait_ms=PARENT_WAIT_MS):
-    """Return (lock, other_copy_running).
+    """Return (lock, other_copy_running) for ``index_dir``'s app.lock (acquire_lock).
+
+    The only lock an older version of the program takes, so it is still taken on
+    every start (desktop/data_location_gate.py, after the data folder's own locks).
+    """
+    return acquire_lock(os.path.join(index_dir, LOCK_FILE_NAME), wait_ms=wait_ms,
+                        parent_pid=parent_pid, parent_wait_ms=parent_wait_ms)
+
+
+def acquire_lock(path, wait_ms=LAUNCH_WAIT_MS, parent_pid=None, parent_wait_ms=PARENT_WAIT_MS):
+    """Return (lock, held_by_another_copy) for the lock file ``path``.
 
     Waits up to ``wait_ms`` for another copy to finish closing; while the holder
     is ``parent_pid`` (the copy that relaunched this one), up to
     ``parent_wait_ms``. Keep the returned lock referenced for the life of the
     process: it is released when unlocked or garbage-collected. If the lock file
-    cannot be created at all (permissions, disk), the app runs unguarded rather
-    than refusing to start.
+    cannot be created at all (permissions, disk), (None, False) is returned: an
+    ordinary start then runs unguarded rather than refusing to start, and the
+    caller decides what else it refuses.
     """
-    lock = QLockFile(os.path.join(index_dir, LOCK_FILE_NAME))
+    lock = QLockFile(path)
     start = time.monotonic()
     deadline_ms = wait_ms
     while True:
@@ -83,8 +98,8 @@ def acquire_instance_lock(index_dir, wait_ms=LAUNCH_WAIT_MS, parent_pid=None,
         if lock.tryLock(int(max(0, min(_TRY_STEP_MS, left_ms)))):
             return lock, False
         if lock.error() != QLockFile.LockError.LockFailedError:
-            LOGGER.warning("Single-instance lock unavailable in %s (%s); running unguarded",
-                           index_dir, lock.error().name)
+            LOGGER.warning("Lock %s unavailable (%s); running unguarded",
+                           path, lock.error().name)
             return None, False
         # getLockInfo() -> (ok, pid, hostname, appname); the pid means nothing
         # unless ok is True.
