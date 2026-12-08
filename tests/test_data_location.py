@@ -323,7 +323,7 @@ def test_no_hand_written_per_user_folder_outside_data_location():
     for rel in _tracked_code():
         try:
             with warnings.catch_warnings():
-                warnings.simplefilter('ignore', SyntaxWarning)     # a script's own escapes
+                warnings.simplefilter('ignore')     # a script's own escapes (Syntax- or DeprecationWarning)
                 tree = ast.parse((REPO_ROOT / rel).read_text(encoding='utf-8'), filename=rel)
         except (SyntaxError, UnicodeDecodeError):
             continue
