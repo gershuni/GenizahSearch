@@ -7980,3 +7980,18 @@ TRANSLATIONS.update({
     'The program could not record the move, so the research data was not moved. Try again.':
         'התוכנה לא הצליחה לרשום את ההעברה, ולכן נתוני המחקר לא הועברו. נסו שוב.',
 })
+
+# --- The start gate: set the data up again, or use a drive without permissions (desktop/data_location_gate.py) ---
+# Hebrew-first; folders and dates sit in LTR isolates.
+TRANSLATIONS.update({
+    'Set up the data again somewhere else...':
+        'הגדרת הנתונים מחדש במקום אחר...',
+    'Use it anyway':
+        'שימוש בכל זאת',
+    '{folder} already holds research data, from {date}. Use it?':
+        'התיקייה {folder} כבר מכילה נתוני מחקר, מתאריך {date}. להשתמש בהם?',
+    'Set up the research data again in {folder}? The program restarts and offers to download the data. The lists, puzzles and settings kept with the data you were using are not in the new folder.':
+        'להגדיר את נתוני המחקר מחדש בתיקייה {folder}? התוכנה תופעל מחדש ותציע להוריד את הנתונים. הרשימות, הפאזלים וההגדרות שנשמרו עם הנתונים שבהם השתמשתם אינם נמצאים בתיקייה החדשה.',
+    'Set up the data here':
+        'הגדרת הנתונים כאן',
+})

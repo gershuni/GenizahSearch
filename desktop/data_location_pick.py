@@ -340,10 +340,12 @@ def _found(folder: str, current: Optional[dl.Marker], shown: str, result: Check)
             "data they are. Choose another folder.").format(folder=shown)))
 
 
-def check(picked: str, *, entries: Sequence[dl.Entry], root: str, current: Optional[dl.Marker],
+def check(picked: str, *, entries: Sequence[dl.Entry], root: Optional[str], current: Optional[dl.Marker],
           system: Optional[System] = None, base: Optional[str] = None) -> Check:
     """The checks of the folder ``picked`` for the data set whose folders are ``entries``, kept
-    in ``root`` and marked ``current`` (``None``: any marker found is another data set)."""
+    in ``root`` and marked ``current`` (``None``: any marker found is another data set). With no
+    ``root`` and no ``entries`` (the start gate setting the data up again), nothing is kept
+    anywhere yet."""
     if _is_unc(picked):
         return Check(picked, refused=[Problem("network", tr(
             "{folder} is on a network drive. The indexes and databases need a drive in this computer."
@@ -356,8 +358,8 @@ def check(picked: str, *, entries: Sequence[dl.Entry], root: str, current: Optio
     result = Check(folder)
 
     # The data's own folders, and the program's base folder.
-    sources = [root] + [e.source for e in entries]
-    if same_path(folder, root, ci):
+    sources = ([root] if root else []) + [e.source for e in entries]
+    if root and same_path(folder, root, ci):
         result.refused.append(Problem("same", tr("The research data is already kept in {folder}.").format(
             folder=shown)))
     elif any(_within(folder, s, ci) for s in sources):

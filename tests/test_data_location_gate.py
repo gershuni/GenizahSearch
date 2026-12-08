@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 APP = QApplication.instance() or QApplication(sys.argv)
 
 from desktop import data_location_gate as gate  # noqa: E402
+from desktop import data_location_pick as pick  # noqa: E402
 from desktop import data_move as dm  # noqa: E402
 from desktop import single_instance as si  # noqa: E402
 from shared import data_location as dl  # noqa: E402
@@ -56,9 +57,13 @@ class Script(gate.Dialogs):
     def pick(self):
         return self.picks.pop(0)
 
+    def pick_new(self):
+        return self.picks.pop(0)
+
     def confirm(self, text, yes):
         self.confirmed.append(text)
-        return self.confirms.pop(0)
+        answer = self.confirms.pop(0)
+        return answer() if callable(answer) else answer
 
     def tell(self, title, text, warning=True):
         self.told.append(text)
@@ -246,7 +251,7 @@ def test_missing_asks_and_quit_creates_nothing_in_the_folder(place):
     result = place.open(ui)
     assert (result.outcome, result.state) == (gate.QUIT, dl.MISSING)
     assert [p.state for p in ui.asked] == [dl.MISSING]
-    assert ui.asked[0].answers == (gate.TRY_AGAIN, gate.CHOOSE, gate.QUIT)
+    assert ui.asked[0].answers == (gate.TRY_AGAIN, gate.CHOOSE, gate.SET_UP, gate.QUIT)
     assert str(root) in ui.asked[0].text and "If the drive now has another letter" in ui.asked[0].text
     assert not (place.tmp / "D").exists()
     assert sorted(os.listdir(place.base)) == sorted([dl.POINTER_FILENAME, dl.BASE_LOCK_FILENAME])
@@ -366,7 +371,7 @@ def test_stale_offers_the_older_copy_and_uses_it(place):
     ui = Script([gate.USE_OLDER])
     assert place.open(ui).outcome == gate.RESTART
     prompt = ui.asked[0]
-    assert prompt.answers == (gate.TRY_AGAIN, gate.CHOOSE, gate.USE_OLDER, gate.QUIT)
+    assert prompt.answers == (gate.TRY_AGAIN, gate.CHOOSE, gate.USE_OLDER, gate.SET_UP, gate.QUIT)
     assert "older copy" in prompt.text and "2026-11-30" in prompt.text
     assert dl.read_pointer() == dl.Pointer(root=root, dataset_id=pointer.dataset_id, copy_id=marker.copy_id)
 
@@ -376,7 +381,7 @@ def test_other_data_in_the_folder_is_offered_and_used(place):
     assert place.point(root)[0] == dl.OTHER
     ui = Script([gate.USE_OTHER])
     assert place.open(ui).outcome == gate.RESTART
-    assert ui.asked[0].answers == (gate.TRY_AGAIN, gate.CHOOSE, gate.USE_OTHER, gate.QUIT)
+    assert ui.asked[0].answers == (gate.TRY_AGAIN, gate.CHOOSE, gate.USE_OTHER, gate.SET_UP, gate.QUIT)
     assert dl.read_pointer() == dl.Pointer(root=root, dataset_id=marker.dataset_id, copy_id=marker.copy_id)
 
 
@@ -394,7 +399,7 @@ def test_a_folder_other_accounts_can_change_offers_only_the_missing_answers(plac
     assert place.point(root, marker.dataset_id, marker.copy_id)[0] == dl.UNSAFE
     ui = Script([gate.QUIT])
     assert place.open(ui).outcome == gate.QUIT
-    assert ui.asked[0].answers == (gate.TRY_AGAIN, gate.CHOOSE, gate.QUIT)
+    assert ui.asked[0].answers == (gate.TRY_AGAIN, gate.CHOOSE, gate.SET_UP, gate.QUIT)
     assert "Other accounts" in ui.asked[0].text
 
 
@@ -418,6 +423,276 @@ def test_a_broken_pointer_accepts_any_data_set_chosen(place):
     ui = Script([gate.CHOOSE], picks=[chosen])
     assert place.open(ui).outcome == gate.RESTART
     assert dl.read_pointer() == dl.Pointer(root=chosen, dataset_id=marker.dataset_id, copy_id=marker.copy_id)
+
+
+# ---------------------------------------------------------------------------
+# Set up the data again somewhere else; Use it anyway
+# ---------------------------------------------------------------------------
+
+class NoPermissions(pick.System):
+    """A drive formatted exFAT: no access lists to check."""
+
+    def file_system(self, path):
+        return "exFAT"
+
+
+def _not_ready(place, state):
+    """A start whose data cannot be opened, in ``state``; the pointer it read (None if broken)."""
+    if state == dl.BROKEN:
+        os.makedirs(place.base)
+        with open(dl.pointer_path(), "w", encoding="utf-8") as f:
+            f.write("garbage")
+        assert place.start() == dl.BROKEN
+        return None
+    if state == dl.MISSING:
+        found, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    else:
+        root, marker = place.data_set("D", state=dl.RETIRING if state == "retiring" else dl.ACTIVE)
+        if state == dl.UNSAFE:
+            os.chmod(root, 0o777)
+        same = {dl.STALE: (marker.dataset_id, None), dl.UNSAFE: (marker.dataset_id, marker.copy_id),
+                "retiring": (marker.dataset_id, marker.copy_id)}.get(state, (None, None))
+        found, pointer = place.point(root, *same)
+    assert found == (dl.OTHER if state == "retiring" else state)
+    return pointer
+
+
+@pytest.mark.parametrize("state", [dl.MISSING, dl.STALE, dl.OTHER, "retiring", dl.UNSAFE, dl.BROKEN])
+def test_every_dialog_but_a_move_s_offers_to_set_up_the_data_again(place, state):
+    _not_ready(place, state)
+    ui = Script([gate.QUIT])
+    assert place.open(ui).outcome == gate.QUIT
+    assert ui.asked[0].answers[-2:] == (gate.SET_UP, gate.QUIT)
+
+
+@pytest.mark.parametrize("state", [dl.MISSING, dl.UNSAFE, dl.BROKEN])
+def test_setting_up_again_makes_a_new_private_data_folder_and_restarts_into_it(place, state):
+    old = _not_ready(place, state)
+    elsewhere = place.tmp / "F"
+    elsewhere.mkdir()
+    ui = Script([gate.SET_UP], picks=[str(elsewhere)], confirms=[True])
+    assert place.open(ui).outcome == gate.RESTART
+    folder = str(elsewhere / dl.APP_FOLDER)
+    marker = dl.read_marker(folder)
+    assert isinstance(marker, dl.Marker) and marker.state == dl.ACTIVE
+    assert old is None or marker.dataset_id != old.dataset_id, "a new data set, not the one that is missing"
+    assert dl.read_pointer() == dl.Pointer(root=folder, dataset_id=marker.dataset_id, copy_id=marker.copy_id)
+    assert dl.access_problem(folder) is None and os.stat(folder).st_mode & 0o777 == 0o700
+    assert sorted(os.listdir(folder)) == [dl.MARKER_FILENAME], "nothing else yet: the first-run window downloads"
+    assert len(ui.confirmed) == 1 and folder in ui.confirmed[0] and "are not in the new folder" in ui.confirmed[0]
+    assert not (place.tmp / "D").exists() or state != dl.MISSING
+    for lock in place.held:
+        lock.unlock()
+    place.held.clear()
+    assert place.start() == dl.OK
+
+
+def test_setting_up_again_writes_nothing_until_it_is_confirmed(place):
+    _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    elsewhere = place.tmp / "F"
+    elsewhere.mkdir()
+    ui = Script([gate.SET_UP, gate.SET_UP, gate.QUIT], picks=["", str(elsewhere)], confirms=[False])
+    assert place.open(ui).outcome == gate.QUIT
+    assert len(ui.asked) == 3, "the dialog comes back each time"
+    assert dl.read_pointer() == pointer
+    assert os.listdir(elsewhere) == []
+
+
+@pytest.mark.parametrize("case", ["base", "unmarked", "being deleted", "inside the copy found"])
+def test_setting_up_again_refuses_what_the_folder_checks_refuse(place, case):
+    if case == "inside the copy found":
+        pointer = _not_ready(place, dl.STALE)
+        picked = os.path.join(pointer.root, "inside")
+    else:
+        _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    if case == "base":
+        picked = os.path.join(place.base, "inside")
+    elif case == "unmarked":
+        picked = str(place.tmp / "F")
+        os.makedirs(os.path.join(picked, dl.APP_FOLDER, "Index"))
+    elif case == "being deleted":
+        picked, _ = place.data_set("F", state=dl.RETIRING)
+    ui = Script([gate.SET_UP, gate.QUIT], picks=[picked])
+    assert place.open(ui).outcome == gate.QUIT
+    assert len(ui.told) == 1 and ui.confirmed == []
+    assert dl.read_pointer() == pointer
+
+
+def test_setting_up_again_where_the_missing_data_was_is_allowed(place):
+    """The drive came back empty (reformatted, say): the data is set up again in the same folder."""
+    missing = place.tmp / "D" / dl.APP_FOLDER
+    _, old = place.point(missing)
+    ui = Script([gate.SET_UP], picks=[str(missing)], confirms=[True])
+    assert place.open(ui).outcome == gate.RESTART
+    marker = dl.read_marker(str(missing))
+    assert marker.dataset_id != old.dataset_id
+    assert dl.read_pointer() == dl.Pointer(root=str(missing), dataset_id=marker.dataset_id, copy_id=marker.copy_id)
+
+
+def test_setting_up_again_where_data_appeared_after_the_check_is_refused(place):
+    _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    folder = place.tmp / "F" / dl.APP_FOLDER
+
+    def meanwhile():
+        (folder / "Index").mkdir(parents=True)
+        return True
+
+    ui = Script([gate.SET_UP, gate.QUIT], picks=[str(folder)], confirms=[meanwhile])
+    assert place.open(ui).outcome == gate.QUIT
+    assert len(ui.told) == 1 and "changed while it was being checked" in ui.told[0]
+    assert dl.read_pointer() == pointer and not os.path.exists(dl.marker_path(str(folder)))
+
+
+def test_setting_up_again_where_research_data_is_offers_to_use_it(place):
+    _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    there, marker = place.data_set("F")
+    ui = Script([gate.SET_UP], picks=[os.path.dirname(there)], confirms=[True])
+    assert place.open(ui).outcome == gate.RESTART
+    assert len(ui.confirmed) == 1 and "already holds research data" in ui.confirmed[0]
+    assert "2026-11-30" in ui.confirmed[0]
+    assert dl.read_pointer() == dl.Pointer(root=there, dataset_id=marker.dataset_id, copy_id=marker.copy_id)
+    assert dl.read_marker(there) == marker, "used as it is: no new data set"
+
+
+def test_setting_up_again_in_a_folder_other_accounts_can_change_is_refused(place):
+    _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    folder = place.tmp / "F" / dl.APP_FOLDER
+    folder.mkdir(parents=True)
+    (folder / "notes.txt").write_text("the user's own")
+    os.chmod(folder, 0o777)
+    ui = Script([gate.SET_UP, gate.QUIT], picks=[str(folder)], confirms=[True])
+    assert place.open(ui).outcome == gate.QUIT
+    assert len(ui.told) == 1 and "Other accounts can change" in ui.told[0]
+    assert dl.read_pointer() == pointer
+    assert sorted(os.listdir(folder)) == ["notes.txt"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="os.symlink needs a privilege on Windows")
+def test_setting_up_again_in_a_folder_with_a_link_on_the_way_to_an_entry_is_refused(place):
+    """A ``cache`` link in an existing folder: none of the entries is there yet (``cache\\puzzle``
+    is not), but the puzzle images would be written through it, outside the folder (Codex, PR 287)."""
+    _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    folder = place.tmp / "F" / dl.APP_FOLDER
+    folder.mkdir(parents=True)
+    (folder / "notes.txt").write_text("the user's own")
+    outside = place.tmp / "outside"
+    outside.mkdir()
+    os.symlink(str(outside), str(folder / "cache"))
+    ui = Script([gate.SET_UP, gate.QUIT], picks=[str(folder)], confirms=[True])
+    assert place.open(ui).outcome == gate.QUIT
+    assert len(ui.told) == 1 and "Other accounts can change" in ui.told[0]
+    assert dl.read_pointer() == pointer and not os.path.exists(dl.marker_path(str(folder)))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="os.symlink needs a privilege on Windows")
+def test_on_a_drive_without_permissions_a_link_is_still_refused(place, monkeypatch):
+    monkeypatch.setattr(pick, "system", lambda: NoPermissions())
+    _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    elsewhere = place.tmp / "F"
+    (elsewhere / dl.APP_FOLDER).mkdir(parents=True)
+    (elsewhere / dl.APP_FOLDER / "notes.txt").write_text("the user's own")
+    outside = place.tmp / "outside"
+    outside.mkdir()
+    os.symlink(str(outside), str(elsewhere / dl.APP_FOLDER / "cache"))
+    ui = Script([gate.SET_UP, gate.QUIT], picks=[str(elsewhere)], confirms=[True, True])
+    assert place.open(ui).outcome == gate.QUIT
+    assert "exFAT" in ui.confirmed[0] and len(ui.told) == 1
+    assert dl.read_pointer() == pointer
+
+
+def test_setting_up_again_in_an_empty_folder_makes_it_private(place):
+    place.point(place.tmp / "D" / dl.APP_FOLDER)
+    folder = place.tmp / "F" / dl.APP_FOLDER
+    folder.mkdir(parents=True)
+    os.chmod(folder, 0o777)
+    ui = Script([gate.SET_UP], picks=[str(folder)], confirms=[True])
+    assert place.open(ui).outcome == gate.RESTART
+    assert dl.access_problem(str(folder)) is None
+    assert dl.read_pointer().root == str(folder)
+
+
+def test_setting_up_again_on_a_drive_without_permissions_asks_and_records_it(place, monkeypatch):
+    monkeypatch.setattr(pick, "system", lambda: NoPermissions())
+    place.point(place.tmp / "D" / dl.APP_FOLDER)
+    elsewhere = place.tmp / "F"
+    elsewhere.mkdir()
+    ui = Script([gate.SET_UP, gate.SET_UP], picks=[str(elsewhere), str(elsewhere)], confirms=[False, True, True])
+    assert place.open(ui).outcome == gate.RESTART
+    assert "exFAT" in ui.confirmed[0] and "exFAT" in ui.confirmed[1]
+    pointer = dl.read_pointer()
+    assert pointer.root == str(elsewhere / dl.APP_FOLDER) and pointer.unprotected
+
+
+def test_setting_up_again_needs_the_base_lock(place, monkeypatch):
+    _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER)
+    real = gate.acquire_lock
+    monkeypatch.setattr(gate, "acquire_lock", lambda path, wait_ms=0, parent_pid=None: (
+        (None, False) if path == dl.base_lock_path() else real(path)))
+    elsewhere = place.tmp / "F"
+    elsewhere.mkdir()
+    ui = Script([gate.SET_UP, gate.QUIT], picks=[str(elsewhere)])
+    assert place.open(ui).outcome == gate.QUIT
+    assert len(ui.told) == 1 and "cannot change where its research data is kept" in ui.told[0]
+    assert dl.read_pointer() == pointer and os.listdir(elsewhere) == []
+
+
+def _exfat_copy(place, monkeypatch):
+    """The data set's own copy, chosen on a drive the access rule cannot pass (exFAT)."""
+    monkeypatch.setattr(pick, "system", lambda: NoPermissions())
+    elsewhere, marker = place.data_set("E")
+    _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER, marker.dataset_id, marker.copy_id)
+    os.makedirs(os.path.join(elsewhere, "Index"))
+    os.chmod(os.path.join(elsewhere, "Index"), 0o777)
+    return elsewhere, marker, pointer
+
+
+def test_a_folder_on_a_drive_without_permissions_can_be_used_anyway(place, monkeypatch):
+    elsewhere, marker, pointer = _exfat_copy(place, monkeypatch)
+    ui = Script([gate.CHOOSE], picks=[elsewhere], confirms=[True])
+    assert place.open(ui).outcome == gate.RESTART
+    assert len(ui.confirmed) == 1 and "exFAT" in ui.confirmed[0]
+    assert dl.read_pointer() == dl.Pointer(root=elsewhere, dataset_id=pointer.dataset_id, copy_id=pointer.copy_id,
+                                           unprotected=True)
+
+
+def test_a_folder_on_a_drive_without_permissions_is_not_used_unless_used_anyway(place, monkeypatch):
+    elsewhere, _marker, pointer = _exfat_copy(place, monkeypatch)
+    ui = Script([gate.CHOOSE, gate.QUIT], picks=[elsewhere], confirms=[False])
+    assert place.open(ui).outcome == gate.QUIT
+    assert len(ui.confirmed) == 1 and ui.told == [], "declined: back to the dialog, nothing more to say"
+    assert dl.read_pointer() == pointer
+    assert not os.path.exists(dl.data_lock_path(elsewhere))
+
+
+def test_used_anyway_a_link_is_still_refused(place, monkeypatch):
+    elsewhere, _marker, pointer = _exfat_copy(place, monkeypatch)
+    outside = place.tmp / "outside"
+    outside.mkdir()
+    os.symlink(str(outside), os.path.join(elsewhere, "Index", "link"))
+    ui = Script([gate.CHOOSE, gate.QUIT], picks=[elsewhere])
+    assert place.open(ui).outcome == gate.QUIT
+    assert ui.confirmed == [], "a link is refused without asking"
+    assert len(ui.told) == 1
+    assert dl.read_pointer() == pointer
+
+
+def test_the_data_folder_itself_on_a_drive_without_permissions_can_be_chosen_and_used_anyway(place, monkeypatch):
+    """A pointer that never said "unprotected" to an exFAT folder: the gate says other accounts
+    can change it; Choose the folder... on it asks, and Use it anyway records the choice."""
+    monkeypatch.setattr(pick, "system", lambda: NoPermissions())
+    root, marker = place.data_set("D")
+    os.chmod(root, 0o777)
+    state, pointer = place.point(root, marker.dataset_id, marker.copy_id)
+    assert state == dl.UNSAFE
+    ui = Script([gate.CHOOSE], picks=[root], confirms=[True])
+    assert place.open(ui).outcome == gate.RESTART
+    assert len(ui.confirmed) == 1 and "exFAT" in ui.confirmed[0]
+    assert dl.read_pointer() == dl.Pointer(root=root, dataset_id=pointer.dataset_id, copy_id=pointer.copy_id,
+                                           unprotected=True)
+    for lock in place.held:
+        lock.unlock()
+    place.held.clear()
+    assert place.start() == dl.OK
 
 
 # ---------------------------------------------------------------------------
@@ -705,11 +980,12 @@ def test_in_hebrew_the_dialog_is_hebrew_first_and_paths_dates_and_drives_are_iso
     marker = dl.Marker(dl.new_id(), dl.new_id(), "2026-11-30T10:00:00+00:00")
     stale = gate.prompt_for(_status(dl.STALE, marker=marker)).text
     assert stale.startswith("התיקייה ") and f"{LRI}2026-11-30{PDI}" in stale
-    assert [gate.label(a) for a in (gate.TRY_AGAIN, gate.CHOOSE, gate.USE_OLDER, gate.QUIT)] == [
-        "נסה שוב", "בחירת התיקייה...", "שימוש בעותק הישן יותר", "יציאה"]
+    assert [gate.label(a) for a in (gate.TRY_AGAIN, gate.CHOOSE, gate.USE_OLDER, gate.SET_UP, gate.QUIT)] == [
+        "נסה שוב", "בחירת התיקייה...", "שימוש בעותק הישן יותר", "הגדרת הנתונים מחדש במקום אחר...", "יציאה"]
 
 
 @pytest.mark.parametrize("button,expected", [("Choose the folder...", gate.CHOOSE), ("Retry", gate.TRY_AGAIN),
+                                             ("Set up the data again somewhere else...", gate.SET_UP),
                                              ("Quit", gate.QUIT), (None, gate.QUIT)])
 def test_the_dialog_returns_the_answer_clicked(place, monkeypatch, button, expected):
     """Every button closes the box (Retry and Choose are action buttons); Escape is Quit."""

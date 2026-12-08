@@ -58,7 +58,7 @@ from desktop.single_instance import acquire_lock
 from genizah_core import tr
 from shared import data_location as dl
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 FORMAT = 1
 #: The copy reads and writes this much at a time, and checks for Cancel in between.

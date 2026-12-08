@@ -12,10 +12,13 @@ that is not ready (``Config.DATA_LOCATION_STATE``). In order:
    process read them at import, the program restarts.
 3. **The state** (``shared/data_location.py::inspect``). When it is not ``ok``, a dialog says why
    and offers what can be done: try again, choose the folder (the same data under another drive
-   letter, or an older copy of it), use the older copy or the other data found in the folder, or
-   quit. Every answer that uses a folder writes the pointer and restarts the program, which then
-   reads the folder from the start. None goes on in this process, whose paths were fixed at
-   import.
+   letter, or an older copy of it), use the older copy or the other data found in the folder, set
+   the data up again somewhere else (a new folder, checked as for a move, with a new data set
+   that the first-run window then downloads into), or quit. On a drive that keeps no permissions
+   (exFAT) the access rule cannot pass: the user may use the folder anyway, which the pointer
+   records (``unprotected``); links are still refused. Every answer that uses a folder writes
+   the pointer and restarts the program, which then reads the folder from the start. None goes
+   on in this process, whose paths were fixed at import.
 
    A **move** asked for (``move.json``, desktop/data_move.py) runs here, in its window
    (desktop/data_move_window.py), without asking: the user asked for it before the restart. One
@@ -61,6 +64,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import genizah_core
+from desktop import data_location_pick as pick
 from desktop import data_move as dm
 from desktop import data_move_window
 from desktop.data_wording import ltr
@@ -90,8 +94,9 @@ USE_OTHER = "use_other"
 CONTINUE = "continue"          # a move that did not finish
 CANCEL_MOVE = "cancel_move"
 FORGET = "forget"              # a move the gate cannot read or attribute
+SET_UP = "set_up"              # set the data up again somewhere else
 
-_MISSING_ANSWERS = (TRY_AGAIN, CHOOSE, QUIT)
+_MISSING_ANSWERS = (TRY_AGAIN, CHOOSE, SET_UP, QUIT)
 
 
 def label(answer: str) -> str:
@@ -101,7 +106,8 @@ def label(answer: str) -> str:
     return {TRY_AGAIN: tr("Retry"), CHOOSE: tr("Choose the folder..."),
             USE_OLDER: tr("Use this older copy"), USE_OTHER: tr("Use this data"),
             CONTINUE: tr("Continue the move"), CANCEL_MOVE: tr("Cancel the move"),
-            FORGET: tr("Forget the move"), QUIT: tr("Quit")}[answer]
+            FORGET: tr("Forget the move"), SET_UP: tr("Set up the data again somewhere else..."),
+            QUIT: tr("Quit")}[answer]
 
 
 @dataclass(frozen=True)
@@ -164,13 +170,13 @@ def prompt_for(status: dl.Status) -> Prompt:
             "using. Lists and puzzles saved only in the copy you were using are not in it."
         ).format(folder=folder, date=ltr(date_text(status.marker.created))) + "\n\n" + tr(
             "To keep using the copy you were using, connect the drive that holds it and try again, "
-            "or choose its folder."), (TRY_AGAIN, CHOOSE, USE_OLDER, QUIT))
+            "or choose its folder."), (TRY_AGAIN, CHOOSE, USE_OLDER, SET_UP, QUIT))
     if status.state == dl.OTHER and status.marker is not None:
         if status.marker.state == dl.ACTIVE:
             return Prompt(status.state, tr(
                 "{folder} holds other research data, not the data you were using.").format(folder=folder)
                 + "\n\n" + tr("To keep using your own data, connect the drive that holds it and try "
-                              "again, or choose its folder."), (TRY_AGAIN, CHOOSE, USE_OTHER, QUIT))
+                              "again, or choose its folder."), (TRY_AGAIN, CHOOSE, USE_OTHER, SET_UP, QUIT))
         return Prompt(status.state, tr(
             "{folder} holds a copy of the research data that was being deleted.").format(folder=folder)
             + "\n\n" + tr("If your research data is in another folder, choose it."), _MISSING_ANSWERS)
@@ -213,6 +219,10 @@ class Dialogs:
     def pick(self) -> str:
         return QFileDialog.getExistingDirectory(None, tr("Choose the folder that holds your research data"))
 
+    def pick_new(self) -> str:
+        """Where to set the data up again."""
+        return QFileDialog.getExistingDirectory(None, tr("Choose where to keep the research data"))
+
     def confirm(self, text: str, yes: str) -> bool:
         box = QMessageBox()
         box.setIcon(QMessageBox.Icon.Question)
@@ -249,24 +259,59 @@ def _refuse(ui: Dialogs, text: str) -> bool:
     return False
 
 
+def _refuse_no_base_lock(ui: Dialogs) -> bool:
+    return _refuse(ui, tr("The program cannot change where its research data is kept, because it "
+                          "cannot write to {folder}.").format(folder=ltr(dl.base_dir())))
+
+
+def _data_lock(folder: str, ui: Dialogs):
+    """``folder``'s data lock, or ``None`` after saying why it cannot be taken."""
+    lock, busy = acquire_lock(dl.data_lock_path(folder), wait_ms=0)
+    if lock is None:
+        if busy:
+            _refuse(ui, tr("The research data in this folder is in use by another copy of the "
+                           "program, perhaps one started by another user of this computer. "
+                           "Close it, then try again."))
+        else:
+            _refuse(ui, tr("The program cannot write to {folder}, so it cannot use it.").format(
+                folder=ltr(folder)))
+    return lock
+
+
+def _without_permissions(folder: str) -> bool:
+    """Whether ``folder`` is on a drive that keeps no permissions (exFAT), where the access rule
+    cannot pass."""
+    try:
+        return pick.system().file_system(folder).casefold() == "exfat"
+    except OSError:
+        return False
+
+
+def _no_permissions_text(folder: str) -> str:
+    return tr("{folder} is on a drive without permissions (exFAT): anyone who has the drive can change what "
+              "the program reads from it.").format(folder=ltr(folder))
+
+
 def use_folder(folder: str, marker: dl.Marker, base_lock, ui: Dialogs, unprotected: bool = False) -> bool:
     """Make ``folder``, which holds ``marker``, the data folder: after the adoption check, under
     the base lock and the folder's data lock, write the pointer. Whether it was written."""
     if base_lock is None:
-        return _refuse(ui, tr("The program cannot change where its research data is kept, because it "
-                              "cannot write to {folder}.").format(folder=ltr(dl.base_dir())))
-    lock, busy = acquire_lock(dl.data_lock_path(folder), wait_ms=0)
+        return _refuse_no_base_lock(ui)
+    lock = _data_lock(folder, ui)
     if lock is None:
-        if busy:
-            return _refuse(ui, tr("The research data in this folder is in use by another copy of the "
-                                  "program, perhaps one started by another user of this computer. "
-                                  "Close it, then try again."))
-        return _refuse(ui, tr("The program cannot write to {folder}, so it cannot use it.").format(
-            folder=ltr(folder)))
+        return False
     try:
         # A drive whose permissions cannot be checked, already accepted for this very copy
         # ("unprotected"): its links are still checked.
         problems = dl.adoption_problems(folder, check=(lambda path: None) if unprotected else None)
+        if problems and not unprotected and _without_permissions(folder):
+            # Plan section 3.4: on exFAT the folder may be used anyway, the user's informed
+            # choice, which the pointer records. A link still refuses it, without a question.
+            problems = dl.adoption_problems(folder, check=lambda path: None)
+            if not problems:
+                if not ui.confirm(_no_permissions_text(folder), tr("Use it anyway")):
+                    return False
+                unprotected = True
         if problems:
             logger.warning("Not using %s: %s", folder, "; ".join(problems))
             return _refuse(ui, tr("Other accounts on this computer can change this folder, so the program "
@@ -320,6 +365,84 @@ def _choose(status: dl.Status, base_lock, ui: Dialogs) -> bool:
             return False
     same_copy = pointer is not None and marker.copy_id == pointer.copy_id
     return use_folder(folder, marker, base_lock, ui, unprotected=same_copy and pointer.unprotected)
+
+
+def _set_up(status: dl.Status, base_lock, ui: Dialogs) -> bool:
+    """Set up the data again somewhere else: a folder chosen and checked as for a move (plan
+    section 3.7), then a new data set's marker in it and the pointer to it. The program restarts
+    into the first-run window, which offers the download. A folder that already holds research
+    data is offered as it is. Whether the pointer was written."""
+    if base_lock is None:
+        return _refuse_no_base_lock(ui)
+    picked = ui.pick_new()
+    if not picked:
+        return False
+    # The folder the pointer names counts only while it holds data: a drive that came back
+    # empty (reformatted, say) may have the data set up again in the same place.
+    old = status.pointer.root if status.pointer is not None else None
+    if old is not None and not os.path.lexists(dl.marker_path(old)):
+        old = None
+    check = pick.check(picked, entries=[], root=old, current=None)
+    if check.refused:
+        return _refuse(ui, "\n\n".join(p.text for p in check.refused))
+    if check.warnings and not ui.confirm("\n\n".join(p.text for p in check.warnings), tr("Use this drive")):
+        return False
+    folder = check.folder
+    if check.found == pick.OTHER_DATA:
+        if not ui.confirm(tr("{folder} already holds research data, from {date}. Use it?").format(
+                folder=ltr(folder), date=ltr(date_text(check.marker.created))), label(USE_OTHER)):
+            return False
+        return use_folder(folder, check.marker, base_lock, ui, unprotected=check.unprotected)
+    if not ui.confirm(tr(
+            "Set up the research data again in {folder}? The program restarts and offers to download the "
+            "data. The lists, puzzles and settings kept with the data you were using are not in the new "
+            "folder.").format(folder=ltr(folder)), tr("Set up the data here")):
+        return False
+    return _new_data_folder(folder, base_lock, ui, unprotected=check.unprotected)
+
+
+def _new_data_folder(folder: str, base_lock, ui: Dialogs, unprotected: bool) -> bool:
+    """A new data set in ``folder``: made (private unless the user chose a drive without
+    permissions) or found empty, under its data lock; its marker, then the pointer."""
+    created = not os.path.lexists(folder)
+    try:
+        if created:
+            os.makedirs(folder)
+            if not unprotected:
+                dl.make_private(folder)
+    except OSError as e:
+        logger.error("Could not make the data folder %s: %s", folder, e)
+        return _refuse(ui, tr("The program cannot write to {folder}, so it cannot use it.").format(folder=ltr(folder)))
+    lock = _data_lock(folder, ui)
+    if lock is None:
+        return False
+    try:
+        if not created:
+            if not unprotected and set(os.listdir(folder)) <= {dl.DATA_LOCK_FILENAME}:
+                dl.make_private(folder)
+            # As use_folder checks a folder it adopts: the folder, the folders on the way to an entry
+            # (cache for cache\puzzle; a link there would take the puzzle images outside it) and
+            # what is above it, with no junction or link; and the access rule, unless the user
+            # chose a drive without permissions (Codex, PR 287).
+            problems = dl.adoption_problems(folder, check=(lambda path: None) if unprotected else None)
+            if problems:
+                logger.warning("Not setting up the data in %s: %s", folder, "; ".join(problems))
+                return _refuse(ui, tr("Other accounts can change {folder}. Choose an empty folder or a new "
+                                      "one.").format(folder=ltr(folder)))
+        if os.path.lexists(dl.marker_path(folder)) or any(
+                os.path.lexists(os.path.join(folder, name)) for name in dl.ENTRY_NAMES):
+            return _refuse(ui, tr("The folder changed while it was being checked. Choose it again."))
+        marker = dl.new_marker()
+        dl.write_marker(folder, marker)
+        dl.write_pointer(dl.Pointer(root=folder, dataset_id=marker.dataset_id, copy_id=marker.copy_id,
+                                    unprotected=unprotected))
+    except (OSError, ValueError) as e:
+        logger.error("Could not set up the data in %s: %s", folder, e)
+        return _refuse(ui, tr("The program could not record where its research data is kept. Try again."))
+    finally:
+        lock.unlock()
+    logger.info("The data is set up again in %s (data set %s)", folder, marker.dataset_id)
+    return True
 
 
 # --------------------------------------------------------------------------- a move
@@ -436,6 +559,8 @@ def _settle(import_state: str, base_lock, ui: Dialogs, gate: Gate) -> str:
             return RESTART
         if answer == CHOOSE and _choose(status, base_lock, ui):
             return RESTART
+        if answer == SET_UP and _set_up(status, base_lock, ui):
+            return RESTART
         if (answer in (USE_OLDER, USE_OTHER) and status.marker is not None and status.pointer is not None
                 and status.marker.state == dl.ACTIVE
                 and use_folder(status.pointer.root, status.marker, base_lock, ui)):
@@ -537,6 +662,9 @@ class _Answering(Dialogs):
         return QUIT
 
     def pick(self) -> str:
+        return ""
+
+    def pick_new(self) -> str:
         return ""
 
     def confirm(self, text: str, yes: str) -> bool:
