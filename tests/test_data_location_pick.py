@@ -390,11 +390,14 @@ def test_lengths_are_counted_as_windows_counts_them(place):
 
 def test_measure_lists_no_link(place, tmp_path):
     outside = tmp_path / "outside"
-    (outside / ("z" * 200)).mkdir(parents=True)
+    outside.mkdir()
     try:
         os.symlink(str(outside), str(place.base / "Index" / "link"), target_is_directory=True)
     except (OSError, NotImplementedError):
         pytest.skip("this account cannot make links")
+    # Longer than the 100 below if the link were followed, and short enough for Windows without
+    # long paths (260 characters with the temporary folder's own path).
+    (outside / ("z" * 120)).mkdir()
     m = pick.measure(place.entries())
     assert m.longest_folder < 100 and m.bytes == 5000
 
@@ -427,6 +430,49 @@ def test_on_windows_the_system_drive_is_a_fixed_ntfs_drive_that_can_be_written(t
     assert real.free_bytes(str(tmp_path)) > 0
     final = real.final_path(str(tmp_path))
     assert pick.same_path(final, str(tmp_path), case_insensitive=True)
+
+
+def test_a_folder_that_refuses_files_is_answered_after_one_try(tmp_path, monkeypatch):
+    """C:\\ refuses files to a user who is not running as administrator. tempfile.mkstemp then tried
+    again on Windows, up to 2**31 names, and the check's window ("Checking the folder...") stayed for
+    good (the installed program, 2026-12-08). One try, nothing left behind, and no mkstemp."""
+    import tempfile
+
+    def no_mkstemp(*args, **kwargs):
+        raise AssertionError("tempfile.mkstemp retries a refused name on Windows")
+
+    monkeypatch.setattr(tempfile, "mkstemp", no_mkstemp)
+    tries = []
+    real_open = os.open
+
+    def refuse(path, *args, **kwargs):
+        if os.fspath(path).startswith(str(tmp_path)):
+            tries.append(path)
+            raise PermissionError(13, "Access is denied", path)
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", refuse)
+    assert pick.System().can_write(str(tmp_path)) is False
+    assert len(tries) == 1
+    monkeypatch.undo()
+    assert os.listdir(tmp_path) == []
+    assert pick.System().can_write(str(tmp_path)) is True       # and a folder that takes files passes
+    assert os.listdir(tmp_path) == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows calls")
+def test_on_windows_the_root_of_c_is_answered_at_once():
+    """The check on C:\\ itself, as the installed program ran it: it ends in seconds, and says no to a
+    user who is not running as administrator (C:\\ takes folders from them, not files)."""
+    import ctypes
+    import threading
+    answer = []
+    worker = threading.Thread(target=lambda: answer.append(pick.Windows().can_write("C:\\")), daemon=True)
+    worker.start()
+    worker.join(20)
+    assert answer, "the write test on C:\\ did not end"
+    if not ctypes.windll.shell32.IsUserAnAdmin():
+        assert answer == [False]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows calls")

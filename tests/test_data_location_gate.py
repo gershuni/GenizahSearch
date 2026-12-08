@@ -42,6 +42,18 @@ LRI, PDI = "⁦", "⁩"
 # the dialog tests below run the real one (QDialog's), with a click already scheduled.
 
 
+def _open_to_others(path):
+    """Let every account on this computer change ``path``: mode 777 or, on Windows, where a mode
+    changes only the read-only flag, an access entry for Everyone (S-1-1-0) that the folder check
+    reads (``dl.rule_problem``)."""
+    if sys.platform != "win32":
+        os.chmod(path, 0o777)
+        return
+    import subprocess
+    subprocess.run(["icacls", str(path), "/grant", "*S-1-1-0:(OI)(CI)M"], check=True, capture_output=True)
+    assert dl.access_problem(str(path)), "Everyone can change it, so the check must say so"
+
+
 class Script(gate.Dialogs):
     """The dialogs, answered from lists. An answer may be a function, run when it is given."""
 
@@ -77,6 +89,9 @@ class Script(gate.Dialogs):
 @pytest.fixture
 def place(tmp_path, monkeypatch):
     """A base folder of its own, an index folder for the compatibility lock, English, no waits."""
+    # The test's own folder, private as a folder of the user's own is, whatever this computer's
+    # temporary folder lets other accounts do (an extra write entry there made every folder unsafe).
+    dl.make_private(str(tmp_path))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     index = tmp_path / "index"
     index.mkdir()
@@ -332,7 +347,7 @@ def test_a_chosen_folder_other_accounts_can_change_is_refused(place):
     elsewhere, marker = place.data_set("E")
     _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER, marker.dataset_id, marker.copy_id)
     os.makedirs(os.path.join(elsewhere, "Index"))
-    os.chmod(os.path.join(elsewhere, "Index"), 0o777)
+    _open_to_others(os.path.join(elsewhere, "Index"))
     ui = Script([gate.CHOOSE, gate.QUIT], picks=[elsewhere])
     assert place.open(ui).outcome == gate.QUIT
     assert dl.read_pointer() == pointer
@@ -395,7 +410,7 @@ def test_a_copy_being_deleted_is_never_offered(place):
 
 def test_a_folder_other_accounts_can_change_offers_only_the_missing_answers(place):
     root, marker = place.data_set("D")
-    os.chmod(root, 0o777)
+    _open_to_others(root)
     assert place.point(root, marker.dataset_id, marker.copy_id)[0] == dl.UNSAFE
     ui = Script([gate.QUIT])
     assert place.open(ui).outcome == gate.QUIT
@@ -449,7 +464,7 @@ def _not_ready(place, state):
     else:
         root, marker = place.data_set("D", state=dl.RETIRING if state == "retiring" else dl.ACTIVE)
         if state == dl.UNSAFE:
-            os.chmod(root, 0o777)
+            _open_to_others(root)
         same = {dl.STALE: (marker.dataset_id, None), dl.UNSAFE: (marker.dataset_id, marker.copy_id),
                 "retiring": (marker.dataset_id, marker.copy_id)}.get(state, (None, None))
         found, pointer = place.point(root, *same)
@@ -477,7 +492,8 @@ def test_setting_up_again_makes_a_new_private_data_folder_and_restarts_into_it(p
     assert isinstance(marker, dl.Marker) and marker.state == dl.ACTIVE
     assert old is None or marker.dataset_id != old.dataset_id, "a new data set, not the one that is missing"
     assert dl.read_pointer() == dl.Pointer(root=folder, dataset_id=marker.dataset_id, copy_id=marker.copy_id)
-    assert dl.access_problem(folder) is None and os.stat(folder).st_mode & 0o777 == 0o700
+    assert dl.access_problem(folder) is None
+    assert sys.platform == "win32" or os.stat(folder).st_mode & 0o777 == 0o700, "Windows: its access list, above"
     assert sorted(os.listdir(folder)) == [dl.MARKER_FILENAME], "nothing else yet: the first-run window downloads"
     assert len(ui.confirmed) == 1 and folder in ui.confirmed[0] and "are not in the new folder" in ui.confirmed[0]
     assert not (place.tmp / "D").exists() or state != dl.MISSING
@@ -559,7 +575,7 @@ def test_setting_up_again_in_a_folder_other_accounts_can_change_is_refused(place
     folder = place.tmp / "F" / dl.APP_FOLDER
     folder.mkdir(parents=True)
     (folder / "notes.txt").write_text("the user's own")
-    os.chmod(folder, 0o777)
+    _open_to_others(folder)
     ui = Script([gate.SET_UP, gate.QUIT], picks=[str(folder)], confirms=[True])
     assert place.open(ui).outcome == gate.QUIT
     assert len(ui.told) == 1 and "Other accounts can change" in ui.told[0]
@@ -604,7 +620,7 @@ def test_setting_up_again_in_an_empty_folder_makes_it_private(place):
     place.point(place.tmp / "D" / dl.APP_FOLDER)
     folder = place.tmp / "F" / dl.APP_FOLDER
     folder.mkdir(parents=True)
-    os.chmod(folder, 0o777)
+    _open_to_others(folder)
     ui = Script([gate.SET_UP], picks=[str(folder)], confirms=[True])
     assert place.open(ui).outcome == gate.RESTART
     assert dl.access_problem(str(folder)) is None
@@ -642,7 +658,7 @@ def _exfat_copy(place, monkeypatch):
     elsewhere, marker = place.data_set("E")
     _, pointer = place.point(place.tmp / "D" / dl.APP_FOLDER, marker.dataset_id, marker.copy_id)
     os.makedirs(os.path.join(elsewhere, "Index"))
-    os.chmod(os.path.join(elsewhere, "Index"), 0o777)
+    _open_to_others(os.path.join(elsewhere, "Index"))
     return elsewhere, marker, pointer
 
 
@@ -664,6 +680,7 @@ def test_a_folder_on_a_drive_without_permissions_is_not_used_unless_used_anyway(
     assert not os.path.exists(dl.data_lock_path(elsewhere))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="os.symlink needs a privilege on Windows")
 def test_used_anyway_a_link_is_still_refused(place, monkeypatch):
     elsewhere, _marker, pointer = _exfat_copy(place, monkeypatch)
     outside = place.tmp / "outside"
@@ -681,7 +698,7 @@ def test_the_data_folder_itself_on_a_drive_without_permissions_can_be_chosen_and
     can change it; Choose the folder... on it asks, and Use it anyway records the choice."""
     monkeypatch.setattr(pick, "system", lambda: NoPermissions())
     root, marker = place.data_set("D")
-    os.chmod(root, 0o777)
+    _open_to_others(root)
     state, pointer = place.point(root, marker.dataset_id, marker.copy_id)
     assert state == dl.UNSAFE
     ui = Script([gate.CHOOSE], picks=[root], confirms=[True])

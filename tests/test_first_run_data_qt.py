@@ -54,6 +54,9 @@ def disk(tmp_path, monkeypatch):
     monkeypatch.setattr(Config, 'INDEX_DIR', str(index))
     monkeypatch.setattr(Config, 'PASSAGE_INDEX_DIR', str(index / 'passage_index'))   # not this computer's
     monkeypatch.setattr(Config, 'FILE_V8', str(tmp_path / 'no' / 'Transcriptions.txt'))
+    # No drive letter, as on Linux, so the red line reads the same on Windows (where tmp_path is
+    # on C:); the tests about the drive give it one.
+    monkeypatch.setattr(fr, 'drive_letter', lambda folder: '')
 
     class Disk:
         def put(self, *names, where=bundle):

@@ -105,6 +105,9 @@ class Script(ask.Asking):
 def home(tmp_path, monkeypatch):
     """The data in the default folder with its marker, the pointer on, the base lock held as the
     start gate holds it, and drives D and E."""
+    # The test's own folder, private as a folder of the user's own is, whatever this computer's
+    # temporary folder lets other accounts do (an extra write entry there made every folder unsafe).
+    dl.make_private(str(tmp_path))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     monkeypatch.delenv("GENIZAH_INDEX_DIR", raising=False)
     base = dl.base_dir()

@@ -34,7 +34,7 @@ import logging
 import os
 import shutil
 import stat
-import tempfile
+import uuid
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence
 
@@ -99,9 +99,13 @@ class System:
         return []
 
     def can_write(self, folder: str) -> bool:
-        """Whether a file can be made, and removed, in ``folder`` (which exists)."""
+        """Whether a file can be made, and removed, in ``folder`` (which exists). One try under a
+        new name. Not ``tempfile.mkstemp``: on Windows it tries again after "access denied" in a
+        folder that is not read-only, up to ``os.TMP_MAX`` (2**31) times, so on ``C:\\``, which
+        refuses files to a user who is not running as administrator, the check never ended."""
+        name = os.path.join(folder, ".genizah-write-test-" + uuid.uuid4().hex)
         try:
-            handle, name = tempfile.mkstemp(dir=folder, prefix=".genizah-write-test-")
+            handle = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
         except OSError:
             return False
         try:
