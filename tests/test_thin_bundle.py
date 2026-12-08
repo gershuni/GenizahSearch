@@ -312,7 +312,12 @@ def _expected_downloaded(tmp_path):
     before = set(os.listdir(root))
     with index_leases([editions]):
         pass
-    index |= set(os.listdir(root)) - before   # the readers' lease file beside the generation
+    # The readers' lease file beside the generation. index_leases names it from the normcased
+    # path, which Windows lower-cases; the uninstaller's deletes ignore case there, so the name
+    # is compared without it.
+    lease = rel(editions) + '.research-lease.sqlite3'
+    assert {n.casefold() for n in set(os.listdir(root)) - before} == {lease.casefold()}
+    index.add(lease)
     return ({('DataDir', p) for p in data} | {('IndexDir', p) for p in index},
             {('DataDir', s.subdir) for s in dc.SPECS if s.kind not in dc.INDEX_KINDS and s.subdir}
             | {('IndexDir', posixpath.dirname(rel(index_download.parts_dir(root, '*'))))})

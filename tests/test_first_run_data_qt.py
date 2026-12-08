@@ -1370,6 +1370,26 @@ def test_change_asks_for_the_move_and_the_restart_closes_this_window_first(disk,
     assert kept['asked'][0][1]['restart']() is True
     assert kept['restarts'] == [(b, b.win)] and b.choice == fr.MOVE
     assert fr.act(b.win, b) == fr.MOVE and runs == [] and downloads == []
+
+
+def test_before_anything_is_downloaded_change_only_chooses_the_folder(disk, kept):
+    """Nothing of the update list in the data folder (a copy beside the program stays there):
+    no question about moving the settings, and no word of it after the restart."""
+    disk.put(DATABASES[0])                                      # beside the program
+    b = box_for(disk, verified())
+    b.btn_change.click()
+    assert kept['asked'][0][1]['quiet'] is True
+
+
+@pytest.mark.parametrize('what', ['database', 'index'])
+def test_with_research_data_in_the_data_folder_change_asks_about_the_move(disk, kept, what):
+    if what == 'index':
+        disk.put_index()
+    else:
+        disk.put(DATABASES[0], where=disk.data)
+    b = box_for(disk, verified())
+    b.change_location()
+    assert kept['asked'][0][1]['quiet'] is False
     assert fr.LOCATION_CONFIRMED_KEY not in genizah_core.load_app_config()
 
 

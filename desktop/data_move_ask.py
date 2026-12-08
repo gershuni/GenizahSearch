@@ -12,7 +12,9 @@
    deleted;
 4. room and path length, now that the older copy's room is known;
 5. the confirmation (board 6): the size, both folders, the drive's free space, and the box that
-   deletes the old copy once the new one is checked (ticked); Change... picks again.
+   deletes the old copy once the new one is checked (ticked); Change... picks again. The
+   first-run window's Change... before anything is downloaded skips it (``quiet``): there the
+   user is choosing a folder, not moving data.
 
 The answer is kept in memory and the program closes for a restart, as the language change does.
 Nothing is written while the program runs. :func:`write_asked`, in ``__main__`` after the event
@@ -420,10 +422,16 @@ def _keep(item: _Asked, restart: Callable[[], bool], ui: Asking, parent, result:
 
 
 def ask(parent=None, *, restart: Callable[[], bool], ui: Optional[Asking] = None,
-        system: Optional[pick.System] = None, relaunch_possible: Optional[Callable[[], bool]] = None) -> str:
+        system: Optional[pick.System] = None, relaunch_possible: Optional[Callable[[], bool]] = None,
+        quiet: bool = False) -> str:
     """"Move to another drive...": the questions, then the restart. ``restart`` asks for it and
     closes the program, answering whether it still stands (:func:`restart_program`).
-    MOVE_ASKED, SWITCH_ASKED or CANCELLED."""
+    MOVE_ASKED, SWITCH_ASKED or CANCELLED.
+
+    ``quiet``: the first-run window's Change... before anything is downloaded, when what moves is
+    the settings, the log and the lists: a folder is only chosen. No confirmation (the old copy is
+    deleted once the new one is checked), and the move is quiet (``Journal.quiet``). A refusal,
+    a warning and what is found in the folder are still asked about."""
     ui = ui or Asking()
     forget_asked()
     if not can_ask():
@@ -483,13 +491,17 @@ def ask(parent=None, *, restart: Callable[[], bool], ui: Optional[Asking] = None
                 continue
             return CANCELLED
 
-        answer, delete_source = ui.confirm(parent, Summary(root, check.folder, check.measured.bytes, check.free))
+        if quiet:
+            answer, delete_source = GO_ON, True
+        else:
+            answer, delete_source = ui.confirm(parent, Summary(root, check.folder, check.measured.bytes, check.free))
         if answer == CHOOSE:
             continue
         if answer != GO_ON:
             return CANCELLED
         journal = dm.new_journal(entries=entries, from_root=root, current=current, to=check.folder,
-                                 delete_source=delete_source, unprotected=check.unprotected, found=found)
+                                 delete_source=delete_source, unprotected=check.unprotected, found=found,
+                                 quiet=quiet)
         return _keep(_Asked(0, journal=journal), restart, ui, parent, MOVE_ASKED)
 
 

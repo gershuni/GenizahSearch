@@ -34,7 +34,8 @@ from genizah_core import tr
 
 logger = logging.getLogger("genizah." + __name__)
 
-#: After the switch, deleting the rest of an old copy shows the window only past this.
+#: After the switch, deleting the rest of an old copy shows the window only past this; so does a
+#: quiet move (``Journal.quiet``: a folder chosen at the first run).
 AFTER_SWITCH_DELAY_MS = 500
 #: The time left is shown once the move has run this long (seconds).
 ESTIMATE_AFTER_S = 5
@@ -272,7 +273,7 @@ def run(mover, cancel: bool = False, parent=None, clock: Callable[[], float] = t
     loop = QEventLoop()
     window.run_finished.connect(loop.quit)
     window.start(mover, cancel)
-    if after_switch:
+    if after_switch or mover.journal.quiet:
         QTimer.singleShot(AFTER_SWITCH_DELAY_MS, window.show_if_running)
     else:
         window.show()

@@ -236,6 +236,21 @@ def test_a_move_that_raises_ends_as_failed_rather_than_hanging():
     assert outcome.result == dm.FAILED and outcome.problem.code == "failed"
 
 
+@pytest.mark.parametrize("quiet", [False, True])
+def test_a_quiet_move_that_ends_at_once_shows_no_window(monkeypatch, quiet):
+    """A folder chosen at the first run (``Journal.quiet``): the window shows only once the move
+    has run for a while, as after the switch; any other move shows it at once."""
+    shown = []
+    monkeypatch.setattr(mw.MoveWindow, "show", lambda self: shown.append(self))
+    j = journal()
+    j.quiet = quiet
+    assert mw.run(StandIn(j)).result == dm.MOVED
+    loop = QEventLoop()
+    QTimer.singleShot(mw.AFTER_SWITCH_DELAY_MS + 100, loop.quit)
+    loop.exec()
+    assert len(shown) == (0 if quiet else 1)
+
+
 def test_the_window_is_gone_when_run_returns():
     mw.run(StandIn())
     loop = QEventLoop()

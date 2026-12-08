@@ -509,8 +509,11 @@ def _pending_move(base_lock, ui: Dialogs, ran: List[str]) -> Optional[str]:
     ran.append(answer)
     outcome = ui.move(mover, cancel=answer == CANCEL_MOVE)
     logger.info("The move %s ended: %s", journal.move_id, outcome.result)
-    ui.tell(data_move_window.outcome_title(outcome), data_move_window.outcome_text(journal, outcome),
-            warning=outcome.result not in (dm.MOVED, dm.CANCELLED))
+    if not (journal.quiet and outcome.result == dm.MOVED and not outcome.kept):
+        # A quiet move (a folder chosen at the first run) that ended well is not told; the
+        # first-run window shows the new folder.
+        ui.tell(data_move_window.outcome_title(outcome), data_move_window.outcome_text(journal, outcome),
+                warning=outcome.result not in (dm.MOVED, dm.CANCELLED))
     if outcome.result in (dm.MOVED, dm.UNFINISHED, dm.CANCELLED):
         return RESTART
     return None

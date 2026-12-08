@@ -40,7 +40,9 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    **Choose a zip file...** (the folder the files were saved in, or a zip of it), with **Back**.
    Under the panel, **Kept in:** gives the data's folder and its drive's free space, with
    **Change...** while the data can be moved (``data_move_ask``): the move's questions, then the
-   restart, which closes this window first (answer ``MOVE``) and starts nothing. When the drive has
+   restart, which closes this window first (answer ``MOVE``) and starts nothing; before anything is
+   downloaded only the folder is chosen and checked, with no question about moving and no word of
+   it after the restart (:func:`ask_move`). When the drive has
    too little room, the red line names the drive and offers **Keep it on another drive...**, the
    same questions. Data that goes in from this window records the folder as chosen
    (``LOCATION_CONFIRMED_KEY``). A recommended item the list does not offer is named on a line of
@@ -297,16 +299,33 @@ def build_kept_row(dialog, can_move: bool) -> QWidget:
     return dialog.kept_row
 
 
+def nothing_downloaded(data_dir: Optional[str] = None, index_dir: Optional[str] = None) -> bool:
+    """No index and no file of the update list in the data folder (file checks only): what a
+    change of folder moves is the settings, the log and the lists. A copy in the program's folder
+    stays where it is, so it does not count."""
+    if index_download.index_present(index_dir):
+        return False
+    for s in dc.SPECS:
+        if s.kind == dc.PASSAGE:
+            if dc.inspect_artifact(s, index_dir=index_dir).present:
+                return False
+        elif s.kind != dc.INDEX and os.path.isfile(dc.paths(s, data_dir)[0]):
+            return False
+    return True
+
+
 def ask_move(dialog) -> None:
     """The move's questions (``data_move_ask.ask``) over ``dialog``; their restart sets its answer to
     ``MOVE`` and closes it first, so nothing starts, then the program, which moves the data when it
-    starts again."""
+    starts again. Before anything is downloaded the folder is only chosen (``quiet``): no
+    confirmation of the move, and no word of it after the restart, only the new folder here."""
     from desktop import data_move_ask  # noqa: PLC0415
 
     def restart() -> bool:
         dialog.choice = MOVE
         return data_move_ask.restart_program(dialog, dialog.win)
-    data_move_ask.ask(dialog, restart=restart)
+    quiet = nothing_downloaded(getattr(dialog, 'data_dir', None), getattr(dialog, 'index_dir', None))
+    data_move_ask.ask(dialog, restart=restart, quiet=quiet)
 
 
 class PackPlaceDialog(QDialog):

@@ -749,14 +749,15 @@ def _home_data(place):
     return marker
 
 
-def _ask_move(place, marker, delete_source=True):
-    """Move and restart, as Settings asks for it: the journal of a move to D."""
+def _ask_move(place, marker, delete_source=True, quiet=False):
+    """Move and restart, as Settings asks for it (``quiet``: as the first-run window does before
+    anything is downloaded): the journal of a move to D."""
     to = str(place.tmp / "D" / dl.APP_FOLDER)
     os.makedirs(os.path.dirname(to), exist_ok=True)
     entries = [dl.Entry(name, os.path.join(place.base, name)) for name in dl.ENTRY_NAMES
                if os.path.isdir(os.path.join(place.base, name))]
     journal = dm.new_journal(entries=entries, from_root=place.base, current=marker, to=to,
-                             delete_source=delete_source)
+                             delete_source=delete_source, quiet=quiet)
     dm.write_journal(journal)
     return journal
 
@@ -800,6 +801,36 @@ def test_a_move_asked_for_runs_at_the_next_start_without_asking(place):
     assert _files(journal.to) == HOME_FILES and _files(place.base) == {}
     assert not os.path.exists(dl.journal_path())
     assert len(ui.told) == 1 and journal.to in ui.told[0]
+
+
+def test_a_quiet_move_runs_and_its_good_end_is_not_told(place):
+    """A folder chosen in the first-run window before anything was downloaded: the move runs at
+    the next start like any other, and says nothing when it ends well (the window that opens
+    next shows the new folder)."""
+    journal = _ask_move(place, _home_data(place), quiet=True)
+    assert dm.read_journal().quiet is True
+    assert place.start() == dl.PENDING_MOVE
+    ui = Script()
+    assert place.open(ui).outcome == gate.RESTART
+    assert ui.asked == [] and ui.moved == ["run"] and ui.told == []
+    assert dl.read_pointer().root == journal.to
+    assert _files(journal.to) == HOME_FILES and _files(place.base) == {}
+
+
+class _MoveFails(Script):
+    """The move's window, where the move stops (a full disk, say)."""
+
+    def move(self, mover, cancel=False):
+        self.moved.append("run")
+        return dm.Outcome(dm.FAILED, problem=pick.Problem("failed", "The move stopped: the disk is full"))
+
+
+def test_a_quiet_move_that_stops_is_told(place):
+    _ask_move(place, _home_data(place), quiet=True)
+    place.start()
+    ui = _MoveFails([gate.QUIT])
+    assert place.open(ui).outcome == gate.QUIT
+    assert ui.moved == ["run"] and len(ui.told) == 1 and "the disk is full" in ui.told[0]
 
 
 def test_a_move_runs_under_the_gate_s_base_lock(place):

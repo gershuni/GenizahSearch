@@ -339,6 +339,9 @@ class Journal:
     step: str = ASKED
     #: Source files kept because they differ (rule 4), already reported: each is reported once.
     reported: List[str] = field(default_factory=list)
+    #: Asked for from the first-run window before anything was downloaded: its window shows only
+    #: if it takes a while, and a move that ends well is not told (``data_move_ask.ask``).
+    quiet: bool = False
 
     def to_bytes(self) -> bytes:
         return json.dumps({"format": FORMAT, **asdict(self)}, ensure_ascii=False, indent=1).encode("utf-8")
@@ -361,10 +364,11 @@ class Journal:
 
 def new_journal(*, entries: Sequence[dl.Entry], from_root: str, current: dl.Marker, to: str,
                 delete_source: bool, unprotected: bool = False, found: Optional[dl.Marker] = None,
-                disk: Optional[Disk] = None) -> Journal:
+                quiet: bool = False, disk: Optional[Disk] = None) -> Journal:
     """The journal of a move asked for now: ``entries`` (``owned_entries``) from ``from_root``,
     whose marker is ``current``, to the folder ``to`` (checked by ``data_location_pick``).
-    ``found``: an older copy of this data set at ``to``, to delete first."""
+    ``found``: an older copy of this data set at ``to``, to delete first. ``quiet``: see
+    :attr:`Journal.quiet`."""
     disk = disk or Disk()
     if found is not None and found.dataset_id != current.dataset_id:
         raise ValueError("only an older copy of this data set is deleted before a move")
@@ -375,7 +379,7 @@ def new_journal(*, entries: Sequence[dl.Entry], from_root: str, current: dl.Mark
         entries=[JournalEntry(e.name, os.path.abspath(e.source), os.path.join(to, e.name),
                               disk.volume_serial(e.source)) for e in entries],
         delete_source=delete_source, unprotected=unprotected,
-        found_copy_id=found.copy_id if found is not None else None)
+        found_copy_id=found.copy_id if found is not None else None, quiet=quiet)
 
 
 def write_journal(journal: Journal, disk: Optional[Disk] = None) -> None:

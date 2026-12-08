@@ -57,6 +57,9 @@ and the four entries then move there together. Indexes and databases are never k
   another drive...**. In the first-run window, before anything is downloaded: **Kept in:** with
   **Change...**, and **Keep it on another drive...** beside a lack of room. Before installing
   offline data pack files copied beside the program: **Install here**, **Change...** or **Later**.
+  There, while nothing is downloaded yet, **Change...** only chooses the folder: its checks, then
+  the restart, with no question about moving the settings and no word of the move afterwards
+  (2026-12-08).
   In every "not enough disk space" message about a folder inside the data: **Move the data to
   another drive...**, naming the fixed drive with the most room when it has more. At the start
   gate: **Set up the data again somewhere else...**.

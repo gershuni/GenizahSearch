@@ -154,10 +154,10 @@ class _Home:
         return folder, marker
 
 
-def _ask(ui, drives=None, stands=True):
+def _ask(ui, drives=None, stands=True, quiet=False):
     restarts = []
     result = ask.ask(ui=ui, system=drives or Drives(), relaunch_possible=lambda: True,
-                     restart=lambda: restarts.append(1) or stands)
+                     restart=lambda: restarts.append(1) or stands, quiet=quiet)
     return result, restarts
 
 
@@ -174,6 +174,7 @@ def test_a_move_is_asked_for_and_written_only_when_the_program_exits(home):
     assert journal.from_root == home.base and journal.from_copy_id == home.marker.copy_id
     assert sorted(e.name for e in journal.entries) == ["Index", "data", "joins_data"]
     assert journal.step == dm.ASKED and journal.found_copy_id is None and not journal.unprotected
+    assert journal.quiet is False, "a move asked for from Settings says how it ended"
     assert dl.read_pointer() is None, "the pointer changes only at the move's switch"
 
 
@@ -254,6 +255,28 @@ def test_change_in_the_confirmation_picks_again(home):
 
 def test_no_folder_picked_is_a_cancel(home):
     assert _ask(Script(picks=[""]))[0] == ask.CANCELLED and ask.asked() is None
+
+
+def test_quiet_only_chooses_the_folder(home):
+    """The first-run window's Change... before anything is downloaded: no confirmation (the
+    script has no answer for one), and a quiet move that deletes the old copy once checked."""
+    ui = Script(picks=[home.at("D")])
+    result, restarts = _ask(ui, quiet=True)
+    assert result == ask.MOVE_ASKED and restarts == [1]
+    assert [s[0] for s in ui.shown] == ["pick"]
+    assert ask.write_asked(gate._opened, restart_requested=True) is True
+    journal = dm.read_journal()
+    assert journal.quiet is True and journal.delete_source is True and journal.to == home.target("D")
+
+
+def test_quiet_still_says_why_a_folder_is_refused_and_asks_about_a_copy_found_there(home):
+    ui = Script(picks=[home.at("D")], refused=[ask.CANCEL])
+    assert _ask(ui, Drives(fs="FAT32"), quiet=True)[0] == ask.CANCELLED
+    assert [s[0] for s in ui.shown] == ["pick", "refused"] and "fat" in ui.shown[1][1]
+    home.copy_there("E")
+    ui = Script(picks=[home.at("E")], found=[ask.CANCEL])
+    assert _ask(ui, quiet=True)[0] == ask.CANCELLED
+    assert [s[0] for s in ui.shown] == ["pick", "found"] and ask.asked() is None
 
 
 # --------------------------------------------------------------------------- refusals and warnings
