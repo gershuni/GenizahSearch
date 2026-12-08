@@ -1291,3 +1291,138 @@ def test_a_letter_level_build_refused_at_once_is_not_called_building(disk, lette
     assert win.letter_builds == [False]
     assert "letter-level index is being built" not in b.finished_text.text()
     b.close()
+
+
+# ── Where the data is kept (data location, plan section 3.9 item 1, boards 1-2) ──
+# Under the choice, "Kept in:" with the data's folder (read-only, left to right), the free space
+# of its drive, and Change... while the data can be moved (desktop/data_move_ask.py). When the
+# drive has too little room, the red line names the drive and offers "Keep it on another
+# drive...". Either runs the move's questions; the restart closes this window and the program.
+# A download or an install from files started from a window that showed the row records the
+# choice (data_location_confirmed).
+
+from desktop import data_location_pick as pick  # noqa: E402
+from desktop import data_move_ask  # noqa: E402
+from shared import data_location as dl  # noqa: E402
+
+GB = 1024 ** 3
+
+
+class Drives(pick.Other):
+    def __init__(self, free):
+        self.free = free
+
+    def free_bytes(self, path):
+        return self.free
+
+
+@pytest.fixture
+def kept(tmp_path, monkeypatch):
+    """The data kept in tmp/GenizahSearchPro, on a drive with 412 GB free; the move can be asked
+    for, and asking is recorded."""
+    root = str(tmp_path / 'GenizahSearchPro')
+    seen = {'asked': [], 'restarts': []}
+    monkeypatch.setattr(dl, 'root', lambda: root)
+    monkeypatch.setattr(pick, 'system', lambda: Drives(412 * GB))
+    monkeypatch.setattr(data_move_ask, 'can_ask', lambda: True)
+    monkeypatch.setattr(data_move_ask, 'ask', lambda parent, **kw: seen['asked'].append((parent, kw)) or 'cancelled')
+    monkeypatch.setattr(data_move_ask, 'restart_program',
+                        lambda dialog, window: seen['restarts'].append((dialog, window)) or True)
+    seen['root'] = root
+    return seen
+
+
+def test_the_window_says_where_the_data_is_kept_and_the_drive_s_free_space(disk, kept):
+    b = box_for(disk, verified())
+    assert shown(b.kept_row) and b.kept_label.text() == "Kept in:"
+    assert b.kept_folder.text() == kept['root'] and b.kept_folder.isReadOnly()
+    assert b.kept_free.text().endswith(" has 412.0 GB free.")
+    assert shown(b.btn_change) and b.btn_change.text() == "Change..."
+
+
+def test_the_folder_reads_left_to_right_in_a_hebrew_window(disk, kept, monkeypatch):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
+    APP.setLayoutDirection(Qt.LayoutDirection.RightToLeft)       # as the app sets it in Hebrew
+    try:
+        b = box_for(disk, verified())
+        assert b.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        assert b.kept_folder.layoutDirection() == Qt.LayoutDirection.LeftToRight
+        assert b.kept_label.text() == "נשמרים בתיקייה:" and "412.0 GB" in b.kept_free.text()
+    finally:
+        APP.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+
+
+def test_without_a_move_to_ask_for_the_row_has_no_change(disk, kept, monkeypatch):
+    monkeypatch.setattr(data_move_ask, 'can_ask', lambda: False)
+    b = box_for(disk, verified())
+    assert shown(b.kept_row) and b.btn_change.isHidden()
+
+
+def test_change_asks_for_the_move_and_the_restart_closes_this_window_first(disk, kept, fakes):
+    runs, downloads, _listed, _restarts = fakes
+    b = box_for(disk, verified())
+    b.btn_change.click()
+    assert len(kept['asked']) == 1 and kept['asked'][0][0] is b
+    assert b.choice is None, "nothing chosen until the move is asked for"
+    assert kept['asked'][0][1]['restart']() is True
+    assert kept['restarts'] == [(b, b.win)] and b.choice == fr.MOVE
+    assert fr.act(b.win, b) == fr.MOVE and runs == [] and downloads == []
+    assert fr.LOCATION_CONFIRMED_KEY not in genizah_core.load_app_config()
+
+
+def test_too_little_room_names_the_drive_and_offers_another(disk, kept, monkeypatch):
+    monkeypatch.setattr(fr, 'drive_letter', lambda folder: 'C:')
+    b = box_for(disk, verified(), volume=lambda folder: ('one volume', 10 * MB))
+    assert b.disk_label.text().startswith("Not enough disk space on drive C: ")
+    assert b.disk_label.text().endswith(" needed, 10.0 MB free.")
+    assert shown(b.btn_elsewhere) and b.btn_elsewhere.text() == "Keep it on another drive..."
+    b.btn_elsewhere.click()
+    assert len(kept['asked']) == 1 and kept['asked'][0][0] is b
+
+
+def test_with_room_or_no_move_to_ask_for_there_is_no_other_drive_link(disk, kept, monkeypatch):
+    assert box_for(disk, verified()).btn_elsewhere.isHidden()
+    monkeypatch.setattr(data_move_ask, 'can_ask', lambda: False)
+    b = box_for(disk, verified(), volume=lambda folder: ('one volume', 10 * MB))
+    assert shown(b.disk_label) and b.btn_elsewhere.isHidden()
+
+
+def test_without_a_drive_letter_the_red_line_is_as_it_was(disk, kept):
+    b = box_for(disk, verified(), volume=lambda folder: ('one volume', 10 * MB))
+    assert b.disk_label.text().startswith("Not enough disk space: ")
+
+
+def test_a_download_from_the_window_records_where_the_data_is_kept(disk, kept, fakes):
+    b = box_for(disk, verified())
+    b.btn_download.click()
+    fr.act(b.win, b)
+    assert genizah_core.load_app_config().get(fr.LOCATION_CONFIRMED_KEY) is True
+    b.close()
+
+
+def test_later_records_nothing(disk, kept, fakes):
+    b = box_for(disk, verified())
+    b.btn_later.click()
+    fr.act(b.win, b)
+    assert fr.LOCATION_CONFIRMED_KEY not in genizah_core.load_app_config()
+
+
+def test_an_install_from_files_records_where_the_data_is_kept(disk, kept, monkeypatch):
+    monkeypatch.setattr(fr, 'INSTALL_FROM_FILE', lambda win, pick: None)
+    monkeypatch.setattr(fr, 'PICK_FOLDER', lambda parent: ['D:/research data'])
+    b = fr.FirstRunDialog(Window(), True, DATABASES, data_dir=str(disk.data))
+    b.open_offline()
+    b.btn_pick_folder.click()
+    assert fr.act(b.win, b) == fr.FROM_FILE
+    assert genizah_core.load_app_config().get(fr.LOCATION_CONFIRMED_KEY) is True
+
+
+def test_a_build_from_the_window_records_where_the_data_is_kept(disk, kept, tmp_path, monkeypatch):
+    beside = tmp_path / 'Transcriptions.txt'
+    beside.write_text('x')
+    monkeypatch.setattr(Config, 'FILE_V8', str(beside))
+    b = box_for(disk, dmg.ListResult(data_manifest.FAILED, detail='offline'))
+    b.win._index_build_running = lambda: True
+    b.btn_build.click()
+    assert fr.act(b.win, b) == fr.BUILD
+    assert genizah_core.load_app_config().get(fr.LOCATION_CONFIRMED_KEY) is True

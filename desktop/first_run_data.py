@@ -35,7 +35,13 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    the disk is short (the run's own sentence). **No internet on this computer?** opens a page in
    the same window: where the offline data is, three steps, and **Choose the folder...** /
    **Choose a zip file...** (the folder the files were saved in, or a zip of it), with **Back**.
-   A recommended item the list does not offer is named on a line of its own. A list that cannot be
+   Under the panel, **Kept in:** gives the data's folder and its drive's free space, with
+   **Change...** while the data can be moved (``data_move_ask``): the move's questions, then the
+   restart, which closes this window first (answer ``MOVE``) and starts nothing. When the drive has
+   too little room, the red line names the drive and offers **Keep it on another drive...**, the
+   same questions. Data that goes in from this window records the folder as chosen
+   (``LOCATION_CONFIRMED_KEY``). A recommended item the list does not offer is named on a line of
+   its own. A list that cannot be
    used says why in the Data Manager's words, with **Build from Transcriptions.txt** (when that
    file is on this computer and the index is missing), **Retry** (a fresh read) and **Later**.
    English | עברית in the corner saves the other language and restarts the app (nothing has
@@ -68,6 +74,7 @@ in a thread.
 from __future__ import annotations
 
 import logging
+import ntpath
 import os
 import shutil
 import time
@@ -76,7 +83,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QMessageBox,
+from PyQt6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QMessageBox,
                              QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 import genizah_core
@@ -93,6 +100,10 @@ from shared.offline_pack import PACKS_URL, beside_packs, newest_generation
 logger = logging.getLogger("genizah." + __name__)
 
 DECLINED_KEY = 'data_setup_declined'
+#: Set once data went in from this window (a download, a build, files brought): the user has seen
+#: where the data is kept (the "Kept in:" row) and chose it. Pack files found beside the program
+#: install without a window; while this is unset, they ask first (data location, d3b).
+LOCATION_CONFIRMED_KEY = 'data_location_confirmed'
 WHATS_NEW_KEY = 'whats_new_seen'          # genizah_app.py's What's New bar
 INDEX_NAME = next(s.name for s in dc.SPECS if s.kind == dc.INDEX)
 LETTER_NAME = dc.LETTER_LEVEL_NAME        # the letter-level index (decision 0013, 2026-12-07)
@@ -105,6 +116,7 @@ LATER = 'later'
 FROM_FILE = 'from file'
 LANGUAGE = 'language'    # the other language was chosen: saved, then the app restarts
 PACKS = 'packs'          # installed from the pack files beside the program, with no box
+MOVE = 'move'            # "Change..." asked for the data to move: the program restarts to move it
 
 # The one tickbox for the missing recommended databases (each has its own under it, on request)
 DATABASES = 'databases'
@@ -195,11 +207,17 @@ def volume_free(folder: str):
         return where, None
 
 
+def drive_letter(folder: str) -> str:
+    """The drive letter ``folder`` is on (``C:``); '' where paths have none."""
+    return ntpath.splitdrive(os.path.abspath(folder))[0]
+
+
 def disk_problem(items: Iterable[Item], data_dir: str, index_dir: Optional[str] = None,
                  volume: Callable = None) -> str:
-    """The run's own sentence when a volume has too little room for ``items``, else ''. A database
-    needs its size and 50 MB (``data_update.DISK_MARGIN_BYTES``); the index its parts, its unpacked
-    size and 512 MB (``index_download.DISK_MARGIN``); an index built here has no parts."""
+    """The run's own sentence when a volume has too little room for ``items``, else ''; it names the
+    drive when the folder has a letter. A database needs its size and 50 MB
+    (``data_update.DISK_MARGIN_BYTES``); the index its parts, its unpacked size and 512 MB
+    (``index_download.DISK_MARGIN``); an index built here has no parts."""
     from shared.config import Config
     volume = volume or volume_free
     needs = {}
@@ -211,12 +229,16 @@ def disk_problem(items: Iterable[Item], data_dir: str, index_dir: Optional[str] 
         key, free = volume(folder)
         if free is None:
             continue
-        entry = needs.setdefault(key, [0, free])
+        entry = needs.setdefault(key, [0, free, folder])
         entry[0] += need
-    for need, free in needs.values():
+    for need, free, folder in needs.values():
         if need > free:
-            return tr("Not enough disk space: {need} needed, {free} free.").format(
-                need=size_text(need), free=size_text(free) or ltr("0.0 MB"))
+            sizes = dict(need=size_text(need), free=size_text(free) or ltr("0.0 MB"))
+            drive = drive_letter(folder).rstrip(':')      # the sentence's own colon follows it
+            if drive:
+                return tr("Not enough disk space on drive {drive}: {need} needed, {free} free.").format(
+                    drive=ltr(drive), **sizes)
+            return tr("Not enough disk space: {need} needed, {free} free.").format(**sizes)
     return ''
 
 
@@ -380,10 +402,21 @@ class FirstRunDialog(QDialog):
         self.not_offered_label = QLabel()
         self.not_offered_label.setWordWrap(True)
         choose.addWidget(self.not_offered_label)
+        # Where the data goes, and Change... while it can be moved (data location, d3)
+        self._can_move = self._move_can_be_asked()
+        choose.addWidget(self._kept_row())
+        disk_row = QHBoxLayout()
         self.disk_label = QLabel()
         self.disk_label.setWordWrap(True)
         self.disk_label.setStyleSheet("color: #c0392b;")
-        choose.addWidget(self.disk_label)
+        disk_row.addWidget(self.disk_label, 1)
+        self.btn_elsewhere = QPushButton(tr("Keep it on another drive..."))
+        self.btn_elsewhere.setObjectName('elsewhere')
+        self.btn_elsewhere.clicked.connect(lambda _=False: self.change_location())
+        self._as_link(self.btn_elsewhere)
+        self.btn_elsewhere.setVisible(False)
+        disk_row.addWidget(self.btn_elsewhere, 0, Qt.AlignmentFlag.AlignTop)
+        choose.addLayout(disk_row)
         self.dont_ask = QCheckBox(tr("Do not ask again"))
         self.dont_ask.setVisible(not index_absent)     # while the index is missing the window always shows
         choose.addWidget(self.dont_ask)
@@ -458,6 +491,61 @@ class FirstRunDialog(QDialog):
         self.btn_close = self._action('close', tr("Close"), self.close, foot)
         lay.addLayout(foot)
         self.refresh()
+
+    @staticmethod
+    def _move_can_be_asked() -> bool:
+        from desktop import data_move_ask  # noqa: PLC0415 (it imports the start gate and the move)
+        try:
+            return data_move_ask.can_ask()
+        except Exception:                     # the window shows without the offer, never fails
+            logger.exception("First run: could not tell whether the data can be moved")
+            return False
+
+    def _kept_row(self) -> QWidget:
+        """"Kept in:", the data's folder (read-only, left to right) and Change...; under them, the
+        free space of its drive."""
+        from desktop import data_location_pick as pick  # noqa: PLC0415
+        from desktop import data_move_ask  # noqa: PLC0415
+        from shared import data_location as dl  # noqa: PLC0415
+        root = dl.root()
+        self.kept_row = QWidget()
+        self.kept_row.setObjectName('kept_row')
+        column = QVBoxLayout(self.kept_row)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
+        line = QHBoxLayout()
+        self.kept_label = QLabel(tr("Kept in:"))
+        line.addWidget(self.kept_label)
+        self.kept_folder = QLineEdit(root)
+        self.kept_folder.setReadOnly(True)
+        self.kept_folder.setLayoutDirection(Qt.LayoutDirection.LeftToRight)   # a path, in a Hebrew window too
+        self.kept_folder.setCursorPosition(0)
+        line.addWidget(self.kept_folder, 1)
+        self.btn_change = QPushButton(tr("Change..."))
+        self.btn_change.setObjectName('change')
+        self.btn_change.clicked.connect(lambda _=False: self.change_location())
+        self.btn_change.setVisible(self._can_move)
+        line.addWidget(self.btn_change)
+        column.addLayout(line)
+        free = pick.system().free_bytes(_existing(root))
+        self.kept_free = QLabel(tr("Drive {drive} has {free} free.").format(
+            drive=ltr(data_move_ask._drive(root)), free=size_text(free) or ltr("0.0 MB"))
+            if free is not None else "")
+        self.kept_free.setStyleSheet("color: palette(placeholder-text);")
+        self.kept_free.setVisible(free is not None)
+        column.addWidget(self.kept_free)
+        return self.kept_row
+
+    def change_location(self):
+        """Change... (or "Keep it on another drive..."): the move's questions; their restart closes
+        this window first, as MOVE, so nothing starts, then the program, which moves the data when it
+        starts again."""
+        from desktop import data_move_ask  # noqa: PLC0415
+
+        def restart() -> bool:
+            self.choice = MOVE
+            return data_move_ask.restart_program(self, self.win)
+        data_move_ask.ask(self, restart=restart)
 
     def _button(self, choice: str, text: str, row) -> QPushButton:
         b = QPushButton(text)
@@ -934,6 +1022,7 @@ class FirstRunDialog(QDialog):
                                        if names else "")
         self.disk_label.setVisible(bool(problem))
         self.disk_label.setText(problem)
+        self.btn_elsewhere.setVisible(bool(problem) and self._can_move)
         self.btn_download.setVisible(verified)
         if download:
             self.btn_download.setText(tr("Download ({size})").format(size=size_text(download)))
@@ -1424,6 +1513,8 @@ def act(win, box: FirstRunDialog) -> str:
     choice = box.choice or LATER
     if not box.index_absent and box.dont_ask.isChecked():
         save_app_config({DECLINED_KEY: True})
+    if choice in (DOWNLOAD, BUILD) or (choice == FROM_FILE and box.picked):
+        save_app_config({LOCATION_CONFIRMED_KEY: True})     # the place shown under "Kept in:"
     if choice == DOWNLOAD:
         start_download(win, box)
     elif choice == LANGUAGE and box.language:

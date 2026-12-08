@@ -7988,6 +7988,15 @@ TRANSLATIONS.update({
         'או העבירו את נתוני המחקר לכונן שיש בו יותר מקום.',
 })
 
+# --- The first-run window: where the data is kept (desktop/first_run_data.py, data location d3) ---
+# Drives and sizes sit in LTR isolates.
+TRANSLATIONS.update({
+    'Kept in:': 'נשמרים בתיקייה:',
+    'Keep it on another drive...': 'שמירה בכונן אחר...',
+    'Not enough disk space on drive {drive}: {need} needed, {free} free.':
+        'אין די מקום בכונן {drive}: נדרשים {need}, פנויים {free}.',
+})
+
 # --- The start gate: set the data up again, or use a drive without permissions (desktop/data_location_gate.py) ---
 # Hebrew-first; folders and dates sit in LTR isolates.
 TRANSLATIONS.update({
