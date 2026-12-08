@@ -1649,6 +1649,41 @@ def test_build_error_cleans_staging(tmp_path):
     assert not os.path.isdir(outcome.staging_dir)
 
 
+def test_a_bare_memory_error_still_says_what_failed(tmp_path, monkeypatch,
+                                                    caplog):
+    """A letter-level build that ran out of memory logged
+    'passage index build failed: ' with nothing after it: `str(MemoryError())`
+    is '', and the traceback was dropped where the failure was turned into an
+    outcome. `error` now names the type, and the traceback is logged there.
+
+    The logger is read off the module, so the test holds whether it is
+    'desktop.passage_lifecycle' or 'genizah.desktop.passage_lifecycle'. Records
+    are counted once each: pytest also hangs its handler on a non-propagating
+    logger such as 'genizah', so a test that makes it propagate sees every
+    record twice."""
+    c = _Corpus(tmp_path)
+
+    def _out_of_memory(*a, **k):
+        raise MemoryError()
+
+    monkeypatch.setattr(pl, 'build_index', _out_of_memory)
+    with caplog.at_level(logging.ERROR, logger=pl.logger.name):
+        outcome = pl.execute_build(c.root, c.records, c.source_paths)
+        res = c.build()
+    assert outcome.status == 'error'
+    assert outcome.error == 'MemoryError'
+    assert res.status == 'error' and res.error == 'MemoryError'  # carried to the worker
+    logged = list({id(r): r for r in caplog.records if r.name == pl.logger.name
+                   and r.getMessage().startswith('passage index build failed')}.values())
+    assert len(logged) == 2, caplog.text
+    assert all(r.exc_info and r.exc_info[0] is MemoryError for r in logged)
+
+
+def test_a_build_error_with_a_message_keeps_it_after_the_type():
+    assert pl.describe_exception(OSError('disk full')) == 'OSError: disk full'
+    assert pl.describe_exception(RuntimeError()) == 'RuntimeError'
+
+
 def test_ownership_flag_prevents_the_finally_swap_race(tmp_path):
     """`owns_staging` flips to False the instant `build_index` returns, BEFORE
     `execute_build` does anything else -- so by the time a caller receives a

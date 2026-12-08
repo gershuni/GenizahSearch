@@ -504,6 +504,39 @@ def get_logger(name=None):
     return base_logger.getChild(name) if name else base_logger
 
 
+# The packages whose modules log through logging.getLogger(__name__): 'desktop.passage_workers',
+# 'shared.passage_builder' and the like, which are not children of 'genizah'.
+APP_PACKAGE_LOGGERS = ("desktop", "shared")
+
+
+def send_app_packages_to_log(level=logging.INFO):
+    """Send the desktop app's own package loggers to genizah.log and the console.
+
+    Most modules in desktop/ and shared/ log through ``logging.getLogger(__name__)``. Those loggers
+    are not children of 'genizah', the only logger configure_logger gives a handler, so their
+    records reached the root logger, which has none. Python's last resort then printed WARNING
+    and above to stderr, which the windowed build does not show: a failed letter-level build left
+    its traceback nowhere.
+
+    Each package logger gets the 'genizah' logger's own handler objects, so genizah.log keeps one
+    writer and rotates as one file, at ``level`` (INFO): the app's records at INFO and above. The
+    root logger is left alone, so third-party DEBUG (urllib3, PIL) stays out of the file, and so
+    does propagation, so a handler on the root logger (pytest's caplog) still sees these records.
+
+    Desktop only: genizah_app.py calls it at startup. Importing genizah_core does not, so the web
+    app, which imports shared/ too, sends those records where its own server logging puts them.
+    A second call adds nothing.
+    """
+    base = configure_logger()
+    for name in APP_PACKAGE_LOGGERS:
+        package_logger = logging.getLogger(name)
+        package_logger.setLevel(level)
+        for handler in base.handlers:
+            if handler not in package_logger.handlers:
+                package_logger.addHandler(handler)
+    return base
+
+
 LOGGER = get_logger(__name__)
 
 

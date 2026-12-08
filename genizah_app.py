@@ -33,7 +33,7 @@ from functools import partial
 
 _CORE_IMPORT_ERROR = None
 try:
-    from genizah_core import Config, MetadataManager, VariantManager, SearchEngine, LabEngine, ListsManager, JoinsManager, tr, save_language, CURRENT_LANG, get_logger, natural_sort_key, load_app_config, save_app_config, get_library_display, normalize_shelfmark, generate_tabular_syntax, LIBRARY_CODES  # noqa: F401 (VariantManager used at lines 880, 12908 -- ruff can't see through try/except)
+    from genizah_core import Config, MetadataManager, VariantManager, SearchEngine, LabEngine, ListsManager, JoinsManager, tr, save_language, CURRENT_LANG, get_logger, natural_sort_key, load_app_config, save_app_config, get_library_display, normalize_shelfmark, generate_tabular_syntax, LIBRARY_CODES, send_app_packages_to_log  # noqa: F401 (VariantManager used at lines 880, 12908 -- ruff can't see through try/except)
     from shared.synthetic_sys_id import is_synthetic_sys_id
 except ImportError as import_error:
     _CORE_IMPORT_ERROR = import_error
@@ -38833,6 +38833,8 @@ if __name__ == "__main__":
         print("IMPORTS_OK")
         sys.exit(0)
 
+    # The desktop/ and shared/ modules' own loggers write to genizah.log too (genizah_core).
+    send_app_packages_to_log()
     try:
         import ctypes
         if hasattr(ctypes, 'windll'):

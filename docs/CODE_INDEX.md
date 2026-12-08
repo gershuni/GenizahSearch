@@ -896,6 +896,7 @@ desktop.Y.X` identity holds via the facades.
 - **Function** `resolve_volume_suffix` (Line 434) — Map an IE identifier to its IIIF manifest suffix for a given sys_id.
 - **Function** `configure_logger` (Line 467) — Configure a rotating file logger for the app (quiet for users, verbose for devs).
 - **Function** `get_logger` (Line 490)
+- **Function** `send_app_packages_to_log` (Line 512) — Desktop only (called by `genizah_app.py` at startup): gives the `desktop` and `shared` package loggers the `genizah` logger's own handlers at INFO, so modules logging through `logging.getLogger(__name__)` reach `genizah.log`. The web app never calls it.
 - **Function** `configure_lab_logger` (Line 498) — Configure a separate logger for Lab Mode operations.
 - **Function** `load_language` (Line 539) — Load language preference. Returns 'en' or 'he'.
 - **Function** `save_language` (Line 549) — Save language preference.

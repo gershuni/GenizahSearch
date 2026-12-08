@@ -1176,6 +1176,13 @@ class BuildOutcome:
     error: str = ''
 
 
+def describe_exception(exc: BaseException) -> str:
+    """`'MemoryError'` for a bare `MemoryError()`, `'OSError: disk full'`
+    otherwise: never empty, unlike `str(exc)`."""
+    text = str(exc)
+    return f'{type(exc).__name__}: {text}' if text else type(exc).__name__
+
+
 def execute_build(root: str, records, source_paths: list, *,
                   construction: str = 'spool',
                   partitions: int = DEFAULT_PARTITIONS,
@@ -1222,8 +1229,13 @@ def execute_build(root: str, records, source_paths: list, *,
     except BuildCancelled:
         return BuildOutcome(status='cancelled', staging_dir=staging)
     except Exception as exc:
+        # The traceback is logged here because nothing past this point has
+        # it: the failure is RETURNED, and the callers log only `error`.
+        # `error` names the exception's type, since `str(exc)` alone is ''
+        # for a bare `MemoryError()` and the log line then said nothing.
+        logger.exception('passage index build failed in %s', staging)
         return BuildOutcome(status='error', staging_dir=staging,
-                            error=str(exc))
+                            error=describe_exception(exc))
     finally:
         # No ignore_errors: this is the Windows regression the whole
         # try/finally in build_index() exists to prevent (its own docstring),
