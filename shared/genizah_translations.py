@@ -1435,6 +1435,9 @@ TRANSLATIONS = {
     "Parallel Detection": "מקבילות",
     "Join Search": "צירופים",
     "Advanced Search": "חיפוש מתקדם",
+    # The home page's chips for the Responsa and Regex modes (web/pages/home.py::_chips).
+    "Advanced Search (Responsa style)": "חיפוש מתקדם (בסגנון השו״ת)",
+    "Regex Search": "חיפוש בביטוי רגולרי",
     "Images + Text": "תמונות וטקסט",
     "Downloadable App": "תוכנה להורדה",
     "Community Discoveries": "תגליות הקהילה",
@@ -1523,6 +1526,9 @@ TRANSLATIONS = {
     "Enter Hebrew text to search": "הזן טקסט עברי לחיפוש",
     # The search box's lead in each mode, and its example (shared/search_mode_examples.py).
     "Type a term to search": "הקלידו מונח לחיפוש",
+    # Search with an empty box / no tag chosen (web/pages/search.py::execute_search).
+    "Type words to search": "הקלידו מילים לחיפוש",
+    "Choose a tag to search": "בחרו תגית לחיפוש",
     "Type words with operators for an advanced search": "הקלידו מילים עם אופרטורים לחיפוש מתקדם",
     "Type a term to search the titles": "הקלידו מונח לחיפוש בכותרות",
     "Type a term to search the catalog data": "הקלידו מונח לחיפוש במידע הקטלוגי",

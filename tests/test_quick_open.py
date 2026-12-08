@@ -252,6 +252,15 @@ def test_f1_opens_help_at_the_section_in_front():
         assert w.help_anchors[-1] == anchor
 
 
+def test_the_search_tabs_help_button_opens_the_search_section():
+    """The round "?" on the Search tab opened Help at its top; F1 there opens Search."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parent.parent / "genizah_app.py").read_text(encoding="utf-8")
+    assert "open_help_center(anchor=None)" not in src
+    assert "self.open_help_center(anchor=dict(self._SECTION_HELP)['search_tab'])" in src
+    assert dict(GenizahGUI._SECTION_HELP)['search_tab'] == "search"
+
+
 def test_ctrl_f_focuses_the_sections_own_field():
     w = _Window()
     w.tabs.setCurrentWidget(w.browse_tab)

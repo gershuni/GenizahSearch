@@ -595,7 +595,7 @@ def _create_hebrew_content():
                 <p>שחזרו כתבי יד מפוזרים: עגנו קטע, חפשו את הקטע המצטרף, והשוו ביניהם זה לצד זה.</p>
             </a>
             {_new_research_tool_cards(is_hebrew=True)}
-            <a href="/help#api" class="about-tool">
+            <a href="/help#help-api" class="about-tool">
                 <div class="about-tool-icon">🤖</div>
                 <h3>ממשק API וכלי AI</h3>
                 <p>גשו לקורפוס באופן תכנותי, או חקרו את הגניזה בעזרת עוזר AI דרך הכלי cairo-genizah-research.</p>
@@ -824,7 +824,7 @@ def _create_english_content():
                 <p>Reconstruct dispersed manuscripts: pin an anchor fragment, search for the joining piece, and compare them side by side.</p>
             </a>
             {_new_research_tool_cards(is_hebrew=False)}
-            <a href="/help#api" class="about-tool">
+            <a href="/help#help-api" class="about-tool">
                 <div class="about-tool-icon">🤖</div>
                 <h3>Public API &amp; AI Tools</h3>
                 <p>Query the corpus programmatically, or research the Genizah with an AI assistant via the cairo-genizah-research skill.</p>

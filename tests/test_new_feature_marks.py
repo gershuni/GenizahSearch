@@ -209,6 +209,34 @@ def test_pgp_tags_keeps_the_mode_list(cfg, monkeypatch):
     assert (query.isHidden(), host.mode_combo.isHidden(), badge.isHidden()) == (False, False, True)
 
 
+@pytest.mark.gui
+def test_pgp_tags_keeps_the_wrapped_mode_list_and_its_help(cfg, monkeypatch):
+    """Row 1 as the window builds it: the list inside option_help.wrap's box with its "?".
+    The row holds the box, not the list, so keeping only `mode_combo` hid the box and the
+    list with it. The box stays, the "?" with it; leaving shows again exactly what it hid."""
+    host = _Host()
+    host.search_row1_container = QWidget()
+    row = QHBoxLayout(host.search_row1_container)
+    query, badge = QLineEdit(), QLabel("refine")
+    box = doh.wrap(host.mode_combo, 'search_tab_mode', lambda anchor=None: None)
+    for widget in (query, box, badge):
+        row.addWidget(widget)
+    badge.setVisible(False)                              # its own rule: shown in refine mode only
+    host.search_row1_container.show()
+    assert row.indexOf(host.mode_combo) == -1 and box.isAncestorOf(host.mode_combo)
+
+    def state():
+        return (query.isVisible(), box.isVisible(), host.mode_combo.isVisible(),
+                box.help_button.isVisible(), badge.isVisible())
+
+    host._show_row1_for_tags(True)
+    assert state() == (False, True, True, True, False)
+    assert host._row1_hidden_for_tags == [query]        # exactly what it hid
+    host._show_row1_for_tags(False)
+    assert state() == (True, True, True, True, False)
+    host.search_row1_container.hide()
+
+
 # -- the desktop's call sites -------------------------------------------------------------------
 
 def _function(name):

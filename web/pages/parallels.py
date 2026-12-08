@@ -1126,6 +1126,12 @@ def create_parallels_page(initial_text: str = None):
                     mode_tooltips = option_help.choice_lines('paragraph_search')
 
                     def update_boundary_help():
+                        # Letter-level has no paragraph modes: its row is hidden, and this
+                        # line sits outside it, so it is hidden here, wherever it is called
+                        # from (page open, update_boundary_ui, the restore).
+                        if _letter_level_selected():
+                            boundary_mode_help.style('display: none;')
+                            return
                         mode = boundary_mode.value
                         if mode in mode_tooltips:
                             boundary_mode_help.text = mode_tooltips[mode]

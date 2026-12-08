@@ -5840,11 +5840,22 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             tag = tag_select.value
             if tag and not str(tag).startswith('__sep_'):
                 ui.navigate.to(f'/search?tag={quote(tag)}')
+            else:
+                # Nothing chosen: say so, at the tag list (it was a silent no-op). The
+                # form opens first: from the collapsed strip the list would be hidden.
+                ui.notify(tr('Choose a tag to search'), type='info')
+                expand_panel()
+                tag_select.run_method('focus')
             return
 
         query = clean_search_query(query_input.value, regex=mode_select.value == 'Regex')
 
         if not query:
+            # An empty box: say so and put the cursor there (it was a silent no-op). The
+            # form opens first: from the collapsed strip the box would be hidden.
+            ui.notify(tr('Type words to search'), type='info')
+            expand_panel()
+            query_input.run_method('focus')
             return
 
         if not state.is_ready():

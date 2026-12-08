@@ -2150,6 +2150,12 @@ Focus Search, one scope per tab (GS-13): the Search and Composition tabs each ha
 - **Function** `scope_property(tab, field)` — `GenizahGUI.pre_search_filters` / `pre_search_restrict_sys_ids` (Search) and their `comp_` twins (Composition).
 - **Function** `tab_for_index(index)` — 0 Search, 1 Composition (the catalogue hand-off).
 
+## desktop/search_row1.py
+
+The Search tab's first row in PGP Tags mode: the text controls hide and the mode list stays, with its "?" (the row holds `desktop/option_help.py::wrap`'s box, not the list itself).
+
+- **Function** `show_for_tags(row, mode_list, tags, hidden)` — hides (`tags`) every row widget other than the list or the box holding it, or shows again exactly what it hid; returns what to pass next time (`GenizahGUI._show_row1_for_tags`).
+
 ## desktop/search_run.py
 
 The search workers of the Search and Composition tabs: Stop, New, a new run and Close never wait for them and never terminate them (GS-14, owner rulings "detach" and D7). The Search worker stays in `GenizahGUI.search_thread`, the Composition scan in `comp_thread` and its grouping in `group_thread`; this module holds the stopped ones until they end.

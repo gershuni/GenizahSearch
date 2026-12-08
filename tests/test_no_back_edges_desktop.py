@@ -103,6 +103,7 @@ DESKTOP_MODULES = [
     "desktop/version_history.py",        # What's New in every version + update notes
     "desktop/search_scope.py",           # Focus Search, one scope per tab (GS-13)
     "desktop/search_run.py",             # the search worker's Stop / New / Close (GS-14)
+    "desktop/search_row1.py",            # PGP Tags keeps the mode list and its "?" in row 1
     "desktop/result_view.py",            # filters, counts and export over the whole list (GS-9)
     "desktop/search_export.py",          # the Search export's snapshot, worker and order (GS-9)
     # one running copy per data folder.

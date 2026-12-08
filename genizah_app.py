@@ -60,6 +60,7 @@ from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
 from desktop.startup_work import StartupWork, shelfmark_completer_rows
 from desktop.search_scope import COMPOSITION, SEARCH, TABS, scope_of, scope_property, tab_for_index
 from desktop.search_run import comp_run_of, search_run_of
+from desktop.search_row1 import show_for_tags as show_row1_for_tags
 import desktop.result_view as rv
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
@@ -7002,7 +7003,9 @@ class GenizahGUI(QMainWindow):
         btn_help.setFixedWidth(30)
         btn_help.setStyleSheet("background-color: #f39c12; color: white; font-weight: bold; border-radius: 15px;")
         btn_help.setToolTip(f"{tr('Help')} (F1)")
-        btn_help.clicked.connect(lambda: self.open_help_center(anchor=None))
+        # Help at the Search section, where F1 opens it from this tab (_SECTION_HELP).
+        btn_help.clicked.connect(
+            lambda: self.open_help_center(anchor=dict(self._SECTION_HELP)['search_tab']))
 
         # Domain filter button and label
         self.btn_domain_filter = QPushButton(tr("Filter by domains"))
@@ -19344,26 +19347,10 @@ class GenizahGUI(QMainWindow):
             update_marks()
 
     def _show_row1_for_tags(self, tags):
-        """PGP Tags searches by the tag list: row 1's text controls hide, and its mode list
-        stays, the way back to a text search. (The whole row used to hide, the list with it,
-        so PGP Tags could not be left.) Leaving shows again exactly what it hid: the rest keep
-        the visibility their own rules gave them (the refine badge, the sources list)."""
-        row = self.search_row1_container.layout()
-        hidden = self.__dict__.get('_row1_hidden_for_tags')
-        if tags:
-            if hidden:
-                return                                   # already hidden: keep what to show again
-            hidden = []
-            for i in range(row.count()):
-                widget = row.itemAt(i).widget()
-                if widget is not None and widget is not self.mode_combo and not widget.isHidden():
-                    widget.setVisible(False)
-                    hidden.append(widget)
-            self._row1_hidden_for_tags = hidden
-        elif hidden:
-            for widget in hidden:
-                widget.setVisible(True)
-            self._row1_hidden_for_tags = []
+        """PGP Tags: row 1 keeps only its mode list and "?" (desktop/search_row1.py)."""
+        self._row1_hidden_for_tags = show_row1_for_tags(
+            self.search_row1_container.layout(), self.mode_combo, tags,
+            self.__dict__.get('_row1_hidden_for_tags'))
 
     def _on_comp_mode_changed(self, index):
         """Show/hide variant slider for composition based on selected mode."""

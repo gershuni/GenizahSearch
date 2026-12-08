@@ -68,3 +68,14 @@ def test_computed_examples_use_an_intentional_responsive_four_card_grid():
     assert '@media (max-width: 1100px)' in source
     assert 'container_class="start-computed-grid"' in source
     assert 'image_src=str(entry["thumbnail"])' in source
+
+
+def test_about_links_to_help_anchors_that_exist():
+    """About linked /help#api twice; Help's anchor is help-api (its own contents use it)."""
+    import re
+    about_source = Path('web/pages/about.py').read_text(encoding='utf-8')
+    help_source = Path('web/pages/help.py').read_text(encoding='utf-8')
+    anchors = set(re.findall(r'name="([\w-]+)"', help_source)) | set(re.findall(r"name='([\w-]+)'", help_source))
+    linked = re.findall(r'/help#([\w-]+)', about_source)
+    assert linked.count('help-api') == 2
+    assert set(linked) <= anchors, set(linked) - anchors

@@ -1406,3 +1406,59 @@ def test_the_frequency_label_is_translated():
         set_language(saved)
     assert rendered != label, f'{label!r} has no Hebrew entry'
     assert any('\u0590' <= ch <= '\u05ea' for ch in rendered)
+
+
+def test_letter_level_never_shows_the_chunk_method_sentence(monkeypatch):
+    """The paragraph-mode line ("Every chunk of the text, regardless of paragraph
+    breaks.") sits outside the row letter-level hides, and update_boundary_help
+    showed it again (page open, and through update_boundary_ui after the hide).
+    Built for real: opening in letter-level, switching to chunk, switching back."""
+    import asyncio
+
+    import web.pages.parallels as pp
+    from web.components import option_help as oh
+    from web.translations import set_language
+
+    _ensure_sim()
+    from nicegui import core, ui
+    from nicegui.client import Client
+
+    monkeypatch.setattr(pp, 'passage_available', lambda: True)
+    set_language('en')
+    try:
+        async def _run():
+            core.loop = asyncio.get_running_loop()
+            with Client(ui.page('/_parallels_help_line_probe')) as client:
+                with client:
+                    pp.create_parallels_page()
+            return client
+
+        client = asyncio.run(_run())
+
+        full_line = oh.choice_lines('paragraph_search')['full']
+        method = next(el for el in client.elements.values()
+                      if type(el).__name__ == 'Radio' and el.value == 'passage')
+
+        def shown_lines():
+            """Every label on screen that carries the chunk-method sentence."""
+            return [el.id for el in client.elements.values()
+                    if type(el).__name__ == 'Label' and el.text == full_line
+                    and el._style.get('display') != 'none']
+
+        def choose(value):
+            """What a click does: the value, then its update:model-value handlers
+            (the simulation does not deliver a Quasar option group's event)."""
+            method.value = value
+            handlers = [listener.handler for listener in method._event_listeners.values()
+                        if getattr(listener.handler, '__name__', '') == 'on_passage_mode_change']
+            assert len(handlers) == 1
+            with client:
+                handlers[0]()
+
+        assert shown_lines() == [], 'the page opens in letter-level with the chunk sentence'
+        choose('chunk')
+        assert len(shown_lines()) == 1, 'the chunk method explains its paragraph mode'
+        choose('passage')
+        assert shown_lines() == [], 'back to letter-level, the chunk sentence stays'
+    finally:
+        set_language('he')

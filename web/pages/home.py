@@ -233,8 +233,8 @@ def create_page():
                 ('text_fields', tr('Free Text Search'), '/search', None),
                 ('spellcheck', tr('Spelling Variants'), '/search?mode=variants', None),
                 ('compare_arrows', tr('Parallel Detection'), '/parallels', None),
-                ('hub', tr('Join Search'), '/search?mode=responsa', None),
-                ('terminal', tr('Advanced Search'), '/search?mode=Regex', None),
+                ('hub', tr('Advanced Search (Responsa style)'), '/search?mode=responsa', None),
+                ('terminal', tr('Regex Search'), '/search?mode=Regex', None),
                 ('image', tr('Images + Text'), '/browse', None),
                 ('category', tr('Browse by Identification'), '/catalog-browse', None),
             ]
