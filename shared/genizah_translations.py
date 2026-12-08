@@ -7995,6 +7995,10 @@ TRANSLATIONS.update({
     'Keep it on another drive...': 'שמירה בכונן אחר...',
     'Not enough disk space on drive {drive}: {need} needed, {free} free.':
         'אין די מקום בכונן {drive}: נדרשים {need}, פנויים {free}.',
+    # Pack files beside the program: where the data goes, asked first (d3b)
+    'The research data that Setup copied beside the program is ready to install.':
+        'נתוני המחקר שתוכנית ההתקנה העתיקה ליד התוכנה מוכנים להתקנה.',
+    'Install here': 'התקנה כאן',
 })
 
 # --- The start gate: set the data up again, or use a drive without permissions (desktop/data_location_gate.py) ---

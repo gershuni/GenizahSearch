@@ -12,8 +12,11 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    window.
 2. With no index, Search and Analyze are turned off with the reason (``index_download.mark_no_index``).
    Then, when Setup copied offline data pack files beside the program (``data-packs``: a computer
-   that never goes online), they are installed at once, without a click and without the network,
-   through the same check as "Install from file..." (``desktop/offline_pack.py::install_beside``);
+   that never goes online), they are installed without the network, through the same check as
+   "Install from file..." (``desktop/offline_pack.py::install_beside``). Until the place was chosen
+   once (``LOCATION_CONFIRMED_KEY``), and while the data can be moved, :class:`PackPlaceDialog`
+   asks first, with the same "Kept in:" row: **Install here**, **Change...** (the move, then the
+   restart; nothing installs now) or **Later** (nothing installs, nothing more is shown);
    the restart question follows when a database went in. Whatever is still missing afterwards
    (a pack that did not verify, an incomplete set) goes on to the steps below.
 3. With only databases missing and "Do not ask again" ticked earlier (app config
@@ -117,6 +120,7 @@ FROM_FILE = 'from file'
 LANGUAGE = 'language'    # the other language was chosen: saved, then the app restarts
 PACKS = 'packs'          # installed from the pack files beside the program, with no box
 MOVE = 'move'            # "Change..." asked for the data to move: the program restarts to move it
+INSTALL = 'install'      # the pack files beside the program: Install here (PackPlaceDialog)
 
 # The one tickbox for the missing recommended databases (each has its own under it, on request)
 DATABASES = 'databases'
@@ -240,6 +244,121 @@ def disk_problem(items: Iterable[Item], data_dir: str, index_dir: Optional[str] 
                     drive=ltr(drive), **sizes)
             return tr("Not enough disk space: {need} needed, {free} free.").format(**sizes)
     return ''
+
+
+# ── Where the data is kept (data location, d3 and d3b) ─────────────
+
+
+def can_move_data() -> bool:
+    """Whether a move can be asked for (``data_move_ask.can_ask``); False when it cannot be told."""
+    from desktop import data_move_ask  # noqa: PLC0415 (it imports the start gate and the move)
+    try:
+        return data_move_ask.can_ask()
+    except Exception:                     # the window shows without the offer, never fails
+        logger.exception("First run: could not tell whether the data can be moved")
+        return False
+
+
+def build_kept_row(dialog, can_move: bool) -> QWidget:
+    """"Kept in:", the data's folder (read-only, left to right) and Change... (shown when
+    ``can_move``; it calls ``dialog.change_location``); under them, the free space of its drive.
+    Sets ``kept_row``, ``kept_label``, ``kept_folder``, ``kept_free`` and ``btn_change`` on
+    ``dialog``."""
+    from desktop import data_location_pick as pick  # noqa: PLC0415
+    from desktop import data_move_ask  # noqa: PLC0415
+    from shared import data_location as dl  # noqa: PLC0415
+    root = dl.root()
+    dialog.kept_row = QWidget()
+    dialog.kept_row.setObjectName('kept_row')
+    column = QVBoxLayout(dialog.kept_row)
+    column.setContentsMargins(0, 0, 0, 0)
+    column.setSpacing(2)
+    line = QHBoxLayout()
+    dialog.kept_label = QLabel(tr("Kept in:"))
+    line.addWidget(dialog.kept_label)
+    dialog.kept_folder = QLineEdit(root)
+    dialog.kept_folder.setReadOnly(True)
+    dialog.kept_folder.setLayoutDirection(Qt.LayoutDirection.LeftToRight)   # a path, in a Hebrew window too
+    dialog.kept_folder.setCursorPosition(0)
+    line.addWidget(dialog.kept_folder, 1)
+    dialog.btn_change = QPushButton(tr("Change..."))
+    dialog.btn_change.setObjectName('change')
+    dialog.btn_change.clicked.connect(lambda _=False: dialog.change_location())
+    dialog.btn_change.setVisible(can_move)
+    line.addWidget(dialog.btn_change)
+    column.addLayout(line)
+    free = pick.system().free_bytes(_existing(root))
+    dialog.kept_free = QLabel(tr("Drive {drive} has {free} free.").format(
+        drive=ltr(data_move_ask._drive(root)), free=size_text(free) or ltr("0.0 MB"))
+        if free is not None else "")
+    dialog.kept_free.setStyleSheet("color: palette(placeholder-text);")
+    dialog.kept_free.setVisible(free is not None)
+    column.addWidget(dialog.kept_free)
+    return dialog.kept_row
+
+
+def ask_move(dialog) -> None:
+    """The move's questions (``data_move_ask.ask``) over ``dialog``; their restart sets its answer to
+    ``MOVE`` and closes it first, so nothing starts, then the program, which moves the data when it
+    starts again."""
+    from desktop import data_move_ask  # noqa: PLC0415
+
+    def restart() -> bool:
+        dialog.choice = MOVE
+        return data_move_ask.restart_program(dialog, dialog.win)
+    data_move_ask.ask(dialog, restart=restart)
+
+
+class PackPlaceDialog(QDialog):
+    """Pack files beside the program, before they install: where the data goes (d3b). Install here
+    (``INSTALL``), Change... (``MOVE``, through :func:`ask_move`) or Later (``choice`` None)."""
+
+    def __init__(self, win=None):
+        super().__init__(win if isinstance(win, QWidget) else None)
+        self.win = win
+        self.choice: Optional[str] = None
+        self.setWindowTitle(tr("Set up the research data"))
+        self.setModal(True)
+        self.setMinimumWidth(520)
+        lay = QVBoxLayout(self)
+        self.text = QLabel(tr("The research data that Setup copied beside the program is ready to install."))
+        self.text.setWordWrap(True)
+        lay.addWidget(self.text)
+        lay.addWidget(build_kept_row(self, can_move_data()))
+        foot = QHBoxLayout()
+        foot.addStretch(1)
+        self.btn_later = QPushButton(tr("Later"))
+        self.btn_later.setObjectName(LATER)
+        self.btn_later.clicked.connect(lambda _=False: self.reject())
+        foot.addWidget(self.btn_later)
+        self.btn_install = QPushButton(tr("Install here"))
+        self.btn_install.setObjectName(INSTALL)
+        self.btn_install.setDefault(True)
+        self.btn_install.clicked.connect(lambda _=False: self.answer(INSTALL))
+        foot.addWidget(self.btn_install)
+        lay.addLayout(foot)
+
+    def answer(self, choice: str):
+        self.choice = choice
+        self.accept()
+
+    def change_location(self):
+        ask_move(self)
+
+
+def ask_pack_place(win, run_place: Optional[Callable[[PackPlaceDialog], None]] = None) -> str:
+    """Before the pack files beside the program install: ``INSTALL`` when the place was chosen
+    before (``LOCATION_CONFIRMED_KEY``), when the data cannot be moved, or when Install here is
+    clicked (which records it); otherwise ``LATER`` or ``MOVE``."""
+    if load_app_config().get(LOCATION_CONFIRMED_KEY) or not can_move_data():
+        return INSTALL
+    box = PackPlaceDialog(win)
+    (run_place or (lambda b: b.exec()))(box)
+    choice = box.choice or LATER
+    if choice == INSTALL:
+        save_app_config({LOCATION_CONFIRMED_KEY: True})
+    logger.info("First run: where the pack files beside the program go: %s", choice)
+    return choice
 
 
 # ── The window ──────────────────────────────────────────────────────
@@ -403,8 +522,8 @@ class FirstRunDialog(QDialog):
         self.not_offered_label.setWordWrap(True)
         choose.addWidget(self.not_offered_label)
         # Where the data goes, and Change... while it can be moved (data location, d3)
-        self._can_move = self._move_can_be_asked()
-        choose.addWidget(self._kept_row())
+        self._can_move = can_move_data()
+        choose.addWidget(build_kept_row(self, self._can_move))
         disk_row = QHBoxLayout()
         self.disk_label = QLabel()
         self.disk_label.setWordWrap(True)
@@ -492,60 +611,9 @@ class FirstRunDialog(QDialog):
         lay.addLayout(foot)
         self.refresh()
 
-    @staticmethod
-    def _move_can_be_asked() -> bool:
-        from desktop import data_move_ask  # noqa: PLC0415 (it imports the start gate and the move)
-        try:
-            return data_move_ask.can_ask()
-        except Exception:                     # the window shows without the offer, never fails
-            logger.exception("First run: could not tell whether the data can be moved")
-            return False
-
-    def _kept_row(self) -> QWidget:
-        """"Kept in:", the data's folder (read-only, left to right) and Change...; under them, the
-        free space of its drive."""
-        from desktop import data_location_pick as pick  # noqa: PLC0415
-        from desktop import data_move_ask  # noqa: PLC0415
-        from shared import data_location as dl  # noqa: PLC0415
-        root = dl.root()
-        self.kept_row = QWidget()
-        self.kept_row.setObjectName('kept_row')
-        column = QVBoxLayout(self.kept_row)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(2)
-        line = QHBoxLayout()
-        self.kept_label = QLabel(tr("Kept in:"))
-        line.addWidget(self.kept_label)
-        self.kept_folder = QLineEdit(root)
-        self.kept_folder.setReadOnly(True)
-        self.kept_folder.setLayoutDirection(Qt.LayoutDirection.LeftToRight)   # a path, in a Hebrew window too
-        self.kept_folder.setCursorPosition(0)
-        line.addWidget(self.kept_folder, 1)
-        self.btn_change = QPushButton(tr("Change..."))
-        self.btn_change.setObjectName('change')
-        self.btn_change.clicked.connect(lambda _=False: self.change_location())
-        self.btn_change.setVisible(self._can_move)
-        line.addWidget(self.btn_change)
-        column.addLayout(line)
-        free = pick.system().free_bytes(_existing(root))
-        self.kept_free = QLabel(tr("Drive {drive} has {free} free.").format(
-            drive=ltr(data_move_ask._drive(root)), free=size_text(free) or ltr("0.0 MB"))
-            if free is not None else "")
-        self.kept_free.setStyleSheet("color: palette(placeholder-text);")
-        self.kept_free.setVisible(free is not None)
-        column.addWidget(self.kept_free)
-        return self.kept_row
-
     def change_location(self):
-        """Change... (or "Keep it on another drive..."): the move's questions; their restart closes
-        this window first, as MOVE, so nothing starts, then the program, which moves the data when it
-        starts again."""
-        from desktop import data_move_ask  # noqa: PLC0415
-
-        def restart() -> bool:
-            self.choice = MOVE
-            return data_move_ask.restart_program(self, self.win)
-        data_move_ask.ask(self, restart=restart)
+        """Change... (or "Keep it on another drive..."): :func:`ask_move`."""
+        ask_move(self)
 
     def _button(self, choice: str, text: str, row) -> QPushButton:
         b = QPushButton(text)
@@ -1469,12 +1537,14 @@ def _run_modal(box: FirstRunDialog) -> None:
 
 def offer_setup(win, *, data_dir: Optional[str] = None, index_dir: Optional[str] = None,
                 run_box: Optional[Callable[[FirstRunDialog], None]] = None, volume: Callable = None,
-                packs_dir: Optional[str] = None, run_packs: Optional[Callable] = None) -> Optional[str]:
+                packs_dir: Optional[str] = None, run_packs: Optional[Callable] = None,
+                run_place: Optional[Callable[[PackPlaceDialog], None]] = None) -> Optional[str]:
     """At startup: the pack files beside the program, then the first-run window, when the index or
     a recommended database is missing (see the module docstring). Returns the answer (None when
     nothing was shown; ``PACKS`` when the pack files beside the program left nothing missing).
     ``run_box`` / ``run_packs`` show the window / the pack window and return when the choice is
-    made (tests replace them); ``packs_dir`` is the folder Setup copies pack files into."""
+    made (tests replace them); ``packs_dir`` is the folder Setup copies pack files into;
+    ``run_place`` shows the window that asks where they go (:func:`ask_pack_place`)."""
     index_absent, absent = missing_now(data_dir, index_dir)
     if not index_absent and not absent:
         return None
@@ -1491,6 +1561,9 @@ def offer_setup(win, *, data_dir: Optional[str] = None, index_dir: Optional[str]
         logger.info("First run: an earlier release's data pack files stay unused: %s",
                     ", ".join(os.path.basename(p) for p in found if p not in packs))
     if packs:
+        place = ask_pack_place(win, run_place)
+        if place != INSTALL:
+            return place                               # Later (nothing installed, nothing more), or the move
         beside = offline_pack.install_beside(win, packs, data_dir=data_dir, index_dir=index_dir, run_box=run_packs)
         if beside.installed and after_install(win, beside.installed):
             return PACKS                                   # restarting

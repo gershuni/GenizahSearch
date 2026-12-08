@@ -1426,3 +1426,102 @@ def test_a_build_from_the_window_records_where_the_data_is_kept(disk, kept, tmp_
     b.btn_build.click()
     assert fr.act(b.win, b) == fr.BUILD
     assert genizah_core.load_app_config().get(fr.LOCATION_CONFIRMED_KEY) is True
+
+
+# ── Pack files beside the program: where the data goes, asked first (d3b, plan section 3.9 item 1) ──
+# Setup copied the offline data pack beside the program. Until the place was chosen once
+# (data_location_confirmed), and while the data can be moved, a small window with the same
+# "Kept in:" row comes first: Install here, Change... or Later.
+
+import os  # noqa: E402
+
+from desktop import offline_pack  # noqa: E402
+
+PACK = os.path.join('app', 'data-packs', 'GenizahSearch-data-7-databases.zip')
+
+
+@pytest.fixture
+def beside(monkeypatch):
+    """One pack file beside the program; installing it is recorded and installs nothing."""
+    seen = {'installed': []}
+    monkeypatch.setattr(fr, 'beside_packs', lambda folder=None: [PACK])
+
+    def install_beside(win, packs, **kw):
+        seen['installed'].append(list(packs))
+        return offline_pack.Beside(ok=True)
+    monkeypatch.setattr(fr.offline_pack, 'install_beside', install_beside)
+    return seen
+
+
+def place_runner(click):
+    """Show the place window: record it, then click the button named ``click``."""
+    places = []
+
+    def run(p):
+        places.append(p)
+        getattr(p, click).click()
+    return places, run
+
+
+def test_pack_files_ask_where_the_data_goes_then_install_there(disk, kept, beside):
+    boxes, run = recorder()
+    places, run_place = place_runner('btn_install')
+    fr.offer_setup(Window(), run_box=run, run_place=run_place)
+    p = places[0]
+    assert p.windowTitle() == "Set up the research data"
+    assert p.kept_folder.text() == kept['root'] and p.kept_free.text().endswith(" has 412.0 GB free.")
+    assert shown(p.btn_change) and p.btn_install.text() == "Install here" and p.btn_install.isDefault()
+    assert beside['installed'] == [[PACK]]
+    assert genizah_core.load_app_config().get(fr.LOCATION_CONFIRMED_KEY) is True
+    assert len(boxes) == 1        # still missing (nothing went in here): the first-run window follows
+
+
+def test_later_installs_nothing_and_shows_nothing_more(disk, kept, beside):
+    boxes, run = recorder()
+    places, run_place = place_runner('btn_later')
+    assert fr.offer_setup(Window(), run_box=run, run_place=run_place) == fr.LATER
+    assert len(places) == 1 and beside['installed'] == [] and boxes == []
+    assert fr.LOCATION_CONFIRMED_KEY not in genizah_core.load_app_config()
+
+
+def test_closing_the_place_window_is_later(disk, kept, beside):
+    boxes, run = recorder()
+    assert fr.offer_setup(Window(), run_box=run, run_place=lambda p: p.reject()) == fr.LATER
+    assert beside['installed'] == [] and boxes == []
+
+
+def test_change_moves_the_data_first_and_installs_nothing_now(disk, kept, beside):
+    boxes, run = recorder()
+    win = Window()
+
+    def run_place(p):
+        p.btn_change.click()
+        assert len(kept['asked']) == 1 and kept['asked'][0][0] is p
+        assert kept['asked'][0][1]['restart']() is True
+        assert kept['restarts'] == [(p, win)]
+    assert fr.offer_setup(win, run_box=run, run_place=run_place) == fr.MOVE
+    assert beside['installed'] == [] and boxes == []
+    assert fr.LOCATION_CONFIRMED_KEY not in genizah_core.load_app_config()
+
+
+def test_once_the_place_was_chosen_the_pack_files_install_without_a_question(disk, kept, beside):
+    genizah_core.save_app_config({fr.LOCATION_CONFIRMED_KEY: True})
+    places, run_place = place_runner('btn_later')
+    fr.offer_setup(Window(), run_box=recorder()[1], run_place=run_place)
+    assert places == [] and beside['installed'] == [[PACK]]
+
+
+def test_when_the_data_cannot_be_moved_the_pack_files_install_as_before(disk, kept, beside, monkeypatch):
+    monkeypatch.setattr(data_move_ask, 'can_ask', lambda: False)
+    places, run_place = place_runner('btn_later')
+    fr.offer_setup(Window(), run_box=recorder()[1], run_place=run_place)
+    assert places == [] and beside['installed'] == [[PACK]]
+
+
+def test_the_place_window_is_hebrew_in_hebrew(disk, kept, beside, monkeypatch):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
+    places, run_place = place_runner('btn_later')
+    fr.offer_setup(Window(), run_box=recorder()[1], run_place=run_place)
+    p = places[0]
+    assert p.text.text() == "נתוני המחקר שתוכנית ההתקנה העתיקה ליד התוכנה מוכנים להתקנה."
+    assert p.btn_install.text() == "התקנה כאן" and p.kept_label.text() == "נשמרים בתיקייה:"
