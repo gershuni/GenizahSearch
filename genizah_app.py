@@ -136,6 +136,7 @@ from desktop.settings_dialogs import SettingsDialog, SearchSettingsDialog, HelpD
 from desktop import passage_lifecycle  # letter-level (passage) search
 from desktop import passage_local  # letter-level search for My Library
 from desktop import passage_staged  # "Also very short passages": the second search
+from desktop import parallels_tab  # former name, run button look, Search again with the results
 from desktop import passage_cues_view as _pcv  # marked words (*word*) in letter-level results
 from desktop import option_help as _oh  # the "?" beside a search option, and its popup
 from desktop import passage_witnesses  # multi-witness state machine (pure)
@@ -2999,7 +3000,7 @@ class GenizahGUI(QMainWindow):
         self.lists_tab = self.create_lists_tab()
         self.community_tab = self.create_community_tab()
         self.tabs.addTab(self.search_tab, tr("Search"))
-        self.tabs.addTab(self.composition_tab, tr("Composition Search"))
+        self.tabs.addTab(self.composition_tab, tr("Parallels Search"))
         self.tabs.addTab(self.browse_tab, tr("Browse by Shelfmark"))
         self.tabs.addTab(self.catalog_browse_tab, tr("Browse by Identification"))
         self.tabs.addTab(self.lists_tab, tr("Personal Lists"))
@@ -3233,6 +3234,8 @@ class GenizahGUI(QMainWindow):
                 section_keys[i])
             btn.clicked.connect(lambda _c=False, idx=i: (self.tabs.setCurrentIndex(idx),
                                                          self._land_after_click()))
+            if self.tabs.widget(i) is self.composition_tab:
+                parallels_tab.note_former_name(btn, self.tabs, i)
         self.side_nav.set_current(self.tabs.currentIndex())
         self.tabs.currentChanged.connect(self.side_nav.set_current)
         # A click on Search's or Composition Search's tab puts the cursor in its
@@ -7446,7 +7449,7 @@ class GenizahGUI(QMainWindow):
         
         inp_w = QWidget(); in_l = QVBoxLayout()
         top_row = QHBoxLayout()
-        self.comp_title_input = QLineEdit(); self.comp_title_input.setPlaceholderText(tr("Composition Title"))
+        self.comp_title_input = QLineEdit(); self.comp_title_input.setPlaceholderText(tr("Title of your text"))
         # Dropdown arrow inside title input for composition history
         from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor as _QColor
         _arrow_pm2 = QPixmap(16, 16)
@@ -7461,7 +7464,7 @@ class GenizahGUI(QMainWindow):
         _arrow_p2.end()
         self._comp_history_action = self.comp_title_input.addAction(
             QIcon(_arrow_pm2), QLineEdit.ActionPosition.TrailingPosition)
-        self._comp_history_action.setToolTip(tr("Recent composition searches"))
+        self._comp_history_action.setToolTip(tr("Recent Parallels searches"))
         self.comp_history_menu = QMenu(self)
         self.comp_history_menu.aboutToShow.connect(self._refresh_comp_history)
         self._comp_history_action.triggered.connect(self._show_comp_history_menu)
@@ -7714,6 +7717,7 @@ class GenizahGUI(QMainWindow):
         method_row.addWidget(_oh.wrap(self.comp_method_combo, 'search_method',
                                       self.open_help_center))
         method_row.addStretch()
+        self._comp_method_row = method_row  # the corpus scope, Search, Pause and New join its end (below)
         in_l.addLayout(method_row)
 
         # The three policy axes, ported from the web surface with
@@ -7819,20 +7823,16 @@ class GenizahGUI(QMainWindow):
         self.chk_lab_deep_comp.setVisible(False)  # shown with Lab Mode (update_lab_ui_state)
         self.chk_lab_deep_comp.toggled.connect(self.on_deep_scan_toggled_comp)
 
-        # Shortened Text
-        self.btn_comp_run = QPushButton(tr("Analyze")); self.btn_comp_run.clicked.connect(self.toggle_composition)
+        self.btn_comp_run = QPushButton(tr("Search")); self.btn_comp_run.clicked.connect(self.toggle_composition)
         self.btn_comp_run.setToolTip(tr(
             "Search the corpus for parallels to the text in the box."))
-        self.btn_comp_run.setStyleSheet("background-color: #2980b9; color: white; font-weight: bold;")
+        self.btn_comp_run.setStyleSheet(parallels_tab.RUN_STYLE)
         self.btn_comp_run.setEnabled(False)
-        self.btn_comp_recursive = QPushButton(tr("Full Recursive Search")); self.btn_comp_recursive.clicked.connect(self.run_recursive_composition)
-        self.btn_comp_recursive.setStyleSheet("background-color: #27ae60; color: white; font-weight: bold;")
-        self.btn_comp_recursive.setEnabled(True)
-        self.btn_comp_recursive.setToolTip(self._recursive_tip('full'))
+        self.btn_comp_recursive = parallels_tab.make_search_again_link(self.run_recursive_composition)
 
         # "New" button to reset/clear composition search state
         self.btn_reset_comp = QPushButton(tr("New"))
-        self.btn_reset_comp.setToolTip(tr("Clear and start a new composition search"))
+        self.btn_reset_comp.setToolTip(tr("Clear and start a new Parallels search"))
         self.btn_reset_comp.setStyleSheet("padding: 2px 8px;")
         self.btn_reset_comp.clicked.connect(self._reset_composition)
 
@@ -7864,10 +7864,8 @@ class GenizahGUI(QMainWindow):
             self.comp_corpus_scope_combo.setCurrentIndex(_comp_scope_idx)
         self.comp_corpus_scope_combo.currentIndexChanged.connect(self._on_comp_corpus_scope_changed)
 
-        cr.addWidget(self.comp_corpus_scope_combo)
         cr.addWidget(_oh.wrap(self.btn_lab_mode_toggle_comp, 'lab_mode', self.open_help_center))
         cr.addWidget(self.chk_lab_deep_comp)
-        cr.addWidget(self.btn_comp_run)
 
         # Pause/Resume for the composition scan — same contract as the search tab.
         self.btn_comp_pause = QPushButton(tr("Pause"))
@@ -7879,10 +7877,9 @@ class GenizahGUI(QMainWindow):
         self.btn_comp_pause.setSizePolicy(_cp)
         self._pause_comp.button = self.btn_comp_pause
         self._apply_pause_state(self._pause_comp, 'hidden')
-        cr.addWidget(self.btn_comp_pause)
 
-        cr.addWidget(self.btn_comp_recursive)
-        cr.addWidget(self.btn_reset_comp)
+        for _w in (self.comp_corpus_scope_combo, self.btn_comp_run, self.btn_comp_pause, self.btn_reset_comp):
+            self._comp_method_row.addWidget(_w)
 
         in_l.addWidget(self.comp_options_row)
 
@@ -7923,6 +7920,7 @@ class GenizahGUI(QMainWindow):
         )
 
         self.comp_tree.itemDoubleClicked.connect(self.on_comp_item_double_clicked)
+        parallels_tab.add_results_menu(self)  # right-click: Open, Search again with the ticked results
         self.comp_tree.installEventFilter(self)   # Enter / Ctrl+Enter (_comp_tree_key)
         self.comp_tree.itemExpanded.connect(self._on_comp_item_expanded)
         self.comp_tree.itemCollapsed.connect(self._on_comp_item_collapsed)
@@ -7971,6 +7969,7 @@ class GenizahGUI(QMainWindow):
         self.btn_comp_add_to_list.clicked.connect(self.comp_add_selected_to_list)
         self.btn_comp_add_to_list.setEnabled(False)
         exp_layout.addWidget(self.btn_comp_add_to_list)
+        exp_layout.addWidget(self.btn_comp_recursive)  # beside "Add to List": both act on the results
 
         # three-state LOCAL filter button (composition surface).
         self.local_filter_btn_composition = QPushButton(self)
@@ -14085,7 +14084,7 @@ class GenizahGUI(QMainWindow):
                     scope.restrict_sys_ids &= library_ids
             else:
                 self.statusBar().showMessage(
-                    tr("Library Hide filter not applied to search/composition"), 5000
+                    tr("Library Hide filter not applied to Search or Parallels Search"), 5000
                 )
         self._update_filter_chip_bar()
         self._set_active_tab(tab)
@@ -23275,22 +23274,11 @@ class GenizahGUI(QMainWindow):
         # The passage engine spends a per-query POSTING budget, so the same
         # concatenation starves: 48.2% against 74.1% for the same witnesses
         # fused, and below the 56.7% of the best SINGLE witness. In
-        # letter-level mode the button therefore runs rank-fused expansion
-        # instead of concatenating. `run_recursive_composition` branches on
-        # the method; nothing is disabled.
-        # ONE NAME for one action. In letter-level mode
-        # this button runs exactly what the dialog's auto-expand button runs,
-        # and two labels for one behaviour read as two features. In chunk
-        # mode it keeps its own name, because there it does something else --
-        # it concatenates, which is correct for that engine.
-        rec = getattr(self, 'btn_comp_recursive', None)
-        if rec is not None:
-            rec.setText(tr("Run auto-expand now") if on
-                        else tr("Full Recursive Search"))
-            rec.setToolTip(tr(
-                "Repeatedly search with the best results as new witnesses. "
-                "Reach goes up and top-of-list precision goes down.")
-                if on else "")
+        # letter-level mode the Witnesses window's "Run auto-expand now" runs
+        # rank-fused expansion instead (`run_recursive_composition` branches on
+        # the method), and the chunk search's link is hidden: one name, one action.
+        if getattr(self, 'btn_comp_recursive', None) is not None:
+            self._update_recursive_button_state()
 
         if not on:
             self.__dict__.pop('_passage_cached_chunk_state', None)
@@ -28713,7 +28701,7 @@ class GenizahGUI(QMainWindow):
 
         if items:
             title = self.comp_title_input.text().strip()
-            source = f"Composition: {title[:50]}" if title else "Composition Search"
+            source = f"Parallels: {title[:50]}" if title else "Parallels Search"
             self.show_add_to_list_menu(items, source=source, anchor_widget=self.btn_comp_add_to_list)
 
     def open_result_in_browse(self, res, shelfmark=None, title=None, fl_id=None):
@@ -29742,7 +29730,7 @@ class GenizahGUI(QMainWindow):
             all_filtered.extend(v)
 
         if not (c_main or c_appx or c_known or all_filtered or any(_i for _l, _i in c_extra)):
-            QMessageBox.warning(self, tr("Save"), tr("No composition data to export."))
+            QMessageBox.warning(self, tr("Save"), tr("No results to export."))
             return
 
         # 2. טעינת מטא-דאטה
@@ -29830,8 +29818,8 @@ class GenizahGUI(QMainWindow):
         )
 
         # 3. שמירה
-        comp_title = self.comp_title_input.text().strip() or tr("Untitled Composition")
-        base_path = self._default_report_path(comp_title, tr("Composition_Report"))
+        comp_title = self.comp_title_input.text().strip() or tr("Untitled")
+        base_path = self._default_report_path(comp_title, tr("Parallels_Report"))
         default_path = os.path.splitext(base_path)[0] + f".{fmt}"
         
         filters = {'xlsx': "Excel (*.xlsx)", 'csv': "CSV (*.csv)", 'txt': "Text (*.txt)", 'docx': "Word (*.docx)"}
@@ -30760,7 +30748,7 @@ class GenizahGUI(QMainWindow):
                 # "Manuscripts".
                 _found_label = tr("Documents Found") if _local_only_comp_export else tr("Total Manuscripts Found")
                 summary_lines = [
-                    sep, tr("COMPOSITION REPORT SUMMARY"), sep,
+                    sep, tr("PARALLELS REPORT SUMMARY"), sep,
                     f"Title: {comp_title}",
                     f"{tr('Search Text')}: {query_text}",
                     *(self._comp_export_condition_lines() if _comp_cond_col else []),
@@ -31376,8 +31364,8 @@ class GenizahGUI(QMainWindow):
         
     def reset_comp_ui(self):
         self._comp_grouping_active = False
-        self.is_comp_running = False; self.btn_comp_run.setText(tr("Analyze Composition"))
-        self.btn_comp_run.setStyleSheet("background-color: #2980b9; color: white;")
+        self.is_comp_running = False; self.btn_comp_run.setText(tr("Search"))
+        self.btn_comp_run.setStyleSheet(parallels_tab.RUN_STYLE)
         self._apply_pause_state(self._pause_comp, 'hidden')
         self._pause_comp.state = 'idle'
         self.comp_progress.setVisible(False)
@@ -31485,9 +31473,9 @@ class GenizahGUI(QMainWindow):
         if hasattr(self, 'btn_comp_add_to_list'):
             self.btn_comp_add_to_list.setEnabled(False)
 
-        # 11. Re-enable recursive search button
+        # 11. The "Search again with the results" link goes with the results
         if hasattr(self, 'btn_comp_recursive'):
-            self.btn_comp_recursive.setEnabled(True)
+            self._update_recursive_button_state()
 
         # 12. Reset composition mode combo to Exact (index 0)
         self.comp_mode_combo.setCurrentIndex(0)
@@ -32003,7 +31991,7 @@ class GenizahGUI(QMainWindow):
         else:
             source_uids = self._collect_all_comp_page_uids()
             if not source_uids:
-                QMessageBox.information(self, tr("No Results"), tr("No composition matches found."))
+                QMessageBox.information(self, tr("No Results"), tr("No parallels found."))
                 return
 
         extra_texts = []
@@ -32288,7 +32276,7 @@ class GenizahGUI(QMainWindow):
 
         if (not manuscripts and not filtered_manuscripts and not known_manuscripts
                 and not self._comp_compound_has_rows() and not passage_staged.has_rows(self)):
-            QMessageBox.information(self, tr("No Results"), tr("No composition matches found."))
+            QMessageBox.information(self, tr("No Results"), tr("No parallels found."))
             self.pending_recursive_search = False
             # No render follows, so the armed round would never fire and the
             # counter would stay positive -- blocking the NEXT auto-expand,
@@ -32347,7 +32335,7 @@ class GenizahGUI(QMainWindow):
         total_items = (len(items) if items else 0) + (len(filtered_items) if filtered_items else 0)
         self.comp_progress.setRange(0, total_items)
         self.comp_progress.setValue(0)
-        self.comp_progress.setFormat(tr("Grouping compositions..."))
+        self.comp_progress.setFormat(tr("Grouping results..."))
 
         self.group_thread = GroupingThread(
             self.searcher, items, self.spin_filter.value(), filtered_items=filtered_items
@@ -32778,8 +32766,8 @@ class GenizahGUI(QMainWindow):
         # dead after the results are on screen, until some unrelated panel
         # mutation happens to refresh them.
         self._refresh_witness_panel()
-        self.btn_comp_run.setText(tr("Analyze Composition"))
-        self.btn_comp_run.setStyleSheet("background-color: #2980b9; color: white;")
+        self.btn_comp_run.setText(tr("Search"))
+        self.btn_comp_run.setStyleSheet(parallels_tab.RUN_STYLE)
         # THE auto-expand trigger. Here because this is the one point every
         # completion path passes through with composition processing idle:
         # flat rendering, grouped rendering, and the grouping-error fallback
@@ -33930,37 +33918,9 @@ class GenizahGUI(QMainWindow):
         return sorted(uids)
 
     def _update_recursive_button_state(self):
-        if self.is_comp_running:
-            self.btn_comp_recursive.setEnabled(False)
-            return
-        checked = self._collect_checked_comp_page_uids()
-        if self._comp_method() == 'passage':
-            # Same action, same name as the dialog's button. This function
-            # runs on every render, so without this branch it would put the
-            # chunk name back the moment any result appeared.
-            self.btn_comp_recursive.setText(tr("Run auto-expand now"))
-            tip = 'expand'
-        elif checked:
-            self.btn_comp_recursive.setText(tr("Recursive Search in Results"))
-            tip = 'checked'
-        else:
-            self.btn_comp_recursive.setText(tr("Full Recursive Search"))
-            tip = 'full'
-        self.btn_comp_recursive.setToolTip(self._recursive_tip(tip))
-        self.btn_comp_recursive.setEnabled(True)
+        parallels_tab.update_search_again_link(self)
 
-    @staticmethod
-    def _recursive_tip(kind):
-        """The recursive button's tooltip, by what the button reads now."""
-        return {
-            'full': tr("Search, then search again with the full text of the pages found "
-                       "added to yours, to reach copies your text alone does not find. "
-                       "Tick results first to use only those."),
-            'checked': tr("Search again with the full text of the ticked results added to "
-                          "yours."),
-            'expand': tr("Search again with the best results as more witnesses, merged into "
-                         "one list."),
-        }[kind]
+    _recursive_tip = staticmethod(parallels_tab.search_again_tip)
 
     def _has_comp_results(self):
         if self.comp_main or self.comp_appendix or self.comp_known:
@@ -36239,7 +36199,7 @@ class GenizahGUI(QMainWindow):
     def _refresh_comp_history(self):
         """Rebuild the composition history menu with per-item delete buttons."""
         self._fill_history_menu(self.comp_history_menu, 'composition',
-                                tr("No Composition Search history"))
+                                tr("No Parallels Search history"))
 
     def _fill_history_menu(self, menu, search_type, empty_text):
         """Saved (starred) searches first, under their own heading, then the
@@ -37834,7 +37794,7 @@ class GenizahGUI(QMainWindow):
             if interrupted and interrupted.get('source_text'):
                 reply = QMessageBox.question(
                     self, tr("Resume Search"),
-                    tr("A composition search was interrupted last time. Resume from where it stopped?"),
+                    tr("A Parallels search was interrupted last time. Resume from where it stopped?"),
                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
                 )
                 if reply == QMessageBox.StandardButton.Yes:

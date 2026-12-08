@@ -62,6 +62,7 @@ DESKTOP_MODULES = [
     "desktop/passage_local.py",
     # "Also very short passages": the staged second search.
     "desktop/passage_staged.py",
+    "desktop/parallels_tab.py",          # the Parallels tab: former name, run look, Search again
     # Marked words (*word*) in letter-level results.
     "desktop/passage_cues_view.py",
     # The "?" beside a search option, and its popup.

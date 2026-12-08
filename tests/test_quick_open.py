@@ -588,10 +588,10 @@ def test_the_card_names_the_list_browse_and_viewer_keys_as_bound(hebrew):
     nxt, prev = arrow_keys(hebrew)
     assert (nxt, prev) == (("Left", "Right") if hebrew else ("Right", "Left"))
     sections = dict(shortcut_sections(hebrew))
-    assert list(sections) == ["In the whole window", "In a list of results", "Composition Search",
+    assert list(sections) == ["In the whole window", "In a list of results", "Parallels Search",
                               "Browse by Shelfmark", "Manuscript Viewer"]
     assert _card_keys(sections["In a list of results"]) == {"Space", "Ctrl+A", "Enter", "Ctrl+Enter", "Ctrl+B"}
-    assert _card_keys(sections["Composition Search"]) == {"Ctrl+Enter"}
+    assert _card_keys(sections["Parallels Search"]) == {"Ctrl+Enter"}
     moves = {"Ctrl+PgDown", "Ctrl+PgUp", f"Ctrl+Shift+{nxt}", f"Ctrl+Shift+{prev}"}
     find = {"Enter", "Shift+Enter"}                 # in the Find box: FindNavigator
     assert _card_keys(sections["Browse by Shelfmark"]) == moves | find

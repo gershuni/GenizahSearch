@@ -1245,7 +1245,7 @@ class SettingsDialog(QDialog):
             max(0, min(3, int(load_app_config().get('results_text_level', 0) or 0))))
         self.combo_results_text.setFixedWidth(self._combo_w)
         self.combo_results_text.setToolTip(tr(
-            "The text in the search, composition, identification and list results. "
+            "The text in the search, parallels, identification and list results. "
             "Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has "
             "its own A- / A+ buttons."))
         self.combo_results_text.currentIndexChanged.connect(self.main_win.set_results_text_level)

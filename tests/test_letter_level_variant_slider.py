@@ -55,6 +55,9 @@ def _window(mode_index):
         boundary_mode_combo=_Widget(index=0),
         comp_variant_slider_container=_Widget(),
         btn_comp_recursive=_Widget(),
+        # Shows or hides "Search again with the results"; tested on its own
+        # in tests/test_parallels_search_name.py.
+        _update_recursive_button_state=lambda: None,
         _set_passage_options_visible=lambda _on: None,
         _set_boundary_row_visible=lambda _on: None,
         # Freezes the Composition conditions strip; no strip in this stub.

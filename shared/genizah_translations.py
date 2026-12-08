@@ -7663,3 +7663,51 @@ TRANSLATIONS.update({
     "Needs the Lab index: \"Rebuild Lab Index\", in the Lab Mode panel.":
         "דורש את אינדקס המעבדה: \"בנה מחדש אינדקס מעבדה\", בלוח מצב המעבדה.",
 })
+
+# Parallels Search: the desktop's Composition Search tab under the website's name,
+# its run button (Search, not Analyze) and the chunk search's "Search again with
+# the results" link under the results (genizah_app.py create_composition_tab).
+TRANSLATIONS.update({
+    "Open a section, with the cursor in its results (Search, Parallels Search) or its search box":
+        "פתיחת לשונית, עם הסמן בתוצאות שלה (חפש, חיפוש מקבילות) או בתיבת החיפוש שלה",
+    "Stop a running search (Search, Parallels Search)":
+        "עצירת חיפוש שרץ (חפש, חיפוש מקבילות)",
+    "Open the result (Search, Parallels Search, Personal Lists)":
+        "פתיחת התוצאה (חפש, חיפוש מקבילות, רשימות אישיות)",
+    "🔍 **Parallels**, on the Browse tab and in the viewer, sends the page you are reading to Parallels Search to find other copies of it.":
+        "הכפתור 🔍 **מקבילות**, בלשונית **עיון לפי מספר מדף** ובחלון הצפייה, שולח את העמוד שאתם קוראים ללשונית **חיפוש מקבילות** כדי למצוא עותקים נוספים שלו.",
+    "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **Local** or **ALL**.":
+        "תוכלו לחפש בקבצים שלכם! הלשונית **הספרייה שלי** מוסיפה לאינדקס את קובצי ה-Word, ה-PDF, הטקסט וה-Excel שלכם, כך שהלשוניות **חפש** ו-**חיפוש מקבילות** יחפשו גם בהם, אם בוחרים **מקומי** או **הכול**.",
+    "In the viewer opened from Parallels Search, **Next Manuscript ▶▶** skips the remaining pages of the fragment you are reading.":
+        "בחלון הצפייה שנפתח מהלשונית **חיפוש מקבילות**, הכפתור **לכתב היד הבא ◀◀** מדלג על שאר העמודים של הקטע שאתם קוראים.",
+    "The text in the search, parallels, identification and list results. Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has its own A- / A+ buttons.":
+        "הטקסט בתוצאות החיפוש, חיפוש המקבילות, העיון לפי זיהוי והרשימות. אפשר גם Ctrl+= ו-Ctrl+-, ו-Ctrl+0 לגודל הרגיל. לתעתיק יש כפתורי A- / A+ משלו.",
+    "A Parallels search was interrupted last time. Resume from where it stopped?":
+        "חיפוש מקבילות הופסק בפעם הקודמת. לחדש מהמקום שבו הופסק?",
+    "PARALLELS REPORT SUMMARY":
+        "סיכום דוח חיפוש מקבילות",
+    "No Parallels Search history":
+        "אין היסטוריית חיפוש מקבילות",
+    "Title of your text":
+        "כותרת הטקסט",
+    "Recent Parallels searches":
+        "חיפושי מקבילות אחרונים",
+    "Clear and start a new Parallels search":
+        "נקה והתחל חיפוש מקבילות חדש",
+    "Library Hide filter not applied to Search or Parallels Search":
+        "הסתרת הספריות לא הוחלה על החיפוש ועל חיפוש המקבילות",
+    "No results to export.":
+        "אין תוצאות לייצוא.",
+    "Parallels_Report":
+        "דוח_חיפוש_מקבילות",
+    "No parallels found.":
+        "לא נמצאו מקבילות.",
+    "Search again with the results":
+        "חפש שוב בעזרת התוצאות",
+    "Search again with the ticked results":
+        "חפש שוב בעזרת התוצאות המסומנות",
+    "Search again with the full text of the pages found added to yours, to reach copies your text alone does not find. Tick results first to use only those.":
+        "חיפוש נוסף שבו הטקסט המלא של העמודים שנמצאו מתווסף לטקסט שלך, כדי להגיע לעותקים שהטקסט שלך לבדו אינו מוצא. סמנו תוצאות קודם כדי להשתמש רק בהן.",
+    "Formerly Composition Search":
+        "לשעבר: חיפוש חיבורים",
+})

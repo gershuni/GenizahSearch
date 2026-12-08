@@ -99,7 +99,7 @@
         <li><a href="#position">Line & Text Position Search</a></li>
         <li><a href="#filters">Focus Search</a></li>
         <li><a href="#translations">Catalog & Metadata Translations</a></li>
-        <li><a href="#composition">Composition Search</a></li>
+        <li><a href="#composition">Parallels Search</a></li>
         <li><a href="#browse">Browse by Shelfmark</a></li>
 <li><a href="#shelf">Pick from the shelf</a></li>
         <li><a href="#catalog-browse">Browse by Identification</a></li>
@@ -173,7 +173,7 @@
         <li><b>Preview:</b> Double-clicking a row opens the full Manuscript Viewer on that page. Clicking the "&#128065;" button will lead to the same result.</li>
         <li><b>Browse manuscript:</b> Clicking the "&#128214;" icon will open the manuscript in the "Browse by Shelfmark" tab. A similar browse button is also found in the Manuscript Viewer.</li>
         <li><b>Column Filtering:</b> Click on column headers (Shelfmark, Title, Snippet) to filter results by text. Check "Exclude" to hide matching results instead of showing them.</li>
-        <li><b>Recent and saved searches:</b> the arrow at the end of the query box (or the Down key in it) lists your recent searches; click one to run it again with the settings and filters it had. Click &#9734; beside a search to save it: saved searches are listed first, under <i>Saved searches</i>, and stay until you remove them (&#9733; again, or &#10005;), while the rest of the list keeps only the latest searches (<i>History Limit</i> in Settings, 20 by default). <i>Clear history</i> leaves the saved ones. Composition Search has the same list, on its title box.</li>
+        <li><b>Recent and saved searches:</b> the arrow at the end of the query box (or the Down key in it) lists your recent searches; click one to run it again with the settings and filters it had. Click &#9734; beside a search to save it: saved searches are listed first, under <i>Saved searches</i>, and stay until you remove them (&#9733; again, or &#10005;), while the rest of the list keeps only the latest searches (<i>History Limit</i> in Settings, 20 by default). <i>Clear history</i> leaves the saved ones. Parallels Search has the same list, on its title box.</li>
     </ul>
 
     <h3 id="scholarly-transcriptions">Scholarly transcriptions in the search</h3>
@@ -187,11 +187,11 @@
     <ul>
         <li><b>Stop</b> ends the search and keeps every result it had already found. The results header marks the list as "Partial results" so you can see it was not a complete run.</li>
         <li><b>&#9208; Pause</b> suspends the search at its next checkpoint. Because it waits for a checkpoint rather than stopping instantly, the button shows <b>&#8987;</b> for a moment first; once the search has actually paused it becomes <b>&#9654;</b>. Hover over the button for a description of whichever state it is in.</li>
-        <li><b>&#9654; Resume</b> continues from exactly where the search stopped &mdash; nothing already scanned is scanned again. Time spent paused is not counted in the elapsed time, and in Composition Search it is excluded from the estimated time remaining.</li>
+        <li><b>&#9654; Resume</b> continues from exactly where the search stopped &mdash; nothing already scanned is scanned again. Time spent paused is not counted in the elapsed time, and in Parallels Search it is excluded from the estimated time remaining.</li>
         <li>A paused search releases the setting that keeps the computer awake, so a machine left paused can sleep normally.</li>
         <li><b>A paused search is held in memory only.</b> Closing the program ends it &mdash; there is nothing to resume when you next start up.</li>
     </ul>
-    <p>Pause is available for regular searches, Lab Mode searches and Composition Search. It is not offered during the grouping step at the end of a composition scan, which cannot currently be interrupted cleanly.</p>
+    <p>Pause is available for regular searches, Lab Mode searches and Parallels Search. It is not offered during the grouping step at the end of a Parallels scan, which cannot currently be interrupted cleanly.</p>
 
     <h3>Search Settings (&#9881;)</h3>
     <p>Click the gear icon to open advanced search settings:</p>
@@ -305,11 +305,12 @@
     </div>
 
     <div class="section">
-    <h2 id="composition">Composition Search</h2>
+    <h2 id="composition">Parallels Search</h2>
+    <p><i>Formerly called Composition Search: the same tool, in the same place (Ctrl+2), now under the website's name.</i></p>
     <p>This tool is designed for researchers wishing to find parallels for a complete literary text (such as a Piyyut, medieval commentary, or other rare work) within the Genizah, thereby locating additional textual witnesses, both direct and indirect.</p>
 
     <h3 id="search-method">Two Search Methods</h3>
-    <p>Composition Search offers two ways to find parallels. They are complementary: neither replaces the other, and which one suits you depends on the text in front of you.</p>
+    <p>Parallels Search offers two ways to find parallels. They are complementary: neither replaces the other, and which one suits you depends on the text in front of you.</p>
     <ul>
         <li><b>Search method:</b> Two ways to look for parallels. Neither replaces the other.
             <ul>
@@ -322,7 +323,7 @@
     <p>In a sample test at the default settings, letter-level search ran 8&times; to 22&times; faster than chunk search; the share of relevant results in the first 100 and first 500 was 3 to 25 percentage points higher; and chunk search's noisiest form (2-word chunks) did yield true results letter-level search missed &mdash; but only past its first 1,500 results, some of them fragments too short to be in the letter-level index at all.</p>
     <p>Letter-level search runs on an index of its own. It is usually downloaded: the first-run window offers it with the search index, and Settings &rsaquo; Manage data lists it. It can also be built on this computer from the transcriptions file. When it is missing, the program asks, at startup and whenever you pick letter-level search, whether to download it, build it here, or leave it for later (at startup you can also tick <i>Do not ask again</i>); Settings has <b>Download...</b> and <b>Build / Rebuild</b> for it at any time. The build takes about ten minutes, needs about 11 GB of free disk space while it runs, and produces an index of about 3.5 GB. Cancelling a download or a build, or one that fails, always leaves the index you already had intact and working; a downloaded index takes over once no letter-level search is reading the old one.</p>
     <p>Letter-level search also works on My Library, with an index of its own, built from the texts My Library has already extracted. When you choose letter-level search with the Local or ALL scope and that index has not been built yet, the program offers to build it; you can also build or rebuild it at any time from Settings. It does not update by itself: after a scan that changes My Library, a notice tells you to rebuild it. Unlike the Genizah index, it keeps short pages, catalog cards and stamps, since those filters are meant for the Genizah photographs, not your own documents. With the ALL scope, results from both indexes are ranked together in one list, and My Library results can be used as witnesses like any other. Quoting texts and conditions (see <i>Filter Texts</i> below) work only with the Genizah scope.</p>
-    <p>Once the Genizah index exists on this computer, letter-level search is the method the Composition Search tab starts on; if you have already chosen a method yourself, your choice is kept.</p>
+    <p>Once the Genizah index exists on this computer, letter-level search is the method the Parallels Search tab starts on; if you have already chosen a method yourself, your choice is kept.</p>
 
     <p>The Genizah letter-level index deliberately leaves some pages out. Three kinds are dropped when it is built: pages whose transcription holds fewer than about 80 Hebrew letters &mdash; a line or two, too little text to carry letter-level evidence; microfilm catalog cards; and library-stamp pages photographed alongside the manuscripts. On the current corpus that is about a quarter of the pages, almost all of them tiny scraps. The practical consequence: a very small fragment can be found by chunk search, which searches every transcribed page, and never by letter-level search &mdash; one more reason the two methods complement each other.</p>
 
@@ -361,10 +362,10 @@ orderings: by combined score and by number of witnesses.</p>
 
 <p><b>Auto-expand</b> repeats the search using the best results as new
 witnesses. It reaches further and it puts more to skim at the top of the list,
-so it is a button you press rather than something the search does on its own.
-In letter-level mode the same button reads <i>Run auto-expand now</i> and runs
-this expansion; in chunk mode it keeps its own name and behaviour, which is
-correct for that engine.</p>
+so it is a button you press, <i>Run auto-expand now</i> in the <b>Witnesses</b>
+window, rather than something the search does on its own. Chunk search has its
+own way of searching again with the results, which is correct for that engine
+(see <i>Search again with the results</i> under Advanced Options below).</p>
 
 <p>A multi-witness search can be <b>stopped</b>, which a single letter-level
 search still cannot: the copy being searched finishes first, and everything
@@ -424,7 +425,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
                 <li><b>Fuzzy:</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more).</li>
                 <li>The slider beside it: how many kinds of letter swap are tried, the most common first. Higher finds more spellings, more slowly and with more noise.</li>
             </ul>
-            The number of changes is not shown here: Composition Search uses the ×1&ndash;×3 value set for the Basic level in the Search tab (Fuzzy: always ×2).
+            The number of changes is not shown here: Parallels Search uses the ×1&ndash;×3 value set for the Basic level in the Search tab (Fuzzy: always ×2).
         </li>
         <li><b>Chunk size:</b> The text is divided into chunks of this many words.
             <ul>
@@ -453,7 +454,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <ul>
         <li><b>Exclude Manuscripts:</b> Allows you to enter a list of known manuscripts to hide from results (they will appear under the "Excluded" category).</li>
         <li><b>Filter texts:</b> A menu of three ways to keep other texts out of your results. See <i>Filter Texts</i> below.</li>
-        <li><b>Full Recursive Search / Recursive Search in Results:</b> After getting results, this button searches again using the texts of the found manuscripts as a basis for further searching. Until you tick results the button reads <i>Full Recursive Search</i>; when you tick results it reads <i>Recursive Search in Results</i> and searches only those.</li>
+        <li><b>Search again with the results:</b> In chunk search, once there are results, this link under the list (beside <b>&#9734; List</b>) searches again using the texts of the pages found as a basis for further searching. When you tick results it reads <i>Search again with the ticked results</i> and uses only those; the same item is on the menu that a right-click on the results opens. In letter-level search, use <i>Run auto-expand now</i> in the <b>Witnesses</b> window instead.</li>
     </ul>
 
     <h3>Filter Texts</h3>
@@ -512,7 +513,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>Images:</b> An image viewer is displayed on the side. You can rotate, zoom, and select the image source (NLI or Cambridge/Oxford where supported). Use &#128444;&#65039; to show/hide the image panel.</li>
         <li><b>View All:</b> Displays all manuscript pages in one long sequence for easy scrolling and for saving as a text file.</li>
         <li><b>Find in Text:</b> Type in the search field to highlight every match in the text on screen (the page, or the whole manuscript under <b>View All</b>). The count beside it shows which match you are on, marked in orange: &#9660; or <b>Enter</b> goes to the next one, &#9650; or <b>Shift+Enter</b> to the previous one.</li>
-        <li><b>Parallels:</b> Sends the current page text to the Composition Search tab for finding parallels across the corpus.</li>
+        <li><b>Parallels:</b> Sends the current page text to the Parallels Search tab for finding parallels across the corpus.</li>
         <li><b>View on Ktiv:</b> Opens the manuscript in the National Library of Israel's online catalog.</li>
         <li><b>PGP Info:</b> If Princeton Geniza Project data is available, an information panel is displayed with transcriptions, description, tags, and dating.</li>
         <li><b>Volume Selector:</b> Manuscripts with multiple microfilm scans (~1.5% of the collection) show a volume dropdown. Previously, images could be mismatched with the text — the volume selector fixes this by displaying each volume's own images and transcription, with page navigation staying within the active volume.</li>
@@ -569,7 +570,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
           shelfmarks or take a whole volume with <b>Select all in ...</b>, and open them in the Reading
           Desk. The Reading Desk, the Fragment Puzzle, a list and the Fragment Joins dialog take ticked
           shelfmarks too, each up to its limit; a tick past it is refused with the reason.</li>
-      <li><b>Exclude from the shelf:</b> in the Exclude Manuscripts dialog (Search and Composition),
+      <li><b>Exclude from the shelf:</b> in the Exclude Manuscripts dialog (Search and Parallels Search),
           <b>Pick from the shelf</b> ticks volumes, collections or shelfmarks and excludes them.</li>
       <li><b>On the shelf in Browse:</b> the manuscript's place on the shelf under its title, and
           <b>Previous / Next manuscript</b> (Ctrl+Shift+arrows) follow the shelf.</li>
@@ -782,7 +783,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </ul>
 
     <h3>Adding and Managing Items</h3>
-    <p>Items are added with the <b>&#9734; List</b> button (<b>Add to List</b>) in Search, Composition Search, and the
+    <p>Items are added with the <b>&#9734; List</b> button (<b>Add to List</b>) in Search, Parallels Search, and the
     Browse by Shelfmark tab — or the &#9734; icon on each row of Search results — and from candidates in the Joins Lab.</p>
     <ul>
         <li>Use the <b>Filter items...</b> box and the <b>Sort by</b> menu (Shelfmark, Title, or Date Added) to find
@@ -990,7 +991,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="my-library">My Library — Local Documents</h2>
     <p>The <b>My Library</b> tab lets you index your own <code>.docx</code>, <code>.pdf</code>, <code>.txt</code>,
     <code>.html</code>, <code>.xlsx</code>, and <code>.csv</code> files alongside the Genizah corpus.
-    Your personal documents appear inline in Search, Composition Search, and Parallels results with a
+    Your personal documents appear inline in Search and Parallels Search results with a
     <code>LOCAL</code> badge and a three-state filter button.</p>
 
     <h4>What gets indexed</h4>
@@ -1027,7 +1028,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     Use OS-level disk encryption (BitLocker / FileVault) if you need encryption.</p>
 
     <h4>Pre-selection and post-search filtering</h4>
-    <p>Both regular Search and Composition Search include a button that lets you choose where the search runs:
+    <p>Both regular Search and Parallels Search include a button that lets you choose where the search runs:
     Genizah, Local, or All. You can also use the three-state <b>Filter Local</b> button to show only local files,
     only Genizah, or all results.</p>
 
@@ -1042,7 +1043,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="export">Exporting Data</h2>
     <p>At any stage, you can export results for external use:</p>
     <ul>
-        <li><b>XLSX (Excel) — Research workbook:</b> for Search results, a bilingual research workbook with four sheets (Search Results, Manuscripts, Bibliography, Credits and Info) with clickable image links per row and clickable PGP, Library Viewer, and GenizahSearch URLs per manuscript. When the export includes My Library results, a Local Documents sheet is added for them; an export of My Library results alone has only the Local Documents and Credits and Info sheets. A Composition Search export has its own sheets instead: Report View, Raw Data and Query information, plus Excluded Manuscripts and Local Documents when they apply; one with only My Library results has Local Documents and Query information.</li>
+        <li><b>XLSX (Excel) — Research workbook:</b> for Search results, a bilingual research workbook with four sheets (Search Results, Manuscripts, Bibliography, Credits and Info) with clickable image links per row and clickable PGP, Library Viewer, and GenizahSearch URLs per manuscript. When the export includes My Library results, a Local Documents sheet is added for them; an export of My Library results alone has only the Local Documents and Credits and Info sheets. A Parallels Search export has its own sheets instead: Report View, Raw Data and Query information, plus Excluded Manuscripts and Local Documents when they apply; one with only My Library results has Local Documents and Query information.</li>
         <li><b>CSV:</b> Raw data format, suitable for importing into other databases.</li>
         <li><b>TXT:</b> Simple readable text report.</li>
         <li><b>DOCX (Word):</b> Microsoft Word document with formatted report.</li>
@@ -1070,12 +1071,12 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>Go to (Ctrl+G or Ctrl+O):</b> type a shelfmark or a system number to open the manuscript in Browse by Shelfmark from anywhere in the window. Hebrew or Arabic words are searched instead, on the Search tab with its current settings. Under the box are the last ten manuscripts you opened: the Down key, then Enter, opens one; typing narrows the list.</li>
         <li><b>Window size:</b> the window opens where, and as large as, it was when you closed it. The first time it opens maximized.</li>
         <li><b>Tips:</b> from the second start on, a strip under the top bar shows one tip about a feature that is easy to miss. <b>Show me</b> opens the feature and points at it (for a tip that needs the letter-level index or an account, the button builds the index or opens the login instead), <b>Next tip</b> shows another, and <b>Don't show tips</b> turns them off; <i>Show a tip when the program starts</i> in Settings turns them back on. Each tip is shown once, tips about features you already use are skipped, and closing five tips in a row turns them off.</li>
-        <li><b>Keyboard:</b> <b>Ctrl+1</b> to <b>Ctrl+7</b> open the sections in their order, from Search to My Library, with the cursor in the section's results when Search or Composition Search shows some (a click on their tab or side-menu entry does the same), otherwise in its search box where it has one; <b>Ctrl+R</b> puts the cursor in the results list of the section in front; <b>Ctrl+8</b> opens the Fragment Puzzle and <b>Ctrl+9</b> the Joins Lab. <b>Ctrl+G</b> or <b>Ctrl+O</b> opens Go to, <b>F1</b> opens this Help at the section in front, <b>Ctrl+,</b> opens Settings, <b>Ctrl+/</b> (or &#9000; beside A&minus;) lists the keys, and <b>Ctrl+F</b> or <b>Ctrl+E</b> puts the cursor in the section's own search or find box (the query on Search, the source text on Composition Search, <i>Find</i> on Browse by Shelfmark, or the shelfmark box while no manuscript is open there, the author box on Browse by Identification, the item filter on Personal Lists). When the program starts, the cursor is already in the search box, ready to type. When a search finds results, the cursor moves to the results, unless you put it somewhere else while the search ran, and Ctrl+F or Ctrl+E goes back to the box. In the result lists, <b>Space</b> ticks a result (Search), <b>Enter</b> opens it and <b>Ctrl+Enter</b> or <b>Ctrl+B</b> opens it in Browse by Shelfmark; <b>Ctrl+A</b> ticks them all (Search). <b>Esc</b> stops a running search; in Composition Search, <b>Ctrl+Enter</b> in the source text runs it. In Browse by Shelfmark and the Manuscript Viewer, <b>Ctrl+PgDown</b> / <b>Ctrl+PgUp</b> go to the next / previous image and <b>Ctrl+Shift+Right</b> / <b>Ctrl+Shift+Left</b> to the next / previous manuscript; in the Manuscript Viewer, <b>Ctrl+Right</b> / <b>Ctrl+Left</b> go to the next / previous result, <b>Ctrl+B</b> opens Browse and <b>Ctrl+F</b> the Find box. In a text box, such as <i>Find</i>, Ctrl with the arrows moves the cursor word by word, as usual. <b>Ctrl+/</b> lists them all.</li>
+        <li><b>Keyboard:</b> <b>Ctrl+1</b> to <b>Ctrl+7</b> open the sections in their order, from Search to My Library, with the cursor in the section's results when Search or Parallels Search shows some (a click on their tab or side-menu entry does the same), otherwise in its search box where it has one; <b>Ctrl+R</b> puts the cursor in the results list of the section in front; <b>Ctrl+8</b> opens the Fragment Puzzle and <b>Ctrl+9</b> the Joins Lab. <b>Ctrl+G</b> or <b>Ctrl+O</b> opens Go to, <b>F1</b> opens this Help at the section in front, <b>Ctrl+,</b> opens Settings, <b>Ctrl+/</b> (or &#9000; beside A&minus;) lists the keys, and <b>Ctrl+F</b> or <b>Ctrl+E</b> puts the cursor in the section's own search or find box (the query on Search, the source text on Parallels Search, <i>Find</i> on Browse by Shelfmark, or the shelfmark box while no manuscript is open there, the author box on Browse by Identification, the item filter on Personal Lists). When the program starts, the cursor is already in the search box, ready to type. When a search finds results, the cursor moves to the results, unless you put it somewhere else while the search ran, and Ctrl+F or Ctrl+E goes back to the box. In the result lists, <b>Space</b> ticks a result (Search), <b>Enter</b> opens it and <b>Ctrl+Enter</b> or <b>Ctrl+B</b> opens it in Browse by Shelfmark; <b>Ctrl+A</b> ticks them all (Search). <b>Esc</b> stops a running search; in Parallels Search, <b>Ctrl+Enter</b> in the source text runs it. In Browse by Shelfmark and the Manuscript Viewer, <b>Ctrl+PgDown</b> / <b>Ctrl+PgUp</b> go to the next / previous image and <b>Ctrl+Shift+Right</b> / <b>Ctrl+Shift+Left</b> to the next / previous manuscript; in the Manuscript Viewer, <b>Ctrl+Right</b> / <b>Ctrl+Left</b> go to the next / previous result, <b>Ctrl+B</b> opens Browse and <b>Ctrl+F</b> the Find box. In a text box, such as <i>Find</i>, Ctrl with the arrows moves the cursor word by word, as usual. <b>Ctrl+/</b> lists them all.</li>
     </ul>
 
     <h3>Text size</h3>
     <ul>
-        <li><b>Text size in result lists:</b> <i>Normal</i>, <i>Large</i>, <i>Larger</i> or <i>Largest</i>, for the text in the Search, Composition Search, Browse by Identification and Personal Lists results; the column headings keep their size. The change applies at once. <b>Ctrl+=</b> and <b>Ctrl+-</b> step it from anywhere in the window, and so do the <b>A&minus;</b> and <b>A+</b> buttons beside the tabs (in the side menu: <b>Smaller text</b> and <b>Larger text</b>); <b>Ctrl+0</b> returns to normal.</li>
+        <li><b>Text size in result lists:</b> <i>Normal</i>, <i>Large</i>, <i>Larger</i> or <i>Largest</i>, for the text in the Search, Parallels Search, Browse by Identification and Personal Lists results; the column headings keep their size. The change applies at once. <b>Ctrl+=</b> and <b>Ctrl+-</b> step it from anywhere in the window, and so do the <b>A&minus;</b> and <b>A+</b> buttons beside the tabs (in the side menu: <b>Smaller text</b> and <b>Larger text</b>); <b>Ctrl+0</b> returns to normal.</li>
         <li><b>The transcription:</b> the <b>A&minus;</b> and <b>A+</b> buttons beside <b>Find</b>, on the Browse by Shelfmark tab and in the Manuscript Viewer, set one size for both. On the Browse by Shelfmark tab, Ctrl+=, Ctrl+- and Ctrl+0 size the transcription instead of the lists.</li>
     </ul>
 
@@ -1107,7 +1108,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><a href="#position">חיפוש לפי מיקום בשורה/טקסט</a></li>
         <li><a href="#filters">מקד חיפוש</a></li>
         <li><a href="#translations">תרגומי קטלוג ומטא-נתונים</a></li>
-        <li><a href="#composition">חיפוש חיבורים</a></li>
+        <li><a href="#composition">חיפוש מקבילות</a></li>
         <li><a href="#browse">עיון לפי מספר מדף</a></li>
 <li><a href="#shelf">בחירה מהמדף</a></li>
         <li><a href="#catalog-browse">עיון לפי זיהוי</a></li>
@@ -1181,7 +1182,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>תצוגה מקדימה:</b> לחיצה כפולה על שורה תפתח את חלון <b>צפייה בכתב יד</b> באותו עמוד. לחיצה על לחצן ה"&#128065;" תוביל לאותה תוצאה.</li>
 		<li><b>עיין בכתב יד:</b> לחיצה על לחצן ה"&#128214;" תוביל לפתיחת כתב היד בלשונית עיון לפי מספר מדף. לחצן עיון דומה נמצא גם בחלון צפייה בכתב יד.</li>
         <li><b>סינון עמודות:</b> לחיצה על כותרות העמודות (מספר מדף, כותרת, קטע) מאפשרת לסנן תוצאות לפי טקסט. סמנו "החרג" כדי להסתיר תוצאות תואמות במקום להציג אותן.</li>
-        <li><b>חיפושים אחרונים ושמורים:</b> החץ שבקצה תיבת השאילתה (או המקש חץ למטה בתוכה) מציג את החיפושים האחרונים; לחיצה על אחד מהם מריצה אותו שוב עם ההגדרות והמסננים שהיו לו. לחיצה על &#9734; ליד חיפוש שומרת אותו: החיפושים השמורים מופיעים ראשונים, תחת <i>חיפושים שמורים</i>, ונשארים עד שתסירו אותם (שוב &#9733;, או &#10005;), ואילו שאר הרשימה שומרת רק את החיפושים האחרונים (<i>מגבלת היסטוריה</i> בהגדרות, 20 כברירת מחדל). <i>ניקוי ההיסטוריה</i> משאיר את השמורים. לחיפוש חיבורים יש אותה רשימה, בתיבת הכותרת שלו.</li>
+        <li><b>חיפושים אחרונים ושמורים:</b> החץ שבקצה תיבת השאילתה (או המקש חץ למטה בתוכה) מציג את החיפושים האחרונים; לחיצה על אחד מהם מריצה אותו שוב עם ההגדרות והמסננים שהיו לו. לחיצה על &#9734; ליד חיפוש שומרת אותו: החיפושים השמורים מופיעים ראשונים, תחת <i>חיפושים שמורים</i>, ונשארים עד שתסירו אותם (שוב &#9733;, או &#10005;), ואילו שאר הרשימה שומרת רק את החיפושים האחרונים (<i>מגבלת היסטוריה</i> בהגדרות, 20 כברירת מחדל). <i>ניקוי ההיסטוריה</i> משאיר את השמורים. לחיפוש מקבילות יש אותה רשימה, בתיבת הכותרת שלו.</li>
     </ul>
 
     <h3 id="scholarly-transcriptions">תעתיקים מדעיים בחיפוש</h3>
@@ -1195,11 +1196,11 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <ul>
         <li><b>עצור</b> מסיים את החיפוש ושומר כל תוצאה שכבר נמצאה. כותרת התוצאות מסמנת את הרשימה כ"תוצאות חלקיות", כדי שיהיה ברור שהריצה לא הושלמה.</li>
         <li><b>&#9208; השהיה</b> משהה את החיפוש בנקודת הביקורת הבאה שלו. מכיוון שהוא ממתין לנקודת ביקורת ואינו נעצר מיידית, הלחצן מציג תחילה <b>&#8987;</b> לרגע; משעה שהחיפוש הושהה בפועל הוא הופך ל<b>&#9654;</b>. רחפו מעל הלחצן לתיאור המצב שבו הוא נמצא.</li>
-        <li><b>&#9654; המשך</b> ממשיך בדיוק מהנקודה שבה החיפוש נעצר &mdash; שום דבר שכבר נסרק אינו נסרק שוב. זמן ההשהיה אינו נספר בזמן שחלף, ובחיפוש חיבורים הוא מוחרג גם מהערכת הזמן שנותר.</li>
+        <li><b>&#9654; המשך</b> ממשיך בדיוק מהנקודה שבה החיפוש נעצר &mdash; שום דבר שכבר נסרק אינו נסרק שוב. זמן ההשהיה אינו נספר בזמן שחלף, ובחיפוש מקבילות הוא מוחרג גם מהערכת הזמן שנותר.</li>
         <li>חיפוש מושהה משחרר את ההגדרה שמונעת מהמחשב לישון, כך שמחשב שנשאר מושהה יכול לישון כרגיל.</li>
         <li><b>חיפוש מושהה נשמר בזיכרון בלבד.</b> סגירת התוכנה מסיימת אותו &mdash; אין מה להמשיך בהפעלה הבאה.</li>
     </ul>
-    <p>השהיה זמינה בחיפוש רגיל, בחיפושים של מצב מעבדה ובחיפוש חיבורים. היא אינה מוצעת בשלב הקיבוץ שבסוף סריקת חיבורים, שכרגע אינו ניתן להפסקה נקייה.</p>
+    <p>השהיה זמינה בחיפוש רגיל, בחיפושים של מצב מעבדה ובחיפוש מקבילות. היא אינה מוצעת בשלב הקיבוץ שבסוף סריקת מקבילות, שכרגע אינו ניתן להפסקה נקייה.</p>
 
     <h3>הגדרות חיפוש (&#9881;)</h3>
     <p>לחצו על סמל גלגל השיניים לפתיחת הגדרות חיפוש מתקדמות:</p>
@@ -1310,11 +1311,12 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </div>
 
     <div class="section">
-    <h2 id="composition">חיפוש חיבורים</h2>
+    <h2 id="composition">חיפוש מקבילות</h2>
+    <p><i>לשעבר "חיפוש חיבורים": אותו כלי, באותו מקום (Ctrl+2), עכשיו בשם שבו הוא נקרא גם באתר.</i></p>
     <p>כלי זה נועד לחוקרים המעוניינים למצוא מקבילות לטקסט ספרותי שלם (כגון פיוט, פירוש מימי הביניים או חיבור נדיר אחר) בתוך הגניזה, ובכך לאתר עדי נוסח נוספים, ישירים ועקיפים.</p>
 
     <h3 id="search-method">שתי שיטות חיפוש</h3>
-    <p>חיפוש חיבורים מציע שתי דרכים למצוא מקבילות. הן משלימות זו את זו: אף אחת אינה מחליפה את השנייה, והמתאימה לכם תלויה בטקסט שלפניכם.</p>
+    <p>חיפוש מקבילות מציע שתי דרכים למצוא מקבילות. הן משלימות זו את זו: אף אחת אינה מחליפה את השנייה, והמתאימה לכם תלויה בטקסט שלפניכם.</p>
     <ul>
         <li><b>שיטת חיפוש:</b> שתי דרכים לחפש מקבילות. אף אחת מהן אינה מחליפה את האחרת.
             <ul>
@@ -1327,7 +1329,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <p>בבדיקה מדגמית, עלה כי בהגדרות ברירת המחדל מהירות החיפוש ברמת האות גבוהה פי 8 עד פי 22 ממהירות חיפוש המקטעים; אחוז התוצאות הרלוונטיות ב־100 וב־500 התוצאות הראשונות גבוה יותר ב־3 עד 25 נקודות אחוז; וחיפוש המקטעים בגרסתו ה"רועשת" ביותר (מקטעים של 2 מילים) מניב תוצאות אמת שהחיפוש ברמת האות לא השיג — אך רק לאחר 1,500 התוצאות הראשונות, וחלקן קטעים קצרים שאינם כלולים באינדקס של רמת האות כלל.</p>
     <p>חיפוש ברמת האות פועל על אינדקס משלו. בדרך כלל מורידים אותו: חלון ההגדרה הראשונה מציע אותו יחד עם אינדקס החיפוש, והוא מופיע גם בהגדרות &rsaquo; ניהול נתונים. אפשר גם לבנות אותו במחשב הזה מקובץ התעתיקים. כשהוא חסר, התוכנה שואלת, בהפעלה וכל פעם שבוחרים חיפוש ברמת האות, אם להוריד אותו, לבנות אותו כאן או לדחות למועד מאוחר יותר (בהפעלה אפשר גם לסמן <i>אל תשאל שוב</i>); בהגדרות יש לו <b>הורדה...</b> ו<b>בנייה / בנייה מחדש</b> בכל עת. הבנייה אורכת כעשר דקות, דורשת כ-11 ג'יגה-בייט מקום פנוי בזמן שהיא רצה, ומייצרת אינדקס בגודל כ-3.5 ג'יגה-בייט. ביטול הורדה או בנייה, או כישלון שלהן, משאירים תמיד את האינדקס שכבר היה לכם שלם ופעיל; אינדקס שהורד נכנס לשימוש כשאף חיפוש ברמת האות כבר לא קורא את הקודם.</p>
     <p>חיפוש ברמת האות פועל גם על הספרייה המקומית, עם אינדקס משלה, שנבנה מהטקסטים שכבר חולצו מהספרייה המקומית. כשבוחרים חיפוש ברמת האות בהיקף "מקומי" או "הכול" והאינדקס הזה עדיין לא נבנה, התוכנה מציעה לבנות אותו; אפשר גם לבנות או לבנות מחדש בכל עת מתוך ההגדרות. האינדקס אינו מתעדכן מעצמו: אחרי סריקה ששינתה את הספרייה המקומית, תוצג הודעה לבנות אותו מחדש. בשונה מהאינדקס של הגניזה, הוא שומר גם עמודים קצרים, כרטיסי קטלוג וחותמות, כי הסינונים האלה נועדו לצילומי הגניזה ולא למסמכים שלכם. בהיקף "הכול" התוצאות משני האינדקסים מדורגות יחד ברשימה אחת, ואפשר להשתמש בתוצאות מהספרייה המקומית כעדים כמו בכל תוצאה אחרת. חיבורים מצטטים ותנאים (ראו <i>סינון טקסטים</i> בהמשך) פועלים רק בהיקף הגניזה.</p>
-    <p>ברגע שהאינדקס של הגניזה קיים במחשב הזה, חיפוש ברמת האות הוא השיטה שבה נפתחת לשונית חיפוש חיבורים; אם כבר בחרתם שיטה בעצמכם, הבחירה שלכם נשמרת.</p>
+    <p>ברגע שהאינדקס של הגניזה קיים במחשב הזה, חיפוש ברמת האות הוא השיטה שבה נפתחת לשונית חיפוש מקבילות; אם כבר בחרתם שיטה בעצמכם, הבחירה שלכם נשמרת.</p>
 
     <p>האינדקס של רמת האות לגניזה משמיט חלק מהעמודים במכוון. שלושה סוגים נופלים בבנייתו: עמודים שבתעתיקם פחות מכ־80 אותיות — שורה או שתיים, מעט מדי טקסט לראָיה ברמת האות; כרטיסי קטלוג של מיקרופילם; ועמודי חותמת ספרייה שצולמו לצד כתבי היד. בקורפוס הנוכחי מדובר בכרבע מהעמודים, כמעט כולם קטעי טקסט זעירים. המסקנה המעשית: קטע קטן מאוד יכול להימצא בחיפוש מקטעים, שמחפש בכל עמוד מתועתק, ולא להימצא כלל בחיפוש ברמת האות — עוד סיבה לכך ששתי השיטות משלימות זו את זו.</p>
 
@@ -1341,7 +1343,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </ul>
     <p><b>בחיפוש ברמת האות, אל תאחדו כמה עותקים לתיבה אחת.</b> בחיפוש מקטעים האיחוד עובד — כך אכן משתמשים שם בכמה עותקים — אבל חיפוש ברמת האות מקצה תקציב קבוע לכל שאילתה, ולכן האיחוד פוגע בו במידה מדידה: במדידה מול 614 כתבי היד שברשימת ברכת המזון שיש להם טקסט מאונדקס, העותק היחיד הטוב ביותר מוצא 348, ושבעה-עשר עותקים שנבדקו בנפרד ומוזגו מוצאים 455 — ואילו אותם שבעה-עשר, מאוחדים לשאילתה אחת, מוצאים 296, פחות מעותק בודד.</p>
     <p>ברשימת התוצאות מתווספת עמודת <b>עדים</b> המציינת כמה עותקים שונים מצביעים על כל כתב יד, עם חלונית מידע המונה אותם בשמם, ושני מיונים חדשים: לפי ציון משולב ולפי מספר העדים.</p>
-    <p><b>הרחבה אוטומטית</b> חוזרת על החיפוש כשהתוצאות הטובות ביותר משמשות כעדים חדשים. היא מגיעה רחוק יותר, אבל גם מוסיפה חומר לסריקה בראש הרשימה — ולכן היא לחצן שאתם לוחצים ולא משהו שהחיפוש עושה מעצמו. במצב רמת האות אותו כפתור נקרא <i>הפעל הרחבה אוטומטית</i> ומפעיל את ההרחבה הזו; במצב מקטעים הוא שומר על שמו ועל ההתנהגות שלו, הנכונה למנוע ההוא.</p>
+    <p><b>הרחבה אוטומטית</b> חוזרת על החיפוש כשהתוצאות הטובות ביותר משמשות כעדים חדשים. היא מגיעה רחוק יותר, אבל גם מוסיפה חומר לסריקה בראש הרשימה — ולכן היא כפתור שאתם לוחצים, <i>הפעל הרחבה אוטומטית</i> שבחלון <b>עדים</b>, ולא משהו שהחיפוש עושה מעצמו. לחיפוש מקטעים יש דרך משלו לחפש שוב בעזרת התוצאות, הנכונה למנוע ההוא (ראו <i>חפש שוב בעזרת התוצאות</i> באפשרויות המתקדמות בהמשך).</p>
     <p>חיפוש עם כמה עדים אפשר <b>לעצור</b>, מה שחיפוש יחיד ברמת האות עדיין לא מאפשר: העותק שנבדק כרגע מסיים, וכל מה שנמצא עד כה נשמר. אפשר להחזיק עד 25 עדים בבת אחת.</p>
 
     <h4 id="letter-level-options">פקדי רמת האות</h4>
@@ -1377,7 +1379,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h3>פתיחת תוצאה</h3>
     <p>לחיצה כפולה על תוצאה פותחת את חלון <b>צפייה בכתב יד</b> באותו עמוד, כשהטקסט שנמצא מסומן באדום. לצדו מוצג הטקסט שלכם, והחלק שהתאים מסומן גם בו.</p>
     <p>בחיפוש ברמת האות שני הצדדים אינם אותן אותיות — זו בדיוק משמעותה של התאמה מקורבת. מה שמסומן בכתב היד הוא מה שיש בכתב היד; מה שמסומן בטקסט שלכם הוא מה שיש בשלכם. כאשר העותק שהניב את ההתאמה לא היה הטקסט שבתיבה — כתב יד שקודם, או עד אחר — הפאנל מציג את הקטע של אותו עד במקום את הטקסט שלכם ללא סימון.</p>
-    <p>רשימת תוצאות של חיפוש חיבורים בנויה מ<i>עמודים</i>, ולכן כמה תוצאות רצופות יכולות להיות של אותו כתב יד. <b>לכתב היד הבא</b> ו<b>לכתב היד הקודם</b> עוברים לתוצאה הקרובה ביותר ששייכת לכתב יד אחר, ומדלגים על שאר עמודי הקטע שאתם קוראים. הלחצנים מופיעים רק כאשר לכתב יד כלשהו ברשימה יש יותר מתוצאה אחת.</p>
+    <p>רשימת תוצאות של חיפוש מקבילות בנויה מ<i>עמודים</i>, ולכן כמה תוצאות רצופות יכולות להיות של אותו כתב יד. <b>לכתב היד הבא</b> ו<b>לכתב היד הקודם</b> עוברים לתוצאה הקרובה ביותר ששייכת לכתב יד אחר, ומדלגים על שאר עמודי הקטע שאתם קוראים. הלחצנים מופיעים רק כאשר לכתב יד כלשהו ברשימה יש יותר מתוצאה אחת.</p>
 
     <h3>איך חיפוש מקטעים עובד? (המנגנון)</h3>
     <p>בניגוד לחיפוש רגיל, המנוע לא מחפש את הטקסט כולו כמקשה אחת. התהליך מתבצע כך:</p>
@@ -1397,7 +1399,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
                 <li><b>מקורב:</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה).</li>
                 <li>המחוון שלידו: כמה סוגים של חילופי אותיות לנסות, הנפוצים קודם. ערך גבוה מוצא יותר צורות כתיב, לאט יותר ועם יותר רעש.</li>
             </ul>
-            מספר השינויים אינו מוצג כאן: חיפוש חיבורים משתמש בערך ×1&ndash;×3 שנקבע לרמה בסיסי בלשונית "חפש" (במקורב תמיד ×2).
+            מספר השינויים אינו מוצג כאן: חיפוש מקבילות משתמש בערך ×1&ndash;×3 שנקבע לרמה בסיסי בלשונית "חפש" (במקורב תמיד ×2).
         </li>
         <li><b>גודל מקטע:</b> הטקסט מחולק למקטעים באורך של מספר מילים זה.
             <ul>
@@ -1426,7 +1428,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <ul>
         <li><b>החרג כתבי יד:</b> מאפשר להזין רשימה של כתבי יד שאתם כבר מכירים ורוצים להסתיר מהתוצאות (יופיעו תחת קטגוריית "מוחרגים").</li>
         <li><b>סנן טקסטים:</b> תפריט ובו שלוש דרכים להרחיק טקסטים אחרים מהתוצאות. ראו <i>סינון טקסטים</i> בהמשך.</li>
-        <li><b>חיפוש רקורסיבי מלא / חיפוש רקורסיבי בתוצאות:</b> לאחר קבלת תוצאות, כפתור זה יחפש שוב במאגר, הפעם תוך שימוש בטקסטים של כתבי היד שנמצאו כבסיס לחיפוש נוסף. כל עוד לא סימנתם תוצאות הכפתור נקרא <i>חיפוש רקורסיבי מלא</i>; כשסימנתם תוצאות הכפתור נקרא <i>חיפוש רקורסיבי בתוצאות</i> ומחפש רק בהן.</li>
+        <li><b>חפש שוב בעזרת התוצאות:</b> בחיפוש מקטעים, כשיש תוצאות, הקישור הזה שמתחת לרשימה (ליד <b>&#9734; רשימה</b>) מחפש שוב במאגר, הפעם תוך שימוש בטקסטים של העמודים שנמצאו כבסיס לחיפוש נוסף. כשסימנתם תוצאות הוא נקרא <i>חפש שוב בעזרת התוצאות המסומנות</i> ומשתמש רק בהן; אותו פריט נמצא גם בתפריט שנפתח בלחיצה ימנית על התוצאות. בחיפוש ברמת האות השתמשו במקום זאת ב<i>הפעל הרחבה אוטומטית</i> שבחלון <b>עדים</b>.</li>
     </ul>
 
     <h3>סינון טקסטים</h3>
@@ -1485,7 +1487,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>תמונות:</b> בצד ימין (או שמאל, תלוי בשפה) מוצגות התמונות. ניתן לסובב, להגדיל, ולבחור מקור תמונה (הספרייה הלאומית או ספריית קמברידג'/אוקספורד במקרים נתמכים). השתמשו ב-&#128444;&#65039; כדי להציג/להסתיר את פאנל התמונות.</li>
         <li><b>הכל:</b> כפתור המציג את כל עמודי כתב היד ברצף אחד ארוך לגלילה נוחה ולשמירה כקובץ טקסט.</li>
         <li><b>חיפוש בטקסט:</b> הקלידו בשדה החיפוש כדי להדגיש את כל ההתאמות בטקסט המוצג (העמוד, או כל כתב היד במצב <b>הכל</b>). המונה שלידו מראה באיזו התאמה אתם, והיא מסומנת בכתום: &#9660; או <bdi dir="ltr"><b>Enter</b></bdi> עוברים להתאמה הבאה, &#9650; או <bdi dir="ltr"><b>Shift+Enter</b></bdi> לקודמת.</li>
-        <li><b>מקבילות:</b> שולח את טקסט העמוד הנוכחי ללשונית חיפוש חיבורים לאיתור מקבילות בכל הקורפוס.</li>
+        <li><b>מקבילות:</b> שולח את טקסט העמוד הנוכחי ללשונית חיפוש מקבילות לאיתור מקבילות בכל הקורפוס.</li>
         <li><b>עיין בכתיב:</b> פותח את כתב היד בקטלוג המקוון של הספרייה הלאומית.</li>
         <li><b>מידע PGP:</b> אם קיים מידע מפרויקט הגניזה של פרינסטון, יוצג פאנל מידע עם תעתיקים, תיאור, תגיות ותיארוך.</li>
     </ul>
@@ -1535,7 +1537,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
           סמנו מספרי מדף או כרך שלם ב<b>בחירת הכל ב־...</b>, ופתחו אותם בשולחן העיון. גם שולחן העיון, פאזל
           הקטעים, רשימה וחלון צירופי הקטעים מקבלים מספרי מדף מסומנים, כל אחד עד הגבול שלו; סימון שעובר
           אותו לא מתקבל, עם הסבר.</li>
-      <li><b>החרגה מהמדף:</b> בחלון "החרג כתבי יד" (בחיפוש ובחיפוש חיבורים), <b>בחירה מהמדף</b> מסמן
+      <li><b>החרגה מהמדף:</b> בחלון "החרג כתבי יד" (בחיפוש ובחיפוש מקבילות), <b>בחירה מהמדף</b> מסמן
           כרכים, אוספים או מספרי מדף ומחריג אותם.</li>
       <li><b>המדף בעיון לפי מספר מדף:</b> מקומו של כתב היד על המדף מוצג מתחת לכותרת, ו<b>כתב היד הקודם /
           הבא</b> (Ctrl+Shift+חיצים) עוברים לפי סדר המדף.</li>
@@ -1741,7 +1743,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </ul>
 
     <h3>הוספה וניהול של פריטים</h3>
-    <p>פריטים מתווספים באמצעות כפתור <b>&#9734; רשימה</b> (<b>הוסף לרשימה</b>) בחיפוש, בחיפוש חיבורים ובלשונית
+    <p>פריטים מתווספים באמצעות כפתור <b>&#9734; רשימה</b> (<b>הוסף לרשימה</b>) בחיפוש, בחיפוש מקבילות ובלשונית
     עיון לפי מספר מדף — או בסמל &#9734; שבכל שורה בתוצאות החיפוש — וכן ממועמדים במעבדת הצירופים.</p>
     <ul>
         <li>השתמשו בתיבת <b>סנן פריטים...</b> ובתפריט <b>מיון לפי</b> (מספר מדף, כותרת או תאריך הוספה) כדי
@@ -1886,7 +1888,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>מגבלת עומק:</b> מספר המסמכים המרבי לסריקה במצב "סריקה עמוקה".</li>
     </ul>
 
-    <h4>פרמטרים ללשונית חיפוש חיבורים</h4>
+    <h4>פרמטרים ללשונית חיפוש מקבילות</h4>
     <ul>
         <li><b>מקסימום מועמדים למקטע:</b> מספר התוצאות המרבי שיעובדו עבור כל מקטע טקסט.</li>
         <li><b>ציון מקטע מינימלי:</b> הניקוד המזערי הנדרש כדי שמקטע ייחשב כ"נמצא".</li>
@@ -1944,7 +1946,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="my-library">הספרייה שלי — מסמכים מקומיים</h2>
     <p>לשונית <b>הספרייה שלי</b> מאפשרת לכם לאנדקס קובצי <code dir="ltr">.docx</code>, <code dir="ltr">.pdf</code>,
     <code dir="ltr">.txt</code>, <code dir="ltr">.html</code>, <code dir="ltr">.xlsx</code> ו-<code dir="ltr">.csv</code>
-    משלכם לצד קורפוס הגניזה. המסמכים האישיים שלכם מופיעים ישירות בתוצאות החיפוש, חיפוש חיבורים ומקבילות
+    משלכם לצד קורפוס הגניזה. המסמכים האישיים שלכם מופיעים ישירות בתוצאות החיפוש וחיפוש המקבילות
     עם תגית <code>LOCAL</code> וכפתור סינון תלת-מצבי.</p>
 
     <h4>מה מאונדקס</h4>
@@ -1980,7 +1982,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     ההפעלה (BitLocker / FileVault) אם נדרשת הצפנה.</p>
 
     <h4>בחירה מראש וסינון לאחר החיפוש</h4>
-    <p>החיפוש הרגיל וחיפוש החיבורים כוללים כפתור המאפשר לכם לבחור היכן יתבצע החיפוש: גניזה, מקומי,
+    <p>החיפוש הרגיל וחיפוש המקבילות כוללים כפתור המאפשר לכם לבחור היכן יתבצע החיפוש: גניזה, מקומי,
     או הכול. ניתן גם להשתמש בכפתור הסינון התלת-מצבי "סנן מקומי", שיאפשר לכם להציג רק קבצים מקומיים,
     רק גניזה, או כל התוצאות.</p>
 
@@ -1994,7 +1996,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="export">ייצוא נתונים</h2>
     <p>בכל שלב ניתן לייצא את התוצאות לשימוש חיצוני:</p>
     <ul>
-        <li><b><bdi dir="ltr">XLSX</bdi> (אקסל) — חוברת מחקרית:</b> בתוצאות חיפוש, חוברת דו-לשונית בת 4 גיליונות (תוצאות חיפוש, כתבי יד, ביבליוגרפיה, קרדיט ומידע) עם קישורים לחיצים לתמונה בכל שורה וקישורים לחיצים ל-PGP, לצפייה בספרייה ול-GenizahSearch לכל כתב יד. כאשר הייצוא כולל תוצאות מ"הספרייה שלי", מתווסף עבורן גיליון "מסמכים מקומיים"; ייצוא של תוצאות מ"הספרייה שלי" בלבד כולל רק את הגיליונות "מסמכים מקומיים" ו"קרדיט ומידע". לייצוא של חיפוש חיבורים יש גיליונות משלו: "תצוגת דו"ח", "נתונים גולמיים" ו"מידע על השאילתה", ובנוסף "כתבי יד מוחרגים" ו"מסמכים מקומיים" כשהם רלוונטיים; ייצוא שכולו תוצאות מ"הספרייה שלי" כולל את "מסמכים מקומיים" ו"מידע על השאילתה".</li>
+        <li><b><bdi dir="ltr">XLSX</bdi> (אקסל) — חוברת מחקרית:</b> בתוצאות חיפוש, חוברת דו-לשונית בת 4 גיליונות (תוצאות חיפוש, כתבי יד, ביבליוגרפיה, קרדיט ומידע) עם קישורים לחיצים לתמונה בכל שורה וקישורים לחיצים ל-PGP, לצפייה בספרייה ול-GenizahSearch לכל כתב יד. כאשר הייצוא כולל תוצאות מ"הספרייה שלי", מתווסף עבורן גיליון "מסמכים מקומיים"; ייצוא של תוצאות מ"הספרייה שלי" בלבד כולל רק את הגיליונות "מסמכים מקומיים" ו"קרדיט ומידע". לייצוא של חיפוש מקבילות יש גיליונות משלו: "תצוגת דו"ח", "נתונים גולמיים" ו"מידע על השאילתה", ובנוסף "כתבי יד מוחרגים" ו"מסמכים מקומיים" כשהם רלוונטיים; ייצוא שכולו תוצאות מ"הספרייה שלי" כולל את "מסמכים מקומיים" ו"מידע על השאילתה".</li>
         <li><b><bdi dir="ltr">CSV</bdi>:</b> פורמט נתונים גולמי, מתאים לייבוא למסדי נתונים אחרים.</li>
         <li><b><bdi dir="ltr">TXT</bdi>:</b> דוח טקסט פשוט וקריא.</li>
         <li><b><bdi dir="ltr">DOCX</bdi> (וורד):</b> מסמך מעוצב של מייקרוסופט וורד.</li>
@@ -2021,12 +2023,12 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>מעבר אל (<bdi dir="ltr">Ctrl+G</bdi> או <bdi dir="ltr">Ctrl+O</bdi>):</b> הקלידו מספר מדף או מספר מערכת כדי לפתוח את כתב היד בעיון לפי מספר מדף מכל מקום בחלון. מילים בעברית או בערבית נשלחות במקום זאת לחיפוש, בלשונית חפש ובהגדרות הנוכחיות שלה. מתחת לתיבה מופיעים עשרת כתבי היד האחרונים שפתחתם: המקש חץ למטה ואחריו Enter פותחים אחד מהם; הקלדה מצמצמת את הרשימה.</li>
         <li><b>גודל החלון:</b> החלון נפתח במקום ובגודל שהיו לו כשסגרתם אותו. בפעם הראשונה הוא נפתח מוגדל למסך מלא.</li>
         <li><b>טיפים:</b> מהפתיחה השנייה ואילך, פס מתחת לסרגל העליון מציג טיפ אחד על אפשרות שקל לפספס. <b>הראה לי</b> פותח את האפשרות ומצביע עליה (בטיפ שדורש את אינדקס החיפוש ברמת האות או חשבון, הכפתור בונה את האינדקס או פותח את ההתחברות), <b>הטיפ הבא</b> מציג טיפ אחר, ו<b>לא להציג טיפים</b> מכבה אותם; <i>הצגת טיפ בפתיחת התוכנה</i> בהגדרות מפעיל אותם שוב. כל טיפ מוצג פעם אחת, טיפים על אפשרויות שאתם כבר משתמשים בהן מדולגים, וסגירת חמישה טיפים ברצף מכבה אותם.</li>
-        <li><b>מקלדת:</b> <bdi dir="ltr">Ctrl+1</bdi> עד <bdi dir="ltr">Ctrl+7</bdi> פותחים את הלשוניות לפי סדרן, מחפש ועד הספרייה שלי, עם הסמן בתוצאות כשבחפש או בחיפוש חיבורים יש תוצאות (וכך גם בלחיצה על הלשונית או על שמה בתפריט הצד), ואחרת בתיבת החיפוש של הלשונית, אם יש בה; <bdi dir="ltr"><b>Ctrl+R</b></bdi> מעביר את הסמן לרשימת התוצאות של הלשונית הפתוחה; <bdi dir="ltr">Ctrl+8</bdi> פותח את פאזל הקטעים ו-<bdi dir="ltr">Ctrl+9</bdi> את מעבדת הצירופים. <bdi dir="ltr">Ctrl+G</bdi> או <bdi dir="ltr">Ctrl+O</bdi> פותחים את מעבר אל, <bdi dir="ltr">F1</bdi> פותח עזרה זו בפרק של הלשונית הפתוחה, <bdi dir="ltr">Ctrl+,</bdi> פותח את ההגדרות, <bdi dir="ltr">Ctrl+/</bdi> (או &#9000; ליד <bdi dir="ltr">A&minus;</bdi>) מציג את המקשים, ו-<bdi dir="ltr">Ctrl+F</bdi> או <bdi dir="ltr">Ctrl+E</bdi> מעבירים את הסמן לתיבת החיפוש או הסינון של הלשונית (השאילתה בחפש, טקסט המקור בחיפוש חיבורים, <i>מצא</i> בעיון לפי מספר מדף, או תיבת מספר המדף כשלא פתוח שם כתב יד, תיבת המחבר בעיון לפי זיהוי, סינון הפריטים ברשימות אישיות). בפתיחת התוכנה הסמן כבר נמצא בתיבת החיפוש, מוכן להקלדה. כשחיפוש מוצא תוצאות, הסמן עובר לרשימת התוצאות, אלא אם העברתם אותו למקום אחר בזמן החיפוש, ו-<bdi dir="ltr">Ctrl+F</bdi> או <bdi dir="ltr">Ctrl+E</bdi> מחזירים לתיבה. ברשימות התוצאות, <b>מקש הרווח</b> מסמן תוצאה (חפש), <bdi dir="ltr"><b>Enter</b></bdi> פותח אותה ו-<bdi dir="ltr"><b>Ctrl+Enter</b></bdi> או <bdi dir="ltr"><b>Ctrl+B</b></bdi> פותחים אותה בעיון לפי מספר מדף; <bdi dir="ltr"><b>Ctrl+A</b></bdi> מסמן את כולן (חפש).<bdi dir="ltr"><b>Esc</b></bdi> עוצר חיפוש שרץ; בחיפוש חיבורים, <bdi dir="ltr"><b>Ctrl+Enter</b></bdi> בטקסט המקור מריץ אותו. בעיון לפי מספר מדף ובחלון "צפייה בכתב יד", <bdi dir="ltr"><b>Ctrl+PgDown</b></bdi> / <bdi dir="ltr"><b>Ctrl+PgUp</b></bdi> עוברים לתמונה הבאה / הקודמת ו-<b>Ctrl+Shift+חץ שמאלה</b> / <b>Ctrl+Shift+חץ ימינה</b> לכתב היד הבא / הקודם; בחלון "צפייה בכתב יד", <b>Ctrl+חץ שמאלה</b> / <b>Ctrl+חץ ימינה</b> עוברים לתוצאה הבאה / הקודמת, <bdi dir="ltr"><b>Ctrl+B</b></bdi> פותח את העיון ו-<bdi dir="ltr"><b>Ctrl+F</b></bdi> את תיבת החיפוש בטקסט. בתיבת טקסט, כמו <i>מצא</i>, <bdi dir="ltr">Ctrl</bdi> עם החצים מזיז את הסמן מילה אחר מילה, כרגיל.<bdi dir="ltr"><b>Ctrl+/</b></bdi> מציג את כולם.</li>
+        <li><b>מקלדת:</b> <bdi dir="ltr">Ctrl+1</bdi> עד <bdi dir="ltr">Ctrl+7</bdi> פותחים את הלשוניות לפי סדרן, מחפש ועד הספרייה שלי, עם הסמן בתוצאות כשבחפש או בחיפוש מקבילות יש תוצאות (וכך גם בלחיצה על הלשונית או על שמה בתפריט הצד), ואחרת בתיבת החיפוש של הלשונית, אם יש בה; <bdi dir="ltr"><b>Ctrl+R</b></bdi> מעביר את הסמן לרשימת התוצאות של הלשונית הפתוחה; <bdi dir="ltr">Ctrl+8</bdi> פותח את פאזל הקטעים ו-<bdi dir="ltr">Ctrl+9</bdi> את מעבדת הצירופים. <bdi dir="ltr">Ctrl+G</bdi> או <bdi dir="ltr">Ctrl+O</bdi> פותחים את מעבר אל, <bdi dir="ltr">F1</bdi> פותח עזרה זו בפרק של הלשונית הפתוחה, <bdi dir="ltr">Ctrl+,</bdi> פותח את ההגדרות, <bdi dir="ltr">Ctrl+/</bdi> (או &#9000; ליד <bdi dir="ltr">A&minus;</bdi>) מציג את המקשים, ו-<bdi dir="ltr">Ctrl+F</bdi> או <bdi dir="ltr">Ctrl+E</bdi> מעבירים את הסמן לתיבת החיפוש או הסינון של הלשונית (השאילתה בחפש, טקסט המקור בחיפוש מקבילות, <i>מצא</i> בעיון לפי מספר מדף, או תיבת מספר המדף כשלא פתוח שם כתב יד, תיבת המחבר בעיון לפי זיהוי, סינון הפריטים ברשימות אישיות). בפתיחת התוכנה הסמן כבר נמצא בתיבת החיפוש, מוכן להקלדה. כשחיפוש מוצא תוצאות, הסמן עובר לרשימת התוצאות, אלא אם העברתם אותו למקום אחר בזמן החיפוש, ו-<bdi dir="ltr">Ctrl+F</bdi> או <bdi dir="ltr">Ctrl+E</bdi> מחזירים לתיבה. ברשימות התוצאות, <b>מקש הרווח</b> מסמן תוצאה (חפש), <bdi dir="ltr"><b>Enter</b></bdi> פותח אותה ו-<bdi dir="ltr"><b>Ctrl+Enter</b></bdi> או <bdi dir="ltr"><b>Ctrl+B</b></bdi> פותחים אותה בעיון לפי מספר מדף; <bdi dir="ltr"><b>Ctrl+A</b></bdi> מסמן את כולן (חפש).<bdi dir="ltr"><b>Esc</b></bdi> עוצר חיפוש שרץ; בחיפוש מקבילות, <bdi dir="ltr"><b>Ctrl+Enter</b></bdi> בטקסט המקור מריץ אותו. בעיון לפי מספר מדף ובחלון "צפייה בכתב יד", <bdi dir="ltr"><b>Ctrl+PgDown</b></bdi> / <bdi dir="ltr"><b>Ctrl+PgUp</b></bdi> עוברים לתמונה הבאה / הקודמת ו-<b>Ctrl+Shift+חץ שמאלה</b> / <b>Ctrl+Shift+חץ ימינה</b> לכתב היד הבא / הקודם; בחלון "צפייה בכתב יד", <b>Ctrl+חץ שמאלה</b> / <b>Ctrl+חץ ימינה</b> עוברים לתוצאה הבאה / הקודמת, <bdi dir="ltr"><b>Ctrl+B</b></bdi> פותח את העיון ו-<bdi dir="ltr"><b>Ctrl+F</b></bdi> את תיבת החיפוש בטקסט. בתיבת טקסט, כמו <i>מצא</i>, <bdi dir="ltr">Ctrl</bdi> עם החצים מזיז את הסמן מילה אחר מילה, כרגיל.<bdi dir="ltr"><b>Ctrl+/</b></bdi> מציג את כולם.</li>
     </ul>
 
     <h3>גודל הטקסט</h3>
     <ul>
-        <li><b>גודל הטקסט ברשימות התוצאות:</b> <i>רגיל</i>, <i>גדול</i>, <i>גדול יותר</i> או <i>הגדול ביותר</i>, לטקסט בתוצאות החיפוש, חיפוש החיבורים, העיון לפי זיהוי והרשימות האישיות; כותרות העמודות נשארות בגודלן. השינוי חל מיד. <bdi dir="ltr">Ctrl+=</bdi> ו-<bdi dir="ltr">Ctrl+-</bdi> משנים אותו מכל מקום בחלון, וכך גם הכפתורים <b><bdi dir="ltr">A&minus;</bdi></b> ו-<b><bdi dir="ltr">A+</bdi></b> שליד הלשוניות (בתפריט הצד: <b>הקטנת הטקסט</b> ו<b>הגדלת הטקסט</b>); <bdi dir="ltr">Ctrl+0</bdi> מחזיר לגודל הרגיל.</li>
+        <li><b>גודל הטקסט ברשימות התוצאות:</b> <i>רגיל</i>, <i>גדול</i>, <i>גדול יותר</i> או <i>הגדול ביותר</i>, לטקסט בתוצאות החיפוש, חיפוש המקבילות, העיון לפי זיהוי והרשימות האישיות; כותרות העמודות נשארות בגודלן. השינוי חל מיד. <bdi dir="ltr">Ctrl+=</bdi> ו-<bdi dir="ltr">Ctrl+-</bdi> משנים אותו מכל מקום בחלון, וכך גם הכפתורים <b><bdi dir="ltr">A&minus;</bdi></b> ו-<b><bdi dir="ltr">A+</bdi></b> שליד הלשוניות (בתפריט הצד: <b>הקטנת הטקסט</b> ו<b>הגדלת הטקסט</b>); <bdi dir="ltr">Ctrl+0</bdi> מחזיר לגודל הרגיל.</li>
         <li><b>התעתיק:</b> הכפתורים <b><bdi dir="ltr">A&minus;</bdi></b> ו-<b><bdi dir="ltr">A+</bdi></b> לצד <b>מצא</b>, בלשונית עיון לפי מספר מדף ובמציג כתבי היד, קובעים גודל אחד לשניהם. בלשונית עיון לפי מספר מדף, <bdi dir="ltr">Ctrl+=</bdi>, <bdi dir="ltr">Ctrl+-</bdi> ו-<bdi dir="ltr">Ctrl+0</bdi> משנים את גודל התעתיק במקום את הרשימות.</li>
     </ul>
 

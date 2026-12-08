@@ -67,11 +67,11 @@ def shortcut_sections(hebrew: bool):
     return [
         ("In the whole window", [
             ("Ctrl+1 … Ctrl+7",
-             "Open a section, with the cursor in its results (Search, Composition Search) or its search box"),
+             "Open a section, with the cursor in its results (Search, Parallels Search) or its search box"),
             ("Ctrl+F / Ctrl+E", "Put the cursor in the search box of the section in front"),
             ("Ctrl+R", "Put the cursor in the results list of the section in front"),
             ("Down", "In the search box: the search history (Enter runs a search, Delete removes it)"),
-            ("Esc", "Stop a running search (Search, Composition Search)"),
+            ("Esc", "Stop a running search (Search, Parallels Search)"),
             ("Ctrl+G / Ctrl+O", "Go to: open a manuscript by its shelfmark or system number"),
             ("Ctrl+W", "Pick from the shelf"),
             ("Ctrl+8", "Fragment Puzzle"),
@@ -84,10 +84,10 @@ def shortcut_sections(hebrew: bool):
         ("In a list of results", [
             ("Space", "Tick or untick the result (Search)"),
             ("Ctrl+A", "Tick every result, or untick them all (Search)"),
-            ("Enter", "Open the result (Search, Composition Search, Personal Lists)"),
+            ("Enter", "Open the result (Search, Parallels Search, Personal Lists)"),
             ("Ctrl+Enter / Ctrl+B", "Open it in Browse by Shelfmark"),
         ]),
-        ("Composition Search", [
+        ("Parallels Search", [
             ("Ctrl+Enter", "In the source text: run the search"),
         ]),
         ("Browse by Shelfmark", [

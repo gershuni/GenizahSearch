@@ -4345,6 +4345,20 @@ Each draw also puts the group into the page's downloads (`_publish`, through
 payload holds); `publish_again` repeats it after the page republishes them.
 Excel, Word and JSON write the rows after the first list.
 
+## desktop/parallels_tab.py
+
+The desktop Parallels Search tab's pieces kept out of `genizah_app.py`, which
+only wires them in. `note_former_name` adds "Formerly Composition Search" to
+the side menu's and the tab's hover; `RUN_STYLE` is the run button (Search) at
+rest. `make_search_again_link` builds the quiet "Search again with the results"
+link under the results, beside List; `update_search_again_link` (behind
+`GenizahGUI._update_recursive_button_state`, on every render and tick) shows it
+only once a chunk search has results (`search_again_offered`, never in
+letter-level mode, where the Witnesses window's "Run auto-expand now" does the
+job) and says whether it uses the ticked results. `add_results_menu` gives the
+results tree its right-click menu (`context_actions`: Open, and Search again
+with the ticked results); `search_again_tip` is the link's tooltip, by kind.
+
 ## desktop/passage_staged.py
 
 The Composition Search's side of a staged length. `wrap` gives a run a

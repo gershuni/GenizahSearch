@@ -1323,24 +1323,30 @@ def test_loading_files_reports_every_rejection():
     assert 'unreadable' in src
 
 
-def test_the_recursive_button_and_the_dialog_button_share_one_name():
+def test_auto_expand_has_one_name_in_letter_level_mode():
     """Two labels for one behaviour read as two features. In letter-level
-    mode the toolbar button runs exactly what the dialog's auto-expand button
-    runs, so it says exactly what that one says; in chunk mode it keeps its
-    own name, because there it does something else."""
-    applied = _fn_src('_apply_passage_mode_ui')
-    assert 'Run auto-expand now' in applied
-    assert 'Full Recursive Search' in applied, (
-        'the chunk name is no longer restored when leaving passage mode')
+    mode auto-expand is the Witnesses window's "Run auto-expand now" alone:
+    the chunk search's "Search again with the results" link under the results
+    is not offered there, and it never borrows the dialog's name. (It used to
+    be a second toolbar button that took the dialog's name in this mode.)"""
+    import inspect
+    from desktop import parallels_tab
+    src = inspect.getsource(parallels_tab)
+    assert "_comp_method() == 'passage'" in inspect.getsource(parallels_tab.search_again_offered)
+    assert 'tr("Run auto-expand now")' not in src
+    assert 'tr("Run auto-expand now")' not in _fn_src('_apply_passage_mode_ui')
 
 
-def test_the_render_hook_does_not_put_the_chunk_name_back():
-    """`_update_recursive_button_state` rewrites the label on EVERY render,
-    so without a method branch it would undo the rename the moment any
-    result appeared."""
-    src = _fn_src('_update_recursive_button_state')
-    assert "_comp_method() == 'passage'" in src
-    assert 'Run auto-expand now' in src
+def test_the_render_hook_and_the_method_switch_both_decide_the_link():
+    """`_update_recursive_button_state` runs on EVERY render, so it must ask
+    whether the link is offered rather than show it whenever results appear;
+    and switching the method must ask again, or a link shown for a chunk
+    search would survive onto a letter-level one."""
+    import inspect
+    from desktop import parallels_tab
+    assert 'search_again_offered(win)' in inspect.getsource(parallels_tab.update_search_again_link)
+    assert 'update_search_again_link(self)' in _fn_src('_update_recursive_button_state')
+    assert '_update_recursive_button_state()' in _fn_src('_apply_passage_mode_ui')
 
 
 # ---------------------------------------------------------------------------
