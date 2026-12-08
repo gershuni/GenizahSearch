@@ -412,3 +412,72 @@ def test_a_failed_exit_build_reports_and_then_the_close_goes_ahead(at_exit):
     assert order == ['message', 'close', 'quit']
     assert w._exit_rebuild_progress is None and w._index_build is None
 
+
+
+# --- not enough room: the offer can move the data (board 9) ---------------------------------
+# Without room to build beside the index, the offer also says the data can go to a drive with
+# more room, with "Move the data to another drive...", which asks for the move as Settings does.
+# With room, or where no move can be asked for, the offer is as it was.
+
+_MOVE = "Move the data to another drive..."
+_OFFER = "Or move the research data to a drive with more room."
+
+
+def test_without_room_the_offer_can_move_the_data(home, english):
+    w = _window()
+    with patch.object(genizah_app, 'plan_build', return_value=_NO_ROOM), \
+            patch.object(genizah_app.data_move_ask, 'can_offer', return_value=True) as can:
+        box, buttons = GenizahGUI._rebuild_offer_box(w)
+    assert can.call_args[0][0] == Config.INDEX_DIR
+    assert {b.text() for b in box.buttons()} == {"Rebuild now", _MOVE, "Later"}
+    assert box.buttonRole(buttons['move']) == QMessageBox.ButtonRole.ActionRole
+    assert _OFFER in box.informativeText() and "rebuilds it in place" in box.informativeText()
+    assert box.defaultButton() is buttons['later']
+
+
+@pytest.mark.parametrize('plan, offer', [(_ROOM, True), (_NO_ROOM, False)])
+def test_with_room_or_no_move_to_ask_for_the_offer_has_no_move(home, english, plan, offer):
+    w = _window()
+    with patch.object(genizah_app, 'plan_build', return_value=plan), \
+            patch.object(genizah_app.data_move_ask, 'can_offer', return_value=offer):
+        box, buttons = GenizahGUI._rebuild_offer_box(w)
+    assert 'move' not in buttons and _MOVE not in {b.text() for b in box.buttons()}
+    assert _OFFER not in box.informativeText()
+
+
+def test_the_move_button_is_the_move_answer(home):
+    w = _window()
+    real_make = GenizahGUI._rebuild_offer_box
+
+    def make(self):
+        box, buttons = real_make(self)
+        box._chosen = buttons['move']
+        return box, buttons
+
+    with patch.object(genizah_app, 'plan_build', return_value=_NO_ROOM), \
+            patch.object(genizah_app.data_move_ask, 'can_offer', return_value=True), \
+            patch.object(QMessageBox, 'exec', lambda box: None), \
+            patch.object(QMessageBox, 'clickedButton', lambda box: box._chosen), \
+            patch.object(GenizahGUI, '_rebuild_offer_box', make):
+        assert GenizahGUI._ask_rebuild(w) == 'move'
+
+
+def test_the_move_answer_asks_for_the_move_and_records_nothing(home):
+    """Moved, the next start offers the rebuild again, now with room; not moved, it is asked
+    again too, since neither Later nor Rebuild when I exit was answered."""
+    w = _window(answer='move')
+    asked, restarts = [], []
+    with patch.object(genizah_app.data_move_ask, 'ask',
+                      side_effect=lambda parent, **kw: asked.append((parent, kw)) or 'cancelled'), \
+            patch.object(genizah_app.data_move_ask, 'restart_program',
+                         side_effect=lambda dialog, window: restarts.append((dialog, window)) or True):
+        w._offer_index_rebuild()
+        assert len(asked) == 1 and asked[0][0] is w
+        assert asked[0][1]['restart']() is True
+    assert restarts == [(None, w)], "the program closes as it does for the language change"
+    assert w.rebuilds == []
+    cfg = _config()
+    assert GenizahGUI._REBUILD_LATER_KEY not in cfg and GenizahGUI._REBUILD_ON_EXIT_KEY not in cfg
+    with patch.object(genizah_app.data_move_ask, 'ask', return_value='cancelled'):
+        w._offer_index_rebuild()
+    assert w.asked == [1, 1]

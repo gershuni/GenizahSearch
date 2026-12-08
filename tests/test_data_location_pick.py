@@ -436,3 +436,16 @@ def test_on_windows_an_ordinary_new_folder_passes(tmp_path, monkeypatch):
     got = pick.check(str(tmp_path / "D"), entries=dl.owned_entries(str(tmp_path / "local" / dl.APP_FOLDER / "Index")),
                      root=str(tmp_path / "local" / dl.APP_FOLDER), current=None)
     assert got.refused == []
+
+
+# --------------------------------------------------------------------------- the fixed drives (board 9)
+
+def test_a_computer_that_is_not_windows_names_no_fixed_drives():
+    assert pick.Other().fixed_drives() == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="drive letters")
+def test_the_fixed_drives_are_drive_roots_and_include_the_system_drive():
+    drives = pick.Windows().fixed_drives()
+    assert all(len(d) == 3 and d.endswith(":\\") for d in drives)
+    assert (os.environ.get("SystemDrive", "C:") + "\\").casefold() in [d.casefold() for d in drives]

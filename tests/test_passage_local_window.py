@@ -550,6 +550,28 @@ def test_not_enough_space_names_both_sizes(monkeypatch, tmp_path):
     assert 'there is about 50 MB.' in warned[0]
 
 
+def test_not_enough_space_can_move_the_data(monkeypatch, tmp_path):
+    """The warning goes through data_move_ask.space_warning, which adds "Move the data to another
+    drive..." when the letter-level folder moves with the data (board 9)."""
+    import collections
+    import shutil
+    monkeypatch.setattr(pll, 'local_passage_root', lambda: str(tmp_path))
+    usage = collections.namedtuple('usage', 'total used free')
+    monkeypatch.setattr(shutil, 'disk_usage', lambda p: usage(1, 1, 50_000_000))
+    calls, restarts = [], []
+    monkeypatch.setattr(genizah_app.data_move_ask, 'space_warning',
+                        lambda parent, title, text, **kw: calls.append((parent, title, text, kw)) or 'cancelled')
+    monkeypatch.setattr(genizah_app.data_move_ask, 'restart_program',
+                        lambda dialog, window: restarts.append((dialog, window)) or True)
+    w = _PreWin()
+    w._on_local_passage_preflight('db', 3401, _REAL_SMALL_BUILD, True)
+    assert w.started == [] and len(calls) == 1
+    parent, title, text, kw = calls[0]
+    assert parent is w and title == "Not enough disk space" and 'about 283 MB free' in text
+    assert kw['folder'] == str(tmp_path)
+    assert kw['restart']() is True and restarts == [(None, w)]
+
+
 def _tr_literals(src):
     import ast
     import textwrap

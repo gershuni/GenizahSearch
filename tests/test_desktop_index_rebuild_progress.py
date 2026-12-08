@@ -473,3 +473,76 @@ def test_the_indexer_thread_builds_beside_the_live_index_and_reports_the_phases(
     assert src.index("recover_index_dirs(Config.INDEX_DIR, Config.BROWSE_MAP)") < src.index("SearchEngine(meta_mgr, var_mgr")
     assert "delete_leftovers_in_background(Config.INDEX_DIR)" in src
 
+
+
+# --- not enough room: the confirmation can move the data (board 9) ---------------------------
+# The in-place build's confirmation also offers "Move the data to another drive...", which asks
+# for the move as Settings does and builds nothing. With room, or where no move can be asked
+# for, it is the plain Yes / No question.
+
+_INPLACE = BuildPlan('inplace', 16 * 1024 ** 3, 3 * 1024 ** 3, 14 * 1024 ** 3)
+_MOVE = "Move the data to another drive..."
+
+
+def test_without_room_the_confirmation_offers_the_move(window):
+    with patch.object(genizah_app.data_move_ask, 'can_offer', return_value=True) as can:
+        box, buttons = window._index_build_box(_INPLACE)
+    assert can.call_args[0][0] == genizah_app.Config.INDEX_DIR
+    assert set(buttons) == {'yes', 'no', 'move'} and buttons['move'].text() == _MOVE
+    assert box.buttonRole(buttons['move']) == QMessageBox.ButtonRole.ActionRole
+    assert box.text().startswith(GenizahGUI._index_build_question(_INPLACE) + "\n\n")
+    assert "Or move the research data to a drive with more room." in box.text()
+    assert box.defaultButton() is buttons['yes'] and box.escapeButton() is buttons['no']
+
+
+def _clicked(box, click):
+    """The button ``click`` names: its label, or a standard button."""
+    for b in box.buttons():
+        if b.text() == click if isinstance(click, str) else (click is not None and box.standardButton(b) == click):
+            return b
+    return None
+
+
+def _run_with_click(window, tmp_path, click, plan=_INPLACE, offer=True):
+    corpus = tmp_path / "Transcriptions.txt"
+    corpus.write_text("x", encoding="utf-8")
+    asked, restarts, questions = [], [], []
+    with patch.object(genizah_app.Config, 'FILE_V8', str(corpus)), \
+            patch.object(genizah_app, 'plan_build', return_value=plan), \
+            patch.object(genizah_app.data_move_ask, 'can_offer', return_value=offer), \
+            patch.object(QMessageBox, 'exec', lambda box: None), \
+            patch.object(QMessageBox, 'clickedButton', lambda box: _clicked(box, click)), \
+            patch.object(QMessageBox, 'question',
+                         side_effect=lambda *a: questions.append(a[2]) or QMessageBox.StandardButton.No), \
+            patch.object(genizah_app.data_move_ask, 'ask',
+                         side_effect=lambda parent, **kw: asked.append((parent, kw)) or 'cancelled'), \
+            patch.object(genizah_app.data_move_ask, 'restart_program',
+                         side_effect=lambda dialog, win: restarts.append((dialog, win)) or True):
+        window.run_indexing()
+        if asked:
+            asked[0][1]['restart']()
+    return asked, restarts, questions
+
+
+def test_the_move_answer_asks_for_the_move_and_builds_nothing(window, tmp_path):
+    asked, restarts, questions = _run_with_click(window, tmp_path, _MOVE)
+    assert len(asked) == 1 and asked[0][0] is window and restarts == [(None, window)]
+    assert _Thread.made == [] and questions == []
+
+
+def test_yes_in_the_box_builds_in_place(window, tmp_path):
+    asked, _, _ = _run_with_click(window, tmp_path, QMessageBox.StandardButton.Yes)
+    assert asked == [] and _Thread.made[-1].beside is False
+
+
+@pytest.mark.parametrize("click", [QMessageBox.StandardButton.No, None])
+def test_no_or_closing_the_box_builds_nothing(window, tmp_path, click):
+    asked, _, _ = _run_with_click(window, tmp_path, click)
+    assert asked == [] and _Thread.made == []
+
+
+@pytest.mark.parametrize("plan, offer", [(BuildPlan('beside', 10, 20, 8), True), (_INPLACE, False)])
+def test_with_room_or_no_move_to_ask_for_it_is_the_plain_question(window, tmp_path, plan, offer):
+    asked, _, questions = _run_with_click(window, tmp_path, _MOVE, plan=plan, offer=offer)
+    assert questions == [GenizahGUI._index_build_question(plan)]
+    assert asked == [] and _Thread.made == []

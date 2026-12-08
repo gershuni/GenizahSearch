@@ -7981,6 +7981,13 @@ TRANSLATIONS.update({
         'התוכנה לא הצליחה לרשום את ההעברה, ולכן נתוני המחקר לא הועברו. נסו שוב.',
 })
 
+# --- Not enough disk space: move the data to a drive with more room (desktop/data_move_ask.py, board 9) ---
+TRANSLATIONS.update({
+    'Move the data to another drive...': 'העברת הנתונים לכונן אחר...',
+    'Or move the research data to a drive with more room.':
+        'או העבירו את נתוני המחקר לכונן שיש בו יותר מקום.',
+})
+
 # --- The start gate: set the data up again, or use a drive without permissions (desktop/data_location_gate.py) ---
 # Hebrew-first; folders and dates sit in LTR isolates.
 TRANSLATIONS.update({

@@ -419,6 +419,50 @@ def test_restart_program_asks_for_the_restart_and_closes_settings_and_the_window
         si.cancel_restart()
 
 
+def test_restart_program_closes_an_open_settings_window_first(home):
+    """A move asked for from a question Settings opened (Build / Rebuild there, a download from the
+    Data Manager it opened): Settings is modal, and the main window's close waits for every modal
+    window, so the restart waited until Settings was closed by hand (Codex, PR 288)."""
+    closed = []
+
+    class Settings:
+        def __init__(self, shown):
+            self.shown = shown
+
+        def isVisible(self):
+            return self.shown
+
+        def accept(self):
+            closed.append("settings")
+
+    class Window:
+        def __init__(self, settings):
+            self.settings_dialog = settings
+
+        def close(self):
+            closed.append("main")
+
+    class Manager:
+        def accept(self):
+            closed.append("manager")
+
+    try:
+        assert ask.restart_program(None, Window(Settings(True))) is True
+        assert closed == ["settings", "main"]
+        closed.clear()
+        assert ask.restart_program(Manager(), Window(Settings(True))) is True
+        assert closed == ["manager", "settings", "main"]
+        closed.clear()
+        assert ask.restart_program(None, Window(Settings(False))) is True
+        assert closed == ["main"], "a hidden Settings is left alone"
+        closed.clear()
+        settings = Settings(True)
+        assert ask.restart_program(settings, Window(settings)) is True
+        assert closed == ["settings", "main"], "Settings asked for it: closed once"
+    finally:
+        si.cancel_restart()
+
+
 # --------------------------------------------------------------------------- the dialogs themselves
 
 def test_the_check_runs_off_the_ui_thread_and_its_error_reaches_the_caller(home):
@@ -493,3 +537,156 @@ def test_the_box_lines_name_what_moves_and_what_stays(home, monkeypatch):
     assert "Login details" in stays and "C:" in stays
     both = ask.stays_text(home_folder=os.path.join("C:", "Users", "u"), temp_folder=os.path.join("T:", "Temp"))
     assert "C:" in both and "T:" in both
+
+
+# --------------------------------------------------------------------------- not enough disk space (board 9)
+#
+# A "Not enough disk space" warning about a folder that moves with the data gains "Or move the
+# research data to a drive with more room." (with the fixed drive that has the most room, when one
+# has more than the data's drive) and the button "Move the data to another drive...", which asks
+# for the move as Settings does. Where no move can be asked for (no base lock, the pointer off) or
+# the folder does not move with the data, the warning is as it was: OK alone.
+
+WARNED = ("Building the letter-level index needs about 7 GB free on this drive, and there is about "
+          "4.0 GB. Free some space and try again.")
+OFFER = "Or move the research data to a drive with more room."
+
+
+class SpaceScript(Script):
+    def __init__(self, space=(), **kw):
+        super().__init__(**kw)
+        self.space_answers = list(space)
+
+    def warn_space(self, parent, title, text, offer):
+        self.shown.append(("space", title, text, offer))
+        return self.space_answers.pop(0)
+
+
+class Roomy(Drives):
+    """Fixed drives by their root, each with its free space; the data's drive has ``here``."""
+
+    def __init__(self, by_drive, here):
+        super().__init__()
+        self.by_drive, self.here = dict(by_drive), here
+
+    def fixed_drives(self):
+        return list(self.by_drive)
+
+    def free_bytes(self, path):
+        return self.by_drive.get(path, self.here)
+
+
+def _space(ui, home, folder=None, drives=None, stands=True):
+    restarts = []
+    result = ask.space_warning(None, "Not enough disk space", WARNED,
+                               folder=folder or os.path.join(home.base, "Index", "passage_index"),
+                               ui=ui, system=drives or Drives(), relaunch_possible=lambda: True,
+                               restart=lambda: restarts.append(1) or stands)
+    return result, restarts
+
+
+@pytest.fixture
+def english(monkeypatch):
+    monkeypatch.setattr(ask.genizah_core, "CURRENT_LANG", "en")
+
+
+def test_not_enough_space_offers_the_move_and_asks_for_it(home, english):
+    ui = SpaceScript(space=[ask.MOVE_DATA], picks=[home.at("D")], confirm=[(ask.GO_ON, True)])
+    result, restarts = _space(ui, home)
+    assert result == ask.MOVE_ASKED and restarts == [1]
+    kind, title, text, offer = ui.shown[0]
+    assert (kind, title, offer) == ("space", "Not enough disk space", True)
+    assert text.startswith(WARNED + "\n\n" + OFFER)
+    assert ui.shown[1] == ("pick",), "the move's own questions follow, as from Settings"
+
+
+def test_ok_leaves_it_at_the_warning(home, english):
+    ui = SpaceScript(space=[ask.CANCEL])
+    result, restarts = _space(ui, home)
+    assert result == ask.CANCELLED and restarts == [] and ask.asked() is None
+    assert [s[0] for s in ui.shown] == ["space"]
+
+
+@pytest.mark.parametrize("why", ["no base lock", "pointer off"])
+def test_without_a_move_to_ask_for_the_warning_is_as_it_was(home, english, monkeypatch, why):
+    if why == "no base lock":
+        monkeypatch.setattr(gate, "_opened", None)
+    else:
+        dl.disable_pointer()
+    ui = SpaceScript(space=[ask.CANCEL])
+    assert _space(ui, home)[0] == ask.CANCELLED
+    assert ui.shown == [("space", "Not enough disk space", WARNED, False)]
+
+
+def test_a_folder_that_does_not_move_with_the_data_is_not_offered_a_move(home, english):
+    ui = SpaceScript(space=[ask.CANCEL])
+    _space(ui, home, folder=home.at("E"))
+    assert ui.shown == [("space", "Not enough disk space", WARNED, False)]
+
+
+@pytest.mark.parametrize("rel", [("Index",), ("Index", "passage_index_local"), ("data", "lists")])
+def test_each_folder_inside_the_data_is_offered_a_move(home, english, rel):
+    ui = SpaceScript(space=[ask.CANCEL])
+    _space(ui, home, folder=os.path.join(home.base, *rel))
+    assert ui.shown[0][3] is True
+
+
+def test_the_folder_is_compared_without_case_where_the_system_ignores_it(home, english):
+    drives = Drives()
+    drives.case_insensitive = True
+    ui = SpaceScript(space=[ask.CANCEL])
+    _space(ui, home, folder=os.path.join(home.base, "Index").upper(), drives=drives)
+    assert ui.shown[0][3] is True
+
+
+def test_the_fixed_drive_with_the_most_room_is_named(home, english):
+    drives = Roomy({"C:\\": 4 * GB, "D:\\": 412 * GB, "E:\\": 50 * GB}, here=4 * GB)
+    ui = SpaceScript(space=[ask.CANCEL])
+    _space(ui, home, drives=drives)
+    assert ui.shown[0][2] == WARNED + "\n\n" + OFFER + " Drive D: has 412.0 GB free."
+
+
+@pytest.mark.parametrize("by_drive", [{}, {"C:\\": 4 * GB, "D:\\": 3 * GB}])
+def test_no_drive_with_more_room_leaves_the_figure_out(home, english, by_drive):
+    ui = SpaceScript(space=[ask.CANCEL])
+    _space(ui, home, drives=Roomy(by_drive, here=4 * GB))
+    assert ui.shown[0][2] == WARNED + "\n\n" + OFFER
+
+
+def test_the_offer_in_hebrew_isolates_the_drive_and_the_size(home, monkeypatch):
+    monkeypatch.setattr(ask.genizah_core, "CURRENT_LANG", "he")
+    text = ask.offer_text(os.path.join(home.base, "Index"),
+                          Roomy({"C:\\": 4 * GB, "D:\\": 412 * GB}, here=4 * GB))
+    assert LRI + "D:" + PDI in text and LRI + "412.0 GB" + PDI in text
+    assert "move" not in text.casefold()
+
+
+def _space_box(monkeypatch, click):
+    """Asking.warn_space on screen, with ``click`` (a button's label) pressed; the box and the answer."""
+    seen = {}
+    monkeypatch.setattr(ask.QMessageBox, "exec", lambda box: seen.setdefault("box", box))
+    monkeypatch.setattr(ask.QMessageBox, "clickedButton",
+                        lambda box: next((b for b in box.buttons() if b.text() == click), None))
+    answer = ask.Asking().warn_space(None, "Not enough disk space", WARNED, True)
+    return seen["box"], answer
+
+
+def test_the_warning_has_ok_and_the_move_and_ok_is_the_default(home, english, monkeypatch):
+    box, answer = _space_box(monkeypatch, "Move the data to another drive...")
+    assert answer == ask.MOVE_DATA
+    assert sorted(b.text() for b in box.buttons()) == ["Move the data to another drive...", "OK"]
+    assert box.defaultButton().text() == "OK" and box.escapeButton().text() == "OK"
+    assert box.windowTitle() == "Not enough disk space" and box.text() == WARNED
+    assert box.icon() == ask.QMessageBox.Icon.Warning
+
+
+@pytest.mark.parametrize("click", ["OK", None])
+def test_ok_or_closing_the_warning_is_no_move(home, english, monkeypatch, click):
+    assert _space_box(monkeypatch, click)[1] == ask.CANCEL
+
+
+def test_without_the_offer_the_warning_is_the_plain_one(home, english, monkeypatch):
+    warned = []
+    monkeypatch.setattr(ask.QMessageBox, "warning", lambda *a: warned.append(a))
+    assert ask.Asking().warn_space(None, "Not enough disk space", WARNED, False) == ask.CANCEL
+    assert warned == [(None, "Not enough disk space", WARNED)]

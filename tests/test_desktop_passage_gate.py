@@ -3134,3 +3134,40 @@ def test_settings_offers_the_download_beside_the_build():
     assert 'self.btn_download_passage_index, self.main_win.btn_build_passage_index' in call[:400]
     from shared import data_catalog as dc
     assert dc.spec('letter-level-index') is not None
+
+
+# ---------------------------------------------------------------------------
+# Not enough disk space for the build: the warning can move the data (board 9).
+# ---------------------------------------------------------------------------
+
+class _BuildWin:
+    run_passage_index_build = APP.run_passage_index_build
+    startup_complete = True
+
+
+def test_not_enough_space_for_the_build_can_move_the_data(monkeypatch, tmp_path):
+    import collections
+    import shutil
+    corpus = tmp_path / "Transcriptions.txt"
+    corpus.write_text("x", encoding="utf-8")
+    root = tmp_path / "passage_index"
+    monkeypatch.setattr(genizah_app.Config, 'FILE_V8', str(corpus))
+    monkeypatch.setattr(genizah_app.passage_download, 'active', lambda window: None)
+    monkeypatch.setattr(pl, 'estimate_build_bytes', lambda path: 7_000_000_000)
+    monkeypatch.setattr(pl, 'passage_root', lambda: str(root))
+    usage = collections.namedtuple('usage', 'total used free')
+    monkeypatch.setattr(shutil, 'disk_usage', lambda p: usage(1, 1, 4_000_000_000))
+    calls, restarts = [], []
+    monkeypatch.setattr(genizah_app.data_move_ask, 'space_warning',
+                        lambda parent, title, text, **kw: calls.append((parent, title, text, kw)) or 'cancelled')
+    monkeypatch.setattr(genizah_app.data_move_ask, 'restart_program',
+                        lambda dialog, window: restarts.append((dialog, window)) or True)
+    w = _BuildWin()
+    w.run_passage_index_build()
+    assert len(calls) == 1
+    parent, title, text, kw = calls[0]
+    assert parent is w and title == "Not enough disk space"
+    assert "needs about 7.0 GB free" in text and "there is about 4.0 GB" in text
+    assert kw['folder'] == str(root)
+    assert kw['restart']() is True and restarts == [(None, w)]
+    assert not getattr(w, '_passage_build_in_flight', False)

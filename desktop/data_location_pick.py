@@ -94,6 +94,10 @@ class System:
         except OSError:
             return None
 
+    def fixed_drives(self) -> List[str]:
+        """The roots of the fixed drives (``C:\\``, ``D:\\``): where a move could go. None but on Windows."""
+        return []
+
     def can_write(self, folder: str) -> bool:
         """Whether a file can be made, and removed, in ``folder`` (which exists)."""
         try:
@@ -134,6 +138,8 @@ class Windows(System):
         kernel32.GetFinalPathNameByHandleW.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD,
                                                        wintypes.DWORD]
         kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.GetLogicalDrives.argtypes = []
+        kernel32.GetLogicalDrives.restype = wintypes.DWORD
         return ctypes, wintypes, kernel32
 
     def _volume_root(self, path: str) -> str:
@@ -163,6 +169,12 @@ class Windows(System):
             logger.warning("No file system name for %s", path)
             return ""
         return name.value
+
+    def fixed_drives(self) -> List[str]:
+        ctypes, wintypes, kernel32 = self._api()
+        mask = kernel32.GetLogicalDrives()
+        roots = [chr(ord("A") + i) + ":\\" for i in range(26) if mask & (1 << i)]
+        return [root for root in roots if _DRIVE_TYPES.get(kernel32.GetDriveTypeW(root)) == FIXED]
 
     def final_path(self, path: str) -> Optional[str]:
         ctypes, wintypes, kernel32 = self._api()
@@ -207,7 +219,7 @@ def same_path(a: str, b: str, case_insensitive: bool) -> bool:
     return _key(a, case_insensitive) == _key(b, case_insensitive)
 
 
-def _within(path: str, folder: str, case_insensitive: bool) -> bool:
+def within(path: str, folder: str, case_insensitive: bool) -> bool:
     """Whether ``path`` is ``folder`` or inside it."""
     p, f = _key(path, case_insensitive), _key(folder, case_insensitive)
     return p == f or p.startswith(f.rstrip("\\/") + os.sep)
@@ -362,13 +374,13 @@ def check(picked: str, *, entries: Sequence[dl.Entry], root: Optional[str], curr
     if root and same_path(folder, root, ci):
         result.refused.append(Problem("same", tr("The research data is already kept in {folder}.").format(
             folder=shown)))
-    elif any(_within(folder, s, ci) for s in sources):
+    elif any(within(folder, s, ci) for s in sources):
         result.refused.append(Problem("inside", tr(
             "{folder} is inside a folder that holds the research data now.").format(folder=shown)))
-    elif any(_within(s, folder, ci) for s in sources):
+    elif any(within(s, folder, ci) for s in sources):
         result.refused.append(Problem("contains", tr(
             "{folder} holds a folder of the research data now.").format(folder=shown)))
-    elif not same_path(folder, base, ci) and (_within(folder, base, ci) or _within(base, folder, ci)):
+    elif not same_path(folder, base, ci) and (within(folder, base, ci) or within(base, folder, ci)):
         result.refused.append(Problem("base", tr(
             "The program keeps its own records in {base}. Choose a folder that is neither inside it nor "
             "around it.").format(base=ltr(base))))

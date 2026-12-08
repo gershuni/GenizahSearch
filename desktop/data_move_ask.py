@@ -24,6 +24,11 @@ still stands: a close the user cancelled cancels the move too
 A move is asked for only while the pointer is in use and the gate holds the base lock
 (:func:`can_ask`), and only when the program can restart itself.
 
+:func:`space_warning` and :func:`add_offer` are the same question from a "Not enough disk space"
+message (section 3.9 item 3, board 9): about a folder that moves with the data, the message says
+the data can go to a drive with more room, names the fixed drive with the most, and offers "Move
+the data to another drive...", which runs :func:`ask`.
+
 Paths, sizes and drives sit in left-to-right isolates in Hebrew (``desktop.data_wording.ltr``).
 """
 from __future__ import annotations
@@ -38,7 +43,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence, Tuple
 
 from PyQt6.QtCore import QEventLoop, QObject, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox,
+from PyQt6.QtWidgets import (QAbstractButton, QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox,
                              QProgressDialog, QPushButton, QVBoxLayout)
 
 import genizah_core
@@ -246,6 +251,23 @@ class Asking:
         window.exec()
         return window.answer, window.delete_box.isChecked()
 
+    def warn_space(self, parent, title: str, text: str, offer: bool) -> str:
+        """A "Not enough disk space" warning (board 9): OK, and with ``offer`` "Move the data to
+        another drive..." beside it (MOVE_DATA). Without the offer, the plain warning."""
+        if not offer:
+            QMessageBox.warning(parent, title, text)
+            return CANCEL
+        box = QMessageBox(parent)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(title)
+        box.setText(text)
+        move = box.addButton(move_label(), QMessageBox.ButtonRole.ActionRole)
+        ok = box.addButton(tr("OK"), QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(ok)
+        box.setEscapeButton(ok)
+        box.exec()
+        return MOVE_DATA if box.clickedButton() is move else CANCEL
+
     def tell(self, parent, title: str, text: str) -> None:
         box = QMessageBox(parent)
         box.setIcon(QMessageBox.Icon.Warning)
@@ -358,11 +380,18 @@ class ConfirmWindow(QDialog):
 
 def restart_program(dialog=None, window=None) -> bool:
     """Close the program for a restart, as the language change does: ask for the restart, close
-    ``dialog`` (Settings, whose changes are already saved) and the main ``window``, whose
-    closeEvent saves the session. Whether the restart still stands once the close has run."""
+    ``dialog`` (Settings, whose changes are already saved, or the window that asked), the window's
+    Settings when it is open, and the main ``window``, whose closeEvent saves the session. Whether
+    the restart still stands once the close has run."""
     si.request_restart()
     if dialog is not None:
         dialog.accept()
+    # A move asked for from a question Settings opened (Build / Rebuild there, a download from the
+    # Data Manager it opened): Settings is modal, and the window's close waits for every modal
+    # window, so it is closed too (Codex, PR 288).
+    settings = getattr(window, 'settings_dialog', None)
+    if settings is not None and settings is not dialog and settings.isVisible():
+        settings.accept()
     if window is not None:
         window.close()
     return si.restart_requested()
@@ -452,6 +481,84 @@ def ask(parent=None, *, restart: Callable[[], bool], ui: Optional[Asking] = None
         journal = dm.new_journal(entries=entries, from_root=root, current=current, to=check.folder,
                                  delete_source=delete_source, unprotected=check.unprotected, found=found)
         return _keep(_Asked(0, journal=journal), restart, ui, parent, MOVE_ASKED)
+
+
+# --------------------------------------------------------------------------- not enough disk space (board 9)
+#
+# Where the program says there is not enough room for something kept with the data, moving the
+# data is a way out: the warning says so, names the fixed drive with the most room, and offers
+# "Move the data to another drive...", which runs :func:`ask`.
+
+MOVE_DATA = "move_data"
+
+
+def move_label() -> str:
+    return tr("Move the data to another drive...")
+
+
+def can_offer(folder: str, system: Optional[pick.System] = None) -> bool:
+    """Whether a warning about room in ``folder`` can offer the move: one can be asked for
+    (:func:`can_ask`), and ``folder`` is inside the data a move takes, so it moves too."""
+    if not can_ask():
+        return False
+    ci = (system or pick.system()).case_insensitive
+    return any(pick.within(folder, e.source, ci) for e in dl.owned_entries(Config.INDEX_DIR))
+
+
+def roomier_drive(folder: str, system: Optional[pick.System] = None) -> Optional[Tuple[str, int]]:
+    """The fixed drive with the most free space, and that space, when it has more than the drive
+    ``folder`` is on (so never that drive); ``None`` otherwise."""
+    system = system or pick.system()
+    here = system.free_bytes(folder)
+    best = None
+    for root in system.fixed_drives():
+        free = system.free_bytes(root)
+        if free is not None and (best is None or free > best[1]):
+            best = (root, free)
+    if best is None or here is None or best[1] <= here:
+        return None
+    return best
+
+
+def offer_text(folder: str, system: Optional[pick.System] = None) -> str:
+    """The line the warning gains: "Or move the research data to a drive with more room.", with
+    the drive that has the most room."""
+    line = tr("Or move the research data to a drive with more room.")
+    roomier = roomier_drive(folder, system)
+    if roomier:
+        line += " " + tr("Drive {drive} has {free} free.").format(drive=ltr(_drive(roomier[0])),
+                                                                 free=_size(roomier[1]))
+    return line
+
+
+def add_offer(box: QMessageBox, folder: str) -> Optional[QAbstractButton]:
+    """In a question of its own that has not enough room in ``folder`` (the index rebuilt in
+    place): "Move the data to another drive..." as an action, and the line at the end of the
+    box's informative text (its text when it has none). The button, or ``None`` when the move
+    cannot be offered."""
+    if not can_offer(folder):
+        return None
+    line = offer_text(folder)
+    if box.informativeText():
+        box.setInformativeText(box.informativeText() + "\n\n" + line)
+    else:
+        box.setText(box.text() + "\n\n" + line)
+    return box.addButton(move_label(), QMessageBox.ButtonRole.ActionRole)
+
+
+def space_warning(parent, title: str, text: str, *, folder: str, restart: Callable[[], bool],
+                  ui: Optional[Asking] = None, system: Optional[pick.System] = None,
+                  relaunch_possible: Optional[Callable[[], bool]] = None) -> str:
+    """Warn that ``folder`` has not enough room. When the data, and ``folder`` with it, can be
+    moved, the warning offers the move, and choosing it asks for one (:func:`ask`). What
+    :func:`ask` ended with; CANCELLED for OK."""
+    ui = ui or Asking()
+    offer = can_offer(folder, system)
+    if offer:
+        text = text + "\n\n" + offer_text(folder, system)
+    if ui.warn_space(parent, title, text, offer) != MOVE_DATA:
+        return CANCELLED
+    return ask(parent, restart=restart, ui=ui, system=system, relaunch_possible=relaunch_possible)
 
 
 # --------------------------------------------------------------------------- at exit

@@ -20332,13 +20332,15 @@ class GenizahGUI(QMainWindow):
             logger.exception('My Library build free-space check failed')
             available = None
         if available is not None and needed and available < needed:
-            QMessageBox.warning(
+            # With "Move the data to another drive..." when the folder moves with the data.
+            data_move_ask.space_warning(
                 self, tr("Not enough disk space"),
                 tr("Building the letter-level index for My Library needs "
                    "about {} free on this drive, and there is about {}. Free "
                    "some space and try again.").format(
                        passage_local.disk_size_label(needed, up=True),
-                       passage_local.disk_size_label(available)))
+                       passage_local.disk_size_label(available)),
+                folder=root, restart=lambda: data_move_ask.restart_program(None, self))
             return
         if confirm:
             if needed:
@@ -20562,13 +20564,15 @@ class GenizahGUI(QMainWindow):
             logger.exception('passage build free-space check failed')
             available = None    # unknown: let phase 0 be the judge
         if available is not None and available < needed:
-            QMessageBox.warning(
+            # With "Move the data to another drive..." when the folder moves with the data.
+            data_move_ask.space_warning(
                 self, tr("Not enough disk space"),
                 tr("Building the letter-level index needs about {} GB free "
                    "on this drive, and there is about {} GB. Free some space "
                    "and try again.").format(
                        passage_lifecycle.build_need_gb(needed),
-                       '%.1f' % (available / 1e9)))
+                       '%.1f' % (available / 1e9)),
+                folder=root, restart=lambda: data_move_ask.restart_program(None, self))
             return
 
         # One promise, stated the same way everywhere: the figure quoted here
@@ -35579,9 +35583,44 @@ class GenizahGUI(QMainWindow):
             return
 
         plan = plan_build(Config.INDEX_DIR)
-        if QMessageBox.question(self, tr("Index"), self._index_build_question(plan),
-                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
+        answer = self._ask_index_build(plan)
+        if answer == 'yes':
             self._start_index_build(plan.mode)
+        elif answer == 'move':
+            self._move_data_for_room()
+
+    def _ask_index_build(self, plan):
+        """The confirmation: 'yes', 'no', or 'move' (the in-place build's "Move the data to
+        another drive...", offered when the data can be moved)."""
+        if plan.mode == 'inplace' and data_move_ask.can_offer(Config.INDEX_DIR):
+            box, buttons = self._index_build_box(plan)
+            box.exec()
+            clicked = box.clickedButton()
+            return next((answer for answer, button in buttons.items() if clicked is button), 'no')
+        answer = QMessageBox.question(self, tr("Index"), self._index_build_question(plan),
+                                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        return 'yes' if answer == QMessageBox.StandardButton.Yes else 'no'
+
+    def _index_build_box(self, plan):
+        """The in-place build's confirmation with the move (board 9): the box and its buttons
+        by answer ('yes', 'no', 'move'); Yes is the default, as in the plain question."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(tr("Index"))
+        box.setText(self._index_build_question(plan))
+        buttons = {'yes': box.addButton(QMessageBox.StandardButton.Yes)}
+        move = data_move_ask.add_offer(box, Config.INDEX_DIR)
+        if move is not None:
+            buttons['move'] = move
+        buttons['no'] = box.addButton(QMessageBox.StandardButton.No)
+        box.setDefaultButton(buttons['yes'])
+        box.setEscapeButton(buttons['no'])
+        return box, buttons
+
+    def _move_data_for_room(self):
+        """"Move the data to another drive..." from a question about room for the index: the
+        move's questions, then the restart (desktop/data_move_ask.py)."""
+        return data_move_ask.ask(self, restart=lambda: data_move_ask.restart_program(None, self))
 
     # --- the build itself. Beside the live index when the disk has room for a second
     # one, so searching keeps working and the new index is swapped in at the end; in place
@@ -35900,10 +35939,11 @@ class GenizahGUI(QMainWindow):
                        for key in (self._REBUILD_LATER_KEY, self._REBUILD_ON_EXIT_KEY))
 
     def _rebuild_offer_box(self):
-        """The offer: the box and its buttons by answer ('rebuild', 'on_exit', 'later').
+        """The offer: the box and its buttons by answer ('rebuild', 'on_exit', 'move', 'later').
         The text names what each answer does. "Rebuild when I exit" is offered only when
         the disk has room to build beside the live index, which is what makes its Cancel
-        safe; without the room, "Rebuild now" rebuilds in place and the text says so."""
+        safe; without the room, "Rebuild now" rebuilds in place and the text says so, and
+        "Move the data to another drive..." is offered when the data can be moved."""
         plan = plan_build(Config.INDEX_DIR)
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Information)
@@ -35932,12 +35972,17 @@ class GenizahGUI(QMainWindow):
         buttons = {'rebuild': box.addButton(tr("Rebuild now"), QMessageBox.ButtonRole.AcceptRole)}
         if plan.mode == 'beside':
             buttons['on_exit'] = box.addButton(tr("Rebuild when I exit"), QMessageBox.ButtonRole.ActionRole)
+        else:
+            # Board 9: "Move the data to another drive...", when the data can be moved.
+            move = data_move_ask.add_offer(box, Config.INDEX_DIR)
+            if move is not None:
+                buttons['move'] = move
         buttons['later'] = box.addButton(tr("Later"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(buttons['later'])
         return box, buttons
 
     def _ask_rebuild(self):
-        """The offer itself: 'rebuild', 'on_exit' or 'later' (closing the window is "Later")."""
+        """The offer itself: 'rebuild', 'on_exit', 'move' or 'later' (closing the window is "Later")."""
         box, buttons = self._rebuild_offer_box()
         box.exec()
         clicked = box.clickedButton()
@@ -35961,6 +36006,10 @@ class GenizahGUI(QMainWindow):
         answer = self._ask_rebuild()
         if answer == 'rebuild':
             self.run_indexing()
+            return
+        if answer == 'move':
+            # Nothing recorded: after the move the next start offers the rebuild again, with room.
+            self._move_data_for_room()
             return
         key = self._REBUILD_ON_EXIT_KEY if answer == 'on_exit' else self._REBUILD_LATER_KEY
         try:
