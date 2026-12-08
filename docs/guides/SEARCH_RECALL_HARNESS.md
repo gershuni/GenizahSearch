@@ -217,6 +217,11 @@ python scripts/measure_search_recall.py --out <out> \
   (those of them stored flagged) and `awaiting_rerun` (dropped, not yet run again).
 - `--modes` picks modes (default all five), `--skip-modes` leaves some out (for example
   `variants_maximum`); `--sources fgp` or `pgp` uses one sidecar; `--no-phrases` words only.
+- A mode's configuration id is its name with its pairs and x1-x3 (`variants-p30x1`). Fuzzy's also
+  names its rule (`shared/search_engine.py::FUZZY_RULE_VERSION`): `fuzzy-v2-p30x2` is rule 2, a
+  word under 3 letters taking Variants Maximum's spellings; `fuzzy-p30x2` was rule 1, near
+  spellings for every word. A registration that names a configuration the modes no longer have
+  is refused.
 - `--training-overlap` records whether the gold pages are in the transcription model's training
   data (`unknown`, `yes`, `none`); the labels in `summary.json`, the console and the ledger
   follow it.
@@ -251,6 +256,9 @@ and a word of five letters or more has 1.8 to 2 times as many near spellings as 
 
 A candidate is a measurement, not a mode. A holdout registration may name a candidate by its
 configuration id (`fuzzy-maxshort-v1`); the run is then refused unless the switch is on.
+
+`fuzzy_maxshort`'s rule is now Fuzzy's own (rule 2): the candidate runs that rule, as `fuzzy`
+does, and stays a configuration a registration may name.
 
 ### The development sample and the holdout
 

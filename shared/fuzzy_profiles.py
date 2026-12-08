@@ -11,11 +11,13 @@ setting of the website, the desktop, the API or MCP, none of which import this m
 The candidates (docs/guides/SEARCH_RECALL_HARNESS.md, "Candidate modes"):
 
 - ``fuzzy-maxshort-v1`` (the simple rule): a word under 3 letters takes Variants Maximum's
-  spellings (the VariantManager it is given, at Maximum's settings; budget of 8,000 forms as
-  Maximum's own); a longer word takes Fuzzy's near spellings. Per word, so a phrase that mixes
-  short and long words gives each word its own set: ``על הדבר`` matches Maximum's spellings of
-  על followed by a near spelling of הדבר. Ranking: Fuzzy's (the word itself, then one edit, then
-  two; a Maximum spelling ranks by its OSA distance from the word, two or more as two).
+  spellings (budget of 8,000 forms as Maximum's own); a longer word takes Fuzzy's near
+  spellings. Per word, so a phrase that mixes short and long words gives each word its own set:
+  ``על הדבר`` matches Maximum's spellings of על followed by a near spelling of הדבר. Ranking:
+  Fuzzy's (the word itself, then one edit, then two; a Maximum spelling ranks by its OSA
+  distance from the word, two or more as two). This is now Fuzzy's own rule
+  (shared/search_engine.py::_fuzzy_spellings, FUZZY_RULE_VERSION 2): the candidate runs that
+  rule, and stays a configuration a registration may name.
 - ``fuzzy-weighted-v1`` (weighted Fuzzy): Fuzzy's edits -- a letter added, dropped or replaced,
   or two neighbours swapped -- each costing one, except the measured confusions of the cost
   table below, which cost half. A near spelling is a string of Hebrew letters whose cheapest
@@ -45,15 +47,8 @@ MAXSHORT = "fuzzy-maxshort-v1"
 WEIGHTED = "fuzzy-weighted-v1"
 PROFILE_IDS = (MAXSHORT, WEIGHTED)
 
-#: Words shorter than this take Variants Maximum's spellings under fuzzy-maxshort-v1.
-MAXSHORT_BELOW = 3
-#: The Variants level whose spellings fuzzy-maxshort-v1 gives a short word.
-MAXSHORT_MODE = "variants_maximum"
-
 _HEB_LETTERS = "אבגדהוזחטיכלמנסעפצקרשתךםןףץ"
 _HEB_WORD_RE = re.compile(f"[{_HEB_LETTERS}]+")
-#: Marks, quotes and lacuna brackets a Maximum spelling may carry: Fuzzy compares letters only.
-_NOT_A_LETTER_RE = re.compile(f"[^{_HEB_LETTERS}]")
 
 # --- the cost table (half an edit) ---------------------------------------------------------------
 #: (letter of the word, letter the transcription reads) replaced for half an edit.
@@ -193,43 +188,22 @@ class _WeightedProfile(_Profile):
 
 
 class _MaxShortProfile(_Profile):
-    """Variants Maximum's spellings for a short word (from *var_mgr*), Fuzzy's for the rest."""
+    """Fuzzy's own rule (shared/search_engine.py::_fuzzy_spellings and _fuzzy_tiers): Variants
+    Maximum's spellings for a short word, with *var_mgr*'s custom pairs and preferences; near
+    spellings for the rest."""
 
     profile_id = MAXSHORT
 
-    def __init__(self, var_mgr, fuzzy_spellings, fuzzy_tiers, fuzzy_scores, note_cutoff, limit):
+    def __init__(self, var_mgr, fuzzy_spellings, fuzzy_tiers):
         self._var_mgr = var_mgr
         self._fuzzy_spellings = fuzzy_spellings
         self._fuzzy_tiers = fuzzy_tiers
-        self._scores = fuzzy_scores
-        self._note_cutoff = note_cutoff
-        self._limit = limit
-        self._short: Dict[str, FrozenSet[str]] = {}
-
-    def _short_spellings(self, term):
-        got = self._short.get(term)
-        if got is None:
-            forms = self._note_cutoff(self._var_mgr, term, MAXSHORT_MODE, self._limit)
-            folded = {_NOT_A_LETTER_RE.sub("", f) for f in forms}
-            got = frozenset({term} | {f for f in folded if f})
-            self._short[term] = got
-        return got
 
     def spellings(self, term):
-        if self._fuzzy_spellings(term) is None:
-            return None
-        if len(term) < MAXSHORT_BELOW:
-            return self._short_spellings(term)
-        return self._fuzzy_spellings(term)
+        return self._fuzzy_spellings(term, self._var_mgr)
 
     def tiers(self, term):
-        if self._fuzzy_spellings(term) is None or len(term) >= MAXSHORT_BELOW:
-            return tuple(zip(self._scores, self._fuzzy_tiers(term)))
-        from rapidfuzz.distance import OSA
-        tiers = [set(), set(), set()]
-        for w in self._short_spellings(term):
-            tiers[min(OSA.distance(term, w), 2)].add(w)
-        return tuple((self._scores[d], frozenset(t)) for d, t in enumerate(tiers))
+        return self._fuzzy_tiers(term, self._var_mgr)
 
 
 _ACTIVE: ContextVar[Optional[_Profile]] = ContextVar("fuzzy_candidate_profile", default=None)
@@ -257,11 +231,8 @@ def harness_profile(profile_id: str, var_mgr=None):
     elif profile_id == MAXSHORT:
         if var_mgr is None:
             raise ValueError(f"{MAXSHORT} needs the search's VariantManager")
-        from shared.config import Config
         from shared import search_engine as se
-        profile = _MaxShortProfile(var_mgr, se._near_spellings, se._near_spelling_tiers,
-                                   se.SearchEngine._FUZZY_TIER_SCORES, se._variants_noting_cutoff,
-                                   Config.REGEX_VARIANTS_LIMIT)
+        profile = _MaxShortProfile(var_mgr, se._fuzzy_spellings, se._fuzzy_tiers)
     else:
         raise ValueError(f"unknown candidate {profile_id!r}; the candidates are {', '.join(PROFILE_IDS)}")
     token = _ACTIVE.set(profile)

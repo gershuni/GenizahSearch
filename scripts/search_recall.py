@@ -57,10 +57,10 @@ SPLIT_HOLDOUT = "holdout"
 
 #: The website's modes, by the names its search page and API use.
 MODES = ("exact", "variants", "variants_extended", "variants_maximum", "fuzzy")
-#: Candidate modes no app offers (shared/fuzzy_profiles.py), by harness name -> configuration id:
-#: measured only when --modes names them, and only with GENIZAH_RECALL_HARNESS_CANDIDATES=1.
-#: Each runs the engine's Fuzzy with the candidate's near spellings; fuzzy_maxshort's
-#: VariantManager is at Variants Maximum's settings, for its short words.
+#: Candidate modes (shared/fuzzy_profiles.py), by harness name -> configuration id: measured only
+#: when --modes names them, and only with GENIZAH_RECALL_HARNESS_CANDIDATES=1. Each runs the
+#: engine's Fuzzy with the candidate's near spellings; fuzzy_maxshort's VariantManager is at
+#: Variants Maximum's settings, as it was measured. fuzzy_maxshort's rule is now Fuzzy's own.
 CANDIDATES = {"fuzzy_maxshort": "fuzzy-maxshort-v1", "fuzzy_weighted": "fuzzy-weighted-v1"}
 _CANDIDATE_BASE = {"fuzzy_maxshort": "variants_maximum", "fuzzy_weighted": "fuzzy"}
 
@@ -960,7 +960,9 @@ class ModeConfig:
 def mode_configs(names: Sequence[str]) -> List[ModeConfig]:
     """Each mode as a visitor who has chosen nothing runs it: Exact is the engine's
     'literal' (web/pages/search_state.py::engine_mode), the variant levels and Fuzzy take
-    web/variant_preferences.py::default_search's pairs and x1-x3. A candidate (CANDIDATES) is
+    web/variant_preferences.py::default_search's pairs and x1-x3. Fuzzy's id also names its rule
+    (shared/search_engine.py::FUZZY_RULE_VERSION): ``fuzzy-v2-p30x2``, where rule 1 was
+    ``fuzzy-p30x2``, so a run never pools two rules under one id. A candidate (CANDIDATES) is
     the engine's 'fuzzy' with its profile named in its settings (``fuzzy_profile``), refused
     while the candidates' switch is off."""
     from web.variant_preferences import default_search, website_defaults
@@ -985,6 +987,9 @@ def mode_configs(names: Sequence[str]) -> List[ModeConfig]:
         else:
             engine_mode, settings = default_search(name)
             cid = f"{name}-p{settings['variant_pairs_count']}x{settings['variant_max_changes']}"
+            if name == "fuzzy":
+                from shared.search_engine import FUZZY_RULE_VERSION
+                cid = f"fuzzy-v{FUZZY_RULE_VERSION}-" + cid.split("-", 1)[1]
         out.append(ModeConfig(name, cid, engine_mode, dict(settings)))
     return out
 

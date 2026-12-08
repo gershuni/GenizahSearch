@@ -169,7 +169,8 @@ def test_eight_tools_with_the_planned_annotations(stack):
 def test_every_search_mode_is_explained():
     description = mcp_server.SEARCH_MODES
     for phrase in ('exact = the words as typed', 'variants = also the common letter-confusion',
-                   'fuzzy = near spellings', 'only the word as typed for one or two letters',
+                   'fuzzy = near spellings',
+                   "a word of one or two letters takes the website's Maximum-level letter-confusion",
                    'responsa = the Responsa-Project query syntax',
                    'NOT a filter for responsa literature', 'title = words in the catalogue titles',
                    'shelfmark = a call number', 'variants_extended = 70 pairs, up to two changes',
@@ -233,6 +234,18 @@ def test_a_catalogue_search_forwards_both_switches(stack):
     assert path == '/chatgpt/search/jobs' and sent['search_mode'] == 'catalog'
     assert sent['near_spellings'] is True and sent['include_translations'] is False
     assert 'catalog = the catalogue records' in mcp_server.SEARCH_MODES
+
+
+def test_a_fuzzy_search_reaches_the_search_api_as_fuzzy(stack):
+    """The API runs it with the engine's Fuzzy rule (tests/test_fuzzy_short_words.py): a word of
+    one or two letters by Variants Maximum's spellings."""
+    host, _, engine = stack
+
+    async def script(client):
+        return await client.call_tool('search_manuscripts', {'query': 'יי', 'search_mode': 'fuzzy'})
+    run(host, script)
+    [(path, sent)] = engine.calls
+    assert path == '/chatgpt/search/jobs' and sent['search_mode'] == 'fuzzy' and sent['query'] == 'יי'
 
 
 def test_a_cursor_is_forwarded_for_the_next_results(stack):

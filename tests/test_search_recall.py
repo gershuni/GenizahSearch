@@ -767,7 +767,7 @@ def test_a_dev_run_end_to_end(world, tmp_path):
         assert (out / name).exists(), name
     summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     assert summary["complete"] is True and summary["placement"] == {"status": "unaudited"}
-    assert set(summary["configs"]) == {"exact", "variants-p30x1", "fuzzy-p30x2"}
+    assert set(summary["configs"]) == {"exact", "variants-p30x1", "fuzzy-v2-p30x2"}
     gold = summary["gold"]
     assert gold["units_pgp"] > 0 and gold["units_fgp"] > 0 and gold["documents_translation"] > 0
     assert gold["tokens_tag_supplied"] > 0 and gold["tokens_tag_corrected"] > 0
@@ -786,14 +786,14 @@ def test_a_dev_run_end_to_end(world, tmp_path):
     assert "sensitivity_without_flagged_pages" in words
     assert summary["training_overlap"] == {"setting": "unknown", "label": ss.TRAINING_OVERLAP_LABELS["unknown"]}
     assert summary["configs"]["exact"]["placement_bound"]["claimed"] is False
-    ranked = summary["configs"]["fuzzy-p30x2"]["ranked"]
+    ranked = summary["configs"]["fuzzy-v2-p30x2"]["ranked"]
     assert ranked["n"] == 3 and sum(ranked["words"]["causes"].values()) + sum(ranked["phrases"]["causes"].values()) == 3
-    assert "fuzzy-p30x2 - exact" in summary["paired"]
+    assert "fuzzy-v2-p30x2 - exact" in summary["paired"]
     assert summary["holdout_slices_afforded"]["slice_pages"] == ss.SLICE_PAGES
     # The unweighted paired dump is the paired analysis script's own format.
     from scripts import analyze_paired_outcomes as apo
     dump = apo.load(str(out / "paired_restricted.jsonl"))
-    res = apo.analyze(dump["fuzzy-p30x2"], dump["exact"], k=1, margin=0.03, resamples=50, seed=1, min_stratum_n=1)
+    res = apo.analyze(dump["fuzzy-v2-p30x2"], dump["exact"], k=1, margin=0.03, resamples=50, seed=1, min_stratum_n=1)
     assert res["n"] == len(sample)
 
 
@@ -831,7 +831,7 @@ def _overrunning(monkeypatch, kind, times):
 
     def outcome(engine, cfg, q, **kw):
         o = original(engine, cfg, q, **kw)
-        if cfg.config_id == "fuzzy-p30x2":
+        if cfg.config_id == "fuzzy-v2-p30x2":
             state["target"] = state["target"] or q.query_id
             if q.query_id == state["target"]:
                 state["runs"] += 1
@@ -854,7 +854,7 @@ def test_a_search_over_its_limit_is_dropped_and_run_again_by_the_next_invocation
     state = _overrunning(monkeypatch, kind, times=1)
     out = tmp_path / "over"
     assert run_cli(world, out) == cli.EXIT_STOPPED
-    key = ("fuzzy-p30x2", state["target"])
+    key = ("fuzzy-v2-p30x2", state["target"])
     assert key not in {(o["config_id"], o["query_id"]) for o in read_lines(out / file)}
     dropped = read_lines(out / "overruns.jsonl")
     assert [(r["kind"], r["config_id"], r["query_id"]) for r in dropped] == [(kind, *key)]
@@ -873,7 +873,7 @@ def test_a_search_over_its_limit_twice_is_kept_flagged_and_counted(world, tmp_pa
     assert run_cli(world, out) == cli.EXIT_STOPPED
     assert run_cli(world, out) == cli.EXIT_COMPLETE
     stored = [o for o in read_lines(out / "outcomes.jsonl") if (o["config_id"], o["query_id"]) ==
-              ("fuzzy-p30x2", state["target"])]
+              ("fuzzy-v2-p30x2", state["target"])]
     assert len(stored) == 1 and stored[0]["overrun"] is True and stored[0]["seconds"] == 65.5
     assert _counts(out / "run.json") == _counts(out / "summary.json") == (1, 1, 0)
     assert len(read_lines(out / "overruns.jsonl")) == 1
@@ -909,9 +909,9 @@ def _index_of(world):
 def _register(world, tmp_path, gold_hash, name="r1", **over):
     """A complete, frozen registration of the tiny world: its index, the conditions run_cli
     runs under, frozen on this checkout's HEAD."""
-    reg = dict({"question": "Is Fuzzy no worse than Exact?", "configs": ["exact", "variants-p30x1", "fuzzy-p30x2"],
+    reg = dict({"question": "Is Fuzzy no worse than Exact?", "configs": ["exact", "variants-p30x1", "fuzzy-v2-p30x2"],
                 "metric": "page_weighted restricted recall", "margin": 0.03,
-                "cells": [{"id": "words", "pair": ["exact", "fuzzy-p30x2"], "unit": "word", "searches": "restricted",
+                "cells": [{"id": "words", "pair": ["exact", "fuzzy-v2-p30x2"], "unit": "word", "searches": "restricted",
                            "estimator": "page_weighted", "rule": "lb95_one_sided >= -margin"}],
                 "seed": sr.DEFAULT_SEED, "slice": 0, "slice_pages": 2, "gold_hash": gold_hash, "rank_sample": 0,
                 "query_timeout_s": 60, "native_matching": False, "training_overlap": "unknown", "resamples": 30,
@@ -1078,7 +1078,7 @@ def test_a_holdout_run_is_held_to_the_registered_search_conditions(world, gold_h
         assert f"lacks {key}" in capsys.readouterr().err and _untouched(tmp_path, "h"), key
     # A decision the harness could not compute is refused before the slice is consumed.
     prose = _register(world, tmp_path, gold_hash, "prose", guards=[
-        {"id": "time", "kind": "time", "pair": ["exact", "fuzzy-p30x2"], "searches": ["restricted"],
+        {"id": "time", "kind": "time", "pair": ["exact", "fuzzy-v2-p30x2"], "searches": ["restricted"],
          "rule": "no more than a quarter slower"}])
     assert _holdout(world, tmp_path, "h", prose) == cli.EXIT_REFUSED
     assert "is not 'mean_seconds_ratio" in capsys.readouterr().err and _untouched(tmp_path, "h")
@@ -1213,7 +1213,7 @@ def test_a_holdout_registration_names_a_candidate_only_with_its_switch(world, go
 
 # --- the decision's rules, and the decision on a run written by hand -----------------------------
 
-A, B, F = "variants_maximum-p150x2", "fuzzy-maxshort-v1", "fuzzy-p30x2"
+A, B, F = "variants_maximum-p150x2", "fuzzy-maxshort-v1", "fuzzy-v2-p30x2"
 TWO_LETTERS = ("על", "כי", "לא")
 
 

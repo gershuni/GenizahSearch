@@ -3319,7 +3319,7 @@ Background builds that give way to the user's own work (the desktop's startup, 2
 
 ## shared/fuzzy_profiles.py
 
-Two candidate variations of Fuzzy that only the search recall harness runs (2026-12-06; `docs/guides/SEARCH_RECALL_HARNESS.md`, "Candidate modes"). Off unless `GENIZAH_RECALL_HARNESS_CANDIDATES=1`; no app imports it. Tests: `tests/test_fuzzy_candidates.py`.
+Two candidate variations of Fuzzy that only the search recall harness runs (2026-12-06; `docs/guides/SEARCH_RECALL_HARNESS.md`, "Candidate modes"). Off unless `GENIZAH_RECALL_HARNESS_CANDIDATES=1`; no app imports it. `fuzzy-maxshort-v1`'s rule is now Fuzzy's own (`shared/search_engine.py::_fuzzy_spellings`, `FUZZY_RULE_VERSION` 2: a word under 3 letters takes Variants Maximum's spellings), which the candidate runs. Tests: `tests/test_fuzzy_candidates.py`, `tests/test_fuzzy_short_words.py`.
 - **Function** `switch_on()` / `active()` / `harness_profile(profile_id, var_mgr=None)` — the switch; the candidate the running search uses (None outside the harness: Fuzzy as it is); a context that runs the searches inside as `fuzzy-maxshort-v1` or `fuzzy-weighted-v1` (`PROFILE_IDS`), refused (`CandidateSwitchOff`) while the switch is off
 - **Constant** `HALF_SUBSTITUTIONS` / `HALF_INSERTIONS` / `HALF_DELETIONS` / `WEIGHTED_TIER_SCORES` — the measured confusions that cost half an edit, and the ranking by cost
 - **Function** `weighted_budget` / `weighted_costs` — a word's budget in half edits; every spelling within it with its cheapest cost

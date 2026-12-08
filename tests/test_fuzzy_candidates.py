@@ -2,7 +2,8 @@
 """The search recall harness's two candidate modes (shared/fuzzy_profiles.py): what each
 matches, and that nothing but the harness, with its switch on, can run either.
 
-fuzzy-maxshort-v1: Variants Maximum's spellings for a word under 3 letters, Fuzzy's for the rest.
+fuzzy-maxshort-v1: Variants Maximum's spellings for a word under 3 letters, near spellings for the
+rest -- now Fuzzy's own rule (tests/test_fuzzy_short_words.py), kept as a candidate.
 fuzzy-weighted-v1: Fuzzy's edits, the measured confusions at half an edit."""
 import ast
 import os
@@ -18,7 +19,8 @@ sys.path.insert(0, ROOT)
 from scripts import search_recall as sr  # noqa: E402
 from shared import fuzzy_profiles as fp  # noqa: E402
 from shared.config import Config  # noqa: E402
-from shared.search_engine import SearchEngine, _near_spellings, _spellings_now, _tiers_now  # noqa: E402
+from shared.search_engine import (SearchEngine, _fuzzy_spellings, _fuzzy_tiers, _near_spellings,  # noqa: E402
+                                  _spellings_now, _tiers_now)
 from tests.responsa_index_fixture import build, engine as make_engine  # noqa: E402
 
 CANDIDATE_IDS = ("fuzzy-maxshort-v1", "fuzzy-weighted-v1")
@@ -61,16 +63,15 @@ def test_a_candidate_is_dropped_the_moment_the_switch_goes_off(switch_on, monkey
         assert fp.active() is not None
         monkeypatch.delenv(fp.SWITCH_ENV)
         assert fp.active() is None
-        assert _spellings_now("יי") == _near_spellings("יי")
+        assert _spellings_now("יי", None) == _fuzzy_spellings("יי", None)
 
 
 def test_the_switch_alone_changes_nothing(switch_on):
     """On, with no candidate started: every word gets Fuzzy's own spellings and tiers."""
-    from shared.search_engine import _near_spelling_tiers
     assert fp.active() is None
     for word in ("יי", "על", "שלום", "הצדיק", "ש1"):
-        assert _spellings_now(word) == _near_spellings(word)
-        assert _tiers_now(word) == tuple(zip(SearchEngine._FUZZY_TIER_SCORES, _near_spelling_tiers(word)))
+        assert _spellings_now(word, None) == _fuzzy_spellings(word, None)
+        assert _tiers_now(word, None) == _fuzzy_tiers(word, None)
 
 
 def test_an_unknown_candidate_is_refused(switch_on):
@@ -252,9 +253,10 @@ def _found(eng, name, word, k):
 
 
 def test_what_each_mode_finds(tiny, switch_on):
+    # Fuzzy is the simple rule now: it finds what fuzzy_maxshort finds.
     cases = {("יי", 1): {"fuzzy": False, "variants_maximum": False, "fuzzy_maxshort": False,
                          "fuzzy_weighted": True},
-             ("יי", 2): {"fuzzy": False, "variants_maximum": True, "fuzzy_maxshort": True,
+             ("יי", 2): {"fuzzy": True, "variants_maximum": True, "fuzzy_maxshort": True,
                          "fuzzy_weighted": False},
              # Two measured confusions (כ read as ב, a lost ו): one edit's worth, but two edits
              # to Fuzzy and beyond Maximum's letter pairs.
@@ -268,9 +270,9 @@ def test_what_each_mode_finds(tiny, switch_on):
 
 def test_a_phrase_gives_each_word_its_own_set(tiny, switch_on):
     """The simple rule on a phrase that mixes a short and a long word: the short one by Maximum's
-    spellings (יה), the long one by Fuzzy's (אלהינו one edit away as אלהינ)."""
+    spellings (יה), the long one by Fuzzy's (אלהינו one edit away as אלהינ). Fuzzy itself too."""
     assert _found(tiny, "fuzzy_maxshort", "יי אלהינ", 2)
-    assert not _found(tiny, "fuzzy", "יי אלהינ", 2)
+    assert _found(tiny, "fuzzy", "יי אלהינ", 2)
     assert _found(tiny, "fuzzy_weighted", "יי אלהינ", 1)
 
 

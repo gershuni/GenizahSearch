@@ -7614,6 +7614,9 @@ TRANSLATIONS.update({
     "Common spelling variants too.": "גם חילופי כתיב נפוצים.",
     "Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more).":
         "גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה).",
+    # The Search tab's Fuzzy (shared/option_help.py, search_tab_mode)
+    "Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead.":
+        "גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה \"מרבי\".",
     "The slider beside it: how many kinds of letter swap are tried, the most common first. Higher finds more spellings, more slowly and with more noise.":
         "המחוון שלידו: כמה סוגים של חילופי אותיות לנסות, הנפוצים קודם. ערך גבוה מוצא יותר צורות כתיב, לאט יותר ועם יותר רעש.",
     "how many kinds of letter swap are tried.": "כמה סוגים של חילופי אותיות לנסות.",

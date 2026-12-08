@@ -80,7 +80,8 @@ ENTRIES = (
                  'spellings, wildcards and distances, typed or built in a table.',
                  'Responsa (R)', 'responsa'),
             Line('Near spellings too, with a letter added, dropped, changed or swapped (two in '
-                 'words of five letters or more).', 'Fuzzy (~)', 'fuzzy'),
+                 'words of five letters or more). A word of one or two letters is searched with '
+                 'the spelling variants of the Maximum level instead.', 'Fuzzy (~)', 'fuzzy'),
             Line('Patterns in regular-expression syntax, for experienced users.', 'Regex (/)', 'Regex'),
             Line('The catalogue titles of the works, not the text of the manuscripts.',
                  'Title ($)', 'Title'),

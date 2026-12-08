@@ -1091,8 +1091,9 @@ _BRACKET_AFFIXES = tuple(tuple(v.split('|')) for v in _add_bracket_variants('|')
 # Fuzzy = near spellings: every whole word
 # within a few edits of the query word -- a letter added, dropped or replaced, or two
 # neighbours swapped (OSA distance, which is how Tantivy's own fuzzy query counts).
-# One edit for a word of 3-4 letters, two from 5 letters, none below 3. A prefix
-# letter is an edit like any other, so ושלום is a near spelling of שלום ("It's
+# One edit for a word of 3-4 letters, two from 5 letters. A word of one or two letters,
+# which would have none, takes Variants Maximum's spellings instead (_fuzzy_spellings). A
+# prefix letter is an edit like any other, so ושלום is a near spelling of שלום ("It's
 # fuzzy"); ושלומות, three edits away, is not.
 _HEB_LETTERS = 'אבגדהוזחטיכלמנסעפצקרשתךםןףץ'
 # Between the letters of a near spelling: the marks and quotes every search
@@ -1149,21 +1150,93 @@ def _near_spelling_tiers(term):
     return tuple(frozenset(t) for t in tiers)
 
 
-def _spellings_now(term):
-    """*term*'s near spellings for the Fuzzy search running now: Fuzzy's own
-    (_near_spellings), unless the search recall harness runs one of its candidates
+#: Fuzzy gives a word shorter than this Variants Maximum's spellings: it has no near spellings
+#: (_fuzzy_distance 0), and the letter pairs find what the transcription misreads it as.
+FUZZY_MAXIMUM_BELOW = 3
+#: The Variants level those spellings come from, at its own pairs and x1-x3.
+_FUZZY_SHORT_MODE = 'variants_maximum'
+#: Fuzzy's rule, numbered for the search recall harness, which names Fuzzy's configuration by it
+#: (scripts/search_recall.py): 1, near spellings for every word; 2, a word under
+#: FUZZY_MAXIMUM_BELOW letters takes Variants Maximum's spellings (the harness's fuzzy-maxshort-v1).
+FUZZY_RULE_VERSION = 2
+# What a Maximum spelling may hold besides letters (a custom pair's dotted letter): Fuzzy
+# compares letters only.
+_NOT_A_HEB_LETTER_RE = re.compile(f'[^{_HEB_LETTERS}]')
+# VariantManagers at Maximum's settings, by the rest of the settings (_maximum_variant_manager).
+_MAXIMUM_MANAGERS = {}
+_MAXIMUM_MANAGERS_LOCK = threading.Lock()
+_MAXIMUM_MANAGERS_KEPT = 16
+
+
+def _maximum_variant_manager(var_mgr):
+    """A VariantManager at Variants Maximum's own pairs and default x1-x3, with *var_mgr*'s
+    other settings: its custom letter pairs, its short-word length and aggressive. The search's
+    own manager is at the level the search ran with (the website runs Fuzzy at the visitor's
+    level), which must not decide a Fuzzy word's spellings. One per such settings, the last
+    _MAXIMUM_MANAGERS_KEPT kept. *var_mgr* None: Maximum's settings alone."""
+    from types import SimpleNamespace
+    from shared.variants import DEFAULT_MAX_CHANGES_BY_PRESET, VariantManager
+    settings = getattr(var_mgr, '_settings', None)
+    custom = getattr(settings, 'custom_variants', None)
+    custom = dict(custom) if isinstance(custom, dict) else {}
+    min_len = getattr(settings, 'variant_min_word_len', 2)
+    aggressive = bool(getattr(settings, 'variant_aggressive', False))
+    # In the pairs' own order, not sorted: VariantManager applies multi-letter pairs in order
+    # and keeps the first MAX_MULTICHAR_VARIANTS spellings, so two orders can differ.
+    key = (min_len, aggressive, tuple(custom))
+    with _MAXIMUM_MANAGERS_LOCK:
+        mgr = _MAXIMUM_MANAGERS.get(key)
+        if mgr is None:
+            if len(_MAXIMUM_MANAGERS) >= _MAXIMUM_MANAGERS_KEPT:
+                _MAXIMUM_MANAGERS.pop(next(iter(_MAXIMUM_MANAGERS)))
+            mgr = _MAXIMUM_MANAGERS[key] = VariantManager(settings=SimpleNamespace(
+                variant_pairs_count=VariantManager._MODE_PAIRS_COUNT[_FUZZY_SHORT_MODE],
+                variant_max_changes=DEFAULT_MAX_CHANGES_BY_PRESET['maximum'],
+                variant_min_word_len=min_len, variant_aggressive=aggressive, custom_variants=custom))
+    return mgr
+
+
+def _fuzzy_spellings(term, var_mgr):
+    """*term*'s spellings under Fuzzy, *term* included, or None when *term* is not plain Hebrew
+    letters (matched as typed): its near spellings (_near_spellings), or for a word under
+    FUZZY_MAXIMUM_BELOW letters Variants Maximum's spellings, letters only (with *var_mgr*'s
+    custom pairs and preferences: _maximum_variant_manager). Per word, so a phrase that mixes
+    short and long words gives each its own set. A word with more Maximum spellings than the
+    regex budget marks the search cut off, as Variants does (_variants_noting_cutoff)."""
+    near = _near_spellings(term)
+    if near is None or len(term) >= FUZZY_MAXIMUM_BELOW:
+        return near
+    forms = _variants_noting_cutoff(_maximum_variant_manager(var_mgr), term, _FUZZY_SHORT_MODE,
+                                    Config.REGEX_VARIANTS_LIMIT)
+    return frozenset({term} | {w for w in (_NOT_A_HEB_LETTER_RE.sub('', f) for f in forms) if w})
+
+
+def _fuzzy_tiers(term, var_mgr):
+    """((score, spellings), ...) of *term*'s retrieval tiers under Fuzzy, best first, scored
+    _FUZZY_TIER_SCORES: the word itself, then one edit, then two -- a Maximum spelling of a
+    short word by its distance from the word, two or more counting as two."""
+    scores = SearchEngine._FUZZY_TIER_SCORES
+    if _near_spellings(term) is None or len(term) >= FUZZY_MAXIMUM_BELOW:
+        return tuple(zip(scores, _near_spelling_tiers(term)))
+    tiers = [set() for _ in scores]
+    for w in _fuzzy_spellings(term, var_mgr):
+        tiers[min(OSA.distance(term, w), len(scores) - 1)].add(w)
+    return tuple((score, frozenset(t)) for score, t in zip(scores, tiers))
+
+
+def _spellings_now(term, var_mgr):
+    """*term*'s spellings for the Fuzzy search running now, with the search's VariantManager:
+    Fuzzy's own (_fuzzy_spellings), unless the search recall harness runs one of its candidates
     (shared/fuzzy_profiles.py: only with its switch on, and only inside its harness_profile)."""
     profile = _fuzzy_profiles.active()
-    return _near_spellings(term) if profile is None else profile.spellings(term)
+    return _fuzzy_spellings(term, var_mgr) if profile is None else profile.spellings(term)
 
 
-def _tiers_now(term):
+def _tiers_now(term, var_mgr):
     """((score, spellings), ...) of *term*'s retrieval tiers, best first: Fuzzy's
-    (_near_spelling_tiers, scored _FUZZY_TIER_SCORES) unless a harness candidate runs."""
+    (_fuzzy_tiers) unless a harness candidate runs."""
     profile = _fuzzy_profiles.active()
-    if profile is None:
-        return tuple(zip(SearchEngine._FUZZY_TIER_SCORES, _near_spelling_tiers(term)))
-    return profile.tiers(term)
+    return _fuzzy_tiers(term, var_mgr) if profile is None else profile.tiers(term)
 
 
 @functools.lru_cache(maxsize=4096)
@@ -1228,12 +1301,14 @@ class _FuzzyMatcher:
     It has what the callers use -- ``search(text, pos)``, ``pattern`` (the words as
     typed) -- so their bracket, position, page-break and highlight handling apply
     as they are; and ``pattern_for(text)``, the regex a result row for *text*
-    highlights with: the near spellings that are words in it.
+    highlights with: the near spellings that are words in it. *var_mgr*: the search's
+    VariantManager, whose custom pairs and preferences a short word's spellings take
+    (_fuzzy_spellings).
     """
 
-    def __init__(self, terms, max_gap):
+    def __init__(self, terms, max_gap, var_mgr=None):
         self._terms = tuple(terms)
-        self._spellings = tuple(_spellings_now(t) for t in self._terms)
+        self._spellings = tuple(_spellings_now(t, var_mgr) for t in self._terms)
         typed = tuple(s is None for s in self._spellings)
         # A word that is not plain Hebrew letters is matched as typed, as Exact does.
         self._typed_rx = tuple(
@@ -1407,10 +1482,11 @@ _POSITION_FIELDS = {
 }
 
 
-def _fuzzy_matcher(terms, max_gap):
-    """A _FuzzyMatcher for *terms*, or None when there are none (as build_regex_pattern)."""
+def _fuzzy_matcher(terms, max_gap, var_mgr=None):
+    """A _FuzzyMatcher for *terms*, or None when there are none (as build_regex_pattern).
+    *var_mgr*: the search's VariantManager (None: Variants Maximum's settings alone)."""
     terms = [t for t in terms if t]
-    return _FuzzyMatcher(terms, max_gap) if terms else None
+    return _FuzzyMatcher(terms, max_gap, var_mgr) if terms else None
 
 
 
@@ -2966,17 +3042,19 @@ class SearchEngine:
 
     def _verifier_forms(self, term, mode):
         """The forms build_regex_pattern accepts for *term* (Variants modes); for
-        Fuzzy, its near spellings (VariantManager has no Fuzzy tier)."""
+        Fuzzy, its spellings under Fuzzy (VariantManager has no Fuzzy tier)."""
         if mode == 'fuzzy':
-            return sorted(_spellings_now(term) or (term,))
+            return sorted(_spellings_now(term, self.var_mgr) or (term,))
         forms = set(_variants_noting_cutoff(self.var_mgr, term, mode, Config.REGEX_VARIANTS_LIMIT))
         forms.add(term)
         return sorted(f for f in forms if f)
 
     def _folded_forms(self, term, mode):
         """*term*'s forms folded as the index's content_search field is."""
-        if mode == 'fuzzy' and _spellings_now(term) is not None:
-            return _spellings_now(term)     # Hebrew letters only: nothing to fold
+        if mode == 'fuzzy':
+            spellings = _spellings_now(term, self.var_mgr)
+            if spellings is not None:
+                return spellings            # Hebrew letters only: nothing to fold
         return frozenset(f for f in (strip_search_diacritics(v).lower() for v in self._verifier_forms(term, mode)) if f)
 
     # Constant scores of a near spelling by its distance: the word itself, one
@@ -2995,9 +3073,9 @@ class SearchEngine:
         index = index or self.index
         should = tantivy.Occur.Should
         clauses = [(should, index.parse_query(self.build_tantivy_query([term], 'fuzzy'), [exact_field]))]
-        typed = _spellings_now(term) is None
+        typed = _spellings_now(term, self.var_mgr) is None
         # (score, spellings) per tier: Fuzzy's by distance, or a harness candidate's (_tiers_now).
-        for score, forms in _tiers_now(term):
+        for score, forms in _tiers_now(term, self.var_mgr):
             if not forms:
                 continue
             # Near spellings are bare letters: _add_bracket_variants' forms are its
@@ -3074,7 +3152,7 @@ class SearchEngine:
         A form with a Latin letter or a digit is never a run of Hebrew letters, so
         such forms come apart as (Hebrew forms, others), the others looked for as
         text (a crossing of `abc def` was never found)."""
-        if mode == 'fuzzy' and _spellings_now(term) is None:
+        if mode == 'fuzzy' and _spellings_now(term, self.var_mgr) is None:
             return term
         forms = self._folded_forms(term, mode)
         others = frozenset(f.lower() for f in forms if not _HEB_LETTER_RUN_RE.fullmatch(f))
@@ -4899,7 +4977,7 @@ class SearchEngine:
                     _local_terms = [query_str]
                 else:
                     _local_terms = query_str.split()
-                _local_regex = (_fuzzy_matcher(_local_terms, gap) if mode == 'fuzzy'
+                _local_regex = (_fuzzy_matcher(_local_terms, gap, self.var_mgr) if mode == 'fuzzy'
                                 else self.build_regex_pattern(_local_terms, mode, gap))
                 # Excluded words, on the row's page (LOCAL rows are pages): the
                 # LOCAL-only search used to return before the exclusion step.
@@ -5008,7 +5086,7 @@ class SearchEngine:
                             tantivy_parts.append(f'"{t.lower()}"' if _lower else f'"{t}"')
                             regex_terms.append(t)
                     t_query_str = _escape_phrase_backslashes(" AND ".join(tantivy_parts))
-                    regex = (_fuzzy_matcher(regex_terms, gap) if mode == 'fuzzy'
+                    regex = (_fuzzy_matcher(regex_terms, gap, self.var_mgr) if mode == 'fuzzy'
                              else self.build_regex_pattern(regex_terms, mode, gap))
                     if not regex: return []
                     # Skip the normal build path below
@@ -5081,7 +5159,7 @@ class SearchEngine:
                     if t_query_obj is not None:
                         t_query_obj = self._and_query(t_query_obj, 'scope:page')
                     _page_only = True
-                regex = (_fuzzy_matcher(terms, gap) if mode == 'fuzzy'
+                regex = (_fuzzy_matcher(terms, gap, self.var_mgr) if mode == 'fuzzy'
                          else self.build_regex_pattern(terms, mode, gap))
         if not regex: return []
 

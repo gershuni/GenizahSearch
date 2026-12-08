@@ -2,7 +2,8 @@
 
 A near spelling is a whole word within a few edits of the query word -- a letter added,
 dropped or replaced, or two neighbours swapped (OSA, as Tantivy's fuzzy query counts):
-none below 3 letters, one for 3-4, two from 5. "It's not bad that we include ושלום in
+none below 3 letters, one for 3-4, two from 5. (A word below 3 letters takes Variants
+Maximum's spellings instead: tests/test_fuzzy_short_words.py.) "It's not bad that we include ושלום in
 fuzzy. It's fuzzy." -- a prefix letter is an edit like any other; ושלומות, three away,
 is not a match, and neither is a near spelling found inside a longer word.
 

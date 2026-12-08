@@ -98,9 +98,10 @@ SEARCH_MODES = (
     'common phrases it stops at the time limit with results_cut_off. The Maximum level is not '
     'offered. '
     'fuzzy = near spellings: every whole word within one edit of a query word of three or four '
-    'letters, two edits from five letters, and only the word as typed for one or two letters (an '
-    'edit adds, drops or changes a letter, or swaps two neighbours); prefixed forms included; slow, '
-    'for damaged or uncertain readings. '
+    'letters, two edits from five letters (an edit adds, drops or changes a letter, or swaps two '
+    "neighbours); a word of one or two letters takes the website's Maximum-level letter-confusion "
+    'spellings instead (150 pairs); prefixed forms included; slow, for damaged or uncertain '
+    'readings. '
     'responsa = the Responsa-Project query syntax, every word a whole word: a * is any letters '
     'inside one word, none included, anywhere and as often as typed (word*, wo*rd, *word, *wo*rd*; a '
     'word of * only is refused: responsa_unsupported_star, use [1] for any one word), #word for Hebrew '
