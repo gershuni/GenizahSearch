@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
 """Top-level modal dialogs (extracted from genizah_app.py).
 
-Provides five modal QDialog subclasses moved verbatim out of the
+Provides four modal QDialog subclasses moved out of the
 28K-line ``genizah_app.py`` god file:
 
   - LabScoringDialog(QDialog)         — advanced Lab-mode scoring weights
-  - SearchSettingsDialog(QDialog)     — variant search configuration
   - HelpDialog(QDialog)               — bundled Help.html viewer
   - TabularQueryBuilderDialog(QDialog)— visual Responsa-syntax composer
-  - SettingsDialog(QDialog)           — General + About tabs (telemetry strip)
+  - SettingsDialog(QDialog)           — General, Display, Search, Data, Indexes and About
+
+The variant search settings, SearchSettingsDialog until 2026-12-08, are Settings' Search tab
+(desktop/settings_search_tab.py).
 
 ZERO behavior change vs. the originals. ``genizah_app.py`` re-exports these
 via a plain re-export import (MOVE-and-shim, mirroring genizah_core; the
@@ -37,9 +39,7 @@ from PyQt6.QtWidgets import (
     QDoubleSpinBox,
     QSpinBox,
     QCheckBox,
-    QSlider,
     QWidget,
-    QTextEdit,
     QScrollArea,
     QFrame,
     QLineEdit,
@@ -163,172 +163,6 @@ class LabScoringDialog(QDialog):
 
         self.settings.lab_display_limit = self.spin_display_limit.value()
         self.settings.save()
-        self.accept()
-
-
-class SearchSettingsDialog(QDialog):
-    """Settings for Standard Search - Variant configuration and custom pairs."""
-    def __init__(self, parent, settings):
-        super().__init__(parent)
-        self.setWindowTitle(tr("Search Settings"))
-        self.resize(450, 400)
-        self.settings = settings
-        if CURRENT_LANG == 'he':
-            self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-
-        layout = QVBoxLayout()
-        layout.addWidget(QLabel(tr("Configure variant search behavior for Standard Search modes.")))
-
-        grid = QGridLayout()
-
-        # --- Variant Limits Section ---
-        lbl_variant = QLabel(tr("Variant Search Limits:"))
-        lbl_variant.setStyleSheet("font-weight: bold; margin-top: 10px; color: #8e44ad;")
-        grid.addWidget(lbl_variant, 0, 0, 1, 2)
-
-        # Min Word Length for limiting changes
-        self.spin_variant_min_len = QSpinBox()
-        self.spin_variant_min_len.setRange(1, 5)
-        self.spin_variant_min_len.setValue(getattr(self.settings, 'variant_min_word_len', 2))
-        self.spin_variant_min_len.setToolTip(tr("Words with this length or less get only 1 character change. Increase to be more conservative."))
-        grid.addWidget(QLabel(tr("Limit Short Words (≤N chars):")), 1, 0)
-        grid.addWidget(self.spin_variant_min_len, 1, 1)
-
-        # Max Changes, one per variant level
-        from shared.variants import max_changes_by_preset
-        table = max_changes_by_preset(getattr(self.settings, 'variant_max_changes_by_preset', None))
-        self.spin_variant_max_changes_by_preset = {}
-        changes_row = QHBoxLayout()
-        for level, label in (('basic', tr('Basic')), ('extended', tr('Extended')), ('maximum', tr('Maximum'))):
-            spin = QSpinBox()
-            spin.setRange(1, 3)
-            spin.setPrefix("×")
-            spin.setValue(table[level])
-            spin.setToolTip(tr("Maximum character substitutions per word. Higher = more results but slower."))
-            self.spin_variant_max_changes_by_preset[level] = spin
-            changes_row.addWidget(QLabel(label))
-            changes_row.addWidget(spin)
-        grid.addWidget(QLabel(tr("Max Changes per Word:")), 2, 0)
-        grid.addLayout(changes_row, 2, 1)
-
-        # Aggressive Mode
-        self.chk_variant_aggressive = QCheckBox(tr("Aggressive Mode (ignore word length limits)"))
-        self.chk_variant_aggressive.setChecked(getattr(self.settings, 'variant_aggressive', False))
-        self.chk_variant_aggressive.setToolTip(tr("Like old behavior: apply max changes to all words regardless of length. More results, more noise."))
-        grid.addWidget(self.chk_variant_aggressive, 3, 0, 1, 2)
-
-        # Use slider instead of presets
-        self.chk_use_slider = QCheckBox(tr("Use slider instead of preset buttons (Basic, Extended, Maximum)"))
-        self.chk_use_slider.setChecked(getattr(self.settings, 'variant_use_slider', False))
-        self.chk_use_slider.setToolTip(tr("When enabled, shows a slider in the search bar instead of preset buttons"))
-        grid.addWidget(self.chk_use_slider, 4, 0, 1, 2)
-
-        # --- Variant Pairs Slider (shown only when slider mode is enabled) ---
-        self.slider_container = QWidget()
-        slider_container_layout = QVBoxLayout(self.slider_container)
-        slider_container_layout.setContentsMargins(0, 0, 0, 0)
-
-        lbl_pairs = QLabel(tr("Variant Pairs Level:"))
-        lbl_pairs.setStyleSheet("font-weight: bold; margin-top: 10px; color: #2980b9;")
-        slider_container_layout.addWidget(lbl_pairs)
-
-        # Slider for number of variant pairs to use
-        slider_layout = QHBoxLayout()
-        self.slider_variant_pairs = QSlider(Qt.Orientation.Horizontal)
-        self.slider_variant_pairs.setRange(10, 300)
-        self.slider_variant_pairs.setValue(getattr(self.settings, 'variant_pairs_count', 70))
-        self.slider_variant_pairs.setToolTip(tr("Number of variant pairs to use. Higher = more substitutions but slower search.\nBased on frequency: top pairs are most common HTR confusions."))
-
-        self.lbl_pairs_value = QLabel(str(self.slider_variant_pairs.value()))
-        self.lbl_pairs_value.setMinimumWidth(40)
-        self.slider_variant_pairs.valueChanged.connect(
-            lambda v: self.lbl_pairs_value.setText(str(v))
-        )
-
-        slider_layout.addWidget(QLabel(tr("10")))
-        slider_layout.addWidget(self.slider_variant_pairs)
-        slider_layout.addWidget(QLabel(tr("300")))
-        slider_layout.addWidget(self.lbl_pairs_value)
-        slider_container_layout.addLayout(slider_layout)
-
-        lbl_pairs_help = QLabel(tr("Controls how many character substitution pairs to use. Higher values find more variants but are slower."))
-        lbl_pairs_help.setStyleSheet("font-size: 10px; color: gray; font-style: italic;")
-        lbl_pairs_help.setWordWrap(True)
-        slider_container_layout.addWidget(lbl_pairs_help)
-
-        grid.addWidget(self.slider_container, 5, 0, 1, 2)
-
-        # Show/hide slider container based on checkbox
-        self.slider_container.setVisible(self.chk_use_slider.isChecked())
-        self.chk_use_slider.toggled.connect(self.slider_container.setVisible)
-
-        layout.addLayout(grid)
-
-        # --- Custom Variants Section ---
-        lbl_custom = QLabel(tr("Custom Variant Pairs:"))
-        lbl_custom.setStyleSheet("font-weight: bold; margin-top: 15px; color: #27ae60;")
-        layout.addWidget(lbl_custom)
-
-        lbl_custom_help = QLabel(tr("Add character pairs that should be treated as interchangeable (e.g. ק=א means ק↔א)."))
-        lbl_custom_help.setStyleSheet("font-size: 10px; color: gray; font-style: italic;")
-        lbl_custom_help.setWordWrap(True)
-        layout.addWidget(lbl_custom_help)
-
-        # Custom variants text edit
-        self.txt_custom_variants = QTextEdit()
-        self.txt_custom_variants.setPlaceholderText(tr("Enter one pair per line:\nק=א\nכו=מ\nב=פ"))
-        self.txt_custom_variants.setMaximumHeight(120)
-
-        # Load existing custom variants
-        custom = getattr(self.settings, 'custom_variants', {})
-        if custom:
-            lines = [k for k in custom.keys()]
-            self.txt_custom_variants.setPlainText('\n'.join(lines))
-
-        layout.addWidget(self.txt_custom_variants)
-
-        layout.addStretch()
-
-        # Buttons
-        btn_box = QHBoxLayout()
-        btn_box.addStretch()
-        self.btn_cancel = QPushButton(tr("Cancel"))
-        self.btn_cancel.clicked.connect(self.reject)
-        self.btn_save = QPushButton(tr("Save & Close"))
-        self.btn_save.clicked.connect(self.save_and_close)
-        btn_box.addWidget(self.btn_cancel)
-        btn_box.addWidget(self.btn_save)
-        layout.addLayout(btn_box)
-        self.setLayout(layout)
-
-    def save_and_close(self):
-        # Save variant limits
-        self.settings.variant_min_word_len = self.spin_variant_min_len.value()
-        self.settings.variant_max_changes_by_preset = {
-            level: spin.value() for level, spin in self.spin_variant_max_changes_by_preset.items()}
-        self.settings.variant_aggressive = self.chk_variant_aggressive.isChecked()
-        self.settings.variant_pairs_count = self.slider_variant_pairs.value()
-        self.settings.variant_use_slider = self.chk_use_slider.isChecked()
-
-        # Parse custom variants
-        text = self.txt_custom_variants.toPlainText().strip()
-        custom = {}
-        if text:
-            for line in text.split('\n'):
-                line = line.strip()
-                if '=' in line:
-                    custom[line] = True
-        self.settings.custom_variants = custom
-
-        self.settings.save()
-
-        # Update VariantManager if available
-        main = self.parent()
-        while main and not hasattr(main, 'var_mgr'):
-            main = main.parent()
-        if main and main.var_mgr:
-            main.var_mgr.set_settings(self.settings)
-
         self.accept()
 
 
@@ -1012,8 +846,13 @@ class TabularQueryBuilderDialog(QDialog):
         return super().eventFilter(obj, event)
 
 
+RESET_KEEPS = ("Every setting goes back to its default, except the language, telemetry, where the data is "
+               "kept and your custom variant pairs. If you click Cancel in the Settings window, the reset "
+               "is undone.")
+
+
 class SettingsDialog(QDialog):
-    """Modal settings dialog with General, Data & Index and About tabs."""
+    """Modal settings dialog: General, Display, Search, Data, Indexes and About."""
 
     FULL_CITATION = (
         "Stoekl Ben Ezra, D., Bambaci, L., Kiessling, B., Lapin, H., Ezer, N., "
@@ -1055,12 +894,23 @@ class SettingsDialog(QDialog):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
 
+        # Six tabs (2026-12-08, the owner): General (set once), Display (how the window looks),
+        # Search (the variant settings, the ⚙ beside the search box), Data and Indexes (Data &
+        # Index divided in two), About. Every tab but About scrolls on a short screen.
         self._tabs = QTabWidget()
         self._general_area = self._scrolling(self._build_general_tab())
-        # Its own tab since 2026-12-08 (the owner): it was the lower half of General.
+        self._display_area = self._scrolling(self._build_display_tab())
+        self._search_area = self._scrolling(self._build_search_tab())
         self._data_area = self._scrolling(self._build_data_tab())
+        self._indexes_area = self._scrolling(self._build_indexes_tab())
+        self._scrolling_areas = (self._general_area, self._display_area, self._search_area,
+                                 self._data_area, self._indexes_area)
+        self._tab_keys = ('general', 'display', 'search', 'data', 'indexes', 'about')
         self._tabs.addTab(self._general_area, tr("כללי") if is_heb else "General")
-        self._tabs.addTab(self._data_area, tr("Data & Index"))
+        self._tabs.addTab(self._display_area, tr("Display"))
+        self._tabs.addTab(self._search_area, "חיפוש" if is_heb else "Search")   # tr("Search") is the verb
+        self._tabs.addTab(self._data_area, tr("Data"))
+        self._tabs.addTab(self._indexes_area, tr("Indexes"))
         self._tabs.addTab(self._build_about_tab(), tr("אודות") if is_heb else "About")
         outer.addWidget(self._tabs)
 
@@ -1082,7 +932,12 @@ class SettingsDialog(QDialog):
         btn_layout.addWidget(btn_ok)
         outer.addLayout(btn_layout)
 
-    _CANCEL_DEFAULTS = (('nav_layout', 'tabs'), ('results_text_level', 0))
+    # The settings the dialog writes at once, with their defaults (refresh_config_snapshot).
+    _CANCEL_DEFAULTS = (('nav_layout', 'tabs'), ('results_text_level', 0),
+                        ('side_nav_expanded', True), ('show_line_numbers', True),
+                        ('viewer_text_pt', 16), ('show_translations', False),
+                        ('notifications_enabled', True), ('restore_mode', 'ask'),
+                        ('history_limit', 20), ('image_cache_max_mb', 1024))
     MIN_SIZE = (480, 360)
     _TITLE_BAR_ALLOWANCE = 48   # the frame Windows adds above the client area, at most
 
@@ -1096,8 +951,8 @@ class SettingsDialog(QDialog):
         return area
 
     def _fit_to_screen(self, available=None):
-        """The first time: tall enough for the taller of the General and Data & Index tabs
-        and wide enough for the widest row of either, so switching tabs does not resize it.
+        """The first time: tall enough for the tallest of the scrolling tabs and wide enough for
+        the widest row of any, so switching tabs does not resize it.
         Every time: no larger than the screen's free area (``available``, a QRect; the
         dialog's screen by default), where the tabs scroll instead."""
         if available is None:
@@ -1112,7 +967,7 @@ class SettingsDialog(QDialog):
             # Every tab's page has the same rectangle: what is around it (the tab bar, the
             # buttons, the margins) is the dialog's size less the page's.
             shown = self._tabs.currentWidget()
-            wants = [area.widget().sizeHint() for area in (self._general_area, self._data_area)]
+            wants = [area.widget().sizeHint() for area in self._scrolling_areas]
             height = max(height, max(w.height() for w in wants) + height - shown.height())
             width = max(width, max(w.width() for w in wants) + width - shown.width())
             if height > max_height:       # it will scroll: room for the scroll bar
@@ -1128,6 +983,11 @@ class SettingsDialog(QDialog):
         if not event.spontaneous():
             self._fit_to_screen()
             self.refresh_data_summary()   # what is installed now, not when the dialog was built
+            self.refresh_display()        # changed outside Settings since (☰, A- / A+, # Lines)
+            self.refresh_search()         # the Lab settings now; Cancel last time saved nothing
+            ask_again = getattr(self, '_ask_again', None)
+            if ask_again is not None:
+                ask_again.refresh()
             location = getattr(self, '_data_location', None)
             if location is not None:
                 location.refresh()        # what the data uses now, counted off the UI thread
@@ -1206,57 +1066,57 @@ class SettingsDialog(QDialog):
         self.reject()
 
     # ── General Tab ──────────────────────────────────────────────
+    def _pref_row(self, label_text, widget):
+        """A label with its control right beside it."""
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(QLabel(label_text))
+        row.addWidget(widget)
+        row.addStretch()
+        return row
+
+    @staticmethod
+    def _alone(widget):
+        """``widget`` on a row of its own, at the row's start."""
+        row = QHBoxLayout()
+        row.addWidget(widget)
+        row.addStretch()
+        return row
+
     def _build_general_tab(self):
+        """What is set once: the language, what happens when the program starts, notifications,
+        the history, updates and telemetry (2026-12-08, the owner: the menu, the text sizes and
+        the translations went to Display, the variant settings to Search)."""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(0)
 
-        # — Preferences —
-        layout.addWidget(self._section_label(tr("העדפות") if CURRENT_LANG == 'he' else "Preferences"))
+        layout.addWidget(self._section_label(tr("שפה") if CURRENT_LANG == 'he' else "Language"))
         layout.addSpacing(6)
-
-        # Use HBoxLayout rows so controls sit right next to labels
-        def _pref_row(label_text, widget):
-            row = QHBoxLayout()
-            row.setSpacing(8)
-            row.addWidget(QLabel(label_text))
-            row.addWidget(widget)
-            row.addStretch()
-            return row
-
         # Language
         self.combo_language = QComboBox()
         self.combo_language.addItems(["עברית", "English"])
         self.combo_language.setCurrentIndex(0 if CURRENT_LANG == 'he' else 1)
         self.combo_language.setFixedWidth(self._combo_w)
         self.combo_language.currentIndexChanged.connect(self.main_win._on_language_combo_changed)
-        layout.addLayout(_pref_row(tr("שפה:") if CURRENT_LANG == 'he' else "Language:", self.combo_language))
+        layout.addLayout(self._pref_row(tr("שפה:") if CURRENT_LANG == 'he' else "Language:", self.combo_language))
         layout.addSpacing(4)
 
-        # Menu layout: the tab bar, or the side menu. Applied at once.
-        self.combo_nav_layout = QComboBox()
-        self.combo_nav_layout.addItems([tr("Tabs at the top"), tr("Side menu")])
-        self.combo_nav_layout.setCurrentIndex(
-            1 if load_app_config().get('nav_layout') == 'side' else 0)
-        self.combo_nav_layout.setFixedWidth(self._combo_w)
-        self.combo_nav_layout.currentIndexChanged.connect(
-            lambda idx: self.main_win.set_nav_layout(('tabs', 'side')[idx]))
-        layout.addLayout(_pref_row(tr("Menu:"), self.combo_nav_layout))
-        layout.addSpacing(4)
-
-        # Text size of the result lists. Applied at once.
-        self.combo_results_text = QComboBox()
-        self.combo_results_text.addItems([tr("Normal"), tr("Large"), tr("Larger"), tr("Largest")])
-        self.combo_results_text.setCurrentIndex(
-            max(0, min(3, int(load_app_config().get('results_text_level', 0) or 0))))
-        self.combo_results_text.setFixedWidth(self._combo_w)
-        self.combo_results_text.setToolTip(tr(
-            "The text in the search, parallels, identification and list results. "
-            "Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has "
-            "its own A- / A+ buttons."))
-        self.combo_results_text.currentIndexChanged.connect(self.main_win.set_results_text_level)
-        layout.addLayout(_pref_row(tr("Text size in result lists:"), self.combo_results_text))
+        layout.addSpacing(8)
+        layout.addWidget(self._section_label(tr("When the program starts")))
+        layout.addSpacing(6)
+        # Restore State
+        self.main_win.combo_restore_mode = QComboBox()
+        self.main_win.combo_restore_mode.addItems([tr("Ask"), tr("Always"), tr("Never")])
+        restore_mode = load_app_config().get('restore_mode', 'ask')
+        self.main_win.combo_restore_mode.setCurrentIndex({'ask': 0, 'always': 1, 'never': 2}.get(restore_mode, 0))
+        self.main_win.combo_restore_mode.setToolTip(tr("Whether to restore previous search state on startup"))
+        self.main_win.combo_restore_mode.currentIndexChanged.connect(
+            lambda idx: save_app_config({'restore_mode': ['ask', 'always', 'never'][idx]})
+        )
+        self.main_win.combo_restore_mode.setFixedWidth(self._combo_w)
+        layout.addLayout(self._pref_row(tr("Restore State:"), self.main_win.combo_restore_mode))
         layout.addSpacing(4)
 
         # Startup tips (desktop/startup_tips.py): the strip's own
@@ -1278,6 +1138,16 @@ class SettingsDialog(QDialog):
         layout.addLayout(tips_row)
         layout.addSpacing(4)
 
+        # The questions answered "Don't ask again" (desktop/settings_ask_again.py): asked again.
+        from desktop import settings_ask_again  # noqa: PLC0415
+        self._ask_again = settings_ask_again.AskAgainRow(muted=self._muted)
+        layout.addLayout(self._ask_again.row)
+        layout.addSpacing(8)
+
+        sep = QFrame(); sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setStyleSheet(f"color: {self._border};")
+        layout.addWidget(sep)
+        layout.addSpacing(8)
         # Desktop Notifications
         from PyQt6.QtWidgets import QCheckBox
         self.main_win.chk_notifications = QCheckBox(tr("Desktop Notifications"))
@@ -1292,19 +1162,6 @@ class SettingsDialog(QDialog):
         layout.addLayout(notif_row)
         layout.addSpacing(4)
 
-        # Restore State
-        self.main_win.combo_restore_mode = QComboBox()
-        self.main_win.combo_restore_mode.addItems([tr("Ask"), tr("Always"), tr("Never")])
-        restore_mode = load_app_config().get('restore_mode', 'ask')
-        self.main_win.combo_restore_mode.setCurrentIndex({'ask': 0, 'always': 1, 'never': 2}.get(restore_mode, 0))
-        self.main_win.combo_restore_mode.setToolTip(tr("Whether to restore previous search state on startup"))
-        self.main_win.combo_restore_mode.currentIndexChanged.connect(
-            lambda idx: save_app_config({'restore_mode': ['ask', 'always', 'never'][idx]})
-        )
-        self.main_win.combo_restore_mode.setFixedWidth(self._combo_w)
-        layout.addLayout(_pref_row(tr("Restore State:"), self.main_win.combo_restore_mode))
-        layout.addSpacing(4)
-
         # History Limit
         self.main_win.spin_history_limit = QSpinBox()
         self.main_win.spin_history_limit.setRange(5, 100)
@@ -1315,31 +1172,40 @@ class SettingsDialog(QDialog):
             lambda val: save_app_config({'history_limit': val})
         )
         self.main_win.spin_history_limit.setFixedWidth(80)
-        layout.addLayout(_pref_row(tr("History Limit:"), self.main_win.spin_history_limit))
+        layout.addLayout(self._pref_row(tr("History Limit:"), self.main_win.spin_history_limit))
         layout.addSpacing(4)
 
-        # Show Translations toggle
-        self.main_win.chk_show_translations = QCheckBox(tr("Show translations"))
-        self.main_win.chk_show_translations.setChecked(load_app_config().get('show_translations', False))
-        self.main_win.chk_show_translations.setToolTip(tr("Show translated descriptions when available"))
-        def _on_settings_trans_changed(state):
-            checked = state == 2
-            save_app_config({'show_translations': checked})
-            _label = tr('Translations ON') if checked else tr('Translations OFF')
-            if hasattr(self.main_win, 'btn_b_translations'):
-                self.main_win.btn_b_translations.setChecked(checked)
-                self.main_win.btn_b_translations.setText(_label)
-            if hasattr(self.main_win, 'btn_search_translations'):
-                self.main_win.btn_search_translations.setChecked(checked)
-                self.main_win.btn_search_translations.setText(_label)
-        self.main_win.chk_show_translations.stateChanged.connect(_on_settings_trans_changed)
-        trans_row = QHBoxLayout()
-        trans_row.addWidget(self.main_win.chk_show_translations)
-        trans_row.addStretch()
-        layout.addLayout(trans_row)
+        layout.addSpacing(8)
 
-        layout.addSpacing(4)
+        # — Updates —
+        sep1 = QFrame(); sep1.setFrameShape(QFrame.Shape.HLine)
+        sep1.setStyleSheet(f"color: {self._border};")
+        layout.addWidget(sep1)
+        layout.addSpacing(8)
+        layout.addWidget(self._section_label(tr("עדכונים") if CURRENT_LANG == 'he' else "Updates"))
+        layout.addSpacing(6)
 
+        ver_row = QHBoxLayout()
+        from desktop.data_wording import ltr
+        self.main_win.lbl_version = QLabel(tr("Version: {version}").format(version=ltr(APP_VERSION)))
+        self.main_win.lbl_version.setStyleSheet(f"color: {self._muted};")
+        ver_row.addWidget(self.main_win.lbl_version)
+        ver_row.addSpacing(12)
+        self.main_win.btn_check_updates = QPushButton(tr("Check for Updates"))
+        self.main_win.btn_check_updates.clicked.connect(self.main_win.check_updates_manual)
+        ver_row.addWidget(self.main_win.btn_check_updates)
+        ver_row.addStretch()
+        layout.addLayout(ver_row)
+
+        layout.addSpacing(12)
+
+        # — Telemetry —
+        sep = QFrame(); sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setStyleSheet(f"color: {self._border};")
+        layout.addWidget(sep)
+        layout.addSpacing(8)
+        layout.addWidget(self._section_label(tr("Telemetry")))
+        layout.addSpacing(6)
         # Telemetry toggle
         # Consent routes ONLY through set_consent() — never raw save_app_config.
         # Confirm-on-change → immediate set_consent(); revert on cancel-of-confirm.
@@ -1444,38 +1310,306 @@ class SettingsDialog(QDialog):
         telemetry_row.addWidget(btn_privacy)
         telemetry_row.addStretch()
         layout.addLayout(telemetry_row)
-        layout.addSpacing(4)
+        layout.addSpacing(12)
 
+        # Every setting of this window back to its default (2026-12-08, the owner), but what is
+        # the user's own: the language, telemetry, where the data is kept, the custom pairs.
+        sep = QFrame(); sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setStyleSheet(f"color: {self._border};")
+        layout.addWidget(sep)
         layout.addSpacing(8)
-
-        # — Updates —
-        sep1 = QFrame(); sep1.setFrameShape(QFrame.Shape.HLine)
-        sep1.setStyleSheet(f"color: {self._border};")
-        layout.addWidget(sep1)
-        layout.addSpacing(8)
-        layout.addWidget(self._section_label(tr("עדכונים") if CURRENT_LANG == 'he' else "Updates"))
-        layout.addSpacing(6)
-
-        ver_row = QHBoxLayout()
-        from desktop.data_wording import ltr
-        self.main_win.lbl_version = QLabel(tr("Version: {version}").format(version=ltr(APP_VERSION)))
-        self.main_win.lbl_version.setStyleSheet(f"color: {self._muted};")
-        ver_row.addWidget(self.main_win.lbl_version)
-        ver_row.addSpacing(12)
-        self.main_win.btn_check_updates = QPushButton(tr("Check for Updates"))
-        self.main_win.btn_check_updates.clicked.connect(self.main_win.check_updates_manual)
-        ver_row.addWidget(self.main_win.btn_check_updates)
-        ver_row.addStretch()
-        layout.addLayout(ver_row)
+        reset_row = QHBoxLayout()
+        self.btn_reset_defaults = QPushButton(tr("Restore default settings..."))
+        self.btn_reset_defaults.setObjectName("btn_reset_defaults")
+        self.btn_reset_defaults.setToolTip(tr(RESET_KEEPS))
+        self.btn_reset_defaults.clicked.connect(lambda: self.reset_to_defaults())
+        reset_row.addWidget(self.btn_reset_defaults)
+        reset_row.addStretch()
+        layout.addLayout(reset_row)
 
         layout.addStretch()
         return page
 
-    # ── Data & Index Tab ─────────────────────────────────────────
+    def reset_to_defaults(self, confirm=None) -> bool:
+        """"Restore default settings...": after a question (``confirm``: tests answer it), every
+        setting of this window back to its default -- General, Display, Search (its defaults and
+        the variant settings, Lab Mode's weights included), the image cache's limit, the questions
+        answered "Do not ask again" -- applied at once as the controls do, so Cancel undoes it. Kept:
+        the language, telemetry (consent is written only through ``set_consent``), where the data
+        is kept, and the custom variant pairs."""
+        if confirm is None:
+            confirm = self._confirm_reset
+        if not confirm():
+            return False
+        from desktop import settings_ask_again, startup_tips  # noqa: PLC0415
+        from desktop.settings_search_tab import DEFAULT_KEYS  # noqa: PLC0415
+        values = dict(self._CANCEL_DEFAULTS)
+        values[startup_tips.TIPS_OFF_KEY] = False
+        values.update({key: None for key, _today in DEFAULT_KEYS.values()})
+        save_app_config(values)
+        settings_ask_again.ask_again(save_app_config)
+        # The window follows at once, as when each control is changed.
+        main = self.main_win
+        for name, arg in (('set_nav_layout', values['nav_layout']),
+                          ('set_results_text_level', values['results_text_level'])):
+            fn = getattr(main, name, None)
+            if callable(fn):
+                fn(arg)
+        self._set_side_names(values['side_nav_expanded'])
+        self._set_line_numbers(values['show_line_numbers'])
+        try:
+            from desktop.result_dialog import reading_text_size  # noqa: PLC0415
+            reading_text_size().set(values['viewer_text_pt'])
+        except Exception:  # noqa: BLE001 - a preference, never worth an error
+            logger.debug("Resetting the transcription size failed", exc_info=True)
+        trans = getattr(main, 'chk_show_translations', None)
+        if trans is not None and hasattr(trans, 'isChecked') and trans.isChecked():
+            trans.setChecked(False)               # its handler syncs the Translations buttons
+        # The controls show it.
+        for name, setter, value in (
+                ('combo_nav_layout', 'setCurrentIndex', 0), ('combo_results_text', 'setCurrentIndex', 0)):
+            widget = getattr(self, name, None)
+            if widget is not None:
+                widget.blockSignals(True)
+                getattr(widget, setter)(value)
+                widget.blockSignals(False)
+        for widget, setter, value in (
+                (getattr(main, 'combo_restore_mode', None), 'setCurrentIndex', 0),
+                (getattr(main, 'spin_history_limit', None), 'setValue', values['history_limit']),
+                (getattr(main, 'chk_notifications', None), 'setChecked', values['notifications_enabled']),
+                (getattr(self, 'chk_startup_tips', None), 'setChecked', True)):
+            if widget is not None and hasattr(widget, 'blockSignals'):
+                widget.blockSignals(True)
+                getattr(widget, setter)(value)
+                widget.blockSignals(False)
+        self.refresh_display()
+        ask_again = getattr(self, '_ask_again', None)
+        if ask_again is not None:
+            ask_again.refresh()
+        panel = getattr(self, '_search_panel', None)
+        if panel is not None:
+            panel.reset_to_defaults(load_app_config())
+        return True
+
+    def _confirm_reset(self) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(tr("Restore default settings?"))
+        box.setText(tr(RESET_KEEPS))
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        for button, text in ((QMessageBox.StandardButton.Yes, tr("Yes")), (QMessageBox.StandardButton.No, tr("No"))):
+            if box.button(button) is not None:
+                box.button(button).setText(text)
+        box.exec()
+        return box.standardButton(box.clickedButton()) == QMessageBox.StandardButton.Yes
+
+    # ── Display Tab ──────────────────────────────────────────────
+    def _build_display_tab(self):
+        """How the window looks, each applied at once: the menu, the text sizes, line numbers,
+        translations. The side menu's names, the transcription's size and line numbers are also
+        changed where they are (the side menu's ☰, Browse's A- / A+ and # Lines): both places
+        write the same setting, and _open_settings_dialog shows the current one."""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(0)
+
+        # Menu layout: the tab bar, or the side menu. Applied at once.
+        self.combo_nav_layout = QComboBox()
+        self.combo_nav_layout.addItems([tr("Tabs at the top"), tr("Side menu")])
+        self.combo_nav_layout.setCurrentIndex(
+            1 if load_app_config().get('nav_layout') == 'side' else 0)
+        self.combo_nav_layout.setFixedWidth(self._combo_w)
+        self.combo_nav_layout.currentIndexChanged.connect(
+            lambda idx: self.main_win.set_nav_layout(('tabs', 'side')[idx]))
+        layout.addLayout(self._pref_row(tr("Menu:"), self.combo_nav_layout))
+        layout.addSpacing(4)
+
+        # The side menu: names beside the icons, or icons only (its ☰ switches it too).
+        self.chk_side_names = QCheckBox(tr("Side menu: names beside the icons"))
+        self.chk_side_names.setObjectName("chk_side_names")
+        self.chk_side_names.setChecked(bool(load_app_config().get('side_nav_expanded', True)))
+        self.chk_side_names.toggled.connect(self._set_side_names)
+        layout.addLayout(self._alone(self.chk_side_names))
+        layout.addSpacing(4)
+
+        # Text size of the result lists. Applied at once.
+        self.combo_results_text = QComboBox()
+        self.combo_results_text.addItems([tr("Normal"), tr("Large"), tr("Larger"), tr("Largest")])
+        self.combo_results_text.setCurrentIndex(
+            max(0, min(3, int(load_app_config().get('results_text_level', 0) or 0))))
+        self.combo_results_text.setFixedWidth(self._combo_w)
+        self.combo_results_text.setToolTip(tr(
+            "The text in the search, parallels, identification and list results. "
+            "Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has "
+            "its own A- / A+ buttons."))
+        self.combo_results_text.currentIndexChanged.connect(self.main_win.set_results_text_level)
+        layout.addLayout(self._pref_row(tr("Text size in result lists:"), self.combo_results_text))
+        layout.addSpacing(4)
+
+        # The transcription's text size: the Manuscript Viewer's and Browse's A- / A+.
+        layout.addLayout(self._reading_size_row())
+        layout.addSpacing(4)
+
+        # Line numbers beside the transcription (Browse's and the viewer's # Lines).
+        self.chk_line_numbers = QCheckBox(tr("Line numbers in the transcription"))
+        self.chk_line_numbers.setObjectName("chk_line_numbers")
+        from desktop.widgets.line_number_text_edit import is_line_numbers_enabled  # noqa: PLC0415
+        self.chk_line_numbers.setChecked(is_line_numbers_enabled())
+        self.chk_line_numbers.toggled.connect(self._set_line_numbers)
+        layout.addLayout(self._alone(self.chk_line_numbers))
+        layout.addSpacing(4)
+
+        # Show Translations toggle
+        self.main_win.chk_show_translations = QCheckBox(tr("Show translations"))
+        self.main_win.chk_show_translations.setChecked(load_app_config().get('show_translations', False))
+        self.main_win.chk_show_translations.setToolTip(tr("Show translated descriptions when available"))
+        def _on_settings_trans_changed(state):
+            checked = state == 2
+            save_app_config({'show_translations': checked})
+            _label = tr('Translations ON') if checked else tr('Translations OFF')
+            if hasattr(self.main_win, 'btn_b_translations'):
+                self.main_win.btn_b_translations.setChecked(checked)
+                self.main_win.btn_b_translations.setText(_label)
+            if hasattr(self.main_win, 'btn_search_translations'):
+                self.main_win.btn_search_translations.setChecked(checked)
+                self.main_win.btn_search_translations.setText(_label)
+        self.main_win.chk_show_translations.stateChanged.connect(_on_settings_trans_changed)
+        trans_row = QHBoxLayout()
+        trans_row.addWidget(self.main_win.chk_show_translations)
+        trans_row.addStretch()
+        layout.addLayout(trans_row)
+
+        layout.addSpacing(4)
+
+        layout.addStretch()
+        return page
+
+    def _set_side_names(self, on):
+        """The side menu's names beside its icons, or icons only: applied and remembered, as its ☰ does."""
+        save_app_config({'side_nav_expanded': bool(on)})
+        nav = getattr(self.main_win, 'side_nav', None)
+        if nav is not None and hasattr(nav, 'set_expanded'):
+            nav.set_expanded(bool(on))
+
+    def _reading_size_row(self):
+        """"Text size in the transcription:" A- A+ and the size: the one size the Manuscript Viewer
+        and Browse share (desktop/result_dialog.py reading_text_size), which follow at once."""
+        from desktop.result_dialog import (  # noqa: PLC0415
+            TEXT_PT_MAX, TEXT_PT_MIN, TEXT_PT_STEP, reading_text_size,
+        )
+        size = reading_text_size()
+        self.btn_reading_smaller = QPushButton("A−")
+        self.btn_reading_smaller.setObjectName("btn_reading_smaller")
+        self.btn_reading_larger = QPushButton("A+")
+        self.btn_reading_larger.setObjectName("btn_reading_larger")
+        for button in (self.btn_reading_smaller, self.btn_reading_larger):
+            button.setFixedWidth(40)
+        self.lbl_reading_size = QLabel("")
+        self.lbl_reading_size.setStyleSheet(f"color: {self._muted};")
+
+        def show(pt):
+            from desktop.data_wording import ltr  # noqa: PLC0415
+            self.lbl_reading_size.setText(ltr(f"{pt} pt"))
+            self.btn_reading_smaller.setEnabled(pt > TEXT_PT_MIN)
+            self.btn_reading_larger.setEnabled(pt < TEXT_PT_MAX)
+
+        self.btn_reading_smaller.clicked.connect(lambda: size.set(size.value() - TEXT_PT_STEP))
+        self.btn_reading_larger.clicked.connect(lambda: size.set(size.value() + TEXT_PT_STEP))
+        size.changed.connect(show)
+        self._show_reading_size = lambda: show(size.value())
+        self._show_reading_size()
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(QLabel(tr("Text size in the transcription:")))
+        row.addWidget(self.btn_reading_smaller)
+        row.addWidget(self.btn_reading_larger)
+        row.addWidget(self.lbl_reading_size)
+        row.addStretch()
+        return row
+
+    def _set_line_numbers(self, on):
+        """Line numbers beside the transcription: remembered, and Browse's # Lines and gutter follow
+        at once (a viewer window already open follows at its next # Lines or opening)."""
+        from desktop.widgets.line_number_text_edit import (  # noqa: PLC0415
+            refresh_visibility, set_line_numbers_enabled,
+        )
+        set_line_numbers_enabled(bool(on))
+        button = getattr(self.main_win, 'btn_b_line_numbers', None)
+        if button is not None and hasattr(button, 'setChecked'):
+            button.setChecked(bool(on))
+        text = getattr(self.main_win, 'browse_text', None)
+        if text is not None:
+            refresh_visibility(text)
+
+    def refresh_display(self):
+        """The Display tab's controls as the settings are now: they are also changed outside
+        Settings (the side menu's ☰, Browse's A- / A+ and # Lines, the Translations buttons)."""
+        cfg = load_app_config()
+        for name, value in (('chk_side_names', bool(cfg.get('side_nav_expanded', True))),
+                            ('chk_line_numbers', bool(cfg.get('show_line_numbers', True)))):
+            box = getattr(self, name, None)
+            if box is not None:
+                box.blockSignals(True)
+                box.setChecked(value)
+                box.blockSignals(False)
+        trans = getattr(self.main_win, 'chk_show_translations', None)
+        if trans is not None and hasattr(trans, 'blockSignals'):
+            trans.blockSignals(True)
+            trans.setChecked(bool(cfg.get('show_translations', False)))
+            trans.blockSignals(False)
+        show = getattr(self, '_show_reading_size', None)
+        if show is not None:
+            show()
+        limit = getattr(self, '_image_cache_limit', None)
+        if limit is not None:
+            limit.refresh()               # Cancel restored the setting, not the spin box
+
+    # ── Search Tab ───────────────────────────────────────────────
+    def _build_search_tab(self):
+        """The variant search settings (desktop/settings_search_tab.py): filled from the Lab
+        settings each time Settings opens, saved on OK."""
+        from desktop.settings_search_tab import SearchSettingsPanel  # noqa: PLC0415
+        self._search_panel = SearchSettingsPanel(
+            open_scoring=self._open_scoring,
+            open_help=lambda *a, **k: self.main_win.open_help_center(*a, **k))
+        return self._search_panel
+
+    def _lab_settings(self):
+        engine = getattr(self.main_win, 'lab_engine', None)
+        return getattr(engine, 'settings', None) if engine is not None else None
+
+    def refresh_search(self):
+        """The Search tab from the Lab settings as they are now (none yet: the tab stays off)."""
+        panel = getattr(self, '_search_panel', None)
+        if panel is not None:
+            panel.load(self._lab_settings())
+            panel.load_defaults(load_app_config())
+
+    def save_search(self) -> bool:
+        """OK: the Search tab's settings saved, and the search bar told (GenizahGUI.apply_settings)."""
+        panel = getattr(self, '_search_panel', None)
+        return bool(panel is not None and panel.save(save_app_config))
+
+    def _open_scoring(self):
+        """Lab Mode's Advanced Scoring, over Settings (it saves its own weights)."""
+        engine = getattr(self.main_win, 'lab_engine', None)
+        if engine is None:
+            return None
+        dlg = LabScoringDialog(self, engine)
+        dlg.exec()
+        return dlg
+
+    def show_tab(self, name):
+        """Bring a tab to the front by its key: 'general', 'display', 'search', 'data', 'indexes', 'about'."""
+        index = self._tab_keys.index(name) if name in self._tab_keys else 0
+        self._tabs.setCurrentIndex(index)
+
+    # ── Data Tab ─────────────────────────────────────────────────
     def _build_data_tab(self):
-        """Where the data is kept, the research data, the indexes built here, the image cache.
-        Built after General: it was General's lower half, and the main window's buttons it
-        creates (btn_build_index and the rest) are still made in the same order."""
+        """Where the data is kept, the research data, the image cache. Data & Index became Data and
+        Indexes on 2026-12-08 (the owner)."""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(20, 16, 20, 16)
@@ -1491,9 +1625,9 @@ class SettingsDialog(QDialog):
         layout.addWidget(box)
         layout.addSpacing(8)
 
-        # Three boxes (after the clean-machine test, 2026-12-07): what is installed, with the Data
-        # Manager, where every item is downloaded, updated, checked or removed; the indexes this
-        # computer builds, each with what it is for; the image cache.
+        # What is installed, with the Data Manager, where every item is downloaded, updated,
+        # checked or removed (after the clean-machine test, 2026-12-07); the indexes this computer
+        # builds are on the Indexes tab.
         box, lay = self._data_box(tr("Research data"))
         # Filled again each time the dialog opens and when the Data Manager closes: the dialog is
         # built once at startup, before the first run installs anything (refresh_data_summary).
@@ -1513,6 +1647,31 @@ class SettingsDialog(QDialog):
         lay.addLayout(manage_row)
         layout.addWidget(box)
         layout.addSpacing(8)
+
+        box, lay = self._data_box(None)
+        from desktop.image_cache_settings import image_cache_limit_row, image_cache_row  # noqa: PLC0415
+        lay.addLayout(image_cache_row(self))
+        # The cache's cap (2026-12-08, the owner): saved as it changes, as the other settings are.
+        self._image_cache_limit = image_cache_limit_row(self, load=load_app_config, save=save_app_config)
+        lay.addLayout(self._image_cache_limit)
+        layout.addWidget(box)
+
+        # The server route /api/visual_similarity_db was removed on 2026-09-25; any future download needs a new, rate-limited delivery path, so do not re-enable this as is.
+        # — Visual Similarity Download — deferred (nginx proxy_max_temp_file_size blocks 1.3GB)
+        # TODO: re-enable after fixing nginx config for large file downloads
+
+        layout.addStretch()
+        return page
+
+    # ── Indexes Tab ──────────────────────────────────────────────
+    def _build_indexes_tab(self):
+        """The indexes built on this computer: the search index, the letter-level index and My
+        Library's. Built after Data: the main window's buttons it makes (btn_build_index and the
+        rest) are made after the Research data box, as before."""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(0)
 
         box, lay = self._data_box(tr("Indexes built on this computer"))
         self.main_win.btn_build_index = QPushButton(tr("Build / Rebuild"))
@@ -1577,15 +1736,6 @@ class SettingsDialog(QDialog):
         lay.addWidget(self.main_win.index_progress)
         layout.addWidget(box)
         layout.addSpacing(8)
-
-        box, lay = self._data_box(None)
-        from desktop.image_cache_settings import image_cache_row  # noqa: PLC0415
-        lay.addLayout(image_cache_row(self))
-        layout.addWidget(box)
-
-        # The server route /api/visual_similarity_db was removed on 2026-09-25; any future download needs a new, rate-limited delivery path, so do not re-enable this as is.
-        # — Visual Similarity Download — deferred (nginx proxy_max_temp_file_size blocks 1.3GB)
-        # TODO: re-enable after fixing nginx config for large file downloads
 
         layout.addStretch()
         return page
@@ -1717,7 +1867,7 @@ class SettingsDialog(QDialog):
             <h3 style='font-size:12px;'>טלמטריית שימוש</h3>
             <p>האפליקציה שולחת באופן אופציונלי <b>נתוני שימוש</b> (תוך שמירה על הפרטיות) לשיפורה.
             טלמטריה היא <b>הצטרפות בלבד</b> — שום דבר לא נשלח אלא אם כן תפעילו זאת
-            בהגדרות &larr; כללי &larr; העדפות.</p>
+            בהגדרות &larr; כללי &larr; טלמטריה.</p>
             <p><b>מה נשלח:</b> ספירות תכונות (ללא תוכן), גרסת האפליקציה ומערכת ההפעלה,
             קטגוריות זמן תגובה, סימני קריסה (סוג השגיאה בלבד).</p>
             <p><b>מה לעולם לא נשלח:</b> שאילתות החיפוש שלכם, נתיבי קבצים ושמות קבצים
@@ -1734,11 +1884,11 @@ class SettingsDialog(QDialog):
             <h3 style='font-size:12px;'>Usage Telemetry</h3>
             <p>This app optionally sends <b>privacy-preserving usage data</b> to help improve it.
             Telemetry is <b>opt-in only</b> — nothing is sent unless you enable it in Settings
-            &rarr; General &rarr; Preferences.</p>
+            &rarr; General &rarr; Telemetry.</p>
             <p><b>What IS sent:</b> feature counts (no content), app &amp; OS version,
             performance timing buckets, crash signals (exception type only).</p>
             <p><b>What is NEVER sent:</b> your search queries, My Library file paths or
-            filenames, your name or email. When signed in, the only identity attached is your
+            filenames, your name or email. When logged in, the only identity attached is your
             bare Supabase <code>user.id</code> — a pseudonymous identifier, the same one
             the website already uses.</p>
             <p>Data is processed by
@@ -1793,7 +1943,7 @@ class SettingsDialog(QDialog):
         return dlg
 
     def _data_box(self, title):
-        """A framed box of the Data & Index section, with its title; returns it and its layout."""
+        """A framed box of the Data and Indexes tabs, with its title; returns it and its layout."""
         box = QFrame()
         box.setObjectName("data_box")
         box.setStyleSheet(f"QFrame#data_box {{ border: 1px solid {self._border}; border-radius: 8px; }}")

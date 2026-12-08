@@ -52,8 +52,8 @@ BUILD_INSTEAD_LINE = "Build here instead: about 10 minutes, with about {need} GB
 BUILD_LINE = "Build here: about 10 minutes, with about {need} GB free while it runs."
 CORPUS_FIRST = "The transcriptions ({size}) are downloaded first, as they are not on this computer."
 NOTHING = ("Letter-level search needs its index, which is not on this computer. The update list does not "
-           "offer it now, and the transcriptions it is built from are not here either; Settings › Manage "
-           "data shows both when they are offered.")
+           "offer it now, and the transcriptions it is built from are not here either; Settings › Data › "
+           "Manage data shows both when they are offered.")
 
 
 class LetterLevelQuestion(QDialog):

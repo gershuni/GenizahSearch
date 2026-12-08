@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The "Where the data is kept" box, first in Settings, Data & Index: the folder, how much the data
+"""The "Where the data is kept" box, first in Settings, Data: the folder, how much the data
 uses and how much its drive has free, Open folder, and "Move to another drive..."
 (desktop/data_move_ask.py) with what moves and what stays.
 

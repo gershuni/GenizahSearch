@@ -513,7 +513,7 @@ TRANSLATIONS = {
     "Advanced Scoring...": "ניקוד מתקדם...",
     "Advanced Scoring": "ניקוד מתקדם",
     "Search Settings": "הגדרות חיפוש",
-    "Configure variant search behavior for Standard Search modes.": "הגדר את התנהגות חיפוש הווריאנטים עבור מצבי החיפוש הרגיל.",
+    "Configure variant search behavior for Standard Search modes.": "הגדירו את התנהגות חיפוש הווריאנטים במצבי החיפוש הרגיל.",
     "Variant Search Limits:": "מגבלות חיפוש וריאנטים:",
     "Variant search settings": "הגדרות חיפוש וריאנטים",
     "Use slider instead of preset buttons (Basic, Extended, Maximum)": "השתמש בסליידר במקום כפתורי הפריסט (בסיסי, מורחב, מרבי)",
@@ -522,7 +522,7 @@ TRANSLATIONS = {
     "When enabled, shows a slider in the search bar instead of ?, ??, ??? buttons": "כאשר מופעל, מציג סליידר בשורת החיפוש במקום כפתורי ?, ??, ???",
     "Custom Variant Pairs:": "זוגות וריאנטים מותאמים אישית:",
     "Add character pairs that should be treated as interchangeable (e.g. ק=א means ק↔א).": "הוסף זוגות תווים שיטופלו כברי-חילוף (למשל ק=א פירושו ק↔א).",
-    "Enter one pair per line:\nק=א\nכו=מ\nב=פ": "הזן זוג אחד בכל שורה:\nק=א\nכו=מ\nב=פ",
+    "Enter one pair per line:\nק=א\nכו=מ\nב=פ": "הזינו זוג אחד בכל שורה:\nק=א\nכו=מ\nב=פ",
     "Minimum Match %:": "אחוז התאמה מינימלי:",
     "Minimum percent of query terms required for Stage 1 candidates.": "אחוז מינימלי של מונחי שאילתה הדרוש למועמדי שלב 1.",
     "Use Standard Variants": "השתמש בווריאנטים סטנדרטיים",
@@ -564,7 +564,7 @@ TRANSLATIONS = {
     "Unique Match Base Score:": "ניקוד בסיס להתאמה ייחודית:",
     "Distance Penalty:": "קנס מרחק:",
     "Repeated Word Factor:": "קנס על מילים חוזרות:",
-    "Adjust how the algorithm prioritizes results.": "כוונן כיצד האלגוריתם מתעדף תוצאות.",
+    "Adjust how the algorithm prioritizes results.": "כווננו כיצד האלגוריתם מתעדף תוצאות.",
     "Points given for very short words (<3 letters). Keep low to reduce noise.": "נקודות הניתנות למילים קצרות מאוד (פחות מ-3 אותיות). השאר נמוך להפחתת רעש.",
     "Points for common 3-letter words (e.g. 'ליה', 'הכי').": "נקודות למילים נפוצות בנות 3 אותיות (למשל 'ליה', 'הכי').",
 
@@ -4317,8 +4317,8 @@ TRANSLATIONS.update({
         "בנייה כאן: כ-10 דקות, עם כ-{need} GB פנויים בזמן הבנייה.",
     "The transcriptions ({size}) are downloaded first, as they are not on this computer.":
         "קובץ התעתיקים של MiDRASH ({size}) יורד קודם, כי הוא לא נמצא במחשב הזה.",
-    "Letter-level search needs its index, which is not on this computer. The update list does not offer it now, and the transcriptions it is built from are not here either; Settings › Manage data shows both when they are offered.":
-        "החיפוש ברמת האות צריך את האינדקס שלו, והוא לא נמצא במחשב הזה. רשימת העדכונים לא מציעה אותו עכשיו, וגם קובץ התעתיקים שממנו הוא נבנה לא נמצא כאן; כששניהם מוצעים, הם מופיעים בהגדרות › ניהול נתונים.",
+    "Letter-level search needs its index, which is not on this computer. The update list does not offer it now, and the transcriptions it is built from are not here either; Settings › Data › Manage data shows both when they are offered.":
+        "החיפוש ברמת האות צריך את האינדקס שלו, והוא לא נמצא במחשב הזה. רשימת העדכונים לא מציעה אותו עכשיו, וגם קובץ התעתיקים שממנו הוא נבנה לא נמצא כאן; כששניהם מוצעים, הם מופיעים בהגדרות › נתונים › ניהול נתונים.",
     "Build here instead": "לבנות כאן במקום זאת",
     "Build here": "לבנות כאן",
     "The letter-level index could not be downloaded now.": "לא ניתן להוריד עכשיו את האינדקס לחיפוש ברמת האות.",
@@ -4371,11 +4371,11 @@ TRANSLATIONS.update({
     "Searching works now.": "החיפוש פועל עכשיו.",
     "Catalog mode, the PGP tags list and the title translations start working after a restart.": "מצב קטלוג, רשימת תגיות PGP ותרגומי הכותרות יתחילו לפעול אחרי הפעלה מחדש.",
     "Catalog mode, the PGP tags list and the title translations start working the next time you start the app.": "מצב קטלוג, רשימת תגיות PGP ותרגומי הכותרות יתחילו לפעול בהפעלה הבאה של התוכנה.",
-    "Later updates are offered at startup, and Settings › Manage data shows everything that is installed.": "עדכונים יוצעו בהפעלת התוכנה, וכל מה שמותקן מופיע בהגדרות › ניהול נתונים.",
+    "Later updates are offered at startup, and Settings › Data › Manage data shows everything that is installed.": "עדכונים יוצעו בהפעלת התוכנה, וכל מה שמותקן מופיע בהגדרות › נתונים › ניהול נתונים.",
     "The download was cancelled": "ההורדה בוטלה",
-    "What was already installed stays in use. The rest can be downloaded from Settings › Manage data, or at the next start.": "מה שכבר הותקן נשאר בשימוש. את השאר אפשר להוריד בהגדרות › ניהול נתונים, או בהפעלה הבאה.",
+    "What was already installed stays in use. The rest can be downloaded from Settings › Data › Manage data, or at the next start.": "מה שכבר הותקן נשאר בשימוש. את השאר אפשר להוריד בהגדרות › נתונים › ניהול נתונים, או בהפעלה הבאה.",
     "Some of the research data could not be installed": "חלק מנתוני המחקר לא הותקנו",
-    "You can try again from Settings › Manage data.": "אפשר לנסות שוב בהגדרות › ניהול נתונים.",
+    "You can try again from Settings › Data › Manage data.": "אפשר לנסות שוב בהגדרות › נתונים › ניהול נתונים.",
     "The search index is being built": "אינדקס החיפוש נבנה",
     "There is no search index on this computer yet, so searching is off.": "אין עדיין אינדקס חיפוש במחשב הזה, ולכן החיפוש כבוי.",
     "Set up the research data...": "הגדרת נתוני המחקר...",
@@ -5762,20 +5762,20 @@ TRANSLATIONS.update({
         "רחב",
     "Maximal (may add noise)":
         "מרבי (עלול להוסיף רעש)",
-    "Very wide (default)":
-        "רחב מאוד (ברירת מחדל)",
+    "Very wide":
+        "רחב מאוד",
     "Passage length":
         "אורך הקטע",
-    "Normal passages (default)":
-        "קטעים רגילים (ברירת מחדל)",
+    "Normal passages":
+        "קטעים רגילים",
     "Also short passages":
         "גם קטעים קצרים",
     "Only long passages":
         "רק קטעים ארוכים",
     "Search depth":
         "עומק החיפוש",
-    "Normal (fast, default)":
-        "רגיל (מהיר, ברירת מחדל)",
+    "Normal (fast)":
+        "רגיל (מהיר)",
     "Deep (slower, more witnesses)":
         "עמוק (איטי יותר, יותר עדים)",
     "Deepest (slowest, most)":
@@ -6383,8 +6383,8 @@ TRANSLATIONS.update({
         "הכפתור **XLSX** מייצא חוברת עבודה למחקר: התוצאות, כתבי היד, ביבליוגרפיה וקרדיטים, עם קישור לכל תמונה. סמנו שורות מראש כדי לייצא רק אותן.",
     "Is a search taking a long time? ⏸ pauses it and ▶ resumes it from the same point; **Stop** keeps everything found so far.":
         "החיפוש נמשך זמן רב? ⏸ משהה אותו ו-▶ ממשיך אותו מאותה נקודה; הכפתור **עצור** שומר את כל מה שנמצא עד כה.",
-    "You can add your own variant pairs, such as מ=נו, in the ⚙ **Search Settings** window.":
-        "תוכלו להוסיף זוגות וריאנטים מותאמים אישית, למשל מ=נו, בחלון ⚙ **הגדרות חיפוש**.",
+    "You can add your own variant pairs, such as מ=נו, on the **Search** tab of Settings (the ⚙ beside the search box).":
+        "תוכלו להוסיף זוגות וריאנטים משלכם, למשל מ=נו, בלשונית **חיפוש** בהגדרות (⚙ שליד תיבת החיפוש).",
     "The automatic transcription sometimes splits or joins words. To get past this, choose **Responsa** style and tick **Flex Spacing**.":
         "התעתיק האוטומטי מפצל ומאחד לפעמים מילים. כדי להתגבר על כך, בחרו בחיפוש בסגנון **פרויקט השו\"ת** וסמנו **ריווח גמיש**.",
     "Searching Judeo-Arabic? In **Responsa** style, tick **Judeo-Arabic** to add the article אל- to every word.":
@@ -7981,6 +7981,39 @@ TRANSLATIONS.update({
         'התוכנה לא הצליחה לרשום את ההעברה, ולכן נתוני המחקר לא הועברו. נסו שוב.',
 })
 
+# The Settings window's six tabs (2026-12-08, the owner): Display, Search (the variant settings that
+# were the Search Settings window), Data and Indexes; the pair list; "Do not ask again" answered.
+# A command the app carries out may be masculine singular (שאל שוב); what tells the user to do
+# something is plural (הוסיפו).
+TRANSLATIONS.update({
+    'Display': 'תצוגה',
+    'Telemetry': 'טלמטריה',
+    'When the program starts': 'בפתיחת התוכנה',
+    'Side menu: names beside the icons': 'תפריט הצד: שמות ליד הסמלים',
+    'Text size in the transcription:': 'גודל הטקסט בתעתיק:',
+    'Line numbers in the transcription': 'מספרי שורות בתעתיק',
+    'Questions answered \u201cDo not ask again\u201d: {count}': 'שאלות שסומן בהן ״אל תשאל שוב״: {count}',
+    'Ask again': 'שאל שוב',
+    'The research data setup at startup, and the offer of the letter-level index: each is asked again the next time.':
+        'התקנת נתוני המחקר בפתיחת התוכנה, וההצעה של האינדקס לחיפוש ברמת האות: כל אחת מהן תוצג שוב בפעם הבאה.',
+    'Pairs at each level...': 'הזוגות בכל רמה...',
+    'the pairs Basic, Extended and Maximum use, and the calculated frequency of each':
+        'הזוגות שבהם משתמשות הרמות בסיסי, מורחב ומרבי, ותדירות הווריאנטים המחושבת של כל אחד',
+    'Add character pairs for the variant search to use (e.g. {first}, {second}).':
+        'הוסיפו זוגות תווים שחיפוש הווריאנטים ישתמש בהם (למשל {first}, {second}).',
+    'Variant pairs by level': 'זוגות הווריאנטים לפי רמה',
+    "Calculated variant frequency: each pair's share of the letter differences between two versions of the machine transcription. A pair marked 2↔1 replaces two letters with one.":
+        'תדירות וריאנטים מחושבת: חלקו של כל זוג מכלל הבדלי האותיות בין שתי גרסאות של התעתיק האוטומטי. זוג המסומן \u20662↔1\u2069 מחליף שתי אותיות באחת.',
+    '{level} · pairs {first}–{last} · about {share} of the differences':
+        '{level} · זוגות {first}–{last} · כ-{share} מההבדלים',
+    '{level} · pairs {first}–{last} · with the levels before it, about {share} of the differences':
+        '{level} · זוגות {first}–{last} · עם הרמות שלפניה, כ-{share} מההבדלים',
+    'The slider · pairs \u20661–{last} · about {share} of the differences':
+        'הסליידר · זוגות \u20661–{last} · כ-{share} מההבדלים',
+    '… {count} more': '… ועוד {count}',
+    'Show fewer': 'פחות',
+})
+
 # --- Not enough disk space: move the data to a drive with more room (desktop/data_move_ask.py, board 9) ---
 TRANSLATIONS.update({
     'Move the data to another drive...': 'העברת הנתונים לכונן אחר...',
@@ -8014,4 +8047,44 @@ TRANSLATIONS.update({
         'להגדיר את נתוני המחקר מחדש בתיקייה {folder}? התוכנה תופעל מחדש ותציע להוריד את הנתונים. הרשימות, הפאזלים וההגדרות שנשמרו עם הנתונים שבהם השתמשתם אינם נמצאים בתיקייה החדשה.',
     'Set up the data here':
         'הגדרת הנתונים כאן',
+})
+
+# Settings, Search, Defaults (2026-12-08, the owner): the modes a session opens with when the last
+# one is not restored.
+TRANSLATIONS.update({
+    'Defaults': 'ברירות מחדל',
+    'When the program opens without restoring the last session. New keeps the mode in use.':
+        'כשהתוכנה נפתחת בלי לשחזר את המצב הקודם. "חדש" שומר על המצב שבשימוש.',
+    'Search mode:': 'מצב חיפוש:',
+    'Variants:': 'וריאנטים:',
+    'Levels': 'רמות',
+    'Slider': 'סליידר',
+    'Variant default:': 'ברירת מחדל וריאנטים:',
+    'Advanced variant settings...': 'הגדרות וריאנטים מתקדמות...',
+    'Advanced variant settings': 'הגדרות וריאנטים מתקדמות',
+    'Parallels Search method:': 'שיטת חיפוש המקבילות:',
+    'Chunk search mode:': 'מצב חיפוש המקטעים:',
+    'Letter-level search when its index is installed': 'חיפוש ברמת האות, כשהאינדקס שלו מותקן',
+    'As last used': 'על פי השימוש האחרון',
+    'Match width:': 'רוחב התאמה:',
+    'Passage length:': 'אורך הקטע:',
+    'Search depth:': 'עומק החיפוש:',
+})
+
+# Settings: "Restore default settings..." (General), and the Parallels rows' explanations (Search).
+TRANSLATIONS.update({
+    'Restore default settings...': 'שחזור הגדרות ברירת המחדל...',
+    'Restore default settings?': 'לשחזר את הגדרות ברירת המחדל?',
+    'Every setting goes back to its default, except the language, telemetry, where the data is kept and your custom variant pairs. If you click Cancel in the Settings window, the reset is undone.':
+        'כל ההגדרות יחזרו לברירת המחדל, חוץ מהשפה, הטלמטריה, מיקום הנתונים וזוגות הווריאנטים המותאמים אישית שלכם. אם תלחצו על "ביטול" בחלון ההגדרות, האיפוס יתבטל.',
+    'What was chosen the last time Parallels Search was used.':
+        'מה שנבחר בפעם האחרונה שבה השתמשו בחיפוש מקבילות.',
+})
+
+# The variant level's "?" on the desktop: where its slider is chosen (Settings, Search, Variants).
+TRANSLATIONS.update({
+    'With Slider chosen under Settings › Search › Variants, a slider sets the level in finer steps.':
+        'כשבוחרים סליידר בהגדרות › חיפוש › וריאנטים, הסליידר קובע את הרמה בצעדים קטנים יותר.',
+    'Settings › Search › Advanced variant settings... shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own.':
+        'בהגדרות › חיפוש › הגדרות וריאנטים מתקדמות... מוצגים הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ואפשר להוסיף זוגות משלכם.',
 })

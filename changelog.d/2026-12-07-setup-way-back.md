@@ -10,8 +10,8 @@ owner approved.
   yet, so searching is off." and has a "Set up the research data..." button that opens the
   first-run window again (`desktop/index_download.py::mark_no_index`, `IndexRebuildBar.set_action`,
   `desktop/first_run_data.py::reopen_setup`).
-- **Settings → Data & Index in three boxes**: Research data (the index, the databases together, the
-  optional ones, and Manage data...); the indexes built on this computer, each with a line on what
-  it is for and "Build / Rebuild"; the image cache. The row per database and the "Download
+- **Settings → Data and Indexes**: Research data (the index, the databases together, the optional
+  ones, and Manage data...) and the image cache on Data; the indexes built on this computer, each
+  with a line on what it is for and "Build / Rebuild", on Indexes. The row per database and the "Download
   Transcriptions (Zenodo)" button are gone: the Data Manager does both, checked.
 - **Setup's last page** no longer offers to open Zenodo in a browser.

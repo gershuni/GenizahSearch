@@ -139,7 +139,7 @@ from desktop.pdf_page_renderer import PdfRenderWorker
 from desktop.pdf_image_controller import PdfImageController
 from desktop.ui_widgets import (ShelfmarkTableWidgetItem, CheckBoxHeader, ContextSnippet,
                                 ListsTreeWidget, ElidingLabel, MatchCentredSnippet)
-from desktop.settings_dialogs import SettingsDialog, SearchSettingsDialog, HelpDialog, TabularQueryBuilderDialog, LabScoringDialog
+from desktop.settings_dialogs import SettingsDialog, HelpDialog, TabularQueryBuilderDialog, LabScoringDialog
 from desktop import passage_lifecycle  # letter-level (passage) search
 from desktop import passage_local  # letter-level search for My Library
 from desktop import passage_staged  # "Also very short passages": the second search
@@ -951,7 +951,8 @@ def _format_list_star(in_list=False):
 
 # ---------------------------------------------------------------------------
 # TabularQueryBuilderDialog + SettingsDialog (and LabScoringDialog,
-# SearchSettingsDialog, HelpDialog) were MOVED to desktop/settings_dialogs.py
+# HelpDialog) were MOVED to desktop/settings_dialogs.py; SearchSettingsDialog is
+# Settings' Search tab since 2026-12-08 (desktop/settings_search_tab.py)
 # and are re-exported via the plain import shim near the top of
 # this module. Originals deleted so the shim is not shadowed (identity holds).
 # (noqa suffix retired — all 9 classes are used directly.)
@@ -7715,7 +7716,7 @@ class GenizahGUI(QMainWindow):
         for _val, _lbl in (('standard-40', tr("Narrow (near-exact)")),
                            ('wide-40', tr("Medium width")),
                            ('wider-40', tr("Wide width")),
-                           ('widest-40', tr("Very wide (default)")),
+                           ('widest-40', tr("Very wide")),
                            ('max-40', tr("Maximal (may add noise)"))):
             self.comp_passage_width_combo.addItem(_lbl, _val)
         self.comp_passage_width_combo.setCurrentIndex(3)  # widest-40
@@ -7724,7 +7725,7 @@ class GenizahGUI(QMainWindow):
         self.comp_passage_length_combo = QComboBox()
         # 'long' last, so the default keeps index 0 and a saved choice is
         # restored by its key (findData), never by position.
-        for _val, _lbl in (('normal', tr("Normal passages (default)")),
+        for _val, _lbl in (('normal', tr("Normal passages")),
                            ('short', tr("Also short passages")),
                            ('very_short', tr("Also very short passages")),
                            ('long', tr("Only long passages"))):
@@ -7732,7 +7733,7 @@ class GenizahGUI(QMainWindow):
         self.comp_passage_length_combo.setAccessibleName(tr("Passage length"))
 
         self.comp_passage_depth_combo = QComboBox()
-        for _val, _lbl in (('normal', tr("Normal (fast, default)")),
+        for _val, _lbl in (('normal', tr("Normal (fast)")),
                            ('deep', tr("Deep (slower, more witnesses)")),
                            ('deepest', tr("Deepest (slowest, most)"))):
             self.comp_passage_depth_combo.addItem(_lbl, _val)
@@ -18553,10 +18554,14 @@ class GenizahGUI(QMainWindow):
     def apply_settings(self):
         """OK path for the Settings dialog (thin named API).
 
-        Settings are persisted live as each control changes; OK simply accepts
-        (closes) the modal. The dialog OK button routes here instead of reaching
-        into the dialog's own accept() so GenizahGUI owns the named entry point.
+        Settings are persisted live as each control changes, except the Search
+        tab's: the variant settings are the Lab settings, saved here on OK and
+        then shown in the search bar. The dialog OK button routes here instead of
+        reaching into the dialog's own accept() so GenizahGUI owns the named
+        entry point.
         """
+        if self.settings_dialog.save_search():
+            self._after_search_settings_saved()
         self.settings_dialog.accept()
 
     def cancel_settings(self):
@@ -18568,8 +18573,20 @@ class GenizahGUI(QMainWindow):
         to the restored ones.
         """
         self.settings_dialog._on_cancel()
-        self._apply_nav_layout(load_app_config().get('nav_layout', 'tabs'))
-        self._apply_results_text_level(load_app_config().get(self.RESULTS_TEXT_KEY, 0))
+        cfg = load_app_config()
+        self._apply_nav_layout(cfg.get('nav_layout', 'tabs'))
+        self._apply_results_text_level(cfg.get(self.RESULTS_TEXT_KEY, 0))
+        # The Display tab's other settings apply at once too (desktop/settings_dialogs.py).
+        nav = getattr(self, 'side_nav', None)
+        if nav is not None:
+            nav.set_expanded(bool(cfg.get('side_nav_expanded', True)))
+        reading_text_size().set(reading_text_size().value())     # the views follow the restored size
+        if hasattr(self, 'btn_b_line_numbers'):
+            self.btn_b_line_numbers.setChecked(is_line_numbers_enabled())
+            refresh_line_number_visibility(self.browse_text)
+        if hasattr(self, 'chk_show_translations'):     # made by the Settings dialog, on this window
+            # Its handler syncs the Translations buttons.
+            self.chk_show_translations.setChecked(bool(cfg.get('show_translations', False)))
 
     def _on_language_combo_changed(self, index):
         """Handle language combo box change — close settings dialog first to
@@ -19290,21 +19307,27 @@ class GenizahGUI(QMainWindow):
 
     # --- LOGIC ---
     def open_search_settings(self):
-        """Open the Search Settings dialog for variant configuration."""
+        """The ⚙ beside the search box: Settings at its Search tab, the variant settings
+        (desktop/settings_search_tab.py). OK saves them (apply_settings)."""
         if not self.lab_engine:
             return
-        d = SearchSettingsDialog(self, self.lab_engine.settings)
-        if d.exec():
-            # Refresh preset/slider visibility based on new setting
-            use_slider = getattr(self.lab_engine.settings, 'variant_use_slider', False)
-            if hasattr(self, 'variant_presets_widget'):
-                self.variant_presets_widget.setVisible(not use_slider)
-            if hasattr(self, 'variant_slider_widget'):
-                self.variant_slider_widget.setVisible(use_slider)
-            # The dialog may have changed the shown level's x1-x3, or switched between
-            # buttons and slider (another level shown): the search bar shows what the
-            # next search uses.
-            self._show_level_max_changes()
+        self.settings_dialog.show_tab('search')
+        self._open_settings_dialog()
+
+    def _after_search_settings_saved(self):
+        """The variant settings were saved (Settings, Search, OK): the variant manager and the
+        search bar follow them."""
+        if getattr(self, 'var_mgr', None) is not None and getattr(self, 'lab_engine', None) is not None:
+            self.var_mgr.set_settings(self.lab_engine.settings)
+        # Buttons or the slider, as the settings now say.
+        use_slider = getattr(self.lab_engine.settings, 'variant_use_slider', False)
+        if hasattr(self, 'variant_presets_widget'):
+            self.variant_presets_widget.setVisible(not use_slider)
+        if hasattr(self, 'variant_slider_widget'):
+            self.variant_slider_widget.setVisible(use_slider)
+        # The tab may have changed the shown level's x1-x3, or switched between buttons
+        # and slider (another level shown): the search bar shows what the next search uses.
+        self._show_level_max_changes()
 
     def _on_search_mode_changed(self, index):
         """Show/hide variant controls and swap query/tag input based on selected mode."""
@@ -24975,8 +24998,8 @@ class GenizahGUI(QMainWindow):
         # 3. Clear query input
         self.query_input.setText("")
 
-        # 4. Reset mode combo to Exact (index 0)
-        self.mode_combo.setCurrentIndex(0)
+        # 4. The mode stays as it is (the owner, 2026-12-08: New keeps the mode in use; it reset
+        #    to Exact before).
 
         # 5. Clear results table and related state
         self.shelfmark_items_by_sid = {}
@@ -31467,8 +31490,8 @@ class GenizahGUI(QMainWindow):
         if hasattr(self, 'btn_comp_recursive'):
             self._update_recursive_button_state()
 
-        # 12. Reset composition mode combo to Exact (index 0)
-        self.comp_mode_combo.setCurrentIndex(0)
+        # 12. Chunk search's mode stays as it is (the owner, 2026-12-08: New keeps the mode in
+        #     use; it reset to Exact before).
 
         # 13. Reset composition timing state
         self.comp_search_start_time = 0.0
@@ -36914,6 +36937,40 @@ class GenizahGUI(QMainWindow):
     # Session Persistence
     # ------------------------------------------------------------------
 
+    def _apply_start_defaults(self, cfg=None):
+        """The defaults set in Settings, Search (desktop/settings_search_tab.py ``start_defaults``):
+        the Search mode, the variant level, Parallels Search's method, chunk search's mode and the
+        letter-level options. Each only when it is set: one never set leaves today's behaviour
+        (Exact, Extended, and the method and options of the last session)."""
+        from desktop.settings_search_tab import start_defaults
+        found = start_defaults(load_app_config() if cfg is None else cfg,
+                               catalog=bool(getattr(self, '_catalog_offered', False)))
+        if 'search_mode' in found and hasattr(self, 'mode_combo') \
+                and found['search_mode'] < self.mode_combo.count():
+            self.mode_combo.setCurrentIndex(found['search_mode'])
+        if 'variant_level' in found:
+            lab = getattr(self, 'lab_engine', None)
+            if not getattr(getattr(lab, 'settings', None), 'variant_use_slider', False):
+                self._set_variant_preset(found['variant_level'])
+        if 'comp_mode' in found and hasattr(self, 'comp_mode_combo'):
+            self.comp_mode_combo.setCurrentIndex(found['comp_mode'])
+        for axis in ('width', 'length', 'depth'):
+            combo = getattr(self, 'comp_passage_%s_combo' % axis, None)
+            if axis in found and combo is not None:
+                index = combo.findData(found[axis])
+                if index >= 0:
+                    combo.setCurrentIndex(index)
+        method = found.get('comp_method')
+        combo = getattr(self, 'comp_method_combo', None)
+        if method == 'chunk' and combo is not None:
+            self._comp_method_deferred = None              # not turned to letter-level later
+            combo.setCurrentIndex(combo.findData('chunk'))
+            self._comp_method_user_choice_seen = True
+        elif method == 'passage':
+            # Letter-level once its index answers (now, or when it has loaded or been built).
+            self._comp_method_user_choice_seen = False
+            self._comp_method_deferred = 'passage'
+
     def _apply_persistent_session_preferences(self, state: dict) -> None:
         """Apply lightweight preferences that must survive even when full
         search-state restore is disabled.
@@ -37329,6 +37386,7 @@ class GenizahGUI(QMainWindow):
         # MyLibraryTab._auto_select_first_folder always runs and the folder tree
         # is populated with the correct opt-out checkboxes.
         _notify_done = False
+        restored = False      # the last session is replayed: it wins over Settings' defaults
         try:
             cfg = load_app_config()
             restore_mode = cfg.get('restore_mode', 'ask')
@@ -37381,6 +37439,7 @@ class GenizahGUI(QMainWindow):
                         self.combo_restore_mode.setCurrentIndex({'always': 1, 'never': 2}[new_mode])
                 if reply != QMessageBox.StandardButton.Yes:
                     return
+            restored = True
 
             # Saved filters as they run today, read BEFORE the stored
             # rows: those of a search saved with the old measurement bounds are
@@ -37792,6 +37851,14 @@ class GenizahGUI(QMainWindow):
         finally:
             self._restoring_session = False
             self._restore_notices = None
+            if not restored:
+                # Settings, Search, Defaults (the owner, 2026-12-08): the modes a session opens
+                # with when the last one is not replayed. Before the deferred method below, so a
+                # default of chunk search is not turned back into letter-level.
+                try:
+                    self._apply_start_defaults()
+                except Exception as e:
+                    logger.warning("Applying the default search modes failed: %s", e)
             # Whichever way the startup race went, this is where the
             # letter-level default becomes safe to apply: the stored method
             # is known, and the chunk knobs hold the values a cache may keep.

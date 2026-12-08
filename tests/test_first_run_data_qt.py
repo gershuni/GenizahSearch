@@ -924,7 +924,7 @@ def test_hide_keeps_it_going_and_the_end_shows_the_window_again(disk, fakes):
     runs[0].end()
     downloads[0].end(installed=True)
     assert b.isVisible() and b.stage == fr.FINISHED
-    assert b.next_text.text() == ("Later updates are offered at startup, and Settings › Manage data shows "
+    assert b.next_text.text() == ("Later updates are offered at startup, and Settings › Data › Manage data shows "
                                   "everything that is installed.")
     b.btn_restart_later.click()
     assert not b.isVisible() and restarts == []

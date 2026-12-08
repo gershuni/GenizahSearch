@@ -53,7 +53,7 @@ and the four entries then move there together. Indexes and databases are never k
   ticked box. A file changed since it was copied is kept and reported, never deleted. Two data sets
   are never merged, and a move never writes over anything. Three locks (base, data,
   compatibility) keep a second copy of the program, another account and an older version out.
-- **Where the user chooses.** In Settings, Data & Index, **Where the data is kept**: **Move to
+- **Where the user chooses.** In Settings, Data, **Where the data is kept**: **Move to
   another drive...**. In the first-run window, before anything is downloaded: **Kept in:** with
   **Change...**, and **Keep it on another drive...** beside a lack of room. Before installing
   offline data pack files copied beside the program: **Install here**, **Change...** or **Later**.

@@ -1,6 +1,6 @@
 ## [Unreleased] -- The Data Manager and a signed research-data update list (desktop, branch `claude/desktop-data-manager`)
 
-- **Data Manager** (Settings → Data & Index → "Manage data...", and "Open Data Manager"
+- **Data Manager** (Settings → Data → "Manage data...", and "Open Data Manager"
   in the update offer): one row for the search index and each database the app reads (PGP,
   FJMS, visual similarity, NLI cross-reference, FGP transcriptions, catalogue text, shelf tree,
   title translations), with what it gives, the installed version, where it comes from

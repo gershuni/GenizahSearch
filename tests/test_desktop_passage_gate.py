@@ -655,10 +655,10 @@ _SHARED_WITH_WEB = (
     # Policy axis labels and items
     'Match width', 'Passage length', 'Search depth',
     'Narrow (near-exact)', 'Medium width', 'Wide width',
-    'Very wide (default)', 'Maximal (may add noise)',
-    'Normal passages (default)', 'Also short passages',
+    'Very wide', 'Maximal (may add noise)',
+    'Normal passages', 'Also short passages',
     'Only long passages',
-    'Normal (fast, default)', 'Deep (slower, more witnesses)',
+    'Normal (fast)', 'Deep (slower, more witnesses)',
     'Deepest (slowest, most)',
     # What each option does is not here: both apps take it from
     # shared/option_help.py (tests/test_option_help.py).

@@ -22,7 +22,7 @@ offers the search index and the research databases, and the Data Manager downloa
   a version of its own reads "installed (version unknown) → X".
 - **One read of the update list serves for ten minutes** (the first-run box, the Data Manager and
   the startup check share one GitHub API call; "Check for updates" and "Try again" read anew).
-- **Settings → Data & Index** lists every recommended database, each missing one with its
+- **Settings → Data** lists every recommended database, each missing one with its
   "Install … data" button (one loop instead of three hand-written rows).
 - **Source column and Remove:** in the installed app a copy in the program's folder reads "from an
   earlier version of the app" (run from source: "in the program folder"), and Remove names "the

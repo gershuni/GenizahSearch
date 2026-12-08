@@ -1,6 +1,6 @@
 ## [Unreleased] -- Move the research data to another drive from Settings (desktop, branch `claude/data-location-c4`)
 
-Settings, Data & Index, **Where the data is kept** has **Move to another drive...**, with two lines:
+Settings, Data, **Where the data is kept** has **Move to another drive...**, with two lines:
 the indexes, databases, settings, lists and My Library move together; login details and
 downloaded program updates are not moved and stay on the profile folder's drive.
 

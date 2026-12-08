@@ -6,8 +6,9 @@ file not being downloaded at that moment, and the decoded images in memory) and 
 it removed through a queued signal. Nothing is measured when the row is built: the Settings
 dialog is built once at startup, and reading the folder there would delay the window.
 
-The cap itself (``image_cache_max_mb``, 1024 MB) is an app setting, applied in the background
-by desktop/image_cache_prune.py; it has no control here.
+The cap itself (``image_cache_max_mb``, 1024 MB, 0 for none) is an app setting, applied in the
+background by desktop/image_cache_prune.py. ``image_cache_limit_row`` is its control, below the
+button in Settings, Data (2026-12-08).
 """
 from __future__ import annotations
 
@@ -87,4 +88,66 @@ def image_cache_row(parent=None, *, clear=None):
     row.button = button
     row.status = status
     row.bridge = bridge
+    return row
+
+
+LIMIT_MAX_MB = 65536       # 64 GB: the spin box's top
+LIMIT_STEP_MB = 256
+
+
+def _limit_label():
+    return "מגבלת מטמון התמונות:" if _he() else "Image cache limit:"
+
+
+def _no_limit_text():
+    return "ללא מגבלה" if _he() else "No limit"
+
+
+def saved_limit_mb(load=None) -> int:
+    """The cap in MB as the app settings hold it (``image_cache_prune.MAX_MB_KEY``), 0 for none."""
+    from desktop.image_cache_prune import DEFAULT_MAX_MB, MAX_MB_KEY
+    if load is None:
+        from genizah_core import load_app_config as load
+    try:
+        return max(0, min(LIMIT_MAX_MB, int(load().get(MAX_MB_KEY, DEFAULT_MAX_MB))))
+    except Exception:
+        return DEFAULT_MAX_MB
+
+
+def image_cache_limit_row(parent=None, *, load=None, save=None):
+    """The cap's row (a QHBoxLayout with ``row.spin``): saved as it changes, as the other settings
+    are; the background pruner (desktop/image_cache_prune.py) reads it at its next pass. 0 is no
+    limit. ``load`` / ``save``: the app config's (tests pass their own)."""
+    from PyQt6.QtWidgets import QSpinBox
+    from desktop.image_cache_prune import MAX_MB_KEY
+    if save is None:
+        from genizah_core import save_app_config as save
+
+    row = QHBoxLayout()
+    row.addWidget(QLabel(_limit_label(), parent))
+    spin = QSpinBox(parent)
+    spin.setObjectName("image_cache_limit")
+    spin.setRange(0, LIMIT_MAX_MB)
+    spin.setSingleStep(LIMIT_STEP_MB)
+    spin.setSuffix(" MB")
+    spin.setSpecialValueText(_no_limit_text())
+    spin.setValue(saved_limit_mb(load))
+    spin.setToolTip(
+        "כשהמטמון גדל מעבר לכך, התמונות שלא הוצגו זמן רב נמחקות ברקע. 0: ללא מגבלה."
+        if _he() else
+        "When the cache grows past this, the images not shown for longest are removed in the "
+        "background. 0: no limit.")
+    spin.valueChanged.connect(lambda mb: save({MAX_MB_KEY: int(mb)}))
+    row.addWidget(spin)
+    row.addStretch()
+    row.spin = spin
+
+    def refresh():
+        """The saved cap again, without saving it back (Settings calls it each time it opens: the
+        dialog is built once, and Cancel restores the setting but not the spin box)."""
+        spin.blockSignals(True)
+        spin.setValue(saved_limit_mb(load))
+        spin.blockSignals(False)
+
+    row.refresh = refresh
     return row

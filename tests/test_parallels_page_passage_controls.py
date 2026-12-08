@@ -338,8 +338,8 @@ def test_width_ladder_has_no_rung_above_widest():
     it. The 1.8 preset's label must not claim to be the extreme while
     the 2.0 option sits above it."""
     slice_ = _passage_width_creation_slice()
-    assert "tr('Very wide (default)')" in slice_, (
-        'the widest-40 preset label must be Very wide (default)')
+    assert "tr('Very wide')" in slice_, (
+        'the widest-40 preset label must be Very wide')
     assert 'Widest' not in slice_, (
         "a 'Widest' label with a 'Maximal' rung above it is a contradiction")
     assert "tr('Maximal (may add noise)')" in slice_

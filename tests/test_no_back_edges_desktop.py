@@ -48,6 +48,9 @@ DESKTOP_MODULES = [
     "desktop/reading_desk_text.py",      # the Reading Desk's text side, a document's text once (GS-307)
     "desktop/result_dialog.py",
     "desktop/settings_dialogs.py",
+    "desktop/settings_ask_again.py",     # Settings, General: "Do not ask again" answers asked again
+    "desktop/settings_search_tab.py",    # Settings, Search: the variant search settings
+    "desktop/variant_pairs_dialog.py",   # Settings, Search: the pairs at each level
     "desktop/telemetry.py",
     "desktop/title_helpers.py",
     "desktop/ui_widgets.py",

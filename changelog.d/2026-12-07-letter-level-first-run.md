@@ -15,7 +15,7 @@ The second half of the approved letter-level design (2026-12-07 boards).
   **Do not ask again** at startup. It replaces the old build-only box, and the silent switch back
   to chunk search when there was no transcriptions file. The download shows a window of its own
   with its figures and Cancel.
-- **Settings → Data & Index:** the letter-level row has **Download...** (the Data Manager at its
+- **Settings → Indexes:** the letter-level row has **Download...** (the Data Manager at its
   row) beside Build / Rebuild.
 - The letter-level index is now recommended (`shared/data_catalog.py`), so the release check
   (`check_thin_bundle.py --online`) expects the list to offer it.

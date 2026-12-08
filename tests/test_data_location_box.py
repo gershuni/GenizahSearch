@@ -238,7 +238,7 @@ class Main(QMainWindow):
         return lambda *a, **k: None
 
 
-def test_settings_shows_the_box_first_in_data_and_index_and_counts_on_opening(base, monkeypatch):
+def test_settings_shows_the_box_first_in_data_and_counts_on_opening(base, monkeypatch):
     from desktop import image_cache_settings
     for module in (settings_dialogs, image_cache_settings):
         monkeypatch.setattr(module, 'CURRENT_LANG', 'en')
@@ -249,8 +249,8 @@ def test_settings_shows_the_box_first_in_data_and_index_and_counts_on_opening(ba
     main = Main()
     dlg = settings_dialogs.SettingsDialog(main)
     try:
-        assert dlg._tabs.tabText(1) == "Data & Index"
-        page = dlg._tabs.widget(1).widget()
+        assert dlg._tabs.tabText(3) == "Data"
+        page = dlg._tabs.widget(3).widget()
         titles = [lbl.text() for lbl in page.findChildren(QLabel)]
         assert titles.index("Where the data is kept") < titles.index("Research data")
         assert dlg._data_location.path.text() == dl.root()
@@ -280,8 +280,8 @@ def test_settings_asks_for_the_move_and_restarts_through_the_main_window(base, m
     dlg = settings_dialogs.SettingsDialog(main)
     try:
         dlg._data_location.refresh()
-        # On the Data & Index tab, which is not in front when the dialog opens.
-        assert dlg._data_location.move_button.isVisibleTo(dlg._tabs.widget(1))
+        # On the Data tab, which is not in front when the dialog opens.
+        assert dlg._data_location.move_button.isVisibleTo(dlg._tabs.widget(3))
         dlg._data_location.move_button.click()
         assert asked == [dlg] and restarted == [(dlg, main)]
     finally:

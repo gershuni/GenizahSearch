@@ -232,7 +232,7 @@ class PrivacyDialog(QDialog):
     - what is NOT collected (no search/query content, no My Library file paths
       or filenames, no email/name beyond bare Supabase user.id when logged in)
     - who processes data (PostHog EU + Dicta)
-    - how to opt out (Settings → General → Preferences)
+    - how to opt out (Settings → General → Telemetry)
     - pseudonymous install id
 
     Tone: neutral, factual reference text (NOT a personal appeal — that is
@@ -327,7 +327,7 @@ and governed by their <a href='https://posthog.com/privacy'>privacy policy</a>.<
 It is retained locally even if you later opt out, so a future re-opt-in preserves continuity.
 It is never linked to your name, email, or any personal account.</p>
 <h3>How to opt out</h3>
-<p>Open <b>Settings → General → Preferences</b> and uncheck
+<p>Open <b>Settings → General → Telemetry</b> and uncheck
 <i>Help improve the app</i>. Opting out takes effect immediately.</p>
 """
 
@@ -359,7 +359,7 @@ PostHog הוא פלטפורמת אנליטיקה קוד-פתוח; הנתונים
 הוא נשמר מקומית גם לאחר ביטול ההסכמה, כך שחידוש ההסכמה בעתיד שומר על רציפות.
 הוא לעולם אינו מקושר לשם, לדוא&#x05F4;ל או לחשבון אישי כלשהו.</p>
 <h3>כיצד לבטל את ההסכמה</h3>
-<p>פתחו את <b>הגדרות → כללי → העדפות</b> ובטלו את הסימון של
+<p>פתחו את <b>הגדרות → כללי → טלמטריה</b> ובטלו את הסימון של
 <i>עזרו לשפר את האפליקציה</i>. הביטול נכנס לתוקף מיידית.</p>
 """
 

@@ -149,14 +149,15 @@
                 <li><b>Basic:</b> Only the most common swaps.</li>
                 <li><b>Extended:</b> More kinds of swap: more results, more slowly.</li>
                 <li><b>Maximum:</b> The most kinds of swap: the most results, the slowest, with more noise.</li>
-                <li>Where Settings turns on the slider, it sets the level in finer steps.</li>
+                <li>With Slider chosen under Settings › Search › Variants, a slider sets the level in finer steps.</li>
+                <li>Settings › Search › Advanced variant settings... shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own. See <a href="#search-settings">Search Settings</a> below.</li>
                 <li>The × box: how many letters in each word may be swapped. Each level keeps its own number.</li>
             </ul>
         </li>
     </ul>
     <ul>
         <li><b>Exact:</b> Matches only the exact word as typed.</li>
-        <li><b>Variants (?):</b> Accounts for common letter substitutions in these texts. After selecting Variants mode, choose a level: <b>Basic</b> (e.g., Dalet/Resh, He/Het, Vav/Yod), <b>Extended</b> (adds Qof/Kaf, Tet/Tav, etc.), or <b>Maximum</b> (broadest flexibility). Higher levels may return less relevant results ("noise") and take longer. The <b>×1 / ×2 / ×3</b> box next to the level buttons sets how many letters in each word may be swapped; each level keeps its own (by default ×1 for Basic, ×2 for Extended and Maximum).</li>
+        <li><b>Variants (?):</b> Accounts for common letter substitutions in these texts. After selecting Variants mode, choose a level: <b>Basic</b> (e.g., Dalet/Resh, He/Het, Vav/Yod), <b>Extended</b> (adds Qof/Kaf, Tet/Tav, etc.), or <b>Maximum</b> (broadest flexibility). Higher levels may return less relevant results ("noise") and take longer. The <b>×1 / ×2 / ×3</b> box next to the level buttons sets how many letters in each word may be swapped; each level keeps its own (by default ×1 for Basic, ×2 for Extended and Maximum). Settings shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own: see <a href="#search-settings">Search Settings</a> below.</li>
         <li><b>Responsa (R):</b> Search syntax inspired by the Bar-Ilan Responsa Project, offering both a textual syntax with operators for prefixes, suffixes, plene/defective spelling, wildcards, and proximity gaps, and an intuitive tabular search interface that builds the query for you. See <a href="#responsa">Responsa-Style Search</a> below.</li>
         <li><b>Fuzzy:</b> Uses Levenshtein distance to find similar words even with decoding errors.</li>
         <li><b>Regex:</b> Advanced search for experienced users. For example, <code>\bא[א-ת]{3}\b</code> finds 4-letter words starting with Aleph.</li>
@@ -193,13 +194,21 @@
     </ul>
     <p>Pause is available for regular searches, Lab Mode searches and Parallels Search. It is not offered during the grouping step at the end of a Parallels scan, which cannot currently be interrupted cleanly.</p>
 
-    <h3>Search Settings (&#9881;)</h3>
-    <p>Click the gear icon to open advanced search settings:</p>
+    <h3 id="search-settings">Search Settings (&#9881;)</h3>
+    <p>Click the gear icon to open Settings at its <b>Search</b> tab. Its settings are saved when you click OK:</p>
     <ul>
-        <li><b>Limit Short Words:</b> Words with &le; N characters receive only 1 character change in variant modes.</li>
-        <li><b>Max Changes per Word:</b> Maximum number of character substitutions allowed per word, one value for each level (default: ×1 for Basic, ×2 for Extended and Maximum).</li>
-        <li><b>Aggressive Mode:</b> Ignores word length limits for variant generation.</li>
-        <li><b>Custom Variant Pairs:</b> Define your own letter substitution pairs (e.g., "&#1502;=&#1504;&#1493;", one per line).</li>
+        <li><b>Defaults:</b> the Search mode, the default variant, the Parallels Search method, chunk search's mode and the letter-level options the program opens with when it does not restore the last session. A restored session keeps its own; <b>New</b> keeps the mode in use. <i>As last used</i> (the method and the letter-level options) keeps what you used last. The Parallels Search rows have the same explanations as in Parallels Search: a &ldquo;?&rdquo;, and a tooltip on each choice.</li>
+        <li><b>Variants:</b> <i>Levels</i> (Basic, Extended, Maximum in the search bar) or <i>Slider</i> (10 to 300 pairs). <b>Variant default</b> is the level, or the slider's number of pairs, that the search bar starts with.</li>
+        <li><b>Advanced variant settings...</b> opens a window with the rest:
+            <ul>
+                <li><b>Limit Short Words:</b> Words with &le; N characters receive only 1 character change in variant modes.</li>
+                <li><b>Max Changes per Word:</b> Maximum number of character substitutions allowed per word, one value for each level (default: ×1 for Basic, ×2 for Extended and Maximum).</li>
+                <li><b>Aggressive Mode:</b> Ignores word length limits for variant generation.</li>
+                <li><b>Pairs at each level...:</b> the pairs each level uses (Basic the 30 most frequent, Extended 70, Maximum 150; with the slider, as many as it says), each with its calculated variant frequency: its share of the letter differences between two versions of the machine transcription. Each level shows its first six pairs; <i>&hellip; N more</i> shows the rest. A pair marked 2&harr;1 replaces two letters with one.</li>
+                <li><b>Custom Variant Pairs:</b> Pairs for the variant search to use, one per line (e.g. "&#1511;=&#1488;"); a pair can also be two letters for one ("&#1499;&#1493;=&#1502;").</li>
+                <li><b>Advanced Scoring...:</b> Lab Mode's scoring weights.</li>
+            </ul>
+            Its OK keeps the changes until you click OK in Settings; its Cancel puts them back.</li>
     </ul>
     </div>
 
@@ -231,16 +240,10 @@
         <li>Type <code>R </code> (R followed by a space) at the beginning of your query</li>
     </ul>
 
-    <h3>Syntax Reference</h3>
+    <h3>More on the signs</h3>
+    <p>The list above names every sign; a few more details:</p>
     <ul>
-        <li><b><code>#word</code></b> — Prefix expansion: adds 24 Hebrew prefix forms (&#1493;, &#1492;, &#1489;, &#1499;, &#1500;, &#1502;, &#1513; + compounds). Example: <code>#&#1513;&#1500;&#1493;&#1501;</code> finds &#1493;&#1513;&#1500;&#1493;&#1501;, &#1492;&#1513;&#1500;&#1493;&#1501;, &#1489;&#1513;&#1500;&#1493;&#1501;, etc.</li>
-        <li><b><code>word#</code></b> — Suffix expansion: adds 25 Hebrew suffix forms (&#1497;, &#1493;, &#1501;, &#1503;, &#1492;, &#1498;, &#1499;&#1501;, &#1499;&#1503;, etc.). Example: <code>&#1513;&#1500;&#1493;&#1501;#</code> finds &#1513;&#1500;&#1493;&#1502;&#1501;, &#1513;&#1500;&#1493;&#1502;&#1493;, &#1513;&#1500;&#1493;&#1502;&#1498;, etc.</li>
-        <li><b><code>#word#</code></b> — Both prefix and suffix expansion. Example: <code>#&#1513;&#1500;&#1493;&#1501;#</code> finds all 600 prefix+suffix combinations.</li>
-        <li><b><code>word*</code></b> — Any letters after the word, none included. Example: <code>&#1513;&#1500;&#1493;&#1501;*</code> finds &#1513;&#1500;&#1493;&#1501;, &#1513;&#1500;&#1493;&#1502;&#1493;&#1514;, &#1513;&#1500;&#1493;&#1502;&#1504;&#1493;, etc.</li>
-        <li><b><code>wo*rd</code></b> — Any letters inside the word, none included, as many <code>*</code> as you like. Example: <code>&#1499;*&#1504;&#1497;&#1501;</code> finds &#1499;&#1492;&#1504;&#1497;&#1501;, &#1499;&#1493;&#1492;&#1504;&#1497;&#1501;, &#1499;&#1504;&#1497;&#1501;, etc.</li>
-        <li><b><code>*word</code></b> — Any letters before the word, none included. Example: <code>*&#1504;&#1497;&#1501;</code> finds &#1499;&#1492;&#1504;&#1497;&#1501;, &#1489;&#1504;&#1497;&#1501;, &#1504;&#1497;&#1501;, etc.</li>
-        <li><b><code>%word</code></b> — Plene/defective variants: inserts/removes &#1493;/&#1497; for spelling variants. Example: <code>%&#1513;&#1500;&#1493;&#1501;</code> finds &#1513;&#1500;&#1493;&#1501;, &#1513;&#1500;&#1501;.</li>
-        <li><b><code>(a/b)</code></b> — OR alternatives: matches any of the listed options. Example: <code>(&#1513;&#1500;&#1493;&#1501;/&#1513;&#1500;&#1493;&#1502;&#1493;&#1514;)</code> matches either.</li>
+        <li><b><code>#word</code></b> adds 24 prefix forms, <b><code>word#</code></b> 25 suffix forms, and <b><code>#word#</code></b> all 600 combinations of the two.</li>
         <li><b><code>[N]</code></b> — Gap of N words between terms. Example: <code>&#1513;&#1500;&#1493;&#1501; [3] &#1506;&#1493;&#1500;&#1501;</code> = up to 3 words between.</li>
     </ul>
     <p><b>Tip:</b> Modifiers can be combined, e.g. <code>#%word*</code> applies prefix expansion + plene variants + wildcard suffix.</p>
@@ -248,14 +251,8 @@
     <p><b>Stars:</b> a <code>*</code> stands for any letters inside one word, none included &mdash; never a space, a digit or punctuation: <code>&#1502;&#1488;&#1502;* &#1511;&#1493;&#1512;*</code> finds <code>&#1502;&#1488;&#1502;&#1514;&#1497; &#1511;&#1493;&#1512;&#1497;&#1503;</code>, and spelling variants and Judeo-Arabic apply to the letters around it. A <code>*</code> can stand anywhere in a word, as often as you like: <code>*&#1504;&#1497;&#1501; *&#1500;&#1497;&#1501;</code> finds <code>&#1499;&#1492;&#1504;&#1497;&#1501; &#1490;&#1491;&#1493;&#1500;&#1497;&#1501;</code>, and <code>*&#1499;&#1492;&#1504;*</code> finds every word that holds <code>&#1499;&#1492;&#1504;</code>. A <code>*</code> alone matches every word: for any one word, use a gap such as <code>[1]</code>. A word with only one or two letters besides its <code>*</code> matches very many words, so its list may end with "+".</p>
     <p><b>Across pages:</b> matches that run from one page into the next are found too, read from the pages that follow each other in the manuscript. When a search with <code>*</code> cannot read all of them in good time, the count shows "+" and the results line says which were not searched.</p>
 
-    <h3>Sub-Options</h3>
-    <p>When Responsa mode is active, four checkboxes appear below the search field:</p>
-    <ul>
-        <li><b>Variants:</b> Enable letter-variant matching (same as Variants mode) on all expanded terms.</li>
-        <li><b>Judeo-Arabic:</b> Expand words with the Arabic definite article &#1488;&#1500;- (8 forms per word).</li>
-        <li><b>Flex Spacing:</b> Ignore erroneous spaces within words — very useful given the many spacing errors in automatic transcription, but adds load to the query.</li>
-        <li><b>Bidirectional:</b> Search for terms in both forward and reverse order.</li>
-    </ul>
+    <h3>The four checkboxes</h3>
+    <p>When Responsa mode is active, <b>Variants</b>, <b>Judeo-Arabic</b>, <b>Flex Spacing</b> and <b>Bidirectional</b> (the first four options above) appear below the search field. Variants applies to the expanded forms too; Judeo-Arabic adds 8 forms of each word; Flex Spacing is very useful given the many spacing errors in the automatic transcription, but slows the search.</p>
 
     <h3>Tabular Search</h3>
     <p>The Tabular Search provides a visual interface for constructing Responsa queries:</p>
@@ -278,7 +275,7 @@
 
     <p>In <b>Responsa mode</b>, position constraints can be applied per word using <code>|_</code> (start of line) and <code>_|</code> (end of line). Combined with line-break syntax (<code>|</code>), you can build multi-line positional queries &mdash; for example, find specific words at the end of one line and other words at the beginning of a line 4 lines later. The <b>Tabular Query Builder</b> provides a visual interface for constructing these queries.</p>
 
-    <p><i>Note: This feature requires a rebuilt index. Please rebuild the index from Settings to use it.</i></p>
+    <p><i>Note: This feature requires a rebuilt index. Please rebuild the index from Settings &rsaquo; Indexes to use it.</i></p>
     </div>
 
     <div class="section">
@@ -301,7 +298,7 @@
     <div class="section">
     <h2 id="translations">Catalog &amp; Metadata Translations</h2>
     <p>Catalog data, titles, and scholarly descriptions are available in both Hebrew and English, powered by machine translation via <a href="https://translate.dicta.org.il/" target="_blank">Dicta Translation</a>.</p>
-    <p>Use the <b>Show Translations</b> toggle in Settings to enable translated descriptions in search results, browse views, and catalog dialogs. When enabled, translated text appears with a clickable <b>Translated/Original</b> badge &mdash; click to toggle between the translated and original text.</p>
+    <p>Use <b>Show translations</b> in Settings &rsaquo; Display, or the Translations button on the Search and Browse by Shelfmark tabs, to enable translated descriptions in search results, browse views, and catalog dialogs. When enabled, translated text appears with a clickable <b>Translated/Original</b> badge &mdash; click to toggle between the translated and original text.</p>
     </div>
 
     <div class="section">
@@ -321,9 +318,9 @@
         </li>
     </ul>
     <p>In a sample test at the default settings, letter-level search ran 8&times; to 22&times; faster than chunk search; the share of relevant results in the first 100 and first 500 was 3 to 25 percentage points higher; and chunk search's noisiest form (2-word chunks) did yield true results letter-level search missed &mdash; but only past its first 1,500 results, some of them fragments too short to be in the letter-level index at all.</p>
-    <p>Letter-level search runs on an index of its own. It is usually downloaded: the first-run window offers it with the search index, and Settings &rsaquo; Manage data lists it. It can also be built on this computer from the transcriptions file. When it is missing, the program asks, at startup and whenever you pick letter-level search, whether to download it, build it here, or leave it for later (at startup you can also tick <i>Do not ask again</i>); Settings has <b>Download...</b> and <b>Build / Rebuild</b> for it at any time. The build takes about ten minutes, needs about 7.2 GB of free disk space while it runs (the program states the figure for the transcriptions on this computer before it starts), and produces an index of about 3.5 GB. Cancelling a download or a build, or one that fails, always leaves the index you already had intact and working; a downloaded index takes over once no letter-level search is reading the old one.</p>
-    <p>Letter-level search also works on My Library, with an index of its own, built from the texts My Library has already extracted. When you choose letter-level search with the Local or ALL scope and that index has not been built yet, the program offers to build it; you can also build or rebuild it at any time from Settings. It does not update by itself: after a scan that changes My Library, a notice tells you to rebuild it. Unlike the Genizah index, it keeps short pages, catalog cards and stamps, since those filters are meant for the Genizah photographs, not your own documents. With the ALL scope, results from both indexes are ranked together in one list, and My Library results can be used as witnesses like any other. Quoting texts and conditions (see <i>Filter Texts</i> below) work only with the Genizah scope.</p>
-    <p>Once the Genizah index exists on this computer, letter-level search is the method the Parallels Search tab starts on; if you have already chosen a method yourself, your choice is kept.</p>
+    <p>Letter-level search runs on an index of its own. It is usually downloaded: the first-run window offers it with the search index, and Settings &rsaquo; Data &rsaquo; Manage data lists it. It can also be built on this computer from the transcriptions file. When it is missing, the program asks, at startup and whenever you pick letter-level search, whether to download it, build it here, or leave it for later (at startup you can also tick <i>Do not ask again</i>); Settings &rsaquo; Indexes has <b>Download...</b> and <b>Build / Rebuild</b> for it at any time. The build takes about ten minutes, needs about 7.2 GB of free disk space while it runs (the program states the figure for the transcriptions on this computer before it starts), and produces an index of about 3.5 GB. Cancelling a download or a build, or one that fails, always leaves the index you already had intact and working; a downloaded index takes over once no letter-level search is reading the old one.</p>
+    <p>Letter-level search also works on My Library, with an index of its own, built from the texts My Library has already extracted. When you choose letter-level search with the Local or ALL scope and that index has not been built yet, the program offers to build it; you can also build or rebuild it at any time from Settings &rsaquo; Indexes. It does not update by itself: after a scan that changes My Library, a notice tells you to rebuild it. Unlike the Genizah index, it keeps short pages, catalog cards and stamps, since those filters are meant for the Genizah photographs, not your own documents. With the ALL scope, results from both indexes are ranked together in one list, and My Library results can be used as witnesses like any other. Quoting texts and conditions (see <a href="#filter-texts">Filter Texts</a> below) work only with the Genizah scope.</p>
+    <p>Once the Genizah index exists on this computer, letter-level search is the method the Parallels Search tab starts on; if you have already chosen a method yourself, or set one under Settings &rsaquo; Search &rsaquo; Defaults, that one is used.</p>
 
     <p>The Genizah letter-level index deliberately leaves some pages out. Three kinds are dropped when it is built: pages whose transcription holds fewer than about 80 Hebrew letters &mdash; a line or two, too little text to carry letter-level evidence; microfilm catalog cards; and library-stamp pages photographed alongside the manuscripts. On the current corpus that is about a quarter of the pages, almost all of them tiny scraps. The practical consequence: a very small fragment can be found by chunk search, which searches every transcribed page, and never by letter-level search &mdash; one more reason the two methods complement each other.</p>
 
@@ -365,7 +362,7 @@ witnesses. It reaches further and it puts more to skim at the top of the list,
 so it is a button you press, <i>Run auto-expand now</i> in the <b>Witnesses</b>
 window, rather than something the search does on its own. Chunk search has its
 own way of searching again with the results, which is correct for that engine
-(see <i>Search again with the results</i> under Advanced Options below).</p>
+(see <i>Search again with the results</i> under <a href="#advanced-options">Advanced Options</a> below).</p>
 
 <p>A multi-witness search can be <b>stopped</b>, which a single letter-level
 search still cannot: the copy being searched finishes first, and everything
@@ -378,13 +375,13 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
                 <li><b>Narrow (near-exact):</b> Only copies almost identical to your text.</li>
                 <li><b>Medium width:</b> A little more difference allowed.</li>
                 <li><b>Wide width:</b> More difference still.</li>
-                <li><b>Very wide (default):</b> Damaged and reworked copies too; the strongest matches still come first.</li>
+                <li><b>Very wide:</b> Damaged and reworked copies too; the strongest matches still come first.</li>
                 <li><b>Maximal (may add noise):</b> The most difference; expect irrelevant results.</li>
             </ul>
         </li>
         <li><b>Passage length:</b> Whether a short shared passage counts as a match.
             <ul>
-                <li><b>Normal passages (default):</b> Substantial overlap only.</li>
+                <li><b>Normal passages:</b> Substantial overlap only.</li>
                 <li><b>Also short passages:</b> Piyyutim, quotations and badly damaged copies that share only a phrase too; more results to go through.</li>
                 <li><b>Also very short passages:</b> Possible short quotations and damaged parallels too, in a group of their own.</li>
                 <li><b>Only long passages:</b> Only manuscripts whose match covers at least 120 letters of your text (half of it, if your text is shorter).</li>
@@ -392,7 +389,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         </li>
         <li><b>Search depth:</b> How much of the corpus the search examines.
             <ul>
-                <li><b>Normal (fast, default):</b> Enough for most texts.</li>
+                <li><b>Normal (fast):</b> Enough for most texts.</li>
                 <li><b>Deep (slower, more witnesses):</b> More manuscripts, damaged and reworked copies too. Long texts gain the most.</li>
                 <li><b>Deepest (slowest, most):</b> The most manuscripts, in the longest time.</li>
                 <li><b>A deep search cannot be interrupted once it has started.</b> Stop, Escape and closing the window all wait for it to finish.</li>
@@ -450,14 +447,14 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>Sort by shelfmark only:</b> Disables smart grouping and displays a flat, sorted list of all found manuscripts.</li>
     </ul>
 
-    <h3>Advanced Options</h3>
+    <h3 id="advanced-options">Advanced Options</h3>
     <ul>
         <li><b>Exclude Manuscripts:</b> Allows you to enter a list of known manuscripts to hide from results (they will appear under the "Excluded" category).</li>
         <li><b>Filter texts:</b> A menu of three ways to keep other texts out of your results. See <i>Filter Texts</i> below.</li>
         <li><b>Search again with the results:</b> In chunk search, once there are results, this link under the list (beside <b>&#9734; List</b>) searches again using the texts of the pages found as a basis for further searching. When you tick results it reads <i>Search again with the ticked results</i> and uses only those; the same item is on the menu that a right-click on the results opens. In letter-level search, use <i>Run auto-expand now</i> in the <b>Witnesses</b> window instead.</li>
     </ul>
 
-    <h3>Filter Texts</h3>
+    <h3 id="filter-texts">Filter Texts</h3>
     <p>The <b>Filter texts</b> button opens a menu of three items. Hover over an item to see an example.</p>
     <ul>
         <li><b>Quoted texts...</b> &mdash; texts that your composition quotes, such as Bible verses quoted in the Talmud. Results that match only these quotations are marked "Filtered", so this noise is not shown among the main results. The number after the item is how many quoted texts are switched on.</li>
@@ -1053,37 +1050,54 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <div class="section">
     <h2 id="settings">Settings & About</h2>
-    <p>The Settings window has three tabs: <b>General</b> (preferences and updates), <b>Data & Index</b> (where the data is kept, the research data, the indexes built on this computer and the image cache) and <b>About</b>.</p>
+    <p>The Settings window has six tabs: <b>General</b> (the language, what happens when the program starts, notifications, the history, updates and telemetry), <b>Display</b> (the menu, the text sizes, line numbers and translations), <b>Search</b> (the variant search settings, see <a href="#search-settings">Search Settings</a> above), <b>Data</b> (where the data is kept, the research data and the image cache), <b>Indexes</b> (the indexes built on this computer) and <b>About</b>. Most settings apply at once, and Cancel puts them back; the Search tab's are saved when you click OK.</p>
 
-    <h3>Data & Index</h3>
+    <h3>General</h3>
     <ul>
-        <li><b>Download Transcriptions (Zenodo):</b> Opens a link to download the latest transcription data from Zenodo.</li>
-        <li><b>Build / Rebuild Index:</b> Creates or updates the search index from the Transcriptions.txt file. Required after downloading new transcriptions. When an index already exists and the disk has room for a second one (about the current index's size plus 1.5 GB), the new index is built beside it: searching keeps working on the current index, and the new one takes over when the build ends. A line at the top of the main window shows the progress and about how long is left. Without that room the index is rebuilt in place, and searching waits until the build ends. A build interrupted by a crash or a shutdown leaves the index you had.</li>
+        <li><b>Language:</b> Hebrew or English; the program restarts in it.</li>
+        <li><b>When the program starts:</b> <b>Restore State</b> (<i>Ask</i>, <i>Always</i> or <i>Never</i>) decides whether the last session's searches and views come back; <i>Show a tip when the program starts</i> and <b>Show all tips again</b> (see <i>Tips</i> under <a href="#menu">Menu</a> below); <b>Questions answered &ldquo;Do not ask again&rdquo;</b>: the research data setup at startup and the offer of the letter-level index, and <b>Ask again</b> shows each of them again the next time.</li>
+        <li><b>Desktop Notifications:</b> the taskbar flashes when a search ends while the program is in the background.</li>
+        <li><b>History Limit:</b> how many recent searches each history list keeps; saved (&#9733;) searches are not counted.</li>
+        <li><b>Updates:</b> the version, and <b>Check for Updates</b>, which checks GitHub for a new release; when there is one, a bar at the top of the window says so.</li>
+        <li><b>Telemetry:</b> <i>Help improve the app</i> sends privacy-preserving usage data: feature counts, the app and Windows versions, timings and crash types, never your searches, the names or paths of your files, your name or your email. Nothing is sent unless you tick it; <b>Privacy details</b> says exactly what is sent. To opt out, open <b>Settings &rarr; General &rarr; Telemetry</b> and untick <i>Help improve the app</i>; it takes effect immediately.</li>
+        <li><b>Restore default settings...:</b> every setting in this window goes back to its default (Display, Search with its defaults and the variant settings, Lab Mode's weights, the image cache's limit, the questions answered &ldquo;Do not ask again&rdquo;). Kept: the language, telemetry, where the data is kept and your custom variant pairs. If you click Cancel in the Settings window, the reset is undone.</li>
+    </ul>
+
+    <h3>Display</h3>
+    <ul>
+        <li><b>Menu</b> (tabs at the top or a side menu) and <b>Side menu: names beside the icons</b>: see <a href="#menu">Menu</a> below.</li>
+        <li><b>Text size in result lists</b> and <b>Text size in the transcription</b>: see <a href="#text-size">Text size</a> below.</li>
+        <li><b>Line numbers in the transcription</b> and <b>Show translations</b>.</li>
+        <li>Each applies at once. The transcription's size, its line numbers, the side menu's names and the translations are the same settings as A&minus; / A+ and <i># Lines</i> in Browse by Shelfmark, &#9776; in the side menu and the Translations buttons, so a change in either place shows in the other.</li>
+    </ul>
+
+    <h3>Search</h3>
+    <p>The defaults the program opens with, the variants, and <b>Advanced variant settings...</b>: see <a href="#search-settings">Search Settings</a> under Search.</p>
+
+    <h3>Data and Indexes</h3>
+    <p><b>Data</b> has where the data is kept (with <b>Move to another drive...</b>), the research data (with <b>Manage data...</b>) and the image cache; <b>Indexes</b> has the indexes built on this computer.</p>
+    <ul>
+        <li><b>Image cache limit (Data):</b> how much space the page images kept on this computer may take (1024 MB unless you change it; <i>No limit</i> keeps them all). Past it, the images not shown for the longest time are removed in the background. <b>Clear image cache</b> removes them all now.</li>
+        <li><b>Build / Rebuild (Indexes), the search index:</b> Creates or updates the search index from the Transcriptions.txt file. Required after downloading new transcriptions. When an index already exists and the disk has room for a second one (about the current index's size plus 1.5 GB), the new index is built beside it: searching keeps working on the current index, and the new one takes over when the build ends. A line at the top of the main window shows the progress and about how long is left. Without that room the index is rebuilt in place, and searching waits until the build ends. A build interrupted by a crash or a shutdown leaves the index you had.</li>
         <li><b>Manage data... &rarr; From a folder or zip file...:</b> installs research data from the offline data pack: zip files (<code>GenizahSearch-data-&hellip;.zip</code>) downloaded on another computer from the project's Releases page (the <code>offline-&hellip;</code> release) and saved in one folder. Choose <i>A folder...</i> for that folder, or <i>A zip file...</i> for a zip of it (or for the files themselves); a zip of the folder is unpacked first, which takes a few minutes. The first-run window offers the same under <i>No internet on this computer?</i>. The program checks the signed update list inside them as it checks a download, lists what they hold (complete, a part in another file, not for this version, or an older version than the one installed) and installs what is complete. <b>A computer that never goes online:</b> put the pack files in one folder with the installer and run Setup from there; when the program first starts, it shows where the research data will be kept (<b>Install here</b>, or <b>Change...</b> to keep it on another drive) and then installs them without the internet. Once the place has been chosen, later pack files install without asking.</li>
         <li><b>The rebuild offer:</b> When the index on this computer was built by an earlier version, the program offers a rebuild once after startup, with three answers: <i>Rebuild now</i>, <i>Rebuild when I exit</i> (the build runs after you close the program, in a small window whose Cancel keeps the index you have), and <i>Later</i> (the index stays as it is; rebuild it at any time from here).</li>
     </ul>
 
-    <h3>Menu</h3>
+    <h3 id="menu">Menu</h3>
     <ul>
-        <li><b>Menu:</b> <i>Tabs at the top</i> (the default) shows the sections as tabs, with the &#9776; menu, Login, the language switch, the website, the Fragment Puzzle, the Joins Lab and Settings beside them. <i>Side menu</i> lists the same things down the side of the window instead. The change applies at once. The &#9776; menu also offers <b>Move the menu to the side</b>; the side menu has its opposite, <b>Move the menu to tabs</b> (also on its right-click menu).</li>
+        <li><b>Menu (Settings &rsaquo; Display):</b> <i>Tabs at the top</i> (the default) shows the sections as tabs, with the &#9776; menu, Login, the language switch, the website, the Fragment Puzzle, the Joins Lab and Settings beside them. <i>Side menu</i> lists the same things down the side of the window instead. The change applies at once. The &#9776; menu also offers <b>Move the menu to the side</b>; the side menu has its opposite, <b>Move the menu to tabs</b> (also on its right-click menu).</li>
         <li><b>The side menu:</b> &#9776; at its top shows or hides the labels. On a narrow window it shows icons only (hover for the name), and &#9776; opens the full list.</li>
         <li><b>The &#9776; menu</b> sits at the edge of the window, before the first tab (on the right in Hebrew, on the left in English). It lists every section, then <b>Go to...</b>, the Fragment Puzzle, the Joins Lab, <b>Help</b>, <b>Keyboard shortcuts</b> and Settings.</li>
         <li><b>Go to (Ctrl+G or Ctrl+O):</b> type a shelfmark or a system number to open the manuscript in Browse by Shelfmark from anywhere in the window. Hebrew or Arabic words are searched instead, on the Search tab with its current settings. Under the box are the last ten manuscripts you opened: the Down key, then Enter, opens one; typing narrows the list.</li>
         <li><b>Window size:</b> the window opens where, and as large as, it was when you closed it. The first time it opens maximized.</li>
-        <li><b>Tips:</b> from the second start on, a strip under the top bar shows one tip about a feature that is easy to miss. <b>Show me</b> opens the feature and points at it (for a tip that needs the letter-level index or an account, the button builds the index or opens the login instead), <b>Next tip</b> shows another, and <b>Don't show tips</b> turns them off; <i>Show a tip when the program starts</i> in Settings turns them back on. Each tip is shown once, tips about features you already use are skipped, and closing five tips in a row turns them off.</li>
+        <li><b>Tips:</b> from the second start on, a strip under the top bar shows one tip about a feature that is easy to miss. <b>Show me</b> opens the feature and points at it (for a tip that needs the letter-level index or an account, the button builds the index or opens the login instead), <b>Next tip</b> shows another, and <b>Don't show tips</b> turns them off; <i>Show a tip when the program starts</i> in Settings &rsaquo; General turns them back on. Each tip is shown once, tips about features you already use are skipped, and closing five tips in a row turns them off.</li>
         <li><b>Keyboard:</b> <b>Ctrl+1</b> to <b>Ctrl+7</b> open the sections in their order, from Search to My Library, with the cursor in the section's results when Search or Parallels Search shows some (a click on their tab or side-menu entry does the same), otherwise in its search box where it has one; <b>Ctrl+R</b> puts the cursor in the results list of the section in front; <b>Ctrl+8</b> opens the Fragment Puzzle and <b>Ctrl+9</b> the Joins Lab. <b>Ctrl+G</b> or <b>Ctrl+O</b> opens Go to, <b>F1</b> opens this Help at the section in front, <b>Ctrl+,</b> opens Settings, <b>Ctrl+/</b> (or &#9000; beside A&minus;) lists the keys, and <b>Ctrl+F</b> or <b>Ctrl+E</b> puts the cursor in the section's own search or find box (the query on Search, the source text on Parallels Search, <i>Find</i> on Browse by Shelfmark, or the shelfmark box while no manuscript is open there, the author box on Browse by Identification, the item filter on Personal Lists). When the program starts, the cursor is already in the search box, ready to type. When a search finds results, the cursor moves to the results, unless you put it somewhere else while the search ran, and Ctrl+F or Ctrl+E goes back to the box. In the result lists, <b>Space</b> ticks a result (Search), <b>Enter</b> opens it and <b>Ctrl+Enter</b> or <b>Ctrl+B</b> opens it in Browse by Shelfmark; <b>Ctrl+A</b> ticks them all (Search). <b>Esc</b> stops a running search; in Parallels Search, <b>Ctrl+Enter</b> in the source text runs it. In Browse by Shelfmark and the Manuscript Viewer, <b>Ctrl+PgDown</b> / <b>Ctrl+PgUp</b> go to the next / previous image and <b>Ctrl+Shift+Right</b> / <b>Ctrl+Shift+Left</b> to the next / previous manuscript; in the Manuscript Viewer, <b>Ctrl+Right</b> / <b>Ctrl+Left</b> go to the next / previous result, <b>Ctrl+B</b> opens Browse and <b>Ctrl+F</b> the Find box. In a text box, such as <i>Find</i>, Ctrl with the arrows moves the cursor word by word, as usual. <b>Ctrl+/</b> lists them all.</li>
     </ul>
 
-    <h3>Text size</h3>
+    <h3 id="text-size">Text size</h3>
     <ul>
-        <li><b>Text size in result lists:</b> <i>Normal</i>, <i>Large</i>, <i>Larger</i> or <i>Largest</i>, for the text in the Search, Parallels Search, Browse by Identification and Personal Lists results; the column headings keep their size. The change applies at once. <b>Ctrl+=</b> and <b>Ctrl+-</b> step it from anywhere in the window, and so do the <b>A&minus;</b> and <b>A+</b> buttons beside the tabs (in the side menu: <b>Smaller text</b> and <b>Larger text</b>); <b>Ctrl+0</b> returns to normal.</li>
+        <li><b>Text size in result lists (Settings &rsaquo; Display):</b> <i>Normal</i>, <i>Large</i>, <i>Larger</i> or <i>Largest</i>, for the text in the Search, Parallels Search, Browse by Identification and Personal Lists results; the column headings keep their size. The change applies at once. <b>Ctrl+=</b> and <b>Ctrl+-</b> step it from anywhere in the window, and so do the <b>A&minus;</b> and <b>A+</b> buttons beside the tabs (in the side menu: <b>Smaller text</b> and <b>Larger text</b>); <b>Ctrl+0</b> returns to normal.</li>
         <li><b>The transcription:</b> the <b>A&minus;</b> and <b>A+</b> buttons beside <b>Find</b>, on the Browse by Shelfmark tab and in the Manuscript Viewer, set one size for both. On the Browse by Shelfmark tab, Ctrl+=, Ctrl+- and Ctrl+0 size the transcription instead of the lists.</li>
-    </ul>
-
-    <h3>Application</h3>
-    <ul>
-        <li><b>Version:</b> Displays the current application version.</li>
-        <li><b>Check for Updates:</b> Checks GitHub for new releases. When a new version is available, a notification bar appears at the top of the window.</li>
     </ul>
 
     <h3>About</h3>
@@ -1158,14 +1172,15 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
                 <li><b>בסיסי:</b> רק חילופי האותיות הנפוצים ביותר.</li>
                 <li><b>מורחב:</b> סוגים נוספים של חילופים: יותר תוצאות, לאט יותר.</li>
                 <li><b>מרבי:</b> הכי הרבה סוגי חילופים: הכי הרבה תוצאות, הכי לאט, ועם יותר רעש.</li>
-                <li>כשהמחוון מופעל בהגדרות, הוא קובע את הרמה בצעדים קטנים יותר.</li>
+                <li>כשבוחרים סליידר בהגדרות › חיפוש › וריאנטים, הסליידר קובע את הרמה בצעדים קטנים יותר.</li>
+                <li>בהגדרות › חיפוש › הגדרות וריאנטים מתקדמות... מוצגים הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ואפשר להוסיף זוגות משלכם. ראו <a href="#search-settings">הגדרות חיפוש</a> בהמשך.</li>
                 <li>תיבת ה-×: כמה אותיות בכל מילה מותר להחליף. לכל רמה מספר משלה.</li>
             </ul>
         </li>
     </ul>
     <ul>
         <li><b>מדויק:</b> מוצא רק את המילה בדיוק כפי שנכתבה.</li>
-        <li><b>וריאנטים (?):</b> מתחשב בחילופי אותיות נפוצים בטקסטים אלו. לאחר בחירת מצב וריאנטים, בחרו רמה: <b>בסיסי</b> (למשל ד/ר, ה/ח, ו/י), <b>מורחב</b> (מוסיף ק/כ, ט/ת וכו'), או <b>מרבי</b> (הגמישות הרחבה ביותר). רמות גבוהות יותר עלולות להחזיר תוצאות פחות רלוונטיות (רעש) ולקחת יותר זמן. התיבה <b>×1 / ×2 / ×3</b> שליד כפתורי הרמה קובעת כמה אותיות בכל מילה אפשר להחליף; לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי).</li>
+        <li><b>וריאנטים (?):</b> מתחשב בחילופי אותיות נפוצים בטקסטים אלו. לאחר בחירת מצב וריאנטים, בחרו רמה: <b>בסיסי</b> (למשל ד/ר, ה/ח, ו/י), <b>מורחב</b> (מוסיף ק/כ, ט/ת וכו'), או <b>מרבי</b> (הגמישות הרחבה ביותר). רמות גבוהות יותר עלולות להחזיר תוצאות פחות רלוונטיות (רעש) ולקחת יותר זמן. התיבה <b>×1 / ×2 / ×3</b> שליד כפתורי הרמה קובעת כמה אותיות בכל מילה אפשר להחליף; לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי). בהגדרות אפשר לראות את הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ולהוסיף זוגות משלכם: ראו <a href="#search-settings">הגדרות חיפוש</a> בהמשך.</li>
         <li><b>פרויקט השו"ת (R):</b> תחביר חיפוש בהשראת פרויקט השו"ת של אוניברסיטת בר-אילן, המציע הן תחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר, תווים כלליים ומרווחים, והן ממשק חיפוש טבלאי אינטואיטיבי שבונה את השאילתה עבורכם. ראו <a href="#responsa">חיפוש בסגנון פרויקט השו"ת</a> להלן.</li>
         <li><b>מקורב:</b> משתמש במרחק לווינשטיין (<bdi dir="ltr">Levenshtein distance</bdi>) למציאת מילים דומות גם אם יש שגיאות פענוח.</li>
         <li><b>ביטוי רגולרי (<bdi dir="ltr">Regex</bdi>):</b> חיפוש מתקדם למשתמשים מנוסים. לדוגמה, <code><bdi dir="ltr">\bא[א-ת]{3}\b</bdi></code> ימצא מילים בנות 4 אותיות המתחילות ב-א'.</li>
@@ -1202,13 +1217,21 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </ul>
     <p>השהיה זמינה בחיפוש רגיל, בחיפושים של מצב מעבדה ובחיפוש מקבילות. היא אינה מוצעת בשלב הקיבוץ שבסוף סריקת מקבילות, שכרגע אינו ניתן להפסקה נקייה.</p>
 
-    <h3>הגדרות חיפוש (&#9881;)</h3>
-    <p>לחצו על סמל גלגל השיניים לפתיחת הגדרות חיפוש מתקדמות:</p>
+    <h3 id="search-settings">הגדרות חיפוש (&#9881;)</h3>
+    <p>לחצו על סמל גלגל השיניים כדי לפתוח את ההגדרות בלשונית <b>חיפוש</b>. ההגדרות בה נשמרות בלחיצה על אישור:</p>
     <ul>
-        <li><b>הגבלת מילים קצרות:</b> מילים עם &le; N תווים יקבלו שינוי תו אחד בלבד במצבי וריאנטים.</li>
-        <li><b>מקסימום שינויים למילה:</b> מספר החלפות התווים המרבי המותר למילה, ערך לכל רמה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי).</li>
-        <li><b>מצב אגרסיבי:</b> מתעלם ממגבלות אורך מילה ביצירת וריאנטים.</li>
-        <li><b>זוגות וריאנטים מותאמים אישית:</b> הגדירו זוגות החלפת אותיות משלכם (למשל: "נו=מ", אחד בכל שורה).</li>
+        <li><b>ברירות מחדל:</b> מצב החיפוש, ברירת המחדל של הווריאנטים, שיטת חיפוש המקבילות, מצב חיפוש המקטעים ואפשרויות החיפוש ברמת האות שהתוכנה נפתחת בהם כשהיא לא משחזרת את המצב הקודם. מצב ששוחזר שומר על שלו; <b>חדש</b> שומר על המצב שבשימוש. <i>על פי השימוש האחרון</i> (בשיטה ובאפשרויות ברמת האות) שומר על מה שבחרתם בפעם האחרונה. לשורות של חיפוש המקבילות יש אותם הסברים כמו בחיפוש המקבילות: &#1524;?&#1524;, והסבר שמופיע במעבר העכבר על כל בחירה.</li>
+        <li><b>וריאנטים:</b> <i>רמות</i> (בסיסי, מורחב, מרבי בשורת החיפוש) או <i>סליידר</i> (10 עד 300 זוגות). <b>ברירת מחדל וריאנטים</b> היא הרמה, או מספר הזוגות בסליידר, שבהם שורת החיפוש מתחילה.</li>
+        <li><b>הגדרות וריאנטים מתקדמות...</b> פותח חלון עם השאר:
+            <ul>
+                <li><b>הגבלת מילים קצרות:</b> מילים עם &le; N תווים יקבלו שינוי תו אחד בלבד במצבי וריאנטים.</li>
+                <li><b>מקסימום שינויים למילה:</b> מספר החלפות התווים המרבי המותר למילה, ערך לכל רמה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי).</li>
+                <li><b>מצב אגרסיבי:</b> מתעלם ממגבלות אורך מילה ביצירת וריאנטים.</li>
+                <li><b>הזוגות בכל רמה...:</b> הזוגות שבהם משתמשת כל רמה (בסיסי: 30 הנפוצים ביותר, מורחב: 70, מרבי: 150; עם הסליידר, כמה שהוא מראה), כל אחד עם תדירות הווריאנטים המחושבת שלו: חלקו מכלל הבדלי האותיות בין שתי גרסאות של התעתיק האוטומטי. כל רמה מציגה את ששת הזוגות הראשונים שלה; <i>&hellip; ועוד N</i> מציג את השאר. זוג המסומן <bdi dir="ltr">2&harr;1</bdi> מחליף שתי אותיות באחת.</li>
+                <li><b>זוגות וריאנטים מותאמים אישית:</b> זוגות שחיפוש הווריאנטים ישתמש בהם, אחד בכל שורה (למשל "ק=א"); זוג יכול להיות גם שתי אותיות מול אחת ("כו=מ").</li>
+                <li><b>ניקוד מתקדם...:</b> משקלי הניקוד של מצב מעבדה.</li>
+            </ul>
+            האישור שלו שומר את השינויים עד ללחיצה על אישור בהגדרות; הביטול שלו מחזיר אותם.</li>
     </ul>
     </div>
 
@@ -1240,16 +1263,10 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li>הקלידו <code><bdi dir="ltr">R </bdi></code> (R ואחריו רווח) בתחילת השאילתה</li>
     </ul>
 
-    <h3>מדריך תחביר</h3>
+    <h3>עוד על הסימנים</h3>
+    <p>הרשימה שלמעלה מציגה כל סימן; כמה פרטים נוספים:</p>
     <ul>
-        <li><b><code><bdi dir="ltr">#word</bdi></code></b> — הרחבת תחיליות: מוסיף 24 צורות תחילית עבריות (ו, ה, ב, כ, ל, מ, ש + צירופים). דוגמה: <code>#שלום</code> מוצא ושלום, השלום, בשלום וכו'.</li>
-        <li><b><code><bdi dir="ltr">word#</bdi></code></b> — הרחבת סיומות: מוסיף 25 צורות סיומת עבריות (י, ו, ם, ן, ה, ך, כם, כן וכו'). דוגמה: <code>שלום#</code> מוצא שלומם, שלומו, שלומך וכו'.</li>
-        <li><b><code><bdi dir="ltr">#word#</bdi></code></b> — הרחבת תחיליות וסיומות יחד. דוגמה: <code>#שלום#</code> מוצא את כל 600 הצירופים.</li>
-        <li><b><code><bdi dir="ltr">word*</bdi></code></b> — אותיות כלשהן אחרי המילה, או בלי אותיות. דוגמה: <code>שלום*</code> מוצא שלום, שלומות, שלומנו וכו'.</li>
-        <li><b><code><bdi dir="ltr">wo*rd</bdi></code></b> — אותיות כלשהן בתוך המילה, או בלי אותיות, בכמה כוכביות שתרצו. דוגמה: <code>כ*נים</code> מוצא כהנים, כוהנים, כנים וכו'.</li>
-        <li><b><code><bdi dir="ltr">*word</bdi></code></b> — אותיות כלשהן לפני המילה, או בלי אותיות. דוגמה: <code>*נים</code> מוצא כהנים, בנים, נים וכו'.</li>
-        <li><b><code><bdi dir="ltr">%word</bdi></code></b> — חלופות כתיב מלא/חסר: הוספת/הסרת ו/י. דוגמה: <code>%שלום</code> מוצא שלום, שלם.</li>
-        <li><b><code><bdi dir="ltr">(a/b)</bdi></code></b> — חלופות: מתאים לכל אחת מהאפשרויות. דוגמה: <code>(שלום/שלומות)</code> מתאים לשתיהן.</li>
+        <li><b><code><bdi dir="ltr">#word</bdi></code></b> מוסיף 24 צורות תחילית, <b><code><bdi dir="ltr">word#</bdi></code></b> מוסיף 25 צורות סיומת, ו-<b><code><bdi dir="ltr">#word#</bdi></code></b> את כל 600 הצירופים של שתיהן.</li>
         <li><b><code><bdi dir="ltr">[N]</bdi></code></b> — מרווח של N מילים בין מונחים. דוגמה: <code>שלום [3] עולם</code> = עד 3 מילים ביניהם.</li>
     </ul>
     <p><b>טיפ:</b> ניתן לשלב סימנים, למשל <code><bdi dir="ltr">#%word*</bdi></code> מפעיל הרחבת תחיליות + חלופות כתיב + תו כללי בסוף.</p>
@@ -1257,14 +1274,8 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <p><b>כוכביות:</b> <code>*</code> מייצגת כל רצף אותיות בתוך מילה אחת, גם רצף ריק &mdash; לעולם לא רווח, ספרה או סימן פיסוק: <code>מאמ* קור*</code> מוצא <code>מאמתי קורין</code>, והאפשרויות <b>וריאנטים</b> ו<b>ערבית-יהודית</b> חלות על האותיות שסביבה. <code>*</code> יכולה לעמוד בכל מקום במילה, ובכמה מקומות שתרצו: <code>*נים *לים</code> מוצא <code>כהנים גדולים</code>, ו-<code>*כהנ*</code> מוצא כל מילה שיש בה <code>כהנ</code>. <code>*</code> לבדה מתאימה לכל מילה: למילה אחת כלשהי השתמשו במרווח, למשל <code>[1]</code>. מילה שיש בה רק אות אחת או שתיים מלבד הכוכבית מתאימה למילים רבות מאוד, ולכן הרשימה עשויה להסתיים ב-"+".</p>
     <p><b>בין עמודים:</b> נמצאות גם התאמות שמתחילות בעמוד אחד ונמשכות בעמוד שאחריו בכתב היד. כשחיפוש עם <code>*</code> אינו מספיק לבדוק את כולן בזמן סביר, הספירה מסתיימת ב-"+", ושורת התוצאות מציינת מה לא נבדק.</p>
 
-    <h3>אפשרויות משנה</h3>
-    <p>כאשר מצב זה פעיל, מופיעות ארבע תיבות סימון מתחת לשדה החיפוש:</p>
-    <ul>
-        <li><b>וריאנטים:</b> חילופי אותיות (כמו במצב וריאנטים) בכל המילים, גם בצורות המורחבות.</li>
-        <li><b>ערבית-יהודית:</b> כל מילה גם עם תווית היידוע הערבית אל- (8 צורות למילה).</li>
-        <li><b>ריווח גמיש:</b> התעלמות מרווחים שגויים בתוך מילים — שימושי מאוד בגלל ריבוי הרווחים השגויים בקריאה האוטומטית, אך מאט את החיפוש.</li>
-        <li><b>דו-כיווני:</b> המילים נמצאות גם בסדר הפוך.</li>
-    </ul>
+    <h3>ארבע תיבות הסימון</h3>
+    <p>כאשר מצב פרויקט השו"ת פעיל, מופיעות מתחת לשדה החיפוש <b>וריאנטים</b>, <b>ערבית-יהודית</b>, <b>ריווח גמיש</b> ו<b>דו-כיווני</b> (ארבע האפשרויות הראשונות ברשימה שלמעלה). וריאנטים חל גם על הצורות המורחבות; ערבית-יהודית מוסיף 8 צורות לכל מילה; ריווח גמיש שימושי מאוד בגלל ריבוי הרווחים השגויים בתעתיק האוטומטי, אך מאט את החיפוש.</p>
 
     <h3>חיפוש טבלאי</h3>
     <p>החיפוש הטבלאי מספק ממשק ויזואלי לבניית שאילתות בתחביר השו"ת:</p>
@@ -1285,7 +1296,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="position">חיפוש לפי מיקום בשורה/טקסט</h2>
     <p>השתמשו ב<b>תפריט המיקום</b> ליד שורת החיפוש כדי להגביל את מיקום ההתאמות: תחילת טקסט, סוף טקסט, תחילת שורה או סוף שורה. שימושי במיוחד ל<b>זיהוי צירופים</b> בין קטעים &mdash; אם ידוע כיצד כתב יד מסתיים, חפשו את המילים האלה ב&ldquo;סוף טקסט&rdquo; כדי למצוא המשכים אפשריים.</p>
     <p>ב<b>מצב פרויקט השו"ת</b>, ניתן להחיל אילוצי מיקום לכל מילה בנפרד באמצעות <code>|_</code> (תחילת שורה) ו-<code>_|</code> (סוף שורה). בשילוב עם תחביר שבירת שורה (<code>|</code>), ניתן לבנות שאילתות מיקום רב-שורתיות &mdash; למשל, למצוא מילים מסוימות בסוף שורה אחת ומילים אחרות בתחילת שורה 4 שורות מאוחר יותר. <b>בונה השאילתות הטבלאי</b> מספק ממשק ויזואלי לבניית שאילתות אלה.</p>
-    <p><i>הערה: תכונה זו דורשת בניית אינדקס מחדש. בנו מחדש מההגדרות כדי להשתמש בה.</i></p>
+    <p><i>הערה: תכונה זו דורשת בניית אינדקס מחדש. בנו אותו מחדש בהגדרות &rsaquo; אינדקסים כדי להשתמש בה.</i></p>
     </div>
 
     <div class="section">
@@ -1307,7 +1318,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <div class="section">
     <h2 id="translations">תרגומי קטלוג ומטא-נתונים</h2>
     <p>נתוני קטלוג, כותרות ותיאורים מדעיים זמינים גם בעברית וגם באנגלית, באמצעות <a href="https://translate.dicta.org.il/" target="_blank">תרגום דיקטה</a>.</p>
-    <p>הפעילו את מתג <b>הצג תרגומים</b> בהגדרות כדי להציג תיאורים מתורגמים בתוצאות חיפוש, תצוגות עיון ובחלונות הקטלוג. כאשר מופעל, טקסט מתורגם מופיע עם תג <b>מתורגם/מקור</b> לחיץ &mdash; לחצו כדי לעבור בין הטקסט המתורגם למקורי.</p>
+    <p>סמנו <b>הצג תרגומים</b> בהגדרות &rsaquo; תצוגה, או לחצו על כפתור התרגומים בלשוניות חפש ועיון לפי מספר מדף, כדי להציג תיאורים מתורגמים בתוצאות חיפוש, תצוגות עיון ובחלונות הקטלוג. כאשר מופעל, טקסט מתורגם מופיע עם תג <b>מתורגם/מקור</b> לחיץ &mdash; לחצו כדי לעבור בין הטקסט המתורגם למקורי.</p>
     </div>
 
     <div class="section">
@@ -1327,9 +1338,9 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         </li>
     </ul>
     <p>בבדיקה מדגמית, עלה כי בהגדרות ברירת המחדל מהירות החיפוש ברמת האות גבוהה פי 8 עד פי 22 ממהירות חיפוש המקטעים; אחוז התוצאות הרלוונטיות ב־100 וב־500 התוצאות הראשונות גבוה יותר ב־3 עד 25 נקודות אחוז; וחיפוש המקטעים בגרסתו ה"רועשת" ביותר (מקטעים של 2 מילים) מניב תוצאות אמת שהחיפוש ברמת האות לא השיג — אך רק לאחר 1,500 התוצאות הראשונות, וחלקן קטעים קצרים שאינם כלולים באינדקס של רמת האות כלל.</p>
-    <p>חיפוש ברמת האות פועל על אינדקס משלו. בדרך כלל מורידים אותו: חלון ההגדרה הראשונה מציע אותו יחד עם אינדקס החיפוש, והוא מופיע גם בהגדרות &rsaquo; ניהול נתונים. אפשר גם לבנות אותו במחשב הזה מקובץ התעתיקים. כשהוא חסר, התוכנה שואלת, בהפעלה וכל פעם שבוחרים חיפוש ברמת האות, אם להוריד אותו, לבנות אותו כאן או לדחות למועד מאוחר יותר (בהפעלה אפשר גם לסמן <i>אל תשאל שוב</i>); בהגדרות יש לו <b>הורדה...</b> ו<b>בנייה / בנייה מחדש</b> בכל עת. הבנייה אורכת כעשר דקות, דורשת כ-7.2 ג'יגה-בייט מקום פנוי בזמן שהיא רצה (התוכנה מציינת את הנתון לפי קובץ התעתיקים שבמחשב לפני שהיא מתחילה), ומייצרת אינדקס בגודל כ-3.5 ג'יגה-בייט. ביטול הורדה או בנייה, או כישלון שלהן, משאירים תמיד את האינדקס שכבר היה לכם שלם ופעיל; אינדקס שהורד נכנס לשימוש כשאף חיפוש ברמת האות כבר לא קורא את הקודם.</p>
-    <p>חיפוש ברמת האות פועל גם על הספרייה המקומית, עם אינדקס משלה, שנבנה מהטקסטים שכבר חולצו מהספרייה המקומית. כשבוחרים חיפוש ברמת האות בהיקף "מקומי" או "הכול" והאינדקס הזה עדיין לא נבנה, התוכנה מציעה לבנות אותו; אפשר גם לבנות או לבנות מחדש בכל עת מתוך ההגדרות. האינדקס אינו מתעדכן מעצמו: אחרי סריקה ששינתה את הספרייה המקומית, תוצג הודעה לבנות אותו מחדש. בשונה מהאינדקס של הגניזה, הוא שומר גם עמודים קצרים, כרטיסי קטלוג וחותמות, כי הסינונים האלה נועדו לצילומי הגניזה ולא למסמכים שלכם. בהיקף "הכול" התוצאות משני האינדקסים מדורגות יחד ברשימה אחת, ואפשר להשתמש בתוצאות מהספרייה המקומית כעדים כמו בכל תוצאה אחרת. חיבורים מצטטים ותנאים (ראו <i>סינון טקסטים</i> בהמשך) פועלים רק בהיקף הגניזה.</p>
-    <p>ברגע שהאינדקס של הגניזה קיים במחשב הזה, חיפוש ברמת האות הוא השיטה שבה נפתחת לשונית חיפוש מקבילות; אם כבר בחרתם שיטה בעצמכם, הבחירה שלכם נשמרת.</p>
+    <p>חיפוש ברמת האות פועל על אינדקס משלו. בדרך כלל מורידים אותו: חלון ההגדרה הראשונה מציע אותו יחד עם אינדקס החיפוש, והוא מופיע גם בהגדרות &rsaquo; נתונים &rsaquo; ניהול נתונים. אפשר גם לבנות אותו במחשב הזה מקובץ התעתיקים. כשהוא חסר, התוכנה שואלת, בהפעלה וכל פעם שבוחרים חיפוש ברמת האות, אם להוריד אותו, לבנות אותו כאן או לדחות למועד מאוחר יותר (בהפעלה אפשר גם לסמן <i>אל תשאל שוב</i>); בהגדרות &rsaquo; אינדקסים יש לו <b>הורדה...</b> ו<b>בנייה / בנייה מחדש</b> בכל עת. הבנייה אורכת כעשר דקות, דורשת כ-7.2 ג'יגה-בייט מקום פנוי בזמן שהיא רצה (התוכנה מציינת את הנתון לפי קובץ התעתיקים שבמחשב לפני שהיא מתחילה), ומייצרת אינדקס בגודל כ-3.5 ג'יגה-בייט. ביטול הורדה או בנייה, או כישלון שלהן, משאירים תמיד את האינדקס שכבר היה לכם שלם ופעיל; אינדקס שהורד נכנס לשימוש כשאף חיפוש ברמת האות כבר לא קורא את הקודם.</p>
+    <p>חיפוש ברמת האות פועל גם על הספרייה המקומית, עם אינדקס משלה, שנבנה מהטקסטים שכבר חולצו מהספרייה המקומית. כשבוחרים חיפוש ברמת האות בהיקף "מקומי" או "הכול" והאינדקס הזה עדיין לא נבנה, התוכנה מציעה לבנות אותו; אפשר גם לבנות או לבנות מחדש בכל עת בהגדרות &rsaquo; אינדקסים. האינדקס אינו מתעדכן מעצמו: אחרי סריקה ששינתה את הספרייה המקומית, תוצג הודעה לבנות אותו מחדש. בשונה מהאינדקס של הגניזה, הוא שומר גם עמודים קצרים, כרטיסי קטלוג וחותמות, כי הסינונים האלה נועדו לצילומי הגניזה ולא למסמכים שלכם. בהיקף "הכול" התוצאות משני האינדקסים מדורגות יחד ברשימה אחת, ואפשר להשתמש בתוצאות מהספרייה המקומית כעדים כמו בכל תוצאה אחרת. חיבורים מצטטים ותנאים (ראו <a href="#filter-texts">סינון טקסטים</a> בהמשך) פועלים רק בהיקף הגניזה.</p>
+    <p>ברגע שהאינדקס של הגניזה קיים במחשב הזה, חיפוש ברמת האות הוא השיטה שבה נפתחת לשונית חיפוש מקבילות; אם כבר בחרתם שיטה בעצמכם, או קבעתם אחת בהגדרות &rsaquo; חיפוש &rsaquo; ברירות מחדל, בה משתמשים.</p>
 
     <p>האינדקס של רמת האות לגניזה משמיט חלק מהעמודים במכוון. שלושה סוגים נופלים בבנייתו: עמודים שבתעתיקם פחות מכ־80 אותיות — שורה או שתיים, מעט מדי טקסט לראָיה ברמת האות; כרטיסי קטלוג של מיקרופילם; ועמודי חותמת ספרייה שצולמו לצד כתבי היד. בקורפוס הנוכחי מדובר בכרבע מהעמודים, כמעט כולם קטעי טקסט זעירים. המסקנה המעשית: קטע קטן מאוד יכול להימצא בחיפוש מקטעים, שמחפש בכל עמוד מתועתק, ולא להימצא כלל בחיפוש ברמת האות — עוד סיבה לכך ששתי השיטות משלימות זו את זו.</p>
 
@@ -1343,7 +1354,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </ul>
     <p><b>בחיפוש ברמת האות, אל תאחדו כמה עותקים לתיבה אחת.</b> בחיפוש מקטעים האיחוד עובד — כך אכן משתמשים שם בכמה עותקים — אבל חיפוש ברמת האות מקצה תקציב קבוע לכל שאילתה, ולכן האיחוד פוגע בו במידה מדידה: במדידה מול 614 כתבי היד שברשימת ברכת המזון שיש להם טקסט מאונדקס, העותק היחיד הטוב ביותר מוצא 348, ושבעה-עשר עותקים שנבדקו בנפרד ומוזגו מוצאים 455 — ואילו אותם שבעה-עשר, מאוחדים לשאילתה אחת, מוצאים 296, פחות מעותק בודד.</p>
     <p>ברשימת התוצאות מתווספת עמודת <b>עדים</b> המציינת כמה עותקים שונים מצביעים על כל כתב יד, עם חלונית מידע המונה אותם בשמם, ושני מיונים חדשים: לפי ציון משולב ולפי מספר העדים.</p>
-    <p><b>הרחבה אוטומטית</b> חוזרת על החיפוש כשהתוצאות הטובות ביותר משמשות כעדים חדשים. היא מגיעה רחוק יותר, אבל גם מוסיפה חומר לסריקה בראש הרשימה — ולכן היא כפתור שאתם לוחצים, <i>הפעל הרחבה אוטומטית</i> שבחלון <b>עדים</b>, ולא משהו שהחיפוש עושה מעצמו. לחיפוש מקטעים יש דרך משלו לחפש שוב בעזרת התוצאות, הנכונה למנוע ההוא (ראו <i>חפש שוב בעזרת התוצאות</i> באפשרויות המתקדמות בהמשך).</p>
+    <p><b>הרחבה אוטומטית</b> חוזרת על החיפוש כשהתוצאות הטובות ביותר משמשות כעדים חדשים. היא מגיעה רחוק יותר, אבל גם מוסיפה חומר לסריקה בראש הרשימה — ולכן היא כפתור שאתם לוחצים, <i>הפעל הרחבה אוטומטית</i> שבחלון <b>עדים</b>, ולא משהו שהחיפוש עושה מעצמו. לחיפוש מקטעים יש דרך משלו לחפש שוב בעזרת התוצאות, הנכונה למנוע ההוא (ראו <i>חפש שוב בעזרת התוצאות</i> ב<a href="#advanced-options">אפשרויות המתקדמות</a> בהמשך).</p>
     <p>חיפוש עם כמה עדים אפשר <b>לעצור</b>, מה שחיפוש יחיד ברמת האות עדיין לא מאפשר: העותק שנבדק כרגע מסיים, וכל מה שנמצא עד כה נשמר. אפשר להחזיק עד 25 עדים בבת אחת.</p>
 
     <h4 id="letter-level-options">פקדי רמת האות</h4>
@@ -1353,13 +1364,13 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
                 <li><b>צר (כמעט מדויק):</b> רק עותקים כמעט זהים לטקסט.</li>
                 <li><b>בינוני:</b> מותרים קצת יותר הבדלים.</li>
                 <li><b>רחב:</b> מותרים עוד יותר הבדלים.</li>
-                <li><b>רחב מאוד (ברירת מחדל):</b> גם עותקים פגומים ומעובדים; ההתאמות החזקות עדיין ראשונות.</li>
+                <li><b>רחב מאוד:</b> גם עותקים פגומים ומעובדים; ההתאמות החזקות עדיין ראשונות.</li>
                 <li><b>מרבי (עלול להוסיף רעש):</b> הכי הרבה הבדלים; יותר תוצאות לא רלוונטיות.</li>
             </ul>
         </li>
         <li><b>אורך הקטע:</b> האם קטע משותף קצר נחשב התאמה.
             <ul>
-                <li><b>קטעים רגילים (ברירת מחדל):</b> רק חפיפה משמעותית.</li>
+                <li><b>קטעים רגילים:</b> רק חפיפה משמעותית.</li>
                 <li><b>גם קטעים קצרים:</b> גם פיוטים, ציטוטים ועותקים פגומים מאוד שחולקים צירוף אחד בלבד; יותר תוצאות לעבור עליהן.</li>
                 <li><b>גם קטעים קצרים מאוד:</b> גם ציטוטים קצרים ומקבילות פגומות אפשריים, בקבוצה משלהם.</li>
                 <li><b>רק קטעים ארוכים:</b> רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט (או מחציתו, אם הוא קצר יותר).</li>
@@ -1367,7 +1378,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         </li>
         <li><b>עומק החיפוש:</b> כמה מן הקורפוס החיפוש בודק.
             <ul>
-                <li><b>רגיל (מהיר, ברירת מחדל):</b> מספיק לרוב הטקסטים.</li>
+                <li><b>רגיל (מהיר):</b> מספיק לרוב הטקסטים.</li>
                 <li><b>עמוק (איטי יותר, יותר עדים):</b> יותר כתבי יד, גם עותקים פגומים ומעובדים. טקסטים ארוכים מרוויחים הכי הרבה.</li>
                 <li><b>עמוק ביותר (הכי איטי, הכי הרבה):</b> הכי הרבה כתבי יד, בזמן הארוך ביותר.</li>
                 <li><b>לא ניתן להפסיק חיפוש עמוק לאחר שהתחיל.</b> עצירה, Escape וסגירת החלון, כולם ממתינים לסיומו.</li>
@@ -1424,14 +1435,14 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>מיין לפי מספר מדף בלבד:</b> מבטל את הקיבוץ החכם ומציג רשימה שטוחה וממוינת של כל כתבי היד שנמצאו.</li>
     </ul>
 
-    <h3>אפשרויות מתקדמות</h3>
+    <h3 id="advanced-options">אפשרויות מתקדמות</h3>
     <ul>
         <li><b>החרג כתבי יד:</b> מאפשר להזין רשימה של כתבי יד שאתם כבר מכירים ורוצים להסתיר מהתוצאות (יופיעו תחת קטגוריית "מוחרגים").</li>
-        <li><b>סנן טקסטים:</b> תפריט ובו שלוש דרכים להרחיק טקסטים אחרים מהתוצאות. ראו <i>סינון טקסטים</i> בהמשך.</li>
+        <li><b>סנן טקסטים:</b> תפריט ובו שלוש דרכים להרחיק טקסטים אחרים מהתוצאות. ראו <a href="#filter-texts">סינון טקסטים</a> בהמשך.</li>
         <li><b>חפש שוב בעזרת התוצאות:</b> בחיפוש מקטעים, כשיש תוצאות, הקישור הזה שמתחת לרשימה (ליד <b>&#9734; רשימה</b>) מחפש שוב במאגר, הפעם תוך שימוש בטקסטים של העמודים שנמצאו כבסיס לחיפוש נוסף. כשסימנתם תוצאות הוא נקרא <i>חפש שוב בעזרת התוצאות המסומנות</i> ומשתמש רק בהן; אותו פריט נמצא גם בתפריט שנפתח בלחיצה ימנית על התוצאות. בחיפוש ברמת האות השתמשו במקום זאת ב<i>הפעל הרחבה אוטומטית</i> שבחלון <b>עדים</b>.</li>
     </ul>
 
-    <h3>סינון טקסטים</h3>
+    <h3 id="filter-texts">סינון טקסטים</h3>
     <p>הכפתור <b>סנן טקסטים</b> פותח תפריט ובו שלושה פריטים. העבירו את העכבר מעל פריט כדי לראות דוגמה.</p>
     <ul>
         <li><b>מקורות מצוטטים...</b> &mdash; טקסטים שהחיבור שלכם מצטט, כמו פסוקי תנ"ך המצוטטים בתלמוד. תוצאות שתואמות רק את הציטוטים האלה מסומנות כ"מסוננים", וכך רעש זה לא מוצג בין התוצאות העיקריות. המספר שליד הפריט הוא מספר המקורות המצוטטים הפעילים.</li>
@@ -2006,36 +2017,53 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <div class="section">
     <h2 id="settings">הגדרות ואודות</h2>
-    <p>בחלון ההגדרות שלוש לשוניות: <b>כללי</b> (העדפות ועדכונים), <b>נתונים ואינדקס</b> (מיקום הנתונים, נתוני המחקר, האינדקסים שנבנים במחשב הזה ומטמון התמונות) ו<b>אודות</b>.</p>
+    <p>בחלון ההגדרות שש לשוניות: <b>כללי</b> (השפה, מה קורה בפתיחת התוכנה, התראות, ההיסטוריה, עדכונים וטלמטריה), <b>תצוגה</b> (התפריט, גודלי הטקסט, מספרי השורות והתרגומים), <b>חיפוש</b> (הגדרות חיפוש הווריאנטים, ראו <a href="#search-settings">הגדרות חיפוש</a> למעלה), <b>נתונים</b> (מיקום הנתונים, נתוני המחקר ומטמון התמונות), <b>אינדקסים</b> (האינדקסים שנבנים במחשב הזה) ו<b>אודות</b>. רוב ההגדרות חלות מיד, וביטול מחזיר אותן; את ההגדרות בלשונית חיפוש שומרים בלחיצה על אישור.</p>
 
-    <h3>נתונים ואינדקס</h3>
+    <h3>כללי</h3>
     <ul>
-        <li><b>הורד תעתיקים (Zenodo):</b> פותח קישור להורדת נתוני התעתיק העדכניים מ-Zenodo.</li>
-        <li><b>בנייה / בנייה מחדש של אינדקס:</b> יוצר או מעדכן את אינדקס החיפוש מקובץ Transcriptions.txt. נדרש לאחר הורדת תעתיקים חדשים.</li>
+        <li><b>שפה:</b> עברית או אנגלית; התוכנה מופעלת מחדש בשפה שנבחרה.</li>
+        <li><b>בפתיחת התוכנה:</b> <b>שחזור מצב</b> (<i>שאל</i>, <i>תמיד</i> או <i>אף פעם</i>) קובע אם החיפושים והתצוגות של הפעם הקודמת יחזרו; <i>הצגת טיפ בפתיחת התוכנה</i> ו<b>הצגת כל הטיפים מחדש</b> (ראו <i>טיפים</i> ב<a href="#menu">תפריט</a> בהמשך); <b>שאלות שסומן בהן &#1524;אל תשאל שוב&#1524;</b>: התקנת נתוני המחקר בפתיחת התוכנה וההצעה של האינדקס לחיפוש ברמת האות, ו<b>שאל שוב</b> מציג כל אחת מהן שוב בפעם הבאה.</li>
+        <li><b>התראות שולחן עבודה:</b> שורת המשימות מהבהבת כשחיפוש מסתיים והתוכנה ברקע.</li>
+        <li><b>מגבלת היסטוריה:</b> כמה חיפושים אחרונים שומרת כל רשימת היסטוריה; חיפושים שמורים (&#9733;) אינם נספרים.</li>
+        <li><b>עדכונים:</b> הגרסה, ו<b>בדוק עדכונים</b>, שבודק ב-GitHub אם יש גרסה חדשה; כשיש, פס בראש החלון מודיע על כך.</li>
+        <li><b>טלמטריה:</b> <i>עזרו לשפר את האפליקציה</i> שולח נתוני שימוש תוך שמירה על הפרטיות: ספירות של שימוש בתכונות, גרסת האפליקציה ו-Windows, זמני תגובה וסוגי קריסות, ולעולם לא את החיפושים, השמות או הנתיבים של הקבצים, השם או כתובת הדוא&#x05F4;ל שלכם. שום דבר לא נשלח אלא אם תסמנו זאת; <b>פרטיות</b> מפרט בדיוק מה נשלח. כדי לבטל את ההסכמה, פתחו את <b>הגדרות &larr; כללי &larr; טלמטריה</b> ובטלו את הסימון של <i>עזרו לשפר את האפליקציה</i>. הביטול נכנס לתוקף מיידית.</li>
+        <li><b>שחזור הגדרות ברירת המחדל...:</b> כל ההגדרות בחלון הזה חוזרות לברירת המחדל (תצוגה, חיפוש עם ברירות המחדל והגדרות הווריאנטים, משקלי מצב מעבדה, מגבלת מטמון התמונות, השאלות שסומן בהן &#1524;אל תשאל שוב&#1524;). נשמרים: השפה, הטלמטריה, מיקום הנתונים וזוגות הווריאנטים המותאמים אישית שלכם. אם תלחצו על &#1524;ביטול&#1524; בחלון ההגדרות, האיפוס יתבטל.</li>
+    </ul>
+
+    <h3>תצוגה</h3>
+    <ul>
+        <li><b>תפריט</b> (לשוניות למעלה או תפריט צד) ו<b>תפריט הצד: שמות ליד הסמלים</b>: ראו <a href="#menu">תפריט</a> בהמשך.</li>
+        <li><b>גודל הטקסט ברשימות התוצאות</b> ו<b>גודל הטקסט בתעתיק</b>: ראו <a href="#text-size">גודל הטקסט</a> בהמשך.</li>
+        <li><b>מספרי שורות בתעתיק</b> ו<b>הצג תרגומים</b>.</li>
+        <li>כל אחת חלה מיד. גודל התעתיק, מספרי השורות שלו, שמות תפריט הצד והתרגומים הם אותן הגדרות כמו <bdi dir="ltr">A&minus;</bdi> / <bdi dir="ltr">A+</bdi> ו-<i># שורות</i> בעיון לפי מספר מדף, &#9776; בתפריט הצד וכפתורי התרגומים, כך ששינוי במקום אחד נראה גם בשני.</li>
+    </ul>
+
+    <h3>חיפוש</h3>
+    <p>ברירות המחדל שבהן התוכנה נפתחת, הווריאנטים, ו<b>הגדרות וריאנטים מתקדמות...</b>: ראו <a href="#search-settings">הגדרות חיפוש</a> בפרק החיפוש.</p>
+
+    <h3>נתונים ואינדקסים</h3>
+    <p>ב<b>נתונים</b> יש את מיקום הנתונים (עם <b>העברה לכונן אחר...</b>), את נתוני המחקר (עם <b>ניהול נתונים...</b>) ואת מטמון התמונות; ב<b>אינדקסים</b> יש את האינדקסים שנבנים במחשב הזה.</p>
+    <ul>
+        <li><b>מגבלת מטמון התמונות (נתונים):</b> כמה מקום מותר לתמונות הדפים שנשמרות במחשב לתפוס (<bdi dir="ltr">1024 MB</bdi> אם לא תשנו; <i>ללא מגבלה</i> שומר את כולן). מעבר לכך, התמונות שלא הוצגו הכי הרבה זמן נמחקות ברקע. <b>ניקוי מטמון התמונות</b> מוחק את כולן עכשיו.</li>
+        <li><b>בנייה / בנייה מחדש (אינדקסים), אינדקס החיפוש:</b> יוצר או מעדכן את אינדקס החיפוש מקובץ Transcriptions.txt. נדרש לאחר הורדת תעתיקים חדשים.</li>
         <li><b>ניהול נתונים... &larr; מתיקייה או מקובץ zip...:</b> מתקין נתוני מחקר מחבילת הנתונים הלא-מקוונת: קובצי zip (<bdi dir="ltr">GenizahSearch-data-&hellip;.zip</bdi>) שהורדו במחשב אחר מדף הגרסאות של הפרויקט (הגרסה <bdi dir="ltr">offline-&hellip;</bdi>) ונשמרו בתיקייה אחת. בחרו <i>תיקייה...</i> לתיקייה הזאת, או <i>קובץ zip...</i> לקובץ zip שלה (או לקבצים עצמם); קובץ zip של התיקייה מחולץ קודם, וזה לוקח כמה דקות. חלון ההפעלה הראשונה מציע את אותו הדבר תחת <i>אין אינטרנט במחשב הזה?</i>. התוכנה בודקת את רשימת העדכונים החתומה שבתוכם כפי שהיא בודקת הורדה, מציגה מה יש בהם (שלם, חלק בקובץ אחר, לא לגרסה זו, או גרסה ישנה מזו שמותקנת) ומתקינה את מה שהושלם. <b>מחשב שאינו מתחבר לאינטרנט:</b> שימו את קובצי החבילה בתיקייה אחת עם קובץ ההתקנה והפעילו את ההתקנה משם; בהפעלה הראשונה התוכנה מראה היכן יישמרו נתוני המחקר (<b>התקנה כאן</b>, או <b>שינוי...</b> כדי לשמור אותם בכונן אחר) ואז מתקינה אותם בלי אינטרנט. אחרי שהמקום נבחר, קובצי חבילה נוספים מותקנים בלי לשאול.</li>
     </ul>
 
-    <h3>תפריט</h3>
+    <h3 id="menu">תפריט</h3>
     <ul>
-        <li><b>תפריט:</b> <i>לשוניות למעלה</i> (ברירת המחדל) מציג את הלשוניות בראש החלון, ולצידן את תפריט &#9776;, התחברות, החלפת השפה, האתר, פאזל קטעים, מעבדת צירופים והגדרות. <i>תפריט צד</i> מציג את כל אלה לאורך צד החלון. השינוי חל מיד. בתפריט &#9776; יש גם <b>העברת התפריט לצד</b>; ובתפריט הצד יש את ההפך, <b>העברת התפריט לתצורת לשוניות</b> (גם בלחיצה ימנית עליו).</li>
+        <li><b>תפריט (הגדרות &rsaquo; תצוגה):</b> <i>לשוניות למעלה</i> (ברירת המחדל) מציג את הלשוניות בראש החלון, ולצידן את תפריט &#9776;, התחברות, החלפת השפה, האתר, פאזל קטעים, מעבדת צירופים והגדרות. <i>תפריט צד</i> מציג את כל אלה לאורך צד החלון. השינוי חל מיד. בתפריט &#9776; יש גם <b>העברת התפריט לצד</b>; ובתפריט הצד יש את ההפך, <b>העברת התפריט לתצורת לשוניות</b> (גם בלחיצה ימנית עליו).</li>
         <li><b>תפריט הצד:</b> &#9776; בראשו מציג או מסתיר את השמות. בחלון צר הוא מציג סמלים בלבד (השם מופיע במעבר העכבר), ו-&#9776; פותח את הרשימה המלאה.</li>
         <li><b>תפריט &#9776;</b> נמצא בקצה החלון, לפני הלשונית הראשונה (מימין בעברית, משמאל באנגלית). הוא מציג את כל הלשוניות, ואחריהן <b>מעבר אל...</b>, פאזל קטעים, מעבדת צירופים, <b>עזרה</b>, <b>קיצורי מקלדת</b> והגדרות.</li>
         <li><b>מעבר אל (<bdi dir="ltr">Ctrl+G</bdi> או <bdi dir="ltr">Ctrl+O</bdi>):</b> הקלידו מספר מדף או מספר מערכת כדי לפתוח את כתב היד בעיון לפי מספר מדף מכל מקום בחלון. מילים בעברית או בערבית נשלחות במקום זאת לחיפוש, בלשונית חפש ובהגדרות הנוכחיות שלה. מתחת לתיבה מופיעים עשרת כתבי היד האחרונים שפתחתם: המקש חץ למטה ואחריו Enter פותחים אחד מהם; הקלדה מצמצמת את הרשימה.</li>
         <li><b>גודל החלון:</b> החלון נפתח במקום ובגודל שהיו לו כשסגרתם אותו. בפעם הראשונה הוא נפתח מוגדל למסך מלא.</li>
-        <li><b>טיפים:</b> מהפתיחה השנייה ואילך, פס מתחת לסרגל העליון מציג טיפ אחד על אפשרות שקל לפספס. <b>הראה לי</b> פותח את האפשרות ומצביע עליה (בטיפ שדורש את אינדקס החיפוש ברמת האות או חשבון, הכפתור בונה את האינדקס או פותח את ההתחברות), <b>הטיפ הבא</b> מציג טיפ אחר, ו<b>לא להציג טיפים</b> מכבה אותם; <i>הצגת טיפ בפתיחת התוכנה</i> בהגדרות מפעיל אותם שוב. כל טיפ מוצג פעם אחת, טיפים על אפשרויות שאתם כבר משתמשים בהן מדולגים, וסגירת חמישה טיפים ברצף מכבה אותם.</li>
+        <li><b>טיפים:</b> מהפתיחה השנייה ואילך, פס מתחת לסרגל העליון מציג טיפ אחד על אפשרות שקל לפספס. <b>הראה לי</b> פותח את האפשרות ומצביע עליה (בטיפ שדורש את אינדקס החיפוש ברמת האות או חשבון, הכפתור בונה את האינדקס או פותח את ההתחברות), <b>הטיפ הבא</b> מציג טיפ אחר, ו<b>לא להציג טיפים</b> מכבה אותם; <i>הצגת טיפ בפתיחת התוכנה</i> בהגדרות &rsaquo; כללי מפעיל אותם שוב. כל טיפ מוצג פעם אחת, טיפים על אפשרויות שאתם כבר משתמשים בהן מדולגים, וסגירת חמישה טיפים ברצף מכבה אותם.</li>
         <li><b>מקלדת:</b> <bdi dir="ltr">Ctrl+1</bdi> עד <bdi dir="ltr">Ctrl+7</bdi> פותחים את הלשוניות לפי סדרן, מחפש ועד הספרייה שלי, עם הסמן בתוצאות כשבחפש או בחיפוש מקבילות יש תוצאות (וכך גם בלחיצה על הלשונית או על שמה בתפריט הצד), ואחרת בתיבת החיפוש של הלשונית, אם יש בה; <bdi dir="ltr"><b>Ctrl+R</b></bdi> מעביר את הסמן לרשימת התוצאות של הלשונית הפתוחה; <bdi dir="ltr">Ctrl+8</bdi> פותח את פאזל הקטעים ו-<bdi dir="ltr">Ctrl+9</bdi> את מעבדת הצירופים. <bdi dir="ltr">Ctrl+G</bdi> או <bdi dir="ltr">Ctrl+O</bdi> פותחים את מעבר אל, <bdi dir="ltr">F1</bdi> פותח עזרה זו בפרק של הלשונית הפתוחה, <bdi dir="ltr">Ctrl+,</bdi> פותח את ההגדרות, <bdi dir="ltr">Ctrl+/</bdi> (או &#9000; ליד <bdi dir="ltr">A&minus;</bdi>) מציג את המקשים, ו-<bdi dir="ltr">Ctrl+F</bdi> או <bdi dir="ltr">Ctrl+E</bdi> מעבירים את הסמן לתיבת החיפוש או הסינון של הלשונית (השאילתה בחפש, טקסט המקור בחיפוש מקבילות, <i>מצא</i> בעיון לפי מספר מדף, או תיבת מספר המדף כשלא פתוח שם כתב יד, תיבת המחבר בעיון לפי זיהוי, סינון הפריטים ברשימות אישיות). בפתיחת התוכנה הסמן כבר נמצא בתיבת החיפוש, מוכן להקלדה. כשחיפוש מוצא תוצאות, הסמן עובר לרשימת התוצאות, אלא אם העברתם אותו למקום אחר בזמן החיפוש, ו-<bdi dir="ltr">Ctrl+F</bdi> או <bdi dir="ltr">Ctrl+E</bdi> מחזירים לתיבה. ברשימות התוצאות, <b>מקש הרווח</b> מסמן תוצאה (חפש), <bdi dir="ltr"><b>Enter</b></bdi> פותח אותה ו-<bdi dir="ltr"><b>Ctrl+Enter</b></bdi> או <bdi dir="ltr"><b>Ctrl+B</b></bdi> פותחים אותה בעיון לפי מספר מדף; <bdi dir="ltr"><b>Ctrl+A</b></bdi> מסמן את כולן (חפש).<bdi dir="ltr"><b>Esc</b></bdi> עוצר חיפוש שרץ; בחיפוש מקבילות, <bdi dir="ltr"><b>Ctrl+Enter</b></bdi> בטקסט המקור מריץ אותו. בעיון לפי מספר מדף ובחלון "צפייה בכתב יד", <bdi dir="ltr"><b>Ctrl+PgDown</b></bdi> / <bdi dir="ltr"><b>Ctrl+PgUp</b></bdi> עוברים לתמונה הבאה / הקודמת ו-<b>Ctrl+Shift+חץ שמאלה</b> / <b>Ctrl+Shift+חץ ימינה</b> לכתב היד הבא / הקודם; בחלון "צפייה בכתב יד", <b>Ctrl+חץ שמאלה</b> / <b>Ctrl+חץ ימינה</b> עוברים לתוצאה הבאה / הקודמת, <bdi dir="ltr"><b>Ctrl+B</b></bdi> פותח את העיון ו-<bdi dir="ltr"><b>Ctrl+F</b></bdi> את תיבת החיפוש בטקסט. בתיבת טקסט, כמו <i>מצא</i>, <bdi dir="ltr">Ctrl</bdi> עם החצים מזיז את הסמן מילה אחר מילה, כרגיל.<bdi dir="ltr"><b>Ctrl+/</b></bdi> מציג את כולם.</li>
     </ul>
 
-    <h3>גודל הטקסט</h3>
+    <h3 id="text-size">גודל הטקסט</h3>
     <ul>
-        <li><b>גודל הטקסט ברשימות התוצאות:</b> <i>רגיל</i>, <i>גדול</i>, <i>גדול יותר</i> או <i>הגדול ביותר</i>, לטקסט בתוצאות החיפוש, חיפוש המקבילות, העיון לפי זיהוי והרשימות האישיות; כותרות העמודות נשארות בגודלן. השינוי חל מיד. <bdi dir="ltr">Ctrl+=</bdi> ו-<bdi dir="ltr">Ctrl+-</bdi> משנים אותו מכל מקום בחלון, וכך גם הכפתורים <b><bdi dir="ltr">A&minus;</bdi></b> ו-<b><bdi dir="ltr">A+</bdi></b> שליד הלשוניות (בתפריט הצד: <b>הקטנת הטקסט</b> ו<b>הגדלת הטקסט</b>); <bdi dir="ltr">Ctrl+0</bdi> מחזיר לגודל הרגיל.</li>
+        <li><b>גודל הטקסט ברשימות התוצאות (הגדרות &rsaquo; תצוגה):</b> <i>רגיל</i>, <i>גדול</i>, <i>גדול יותר</i> או <i>הגדול ביותר</i>, לטקסט בתוצאות החיפוש, חיפוש המקבילות, העיון לפי זיהוי והרשימות האישיות; כותרות העמודות נשארות בגודלן. השינוי חל מיד. <bdi dir="ltr">Ctrl+=</bdi> ו-<bdi dir="ltr">Ctrl+-</bdi> משנים אותו מכל מקום בחלון, וכך גם הכפתורים <b><bdi dir="ltr">A&minus;</bdi></b> ו-<b><bdi dir="ltr">A+</bdi></b> שליד הלשוניות (בתפריט הצד: <b>הקטנת הטקסט</b> ו<b>הגדלת הטקסט</b>); <bdi dir="ltr">Ctrl+0</bdi> מחזיר לגודל הרגיל.</li>
         <li><b>התעתיק:</b> הכפתורים <b><bdi dir="ltr">A&minus;</bdi></b> ו-<b><bdi dir="ltr">A+</bdi></b> לצד <b>מצא</b>, בלשונית עיון לפי מספר מדף ובמציג כתבי היד, קובעים גודל אחד לשניהם. בלשונית עיון לפי מספר מדף, <bdi dir="ltr">Ctrl+=</bdi>, <bdi dir="ltr">Ctrl+-</bdi> ו-<bdi dir="ltr">Ctrl+0</bdi> משנים את גודל התעתיק במקום את הרשימות.</li>
-    </ul>
-
-    <h3>אפליקציה</h3>
-    <ul>
-        <li><b>גרסה:</b> מציג את גרסת האפליקציה הנוכחית.</li>
-        <li><b>בדוק עדכונים:</b> בודק אם יש גרסאות חדשות ב-GitHub. כאשר גרסה חדשה זמינה, מופיעה התראה בראש החלון.</li>
     </ul>
 
     <h3>אודות</h3>

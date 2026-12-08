@@ -1387,7 +1387,7 @@ def create_parallels_page(initial_text: str = None):
                                 'standard-40': tr('Narrow (near-exact)'),
                                 'wide-40': tr('Medium width'),
                                 'wider-40': tr('Wide width'),
-                                'widest-40': tr('Very wide (default)'),
+                                'widest-40': tr('Very wide'),
                                 'max-40': tr('Maximal (may add noise)'),
                             },
                             value='widest-40',
@@ -1406,7 +1406,7 @@ def create_parallels_page(initial_text: str = None):
                         # two independent ones.
                         passage_length = ui.select(
                             options={
-                                'normal': tr('Normal passages (default)'),
+                                'normal': tr('Normal passages'),
                                 'short': tr('Also short passages'),
                                 'very_short': tr('Also very short passages'),
                                 # A floor on each manuscript's
@@ -1436,7 +1436,7 @@ def create_parallels_page(initial_text: str = None):
                         # carries the full measurements).
                         passage_depth = ui.select(
                             options={
-                                'normal': tr('Normal (fast, default)'),
+                                'normal': tr('Normal (fast)'),
                                 'deep': tr('Deep (slower, more witnesses)'),
                                 'deepest': tr('Deepest (slowest, most)'),
                             },

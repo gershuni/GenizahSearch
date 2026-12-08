@@ -106,7 +106,12 @@ ENTRIES = (
             Line('More kinds of swap: more results, more slowly.', 'Extended', 'extended'),
             Line('The most kinds of swap: the most results, the slowest, with more noise.',
                  'Maximum', 'maximum'),
-            Line('Where Settings turns on the slider, it sets the level in finer steps.'),
+            Line('Where Settings turns on the slider, it sets the level in finer steps.', app=WEB),
+            # The desktop's slider is chosen on Settings' Search tab since 2026-12-08.
+            Line('With Slider chosen under Settings › Search › Variants, a slider sets the level in '
+                 'finer steps.', app=DESKTOP),
+            Line('Settings › Search › Advanced variant settings... shows the pairs each level uses, '
+                 'each with its calculated frequency, and takes pairs of your own.', app=DESKTOP),
             # Both apps show x1-x3 in a box with no visible name (the web's "Num Changes"
             # heading is for screen readers only).
             Line('The × box: how many letters in each word may be swapped. Each level keeps its '
@@ -165,7 +170,7 @@ ENTRIES = (
             Line('A little more difference allowed.', 'Medium width', 'wide-40'),
             Line('More difference still.', 'Wide width', 'wider-40'),
             Line('Damaged and reworked copies too; the strongest matches still come first.',
-                 'Very wide (default)', 'widest-40'),
+                 'Very wide', 'widest-40'),
             Line('The most difference; expect irrelevant results.', 'Maximal (may add noise)', 'max-40'),
         ),
         'letter-level-options',
@@ -174,7 +179,7 @@ ENTRIES = (
         'passage_length', 'Passage length',
         'Whether a short shared passage counts as a match.',
         (
-            Line('Substantial overlap only.', 'Normal passages (default)', 'normal'),
+            Line('Substantial overlap only.', 'Normal passages', 'normal'),
             Line('Piyyutim, quotations and badly damaged copies that share only a phrase too; '
                  'more results to go through.', 'Also short passages', 'short'),
             Line('Possible short quotations and damaged parallels too, in a group of their own.',
@@ -188,7 +193,7 @@ ENTRIES = (
         'search_depth', 'Search depth',
         'How much of the corpus the search examines.',
         (
-            Line('Enough for most texts.', 'Normal (fast, default)', 'normal'),
+            Line('Enough for most texts.', 'Normal (fast)', 'normal'),
             Line('More manuscripts, damaged and reworked copies too. Long texts gain the most.',
                  'Deep (slower, more witnesses)', 'deep'),
             Line('The most manuscripts, in the longest time.', 'Deepest (slowest, most)', 'deepest'),

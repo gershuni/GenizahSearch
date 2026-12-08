@@ -1276,11 +1276,11 @@ def _finished_texts(job: 'FirstRunInstall', build: bool, declined: bool = False)
     at_start = tr("Catalog mode, the PGP tags list and the title translations start working after a restart.")
     if job.cancelled:
         return (tr("The download was cancelled"),
-                tr("What was already installed stays in use. The rest can be downloaded from Settings › Manage "
-                   "data, or at the next start."), '', databases)
+                tr("What was already installed stays in use. The rest can be downloaded from Settings › Data › "
+                   "Manage data, or at the next start."), '', databases)
     if job.failed:
         lines = "\n".join(f"{part_label(name)}: {reason}" for name, reason in job.failed)
-        then = tr("You can try again from Settings › Manage data.")
+        then = tr("You can try again from Settings › Data › Manage data.")
         if build:                     # no restart while it builds: the close would wait for all of it
             then = tr("The search index is being built on this computer; the bar at the top of the main window "
                       "shows how far it is.") + " " + then
@@ -1294,8 +1294,8 @@ def _finished_texts(job: 'FirstRunInstall', build: bool, declined: bool = False)
     text = " ".join(t for t in ((tr("Searching works now.") if INDEX_NAME in job.installed else ''),
                                 (tr("Letter-level search works now.") if LETTER_NAME in job.installed else ''),
                                 (at_start if databases else '')) if t)
-    then = tr("Later updates are offered at startup, and Settings › Manage data shows everything that is "
-              "installed.")
+    then = tr("Later updates are offered at startup, and Settings › Data › Manage data shows everything "
+              "that is installed.")
     if declined:
         then = tr("The search index is not built yet; the bar at the top of the main window offers to set it "
                   "up again.")

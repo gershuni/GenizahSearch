@@ -338,7 +338,7 @@ def test_the_web_help_renders_the_table_with_its_anchors():
 def test_the_web_help_markdown_lists_each_line_once():
     md = oh.help_markdown(oh.LETTER_LEVEL, oh.WEB, str)
     assert md.startswith('- **Match width**: How far a manuscript')
-    assert '    - **Very wide (default):** Damaged and reworked copies too' in md
+    assert '    - **Very wide:** Damaged and reworked copies too' in md
     assert 'A deep search cannot be interrupted' not in md, 'a desktop-only line on the web'
     he = oh.help_markdown(('search_mode',), oh.WEB, _he)
     assert f"    - **{_he('Num Changes')}:** {_he('how many letters in a word may change.')}" in he

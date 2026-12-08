@@ -256,23 +256,34 @@ def test_the_composition_slider_moves_the_spin_box_with_the_search_slider():
     assert host.lab_engine.settings.variant_max_changes == host.spin_max_changes.value()
 
 
-def test_saving_search_settings_shows_the_new_value(monkeypatch):
-    class _Dialog:          # Search Settings: Extended changed to x3, Save & Close
-        def __init__(self, parent, settings):
-            self.settings = settings
-
-        def exec(self):
-            self.settings.variant_max_changes_by_preset = {'basic': 1, 'extended': 3, 'maximum': 3}
-            return True
-
-    monkeypatch.setattr(genizah_app, 'SearchSettingsDialog', _Dialog)
+def test_saving_search_settings_shows_the_new_value():
+    """Settings' Search tab (the Search Settings window until 2026-12-08): Extended changed to x3, OK."""
     host = _Host(WORD, 70, mode_idx=1)
     host._show_level_max_changes()
     assert host.spin_max_changes.value() == 2
-    host.open_search_settings()
+
+    class _Settings:
+        def save_search(self):
+            host.lab_engine.settings.variant_max_changes_by_preset = {'basic': 1, 'extended': 3, 'maximum': 3}
+            return True
+
+        def accept(self):
+            pass
+
+    host.settings_dialog = _Settings()
+    host.apply_settings()
     assert host.spin_max_changes.value() == 3, 'the spin box still shows the old x2'
     host.start_search()
     assert host.lab_engine.settings.variant_max_changes == 3
+
+
+def test_the_gear_opens_settings_at_the_search_tab():
+    host = _Host(WORD, 70, mode_idx=1)
+    shown, opened = [], []
+    host.settings_dialog = SimpleNamespace(show_tab=shown.append)
+    host._open_settings_dialog = lambda: opened.append(True)
+    host.open_search_settings()
+    assert shown == ['search'] and opened == [True]
 
 
 def test_startup_shows_the_saved_value_of_the_shown_level(monkeypatch, tmp_path):

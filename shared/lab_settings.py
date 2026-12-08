@@ -17,7 +17,9 @@ LOGGER = logging.getLogger("genizah." + __name__)
 
 class LabSettings:
     """Manages configuration for the Lab Mode, including scoring weights."""
-    def __init__(self):
+    def __init__(self, load: bool = True):
+        """The settings saved in ``Config.LAB_CONFIG_FILE``; ``load=False``: the defaults only
+        (Settings' "Restore default settings...")."""
         self.custom_variants = {}
         self.candidate_limit = 5000
         self.min_should_match = 75
@@ -66,7 +68,8 @@ class LabSettings:
         self.min_boundary_matches = 0         # Filter results with fewer matches (0-10)
         self.min_delimiter_distance = 3       # Min words between delimiters
 
-        self.load()
+        if load:
+            self.load()
 
     def load(self):
         if os.path.exists(Config.LAB_CONFIG_FILE):

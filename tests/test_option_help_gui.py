@@ -22,7 +22,7 @@ def _depth_row():
     host = QWidget()
     row = QHBoxLayout(host)
     combo = QComboBox()
-    for value, label in (('normal', 'Normal (fast, default)'),
+    for value, label in (('normal', 'Normal (fast)'),
                          ('deep', 'Deep (slower, more witnesses)'),
                          ('deepest', 'Deepest (slowest, most)')):
         combo.addItem(tr(label), value)
