@@ -157,6 +157,8 @@ DESKTOP_MODULES = [
     "desktop/data_location_box.py",
     # the checks of a folder chosen for the research data (network, FAT, nested, room...).
     "desktop/data_location_pick.py",
+    # the move of the research data: copy, check, switch, delete, and every recovery (no window).
+    "desktop/data_move.py",
 ]
 
 # Compound statement types whose bodies run at import time

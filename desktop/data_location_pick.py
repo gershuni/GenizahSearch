@@ -64,6 +64,12 @@ MAX_FOLDER_PATH = 247
 STAGING_EXTRA = len(dl.STAGING_SUFFIX) + dl.MOVE_ID_LENGTH
 
 
+def path_units(text: str) -> int:
+    """A path's length as Windows counts it: UTF-16 units, so a character beyond the BMP (an
+    emoji) is two. ``surrogatepass``: a name Python decoded with ``surrogateescape`` still counts."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
 # --------------------------------------------------------------------------- the Windows seam
 
 class System:
@@ -246,9 +252,9 @@ class Measure:
 def measure(entries: Sequence[dl.Entry]) -> Measure:
     """Walk the data once (``data_location.walk_entries``: no link followed)."""
     total, longest_file = 0, 0
-    longest_folder = max((len(e.name) for e in entries), default=0)
+    longest_folder = max((path_units(e.name) for e in entries), default=0)
     for entry, rel, st in dl.walk_entries(entries):
-        length = len(entry.name) + 1 + len(rel)
+        length = path_units(entry.name) + 1 + path_units(rel)
         if stat.S_ISDIR(st.st_mode):
             longest_folder = max(longest_folder, length)
         elif stat.S_ISREG(st.st_mode):
@@ -259,7 +265,7 @@ def measure(entries: Sequence[dl.Entry]) -> Measure:
 
 def too_long(folder: str, m: Measure) -> bool:
     """Whether a staged path under ``folder`` would pass what Windows takes."""
-    extra = len(folder) + 1 + STAGING_EXTRA
+    extra = path_units(folder) + 1 + STAGING_EXTRA
     return extra + m.longest_file > MAX_FILE_PATH or extra + m.longest_folder > MAX_FOLDER_PATH
 
 

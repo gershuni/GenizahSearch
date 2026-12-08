@@ -325,6 +325,10 @@ def _write_atomic(path: str, data: bytes) -> None:
         raise
 
 
+#: For the move's journal, staging note and manifest (desktop/data_move.py).
+write_atomic = _write_atomic
+
+
 _MAX_FIELDS_BYTES = 64 * 1024
 
 

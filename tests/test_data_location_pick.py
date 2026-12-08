@@ -373,6 +373,21 @@ def test_a_folder_path_is_held_to_the_shorter_limit(place):
     assert pick.too_long("x" * (pick.MAX_FOLDER_PATH - 10 - extra + 1), m) is True
 
 
+def test_lengths_are_counted_as_windows_counts_them(place):
+    """A character beyond the BMP (an emoji) is two UTF-16 units in a Windows path."""
+    assert pick.path_units("abc") == 3
+    assert pick.path_units("a\U0001F600") == 3
+    m = pick.Measure(bytes=0, longest_file=0, longest_folder=10)
+    extra = len(dl.STAGING_SUFFIX) + dl.MOVE_ID_LENGTH + 1
+    room = pick.MAX_FOLDER_PATH - 10 - extra
+    assert pick.too_long("x" * (room - 2) + "\U0001F600", m) is False
+    assert pick.too_long("x" * (room - 1) + "\U0001F600", m) is True     # len() says it fits
+    name = "\U0001F600" + "e" * 40 + ".bin"           # the longest file here
+    (place.base / "Index" / name).write_bytes(b"1")
+    measured = pick.measure(place.entries())
+    assert measured.longest_file == len(os.path.join("Index", name)) + 1
+
+
 def test_measure_lists_no_link(place, tmp_path):
     outside = tmp_path / "outside"
     (outside / ("z" * 200)).mkdir(parents=True)

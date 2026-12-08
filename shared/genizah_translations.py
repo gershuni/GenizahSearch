@@ -7841,3 +7841,35 @@ TRANSLATIONS.update({
     'There is not enough room for the data in {folder}: the move needs {need}, and the drive has {free} free.':
         'אין די מקום לנתונים בתיקייה {folder}: ההעברה צריכה {need}, ובכונן פנויים {free}.',
 })
+
+# --- Moving the research data (desktop/data_move.py) ---
+# Why a move stopped, or what Cancel left. Hebrew-first; folders, files and errors sit in LTR
+# isolates. "Nothing was changed" is said only where the move changed nothing on either disk.
+TRANSLATIONS.update({
+    '{folder} is not the folder the data was being moved from, or it cannot be reached. Nothing was changed.':
+        'התיקייה {folder} אינה התיקייה שממנה מועברים הנתונים, או שאין אליה גישה. דבר לא שונה.',
+    '{folder} is not the folder the data was being moved to, or it cannot be reached. Nothing was changed.':
+        'התיקייה {folder} אינה התיקייה שאליה מועברים הנתונים, או שאין אליה גישה. דבר לא שונה.',
+    '{folder} has changed since the data was copied there. Nothing was changed.':
+        'התיקייה {folder} השתנתה מאז שהנתונים הועתקו אליה. דבר לא שונה.',
+    'Where the data is kept has changed since the move began. Nothing was changed.':
+        'מקום שמירת הנתונים השתנה מאז שההעברה התחילה. דבר לא שונה.',
+    'Another copy of the program is using {folder}. Close it, then try again.':
+        'עותק אחר של התוכנה משתמש בתיקייה {folder}. סגרו אותו ונסו שוב.',
+    'The program cannot make its lock file in {folder}.':
+        'התוכנה אינה יכולה ליצור את קובץ הנעילה שלה בתיקייה {folder}.',
+    'Other accounts can change {folder}. Choose an empty folder or a new one.':
+        'חשבונות משתמש אחרים יכולים לשנות את התיקייה {folder}. בחרו תיקייה ריקה או תיקייה חדשה.',
+    'The older copy in {folder} cannot be deleted safely: {why}':
+        'אי אפשר למחוק בבטחה את העותק הישן שבתיקייה {folder}: {why}',
+    "The data's folders hold junctions or links, which cannot be moved: {paths}":
+        'בתיקיות הנתונים יש צמתים או קישורים, ואי אפשר להעביר אותם: {paths}',
+    'The copy of {file} does not match the original.':
+        'העותק של {file} אינו תואם את המקור.',
+    'The move stopped: {error}':
+        'ההעברה נעצרה: {error}',
+    'The data has already been moved to {folder}; there is nothing to cancel.':
+        'הנתונים כבר הועברו לתיקייה {folder}; אין מה לבטל.',
+    'What the move left in {folder} was not removed: that folder is not on the drive the data was being moved to, or the drive is not connected.':
+        'מה שההעברה השאירה בתיקייה {folder} לא הוסר: התיקייה אינה בכונן שאליו מועברים הנתונים, או שהכונן אינו מחובר.',
+})
