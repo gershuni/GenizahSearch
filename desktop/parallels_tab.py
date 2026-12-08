@@ -38,11 +38,15 @@ LINK_STYLE = ("QPushButton { color: #2e86c1; text-decoration: underline; border:
 
 
 def note_former_name(nav_button, tabs, index) -> None:
-    """Add "Formerly Composition Search" to the side menu button's and the tab's hover."""
+    """Add "Formerly Composition Search" under the side menu button's and the tab's hover, which
+    name the section and its key."""
     formerly = tr("Formerly Composition Search")
-    current = nav_button.toolTip()
-    nav_button.setToolTip(f"{current}\n{formerly}" if current else formerly)
-    tabs.setTabToolTip(index, formerly)
+
+    def under(current: str) -> str:
+        return f"{current}\n{formerly}" if current else formerly
+
+    nav_button.setToolTip(under(nav_button.toolTip()))
+    tabs.setTabToolTip(index, under(tabs.tabToolTip(index)))
 
 
 def search_again_tip(kind: str) -> str:

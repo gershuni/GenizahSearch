@@ -12,7 +12,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
 from PyQt6.QtCore import Qt  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QMainWindow, QTreeWidgetItem  # noqa: E402
+from PyQt6.QtWidgets import (  # noqa: E402
+    QApplication, QMainWindow, QPushButton, QTabWidget, QTreeWidgetItem, QWidget)
 
 import genizah_app  # noqa: E402
 from desktop import parallels_tab  # noqa: E402
@@ -165,3 +166,31 @@ def test_right_click_offers_open_and_search_again_with_the_ticked_results(win):
 
 def test_the_tree_opens_its_menu_on_right_click(win):
     assert win.comp_tree.contextMenuPolicy() == Qt.ContextMenuPolicy.CustomContextMenu
+
+
+def test_the_former_name_goes_under_the_hover_it_does_not_replace_it():
+    """`GenizahGUI.__init__` gives each tab the hover "<name> (Ctrl+N)" and then, building the side
+    menu, calls `note_former_name`. The tab's hover kept only "Formerly Composition Search": the
+    tab's own name and key were gone, while the side menu's button kept both."""
+    tabs = QTabWidget()
+    tabs.addTab(QWidget(), tr("Parallels Search"))
+    tabs.setTabToolTip(0, f"{tr('Parallels Search')} (Ctrl+2)")
+    button = QPushButton(tr("Parallels Search"))
+    button.setToolTip(f"{tr('Parallels Search')} (Ctrl+2)")
+
+    parallels_tab.note_former_name(button, tabs, 0)
+
+    expected = f"{tr('Parallels Search')} (Ctrl+2)\n{tr('Formerly Composition Search')}"
+    assert tabs.tabToolTip(0) == expected
+    assert button.toolTip() == expected
+
+
+def test_without_a_hover_the_former_name_is_the_whole_hover():
+    tabs = QTabWidget()
+    tabs.addTab(QWidget(), tr("Parallels Search"))
+    button = QPushButton(tr("Parallels Search"))
+
+    parallels_tab.note_former_name(button, tabs, 0)
+
+    assert tabs.tabToolTip(0) == tr("Formerly Composition Search")
+    assert button.toolTip() == tr("Formerly Composition Search")
