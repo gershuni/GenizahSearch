@@ -1513,12 +1513,16 @@ class SettingsDialog(QDialog):
             self.main_win._show_index_format()
         # The letter-level (passage) index: stored on main_win, disabled at creation and enabled in
         # on_startup_finished's shared block, as btn_build_index is.
+        # What a build here needs free, from the transcriptions on this computer: the figure its
+        # preflight refuses on, rounded up (passage_lifecycle.corpus_build_need_gb).
+        from desktop import passage_lifecycle
+        build_need = passage_lifecycle.corpus_build_need_gb()
         self.main_win.btn_build_passage_index = QPushButton(tr("Build / Rebuild"))
         self.main_win.btn_build_passage_index.setObjectName("btn_build_passage_index")
         self.main_win.btn_build_passage_index.setToolTip(tr(
             "Builds the index used by letter-level search, from the "
-            "transcriptions already on this computer. Needs about 11 GB free "
-            "while it runs; the finished index is about 3.5 GB."))
+            "transcriptions already on this computer. Needs about {} GB free "
+            "while it runs; the finished index is about 3.5 GB.").format(build_need))
         self.main_win.btn_build_passage_index.clicked.connect(
             self.main_win.run_passage_index_build)
         self.main_win.btn_build_passage_index.setEnabled(False)
@@ -1530,8 +1534,8 @@ class SettingsDialog(QDialog):
             lambda: self._open_data_manager(focus='letter-level-index'))
         lay.addLayout(self._index_row(
             tr("Letter-level index"),
-            tr("Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about 11 GB "
-               "free while it runs; the index is about 3.5 GB."),
+            tr("Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about {} GB "
+               "free while it runs; the index is about 3.5 GB.").format(build_need),
             self.btn_download_passage_index, self.main_win.btn_build_passage_index))
         # The My Library letter-level index: the same gate (enabled once startup completes).
         self.main_win.btn_build_local_passage_index = QPushButton(tr("Build / Rebuild"))

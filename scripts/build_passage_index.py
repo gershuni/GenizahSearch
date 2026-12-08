@@ -149,7 +149,9 @@ def main():
 
     root = os.path.abspath(args.root)
     live = os.path.join(root, 'current')
-    needed = passage_lifecycle.estimate_build_bytes(corpus)
+    # Sized for the partitions this build cuts: fewer mean a larger one at
+    # pass 2's peak.
+    needed = passage_lifecycle.estimate_build_bytes(corpus, args.partitions)
 
     print('corpus     : %s (%s)' % (corpus, _gb(os.path.getsize(corpus))))
     print('index root : %s' % root)

@@ -25,7 +25,7 @@ from typing import Optional
 from desktop import passage_lifecycle
 from desktop.passage_lifecycle import SLOT_LOCAL
 from shared.config import Config
-from shared.passage_builder import estimate_artifact_bytes
+from shared.passage_builder import estimate_build_peak_bytes
 from shared.passage_local_corpus import (
     SIGNATURE_NAME, LocalPageTextFetcher, finish_local_rows,
     parse_local_header, split_record_id, write_corpus_signature,
@@ -66,25 +66,59 @@ def local_passage_available() -> bool:
     return passage_lifecycle.installed_live_dir(SLOT_LOCAL) is not None
 
 
+# A library can hold ten times the Genizah corpus's letters. Pass 2 sorts one
+# partition at a time, so its memory is total postings / partitions: three
+# times the Genizah count keeps a partition near the same size on a library
+# of ~5 billion letters. Defined here, beside the estimate sized for it;
+# desktop/passage_workers.py builds with it.
+LOCAL_PARTITIONS = 48
+
+# What one My Library record can cost in records.bin, record_ids.bin and
+# excluded_records.tsv: a 24-byte row plus its id, or its id plus a tab, the
+# reason and a newline (18 bytes) when it has too few letters. The id is
+# `{18-digit sys_id}_LOCAL_P{page}_F{file_id}`, with `_S{i}` on a segment of a
+# split page: about 40 bytes. 128 leaves room for any page or file number.
+LOCAL_RECORD_BYTES = 128
+# Extra records from split pages. A page is split only past 65,536 letters,
+# into segments of about 50,000 letters or 50,000 characters
+# (`shared/passage_local_corpus.py::segment_text`), so splitting adds well
+# under one segment per 20,000 text bytes. Counted as one per 20,000.
+SEGMENT_TEXT_BYTES = 20_000
+
+
 def estimate_local_build_bytes(db_path: str) -> int:
     """The free-space preflight for a My Library build, passed to
     `run_build_and_swap` as `needed_bytes`. The Genizah formula sizes a build
     from its corpus FILE, and the LOCAL sidecar stores its text
     zstd-compressed -- a file-size bound would understate the need several
-    times over -- so this sums the uncompressed text lengths instead."""
-    from shared.passage_local_corpus import local_text_bytes
-    letters_ub = local_text_bytes(db_path) // 2
-    return estimate_artifact_bytes(letters_ub) + 8 * letters_ub
+    times over -- so this sums the uncompressed text lengths instead.
+
+    The same phase-by-phase bound as the Genizah build
+    (`shared/passage_builder.py::estimate_build_peak_bytes`), at the
+    partitions this build cuts. Unlike the Genizah file, page text carries no
+    header lines whose bytes pay for each record's row and id, so these are
+    counted here: every page the build reads, plus the most segments the
+    text can be split into, at LOCAL_RECORD_BYTES each."""
+    from shared.passage_local_corpus import count_local_pages, local_text_bytes
+    text_bytes = local_text_bytes(db_path)
+    records_ub = count_local_pages(db_path) + text_bytes // SEGMENT_TEXT_BYTES
+    return estimate_build_peak_bytes(
+        text_bytes // 2, LOCAL_PARTITIONS,
+        record_bytes=records_ub * LOCAL_RECORD_BYTES)
 
 
-def disk_size_label(n_bytes: int) -> str:
+def disk_size_label(n_bytes: int, up: bool = False) -> str:
     """A byte count as the build dialogs show it: MB below 1 GB, since a
     small library's build needs a few hundred MB, which whole GB rounds to
-    "0 GB"."""
+    "0 GB". `up` rounds up rather than to the nearest, for the figure a
+    build needs: it is never quoted smaller than what the preflight
+    refuses on."""
     n = max(0, int(n_bytes))
-    mb = round(n / 1_000_000)
+    mb = -(-n // 1_000_000) if up else round(n / 1_000_000)
     if mb < 1000:
         return '{} MB'.format(max(1, mb) if n else 0)
+    if up:
+        return '%s GB' % passage_lifecycle.build_need_gb(n)
     return '%.1f GB' % (n / 1e9)
 
 

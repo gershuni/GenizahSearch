@@ -2823,7 +2823,7 @@ def test_lock_released_on_a_thread_start_style_failure(tmp_path, monkeypatch):
     WHOLE run, not only the paths this module explicitly names."""
     c = _Corpus(tmp_path)
 
-    def _explode(root, corpus_path, needed_bytes=None):
+    def _explode(root, corpus_path, needed_bytes=None, partitions=None):
         raise RuntimeError('synthetic thread-start failure')
 
     monkeypatch.setattr(pl, 'prepare_staging', _explode)
@@ -3245,14 +3245,38 @@ def test_estimate_build_bytes_uses_letters_upper_bound_not_raw_bytes(
     n_bytes = 10_000
     letters_ub = n_bytes // 2
 
-    from shared.passage_builder import estimate_artifact_bytes
-    expected = estimate_artifact_bytes(letters_ub) + 8 * letters_ub
-    raw_bytes_formula = estimate_artifact_bytes(n_bytes) + 8 * n_bytes
+    from shared.passage_builder import estimate_build_peak_bytes
+    expected = estimate_build_peak_bytes(letters_ub, pl.DESKTOP_PARTITIONS)
+    raw_bytes_formula = estimate_build_peak_bytes(n_bytes, pl.DESKTOP_PARTITIONS)
 
     got = pl.estimate_build_bytes(str(corpus))
     assert got == expected
     assert got < raw_bytes_formula, (
         'using raw file bytes as n_letters roughly doubles the demand')
+
+
+def test_run_build_and_swap_preflights_for_the_partitions_it_cuts(
+        tmp_path, monkeypatch):
+    """Fewer partitions mean a larger one at pass 2's peak, so the preflight
+    is sized for the build's own count, not the desktop's 16."""
+    c = _Corpus(tmp_path)
+    seen = []
+
+    class _Stop(Exception):
+        pass
+
+    def _capture(index_dir, needed_bytes):
+        seen.append(needed_bytes)
+        raise _Stop
+
+    monkeypatch.setattr(pl, 'check_free_space', _capture)
+    for parts in (8, 16):
+        with pytest.raises(_Stop):
+            pl.run_build_and_swap(c.root, iter([]), [c.corpus_path],
+                                  c.corpus_path, partitions=parts,
+                                  release_live_state=lambda *_a: None)
+    assert seen == [pl.estimate_build_bytes(c.corpus_path, 8),
+                    pl.estimate_build_bytes(c.corpus_path, 16)]
 
 
 def test_prepare_staging_points_free_space_check_at_the_parent(tmp_path,

@@ -799,8 +799,9 @@ class FirstRunDialog(QDialog):
     def space_items(self) -> List[Item]:
         """What the disk check counts: the selected items, with the letter-level index built here
         counted at what its build needs while it runs (``passage_lifecycle.estimate_build_bytes``,
-        about 11 GB on the full corpus), not its finished size (Codex on #264: a computer with
-        room for the index but not for its build was promised a build it would refuse)."""
+        about 7.2 GB from 1.47 GB of transcriptions), not its finished size (Codex on #264: a
+        computer with room for the index but not for its build was promised a build it would
+        refuse)."""
         items = self.selected_items()
         if LETTER_NAME not in self.builds():
             return items

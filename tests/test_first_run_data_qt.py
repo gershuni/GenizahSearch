@@ -1248,7 +1248,7 @@ def test_with_the_search_index_downloaded_the_letter_level_build_starts_at_once(
 
 
 def test_the_disk_check_counts_what_the_letter_level_build_needs_while_it_runs(disk):
-    """Codex on #264: its finished size (120 MB here) passed where its build (about 11 GB on the
+    """Codex on #264: its finished size (120 MB here) passed where its build (about 7.2 GB from the
     full corpus) would be refused after the download."""
     from desktop.passage_lifecycle import estimate_build_bytes_for
     b = letter_box(disk)

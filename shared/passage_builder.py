@@ -136,13 +136,112 @@ def check_free_space(index_dir: str, needed_bytes: int) -> None:
             f'have {free / 1e9:.1f} GB')
 
 
-def estimate_artifact_bytes(n_letters: int, stride: int = 1) -> int:
-    """Rough total artifact size, for the free-space preflight."""
-    postings = max(0, n_letters - K + 1) // max(1, stride)
-    return int(postings * POSTING_BYTES
-               + (GRAM_CODE_SPACE + 1) * 8
-               + n_letters
-               + 64 * (1 << 20))
+# A spool build's scratch: one uint64 key per posting (`_pass2_spool`).
+SPOOL_KEY_BYTES = 8
+# gram_offsets.bin: (27**5 + 1) uint64s, 114.8 MB whatever the corpus.
+GRAM_OFFSETS_BYTES = (GRAM_CODE_SPACE + 1) * 8
+# What the phase sum below leaves out: manifest.json, the header line of
+# excluded_records.tsv, and the file system's rounding of some twenty files.
+BUILD_ALLOWANCE_BYTES = 64 * (1 << 20)
+
+
+def estimate_build_peak_bytes(n_letters: int, partitions: int, *,
+                              record_bytes: int = 0) -> int:
+    """The most disk a build of at most `n_letters` letters, cut into
+    `partitions`, holds in its directory at any moment. This is the figure the
+    free-space preflight refuses on. Measured against real builds in
+    docs/specs/passage-index-build-measurements.md section 8.
+
+    The phases, as this module writes and deletes:
+
+      pass 1   streams.bin (1 byte a letter), records.bin, record_ids.bin,
+               excluded_records.tsv. Nothing is deleted later, so this is the
+               floor of every later moment.
+      pass 2   (spool) every posting goes once into _spool/p{i}.bin, 8 bytes
+               each. Then each partition in turn is read, sorted and appended
+               to postings.bin (5 bytes a posting), and only then is its p{i}
+               deleted. Disk use falls only at those deletions, so pass 2's
+               highest point is just before one of them:
+               pass 1 + 8*N + max_i(5*S_i - 3*A_i), where S_i is the postings
+               in partition i and A_i the postings before it. That is at
+               most pass 1 + 8*N + 5*S_max.
+      end      gram_offsets.bin after pass 2, then the manifest:
+               pass 1 + 5*N + offsets. This is higher than pass 2's peak only
+               on a small corpus (under ~35M postings), where the fixed
+               offsets table outweighs 3 bytes a posting.
+
+    The figure takes the larger of the two peaks, with N at its ceiling
+    `n_letters` (each posting starts at a letter) and S_max at twice the even
+    share N/P. A partition ends at the first gram whose cumulative mass
+    reaches its target (`_mass_partitions`), so it exceeds its share by less
+    than its heaviest gram. Twice the share therefore allows any single
+    5-gram up to 1/P of all postings: 6.25% at the desktop's 16 partitions.
+    The heaviest gram measured on real Hebrew and Aramaic text holds at most
+    0.36% (Babylonian Talmud), and 0.074% on the full transcriptions. Below
+    ~13M postings, where 5*N is under BUILD_ALLOWANCE_BYTES, the figure holds
+    whatever the gram counts. A 'scatter' build needs less:
+    pass 1 + 5*N + offsets at most.
+
+    Text with one gram above 1/P of its postings breaks that term: a My
+    Library build skips Stage 0, and a page of nothing but one letter
+    repeated puts its whole mass in one gram. So `build_index` does not rely
+    on it: once pass 1 is on disk and the partitions are cut, it checks the
+    free space against `pass2_peak_bytes` of the partitions themselves, and
+    refuses before writing the spool.
+
+    `record_bytes` bounds records.bin + record_ids.bin + excluded_records.tsv
+    for a corpus whose letter bound does not already pay for them.
+
+    A transcriptions FILE's bound does pay for them, so pass 0 for it. Its
+    `bytes // 2` counts each page's header line (``==> id <==``) as letters
+    the line never yields. This figure charges at least 6 bytes for each such
+    letter (streams + postings, and 9 in pass 2), so at least 3 bytes for
+    each header byte. That is more than the page costs on disk: a 24-byte row
+    plus its id, or its id and reason (under 20 bytes) when Stage 0 excludes
+    it.
+
+    My Library's text bytes carry no headers, so its caller passes
+    `record_bytes` (desktop/passage_local.py).
+    """
+    phases = build_peak_phases(n_letters, partitions,
+                               record_bytes=record_bytes)
+    return (max(phases['spool_peak'], phases['finished'])
+            + BUILD_ALLOWANCE_BYTES)
+
+
+def build_peak_phases(n_letters: int, partitions: int, *,
+                      record_bytes: int = 0) -> dict:
+    """`estimate_build_peak_bytes`'s terms, phase by phase, before the
+    allowance: 'pass1', 'spool_peak' (pass 2's highest point) and 'finished'.
+    Kept apart so a test can hold each against a measured build."""
+    letters = max(0, int(n_letters))
+    postings = letters
+    parts = max(1, int(partitions))
+    pass1 = letters + max(0, int(record_bytes))
+    largest = 2 * (postings // parts + 1)
+    return {
+        'pass1': pass1,
+        'spool_peak': (pass1 + SPOOL_KEY_BYTES * postings
+                       + POSTING_BYTES * largest),
+        'finished': pass1 + POSTING_BYTES * postings + GRAM_OFFSETS_BYTES,
+    }
+
+
+def pass2_peak_bytes(parts: list, construction: str = 'spool') -> int:
+    """The most disk pass 2 and the end of the build add to what pass 1 left,
+    for the partitions `_mass_partitions` actually cut: the phase arithmetic
+    of `estimate_build_peak_bytes` at the real partition sizes, with no
+    assumption about the heaviest gram. Partitions are contiguous from
+    posting 0, so A_i, the postings before partition i, is its first
+    offset."""
+    total = int(parts[-1][3]) if parts else 0
+    finished = POSTING_BYTES * total + GRAM_OFFSETS_BYTES
+    if construction != 'spool':
+        return finished
+    worst = max((POSTING_BYTES * (int(o1) - int(o0))
+                 - (SPOOL_KEY_BYTES - POSTING_BYTES) * int(o0)
+                 for (_c0, _c1, o0, o1) in parts), default=0)
+    return max(SPOOL_KEY_BYTES * total + worst, finished)
 
 
 def _pass1(records: Iterable, index_dir: str, *, stride: int,
@@ -658,6 +757,13 @@ def build_index(records: Iterable, index_dir: str, *,
         try:
             parts = _mass_partitions(offsets, partitions)
             stats.partitions = len(parts)
+            # Pass 1 is on disk and the partitions are cut, so what the rest
+            # of the build needs is known exactly. The preflight's figure
+            # assumed no gram holds more than 1/P of the postings; text that
+            # breaks that (one letter repeated for pages) is refused here,
+            # before the spool is written, not when the drive fills.
+            check_free_space(index_dir, pass2_peak_bytes(parts, construction)
+                             + BUILD_ALLOWANCE_BYTES)
             runner = _pass2_scatter if construction == 'scatter' else _pass2_spool
             runner(index_dir, offsets, recs, streams, parts, stride=stride,
                    batch_grams=batch_grams, progress=progress, stats=stats,

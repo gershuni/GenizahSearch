@@ -42,6 +42,15 @@ def _slot_errors_fail(monkeypatch):
     assert not errors, errors
 
 
+@pytest.fixture(autouse=True)
+def _no_transcriptions_file(monkeypatch, tmp_path):
+    """The build's figure is sized from the transcriptions file, which a test machine may or may
+    not have: none here, so a box built with ``corpus_here`` quotes the nominal file's 7.8 GB
+    (``passage_lifecycle.NOMINAL_CORPUS_BYTES``)."""
+    from shared.config import Config
+    monkeypatch.setattr(Config, 'FILE_V8', str(tmp_path / 'no-Transcriptions.txt'))
+
+
 def letter_offer(layout=None):
     return Offer(dc.LETTER_LEVEL_NAME, dc.PASSAGE, '1.0', [Part(URL + 'l.part001', 3000 * MB, 'a' * 64)], 'zstd',
                  sequence=7, extra={'unpacked_bytes': 3500 * MB, 'layout': layout or layout_fingerprint()})
@@ -78,7 +87,7 @@ def test_with_a_download_it_is_the_default_and_the_build_is_the_alternative():
     assert words(box, 'heading') == "Letter-level search needs its index"
     assert words(box, 'body').startswith("It finds parallels in Composition Search much faster than chunk search")
     assert words(box, 'details') == ("Download: 2.9 GB, about 3.4 GB on disk.\n"
-                                     "Build here instead: about 10 minutes, with about 11 GB free while it runs.")
+                                     "Build here instead: about 10 minutes, with about 7.8 GB free while it runs.")
     assert box.btn_download.text() == "Download (2.9 GB)" and box.btn_download.isDefault()
     assert box.btn_build.text() == "Build here instead" and not box.btn_build.isHidden()
     assert not box.dont_ask.isHidden()                     # at startup
@@ -91,15 +100,17 @@ def test_asked_for_it_offers_no_do_not_ask_again():
 
 def test_without_the_transcriptions_here_they_are_downloaded_first():
     box = po.LetterLevelQuestion(None, offer=letter_offer(), corpus_offer=corpus_offer())
+    # Sized from the file the list offers (1400 MB on disk), the one the build will read, not the
+    # nominal file's 7.8 GB.
     assert words(box, 'details').endswith(
-        "Build here instead: about 10 minutes, with about 11 GB free while it runs. The transcriptions "
+        "Build here instead: about 10 minutes, with about 7.2 GB free while it runs. The transcriptions "
         "(302.0 MB) are downloaded first, as they are not on this computer.")
 
 
 def test_with_no_download_the_build_is_the_one_way():
     box = po.LetterLevelQuestion(None, corpus_here=True)
     assert box.btn_download.isHidden() and box.btn_build.text() == "Build here" and box.btn_build.isDefault()
-    assert words(box, 'details') == "Build here: about 10 minutes, with about 11 GB free while it runs."
+    assert words(box, 'details') == "Build here: about 10 minutes, with about 7.8 GB free while it runs."
 
 
 def test_with_nothing_to_build_from_only_the_download_is_offered():

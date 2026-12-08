@@ -99,6 +99,21 @@ def test_build_sizes_read_in_mb_below_a_gigabyte(n, label):
     assert disk_size_label(n) == label
 
 
+@pytest.mark.parametrize('n, label', [
+    (0, '0 MB'),
+    (1, '1 MB'),
+    (282_000_001, '283 MB'),       # rounded to the nearest, it read 282 MB
+    (999_000_001, '1.0 GB'),       # 1000 MB: never "1000 MB"
+    (7_100_000_000, '7.1 GB'),
+    (7_100_000_001, '7.2 GB'),
+])
+def test_what_a_build_needs_is_rounded_up(n, label):
+    """The figure quoted is never smaller than the one the preflight refuses
+    on: the needed size rounds up (the free size still rounds to nearest)."""
+    from desktop.passage_local import disk_size_label
+    assert disk_size_label(n, up=True) == label
+
+
 # ---------------------------------------------------------------------------
 # Segmentation.
 # ---------------------------------------------------------------------------
@@ -286,6 +301,43 @@ def test_build_search_and_render(local_db, tmp_path):
                 for r in only_b['main'] + only_b['filtered']} == {SYS_B}
     finally:
         index.close()
+
+
+def test_the_build_estimate_counts_each_pages_row_and_id(tmp_path):
+    """Page text carries no header line whose bytes pay for a page's row and
+    id (as a transcriptions file's do), so the My Library estimate counts
+    them: every page read, plus the segments a split could add, at
+    LOCAL_RECORD_BYTES each. Held against a real build of a library of tiny
+    pages: empty, under the gram width, and a word or two."""
+    from desktop import passage_local
+    from shared.passage_builder import (EXCLUDED_NAME,
+                                        estimate_build_peak_bytes)
+    from shared.passage_index import RECORD_IDS_NAME, RECORDS_NAME
+    from shared.passage_local_corpus import count_local_pages, local_text_bytes
+    path = str(tmp_path / 'local_index.sqlite3')
+    conn = init_sqlite(path)
+    conn.execute("INSERT INTO folders (path, added_at, status) "
+                 "VALUES ('c:/lib', 0, 'active')")
+    _add_file(conn, SYS_A, 'c:/lib/a.txt', ['', 'אב', 'שלום עליכם'] * 400)
+    _add_file(conn, SYS_B, 'c:/lib/b.txt', [PSALM] * 50)
+    conn.commit()
+    conn.close()
+
+    idx_dir = str(tmp_path / 'idx')
+    stats = build_index(iter_local_records(path), idx_dir, apply_hygiene=False,
+                        partitions=passage_local.LOCAL_PARTITIONS)
+    assert stats.n_records_indexed and stats.excluded['below_gram_width']
+    per_page = sum(os.path.getsize(os.path.join(idx_dir, n))
+                   for n in (RECORDS_NAME, RECORD_IDS_NAME, EXCLUDED_NAME))
+    text = local_text_bytes(path)
+    records_ub = (count_local_pages(path)
+                  + text // passage_local.SEGMENT_TEXT_BYTES)
+    assert stats.n_records_indexed + sum(stats.excluded.values()) <= records_ub
+    assert per_page <= records_ub * passage_local.LOCAL_RECORD_BYTES
+    assert passage_local.estimate_local_build_bytes(path) == \
+        estimate_build_peak_bytes(
+            text // 2, passage_local.LOCAL_PARTITIONS,
+            record_bytes=records_ub * passage_local.LOCAL_RECORD_BYTES)
 
 
 # ---------------------------------------------------------------------------

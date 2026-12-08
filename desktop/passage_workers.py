@@ -19,10 +19,9 @@ from shared.passage_corpus import iter_records
 
 logger = logging.getLogger("genizah." + __name__)
 
-# See `docs/specs/passage-index-build-measurements.md`: peak RSS 3.5 GB at
-# P=8; the doc's own instruction for a memory-constrained machine is to
-# double the partition count.
-DESKTOP_PARTITIONS = 16
+# 16: defined beside the free-space estimate sized for it
+# (desktop/passage_lifecycle.py), with the measurement behind it.
+DESKTOP_PARTITIONS = passage_lifecycle.DESKTOP_PARTITIONS
 
 
 def _cancelled_without_index(result) -> bool:
@@ -198,14 +197,9 @@ class PassageBuildThread(QThread):
 
 
 # ---------------------------------------------------------------------------
-# My Library (LOCAL) letter-level index.
+# My Library (LOCAL) letter-level index. Its partition count,
+# `passage_local.LOCAL_PARTITIONS`, lives beside the estimate sized for it.
 # ---------------------------------------------------------------------------
-
-# A library can hold ten times the Genizah corpus's letters. Pass 2 sorts one
-# partition at a time, so its memory is total postings / partitions: three
-# times the Genizah count keeps a partition near the same size on a library
-# of ~5 billion letters.
-LOCAL_PARTITIONS = 48
 
 
 class LocalPassageBuildThread(PassageBuildThread):
@@ -273,7 +267,8 @@ class LocalPassageBuildThread(PassageBuildThread):
             # the rebuild notice, as after any scan.
             result = passage_lifecycle.run_build_and_swap(
                 self._root, records, [sig], self._db_path,
-                partitions=LOCAL_PARTITIONS, corpus_label='my_library',
+                partitions=passage_local.LOCAL_PARTITIONS,
+                corpus_label='my_library',
                 progress=self._on_progress,
                 cancel_check=self._cancel_check,
                 release_live_state=self._release_live_state,

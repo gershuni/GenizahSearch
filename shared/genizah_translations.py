@@ -4312,10 +4312,10 @@ TRANSLATIONS.update({
     "It finds parallels in Composition Search much faster than chunk search, with far fewer unrelated results. Its index is not on this computer yet.":
         "הוא מוצא מקבילות בחיפוש חיבורים מהר בהרבה מחיפוש מקטעים, עם הרבה פחות תוצאות לא רלוונטיות. האינדקס שלו עדיין לא נמצא במחשב הזה.",
     "Download: {download}, about {disk} on disk.": "הורדה: {download}, כ-{disk} בכונן.",
-    "Build here instead: about 10 minutes, with about 11 GB free while it runs.":
-        "בנייה כאן במקום זאת: כ-10 דקות, עם כ-11 GB פנויים בזמן הבנייה.",
-    "Build here: about 10 minutes, with about 11 GB free while it runs.":
-        "בנייה כאן: כ-10 דקות, עם כ-11 GB פנויים בזמן הבנייה.",
+    "Build here instead: about 10 minutes, with about {need} GB free while it runs.":
+        "בנייה כאן במקום זאת: כ-10 דקות, עם כ-{need} GB פנויים בזמן הבנייה.",
+    "Build here: about 10 minutes, with about {need} GB free while it runs.":
+        "בנייה כאן: כ-10 דקות, עם כ-{need} GB פנויים בזמן הבנייה.",
     "The transcriptions ({size}) are downloaded first, as they are not on this computer.":
         "קובץ התעתיקים של MiDRASH ({size}) יורד קודם, כי הוא לא נמצא במחשב הזה.",
     "Letter-level search needs its index, which is not on this computer. The update list does not offer it now, and the transcriptions it is built from are not here either; Settings › Manage data shows both when they are offered.":
@@ -4391,8 +4391,8 @@ TRANSLATIONS.update({
     "Letter-level index for My Library": "אינדקס ברמת האות לספרייה שלי",
     "Build / Rebuild": "בנייה / בנייה מחדש",
     "Usually downloaded. Building it here reads the transcriptions and takes a while.": "בדרך כלל מורידים אותו. בנייה כאן היא מהתעתיקים, ולוקחת זמן.",
-    "Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about 11 GB free while it runs; the index is about 3.5 GB.":
-        "בדרך כלל מורידים אותו. בנייה כאן היא מהתעתיקים: כ-10 דקות, עם כ-11 גיגהבייט פנויים בזמן הבנייה; האינדקס תופס כ-3.5 גיגהבייט.",
+    "Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about {} GB free while it runs; the index is about 3.5 GB.":
+        "בדרך כלל מורידים אותו. בנייה כאן היא מהתעתיקים: כ-10 דקות, עם כ-{} גיגהבייט פנויים בזמן הבנייה; האינדקס תופס כ-3.5 גיגהבייט.",
     "Download...": "הורדה...",
     "For the texts in My Library. It does not update by itself: rebuild it after My Library changes.": "לטקסטים שבספרייה שלי. אינו מתעדכן לבד: בונים אותו מחדש אחרי שינוי בספרייה.",
     "The search index is being built on this computer; the bar at the top of the main window shows how far it is.": "אינדקס החיפוש נבנה עכשיו במחשב הזה; הפס בראש החלון הראשי מראה את ההתקדמות.",
@@ -5875,12 +5875,12 @@ TRANSLATIONS.update({
 # its Hebrew (see tests/test_desktop_passage_gate.py, which fails if
 # either surface reworders a shared string on its own).
 TRANSLATIONS.update({
-    'Builds the index used by letter-level search, from the transcriptions already on this computer. Needs about 11 GB free while it runs; the finished index is about 3.5 GB.':
-        'בונה את האינדקס המשמש לחיפוש ברמת האות, מתוך התעתיקים שכבר נמצאים במחשב הזה. דורש כ‑11 גיגהבייט פנויים בזמן הריצה; האינדקס המוגמר תופס כ‑3.5 גיגהבייט.',
+    'Builds the index used by letter-level search, from the transcriptions already on this computer. Needs about {} GB free while it runs; the finished index is about 3.5 GB.':
+        'בונה את האינדקס המשמש לחיפוש ברמת האות, מתוך התעתיקים שכבר נמצאים במחשב הזה. דורש כ‑{} גיגהבייט פנויים בזמן הריצה; האינדקס המוגמר תופס כ‑3.5 גיגהבייט.',
     'Build letter-level index':
         'בניית אינדקס לחיפוש ברמת האות',
-    'This builds the index used by letter-level search.\n\n• About 11 GB of free disk space is needed while it runs\n• The finished index is about 3.5 GB\n• It took about 10 minutes on a fast machine, and may take longer here\n\nYou can keep using the program, and you can cancel at any time. Your existing index is not touched until the new one is complete.':
-        'פעולה זו בונה את האינדקס המשמש לחיפוש ברמת האות.\n\n• דרושים כ‑11 גיגהבייט פנויים בדיסק בזמן הריצה\n• האינדקס המוגמר תופס כ‑3.5 גיגהבייט\n• הבנייה ארכה כ‑10 דקות במחשב מהיר, וייתכן שתארך כאן יותר\n\nאפשר להמשיך להשתמש בתוכנה, ואפשר לבטל בכל שלב. האינדקס הקיים יישאר כפי שהוא עד שהחדש יושלם.',
+    'This builds the index used by letter-level search.\n\n• About {} GB of free disk space is needed while it runs\n• The finished index is about 3.5 GB\n• It took about 10 minutes on a fast machine, and may take longer here\n\nYou can keep using the program, and you can cancel at any time. Your existing index is not touched until the new one is complete.':
+        'פעולה זו בונה את האינדקס המשמש לחיפוש ברמת האות.\n\n• דרושים כ‑{} גיגהבייט פנויים בדיסק בזמן הריצה\n• האינדקס המוגמר תופס כ‑3.5 גיגהבייט\n• הבנייה ארכה כ‑10 דקות במחשב מהיר, וייתכן שתארך כאן יותר\n\nאפשר להמשיך להשתמש בתוכנה, ואפשר לבטל בכל שלב. האינדקס הקיים יישאר כפי שהוא עד שהחדש יושלם.',
     'Letter-level index':
         'אינדקס לחיפוש ברמת האות',
     'Building the letter-level index...':

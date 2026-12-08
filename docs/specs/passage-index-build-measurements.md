@@ -166,3 +166,67 @@ comparison instruments' job, not this table's.
 
 Still owed: cold-cache numbers (the decoy-read approximation in
 `bench_passage_query.py --cold-touch-gb`), concurrency, and the web box.
+
+## 8. Disk peak during a build (2026-12-07)
+
+The free-space preflight's figure (`shared/passage_builder.py::estimate_build_peak_bytes`) is
+the build's own peak, phase by phase:
+
+- **Pass 1** writes `streams.bin` (1 byte a letter), `records.bin` (24 bytes a kept page),
+  `record_ids.bin` and `excluded_records.tsv`. None of these is deleted.
+- **Pass 2 (spool)** writes every posting once into `_spool/p{i}.bin`, 8 bytes each. Then each
+  partition in turn is read, sorted and appended to `postings.bin` (5 bytes a posting), and only
+  then is its spool file deleted. Disk use falls only at those deletions, so the peak is just
+  before one of them: pass 1 + 8N + max over i of (5·S_i − 3·A_i), where S_i is partition i's
+  postings and A_i the postings before it. That is at most pass 1 + 8N + 5·S_max. With balanced
+  partitions the peak is just before `p0.bin` is deleted.
+- **End:** `gram_offsets.bin` (114.8 MB, fixed) and the manifest, so pass 1 + 5N + offsets.
+  This is the peak only below about 35M postings.
+
+The figure takes the larger of the two peaks, with N at `bytes // 2` and S_max at twice the
+even share, and adds 64 MiB. A partition exceeds its share by at most its heaviest gram, so twice
+the share allows one 5-gram up to 1/P of all postings: 6.25% at the desktop's 16.
+
+Text can break that: My Library builds skip Stage 0, and pages of one letter repeated put
+every posting in one gram, so pass 2 peaks at pass 1 + 13N. The build therefore does not rely
+on the figure alone. Once pass 1 is on disk and the partitions are cut, `build_index` checks
+the free space against the same arithmetic at the real partition sizes
+(`pass2_peak_bytes`), plus the 64 MiB, and refuses before writing the spool.
+
+**Measured on the real transcriptions file and on scaled corpora.** The first row is
+`Transcriptions.txt` itself (V0.8 only, the file a desktop builds from), on the dev box. The
+others are real Hebrew and Aramaic from Sefaria: 17 books of Tanakh, 31 Mishnah tractates and 14
+Bavli tractates, 21.5 MB, cut into pages like the corpus (log-normal around 1,700 letters, a
+quarter short pages Stage 0 drops) and repeated to scale. Every row was built through
+`desktop/passage_lifecycle.py::execute_build` (spool, P=16). Disk use was read from the staging
+directory just before every deletion and at the end.
+
+| corpus | letters | postings | measured peak | phase arithmetic | figure, `bytes // 2` | figure, real letters | old figure |
+|---|---|---|---|---|---|---|---|
+| 1,470.4 MB, the transcriptions | 596.6M | 593.8M | 5,597.6 MB (before `p0.bin`) | 5,597.6 MB | 7,143 MB | 5,809 MB | 10,475 MB |
+| 21.5 MB (x1) | 5.17M | 5.16M | 146.0 MB (end) | 146.0 MB | 246.5 MB | 212.9 MB | 332.7 MB |
+| 258.8 MB (x12) | 62.1M | 62.0M | 580.7 MB (before `p0.bin`) | 580.7 MB | 1,312 MB | 665 MB | 1,993 MB |
+| 307.2 MB, 1.87M tiny pages | 78.2M | 74.5M | 815.7 MB (before `p0.bin`) | 815.7 MB | 1,545 MB | 820 MB | 2,332 MB |
+
+- **Measured and arithmetic agree to the byte** in every row. On the scaled corpora, allocated
+  blocks were at most 41 KB more than the file sizes.
+- **The heaviest 5-gram holds 0.074% of the transcriptions' postings**, and at most 0.36% on the
+  scaled text (Bavli; Tanakh 0.24%, Mishnah 0.14%). The largest partition was 1.0007 times its
+  share on the transcriptions and at most 1.008 times on the scaled text.
+- **The tiny-pages row is the worst case for the per-page files:** half the pages are dropped as
+  short and half are the smallest kept, all under 48-byte ids. At the real letter count the
+  figure clears the peak by only 4 MB. From `bytes // 2` it has 0.73 GB of room, because the
+  header lines' bytes count as letters there. That is what makes the per-page files free for a
+  transcriptions file. My Library's text has no header lines, so its estimate counts them
+  explicitly (`desktop/passage_local.py`).
+- **`bytes // 2` is loose on the scaled text** (letters are 24% of bytes; vowel points are
+  bytes). On the transcriptions they are 40.6%.
+
+**Full corpus.** The 1,470,391,571-byte file peaked at **5,597,602,429 bytes**, just before
+`p0.bin` was deleted: pass 1 661.8 MB (596.6M letters plus rows, ids and the dropped-page list),
+spool 4.75 GB and partition 0's postings 0.19 GB. The figure is **7.14 GB** (quoted "7.2 GB"),
+where it was 10.5 GB (quoted "11 GB"). Most of the 1.55 GB of margin is `bytes // 2`: 735M
+letters assumed against 596.6M. At the real letter count the figure would be 5.81 GB. The
+build took 240 s (pass 1 118 s, pass 2 120 s), with a peak working set of 2.28 GB at P=16 (§6:
+3.5 GB at P=8). A `scatter` build peaks at the finished index's size (pass 1 + 5N + offsets, 3.75 GB
+here), below the figure.

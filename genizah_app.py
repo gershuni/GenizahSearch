@@ -20353,7 +20353,7 @@ class GenizahGUI(QMainWindow):
                 tr("Building the letter-level index for My Library needs "
                    "about {} free on this drive, and there is about {}. Free "
                    "some space and try again.").format(
-                       passage_local.disk_size_label(needed),
+                       passage_local.disk_size_label(needed, up=True),
                        passage_local.disk_size_label(available)))
             return
         if confirm:
@@ -20367,7 +20367,7 @@ class GenizahGUI(QMainWindow):
                     "not update by itself: when My Library changes, you will "
                     "be told to rebuild it.").format(
                         '{:,}'.format(n_pages),
-                        passage_local.disk_size_label(needed))
+                        passage_local.disk_size_label(needed, up=True))
             else:
                 # The size estimate failed: no figure rather than "0 MB".
                 text = tr(
@@ -20583,11 +20583,13 @@ class GenizahGUI(QMainWindow):
                 tr("Building the letter-level index needs about {} GB free "
                    "on this drive, and there is about {} GB. Free some space "
                    "and try again.").format(
-                       '%.0f' % (needed / 1e9), '%.1f' % (available / 1e9)))
+                       passage_lifecycle.build_need_gb(needed),
+                       '%.1f' % (available / 1e9)))
             return
 
         # One promise, stated the same way everywhere: the figure quoted here
         # must never be smaller than the figure the preflight will refuse on.
+        # Both come from `needed`, rounded up (`build_need_gb`).
         if not confirm:
             # Reached from the startup offer, which already stated the same
             # figures and got an explicit "Build now". Asking again with
@@ -20600,14 +20602,14 @@ class GenizahGUI(QMainWindow):
         answer = QMessageBox.question(
             self, tr("Build letter-level index"),
             tr("This builds the index used by letter-level search.\n\n"
-               "\u2022 About 11 GB of free disk space is needed while it "
+               "\u2022 About {} GB of free disk space is needed while it "
                "runs\n"
                "\u2022 The finished index is about 3.5 GB\n"
                "\u2022 It took about 10 minutes on a fast machine, and may "
                "take longer here\n\n"
                "You can keep using the program, and you can cancel at any "
                "time. Your existing index is not touched until the new one "
-               "is complete."),
+               "is complete.").format(passage_lifecycle.build_need_gb(needed)),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)
         if answer != QMessageBox.StandardButton.Yes:

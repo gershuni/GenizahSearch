@@ -811,7 +811,7 @@ def test_the_placeholder_counts_match():
 
 def test_the_disk_check_runs_before_the_confirmation():
     """Check the drive first. The worker's own
-    preflight is authoritative but runs AFTER the user has approved an 11 GB
+    preflight is authoritative but runs AFTER the user has approved a 7 GB
     build, so being refused there means being asked to consent to something
     that could never start."""
     seg = _function_source('run_passage_index_build')

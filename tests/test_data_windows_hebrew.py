@@ -65,7 +65,7 @@ SETTINGS_KEYS = ("Manage data...", "Install {label} data", "Version: {version}",
                  "Indexes built on this computer", "Letter-level index", "Letter-level index for My Library",
                  "Build / Rebuild",
                  "Usually downloaded. Building it here reads the transcriptions and takes a while.",
-                 "Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about 11 GB "
+                 "Usually downloaded. Building it here reads the transcriptions: about 10 minutes, with about {} GB "
                  "free while it runs; the index is about 3.5 GB.", "Download...",
                  "For the texts in My Library. It does not update by itself: rebuild it after My Library changes.")
 

@@ -29,7 +29,7 @@ from PyQt6.QtCore import QObject, Qt, pyqtSlot
 from PyQt6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressDialog, QPushButton,
                              QVBoxLayout, QWidget)
 
-from desktop import data_manager, data_update, passage_download
+from desktop import data_manager, data_update, passage_download, passage_lifecycle
 from desktop.data_wording import amount_text, size_text
 from genizah_core import save_app_config, tr
 from shared import data_catalog as dc
@@ -46,8 +46,10 @@ HEADING = "Letter-level search needs its index"
 BODY = ("It finds parallels in Composition Search much faster than chunk search, with far fewer "
         "unrelated results. Its index is not on this computer yet.")
 DOWNLOAD_LINE = "Download: {download}, about {disk} on disk."
-BUILD_INSTEAD_LINE = "Build here instead: about 10 minutes, with about 11 GB free while it runs."
-BUILD_LINE = "Build here: about 10 minutes, with about 11 GB free while it runs."
+# {need}: what the build needs free while it runs, in GB, from the transcriptions it will read
+# (``passage_lifecycle.corpus_build_need_gb``): the figure its own preflight refuses on, rounded up.
+BUILD_INSTEAD_LINE = "Build here instead: about 10 minutes, with about {need} GB free while it runs."
+BUILD_LINE = "Build here: about 10 minutes, with about {need} GB free while it runs."
 CORPUS_FIRST = "The transcriptions ({size}) are downloaded first, as they are not on this computer."
 NOTHING = ("Letter-level search needs its index, which is not on this computer. The update list does not "
            "offer it now, and the transcriptions it is built from are not here either; Settings › Manage "
@@ -82,7 +84,10 @@ class LetterLevelQuestion(QDialog):
             lines.append(tr(DOWNLOAD_LINE).format(download=size_text(offer.download_bytes),
                                                   disk=size_text(int(offer.extra.get('unpacked_bytes') or 0))))
         if self.can_build():
-            lines.append(tr(BUILD_INSTEAD_LINE if offer is not None else BUILD_LINE))
+            # The file here, or the one the list offers (downloaded first): what the build reads.
+            corpus_bytes = None if corpus_here else int(getattr(corpus_offer, 'bytes', 0) or 0)
+            lines.append(tr(BUILD_INSTEAD_LINE if offer is not None else BUILD_LINE).format(
+                need=passage_lifecycle.corpus_build_need_gb(corpus_bytes)))
             if not corpus_here:
                 lines[-1] += " " + tr(CORPUS_FIRST).format(size=size_text(corpus_offer.download_bytes))
         self.details = QLabel("\n".join(lines))

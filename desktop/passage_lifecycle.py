@@ -42,7 +42,7 @@ from typing import Callable, Optional
 from shared.config import Config
 from shared.passage_builder import (
     DEFAULT_BATCH_GRAMS, DEFAULT_PARTITIONS, BuildStats, build_index,
-    check_free_space, estimate_artifact_bytes,
+    check_free_space, estimate_build_peak_bytes,
 )
 from shared.passage_corpus import source_manifest
 from shared.passage_index import BuildCancelled, PassageIndex, open_index
@@ -1120,25 +1120,67 @@ def finish_freshness_check(token: int, result: Optional[str],
 # Build, phase 0: staging preparation, off the UI thread.
 # ---------------------------------------------------------------------------
 
-def estimate_build_bytes(corpus_path: str) -> int:
+# The partitions a desktop build of the Genizah index uses
+# (desktop/passage_workers.py), and so the count its free-space figure is
+# sized for: fewer partitions mean a larger one at pass 2's peak. See
+# `docs/specs/passage-index-build-measurements.md`: peak RSS 3.5 GB at P=8;
+# the doc's own instruction for a memory-constrained machine is to double
+# the partition count.
+DESKTOP_PARTITIONS = 16
+
+# The transcriptions file's size, rounded up (1.47 GB in 2026), for the one
+# figure shown before the file is on this computer: Settings' description of
+# the build. Every other figure is sized from the file itself.
+NOMINAL_CORPUS_BYTES = 1_600_000_000
+
+
+def estimate_build_bytes(corpus_path: str,
+                         partitions: int = DESKTOP_PARTITIONS) -> int:
     """Free-space preflight sizing. `letters_ub` is a STRICT upper bound on
     the normalized letter count a build of `corpus_path` can produce: every
     Hebrew letter is 2 UTF-8 bytes, and normalization only ever REMOVES
     characters (punctuation, non-Hebrew runs, vowel points) -- so raw file
     bytes // 2 can only over-estimate. Passing raw bytes instead would
     roughly double the demand and refuse users who actually have room."""
-    return estimate_build_bytes_for(os.path.getsize(corpus_path))
+    return estimate_build_bytes_for(os.path.getsize(corpus_path), partitions)
 
 
-def estimate_build_bytes_for(corpus_bytes: int) -> int:
+def estimate_build_bytes_for(corpus_bytes: int,
+                             partitions: int = DESKTOP_PARTITIONS) -> int:
     """`estimate_build_bytes` for a transcriptions file of `corpus_bytes`
-    (one not downloaded yet: the first-run window's disk check)."""
-    letters_ub = corpus_bytes // 2
-    return estimate_artifact_bytes(letters_ub) + 8 * letters_ub
+    (one not downloaded yet: the first-run window's disk check). The bound
+    is the build's own peak, phase by phase
+    (`shared/passage_builder.py::estimate_build_peak_bytes`). For a
+    1,470,000,000-byte file it is about 7.1 GB. A build of the real file
+    peaked at 5.6 GB (docs/specs/passage-index-build-measurements.md section
+    8), and most of the gap is `bytes // 2`: 735M letters assumed against
+    about 597M."""
+    return estimate_build_peak_bytes(corpus_bytes // 2, partitions)
+
+
+def build_need_gb(needed_bytes: int) -> str:
+    """`needed_bytes` as the GB figure a dialog quotes: one decimal, rounded
+    UP, so the figure is never smaller than what the preflight refuses on
+    (7,141,000,000 bytes reads "7.2")."""
+    tenths = -(-max(0, int(needed_bytes)) // 100_000_000)
+    return '%d.%d' % divmod(tenths, 10)
+
+
+def corpus_build_need_gb(corpus_bytes: Optional[int] = None) -> str:
+    """The GB figure for building the Genizah index here: from
+    `corpus_bytes`, or else from the transcriptions file on this computer, or
+    else from NOMINAL_CORPUS_BYTES when the file is not here yet."""
+    if not corpus_bytes:
+        try:
+            corpus_bytes = os.path.getsize(Config.FILE_V8)
+        except (OSError, TypeError, AttributeError):
+            corpus_bytes = NOMINAL_CORPUS_BYTES
+    return build_need_gb(estimate_build_bytes_for(corpus_bytes))
 
 
 def prepare_staging(root: str, corpus_path: str,
-                    needed_bytes: Optional[int] = None) -> None:
+                    needed_bytes: Optional[int] = None,
+                    partitions: int = DESKTOP_PARTITIONS) -> None:
     """Build worker phase 0. Order matters: a crashed staging tree from a
     previous failed attempt can hold nearly the whole headroom a fresh build
     needs, so preflighting BEFORE clearing it would refuse every retry
@@ -1153,13 +1195,14 @@ def prepare_staging(root: str, corpus_path: str,
     `needed_bytes` replaces the file-size estimate for a corpus that is not
     one plain file (My Library's text lives zstd-compressed in SQLite, where
     a file-size bound would understate the need several times over). None
-    keeps `estimate_build_bytes(corpus_path)`.
+    keeps `estimate_build_bytes(corpus_path, partitions)`, sized for the
+    partitions the build will cut.
     """
     staging = os.path.join(root, STAGING_DIRNAME)
     if os.path.isdir(staging):
         shutil.rmtree(staging)
     if needed_bytes is None:
-        needed_bytes = estimate_build_bytes(corpus_path)
+        needed_bytes = estimate_build_bytes(corpus_path, partitions)
     check_free_space(root, needed_bytes)
 
 
@@ -1636,7 +1679,7 @@ def run_build_and_swap(root: str, records, source_paths: list,
     if lock is None:
         return BuildAndSwapResult(status='locked')
     try:
-        prepare_staging(root, corpus_path, needed_bytes)
+        prepare_staging(root, corpus_path, needed_bytes, partitions=partitions)
         build = execute_build(root, records, source_paths,
                               construction=construction, partitions=partitions,
                               batch_grams=batch_grams, df_cap=df_cap,
