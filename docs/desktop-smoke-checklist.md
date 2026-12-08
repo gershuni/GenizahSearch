@@ -152,7 +152,7 @@ Setup: on the publisher's machine, build a test generation for a prerelease (for
 - [ ] Pressing Escape or the window's X during a download cancels the same way; once the summary shows, Close closes it
 - [ ] Close the app during a download: it exits cleanly (no crash dialog, no 0xC0000409)
 - [ ] Unplug the network and restart: no question appears, and the log says "Data update check: FAILED", not "up to date"
-- [ ] Settings → General → Manage data...: one row per database and the search index, each with its version, source (bundled / downloaded / built here / missing), size and status; the banner says the list is verified
+- [ ] Settings → Data & Index → Manage data...: one row per database and the search index, each with its version, source (bundled / downloaded / built here / missing), size and status; the banner says the list is verified
 - [ ] A missing database reads "Not installed" with a "Download" button; installing it shows Waiting / Downloading NN% / Verifying, then Installed (downloaded); the summary names it plainly ("PGP documents 1.1.0: Installed")
 - [ ] Remove on a downloaded copy: the confirmation names the downloaded version and the bundled one; afterwards the row shows the bundled copy again
 - [ ] Check on a row runs without freezing the window: "Checking...", then "Checked just now: OK" (or the problem); an installed row's Size is its size on disk only

@@ -2048,7 +2048,7 @@ The image cache's cap (GS-179, 2026-12-06), plain Python. Tests: `tests/test_des
 
 ## desktop/image_cache_settings.py
 
-- **Function** `image_cache_row(parent, clear=)` — the "Clear image cache" button and its status label in Settings > General > Data & Index; clears on a worker thread, reports through a queued signal (GS-179)
+- **Function** `image_cache_row(parent, clear=)` — the "Clear image cache" button and its status label in Settings > Data & Index; clears on a worker thread, reports through a queued signal (GS-179)
 
 ## desktop/browse_prefetch.py
 
@@ -3560,10 +3560,11 @@ The parsed NLI MARC / IIIF-manifest answers kept on disk (2026-11-03), one SQLit
     - Method `get_syntax` (Line 980) — Return the generated Responsa syntax string.
     - Method `get_negated_words` (Line 985) — Return list of words marked for exclusion.
     - Method `eventFilter` (Line 990) — Catch focus events on word inputs to update modifier checkboxes.
-- **Class** `SettingsDialog` (Line 1001) — Modal settings dialog with General and About tabs; the General tab scrolls (`_scrolling`) and `_fit_to_screen` sizes the dialog to the screen each time it opens (`showEvent`), keeping a size the user chose.
+- **Class** `SettingsDialog` (Line 1001) — Modal settings dialog with General, Data & Index and About tabs (Data & Index its own tab since 2026-12-08, `_build_data_tab`; it was General's lower half); both scroll (`_scrolling`) and `_fit_to_screen` sizes the dialog to the taller of them and to the screen each time it opens (`showEvent`), keeping a size the user chose.
     - Method `__init__` (Line 1013)
     - Method `_on_cancel` (Line 1082) — Restore config snapshot and close.
     - Method `_build_general_tab` (Line 1088)
+    - Method `_build_data_tab`
     - Method `_start_vs_download` (Line 1377) — Start downloading the full visual_similarity.db with robustness checks.
     - Method `_on_vs_download_progress` (Line 1397)
     - Method `_on_vs_download_complete` (Line 1405)
@@ -4952,7 +4953,7 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 
 ## desktop/data_manager.py
 
-- The Data Manager (2026-12-06): every database and index the app can use, one row each (`shared/data_catalog.py::SPECS`) with what it gives, the installed version, the source (bundled / downloaded / built here / missing), the size, a status word and the valid actions. Opened from Settings → General → Data & Index ("Manage data...", `desktop/settings_dialogs.py`) and the update offer's "Open Data Manager". Tests: `tests/test_data_manager_qt.py`
+- The Data Manager (2026-12-06): every database and index the app can use, one row each (`shared/data_catalog.py::SPECS`) with what it gives, the installed version, the source (bundled / downloaded / built here / missing), the size, a status word and the valid actions. Opened from Settings → Data & Index ("Manage data...", `desktop/settings_dialogs.py`) and the update offer's "Open Data Manager". Tests: `tests/test_data_manager_qt.py`
 - **Class** `InspectThread(data_dir, deep, index_dir)` — every artifact's state off the UI thread (cheap checks; `deep` names one for a full quick_check). **Class** `ListThread` / **function** `read_list(data_dir, ...)` → `ListResult(status, offers, detail, sequence, problems)` from the verified list
 - **Class** `DataManagerDialog(main_win, data_dir)` — its construction starts nothing; `start_inspection`, `start_list(fresh)` ("Check for updates" reads anew; opening may take a read of the last ten minutes); `install(names)` (the databases in one `start_run`, the index through `start_index_download`; **signal** `install_ended(list)` names what had no file before and is installed when both have ended); `act(name, action)`: *Download* / *Update* / *Repair* (a `DataUpdateRun` without its own dialog, held as the window's `_data_update` so closing the app stops it), *Remove* (only a downloaded copy; the confirmation names both versions; the installed record is forgotten), *Check*, *Build from Transcriptions.txt* (`run_indexing`). `overlay(row, item)` shows the attempt's state (queued, downloading with its percent, verifying, cancelled, failed or retryable). `banner_text` says why a list that cannot be used offers nothing (a build with no key pinned: says so, without asking GitHub). Columns fit their contents and `widen_to_contents()` widens the window to them, up to the screen. *From a folder or zip file...* (`install_from_file(pick)`, below the table): `desktop/offline_pack.py`; its run overlays the rows (`overlay(row, item, from_file)`: "Installing from the file...") and the files are inspected again when it has ended
 - **Function** `open_data_manager(main_win, focus, over, list_result)` — one window per main window, inspected and the list read anew, or shown from `list_result` (the first-run box's read) without a second read; `install_hint(parent, name)` — "<label> data is not installed": opens the manager at its row; `window_on_reset(main_win)` — the window module's `reset_catalog_filter_sets`, found without importing `genizah_app` again

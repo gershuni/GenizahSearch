@@ -22,7 +22,7 @@ update list (``shared/data_manifest.py``) in another thread. A list that cannot 
 banner and offers nothing; what is installed stays. The attempt's states (queued, downloading,
 verifying, cancelled, failed or retryable) overlay the row while a run is active.
 
-Opened from Settings → General → Data & Index ("Manage data…"), from the update offer's
+Opened from Settings → Data & Index ("Manage data…"), from the update offer's
 "Open Data Manager" and from the first-run box (``open_data_manager``; the box hands over the
 list it has read, so it is not read twice). The box's Download calls :meth:`DataManagerDialog.install`
 with the items the user ticked: one run for the databases and the index's own download, the

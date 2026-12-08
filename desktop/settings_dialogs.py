@@ -1013,7 +1013,7 @@ class TabularQueryBuilderDialog(QDialog):
 
 
 class SettingsDialog(QDialog):
-    """Modal settings dialog with General and About tabs."""
+    """Modal settings dialog with General, Data & Index and About tabs."""
 
     FULL_CITATION = (
         "Stoekl Ben Ezra, D., Bambaci, L., Kiessling, B., Lapin, H., Ezer, N., "
@@ -1057,7 +1057,10 @@ class SettingsDialog(QDialog):
 
         self._tabs = QTabWidget()
         self._general_area = self._scrolling(self._build_general_tab())
+        # Its own tab since 2026-12-08 (the owner): it was the lower half of General.
+        self._data_area = self._scrolling(self._build_data_tab())
         self._tabs.addTab(self._general_area, tr("כללי") if is_heb else "General")
+        self._tabs.addTab(self._data_area, tr("Data & Index"))
         self._tabs.addTab(self._build_about_tab(), tr("אודות") if is_heb else "About")
         outer.addWidget(self._tabs)
 
@@ -1093,9 +1096,10 @@ class SettingsDialog(QDialog):
         return area
 
     def _fit_to_screen(self, available=None):
-        """The first time: tall enough for the whole General tab and wide enough for its
-        widest row. Every time: no larger than the screen's free area (``available``, a
-        QRect; the dialog's screen by default), where the tab scrolls instead."""
+        """The first time: tall enough for the taller of the General and Data & Index tabs
+        and wide enough for the widest row of either, so switching tabs does not resize it.
+        Every time: no larger than the screen's free area (``available``, a QRect; the
+        dialog's screen by default), where the tabs scroll instead."""
         if available is None:
             screen = self.screen() or QApplication.primaryScreen()
             if screen is None:
@@ -1108,9 +1112,9 @@ class SettingsDialog(QDialog):
             # Every tab's page has the same rectangle: what is around it (the tab bar, the
             # buttons, the margins) is the dialog's size less the page's.
             shown = self._tabs.currentWidget()
-            want = self._general_area.widget().sizeHint()
-            height = max(height, want.height() + height - shown.height())
-            width = max(width, want.width() + width - shown.width())
+            wants = [area.widget().sizeHint() for area in (self._general_area, self._data_area)]
+            height = max(height, max(w.height() for w in wants) + height - shown.height())
+            width = max(width, max(w.width() for w in wants) + width - shown.width())
             if height > max_height:       # it will scroll: room for the scroll bar
                 width += self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
             self._fitted = True
@@ -1464,15 +1468,18 @@ class SettingsDialog(QDialog):
         ver_row.addStretch()
         layout.addLayout(ver_row)
 
-        layout.addSpacing(12)
+        layout.addStretch()
+        return page
 
-        # — Data & Indexing (bottom half) —
-        sep2 = QFrame(); sep2.setFrameShape(QFrame.Shape.HLine)
-        sep2.setStyleSheet(f"color: {self._border};")
-        layout.addWidget(sep2)
-        layout.addSpacing(8)
-        layout.addWidget(self._section_label(tr("Data & Index")))
-        layout.addSpacing(6)
+    # ── Data & Index Tab ─────────────────────────────────────────
+    def _build_data_tab(self):
+        """Where the data is kept, the research data, the indexes built here, the image cache.
+        Built after General: it was General's lower half, and the main window's buttons it
+        creates (btn_build_index and the rest) are still made in the same order."""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(0)
 
         # Where the data is kept: the folder, what it uses, its drive's free space
         # (desktop/data_location_box.py); counted again each time the dialog opens. "Move to

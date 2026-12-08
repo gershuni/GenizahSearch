@@ -31,6 +31,6 @@
   downloaded, used in the last two minutes, or open elsewhere is never removed.
 - The 600-px files left behind by the `_v2` rename, and temporary files left by a crash, are
   removed.
-- Settings > General > Data & Index has a "Clear image cache" button.
+- Settings > Data & Index has a "Clear image cache" button.
 
 Deploy: code only (web); the desktop takes it with its next release.
