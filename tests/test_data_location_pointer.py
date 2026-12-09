@@ -563,8 +563,33 @@ windows_only = pytest.mark.skipif(sys.platform != "win32", reason="the Windows s
 
 @windows_only
 def test_on_windows_a_folder_in_the_user_s_profile_passes_the_rule(tmp_path):
+    """A folder that inherits a profile folder's default list (the user, SYSTEM, Administrators)
+    passes. The profile is made here (make_private): the machine's temp folder may also be
+    open to other accounts (a sandbox's), which the rule rightly refuses."""
     assert dl._win32_user_sid().startswith("S-1-5-")
-    assert dl.access_problem(str(tmp_path)) is None
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    dl.make_private(str(profile))
+    folder = profile / "AppData" / "Local"
+    folder.mkdir(parents=True)
+    assert any(ace.flags & dl.INHERITED_ACE for ace in dl._win32_security(str(folder)).dacl)
+    assert dl.access_problem(str(folder)) is None
+
+
+@windows_only
+def test_on_windows_a_folder_another_account_can_change_fails_the_rule(tmp_path):
+    """The same folder, once an entry inherited from above lets another account change it (as
+    a sandbox's grant on the temp folder does): refused, naming that account."""
+    import subprocess
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    dl.make_private(str(profile))
+    folder = profile / "Local"
+    folder.mkdir()
+    other = "S-1-5-32-545"   # Users
+    subprocess.run(["icacls", str(profile), "/grant", f"*{other}:(OI)(CI)(M)"],
+                   check=True, capture_output=True)
+    assert dl.access_problem(str(folder)) == f"an inherited access entry lets {other} change it"
 
 
 @windows_only

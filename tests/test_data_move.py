@@ -204,6 +204,11 @@ class World:
 
     def __init__(self, top, monkeypatch, legacy=False, files=FILES):
         top = str(top)
+        # The access list a profile folder has by default (the user, SYSTEM, Administrators), not
+        # the temp folder's: a tool may open the machine's temp folder to other accounts (a
+        # sandbox's), and then every folder here would fail the access rule before a move began.
+        os.makedirs(top, exist_ok=True)
+        dl.make_private(top)
         monkeypatch.setenv("LOCALAPPDATA", os.path.join(top, "local"))
         monkeypatch.delenv("GENIZAH_INDEX_DIR", raising=False)
         dl.disable_pointer()
