@@ -111,6 +111,8 @@ DESKTOP_MODULES = [
     "desktop/shelfmark_picker.py",      # catalogue-shelfmark picker
     # the list syncs, one at a time, off the UI thread.
     "desktop/lists_sync_runner.py",
+    # the Community tab's requests, on a worker: the cache shown at once (GS-78).
+    "desktop/community_refresh.py",
     # The website-removal prompt of the list sync.
     "desktop/lists_web_removals_dialog.py",
     # no running QThread is destroyed at exit.

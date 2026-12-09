@@ -981,21 +981,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. supabase_corrections_client.py:586-595 calls client.auth.get_user() (an HTTP call); genizah_app.py:2687 (_update_corner_login_state) and 2779 (_corner_login_clicked, now the account menu) call it directly on the UI thread. No change since e051d29e.
 
-## GS-78
-
-**Community-panel refreshes still make network calls on the UI thread** · P3 · Desktop app · ❌ Open · opened 2026-09-27
-
-Where: `genizah_app.py::_refresh_community_panels`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **Community-panel refreshes still make network calls on the UI thread**
-- **File:** `genizah_app.py::_refresh_community_panels`
-- **Status:** ❌ Open (2026-09-27)
-- **Notes:** Every refresh but the one after a log-out runs `is_server_available()` (a host lookup its 0.5 s timeout does not cover) and up to five API calls. Pre-existing.
-
-*Triage 2026-10-25:* still open. genizah_app.py:15386-15410: every refresh except cached_only calls corrections_client.is_server_available() (socket.connect_ex, supabase_corrections_client.py:550-577, whose 0.5 s timeout does not cover the DNS lookup) and then the five panel refreshes make API calls inline.
-
 ## GS-79
 
 **After a log-out a panel with nothing cached says "Offline - no cached data available"** · P3 · Desktop app · ❌ Open · opened 2026-09-27

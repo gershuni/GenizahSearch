@@ -16,6 +16,7 @@ from unittest import mock
 from PyQt6.QtWidgets import QApplication
 
 import genizah_app
+from desktop import community_refresh
 from desktop.supabase_corrections_client import Discovery
 
 _APP = QApplication.instance() or QApplication([])   # kept for the process
@@ -33,16 +34,20 @@ def _texts(list_widget):
 
 
 def _refresh(discoveries):
-    """_refresh_discoveries_panel on a stub; returns what it cached."""
+    """A discoveries refresh on a stub, as its worker reads and the window then shows it
+    (desktop/community_refresh.py); returns what it cached."""
     cached = {}
     client = mock.Mock()
-    client.get_cached_data.return_value = None
+    client.is_server_available.return_value = True
     client.is_logged_in.return_value = False
     client.get_discoveries.return_value = (discoveries, len(discoveries))
     client.set_cached_data.side_effect = lambda key, data: cached.__setitem__(key, data)
     window = SimpleNamespace(corrections_client=client, discoveries_list=mock.Mock(),
-                             _filter_discoveries=lambda: None)
-    genizah_app.GenizahGUI._refresh_discoveries_panel(window, use_cache_first=False)
+                             _filter_discoveries=lambda: None, _community_token=1,
+                             _update_community_header=lambda signed_in=None: None)
+    result = community_refresh.fetch_community(client, ('discoveries',))
+    result['token'] = 1
+    genizah_app.GenizahGUI._on_community_fetched(window, result)
     return cached['discoveries']
 
 

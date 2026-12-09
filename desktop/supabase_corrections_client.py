@@ -6,6 +6,7 @@ This module provides a drop-in replacement for corrections_client.py that uses
 Supabase directly instead of the REST API backend. It maintains the same interface
 for backward compatibility.
 """
+import functools
 import json
 import logging
 import threading
@@ -288,6 +289,62 @@ def _map_join_type(ui_value: str) -> str:
     return _JOIN_TYPE_TO_DB.get(ui_value, ui_value) or 'uncertain'
 
 # ============================================================================
+# ONE HTTP/1.1 CONNECTION POOL FOR EVERY THREAD
+# ============================================================================
+
+# The client is shared by every thread of the desktop app: the UI thread, the list-sync
+# runner, the joins sync, the Community tab's worker and the auth client's refresh timer.
+# Left to itself the library gives each of its parts (PostgREST, auth, storage) an
+# httpx client with HTTP/2, which carries every thread's requests over one connection,
+# and httpcore's HTTP/2 connection is not safe for that: it encodes request headers
+# outside its locks, so two threads interleave in hpack's header table ("deque mutated
+# during iteration", logged by a list upload at a start), and a stream can be lost, leaving its
+# thread waiting for an answer that never comes until the timeout (GS-78: the window froze
+# for about a minute, then "Failed to fetch profiles for discoveries: 139", a bare stream
+# id). Over HTTP/1.1 each request has a connection of its own from httpx's pool, which is
+# safe across threads. tests/test_supabase_http11.py.
+#
+# ``SyncClientOptions.httpx_client`` is the one way to choose that, and it hands the same
+# httpx client to every part, so each request is given the timeout its part has always
+# had, chosen by its path: auth httpx's default (5 s), storage storage3's 20 s, functions
+# their 5 s, PostgREST (the rest) its 120 s. Every part passes its own headers with each
+# request (none sets them on the httpx client), so sharing it shares no account.
+_AUTH_TIMEOUT_S = 5.0   # httpx's DEFAULT_TIMEOUT_CONFIG, which GoTrue's own client used
+
+
+@functools.lru_cache(maxsize=1)
+def _service_timeouts():
+    import httpx
+    from postgrest.constants import DEFAULT_POSTGREST_CLIENT_TIMEOUT
+    from storage3.constants import DEFAULT_TIMEOUT as STORAGE_TIMEOUT
+    from supabase_functions.utils import DEFAULT_FUNCTION_CLIENT_TIMEOUT
+    return ((('/auth/v1/', httpx.Timeout(_AUTH_TIMEOUT_S)),
+             ('/storage/v1/', httpx.Timeout(STORAGE_TIMEOUT)),
+             ('/functions/v1/', httpx.Timeout(DEFAULT_FUNCTION_CLIENT_TIMEOUT))),
+            httpx.Timeout(DEFAULT_POSTGREST_CLIENT_TIMEOUT))
+
+
+def _timeout_by_service(request):
+    """httpx request hook: the request's timeout, by the part of Supabase it goes to."""
+    by_path, rest = _service_timeouts()
+    path = request.url.path
+    timeout = next((t for marker, t in by_path if marker in path), rest)
+    request.extensions['timeout'] = timeout.as_dict()
+
+
+def client_options():
+    """Options for one new Supabase client of the desktop's: HTTP/1.1 (see above), and
+    otherwise the library's defaults. A fresh object every time: the options carry the
+    auth session's storage."""
+    import httpx
+    from supabase.lib.client_options import SyncClientOptions
+    _, rest = _service_timeouts()
+    http = httpx.Client(http1=True, http2=False, follow_redirects=True, timeout=rest,
+                        event_hooks={'request': [_timeout_by_service]})
+    return SyncClientOptions(httpx_client=http)
+
+
+# ============================================================================
 # SUPABASE CORRECTIONS CLIENT
 # ============================================================================
 
@@ -339,7 +396,7 @@ class SupabaseCorrectionsClient:
                 logger.warning("SUPABASE_ANON_KEY not set")
                 return None
             try:
-                client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+                client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=client_options())
             except Exception as e:
                 logger.error(f"Failed to create Supabase client: {e}")
                 return None

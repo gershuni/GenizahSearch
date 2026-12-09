@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-07 (archived GS-37, GS-111, GS-179). 191 open: P1 0, P2 35, P3 156.
+> **Last Updated:** 2026-12-09 (archived GS-78). 190 open: P1 0, P2 35, P3 155.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -24,7 +24,7 @@ the private repository; grep only).
 |------|------|------|------|------|
 | Search | 0 | 4 | 22 | 26 |
 | Browse and viewer | 0 | 3 | 8 | 11 |
-| Desktop app | 0 | 5 | 36 | 41 |
+| Desktop app | 0 | 5 | 35 | 40 |
 | Website | 0 | 5 | 28 | 33 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
@@ -33,7 +33,7 @@ the private repository; grep only).
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 2 | 2 |
 | Server and operations | 0 | 2 | 1 | 3 |
-| **Total** | **0** | **35** | **156** | **191** |
+| **Total** | **0** | **35** | **155** | **190** |
 
 ## P1 - Critical
 
@@ -190,7 +190,6 @@ _None open._
 | [GS-75](ISSUE_DETAILS.md#gs-75) | Fragment Puzzle follow-ups after the 2026-09-27 work-loss fix | `desktop/puzzle.py`, `desktop/corrections_ui.py`, `web/pages/puzzle.py` | 2026-09-27 | ❌ Open |
 | [GS-76](ISSUE_DETAILS.md#gs-76) | Joins Lab and main-window threads not covered by the 2026-09-27 lifetime fix | `genizah_app.py`, `desktop/join_workbench.py`, `desktop/image_loader.py`, `desktop/viewers.py` | 2026-09-27 | ❌ Open |
 | [GS-77](ISSUE_DETAILS.md#gs-77) | `is_logged_in()` is a network request on the UI thread | `desktop/supabase_corrections_client.py::is_logged_in`; `genizah_app.py::_update_corner_login_state` | 2026-09-27 | ❌ Open |
-| [GS-78](ISSUE_DETAILS.md#gs-78) | Community-panel refreshes still make network calls on the UI thread | `genizah_app.py::_refresh_community_panels` | 2026-09-27 | ❌ Open |
 | [GS-79](ISSUE_DETAILS.md#gs-79) | After a log-out a panel with nothing cached says "Offline - no cached data available" | `genizah_app.py::_refresh_community_panels` (`cached_only`) | 2026-09-27 | ❌ Open |
 | [GS-80](ISSUE_DETAILS.md#gs-80) | The "already in sync" check at log-in ignores whose cloud ids the lists hold | `genizah_app.py::_on_lists_preview` | 2026-09-27 | ❌ Open |
 | [GS-81](ISSUE_DETAILS.md#gs-81) | "Notes that differ" also counts entries whose tags differ | `genizah_app.py::_sync_note_lines`, `shared/lists_sync.py::count_differing_notes` | 2026-09-27 | ❌ Open |

@@ -372,15 +372,12 @@ desktop.Y.X` identity holds via the facades.
     - Method `lists_apply_filter` (Line 14641) — Apply filter to items table.
     - Method `show_add_to_list_menu` (Line 14647) — Show menu for adding items to a list.
     - Method `create_community_tab` (Line 14717) — Create the Community tab with panels for discoveries, corrections, and comments.
-    - Method `_refresh_community_panels` (Line 14942) — Refresh all community panels and update UI state.
-    - Method `_update_community_header` (Line 14996) — Update the community header with user info.
-    - Method `_refresh_discoveries_panel` (Line 15008) — Refresh the discoveries list panel.
+    - `_refresh_community_panels`, `_refresh_discoveries_panel`, `_refresh_corrections_panel`, `_refresh_comments_panel`, `_refresh_joins_panel`, `_on_community_fetched` — class attributes bound to `desktop/community_refresh.py`: the cache at once, every request on a worker (2026-12-09, GS-78).
+    - Method `_update_community_header` (Line 16449) — The community header: who is signed in (the server's answer when a refresh has one; otherwise the account held here, no request).
     - Method `_filter_discoveries` (Line 15065) — Filter discoveries list by selected type.
     - Method `_populate_discoveries_list` (Line 15093) — Populate discoveries list from data.
-    - Method `_refresh_corrections_panel` (Line 15135) — Refresh the corrections list panels.
     - Method `_populate_my_corrections_list` (Line 15182) — Populate my corrections list from data (only latest per document).
     - Method `_populate_all_corrections_list` (Line 15217) — Populate all corrections list from data (only latest per user per document).
-    - Method `_refresh_comments_panel` (Line 15253) — Refresh the comments list panels (My Comments + All Comments).
     - Method `_populate_comments_list` (Line 15310) — Populate comments list from data.
     - Method `_discoveries_context_menu` (Line 15354) — Show context menu for discoveries list.
     - Method `_edit_discovery_from_list` (Line 15404) — Open edit dialog for discovery from context menu.
@@ -393,7 +390,6 @@ desktop.Y.X` identity holds via the facades.
     - Method `_on_discovery_clicked` (Line 15509) — Handle discovery item double-click.
     - Method `_on_correction_clicked` (Line 15516) — Handle correction item double-click - open ResultDialog.
     - Method `_on_comment_clicked` (Line 15531) — Handle comment item double-click - open ResultDialog.
-    - Method `_refresh_joins_panel` (Line 15543) — Refresh the joins list panels (My Joins + All Joins).
     - Method `_populate_joins_list` (Line 15632) — Populate joins list from data.
     - Method `_populate_puzzles_list` (Line 15665) — Populate puzzle list from published joins data.
     - Method `_on_puzzle_clicked` (Line 15688) — Handle double-click on a published puzzle — fork and open.
@@ -906,6 +902,7 @@ desktop.Y.X` identity holds via the facades.
 
 ## desktop/supabase_corrections_client.py
 
+- **Function** `client_options` (Line 335) — Options for one new Supabase client of the desktop's: HTTP/1.1, one httpx client for every part, each part's own timeout (GS-78).
 - **Function** `_sanitize_ilike_pattern` (Line 73) — Sanitize a user string for interpolation into a PostgREST `.ilike` pattern.
 - **Class** `User` (Line 96) — User data class
 - **Class** `Correction` (Line 111) — Correction data class
@@ -3204,6 +3201,40 @@ moved out of `genizah_core.py` (→ `shared/*`) and `genizah_app.py` (→ `deskt
     - Method `_deliver` (Line 474)
     - Method `_tell_progress` (Line 482)
     - Method `_call` (Line 487)
+
+## desktop/community_refresh.py
+
+- **Function** `discovery_rows` (Line 42) — get_discoveries' rows as they are cached. An anonymous discovery's username is never
+- **Function** `my_correction_rows` (Line 53)
+- **Function** `all_correction_rows` (Line 59)
+- **Function** `comment_rows` (Line 65)
+- **Function** `join_rows` (Line 71)
+- **Function** `_requests` (Line 82) — (key, request) for every read a refresh of ``panels`` makes. Each request returns the
+- **Function** `_no_answer` (Line 104)
+- **Function** `fetch_community` (Line 109) — Every request a refresh of ``panels`` makes, on the calling thread (the worker's).
+- **Class** `CommunityRefreshWorker` (Line 137) — fetch_community on its own thread. ``done`` carries its result, with the window's
+    - Method `__init__` (Line 143)
+    - Method `cancel` (Line 150)
+    - Method `run` (Line 153)
+- **Class** `_List` (Line 170) — One list of the tab: which panel it belongs to, its cache key (and its key in a
+- **Function** `_show_discoveries` (Line 182)
+- **Function** `_lists` (Line 207)
+- **Function** `_say` (Line 211)
+- **Function** `_offline_text` (Line 216)
+- **Function** `_holds_account` (Line 220) — Whether this computer holds a signed-in account: no request (is_logged_in makes one).
+- **Function** `_cache_shown` (Line 225) — {cache key: whether the list shows its cached rows}, kept on the window: a list that
+- **Function** `_show_cached` (Line 234) — What a list shows before any answer; True when that is its cached rows.
+- **Function** `_show_fetched` (Line 255)
+- **Function** `_show_puzzles` (Line 276) — The published puzzles: not cached, so shown only from an answer.
+- **Function** `_start_fetch` (Line 292) — A CommunityRefreshWorker for ``panels``. A fetch whose answer has not been shown yet is
+- **Function** `_drop_fetch` (Line 310)
+- **Function** `_refresh` (Line 319)
+- **Function** `refresh_community_panels` (Line 341) — Every panel of the Community tab, and its header. Returns at once: the cache now, the
+- **Function** `refresh_discoveries_panel` (Line 355)
+- **Function** `refresh_corrections_panel` (Line 359)
+- **Function** `refresh_comments_panel` (Line 363)
+- **Function** `refresh_joins_panel` (Line 367)
+- **Function** `on_community_fetched` (Line 371) — A worker's answer, on the UI thread: each list shows the rows read (and caches them),
 
 ## desktop/lists_web_removals_dialog.py
 

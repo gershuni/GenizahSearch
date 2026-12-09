@@ -31,8 +31,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # (file, top-level class or function, or None for the whole file) -> ceiling in lines
 CEILINGS = {
-    ("genizah_app.py", None): 38904,  # -25: the index swap and the missing-index offer moved out (desktop/index_install.py, desktop/index_download.py)
-    ("genizah_app.py", "GenizahGUI"): 36601,
+    ("genizah_app.py", None): 38591,  # -313: the Community tab's refreshes moved out (desktop/community_refresh.py, GS-78)
+    ("genizah_app.py", "GenizahGUI"): 36293,
     ("web/pages/search.py", "create_search_page"): 7248,
     ("web/pages/parallels.py", "create_parallels_page"): 6506,  # +1: marked words, four one-line calls into parallels_cues
     ("web/pages/browse.py", "create_browse_page"): 5664,  # +1: the plain record link's wiring call (AI traffic PR 3a)

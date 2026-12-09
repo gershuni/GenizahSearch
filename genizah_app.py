@@ -84,6 +84,7 @@ from desktop.data_update import SidecarUpdateThread, offer_data_update
 from desktop import crash_log, export_save, list_export
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
 from desktop import result_filters, search_sources
+from desktop import community_refresh  # the Community tab's requests, on a worker (GS-78)
 from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, matched_in_status_note,
                                     restore_matched_in_choice as _restore_matched_in_choice)
 from desktop.search_sources import (SOURCE_CHOICES as _SOURCE_CHOICES, restore_sources_choice as _restore_sources_choice,
@@ -16440,64 +16441,18 @@ class GenizahGUI(QMainWindow):
 
         return panel
 
-    def _refresh_community_panels(self, use_cache_first=True, cached_only=False):
-        """Refresh all community panels and update UI state.
+    # The Community tab's refreshes: the cache now, every request on a worker
+    # (desktop/community_refresh.py, GS-78).
+    _refresh_community_panels = community_refresh.refresh_community_panels
+    _on_community_fetched = community_refresh.on_community_fetched
 
-        Args:
-            use_cache_first: If True, display cached data first for instant response,
-                           then fetch fresh data in background.
-            cached_only: Show only cached data and make no request (after a
-                           sign-out, which must not wait on the network); fresh
-                           data comes with the next ordinary refresh.
-        """
-        logger.debug("_refresh_community_panels started")
-
-        if cached_only:
-            skip_api_calls = True
-        else:
-            # Quick connectivity check to avoid long timeouts when offline
-            server_available = self.corrections_client.is_server_available()
-            logger.debug("Server available: %s", server_available)
-
-            # If offline, only use cached data - skip all API calls
-            skip_api_calls = not server_available
-
-        try:
-            logger.debug("Calling _update_community_header...")
-            self._update_community_header()
-            logger.debug("_update_community_header completed")
-        except Exception as e:
-            logger.error("Error in _update_community_header: %s", e)
-        try:
-            logger.debug("Calling _refresh_discoveries_panel...")
-            self._refresh_discoveries_panel(use_cache_first, skip_api_calls=skip_api_calls)
-            logger.debug("_refresh_discoveries_panel completed")
-        except Exception as e:
-            logger.exception("Error in _refresh_discoveries_panel: %s", e)
-        try:
-            logger.debug("Calling _refresh_corrections_panel...")
-            self._refresh_corrections_panel(use_cache_first, skip_api_calls=skip_api_calls)
-            logger.debug("_refresh_corrections_panel completed")
-        except Exception as e:
-            logger.error("Error in _refresh_corrections_panel: %s", e)
-        try:
-            logger.debug("Calling _refresh_comments_panel...")
-            self._refresh_comments_panel(use_cache_first, skip_api_calls=skip_api_calls)
-            logger.debug("_refresh_comments_panel completed")
-        except Exception as e:
-            logger.error("Error in _refresh_comments_panel: %s", e)
-        try:
-            logger.debug("Calling _refresh_joins_panel...")
-            self._refresh_joins_panel(use_cache_first, skip_api_calls=skip_api_calls)
-            logger.debug("_refresh_joins_panel completed")
-        except Exception as e:
-            logger.error("Error in _refresh_joins_panel: %s", e)
-        logger.debug("_refresh_community_panels finished")
-
-    def _update_community_header(self):
-        """Update the community header with user info."""
-        if self.corrections_client.is_logged_in() and self.corrections_client.current_user:
-            user = self.corrections_client.current_user
+    def _update_community_header(self, signed_in=None):
+        """The community header: who is signed in. signed_in is the server's answer when a
+        refresh has one; otherwise the account this computer holds (no request: GS-78)."""
+        user = self.corrections_client.current_user
+        if signed_in is None:
+            signed_in = user is not None
+        if signed_in and user:
             name = account_display_name(user) or tr('User')
             self.community_user_label.setText(
                 f"👤 {tr('Logged in as')} <b>{name}</b> | ⭐ {tr('Reputation')}: {user.reputation_score}"
@@ -16507,77 +16462,16 @@ class GenizahGUI(QMainWindow):
             self.community_user_label.setText(f"👤 {tr('Not logged in')} - {tr('Login to participate in the community')}")
             self.community_register_btn.show()
 
-    def _refresh_discoveries_panel(self, use_cache_first=True, skip_api_calls=False):
-        """Refresh the discoveries list panel."""
-        self.discoveries_list.clear()
-
-        # Try to display cached data first for instant response
-        cached = self.corrections_client.get_cached_data('discoveries') if use_cache_first else None
-        if cached:
-            self._discoveries_cache_data = cached
-            self._populate_discoveries_list(cached)
-
-        # Skip API calls if offline
-        if skip_api_calls:
-            if not cached:
-                item = QListWidgetItem(f"ℹ️ {tr('Offline - no cached data available')}")
-                self.discoveries_list.addItem(item)
-            return
-
-        # Fetch fresh data from API
-        try:
-            # Admins can see hidden discoveries
-            is_admin = False
-            if self.corrections_client.is_logged_in():
-                current_user = self.corrections_client.current_user
-                is_admin = current_user and current_user.role == 'admin'
-
-            logger.debug("_refresh_discoveries_panel: is_admin=%s, include_hidden=%s", is_admin, is_admin)
-
-            discoveries, total = self.corrections_client.get_discoveries(
-                page_size=20,
-                include_hidden=is_admin
-            )
-            logger.debug("Got %s discoveries from API, total=%s", len(discoveries), total)
-            for d in discoveries:
-                logger.debug("discovery id=%s, title=%s, is_hidden=%s", d.id, d.title[:30] if d.title else 'N/A', d.is_hidden)
-
-            # Convert to cacheable format with discovery_type, is_pinned, is_hidden.
-            # An anonymous discovery's username is never cached: the client fills
-            # it from `profiles` either way, and a new account's username is its
-            # email address.
-            cache_data = [{
-                'id': d.id,
-                'title': d.title,
-                'author_username': None if d.is_anonymous else d.author_username,
-                'is_anonymous': d.is_anonymous,
-                'discovery_type': d.discovery_type,
-                'shelfmark': d.shelfmark,
-                'document_id': d.document_id,
-                'is_pinned': d.is_pinned,
-                'is_hidden': d.is_hidden
-            } for d in discoveries]
-            self.corrections_client.set_cached_data('discoveries', cache_data)
-            self._discoveries_cache_data = cache_data
-
-            # Update display with fresh data
-            self.discoveries_list.clear()
-            self._filter_discoveries()  # Apply current filter
-        except Exception as e:
-            if not cached:
-                item = QListWidgetItem(f"⚠️ {tr('Error loading discoveries')}: {str(e)[:30]}")
-                self.discoveries_list.addItem(item)
+    _refresh_discoveries_panel = community_refresh.refresh_discoveries_panel
 
     def _filter_discoveries(self):
         """Filter discoveries list by selected type."""
         if not hasattr(self, '_discoveries_cache_data'):
             self._discoveries_cache_data = []
 
-        # Check if current user is admin
-        is_admin = False
-        if self.corrections_client.is_logged_in():
-            current_user = self.corrections_client.current_user
-            is_admin = current_user and current_user.role == 'admin'
+        # An admin sees the hidden ones too (the account held here: no request, GS-78).
+        current_user = self.corrections_client.current_user
+        is_admin = current_user is not None and current_user.role == 'admin'
 
         # Filter by type
         filter_type = self.discoveries_filter.currentData()
@@ -16644,52 +16538,7 @@ class GenizahGUI(QMainWindow):
                 item.setForeground(QColor(color))
             self.discoveries_list.addItem(item)
 
-    def _refresh_corrections_panel(self, use_cache_first=True, skip_api_calls=False):
-        """Refresh the corrections list panels."""
-        self.my_corrections_list.clear()
-        self.all_corrections_list.clear()
-
-        # My corrections (only if logged in)
-        if self.corrections_client.is_logged_in():
-            # Try cached data first
-            cached_my = self.corrections_client.get_cached_data('my_corrections') if use_cache_first else None
-            if cached_my:
-                self._populate_my_corrections_list(cached_my)
-
-            if not skip_api_calls:
-                try:
-                    corrections, total = self.corrections_client.get_my_corrections(page_size=20)
-                    cache_data = [{'id': c.id, 'shelfmark': c.shelfmark, 'system_id': c.system_id, 'status': c.status, 'corrected_text': c.corrected_text, 'page_number': c.page_number} for c in corrections]
-                    self.corrections_client.set_cached_data('my_corrections', cache_data)
-                    self.my_corrections_list.clear()
-                    self._populate_my_corrections_list(cache_data)
-                except Exception as e:
-                    if not cached_my:
-                        item = QListWidgetItem(f"⚠️ {tr('Error')}: {str(e)[:30]}")
-                        self.my_corrections_list.addItem(item)
-            elif not cached_my:
-                item = QListWidgetItem(f"ℹ️ {tr('Offline - no cached data available')}")
-                self.my_corrections_list.addItem(item)
-
-        # All corrections
-        cached_all = self.corrections_client.get_cached_data('all_corrections') if use_cache_first else None
-        if cached_all:
-            self._populate_all_corrections_list(cached_all)
-
-        if not skip_api_calls:
-            try:
-                corrections, total = self.corrections_client.get_all_corrections(page_size=20)
-                cache_data = [{'id': c.id, 'shelfmark': c.shelfmark, 'system_id': c.system_id, 'author_username': c.author_username, 'status': c.status, 'page_number': c.page_number} for c in corrections]
-                self.corrections_client.set_cached_data('all_corrections', cache_data)
-                self.all_corrections_list.clear()
-                self._populate_all_corrections_list(cache_data)
-            except Exception as e:
-                if not cached_all:
-                    item = QListWidgetItem(f"⚠️ {tr('Error')}: {str(e)[:30]}")
-                    self.all_corrections_list.addItem(item)
-        elif not cached_all:
-            item = QListWidgetItem(f"ℹ️ {tr('Offline - no cached data available')}")
-            self.all_corrections_list.addItem(item)
+    _refresh_corrections_panel = community_refresh.refresh_corrections_panel
 
     def _populate_my_corrections_list(self, corrections_data):
         """Populate my corrections list from data (only latest per document)."""
@@ -16762,62 +16611,7 @@ class GenizahGUI(QMainWindow):
             })
             self.all_corrections_list.addItem(item)
 
-    def _refresh_comments_panel(self, use_cache_first=True, skip_api_calls=False):
-        """Refresh the comments list panels (My Comments + All Comments)."""
-        logger.debug("_refresh_comments_panel started")
-        self.my_comments_list.clear()
-        self.all_comments_list.clear()
-
-        # My Comments (only if logged in)
-        if self.corrections_client.is_logged_in():
-            cached_my = self.corrections_client.get_cached_data('my_comments') if use_cache_first else None
-            if cached_my:
-                logger.debug("Using cached my comments: %s items", len(cached_my))
-                self._populate_comments_list(cached_my, self.my_comments_list)
-
-            if not skip_api_calls:
-                try:
-                    comments, total = self.corrections_client.get_my_comments(page_size=20)
-                    logger.debug("Got %s my comments, total=%s", len(comments), total)
-                    cache_data = [{'id': c.id, 'document_id': c.document_id, 'content': c.content, 'author_username': c.author_username, 'page_number': c.page_number} for c in comments]
-                    self.corrections_client.set_cached_data('my_comments', cache_data)
-                    self.my_comments_list.clear()
-                    self._populate_comments_list(cache_data, self.my_comments_list)
-                except Exception as e:
-                    logger.debug("Error fetching my comments: %s", e)
-                    if not cached_my:
-                        item = QListWidgetItem(f"⚠️ {tr('Error')}: {str(e)[:30]}")
-                        self.my_comments_list.addItem(item)
-            elif not cached_my:
-                item = QListWidgetItem(f"ℹ️ {tr('Offline - no cached data available')}")
-                self.my_comments_list.addItem(item)
-        else:
-            item = QListWidgetItem(f"ℹ️ {tr('Login to see your comments')}")
-            self.my_comments_list.addItem(item)
-
-        # All Comments (no login required)
-        cached_all = self.corrections_client.get_cached_data('all_comments') if use_cache_first else None
-        if cached_all:
-            self._populate_comments_list(cached_all, self.all_comments_list, show_author=True)
-
-        if not skip_api_calls:
-            try:
-                comments, total = self.corrections_client.get_all_comments(page_size=20)
-                logger.debug("Got %s all comments, total=%s", len(comments), total)
-                cache_data = [{'id': c.id, 'document_id': c.document_id, 'content': c.content, 'author_username': c.author_username, 'page_number': c.page_number} for c in comments]
-                self.corrections_client.set_cached_data('all_comments', cache_data)
-                self.all_comments_list.clear()
-                self._populate_comments_list(cache_data, self.all_comments_list, show_author=True)
-            except Exception as e:
-                logger.debug("Error fetching all comments: %s", e)
-                if not cached_all:
-                    item = QListWidgetItem(f"⚠️ {tr('Error')}: {str(e)[:30]}")
-                    self.all_comments_list.addItem(item)
-        elif not cached_all:
-            item = QListWidgetItem(f"ℹ️ {tr('Offline - no cached data available')}")
-            self.all_comments_list.addItem(item)
-
-        logger.debug("Comments panel refresh completed")
+    _refresh_comments_panel = community_refresh.refresh_comments_panel
 
     def _populate_comments_list(self, comments_data, target_list, show_author=False):
         """Populate comments list from data."""
@@ -17052,94 +16846,7 @@ class GenizahGUI(QMainWindow):
 
     # ========== Joins Panel Methods ==========
 
-    def _refresh_joins_panel(self, use_cache_first=True, skip_api_calls=False):
-        """Refresh the joins list panels (My Joins + All Joins)."""
-        logger.debug("_refresh_joins_panel started")
-        self.my_joins_list.clear()
-        self.all_joins_list.clear()
-
-        # My Joins (only if logged in)
-        if self.corrections_client.is_logged_in():
-            cached_my = self.corrections_client.get_cached_data('my_joins') if use_cache_first else None
-            if cached_my:
-                logger.debug("Using cached my joins: %s items", len(cached_my))
-                self._populate_joins_list(cached_my, self.my_joins_list)
-
-            if not skip_api_calls:
-                try:
-                    joins, total = self.corrections_client.get_my_joins(limit=20)
-                    logger.debug("Got %s my joins, total=%s", len(joins), total)
-                    cache_data = [{
-                        'id': j.id, 'fragment_a': j.fragment_a, 'fragment_b': j.fragment_b,
-                        'document_id_a': j.document_id_a, 'document_id_b': j.document_id_b,
-                        'relationship_type': j.relationship_type, 'notes': j.notes,
-                        'created_by_username': j.created_by_username
-                    } for j in joins]
-                    self.corrections_client.set_cached_data('my_joins', cache_data)
-                    self.my_joins_list.clear()
-                    self._populate_joins_list(cache_data, self.my_joins_list)
-                except Exception as e:
-                    logger.debug("Error fetching my joins: %s", e)
-                    if not cached_my:
-                        item = QListWidgetItem(f"⚠️ {tr('Error')}: {str(e)[:30]}")
-                        self.my_joins_list.addItem(item)
-            elif not cached_my:
-                item = QListWidgetItem(f"ℹ️ {tr('Offline - no cached data available')}")
-                self.my_joins_list.addItem(item)
-        else:
-            item = QListWidgetItem(f"ℹ️ {tr('Login to see your joins')}")
-            self.my_joins_list.addItem(item)
-
-        # All Joins (user-created only)
-        cached_all = self.corrections_client.get_cached_data('all_joins') if use_cache_first else None
-        if cached_all:
-            self._populate_joins_list(cached_all, self.all_joins_list, show_author=True)
-
-        if not skip_api_calls:
-            try:
-                joins, total = self.corrections_client.search_joins(source='user', limit=20)
-                logger.debug("Got %s all joins, total=%s", len(joins), total)
-                cache_data = [{
-                    'id': j.id, 'fragment_a': j.fragment_a, 'fragment_b': j.fragment_b,
-                    'document_id_a': j.document_id_a, 'document_id_b': j.document_id_b,
-                    'relationship_type': j.relationship_type, 'notes': j.notes,
-                    'created_by_username': j.created_by_username
-                } for j in joins]
-                self.corrections_client.set_cached_data('all_joins', cache_data)
-                self.all_joins_list.clear()
-                self._populate_joins_list(cache_data, self.all_joins_list, show_author=True)
-            except Exception as e:
-                logger.debug("Error fetching all joins: %s", e)
-                if not cached_all:
-                    item = QListWidgetItem(f"⚠️ {tr('Error')}: {str(e)[:30]}")
-                    self.all_joins_list.addItem(item)
-        elif not cached_all:
-            item = QListWidgetItem(f"ℹ️ {tr('Offline - no cached data available')}")
-            self.all_joins_list.addItem(item)
-
-        # Published Puzzles
-        self.all_puzzles_list.clear()
-        self.my_puzzles_list.clear()
-        if not skip_api_calls:
-            try:
-                puzzles = self.corrections_client.get_published_puzzle_joins(limit=50)
-                self._populate_puzzles_list(puzzles, self.all_puzzles_list)
-                # Filter for my puzzles
-                if self.corrections_client.is_logged_in() and self.corrections_client.current_user:
-                    my_uuid = self.corrections_client.current_user._uuid
-                    if my_uuid:
-                        my_puzzles = [p for p in puzzles if p.get('user_id') == my_uuid]
-                        self._populate_puzzles_list(my_puzzles, self.my_puzzles_list)
-                    else:
-                        item = QListWidgetItem(f"ℹ️ {tr('Login to see your puzzles')}")
-                        self.my_puzzles_list.addItem(item)
-                else:
-                    item = QListWidgetItem(f"ℹ️ {tr('Login to see your puzzles')}")
-                    self.my_puzzles_list.addItem(item)
-            except Exception as e:
-                logger.debug("Error fetching published puzzles: %s", e)
-
-        logger.debug("Joins panel refresh completed")
+    _refresh_joins_panel = community_refresh.refresh_joins_panel
 
     def _populate_joins_list(self, joins_data, target_list, show_author=False):
         """Populate joins list from data."""
