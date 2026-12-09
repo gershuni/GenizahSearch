@@ -68,7 +68,7 @@ from shared.browse_map_utils import get_library_display, LIBRARY_CODES, library_
 from shared.refinement import (RefinementStep, chain_needs_completion, complete_chain, compute_effective_restrict, step_partial,
                                needs_mode_labels, truncate_chain, replay_chain, scope_signature,
                                steps_that_cannot_complete)
-from shared.search_engine import _consume_last_responsa_downgrade, consume_last_search_cutoff
+from shared.search_engine import MODES_WITHOUT_GAP, MODES_WITHOUT_TEXT, _consume_last_responsa_downgrade, consume_last_search_cutoff
 from shared.search_mode_signs import split_mode_sign
 from shared.query_clean import clean_query as clean_search_query
 from web.search_bootstrap import address_variant_level
@@ -967,6 +967,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         option_help.for_select(mode_select, 'search_tab_mode',
                                                aliases=option_help.VARIANT_LEVELS,
                                                tooltip=catalog_new_tip is None)
+                    # Tabular Search from any mode that searches the text (the only button for it): to
+                    # Responsa, whose query it writes.
+                    tabular_entry = ui.button(tr('Tabular Search'), icon='grid_view', on_click=lambda: (
+                        mode_select.set_value('responsa'), on_mode_change(), open_query_builder()))
+                    tabular_entry.props('outline dense').tooltip(tr('Open the tabular query builder'))
 
                     # Which texts are searched, beside the mode (editions plan section 3.4):
                     # only where the scholarly transcriptions are served to this reader.
@@ -1035,7 +1040,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
 
                     # Gap Control - restore from storage
-                    with ui.column().classes('gap-1'):
+                    with ui.column().classes('gap-1') as gap_col:
                         # Changed to H3 semantic label
                         h3(tr('Gap'), classes='text-sm font-medium search-field-label', style='color: var(--text-secondary);')
                         gap_input = ui.number(value=saved_gap, min=0, max=10).classes('w-20').props(f'outlined dense label="{tr("Gap")}"')
@@ -1044,6 +1049,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         def save_gap():
                             _safe_set('search_gap', int(gap_input.value or 0))
                         gap_input.on('blur', save_gap)
+
+                    # Gap only where the search reads it; Tabular Search only where the text is searched.
+                    # A mode set in code too (on_value_change).
+                    def _sync_mode_extras(*_):
+                        gap_col.set_visibility(mode_select.value not in MODES_WITHOUT_GAP)
+                        tabular_entry.set_visibility(mode_select.value not in MODES_WITHOUT_TEXT)
+                    _sync_mode_extras()
+                    mode_select.on_value_change(_sync_mode_extras)
 
                     # Search/Stop Button Container - buttons swap in same position
                     with ui.column().classes('items-center gap-0'):
@@ -1153,7 +1166,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     bidirectional_cb = ui.checkbox(tr('Bidirectional Gap'))
                     bidirectional_cb.tooltip(option_help.line('responsa_options', 'Bidirectional Gap'))
 
-                    # One "?" for the switches, the signs and the Tabular Search.
+                    # One "?" for the switches, the signs and the Tabular Search (its button is beside the mode list).
                     option_help.button('responsa_options')
 
                     # Syntax legend
@@ -1167,11 +1180,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         ui.label('-מילה').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('Exclude'))
                         ui.label('|מילה').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('Line starts'))
                         ui.label('מילה|').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('Line ends'))
-
-                    # Tabular Search button (pushed to right side)
-                    ui.space()
-                    builder_btn = ui.button(tr('Tabular Search'), icon='grid_view',
-                        on_click=lambda: open_query_builder()).classes('ml-auto').props('outline dense')
 
 
                 # Initially hide if mode is not responsa
@@ -4282,9 +4290,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # Title
             with ui.row().classes('w-full items-center justify-between mb-2'):
                 ui.label(tr('Tabular Search')).classes('text-lg font-bold').style('color: var(--primary-600);')
-                ui.button(icon='close', on_click=builder_dialog.close).props(
-                    f'flat round dense aria-label="{tr("Close")}"'
-                ).tooltip(tr('Close'))
+                with ui.row().classes('items-center gap-0'):
+                    option_help.help_link('tabular')    # Help at Tabular Search, in a new tab
+                    ui.button(icon='close', on_click=builder_dialog.close).props(
+                        f'flat round dense aria-label="{tr("Close")}"'
+                    ).tooltip(tr('Close'))
 
             # Scope Toggle
             scope_toggle = ui.toggle(
@@ -4345,6 +4355,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                         placeholder=f"\u05de\u05d9\u05dc\u05d4 {wi+1}"  # "מילה N"
                                     ).classes('flex-grow').props('outlined dense').style('direction: rtl;')
                                     inp.on('focus', lambda _, c=ci, w=wi: on_word_focus(c, w))
+                                    # Enter searches; the first word box takes the keyboard when the dialog opens.
+                                    inp.on('keydown.enter', on_apply).props('autofocus' if (ci, wi) == (0, 0) else '')
 
                                     def _make_text_handler(input_el, c_idx, w_idx):
                                         def handler(e):

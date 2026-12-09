@@ -1040,7 +1040,15 @@ def _tree_cost_ns(forms):
 # Literal, Variants, Fuzzy -- the ones that can match natively); Responsa [N]
 # tokens and Regex mode keep any gap and stay on the interruptible route.
 MAX_WORD_GAP = 10
-_GAP_FREE_MODES = frozenset({'Regex', 'Title', 'Shelfmark', 'Catalog'})
+# The modes that never read the word gap: a Regex pattern spells out its own spacing,
+# Title, Shelfmark and Catalog search the catalogue records, PGP Tags the tags. No limit
+# applies in them, and both apps hide the Gap field there (its value stays, for the next
+# mode that reads it).
+MODES_WITHOUT_GAP = frozenset({'Regex', 'Title', 'Shelfmark', 'Catalog', 'pgp_tags'})
+# The modes that search no transcription text: Title, Shelfmark and Catalog the catalogue
+# records, PGP Tags the tags. Both apps hide the Tabular Search button there: the builder
+# writes a query on the text.
+MODES_WITHOUT_TEXT = frozenset({'Title', 'Shelfmark', 'Catalog', 'pgp_tags'})
 
 
 def _validate_word_gap(mode, gap, responsa_options=None):
@@ -1057,7 +1065,7 @@ def _validate_word_gap(mode, gap, responsa_options=None):
         raise ValueError(f"The gap {gap} is too large; the most is {_MAX_GAP_TOKEN}.")
     if responsa_options and responsa_options.get('responsa_mode'):
         return
-    if mode in _GAP_FREE_MODES:
+    if mode in MODES_WITHOUT_GAP:
         return
     if int(gap) > MAX_WORD_GAP:
         raise ValueError(

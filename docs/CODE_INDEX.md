@@ -2152,6 +2152,8 @@ Focus Search, one scope per tab (GS-13): the Search and Composition tabs each ha
 The Search tab's first row in PGP Tags mode: the text controls hide and the mode list stays, with its "?" (the row holds `desktop/option_help.py::wrap`'s box, not the list itself).
 
 - **Function** `show_for_tags(row, mode_list, tags, hidden)` — hides (`tags`) every row widget other than the list or the box holding it, or shows again exactly what it hid; returns what to pass next time (`GenizahGUI._show_row1_for_tags`).
+- **Function** `show_mode_extras(index, gap_field, tabular_button)` — the Gap field only in the modes that read the gap (`shared/search_engine.py::MODES_WITHOUT_GAP`), the Tabular Search button only in the modes that search the text (`MODES_WITHOUT_TEXT`: not Title, Shelfmark, Catalog or PGP Tags); called after `show_for_tags` (`GenizahGUI._on_search_mode_changed`).
+- **Function** `tabular_search_button(tr, choose_responsa, open_builder)` — the Tabular Search button beside the mode list: switches to Responsa, then opens the builder (`GenizahGUI.btn_query_builder`).
 
 ## desktop/search_run.py
 
@@ -3570,7 +3572,7 @@ The parsed NLI MARC / IIIF-manifest answers kept on disk (2026-11-03), one SQLit
 - **Class** `LabScoringDialog` (Line 66) — Configuration for Lab Mode Scoring (Advanced).
     - Method `__init__` (Line 68)
     - Method `save_and_close` (Line 151)
-- **Class** `TabularQueryBuilderDialog` (Line 167) — Tabular Query Builder for Responsa syntax composition.
+- **Class** `TabularQueryBuilderDialog` (Line 167) — Tabular Query Builder for Responsa syntax composition. Its "?" and F1 open Help at `HELP_SECTION` (`tabular`, Help.html's `<h3 id="tabular">` in each language) through the first parent with `open_help_center`.
     - Method `__init__` (Line 174)
     - Method `_setup_ui` (Line 202) — Build the complete dialog UI.
     - Method `_initialize_components` (Line 346) — Create the initial 2 components with distance spinner between them.
@@ -4584,6 +4586,8 @@ current choice ticked, and "Learn more" opening `/help#help-<anchor>` in a new t
   or a number's name with its "?"
 - **Function** `lead` / `choice_lines` / `line` — the lead line, each choice's line by value
   (the paragraph-mode line under the radio), and one line by label (a control's tooltip)
+- **Function** `help_link(anchor)` — a dialog's "?": a link button to `/help#help-<anchor>` in a
+  new tab, so the dialog stays as it is (the Tabular Search builder's, `help-tabular`)
 
 ## shared/arabic_normalize.py
 

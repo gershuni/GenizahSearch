@@ -243,7 +243,9 @@ def test_the_responsa_lines_name_the_switches_each_app_shows():
     for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional Gap'):
         assert f"ui.checkbox(tr('{label}'))" in web, label
         assert e.find(oh.WEB, label).label == label
-    assert 'QPushButton(tr("Tabular Search"))' in app and "ui.button(tr('Tabular Search')" in web
+    # The Tabular Search line names the button beside the mode list (both apps' only one).
+    assert ('QPushButton(tr("Tabular Search"))' in _read('desktop/search_row1.py')
+            and "ui.button(tr('Tabular Search')" in web)
     # The two apps name the order switch differently; the line is the same.
     assert e.find(oh.DESKTOP, 'Bidirectional').text == e.find(oh.WEB, 'Bidirectional Gap').text
     # Every sign the row's legend shows has its own line, labelled with the sign, in both

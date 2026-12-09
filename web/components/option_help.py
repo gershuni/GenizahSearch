@@ -30,6 +30,14 @@ def _line_html(ln: oh.Line) -> str:
     return text
 
 
+def help_link(anchor: str):
+    """The "?" of a dialog: Help at its section (``/help#help-<anchor>``) in a new tab, so the
+    dialog stays as it is. (The browser keeps F1 for its own help.)"""
+    return ui.button(icon='help_outline').props(
+        f'flat round dense href="/help#help-{anchor}" target="_blank" aria-label="{tr("Help")}"'
+    ).tooltip(tr('Help'))
+
+
 def button(key: str, current=None, offered=None):
     """The "?" and its menu. `current`, if given, returns the control's value, to tick it;
     `offered`, the choices the control has, in its order (`oh.Entry.lines_for`)."""

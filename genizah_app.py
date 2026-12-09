@@ -60,7 +60,7 @@ from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
 from desktop.startup_work import StartupWork, shelfmark_completer_rows
 from desktop.search_scope import COMPOSITION, SEARCH, TABS, scope_of, scope_property, tab_for_index
 from desktop.search_run import comp_run_of, search_run_of
-from desktop.search_row1 import show_for_tags as show_row1_for_tags
+from desktop.search_row1 import show_for_tags as show_row1_for_tags, show_mode_extras, tabular_search_button
 import desktop.result_view as rv
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
@@ -6689,6 +6689,9 @@ class GenizahGUI(QMainWindow):
         # The box's shortcuts, one line a sign of shared/search_mode_signs.py (% where offered).
         self.query_input.setToolTip(signs_tooltip(tr, self._catalog_offered))
         row1.addWidget(_oh.wrap(self.mode_combo, 'search_tab_mode', self.open_help_center))
+        self.btn_query_builder = tabular_search_button(   # desktop/search_row1.py
+            tr, lambda: self.mode_combo.setCurrentIndex(self.MODE_RESPONSA), self._open_query_builder)
+        row1.addWidget(self.btn_query_builder)
 
         # Refine mode badge + cancel
         self.refine_badge = QLabel()
@@ -6939,8 +6942,8 @@ class GenizahGUI(QMainWindow):
         # goes into row 1 bare.
         # Inserted before refine_badge to keep Gap next to the mode selector, using the
         # same indexOf() idiom as the btn_pre_search_filters insertion further down.
-        # No extra visibility wiring: PGP Tags mode hides row 1's controls but the mode list
-        # (_show_row1_for_tags), which is the hiding search_params_container used to give it.
+        # Shown in the modes that read the gap (desktop/search_row1.py::show_mode_extras); PGP
+        # Tags also hides it with row 1's other controls but the mode list (_show_row1_for_tags).
         row1.insertWidget(row1.indexOf(self.refine_badge), self.gap_input)
 
         # Exclude Words Filter (New)
@@ -7134,20 +7137,13 @@ class GenizahGUI(QMainWindow):
         self.chk_bidirectional = QCheckBox(tr("Bidirectional"))
         self.chk_bidirectional.setToolTip(_oh.line('responsa_options', 'Bidirectional'))
         responsa_sub_layout.addWidget(self.chk_bidirectional)
-        # One "?" for the switches, the signs and the Tabular Search; it hides with the row.
+        # One "?" for the switches, the signs and the Tabular Search (its button is in row 1).
         responsa_sub_layout.addWidget(_oh.help_button('responsa_options', self.open_help_center))
 
         # Syntax legend label
         syntax_legend = QLabel("  #מילה " + tr("prefix") + "  ·  מילה# " + tr("suffix") + "  ·  %מילה " + tr("plene") + "  ·  *מילה " + tr("wildcard") + "  ·  (א/ב) " + tr("OR") + "  ·  -מילה " + tr("Exclude") + "  ·  |מילה " + tr("Line starts") + "  ·  מילה| " + tr("Line ends"))
         syntax_legend.setStyleSheet("font-size: 10px; color: #7f8c8d;")
         responsa_sub_layout.addWidget(syntax_legend)
-
-        # Tabular Search button
-        self.btn_query_builder = QPushButton(tr("Tabular Search"))
-        self.btn_query_builder.setToolTip(tr("Open the tabular query builder"))
-        self.btn_query_builder.setStyleSheet("font-size: 11px; padding: 2px 8px;")
-        self.btn_query_builder.clicked.connect(self._open_query_builder)
-        responsa_sub_layout.addWidget(self.btn_query_builder)
 
         responsa_sub_layout.addStretch()
 
@@ -7174,14 +7170,15 @@ class GenizahGUI(QMainWindow):
         self._pgp_tags_worker.finished.connect(self._on_pgp_tags_loaded)
         self._pgp_tags_worker.start()
 
+        # A mode's own options right under the mode list, above the options of every mode.
         top_layout.addWidget(self.search_row1_container)
-        top_layout.addWidget(self.search_row2)
         top_layout.addWidget(self.responsa_sub_row)
         top_layout.addWidget(self.catalog_sub_row)
+        top_layout.addWidget(self.search_row2)
         # Tab in the order the rows show (right to left in Hebrew), not the order the
         # widgets were parented: Gap and Focus Search are inserted into row 1 late, and
         # Tab skipped them (desktop/widgets/tab_order.py).
-        chain_layouts(row1, row2, responsa_sub_layout, catalog_sub_layout)
+        chain_layouts(row1, responsa_sub_layout, catalog_sub_layout, row2)
 
         # Pre-search filter chip bar
         self.filter_chip_bar = QWidget()
@@ -19029,6 +19026,7 @@ class GenizahGUI(QMainWindow):
             self._show_row1_for_tags(is_pgp_tags)
             self.tag_search_combo.setVisible(is_pgp_tags)
             self.search_params_container.setVisible(not is_pgp_tags)
+        show_mode_extras(index, getattr(self, 'gap_input', None), getattr(self, 'btn_query_builder', None))
         # The transcriptions choice: no text is read in Title / Shelfmark.
         self._update_sources_visibility()
         # Title mode ($, index 5) has the catalogue's Fuzzy search switch too,
@@ -23059,6 +23057,7 @@ class GenizahGUI(QMainWindow):
         # Search Tab
         if hasattr(self, 'mode_combo'): self.mode_combo.setEnabled(not checked)
         if hasattr(self, 'gap_input'): self.gap_input.setEnabled(not checked)
+        if hasattr(self, 'btn_query_builder'): self.btn_query_builder.setEnabled(not checked)
         # The transcriptions choice: a Lab search reads the automatic transcriptions only.
         self._update_sources_visibility()
         # Deep Scan means something only in Lab Mode: shown with it, not greyed

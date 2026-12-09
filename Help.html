@@ -169,7 +169,7 @@
 
     <h3>Additional Options</h3>
     <ul>
-        <li><b>Gap:</b> Defines how many words can separate search terms. A value of 0 requires an exact sequence. At most 10 in Exact, Variants and Fuzzy searches; Responsa-style and Regex searches have no limit.</li>
+        <li><b>Gap:</b> Defines how many words can separate search terms. A value of 0 requires an exact sequence. At most 10 in Exact, Variants and Fuzzy searches; Responsa-style searches have no limit. Regex, Title, Shelfmark, Catalog and PGP Tags searches do not use it, so the field is hidden in those modes.</li>
         <li><b>Select All:</b> A checkbox at the top of the table allows you to select all results (or currently displayed results) for focused export.</li>
         <li><b>Preview:</b> Double-clicking a row opens the full Manuscript Viewer on that page. Clicking the "&#128065;" button will lead to the same result.</li>
         <li><b>Browse manuscript:</b> Clicking the "&#128214;" icon will open the manuscript in the "Browse by Shelfmark" tab. A similar browse button is also found in the Manuscript Viewer.</li>
@@ -254,10 +254,10 @@
     <h3>The four checkboxes</h3>
     <p>When Responsa mode is active, <b>Variants</b>, <b>Judeo-Arabic</b>, <b>Flex Spacing</b> and <b>Bidirectional</b> (the first four options above) appear below the search field. Variants applies to the expanded forms too; Judeo-Arabic adds 8 forms of each word; Flex Spacing is very useful given the many spacing errors in the automatic transcription, but slows the search.</p>
 
-    <h3>Tabular Search</h3>
+    <h3 id="tabular">Tabular Search</h3>
     <p>The Tabular Search provides a visual interface for constructing Responsa queries:</p>
     <ol>
-        <li>Click the <b>Tabular Search</b> button (visible when Responsa mode is active).</li>
+        <li>Click the <b>Tabular Search</b> button beside the search mode list. From another mode it switches to Responsa.</li>
         <li>Add 2–4 <b>components</b>, each representing a search term or group.</li>
         <li>Enter one or more <b>words</b> per component (multiple words = OR alternatives).</li>
         <li>Toggle <b>per-word modifiers</b>: prefix (#), suffix (#), wildcard (*), plene (%), negation.</li>
@@ -1192,7 +1192,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <h3>אפשרויות נוספות</h3>
     <ul>
-        <li><b>מרחק:</b> מגדיר כמה מילים יכולות להפריד בין מילות החיפוש. ערך 0 מחייב רצף מדויק. לכל היותר 10 בחיפוש מדויק, וריאנטים ומקורב; בחיפוש בסגנון פרויקט השו"ת ובביטוי רגולרי אין מגבלה.</li>
+        <li><b>מרחק:</b> מגדיר כמה מילים יכולות להפריד בין מילות החיפוש. ערך 0 מחייב רצף מדויק. לכל היותר 10 בחיפוש מדויק, וריאנטים ומקורב; בחיפוש בסגנון פרויקט השו"ת אין מגבלה. חיפוש בביטוי רגולרי, בכותרת, במספר מדף, בקטלוג ובתגיות PGP אינו משתמש בו, ולכן השדה מוסתר במצבים אלה.</li>
         <li><b>בחר הכל:</b> בראש הטבלה ישנה תיבת סימון המאפשרת לבחור את כל התוצאות (או את התוצאות המוצגות כרגע) לצורך ייצוא ממוקד.</li>
         <li><b>תצוגה מקדימה:</b> לחיצה כפולה על שורה תפתח את חלון <b>צפייה בכתב יד</b> באותו עמוד. לחיצה על לחצן ה"&#128065;" תוביל לאותה תוצאה.</li>
 		<li><b>עיין בכתב יד:</b> לחיצה על לחצן ה"&#128214;" תוביל לפתיחת כתב היד בלשונית עיון לפי מספר מדף. לחצן עיון דומה נמצא גם בחלון צפייה בכתב יד.</li>
@@ -1277,10 +1277,10 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h3>ארבע תיבות הסימון</h3>
     <p>כאשר מצב פרויקט השו"ת פעיל, מופיעות מתחת לשדה החיפוש <b>וריאנטים</b>, <b>ערבית-יהודית</b>, <b>ריווח גמיש</b> ו<b>דו-כיווני</b> (ארבע האפשרויות הראשונות ברשימה שלמעלה). וריאנטים חל גם על הצורות המורחבות; ערבית-יהודית מוסיף 8 צורות לכל מילה; ריווח גמיש שימושי מאוד בגלל ריבוי הרווחים השגויים בתעתיק האוטומטי, אך מאט את החיפוש.</p>
 
-    <h3>חיפוש טבלאי</h3>
+    <h3 id="tabular">חיפוש טבלאי</h3>
     <p>החיפוש הטבלאי מספק ממשק ויזואלי לבניית שאילתות בתחביר השו"ת:</p>
     <ol>
-        <li>לחצו על כפתור <b>חיפוש טבלאי</b> (גלוי כאשר מצב פרויקט השו"ת פעיל).</li>
+        <li>לחצו על כפתור <b>חיפוש טבלאי</b> שליד רשימת סוגי החיפוש. ממצב אחר הוא עובר למצב פרויקט השו"ת.</li>
         <li>הוסיפו 2–4 <b>רכיבים</b>, כל אחד מייצג מונח חיפוש או קבוצה.</li>
         <li>הזינו <b>מילה</b> אחת או יותר לכל רכיב (כמה מילים = חלופות: די באחת מהן).</li>
         <li>סמנו את <b>אפשרויות המילה</b>: תחילית (#), סיומת (#), תו כללי (*), כתיב מלא/חסר (%), שלילה.</li>

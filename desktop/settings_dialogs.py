@@ -50,7 +50,7 @@ from PyQt6.QtWidgets import (
     QStyle,
 )
 from PyQt6.QtCore import Qt, QEvent
-from PyQt6.QtGui import QCursor, QPalette
+from PyQt6.QtGui import QCursor, QKeySequence, QPalette, QShortcut
 
 from version import APP_VERSION
 
@@ -171,6 +171,9 @@ class TabularQueryBuilderDialog(QDialog):
     2-4 component columns with per-word modifiers and distance controls.
     """
 
+    #: Help.html's section for the builder (in each language's part).
+    HELP_SECTION = "tabular"
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("Tabular Search"))
@@ -198,6 +201,16 @@ class TabularQueryBuilderDialog(QDialog):
 
         self._setup_ui()
         self._initialize_components()
+        # The first word box takes the keyboard: the reader types at once.
+        self._component_widgets[0]['inputs'][0].setFocus()
+
+    def _open_help(self):
+        """Help at Tabular Search, from the main window: the first parent that opens Help."""
+        main = self.parentWidget()
+        while main is not None and not hasattr(main, 'open_help_center'):
+            main = main.parentWidget()
+        if main is not None:
+            main.open_help_center(anchor=self.HELP_SECTION)
 
     def _setup_ui(self):
         """Build the complete dialog UI."""
@@ -330,6 +343,17 @@ class TabularQueryBuilderDialog(QDialog):
 
         # --- Buttons Row ---
         btn_row = QHBoxLayout()
+        # Help at Tabular Search: the "?" and F1 (the main window's F1 does not reach a dialog).
+        btn_help = QPushButton("?")
+        btn_help.setFixedWidth(30)
+        btn_help.setStyleSheet("background-color: #f39c12; color: white; font-weight: bold; border-radius: 15px;")
+        btn_help.setToolTip(f"{tr('Help')} (F1)")
+        btn_help.setAccessibleName(tr("Help"))
+        btn_help.setAutoDefault(False)       # Enter in a word box still searches
+        btn_help.clicked.connect(self._open_help)
+        self._btn_help = btn_help
+        btn_row.addWidget(btn_help)
+        QShortcut(QKeySequence("F1"), self).activated.connect(self._open_help)
         btn_clear = QPushButton(tr("Clear All"))
         btn_clear.clicked.connect(self._clear_all)
         btn_row.addWidget(btn_clear)
@@ -340,6 +364,10 @@ class TabularQueryBuilderDialog(QDialog):
         btn_search = QPushButton(tr("Search"))
         btn_search.setStyleSheet("background-color: #27ae60; color: white; font-weight: bold; padding: 6px 20px;")
         btn_search.clicked.connect(self._apply)
+        # Enter in a word box searches. Without a default, a QDialog pressed the first button
+        # it found, + Add Component.
+        btn_search.setDefault(True)
+        self._btn_search = btn_search
         btn_row.addWidget(btn_search)
         main_layout.addLayout(btn_row)
 
