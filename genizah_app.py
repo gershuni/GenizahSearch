@@ -141,7 +141,8 @@ from desktop.pdf_page_renderer import PdfRenderWorker
 from desktop.pdf_image_controller import PdfImageController
 from desktop.ui_widgets import (ShelfmarkTableWidgetItem, CheckBoxHeader, ContextSnippet,
                                 ListsTreeWidget, ElidingLabel, MatchCentredSnippet)
-from desktop.settings_dialogs import SettingsDialog, HelpDialog, TabularQueryBuilderDialog, LabScoringDialog
+from desktop.settings_dialogs import SettingsDialog, TabularQueryBuilderDialog, LabScoringDialog
+from desktop.help_window import show_help
 from desktop import passage_lifecycle  # letter-level (passage) search
 from desktop import passage_local  # letter-level search for My Library
 from desktop import passage_staged  # "Also very short passages": the second search
@@ -952,8 +953,8 @@ def _format_list_star(in_list=False):
 
 
 # ---------------------------------------------------------------------------
-# TabularQueryBuilderDialog + SettingsDialog (and LabScoringDialog,
-# HelpDialog) were MOVED to desktop/settings_dialogs.py; SearchSettingsDialog is
+# TabularQueryBuilderDialog + SettingsDialog (and LabScoringDialog) were MOVED to
+# desktop/settings_dialogs.py, HelpDialog to desktop/help_window.py; SearchSettingsDialog is
 # Settings' Search tab since 2026-12-08 (desktop/settings_search_tab.py)
 # and are re-exported via the plain import shim near the top of
 # this module. Originals deleted so the shim is not shadowed (identity holds).
@@ -18849,20 +18850,11 @@ class GenizahGUI(QMainWindow):
 
     # --- HELP TEXTS ---
     def open_help_center(self, anchor=None):
-        """Open the bundled Help.html with optional anchor scrolling. If it
-        cannot be loaded, HelpDialog shows a short translated notice with the
-        website's Help link (the old built-in help texts were months out of
-        date and were removed)."""
+        """Open the bundled Help.html at ``anchor``, in one window beside the program
+        (desktop/help_window.py::show_help). If it cannot be loaded, HelpDialog shows a short
+        translated notice with the website's Help link."""
         startup_tips.mark_used('help')  # its startup tip is no longer needed
-        help_path = Config.HELP_FILE
-        dlg = HelpDialog(
-            self,
-            tr("Genizah Help"),
-            source_path=help_path,
-            anchor=anchor,
-            lang=CURRENT_LANG,
-        )
-        dlg.exec()
+        show_help(self, tr("Genizah Help"), Config.HELP_FILE, anchor=anchor, lang=CURRENT_LANG)
 
     def _sanitize_filename(self, text, fallback):
         clean = re.sub(r"[^\w\u0590-\u05FF\s-]", "", text or "")

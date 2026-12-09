@@ -98,6 +98,7 @@ DESKTOP_MODULES = [
     "desktop/widgets/shelf_pick_button.py",  # the hosts' "Pick from the shelf" button
     "desktop/go_to_dialog.py",           # the Go to box (Ctrl+G)
     "desktop/shortcuts_dialog.py",       # the keyboard shortcuts card (Ctrl+/)
+    "desktop/help_window.py",            # Help.html beside the program: contents, Find, A-/A+
     "desktop/startup_tips.py",           # one tip at each start
     "desktop/marks_legend.py",           # the Genuzot marks legend "?" (GS-274)
     "desktop/version_history.py",        # What's New in every version + update notes

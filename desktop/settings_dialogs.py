@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
 """Top-level modal dialogs (extracted from genizah_app.py).
 
-Provides four modal QDialog subclasses moved out of the
+Provides three modal QDialog subclasses moved out of the
 28K-line ``genizah_app.py`` god file:
 
   - LabScoringDialog(QDialog)         — advanced Lab-mode scoring weights
-  - HelpDialog(QDialog)               — bundled Help.html viewer
   - TabularQueryBuilderDialog(QDialog)— visual Responsa-syntax composer
   - SettingsDialog(QDialog)           — General, Display, Search, Data, Indexes and About
 
-The variant search settings, SearchSettingsDialog until 2026-12-08, are Settings' Search tab
+The Help window, HelpDialog here until 2026-12-09, is desktop/help_window.py. The variant
+search settings, SearchSettingsDialog until 2026-12-08, are Settings' Search tab
 (desktop/settings_search_tab.py).
 
 ZERO behavior change vs. the originals. ``genizah_app.py`` re-exports these
@@ -26,8 +26,6 @@ is moved VERBATIM. It is load-bearing: ``save_app_config`` is additive-merge,
 so Cancel must NOT overwrite freshly-set consent keys.
 """
 from __future__ import annotations
-
-import os
 
 from PyQt6.QtWidgets import (
     QDialog,
@@ -51,13 +49,13 @@ from PyQt6.QtWidgets import (
     QApplication,
     QStyle,
 )
-from PyQt6.QtCore import Qt, QTimer, QEvent
-from PyQt6.QtGui import QIcon, QCursor, QPalette
+from PyQt6.QtCore import Qt, QEvent
+from PyQt6.QtGui import QCursor, QPalette
 
 from version import APP_VERSION
 
 from genizah_core import (
-    Config, tr, CURRENT_LANG,
+    tr, CURRENT_LANG,
     load_app_config, save_app_config, generate_tabular_syntax, get_logger,
 )
 from desktop.vs_cache import VSDownloadThread
@@ -164,73 +162,6 @@ class LabScoringDialog(QDialog):
         self.settings.lab_display_limit = self.spin_display_limit.value()
         self.settings.save()
         self.accept()
-
-
-class HelpDialog(QDialog):
-    """Display HTML help content from the bundled Help.html file with graceful fallback."""
-    def __init__(self, parent, title, source_path=None, anchor=None, fallback_html="", lang="en"):
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        self.setWindowIcon(QIcon(os.path.join(Config.BASE_DIR, "icon.ico")))
-        self.resize(900, 700)
-        layout = QVBoxLayout()
-        self.text = QTextBrowser()
-        self.text.setOpenExternalLinks(True)
-        layout.addWidget(self.text)
-
-        self._load_content(source_path, anchor, fallback_html, lang)
-
-        btn = QPushButton(tr("Close"))
-        btn.clicked.connect(self.close)
-        layout.addWidget(btn)
-        self.setLayout(layout)
-
-    def _load_content(self, source_path, anchor, fallback_html, lang):
-        if source_path and os.path.exists(source_path):
-            try:
-                with open(source_path, "r", encoding="utf-8") as f:
-                    content = f.read()
-
-                # --- 1. LANGUAGE FILTERING (Content Stripping) ---
-                # Since QTextBrowser ignores "display: none", we must remove the unused language block manually.
-                # We rely on markers added to Help.html.
-                if lang == 'he':
-                    # Keep Hebrew -> Remove English
-                    start_marker = "<!-- START_LANG_EN -->"
-                    end_marker = "<!-- END_LANG_EN -->"
-                else:
-                    # Keep English -> Remove Hebrew
-                    start_marker = "<!-- START_LANG_HE -->"
-                    end_marker = "<!-- END_LANG_HE -->"
-
-                s_idx = content.find(start_marker)
-                e_idx = content.find(end_marker)
-
-                if s_idx != -1 and e_idx != -1:
-                    # Remove the block including markers
-                    content = content[:s_idx] + content[e_idx + len(end_marker):]
-
-                # Removed explicit Dark Mode CSS injection to allow "native" palette behavior
-                # as requested by the user ("do what the previous version did").
-                # By removing explicit background colors in HTML, QTextBrowser uses QPalette.
-
-                self.text.setHtml(content)
-                if anchor:
-                    QTimer.singleShot(0, lambda: self.text.scrollToAnchor(anchor))
-                return
-            except Exception as e:
-                logger.warning("Failed to load help file %s: %s", source_path, e)
-        # Fallback: prefer clean content without warning if we have a fallback HTML snippet
-        if fallback_html:
-            self.text.setHtml(fallback_html)
-        else:
-            notice = "<p style='color:#c0392b;'><b>{}</b></p><p>{}</p>".format(
-                tr("The Help file could not be loaded."),
-                tr("Reinstall the application, or read the Help at "
-                   "<a href='https://genizahsearch.com/help'>genizahsearch.com/help</a>."))
-            self.text.setHtml(notice)
-        if anchor:
-            QTimer.singleShot(0, lambda: self.text.scrollToAnchor(anchor))
 
 
 class TabularQueryBuilderDialog(QDialog):

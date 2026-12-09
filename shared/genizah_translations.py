@@ -6713,6 +6713,17 @@ TRANSLATIONS.update({
         "התקן מחדש את התוכנה, או קרא את העזרה באתר <a href='https://genizahsearch.com/help'>genizahsearch.com/help</a>.",
 })
 
+# The Help window (desktop/help_window.py::HelpDialog): Forward beside Back, Find in Help, and
+# the table of contents beside the text, with Home ('Home', 'Contents', 'Larger text' and
+# 'Smaller text' are translated above).
+TRANSLATIONS.update({
+    'Forward': 'קדימה',
+    'Find in Help': 'חיפוש בעזרה',
+    'Not found': 'לא נמצא',
+    'Table of contents': 'תוכן העניינים',
+    'The start of Help': 'תחילת העזרה',
+})
+
 # Web Joins Lab: the Triage state filter choice that had no Hebrew.
 TRANSLATIONS.update({
     'Not triaged': 'לא מוין',

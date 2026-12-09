@@ -437,7 +437,7 @@ desktop.Y.X` identity holds via the facades.
     - Method `on_telemetry_reask_learn_more` (Line 16695) — Open the full bilingual privacy disclosure (same as first-run Learn more).
     - Method `on_telemetry_reask_never` (Line 16703) — User clicked Don't ask again — persist a hard, permanent opt-out.
     - Method `on_telemetry_reask_dismissed` (Line 16712) — User dismissed the bar with ✕ — ignored this time (count already recorded).
-    - Method `open_help_center` (Line 16720) — Open the bundled Help.html with optional anchor scrolling; HelpDialog shows a translated notice with the website's Help link if it cannot be loaded (the old built-in help texts were removed 2026-10-18).
+    - Method `open_help_center` (Line 16720) — Open the bundled Help.html at an anchor, in one window beside the program (settings_dialogs.show_help, 2026-12-08); HelpDialog shows a translated notice with the website's Help link if it cannot be loaded (the old built-in help texts were removed 2026-10-18).
     - Method `_sanitize_filename` (Line 16770)
     - Method `_get_default_save_folder` (Line 16775) — Get the default folder for saving reports. Checks last used location first.
     - Method `_get_unique_filepath` (Line 16816) — If file exists, add (1), (2), etc. until we find a unique name.
@@ -3567,46 +3567,95 @@ The parsed NLI MARC / IIIF-manifest answers kept on disk (2026-11-03), one SQLit
 
 ## desktop/settings_dialogs.py
 
-- **Class** `LabScoringDialog` (Line 67) — Configuration for Lab Mode Scoring (Advanced).
-    - Method `__init__` (Line 69)
-    - Method `save_and_close` (Line 152)
-- **Class** `HelpDialog` (Line 324) — Display HTML help content from the bundled Help.html file with graceful fallback.
-    - Method `__init__` (Line 326)
-    - Method `_load_content` (Line 343)
-- **Class** `TabularQueryBuilderDialog` (Line 388) — Tabular Query Builder for Responsa syntax composition.
-    - Method `__init__` (Line 395)
-    - Method `_setup_ui` (Line 423) — Build the complete dialog UI.
-    - Method `_initialize_components` (Line 567) — Create the initial 2 components with distance spinner between them.
-    - Method `_create_component` (Line 575) — Create a component card (QFrame with word inputs).
-    - Method `_create_distance_spinner` (Line 675) — Create a distance spinner between components pair_index and pair_index+1.
-    - Method `_update_add_word_visibility` (Line 718) — Show/hide the + button based on how many word slots are visible.
-    - Method `_update_add_component_visibility` (Line 726) — Show/hide the + Component button based on current count.
-    - Method `_show_next_word` (Line 731) — Reveal the next hidden word input in the given component.
-    - Method `_add_component` (Line 742) — Add a new component (up to max 4).
-    - Method `_remove_component` (Line 753) — Remove a component (cannot go below 2).
-    - Method `_on_scope_changed` (Line 801) — Toggle distance spinner/modifier visibility based on scope.
-    - Method `_on_word_focus` (Line 821) — Handle focus on a word input -- update modifier checkboxes.
-    - Method `_update_mod_indicator` (Line 845) — Update the modifier indicator label for a specific word.
-    - Method `_on_modifier_changed` (Line 855) — Save modifier state to the active word's data.
-    - Method `_on_word_text_changed` (Line 876) — Sync QLineEdit text back to component data and update preview.
-    - Method `_update_preview` (Line 888) — Regenerate syntax from current state and update preview label.
-    - Method `_clear_all` (Line 924) — Reset all inputs, modifiers, spinners, and components to initial state.
-    - Method `_apply` (Line 975) — Generate final syntax and accept the dialog.
-    - Method `get_syntax` (Line 980) — Return the generated Responsa syntax string.
-    - Method `get_negated_words` (Line 985) — Return list of words marked for exclusion.
-    - Method `eventFilter` (Line 990) — Catch focus events on word inputs to update modifier checkboxes.
-- **Class** `SettingsDialog` (Line 849) — Modal settings dialog with six tabs since 2026-12-08 (the owner): General (`_build_general_tab`: language; when the program starts, with `settings_ask_again.AskAgainRow`; notifications, history; updates; telemetry), Display (`_build_display_tab`: menu, the side menu's names, result text size, the transcription's size `_reading_size_row`, line numbers, translations; `refresh_display` each opening), Search (`_build_search_tab`, `desktop/settings_search_tab.py`; `refresh_search`, `save_search` on OK), Data (`_build_data_tab`: where the data is kept, research data, the image cache and its limit) and Indexes (`_build_indexes_tab`), and About. `show_tab(key)` brings one to the front. `reset_to_defaults(confirm=)` ("Restore default settings...", General): `_CANCEL_DEFAULTS`, tips on, `default_*` cleared and the "Do not ask again" answers cleared, applied at once (Cancel undoes it), and the Search tab's `reset_to_defaults` (the Lab settings' defaults on OK, `LabSettings(load=False)`, custom pairs kept); kept: language, telemetry, data location. Every tab but About scrolls (`_scrolling`); `_fit_to_screen` sizes the dialog to the tallest of them and to the screen each time it opens (`showEvent`), keeping a size the user chose. `_CANCEL_DEFAULTS`: what Cancel puts back for settings never saved before.
-    - Method `__init__` (Line 1013)
-    - Method `_on_cancel` (Line 1082) — Restore config snapshot and close.
-    - Method `_build_general_tab` (Line 1088)
-    - Method `_build_data_tab`
-    - Method `_start_vs_download` (Line 1377) — Start downloading the full visual_similarity.db with robustness checks.
-    - Method `_on_vs_download_progress` (Line 1397)
-    - Method `_on_vs_download_complete` (Line 1405)
-    - Method `_on_vs_download_error` (Line 1415)
-    - Method `_build_about_tab` (Line 1423)
-    - Method `_section_label` (Line 1556)
-    - Method `_ask_data_move` (Line 1774) — "Move to another drive..." in "Where the data is kept": `data_move_ask.ask` with `restart_program(self, self.main_win)`.
+- **Class** `LabScoringDialog` (Line 66) — Configuration for Lab Mode Scoring (Advanced).
+    - Method `__init__` (Line 68)
+    - Method `save_and_close` (Line 151)
+- **Class** `TabularQueryBuilderDialog` (Line 167) — Tabular Query Builder for Responsa syntax composition.
+    - Method `__init__` (Line 174)
+    - Method `_setup_ui` (Line 202) — Build the complete dialog UI.
+    - Method `_initialize_components` (Line 346) — Create the initial 2 components with distance spinner between them.
+    - Method `_create_component` (Line 354) — Create a component card (QFrame with word inputs).
+    - Method `_create_distance_spinner` (Line 454) — Create a distance spinner between components pair_index and pair_index+1.
+    - Method `_update_add_word_visibility` (Line 497) — Show/hide the + button based on how many word slots are visible.
+    - Method `_update_add_component_visibility` (Line 505) — Show/hide the + Component button based on current count.
+    - Method `_show_next_word` (Line 510) — Reveal the next hidden word input in the given component.
+    - Method `_add_component` (Line 521) — Add a new component (up to max 4).
+    - Method `_remove_component` (Line 532) — Remove a component (cannot go below 2).
+    - Method `_on_scope_changed` (Line 580) — Toggle distance spinner/modifier visibility based on scope.
+    - Method `_on_word_focus` (Line 600) — Handle focus on a word input -- update modifier checkboxes.
+    - Method `_update_mod_indicator` (Line 624) — Update the modifier indicator label for a specific word.
+    - Method `_on_modifier_changed` (Line 634) — Save modifier state to the active word's data.
+    - Method `_on_word_text_changed` (Line 655) — Sync QLineEdit text back to component data and update preview.
+    - Method `_update_preview` (Line 667) — Regenerate syntax from current state and update preview label.
+    - Method `_clear_all` (Line 703) — Reset all inputs, modifiers, spinners, and components to initial state.
+    - Method `_apply` (Line 754) — Generate final syntax and accept the dialog.
+    - Method `get_syntax` (Line 759) — Return the generated Responsa syntax string.
+    - Method `get_negated_words` (Line 764) — Return list of words marked for exclusion.
+    - Method `eventFilter` (Line 769) — Catch focus events on word inputs to update modifier checkboxes.
+- **Class** `SettingsDialog` (Line 785) — Modal settings dialog: General, Display, Search, Data, Indexes and About.
+    - Method `__init__` (Line 797)
+    - Method `_scrolling` (Line 876) — ``page`` in a frameless scroll area: it scrolls when the screen is too short.
+    - Method `_fit_to_screen` (Line 884) — The first time: tall enough for the tallest of the scrolling tabs and wide enough for
+    - Method `showEvent` (Line 912)
+    - Method `refresh_data_summary` (Line 927) — The "Research data" box's lines, read again (``data_manager.settings_summary``).
+    - Method `refresh_config_snapshot` (Line 960) — Snapshot config so Cancel can restore it. Taken again each time the
+    - Method `_on_cancel` (Line 994) — Restore config snapshot and close.
+    - Method `_pref_row` (Line 1000) — A label with its control right beside it.
+    - Method `_alone` (Line 1010) — ``widget`` on a row of its own, at the row's start.
+    - Method `_build_general_tab` (Line 1017) — What is set once: the language, what happens when the program starts, notifications,
+    - Method `reset_to_defaults` (Line 1264) — "Restore default settings...": after a question (``confirm``: tests answer it), every
+    - Method `_confirm_reset` (Line 1325)
+    - Method `_build_display_tab` (Line 1339) — How the window looks, each applied at once: the menu, the text sizes, line numbers,
+    - Method `_set_side_names` (Line 1420) — The side menu's names beside its icons, or icons only: applied and remembered, as its ☰ does.
+    - Method `_reading_size_row` (Line 1427) — "Text size in the transcription:" A- A+ and the size: the one size the Manuscript Viewer
+    - Method `_set_line_numbers` (Line 1463) — Line numbers beside the transcription: remembered, and Browse's # Lines and gutter follow
+    - Method `refresh_display` (Line 1477) — The Display tab's controls as the settings are now: they are also changed outside
+    - Method `_build_search_tab` (Line 1501) — The variant search settings (desktop/settings_search_tab.py): filled from the Lab
+    - Method `_lab_settings` (Line 1510)
+    - Method `refresh_search` (Line 1514) — The Search tab from the Lab settings as they are now (none yet: the tab stays off).
+    - Method `save_search` (Line 1521) — OK: the Search tab's settings saved, and the search bar told (GenizahGUI.apply_settings).
+    - Method `_open_scoring` (Line 1526) — Lab Mode's Advanced Scoring, over Settings (it saves its own weights).
+    - Method `show_tab` (Line 1535) — Bring a tab to the front by its key: 'general', 'display', 'search', 'data', 'indexes', 'about'.
+    - Method `_build_data_tab` (Line 1541) — Where the data is kept, the research data, the image cache. Data & Index became Data and
+    - Method `_build_indexes_tab` (Line 1598) — The indexes built on this computer: the search index, the letter-level index and My
+    - Method `_start_vs_download` (Line 1674) — Start downloading the full visual_similarity.db with robustness checks.
+    - Method `_on_vs_download_progress` (Line 1692)
+    - Method `_on_vs_download_complete` (Line 1700)
+    - Method `_on_vs_download_error` (Line 1710)
+    - Method `_build_about_tab` (Line 1718)
+    - Method `_show_all_tips_again` (Line 1851) — A round of every tip, from the first; the first is on the strip at once.
+    - Method `_ask_data_move` (Line 1862) — "Move to another drive...": the questions (desktop/data_move_ask.py); a move asked for
+    - Method `_open_data_manager` (Line 1868)
+    - Method `_data_box` (Line 1876) — A framed box of the Data and Indexes tabs, with its title; returns it and its layout.
+    - Method `_index_row` (Line 1892) — An index built here: its name and what it is for, and its buttons.
+    - Method `_section_label` (Line 1907)
+- **Function** `restore_display` (Line 1913) — After Cancel in Settings (``GenizahGUI.cancel_settings``): the main window shows the
+
+## desktop/help_window.py
+
+- **Function** `help_contents` (Line 46) — The sections of ``doc`` as [(level, title, anchor, position)]: each h2, and each h3 after
+- **Function** `_anchor_of` (Line 63)
+- **Class** `_HelpBrowser` (Line 73) — A QTextBrowser that shows Help.html under the file's own address, from the text it is given
+    - Method `__init__` (Line 83)
+    - Method `page_url` (Line 88)
+    - Method `loadResource` (Line 94)
+- **Class** `HelpDialog` (Line 101) — The bundled Help.html, and a short translated notice with the website's Help link when the
+    - Method `__init__` (Line 105)
+    - Method `go_to` (Line 209) — Show the section or heading ``anchor`` (an id in Help.html) at the top. Back returns to
+    - Method `go_home` (Line 220) — The start of Help, its table of contents. Back returns to where the reader was.
+    - Method `_fill_contents` (Line 227)
+    - Method `_open_entry` (Line 241)
+    - Method `zoom_text` (Line 260) — Make the text ``points`` larger (or smaller), within MIN_POINTS..MAX_POINTS.
+    - Method `text_zoom` (Line 270) — Points above (or below) the default text size, as A- / A+ and Ctrl+wheel left it.
+    - Method `hideEvent` (Line 274)
+    - Method `focus_find` (Line 283)
+    - Method `_forget_match` (Line 287) — The next Find starts again from the top of what is shown.
+    - Method `find_text` (Line 294) — The next (or previous) place the Find box's text appears, from the end again (or the
+    - Method `_find` (Line 324)
+    - Method `_show_match` (Line 329)
+    - Method `eventFilter` (Line 347)
+    - Method `_load_content` (Line 360)
+- **Function** `show_help` (Line 399) — Help beside the program (2026-12-08): one window, not modal, kept on ``owner`` (the main
 
 ## desktop/ui_widgets.py
 

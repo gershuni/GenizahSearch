@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QApplication
 
-import desktop.settings_dialogs as sd
+import desktop.help_window as hw
 from shared.genizah_translations import TRANSLATIONS
 
 pytestmark = pytest.mark.gui
@@ -25,8 +25,9 @@ _LINK = ("Reinstall the application, or read the Help at "
 
 @pytest.mark.parametrize("source", [None, "Z:/no/such/Help.html"])
 def test_missing_help_file_shows_the_notice_with_the_website_link(source, monkeypatch):
-    monkeypatch.setattr(sd, "tr", lambda s: s)
-    dlg = sd.HelpDialog(None, "Help", source_path=source, lang="en")
+    monkeypatch.setattr(hw, "tr", lambda s: s)
+    monkeypatch.setattr(hw, "load_app_config", lambda: {})
+    dlg = hw.HelpDialog(None, "Help", source_path=source, lang="en")
     try:
         html = dlg.text.toHtml()
         assert _TITLE in dlg.text.toPlainText()
