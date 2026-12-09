@@ -2759,21 +2759,37 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 .density-toggle { gap: 0 !important; }
 .density-toggle .q-btn { min-width: 30px; }
 /* The search form's first line has two sides (web/pages/search_variant_choice.py::split_main_row).
-   The query side -- the query, then the Gap, Tabular Search and the Transcriptions where the mode
-   uses them -- takes the room the action side leaves, and wraps inside itself when short of it.
-   The action side -- the mode list, Search and the tool buttons -- keeps its width, so it stays in
-   its place whatever the mode shows. The query side's basis is fixed, so where the line is too
-   narrow for both the action side takes a line of its own, in every mode alike. */
-.search-query-side { flex: 1 1 360px; min-width: 0; }
-.search-query-side > .min-w-80 { flex: 1 1 320px; }
+   The query side -- the query, or the tags in PGP Tags mode -- takes the room the action side
+   leaves, never under 240px beside it; when Search within adds its chip and Cancel beside the
+   query, they go under it where there is no room. The action side -- the mode list, Search and the tool
+   buttons -- keeps its width, so it stays in its place in every mode. Where the line is too narrow
+   for both, the action side takes a line of its own, in every mode alike. The Gap, Tabular Search
+   and the Transcriptions are on the second line (second_line), with the mode's own controls. */
+.search-main-row { container: search-line / inline-size; }
+/* The sides meet at their top, so the mode list stays beside the query box when the chip and
+   Cancel go under it. */
+.search-main-row.items-center { align-items: flex-start; }
+.search-query-side { flex: 1 1 240px; }
+.search-query-side > .min-w-80 { flex: 1 1 240px; min-width: 160px !important; }
 .search-main-row .search-action-side { flex: none; flex-wrap: nowrap; }
+/* Search shows its icon alone where that keeps the action side beside the query: from the width
+   at which the line holds both with the icon alone (240 + 8 + the side's 514px in English) up to
+   the width at which it holds both with the word (its 594px), a few pixels past both for other
+   fonts. Its word stays there for screen readers, out of the flow (display: none did not take
+   against Quasar's .block). */
+@container search-line (min-width: 760px) and (max-width: 859px) {
+    .search-go-btn.btn-primary { padding-left: 12px !important; padding-right: 12px !important; }
+    .search-go-btn .q-btn__content > .block {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+    .search-go-btn .q-btn__content > .q-icon.on-left { margin: 0; }
+}
+/* The second line, hidden in a mode that shows nothing on it (Shelfmark): an empty line kept
+   the gap of the form's column, an empty band under the first. */
+.search-options-line:not(:has(> :not(.hidden))) { display: none; }
 /* The Variants row under the line (VariantChoice): the levels, the × box, Fuzzy and the "?" stay
    together, and wrap on a phone rather than run past the card's edge (the level buttons too). */
 .row.variant-choice-row { flex-wrap: nowrap; }
-/* Tablet: the query box shares its line with the gap, so the form stays short. */
-@media (min-width: 641px) and (max-width: 1023px) {
-    .search-query-side > .min-w-80 { min-width: 240px !important; flex-basis: 240px; }
-}
 /* Phone: the box takes its own line at the card's width. Its 320px minimum was
    wider than the card's inside below ~370px, so the box, and the Hebrew keys
    under it (web/hebrew_keyboard.py), ran off the card's right edge. */

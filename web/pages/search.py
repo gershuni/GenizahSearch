@@ -74,7 +74,7 @@ from shared.search_mode_signs import split_mode_sign
 from shared.option_help import advanced_caption, variants_caption
 from web.pages.search_advanced_row import AdvancedRow
 from web.pages.search_variant_choice import (
-    VARIANT_MODES, VariantChoice, hide_choices, mode_options as build_mode_options, split_main_row,
+    VARIANT_MODES, VariantChoice, hide_choices, mode_options as build_mode_options, second_line, split_main_row,
     ticked as variant_ticked,
 )
 from shared.query_clean import clean_query as clean_search_query
@@ -953,9 +953,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # with the tool buttons: the side of the line that is the same in every mode.
                     with ui.column().classes('items-center gap-0'):
                         # Search Button
+                        # Its icon alone where the line is short of room for its word (common.css).
                         search_btn = ui.button(tr('Search'), icon='search', on_click=lambda: execute_search()).classes(
-                            'btn-primary h-10 px-8'
-                        ).props('data-ux=search_results')
+                            'btn-primary h-10 px-8 search-go-btn'
+                        ).props(f'data-ux=search_results aria-label="{tr("Search")}"')
 
                         # Stop Button (hidden by default) - replaces search button
                         stop_btn = ui.button(
@@ -1117,15 +1118,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             icon='expand_less', on_click=collapse_panel
                         ).props(f'flat round dense size=sm aria-label="{tr("Collapse search panel")}"').tooltip(tr('Collapse search panel'))
 
-                # The line's two sides (common.css): the query, then what a mode shows or hides (the Gap,
-                # Tabular Search, the Transcriptions), take the room the other side leaves; the mode list,
-                # Search and the tool buttons keep their width and place in every mode.
-                split_main_row(search_main_row, [query_column, refine_badge, refine_cancel_btn, tag_column,
-                                                 gap_col, tabular_entry, sources_col])
+                # The line's two sides (common.css): the query takes the room the other side leaves; the
+                # mode list, Search and the tool buttons keep their width and place in every mode.
+                split_main_row(search_main_row, [query_column, refine_badge, refine_cancel_btn, tag_column])
 
                 # === The Variants row (web/pages/search_variant_choice.py): the levels, the × box,
-                # then Fuzzy and their "?" (the heading is for screen readers only); a row of its own
-                # below, as Advanced's is, so the mode list keeps its place. With the slider: its row ===
+                # then Fuzzy and their "?" (the heading is for screen readers only); on the second line,
+                # as Advanced's are (second_line), so the mode list keeps its place. With the slider: its row ===
                 with ui.row().classes('w-full items-center gap-4 px-2') as max_changes_col:
                     # Its wrapper is hidden as the heading is: a w-full wrapper took a line of its own
                     # in this row, an empty band the height of the row's gap above the levels.
@@ -1208,6 +1207,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     lambda e: _safe_set('catalog_translations', bool(e.value)))
                 catalog_sub_row.set_visibility(saved_mode in NEAR_SPELLINGS_MODES)
                 catalog_translations_cb.set_visibility(saved_mode == 'Catalog')
+                second_line(search_main_row, [gap_col, tabular_entry, sources_col,
+                                              max_changes_col, responsa_sub_row, catalog_sub_row])
 
                 # Advanced Options panel (inside expanded_panel, collapses with search bar);
                 # opened from the row's button, its own header hidden.

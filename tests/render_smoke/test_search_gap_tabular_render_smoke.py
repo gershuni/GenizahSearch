@@ -63,7 +63,7 @@ def _responsa_row(user):
 
 
 def _entry(user):
-    """The Tabular Search button beside the mode list, the page's only one."""
+    """The Tabular Search button on the form's second line, the page's only one."""
     entries = [b for b in _elements(user, ui.button) if b.props.get('label') == 'Tabular Search']
     assert len(entries) == 1, entries
     assert entries[0] not in _descendants(_responsa_row(user))

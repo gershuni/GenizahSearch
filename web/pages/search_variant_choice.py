@@ -54,10 +54,9 @@ def mode_options(use_slider: bool, catalog_label: str = '') -> dict:
 
 def split_main_row(row, query_side_items) -> tuple:
     """Split the search form's first line into its two sides (common.css): the query side -- the
-    query, then what a mode shows or hides (the Gap, Tabular Search, the Transcriptions) -- takes
-    the room the action side leaves; the action side -- the mode list, Search and the tool buttons --
-    keeps its width and its place in every mode. Every other item of the row goes to the action
-    side, in its order. Returns (query side, action side)."""
+    query, or the tags in PGP Tags mode -- takes the room the action side leaves; the action side --
+    the mode list, Search and the tool buttons -- keeps its width and its place in every mode. Every
+    other item of the row goes to the action side, in its order. Returns (query side, action side)."""
     from nicegui import ui
     with row:
         query_side = ui.row().classes('items-center gap-2 flex-wrap search-query-side')
@@ -70,6 +69,25 @@ def split_main_row(row, query_side_items) -> tuple:
         if not any(item is q for q in query_side_items):
             item.move(action_side)
     return query_side, action_side
+
+
+def second_line(main_row, items):
+    """The search form's second line, right under the first (common.css): what the query takes
+    beside its words -- the Gap, Tabular Search, the Transcriptions -- then the mode's own controls
+    (the Variants levels, Advanced's, Title's and Catalog's switches), each where the mode uses it.
+    Sharing one line, they take no line of their own, and the first line keeps the query, the mode
+    list, Search and the tool buttons in every mode. A mode's row loses its own full width here.
+    Hidden in a mode that shows none of them (common.css). Returns the line."""
+    from nicegui import ui
+    parent = main_row.parent_slot.parent
+    with parent:
+        line = ui.row().classes('w-full items-center gap-x-4 gap-y-1 flex-wrap search-options-line')
+    line.move(parent, parent.default_slot.children.index(main_row) + 1)
+    for item in items:
+        if item is not None:
+            item.classes(remove='w-full px-2')
+            item.move(line)
+    return line
 
 
 def hide_choices(select, values=HIDDEN_MODES) -> list:

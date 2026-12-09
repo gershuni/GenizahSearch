@@ -1364,7 +1364,7 @@ This mode offers two search methods inspired by the Bar-Ilan Responsa Project: a
         ui.element('a').props('name="help-tabular"')   # the builder's "?" opens here
         h3('Tabular Search', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
         _md('''
-1. Click the **Tabular Search** button beside the search mode list. From another mode it switches to Advanced
+1. Click the **Tabular Search** button on the line under the search box. From another mode it switches to Advanced
 2. Add 2\u20134 **components**, each representing a search term or group
 3. Enter one or more **words** per component (multiple words = OR alternatives)
 4. Toggle **per-word modifiers**: prefix (#), suffix (#), wildcard (*), plene (%), negation
@@ -2207,7 +2207,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
         ui.element('a').props('name="help-tabular"')   # the builder's "?" opens here
         h3('חיפוש טבלאי', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
-1. לחצו על כפתור **חיפוש טבלאי** שליד רשימת סוגי החיפוש. ממצב אחר הוא עובר לחיפוש המתקדם
+1. לחצו על כפתור **חיפוש טבלאי** שבשורה שמתחת לתיבת החיפוש. ממצב אחר הוא עובר לחיפוש המתקדם
 2. הוסיפו 2–4 **רכיבים**, כל אחד מייצג מונח חיפוש או קבוצה
 3. הזינו **מילה** אחת או יותר לכל רכיב (כמה מילים = חלופות: די באחת מהן)
 4. סמנו את **אפשרויות המילה**:תחילית (#), סיומת (#), תו כללי (*), כתיב מלא/חסר (%), שלילה
