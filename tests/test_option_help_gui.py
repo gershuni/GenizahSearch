@@ -178,7 +178,7 @@ def test_each_mode_item_has_its_own_line_and_the_list_the_lead():
         assert combo.toolTip() == tr(oh.entry('search_tab_mode').lead)
         assert combo.itemData(MODE_INDEX_CATALOG, Qt.ItemDataRole.ToolTipRole) == tr(
             'The catalogue records about the manuscripts, in Hebrew and English; one result per '
-            'manuscript.')
+            'manuscript. For names, places, subjects and dates in the catalogue descriptions.')
         assert combo.itemData(6, Qt.ItemDataRole.ToolTipRole) == tr('Manuscripts by their shelfmark.')
         assert combo.currentIndex() == 0 and combo.currentData() == 'exact'
     finally:

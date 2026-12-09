@@ -74,18 +74,24 @@ ENTRIES = (
         'search_tab_mode', 'Search mode',
         'Where the query is looked for, and how closely it must match.',
         (
-            Line('The words exactly as typed, with no spelling variants.', 'Exact (=)', 'exact'),
-            Line('Common spelling variants too, such as dalet for resh; a higher level finds more, '
-                 'more slowly and with more noise. Choose Fuzzy in it to find near spellings '
-                 'instead.', 'Variants (?)', 'variants'),
-            Line('Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, '
-                 'spellings, wildcards and distances, typed or built in a table. Choose Regex in it '
-                 'to search with a regular expression instead.',
+            # Each text mode's line ends with when to choose it. No line names a place in the
+            # list: the list changes (Regex into Advanced, Fuzzy into Variants).
+            Line('The words exactly as typed, with no spelling variants. The fastest mode; it does '
+                 'not allow for misreadings.', 'Exact (=)', 'exact'),
+            Line('Common spelling variants too, such as dalet for resh; a higher level finds '
+                 'more, more slowly and with more noise. For a word you expect in another '
+                 'spelling. Choose Fuzzy in it to find near spellings instead: when a phrase '
+                 'finds nothing, try it first.', 'Variants (?)', 'variants'),
+            Line('Formerly Responsa Project. Query syntax in the style of the Bar-Ilan '
+                 'Responsa Project: prefixes, suffixes, spellings, wildcards and distances, '
+                 'typed or built in a table. For word forms, wildcards and words near each '
+                 'other. Choose Regex in it to search with a regular expression instead.',
                  'Advanced (&)', 'responsa'),
             Line('The catalogue titles of the works, not the text of the manuscripts.',
                  'Title ($)', 'Title'),
             Line('The catalogue records about the manuscripts, in Hebrew and English; one result '
-                 'per manuscript.', 'Catalog (%)', 'Catalog'),
+                 'per manuscript. For names, places, subjects and dates in the catalogue '
+                 'descriptions.', 'Catalog (%)', 'Catalog'),
             Line('Manuscripts by their shelfmark.', 'Shelfmark (#)', 'Shelfmark'),
             Line('Manuscripts by the topic tags of the Princeton Geniza Project.', 'PGP Tags',
                  'pgp_tags'),
@@ -108,7 +114,9 @@ ENTRIES = (
             # Fuzzy, a mode of the list until 12.0 (the engine's 'fuzzy'), is Variants' fourth choice.
             Line('Near spellings too, with a letter added, dropped, changed or swapped (two in '
                  'words of five letters or more). A word of one or two letters is searched with '
-                 'the spelling variants of the Maximum level instead.', 'Fuzzy', 'fuzzy'),
+                 'the spelling variants of the Maximum level instead. A good next try when Exact '
+                 'finds nothing: it also finds words the automatic transcription misread.',
+                 'Fuzzy', 'fuzzy'),
             Line('Where Settings turns on the slider, it sets the level in finer steps.', app=WEB),
             # The desktop's slider is chosen on Settings' Search tab since 2026-12-08.
             Line('With Slider chosen under Settings › Search › Variants, a slider sets the level in '

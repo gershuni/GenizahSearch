@@ -11,10 +11,11 @@ should have, and failed the moment it changed.
 
 What is pinned now:
 
-1. It advertises the letter-level parallels search, gated on its OWN
-   availability predicate — the flag ANDed with an index that actually loaded.
-   (v9.7.0, the multi-witness entry was dropped with the
-   release texts, and the ungated v9.7.0 entry comes first.)
+1. It advertises the letter-level parallels search ("Also very short passages"),
+   gated on its OWN availability predicate — the flag ANDed with an index that
+   actually loaded. (v12.0.0: the menu keeps the lines from 10.1.0 on and the
+   AI-listing launch line; the older ones, the ungated ones among them, were
+   dropped, and /whats-new keeps every version.)
 2. It can be EMPTY, and that is correct. The old list opened with `/start`,
    which is registered unconditionally, so the toast always had something to
    say; `web/main.py`'s own comment called the empty-list guard "not currently
@@ -143,17 +144,17 @@ def test_toast_advertises_the_new_entry_and_letter_level_parallels():
         assert _parallels_hrefs(elements), 'the toast advertised no parallels link'
         text = _texts(elements)
         assert '"Also very short passages", and marked words (*word*)' in text      # v11.6.0
-        assert '"Only long passages" in letter-level parallels search' in text      # v9.16.0
-        assert 'corrected and added links to the Cambridge Digital Library' in text      # v9.11.1
-        assert 'about 14,600 more Friedberg Genizah Project transcriptions' in text      # v9.11.0
-        assert 'Better wildcard search in Responsa style' in text      # v9.9.0
-        assert 'The Joins Lab and Personal Lists now fit a phone' in text      # v9.9.0
-        assert 'Letter-level parallels search' in text
-        # Dropped with the v9.9.0 texts.
-        assert "shelfmarks in the NLI catalogue's style" not in text
-        # Dropped with the v9.7.0 texts.
-        assert 'textual witnesses' not in text
-        assert 'further improvements to search quality' not in text
+        # Dropped with v12.0.0: the lines before 10.1.0 (/whats-new keeps them).
+        for old in ('"Only long passages" in letter-level parallels search',      # v9.16.0
+                    'Letter-level parallels search',
+                    'corrected and added links to the Cambridge Digital Library',      # v9.11.1
+                    'about 14,600 more Friedberg Genizah Project transcriptions',      # v9.11.0
+                    'Better wildcard search in Responsa style',      # v9.9.0
+                    'The Joins Lab and Personal Lists now fit a phone',      # v9.9.0
+                    'find manuscripts by their features',      # v9.13.0
+                    'A Hebrew keyboard on screen',      # v10.0.0
+                    'ChatGPT'):      # the GPT line
+            assert old not in text, old
 
     _run(driver)
 
@@ -183,65 +184,53 @@ def test_toast_shows_on_the_homepage_because_that_is_where_readers_arrive():
 def test_the_parallels_entry_is_gated_on_its_own_predicate():
     """Advertising a clean-hidden feature would point a reader at a control the
     page does not draw. Both halves, so the absence cannot pass on a page that
-    simply failed to render the entry at all."""
+    simply failed to render the entry at all (the catalogue line, served here,
+    is the control)."""
     async def passage_up(user):
         await user.open('/search')
         text = _texts(_elements(user))
-        assert 'Letter-level parallels search' in text
-        assert '"Only long passages"' in text      # v9.16.0, the same gate
-        assert '"Also very short passages"' in text      # v11.6.0, the same gate
+        assert '"Also very short passages"' in text      # v11.6.0
 
     async def passage_down(user):
         await user.open('/search')
         text = _texts(_elements(user))
-        assert 'Better wildcard search in Responsa style' in text
-        assert 'Letter-level parallels search' not in text
-        assert 'Only long passages' not in text
+        assert 'search the catalogue information about the manuscripts' in text
         assert 'Also very short passages' not in text
 
-    _run(passage_up, passage_on=True)
-    _run(passage_down, passage_on=False)
+    with patch('web.main.catalog_available', return_value=True):
+        _run(passage_up, passage_on=True)
+        _run(passage_down, passage_on=False)
 
 
 def test_a_box_without_the_index_announces_only_what_it_actually_has():
-    """RE-AIMED, not deleted. Read the history before changing it.
+    """RE-AIMED twice. Read the history before changing it.
 
-    This asserted that a box whose passage index did not open draws NO toast at
-    all, and its docstring recorded why that mattered: while the list opened
-    with an unconditionally-registered entry the `bool(_new_surfaces)` guard
-    "was a formality", and gating every entry is what made it load-bearing.
+    It first asserted that a box whose passage index did not open draws NO toast at
+    all: while the list opened with an unconditionally-registered entry the
+    `bool(_new_surfaces)` guard "was a formality", and gating every entry is what made
+    it load-bearing. The v9.2.0 entry (and later the GPT line and others) were ungated,
+    so the empty list became unreachable and the test only checked that the gated
+    surfaces were not named.
 
-    The v9.2.0 entry is ungated -- the print view and the citation
-    button are on for every reader on every deployment, so there is no flag to
-    hang it on. The empty list is therefore unreachable again, and a test whose
-    precondition cannot occur is not a test.
-
-    What survives is the half that still catches a real mistake: with the
-    passage flags OFF, the toast must not name the gated surfaces. Asserted as
-    presence-plus-contents rather than absence, because absence also passes
-    whenever rendering simply breaks.
+    v12.0.0 dropped every ungated line, so both halves are real again: with nothing
+    served there is no button at all (`test_the_button_is_drawn_only_when_there_IS_something_to_announce`),
+    and with only some gates on, the menu names those and no other.
     """
     async def driver(user):
         await user.open('/search')
         elements = _elements(user)
-        assert _banner(elements) is not None, (
-            'no toast at all -- the always-available entry is missing, or the '
-            'page did not render')
-        # `_texts` already returns a STRING; joining it splits every character.
+        assert _banner(elements) is not None, 'no toast at all, though the catalogue line is served'
         text = _texts(elements)
-        # v9.2.1: the always-available entry is the GPT / AI tools one.
-        assert 'ChatGPT' in text, (
-            'the toast does not name the always-available entry: %r' % text[:400])
-        # v9.9.0: the new entries are ungated too.
-        assert 'Better wildcard search in Responsa style' in text, text[:400]
-        assert 'Letter-level' not in text, (
+        assert 'search the catalogue information about the manuscripts' in text, text[:400]
+        assert 'Letter-level' not in text and 'letter-level' not in text, (
             'a GATED surface is advertised on a box whose index never opened')
+        assert 'Pick from the shelf' not in text, 'the shelf lines without the shelf tree'
 
-    # The GPT entry exists only before OpenAI retires GPTs and while no AI listing is
-    # live (web/ai_listings.py): pin both, or this test fails on 2026-12-11.
     from datetime import date
     with (patch('web.ai_listings._today', return_value=date(2026, 11, 1)),
-          patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''})):
+          patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''}),
+          patch('web.main.catalog_available', return_value=True),
+          patch('web.main.shelf_tree_available', return_value=False)):
         _run(driver, passage_on=False)
 
 
@@ -284,19 +273,14 @@ def test_toast_is_translated_rather_than_leaking_english_into_the_hebrew_ui():
         await user.open('/search')
         text = _texts(_elements(user))
         assert 'תכונות חדשות!' in text
-        assert 'חיפוש מקבילות ברמת האות' in text
-        assert 'חדש: "רק קטעים ארוכים" בחיפוש מקבילות ברמת האות' in text      # v9.16.0
-        assert 'Only long passages' not in text
-        assert 'בסגנון פרויקט השו"ת (שימוש באופרטור *)' in text      # v9.9.0
-        assert "תיקון והוספה של קישורים לספרייה הדיגיטלית של קיימברידג'" in text      # v9.11.1
-        assert 'כ-14,600 העתקות נוספות של פרויקט פרידברג' in text      # v9.11.0
-        assert 'corrected and added links to the Cambridge Digital Library' not in text
-        assert 'Friedberg Genizah Project transcriptions' not in text
-        assert 'Letter-level parallels search' not in text
-        assert 'Better wildcard search in Responsa style' not in text
+        assert 'חדש בחיפוש מקבילות ברמת האות: "גם קטעים קצרים מאוד"' in text      # v11.6.0
+        assert 'חדש: חפשו במידע הקטלוגי על כתבי היד' in text      # v10.1.0
+        assert 'Also very short passages' not in text
+        assert 'search the catalogue information about the manuscripts' not in text
         assert 'New Features!' not in text
 
-    _run(driver, lang='he')
+    with patch('web.main.catalog_available', return_value=True):
+        _run(driver, lang='he')
 
 
 # ---------------------------------------------------------------------------
@@ -374,7 +358,8 @@ def test_an_unread_announcement_carries_a_dot():
 
 
 def test_the_dot_lights_again_only_where_the_new_entry_is_shown():
-    """11.6.0's entry is gated on the letter-level index, 11.2.0's and 11.0.0's (one key) on the
+    """The key is whats_new_content_key()'s, from the gates, not from the menu's lines, so
+    v12.0.0 dropping the lines before 10.1.0 changed no key and lit no dot. 11.6.0's entry is gated on the letter-level index, 11.2.0's and 11.0.0's (one key) on the
     shelf tree being served, 10.1.0's on the catalogue text search, 10.0.0's on the scholarly
     transcriptions being served to every reader, 9.16.0's on the letter-level index, and so is
     each key: a reader who dismissed the content before gets the dot where the new entry is
@@ -423,9 +408,15 @@ def test_the_dot_lights_again_only_where_the_new_entry_is_shown():
         check(gates(shelf=False, passages=False),
               _key_with(shelf=False, catalogue=False, passages=False),
               _key_with(shelf=False, passages=False))
-        check(gates(shelf=False, catalogue=False, passages=False),
-              _key_with(shelf=False, catalogue=False, editions=False, passages=False),
-              _key_with(shelf=False, catalogue=False, passages=False))
+        # v12.0.0: with only the scholarly transcriptions served the menu has no line left
+        # (their 10.0.0 line was dropped), so there is no button and no dot either way.
+        found.clear()
+        with (patch('web.main.shelf_tree_available', return_value=False),
+              patch('web.main.catalog_available', return_value=False)):
+            _run(dot_after_dismissing(WHATS_NEW_EARLIEST_VERSION), passage_on=False)
+            _run(dot_after_dismissing(_key_with(shelf=False, catalogue=False, passages=False)),
+                 passage_on=False)
+        assert found == [False, False], found
         # Only the letter-level index: 9.16.0's line, then 11.6.0's under the same gate.
         check(gates(shelf=False, catalogue=False, editions=False),
               WHATS_NEW_OLDER_VERSION, _key_with(shelf=False, catalogue=False, editions=False))
@@ -602,62 +593,70 @@ def test_the_catalogue_line_is_shown_only_where_the_catalogue_is_served():
     assert seen == [True, True, False, False], seen
 
 
-def test_the_scholarly_transcriptions_line_is_shown_only_where_they_are_served():
-    """The 10.0.0 editions line leads to a choice that exists only where the editions are
-    served to every reader; the keyboard and theme line is there either way."""
-    editions_line = "New: search the scholarly transcriptions (FGP and PGP)"
-    keyboard_line = "A Hebrew keyboard on screen"
+def test_the_lines_before_10_1_0_are_gone_whatever_is_served():
+    """v12.0.0 dropped the 10.0.0 lines (the scholarly transcriptions, the dictionaries, the
+    keyboard and theme) and every older one from the menu, served or not; /whats-new keeps
+    them. The catalogue line, served here, is the control."""
+    dropped = ("New: search the scholarly transcriptions (FGP and PGP)",
+               "New: Judeo-Arabic dictionaries (Blau and Friedman)",
+               "A Hebrew keyboard on screen")
 
     async def driver(user):
         await user.open('/')
         text = _texts(_elements(user))
-        seen.append((editions_line in text, keyboard_line in text))
+        seen.append(('search the catalogue information' in text,
+                     [line for line in dropped if line in text]))
 
     seen = []
-    with patch('web.editions_assets.served_to', side_effect=lambda editor: not editor):
+    with (patch('web.main.catalog_available', return_value=True),
+          patch('web.editions_assets.served_to', side_effect=lambda editor: not editor),
+          patch('web.keyboard_shortcuts.served_dictionaries',
+                return_value=dict(_EVERY_DICTIONARY))):
         _run(driver)
-    with patch('web.editions_assets.served_to', return_value=False):
-        _run(driver)
-    assert seen == [(True, True), (False, True)], seen
+    assert seen == [(True, [])], seen
 
 
-def test_the_dictionaries_line_is_shown_only_while_all_three_are_served():
-    """The 10.0.0 dictionaries line names Blau's, Friedman's and Lane's dictionaries and the
-    expression search, so one dictionary switched off, or a sidecar that failed its check,
-    hides it; an editors-only preview never counts."""
-    dictionaries_line = "New: Judeo-Arabic dictionaries (Blau and Friedman)"
-    every = {'blau': True, 'friedman': True, 'lane': True}
-
+def test_the_gpt_line_is_gone_and_the_ai_launch_line_stays():
+    """v12.0.0 dropped the GPT line ("New: ask the Genizah in ChatGPT"); the AI-listing
+    launch line (`_ai.live`) is kept, and shown on its own."""
     async def driver(user):
         await user.open('/')
-        seen.append(dictionaries_line in _texts(_elements(user)))
+        text = _texts(_elements(user))
+        seen.append(('GenizahSearch GPT' in text, 'GenizahSearch in Claude' in text))
 
+    from datetime import date
     seen = []
-    for served in (every, {**every, 'friedman': False}, {**every, 'blau': False, 'friedman': False},
-                   dict.fromkeys(every, False)):
-        with patch('web.keyboard_shortcuts.served_dictionaries',
-                   side_effect=lambda editor=False, s=served: s if not editor else every):
-            _run(driver)
-    assert seen == [True, False, False, False], seen
+    with patch('web.ai_listings._today', return_value=date(2026, 11, 1)):
+        with patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''}):
+            _run(driver, passage_on=False)
+        with patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '',
+                                     'AI_CLAUDE_CONNECTOR_URL': 'https://claude.ai/directory/genizahsearch'}):
+            _run(driver, passage_on=False)
+    assert seen == [(False, False), (False, True)], seen
 
 
-def test_the_button_is_drawn_because_there_IS_something_to_announce():
-    """The companion to the test above, and the CONTROL for it.
+def test_the_button_is_drawn_only_when_there_IS_something_to_announce():
+    """The companion to the tests above, and the CONTROL for them.
 
-    It previously asserted the header button is absent on a box with no index.
-    Since the v9.2.0 entry is ungated there is always something to announce, so
-    the button is always drawn -- and this now pins that it is drawn WITH its
-    unread dot, which is what makes it findable at all.
-
-    Without this, the rewritten test above could pass on a page that rendered a
-    toast container and no control to open it.
+    While an ungated entry existed the button was always drawn. v12.0.0 dropped every
+    ungated line, so the `bool(_new_surfaces)` guard is load-bearing again: with nothing
+    served there is no button (not a heading over no links), and with one line served the
+    button is drawn WITH its unread dot, which is what makes it findable at all.
     """
     async def driver(user):
         await user.open('/')
         elements = _elements(user)
-        assert _by_class(elements, 'whats-new-btn-header'), (
-            'no What\'s New button, though an always-available entry exists')
-        assert _by_class(elements, 'whats-new-dot'), (
-            'the button has no unread dot, so a first-time reader has no cue')
+        seen.append((bool(_by_class(elements, 'whats-new-btn-header')),
+                     bool(_by_class(elements, 'whats-new-dot'))))
 
-    _run(driver, passage_on=False)
+    from datetime import date
+    seen = []
+    with (patch('web.ai_listings._today', return_value=date(2026, 11, 1)),
+          patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''}),
+          patch('web.main.catalog_available', return_value=False),
+          patch('web.main.shelf_tree_available', return_value=False)):
+        _run(driver, passage_on=False)
+        _run(driver, passage_on=True)
+    assert seen == [(False, False), (True, True)], seen
+
+

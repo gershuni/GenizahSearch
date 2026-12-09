@@ -2711,7 +2711,16 @@ What a search or go-to box holds (moved from `web/` on 2026-11-04, so the deskto
 - **Function** `typed_as_shelfmark` — True when the search box holds a shelfmark (not a system number, not words).
 - **Function** `go_to_kind` — where a go-to box sends the text: ``'sys_id'`` / ``'shelfmark'`` / ``'text'`` (None if blank); `search_box_input_kind`, plus the optional catalogue check `has_shelfmark` for text with a digit and no Hebrew/Arabic letter (`Mingana 9`). One rule for `web/home_query.py::home_query_target` and `shared/quick_open.py::quick_open_target`.
 - **Function** `split_placeholder` — ``(before, after)`` the placeholder in a translated sentence, so the query can be rendered as a link between the two halves.
-- **Function** `asks_where_to_search_english` — should an English (Latin-letter) query in a text mode be asked "the catalogue records or the translations?" (owner, 2026-11-29, both apps): only where both can answer and the Transcriptions choice reads no translation (`shared/editions_search.py::TRANSLATION_SOURCES`); otherwise each app keeps its own rule (website: to the catalogue; desktop: as typed). Tests: `tests/test_translations_search.py` and the apps' own.
+- **Function** `asks_where_to_search_english` — should an English (Latin-letter) query in a text mode be asked "the catalogue records or the translations?" (owner, 2026-11-29): only where both can answer and the Transcriptions choice reads no translation (`shared/editions_search.py::TRANSLATION_SOURCES`); otherwise the desktop searches it as typed. The desktop only since v12.0.0: the website searches every English query as typed and offers the catalogue after an empty search (`shared/empty_search_offers.py`). Tests: `tests/test_translations_search.py` and the apps' own.
+
+## shared/empty_search_offers.py
+
+What a text search that found nothing offers next, and in which order (2026-12-09, v12.0.0; pure, no Qt or NiceGUI, so the desktop can use it later). The order follows an analysis of searches that found nothing. Tests: `tests/test_search_empty_state.py`.
+
+- **Function** `offer_order` — after an Exact / Variants / Fuzzy search with a query: a query with a Latin, Greek or Arabic letter gets Catalog, Fuzzy, Variants; a Hebrew one Fuzzy, Variants, Advanced (`'responsa'`, only for Hebrew words: `offers_advanced`, run as `advanced_query`, `#` before the first word), Catalog; `'parallels'` (the link to Parallels Search) first for `PASSAGE_FIRST_WORDS` (8) words or more, else after Fuzzy's place. Leaves out the mode just run, the catalogue unless offered, and Parallels unless offered and the query holds `PASSAGE_MIN_LETTERS` (40, the ordinary span: `/parallels` takes no length parameter).
+- **Function** `query_script` — `'other'` for a Latin, Greek or Arabic letter, else `'hebrew'` (also the analytics' `script`).
+- **Function** `passage_letters` — the letters Parallels Search reads (`shared/passage_normalize.py::norm_stream_fast`).
+- **Function** `word_count` — the words, split at whitespace.
 
 ## shared/search_mode_signs.py
 
@@ -4616,7 +4625,9 @@ choice with the current one ticked, "Learn more" opening Help at the option's an
 
 The web's "?" beside a search option: a `help_outline` button with an `aria-label`, opening a
 Quasar menu (stays open on a phone, Escape closes it) with the same lines as the desktop's, the
-current choice ticked, and "Learn more" opening `/help#help-<anchor>` in a new tab.
+current choice ticked, and "Learn more" opening `/help#help-<anchor>` in a new tab. Counted (2026-12-09):
+PostHog `option_help_opened` (`key`, `page`) when the menu opens, `option_help_learn_more`
+(`key`) on "Learn more". Tests: `tests/test_option_help_analytics.py`.
 
 - **Function** `button` — the "?" and its menu; `for_select` — in a select's `after` slot, with
   the lead as the select's tooltip, describing the select's own options (`aliases`: the Search
@@ -5249,7 +5260,7 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 
 ## web/pages/search_input_notice.py
 
-- **Class** `InputNotice` — the line under the search page's count, moved out of `create_search_page` (2026-11-29): "Searched as a shelfmark", "Searched the catalogue records", the English query's question, the near spellings, and "Did you mean <Hebrew>?" after an empty text search. Since 2026-12-05 (GS-104) also the page's `refs.empty_state_actions`: `render_empty_state_actions` draws the empty state's other Transcriptions choices and its re-runs in Variants / Fuzzy / the catalogue, and the catalogue count looked up after an empty text search is written onto that catalogue button (hidden at 0) instead of a second notice. A re-run runs the search's own query as text (`as_text`: no shelfmark or English-query routing); one that begins with a sign character gets the target mode's sign and a space first (`rerun_box_text`). Tests: `tests/test_web_translations_search.py`, `tests/test_search_empty_state.py`, `tests/render_smoke/test_search_box_input_render_smoke.py`
+- **Class** `InputNotice` — the line under the search page's count, moved out of `create_search_page` (2026-11-29): "Searched as a shelfmark", the near spellings (the English query's question and "Searched the catalogue records" went in v12.0.0: an English query is searched as typed), and "Did you mean <Hebrew>?" after an empty text search. Since 2026-12-05 (GS-104) also the page's `refs.empty_state_actions`: `render_empty_state_actions` draws the empty state's other Transcriptions choices and its re-runs in Variants / Fuzzy / the catalogue, and the catalogue count looked up after an empty text search is written onto that catalogue button (hidden at 0) instead of a second notice. A re-run runs the search's own query as text (`as_text`: no shelfmark or English-query routing); one that begins with a sign character gets the target mode's sign and a space first (`rerun_box_text`). Since 2026-12-09 also the link "Search as a passage in Parallels Search" (`_parallels_link`, where `passage_available()`), and the offers counted (PostHog `search_suggestion`, `_count_shown` once per `search_generation`, and on taking; `_offer_props`: `kind`, `mode`, `position`, `words`, `script`, never the query). Tests: `tests/test_web_translations_search.py`, `tests/test_search_empty_state.py`, `tests/render_smoke/test_search_box_input_render_smoke.py`
 
 ## web/pages/search_advanced_row.py
 
@@ -5269,7 +5280,7 @@ The Search page's mode list and the choice beside it once Variants is chosen (20
 The search page's results area when it has no rows to show (2026-12-05, GS-104 (a)): it said "Ready to search." before any search and after a search that found nothing alike. `render_results` (`search_results.py`) calls `render_empty_state`. Tests: `tests/test_search_empty_state.py`.
 
 - **Function** `empty_state_kind` — pure: `IDLE` (nothing finished: "Ready to search."), `ZERO_IN_SCOPE` (a search within results found nothing; only while a chain exists), `HIDDEN` (every row filtered out), `NO_RESULTS` (finished, found nothing). "Finished" is `SearchUIState.search_finished()` (progress 1.0, not running).
-- **Function** `retry_modes` — pure: after an Exact / Variants / Fuzzy search, the other two of Variants and Fuzzy, and the catalogue where it is served and ready; nothing after another mode or for an empty query.
+- **Function** `retry_modes` — pure: the offers in the order shown, `shared/empty_search_offers.py::offer_order`'s (since 2026-12-09 by the query; before, always Variants, Fuzzy, Catalog), with `'parallels'` where letter-level parallels are served (`parallels_offered`).
 - **Function** `run_query_and_mode` — the query and page mode of `search_state.last_run` (`literal` is Exact).
 - **Function** `bidi_query_html` — the translated sentence with the query in `<bdi dir="auto">`, escaped.
 - **Function** `render_empty_state` — the state drawn in `refs.results_container`; actions from `refs.empty_state_actions`.

@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
 """The line under the search page's count: what the page did with what was typed (a
-shelfmark, an English query searched in the catalogue, the near spellings it added) and what
+shelfmark, the near spellings it added) and what
 an empty text search offers instead ("Did you mean <Hebrew>?"); and the actions of the
 results area's empty state after a search that found nothing (web/pages/search_empty_state.py:
-the other Transcriptions choices, the same query in Variants, Fuzzy or the catalogue, the
-catalogue's count written onto its button).
+the other Transcriptions choices, the same query in Variants, Fuzzy or the catalogue, a link
+to Parallels Search for a pasted passage, the catalogue's count written onto its button).
+
+The offers are counted (PostHog ``search_suggestion``) once per search when shown
+(``taken: false``) and when taken, with ``kind``, ``mode``, ``position``, ``words`` and
+``script`` -- never the query.
 
 Moved out of web/pages/search.py's create_search_page, which may not grow
 (tests/test_size_ratchet.py): the page builds one InputNotice over its own row and hands it
@@ -30,8 +34,12 @@ def rerun_box_text(query, target):
     """What the search box is given to run *query* again in the page mode *target*: the query
     as it is, unless the page's sign parsing (``SearchEngine.parse_query_syntax``, the table
     ``shared/search_mode_signs.py::MODE_SIGNS``) would read a sign at its start -- then
-    *target*'s own sign and a space before it (``? ?abc``: Variants, the query ``?abc``)."""
+    *target*'s own sign and a space before it (``? ?abc``: Variants, the query ``?abc``).
+    In Advanced (``responsa``) the page reads no sign at all (``#`` is its own syntax there:
+    ``parse_query_syntax(responsa_mode=True)``), so the query goes in as it is."""
     from shared.search_mode_signs import MODE_SIGNS
+    if target == 'responsa':
+        return query
     signs = {mode: sign for sign, mode in reversed(MODE_SIGNS)}
     reads_a_sign = any(query.startswith(sign) and (not sign.isalpha() or query[len(sign):][:1].isspace())
                        for sign, _mode in MODE_SIGNS)
@@ -71,6 +79,10 @@ class InputNotice:
         # looked up after an empty text search is written onto; None when none is shown.
         self._catalog_button = None
         self._catalog_count = None   # (search_generation, query, count): kept across a redraw
+        # The offers counted as shown, per search: (search_generation, {target, ...}).
+        self._shown_counted = (None, set())
+        # The empty state's offers in the order drawn: (search_generation, query, targets).
+        self._offers = (None, '', ())
         if refs is not None:
             refs.empty_state_actions = self
 
@@ -102,44 +114,6 @@ class InputNotice:
         as_text.on('click', _run_as_text)
         as_text.on('keydown.enter', _run_as_text)
 
-    def show_catalog_routed_notice(self):
-        """A Latin-script query searched in the catalogue: said, with the
-        same query as a transcription search one click away -- the translations instead, when
-        they are ready: this query could have gone there too."""
-        self._start()
-        with self.row:
-            ui.label(tr('Searched the catalogue records.'))
-            as_text = self.link_like(tr('Search the translations instead') if self._translations_served
-                                     else tr('Search the transcriptions instead'))
-
-        async def _run_as_text():
-            if self._translations_served:
-                await self._run_search(english_choice='translations')
-            else:
-                await self._run_search(as_text=True)
-        as_text.on('click', _run_as_text)
-        as_text.on('keydown.enter', _run_as_text)
-
-    def show_english_query_prompt(self):
-        """An English (Latin-script) query the catalogue and the translations could both
-        answer: the reader picks, before either runs."""
-        self._start()
-        with self.row:
-            ui.label(tr('This search is in English. Search the catalogue records or the translations?'))
-            catalog_link = self.link_like(tr('Search the catalogue records'))
-            ui.label('·')
-            translations_link = self.link_like(tr('Search the translations'))
-
-        async def _run_catalog():
-            await self._run_search(english_choice='catalog')
-
-        async def _run_translations():
-            await self._run_search(english_choice='translations')
-        catalog_link.on('click', _run_catalog)
-        catalog_link.on('keydown.enter', _run_catalog)
-        translations_link.on('click', _run_translations)
-        translations_link.on('keydown.enter', _run_translations)
-
     def show_near_forms(self, forms):
         """The near spellings a catalogue search added, the commonest
         first: the reader sees what was searched besides the words as typed."""
@@ -166,15 +140,16 @@ class InputNotice:
             link = self.link_like(tr('{count} shelfmarks whose catalogue records mention {query}').format(
                 count=f'{count:,}', query=clean_query))
 
+        props = self._offer_props('Catalog', clean_query)
+
         async def _take():
-            posthog_capture('search_suggestion', {'kind': 'catalogue', 'taken': True}, client=self._client)
+            posthog_capture('search_suggestion', dict(props, taken=True), client=self._client)
             self._query_input.value = clean_query
-            self._mode_select.value = 'Catalog'
-            self._on_mode_change()
+            self._set_target('Catalog')
             await self._run_search()
         link.on('click', _take)
         link.on('keydown.enter', _take)
-        posthog_capture('search_suggestion', {'kind': 'catalogue', 'taken': False}, client=self._client)
+        self._count_shown('Catalog', clean_query)
 
     async def _offer_catalog_search(self, clean_query, generation, *, intro=True):
         """The catalogue offer under an empty text search: one count, off the loop, with
@@ -188,6 +163,8 @@ class InputNotice:
             result = await run.io_bound(lambda: get_catalog_text_service().search(clean_query, **opts))
         except Exception:
             logger.debug('Catalogue offer failed for %r', clean_query, exc_info=True)
+            if self._catalog_button is not None:
+                self._settle_offers(clean_query)   # the button stays, without a count
             return
         if self._search_state.search_generation != generation or self._search_state.is_running:
             return
@@ -203,23 +180,67 @@ class InputNotice:
             return
         self._show_catalog_offer(clean_query, result.total, intro=intro)
 
-    def _show_catalog_count_on(self, button, clean_query, count, counted=True):
-        """The catalogue count written onto the empty state's catalogue button (PostHog
-        search_suggestion, kind=catalogue, shown -- once: *counted* False on a redraw);
-        hidden for a count of 0."""
-        from web.analytics import posthog_capture
+    def _show_catalog_count_on(self, button, clean_query, count):
+        """The catalogue count written onto the empty state's catalogue button, or the button
+        hidden for a count of 0; then the empty state's offers are counted as shown, as they
+        now stand (``_settle_offers``)."""
         try:
             if not count:
                 button.set_visibility(False)
-                return
-            button.text = tr('{count} shelfmarks whose catalogue records mention {query}').format(
-                count=f'{count:,}', query=clean_query)
+            else:
+                button.text = tr('{count} shelfmarks whose catalogue records mention {query}').format(
+                    count=f'{count:,}', query=clean_query)
         except Exception:
             logger.debug('The empty state was redrawn before the catalogue count arrived', exc_info=True)
             return
-        if counted:
-            posthog_capture('search_suggestion', {'kind': 'catalogue', 'taken': False},
-                            client=self._client)
+        self._settle_offers(clean_query, catalogue_shown=bool(count))
+
+    # --- counting the offers (PostHog search_suggestion; never the query) ------------------
+
+    def _offer_props(self, target, query):
+        """An offer's properties: ``kind`` (retry_mode, catalogue, parallels), ``mode`` (the
+        target), ``position`` (1-based, in the order the empty state shows; where it shows
+        none, the place ``offer_order`` gives the target), ``words`` and ``script``. Never the
+        query."""
+        from shared.empty_search_offers import CATALOG, PARALLELS, offer_order, query_script, word_count
+        from web.pages.search_empty_state import run_query_and_mode
+        kind = {CATALOG: 'catalogue', PARALLELS: 'parallels'}.get(target, 'retry_mode')
+        from web.passage_assets import passage_available
+        generation, shown_query, targets = self._offers
+        if (generation, shown_query) != (self._search_state.search_generation, query) or target not in targets:
+            _query, mode = run_query_and_mode(self._search_state.last_run)
+            targets = offer_order(mode, query, catalog_offered=True, parallels_offered=passage_available())
+        position = targets.index(target) + 1 if target in targets else 1
+        return {'kind': kind, 'mode': target, 'position': position,
+                'words': word_count(query), 'script': query_script(query)}
+
+    def _settle_offers(self, query, *, catalogue_shown=True):
+        """Count the empty state's offers as shown, once the ones on the page are known: a
+        catalogue button waits for its count, and one hidden at 0 is neither counted nor
+        given a position (the offers after it are numbered as they appear)."""
+        from shared.empty_search_offers import CATALOG
+        generation, shown_query, targets = self._offers
+        if (generation, shown_query) != (self._search_state.search_generation, query):
+            return
+        if not catalogue_shown:
+            targets = tuple(target for target in targets if target != CATALOG)
+            self._offers = (generation, shown_query, targets)
+        for target in targets:
+            self._count_shown(target, query)
+
+    def _count_shown(self, target, query):
+        """Send *target*'s shown event (``taken: false``) once per search: a redraw of the
+        results area, or the catalogue offer standing on the notice and on the empty state's
+        button, does not count it again."""
+        from web.analytics import posthog_capture
+        generation = self._search_state.search_generation
+        if self._shown_counted[0] != generation:
+            self._shown_counted = (generation, set())
+        if target in self._shown_counted[1]:
+            return
+        self._shown_counted[1].add(target)
+        posthog_capture('search_suggestion', dict(self._offer_props(target, query), taken=False),
+                        client=self._client)
 
     async def offer_after_empty_text_search(self, clean_query, mode, generation):
         """What follows a text search that found nothing: "Did you mean <Hebrew>?" on this
@@ -229,6 +250,8 @@ class InputNotice:
         (one empty state, not two)."""
         await self.offer_layout_suggestion(clean_query, mode, generation)
         if self.row.visible or not self._catalog_served:
+            if self._catalog_button is not None:
+                self._settle_offers(clean_query)   # no count is looked up: the button stays
             return
         await self._offer_catalog_search(clean_query, generation)
 
@@ -236,9 +259,13 @@ class InputNotice:
 
     def render_empty_state_actions(self, query, mode):
         """Under "No results for <query> in <mode>.": the other Transcriptions choices when the
-        search read fewer than all, then the same query in Variants, Fuzzy and the catalogue
-        (search_empty_state.retry_modes). Rendered in the caller's container."""
+        search read fewer than all, then the same query in Variants, Fuzzy and the catalogue,
+        and the link to Parallels Search, in the query's order (search_empty_state.retry_modes).
+        Rendered in the caller's container. The offers are counted as shown here, or, with a
+        catalogue button whose count is not known yet, when it is (``_settle_offers``)."""
+        from shared.empty_search_offers import CATALOG, PARALLELS
         from web.pages.search_empty_state import MODE_NAMES, retry_modes
+        from web.passage_assets import passage_available
         self._catalog_button = None
         last_run = self._search_state.last_run
         shown_run = last_run if isinstance(last_run, dict) else {}
@@ -255,20 +282,67 @@ class InputNotice:
                         await self._search_with_sources(value)
                     link.on('click', _take_sources)
                     link.on('keydown.enter', _take_sources)
-        targets = retry_modes(mode, query, catalog_offered=bool(self._catalog_served) and self._catalog_ready())
+        targets = retry_modes(mode, query, catalog_offered=bool(self._catalog_served) and self._catalog_ready(),
+                              parallels_offered=passage_available())
+        generation = self._search_state.search_generation
+        self._offers = (generation, query, targets)
         if not targets:
             return
         with ui.row().classes('items-center justify-center gap-2 flex-wrap'):
             ui.label(tr('Search again in:'))
             for target in targets:
-                button = ui.button(tr(MODE_NAMES[target]),
+                if target == PARALLELS:
+                    self._parallels_link(query)
+                    continue
+                button = ui.button(self._offer_label(target, query, MODE_NAMES),
                                    on_click=lambda _e=None, t=target: self._rerun_in(t, query)
                                    ).props('flat dense no-caps').classes('search-empty-retry')
-                if target == 'Catalog':
+                if target == CATALOG:
                     self._catalog_button = button
-                    known = self._catalog_count
-                    if known and known[:2] == (self._search_state.search_generation, query):
-                        self._show_catalog_count_on(button, query, known[2], counted=False)
+        known = self._catalog_count
+        if CATALOG not in targets:
+            self._settle_offers(query)
+        elif known and known[:2] == (generation, query):
+            self._show_catalog_count_on(self._catalog_button, query, known[2])
+
+    @staticmethod
+    def _offer_label(target, query, mode_names):
+        """A re-run button's text: the mode's name; for Advanced also what it runs
+        (``Advanced: #שלום``, the first word only), with a right-to-left mark before the sign so
+        it stays beside its Hebrew word in an English sentence."""
+        from shared.empty_search_offers import ADVANCED
+        name = tr(mode_names[target])
+        if target != ADVANCED:
+            return name
+        words = query.split()
+        shown = words[0] + (' …' if len(words) > 1 else '')
+        return f'{name}: \u200f#{shown}'
+
+    def _parallels_link(self, query):
+        """"Search as a passage in Parallels Search": /parallels with the query filled in (built
+        as ``web/start_content.py::demo_url`` builds it). It runs nothing there: the reader
+        presses that page's run button. The address is for a new tab; a click is counted, then
+        goes."""
+        from web.analytics import posthog_capture
+        from web.start_content import demo_url
+        url = demo_url('parallels', {'text': query})
+        link = ui.link(tr('Search as a passage in Parallels Search'), url).classes(
+            'search-empty-parallels').style('color: var(--primary-600);')
+
+        def _take():
+            posthog_capture('search_suggestion', dict(self._offer_props('parallels', query), taken=True),
+                            client=self._client)
+            ui.navigate.to(url)
+        link.on('click.prevent', _take)
+
+    def _set_target(self, target):
+        """Set the page's controls for an offer's *target* (``'variants'``, ``'fuzzy'``,
+        ``'Catalog'``): the one place an empty-search offer sets them, through the mode list's
+        value. Fuzzy is a choice inside Variants since 12.0, and ``'fuzzy'`` a hidden value of the
+        list, which the Variants row shows as Variants with Fuzzy chosen
+        (web/pages/search_variant_choice.py)."""
+        self._mode_select.value = target
+        self._on_mode_change()
 
     async def _rerun_in(self, target, query):
         """The same query run again in the page mode *target*; every other control (filters,
@@ -276,17 +350,17 @@ class InputNotice:
 
         *query* is the search's own (its mode sign already removed), never newly typed input:
         it runs as text (``as_text``, what the notices' own "search as text instead" pass), so
-        a shelfmark-shaped or an English query is not routed to Shelfmark, the catalogue or the
-        English-query prompt; and one that begins with a sign character (``?abc``, the query
+        a shelfmark-shaped query is not routed to Shelfmark; Advanced runs it with ``#`` before
+        its first word (``advanced_query``); and one that begins with a sign character (``?abc``, the query
         of ``=?abc``) is given *target*'s own sign and a space first, so the page's sign
         parsing reads the mode from that and keeps the query whole (``rerun_box_text``)."""
+        from shared.empty_search_offers import ADVANCED, advanced_query
         from web.analytics import posthog_capture
-        kind = 'catalogue' if target == 'Catalog' else 'retry_mode'
-        posthog_capture('search_suggestion', {'kind': kind, 'mode': target, 'taken': True},
+        posthog_capture('search_suggestion', dict(self._offer_props(target, query), taken=True),
                         client=self._client)
-        self._query_input.value = rerun_box_text(query, target)
-        self._mode_select.value = target
-        self._on_mode_change()
+        run_query = advanced_query(query) if target == ADVANCED else query
+        self._query_input.value = rerun_box_text(run_query, target)
+        self._set_target(target)
         await self._run_search(as_text=True)
 
     def _show_layout_suggestion(self, hebrew, mode):

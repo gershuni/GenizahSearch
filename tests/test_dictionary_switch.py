@@ -73,10 +73,11 @@ def test_the_card_and_help_ask_for_this_reader():
     assert "dictionaries=_shortcut_dictionaries_served(GlobalAuthState.is_editor())" in main
     assert "served_dictionaries(editor), expression_dictionaries(editor)" in help_src
     assert "dict_editor = GlobalAuthState.is_editor()" in browse
-    # What's New: the 10.0.0 dictionaries line, which replaced 9.14.0's and 9.15.0's (Friedman's,
-    # gated on served_dictionaries()), names all three, so it asks whether every reader has
-    # all three (tests/render_smoke/test_whats_new_banner.py shows it hidden with one).
-    assert "if all(_public_dictionaries().values()):" in main and "_served_dictionaries()" not in main
+    # What's New: the 10.0.0 dictionaries line left the New menu in v12.0.0 (/whats-new keeps it);
+    # the dot's key still counts the dictionaries only while all three are served to every reader,
+    # without asking whether this reader is an editor.
+    assert "('dictionaries', None, all(served_dictionaries().values()))" in main
+    assert "_public_dictionaries" not in main and "_served_dictionaries()" not in main
 
 
 @pytest.mark.parametrize("switch, env, default", [

@@ -97,7 +97,7 @@ from web.research_jobs import (ResearchJobError, consume_editions_skipped, consu
 from web.pages.search_editions import (MATCHED_IN_FILTER_LABELS, NARROWED_CLASS, NO_SOURCES_MODES,
                                        SEARCH_ALL_SOURCES, apply_matched_in_filter,
                                        drop_source_choice, edition_text, editions_count_suffix,
-                                       english_query_route, matched_in_filter_count_note,
+                                       matched_in_filter_count_note,
                                        source_choices, sources_notice, sources_tooltip)
 from web.pages.search_input_notice import InputNotice
 from web.pages.search_result_filters import FilterMenus, MatchedInChip
@@ -5796,11 +5796,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         search_with_sources=lambda value: _search_with_sources(value), refs=refs)
 
     # Run the search the controls describe; with *attach* (a run still running, found
-    # by Back), follow that run's search instead of starting it again. *english_choice*:
-    # the English-query prompt's own answer ('catalog' / 'translations', translations plan
-    # decision 2), never asked twice for the same click. (No docstring: the double-submit
-    # guard stays the first statement -- tests/test_ux_timing.py.)
-    async def execute_search(attach=None, as_text=False, variant_settings=None, english_choice=None):
+    # by Back), follow that run's search instead of starting it again. (No docstring: the
+    # double-submit guard stays the first statement -- tests/test_ux_timing.py.)
+    async def execute_search(attach=None, as_text=False, variant_settings=None):
         # Guard against double-submit (rage-clicking while search is running)
         if search_state.is_running:
             ux_ignored(_page_client, 'search_results')
@@ -5851,8 +5849,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # (*as_text*). The mode selector is left as it was: the next query is text
         # again. A Hebrew query, or a prefixed one, is untouched.
         _typed_shelfmark = False
-        _typed_latin = False   # a Latin-script query searched in the catalogue
-        _typed_translations_choice = False  # the English-query prompt's "Search the translations"
         if mode_override == 'Catalog' and not _catalog_served:
             mode_override, parsed_query = None, query   # % is no shortcut where it is not served
         if mode_override:
@@ -5876,24 +5872,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             if kind == 'shelfmark':
                 mode = 'Shelfmark'
                 _typed_shelfmark = True
-            elif kind == 'text':
-                # Latin script finds nothing in the transcriptions: the catalogue
-                # is searched, said under the count, with the text search one click away -- once the
-                # translations are ready too, the reader is asked first unless
-                # the Transcriptions choice reads them (english_query_route). The mode selector stays.
-                _route_sources = ((sources_select.value or 'all') if (sources_select is not None
-                                  and mode not in NO_SOURCES_MODES and not lab_mode.value
-                                  and _editions_still_served()) else None)
-                _route = english_query_route(
-                    query, mode, as_text=as_text, catalog_served=_catalog_served, current_sources=_route_sources,
-                    # Where the choice does not apply (Lab Mode, editions no longer served): the catalogue.
-                    translations_ready=_translations_served and _route_sources is not None,
-                    english_choice=english_choice)
-                if _route == 'prompt':
-                    _notice.show_english_query_prompt()
-                    return
-                _typed_latin, _typed_translations_choice = _route == 'catalog', _route == 'translations'
-                mode = 'Catalog' if _typed_latin else mode
+            # An English (Latin-script) query is searched as typed, like any text (v12.0.0): it
+            # was sent to the catalogue, or met with "the catalogue records or the
+            # translations?". Where it finds nothing, the empty state offers the catalogue
+            # first, with its count (shared/empty_search_offers.py).
 
         # This visitor's variant level and Num Changes, read now: they travel with
         # this search only. The engine's settings object is shared by every visitor
@@ -5966,10 +5948,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                                           and mode not in NO_SOURCES_MODES
                                                           and not lab_mode.value
                                                           and _editions_still_served()) else None
-        if _typed_translations_choice:
-            # The English-query prompt's "Search the translations" (translations plan decision
-            # 2): this run only -- the selector itself (sources_select.value) is untouched.
-            run_sources = 'translations'
         # The catalogue search's switches, recorded with its run (Back, search-within replay);
         # a Title search's near spellings travel the same way.
         run_catalog = ({'include_translations': bool(catalog_translations_cb.value),
@@ -6760,13 +6738,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _ux_first_rows('ok' if results else 'zero')
         if _typed_shelfmark:
             _notice.show_shelfmark_notice()
-        elif _typed_latin:
-            _notice.show_catalog_routed_notice()
-            if not results:
-                # Wrong-layout Hebrew (akuo = שלום) is Latin script too: the Hebrew is
-                # offered as before, in the page's own (text) mode.
-                asyncio.ensure_future(_after_delay(0, _notice.offer_layout_suggestion, clean_query,
-                                                   mode_select.value, this_generation))
         elif not results and mode in TEXT_MODES:
             # "Did you mean <Hebrew>?" for a query typed on the English layout, else the
             # catalogue's count: beside the rest of the page's work, not before it (each

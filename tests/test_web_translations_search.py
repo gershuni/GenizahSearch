@@ -25,7 +25,6 @@ os.environ.setdefault('GENIZAH_STORAGE_SECRET', 'translations-web-page-test-secr
 from web.pages.search_editions import (  # noqa: E402
     SOURCES_NOTICES,
     editions_count_suffix,
-    english_query_route,
     matched_in,
     member_label,
     snippet_is_ltr,
@@ -276,73 +275,6 @@ def test_translations_served_to_needs_both_served_and_ready(monkeypatch):
         assert editions_assets.translations_served_to(False) is expected
 
 
-# --- the English-query prompt's routing decision (decision 2) -------------------------------
-
-def test_not_a_latin_query_runs_as_typed():
-    assert english_query_route('שלום', 'exact', as_text=False, catalog_served=True,
-                               current_sources='all', translations_ready=True) == 'none'
-
-
-def test_not_a_text_mode_runs_as_typed():
-    assert english_query_route('hello', 'Regex', as_text=False, catalog_served=True,
-                               current_sources='all', translations_ready=True) == 'none'
-
-
-def test_as_text_bypasses_everything():
-    """The notices' own "instead" links call execute_search(as_text=True): never routed, never
-    asked again, whatever the choice or the translations' readiness."""
-    assert english_query_route('hello', 'exact', as_text=True, catalog_served=True,
-                               current_sources='all', translations_ready=True) == 'none'
-
-
-def test_catalog_not_served_runs_as_typed():
-    assert english_query_route('hello', 'exact', as_text=False, catalog_served=False,
-                               current_sources='all', translations_ready=True) == 'none'
-
-
-def test_translations_not_ready_routes_to_catalog_as_before():
-    assert english_query_route('hello', 'exact', as_text=False, catalog_served=True,
-                               current_sources='all', translations_ready=False) == 'catalog'
-
-
-def test_translations_ready_and_catalogue_ready_prompts():
-    assert english_query_route('hello', 'exact', as_text=False, catalog_served=True,
-                               current_sources='all', translations_ready=True) == 'prompt'
-
-
-@pytest.mark.parametrize('sources', ['editions_translations', 'translations'])
-def test_a_choice_already_reading_translations_is_searched_as_typed_no_prompt(sources):
-    assert english_query_route('hello', 'exact', as_text=False, catalog_served=True,
-                               current_sources=sources, translations_ready=True) == 'none'
-
-
-def test_a_choice_reading_no_translations_still_prompts(monkeypatch):
-    for sources in ('all', 'editions', 'automatic', None):
-        assert english_query_route('hello', 'exact', as_text=False, catalog_served=True,
-                                   current_sources=sources, translations_ready=True) == 'prompt'
-
-
-def test_the_prompts_catalog_answer_routes_there():
-    assert english_query_route('hello', 'exact', as_text=False, catalog_served=True,
-                               current_sources='all', translations_ready=True,
-                               english_choice='catalog') == 'catalog'
-
-
-def test_the_prompts_translations_answer_forces_translations():
-    assert english_query_route('hello', 'exact', as_text=False, catalog_served=True,
-                               current_sources='all', translations_ready=True,
-                               english_choice='translations') == 'translations'
-
-
-def test_the_translations_answer_wins_even_if_translations_look_unready():
-    """english_choice is never re-derived from asks_where_to_search_english once the reader has
-    answered -- it is taken as given (translations_ready is only consulted to decide whether to
-    *ask*), so a second click never shows the prompt again."""
-    assert english_query_route('hello', 'exact', as_text=False, catalog_served=True,
-                               current_sources='all', translations_ready=False,
-                               english_choice='translations') == 'translations'
-
-
 # --- a translation selected by default (decision 6) -------------------------------------------
 
 _paths = itertools.count()
@@ -423,10 +355,9 @@ def test_info_version_matches_what_the_selector_reports_for_a_pgp_translation():
     assert info_version(info) == 'pgp:42'
 
 
-# --- the English-query prompt on the real /search page -------------------------------------
+# --- an English query, and the empty-search offers, on the real /search page ----------------
 #
-# The decision table above (english_query_route) is exercised here through the real page: the
-# NiceGUI User simulation of tests/test_web_variant_settings_per_visitor.py (no browser, no
+# The NiceGUI User simulation of tests/test_web_variant_settings_per_visitor.py (no browser, no
 # index, the research queue replaced by a recorder -- as tests/test_editions_web_page.py drives
 # the Transcriptions selector).
 
@@ -469,111 +400,32 @@ def _label(user, text):
     return _element(user, ui.label, lambda e: e.text == text)
 
 
-PROMPT_TEXT = 'This search is in English. Search the catalogue records or the translations?'
-
-
 @pytest.mark.usefixtures('server')
-def test_an_english_query_prompts_instead_of_searching(server, monkeypatch):  # noqa: F811
-    """Both the catalogue and the translations could answer it: nothing runs until the reader
-    picks (decision 2)."""
-    _stub_engine(monkeypatch)
-    _serve_editions_and_translations(monkeypatch)
-
-    async def driver(a):
-        await a.open('/search')
-        submit(a, 'hello')
-        await asyncio.sleep(0.3)
-        assert _label(a, PROMPT_TEXT).visible
-        assert _label(a, 'Search the catalogue records').visible
-        assert _label(a, 'Search the translations').visible
-
-    run(driver, count=1)
-    assert server.queue.payloads == []
-
-
-@pytest.mark.usefixtures('server')
-def test_the_prompts_catalogue_button_runs_the_routed_catalogue_search(server, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize('translations', [True, False], ids=['translations-ready', 'no-translations'])
+def test_an_english_query_is_searched_as_typed(server, monkeypatch, translations):  # noqa: F811
+    """v12.0.0: an English (Latin-script) query is searched in the transcriptions as typed,
+    with the Transcriptions choice as it is -- no question first ("the catalogue records or
+    the translations?") and no routing to the catalogue; the empty state offers the
+    catalogue after it (tests/test_search_empty_state.py)."""
     catalog_calls = []
     _stub_engine(monkeypatch, catalog_calls)
-    _serve_editions_and_translations(monkeypatch)
+    _serve_editions_and_translations(monkeypatch, translations=translations)
 
     async def driver(a):
         await a.open('/search')
         submit(a, 'hello')
-        await asyncio.sleep(0.3)
-        _fire(a, _label(a, 'Search the catalogue records'), 'click')
-        await asyncio.sleep(0.3)
-
-    run(driver, count=1)
-    assert server.queue.payloads == []   # the catalogue search never reaches the worker queue
-    assert len(catalog_calls) == 1, catalog_calls
-    assert catalog_calls[0]['mode'] == 'Catalog'
-    assert catalog_calls[0]['query_str'] == 'hello'
-
-
-@pytest.mark.usefixtures('server')
-def test_the_prompts_translations_button_forces_sources_translations_for_this_run(server, monkeypatch):  # noqa: F811
-    _stub_engine(monkeypatch)
-    _serve_editions_and_translations(monkeypatch)
-
-    async def driver(a):
-        await a.open('/search')
-        submit(a, 'hello')
-        await asyncio.sleep(0.3)
-        _fire(a, _label(a, 'Search the translations'), 'click')
         await wait_for_payloads(server.queue, 1)
-        from nicegui import ui
-        seen['sources_after'] = _element(
-            a, ui.select, lambda e: set(e.options) == set(source_choices(True))).value
+        await asyncio.sleep(0.3)
+        seen['labels'] = [e.text for e in a._client.elements.values() if hasattr(e, 'text')]
 
     seen = {}
     run(driver, count=1)
-    payload = server.queue.payloads[0]
-    assert payload['arguments'].get('sources') == 'translations', payload['arguments']
-    assert payload['arguments'].get('mode') != 'Catalog', payload['arguments']
-    assert payload['arguments'].get('query_str') == 'hello', payload['arguments']
-    # The selector itself is untouched: only this run's sources was forced (decision 2).
-    assert seen['sources_after'] == 'all', seen
-
-
-@pytest.mark.usefixtures('server')
-def test_a_choice_already_on_translations_skips_the_prompt(server, monkeypatch):  # noqa: F811
-    _stub_engine(monkeypatch)
-    _serve_editions_and_translations(monkeypatch)
-    from nicegui import ui
-
-    async def driver(a):
-        await a.open('/search')
-        select = _element(a, ui.select, lambda e: set(e.options) == set(source_choices(True)))
-        with a._client:
-            select.value = 'translations'
-        submit(a, 'hello')
-        await wait_for_payloads(server.queue, 1)
-
-    run(driver, count=1)
-    payload = server.queue.payloads[0]
-    assert payload['arguments'].get('sources') == 'translations', payload['arguments']
-    assert payload['arguments'].get('mode') != 'Catalog', payload['arguments']
-
-
-@pytest.mark.usefixtures('server')
-def test_without_the_translations_an_english_query_routes_to_the_catalogue_as_before(server, monkeypatch):  # noqa: F811
-    """translations_ready False: the website's behaviour is exactly what it was before the
-    translations existed (decision 2's last rule)."""
-    catalog_calls = []
-    _stub_engine(monkeypatch, catalog_calls)
-    _serve_editions_and_translations(monkeypatch, translations=False)
-
-    async def driver(a):
-        await a.open('/search')
-        submit(a, 'hello')
-        await asyncio.sleep(0.3)
-
-    run(driver, count=1)
-    assert server.queue.payloads == []
-    assert len(catalog_calls) == 1, catalog_calls
-    assert catalog_calls[0]['mode'] == 'Catalog'
-    assert catalog_calls[0]['query_str'] == 'hello'
+    payload = server.queue.payloads[0]['arguments']
+    assert payload['query_str'] == 'hello' and payload['mode'] == 'literal', payload
+    assert payload.get('sources') == 'all', payload
+    assert catalog_calls == [], catalog_calls
+    assert 'This search is in English. Search the catalogue records or the translations?' not in seen['labels']
+    assert 'Searched the catalogue records.' not in seen['labels']
 
 
 # --- the empty-search choices offer, on the real /search page --------------------------------
@@ -686,7 +538,7 @@ def test_the_choices_offer_and_the_catalogue_link_share_one_notice(server, monke
     assert seen['texts'] == [
         'No matches with this choice of transcriptions.', 'Try:',
         'All', 'Scholarly and translations', 'Translations only', 'Automatic only',
-        'Search again in:', 'Variants', 'Fuzzy',
+        'Search again in:', 'Fuzzy', 'Variants', 'Advanced: \u200f#שלום',
         '5 shelfmarks whose catalogue records mention שלום',
     ], seen['texts']
     assert seen['notice'] == [], seen['notice']
@@ -718,7 +570,7 @@ def test_with_the_choice_all_the_catalogue_offer_alone_is_unchanged(server, monk
         seen['texts'] = _empty_state_labels(a, buttons=True)
 
     run(driver, count=1)
-    assert seen['texts'] == ['Search again in:', 'Variants', 'Fuzzy',
+    assert seen['texts'] == ['Search again in:', 'Fuzzy', 'Variants', 'Advanced: \u200f#שלום',
                              '5 shelfmarks whose catalogue records mention שלום'], seen['texts']
     assert seen['notice'] == [], seen['notice']
 

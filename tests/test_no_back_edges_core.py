@@ -120,6 +120,7 @@ EXTRACTED_MODULES = [
     "shared/quick_open.py",              # the desktop Go to box (Ctrl+G)
     "shared/keyboard_layout.py",         # the /search box's wrong-layout suggestion
     "shared/search_box_input.py",        # what a search or go-to box holds (moved from web/)
+    "shared/empty_search_offers.py",     # what an empty text search offers next, in order
     "shared/search_mode_signs.py",       # the search-mode signs ($, #, %...), one table for every box
     "shared/query_clean.py",             # invisible format characters removed from a pasted query
     "shared/whats_new_history.py",       # What's New in every version

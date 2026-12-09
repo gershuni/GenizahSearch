@@ -148,7 +148,7 @@ def test_the_homepage_strip_offers_the_gpt_with_no_setting(settings):
     settings()
     hrefs, text = _page('/')
     assert '/chatgpt' in hrefs and 'Open in ChatGPT' in text and 'New: GenizahSearch' not in text
-    assert 'the GenizahSearch GPT' in text  # the What's New entry, unchanged
+    assert 'the GenizahSearch GPT' not in text  # its What's New entry was dropped in v12.0.0
 
 
 def test_the_chatgpt_plugin_replaces_the_gpt_everywhere(settings):

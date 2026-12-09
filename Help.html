@@ -132,11 +132,11 @@
     <ul>
         <li><b>Search mode:</b> Where the query is looked for, and how closely it must match.
             <ul>
-                <li><b>Exact (=):</b> The words exactly as typed, with no spelling variants.</li>
-                <li><b>Variants (?):</b> Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise. Choose Fuzzy in it to find near spellings instead.</li>
-                <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table. Choose Regex in it to search with a regular expression instead.</li>
+                <li><b>Exact (=):</b> The words exactly as typed, with no spelling variants. The fastest mode; it does not allow for misreadings.</li>
+                <li><b>Variants (?):</b> Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise. For a word you expect in another spelling. Choose Fuzzy in it to find near spellings instead: when a phrase finds nothing, try it first.</li>
+                <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table. For word forms, wildcards and words near each other. Choose Regex in it to search with a regular expression instead.</li>
                 <li><b>Title ($):</b> The catalogue titles of the works, not the text of the manuscripts.</li>
-                <li><b>Catalog (%):</b> The catalogue records about the manuscripts, in Hebrew and English; one result per manuscript.</li>
+                <li><b>Catalog (%):</b> The catalogue records about the manuscripts, in Hebrew and English; one result per manuscript. For names, places, subjects and dates in the catalogue descriptions.</li>
                 <li><b>Shelfmark (#):</b> Manuscripts by their shelfmark.</li>
                 <li><b>PGP Tags:</b> Manuscripts by the topic tags of the Princeton Geniza Project.</li>
                 <li>The sign in brackets, typed before the query with a space after it, chooses that mode.</li>
@@ -147,7 +147,7 @@
                 <li><b>Basic:</b> Only the most common swaps.</li>
                 <li><b>Extended:</b> More kinds of swap: more results, more slowly.</li>
                 <li><b>Maximum:</b> The most kinds of swap: the most results, the slowest, with more noise.</li>
-                <li><b>Fuzzy:</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead.</li>
+                <li><b>Fuzzy:</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead. A good next try when Exact finds nothing: it also finds words the automatic transcription misread.</li>
                 <li>With Slider chosen under Settings › Search › Variants, a slider sets the level in finer steps.</li>
                 <li>Settings › Search › Advanced variant settings... shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own. See <a href="#search-settings">Search Settings</a> below.</li>
                 <li>The × box: how many letters in each word may be swapped. Each level keeps its own number.</li>
@@ -1183,11 +1183,11 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <ul>
         <li><b>מצב חיפוש:</b> היכן מחפשים את השאילתה, ועד כמה עליה להתאים.
             <ul>
-                <li><b>מדויק (=):</b> המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.</li>
-                <li><b>וריאנטים (?):</b> גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש. בחרו בו "מקורב" כדי למצוא כתיב קרוב במקום זאת.</li>
-                <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי. בחרו בו "ביטוי רגולרי" כדי לחפש בביטוי רגולרי במקום זאת.</li>
+                <li><b>מדויק (=):</b> המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב. המצב המהיר ביותר, לא מתחשב בשיבושי קריאה.</li>
+                <li><b>וריאנטים (?):</b> גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש. למילה שאתם מצפים למצוא בכתיב אחר. בחרו בו "מקורב" כדי למצוא כתיב קרוב במקום זאת: כשצירוף מילים אינו מוצא דבר, נסו אותו קודם.</li>
+                <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי. לצורות של מילה, לתווים כלליים ולמילים קרובות זו לזו. בחרו בו "ביטוי רגולרי" כדי לחפש בביטוי רגולרי במקום זאת.</li>
                 <li><b>כותרת ($):</b> כותרות החיבורים בקטלוג, לא הטקסט של כתבי היד.</li>
-                <li><b>קטלוג (%):</b> רשומות הקטלוג על כתבי היד, בעברית ובאנגלית; תוצאה אחת לכל כתב יד.</li>
+                <li><b>קטלוג (%):</b> רשומות הקטלוג על כתבי היד, בעברית ובאנגלית; תוצאה אחת לכל כתב יד. לשמות, מקומות, נושאים ותאריכים שבתיאורי הקטלוג.</li>
                 <li><b>מספר מדף (#):</b> כתבי יד לפי מספר המדף שלהם.</li>
                 <li><b>תגיות PGP:</b> כתבי יד לפי תגיות הנושא של פרויקט הגניזה של פרינסטון.</li>
                 <li>הסימן שבסוגריים, כשמקלידים אותו לפני השאילתה ואחריו רווח, בוחר את המצב הזה.</li>
@@ -1198,7 +1198,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
                 <li><b>בסיסי:</b> רק חילופי האותיות הנפוצים ביותר.</li>
                 <li><b>מורחב:</b> סוגים נוספים של חילופים: יותר תוצאות, לאט יותר.</li>
                 <li><b>מרבי:</b> הכי הרבה סוגי חילופים: הכי הרבה תוצאות, הכי לאט, ועם יותר רעש.</li>
-                <li><b>מקורב:</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה "מרבי".</li>
+                <li><b>מקורב:</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה "מרבי". כדאי לנסות כש"מדויק" אינו מוצא דבר: הוא מוצא גם מילים שהתעתיק האוטומטי קרא לא נכון.</li>
                 <li>כשבוחרים סליידר בהגדרות › חיפוש › וריאנטים, הסליידר קובע את הרמה בצעדים קטנים יותר.</li>
                 <li>בהגדרות › חיפוש › הגדרות וריאנטים מתקדמות... מוצגים הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ואפשר להוסיף זוגות משלכם. ראו <a href="#search-settings">הגדרות חיפוש</a> בהמשך.</li>
                 <li>תיבת ה-×: כמה אותיות בכל מילה מותר להחליף. לכל רמה מספר משלה.</li>

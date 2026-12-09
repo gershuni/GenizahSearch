@@ -49,35 +49,6 @@ def sources_tooltip(translations_ready: bool) -> str:
               '(FGP and PGP), or both')
 
 
-def english_query_route(query: str, mode: str, *, as_text: bool, catalog_served: bool,
-                        current_sources: Optional[str], translations_ready: bool,
-                        english_choice: Optional[str] = None) -> str:
-    """Where a query typed into a text mode goes. ``'none'``: search it
-    as typed -- not a Latin-script query, not a text mode, *as_text* (a notice's own "instead"
-    link), the catalogue not served here, or the Transcriptions choice already reading the
-    translations (``shared.editions_search.TRANSLATION_SOURCES``). ``'prompt'``: ask the reader
-    -- the catalogue records or the translations -- never while *english_choice* already
-    answers it. ``'catalog'``: routed to the catalogue, as before the translations existed
-    (catalogue plan D6). ``'translations'``: searched as typed, with ``sources`` forced to
-    ``translations`` for this run alone. *english_choice*: ``'catalog'`` / ``'translations'``,
-    the prompt's own answer -- never asked twice for the same click."""
-    from shared.search_box_input import TEXT_MODES, asks_where_to_search_english, is_latin_script_query
-    if as_text or mode not in TEXT_MODES or not catalog_served or not is_latin_script_query(query):
-        return 'none'
-    from shared.editions_search import TRANSLATION_SOURCES
-    reads_translations = current_sources in TRANSLATION_SOURCES
-    if english_choice == 'translations':
-        return 'translations'
-    if english_choice == 'catalog':
-        return 'catalog'
-    if reads_translations:
-        return 'none'
-    if asks_where_to_search_english(query, text_mode=True, sources=current_sources,
-                                    translations_ready=translations_ready, catalog_ready=catalog_served):
-        return 'prompt'
-    return 'catalog'
-
-
 #: Modes that read no transcription text: no choice is shown or sent.
 NO_SOURCES_MODES = frozenset({'Shelfmark', 'Title', 'Catalog', 'pgp_tags'})
 

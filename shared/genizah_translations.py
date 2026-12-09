@@ -1606,6 +1606,7 @@ TRANSLATIONS = {
     # After a search that found nothing (web/pages/search_empty_state.py, GS-104):
     "No results for {query} in {mode}.": "אין תוצאות עבור {query} במצב {mode}.",
     "Search again in:": "חיפוש חוזר במצב:",
+    "Search as a passage in Parallels Search": "חפשו כקטע בחיפוש מקבילות",
     "The filters hide all {count} results.": "המסננים מסתירים את כל {count} התוצאות.",
     "Select a result to view": "בחר תוצאה לצפייה",
     "Showing first 200 results. Refine search.": "מציג 200 תוצאות ראשונות. דייק את החיפוש.",
@@ -7525,21 +7526,21 @@ TRANSLATIONS.update({
     # Search mode (the Search tab's list; "Search mode" and the labels are older keys)
     "Where the query is looked for, and how closely it must match.":
         "היכן מחפשים את השאילתה, ועד כמה עליה להתאים.",
-    "The words exactly as typed, with no spelling variants.":
-        "המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.",
-    "Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise. Choose Fuzzy in it to find near spellings instead.":
-        "גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש. בחרו בו \"מקורב\" כדי למצוא כתיב קרוב במקום זאת.",
+    "The words exactly as typed, with no spelling variants. The fastest mode; it does not allow for misreadings.":
+        "המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב. המצב המהיר ביותר, לא מתחשב בשיבושי קריאה.",
+    "Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise. For a word you expect in another spelling. Choose Fuzzy in it to find near spellings instead: when a phrase finds nothing, try it first.":
+        'גם חילופי כתיב נפוצים, כמו ד\' במקום ר\'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש. למילה שאתם מצפים למצוא בכתיב אחר. בחרו בו "מקורב" כדי למצוא כתיב קרוב במקום זאת: כשצירוף מילים אינו מוצא דבר, נסו אותו קודם.',
     # Fuzzy inside Variants: the mode list's name for its hidden Fuzzy choice, and the line
     # under Variants.
     "Variants · Fuzzy (~)": "וריאנטים · מקורב (~)",
     "Includes Fuzzy (~)": "כולל מקורב (~)",
-    "Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table. Choose Regex in it to search with a regular expression instead.":
-        'לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי. בחרו בו "ביטוי רגולרי" כדי לחפש בביטוי רגולרי במקום זאת.',
+    "Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table. For word forms, wildcards and words near each other. Choose Regex in it to search with a regular expression instead.":
+        'לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי. לצורות של מילה, לתווים כלליים ולמילים קרובות זו לזו. בחרו בו "ביטוי רגולרי" כדי לחפש בביטוי רגולרי במקום זאת.',
     "The catalogue titles of the works, not the text of the manuscripts.":
         "כותרות החיבורים בקטלוג, לא הטקסט של כתבי היד.",
     "Catalog (%)": "קטלוג (%)",
-    "The catalogue records about the manuscripts, in Hebrew and English; one result per manuscript.":
-        "רשומות הקטלוג על כתבי היד, בעברית ובאנגלית; תוצאה אחת לכל כתב יד.",
+    "The catalogue records about the manuscripts, in Hebrew and English; one result per manuscript. For names, places, subjects and dates in the catalogue descriptions.":
+        "רשומות הקטלוג על כתבי היד, בעברית ובאנגלית; תוצאה אחת לכל כתב יד. לשמות, מקומות, נושאים ותאריכים שבתיאורי הקטלוג.",
     "Manuscripts by their shelfmark.": "כתבי יד לפי מספר המדף שלהם.",
     "Manuscripts by the topic tags of the Princeton Geniza Project.":
         "כתבי יד לפי תגיות הנושא של פרויקט הגניזה של פרינסטון.",
@@ -7683,9 +7684,9 @@ TRANSLATIONS.update({
     "Common spelling variants too.": "גם חילופי כתיב נפוצים.",
     "Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more).":
         "גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה).",
-    # The Search tab's Fuzzy (shared/option_help.py, search_tab_mode)
-    "Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead.":
-        "גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה \"מרבי\".",
+    # Fuzzy in the Variant Level "?" (shared/option_help.py, variant_options)
+    "Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead. A good next try when Exact finds nothing: it also finds words the automatic transcription misread.":
+        'גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה "מרבי". כדאי לנסות כש"מדויק" אינו מוצא דבר: הוא מוצא גם מילים שהתעתיק האוטומטי קרא לא נכון.',
     "The slider beside it: how many kinds of letter swap are tried, the most common first. Higher finds more spellings, more slowly and with more noise.":
         "המחוון שלידו: כמה סוגים של חילופי אותיות לנסות, הנפוצים קודם. ערך גבוה מוצא יותר צורות כתיב, לאט יותר ועם יותר רעש.",
     "how many kinds of letter swap are tried.": "כמה סוגים של חילופי אותיות לנסות.",

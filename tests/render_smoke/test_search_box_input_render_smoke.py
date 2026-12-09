@@ -171,8 +171,9 @@ def test_a_query_typed_on_the_english_layout_is_offered_as_the_hebrew_it_spells(
     seen = {}
 
     def _capture(event, properties=None, **kwargs):
-        # The page's own search_executed goes through the same function.
-        if event == 'search_suggestion':
+        # The page's own search_executed goes through the same function; the empty state's
+        # own offers (kind retry_mode, catalogue) are tests/test_search_empty_state.py's.
+        if event == 'search_suggestion' and (properties or {}).get('kind') == 'layout':
             captured.append((event, dict(properties or {})))
 
     async def go():
@@ -243,8 +244,9 @@ def test_a_latin_word_beginning_with_r_is_searched_as_typed_not_as_responsa(cata
     """``Rashi`` is a search for Rashi, not the Responsa sign before ``ashi``:
     ``R`` is the one letter among the signs and counts only with a space after it. Pinned
     from the address the homepage and header boxes open and typed into the box, through
-    the engine's own sign parsing. Where the catalogue text search is served a Latin query
-    goes to the catalogue; ``R`` and a space still chooses Responsa."""
+    the engine's own sign parsing. A Latin query is searched as typed whether or not the
+    catalogue is served (v12.0.0: the empty state offers the catalogue after it); ``R`` and a
+    space still chooses Responsa."""
     engine = _SignParsingEngine()
     seen = {}
 
@@ -262,7 +264,7 @@ def test_a_latin_word_beginning_with_r_is_searched_as_typed_not_as_responsa(cata
                                  for q in ('Rabbi', 'Responsa Maimonides', 'R. Isaac', 'R שלום')}
 
     _run(go)
-    latin_mode = 'Catalog' if catalog_served else 'literal'
+    latin_mode = 'literal'
     assert seen['url_open'] == {'query': 'Rashi', 'mode': latin_mode}, seen
     for query in ('Rabbi', 'Responsa Maimonides', 'R. Isaac'):
         assert seen['typed'][query] == {'query': query, 'mode': latin_mode}, (query, seen)

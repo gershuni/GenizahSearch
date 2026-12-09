@@ -14,8 +14,9 @@ while the count above it said "0 Results". Four states are told apart now
 * ``NO_RESULTS`` -- the search finished and found nothing: the query (bidi-isolated) and
   the mode it ran in, the other Transcriptions choices when it read fewer than all (moved
   here from the notice under the count, so there is one empty state), and one-click
-  re-runs of the same query in Variants, in Fuzzy and in the catalogue
-  (``retry_modes``; the catalogue only where it is served and ready). The re-runs keep the
+  re-runs of the same query in Variants, in Fuzzy and in the catalogue, and a link to
+  Parallels Search for a pasted passage (``retry_modes``; the order depends on the query:
+  ``shared/empty_search_offers.py``; the catalogue only where it is served and ready). The re-runs keep the
   page's other controls (Text Position, filters, sources) as they are. The catalogue's
   count, which the notice already looked up after an empty text search, is written onto
   its button (``web/pages/search_input_notice.py``); no other count is probed.
@@ -28,7 +29,8 @@ from __future__ import annotations
 import html
 from typing import Optional, Tuple
 
-from shared.search_box_input import TEXT_MODES, split_placeholder
+from shared.empty_search_offers import offer_order
+from shared.search_box_input import split_placeholder
 
 IDLE = 'idle'
 ZERO_IN_SCOPE = 'zero_in_scope'
@@ -44,8 +46,6 @@ MODE_NAMES = {
     'Catalog': 'Catalog', 'pgp_tags': 'PGP Tags',
 }
 
-#: The re-run buttons' order and the mode each sets on the page's mode selector.
-RETRY_ORDER = ('variants', 'fuzzy', 'Catalog')
 
 
 def run_query_and_mode(last_run) -> Tuple[str, Optional[str]]:
@@ -78,23 +78,13 @@ def empty_state_kind(*, last_run, search_finished: bool, raw_count: int,
     return NO_RESULTS
 
 
-def retry_modes(mode: Optional[str], query: str, *, catalog_offered: bool) -> Tuple[str, ...]:
-    """The modes a search that found nothing offers to run the same query in: Variants unless
-    it ran in a Variants mode, Fuzzy unless it ran in Fuzzy, and the catalogue where it is
-    offered -- only after a text search (Exact, Variants, Fuzzy: the modes whose query is a
-    plain word or phrase that the others read the same way). None for an empty query."""
-    if mode not in TEXT_MODES or not (query or '').strip():
-        return ()
-    out = []
-    for target in RETRY_ORDER:
-        if target == 'variants' and mode.startswith('variants'):
-            continue
-        if target == 'fuzzy' and mode == 'fuzzy':
-            continue
-        if target == 'Catalog' and not catalog_offered:
-            continue
-        out.append(target)
-    return tuple(out)
+def retry_modes(mode: Optional[str], query: str, *, catalog_offered: bool,
+                parallels_offered: bool = False) -> Tuple[str, ...]:
+    """The offers a search that found nothing shows, in order: the page modes to run the same
+    query in (``'variants'``, ``'fuzzy'``, ``'Catalog'``) and ``'parallels'``, the link to
+    Parallels Search. The order is ``shared/empty_search_offers.py::offer_order``'s."""
+    return offer_order(mode, query, catalog_offered=catalog_offered,
+                       parallels_offered=parallels_offered)
 
 
 def bidi_query_html(sentence: str, query: str) -> str:

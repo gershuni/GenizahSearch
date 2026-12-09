@@ -5,6 +5,10 @@ opens on a click or a tap and stays open (a tooltip on a phone shows only while 
 down), closes on Escape or a click outside, and gives focus back to the "?". It names the
 option, says what it decides, gives one line per choice with the current one ticked, and links
 to the option's section of Help in a new tab, so the search page keeps what was typed.
+
+Counted (PostHog, through ``web/analytics.py::posthog_capture`` and the consent it applies):
+``option_help_opened`` (``key``, ``page``: the route) when the menu opens, and
+``option_help_learn_more`` (``key``) on its "Learn more ›" link.
 """
 from __future__ import annotations
 
@@ -44,10 +48,20 @@ def help_link(anchor: str):
     ).tooltip(tr('Help'))
 
 
+def _page_route(client) -> str:
+    """The route of the page *client* shows (``/search``), or '' when it has none."""
+    try:
+        return str(client.page.path)
+    except Exception:
+        return ''
+
+
 def button(key: str, current=None, offered=None):
     """The "?" and its menu. `current`, if given, returns the control's value, to tick it;
     `offered`, the choices the control has, in its order (`oh.Entry.lines_for`)."""
+    from web.analytics import posthog_capture
     entry = oh.entry(key)
+    client = ui.context.client
     name = tr(oh.HELP_BUTTON).format(name=tr(entry.name))
     # No hover tooltip: it would cover the open menu's title. The name is the aria-label.
     btn = ui.button(icon='help_outline').props('flat dense round size=sm').style(
@@ -66,8 +80,9 @@ def button(key: str, current=None, offered=None):
                         ticks[ln.value] = ui.label('').classes('text-sm').style(
                             'min-width: 1em; color: var(--primary-600);')
                     ui.html(_line_html(ln)).classes('text-sm')
-            ui.link(tr(oh.LEARN_MORE) + ' ›', f'/help#help-{entry.anchor}',
-                    new_tab=True).classes('text-sm self-end')
+            learn_more = ui.link(tr(oh.LEARN_MORE) + ' ›', f'/help#help-{entry.anchor}',
+                                 new_tab=True).classes('text-sm self-end')
+    learn_more.on('click', lambda: posthog_capture('option_help_learn_more', {'key': key}, client=client))
 
     def _tick(_event=None):
         value = current() if current is not None else None
@@ -75,7 +90,13 @@ def button(key: str, current=None, offered=None):
             mark.set_text(_TICK if v == value else '')
 
     _tick()
-    menu.on_value_change(lambda e: _tick() if e.value else None)
+    def _opened(event):
+        if not event.value:
+            return
+        _tick()
+        posthog_capture('option_help_opened', {'key': key, 'page': _page_route(client)}, client=client)
+
+    menu.on_value_change(_opened)
     return btn
 
 

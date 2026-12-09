@@ -1907,93 +1907,17 @@ def create_layout():
         pass
 
     _new_surfaces = []
-    # v9.7.0 (2026-10-18): the 9.6.1 and 9.6.0 search entries and the
-    # multi-witness entry were dropped with the release texts, so the
-    # list is the new entry (inserted first, below), the AI one and this one.
-    # v9.8.0 (2026-10-19): the 9.8.0 entry goes in above the 9.7.0 one.
-    if passage_available():
-        _new_surfaces.append(
-            (tr("Letter-level parallels search — faster and more precise"),
-             _parallels_demo_target))
-
-    # v9.2.0, and it is UNGATED -- a deliberate decision, and the only honest
-    # shape for it: the print view and the citation button are on for every
-    # reader on every deployment, so there is no flag to hang it on.
-    #
-    # WHAT THAT COSTS, stated because it undoes something deliberate.
-    # `tests/render_smoke/test_whats_new_banner.py` records that while this
-    # list opened with an unconditionally-registered entry the
-    # `bool(_new_surfaces)` guard below "was a formality", and that gating
-    # every entry is what made it load-bearing. This entry makes it a formality
-    # again: the list can no longer be empty by any route a reader can reach.
-    #
-    # So the guard was not left untested, it was given a different thing to
-    # prove. The substantive half of the old property -- do not advertise a
-    # GATED surface whose flag is off -- is still real and still tested; what
-    # is gone is only the "nothing at all to announce" case, which no longer
-    # occurs. See the two rewritten tests in that file.
-    # v9.2.1 (2026-09-18): the GPT is live for every reader, so this entry is
-    # ungated too, and it points at the page that explains all three ways in.
-    # Once the ChatGPT plugin or
-    # the Claude connector is live (a production setting), the newest entry names it
-    # and the GPT entry goes; the GPT entry also goes when OpenAI retires GPTs.
+    # v12.0.0 (2026-12-09): the menu keeps the lines from 10.1.0 on and the AI-listing launch
+    # line; the older ones (the letter-level search, 9.16.0's long passages, 9.9.0 to 10.0.0,
+    # and the GPT line) were dropped. /whats-new keeps every version. Every line left is
+    # gated, so the menu can be empty again: `bool(_new_surfaces)` below hides the button then
+    # (tests/render_smoke/test_whats_new_banner.py). The dot's key is whats_new_content_key()'s,
+    # from _whats_new_gates(), not from this list, so dropping lines here lit no dot.
+    # Once the ChatGPT plugin or the Claude connector is live (a production setting), the
+    # newest entry names it.
     _ai = ai_listings_current()
     if _ai.live:
-        _new_surfaces.insert(0, (tr(AI_LAUNCH_WHATS_NEW[tuple(n for n, _ in _ai.live)]), '/ai'))
-    elif _ai.gpt_available:
-        _new_surfaces.append(
-            (tr("New: ask the Genizah in ChatGPT - the GenizahSearch GPT, a research "
-                "skill for other AI assistants, and the public API, from the AI tools page."), '/ai'))
-    # v9.9.0 (2026-10-23), ungated, both in the approved Hebrew: the phone layout
-    # of the Joins Lab and Personal Lists, then the Responsa stars on top.
-    _new_surfaces.insert(0, (tr("The Joins Lab and Personal Lists now fit a phone: Compare shows "
-                                "the anchor and the candidate together, and the anchor stays in "
-                                "view while you scroll"), '/joins-lab'))
-    _new_surfaces.insert(0, (tr("Better wildcard search in Responsa style (the * operator): "
-                                "the site now finds fuller results"), '/search'))
-    # v9.11.0 (2026-10-28), ungated like the FGP transcriptions themselves: the
-    # approved line, leading to Browse, where the version chooser shows them.
-    _new_surfaces.insert(0, (tr("New: about 14,600 more Friedberg Genizah Project transcriptions, "
-                                "and cleaner text in about 27,800 more."), '/browse'))
-    # v9.11.1 (2026-10-30), ungated: the approved Hebrew line, above the FGP one.
-    _new_surfaces.insert(0, (tr("New: corrected and added links to the Cambridge Digital Library (CUDL)"),
-                             '/browse'))
-    # v9.13.0 (2026-11-01), ungated: the Manuscript features, leading to Browse by
-    # Identification. The 9.8.0 Joins Lab entry went to make room.
-    _new_surfaces.insert(0, (tr("New: find manuscripts by their features — script, region, period, "
-                                "vocalization, lines, size, material and more — with the Manuscript "
-                                "features button, on Browse by Identification and in Search only in..."),
-                             '/catalog-browse'))
-    # v9.16.0 (2026-11-15), approved with the release texts. Gated like the letter-level
-    # entry above: the passage length choice exists only where letter-level parallels are
-    # served, and it leads to the same prefilled demo.
-    if passage_available():
-        _new_surfaces.insert(0, (tr('New: "Only long passages" in letter-level parallels search, to keep '
-                                    'only manuscripts whose match covers a long passage of your text'),
-                                 _parallels_demo_target))
-    # v10.0.0 (2026-11-17), approved with the release texts, newest on top. The keyboard and
-    # theme line is ungated. The dictionaries line replaces 9.14.0's and 9.15.0's (Blau and
-    # Lane, then Friedman). It names all three and the expression search, so it is shown only
-    # while all three are served to every reader: one switched off, or a sidecar that failed
-    # its check, hides it; Friedman's, served, always has the expression
-    # search. The scholarly transcriptions line is gated like the key: switch and index.
-    from web.keyboard_shortcuts import served_dictionaries as _public_dictionaries
-    from web.editions_assets import served_to as _editions_served_to
-    _new_surfaces.insert(0, (tr("A Hebrew keyboard on screen (⌨) in every search box, and a theme "
-                                "button (light or dark) in the header"), '/search'))
-    if all(_public_dictionaries().values()):
-        _new_surfaces.insert(0, (tr("New: Judeo-Arabic dictionaries (Blau and Friedman) and an Arabic one "
-                                    "(Lane) in Browse and in Quick View. The dictionary also finds "
-                                    "Judeo-Arabic expressions, and takes the words around into account. "
-                                    "Press Alt and click an Arabic word, or press M/D and then click a "
-                                    "word, and try it! The dictionary works better on scholarly "
-                                    "transcriptions."),
-                                 '/browse'))
-    if _editions_served_to(False):
-        _new_surfaces.insert(0, (tr("New: search the scholarly transcriptions (FGP and PGP) together with "
-                                    "the automatic ones. You can choose to search all the transcriptions, "
-                                    "only the scholarly ones, or only the automatic ones."),
-                                 '/search'))
+        _new_surfaces.append((tr(AI_LAUNCH_WHATS_NEW[tuple(n for n, _ in _ai.live)]), '/ai'))
     # v10.1.0 (2026-11-18), approved with the release texts, newest on top. Gated like the
     # key: the Catalog mode and the % sign exist only where the catalogue text search is served.
     if catalog_available():
