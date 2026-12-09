@@ -245,6 +245,30 @@ def test_dialog_cards_drop_their_minimum_width_on_a_small_phone():
     assert 'min-width: 0 !important;' in card
 
 
+def test_tabular_search_stacks_its_components_on_a_phone():
+    """Side by side, the 130px Distance column kept its width while the 480px rule above
+    (min-width: 0 on every card in a dialog) let each component card shrink to 30px, its
+    word boxes to 24px (measured at 390px). Under 640px the components stack, full width,
+    and Distance is a narrow field on a row of its own; the card rule carries the dialog
+    rule's selector plus a class, so it outranks that rule's 100vw width."""
+    src = _read('web/pages/search.py')
+    assert "'w-full gap-3 flex-wrap justify-end items-start tab-builder-comps') as comps_row" in src
+    assert "classes('items-center justify-center gap-0 tab-builder-dist')" in src
+    assert "ui.card().classes('p-3 tab-builder-comp')" in src
+    rules = _phone_rules(_read('web/static/common.css'))
+
+    def rule(selector):
+        body = rules[rules.index(selector + ' {') + len(selector) + 2:]
+        return body[:body.index('}')]
+
+    assert 'flex-direction: column !important;' in rule('.tab-builder-comps')
+    card = rule('.q-dialog .q-card.tab-builder-comp')
+    assert 'width: auto !important;' in card and 'flex: none !important;' in card
+    assert 'flex-direction: row !important;' in rule('.tab-builder-dist')
+    assert 'min-width: 0 !important;' in rule('.tab-builder-dist')
+    assert 'width: 5.5rem !important;' in rule('.tab-builder-dist .q-field')
+
+
 SHARED_HOOKS = {
     'web/pages/joins_lab.py': ['joins-lab-layout', 'joins-lab-anchor', 'joins-lab-work',
                                'joins-lab-anchor-strip', 'joins-lab-anchor-strip-thumb'],
@@ -258,7 +282,8 @@ SHARED_HOOKS = {
                             'search-filters-panel', 'results-header', 'results-count-group',
                             'results-export-group', 'results-filter-btn', 'results-export-btn', 'tb-hidden',
                             'density-toggle',
-                            'results-chip-break', 'results-count', 'has-selection'],
+                            'results-chip-break', 'results-count', 'has-selection',
+                            'tab-builder-comps', 'tab-builder-comp', 'tab-builder-dist'],
     'web/pages/search_results.py': ['pagination-placeholder', 'results-list', 'result-card', 'result-snippet',
                                     'result-shelfmark', 'result-actions', 'result-head', 'result-badges',
                                     'result-title', 'result-index', 'expand-row', 'expand-thumb', 'expand-text',

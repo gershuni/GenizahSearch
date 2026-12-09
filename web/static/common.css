@@ -2577,6 +2577,26 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
         padding: 8px 10px !important; line-height: 1.55 !important; margin-top: 8px !important;
         display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
     }
+
+    /* Tabular Search: the components stack, each the full width, and the Distance
+       between two of them is a short row of its own (label beside a narrow field).
+       Side by side, the 130px Distance column kept its width while the 480px dialog
+       rule (min-width: 0 on every card in a dialog) let each component shrink to
+       30px, its word boxes to 24px. The card rule is the dialog rule's selector
+       plus a class, so it wins over that rule's 100vw width and square corners. */
+    .tab-builder-comps {
+        flex-direction: column !important; flex-wrap: nowrap !important;
+        align-items: stretch !important; gap: 8px !important;
+    }
+    .q-dialog .q-card.tab-builder-comp {
+        flex: none !important; width: auto !important; max-width: none !important;
+        min-width: 0 !important; border-radius: 8px !important;
+    }
+    .tab-builder-dist {
+        flex-direction: row !important; justify-content: center !important;
+        gap: 8px !important; min-width: 0 !important;
+    }
+    .tab-builder-dist .q-field { width: 5.5rem !important; }
 }
 
 /* The corner group holds the density toggle, Filter Results (.results-filter-btn) and the

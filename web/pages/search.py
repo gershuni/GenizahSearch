@@ -4286,12 +4286,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             while len(builder_state['distances']) < 3:
                 builder_state['distances'].append(0)
 
-            # Components container (RTL: component 1 on right)
-            with ui.row().classes('w-full gap-3 flex-wrap justify-end items-start') as comps_row:
+            # Components container (RTL: component 1 on right). On a phone (common.css,
+            # .tab-builder-*) the components stack, full width, with Distance a short row between.
+            with ui.row().classes('w-full gap-3 flex-wrap justify-end items-start tab-builder-comps') as comps_row:
                 for ci in range(4):
                     # Distance spinner BEFORE component (except for first component)
                     if ci > 0:
-                        with ui.column().classes('items-center justify-center gap-0').style('min-width: 130px;') as dist_col:
+                        with ui.column().classes('items-center justify-center gap-0 tab-builder-dist').style(
+                                'min-width: 130px;') as dist_col:
                             ui.label(tr('Distance')).classes('text-xs').style('color: var(--text-muted);')
                             dist_num = ui.number(
                                 value=0, min=0, max=50
@@ -4307,7 +4309,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         distance_number_els.append(dist_num)
 
                     # Component card
-                    with ui.card().classes('p-3').style(
+                    with ui.card().classes('p-3 tab-builder-comp').style(
                         'border: 1px solid var(--border-light); border-radius: 8px; min-width: 150px; flex: 1;'
                     ) as comp_card:
                         with ui.row().classes('w-full items-center justify-between mb-1'):
