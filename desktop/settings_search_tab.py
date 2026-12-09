@@ -37,7 +37,7 @@ _LEVELS = (('basic', 'Basic'), ('extended', 'Extended'), ('maximum', 'Maximum'))
 
 # The Search tab's modes, in the order of its mode box (genizah_app ``mode_combo``; Catalog is last
 # and there only when the catalogue is installed).
-SEARCH_MODES = (('exact', "Exact (=)"), ('variants', "Variants (?)"), ('responsa', "Responsa (R)"),
+SEARCH_MODES = (('exact', "Exact (=)"), ('variants', "Variants (?)"), ('responsa', "Advanced (&)"),
                 ('fuzzy', "Fuzzy (~)"), ('regex', "Regex (/)"), ('title', "Title ($)"),
                 ('shelfmark', "Shelfmark (#)"), ('pgp_tags', "PGP Tags"), ('catalog', "Catalog"))
 VARIANT_LEVELS = ((30, 'Basic'), (70, 'Extended'), (150, 'Maximum'))

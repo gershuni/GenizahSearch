@@ -903,7 +903,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     with ui.column().classes('gap-1'):
                         h3(tr('Mode'), classes='text-sm font-medium search-field-label', style='color: var(--text-secondary);')
 
-                        _responsa_label = tr('Responsa') + ' (R)'
+                        _responsa_label = tr('Advanced') + ' (&)'
 
                         if use_slider:
                             # Slider mode: single variants option, level controlled by slider
@@ -1136,8 +1136,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # Icons only, named by their tooltips.
                     with ui.column().classes('items-center gap-0'):
                         adv_toggle_btn = ui.button(icon='tune', on_click=lambda: _toggle_adv_panel(),
-                        ).props(f'outline dense aria-label="{tr("Advanced Options")}"').classes(
-                            'search-row-btn').tooltip(tr('Advanced Options'))
+                        ).props(f'outline dense aria-label="{tr("More options")}"').classes(
+                            'search-row-btn').tooltip(tr('More options'))
                         set_btn_on(adv_toggle_btn, False)
                     with ui.column().classes('items-center gap-0'):
                         with ui.button(icon='filter_alt', on_click=lambda: _toggle_filters_panel(),
@@ -1251,7 +1251,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
                 # Advanced Options panel (inside expanded_panel, collapses with search bar);
                 # opened from the row's button, its own header hidden.
-                with ui.expansion(tr('Advanced Options'), icon='tune').classes('w-full mt-2 search-adv-panel').style(
+                with ui.expansion(tr('More options'), icon='tune').classes('w-full mt-2 search-adv-panel').style(
                     'background: var(--bg-tertiary); border-radius: 12px;'
                 ) as adv_expansion:
                     _panel_toggles['adv'] = adv_expansion
@@ -3015,7 +3015,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 if show_modes:
                     _mode_labels = {'exact': tr('Exact'), 'literal': tr('Exact'), 'variants': tr('Variants'),
                                     'variants_extended': tr('Variants'), 'variants_maximum': tr('Variants'),
-                                    'responsa': tr('Responsa'), 'fuzzy': tr('Fuzzy'), 'Regex': tr('Regex'),
+                                    'responsa': tr('Advanced'), 'fuzzy': tr('Fuzzy'), 'Regex': tr('Regex'),
                                     'Title': tr('Title'), 'Shelfmark': tr('Shelfmark')}
                     label = f"{step.query} ({_mode_labels.get(step.mode, step.mode)})"
                 chip = ui.chip(label, removable=True, color='blue-grey-3').classes('text-sm dark:bg-blue-grey-7')
@@ -5517,7 +5517,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 mode = entry.get('mode', '')
                 mode_short = {'exact': '=', 'variants': '?', 'variants_extended': '??',
                               'variants_maximum': '???', 'fuzzy': '~', 'Regex': '/',
-                              'Shelfmark': '#', 'Title': '$', 'responsa': 'R'}.get(mode, mode)
+                              'Shelfmark': '#', 'Title': '$', 'responsa': '&'}.get(mode, mode)
                 # Build filter summary text from params
                 filters = entry.get('params', {}).get('filters')
                 filter_text = _build_web_filter_summary(filters) if filters else ''

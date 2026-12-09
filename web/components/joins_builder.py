@@ -322,7 +322,7 @@ _LINE_MOD_TABLE = [
 # Fuzzy is real edit-distance and Regex is a real regex).
 _SEARCH_TYPES = ['responsa', 'exact', 'variants', 'fuzzy', 'regex']
 _SEARCH_TYPE_LABEL_KEYS = {
-    'responsa': 'Responsa-style',
+    'responsa': 'Advanced',
     'exact': 'Exact',
     'variants': 'Variants',
     'fuzzy': 'Fuzzy',
@@ -917,7 +917,7 @@ def create_joins_builder(
                         with ui.menu(), ui.card().classes('p-3 gap-1').style('max-width: 360px;'):
                             ui.label(tr('Search types')).classes('text-sm font-bold')
                             ui.label('• ' + tr(
-                                'Responsa-style — the structured builder: build the line '
+                                'Advanced — the structured builder: build the line '
                                 'word-by-word with gaps, line anchors and per-word modifiers. '
                                 'Turn on Variants to also match spelling variants.'
                             )).classes('text-xs')

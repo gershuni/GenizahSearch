@@ -225,7 +225,7 @@ def test_cancel_renders_partial_results_and_guards_generation():
 
 
 def test_responsa_label_matches_main_search():
-    # The Responsa combo item now uses tr("Responsa") (-> "פרויקט השו\"ת"),
-    # matching the main search — NOT the prior tr("Responsa-style").
-    assert 'self.mode_combo.addItem(tr("Responsa"))' in _SRC
-    assert 'addItem(tr("Responsa-style"))' not in _SRC
+    # The Advanced combo item uses tr("Advanced") (-> "מתקדם"), matching the main search's
+    # mode (formerly Responsa) -- NOT the prior tr("Responsa") or tr("Responsa-style").
+    assert 'self.mode_combo.addItem(tr("Advanced"))' in _SRC
+    assert 'addItem(tr("Responsa"))' not in _SRC and 'addItem(tr("Responsa-style"))' not in _SRC

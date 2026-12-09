@@ -27,7 +27,7 @@ from shared.catalog_text_rows import CATALOG_NEAR_TOOLTIP, CATALOG_TRANSLATIONS_
 COMBO_ROWS = (
     ("literal", "keyword"),       # 0 Exact (=)
     ("variants", "variants"),     # 1 Variants (?)
-    ("exact", "responsa"),        # 2 Responsa (R)
+    ("exact", "responsa"),        # 2 Advanced (&), formerly Responsa (R)
     ("fuzzy", "fuzzy"),           # 3 Fuzzy (~)
     ("Regex", "regex"),           # 4 Regex (/)
     ("Title", "title"),           # 5 Title ($)
@@ -188,26 +188,28 @@ SIGN_NAMES = {
     'Title': 'Title',
     'Catalog': 'Catalog',
     'Shelfmark': 'Shelfmark',
-    'responsa': 'Responsa',
+    'responsa': 'Advanced',
 }
 SIGNS_HEADER = 'Search Shortcuts (type the sign before the term):'
 #: A letter sign counts only with a space after it (``R שלום``; search_engine.parse_query_syntax).
+#: R is now a legacy sign (search_mode_signs.LEGACY_SIGNS), still read but not listed.
 LETTER_SIGN = '{sign} and a space'
 
 
 def signs_tooltip(translate, catalog_offered: bool) -> str:
     """The query box's shortcuts, read off MODE_SIGNS so the list cannot fall behind it: one line
     a sign, its mode's name first ('Title: $'), a letter sign with the space it needs
-    ('Responsa: R and a space'), the catalogue's only where it is offered; then an example of a
-    symbol sign and of a letter sign (Variants' and Responsa's while the table has them, else the
-    first listed of each kind; none of a kind, no example of it). show_mode_examples puts the
-    mode's lead above it."""
+    ('Mode: X and a space'), the catalogue's only where it is offered, a legacy sign (R) not at
+    all; then an example: Variants' sign before a word (else the first listed sign's), and
+    Advanced's with a space while the table has it; none listed, no example.
+    show_mode_examples puts the mode's lead above it."""
     from shared.search_mode_examples import EXAMPLE_TEMPLATE
-    from shared.search_mode_signs import CATALOG_MODE, MODE_SIGNS
+    from shared.search_mode_signs import CATALOG_MODE, LEGACY_SIGNS, MODE_SIGNS
 
     signs_of: dict[str, list[str]] = {}       # a mode may have more than one sign: each is listed
     for sign, mode in MODE_SIGNS:
-        signs_of.setdefault(mode, []).append(sign)
+        if sign not in LEGACY_SIGNS:
+            signs_of.setdefault(mode, []).append(sign)
     lines = [translate(SIGNS_HEADER)]
     listed = []                               # (mode, sign), in the order shown
     for mode in list(SIGN_NAMES) + [mode for mode in signs_of if mode not in SIGN_NAMES]:
@@ -218,13 +220,12 @@ def signs_tooltip(translate, catalog_offered: bool) -> str:
             shown = translate(LETTER_SIGN).format(sign=sign) if sign.isalpha() else sign
             lines.append(f"{translate(SIGN_NAMES.get(mode, mode))}: {shown}")
 
-    def example_sign(preferred_mode, letter):
-        of_kind = [(mode, sign) for mode, sign in listed if sign.isalpha() == letter]
-        preferred = [sign for mode, sign in of_kind if mode == preferred_mode]
-        return (preferred or [sign for _mode, sign in of_kind] or [None])[0]
+    def sign_of(mode):
+        return next((sign for listed_mode, sign in listed if listed_mode == mode), None)
 
-    symbol, letter = example_sign('variants', False), example_sign('responsa', True)
-    examples = ([f"{symbol}שלום"] if symbol else []) + ([f"{letter} שלום"] if letter else [])
+    first = sign_of('variants') or (listed[0][1] if listed else None)
+    advanced = sign_of('responsa')
+    examples = ([f"{first}שלום"] if first else []) + ([f"{advanced} שלום"] if advanced else [])
     text = "\n".join(lines)
     if examples:
         text += "\n\n" + translate(EXAMPLE_TEMPLATE).format(query=", ".join(examples))

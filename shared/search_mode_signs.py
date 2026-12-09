@@ -25,7 +25,8 @@ from shared.query_clean import strip_format_chars, strip_leading_invisible
 CATALOG_MODE = 'Catalog'
 
 #: (sign, mode). Where one sign begins another, the longer comes first
-#: (``???`` before ``??`` before ``?``).
+#: (``???`` before ``??`` before ``?``). Where a mode has two, the one offered comes first
+#: (``&`` before ``R``: the first is the one a box writes for the mode).
 MODE_SIGNS: Tuple[Tuple[str, str], ...] = (
     ('???', 'variants_maximum'),
     ('??', 'variants_extended'),
@@ -36,8 +37,13 @@ MODE_SIGNS: Tuple[Tuple[str, str], ...] = (
     ('$', 'Title'),
     ('#', 'Shelfmark'),
     ('%', CATALOG_MODE),
-    ('R', 'responsa'),
+    ('&', 'responsa'),     # Advanced (formerly Responsa): the same key on Hebrew and English keyboards
+    ('R', 'responsa'),     # its old sign, still read (LEGACY_SIGNS)
 )
+
+#: Signs still read but no longer offered: the hints, tooltips and Help name the mode's other
+#: sign. ``R`` was Advanced's (then Responsa's) only sign; a Hebrew keyboard types ר there.
+LEGACY_SIGNS = frozenset({'R'})
 
 
 def split_mode_sign(text: Optional[str], *, catalog_served: bool,

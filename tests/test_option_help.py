@@ -148,7 +148,7 @@ def test_the_web_wires_every_entry():
 
 _SEARCH_LABELS = {   # each choice's label, and the mode name both lists show before the sign
     'exact': ('Exact (=)', 'Exact'), 'variants': ('Variants (?)', 'Variants'),
-    'responsa': ('Responsa (R)', 'Responsa'), 'fuzzy': ('Fuzzy (~)', 'Fuzzy'),
+    'responsa': ('Advanced (&)', 'Advanced'), 'fuzzy': ('Fuzzy (~)', 'Fuzzy'),
     'Regex': ('Regex (/)', 'Regex'), 'Title': ('Title ($)', 'Title'),
     'Catalog': ('Catalog (%)', 'Catalog'), 'Shelfmark': ('Shelfmark (#)', 'Shelfmark'),
     'pgp_tags': ('PGP Tags', 'PGP Tags'),
@@ -163,13 +163,13 @@ def test_the_search_mode_lines_name_the_modes_both_lists_have():
     # The desktop names each row by index: one value a row, the website's.
     assert len(MODE_VALUES) == len(COMBO_ROWS) and set(MODE_VALUES) == set(e.values())
     app = _read('genizah_app.py')
-    assert ('addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Responsa (R)"), tr("Fuzzy (~)"), '
+    assert ('addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"), '
             'tr("Regex (/)"), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])') in app
     assert 'addItem(tr("Catalog") + " (%)")' in app
     # The website: each value is an item, labelled with the mode's name and its sign.
     web = _read('web/pages/search.py')
     for snippet in ("'exact': tr('Exact') + ' (=)'", "'variants': tr('Variants') + ' (?)'",
-                    "_responsa_label = tr('Responsa') + ' (R)'", "'responsa': _responsa_label",
+                    "_responsa_label = tr('Advanced') + ' (&)'", "'responsa': _responsa_label",
                     "'fuzzy': tr('Fuzzy') + ' (~)'", "'Regex': tr('Regex') + ' (/)'",
                     "'Shelfmark': tr('Shelfmark') + ' (#)'", "'Title': tr('Title') + ' ($)'",
                     "'pgp_tags': tr('PGP Tags')", "else tr('Catalog')) + ' (%)'"):

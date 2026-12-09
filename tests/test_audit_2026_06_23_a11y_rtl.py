@@ -68,7 +68,7 @@ class TestFinding14AriaLabels:
             "Copy Selected Text",
             "Filter Results",
             "Export",
-            "Advanced Options",
+            "More options",
             "Search only in...",
             "Compact rows",
             "Comfortable rows",

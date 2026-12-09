@@ -2683,7 +2683,7 @@ The desktop Reading Desk's puzzle images (2026-11-22, GS-294): several puzzles o
 ## web/home_query.py
 
 - **Function** `home_query_target` (Line 44) — The URL a go-to box navigates to for ``text``, or None if blank. One routing for the homepage hero box, the header box and the /search box's system-number case: `search_box_input_kind` decides -- sys_id -> `/browse?sys_id=`, shelfmark -> `/browse?shelfmark=`, anything else (English words, Hebrew typed on the English layout) -> `/search?q=` (2026-11-04; before, all Latin text went to Browse as a shelfmark). Optional `has_shelfmark` predicate: Latin text with a digit the rules call text is looked up in the catalogue first (`Mingana 9`). A search-mode sign and a space come first (`mode_sign_target`, 2026-11-18); keyword `catalog_served` (the pages pass `catalog_available()`) makes `%` one. Tests: `tests/test_home_query_routing.py`.
-- **Function** `mode_sign_target` — `/search?q=<query>&mode=<mode>` for a sign and a space (`$ שלום` -> Title, the sign removed; the sign alone opens /search in its mode), else None; `shared/search_mode_signs.py::split_mode_sign`. `R` (the one letter sign) gives way to text of an `R` shelfmark's shape (`R_SHELFMARK_RE`: `R 15` Mosseri, `R II 5` Turin), decided from the text, never the catalogue lookup (False until its index is built); any other text after `R` is a Responsa query, digits only too. Wiring: `tests/render_smoke/test_go_to_box_mode_signs_render_smoke.py`.
+- **Function** `mode_sign_target` — `/search?q=<query>&mode=<mode>` for a sign and a space (`$ שלום` -> Title, the sign removed; the sign alone opens /search in its mode), else None; `shared/search_mode_signs.py::split_mode_sign`. `R` (the one letter sign) gives way to text of an `R` shelfmark's shape (`R_SHELFMARK_RE`: `R 15` Mosseri, `R II 5` Turin), decided from the text, never the catalogue lookup (False until its index is built); any other text after `R` is an Advanced (formerly Responsa) query, digits only too. Wiring: `tests/render_smoke/test_go_to_box_mode_signs_render_smoke.py`.
 - **Function** `catalogue_has_shelfmark` — the pages' `has_shelfmark`: `state.meta_mgr.has_shelfmark`, False when the catalogue is not loaded or the lookup fails; the pages call `home_query_target` with it via `run.io_bound`.
 
 ## shared/search_box_input.py
@@ -2701,7 +2701,8 @@ What a search or go-to box holds (moved from `web/` on 2026-11-04, so the deskto
 
 The search-mode signs, one table for every box (2026-11-18): the engine's `parse_query_syntax`, the /search box's live switch (`web/pages/search.py`, `on_query_input_change`) and the go-to boxes (`web/home_query.py::mode_sign_target`); also the desktop query box's shortcuts tooltip (`desktop/catalog_search.py::signs_tooltip`, one line a sign named by `SIGN_NAMES`, `%` only where the catalogue is offered). Tests: `tests/test_search_mode_signs.py`, `tests/test_desktop_mode_signs_tooltip.py`.
 
-- **Constant** `MODE_SIGNS` — (sign, mode): `???` `??` `?` `=` `~` `/` `$` `#` `%` `R`, a sign that begins another after it.
+- **Constant** `MODE_SIGNS` — (sign, mode): `???` `??` `?` `=` `~` `/` `$` `#` `%` `&` `R`, a sign that begins another after it; of a mode's two, the one offered first (`&` before `R`, both Advanced, formerly Responsa).
+- **Constant** `LEGACY_SIGNS` — `R`: still read, never offered (the desktop shortcuts tooltip leaves it out; Help names `&`).
 - **Constant** `CATALOG_MODE` — `'Catalog'`, the mode of `%`, a sign only where the catalogue text search is served.
 - **Function** `split_mode_sign` — ``(mode, query)`` when the text begins with a sign and a space (``'$ שלום'`` -> ``('Title', 'שלום')``), else ``(None, text)``; keyword `catalog_served` for `%`.
 

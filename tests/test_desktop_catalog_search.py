@@ -125,6 +125,15 @@ def test_typing_percent_and_a_space_switches_to_the_catalogue_only_where_offered
     assert host.mode_combo.index == index and host.query_input.text() == text
 
 
+@pytest.mark.parametrize("typed", ["& שלום", "R שלום"])
+def test_typing_the_advanced_sign_and_a_space_switches_to_advanced(typed, monkeypatch):
+    """& is Advanced's sign (formerly Responsa); R, its old one, still switches too."""
+    monkeypatch.setattr(_app().startup_tips, "mark_used", lambda *_a: None)
+    host = _ShortcutHost(typed, False)
+    host._on_query_text_changed()
+    assert host.mode_combo.index == cs.MODE_INDEX_RESPONSA and host.query_input.text() == "שלום"
+
+
 def test_a_search_within_step_keeps_the_switches():
     from shared.refinement import RefinementStep
     host = SimpleNamespace(_last_search_params=dict(

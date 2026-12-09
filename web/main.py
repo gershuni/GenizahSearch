@@ -2886,7 +2886,7 @@ def dashboard_page():
                 "name": "Where do the transcriptions come from?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "The transcriptions are produced automatically by the MiDRASH Project (supported by the European Union) — a machine-reading pipeline trained on medieval Hebrew manuscripts. Because they are computer-generated, they contain many reading errors. We recommend using advanced search modes: Variants for common letter swaps, Fuzzy for free substitutions, and Responsa-style or regular-expression search for finer control."
+                    "text": "The transcriptions are produced automatically by the MiDRASH Project (supported by the European Union) — a machine-reading pipeline trained on medieval Hebrew manuscripts. Because they are computer-generated, they contain many reading errors. We recommend using advanced search modes: Variants for common letter swaps, Fuzzy for free substitutions, and Advanced or regular-expression search for finer control."
                 }
             },
             {

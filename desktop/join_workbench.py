@@ -1092,13 +1092,13 @@ if _QT_AVAILABLE:
                 self.mode_combo = QComboBox()
                 # Index order MUST match JOINS_LAB_MODE_KEYS. Read via get_mode()
                 # (index-driven — NEVER currentText(), which is a translated label).
-                self.mode_combo.addItem(tr("Responsa"))         # 0 responsa (פרויקט השו"ת — parity w/ main search)
+                self.mode_combo.addItem(tr("Advanced"))         # 0 responsa (מתקדם, formerly פרויקט השו"ת — parity w/ main search)
                 self.mode_combo.addItem(tr("Exact"))            # 1 exact
                 self.mode_combo.addItem(tr("Variants"))         # 2 variants
                 self.mode_combo.addItem(tr("Fuzzy"))            # 3 fuzzy
                 self.mode_combo.addItem(tr("Regex"))            # 4 regex
                 self.mode_combo.setToolTip(tr(
-                    "Responsa-style: structured line-by-line builder. "
+                    "Advanced: structured line-by-line builder. "
                     "Exact / Variants / Fuzzy / Regex: a single free-text query "
                     "(like the main search)."
                 ))
@@ -4758,7 +4758,7 @@ if _QT_AVAILABLE:
             # Search context for the Credits and Info sheet.
             mode_label = (
                 self.builder.mode_combo.currentText()
-                if self.builder.mode_combo is not None else tr("Responsa")
+                if self.builder.mode_combo is not None else tr("Advanced")
             )
             try:
                 if self.builder.get_mode() == "responsa":

@@ -95,7 +95,7 @@
     <ul>
         <li><a href="#intro">Introduction: How it Works</a></li>
         <li><a href="#search">Search Tab</a></li>
-        <li><a href="#responsa">Responsa-Style Search</a></li>
+        <li><a href="#responsa">Advanced Search</a></li>
         <li><a href="#position">Line & Text Position Search</a></li>
         <li><a href="#filters">Focus Search</a></li>
         <li><a href="#translations">Catalog & Metadata Translations</a></li>
@@ -134,7 +134,7 @@
             <ul>
                 <li><b>Exact (=):</b> The words exactly as typed, with no spelling variants.</li>
                 <li><b>Variants (?):</b> Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise.</li>
-                <li><b>Responsa (R):</b> Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table.</li>
+                <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table.</li>
                 <li><b>Fuzzy (~):</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead.</li>
                 <li><b>Regex (/):</b> Patterns in regular-expression syntax, for experienced users.</li>
                 <li><b>Title ($):</b> The catalogue titles of the works, not the text of the manuscripts.</li>
@@ -158,7 +158,7 @@
     <ul>
         <li><b>Exact:</b> Matches only the exact word as typed.</li>
         <li><b>Variants (?):</b> Accounts for common letter substitutions in these texts. After selecting Variants mode, choose a level: <b>Basic</b> (e.g., Dalet/Resh, He/Het, Vav/Yod), <b>Extended</b> (adds Qof/Kaf, Tet/Tav, etc.), or <b>Maximum</b> (broadest flexibility). Higher levels may return less relevant results ("noise") and take longer. The <b>×1 / ×2 / ×3</b> box next to the level buttons sets how many letters in each word may be swapped; each level keeps its own (by default ×1 for Basic, ×2 for Extended and Maximum). Settings shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own: see <a href="#search-settings">Search Settings</a> below.</li>
-        <li><b>Responsa (R):</b> Search syntax inspired by the Bar-Ilan Responsa Project, offering both a textual syntax with operators for prefixes, suffixes, plene/defective spelling, wildcards, and proximity gaps, and an intuitive tabular search interface that builds the query for you. See <a href="#responsa">Responsa-Style Search</a> below.</li>
+        <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Search syntax inspired by the Bar-Ilan Responsa Project, offering both a textual syntax with operators for prefixes, suffixes, plene/defective spelling, wildcards, and proximity gaps, and an intuitive tabular search interface that builds the query for you. See <a href="#responsa">Advanced Search</a> below.</li>
         <li><b>Fuzzy:</b> Uses Levenshtein distance to find similar words even with decoding errors.</li>
         <li><b>Regex:</b> Advanced search for experienced users. For example, <code>\bא[א-ת]{3}\b</code> finds 4-letter words starting with Aleph.</li>
         <li><b>Title:</b> Searches within the catalog titles of compositions. Example: searching "Mishneh Torah" will retrieve all manuscripts identified as Maimonides' Mishneh Torah. With <b>Fuzzy search</b>, the words can appear anywhere in the title, in any order, in plene or defective spelling.</li>
@@ -169,7 +169,7 @@
 
     <h3>Additional Options</h3>
     <ul>
-        <li><b>Gap:</b> Defines how many words can separate search terms. A value of 0 requires an exact sequence. At most 10 in Exact, Variants and Fuzzy searches; Responsa-style searches have no limit. Regex, Title, Shelfmark, Catalog and PGP Tags searches do not use it, so the field is hidden in those modes.</li>
+        <li><b>Gap:</b> Defines how many words can separate search terms. A value of 0 requires an exact sequence. At most 10 in Exact, Variants and Fuzzy searches; Advanced searches have no limit. Regex, Title, Shelfmark, Catalog and PGP Tags searches do not use it, so the field is hidden in those modes.</li>
         <li><b>Select All:</b> A checkbox at the top of the table allows you to select all results (or currently displayed results) for focused export.</li>
         <li><b>Preview:</b> Double-clicking a row opens the full Manuscript Viewer on that page. Clicking the "&#128065;" button will lead to the same result.</li>
         <li><b>Browse manuscript:</b> Clicking the "&#128214;" icon will open the manuscript in the "Browse by Shelfmark" tab. A similar browse button is also found in the Manuscript Viewer.</li>
@@ -213,10 +213,11 @@
     </div>
 
     <div class="section">
-    <h2 id="responsa">Responsa-Style Search</h2>
+    <h2 id="responsa">Advanced Search</h2>
+    <p><i>Formerly Responsa Project: the same search mode, in the same place in the list. Its old sign, R and a space, still works.</i></p>
     <p>This mode offers two search methods inspired by the <b>Bar-Ilan Responsa Project</b> (&#1508;&#1512;&#1493;&#1497;&#1511;&#1496; &#1492;&#1513;&#1493;"&#1514;): a textual syntax with operators for prefixes, suffixes, plene/defective spelling and more; and an intuitive tabular search interface that builds the query for you.</p>
     <ul>
-        <li><b>Responsa-style search:</b> Ways to widen the search for each word, and signs that act on a single word.
+        <li><b>Advanced search:</b> Ways to widen the search for each word, and signs that act on a single word.
             <ul>
                 <li><b>Variants:</b> Common spelling variants of each word too.</li>
                 <li><b>Judeo-Arabic:</b> Each word also with the Arabic article before it, alone or after a preposition (ואל, באל, לל and the like).</li>
@@ -234,10 +235,10 @@
         </li>
     </ul>
 
-    <h3>Activating Responsa Mode</h3>
+    <h3>Activating Advanced Mode</h3>
     <ul>
-        <li>Select <b>Responsa (R)</b> from the search Mode dropdown, or</li>
-        <li>Type <code>R </code> (R followed by a space) at the beginning of your query</li>
+        <li>Select <b>Advanced (&amp;)</b> from the search Mode dropdown, or</li>
+        <li>Type <code>&amp; </code> (&amp; followed by a space) at the beginning of your query. <code>R </code>, its old sign, still works.</li>
     </ul>
 
     <h3>More on the signs</h3>
@@ -252,18 +253,18 @@
     <p><b>Across pages:</b> matches that run from one page into the next are found too, read from the pages that follow each other in the manuscript. When a search with <code>*</code> cannot read all of them in good time, the count shows "+" and the results line says which were not searched.</p>
 
     <h3>The four checkboxes</h3>
-    <p>When Responsa mode is active, <b>Variants</b>, <b>Judeo-Arabic</b>, <b>Flex Spacing</b> and <b>Bidirectional</b> (the first four options above) appear below the search field. Variants applies to the expanded forms too; Judeo-Arabic adds 8 forms of each word; Flex Spacing is very useful given the many spacing errors in the automatic transcription, but slows the search.</p>
+    <p>When Advanced mode is active, <b>Variants</b>, <b>Judeo-Arabic</b>, <b>Flex Spacing</b> and <b>Bidirectional</b> (the first four options above) appear below the search field. Variants applies to the expanded forms too; Judeo-Arabic adds 8 forms of each word; Flex Spacing is very useful given the many spacing errors in the automatic transcription, but slows the search.</p>
 
     <h3 id="tabular">Tabular Search</h3>
-    <p>The Tabular Search provides a visual interface for constructing Responsa queries:</p>
+    <p>The Tabular Search provides a visual interface for constructing Advanced queries:</p>
     <ol>
-        <li>Click the <b>Tabular Search</b> button beside the search mode list. From another mode it switches to Responsa.</li>
+        <li>Click the <b>Tabular Search</b> button beside the search mode list. From another mode it switches to Advanced.</li>
         <li>Add 2–4 <b>components</b>, each representing a search term or group.</li>
         <li>Enter one or more <b>words</b> per component (multiple words = OR alternatives).</li>
         <li>Toggle <b>per-word modifiers</b>: prefix (#), suffix (#), wildcard (*), plene (%), negation.</li>
         <li>Set the <b>distance</b> (max words) between components using the spinners.</li>
         <li>Watch the <b>live preview</b> update as you modify the query.</li>
-        <li>Click <b>Search</b> to generate the Responsa syntax and trigger a search.</li>
+        <li>Click <b>Search</b> to generate the query and trigger a search.</li>
     </ol>
 
     <p><i>Note:</i> When a query expands beyond 500 terms, the system automatically downgrades options (variants, Judeo-Arabic, plene, etc.) to maintain speed, and displays a notification accordingly.</p>
@@ -273,7 +274,7 @@
     <h2 id="position">Line &amp; Text Position Search</h2>
     <p>Use the <b>position dropdown</b> next to the search bar to constrain where matches appear: Start of text, End of text, Line starts, or Line ends. This is particularly useful for <b>detecting joins</b> between fragments &mdash; if you know how a manuscript ends, search for those words at &ldquo;End of text&rdquo; to find potential continuations.</p>
 
-    <p>In <b>Responsa mode</b>, position constraints can be applied per word using <code>|_</code> (start of line) and <code>_|</code> (end of line). Combined with line-break syntax (<code>|</code>), you can build multi-line positional queries &mdash; for example, find specific words at the end of one line and other words at the beginning of a line 4 lines later. The <b>Tabular Query Builder</b> provides a visual interface for constructing these queries.</p>
+    <p>In <b>Advanced mode</b>, position constraints can be applied per word using <code>|_</code> (start of line) and <code>_|</code> (end of line). Combined with line-break syntax (<code>|</code>), you can build multi-line positional queries &mdash; for example, find specific words at the end of one line and other words at the beginning of a line 4 lines later. The <b>Tabular Query Builder</b> provides a visual interface for constructing these queries.</p>
 
     <p><i>Note: This feature requires a rebuilt index. Please rebuild the index from Settings &rsaquo; Indexes to use it.</i></p>
     </div>
@@ -362,7 +363,7 @@ witnesses. It reaches further and it puts more to skim at the top of the list,
 so it is a button you press, <i>Run auto-expand now</i> in the <b>Witnesses</b>
 window, rather than something the search does on its own. Chunk search has its
 own way of searching again with the results, which is correct for that engine
-(see <i>Search again with the results</i> under <a href="#advanced-options">Advanced Options</a> below).</p>
+(see <i>Search again with the results</i> under <a href="#advanced-options">More options</a> below).</p>
 
 <p>A multi-witness search can be <b>stopped</b>, which a single letter-level
 search still cannot: the copy being searched finishes first, and everything
@@ -447,7 +448,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>Sort by shelfmark only:</b> Disables smart grouping and displays a flat, sorted list of all found manuscripts.</li>
     </ul>
 
-    <h3 id="advanced-options">Advanced Options</h3>
+    <h3 id="advanced-options">More options</h3>
     <ul>
         <li><b>Exclude Manuscripts:</b> Allows you to enter a list of known manuscripts to hide from results (they will appear under the "Excluded" category).</li>
         <li><b>Filter texts:</b> A menu of three ways to keep other texts out of your results. See <i>Filter Texts</i> below.</li>
@@ -709,7 +710,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h4>Building a query (right pane)</h4>
     <p>Build a line-by-line query describing the text you expect on the joining fragment:</p>
     <ul>
-        <li><b>Mode</b> — <b>Responsa</b> (the structured line-by-line builder described here) or <b>Exact</b> / <b>Variants</b> / <b>Fuzzy</b> / <b>Regex</b> (a single free-text query, as in the main search).</li>
+        <li><b>Mode</b> — <b>Advanced</b> (the structured line-by-line builder described here) or <b>Exact</b> / <b>Variants</b> / <b>Fuzzy</b> / <b>Regex</b> (a single free-text query, as in the main search).</li>
         <li><b>+ Add Line</b> — add another manuscript line, and set how many lines to skip before it
         (0 = the very next line).</li>
         <li><b>+ or</b> — add an alternative word that may appear instead on the same line.</li>
@@ -1118,7 +1119,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <ul>
         <li><a href="#intro">הקדמה: איך זה עובד?</a></li>
         <li><a href="#search">לשונית חיפוש</a></li>
-        <li><a href="#responsa">חיפוש בסגנון פרויקט השו"ת</a></li>
+        <li><a href="#responsa">חיפוש מתקדם</a></li>
         <li><a href="#position">חיפוש לפי מיקום בשורה/טקסט</a></li>
         <li><a href="#filters">מקד חיפוש</a></li>
         <li><a href="#translations">תרגומי קטלוג ומטא-נתונים</a></li>
@@ -1157,7 +1158,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
             <ul>
                 <li><b>מדויק (=):</b> המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.</li>
                 <li><b>וריאנטים (?):</b> גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש.</li>
-                <li><b>פרויקט השו"ת (R):</b> תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי.</li>
+                <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי.</li>
                 <li><b>מקורב (~):</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה "מרבי".</li>
                 <li><b>ביטוי רגולרי (/):</b> תבניות בתחביר של ביטויים רגולריים, למשתמשים מנוסים.</li>
                 <li><b>כותרת ($):</b> כותרות החיבורים בקטלוג, לא הטקסט של כתבי היד.</li>
@@ -1181,7 +1182,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <ul>
         <li><b>מדויק:</b> מוצא רק את המילה בדיוק כפי שנכתבה.</li>
         <li><b>וריאנטים (?):</b> מתחשב בחילופי אותיות נפוצים בטקסטים אלו. לאחר בחירת מצב וריאנטים, בחרו רמה: <b>בסיסי</b> (למשל ד/ר, ה/ח, ו/י), <b>מורחב</b> (מוסיף ק/כ, ט/ת וכו'), או <b>מרבי</b> (הגמישות הרחבה ביותר). רמות גבוהות יותר עלולות להחזיר תוצאות פחות רלוונטיות (רעש) ולקחת יותר זמן. התיבה <b>×1 / ×2 / ×3</b> שליד כפתורי הרמה קובעת כמה אותיות בכל מילה אפשר להחליף; לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי). בהגדרות אפשר לראות את הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ולהוסיף זוגות משלכם: ראו <a href="#search-settings">הגדרות חיפוש</a> בהמשך.</li>
-        <li><b>פרויקט השו"ת (R):</b> תחביר חיפוש בהשראת פרויקט השו"ת של אוניברסיטת בר-אילן, המציע הן תחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר, תווים כלליים ומרווחים, והן ממשק חיפוש טבלאי אינטואיטיבי שבונה את השאילתה עבורכם. ראו <a href="#responsa">חיפוש בסגנון פרויקט השו"ת</a> להלן.</li>
+        <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר חיפוש בהשראת פרויקט השו"ת של אוניברסיטת בר-אילן, המציע הן תחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר, תווים כלליים ומרווחים, והן ממשק חיפוש טבלאי אינטואיטיבי שבונה את השאילתה עבורכם. ראו <a href="#responsa">חיפוש מתקדם</a> להלן.</li>
         <li><b>מקורב:</b> משתמש במרחק לווינשטיין (<bdi dir="ltr">Levenshtein distance</bdi>) למציאת מילים דומות גם אם יש שגיאות פענוח.</li>
         <li><b>ביטוי רגולרי (<bdi dir="ltr">Regex</bdi>):</b> חיפוש מתקדם למשתמשים מנוסים. לדוגמה, <code><bdi dir="ltr">\bא[א-ת]{3}\b</bdi></code> ימצא מילים בנות 4 אותיות המתחילות ב-א'.</li>
         <li><b>כותרת:</b> חיפוש בתוך המידע הקטלוגי של הכותרות. דוגמה: חיפוש "משנה תורה" יביא את כל כתבי היד המזוהים כמשנה תורה לרמב"ם. עם <b>חיפוש מקורב</b>, המילים יכולות להופיע בכל מקום בכותרת ובכל סדר, בכתיב מלא או חסר.</li>
@@ -1192,7 +1193,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <h3>אפשרויות נוספות</h3>
     <ul>
-        <li><b>מרחק:</b> מגדיר כמה מילים יכולות להפריד בין מילות החיפוש. ערך 0 מחייב רצף מדויק. לכל היותר 10 בחיפוש מדויק, וריאנטים ומקורב; בחיפוש בסגנון פרויקט השו"ת אין מגבלה. חיפוש בביטוי רגולרי, בכותרת, במספר מדף, בקטלוג ובתגיות PGP אינו משתמש בו, ולכן השדה מוסתר במצבים אלה.</li>
+        <li><b>מרחק:</b> מגדיר כמה מילים יכולות להפריד בין מילות החיפוש. ערך 0 מחייב רצף מדויק. לכל היותר 10 בחיפוש מדויק, וריאנטים ומקורב; בחיפוש מתקדם אין מגבלה. חיפוש בביטוי רגולרי, בכותרת, במספר מדף, בקטלוג ובתגיות PGP אינו משתמש בו, ולכן השדה מוסתר במצבים אלה.</li>
         <li><b>בחר הכל:</b> בראש הטבלה ישנה תיבת סימון המאפשרת לבחור את כל התוצאות (או את התוצאות המוצגות כרגע) לצורך ייצוא ממוקד.</li>
         <li><b>תצוגה מקדימה:</b> לחיצה כפולה על שורה תפתח את חלון <b>צפייה בכתב יד</b> באותו עמוד. לחיצה על לחצן ה"&#128065;" תוביל לאותה תוצאה.</li>
 		<li><b>עיין בכתב יד:</b> לחיצה על לחצן ה"&#128214;" תוביל לפתיחת כתב היד בלשונית עיון לפי מספר מדף. לחצן עיון דומה נמצא גם בחלון צפייה בכתב יד.</li>
@@ -1236,10 +1237,11 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </div>
 
     <div class="section">
-    <h2 id="responsa">חיפוש בסגנון פרויקט השו"ת</h2>
+    <h2 id="responsa">חיפוש מתקדם</h2>
+    <p><i>לשעבר פרויקט השו"ת: אותו מצב חיפוש, באותו מקום ברשימה. הסימן הקודם שלו, R ורווח, עדיין פועל.</i></p>
     <p>מצב זה מציע שתי דרכי חיפוש ברוח פרויקט השו"ת של אוניברסיטת בר-אילן: האחת בתחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר ועוד; והשנייה בצורת חיפוש טבלאי אינטואיטיבי, שבפועל בונה את השאילתה עבורכם.</p>
     <ul>
-        <li><b>חיפוש בסגנון פרויקט השו"ת:</b> דרכים להרחיב את החיפוש של כל מילה, וסימנים שפועלים על מילה אחת.
+        <li><b>חיפוש מתקדם:</b> דרכים להרחיב את החיפוש של כל מילה, וסימנים שפועלים על מילה אחת.
             <ul>
                 <li><b>וריאנטים:</b> גם חילופי כתיב נפוצים של כל מילה.</li>
                 <li><b>ערבית-יהודית:</b> כל מילה גם עם תווית היידוע הערבית (אל) לפניה, לבדה או אחרי מילית (ואל, באל, לל וכדומה).</li>
@@ -1259,8 +1261,8 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <h3>הפעלת המצב</h3>
     <ul>
-        <li>בחרו <b>פרויקט השו"ת (R)</b> מתפריט מצב החיפוש, או</li>
-        <li>הקלידו <code><bdi dir="ltr">R </bdi></code> (R ואחריו רווח) בתחילת השאילתה</li>
+        <li>בחרו <b>מתקדם (&amp;)</b> מתפריט מצב החיפוש, או</li>
+        <li>הקלידו <code><bdi dir="ltr">&amp; </bdi></code> (&amp; ואחריו רווח) בתחילת השאילתה. גם <code><bdi dir="ltr">R </bdi></code>, הסימן הקודם, עדיין פועל.</li>
     </ul>
 
     <h3>עוד על הסימנים</h3>
@@ -1275,18 +1277,18 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <p><b>בין עמודים:</b> נמצאות גם התאמות שמתחילות בעמוד אחד ונמשכות בעמוד שאחריו בכתב היד. כשחיפוש עם <code>*</code> אינו מספיק לבדוק את כולן בזמן סביר, הספירה מסתיימת ב-"+", ושורת התוצאות מציינת מה לא נבדק.</p>
 
     <h3>ארבע תיבות הסימון</h3>
-    <p>כאשר מצב פרויקט השו"ת פעיל, מופיעות מתחת לשדה החיפוש <b>וריאנטים</b>, <b>ערבית-יהודית</b>, <b>ריווח גמיש</b> ו<b>דו-כיווני</b> (ארבע האפשרויות הראשונות ברשימה שלמעלה). וריאנטים חל גם על הצורות המורחבות; ערבית-יהודית מוסיף 8 צורות לכל מילה; ריווח גמיש שימושי מאוד בגלל ריבוי הרווחים השגויים בתעתיק האוטומטי, אך מאט את החיפוש.</p>
+    <p>כאשר החיפוש המתקדם פעיל, מופיעות מתחת לשדה החיפוש <b>וריאנטים</b>, <b>ערבית-יהודית</b>, <b>ריווח גמיש</b> ו<b>דו-כיווני</b> (ארבע האפשרויות הראשונות ברשימה שלמעלה). וריאנטים חל גם על הצורות המורחבות; ערבית-יהודית מוסיף 8 צורות לכל מילה; ריווח גמיש שימושי מאוד בגלל ריבוי הרווחים השגויים בתעתיק האוטומטי, אך מאט את החיפוש.</p>
 
     <h3 id="tabular">חיפוש טבלאי</h3>
-    <p>החיפוש הטבלאי מספק ממשק ויזואלי לבניית שאילתות בתחביר השו"ת:</p>
+    <p>החיפוש הטבלאי מספק ממשק ויזואלי לבניית שאילתות לחיפוש המתקדם:</p>
     <ol>
-        <li>לחצו על כפתור <b>חיפוש טבלאי</b> שליד רשימת סוגי החיפוש. ממצב אחר הוא עובר למצב פרויקט השו"ת.</li>
+        <li>לחצו על כפתור <b>חיפוש טבלאי</b> שליד רשימת סוגי החיפוש. ממצב אחר הוא עובר לחיפוש המתקדם.</li>
         <li>הוסיפו 2–4 <b>רכיבים</b>, כל אחד מייצג מונח חיפוש או קבוצה.</li>
         <li>הזינו <b>מילה</b> אחת או יותר לכל רכיב (כמה מילים = חלופות: די באחת מהן).</li>
         <li>סמנו את <b>אפשרויות המילה</b>: תחילית (#), סיומת (#), תו כללי (*), כתיב מלא/חסר (%), שלילה.</li>
         <li>הגדירו את ה<b>מרחק</b> (מספר מילים מרבי) בין הרכיבים בתיבות המספרים.</li>
         <li>צפו ב<b>תצוגה מקדימה חיה</b> המתעדכנת בזמן שאתם משנים את השאילתה.</li>
-        <li>לחצו על <b>חפש</b> כדי ליצור את שאילתת השו"ת ולהפעיל חיפוש.</li>
+        <li>לחצו על <b>חפש</b> כדי ליצור את השאילתה ולהפעיל חיפוש.</li>
     </ol>
 
     <p><i>הערה:</i> כאשר שאילתה מתרחבת מעבר ל-500 מונחים, המערכת מורידה אוטומטית אפשרויות (וריאנטים, ערבית-יהודית, כתיב וכו') כדי לשמור על מהירות, ומציגה התראה בהתאם.</p>
@@ -1295,7 +1297,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <div class="section">
     <h2 id="position">חיפוש לפי מיקום בשורה/טקסט</h2>
     <p>השתמשו ב<b>תפריט המיקום</b> ליד שורת החיפוש כדי להגביל את מיקום ההתאמות: תחילת טקסט, סוף טקסט, תחילת שורה או סוף שורה. שימושי במיוחד ל<b>זיהוי צירופים</b> בין קטעים &mdash; אם ידוע כיצד כתב יד מסתיים, חפשו את המילים האלה ב&ldquo;סוף טקסט&rdquo; כדי למצוא המשכים אפשריים.</p>
-    <p>ב<b>מצב פרויקט השו"ת</b>, ניתן להחיל אילוצי מיקום לכל מילה בנפרד באמצעות <code>|_</code> (תחילת שורה) ו-<code>_|</code> (סוף שורה). בשילוב עם תחביר שבירת שורה (<code>|</code>), ניתן לבנות שאילתות מיקום רב-שורתיות &mdash; למשל, למצוא מילים מסוימות בסוף שורה אחת ומילים אחרות בתחילת שורה 4 שורות מאוחר יותר. <b>בונה השאילתות הטבלאי</b> מספק ממשק ויזואלי לבניית שאילתות אלה.</p>
+    <p>ב<b>חיפוש המתקדם</b>, ניתן להחיל אילוצי מיקום לכל מילה בנפרד באמצעות <code>|_</code> (תחילת שורה) ו-<code>_|</code> (סוף שורה). בשילוב עם תחביר שבירת שורה (<code>|</code>), ניתן לבנות שאילתות מיקום רב-שורתיות &mdash; למשל, למצוא מילים מסוימות בסוף שורה אחת ומילים אחרות בתחילת שורה 4 שורות מאוחר יותר. <b>בונה השאילתות הטבלאי</b> מספק ממשק ויזואלי לבניית שאילתות אלה.</p>
     <p><i>הערה: תכונה זו דורשת בניית אינדקס מחדש. בנו אותו מחדש בהגדרות &rsaquo; אינדקסים כדי להשתמש בה.</i></p>
     </div>
 
@@ -1354,7 +1356,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </ul>
     <p><b>בחיפוש ברמת האות, אל תאחדו כמה עותקים לתיבה אחת.</b> בחיפוש מקטעים האיחוד עובד — כך אכן משתמשים שם בכמה עותקים — אבל חיפוש ברמת האות מקצה תקציב קבוע לכל שאילתה, ולכן האיחוד פוגע בו במידה מדידה: במדידה מול 614 כתבי היד שברשימת ברכת המזון שיש להם טקסט מאונדקס, העותק היחיד הטוב ביותר מוצא 348, ושבעה-עשר עותקים שנבדקו בנפרד ומוזגו מוצאים 455 — ואילו אותם שבעה-עשר, מאוחדים לשאילתה אחת, מוצאים 296, פחות מעותק בודד.</p>
     <p>ברשימת התוצאות מתווספת עמודת <b>עדים</b> המציינת כמה עותקים שונים מצביעים על כל כתב יד, עם חלונית מידע המונה אותם בשמם, ושני מיונים חדשים: לפי ציון משולב ולפי מספר העדים.</p>
-    <p><b>הרחבה אוטומטית</b> חוזרת על החיפוש כשהתוצאות הטובות ביותר משמשות כעדים חדשים. היא מגיעה רחוק יותר, אבל גם מוסיפה חומר לסריקה בראש הרשימה — ולכן היא כפתור שאתם לוחצים, <i>הפעל הרחבה אוטומטית</i> שבחלון <b>עדים</b>, ולא משהו שהחיפוש עושה מעצמו. לחיפוש מקטעים יש דרך משלו לחפש שוב בעזרת התוצאות, הנכונה למנוע ההוא (ראו <i>חפש שוב בעזרת התוצאות</i> ב<a href="#advanced-options">אפשרויות המתקדמות</a> בהמשך).</p>
+    <p><b>הרחבה אוטומטית</b> חוזרת על החיפוש כשהתוצאות הטובות ביותר משמשות כעדים חדשים. היא מגיעה רחוק יותר, אבל גם מוסיפה חומר לסריקה בראש הרשימה — ולכן היא כפתור שאתם לוחצים, <i>הפעל הרחבה אוטומטית</i> שבחלון <b>עדים</b>, ולא משהו שהחיפוש עושה מעצמו. לחיפוש מקטעים יש דרך משלו לחפש שוב בעזרת התוצאות, הנכונה למנוע ההוא (ראו <i>חפש שוב בעזרת התוצאות</i> ב<a href="#advanced-options">אפשרויות הנוספות</a> בהמשך).</p>
     <p>חיפוש עם כמה עדים אפשר <b>לעצור</b>, מה שחיפוש יחיד ברמת האות עדיין לא מאפשר: העותק שנבדק כרגע מסיים, וכל מה שנמצא עד כה נשמר. אפשר להחזיק עד 25 עדים בבת אחת.</p>
 
     <h4 id="letter-level-options">פקדי רמת האות</h4>
@@ -1435,7 +1437,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>מיין לפי מספר מדף בלבד:</b> מבטל את הקיבוץ החכם ומציג רשימה שטוחה וממוינת של כל כתבי היד שנמצאו.</li>
     </ul>
 
-    <h3 id="advanced-options">אפשרויות מתקדמות</h3>
+    <h3 id="advanced-options">אפשרויות נוספות</h3>
     <ul>
         <li><b>החרג כתבי יד:</b> מאפשר להזין רשימה של כתבי יד שאתם כבר מכירים ורוצים להסתיר מהתוצאות (יופיעו תחת קטגוריית "מוחרגים").</li>
         <li><b>סנן טקסטים:</b> תפריט ובו שלוש דרכים להרחיק טקסטים אחרים מהתוצאות. ראו <a href="#filter-texts">סינון טקסטים</a> בהמשך.</li>
@@ -1690,7 +1692,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h4>בניית שאילתה (פאנל שמאלי)</h4>
     <p>בנו שאילתה שורה-אחר-שורה המתארת את הטקסט שאתם מצפים למצוא בקטע המצורף:</p>
     <ul>
-        <li><b>מצב</b> — <b>פרויקט השו"ת</b> (בונה השורות המובנה המתואר כאן) או <b>מדויק</b> / <b>וריאנטים</b> / <b>מקורב</b> / <b>ביטוי רגולרי</b> (שאילתת טקסט חופשי אחת, כמו בחיפוש הראשי).</li>
+        <li><b>מצב</b> — <b>מתקדם</b> (בונה השורות המובנה המתואר כאן) או <b>מדויק</b> / <b>וריאנטים</b> / <b>מקורב</b> / <b>ביטוי רגולרי</b> (שאילתת טקסט חופשי אחת, כמו בחיפוש הראשי).</li>
         <li><b>+ הוסף שורה</b> — הוסיפו שורת כתב יד נוספת, וקבעו כמה שורות לדלג לפניה (0 = השורה הבאה מיד).</li>
         <li><b>+ או</b> — הוסיפו מילה חלופית שעשויה להופיע במקומה באותה שורה.</li>
         <li><b>אפשרויות שורה (⚙)</b> — שינויים לכל שורה: שלילה (−), כתיב מלא/חסר (%),

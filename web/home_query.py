@@ -32,10 +32,10 @@ A search-mode sign and a space come first: ``$ שלום`` opens
 ``/search?q=שלום&mode=Title``, as typing it into the /search box chooses Title there.
 The signs are ``shared/search_mode_signs.py``'s, one table for every box; ``%`` (the
 catalogue text search) only where the page says that search is served (``catalog_served``).
-The one sign that is a letter, ``R`` (Responsa), begins 33 libraries.csv shelfmarks
+The one sign that is a letter, ``R`` (Advanced's old sign, still read), begins 33 libraries.csv shelfmarks
 (``R 15`` Mosseri, ``R II 5`` Turin): text of that shape (``R_SHELFMARK_RE``) is routed as
 before, decided from the text alone, whether or not the catalogue's shelfmark index is
-ready yet; any other text after ``R`` is a Responsa query, digits only too
+ready yet; any other text after ``R`` is an Advanced (formerly Responsa) query, digits only too
 (``R 99 [3] 100``).
 
 The shelfmark branch hands the string to ``/browse`` unchanged, so the browse

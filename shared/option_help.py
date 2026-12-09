@@ -76,9 +76,9 @@ ENTRIES = (
             Line('The words exactly as typed, with no spelling variants.', 'Exact (=)', 'exact'),
             Line('Common spelling variants too, such as dalet for resh; a higher level finds more, '
                  'more slowly and with more noise.', 'Variants (?)', 'variants'),
-            Line('Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, '
+            Line('Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, '
                  'spellings, wildcards and distances, typed or built in a table.',
-                 'Responsa (R)', 'responsa'),
+                 'Advanced (&)', 'responsa'),
             Line('Near spellings too, with a letter added, dropped, changed or swapped (two in '
                  'words of five letters or more). A word of one or two letters is searched with '
                  'the spelling variants of the Maximum level instead.', 'Fuzzy (~)', 'fuzzy'),
@@ -121,7 +121,7 @@ ENTRIES = (
     ),
     # The Search tab's Responsa row: four switches, one line per sign, and the Tabular Search.
     Entry(
-        'responsa_options', 'Responsa-style search',
+        'responsa_options', 'Advanced search',
         'Ways to widen the search for each word, and signs that act on a single word.',
         (
             Line('Common spelling variants of each word too.', 'Variants'),

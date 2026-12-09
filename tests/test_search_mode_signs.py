@@ -10,15 +10,28 @@ from __future__ import annotations
 
 import pytest
 
-from shared.search_mode_signs import CATALOG_MODE, MODE_SIGNS, split_mode_sign
+from shared.search_mode_signs import CATALOG_MODE, LEGACY_SIGNS, MODE_SIGNS, split_mode_sign
 
 WORD = 'שלום'
 
-# The signs the /search box has offered since before the table moved here, and their modes.
+# The signs the /search box has offered since before the table moved here, and their modes;
+# & for Advanced (formerly Responsa) since 2026-12-09, R still read beside it.
 EXPECTED = {
     '???': 'variants_maximum', '??': 'variants_extended', '?': 'variants', '=': 'exact',
-    '~': 'fuzzy', '/': 'Regex', '$': 'Title', '#': 'Shelfmark', '%': 'Catalog', 'R': 'responsa',
+    '~': 'fuzzy', '/': 'Regex', '$': 'Title', '#': 'Shelfmark', '%': 'Catalog', '&': 'responsa',
+    'R': 'responsa',
 }
+
+
+def test_advanced_offers_its_new_sign_and_still_reads_r():
+    """Where a box writes a mode's sign, the first in the table is the one offered: & (the same
+    key on Hebrew and English keyboards). R is still read, but nothing offers it."""
+    first = {}
+    for sign, mode in MODE_SIGNS:
+        first.setdefault(mode, sign)
+    assert first['responsa'] == '&'
+    assert LEGACY_SIGNS == {'R'} and ('R', 'responsa') in MODE_SIGNS
+    assert all(sign != first[mode] for sign, mode in MODE_SIGNS if sign in LEGACY_SIGNS)
 
 
 def test_the_table_holds_every_sign_once():
@@ -45,7 +58,7 @@ def test_the_query_keeps_its_own_words_and_loses_only_the_leading_spaces():
     assert split_mode_sign('# T-S 12.123', catalog_served=False) == ('Shelfmark', 'T-S 12.123')
 
 
-@pytest.mark.parametrize('text', ['$ ', '?? ', 'R '])
+@pytest.mark.parametrize('text', ['$ ', '?? ', '& ', 'R '])
 def test_the_sign_alone_chooses_the_mode_with_an_empty_query(text):
     mode, query = split_mode_sign(text, catalog_served=False)
     assert mode == EXPECTED[text.strip()] and query == ''

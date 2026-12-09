@@ -65,7 +65,7 @@ def notices(monkeypatch):
 def _press_text(gap):
     return genizah_core.tr(
         "In Exact, Variants and Fuzzy searches the word gap is at most {limit}; "
-        "this search asks for {gap}.\n\nLower the gap, or search in Responsa or "
+        "this search asks for {gap}.\n\nLower the gap, or search in Advanced or "
         "Regex mode, which have no limit.").format(limit=10, gap=gap)
 
 

@@ -1160,7 +1160,7 @@ def _create_english_content(precision=None, band_counts=None):
                 ('intro', 'Introduction: How it Works'),
                 ('shortcuts', _SHORTCUTS_HELP['en']['title']),
                 ('search', 'Search'),
-                ('responsa', 'Responsa-Style Search'),
+                ('responsa', 'Advanced Search'),
                 ('filters', 'Focused Search ("Search only in...")'),
                 ('search-within', 'Search Within Results'),
                 ('exclude-manuscripts', 'Exclude Known Manuscripts'),
@@ -1245,9 +1245,9 @@ The site fetches metadata and images from:
         modes_data = [
             ('Exact (=)', 'Matches only the word or sequence of words exactly as given (that is, without allowing for errors or spelling variants). To search with gaps between words, fill in the "Gap" field with the desired number (up to 10).'),
             ('Variants (?)', 'Accounts for common letter substitutions in these texts (e.g., Dalet/Resh, He/Het, Vav/Yod). Choose a level: **Basic**, **Extended** or **Maximum** \u2014 a higher level gives broader recall but is slower and brings more irrelevant results. **Num Changes** sets how many letters in each word may be swapped (\u00d71, \u00d72 or \u00d73); each level keeps its own (by default \u00d71 for Basic, \u00d72 for Extended and Maximum). In the general settings you can switch the level buttons to a slider.'),
-            ('Responsa (R)', 'Search syntax inspired by the Bar-Ilan Responsa Project, with prefix/suffix expansion, wildcards, spelling variants, and proximity gaps. Also includes a convenient and flexible tabular query builder. Familiar to Responsa Project users; easy to learn for newcomers. See [Responsa-Style Search](#help-responsa) below.'),
+            ('Advanced (&)', 'Formerly Responsa Project. Search syntax inspired by the Bar-Ilan Responsa Project, with prefix/suffix expansion, wildcards, spelling variants, and proximity gaps. Also includes a convenient and flexible tabular query builder. Familiar to Responsa Project users; easy to learn for newcomers. See [Advanced Search](#help-responsa) below.'),
             ('Fuzzy (~)', 'Finds near spellings, useful for decoding errors: whole words that differ from the query by one letter (two in words of 5 letters or more) — a letter added, dropped or changed, or two neighbouring letters swapped. A word of one or two letters is searched with the spelling variants of the **Maximum** level of Variants instead.'),
-            ('Regex (/)', 'Advanced search for experienced users. Example: \\b\u05d0[\u05d0-\u05ea]{3}\\b finds 4-letter words starting with Aleph. You can use your preferred AI assistant to help build a regex that fits your needs. For a more intuitive advanced search, Responsa-style search is recommended.'),
+            ('Regex (/)', 'Advanced search for experienced users. Example: \\b\u05d0[\u05d0-\u05ea]{3}\\b finds 4-letter words starting with Aleph. You can use your preferred AI assistant to help build a regex that fits your needs. For a more intuitive search with operators, Advanced search is recommended.'),
             ('Title ($)', 'Searches within the catalog titles of compositions. With Fuzzy search, the words can appear anywhere in the title, in any order, in plene or defective spelling.'),
             ('Shelfmark (#)', 'Fast search for shelfmarks (e.g., "T-S NS 13.15").'),
             ('PGP Tags', 'Browse manuscripts by topic tags from the Princeton Geniza Project (PGP). See [PGP Data](#help-pgp) below.'),
@@ -1281,19 +1281,21 @@ Each page is one result. Its card says where the search matched — the automati
 
         h3('Text Position (for join detection)', classes='text-lg font-semibold mb-2 mt-2', style='color: var(--text-primary);')
         _md('''
-The **Advanced Options** include a **Text Position** selector \u2014 *Anywhere*, *Start of text*, *End of text*, *Line starts*, or *Line ends* \u2014 that works in **every search mode**. It is especially useful for **finding joins** between fragments. For example, if you have part of a phrase at the start of a torn fragment, you can search for the rest of the phrase restricted to the *start* of fragments \u2014 or the *end* of fragments if you are looking for the preceding page of the manuscript. Responsa mode adds finer per-word and per-line control (see [Responsa-Style Search](#help-responsa) below).
+The **More options** include a **Text Position** selector \u2014 *Anywhere*, *Start of text*, *End of text*, *Line starts*, or *Line ends* \u2014 that works in **every search mode**. It is especially useful for **finding joins** between fragments. For example, if you have part of a phrase at the start of a torn fragment, you can search for the rest of the phrase restricted to the *start* of fragments \u2014 or the *end* of fragments if you are looking for the preceding page of the manuscript. Advanced mode adds finer per-word and per-line control (see [Advanced Search](#help-responsa) below).
 
-Also under **Advanced Options**, **Exclude Words** hides results containing any of the words you enter (separated by spaces).
+Also under **More options**, **Exclude Words** hides results containing any of the words you enter (separated by spaces).
         ''').style('color: var(--text-secondary);')
 
-    # === Responsa-Style Search ===
+    # === Advanced Search (formerly Responsa-Style) ===
     with ui.card().classes('w-full p-6'):
         ui.element('a').props(f'name="help-responsa"')
         with ui.row().classes('items-center gap-3 mb-4'):
             ui.icon('tune').classes('text-2xl text-primary')
-            h2('Responsa-Style Search', classes='text-xl font-bold', style='color: var(--text-primary);')
+            h2('Advanced Search', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
+*Formerly Responsa Project: the same search mode, in the same place in the list. Its old sign, R and a space, still works.*
+
 This mode offers two search methods inspired by the Bar-Ilan Responsa Project: a textual syntax with operators for prefixes, suffixes, plene/defective spelling and more; and an intuitive tabular search interface that builds the query for you.
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
@@ -1301,7 +1303,7 @@ This mode offers two search methods inspired by the Bar-Ilan Responsa Project: a
             'color: var(--text-secondary);').classes('mb-4')
 
         _md('''
-**Activation:** Select **Responsa** from the search Mode dropdown, or type `R` followed by a space at the beginning of your query.
+**Activation:** Select **Advanced** from the search Mode dropdown, or type `&` followed by a space at the beginning of your query (`R` and a space, its old sign, still works).
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
         h3('Syntax', classes='text-lg font-semibold mb-2', style='color: var(--text-primary);')
@@ -1354,7 +1356,7 @@ This mode offers two search methods inspired by the Bar-Ilan Responsa Project: a
         ui.element('a').props('name="help-tabular"')   # the builder's "?" opens here
         h3('Tabular Search', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
         _md('''
-1. Click the **Tabular Search** button beside the search mode list. From another mode it switches to Responsa
+1. Click the **Tabular Search** button beside the search mode list. From another mode it switches to Advanced
 2. Add 2\u20134 **components**, each representing a search term or group
 3. Enter one or more **words** per component (multiple words = OR alternatives)
 4. Toggle **per-word modifiers**: prefix (#), suffix (#), wildcard (*), plene (%), negation
@@ -1367,7 +1369,7 @@ This mode offers two search methods inspired by the Bar-Ilan Responsa Project: a
 
         h3('Line & Text Position Search', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
         _md('''
-In addition to the **Text Position** selector available in every mode (see [Search](#help-search) above), **Responsa mode** supports fine-grained line positioning **per word** and **per line**:
+In addition to the **Text Position** selector available in every mode (see [Search](#help-search) above), **Advanced mode** supports fine-grained line positioning **per word** and **per line**:
 - **|word** — the word must appear at the **start** of a line
 - **word|** — the word must appear at the **end** of a line
 - **|** (between words) — a **line break**: the following words must start on a new line
@@ -1397,7 +1399,7 @@ Use the **Search only in...** panel (available on both Search and Parallels page
 - Open the collapsible **Search only in...** panel above the search results
 - Select one or more filters — the manuscript count updates in real time
 - Active filters appear as removable **tags** above the results
-- Filters apply to all search modes (Exact, Variants, Responsa, etc.)
+- Filters apply to all search modes (Exact, Variants, Advanced, etc.)
 - On the Browse page, domain and author labels link directly to a filtered search
 
 **Filter by library:** after searching, the **Filter by library** button in the results bar opens a window where you can **Show only selected** libraries or **Hide selected** libraries. For example, if you want to hide results from RNL, whose complete manuscripts are mostly not from the Cairo Genizah, you can do it here. Your choice is kept for later searches.
@@ -1423,7 +1425,7 @@ After running a search, click **"Search within N manuscripts"** in the results h
 
 **"Only results with all terms" checkbox:** When your chain has two or more steps, a checkbox appears on the tag strip. Checking it filters the display to show only pages from manuscripts that appeared in every step's results.
 
-**Cross-mode refinement:** You can mix search modes freely — for example, search by Shelfmark, then refine with a text search, then narrow further with Responsa syntax. The restriction always operates at the manuscript level regardless of mode.
+**Cross-mode refinement:** You can mix search modes freely — for example, search by Shelfmark, then refine with a text search, then narrow further with Advanced search. The restriction always operates at the manuscript level regardless of mode.
 
 **Note:** The restriction works at the manuscript level — if a manuscript contains "חנוכה" on page 1 and "נרות" on page 5, both pages may appear in refined results. Use the "Only results with all terms" checkbox to see only pages from manuscripts that matched all queries.
         ''').style('color: var(--text-secondary);')
@@ -1637,12 +1639,12 @@ The **Joins Lab** is a dedicated workspace for hunting **physical joins** — fr
 
 **The anchor pane** — the pinned fragment: its shelfmark, brief metadata, and page image. Use the folio arrows to page through its images and zoom in to inspect the script. **Known joins** (yours or the community's) appear in a collapsible section.
 
-**Building a query** — the default search mode is **Responsa-style line search**, best suited for joins since you describe the joining fragment line by line. Other modes (exact, variants, fuzzy) are available from the search-type selector. Build a line-by-line query for the text you expect on the joining fragment:
+**Building a query** — the default search mode is **Advanced line search**, best suited for joins since you describe the joining fragment line by line. Other modes (exact, variants, fuzzy) are available from the search-type selector. Build a line-by-line query for the text you expect on the joining fragment:
 
 - **+ Add Line** — add another manuscript line, and set how many lines to skip before it (0 = the very next line).
 - **+ or** — add an alternative word that may appear instead on the same line.
 - **Word options (⚙)** — on each word's own gear icon: negation (−), plene/defective spelling (%), prefixes (`#_`), suffixes (`_#`), wildcards (`*_` / `_*`). Separately, the **⊢** / **⊣** buttons on each line anchor that line to the start or end of a manuscript line.
-- **Variants**, **Flexible spacing**, **Bidirectional** — checkboxes under the builder that apply to the whole query (Responsa-style mode only).
+- **Variants**, **Flexible spacing**, **Bidirectional** — checkboxes under the builder that apply to the whole query (Advanced mode only).
 - **Text Position** — restrict a line to the start or end of the page text.
 - **Other side of the leaf (p ±1)** — also require or include text on the adjacent page; **Narrow** keeps only candidates whose adjacent page also matches, **Widen** adds adjacent pages as extra candidates.
 - **Visual Similarity** — show only fragments that look alike, optionally combined with a text query.
@@ -1994,7 +1996,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
                 ('intro', 'הקדמה: איך זה עובד?'),
                 ('shortcuts', _SHORTCUTS_HELP['he']['title']),
                 ('search', 'חיפוש'),
-                ('responsa', 'חיפוש בסגנון פרויקט השו"ת'),
+                ('responsa', 'חיפוש מתקדם'),
                 ('filters', 'חיפוש ממוקד ("חפש רק ב...")'),
                 ('search-within', 'חיפוש בתוך תוצאות'),
                 ('exclude-manuscripts', 'החרגת כתבי יד מוכרים'),
@@ -2075,9 +2077,9 @@ def _create_hebrew_content(precision=None, band_counts=None):
         modes_data = [
             ('מדויק (=)', 'מוצא רק את המילה או את רצף המילים בדיוק לפי הטקסט הנתון (כלומר בלי להתחשב בשגיאות או בחילופי כתיב). לחיפוש עם פערים בין המילים יש למלא את התיבה "מרווח" במספר הרצוי (עד 10).'),
             ('וריאנטים (?)', 'מתחשב בחילופי אותיות נפוצים בטקסטים אלו (למשל: ד/ר, ה/ח, ו/י). בחרו רמה: **בסיסי**, **מורחב** או **מרבי** — רמה גבוהה יותר מרחיבה את התוצאות אך איטית יותר ותביא תוצאות לא רלוונטיות רבות יותר. **מס\' שינויים** קובע כמה אותיות בכל מילה אפשר להחליף (×1, ×2 או ×3); לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי). בהגדרות הכלליות ניתן להחליף את כפתורי הרמה במחוון.'),
-            ('פרויקט השו"ת (R)', 'חיפוש בתחביר בסגנון החיפוש המתקדם של פרויקט השו"ת של אוניברסיטת בר-אילן, עם הרחבת תחיליות/סיומות, תווים כלליים, חלופות כתיב ומרווחים. כולל גם בונה שאילתות טבלאי נוח וגמיש. מוכר למשתמשי פרויקט השו"ת; קל ללמוד גם למי שלא מכיר. ראו [חיפוש בסגנון פרויקט השו"ת](#help-responsa) להלן.'),
+            ('מתקדם (&)', 'לשעבר פרויקט השו"ת. חיפוש בתחביר בסגנון החיפוש המתקדם של פרויקט השו"ת של אוניברסיטת בר-אילן, עם הרחבת תחיליות/סיומות, תווים כלליים, חלופות כתיב ומרווחים. כולל גם בונה שאילתות טבלאי נוח וגמיש. מוכר למשתמשי פרויקט השו"ת; קל ללמוד גם למי שלא מכיר. ראו [חיפוש מתקדם](#help-responsa) להלן.'),
             ('מקורב (~)', 'מוצא כתיב קרוב, שימושי לשגיאות פענוח: מילים שלמות השונות מהמילה המבוקשת באות אחת (בשתיים במילים של 5 אותיות ומעלה) — אות שנוספה, נשמטה או הוחלפה, או שתי אותיות סמוכות שהתחלפו. במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של וריאנטים בדרגה **מרבי**.'),
-            ('ביטוי רגולרי (/)', 'חיפוש מתקדם למשתמשים מנוסים. דוגמה: \\bא[א-ת]{3}\\b מוצא מילים בנות 4 אותיות המתחילות באל"ף. תוכלו להיעזר במנוע הבינה המלאכותית המועדף עליכם כדי לבנות ביטוי רגולרי המתאים לצרכיכם. לחיפוש מתקדם אינטואיטיבי יותר מומלץ להשתמש בחיפוש בסגנון פרויקט השו"ת.'),
+            ('ביטוי רגולרי (/)', 'חיפוש מתקדם למשתמשים מנוסים. דוגמה: \\bא[א-ת]{3}\\b מוצא מילים בנות 4 אותיות המתחילות באל"ף. תוכלו להיעזר במנוע הבינה המלאכותית המועדף עליכם כדי לבנות ביטוי רגולרי המתאים לצרכיכם. לחיפוש אינטואיטיבי יותר עם אופרטורים מומלץ להשתמש בחיפוש המתקדם.'),
             ('כותרת ($)', 'חיפוש בתוך כותרות הקטלוג של חיבורים. עם חיפוש מקורב, המילים יכולות להופיע בכל מקום בכותרת ובכל סדר, בכתיב מלא או חסר.'),
             ('מספר מדף (#)', 'חיפוש מהיר של מספרי מדף (למשל: "T-S NS 13.15").'),
             ('תגיות PGP', 'עיון לפי נושאים בכתבי יד שקוטלגו על ידי פרויקט הגניזה של פרינסטון (Princeton Geniza Project). ראו [מידע PGP](#help-pgp) להלן.'),
@@ -2111,19 +2113,21 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
         h3('מיקום בטקסט (לאיתור צירופים)', classes='text-lg font-semibold mb-2 mt-2', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
-תחת **אפשרויות מתקדמות** קיים בורר **מיקום בטקסט** — *בכל מקום*, *תחילת הטקסט*, *סוף הטקסט*, *תחילת שורות* או *סוף שורות* — הפועל ב**כל מצבי החיפוש**. הוא שימושי במיוחד ל**איתור צירופים** בין קטעים. לדוגמה, אם יש ברשותכם חלק של ביטוי בתחילת קטע קרוע, תוכלו לחפש את החלק השני של הביטוי רק בתחילתם של קטעים, או בסופם של קטעים אם אתם מחפשים את העמוד הקודם בכתב היד. מצב פרויקט השו"ת מוסיף שליטה עדינה יותר ברמת המילה והשורה (ראו [חיפוש בסגנון פרויקט השו"ת](#help-responsa) להלן).
+תחת **אפשרויות נוספות** קיים בורר **מיקום בטקסט** — *בכל מקום*, *תחילת הטקסט*, *סוף הטקסט*, *תחילת שורות* או *סוף שורות* — הפועל ב**כל מצבי החיפוש**. הוא שימושי במיוחד ל**איתור צירופים** בין קטעים. לדוגמה, אם יש ברשותכם חלק של ביטוי בתחילת קטע קרוע, תוכלו לחפש את החלק השני של הביטוי רק בתחילתם של קטעים, או בסופם של קטעים אם אתם מחפשים את העמוד הקודם בכתב היד. המצב המתקדם מוסיף שליטה עדינה יותר ברמת המילה והשורה (ראו [חיפוש מתקדם](#help-responsa) להלן).
 
-תחת **אפשרויות מתקדמות** נמצאת גם התיבה **מילים להחרגה**: תוצאות המכילות אחת מהמילים שתזינו (מופרדות ברווח) יסוננו.
+תחת **אפשרויות נוספות** נמצאת גם התיבה **מילים להחרגה**: תוצאות המכילות אחת מהמילים שתזינו (מופרדות ברווח) יסוננו.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
-    # === Responsa-Style Search ===
+    # === Advanced Search (formerly Responsa-Style) ===
     with ui.card().classes('w-full p-6'):
         ui.element('a').props(f'name="help-responsa"')
         with ui.row().classes('items-center gap-3 mb-4'):
             ui.icon('tune').classes('text-2xl text-primary')
-            h2('חיפוש בסגנון פרויקט השו"ת', classes='text-xl font-bold', style='color: var(--text-primary);')
+            h2('חיפוש מתקדם', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
+*לשעבר פרויקט השו"ת: אותו מצב חיפוש, באותו מקום ברשימה. הסימן הקודם שלו, R ורווח, עדיין פועל.*
+
 מצב זה מציע שתי דרכי חיפוש ברוח פרויקט השו"ת של אוניברסיטת בר-אילן: האחת בתחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר ועוד; והשנייה בצורת חיפוש טבלאי אינטואיטיבי, שבפועל בונה את השאילתה עבורכם.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
@@ -2131,7 +2135,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
             extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         _md('''
-**הפעלה:** בחרו **פרויקט השו"ת** מתפריט מצב החיפוש, או הקלידו `R` ואחריו רווח בתחילת השאילתה.
+**הפעלה:** בחרו **מתקדם** מתפריט מצב החיפוש, או הקלידו `&` ואחריו רווח בתחילת השאילתה (גם `R` ורווח, הסימן הקודם, עדיין פועל).
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         h3('תחביר', classes='text-lg font-semibold mb-2', style='color: var(--text-primary); direction: rtl; text-align: right;')
@@ -2188,7 +2192,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
         ui.element('a').props('name="help-tabular"')   # the builder's "?" opens here
         h3('חיפוש טבלאי', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
-1. לחצו על כפתור **חיפוש טבלאי** שליד רשימת סוגי החיפוש. ממצב אחר הוא עובר למצב פרויקט השו"ת
+1. לחצו על כפתור **חיפוש טבלאי** שליד רשימת סוגי החיפוש. ממצב אחר הוא עובר לחיפוש המתקדם
 2. הוסיפו 2–4 **רכיבים**, כל אחד מייצג מונח חיפוש או קבוצה
 3. הזינו **מילה** אחת או יותר לכל רכיב (כמה מילים = חלופות: די באחת מהן)
 4. סמנו את **אפשרויות המילה**:תחילית (#), סיומת (#), תו כללי (*), כתיב מלא/חסר (%), שלילה
@@ -2201,7 +2205,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
         h3('חיפוש לפי מיקום בשורה/טקסט', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
-בנוסף לבורר **מיקום בטקסט** הזמין בכל מצב (ראו [חיפוש](#help-search) למעלה), מצב **פרויקט השו"ת** תומך במיקום מדויק **לכל מילה** ו**לכל שורה**:
+בנוסף לבורר **מיקום בטקסט** הזמין בכל מצב (ראו [חיפוש](#help-search) למעלה), **החיפוש המתקדם** תומך במיקום מדויק **לכל מילה** ו**לכל שורה**:
 - **|מילה** — המילה חייבת להופיע ב**תחילת** שורה
 - **מילה|** — המילה חייבת להופיע ב**סוף** שורה
 - **|** (בין מילים) — **מעבר שורה**: המילים הבאות חייבות להתחיל בשורה חדשה
@@ -2231,7 +2235,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - פתחו את פאנל **"חפש רק ב..."** המתקפל מעל תוצאות החיפוש
 - בחרו מסנן אחד או יותר — מספר כתבי היד מתעדכן בזמן אמת
 - מסננים פעילים מופיעים כ**תגיות** ניתנות להסרה מעל התוצאות
-- המסננים חלים על כל מצבי החיפוש (מדויק, וריאנטים, פרויקט השו"ת וכו')
+- המסננים חלים על כל מצבי החיפוש (מדויק, וריאנטים, מתקדם וכו')
 - בדף העיון, תוויות תחום ומחבר מקשרות ישירות לחיפוש מסונן
 
 **סינון לפי ספרייה:** אחרי החיפוש, הכפתור **סינון לפי ספרייה** שבשורת התוצאות פותח חלון שבו אפשר לבחור **הצג רק נבחרות** או **הסתר נבחרות**, כלומר להציג רק ספריות מסוימות או להסתיר אותן. למשל, אם תרצו להסתיר תוצאות מספריית RNL, המכילה כתבי יד שלמים שרובם כנראה אינם מן הגניזה הקהירית, תוכלו לעשות זאת כאן. הבחירה נשמרת גם לחיפושים הבאים.
@@ -2257,7 +2261,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
 **תיבת סימון "רק תוצאות עם כל המונחים":** כאשר יש שני שלבים או יותר בשרשרת, מופיעה תיבת סימון בפס התגיות. סימון שלה מסנן את התצוגה ומציג רק דפים מכתבי יד שהופיעו בתוצאות של כל שלב.
 
-**צמצום חוצה מצבים:** ניתן לשלב מצבי חיפוש בחופשיות — למשל חיפוש לפי מספר מדף, ואז צמצום בחיפוש טקסט, ואז צמצום נוסף בתחביר פרויקט השו"ת. ההגבלה פועלת תמיד ברמת כתב היד ללא קשר למצב.
+**צמצום חוצה מצבים:** ניתן לשלב מצבי חיפוש בחופשיות — למשל חיפוש לפי מספר מדף, ואז צמצום בחיפוש טקסט, ואז צמצום נוסף בחיפוש מתקדם. ההגבלה פועלת תמיד ברמת כתב היד ללא קשר למצב.
 
 **הערה:** ההגבלה פועלת ברמת כתב היד — אם כתב יד א׳ מכיל "חנוכה" בדף 1 ו"נרות" בדף 5, שני הדפים עשויים להופיע בתוצאות המצומצמות. השתמשו בתיבת הסימון "רק תוצאות עם כל המונחים" כדי לראות רק דפים מכתבי יד שתאמו לכל השאילתות.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
@@ -2435,12 +2439,12 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
 **פאנל העוגן** — הקטע המקובע: סימן המדף שלו, מטא-נתונים תמציתיים, ותמונת העמוד. השתמשו בחצי הדפדוף למעבר בין תמונות העוגן, והגדילו כדי לבחון את הכתב. **צירופים ידועים** (שלכם או של הקהילה) מופיעים בקטע מתקפל.
 
-**בניית שאילתה** — מצב החיפוש שמוגדר כברירת מחדל הוא **חיפוש שורות בסגנון פרויקט השו״ת**, המתאים ביותר לאיתור צירופים, שכן הוא מאפשר לתאר את הקטע המצורף שורה אחר שורה. מצבי חיפוש נוספים (מדויק, וריאנטים, מקורב) זמינים בבורר סוג החיפוש. בנו שאילתה שורה-אחר-שורה לטקסט הצפוי בקטע המצורף:
+**בניית שאילתה** — מצב החיפוש שמוגדר כברירת מחדל הוא **חיפוש שורות מתקדם**, המתאים ביותר לאיתור צירופים, שכן הוא מאפשר לתאר את הקטע המצורף שורה אחר שורה. מצבי חיפוש נוספים (מדויק, וריאנטים, מקורב) זמינים בבורר סוג החיפוש. בנו שאילתה שורה-אחר-שורה לטקסט הצפוי בקטע המצורף:
 
 - **+ הוסף שורה** — הוסיפו שורת כתב יד נוספת, וקבעו כמה שורות לדלג לפניה (0 = השורה הבאה מיד).
 - **+ או** — הוסיפו מילה חלופית שעשויה להופיע במקומה באותה שורה.
 - **אפשרויות מילה (⚙)** — בגלגל השיניים של כל מילה בנפרד: שלילה (−), כתיב מלא/חסר (%), תחיליות (`#_`), סיומות (`_#`), תווים כלליים (`*_` / `_*`). בנפרד, כפתורי **⊢** / **⊣** שבכל שורה מעגנים אותה לתחילת שורה או לסוף שורה בכתב היד.
-- **וריאנטים**, **ריווח גמיש**, **דו-כיווני** — תיבות סימון מתחת לבונה השאילתה, החלות על השאילתה כולה (במצב חיפוש בסגנון פרויקט השו״ת בלבד).
+- **וריאנטים**, **ריווח גמיש**, **דו-כיווני** — תיבות סימון מתחת לבונה השאילתה, החלות על השאילתה כולה (במצב חיפוש מתקדם בלבד).
 - **מיקום בטקסט** — הגבילו שורה לתחילת טקסט העמוד או לסופו.
 - **הצד השני של הדף (p ±1)** — דרשו או כללו גם טקסט בעמוד שמנגד; **צמצם** משאיר רק מועמדים שגם העמוד הסמוך שלהם תואם, **הרחב** מוסיף עמודים סמוכים כמועמדים נוספים.
 - **דמיון חזותי** — הציגו רק קטעים הדומים חזותית, אפשר בשילוב עם שאילתת טקסט.

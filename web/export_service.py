@@ -79,7 +79,7 @@ _RAW_MODE_LABEL_KEYS: Dict[str, str] = {
     'variants_basic': 'Variants Basic',
     'variants_extended': 'Variants Extended',
     'variants_maximum': 'Variants Maximum',
-    'responsa': 'Responsa',
+    'responsa': 'Advanced',
     'fuzzy': 'Fuzzy',
     'Regex': 'Regex',
     'regex': 'Regex',

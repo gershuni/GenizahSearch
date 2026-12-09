@@ -39,7 +39,8 @@ SIGNED = [
     (f'~ {WORD}', f'/search?q={Q}&mode=fuzzy'),
     (f'= {WORD}', f'/search?q={Q}&mode=exact'),
     (f'/ {WORD}', f'/search?q={Q}&mode=Regex'),
-    (f'R {WORD}', f'/search?q={Q}&mode=responsa'),
+    (f'& {WORD}', f'/search?q={Q}&mode=responsa'),   # Advanced (formerly Responsa)
+    (f'R {WORD}', f'/search?q={Q}&mode=responsa'),   # its old sign, still read
     ('R 99 [3] 100', '/search?q=99%20%5B3%5D%20100&mode=responsa'),   # digits only: Responsa still
     ('# T-S 12.123', '/search?q=T-S%2012.123&mode=Shelfmark'),
     ('$ ', '/search?mode=Title'),

@@ -6673,7 +6673,7 @@ class GenizahGUI(QMainWindow):
         # Mode combo moved to row1 (next to search button)
         # ModeCombo: indices fixed (a history entry keeps one), rows in the order shown.
         self.mode_combo = ModeCombo()
-        self.mode_combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Responsa (R)"), tr("Fuzzy (~)"), tr("Regex (/)"), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
+        self.mode_combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"), tr("Regex (/)"), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
         self.MODE_RESPONSA = 2
         self.MODE_PGP_TAGS = 7
         # The catalogue text search (desktop/catalog_search.py): index 8, where the installer put
@@ -19294,6 +19294,7 @@ class GenizahGUI(QMainWindow):
     _SHORTCUT_PREFIXES = [
         ('???', 'variants_maximum'),
         ('??', 'variants_extended'),
+        ('&', 'responsa'),    # Advanced; R, its old sign, still works (shared/search_mode_signs.py)
         ('R', 'responsa'),
         ('?', 'variants'),
         ('=', 'literal'),
@@ -24105,7 +24106,7 @@ class GenizahGUI(QMainWindow):
             else:
                 text = tr(
                     "In Exact, Variants and Fuzzy searches the word gap is at most {limit}; "
-                    "this search asks for {gap}.\n\nLower the gap, or search in Responsa or "
+                    "this search asks for {gap}.\n\nLower the gap, or search in Advanced or "
                     "Regex mode, which have no limit.").format(limit=MAX_WORD_GAP, gap=gap)
             _show_ok_notice(self, 'warning', tr("Word gap"), text)
             return
@@ -25987,7 +25988,7 @@ class GenizahGUI(QMainWindow):
             if show_modes:
                 _mode_labels = {'exact': tr('Exact'), 'literal': tr('Exact'), 'variants': tr('Variants'),
                                 'variants_extended': tr('Variants'), 'variants_maximum': tr('Variants'),
-                                'responsa': tr('Responsa'), 'fuzzy': tr('Fuzzy'), 'Regex': tr('Regex'),
+                                'responsa': tr('Advanced'), 'fuzzy': tr('Fuzzy'), 'Regex': tr('Regex'),
                                 'Title': tr('Title'), 'Shelfmark': tr('Shelfmark')}
                 label = f"{step.query} ({_mode_labels.get(step.mode, step.mode)})"
 
@@ -35557,7 +35558,7 @@ class GenizahGUI(QMainWindow):
             label.setText(tr("Search index: current format."))
         else:
             label.setText(tr("Search index: built by an earlier version. It works as before; "
-                             "rebuilding it makes a * at the start of a word fast in Responsa search."))
+                             "rebuilding it makes a * at the start of a word fast in Advanced search."))
 
     # --- the offer to rebuild an index of an earlier format -------------
     # Asked once per index after startup; "Later" is remembered for THAT index (its folder
@@ -35633,7 +35634,7 @@ class GenizahGUI(QMainWindow):
         box.setText(tr("The search index on this computer was built by an earlier version. "
                        "It works as before."))
         gain = tr(
-            "Rebuilding it makes Responsa search fast for a * at the start of a word, and reads "
+            "Rebuilding it makes Advanced search fast for a * at the start of a word, and reads "
             "matches that run across a page break from the pages that follow each other in "
             "each manuscript. A rebuild takes about 20-25 minutes on a recent laptop.")
         if plan.mode == 'beside':
@@ -35871,7 +35872,7 @@ class GenizahGUI(QMainWindow):
     # ------------------------------------------------------------------
 
     # Mode index → short character for history display
-    _MODE_CHARS = ['=', '?', 'R', '~', '/', '$', '#', 'T']
+    _MODE_CHARS = ['=', '?', '&', '~', '/', '$', '#', 'T']
     _HISTORY_HIGHLIGHT = "background-color: #3daee9;"
     _HISTORY_LBL_HIGHLIGHT = "text-align: right; padding: 2px 4px; font-size: 12px; color: white;"
     _HISTORY_LBL_NORMAL = "text-align: right; padding: 2px 4px; font-size: 12px;"

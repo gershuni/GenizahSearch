@@ -40,7 +40,7 @@ MODE_NAMES = {
     'exact': 'Exact', 'literal': 'Exact',
     'variants': 'Variants', 'variants_extended': 'Variants Extended',
     'variants_maximum': 'Variants Maximum', 'fuzzy': 'Fuzzy',
-    'responsa': 'Responsa', 'Regex': 'Regex', 'Title': 'Title', 'Shelfmark': 'Shelfmark',
+    'responsa': 'Advanced', 'Regex': 'Regex', 'Title': 'Title', 'Shelfmark': 'Shelfmark',
     'Catalog': 'Catalog', 'pgp_tags': 'PGP Tags',
 }
 

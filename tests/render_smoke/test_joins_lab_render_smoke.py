@@ -2172,7 +2172,7 @@ def test_search_type_restored_on_reopen(joins_lab_smoke_runner):
 
         from nicegui import ElementFilter, ui
         # The Responsa-style segmented button — match EN or HE label.
-        resp_labels = {'Responsa-style', 'בסגנון השו״ת'}
+        resp_labels = {'Advanced', 'מתקדם'}   # the Advanced type (formerly Responsa-style)
 
         def _resp_buttons():
             with user._client:

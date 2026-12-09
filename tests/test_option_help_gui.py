@@ -118,7 +118,7 @@ def _mode_list(catalog: bool):
     host = QWidget()
     row = QHBoxLayout(host)
     combo = ModeCombo()
-    combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Responsa (R)"), tr("Fuzzy (~)"),
+    combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"),
                     tr("Regex (/)"), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
     if catalog:
         combo.addItem(tr("Catalog") + " (%)")
@@ -133,9 +133,12 @@ def _mode_list(catalog: bool):
 
 
 def _labels_in(texts):
+    """The mode labels the popup's lines open with, as the popup writes them (escaped: Advanced's
+    sign is &)."""
+    import html
     labels = [tr(ln.label) for ln in oh.entry('search_tab_mode').lines if ln.label]
-    return [next(lbl for lbl in labels if f'<b>{lbl}:</b>' in t) for t in texts
-            if any(f'<b>{lbl}:</b>' in t for lbl in labels)]
+    return [next(lbl for lbl in labels if f'<b>{html.escape(lbl)}:</b>' in t) for t in texts
+            if any(f'<b>{html.escape(lbl)}:</b>' in t for lbl in labels)]
 
 
 def test_the_mode_list_popup_follows_the_list_and_ticks_the_mode():
@@ -146,7 +149,7 @@ def test_the_mode_list_popup_follows_the_list_and_ticks_the_mode():
         popup = box.help_button.open_popup()
         texts = _popup_texts(popup)
         assert _labels_in(texts) == [tr(s) for s in (
-            'Exact (=)', 'Variants (?)', 'Responsa (R)', 'Fuzzy (~)', 'Regex (/)', 'Title ($)',
+            'Exact (=)', 'Variants (?)', 'Advanced (&)', 'Fuzzy (~)', 'Regex (/)', 'Title ($)',
             'Catalog (%)', 'Shelfmark (#)', 'PGP Tags')], 'the rows in the order the list shows them'
         ticked = [t for t in texts if t.startswith('✓')]
         assert len(ticked) == 1 and tr('Catalog (%)') in ticked[0]
@@ -228,7 +231,7 @@ def test_the_variant_level_popup_ticks_the_level_shown():
 def test_the_responsa_popup_names_the_desktop_switches_and_ticks_nothing():
     host, button, opened = _row_with_help('responsa_options')
     try:
-        assert button.accessibleName() == tr('Help: {name}').format(name=tr('Responsa-style search'))
+        assert button.accessibleName() == tr('Help: {name}').format(name=tr('Advanced search'))
         texts = _popup_texts(button.open_popup())
         joined = ' '.join(texts)
         assert f"<b>{tr('Bidirectional')}:</b>" in joined

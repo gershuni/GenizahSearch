@@ -4,7 +4,9 @@
 desktop/catalog_search.py::signs_tooltip reads shared/search_mode_signs.py::MODE_SIGNS, so a sign
 added there is listed here too. The tooltip it replaced was written out by hand and fell behind:
 it had no % (Catalog), no ?? or ??? (the Variants levels), and gave R as a sign with no space
-after it, which since the engine needs one (search_engine.parse_query_syntax) searches a word."""
+after it, which since the engine needs one (search_engine.parse_query_syntax) searches a word.
+Since 2026-12-09 R is a legacy sign (search_mode_signs.LEGACY_SIGNS): still read, never listed;
+Advanced (formerly Responsa) is listed with its new sign, &."""
 from __future__ import annotations
 
 import os
@@ -16,7 +18,10 @@ pytest.importorskip("PyQt6")
 import desktop.catalog_search as cs  # noqa: E402
 from shared.genizah_translations import TRANSLATIONS  # noqa: E402
 from shared.search_mode_examples import EXAMPLE_TEMPLATE  # noqa: E402
-from shared.search_mode_signs import CATALOG_MODE, MODE_SIGNS  # noqa: E402
+from shared.search_mode_signs import CATALOG_MODE, LEGACY_SIGNS, MODE_SIGNS  # noqa: E402
+
+#: The signs the tooltip offers: every one but the legacy ones.
+OFFERED = [(sign, mode) for sign, mode in MODE_SIGNS if sign not in LEGACY_SIGNS]
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -42,7 +47,8 @@ def _signs_listed(tooltip, translate):
 @pytest.mark.parametrize("translate", [_en, _he])
 def test_every_sign_is_listed_once_where_the_catalogue_is_offered(translate):
     listed = _signs_listed(cs.signs_tooltip(translate, True), translate)
-    assert sorted(listed) == sorted(sign for sign, _mode in MODE_SIGNS)
+    assert sorted(listed) == sorted(sign for sign, _mode in OFFERED)
+    assert not LEGACY_SIGNS & set(listed)
 
 
 def test_a_second_sign_for_a_mode_is_listed_too(monkeypatch):
@@ -50,14 +56,13 @@ def test_a_second_sign_for_a_mode_is_listed_too(monkeypatch):
     import shared.search_mode_signs as signs
     monkeypatch.setattr(signs, 'MODE_SIGNS', (('!', 'Title'),) + MODE_SIGNS)
     tooltip = cs.signs_tooltip(_en, True)
-    assert sorted(_signs_listed(tooltip, _en)) == sorted(['!'] + [sign for sign, _mode in MODE_SIGNS])
+    assert sorted(_signs_listed(tooltip, _en)) == sorted(['!'] + [sign for sign, _mode in OFFERED])
     assert "Title: !" in tooltip.split("\n") and "Title: $" in tooltip.split("\n")
 
 
-def test_the_example_shows_variants_and_responsa_signs():
-    sign_of = {mode: sign for sign, mode in MODE_SIGNS}
+def test_the_example_shows_the_variants_and_advanced_signs():
     tooltip = cs.signs_tooltip(_en, True)
-    assert tooltip.endswith(f"For example: {sign_of['variants']}שלום, {sign_of['responsa']} שלום")
+    assert tooltip.endswith("For example: ?שלום, & שלום")
 
 
 def test_the_example_survives_a_table_without_variants_or_responsa(monkeypatch):
@@ -77,7 +82,7 @@ def test_the_example_survives_a_table_without_variants_or_responsa(monkeypatch):
 @pytest.mark.parametrize("translate", [_en, _he])
 def test_the_catalogue_sign_is_listed_only_where_it_is_offered(translate):
     listed = _signs_listed(cs.signs_tooltip(translate, False), translate)
-    assert sorted(listed) == sorted(sign for sign, mode in MODE_SIGNS if mode != CATALOG_MODE)
+    assert sorted(listed) == sorted(sign for sign, mode in OFFERED if mode != CATALOG_MODE)
 
 
 def test_each_line_names_its_mode_and_a_letter_sign_asks_for_a_space():
@@ -85,8 +90,8 @@ def test_each_line_names_its_mode_and_a_letter_sign_asks_for_a_space():
     sign_of = {mode: sign for sign, mode in MODE_SIGNS}
     assert f"Variants Extended: {sign_of['variants_extended']}" in lines
     assert f"Catalog: {sign_of[CATALOG_MODE]}" in lines
-    assert f"Responsa: {sign_of['responsa']} and a space" in lines
-    for sign, _mode in MODE_SIGNS:              # a symbol sign needs no space, a letter sign does
+    assert "Advanced: &" in lines and "Advanced: R and a space" not in lines
+    for sign, _mode in OFFERED:                 # a symbol sign needs no space, a letter sign does
         assert (f"{sign} and a space" in cs.signs_tooltip(_en, True)) == sign.isalpha()
 
 

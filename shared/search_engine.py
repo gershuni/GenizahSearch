@@ -4034,8 +4034,9 @@ class SearchEngine:
         - # = Shelfmark
         - % = Catalog (the catalogue text search, shared/catalog_text_rows.py; the
           caller drops it where that search is not served)
-        - R = responsa, only with a space after it (``R שלום``): the one letter
-          among the signs, so ``Rashi`` stays a word. The others need no space.
+        - & = responsa (Advanced)
+        - R = responsa too (its old sign), only with a space after it (``R שלום``): the one
+          letter among the signs, so ``Rashi`` stays a word. The others need no space.
         """
         if responsa_mode:
             return None, query

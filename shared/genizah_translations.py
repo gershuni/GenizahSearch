@@ -173,7 +173,10 @@ TRANSLATIONS = {
 
     # --- Responsa Mode ---
     "Responsa": "פרויקט השו\"ת",
-    "Responsa (R)": "פרויקט השו\"ת (R)",
+    "Advanced": "מתקדם",
+    "Advanced search": "חיפוש מתקדם",
+    "Formerly Responsa Project": "לשעבר פרויקט השו\"ת",
+    "Advanced (&)": "מתקדם (&)",
     "Responsa-Project style grammatical expansion for Hebrew search": "הרחבה דקדוקית בסגנון פרויקט השו\"ת לחיפוש עברי",
     "Judeo-Arabic": "ערבית-יהודית",
     "Flex Spacing": "ריווח גמיש",
@@ -361,10 +364,10 @@ TRANSLATIONS = {
     "Data & Index": "נתונים ואינדקס",
     "Build / Rebuild Index": "בנייה / בנייה מחדש של אינדקס",
     "Search index: current format.": "אינדקס החיפוש: בפורמט העדכני.",
-    "Search index: built by an earlier version. It works as before; rebuilding it makes a * at the start of a word fast in Responsa search.": "אינדקס החיפוש נבנה בגרסה קודמת. הוא פועל כמו קודם; בנייה מחדש תאיץ בחיפוש השו\"ת כוכבית בתחילת מילה.",
+    "Search index: built by an earlier version. It works as before; rebuilding it makes a * at the start of a word fast in Advanced search.": "אינדקס החיפוש נבנה בגרסה קודמת. הוא פועל כמו קודם; בנייה מחדש תאיץ בחיפוש המתקדם כוכבית בתחילת מילה.",
     "Search index": "אינדקס החיפוש",
     "The search index on this computer was built by an earlier version. It works as before.": "אינדקס החיפוש במחשב זה נבנה בגרסה קודמת. הוא פועל כמו קודם.",
-    "Rebuilding it makes Responsa search fast for a * at the start of a word, and reads matches that run across a page break from the pages that follow each other in each manuscript. A rebuild takes about 20-25 minutes on a recent laptop.": "בנייה מחדש תאיץ בחיפוש השו\"ת כוכבית בתחילת מילה, ותקרא התאמות שעוברות מעמוד לעמוד מן העמודים הסמוכים זה לזה בכל כתב יד. הבנייה נמשכת כ-20-25 דקות במחשב נייד חדש.",
+    "Rebuilding it makes Advanced search fast for a * at the start of a word, and reads matches that run across a page break from the pages that follow each other in each manuscript. A rebuild takes about 20-25 minutes on a recent laptop.": "בנייה מחדש תאיץ בחיפוש המתקדם כוכבית בתחילת מילה, ותקרא התאמות שעוברות מעמוד לעמוד מן העמודים הסמוכים זה לזה בכל כתב יד. הבנייה נמשכת כ-20-25 דקות במחשב נייד חדש.",
     "Rebuild now builds the new index beside the current one: searching keeps working meanwhile, and the new index takes over when the build ends. Rebuild when I exit runs the build after you close the program, in a small window whose Cancel keeps the index you have. Later leaves the index as it is; you can rebuild it at any time from Settings.": "\"לבנות מחדש עכשיו\" בונה את האינדקס החדש לצד הנוכחי: החיפוש ממשיך לפעול בינתיים, והאינדקס החדש נכנס לשימוש כשהבנייה מסתיימת. \"לבנות מחדש ביציאה\" מריץ את הבנייה אחרי סגירת התוכנה, בחלון קטן שכפתור הביטול שבו משאיר את האינדקס שיש לך. \"מאוחר יותר\" משאיר את האינדקס כמות שהוא; אפשר לבנות אותו מחדש בכל עת מההגדרות.",
     "There is not enough free disk space to build the new index beside the current one (about {} GB needed, {} GB free), so Rebuild now rebuilds it in place: searching waits until the build ends. Later leaves the index as it is; you can rebuild it at any time from Settings.": "אין די מקום פנוי בדיסק לבניית האינדקס החדש לצד הנוכחי (דרושים כ-{} GB, פנויים {} GB), ולכן \"לבנות מחדש עכשיו\" בונה אותו מחדש במקומו: החיפוש ימתין עד סיום הבנייה. \"מאוחר יותר\" משאיר את האינדקס כמות שהוא; אפשר לבנות אותו מחדש בכל עת מההגדרות.",
     "Rebuild now": "לבנות מחדש עכשיו",
@@ -2573,9 +2576,9 @@ TRANSLATIONS = {
     "Search type": "סוג חיפוש",
     "Search types": "סוגי חיפוש",
     "About search types": "אודות סוגי החיפוש",
-    "Responsa-style — the structured builder: build the line word-by-word with gaps, "
+    "Advanced — the structured builder: build the line word-by-word with gaps, "
     "line anchors and per-word modifiers. Turn on Variants to also match spelling variants.":
-        "בסגנון השו״ת — הבנאי המובנה: בניית השורה מילה-אחר-מילה עם מרווחים, עוגני שורה "
+        "מתקדם — הבנאי המובנה: בניית השורה מילה-אחר-מילה עם מרווחים, עוגני שורה "
         "ומשַני-מילה. הפעילו \"וריאנטים\" כדי להתאים גם לווריאנטי כתיב.",
     "Exact / Variants / Fuzzy / Regex — a single free-text line that searches like the "
     "main search bar (Fuzzy = approximate, within 1–2 letter changes; Regex = a regular expression).":
@@ -2690,9 +2693,9 @@ TRANSLATIONS = {
     "the list may be cut short (N+).":
         "מילה עם כוכבית ובה רק אות אחת או שתיים משלה מתאימה למילים רבות מאוד: "
         "הרשימה עשויה להיקטע (N+).",
-    "This query is too long for Responsa search. Use fewer or shorter words "
+    "This query is too long for Advanced search. Use fewer or shorter words "
     "(Parallels Search takes a longer passage).":
-        "השאילתא ארוכה מדי לחיפוש שו\"ת. השתמשו במילים מעטות או קצרות יותר "
+        "השאילתא ארוכה מדי לחיפוש מתקדם. השתמשו במילים מעטות או קצרות יותר "
         "(חיפוש מקבילות מקבל קטע ארוך יותר).",
 
     # --- Explosion guard warnings ---
@@ -5286,8 +5289,8 @@ TRANSLATIONS.update({
         "מילות חיפוש עבור הקטע המצורף…",
     "Type a query for the joining fragment, then Find Candidates.":
         "הקלידו שאילתה עבור הקטע המצורף, ואז מִצאו מועמדים.",
-    "Responsa-style: structured line-by-line builder. Exact / Variants / Fuzzy / Regex: a single free-text query (like the main search).":
-        "פרויקט השו״ת: בונה שאילתה מובְנה שורה־אחר־שורה. מדויק / צורות / מקורב / Regex: שאילתת טקסט חופשי אחת (כמו החיפוש הראשי).",
+    "Advanced: structured line-by-line builder. Exact / Variants / Fuzzy / Regex: a single free-text query (like the main search).":
+        "מתקדם: בונה שאילתה מובְנה שורה־אחר־שורה. מדויק / צורות / מקורב / Regex: שאילתת טקסט חופשי אחת (כמו החיפוש הראשי).",
     "Export XLSX":
         "ייצוא XLSX",
     "Export candidates to an Excel workbook — checked rows, or all shown if none checked":
@@ -6301,8 +6304,8 @@ TRANSLATIONS.update({
         "**חיפוש ברמת האות** מוצא מקבילות מהר בהרבה מחיפוש מקטעים, ועם פחות תוצאות לא רלוונטיות. את האינדקס שלו בונים פעם אחת, בחלון **הגדרות**.",
     "Have several textual witnesses of the work you are looking for? Add each one in the **Witnesses** window: each copy is searched separately and the results are merged, which finds more than any single copy.":
         "יש לכם כמה עדי נוסח של החיבור שאתם מחפשים? הוסיפו כל אחד מהם בחלון **עדים**: החיפוש נעשה בכל עותק בנפרד והתוצאות ממוזגות, וכך מוצאים יותר מאשר בכל עותק לבדו.",
-    "In **Responsa** style, * stands for any letters inside a word: כהנ* גדו* finds both כהן גדול and כהנים גדולים.":
-        "בחיפוש בסגנון **פרויקט השו\"ת**, הסימן * מייצג אותיות כלשהן בתוך מילה: כהנ* גדו* מוצא גם כהן גדול וגם כהנים גדולים.",
+    "In **Advanced** search, * stands for any letters inside a word: כהנ* גדו* finds both כהן גדול and כהנים גדולים.":
+        "בחיפוש **מתקדם**, הסימן * מייצג אותיות כלשהן בתוך מילה: כהנ* גדו* מוצא גם כהן גדול וגם כהנים גדולים.",
     # Their one-time "New" on the mode list's Catalog item and on the Fuzzy search switch, in the
     # house form "New! <name>" (desktop GenizahGUI._update_new_feature_marks,
     # web/components/new_mark.py).
@@ -6317,12 +6320,12 @@ TRANSLATIONS.update({
         "פתחתם כתב יד מתוצאות חיפוש **קטלוג**? **נמצא ברשומות הקטלוג** מציג כל רשומה שבה נמצאו המילים, במלואה, והמילים מסומנות בה.",
     "In **Title** search, **Fuzzy search** finds each word anywhere in the title, in any order, and in plene or defective spelling.":
         "בחיפוש **כותרת**, **חיפוש מקורב** מוצא כל מילה בכל מקום בכותרת, בכל סדר, ובכתיב מלא או חסר.",
-    "Type a sign followed by a space to pick the search mode: ? שלום for **Variants**, ~ for **Fuzzy**, $ for titles, % for the catalogues, # for shelfmarks, and R and a space for **Responsa** style.":
-        "הקלידו סימן ואחריו רווח כדי לבחור את סוג החיפוש: ? שלום לחיפוש **וריאנטים**, ~ לחיפוש **מקורב**, $ לכותרות, % לקטלוגים, # למספרי מדף, ו-R ורווח לחיפוש בסגנון **פרויקט השו\"ת**.",
+    "Type a sign followed by a space to pick the search mode: ? שלום for **Variants**, ~ for **Fuzzy**, $ for titles, % for the catalogues, # for shelfmarks, and & for **Advanced** search.":
+        "הקלידו סימן ואחריו רווח כדי לבחור את סוג החיפוש: ? שלום לחיפוש **וריאנטים**, ~ לחיפוש **מקורב**, $ לכותרות, % לקטלוגים, # למספרי מדף, ו-& לחיפוש **מתקדם**.",
     "#שלום# finds the word with every prefix and suffix (600 forms), and %שלום finds it with and without ו and י.":
         "#שלום# מוצא את המילה עם כל התחיליות והסיומות (600 צורות), ו-%שלום מוצא אותה בכתיב מלא ובכתיב חסר (עם ו' ו-י' ובלעדיהן).",
-    "Not sure of the **Responsa** syntax? **Tabular Search** builds the query from boxes, with a live preview.":
-        "לא בטוחים בתחביר של **פרויקט השו\"ת**? הכפתור **חיפוש טבלאי** בונה את השאילתה בעזרת תיבות, עם תצוגה מקדימה בזמן אמת.",
+    "Not sure of the **Advanced** search syntax? **Tabular Search** builds the query from boxes, with a live preview.":
+        "לא בטוחים בתחביר של **החיפוש המתקדם**? הכפתור **חיפוש טבלאי** בונה את השאילתה בעזרת תיבות, עם תצוגה מקדימה בזמן אמת.",
     "The position list beside the query box (**Anywhere**, **Start of text**, **End of text**, **Line starts**, **Line ends**) limits the search to the start or end of a text or of a line, which helps when hunting joins.":
         "רשימת המיקום שליד תיבת החיפוש (**בכל מקום**, **תחילת טקסט**, **סוף טקסט**, **תחילת שורה**, **סוף שורה**) מגבילה את החיפוש לתחילת טקסט או שורה, או לסופם – שימושי באיתור צירופים.",
     "**Focus Search** narrows a search before it runs: by subject, author, work, date, or printed versus handwritten.":
@@ -6391,14 +6394,14 @@ TRANSLATIONS.update({
         "החיפוש נמשך זמן רב? ⏸ משהה אותו ו-▶ ממשיך אותו מאותה נקודה; הכפתור **עצור** שומר את כל מה שנמצא עד כה.",
     "You can add your own variant pairs, such as מ=נו, on the **Search** tab of Settings (the ⚙ beside the search box).":
         "תוכלו להוסיף זוגות וריאנטים משלכם, למשל מ=נו, בלשונית **חיפוש** בהגדרות (⚙ שליד תיבת החיפוש).",
-    "The automatic transcription sometimes splits or joins words. To get past this, choose **Responsa** style and tick **Flex Spacing**.":
-        "התעתיק האוטומטי מפצל ומאחד לפעמים מילים. כדי להתגבר על כך, בחרו בחיפוש בסגנון **פרויקט השו\"ת** וסמנו **ריווח גמיש**.",
-    "Searching Judeo-Arabic? In **Responsa** style, tick **Judeo-Arabic** to add the article אל- to every word.":
-        "מחפשים בערבית-יהודית? בחיפוש בסגנון **פרויקט השו\"ת**, סמנו **ערבית-יהודית** כדי להוסיף לכל מילה את תווית היידוע אל-.",
-    "In **Responsa** style, (שלום/שלומות) finds either word, and שלום [3] עולם allows up to three words between the two.":
-        "בחיפוש בסגנון **פרויקט השו\"ת**, (שלום/שלומות) מוצא כל אחת משתי המילים, והחיפוש שלום [3] עולם מתיר עד שלוש מילים ביניהן.",
-    "Not sure which word comes first? In **Responsa** style, tick **Bidirectional** to find the words in either order.":
-        "לא בטוחים איזו מילה באה קודם? בחיפוש בסגנון **פרויקט השו\"ת**, סמנו **דו-כיווני** כדי למצוא את המילים בכל סדר.",
+    "The automatic transcription sometimes splits or joins words. To get past this, choose **Advanced** search and tick **Flex Spacing**.":
+        "התעתיק האוטומטי מפצל ומאחד לפעמים מילים. כדי להתגבר על כך, בחרו בחיפוש **מתקדם** וסמנו **ריווח גמיש**.",
+    "Searching Judeo-Arabic? In **Advanced** search, tick **Judeo-Arabic** to add the article אל- to every word.":
+        "מחפשים בערבית-יהודית? בחיפוש **מתקדם**, סמנו **ערבית-יהודית** כדי להוסיף לכל מילה את תווית היידוע אל-.",
+    "In **Advanced** search, (שלום/שלומות) finds either word, and שלום [3] עולם allows up to three words between the two.":
+        "בחיפוש **מתקדם**, (שלום/שלומות) מוצא כל אחת משתי המילים, והחיפוש שלום [3] עולם מתיר עד שלוש מילים ביניהן.",
+    "Not sure which word comes first? In **Advanced** search, tick **Bidirectional** to find the words in either order.":
+        "לא בטוחים איזו מילה באה קודם? בחיפוש **מתקדם**, סמנו **דו-כיווני** כדי למצוא את המילים בכל סדר.",
     "If you are looking for a work in several paragraphs, such as the Amidah or a piyyut, try **Cross-paragraph only**: the program looks only for phrases that link the paragraphs, which filters out quotations of a single paragraph.":
         "אם אתם מחפשים חיבור בן כמה פסקאות, כמו תפילת שמונה עשרה או פיוט, נסו את האפשרות **חוצה-פסקאות בלבד**: התוכנה תחפש רק ביטויים שמחברים בין הפסקאות וכך תסנן ציטוטים של פסקה בפני עצמה.",
     "Many textual witnesses in one file? In the **Witnesses** window, tick **Split each file on blank lines** and press **Load from files** to add them all at once.":
@@ -6423,10 +6426,10 @@ TRANSLATIONS.update({
 # Responsa and Regex have none. The Search press, and a saved step that is not run again.
 TRANSLATIONS.update({
     "In Exact, Variants and Fuzzy searches the word gap is at most {limit}; "
-    "this search asks for {gap}.\n\nLower the gap, or search in Responsa or "
+    "this search asks for {gap}.\n\nLower the gap, or search in Advanced or "
     "Regex mode, which have no limit.":
         "בחיפוש מדויק, וריאנטים ומקורב המרווח בין המילים הוא לכל היותר {limit}; "
-        "בחיפוש הזה הוא {gap}.\n\nהקטינו את המרווח, או חפשו במצב פרויקט השו\"ת "
+        "בחיפוש הזה הוא {gap}.\n\nהקטינו את המרווח, או חפשו במצב מתקדם "
         "או ביטוי רגולרי, שאין בהם הגבלה.",
     "The saved search \"{query}\" uses a word gap of {gap}. In Exact, Variants "
     "and Fuzzy searches the gap is at most {limit}, so this step was not run "
@@ -7521,8 +7524,8 @@ TRANSLATIONS.update({
         "המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.",
     "Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise.":
         "גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש.",
-    "Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table.":
-        'תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי.',
+    "Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table.":
+        'לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי.',
     "Patterns in regular-expression syntax, for experienced users.":
         "תבניות בתחביר של ביטויים רגולריים, למשתמשים מנוסים.",
     "The catalogue titles of the works, not the text of the manuscripts.":
