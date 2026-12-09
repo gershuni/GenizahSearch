@@ -314,7 +314,7 @@ def _file_sha256(path: str) -> str:
 def same_as_offer(name: str, offer, state_file: str) -> bool:
     """Whether the copy the app reads of ``name`` is byte for byte the list's file (its size, then
     its SHA-256). Such a copy has no version of its own (an earlier installer left it) but needs no
-    download (owner, 2026-12-09: an upgrade must not download what it has). A match is kept in the
+    download: an upgrade does not download what it has. A match is kept in the
     state (``data_state.record_matched``), so the next start, the Data Manager and the offline
     pack read the version from there (``data_catalog.matched_version``) without hashing again."""
     spec = data_catalog.spec(name)

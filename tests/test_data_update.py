@@ -345,8 +345,8 @@ def _sqlite_file(path, rows=3):
 
 def test_a_copy_that_is_the_lists_file_is_not_offered_again(tmp_path, monkeypatch):
     """A copy an earlier installer left has no version of its own. When it is byte for byte the
-    list's file, the startup check does not offer it (owner, 2026-12-09: an upgrade must not download
-    what it already has); a copy of the same size with other bytes still is. The match is kept, so
+    list's file, the startup check does not offer it (an upgrade does not download what it already
+    has); a copy of the same size with other bytes still is. The match is kept, so
     the copy reads as the list's version from then on (the next start, the Data Manager, the offline
     pack) without being hashed again, until the file changes."""
     bundle, data = tmp_path / 'bundle', tmp_path / 'data'

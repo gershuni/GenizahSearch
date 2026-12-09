@@ -15,7 +15,7 @@
   back, to the copy the installed app came with.
 * ``matched``: a copy with no version of its own (one an earlier installer left) that was found to
   be byte for byte the list's file, with its path, size and time (``record_matched``): it counts as
-  that version, so an upgrade is not offered what it already has (owner, 2026-12-09).
+  that version, so an upgrade is not offered what it already has.
 * Writes are durable: a temporary file beside the state, flushed and ``fsync``-ed, then one
   replace (``shared/atomic_io.replace_file``), then the folder ``fsync``-ed where the system
   allows it. An interrupted write leaves the previous state.
