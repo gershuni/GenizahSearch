@@ -31,6 +31,31 @@ def test_the_notes_hold_the_full_citation_and_the_licence():
     assert 'unchanged' in notes and 'search index' in notes
 
 
+def test_the_offline_notes_say_how_to_install_without_internet_in_both_languages():
+    from shared.genizah_translations import TRANSLATIONS
+    notes = drc.offline_release_notes('GenizahSearchPro_V12.0.0_Setup.exe')
+    assert notes.count('GenizahSearchPro_V12.0.0_Setup.exe') == 2           # English, then Hebrew
+    assert 'without internet' in notes and 'בלי אינטרנט' in notes
+    assert 'Settings → Data → Manage data... → From a folder or zip file...' in notes
+    assert ' ← '.join(TRANSLATIONS[s] for s in ('Settings', 'Data', 'Manage data...',
+                                                 'From a folder or zip file...')) in notes
+    for set_name in ('index', 'databases', 'letter-level', 'visual', 'corpus'):
+        assert set_name in notes
+    assert MIDRASH_INLINE_CITATION in notes and MIDRASH_LICENCE_URL in notes
+    plain = drc.offline_release_notes()
+    assert '_Setup.exe' not in plain and 'newest program release' in plain
+
+
+def test_given_notes_are_the_ones_written():
+    client = Recorder(body=None)
+    client.ensure_release('offline-3', 'Offline data pack 3', notes='other notes')
+    create = client.calls[-1]
+    assert create[create.index('--notes') + 1] == 'other notes'
+    same = Recorder(body='other notes')
+    same.ensure_release('offline-3', notes='other notes')
+    assert [c[0] for c in same.calls] == ['api']
+
+
 def test_a_new_release_is_created_as_a_prerelease_with_the_notes():
     client = Recorder(body=None)
     client.ensure_release('offline-3', 'Offline data pack 3')

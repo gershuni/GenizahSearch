@@ -264,6 +264,59 @@ def test_verify_names_a_missing_release_a_missing_file_and_a_different_one(tmp_p
     assert ver.pack_series_problems(['GenizahSearch-data-7-index.zip'], 7) == ['no databases set for list 7']
 
 
+def test_the_installer_goes_beside_the_pack_only_as_its_program_release_publishes_it(tmp_path):
+    """--installer puts on offline-<seq> only the file the program release v<version> publishes,
+    byte for byte; a newer one replaces it there; the notes name it, also when the pack alone is
+    published again; and the checks read it as the installer, not as a stray pack file."""
+    folder, _assets, _arts, env = published(tmp_path)
+    build(folder, tmp_path / 'out')
+    out = str(tmp_path / 'out')
+    gh = FakeGitHub()
+    live(gh, env)
+    setup = tmp_path / 'GenizahSearchPro_V12.0.0_Setup.exe'
+    setup.write_bytes(b'the 12.0.0 installer')
+    quiet = dict(log=lambda *a: None)
+    with pytest.raises(pub.PublishRefused, match='v12.0.0 is not released'):
+        pub.publish_offline(gh, out, installer=str(setup), **quiet)
+    gh.releases['v12.0.0'] = {setup.name: {'state': 'uploaded', 'content': b'another 12.0.0 build'}}
+    with pytest.raises(pub.PublishRefused, match='is not the installer v12.0.0 publishes'):
+        pub.publish_offline(gh, out, installer=str(setup), **quiet)
+    assert 'offline-7' not in gh.releases                  # refused before anything was written
+    stray = tmp_path / 'setup.exe'
+    stray.write_bytes(b'the 12.0.0 installer')
+    with pytest.raises(pub.PublishRefused, match='not an installer name'):
+        pub.publish_offline(gh, out, installer=str(stray), **quiet)
+
+    gh.releases['v12.0.0'][setup.name]['content'] = b'the 12.0.0 installer'
+    done = pub.publish_offline(gh, out, installer=str(setup), **quiet)
+    assert ('offline-7', setup.name) in done['uploaded']
+    assert gh.releases['offline-7'][setup.name]['content'] == b'the 12.0.0 installer'
+    assert setup.name in gh.notes['offline-7'] and 'without internet' in gh.notes['offline-7']
+    assert ver.verify_offline(gh, out=out) == []
+    assert ver.pack_series_problems(sorted(gh.releases['offline-7']), 7) == []
+
+    newer = tmp_path / 'GenizahSearchPro_V12.0.1_Setup.exe'
+    newer.write_bytes(b'the 12.0.1 installer')
+    gh.releases['v12.0.1'] = {newer.name: {'state': 'uploaded', 'content': b'the 12.0.1 installer'}}
+    pub.publish_offline(gh, out, installer=str(newer), **quiet)
+    assert [n for n in gh.releases['offline-7'] if n.endswith('_Setup.exe')] == [newer.name]
+    pub.publish_offline(gh, out, **quiet)                  # the pack alone: the notes keep the installer
+    assert newer.name in gh.notes['offline-7']
+
+    gh.releases['offline-7'][newer.name]['content'] = b'tampered'
+    [problem] = ver.verify_offline(gh, out=out)
+    assert problem == f"offline-7/{newer.name}: not the installer v12.0.1 publishes"
+    del gh.releases['v12.0.1']
+    [problem] = ver.verify_offline(gh, out=out)
+    assert problem == f"offline-7/{newer.name}: v12.0.1 does not publish this installer"
+
+
+def test_installer_goes_with_offline_on_the_command_line(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        pub.main(['--dir', str(tmp_path), '--installer', str(tmp_path / 'GenizahSearchPro_V12.0.0_Setup.exe')])
+    assert '--installer goes with --offline' in capsys.readouterr().err
+
+
 def test_the_asset_links_are_this_projects(tmp_path):
     folder, _assets, artifacts, _env = published(tmp_path)
     for entry in artifacts.values():

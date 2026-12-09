@@ -36,6 +36,11 @@ file is a pack of one sequence and carries, byte for byte, the list published on
 under that sequence. Each file follows step 1's rule: skipped when published with the same size
 and SHA-256, refused when published with other content. ``--prune`` then keeps the newest two
 ``offline-*`` releases, after ``verify_data_release.py --offline`` passes for this one.
+``--installer <exe>`` puts the desktop installer on that release too, so that a computer without
+internet finds everything on one page: only the file the program release ``v<version>`` publishes
+under the same name, byte for byte (the release wrapper checked and froze it there), and an
+installer of another version on the offline release is then deleted. Its notes say how to install
+without internet (``offline_release_notes``) and name the installer.
 
 Nothing is uploaded from a development container: this is the publisher's tool.
 """
@@ -47,14 +52,15 @@ import hashlib
 import json
 import os
 import sys
-from typing import List
+from typing import List, Optional
 
 # Run as `python scripts/<name>.py`: the repository root goes on the path for its packages.
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-from scripts.data_release_client import GhClient, digest_hex  # noqa: E402
+from scripts.data_release_client import (  # noqa: E402
+    INSTALLER_RE, GhClient, digest_hex, offline_release_notes, program_tag)
 from scripts.verify_data_release import LEGACY, TAG, legacy_assets, referenced_assets, verify  # noqa: E402
 from shared import data_signing  # noqa: E402
 
@@ -218,11 +224,33 @@ def offline_files(folder: str):
     return seqs.pop(), [os.path.join(folder, n) for n in names]
 
 
-def publish_offline(client, folder: str, *, tag: str = TAG, log=print) -> dict:
+def released_installer(client, path: str) -> str:
+    """The asset name of ``path``, an installer the program release of its version publishes
+    byte for byte; PublishRefused otherwise (an offline page offers no other installer)."""
+    name = os.path.basename(path)
+    m = INSTALLER_RE.match(name)
+    if m is None:
+        raise PublishRefused(f"{name} is not an installer name (GenizahSearchPro_V<x.y.z>_Setup.exe)")
+    program = program_tag(m.group('version'))
+    if not client.release_exists(program):
+        raise PublishRefused(f"{program} is not released: release the program (pubgate.release) before "
+                             f"putting its installer beside the offline pack")
+    published = {a['name']: a for a in client.list_assets(program)}.get(name)
+    if published is None or published.get('state') != 'uploaded':
+        raise PublishRefused(f"{program} does not publish {name}")
+    size, sha = os.path.getsize(path), _sha256_file(path)
+    if published.get('size') != size or (digest_hex(published) or client.sha256_of(published['url'])) != sha:
+        raise PublishRefused(f"{name} is not the installer {program} publishes (size or SHA-256 differ)")
+    return name
+
+
+def publish_offline(client, folder: str, *, tag: str = TAG, installer: Optional[str] = None,
+                    log=print) -> dict:
     """The pack files in ``folder`` to the prerelease ``offline-<seq>``, once the list they carry
-    is the one published on ``tag``."""
+    is the one published on ``tag``; with ``installer``, that installer too (``released_installer``)."""
     from shared import offline_pack
     seq, paths = offline_files(folder)
+    installer_name = released_installer(client, installer) if installer else None
     env_name = data_signing.envelope_name(seq)
     listing = {a['name']: a for a in client.list_assets(tag)}
     live = listing.get(env_name)
@@ -237,12 +265,22 @@ def publish_offline(client, folder: str, *, tag: str = TAG, log=print) -> dict:
         if pack.envelope != published:
             raise PublishRefused(f"{os.path.basename(path)} does not carry the list published as {tag}/{env_name}")
     off = offline_pack.offline_tag(seq)
-    client.ensure_release(off, f"Offline data pack {seq}")
+    if installer_name is None and client.release_exists(off):
+        # Republishing the pack alone keeps the installer the release already offers named.
+        installer_name = next((a['name'] for a in client.list_assets(off)
+                               if INSTALLER_RE.match(a['name'] or '') and a.get('state') == 'uploaded'), None)
+    client.ensure_release(off, f"Offline data pack {seq}", notes=offline_release_notes(installer_name))
     done = {'uploaded': [], 'skipped': []}
     log(f"The offline data pack of list {seq}")
     for path in paths:
         name = os.path.basename(path)
         done[put_asset(client, off, path, name, log)].append((off, name))
+    if installer:
+        done[put_asset(client, off, installer, installer_name, log)].append((off, installer_name))
+        for a in client.list_assets(off):
+            if INSTALLER_RE.match(a['name'] or '') and a['name'] != installer_name:
+                log(f"  {off}/{a['name']}: an older installer; deleting it")
+                client.delete(off, a['name'])
     return done
 
 
@@ -268,16 +306,20 @@ def main(argv=None) -> int:
     what.add_argument('--dir', help='the folder build_data_manifest.py and sign_data_manifest.py wrote')
     what.add_argument('--offline', metavar='OUT', help='the folder build_offline_pack.py wrote: its files go to '
                       'the prerelease offline-<seq>')
+    ap.add_argument('--installer', metavar='EXE', help='with --offline: also put this installer on the '
+                    'offline release (only the file its program release v<version> publishes)')
     ap.add_argument('--prune', action='store_true', help='afterwards, delete what the newest two lists do not name '
                     '(with --offline: the offline-* releases but the newest two)')
     ap.add_argument('--deep', action='store_true', help='hash assets GitHub gives no digest for when verifying')
     ap.add_argument('--tag', default=TAG, help='the release holding the list (a test prerelease for a hand test)')
     args = ap.parse_args(argv)
+    if args.installer and not args.offline:
+        ap.error('--installer goes with --offline')
     client = GhClient()
     try:
         if args.offline:
             from scripts.verify_data_release import verify_offline
-            publish_offline(client, args.offline, tag=args.tag)
+            publish_offline(client, args.offline, tag=args.tag, installer=args.installer)
             if args.prune:
                 seq, _paths = offline_files(args.offline)
                 problems = verify_offline(client, out=args.offline, deep=args.deep, tag=args.tag, sequence=seq)

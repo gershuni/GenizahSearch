@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import urllib.request
 from typing import List, Optional
@@ -37,20 +38,74 @@ def asset_url(tag: str, name: str) -> str:
     return f"https://github.com{DOWNLOAD_PREFIX}{tag}/{name}"
 
 
-def release_notes() -> str:
-    """Every data release's notes: what the files are, and the CC BY credit of the transcriptions
-    and the search index made from them (shared/export_utils.py), which the release hands on."""
+#: The desktop installer, as the program release ``v<version>`` carries it. An offline data pack
+#: release may carry it too (``publish_data_release.py --offline <out> --installer <exe>``), so
+#: that a computer without internet finds everything on one page.
+INSTALLER_RE = re.compile(r'^GenizahSearchPro_V(?P<version>\d+\.\d+\.\d+)_Setup\.exe$')
+
+
+def program_tag(version: str) -> str:
+    """The program release that publishes the installer of ``version``."""
+    return f"v{version}"
+
+
+def _credit() -> List[str]:
     from shared.export_utils import MIDRASH_INLINE_CITATION, MIDRASH_LICENCE_NAME, MIDRASH_LICENCE_URL
-    return '\n'.join([
-        "Research data for GenizahSearch Pro (desktop). The program downloads and checks these "
-        "files itself.",
-        "",
+    return [
         "The transcriptions file (Transcriptions.txt, unchanged: only compressed and split here) and "
         "the search index made from it come from the MiDRASH Automatic Transcriptions:",
         "",
         MIDRASH_INLINE_CITATION,
         "",
         f"Licensed {MIDRASH_LICENCE_NAME}: {MIDRASH_LICENCE_URL}",
+    ]
+
+
+def release_notes() -> str:
+    """Every data release's notes: what the files are, and the CC BY credit of the transcriptions
+    and the search index made from them (shared/export_utils.py), which the release hands on."""
+    return '\n'.join([
+        "Research data for GenizahSearch Pro (desktop). The program downloads and checks these "
+        "files itself.",
+        "",
+        *_credit(),
+    ])
+
+
+def offline_release_notes(installer: Optional[str] = None) -> str:
+    """An offline data pack release's notes: how a computer without internet installs from it
+    (English, then Hebrew; the menu names are the program's), naming ``installer`` when the
+    release carries it, then the credit."""
+    from shared.genizah_translations import TRANSLATIONS
+    steps = ("Settings", "Data", "Manage data...", "From a folder or zip file...")
+    path_en = " → ".join(steps)
+    path_he = " ← ".join(TRANSLATIONS[s] for s in steps)
+    program_en = f"the installer ({installer})" if installer else "the installer (from the newest program release)"
+    program_he = f"את תוכנת ההתקנה ({installer})" if installer else "את תוכנת ההתקנה (מהגרסה החדשה של התוכנה)"
+    return '\n'.join([
+        "Research data for GenizahSearch Pro (desktop), for a computer without internet. A computer "
+        "with internet needs none of these files: the program downloads and checks them itself.",
+        "",
+        "**To install on a computer without internet:**",
+        f"1. On a computer with internet, download {program_en} and the data-pack files: at least "
+        "the index and databases files. The others are optional: letter-level (the letter-level "
+        "index), visual (the visual similarity databases) and corpus (the transcriptions file).",
+        "2. Copy them all into one folder on the computer without internet.",
+        "3. Run the installer from that folder. The first start shows where the data will be kept, "
+        "then installs it.",
+        "",
+        f"If the program is already installed: {path_en}, and choose that folder.",
+        "",
+        "**התקנה במחשב בלי אינטרנט:**",
+        f"1. במחשב עם אינטרנט, הורידו {program_he} ואת קובצי החבילה: לפחות את קובצי index ו-databases. "
+        "השאר אינם חובה: letter-level (האינדקס לחיפוש ברמת האות), visual (המאגרים של דמיון חזותי) "
+        "ו-corpus (קובץ התעתיקים).",
+        "2. העתיקו את כולם לתיקייה אחת במחשב שאין בו אינטרנט.",
+        "3. הפעילו את תוכנת ההתקנה מאותה תיקייה. ההפעלה הראשונה מראה היכן יישמרו הנתונים, ואז מתקינה אותם.",
+        "",
+        f"אם התוכנה כבר מותקנת: {path_he}, ובחרו את אותה תיקייה.",
+        "",
+        *_credit(),
     ])
 
 
@@ -76,11 +131,11 @@ class GhClient:
         except subprocess.CalledProcessError:
             return False
 
-    def ensure_release(self, tag: str, title: str = '') -> None:
-        """The release, created as a prerelease when missing; its notes brought up to date
-        (``release_notes``) when it is there with other notes, so the credit reaches releases
-        published before it was written."""
-        notes = release_notes()
+    def ensure_release(self, tag: str, title: str = '', notes: Optional[str] = None) -> None:
+        """The release, created as a prerelease when missing; its notes (``notes``, by default
+        ``release_notes``) brought up to date when it is there with other notes, so the credit
+        reaches releases published before it was written."""
+        notes = release_notes() if notes is None else notes
         try:
             data = json.loads(self._gh('api', f'repos/{self.repo}/releases/tags/{tag}'))
         except subprocess.CalledProcessError:

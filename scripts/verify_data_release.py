@@ -140,8 +140,11 @@ def pack_series_problems(names, sequence: int, required=OFFLINE_REQUIRED) -> Lis
     """What a set of pack file names lacks: a file of another sequence or not a pack, a set
     without all its ``k of n`` files, a required set absent."""
     from shared import offline_pack
+    from scripts.data_release_client import INSTALLER_RE
     problems, sets = [], {}
     for name in sorted(names):
+        if INSTALLER_RE.match(name):
+            continue                      # the installer beside the pack (publish_data_release --installer)
         m = offline_pack.PACK_RE.match(name)
         if m is None or int(m.group('seq')) != sequence:
             problems.append(f"{name}: not a pack file of list {sequence}")
@@ -178,6 +181,7 @@ def verify_offline(client, *, out: Optional[str] = None, deep: bool = False, tag
     problems = [f"{off}/{n}: not fully uploaded (state {a.get('state')})"
                 for n, a in sorted(listing.items()) if a.get('state') != 'uploaded']
     problems += [f"{off}: {p}" for p in pack_series_problems(listing, seq)]
+    problems += installer_problems(client, off, listing, deep)
     if out:
         for name in sorted(n for n in os.listdir(out) if offline_pack.PACK_RE.match(n)):
             path = os.path.join(out, name)
@@ -185,6 +189,30 @@ def verify_offline(client, *, out: Optional[str] = None, deep: bool = False, tag
             problem = check_asset(client, want, listing, deep)
             if problem:
                 problems.append(problem)
+    return problems
+
+
+def installer_problems(client, off: str, listing: dict, deep: bool = False) -> List[str]:
+    """An installer on the offline release ``off`` must be the one its program release
+    ``v<version>`` publishes: the same size and SHA-256."""
+    from scripts.data_release_client import INSTALLER_RE, digest_hex, program_tag
+    problems = []
+    for name, a in sorted(listing.items()):
+        m = INSTALLER_RE.match(name)
+        if m is None:
+            continue
+        program = program_tag(m.group('version'))
+        published = ({x['name']: x for x in client.list_assets(program)}.get(name)
+                     if client.release_exists(program) else None)
+        if published is None:
+            problems.append(f"{off}/{name}: {program} does not publish this installer")
+            continue
+        ours, theirs = digest_hex(a), digest_hex(published)
+        if (ours is None or theirs is None) and deep:
+            ours, theirs = client.sha256_of(a['url']), client.sha256_of(published['url'])
+        if a.get('size') != published.get('size') or ours is None or ours != theirs:
+            problems.append(f"{off}/{name}: not the installer {program} publishes"
+                            + ("" if ours and theirs else " (no digest to compare: --deep)"))
     return problems
 
 

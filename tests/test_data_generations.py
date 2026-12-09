@@ -37,6 +37,7 @@ class FakeGitHub:
 
     def __init__(self, digests=True):
         self.releases = {}
+        self.notes = {}
         self.digests = digests
         self.budget = None
         self.uploads = []
@@ -51,10 +52,11 @@ class FakeGitHub:
     def release_exists(self, tag):
         return tag in self.releases
 
-    def ensure_release(self, tag, title=''):
+    def ensure_release(self, tag, title='', notes=None):
         if tag not in self.releases:
             self._spend()
             self.releases[tag] = {}
+        self.notes[tag] = notes
 
     def list_assets(self, tag):
         return [{'name': n, 'state': a['state'], 'size': len(a['content']),
