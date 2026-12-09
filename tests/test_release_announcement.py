@@ -1,0 +1,21 @@
+"""web/release_announcement.py: 12.0.0's What's New lines leave by their date, and the dot's
+key keeps their suffix after they leave (a suffix that went with them would light the dot
+again for nothing). The menu itself: tests/render_smoke/test_whats_new_banner.py."""
+
+from datetime import timedelta
+from unittest.mock import patch
+
+from web import release_announcement as ra
+
+
+def test_shown_through_its_last_day_and_not_after():
+    with patch.object(ra, '_today', return_value=ra.SHOWN_UNTIL):
+        assert ra.shown()
+    with patch.object(ra, '_today', return_value=ra.SHOWN_UNTIL + timedelta(days=1)):
+        assert not ra.shown()
+
+
+def test_the_suffix_stays_when_the_lines_leave():
+    for day in (ra.SHOWN_UNTIL - timedelta(days=30), ra.SHOWN_UNTIL + timedelta(days=365)):
+        with patch.object(ra, '_today', return_value=day):
+            assert ra.whats_new_suffix() == ra.KEY_SUFFIX

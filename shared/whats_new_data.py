@@ -8,6 +8,207 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.0.0",
+        "date": "2026-12-09",
+        "apps": [
+            "web",
+            "desktop"
+        ],
+        "title": {
+            "en": "A lean, simple installer, a choice of data location, interface and search improvements",
+            "he": "מתקין רזה ופשוט, בחירת מיקום נתונים, שיפורי ממשק וחיפוש"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The installer holds the program only. At the first start one window brings the search index, the letter-level index for Parallels Search and the research data, ready to use and from one place: no separate download of the transcriptions and no building. The window shows where the data will be kept, and Change... keeps it on another drive. On a slow connection you can still build the indexes on your computer.",
+                "he": "המתקין מכיל את התוכנה בלבד. בהפעלה הראשונה חלון אחד מביא את האינדקס לחיפוש, את האינדקס לחיפוש מקבילות ברמת האות ואת נתוני המחקר, מוכנים לשימוש וממקום אחד: בלי הורדה נפרדת של התעתיקים ובלי בנייה. החלון מראה היכן יישמרו הנתונים, ו\"שינוי...\" שומר אותם בכונן אחר. בחיבור איטי אפשר עדיין לבנות את האינדקסים במחשב."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Settings → Data → Manage data... lists every database and index with its version and source, and can install, update, repair, check or remove each one. An update installs only after it is checked against a signed list.",
+                "he": "הגדרות ← נתונים ← ניהול נתונים... מציג כל מאגר ואינדקס עם הגרסה והמקור, ומאפשר להתקין, לעדכן, לתקן, לבדוק או להסיר כל אחד. עדכון מותקן רק אחרי שנבדק מול רשימה חתומה."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The letter-level index for Parallels Search can be downloaded instead of built on your computer; when it is missing, the program offers to download it.",
+                "he": "את האינדקס לחיפוש מקבילות ברמת האות אפשר להוריד במקום לבנות במחשב; כשהוא חסר, התוכנה מציעה להוריד אותו."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "For a computer without internet, the research data is published as data-pack files on the Releases page: install them from a folder or a zip file, or put them beside Setup, and the first start shows where the data will be kept, then installs them.",
+                "he": "למחשב בלי אינטרנט, נתוני המחקר מתפרסמים כקובצי חבילה בדף ההורדות: אפשר להתקין אותם מתיקייה או מקובץ zip, או לשים אותם ליד תוכנת ההתקנה, וההפעלה הראשונה מראה היכן יישמרו הנתונים ואז מתקינה אותם."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The indexes and research data can be kept on any drive, not only the one the program is installed on. Settings → Data shows the folder, its size and the drive's free space, and Move to another drive... moves them there with your settings, lists and My Library, for example when drive C is full. When a drive has no room for a download or a build, the program offers the same move.",
+                "he": "האינדקסים ונתוני המחקר יכולים להישמר בכל כונן, לא רק בזה שהתוכנה מותקנת בו. הגדרות ← נתונים מראה את התיקייה, את גודלה ואת המקום הפנוי בכונן, ו\"העברה לכונן אחר...\" מעביר אותם לשם יחד עם ההגדרות, הרשימות והספרייה המקומית – למשל כשכונן C מלא. כשאין בכונן מקום להורדה או לבנייה, התוכנה מציעה את אותה העברה."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Help opens beside the program, which keeps working, with a table of contents, Find in Help (Ctrl+F), Back and Forward, and A− / A+ for the text size. Every tab has a ? that opens Help at its section, and F1 now works in Settings, the Joins Lab, the Fragment Puzzle, Pick from the shelf and Advanced Scoring.",
+                "he": "העזרה נפתחת לצד התוכנה, שממשיכה לעבוד, עם תוכן עניינים, חיפוש בעזרה (Ctrl+F), חזרה וקדימה, ו-A− / A+ לגודל הטקסט. בכל לשונית יש \"?\" שפותח את העזרה בסעיף שלה, ו-F1 עובד עכשיו גם בהגדרות, במעבדת הצירופים, בפאזל הקטעים, ב\"בחירה מהמדף\" ובניקוד המתקדם."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A search that finds nothing says so, and offers the same query in another mode: Variants, Fuzzy, or the catalogue with its count. The offers follow the query (an English query gets the catalogue first), and include Advanced with # before the first word, so that word is found with a prefix too, and, for a pasted passage, Parallels Search. The ? of the search modes says when to choose each one.",
+                "he": "חיפוש שלא מצא דבר אומר זאת, ומציע להריץ את אותה שאילתה במצב אחר: וריאנטים, מקורב, או הקטלוג, עם מספר התוצאות בו. ההצעות מותאמות לשאילתה (לשאילתה באנגלית הקטלוג מוצע ראשון), וביניהן גם מתקדם עם # לפני המילה הראשונה, כדי שתימצא גם עם תחיליות, ולקטע מודבק – חיפוש מקבילות. ה\"?\" של מצבי החיפוש אומר מתי כדאי לבחור בכל אחד מהם."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Fewer search modes in the list, in two groups: Fuzzy (~) is now an option inside Variants, after the levels, and Regex an option inside Advanced, with a short guide to regular expressions (with Hebrew examples) in its ? and in Help. The signs ~ and /, links and saved searches still choose them. On the desktop, Variants starts at the Basic level, as on the website; a level you chose before is kept.",
+                "he": "פחות מצבי חיפוש ברשימה, בשתי קבוצות: מקורב (~) הוא עכשיו אופציה בתוך וריאנטים, אחרי הרמות, וביטוי רגולרי – אופציה בתוך מתקדם, עם מדריך קצר לביטויים רגולריים (ודוגמאות בעברית) ב\"?\" שלו ובעזרה. הסימנים ~ ו-/, קישורים וחיפושים שמורים ממשיכים לבחור בהם. בתוכנה למחשב, וריאנטים מתחיל ברמה \"בסיסי\", כמו באתר; רמה שבחרתם קודם נשמרת."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The Responsa search mode is now called Advanced, with the sign & (on the same key in Hebrew and English); R still works, and the query syntax is unchanged. On the website, Advanced Options is now More options.",
+                "he": "מצב החיפוש \"פרויקט השו״ת\" נקרא עכשיו \"מתקדם\", עם הסימן & (באותו מקש במקלדת עברית ובאנגלית); גם R ממשיך לעבוד, ותחביר השאילתה לא השתנה. באתר, \"אפשרויות מתקדמות\" נקרא עכשיו \"אפשרויות נוספות\"."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Fuzzy search (~) now finds more. Short words of one or two letters, such as על, are now found in their other spellings too: the same spellings that Variants search finds at the Maximum level. Before, a short word was found only exactly as typed.",
+                "he": "החיפוש המקורב (~) מוצא עכשיו יותר. גם מילים קצרות, בנות אות אחת או שתיים (כמו \"על\"), נמצאות עכשיו בכתיבים אחרים שלהן: אותם כתיבים שמוצא חיפוש וריאנטים ברמה \"מרבי\". עד עכשיו מילה קצרה נמצאה רק בדיוק כפי שהוקלדה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The results line says how many shelfmarks the results are in (\"133 Results, in 113 shelfmarks\"), and the button beside it reads Search within the results. Counts of records say shelfmarks throughout, and one result is counted as one.",
+                "he": "שורת התוצאות אומרת בכמה מספרי מדף הן נמצאות (\"133 תוצאות, ב־113 מספרי מדף\"), והכפתור שלידה נקרא \"חפש בתוך התוצאות\". ספירות של רשומות אומרות \"מספרי מדף\" בכל מקום, ותוצאה אחת נספרת כאחת."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Advanced searches with AND or a line break are much faster, with the same results.",
+                "he": "חיפושים במצב מתקדם עם AND או עם מעבר שורה מהירים בהרבה, עם אותן תוצאות."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A maqaf, paseq or sof pasuq now separates two words in Parallels Search, so a pasted text with a maqaf finds the same phrase written with a space. My Library: run \"Re-index All\" once.",
+                "he": "מקף, פסק וסוף פסוק מפרידים כעת בין שתי מילים בחיפוש מקבילות, כך שטקסט מודבק עם מקף מוצא את אותו צירוף שנכתב ברווח. \"הספרייה שלי\": יש להריץ פעם אחת \"אנדקס מחדש הכל\"."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A query in English is searched as typed, in the transcriptions and the translations, without first asking where to search; when it finds nothing, the catalogue is offered first.",
+                "he": "שאילתה באנגלית מחופשת כפי שהוקלדה, בתעתיקים ובתרגומים, בלי לשאול קודם היכן לחפש; כשהיא לא מוצאת דבר, הקטלוג מוצע ראשון."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "One name in both apps: Composition Search (desktop) and Find Parallels (website) are now Parallels Search.",
+                "he": "שם אחד בשתי הגרסאות: \"חיפוש חיבורים\" (בתוכנה) ו\"מציאת מקבילות\" (באתר) נקראים עכשיו \"חיפוש מקבילות\"."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Settings has six tabs: General, Display, Search, Data, Indexes and About. The ⚙ beside the search box opens its Search tab, which replaces the Search Settings window: there you choose the defaults the program opens with (the search mode, the variants, the Parallels Search method), and Advanced variant settings... → Pairs at each level... lists the letter pairs each Variants level uses.",
+                "he": "בחלון ההגדרות שש לשוניות: כללי, תצוגה, חיפוש, נתונים, אינדקסים ואודות. ⚙ שליד תיבת החיפוש פותח את לשונית \"חיפוש\", שבאה במקום חלון הגדרות החיפוש: שם בוחרים את ברירות המחדל שהתוכנה נפתחת בהן (מצב החיפוש, הווריאנטים, שיטת חיפוש המקבילות), ו\"הגדרות וריאנטים מתקדמות...\" ← \"הזוגות בכל רמה...\" מציג את זוגות האותיות שכל רמת וריאנטים משתמשת בהם."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Uninstalling asks whether to delete the downloaded research data too, also when it is kept on another drive (No by default); the first start speaks Setup's language.",
+                "he": "הסרת התוכנה שואלת אם למחוק גם את נתוני המחקר שהורדו, גם כשהם שמורים בכונן אחר (ברירת המחדל: לא); ההפעלה הראשונה מדברת בשפה שנבחרה בהתקנה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The installed program shows translated manuscript titles.",
+                "he": "התוכנה המותקנת מציגה את שמות כתבי היד מתורגמים."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A search pasted from a word processor, a web page or a PDF finds what the same words typed by hand find, even when the copy carries invisible marks.",
+                "he": "חיפוש שהודבק ממעבד תמלילים, מדף אינטרנט או מ-PDF מוצא את מה שמוצאות אותן מילים בהקלדה, גם כשההעתקה נושאת סימנים בלתי נראים."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "Browse from a Parallels Search result opens the page that matched, not the first page.",
+                "he": "מעבר לעיון מתוצאה של חיפוש מקבילות פותח את העמוד שנמצאה בו ההתאמה, ולא את העמוד הראשון."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Exports: \"Export selected\" in a Shelfmark, Title or Catalog search exports only the rows you ticked, and a list export that fails says so.",
+                "he": "ייצוא: \"ייצוא הנבחרים\" בחיפוש לפי סימן מדף, כותר או קטלוג מייצא רק את השורות שסימנת, וייצוא רשימה שנכשל אומר זאת."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Opening the Community tab no longer freezes the window while the server answers.",
+                "he": "פתיחת לשונית הקהילה כבר לא מקפיאה את החלון בזמן שהשרת עונה."
+            }
+        ]
+    },
+    {
         "version": "11.6.1",
         "date": "2026-12-05",
         "apps": [

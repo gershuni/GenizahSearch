@@ -113,7 +113,7 @@ class UpdateNotificationBar(QFrame):
 # keeps the value and shows nothing to whoever already read it.
 # Change it together with the bar and dialog
 # texts.
-WHATS_NEW_CONTENT_VERSION = "11.6.0"
+WHATS_NEW_CONTENT_VERSION = "12.0.0"
 
 
 class WhatsNewBar(QFrame):
@@ -205,7 +205,9 @@ class WhatsNewBar(QFrame):
         # v11.4.0: the PGP refresh, the background export and the filters over every result.
         # v11.5.0: the translations in the search.
         # v11.6.0: very short passages and marked words in Composition Search.
-        self.lbl_msg.setText(tr("New in Composition Search: the search now also covers very short passages, and you can mark unique identifying words in your text"))
+        # v12.0.0: upgrading users only (a new install sees the first-run window): the
+        # improvements and the data location, with no details in the line.
+        self.lbl_msg.setText(tr("New: interface and search improvements and fixes, and a choice of where the program's data is kept"))
         self.show()
 
     def on_learn_more(self):
@@ -374,12 +376,20 @@ class WhatsNewDialog(QDialog):
         # v11.6.0: five bullets, "Also very
         # short passages", marked words, more candidates at normal depth, the Quoted texts
         # filter and the "(?)" buttons. 11.5.0's stay in "All versions".
+        # v12.0.0: eight bullets for upgrading users, the data on any drive, the simpler
+        # search modes, Fuzzy and Advanced's explanations, the Parallels Search name, the
+        # maqaf, the Data Manager, Settings in six tabs and Help beside the program; the
+        # installer itself is for new users (the first-run window, the release page).
+        # 11.6.0's stay in "All versions".
         items = [
-            tr('Letter-level search has a new Passage length choice, "Also very short passages", that also finds very short shared passages, such as short quotations and damaged parallels. Manuscripts found only this way appear in a group of their own, and further passages in manuscripts already listed appear under them.'),
-            tr('Marked words: mark a word or phrase unique to your text with an asterisk on each side, as in *word*. The search itself does not change, but a parallel with a marked word nearby shows it, and you can show only those parallels.'),
-            tr('Composition Search at normal depth checks more candidates, and its results are more comprehensive.'),
-            tr('The Quoted texts filter works better: it now also filters out (to the filtered list) manuscripts that match only a short quotation from the text you are searching for.'),
-            tr('New "(?)" buttons give short explanations of the main features of the regular search and of Composition Search. Click them to learn more!'),
+            tr("The research data on the drive you choose: Settings → Data shows where the data is kept and how much room is left on the drive, and Move to another drive... moves it to any drive you choose, not only the one the program is installed on – for example when drive C is full. When a drive runs out of room, the program offers the move itself."),
+            tr('The search modes are simpler: Fuzzy search is now an option inside "Variants", and Regex an option inside "Advanced" (formerly "Responsa". New shortcut: &. The old shortcuts still work too).'),
+            tr("Fuzzy search has been improved and finds more relevant results, and Advanced search (in both its forms) now explains its options more fully."),
+            tr('"Composition Search" is now called "Parallels Search", as on the website, in the same place (Ctrl+2). Its run button reads "Search".'),
+            tr("Parallels Search now separates words joined by a maqaf. Re-index My Library for the fix to apply there."),
+            tr("Manage data: Settings → Data → Manage data... shows every database and index with its version and source, installs updates only after checking them against a signed list, and lets you download the letter-level index for Parallels Search instead of building it."),
+            tr('Settings in six tabs: the ⚙ beside the search box now opens the "Search" tab of Settings, in place of the Search Settings window. There you choose the defaults the program opens with (the search mode, the variants, the Parallels Search method).'),
+            tr('Help beside the program: Help opens in a window beside the program, which keeps working, with a table of contents, Find in Help (Ctrl+F) and Back. Every tab has a "?" that opens it at the matching section.'),
         ]
         bullet = "\u200f\u2022 " if is_heb else "\u2022 "
         features_text = "\n\n".join(f"{bullet}{item}" for item in items)

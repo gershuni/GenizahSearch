@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-09 (archived GS-78). 190 open: P1 0, P2 35, P3 155.
+> **Last Updated:** 2026-12-09 (folded 5 fragment(s) from `docs/open_issues.d/`: 2026-12-05-pgp-translation-credit-names-no-project.md, 2026-12-06-browse-map-pickle.md, 2026-12-06-data-collision-safety-net-empty.md, 2026-12-06-desktop-nli-stream-success-before-body.md, 2026-12-07-shared-loggers-miss-genizah-log.md). 195 open: P1 0, P2 35, P3 160.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -24,16 +24,16 @@ the private repository; grep only).
 |------|------|------|------|------|
 | Search | 0 | 4 | 22 | 26 |
 | Browse and viewer | 0 | 3 | 8 | 11 |
-| Desktop app | 0 | 5 | 35 | 40 |
-| Website | 0 | 5 | 28 | 33 |
+| Desktop app | 0 | 5 | 37 | 42 |
+| Website | 0 | 5 | 29 | 34 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
 | Accounts and community | 0 | 7 | 30 | 37 |
-| Data and sidecars | 0 | 5 | 11 | 16 |
+| Data and sidecars | 0 | 5 | 13 | 18 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 2 | 2 |
 | Server and operations | 0 | 2 | 1 | 3 |
-| **Total** | **0** | **35** | **155** | **190** |
+| **Total** | **0** | **35** | **160** | **195** |
 
 ## P1 - Critical
 
@@ -167,6 +167,8 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-332](ISSUE_DETAILS.md#gs-332) | 50 shared/ modules log to a logger with no handler, so their lines never reach genizah.log | `shared/*.py` (`logging.getLogger(__name__)`); `genizah_core.py::configure_logger` | 2026-12-07 | ❌ Open |
+| [GS-331](ISSUE_DETAILS.md#gs-331) | An NLI image whose transfer breaks after the headers never opens the NLI breaker | `desktop/image_loader.py::ImageLoaderThread._download_bytes` | 2026-12-06 | ❌ Open |
 | [GS-319](ISSUE_DETAILS.md#gs-319) | The Result dialog's "open in NLI's viewer" link names the page by its locator id | `desktop/result_dialog.py::open_viewer` | 2026-11-28 | ❌ Open |
 | [GS-313](ISSUE_DETAILS.md#gs-313) | The result viewer's previous / next stops at the loaded rows | `genizah_app.py::show_full_text_for_result`, `_collect_sorted_results` | 2026-11-27 | ❌ Open |
 | [GS-314](ISSUE_DETAILS.md#gs-314) | A column sort orders only the loaded rows | `genizah_app.py` results table (`setSortingEnabled(True)`), `load_next_batch` | 2026-11-27 | ❌ Open |
@@ -207,6 +209,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-328](ISSUE_DETAILS.md#gs-328) | A Princeton Geniza Project translation's credit does not name the project in words | `shared/transcription_credits.py::resolve_transcription_credit` (the `KIND_TRANSLATION` branch) | 2026-12-05 | ❌ Open |
 | [GS-297](ISSUE_DETAILS.md#gs-297) | Fragment Puzzle forgets that a mirrored fragment stands in for a missing side | `web/pages/puzzle.py` (`flipAllPuzzle`, `_standIn`, `getState`), `shared/puzzle_model.py::PuzzleFragment` | 2026-11-18 | ❌ Open |
 | [GS-298](ISSUE_DETAILS.md#gs-298) | Fragment Puzzle shows transparency faults around fragments | `web/pages/puzzle.py` (canvas, background removal), `shared/puzzle_image_service.py`, `shared/puzzle_export.py::compose_puzzle_export` | 2026-11-18 | ❌ Open |
 | [GS-299](ISSUE_DETAILS.md#gs-299) | Zooming in is slow in the Fragment Puzzle | `web/pages/puzzle.py` (canvas zoom) | 2026-11-18 | ❌ Open |
@@ -298,6 +301,8 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-329](ISSUE_DETAILS.md#gs-329) | The browse map is a pickle, read by unpickling | `shared/indexer.py::Indexer._build` (writes `browse_map.pkl`), `shared/search_engine.py` and `shared/editions_indexer.py` (read it) | 2026-12-06 | ❌ Open |
+| [GS-330](ISSUE_DETAILS.md#gs-330) | The alias index's built-in collision safety net is empty | `shared/shelfmark_bridge.py::_BUILTIN_COLLISION_KEYS`, `load_collision_keys` | 2026-12-06 | ❌ Open |
 | [GS-325](ISSUE_DETAILS.md#gs-325) | Many scholarly texts cannot be placed on a page because their canvases do not number the fragment's images | `shared/editions_indexer.py::_canvas_numbers`, `fgp_documents` (whole-document rows' `page_num`) | 2026-11-30 | ❌ Open |
 | [GS-316](ISSUE_DETAILS.md#gs-316) | The catalogue detail never reads the sizes: their table has no record ids | `shared/fjms_service.py::FjmsService.get_catalog_detail` | 2026-11-27 | ❌ Open |
 | [GS-302](ISSUE_DETAILS.md#gs-302) | Vernadsky and Budapest seminary records carry another library's code in libraries.csv | `libraries.csv` column 3 (`library_code`) | 2026-11-19 | ❌ Open |

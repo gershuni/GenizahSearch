@@ -224,10 +224,13 @@ def test_after_retirement_claude_alone_and_no_gpt(settings):
     assert _redirect() == (307, '/ai')
 
 
-def test_each_launch_lights_the_unread_dot_again(settings):
+def test_each_launch_lights_the_unread_dot_again(settings, monkeypatch):
     """A reader who dismissed the 9.6.0 announcement sees the dot again when a listing goes
-    live; with the new key stored the dot stays off; the second listing lights it once more."""
+    live; with the new key stored the dot stays off; the second listing lights it once more.
+    12.0.0's suffix (web/release_announcement.py, after the listings' in the key) is left out:
+    its own dot is tested in test_whats_new_banner.py."""
     from web.main import whats_new_content_key
+    monkeypatch.setattr('web.main.release_whats_new_suffix', lambda: '')
     settings()
     key = whats_new_content_key()
     assert _has_unread_dot(key) is False          # control: dismissed, nothing new

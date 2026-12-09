@@ -790,6 +790,8 @@ from web.passage_assets import load_passage_state, passage_available  # passage-
 from web.start_content import demo_url, load_start_content  # the /start page's own prepared parallels demo, reused by the What's New toast
 from web.ai_listings import (current as ai_listings_current, page_description as ai_page_description,  # the live AI listings
                              whats_new_suffix as ai_whats_new_suffix)
+from web.release_announcement import (shown as release_lines_shown,  # 12.0.0's What's New lines
+                                      whats_new_suffix as release_whats_new_suffix)
 from web.discovery import (  # /help methods-section wiring — noindex predicate + band-precision/claim-count readers (patched as web.main.* in the render-smoke test)
     discovery_methods_noindex,
     get_all_band_precision,
@@ -1945,10 +1947,23 @@ def create_layout():
                                     'and marked words (*word*) that single out the passages you are '
                                     'looking for'),
                                  _parallels_demo_target))
+    # v12.0.0 (2026-12-09), approved with the release texts, newest on top: the desktop app's
+    # lean installer and the simpler search modes, for 30 days (web/release_announcement.py).
+    if release_lines_shown():
+        _new_surfaces.insert(0, (tr('The search modes are simpler: Fuzzy is now an option inside '
+                                    'Variants, and Regex an option inside Advanced (formerly '
+                                    'Responsa); a search that finds nothing suggests what to try '
+                                    'next'),
+                                 '/search'))
+        _new_surfaces.insert(0, (tr('New in the desktop app (version 12.0): a lean, simple installer, '
+                                    'and the search indexes come ready to use, with no building and '
+                                    'no separate downloads'),
+                                 '/download'))
 
     _show_whats_new = bool(_new_surfaces) and current_page not in _WHATS_NEW_SUPPRESSED_ON
-    # Each listing launch lights the unread dot again (whats_new_suffix).
-    _whats_new_key = whats_new_content_key() + ai_whats_new_suffix()
+    # Each listing launch lights the unread dot again (whats_new_suffix), and so did 12.0.0's
+    # lines (for good: their suffix stays when they leave, so leaving lights nothing).
+    _whats_new_key = whats_new_content_key() + ai_whats_new_suffix() + release_whats_new_suffix()
     _whats_new_unseen = safe_user_get('whats_new_dismissed') != _whats_new_key
 
     # === Modular Header Rendering Functions ===

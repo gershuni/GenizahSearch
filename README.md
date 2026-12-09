@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.6.1
+# Dicta Genizah Search Pro 12.0.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -7,6 +7,27 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 > **Web Access:** [genizahsearch.com](https://genizahsearch.com) (אתר הגניזה של דיקטה) - Search, browse, and collaborate from any browser
 
 ---
+
+## What's New in Version 12.0.0?
+
+**A lean, simple installer, a choice of data location, interface and search improvements.** The desktop installer
+now holds the program only. At the first start one window brings the search index, the
+letter-level index and the research databases, ready to use and from one place, and checks every
+file: no separate download of the transcriptions and no building (a slow connection can still
+build them on the computer). The new Data Manager (Settings → Data → Manage data...) shows
+each database and index with its version and source, installs checked updates, and repairs or
+removes any of them. You choose which parts to download, and the indexes and data can be kept
+on any drive: choose it in the first-start window, or later with Settings → Data → Move to
+another drive.... A computer without internet installs the same data from the data-pack files on
+the Releases page.
+
+- Search modes: Responsa is now **Advanced** (sign `&`), with Regex as a choice inside it and a short guide to regular expressions; Fuzzy (~) is a choice inside Variants, and finds more: words of one or two letters are now found in their other spellings too.
+- A search that finds nothing offers the same query in Variants, Fuzzy or the catalogue, ordered by the query, plus Advanced with `#` and Parallels Search for a pasted passage; an English query is searched as typed.
+- Results say how many shelfmarks they are in, and **Search within the results** searches them; Advanced searches with AND or a line break are much faster.
+- Parallels Search reads a maqaf, paseq or sof pasuq as a word gap (My Library: run Re-index All once).
+- One name in both apps: Composition Search and Find Parallels are now Parallels Search.
+- Desktop: Help opens beside the program, with contents, Find and Back, and every tab has a ?; Settings has six tabs, and the ⚙ beside the search box opens its Search tab, with the defaults the program opens with.
+- Fixes: translated titles in the installed program; pasted searches with invisible marks; Browse from a parallel opens the matching page; exports of ticked rows; the Community tab no longer freezes the window.
 
 ## What's New in Version 11.6.1?
 
@@ -170,11 +191,28 @@ Add **GenizahSearch to ChatGPT** from [genizahsearch.com/ai](https://genizahsear
 
 ### Desktop Installation
 
-1. **Download:** the installer (`GenizahSearchPro_V11.6.1_Setup.exe`) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest). It carries the program only.
-2. **Install:** Run the installer and follow instructions
-3. **First start:** the program downloads its search index and research databases (you choose which; more, or updates, later in the Data Manager). Each download is checked against an update list signed by the project. The search index can also be built on your computer from the **MiDRASH** dataset (`Transcriptions.txt`).
+**You need** Windows 10 or 11 and 8 GB of memory. The program itself is small. The indexes and
+research data it downloads take up to about 15 GB, and you choose both what to download and where it
+is kept:
 
-**Offline computers.** For a computer that never goes online, download on another computer, from the project's [Releases page](https://github.com/gershuni/GenizahSearch/releases), the installer (latest release) and the offline data pack files of the newest `offline-<n>` release (`GenizahSearch-data-<n>-index….zip` and `GenizahSearch-data-<n>-databases….zip`; `-visual` and `-corpus` are optional), all into one folder. Copy the folder to the computer (a USB drive is fine; do not unzip the pack files) and run Setup from it: Setup copies the pack files beside the program, and its first start installs them without asking and without the network, checked against the same signed list as a download. A computer that already has the program: Settings → Manage data... → **From a folder or zip file...**, and choose the folder (or a zip of it); on a new installation, the first-run window's **No internet on this computer?** does the same.
+- **Only the parts you need.** Only the search index (about 8 GB) is needed to search. The
+  letter-level index (about 4 GB, for letter-level search in Parallels Search) and each research
+  database are optional, and what you leave out can be added later in Settings → Data → **Manage
+  data...**.
+- **On any drive.** The data does not have to be on the drive the program is installed on. Choose
+  its drive at the first start (step 3), or move it later with Settings → Data → **Move to another
+  drive...**, which takes your settings, lists and My Library with it.
+
+1. **Download** the installer (`GenizahSearchPro_V12.0.0_Setup.exe`) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest). It holds the program only.
+2. **Install:** run it and follow the steps. The program starts in the language you chose in Setup.
+3. **First start:** one window shows where the data will be kept (**Change...** keeps it on another drive) and offers the search index, the letter-level index for Parallels Search and the research databases, ready to use; untick what you do not need. Each file is checked against an update list signed by the project. On a slow connection, leave the search index out: the program then downloads the **MiDRASH** transcriptions (`Transcriptions.txt`) and builds the index on your computer.
+4. **Restart** when the window asks.
+
+**Upgrading** from an earlier version: run the new installer over it. Your research data, lists and settings stay. **Manage data...** offers newer versions of the databases, and the program offers the letter-level index if you do not have it.
+
+**Uninstalling** asks whether to delete the downloaded research data too, also when it is kept on another drive (No by default). Your lists, puzzles, My Library and settings stay.
+
+**Offline computers.** For a computer that never goes online, download on another computer, from the project's [Releases page](https://github.com/gershuni/GenizahSearch/releases), the installer (latest release) and the offline data pack files of the newest `offline-<n>` release (`GenizahSearch-data-<n>-index….zip` and `GenizahSearch-data-<n>-databases….zip`; `-letter-level`, `-visual` and `-corpus` are optional), all into one folder. Copy the folder to the computer (a USB drive is fine; do not unzip the pack files) and run Setup from it: Setup copies the pack files beside the program, and its first start shows where the data will be kept (**Install here**, or **Change...** for another drive) and installs them without the network, checked against the same signed list as a download. A computer that already has the program: Settings → Data → **Manage data...** → **From a folder or zip file...**, and choose the folder (or a zip of it); on a new installation, the first-run window's **No internet on this computer?** does the same.
 
 ---
 

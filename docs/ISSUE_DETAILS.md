@@ -4596,3 +4596,90 @@ names the two by situation ("Setup" and "Setup with data, for computers without 
 
 **Open questions.** Visual similarity in it or not; with every release or only with new
 data; whether "Install from file..." leaves the first-run window.
+
+## GS-328
+
+**A Princeton Geniza Project translation's credit does not name the project in words** · P3 · Website · ❌ Open · opened 2026-12-05
+
+Where: `shared/transcription_credits.py::resolve_transcription_credit` (the `KIND_TRANSLATION` branch)
+
+A PGP edition's credit is headed "Transcription: Princeton Geniza Project", but a PGP translation's
+is headed "Translation into <language>" (or "Translation"), followed by the translator and
+"Available at <the document's PGP address>". The project is named only through its address. The
+plain pages now add the project's name and site under such a credit
+(`web/record_page.py::source_note`), but the shared credit itself is unchanged, and the printed
+reading sheet, the Word export and the citation chip still give no words saying whose project a
+PGP translation comes from. Fix sketch: a PGP translation's heading names the project, as an FGP
+translation's falls back to "FGP (Friedberg Genizah Project)", once the form is agreed; the
+credit tests (`tests/test_word_export_credit.py`, `tests/test_citation_chip.py`) follow, and
+`source_note` then adds nothing there.
+
+## GS-329
+
+**The browse map is a pickle, read by unpickling** · P3 · Data and sidecars · ❌ Open · opened 2026-12-06
+
+Where: `shared/indexer.py::Indexer._build` (writes `browse_map.pkl`), `shared/search_engine.py` and `shared/editions_indexer.py` (read it)
+
+The main index's browse map is written with `pickle.dump` and read with `pickle.load`. Unpickling
+runs code chosen by whoever wrote the file. A locally built map is the app's own; a downloaded one
+(the prebuilt index, `shared/index_package.py`) is read only after a signed list, the parts'
+SHA-256 and the package's FILES.json have authenticated it, so it is not open to a replaced
+download. Still, a data file should not need that chain to be safe to read. Fix sketch: write the
+map as JSON (or a small SQLite table) beside the index, read either form during one release,
+then drop the pickle.
+
+## GS-330
+
+**The alias index's built-in collision safety net is empty** · P3 · Data and sidecars · ❌ Open · opened 2026-12-06
+
+Where: `shared/shelfmark_bridge.py::_BUILTIN_COLLISION_KEYS`, `load_collision_keys`
+
+`load_collision_keys` reads `reports/leading_zero_collisions.csv` and, when the file is absent, logs
+at INFO and relies on `_BUILTIN_COLLISION_KEYS`, which its comment calls a safety net that "applies
+even when reports/leading_zero_collisions.csv is absent". The set is empty (`set()`, "initially
+empty; populate via audit findings"), so a deploy or checkout without the CSV indexes every
+leading-zero collision key and resolves those CUDL aliases to one of the colliding records, with
+nothing above INFO in the log. Found while moving the other reports out of `reports/` (the gate file
+stays tracked for this reason). Fix sketch: seed the set from the current CSV's `normalized_key`
+column, or log a WARNING (or fail the alias-index build) when the gate file is missing.
+
+## GS-331
+
+**An NLI image whose transfer breaks after the headers never opens the NLI breaker** · P3 · Desktop app · ❌ Open · opened 2026-12-06
+
+Where: `desktop/image_loader.py::ImageLoaderThread._download_bytes`
+
+The desktop loader fetches with `stream=True`. For an NLI host it records the breaker's success
+on the 200 status (`_nli_record_success(path='desktop_image_loader')`) before it reads the body
+(`return resp.content`). When the transfer then stalls or breaks (a `ConnectionError` from the
+read), the handler records one failure, after the counter was just reset: repeated broken NLI
+transfers leave the count at 1 and never reach `NLI_CIRCUIT_THRESHOLD`, so every image waits out
+its read timeout (30 s for a Rosetta stream). Library hosts no longer have this: their success is
+counted only after the body is read (`shared/upstream_fetch.py::guarded_get(read_body=True)`).
+Left as it is for NLI because NLI's accounting was kept unchanged on purpose. Fix sketch: read
+`resp.content` before `_nli_record_success`, inside the same `try`, as `guarded_get` does.
+
+## GS-332
+
+**50 shared/ modules log to a logger with no handler, so their lines never reach genizah.log** · P3 · Desktop app · ❌ Open · opened 2026-12-07
+
+Where: `shared/*.py` (`logging.getLogger(__name__)`); `genizah_core.py::configure_logger`
+
+`configure_logger` puts the log file's handler (and the console's) on the `genizah` logger only and
+sets `propagate=False`; nothing configures the root logger, in either app. Fifty `shared/` modules
+ask for `logging.getLogger(__name__)`, a `shared.*` logger outside `genizah`: their warnings go to
+Python's last-resort stderr handler and their info and debug lines are dropped. On the desktop
+that is nowhere (a windowed program), so genizah.log holds nothing from, among others, the
+FJMS, PGP, NLI cross-reference, visual-similarity, catalogue-text, shelf-tree and dictionary
+services, the letter-level index (`shared/passage_index.py`), background work and My Library's
+indexer. On the website the warnings reach the service's stderr; the info lines are lost.
+`shared/data_*`, `shared/offline_pack.py`, `shared/search_engine.py` and `shared/metadata_manager.py`
+already log under `genizah.` and do reach it. Measured 2026-12-07: after `configure_logger`,
+`logging.getLogger('desktop.data_update').hasHandlers()` was False and the effective level
+WARNING (the `desktop/` half is fixed on branch `claude/desktop-logs-to-genizah-log`).
+
+Fix sketch: `logging.getLogger("genizah." + __name__)` in `shared/`, extend
+`tests/test_desktop_logs_reach_genizah_log.py` to `shared/`, and give the caplog tests that read
+these modules' records the `genizah` propagate fixture. On the website this moves their info lines
+into the `genizah` handlers (the console at INFO, the file at DEBUG): check the server log's volume
+before deploying.

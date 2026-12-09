@@ -47,12 +47,23 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from unittest.mock import patch
 
 import httpx
+import pytest
 from nicegui import core
 from nicegui.context import context as nicegui_context
 from nicegui.testing.general import prepare_simulation
 from nicegui.testing.user import User
 from nicegui.ui_run import set_storage_secret
 from tests.render_smoke._bounded_run import run_user_driver
+
+
+@pytest.fixture(autouse=True)
+def _release_lines_off():
+    """12.0.0's two lines (web/release_announcement.py) are dated, and their suffix is in the
+    key for good. The tests here are about the gated lines and the key, so they run without
+    both; the 12.0.0 tests at the end put them back."""
+    with (patch('web.main.release_lines_shown', return_value=False),
+          patch('web.main.release_whats_new_suffix', return_value='')):
+        yield
 
 
 @asynccontextmanager
@@ -660,3 +671,91 @@ def test_the_button_is_drawn_only_when_there_IS_something_to_announce():
     assert seen == [(False, False), (True, True)], seen
 
 
+
+
+# --- v12.0.0's two lines (web/release_announcement.py): dated, newest on top ---------------
+
+_INSTALLER_LINE = 'New in the desktop app (version 12.0): a lean, simple installer'
+_MODES_LINE = 'The search modes are simpler: Fuzzy is now an option inside Variants'
+
+
+def test_the_12_0_lines_lead_the_menu_while_they_are_shown():
+    async def driver(user):
+        await user.open('/search')
+        elements = _elements(user)
+        text = _texts(elements)
+        assert text.index(_INSTALLER_LINE) < text.index(_MODES_LINE) < text.index(
+            '"Also very short passages"'), text
+        assert {'/download', '/search'} <= _hrefs(elements)
+
+    with patch('web.main.release_lines_shown', return_value=True):
+        _run(driver)
+
+
+def test_the_12_0_lines_are_translated():
+    async def driver(user):
+        await user.open('/search')
+        text = _texts(_elements(user))
+        assert 'חדש בתוכנה למחשב (גרסה 12.0)' in text and 'מצבי החיפוש עברו פישוט' in text
+        assert _INSTALLER_LINE not in text and _MODES_LINE not in text
+
+    with patch('web.main.release_lines_shown', return_value=True):
+        _run(driver, lang='he')
+
+
+def test_the_12_0_lines_leave_the_menu_by_themselves():
+    """With every gated line off, the 12.0.0 lines alone draw the button; once their days are
+    over (the module's date, not a deploy) the menu is empty again and the button goes."""
+    async def driver(user):
+        await user.open('/')
+        elements = _elements(user)
+        seen.append((bool(_by_class(elements, 'whats-new-btn-header')),
+                     _INSTALLER_LINE in _texts(elements)))
+
+    from datetime import date, timedelta
+
+    from web import release_announcement
+    seen = []
+    with (patch('web.ai_listings._today', return_value=date(2026, 11, 1)),
+          patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''}),
+          patch('web.main.catalog_available', return_value=False),
+          patch('web.main.shelf_tree_available', return_value=False)):
+        for day in (release_announcement.SHOWN_UNTIL,
+                    release_announcement.SHOWN_UNTIL + timedelta(days=1)):
+            with (patch('web.main.release_lines_shown', side_effect=release_announcement.shown),
+                  patch('web.release_announcement._today', return_value=day)):
+                _run(driver, passage_on=False)
+    assert seen == [(True, True), (False, False)], seen
+
+
+def test_the_dot_lights_once_for_12_0_and_not_again_when_its_lines_leave():
+    def dot_after_dismissing(key, found):
+        async def driver(user):
+            from nicegui import app
+            await user.open('/')
+            with user._client:
+                app.storage.user['whats_new_dismissed'] = key
+            await user.open('/')
+            found.append(bool(_by_class(_elements(user), 'whats-new-dot')))
+        return driver
+
+    from datetime import date
+
+    from web.release_announcement import KEY_SUFFIX
+    found = []
+    with (patch('web.ai_listings._today', return_value=date(2026, 11, 1)),
+          patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''}),
+          patch('web.keyboard_shortcuts.served_dictionaries', return_value=dict(_EVERY_DICTIONARY)),
+          patch('web.editions_assets.served_to', side_effect=lambda editor: not editor),
+          patch('web.main.shelf_tree_available', return_value=True),
+          patch('web.main.catalog_available', return_value=True),
+          patch('web.main.release_whats_new_suffix', return_value=KEY_SUFFIX)):
+        from web.main import whats_new_content_key
+        with patch('web.main.passage_available', return_value=True):
+            before = whats_new_content_key()      # what a reader dismissed before 12.0.0
+        with patch('web.main.release_lines_shown', return_value=True):
+            _run(dot_after_dismissing(before, found))
+            _run(dot_after_dismissing(before + KEY_SUFFIX, found))
+        with patch('web.main.release_lines_shown', return_value=False):
+            _run(dot_after_dismissing(before + KEY_SUFFIX, found))
+    assert found == [True, False, False], found

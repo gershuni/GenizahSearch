@@ -1586,6 +1586,12 @@ Which AI listings are live, from production settings (docs/plans/AI_LISTINGS_LAU
 - **Function** `chatgpt_target` — where /chatgpt leads: the plugin, else the GPT while it lives, else /ai
 - **Function** `whats_new_suffix` — appended to the What's New key so each launch relights the unread dot
 
+## web/release_announcement.py
+
+The 12.0.0 lines of the New Features! menu (the desktop app's lean installer, to /download; the simpler search modes, to /search), first in the menu through `SHOWN_UNTIL` (2027-01-09), then gone without a deploy.
+- **Function** `shown` — whether the lines are in the menu today (`web/main.py` puts them first)
+- **Function** `whats_new_suffix` — `KEY_SUFFIX` (`'+12.0.0'`), appended to the What's New key for good, so the dot lights once for the lines and not again when they leave
+
 ## web/agent_addresses.py
 
 The exact addresses an AI agent or a script can use to read one manuscript (AI traffic PR 3c): one list, read by `/llms.txt` (`web/api.py::llms_txt`) and the /ai page's "Addresses for AI agents and scripts" (`web/pages/ai_tools.py::_addresses`), so the two never differ. No NiceGUI import.

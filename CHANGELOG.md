@@ -8,6 +8,2004 @@ which is not public.
 
 ---
 
+## [12.0.0] - 2026-12-09 — A lean, simple installer, a choice of data location, interface and search improvements
+
+**Website and desktop release.** Deploy: code only (the website reads no new data). The desktop
+installer carries no research data (decision 0013): the first start reads the signed update list
+on `data-latest` (list 3) and downloads the search index, the letter-level index and the
+databases; the offline data pack is `offline-3`. Installed copies of v11.6.1 and older keep
+their bundled databases; this version labels them "from an earlier version" and offers newer ones.
+The indexes and research data are kept in one folder that can be on any drive (decision 0014): the
+first-run window shows it with Change..., Settings → Data → Move to another drive... moves it with
+the settings, lists and My Library, a lack of room offers the move, and the uninstaller finds a
+moved folder. Settings has six tabs (General, Display, Search, Data, Indexes, About); the Search
+Settings window became its Search tab, with the defaults the program opens with. The parallels tool
+has one name in both apps, Parallels Search (the desktop's Composition Search, the website's Find
+Parallels page; `/parallels` unchanged). The search modes, in both apps: Responsa is Advanced, with
+the sign `&`, and Regex is a choice inside it; Fuzzy is a choice inside Variants; addresses,
+settings, the API and the signs keep their values (`responsa`, `Regex`, `fuzzy`, `~`, `/`, `R`).
+The desktop starts at Variants Basic, as the website does. Fuzzy searches one- and two-letter
+words with Variants Maximum's spellings, in both apps, the API and MCP. Counts of records say
+shelfmarks. A search that finds nothing offers the next try, by the query, in both
+apps. The desktop's Help is a window beside the program. My Library: run "Re-index
+All" once (the extractor is at format 4: a maqaf separates words). The desktop's own modules now
+write to genizah.log.
+
+### Search: the offers after an empty search follow the query; "when to use it" in the mode "?"; a shorter New Features menu; two counts (web + desktop)
+
+- **After a text search that finds nothing, the offers are ordered by the query** (website). A
+  query with a letter in Latin, Greek or Arabic script offers Catalog first, then Fuzzy, then
+  Variants; a Hebrew query offers Fuzzy, then Variants, then Advanced, then Catalog. The order follows an
+  analysis of searches that found nothing. Everything else is as it was: offers only after
+  Exact, Variants or Fuzzy, no offer of the mode just run, the catalogue only where it is served
+  and ready, with its count on its button, "Did you mean <Hebrew>?", and a re-run keeping the
+  page's other controls. The order is a pure function in `shared/empty_search_offers.py`
+  (`offer_order`), so the desktop can use it later; `web/pages/search_empty_state.py::retry_modes`
+  calls it.
+- **An English query is searched as typed** (website): a Latin-script query is no longer sent
+  to the catalogue, nor met with "the catalogue records or the translations?" before it runs
+  (`english_query_route`, `InputNotice.show_english_query_prompt` and
+  `show_catalog_routed_notice` are gone). It is searched in the transcriptions and the
+  translations the Transcriptions choice reads, and when it finds nothing the empty state offers
+  the catalogue first, with its count. The desktop still asks; it follows in its own change.
+- **Advanced with prefixes** (website): after a search of Hebrew words that found nothing, an
+  offer "Advanced: #<first word>" re-runs the query in Advanced with `#` before its first word,
+  so that word is found with a grammatical prefix too (`advanced_query`); after Variants. In
+  Advanced the page reads no mode sign, so the re-run's box text is the query as it is
+  (`rerun_box_text`).
+- **A pasted passage is offered to Parallels Search** (website): "Search as a passage in
+  Parallels Search" / "חפשו כקטע בחיפוש מקבילות" opens `/parallels` with the text filled in
+  (built as `web/start_content.py::demo_url` builds it) and runs nothing until the run button is
+  pressed. Shown only where letter-level parallels are served (`passage_available()`) and when
+  the query holds at least 40 letters as Parallels Search counts them
+  (`shared/passage_normalize.py`): `/parallels` takes no passage-length parameter, so the
+  ordinary span applies. First for a query of 8 words or more, otherwise right after Fuzzy.
+- **The mode "?" says when to choose each mode** (both apps): Exact, Variants, Advanced and
+  Catalog each gain one sentence (`shared/option_help.py`, `search_tab_mode`), and Fuzzy, now a
+  choice inside Variants, gains its sentence in the Variant Level "?" (`variant_options`). In
+  English and Hebrew, in the popups, on the desktop list's item tooltips, in `Help.html` and on
+  the website's Help.
+- **The header's New Features! menu is shorter** (website): it keeps the lines from 10.1.0 on
+  (the catalogue, Pick from the shelf, Quick look, "Also very short passages") and the AI-listing
+  launch line; the older lines, the GPT line among them, are gone from it. `/whats-new` keeps
+  every version. The unread dot's key (`whats_new_content_key()`) is unchanged, so the trim
+  lights no dot. Every line left is gated, so with none served there is no button.
+- **The empty-search offers are counted when shown** (website): PostHog `search_suggestion`
+  with `taken: false`, once per search, and when taken, both with `kind` (`retry_mode`,
+  `catalogue`, `parallels`), `mode`, `position`, `words` and `script` (`hebrew` or `other`) --
+  never the query. The catalogue offer on the notice and its button in the empty state count
+  once together. Positions count only the offers shown: a catalogue button hidden at a count
+  of 0 is not counted, and the offers after it are numbered as they appear.
+- **The "?" popups are counted** (website): `option_help_opened` (`key`, `page`) when one opens,
+  `option_help_learn_more` (`key`) on its "Learn more ›" link
+  (`web/components/option_help.py::button`).
+- Tests: `tests/test_search_empty_state.py`, `tests/test_option_help_analytics.py`,
+  `tests/render_smoke/test_whats_new_banner.py`, `tests/test_option_help.py`,
+  `tests/test_option_help_gui.py`.
+
+### Desktop: the offers after an empty search, and an English query searched as typed (desktop)
+
+- **After a text search that finds nothing, the Search tab offers the same query again**, on the
+  line inside the empty results box, under "Did you mean <Hebrew>?" when it is shown: Fuzzy,
+  Variants, Advanced with `#` before the first word (for Hebrew words), the catalogue with its
+  count, and "Search as a passage in Parallels Search" for a pasted passage of 40 letters or
+  more where letter-level parallels are loaded. The order is the website's
+  (`shared/empty_search_offers.py::offer_order`): a query with a Latin, Greek or Arabic letter
+  gets the catalogue first. The catalogue's link shows once counted and only when the catalogue
+  holds the words; it is now counted whether or not "Did you mean" is shown.
+- A re-run sets the mode through one helper (`desktop/empty_search_offers.py::set_target`) and
+  runs the search's own query with every other control as it is. The Parallels link fills the
+  Parallels Search text and chooses letter-level search; it runs nothing.
+- **An English query is searched as typed**, as on the website: the question "the catalogue
+  records or the translations?" is gone (`desktop/search_sources.py::route_english_query` and
+  its helpers, and `shared/search_box_input.py::asks_where_to_search_english` and
+  `is_latin_script_query`, which nothing calls any more). When it finds nothing, the catalogue
+  is offered first.
+- Help (`Help.html`, both languages) says what an empty search offers and how an English query
+  is searched.
+- Code: `desktop/empty_search_offers.py` (new); the catalogue count moved there from
+  `GenizahGUI`; `rerun_box_text` moved to `shared/empty_search_offers.py`. Tests:
+  `tests/test_desktop_empty_search_offers.py` (new), `tests/test_desktop_layout_suggestion.py`.
+
+### Web: Tabular Search fits a phone (web)
+
+- **Tabular Search on a phone: each component the full width.** The components sat side by side
+  with a Distance field between them, so on a phone the Distance field kept its 130px while each
+  component shrank to a sliver: measured at 390px, a 30px card with 24px word boxes. The rule that
+  makes a dialog full-screen on a small phone (no minimum width for any card in a dialog) reached
+  the component cards inside the dialog too. Up to 640px the components now stack, each the full
+  width (356px at 390), and the Distance between two of them is a narrow field (88px) beside its
+  label on a row of its own. Wider screens keep the side-by-side layout.
+- `web/pages/search.py` sets `tab-builder-comps`, `tab-builder-comp` and `tab-builder-dist`;
+  the rules are in the search page's phone block of `web/static/common.css`. Test:
+  `tests/test_phone_layout_rules.py::test_tabular_search_stacks_its_components_on_a_phone`.
+
+### Search: Gap only where it is used; Tabular Search from any text mode (web + desktop)
+
+- **The Gap field shows only where the search uses it.** Regex, Title, Shelfmark, Catalog and PGP
+  Tags searches never read the gap, yet the field stayed in view there. It now hides in those
+  modes, in both apps, and keeps its value for the next mode that reads it. The list is the
+  engine's own (`shared/search_engine.py::MODES_WITHOUT_GAP`, formerly the private set exempt
+  from the gap limit).
+- **Tabular Search from any text mode.** The Tabular Search button moved from the Responsa options
+  row to beside the search mode list, in both apps, and shows in every mode that searches the text:
+  not in Title, Shelfmark, Catalog or PGP Tags (`shared/search_engine.py::MODES_WITHOUT_TEXT`). It switches
+  to Responsa, whose query the builder writes, and opens the builder. Desktop: Lab Mode disables
+  it with the mode list.
+- **Desktop: a mode's own options right under the mode list.** The Responsa options row (and the
+  Catalog one) now sits under the first row, above the row of options for every mode (Exclude
+  Words and the rest).
+- **The Tabular Search builder opens on its first word box, and Enter in a word box searches.**
+  Both apps. On the desktop Enter pressed + Add Component; on the website it did nothing.
+- **The Tabular Search builder has a Help "?".** It opens Help at Tabular Search: on the desktop
+  beside the builder (F1 too), on the website in a new tab. Help's Tabular Search heading has an
+  anchor in both languages (`#tabular` in Help.html, `#help-tabular` on the website).
+- Help says where the button is and which modes hide the Gap field, in English and Hebrew, in
+  both apps.
+- Desktop: `desktop/search_row1.py` (`show_mode_extras`, `tabular_search_button`); the button keeps
+  the name `btn_query_builder`, so its startup tip still points at it. Tests:
+  `tests/test_desktop_gap_tabular_qt.py` (`gui` job), `tests/test_desktop_search_bar_keys.py`
+  (the button is in the Tab order), `tests/render_smoke/test_search_gap_tabular_render_smoke.py`
+  (`render-smoke` job).
+
+### Counts say shelfmarks, one says one; the button says "Search within the results" (web + desktop)
+
+- **One line, two counts.** The results bar showed "133 Results" and, beside it, a button
+  "Search within 113 manuscripts": two numbers that read as counts of the same thing. The count
+  now says both, "133 Results, in 113 shelfmarks" / "133 תוצאות, ב־113 מספרי מדף", and the
+  button says only what it does: **Search within the results** / **חפש בתוך התוצאות**. With a
+  filter the shelfmarks are still the whole list's, which is what Search within searches: "12 of
+  133 Results, in 113 shelfmarks (Only PGP)". A cut-off list says "+" on both ("1+ Results, in
+  1+ shelfmarks"), as the button did. The badge after the click: "Searching within 113
+  shelfmarks" / "מחפש בתוך 113 מספרי מדף".
+- **One is singular.** "1 Result, in 1 shelfmark" / "תוצאה אחת, במספר מדף אחד" (not "1
+  Results"), and the same for the badge ("Searching within 1 shelfmark"), the desktop status line
+  ("Showing 1 of 1 result"), a tag search, the parallels count ("1 Result", "1 match in 1
+  shelfmark"), the shelf picker ("1 shelfmark chosen", both apps, one helper:
+  `shared/shelfmark_tree_limits.py::chosen_text`) and the criteria total ("1 shelfmark has these
+  features"). A cut-off "1+" stays plural. The count line and the badge are worded once for
+  both apps, in `shared/results_count.py`.
+- **Shelfmarks, not manuscripts, wherever records are counted or picked.** What is counted is one
+  catalogue record, a shelfmark, whether it holds a torn leaf or a whole codex; "manuscripts" read
+  as whole books, and "documents" would clash with a document as PGP means it (a text that can
+  span several shelfmarks). So every count of records and every set you pick or exclude now says
+  shelfmarks / מספרי מדף, in both apps and both languages: Exclude known shelfmarks and the
+  Excluded shelfmarks list (with its export sheet and headings), the criteria totals ("5
+  shelfmarks have these features", "These criteria cover all … shelfmarks"), the shelf picker's
+  counts and limits, Go to's recent list, the parallels counts and the "N of M shelfmarks" filter
+  lines, the catalogue offer under an empty search ("5 shelfmarks whose catalogue records mention
+  …"), the export summaries ("Total Shelfmarks Found"), and the Help and startup tips that quote
+  them. What you view, page through or open is still a manuscript (the viewer, "Exclude this
+  manuscript", Main Manuscripts, previous / next), and web addresses, API and MCP names, saved
+  settings keys and past What's New text are unchanged. The Help anchor `#exclude-manuscripts`
+  keeps its name so old links still land.
+- **Not changed here:** the home page's "Manuscripts" tile and the "255,000+ manuscripts" prose
+  (the site's description of the corpus, a separate decision).
+
+### Responsa searches with AND or a line break are much faster, with the same results (web + desktop)
+
+A Responsa search with `AND`, or with a line break (`|word`, `word|`, `word | word`, `[|N]`), also reads every whole manuscript the index offers, so that a match running over a page break is found. Its check pattern was tried at every position of those texts: about 900 million characters for a common word. On the desktop, which matches with the `regex` module, the pattern's lookbehinds cost a try at every one of those positions.
+
+- A line query's pattern is now tried only at the start of a line that holds a place where its first word can begin. With a `|` before that word, it is also tried at the blank lines just before such a line. The places are found with a plain pattern of the word's forms (`shared/responsa_match.py::body_scanner`); `_LineSearch` holds the argument.
+- An `AND` query's check (a lookahead per word, then the word that opens the match) is found in parts. Each word's last place comes from its own piece of the pattern, matched only where the scanner says the word can begin. The opening word is matched at the first such place before all of them (`_AndSearch`, `and_parts`).
+- The places are found natively (stdlib `re`) where the forms allow: in windows within the native cap, each one cut where no form can cross its end. Forms that share a part (`#כהן`: כהן, וכהן, הכהן ...) are looked for by that part, and then in the run of word characters around each hit (`_Scanner`).
+- The match returned is the one the whole pattern returns: the same span and the same span for every word. A star word, flex spacing, or a form outside the Hebrew letters and quotes keeps the old search.
+- Tests: `tests/test_responsa_fast_search.py` compares the new search with the pattern's own on both regex engines, from every position and with an end, on handwritten and random texts. It checks the character facts the argument rests on in both engines, and compares the rows the engine returns either way.
+- Measurements: `docs/specs/responsa-and-line-speed-measurements.md` (desktop AND and line queries 2.2-6x faster; the rows identical), repeatable with `scripts/measure_responsa_speed.py`.
+
+### Regex is a choice in Advanced search, with a short guide to regular expressions (web + desktop)
+
+- **Regex moved under Advanced.** The mode list no longer has a Regex row. The Advanced row now
+  opens with a choice of two, **Standard (Responsa Project style)** / **סטנדרטי (סגנון פרויקט
+  השו"ת)** (words, with the signs) and **Regex** /
+  **ביטוי רגולרי** (a regular expression), each with its own "?": Standard's lists the signs,
+  so the row's line of signs is gone. With Regex chosen, the four switches, the Gap field and the
+  Tabular Search button are hidden (they act on words, which a pattern does not have), and the
+  list reads "Advanced (&) · Regex". In the open mode list, two smaller lines under
+  Advanced name the modes it took the place of: "Responsa Project style /" and "Regex" /
+  "סגנון פרויקט השו"ת /" and "ביטוי רגולרי". Everything that chose Regex still does: the sign `/` and a space (no
+  longer offered in the hints), links with `mode=Regex`, saved searches and history, Settings'
+  start mode (now "Advanced (&) · Regex") and the API. The Joins Lab keeps its own Regex type.
+- **A short guide to regular expressions.** Regex's "?" and a new Help section, Regular
+  expressions / ביטויים רגולריים, in both apps and both languages, explain the main signs
+  (`.`, `[ ]`, `[^ ]`, `?`, `*`, `+`, `{n,m}`, `|`, `( )`, `\b`, `\w`, `\s`, `^`, `$`) with
+  Hebrew examples, and three things particular to this search: a line break is not matched by
+  `.`, `^` and `$` mark the start and end of a page's text (each line's with `(?m)`), and the
+  text is read with its niqqud and, for a pattern with `[` or `]`, with the transcription's
+  square brackets. Every example is checked against the engine (`tests/test_regex_tutorial.py`).
+  Each sign is shown in a code box, here and in Standard's "?". In Hebrew, the signs and the patterns with Latin letters in
+  them read left to right (`\b`, not `b\`), in the "?" and in both Helps.
+
+### The searches offered after an empty search, measured against the scholarly editions (ci)
+
+Tooling only; no product behaviour changes.
+
+- `scripts/measure_offers_vs_editions.py` reuses the search recall harness's gold, split, cold variant lists, time limit and 60% coverage rule. On the `tune` split it draws phrases of 2, 3 and 5 words and passages of 8-10 words from the editions; the truth of each is the manuscripts whose edition holds it (an Exact search of the editions). Each offer (Exact, Variants Basic / Extended / Maximum, Fuzzy, Exact with Gap 10, one word dropped under three policies, and Parallels for passages) searches the automatic transcriptions restricted to those manuscripts, and is judged by manuscript: recall, the share of queries it rescues where Exact finds nothing true, precision at 10 and 50, rows and seconds.
+
+### Help from every tab and window (desktop)
+
+- **Browse by Identification, Personal Lists, Community and My Library** have the orange **?**
+  that Search, Parallels Search and Browse by Shelfmark have: it opens Help at the tab's section,
+  as F1 does.
+- **F1 works in Settings, the Joins Lab, the Fragment Puzzle, Pick from the shelf and Advanced
+  Scoring**, and each has a **?** as well: both open Help at the window's section (in Settings,
+  at the Search tab's section while that tab is open). Before, F1 did nothing there.
+
+### Fuzzy is chosen inside Variants; Basic is the level a session starts with (web + desktop)
+
+- **Fuzzy is a choice of the Variants mode.** The mode lists no longer have a Fuzzy item: once
+  Variants is chosen, a row under the search line offers the three levels, the × box, a gap, then
+  **~ Fuzzy** (one choice at a time; the × box only for the levels). With the slider that
+  Settings turns on, Fuzzy sits after the slider. Under Variants in the open list a smaller line
+  reads "Includes Fuzzy (~)" / "כולל מקורב (~)". The sign `~`, links (`mode=fuzzy`), saved
+  modes, search history, the searches offered after an empty search and the API still choose
+  Fuzzy, and a search's mode is still named Fuzzy / מקורב (the results, history, exports,
+  analytics). Choosing Variants in the list opens the level last chosen, not Fuzzy (on the
+  desktop, Fuzzy when it is Settings' default variant level). Parallels
+  Search's chunk method and the Joins Lab keep their own Fuzzy.
+- **On the website, one Variants item.** The list's three Variants items are one, "Variants
+  (?)"; the levels are chosen beside it, so the list is narrower.
+- **The mode list stays in its place.** In both apps the mode list, the Search button and the
+  buttons after them no longer move when the mode changes. On the desktop the Gap, Tabular Search
+  and the Transcriptions list sit between the query box and the mode list, and the query box
+  takes up the room they leave. On the website the first line holds the query box, the mode list,
+  Search and the tool buttons; the Gap, Tabular Search and the Transcriptions list are on the line
+  under it, with the mode's own choices (the Variants levels and Fuzzy, Advanced's switches,
+  Title's Fuzzy search), so they take no line of their own; that line is hidden in a mode that
+  shows none of them. Where the first line is a little short of room, Search shows its icon
+  alone; where it is too narrow for both, the mode list, Search and the tool buttons take a line
+  of their own, in every mode alike. The list is wide enough for its longest name
+  ("Advanced (&) · Regex"), which was cut off on the website.
+- **The mode lists are in two groups.** Exact, Variants and Advanced, then a line, then Title,
+  Catalog, Shelfmark and PGP Tags, in the same order in both apps.
+- **Basic is the level a session starts with, in both apps.** The desktop started at Extended;
+  new installations, and anyone who never chose a level, now start at Basic, as the website does.
+  A level chosen before (in Settings › Search › Defaults, or kept by a restored session or a
+  history item) is kept. Restore default settings gives Basic.
+- **Settings › Search › Defaults.** The search mode no longer offers Fuzzy; the default variant
+  level does (beside the slider, a Fuzzy box). A default of Fuzzy saved before opens Variants with
+  Fuzzy chosen, and is saved the new way at the next OK.
+- **Texts.** The "?" of the mode list says Variants includes Fuzzy; Fuzzy's line is in the
+  Variants level's "?", after Maximum. Help (both apps, both languages), the startup tip on the
+  signs, the shortcut tooltip ("Variants Fuzzy: ~") and the home page say where Fuzzy is now.
+
+### The Community tab no longer freezes the window while Supabase answers (desktop)
+
+- **Opening the Community tab returns at once (GS-78).** Its first showing, signing in, and each
+  panel's Refresh asked the server on the UI thread: the connectivity check, whether the session
+  is still signed in, and up to nine reads. On 2026-12-09 the first click on the tab froze the
+  window for about a minute. The panels now show what this computer has at once (the cached rows,
+  the account it holds, "Offline - no cached data available" when no request will be made), and a
+  worker makes every request (`desktop/community_refresh.py`, `CommunityRefreshWorker`); the
+  window fills the panels from its answer and writes the cache. A refresh asked for while one
+  runs replaces it with one fetch of both; a sign-out drops it, so the account that left never
+  fills the lists. The header and the discoveries filter no longer ask the server who is signed
+  in. Moved out of `GenizahGUI` (313 lines).
+- **The desktop's Supabase client speaks HTTP/1.1.** One client serves the UI thread, the list
+  sync, the joins sync and the auth refresh timer, and the library gave each part an HTTP/2
+  connection that carried every thread's requests. httpcore's HTTP/2 connection is not safe for
+  that: it encodes request headers outside its locks, so concurrent requests corrupt hpack's
+  header table (the list upload's "deque mutated during iteration" at a start) and can lose a
+  stream, leaving a thread waiting until the timeout (the freeze, then "Failed to fetch profiles
+  for discoveries: 139", a bare stream id). `client_options()` gives every part one HTTP/1.1
+  httpx client, each request keeping its part's own timeout (auth 5 s, storage 20 s, PostgREST
+  120 s). A token refresh no longer leaves a new HTTP/2 client behind.
+- Tests: `tests/test_community_tab_off_ui_thread.py` (the real tab switch with every request
+  held: returns in under a second, the cache at once, the answer after; a refresh during a
+  refresh; a sign-out during one; offline; a failed read; signed out; the window gone; `gui`
+  job), `tests/test_supabase_http11.py` (no part built with HTTP/2, the timeouts, eight threads
+  on one client against a local server). On the code before the change the tab switch held the
+  UI thread until the test's held request gave up, and the client built four HTTP/2 pools.
+
+### The Responsa search mode is Advanced / מתקדם, with the sign & (web + desktop)
+
+- **A name for what the mode does.** The search mode called Responsa / פרויקט השו"ת is now
+  Advanced / מתקדם in both apps: the mode list, the results' mode column, search history, the
+  Joins Lab's search types, the startup tips, the "?" popups, messages and Help. Its query syntax is
+  still described as in the style of the Bar-Ilan Responsa Project. The mode's tooltip (desktop),
+  its "?" popup and Help say it was formerly the Responsa Project mode, once in each language, so
+  searching Help for the old name still finds the section. Addresses, settings and the API keep
+  the value `responsa`, so links, saved searches and API calls keep working.
+- **A new sign: & and a space.** `&` is on the same key on Hebrew and English keyboards; `R`
+  is not (a Hebrew layout types ר there). Typed before a query in either app's search box, or the
+  website's go-to boxes, `&` chooses Advanced. `R` and a space still works, but the hints, the
+  desktop's shortcut tooltip and Help name `&` (`shared/search_mode_signs.py::LEGACY_SIGNS`).
+- **Advanced Options is More options / אפשרויות נוספות**, on the website's search page and in Help,
+  so the panel for every mode is not taken for the Advanced mode.
+
+### The website's Find Parallels page is Parallels Search, as in the desktop app (web + desktop)
+
+- **One name for the tool in both apps.** The desktop renamed Composition Search to Parallels
+  Search / חיפוש מקבילות; the website still called the page Find Parallels / מציאת מקבילות in its
+  menu, its heading, the home page's card and Help, while its Browse button and Word export
+  already said Parallels Search. They now all say Parallels Search. The page's run button keeps
+  "Find Parallels", which names the action, and the address stays `/parallels` (and the API
+  `/api/parallels`), so links and saved searches keep working.
+- **Website Help** says that earlier versions of the desktop app called the tool Composition
+  Search (it said the desktop app calls it that), once in each language, so searching Help for the
+  old name still lands on the section. Its Browse section names the button as it reads, Parallels
+  Search. The home card loses its "Composition Search" subtitle, and the page's New button its
+  "New Composition Search" tooltip (it reads "New Search"; the old key, whose Hebrew was
+  "חיפוש הרכב חדש", is gone).
+- **Four texts the desktop rename did not reach** now say Parallels Search: the first-start
+  window's line under the letter-level index, the window that offers that index when it is
+  missing, its line in the Data Manager (`shared/data_catalog.py`), and Responsa search's "too
+  long" hint, in both apps (`shared/responsa_match.py`).
+- **The living docs say it too:** README, the desktop smoke checklist (the first-start caption and
+  the letter-level question), the passage-matching spec's Quoted texts section and ENV_VARS's
+  phrase-candidates line. CLAUDE.md records the one name and that code, flags, settings keys,
+  routes, older docs and changelog entries keep the old ones.
+- Tests: `tests/test_parallels_search_name.py` (the website's names; the four texts and their
+  Hebrew), the sidebar's order in `tests/render_smoke/test_sidebar_render_smoke.py`, and the three
+  tests that quote the letter-level texts.
+- `tests/test_criteria_desktop.py` expects the Library Hide notice as #273 reworded it ("...not
+  applied to Search or Parallels Search"); the Qt lane failed on the old text.
+- `tests/test_first_run_data_qt.py`'s data folders also move the letter-level index's folder
+  (`Config.PASSAGE_INDEX_DIR`): on a computer that has one, a test found it and failed.
+
+### Five small fixes and two clearer home-page labels from the usability review (web + desktop)
+
+- **Desktop: PGP Tags keeps the mode list.** Row 1 holds the list inside its "?" box
+  (`desktop/option_help.py::wrap`), so hiding every widget that was not the list hid the box and
+  the list with it, and PGP Tags could not be left. Row 1 now keeps the widget that is the list or
+  contains it, and shows again exactly what it hid (`desktop/search_row1.py::show_for_tags`, moved
+  out of `GenizahGUI`).
+- **Desktop: the Search tab's "?" opens Help at Search**, the section F1 opens from that tab
+  (`_SECTION_HELP`), instead of at Help's top.
+- **Web: About's two API links** point to `/help#help-api` (they pointed to `/help#api`, which
+  does not exist).
+- **Web: Search with an empty box** now says "Type words to search" and puts the cursor in the
+  box; in PGP Tags with no tag chosen it says "Choose a tag to search" at the tag list. Both had
+  done nothing. The form opens first, so this also works from the collapsed search strip. Hebrew
+  included.
+- **Web: Parallels in Letter-level** no longer shows the chunk method's line "Every chunk of the
+  text, regardless of paragraph breaks." (on opening, or after switching back from Chunk).
+- **Web home: the Responsa chip** reads "Advanced Search (Responsa style)" (was "Join Search",
+  which in English named the Joins Lab), and **the Regex chip** reads "Regex Search" (was
+  "Advanced Search").
+- Tests: `tests/test_new_feature_marks.py` (row 1 built with the real `wrap`, in the `gui` job),
+  `tests/test_quick_open.py`, `tests/test_start_shell.py`, `tests/test_search_empty_box.py` (page built: collapse, Search, for words and for a tag),
+  `tests/test_parallels_page_passage_controls.py` (page built: open, to Chunk, back),
+  `tests/test_home_mode_chips.py`.
+
+### Settings: six tabs, the variant settings in Settings, the pair list (desktop)
+
+The Settings window has six tabs: **General** (the language, what happens when the program
+starts, notifications, the history, updates and telemetry), **Display** (the menu, the text sizes,
+line numbers and translations), **Search** (the variant search settings), **Data** (where the data
+is kept, the research data and the image cache), **Indexes** (the indexes built on this computer)
+and **About**.
+
+- The ⚙ beside the search box opens Settings at **Search**, which replaces the Search Settings
+  window; its settings are saved with OK, and Cancel leaves them as they were.
+- **Defaults** on the Search tab: the Search mode, the default variant, the Parallels Search
+  method, chunk search's mode and the letter-level options the program opens with when it does
+  not restore the last session (a restored session keeps its own). The method and the
+  letter-level options can stay "As last used" ("על פי השימוש האחרון"), as before.
+- **Variants**: levels or slider, and the default of the one chosen (a level, or the slider's
+  number of pairs). **Advanced variant settings...** opens a window with the rest: short words,
+  changes per word, aggressive mode, the pair list, custom pairs and **Advanced Scoring...**. **New** now keeps the mode in use (it went
+  back to Exact).
+- **Pairs at each level...** lists the pairs Basic (30), Extended (70) and Maximum (150) use, or
+  the slider's count, each with its calculated variant frequency; each level shows six and
+  "… N more" opens the rest. Pairs that replace two letters with one are marked 2↔1.
+- **Display** also has the transcription's text size, line numbers and the side menu's names,
+  the same settings as Browse's A− / A+ and # Lines and the side menu's ☰.
+- **Restore default settings...** (General): every setting of the window back to its default,
+  but the language, telemetry, where the data is kept and the custom variant pairs; Cancel
+  undoes it.
+- The Parallels Search rows of the Search tab have the option's "?" and tooltips, as Parallels
+  Search has. "(default)" is gone from three of the letter-level choices (Very wide, Normal
+  passages, Normal (fast)), on the website too: the default is now the one set in Settings.
+- **General** asks again the questions answered "Do not ask again" (the research data setup and
+  the letter-level index offer). Usage data is under a **Telemetry** heading, and the About text
+  names it there.
+- **Data** has the image cache's limit (1024 MB unless changed; 0 for no limit).
+- Hebrew: what tells the user to do something is plural (הגדירו, הוסיפו, הזינו, כווננו); the
+  custom pairs read "הוסיפו זוגות תווים שחיפוש הווריאנטים ישתמש בהם (למשל ק=א, כו=מ)", and the
+  variants "וריאנטים: רמות / סליידר" with "ברירת מחדל וריאנטים".
+
+### Desktop: Parallels Search's tab keeps its own hover, with the former name under it (desktop)
+
+- **The tab's hover names the tab and its key again.** Each tab's hover reads "<name> (Ctrl+N)";
+  for Parallels Search the line "Formerly Composition Search" took the place of that hover instead
+  of joining it, so the tab said only "לשעבר: חיפוש חיבורים". It now reads "חיפוש מקבילות (Ctrl+2)"
+  with the former name on the line under it, as the side menu's button already did
+  (`desktop/parallels_tab.py::note_former_name`).
+- Tests: `tests/test_parallels_search_layout_qt.py` (the hover after the call, in the order
+  `GenizahGUI.__init__` makes them; and a tab without a hover).
+
+### Desktop: Help opens beside the program, with its contents, Find and Back (desktop)
+
+- **Desktop: Help stays open beside the program.** F1, the Help menu and every "?" opened Help as
+  a window that blocked the program until it was closed. Help now opens beside it: the program
+  goes on working, and asking for Help again brings the same window to the front at the place
+  asked for. Asked for from inside the Settings window (or another window that blocks the
+  program), Help still opens over that window, as before.
+- **The table of contents beside the text:** every section, with its headings under it; a click
+  brings it to the top. The Contents button hides or shows it, and Home goes to the start of Help.
+- **Find in Help:** a box above the text, or Ctrl+F; Enter goes to the next place, Shift+Enter to
+  the previous one, F3 / Shift+F3 too; "Not found" when the text is not there. The place found is
+  marked in amber, which shows in dark mode too (it was nearly invisible there), and brought to
+  the top of the text (it was left at the bottom). Esc empties the box, a second Esc closes Help.
+- **Back and Forward** return along the links followed in Help (the contents, the "Learn more"
+  links of the "?" popups); Help had no way back.
+- **A− / A+** (or Ctrl+− / Ctrl++) make the text smaller or larger; only Ctrl+wheel did. The size
+  and whether the contents are shown are kept for the next time.
+- **Closing Help gives the keyboard back** to the window it was opened from: after Help opened
+  from a dialog such as the Joins Lab, Esc closes that dialog again (the keyboard went to the
+  main window).
+- Help's keyboard paragraph says so, in English and Hebrew. Hebrew for the new buttons included.
+- The Help window moved from `desktop/settings_dialogs.py` to its own module,
+  `desktop/help_window.py`: `HelpDialog` loads Help.html through QTextBrowser's own history
+  (`setSource`, the file's own address, the text from memory with one language kept),
+  `help_contents` reads the sections from the loaded text, and `show_help` keeps the one window.
+  Tests: `tests/test_help_window_qt.py` (in the `gui` job).
+
+### Fuzzy: a word of one or two letters takes Variants Maximum's spellings (web + desktop)
+
+Fuzzy (`~` on the website and the desktop, `search_mode='fuzzy'` in the public API and MCP)
+searches a word of one or two letters, which has no near spellings, with the spelling variants
+of the Maximum level instead. Before, such a word was matched only as typed. A word of three
+letters or more keeps its near spellings. The rule is per word, so in a phrase each word gets
+its own set: על הדבר finds Maximum's spellings of על followed by a near spelling of הדבר. The
+mode keeps its name, sign and values.
+
+- **The rule.** `shared/search_engine.py::_fuzzy_spellings` and `_fuzzy_tiers`. The spellings
+  are Variants Maximum's at its own pairs and x1-x3, whatever level the search runs at (the
+  website runs Fuzzy at the visitor's level, the desktop at the level last set), with the
+  search's own custom letter pairs and Settings preferences. They rank as Fuzzy ranks: the word
+  itself, then one edit, then two. A word with more spellings than the regex budget marks the
+  search cut off, as Variants does.
+- **Every Fuzzy path** takes the search's VariantManager: the page search, phrases, position
+  searches, My Library, and the highlights. Composition and Parallels chunk search keep their
+  own Fuzzy, unchanged.
+- **Texts.** The Search tab's Fuzzy line in the "?" help of both apps and `Help.html` (English
+  and Hebrew), the web Help, the API's `search_mode` description, `docs/SEARCH_API.md` and the
+  MCP server's description of the modes.
+- **Search recall harness.** Fuzzy's configuration id names its rule: `fuzzy-v2-p30x2` (rule 1
+  was `fuzzy-p30x2`), so a registration or a run under the old rule is refused rather than
+  pooled with the new one. The candidate `fuzzy_maxshort` (`fuzzy-maxshort-v1`), where the rule
+  was measured against Fuzzy and Variants Maximum, now runs Fuzzy's own rule.
+  `docs/guides/SEARCH_RECALL_HARNESS.md`.
+- Tests: `tests/test_fuzzy_short_words.py` (the rule; each engine path, with a custom pair that
+  only the search's own VariantManager holds; the website's and the desktop's settings at every
+  level; the public API with the real engine under it), `tests/test_mcp_tools.py` (MCP sends
+  `fuzzy` on unchanged), `tests/test_fuzzy_candidates.py`, `tests/test_search_recall.py`.
+
+### The first-start data window's retry button reads "Retry" (desktop)
+
+The first-start data window (#245) added the translation key "Try again", which
+the website's discovery strings already own; `tests/test_discovery_display_strings.py`
+failed on master-main from then on. The button now uses the existing "Retry" key,
+as the save-error box in `desktop/export_save.py` already does, and the duplicate
+key is gone from `shared/genizah_translations.py`. Hebrew is unchanged ("נסה שוב");
+in English the button reads "Retry".
+
+### At the first run, Change... only chooses the folder (desktop)
+
+- **Before anything is downloaded, Change... in the first-run window no longer asks to move the
+  data.** It asked "Move 0.1 MB to drive C:?", restarted, said "The research data was moved" and
+  only then showed the window again: what it moved was the settings, the log and the lists. Now
+  the folder is chosen and checked (a refusal, a warning, or data found there are still asked
+  about), the program restarts, and the window comes back showing the new folder. The move
+  runs as before, the old copy deleted once the new one is checked; its window shows only if
+  it takes a while, and only a move that did not end well is told. The same holds for **Keep it
+  on another drive...** beside a lack of room, and for **Change...** before installing offline
+  data packs copied beside the program. With an index or a database already in the data folder,
+  Change... asks about the move as before (`desktop/first_run_data.py::nothing_downloaded`,
+  `data_move_ask.ask(quiet=...)`, `Journal.quiet`).
+- Tests: `tests/test_data_move_ask.py`, `tests/test_data_location_gate.py`,
+  `tests/test_data_move_window.py`, `tests/test_first_run_data_qt.py`.
+
+### The uninstaller finds the data on another drive (desktop)
+
+When the research data was moved to another drive, the uninstaller's offer to delete the
+downloaded data counted only the profile folder, and the data on the other drive stayed behind
+without a word. It now counts and deletes that drive's downloaded data too, in the same question,
+which names the folder, but only when it can tell the folder holds this program's data in use: no
+move is unfinished, the folder's marker carries the copy the program last recorded, and no
+junction or link is on the way. Otherwise it leaves the folder alone and says that its data was
+not checked and is kept; with nothing else to delete, it says that alone.
+
+As before, the answer defaults to No, only the program's downloads and what it built from them are
+deleted, and puzzles, My Library, lists and settings are kept, now with the files that let a new
+installation find the data again.
+
+Also: decision 0014 records how the desktop keeps its data in one folder that can move to another
+drive; the architecture, data-lifecycle and environment-variable pages describe it.
+
+### The start gate: the desktop checks its data folder, and takes three locks, before it opens anything (desktop)
+
+The next step toward keeping the desktop's data on another drive. The installed program now reads
+the record of where its data is kept (`location.txt` in its per-user folder) as it starts, and a
+start gate decides, before any window, whether the data may be opened:
+
+- **The data folder is ready:** the program goes on as before.
+- **It is missing** (a drive that is not connected, a folder that is not there or does not hold the
+  program's data): a dialog says where the data is kept, and offers Retry, Choose the folder...
+  (the same data under another drive letter), and Quit.
+- **It holds an older copy** of the data, **other data**, or **can be changed by other accounts**
+  on the computer, or **the record cannot be read**: the dialog says so. An older copy or other
+  data can be used explicitly; a copy that was being deleted is never offered.
+- **A move has not finished:** this version cannot finish it, and says so.
+
+A folder is used only after it passes the access check (no junction or link, and no other
+account can change it), and the program then starts again to read it from the start.
+
+Three locks keep one copy of the program on one data set: one per user (`location.lock`), one per
+data folder (`GenizahSearchPro.lock`, so two accounts pointed at one folder exclude each other),
+and the index folder's `app.lock`, which older versions take. The default data folder gets its
+marker (`GenizahSearchPro-data.txt`, the data set's ids) at its first start after this change.
+`--self-test-data-location` runs the real start with every dialog answered Quit, for the
+packaging smoke.
+
+Nothing writes the record yet except the gate's own answers, so for everyone the data stays where
+it is. A portable copy or `GENIZAH_INDEX_DIR` behaves as before.
+
+### "Not enough disk space" can move the data to another drive (desktop)
+
+When there is not enough room on the drive that holds the research data, these messages now say
+the data can go to a drive with more room, name the drive with the most free space, and offer
+**Move the data to another drive...**, which asks for the move as Settings does:
+
+- the letter-level index's build, and My Library's;
+- the search index's rebuild, when it would have to be rebuilt in place (both the offer at the
+  start and the confirmation before a build).
+
+The button is offered only when the program can move its data (not with `GENIZAH_INDEX_DIR` or in
+a portable copy) and the folder that lacks room moves with the data.
+
+### The Data Manager and the downloads can move the data when the drive is full (desktop)
+
+"Move the data to another drive..." is also offered where a download or an install from files
+stops for want of room, when the program can move its data:
+
+- in the Data Manager, under the summary, when a database could not be downloaded;
+- after the search index's or the letter-level index's download, in its message;
+- in the window that installs from a folder or zip file, when the zip cannot be unpacked.
+
+It says which drive has the most free space, and asks for the move as Settings does.
+
+### Settings shows where the research data is kept (desktop)
+
+Settings, Data has a new first box, **Where the data is kept**:
+
+- the folder that holds the research data, with **Open folder**;
+- how much the data uses and how much its drive has free ("Uses 12.3 GB. Drive C: has 80.0 GB
+  free."), counted in the background each time Settings opens;
+- when the indexes, settings and lists are kept in another folder, that folder and why: set by
+  `GENIZAH_INDEX_DIR`, a portable copy that keeps them beside the program, or the folder earlier
+  versions used.
+
+The box only shows. Moving the data to another drive comes next, from this box.
+
+### At the start, set the research data up again somewhere else (desktop)
+
+When the program cannot open its research data at the start (the drive is not connected, the
+folder holds an older copy or other data, other accounts can change it, or the record of where the
+data is kept cannot be read), the dialog now also offers **Set up the data again somewhere
+else...**:
+
+- The folder is checked as for a move: a network drive, a FAT drive, a folder the program cannot
+  write to, or one inside the base folder or inside the data still found is refused with the
+  reason. A removable or exFAT drive is a warning that can be accepted.
+- A folder that already holds research data is offered as it is.
+- Otherwise, after a confirmation that the lists, puzzles and settings kept with the old data are
+  not in the new folder, the program makes the folder (private to the user), restarts, and the
+  first-run window offers the download.
+- The folder the data was kept in may be used again once it holds nothing (a drive that came back
+  empty).
+
+Also: on a drive without permissions (exFAT), a folder chosen at the start that the access check
+refuses can be used anyway, after a warning; the choice is recorded. A junction or link in it is
+still refused.
+
+### The data-location pointer, marker and state, not yet switched on (desktop)
+
+The next step toward keeping the desktop's data on another drive. `shared/data_location.py`
+learns to read a pointer (`location.txt` at the program's per-user folder) that names the
+folder the data is kept in, and the marker in that folder that says which copy of which data
+set it holds. `inspect()` decides from those two text files and the folder's access list
+whether the program may open the data: the chosen copy (`ok`), a folder that is not there or
+holds no marker (`missing`), an older copy (`stale`), another data set or a copy being deleted
+(`other`), a folder other accounts can change (`unsafe`), a pointer that cannot be read
+(`broken`) or a move under way (`pending_move`).
+
+Only a process that calls `enable_pointer()` reads the pointer, and it reads it once. Nothing
+calls it yet, so no path changes; the start gate that will is a later change. The access rule
+(`access_problem`, `adoption_problems`, `make_private`) uses the Windows security calls through
+ctypes; two tests exercise them on Windows only.
+
+### Pack files copied by Setup ask where to keep the research data first (desktop)
+
+On a computer that never goes online, Setup copies the offline data pack beside the program, and
+the program installed it at its first start without asking. It now first shows where the research
+data will be kept, with its drive's free space:
+
+- **Install here** installs the pack there, as before;
+- **Change...** asks where to keep the data instead and restarts the program, which moves it there;
+  the pack installs at the next start;
+- **Later** installs nothing now.
+
+It asks once: after the place was chosen here, or in the first-run window, pack files install
+without asking. It does not ask when the program cannot move its data (with `GENIZAH_INDEX_DIR`
+or a portable copy).
+
+### Move the research data to another drive from Settings (desktop)
+
+Settings, Data, **Where the data is kept** has **Move to another drive...**, with two lines:
+the indexes, databases, settings, lists and My Library move together; login details and
+downloaded program updates are not moved and stay on the profile folder's drive.
+
+- The folder is checked before anything is asked: a network drive, a FAT drive, a folder the
+  program cannot write to, a folder inside the data or around it, a path too long for Windows, or
+  too little room is refused with the reason, and another folder can be chosen. A removable drive
+  or an exFAT drive is a warning that can be accepted.
+- A folder that already holds an older copy of this data can be used as it is, or that copy can be
+  deleted (after its own question) and the data moved there. A folder that holds other data can be
+  used, never deleted. Two sets of data are never merged.
+- The confirmation names the size, both folders and the free space, with a ticked box that deletes
+  the old copy once the new one is checked. **Move and restart** closes the program; the move runs
+  as it starts again, in the move's window, and Cancel leaves everything where it was until the
+  switch.
+- Nothing is written while the program runs: the move is recorded only as the program exits, after
+  the session is saved, and not at all if the close is cancelled.
+- The button is not shown when a folder was given to the program (`GENIZAH_INDEX_DIR`, a portable
+  copy).
+
+Also: the "Later" and "Rebuild when I exit" answers to the index rebuild offer name the index, not
+its folder, so a move does not ask again (an answer recorded by an earlier version is still read);
+a saved export folder inside the data being moved is forgotten, so the next export starts in
+Documents.
+
+### Desktop: every per-user data path comes from one module (desktop)
+
+The first step towards letting the user choose the drive the research data is kept on. Nothing
+moves and no path changes: the desktop and the web app read and write the same folders as before.
+
+- **One module for the per-user folder.** About twenty places wrote
+  `%LOCALAPPDATA%\GenizahSearchPro\...` out by hand, each reading `LOCALAPPDATA` itself: `Config`,
+  the Data Manager, eleven sidecar services, the puzzle cache and saved puzzles, the visual
+  similarity cache. They now call `shared/data_location.py`. Where `LOCALAPPDATA` is not set (Linux,
+  the web server) the callers disagreed, and each keeps its own behaviour, named in the module. A
+  guard test fails on any new hand-written join (`tests/test_data_location.py`, which also pins
+  every caller's path with `LOCALAPPDATA` set, unset and empty).
+- **My Library's leftover folders are found by name.** A rebuild or a reset records the folder
+  it set aside, `LocalIndex.old-…` or `LocalIndex.reset-quarantine-…` (and the same for
+  `LocalLabIndex`), as an absolute path, and the cleanup deleted whatever path a row held. It now
+  deletes the folder of that name beside the current `LocalIndex` or `LocalLabIndex`, and a row of
+  any other form deletes nothing. On a computer whose data has not moved, the same folders are
+  deleted (`shared/local_indexer.py::pending_cleanup_target`, `tests/test_local_cleanup_rows.py`).
+- **The update list's floor is also kept outside the data folder**, in
+  `%LOCALAPPDATA%\GenizahSearchPro\update-floor.json`. The highest list sequence this computer has
+  accepted no longer goes down when the data folder's own record is deleted or a data folder is
+  set up afresh. It is copied from the data folder's at the startup update check and raised with
+  it (`shared/data_state.py`, `tests/test_data_state.py`).
+
+### The first-run window says where the research data is kept (desktop)
+
+The window that sets up the research data at first start now says where the data goes:
+
+- **Kept in:** with the data's folder, and under it the free space of its drive ("Drive C: has
+  93.8 GB free.");
+- **Change...**, which runs the same questions as Settings → Data → **Move to another
+  drive...**, then restarts the program, which keeps the data in the new place. It is shown
+  when the data can be moved (not with `GENIZAH_INDEX_DIR` or a portable copy);
+- when the drive has too little room for what is ticked, the red line names the drive ("Not
+  enough disk space on drive C: ...") and offers **Keep it on another drive...**, the same
+  questions.
+
+A download, a build or an install from files started in this window records the folder as
+chosen (`data_location_confirmed` in the app's settings).
+
+### Choosing C:\ for the research data no longer hangs (desktop)
+
+- **"Checking the folder..." ended only when the program was closed** when the chosen folder
+  takes no files from the user, as `C:\` does for a user who is not running as administrator.
+  The write test tried again after "access denied", without end (`tempfile.mkstemp` on Windows).
+  It now tries once: such a folder is refused at once with "The program cannot write to ...",
+  and another folder can be chosen. This is the check behind the first-run window's
+  **Change...**, Settings → Data → **Move to another drive...**, the move offered by "Not enough
+  disk space" and the start's **Set up the data again somewhere else...**
+  (`desktop/data_location_pick.py::System.can_write`).
+- Tests: `tests/test_data_location_pick.py` (one try and nothing left; on Windows, `C:\` answered
+  within 20 seconds).
+- Tests: the data-location tests pass on Windows. A folder other accounts can change is made
+  with an access entry for Everyone there (a mode changes only the read-only flag); the test's
+  own folder is made private first, so an extra write entry on the computer's temporary folder
+  no longer fails them; the "Not enough disk space" tests no longer pick up drive C:; two that
+  make a link skip where the account cannot make one (`tests/test_data_location_gate.py`,
+  `tests/test_data_move_ask.py`, `tests/test_first_run_data_qt.py`).
+
+### Nothing touches a data folder that is not ready before the start gate (desktop)
+
+The next step toward keeping the desktop's data on another drive. `Config` now decides the data
+folder first, in this order: `GENIZAH_INDEX_DIR`, the portable folder beside the program (both
+turn the pointer off for the whole process), the folder the pointer names, the legacy folder,
+`%LOCALAPPDATA%`. It reads the folder's state once, at import (`Config.DATA_LOCATION_STATE`).
+
+When that state is not `ok` (a missing drive, a folder without this data set's marker), nothing
+under the folder is created, opened or read before the start gate, and importing raises nothing:
+the log goes to `startup.log` in the program's per-user folder (or nowhere if that cannot be
+written), the Lab log is silent, the language is Setup's, the telemetry consent is not read, and a
+crash goes to the per-user folder. Pickles (`lang.pkl`, `config.pkl`) are opened only when the
+folder's marker, read again just before, still names this data set.
+
+Two changes apply to every start. The native-crash capture (`faulthandler_dump.txt`) starts only
+after the program holds its data folder, so a second copy that says "already running" no longer
+truncates the running copy's file. And `Reports` no longer stops the program when neither the
+Documents folder nor the fallback can be created.
+
+Nothing enables the pointer yet, so for everyone else the paths are as before.
+
+### The MiDRASH credit goes with the transcriptions wherever they are handed on (desktop)
+
+The transcriptions file is redistributed unchanged, under CC BY 4.0. Its credit now travels with
+it: the full citation (never "et al."), the licence with its link, and that the file is MiDRASH's
+own, unchanged (only compressed and split for the download). One text, made from the canonical
+citation (`shared/export_utils.py::midrash_attribution`, `MIDRASH_CORPUS_ATTRIBUTION`):
+
+- **The signed update list:** the transcriptions' entry carries the whole credit, so the offline
+  data pack's README prints it in full (`scripts/build_data_manifest.py`; the README now prints a
+  credit of several lines, indented, without repeating the link or the licence).
+- **Beside the installed file:** `ATTRIBUTION.txt` in the transcriptions' folder, written when they
+  are installed (downloaded or from the offline files), removed with them by the Data Manager and
+  by the uninstaller (`shared/data_catalog.py::write_corpus_attribution`).
+- **The release pages:** every data release's notes carry the credit; a release published before
+  this gets it the next time something is published to it (`scripts/data_release_client.py`).
+- **The search index's own credit** (`ATTRIBUTION.txt` in the index, and its list entry) is made
+  from the same citation in full, where it held an abbreviated copy.
+
+Takes effect with the next list and pack published (the credit in the list) and the next app
+build (the file beside the transcriptions).
+
+### Desktop: no "StartupWork has been deleted" error when the program closes early (desktop)
+
+- **Closing or restarting the program in its first seconds no longer prints a thread error.** The
+  startup builds run in a thread of their own, which may still be working when the program ends.
+  PyQt then deletes the Qt side of their object, and reading one of its signals raised
+  "wrapped C/C++ object of type StartupWork has been deleted" in that thread: on the console, in
+  the log as two builds that "failed", and to the crash reporting's thread hook as a crash. The
+  signal is now read inside the guard that already let it go nowhere
+  (`desktop/startup_work.py::StartupWork._emit`, by name; `tests/test_startup_work.py`).
+
+### A way back to the first-run window, a tidier Settings data section, no Zenodo tick in Setup (desktop)
+
+From the second clean-machine test of the installer without research data, built to mockups the
+owner approved.
+
+- **The first-run window stays open** until a file is chosen ("Install from file...") or the build
+  has started ("Build from Transcriptions.txt"): a cancelled file picker or a No at "Start
+  indexing?" leaves it as it was. Before, it had closed already.
+- **The bar under the tabs, with no index**, says only "There is no search index on this computer
+  yet, so searching is off." and has a "Set up the research data..." button that opens the
+  first-run window again (`desktop/index_download.py::mark_no_index`, `IndexRebuildBar.set_action`,
+  `desktop/first_run_data.py::reopen_setup`).
+- **Settings → Data and Indexes**: Research data (the index, the databases together, the optional
+  ones, and Manage data...) and the image cache on Data; the indexes built on this computer, each
+  with a line on what it is for and "Build / Rebuild", on Indexes. The row per database and the "Download
+  Transcriptions (Zenodo)" button are gone: the Data Manager does both, checked.
+- **Setup's last page** no longer offers to open Zenodo in a browser.
+
+### A warning before a download replaces a search index built on this computer (desktop)
+
+- **Repair no longer replaces a self-built index without asking.** A search index built on the
+  computer also holds the older V0.7 transcriptions when `AllGenizah_OLD.txt` sits beside the
+  program; the published index has the V0.8 transcriptions only. The Data Manager still offers
+  Repair on such an index, but clicking it now asks first, with *Keep the one built here* the
+  default:
+  - built with the V0.7 transcriptions: the V0.7 pages would no longer be found, until the index
+    is built here again;
+  - no build record (an older build): it may hold them;
+  - V0.8 only: the downloaded index will replace it.
+- The same question comes when a repair of the index is ticked in the window that installs from a
+  folder or zip file; keeping it unticks the row.
+- The index's row says when it was built with the V0.7 transcriptions.
+- `shared/data_catalog.py`: `DiskState.built_from`, `replacing_built_index`;
+  `desktop/data_manager.py::confirm_replace_index`.
+
+### Search recall harness: a holdout registration can name a candidate, fixes the run's conditions, and is decided by the harness (ci)
+
+Tooling only; nothing changes what the website, the desktop, the API or MCP offer.
+
+- **A candidate in a holdout registration.** `configs` may name `fuzzy-maxshort-v1` or
+  `fuzzy-weighted-v1` while `GENIZAH_RECALL_HARNESS_CANDIDATES=1` is set; without the switch the
+  run is refused and the message says how to set it. The registered order is the run's order.
+- **The registration fixes the run.** A holdout run now needs `query_timeout_s`,
+  `native_matching`, `training_overlap`, `resamples`, `index` (`meta_json_sha256`, `num_docs`,
+  `format`) and `freeze` in the file, and refuses an argument or an index that differs. Left out,
+  each argument is taken from the file.
+- **The freeze.** A registration whose `freeze.dev_commit` or `freeze.private_commit` is empty is
+  refused, and so is one whose `freeze.dev_commit` is not HEAD or an ancestor of it.
+- **The decision.** `scripts/decide_search_recall.py` reads `cells`, `margin` and `guards`,
+  recomputes each bound with the registered seed and resamples, and prints and writes PASS or
+  NOT PASSED (`decision.json`) with every rule's figure. Three kinds of rule: a paired
+  difference (`lb95_one_sided`, restricted or `user_recall@k`), a time ratio per kind of search
+  (`mean_seconds_ratio`), and a scored review, whose file format is new
+  (`search-recall-review/1`). A rule that cannot be computed fails. A registration whose rules
+  the step could not compute is refused before the slice is consumed.
+- **A search over the time limit is run again.** A search longer than the time limit and 5 s
+  is not stored on its first overrun (`overruns.jsonl`); the next invocation runs it again, and a
+  second overrun is stored, flagged `overrun`, and counted. `run.json`, `summary.json` and the
+  decision give the counts `dropped_and_rerun` and `kept_after_second_overrun`. Every run does
+  this.
+- **A holdout run resumes only on the commit that started it.**
+- **The blind review.** `scripts/search_recall_review.py sheet` builds the review guard's sheet
+  from a run (pooled, shuffled with the guard's `sheet_seed`, which is now required, no
+  configuration named) and its key; `score` joins the judged sheet with the key into the scored
+  review. The unrestricted searches now keep each row's snippet, sys_id and shelfmark
+  (`top_snippets`, `top_sys_ids`, `top_shelfmarks`) for the sheet.
+- Docs: `docs/guides/SEARCH_RECALL_HARNESS.md` ("How to run it", "The development sample and the
+  holdout", "Deciding a holdout question", "The blind review").
+- Tests: `tests/test_search_recall.py` (each refusal, the overruns and the resume on the tiny
+  index; the decision, the sheet and the score on runs written by hand).
+
+### Search recall harness: decided on unrounded figures, secondary claims computed, run only on the exact frozen code (ci)
+
+Tooling only; nothing changes what the website, the desktop, the API or MCP offer.
+
+- **Unrounded figures decide.** `scripts/decide_search_recall.py` compares each rule's unrounded
+  bound or ratio with its threshold; figures are still printed and written to 4 places, and
+  `decision.json` also has `value_unrounded`. Before, a bound of -0.01004 rounded to -0.0100 and
+  met `>= -0.01`. `summary.json` is unchanged.
+- **Secondary claims.** A registration may give `secondary`: paired rules written as cells are,
+  checked as cells are before any holdout slice is used. The decision step computes them with the
+  registration's seed and resamples, prints them in their own block ("secondary, not decisive")
+  and writes them under `secondary` in `decision.json`. They never change PASS or NOT PASSED.
+- **Only the exact frozen code.** A holdout run, its decision, and the review's `sheet` and
+  `score` are refused unless HEAD is exactly `freeze.dev_commit` (a short id resolved) and no
+  tracked file has changes; the refusal names the commit or the files. This replaces the check
+  that `freeze.dev_commit` is HEAD or an ancestor of it. Trial runs and trial sheets are not
+  checked.
+- **Errors left out, said.** Each paired rule's line says how many queries an error left out
+  (restricted) or counted as a miss (unrestricted); `decision.json` has `left_out_for_errors` and
+  `errors_counted_as_misses`.
+- Docs: `docs/guides/SEARCH_RECALL_HARNESS.md` ("The development sample and the holdout",
+  "Deciding a holdout question", "The blind review").
+- Tests: `tests/test_search_recall.py` (a paired and a time rule at their threshold +-0.00004;
+  secondary claims read, refused and never deciding; the errors left out; the exact-code check
+  in a temporary repository and in each step).
+
+### Desktop: Composition Search is now Parallels Search, and its run button reads Search (desktop)
+
+- **The tab takes the website's name.** "Composition Search" puzzled users, and the Hebrew
+  already used two names inside the same tab (חיפוש חיבורים on the tab, חיפוש מקבילות on its
+  help button and history menu); the Browse tab's 🔍 Parallels button opened a tab with a
+  different name. The tab, the side menu, the keyboard-shortcuts window, three startup tips,
+  the Settings text-size hint, the export file name and report heading, and Help (English and
+  Hebrew) now say Parallels Search / חיפוש מקבילות. The section keeps its place, its icon and
+  Ctrl+2; its hover in the side menu and on the tab says "Formerly Composition Search", and so
+  does the first line of its Help section. Kept as they were: the "Same composition" relation
+  label (the scholarly sense), internal names (`composition_tab`, session and config keys, the
+  `#composition` Help anchor) and the What's New entries of past releases.
+- **Analyze is now Search, beside the text.** The run button read "Analyze" at start-up and
+  "Analyze Composition" after every run (and lost its bold then); it now reads Search, like the
+  Search tab's, and stays the same after a run (`desktop/parallels_tab.py::RUN_STYLE`). With the corpus
+  choice, Pause and New it moved to the end of the "Search method" row, next to the text box,
+  instead of landing wherever the wrapping options row broke.
+- **"Search again with the results" moved to the results.** The green "Full Recursive Search"
+  button sat beside the run button with the same weight and three names. It is now a quiet link
+  under the results, beside ☆ List, shown in a chunk search once there are results; with ticked
+  results it reads "Search again with the ticked results", and the same item is on a new
+  right-click menu on the results (with Open). In letter-level mode the link is not shown: the
+  Witnesses window's "Run auto-expand now" does that job, under its one name
+  (`desktop/parallels_tab.py`, which `genizah_app.py` only wires in;
+  `tests/test_parallels_search_name.py`, `tests/test_parallels_search_layout_qt.py`).
+
+### A parallel opens Browse at the page that matched (web)
+
+- **Browse from a Find Parallels result opens the matching page, not page 1.** Reported by a user:
+  a parallel in Ms. Evr. Antonin B 269 opened at page 1 of 17, with nothing saying which page held
+  the text. Every Browse link on `/parallels` (the result's Browse button, the shelfmark in the
+  group header, View manuscript) carried only `sys_id`, so Browse opened the first page of the
+  first volume. They now carry the page, its volume and fragment from the result's `raw_header`,
+  and the matched words as `highlight`, as the Search cards already did: both use
+  `web/pages/search_results.py::page_browse_url`. The group header opens its best-scoring match.
+  `tests/test_parallels_browse_page.py`.
+
+### Desktop: the update list's floor raised to 3 (desktop)
+
+- **`MIN_MANIFEST_SEQUENCE` is now 3** (`shared/data_signing_keys.py`), the sequence of the newest
+  signed research-data list, published so far on the `data-test` prerelease;
+  `tests/fixtures/data_manifest_latest.json` records it. The list the release puts on `data-latest`
+  is this one or a later one (each list is built on the one before), so the app never refuses it;
+  a later one raises the floor again at the release. A computer with no saved list state
+  (deleted or damaged) now refuses any list older than 3, so an old list cannot be replayed to it.
+  `scripts/check_thin_bundle.py --source` passes on this checkout.
+
+### Data Manager rows that do not flicker, a bar for every download, Yes as the restart default, and the databases one by one in the first-run window (desktop)
+
+From the third clean-machine test of the installer without research data.
+
+- **No flicker over the first row.** The Data Manager made every row's buttons anew on each
+  progress tick, and a new cell widget shows at the table's top-left until Qt places it: Check and
+  Remove flickered over the first row. A row's buttons are now made again only when they change,
+  and the status cell's bar is updated in place (`desktop/data_manager.py`: `button_states`,
+  `row_progress`, `_set_status`).
+- **A bar for every download.** A database downloading, repaired or updated reads "Downloading
+  NN%: x of y MB" over a thin bar, as the search index does; installed from a file, "Installing
+  from the file: NN%". Before, its progress was only in a tooltip.
+- **Yes is the default of the restart question** after data went in (`first_run_data.offer_restart`);
+  on Windows it had settled on No.
+- **The databases one by one, in the first-run window.** "Choose the databases one by one" shows
+  each missing database's own tickbox under "Research databases (N)", which ticks or unticks them
+  all and is partly ticked when some are; "Hide the list of databases" folds them away. It used to
+  open the Data Manager, which was more than a list of tickboxes, and closing that left the first
+  run (`desktop/first_run_data.py`: `Way.group`, `Way.children`, `toggle_databases`).
+- **The window no longer says where the data comes from**: "It is downloaded once and checked
+  before use."
+
+### The letter-level index in the first-run window, and a question when it is missing (desktop)
+
+The second half of the approved letter-level design (2026-12-07 boards).
+
+- **First-run window:** "Letter-level search index" is offered ticked under the search index,
+  with "Fast parallels in Composition Search". The MiDRASH transcriptions file's line says which
+  index is built from it when one is left out ("the letter-level index", "both indexes"), or that
+  both are downloaded. Downloaded, it comes in its own download beside the search index's, with
+  its line in the progress list; left out, it is built here once the download has ended, after the
+  search index's build when there is one (one build at a time). The letter-level index alone
+  missing never opens this window.
+- **When it is missing** (`desktop/passage_offer.py`): at startup, and whenever letter-level search
+  is picked without its index, one question offers **Download (N GB)** (the default), **Build here
+  instead** (downloading the transcriptions first when they are not here) or **Later**, with
+  **Do not ask again** at startup. It replaces the old build-only box, and the silent switch back
+  to chunk search when there was no transcriptions file. The download shows a window of its own
+  with its figures and Cancel.
+- **Settings → Indexes:** the letter-level row has **Download...** (the Data Manager at its
+  row) beside Build / Rebuild.
+- The letter-level index is now recommended (`shared/data_catalog.py`), so the release check
+  (`check_thin_bundle.py --online`) expects the list to offer it.
+- The first-run window fits its height one event pass later when a line of items the list does
+  not offer is shown; its test waits for the fit to settle instead of a fixed three passes.
+
+### Desktop: a failed first letter-level build says so in a window, not "the previous index is still in use" (desktop)
+
+- **A first build of the letter-level index that ends without an index now opens a "Build failed" window**: "The letter-level index could not be built. Details have been written to the log." It used to say, in the status bar only, "The letter-level index could not be replaced. The previous index is still in use." That names an index that was never built, and it is easy to miss after a ten-minute wait. When something else holds the index folder's lock (`locked`), the window says another window or program is working on it, and the log names the lock file. The same goes for My Library's letter-level index, in its own words.
+- **Decided from the index in use, not from the status.** `rename_blocked`, `invalid_staging`, `corpus_changed`, `readers_active`, `locked` and `reload_failed_first_install` all bring back no index on a first build. A rebuild that ends `readers_active` or `locked` also brings back none, but its old index is still installed. So the handlers ask the slot (`passage_lifecycle.passage_available()`, `passage_local.local_passage_available()`) after installing what came back. A rebuild keeps the old wording.
+- **The two other ends of a first build no longer name an existing index either.** A cancel says "Letter-level index build cancelled." without "Your existing index was not changed", and a build that raised shows the new window's text. A rebuild keeps both old texts.
+- Unchanged: `release_timed_out` still says "Reloading the existing index" and reloads, and the rename's retry (`RENAME_RETRY_ATTEMPTS` × `RENAME_RETRY_DELAY_SECONDS`, 0.5 s) is as it was.
+- Code: `desktop/passage_build_end.py` (new: `swap_failed`, `cancelled`, `raised`, `no_index`, `index_in_use`), called by `genizah_app.py`'s `_on_passage_build_finished`, `_on_passage_build_cancelled`, `_on_passage_build_error` and their My Library twins, which only wire it in (`genizah_app.py` is 22 lines shorter, `tests/test_size_ratchet.py`). Its strings, the six new ones with Hebrew and four moved from the letter-level and My Library blocks, are a block of their own in `shared/genizah_translations.py`. Tests: `tests/test_passage_build_end_messages.py` (real first builds through `run_build_and_swap` with the rename refused and with staging that will not open, in both slots; a real rebuild with the rename refused; every first-build status; cancel and error; the module's strings both ways), the stubs in `tests/test_desktop_passage_gate.py` and `tests/test_passage_local_window.py`, and the module registered in `tests/test_no_back_edges_desktop.py`.
+
+### The letter-level index as a download (desktop)
+
+From the owner's approved design for the letter-level index (2026-12-07): a download like the
+search index, with the local build kept. Its first-run row and the missing-index question follow in
+the next PR.
+
+- **Packaging** (`shared/passage_package.py`, `scripts/build_passage_package.py`, for the
+  publisher): the index built in the app is packed as a zstd tar split under GitHub's limit,
+  refused unless it opens, has this version's layout and was built from the `Transcriptions.txt`
+  given. The list entry `letter-level-index` carries its manifest's SHA-256, layout, counts,
+  sources and the MiDRASH CC BY credit; the parts go to the search index's `index-<version>`
+  release. With `--previous` the script writes the next list, so one list can carry both indexes.
+- **Download** (`desktop/passage_download.py`): the parts are fetched, resumed and hashed as the
+  search index's are, unpacked into `passage_index.download` (only the names a package holds) and
+  checked file by file, then put in place by the letter-level lifecycle
+  (`desktop/passage_lifecycle.py::run_install_and_swap`): its lock, the window's release seam
+  (once no letter-level search reads the index: while one does, it waits and tries again), the
+  two-phase swap and its rollback, as a local build is. Letter-level search uses it at once. A build and a download never overlap; closing the
+  app cancels the download and waits for it.
+- **Data Manager**: a Letter-level index row (downloaded or built here, version, size) with
+  Download / Update / Repair, Build from Transcriptions.txt, its progress and Cancel download.
+  A list entry made with another layout is not offered.
+- **Offline data pack**: a `letter-level` set; installing it from a folder or zip file needs no
+  restart.
+- The list's update check (`shared/data_manifest.py::parse_offer`) knows the new kind; older apps
+  skip the entry.
+
+### Desktop: the letter-level build asks for about 7 GB free, not 11 (desktop)
+
+- **Building the letter-level index here no longer refuses computers that have room for it.** The
+  free-space check asked for about 11 GB from the 1.47 GB transcriptions. That counted the
+  finished index and the whole sort scratch as if both sat on disk together, which is about twice
+  the build's real peak. The build deletes each scratch file once its part of the index is
+  written. The figure is now derived from the build's own phases
+  (`shared/passage_builder.py::estimate_build_peak_bytes`): pass 1's files, plus the whole
+  scratch, plus the largest partition counted at twice its share, or the finished index when
+  that is larger. That comes to about 7.2 GB for a 1.47 GB file. A build of the full
+  transcriptions peaked at 5.6 GB. Most of the gap is the letter bound (`bytes // 2`). On the
+  full transcriptions and on scaled corpora of other real Hebrew and Aramaic text, the build's
+  peak matched the arithmetic to the byte and stayed under the figure
+  (`docs/specs/passage-index-build-measurements.md` section 8; `tests/test_passage_build_peak.py`).
+- **Every figure shown follows from that bound, rounded up.** The build's confirmation, the
+  "Not enough disk space" message, the startup question, and Settings' description and tooltip
+  each quote `passage_lifecycle.build_need_gb`. That figure is never smaller than what the
+  preflight refuses on (Hebrew included). The preflight is sized for the partitions the build
+  actually cuts (`run_build_and_swap` passes them to `prepare_staging`;
+  `scripts/build_passage_index.py --partitions`).
+- **My Library's build uses the same bound at its 48 partitions.** Page text carries no header
+  lines, so each page's row and id are counted explicitly
+  (`desktop/passage_local.py::estimate_local_build_bytes`). The size it says it needs now rounds
+  up (`disk_size_label(..., up=True)`).
+- **A build that would fill the drive stops before its scratch is written.** The figure assumes
+  no 5-letter sequence holds more than a sixteenth of the text (a 48th in My Library), which
+  very repetitive text can break. Once the first pass is on disk the build knows its real
+  partition sizes, checks the free space against them
+  (`shared/passage_builder.py::pass2_peak_bytes`), and refuses then rather than running out of
+  space.
+
+### The installer's language reaches the program, and the uninstaller asks only the signed-in user (desktop)
+
+Found on a clean-machine test of the installer without research data.
+
+- **The first start speaks Setup's language.** Setup leaves its language in `setup.ini` beside
+  the program. With no language saved yet, the program's first start takes it, else the Windows
+  display language, and saves it, so a later Setup in another language does not change it
+  (`shared/first_language.py`, `genizah_core.load_language`). Before, every first start was in
+  English, and while the first-run box was open the language button could not be reached. Only a
+  first start does this: a returning user with no saved choice (its `config.pkl` is there) keeps
+  English, since the in-app update runs Setup silently and Setup then takes the Windows language.
+- **The uninstaller asks about the downloaded data only when it runs as the signed-in user.**
+  When a standard user types an administrator's password, Windows runs the uninstaller as the
+  administrator, and its question counted, and on Yes deleted, the administrator's data in the
+  standard user's name. It now compares the uninstaller's account with the owner of the session's
+  desktop and, when they differ or cannot be read, asks nothing and keeps everything.
+- **The Hebrew question shows its size without boxes.** The size is wrapped in U+200E marks, which
+  the Windows message box draws as nothing, instead of U+2066/U+2069, which it drew as boxes.
+
+### Desktop: the search-index package holds only the files the index uses (desktop)
+
+- **A file left in the index folder no longer goes out with the index.** `scripts/build_index_package.py`
+  packed every file under `tantivy_db/` but the two lock files, so a note, a backup or an old
+  segment left there would have reached every user who downloads the index. It now packs exactly
+  what the two Tantivy indexes use (the main one and `seams/`: `meta.json`, `.managed.json` and
+  the files of the segments `meta.json` names) with the marker, the build record and
+  `seams/seam_format.json`; any other file stops the packaging, named
+  (`shared/index_package.py::stray_files`). The letter-level package already took a fixed list.
+- **An installed index can be packed again.** The two files the app writes into an index it
+  downloaded (`ATTRIBUTION.txt`, `index_source.json`) are left out; packed, `ATTRIBUTION.txt` was
+  in the package twice and the install refused it.
+
+### The first run in one window, and the Data Manager's rows (desktop)
+
+From the first clean-machine test of the installer without research data, and mockups the owner
+approved.
+
+- **One window from the choice to the restart** (`desktop/first_run_data.py`). Two ways, each with
+  its tickboxes shown only when it is chosen: download the index and the research data
+  (recommended), or, on a slow connection, download the transcriptions and build the index here.
+  The missing recommended databases are one tickbox; visual similarity is unticked. Download keeps
+  the same window, not modal, with one bar for everything, the bytes, a time left once it can be
+  told, each line's state, Hide and Cancel download; it ends with what is installed and Restart
+  now / Restart later. Before, Download handed over to the full Data Manager, with no bar in it.
+- **English | עברית in the window**: the main window's language button cannot be reached while it
+  is open. The other language restarts the app in it, before anything is downloaded.
+- **No What's New bar on a new installation**, behind the first-run window.
+- **The Data Manager**: the index row shows "Downloading NN%: x of y GB" over a thin bar, also for
+  a download the first-run window started (`IndexDownload.progressed`); Check says "Checking...",
+  then "Checked just now: OK"; the buttons say Download; the Transcriptions row says it is only to
+  build the index on this computer, and "Not needed" when the index is there; an installed row's
+  Size is its size on disk; the summary names items plainly and says Installed for a new one.
+
+### The first-run window without empty space above its buttons (desktop)
+
+From the owner's clean-machine test of the installer without research data.
+
+- **No empty space between the ways and the buttons.** When the update list arrived, the window
+  grew to what its layout asked for, which measured the wrapped lines at a narrow width: about
+  twice the height they need. It never shrank, so the space above the buttons stayed empty, and
+  more so with the databases' list hidden. The window's height is now its content's at its width,
+  fitted after each change and when it is shown; opening the list makes it taller and hiding the
+  list makes it shorter again (`desktop/first_run_data.py`: `_fit_later`, `_fit_height`).
+- **No squeezed buttons with larger fonts.** The window's least width is what its widest row
+  needs, never under 640: when the list cannot be read and `Transcriptions.txt` is on the
+  computer, the footer holds a link and three buttons, which a fixed 640 squeezed.
+- **Backlog:** GS-327 keeps the one-file offline installer (Setup with the databases and the
+  transcriptions, the index built on the computer) for later.
+
+### The first-run window as one option, and the research data from a folder or zip file (desktop)
+
+From the owner's review of the first-run mockups (2026-12-07).
+
+- **One option instead of two ways.** The first-run window lists what is missing in one panel:
+  - **Indexes:** the search index, ticked, and the **MiDRASH transcriptions file** under it,
+    unticked.
+    - The file's line says it is not needed while the index is downloaded.
+    - Leave the index out (a slow connection) and the line is highlighted as recommended: the index
+      is then built on this computer from that file, after the download.
+    - A note says so.
+  - **Research data:** the databases under one tickbox, with **choose one by one** on the same
+    line.
+  - The panel's last line gives the download and the size on disk, with an index built here
+    counted.
+  - With nothing to download, the button is **Build from Transcriptions.txt**.
+- **No internet on this computer?** opens a page in the same window:
+  - where the offline data is, three steps, and a tip (put the files beside the installer);
+  - **Choose the folder...** or **Choose a zip file...**, and **Back**.
+  - A folder gives the pack files in it (or one level down). A zip of that folder is unpacked
+    beside the data first, after a disk check, and removed when the window closes; the uninstaller
+    removes a copy left behind.
+- **The Data Manager's button** is **From a folder or zip file...**, with **A folder...** and
+  **A zip file...**. The offline files' README and Help say the same.
+- **The window fits its content after every change**, deep in the panel too: each layout's measure
+  is dropped before the fit, and a layout change asks for another fit only when the height no
+  longer fits, so the window is still while idle.
+- The new Hebrew texts address the reader in the plural throughout.
+
+### Desktop: the research-data, first-run and download windows write to genizah.log (desktop)
+
+- **Their log lines reach genizah.log.** Only the `genizah` logger has the log file's handler
+  (`genizah_core.configure_logger`, which also sets `propagate=False`), and 30 `desktop/` modules
+  plus two sites in `genizah_app.py` asked for `logging.getLogger(__name__)`, a `desktop.*`
+  logger with no handler: their warnings went to stderr, which the windowed program does not
+  have, and their info lines were dropped. Among them the research-data update
+  (`desktop/data_update.py`: which update list was read, including the
+  `GENIZAH_DATA_RELEASE_URL` hand-test override, and "Data update check: FAILED" / "NOT checked"),
+  the first-run window, the Data Manager, the search-index and letter-level downloads, the
+  offline packs, My Library, telemetry failures and the startup builds. They now log under
+  `genizah.desktop.*` (`logging.getLogger("genizah." + __name__)`, as `shared/data_*` already did).
+- **A guard keeps it so:** `tests/test_desktop_logs_reach_genizah_log.py` fails on any
+  `getLogger(...)` in a tracked `desktop/` file or `genizah_app.py` that names a logger outside
+  `genizah`. Three test files that read these modules' records through caplog let the
+  `genizah` logger propagate for the test (as the data-state tests already do) and name the new
+  loggers.
+
+### Desktop: the desktop/ and shared/ modules write to genizah.log (desktop)
+
+- **What the program's own modules log now reaches `genizah.log`.** Only the `genizah` logger
+  had a handler, and the 78 modules in `desktop/` and `shared/` that log through
+  `logging.getLogger(__name__)` are not its children, so their records went nowhere: Python's
+  last resort printed warnings and errors to a console the installed program does not have. A
+  failed letter-level build left only a one-line "passage index build failed" in the log, without
+  the traceback `desktop/passage_workers.py` logged. At startup the program now gives the
+  `desktop` and `shared` loggers the `genizah` logger's own handlers at INFO
+  (`genizah_core.py::send_app_packages_to_log`, called from `genizah_app.py`): the same handler
+  objects, so the file keeps one writer and rotates as one file; the root logger is untouched,
+  so no third-party DEBUG (urllib3, PIL) is added. The web app never calls it, and where its
+  records go is unchanged (`tests/test_desktop_log_file.py`).
+- **A failed letter-level build says what failed.** `desktop/passage_lifecycle.py::execute_build`
+  turned the exception into a returned outcome and dropped the traceback, and its text was
+  `str(exc)`, which is empty for a bare `MemoryError()`: the log read
+  "passage index build failed: " with nothing after it. The traceback is now logged there, and
+  the outcome's text names the exception's type (`MemoryError`, or `OSError: disk full`;
+  `describe_exception`, `tests/test_passage_lifecycle.py`).
+
+### An index build into a new folder no longer moves the app's index folder (web + desktop)
+
+- **`build_index.py --index-dir <folder>` no longer makes `<repo>/Genizah_Index`, and its log goes
+  into `<folder>`.** The script made `Genizah_Index` next to the code before importing anything,
+  whatever its arguments, and the loggers opened `genizah.log` and `lab/lab_genizah.log` in it at
+  import, before `--index-dir` was read. On a machine running the app from source with its index in
+  `~/Genizah_Tantivy_Index`, one such build left that folder holding only the two logs, and
+  `shared/config.py` then preferred it: the app and every script run from the repository opened an
+  empty index folder, and read settings, lists and My Library from it. On the server the same build
+  wrote its logs into the live `Genizah_Index`. Now the arguments are read before the import, and
+  `--index-dir` sets `GENIZAH_INDEX_DIR`, a new override that `shared/config.py` takes ahead of the
+  portable, legacy and AppData folders (`docs/guides/ENV_VARS.md`): the build's logs go into
+  `<folder>`, and nothing is made or written in `<repo>/Genizah_Index` or in the live index folder.
+  A folder named that way that cannot be made stops the run; it is never swapped for the portable
+  one. Without `--index-dir` nothing changes: the script still makes `<repo>/Genizah_Index` and
+  builds there, as the server expects, and `--caches-from` copies the caches as before. Importing
+  `build_index.py` no longer makes the folder either. The index built is the same (a small build
+  with the old and the new script gave the same documents and browse map).
+  `tests/test_build_index_dir.py` runs the script in a temporary repository root.
+
+### Translated titles in the installed desktop app (web + desktop)
+
+The installed desktop app showed every manuscript title as catalogued, never translated. Its
+`libraries_translations.db` is stored in WAL mode, and SQLite can open a WAL database read-only
+only where it can create a file beside it, which a user cannot do under Program Files. A copy
+in a writable folder, as when running from source, opened.
+
+`shared/translation_service.py` now opens `libraries_translations.db`, `pgp.db` and
+`fjms_enrichment.db` with `mode=ro&immutable=1`, so they open in a read-only folder and leave
+no `-shm` or `-wal` file beside them. Nothing writes to them while they are open: a desktop
+data update closes the service before it replaces them. The test makes a folder read-only and
+opens all three there (`tests/test_translation_service_read_only_folder.py`).
+
+### Hebrew pages a search engine can find (web)
+
+Each public page now has a Hebrew address of its own, so a search engine (which sends no language
+preference, and so only ever saw the English pages) can reach and index the Hebrew version
+(`web/language_address.py`).
+
+- **The address.** `?lang=he` renders a page in Hebrew and `?lang=en` in English, whatever the
+  browser or the stored choice says. Without it a page follows the visitor, as before. Pages:
+  `/`, `/start`, `/about`, `/help`, `/browse` and its manuscript pages (`/browse?sys_id=`).
+  The plain `/manuscript` pages are written in English only and are unchanged.
+- **What the head says.** Each version names its own address as canonical (the bare address is
+  the English one), with `hreflang` alternates `he`, `en` and `x-default` and
+  `og:locale:alternate`; a manuscript the catalogue does not have names no alternates. The
+  structured data is in the page's language: the home page's WebSite and Dataset, the About
+  page's AboutPage, a manuscript's breadcrumbs and address.
+- **The sitemaps.** `/sitemap-static.xml` and the manuscript sitemaps list both versions, each
+  entry with the `xhtml:link` alternates. A manuscript sitemap now holds 20,000 manuscripts
+  (40,000 entries, under the protocol's 50,000), so there are about twice as many files.
+- **Links.** From a page reached in Hebrew by its address, the menu and the plain block's links to
+  these pages keep `?lang=he`.
+- **The address keeps its language.** A page reached with `lang` keeps it in every address it later
+  writes (Browse after each manuscript load and its next / previous, Search, Catalog browse), so a
+  reload or a copied address stays in that language; a page reached without it gains none.
+- **The language switch** stores the choice as before, then opens the page at its other-language
+  address (the rest of the address kept). Arriving at a language address fills a visitor's
+  missing stored choice and never overwrites one.
+- **The cache.** With `lang` in the address the page depends on the address alone; a page
+  without it says `Vary: Accept-Language`.
+- **The size of the Genizah.** The site says "over 350,000" fragments everywhere: `llms.txt` said
+  about 400,000, and Home, About and the FAQ said "hundreds of thousands". The site's own
+  catalogue (255,000) is unchanged.
+
+### Searches stay fast while the app builds an index (web + desktop)
+
+- **A letter-level search no longer slows to a crawl beside a background build.** On the
+  desktop, a letter-level Composition search clicked while the scholarly transcriptions' index
+  was being built took 0:28; right after the build, 0:01. Each candidate's letters were read
+  with numpy calls that let go of Python's lock and then waited for the busy thread's time
+  slice to get it back, up to 50,000 times per stage. They are now read in one call that keeps
+  it (`shared/passage_index.py::decode_letters`, `PassageIndex.stream`), with the very same
+  text. On a synthetic corpus of 6,000 pages, both stages beside one busy thread took 131.5 s
+  and now 19.8 s (medians of 5; alone, 3.6 s before and after; the same results).
+- **The desktop's build of the scholarly transcriptions' index gives way to searches**, as the
+  startup builds do: it waits while a search of the user's runs and goes on when it ends
+  (`desktop/editions_index.py::EditionsIndexWorker.give_way_or_stop`). A stop (exit, a
+  main-index rebuild) still ends it at once.
+- **A long search no longer stops background builds giving way for good.** A build gives way
+  to each search for 30 s at most (`shared/background_work.py`, `MAX_WAIT`), so a search that
+  never says it ended still cannot hold it back forever; until now, after one such wait it
+  gave way to no later search either.
+- Tests: `tests/test_passage_builder.py`, `tests/test_startup_work.py`,
+  `tests/test_desktop_editions_index.py`.
+
+### The Search API reads past its first page, keeps recent results, and says what `score` is (web)
+
+- **Paging.** `POST /api/search` answers with `next_cursor`; the same request with `cursor` set to
+  it returns the next results, to `SEARCH_API_MAX_DEPTH` (default 1,000, never below a mode's own
+  largest `limit`). A cursor is signed and bound to its request and to the index generation (the
+  index, editions and sidecar files, and the process: a restart expires every cursor). Pages are
+  slices of one list: no result twice, none skipped. `request.offset` gives a page's position.
+  New error codes `invalid_cursor`, `cursor_mismatch` (400), `cursor_expired` (409) and
+  `paging_interrupted` (503), new warning `paging_depth_reached`, new capabilities
+  `limits.search_max_depth` and `limits.search_cache_ttl_seconds` (`web/search_paging.py`).
+- **Result cache.** The web process keeps complete search results for `SEARCH_API_CACHE_TTL`
+  (300 s), bounded to 64 MB and 512 searches (`web/search_result_cache.py`), so a repeated request
+  or the next page runs no search. Only a result in a complete, stable order is kept or paged:
+  never an error, a search cut off by time, a partial crossing result or one whose editions leg
+  failed; a search that reached its candidate limit is kept with its warning. A cached answer
+  still counts against the per-minute limit and the daily budget. The usage event says
+  `cache_hit`.
+- **MCP and the facade.** `search_manuscripts` takes `cursor`; the facade passes it through, and
+  every saved page of a job carries the search's `next_cursor`. The research skill's `search.py`
+  and `stage.py` take `--cursor`.
+- **Documentation fixed.** `docs/SEARCH_API.md` said `score` was the order of the results. It is
+  not with the scholarly editions (reciprocal rank fusion of two indexes, each result keeping its
+  own index's score), for matches read across a page break, for all-star Responsa queries, or for
+  the unscored title, shelfmark and catalog modes. The ranking is unchanged.
+- Deploy: code only.
+
+### Search recall harness: two candidate variations of Fuzzy, measured beside the modes (ci)
+
+Tooling only; nothing changes what the website, the desktop, the API or MCP offer.
+
+- **Two candidates the harness can measure** (`shared/fuzzy_profiles.py`), behind
+  `GENIZAH_RECALL_HARNESS_CANDIDATES=1` and named in `--modes`:
+  - `fuzzy_maxshort` (`fuzzy-maxshort-v1`): Variants Maximum's spellings for a word under
+    3 letters, Fuzzy's near spellings for the rest, word by word in a phrase;
+  - `fuzzy_weighted` (`fuzzy-weighted-v1`): Fuzzy where the letter confusions the harness
+    measured most often cost half an edit, with a budget of half an edit for a two-letter word.
+- The engine asks for the active candidate where it takes Fuzzy's near spellings
+  (`shared/search_engine.py`); with none active, which is always the case outside the
+  harness, Fuzzy is unchanged. The candidates are not engine modes, so no request can name one.
+- Docs: `docs/guides/SEARCH_RECALL_HARNESS.md` ("Candidate modes"), `docs/guides/ENV_VARS.md`.
+- Tests: `tests/test_fuzzy_candidates.py` (what each finds on a small index, the switch, the
+  cost table, and that the website, the API and MCP cannot reach either).
+
+### One-off reports and unused scripts move to the private repository (ci)
+
+- The one-off report files are no longer tracked here: `char_merges_report.xlsx`,
+  `fist_gap_rows.csv`, `fist_gap_manifest.txt`, `pgp_data/import_report.csv`,
+  `pgp_data/full_import_report.txt` and the pipeline reports under `reports/`. They are kept in the
+  private repository at the same paths and are gitignored here. `reports/leading_zero_collisions.csv`
+  stays tracked, because `shared/shelfmark_bridge.py` reads it at runtime.
+- The scripts that read a kept report find it through `scripts/private_repo.py` (new `private_file`
+  and `require_file`): `audit_cudl_saved_work.py` (`--changes`), `generate_fist_gap_csv.py
+  --validate-only` (`--csv`), `generate_synthetic_rows.py` (`--parent-shadow-path`; it now stops
+  when the parent-shadow list is missing instead of synthesizing those containers again) and
+  `scan_cudl_coverage_phase86.py` (warns when it is missing). `tests/test_fist_gap_fill.py` reads the
+  gap files through `tests/private_records.py` and skips its file checks without them.
+- 35 scripts that nothing used were moved to the private repository and dropped from
+  `scripts/README.md`. Five scripts that no file names by its file name stay, because they are used
+  by module name, as the runner's pytest plugin, or as the only definition of a live table.
+- `tests/test_private_reports_moved.py` keeps the moved files out and the runtime gate in.
+
+### A slow library host can no longer hold the website's threads; the desktop image cache has a cap (web + desktop)
+
+#### Library image hosts other than NLI (GS-111)
+- **A circuit breaker per host** (`shared/host_circuit_breaker.py`). Cambridge, Manchester,
+  Princeton/JTS, Penn and the Bodleian each have their own: after 5 failures in a row
+  (timeout, connection error, 5xx, 429) that host is not asked for 60 s. NLI keeps its single
+  breaker, its thresholds and its telemetry; `shared/nli_circuit_breaker.py` is now a facade
+  over that host's instance. A failing Cambridge does not blank NLI, nor NLI Cambridge.
+- **Admission per library on the website** (`web/upstream_admission.py`). The library image
+  proxies (`/api/cambridge_image`, `manchester_image`, `jts_image`, `katz_image`,
+  `oxford_image`, `proxy_image`, `puzzle_ext_image`) run as async routes: at most 6 fetches per
+  library at once, in that library's own threads, never in the shared pool of 40 that every
+  other route uses; up to 64 more wait at most 10 s without holding a thread, and a browser that
+  goes away gives its place back. A refused request, or one for a host whose breaker is open,
+  is 503 with Retry-After and `no-store`. The Bodleian route still sends the browser to the
+  library when its host is down.
+- **Split timeouts** (`shared/upstream_fetch.py`): library images (3 s connect, 15 s read)
+  instead of a single 30 s, which also meant 30 s to connect to a host that was down; library
+  IIIF manifests (3, 5) instead of 5. The manifest fetch and the puzzle's direct fetch are
+  counted by the same breakers, and on the desktop a library host's open breaker fails its
+  images at once.
+- New variables: `HOST_CIRCUIT_THRESHOLD`, `HOST_CIRCUIT_WINDOW`, `UPSTREAM_CONNECT_TIMEOUT`,
+  `UPSTREAM_IMAGE_READ_TIMEOUT`, `UPSTREAM_MANIFEST_READ_TIMEOUT`, `UPSTREAM_HOST_MAX_FETCHES`,
+  `UPSTREAM_HOST_QUEUE_WAIT`, `UPSTREAM_HOST_MAX_QUEUED` (docs/guides/ENV_VARS.md). The runtime
+  stats show each library's admission counts and each host's breaker (`upstream_hosts`).
+
+#### The desktop image cache (GS-179)
+- `images_cache/` has a cap, the app setting `image_cache_max_mb` (1024 MB; 0 for none). In the
+  background, a while after the first image and after every tenth of the cap written, the least
+  recently used files are removed down to 90% (`desktop/image_cache_prune.py`). A file being
+  downloaded, used in the last two minutes, or open elsewhere is never removed.
+- The 600-px files left behind by the `_v2` rename, and temporary files left by a crash, are
+  removed.
+- Settings > Data has a "Clear image cache" button.
+
+Deploy: code only (web); the desktop takes it with its next release.
+
+### Settings, the Data Manager and the update window fit the screen on Windows (desktop)
+
+Checked on Windows at 100 %, 150 % and 200 % scaling and on a 1920x1080 screen at 150 %, in
+Hebrew and English.
+
+- **Settings.** The General tab scrolls, and the dialog sizes itself to the screen each time
+  it opens (it keeps a size you chose). Before, the tab needed about 740 px: the dialog grew
+  past its fixed 650 x 500, and on a 1920x1080 screen at 150 % OK and Cancel were under the
+  taskbar. While an index build showed its bar, the rows were squeezed.
+- **Data Manager.** Each column is as wide as its contents, and the window widens to show them
+  (up to the screen). Before, every column but the first was 100 px, so the action buttons
+  ("Install … data", "Build from Transcriptions.txt", Remove), the sizes and the statuses were
+  cut off.
+- **A build with no signing key** says so at once: "This version of the app cannot download
+  data updates: it has no key to verify the update list." It no longer asks GitHub first, whose
+  answer read as "the update list is unavailable right now; try later".
+- **Cancel when the network has gone silent.** A download whose connection stopped sending
+  (the network off, a stalled server) ignored Cancel until the read timed out, 60 s later, and
+  then reported the file as failed. The run now ends 2 s after Cancel and says it was
+  cancelled; the download's thread ends on its own and removes its partial file, and a new
+  update of the same file waits for that.
+- **Update window.** Each file's line wraps, so the end of a failure's reason (which version
+  stays in use) is in view, in Hebrew too; the progress bar is hidden at the summary instead of
+  showing 0 % after a run that updated some files.
+
+### The installer carries the program, not the research data (desktop)
+
+Decision 0013 (`docs/decisions/0013-thin-installer.md`): research data reaches the desktop only
+through the signed update list. This is the packaging half; the first-run box and the Data
+Manager's part come with the app half.
+
+- **The installer no longer carries the research databases.** `GenizahSearchPro.spec` drops
+  `pgp.db`, `fjms_enrichment.db`, `visual_similarity.db`, `vs_manifest.txt`, `nli_crossref.db`,
+  `fgp_transcriptions.db`, `catalog_text.db`, `shelfmark_tree.db`, `libraries_translations.db`
+  and `bodleian_master_index.csv` (no reader; GS-200). It keeps `libraries.csv` (the catalogue and
+  the marker every service's lookup of a bundled copy walks up to), `oxford_full_db.json`,
+  `ie_volume_map.json`, `Help.html`, `icon.ico` and `shared/`, and imports `truststore` for the
+  data downloads.
+- **`scripts/check_thin_bundle.py`.** `--source` (run by the spec before it builds, replacing its
+  three sidecar gates) refuses a build until two valid, non-revoked keys are pinned and
+  `MIN_MANIFEST_SEQUENCE` is at least 1 and not below the newest published list, and refuses a
+  research database in `datas`; `GENIZAH_DEV_THIN_BUILD=1` builds a test copy anyway, marked
+  `NOT_FOR_RELEASE.txt`. `--dist` (run by `build_app.bat` after PyInstaller and by
+  `CompileScriptGenizah.iss` before `[Files]`, replacing the pgp check on `dist\`, which fails a
+  build without `pgp.db`) refuses a built tree holding research data or the marker, or lacking a
+  core file. `--online` reads the published list as the app does and names each gap for this
+  version's first run (sequence below the floor, a recommended artifact missing or not for this
+  version, an index built for another analyzer or schema).
+- **The gates move to where the data is published.** `scripts/build_data_manifest.py` checkpoints
+  each file's WAL journal (a journal that stays non-empty refuses it), runs
+  `check_shipping_sidecar.py` on `pgp.db` (withheld translations, `doc_relation`),
+  `verify_catalog_text_sidecar.py --rows-from-meta`, `verify_shelfmark_tree_sidecar.py
+  --leaves-from-meta` and `check_fgp_sidecar.py --version <v> --rows-from-meta` (new option)
+  before it compresses. An entry's app range is now the previous list's for that artifact, or
+  `--app`, which a new entry requires (it was ">= this checkout's version", which a checkout
+  already bumped to the next version would have made unusable for the released app).
+- **Installer.** The last page says the program downloads its search index and research data at
+  first start (English and Hebrew). No `[InstallDelete]`: an upgrade leaves the copies an earlier
+  installer bundled, which keep working until uninstall.
+- **Uninstall offers to delete the downloaded data.** It asks, default No, in the installer's
+  language, naming the size: only the files the program downloaded or built from its downloads,
+  for the user running the uninstaller (`{localappdata}`): the catalogue's databases and the
+  corpus with their unfinished downloads, the search index, its browse map, staged builds and
+  downloaded parts, the letter-level index and the scholarly transcriptions' index. Puzzles and
+  joins, My Library, lists, settings, logs, the image cache and the update list's rollback floor
+  stay. A silent uninstall deletes nothing. `tests/test_thin_bundle.py` compares the list with the
+  data catalogue and the index layout.
+- **Release checklist.** `.claude/skills/release/SKILL.md` and `docs/desktop-smoke-checklist.md`
+  section 11: the keys and floor, `--online`, `--dist`, the end-to-end test on a `data-test`
+  prerelease from a clean Windows machine before the real release, the upgrade and the uninstall.
+- Not verified here: PyInstaller and Inno Setup were not run (no Windows); see the checklist.
+
+### The offline data pack: research data for computers that never go online (desktop)
+
+Part (b) of the installer without research data (decision 0013). A computer that cannot reach
+GitHub gets the same signed update list and parts in zip files, checked exactly as a download is.
+
+- **The pack** (`scripts/build_offline_pack.py`, `shared/offline_pack.py`): for one published list,
+  store-only zips of at most 2,000 MiB, `GenizahSearch-data-<seq>-<set>[-<k>of<n>].zip`, one set
+  each for the search index, the recommended databases, the optional ones (visual similarity) and
+  the corpus. Each file holds the signed envelope byte for byte, whole parts under their release
+  asset names and a `README.txt` in English and Hebrew (how to install, the set's files and the
+  parts each holds, the CC BY attribution the list carries). Members are sorted with one fixed
+  timestamp: two builds of one list are byte-identical. The builder refuses a list the checkout's
+  pinned keys do not verify, and a part missing or of another size or SHA-256 (a part carried over
+  from an earlier list is named with the `gh release download` command that fetches it); it packs
+  first-fit decreasing, then opens every file with the importer's own functions and requires every
+  artifact of a set complete. `--measure` prints each set's size from the list alone.
+- **Publishing:** `publish_data_release.py --offline <out>` uploads to the prerelease
+  `offline-<seq>` once the list is live, with the data assets' rule (the same content skipped,
+  other content refused); `--prune` keeps the newest two. `verify_data_release.py --offline`
+  checks the release, each set's `k of n` files and, with the folder, every size and SHA-256.
+  `check_thin_bundle.py --online` now also refuses a release whose list has no offline pack with
+  every file of its index and databases sets.
+- **Install from file...** in the Data Manager and the first-run box (`desktop/offline_pack.py`):
+  pick the pack files (or a `data-manifest-*.signed.json` whose folder holds the release's
+  assets). They are read in a thread; the envelope goes through `data_manifest.accept_envelope`,
+  the verification half of `read_manifest` factored out so the network and the pack share it
+  (keys, revocations, sequence; the floor is checked then and written only on Install). Every
+  artifact the list names reads complete (ticked; a repair unticked), incomplete (part N is in
+  another file, named from the README), not for this version, installed version is newer, or not
+  in these files. Install runs the download's own `DataUpdateRun` and `IndexDownload` with a `get`
+  that reads the pack, so every size, SHA-256, decompression, quick_check, reader and index check
+  is the download's; index parts are copied through `fetch_part`, which hashes them. A zip read
+  error reads "The file could not be read: ..." rather than a network sentence; the words say
+  "Installing ... from the file". One item's failure does not stop the others. Members are opened
+  only by names from the verified list.
+- **Computers that never go online (option A):** `CompileScriptGenizah.iss` copies any
+  `GenizahSearch-data-*.zip` found in the folder Setup runs from into `{app}\data-packs\`
+  (`external skipifsourcedoesntexist`), and the uninstaller removes that folder. At the first
+  start with data missing, those files are installed without a click and without the network,
+  through the same check, with progress and then the restart question; a pack that does not
+  verify is named and the first-run box follows for whatever is still missing. After a fully
+  successful install the copied files are deleted where Windows allows it (a standard user usually
+  cannot in Program Files: they then stay until uninstall).
+- The first-run box shows **Install from file...** from the start (an offline computer need not
+  wait for the list read to give up) and, when the list cannot be used, where the offline pack is.
+- Hebrew for every new string (`shared/genizah_translations.py`); a native read is still wanted.
+- Not verified here: Inno Setup's `external` copy and `[UninstallDelete]` (no Windows), and real
+  2,000 MiB zips streamed from a USB drive; see `docs/desktop-smoke-checklist.md` section 11.
+
+### The first run gets its research data through the Data Manager (desktop)
+
+The app half of an installer that carries no research data: a new installation's first start
+offers the search index and the research databases, and the Data Manager downloads them.
+
+- **First-run box** (`desktop/first_run_data.py`), where the startup's "no search index" question
+  was: shown when the search index or a recommended database has no file on this computer (file
+  checks only; an upgraded installation keeps the copies an earlier version left, and sees no
+  question). It reads the signed update list in the background, then lists every missing item
+  with a checkbox, its download size and its size on disk: the search index and every database
+  the installer used to carry are ticked, visual similarity and the transcriptions corpus are not.
+  **Download (N MB)** follows the ticks and is off when nothing is ticked or the disk is short;
+  **Choose in the Data Manager...**; **Later**. "Do not ask again" only when the search index is
+  there. A list that cannot be used says why in the Data Manager's words, with **Build from
+  Transcriptions.txt** (when the file is here), **Try again** and **Later**. Download opens the
+  Data Manager with the list already read and installs the ticked items there (one run for the
+  databases, the index's own download); when a database that was missing is installed, the app
+  offers to restart, since Catalog mode, the PGP tags list and the title translations read their
+  data only at start.
+- **The startup check offers updates only.** A database with no file is no longer offered at
+  every start; a file that is there but damaged or of another schema still is, and a copy without
+  a version of its own reads "installed (version unknown) → X".
+- **One read of the update list serves for ten minutes** (the first-run box, the Data Manager and
+  the startup check share one GitHub API call; "Check for updates" and "Try again" read anew).
+- **Settings → Data** lists every recommended database, each missing one with its
+  "Install … data" button (one loop instead of three hand-written rows).
+- **Source column and Remove:** in the installed app a copy in the program's folder reads "from an
+  earlier version of the app" (run from source: "in the program folder"), and Remove names "the
+  copy an earlier version of the app left" instead of "the version it came with".
+- **Windows certificate store for the data downloads:** the list read and the downloads go
+  through a `requests` session that verifies with the system's certificate store (`truststore`,
+  now in `requirements-desktop.txt`; `shared/data_http.py`), so they work behind an institution's
+  TLS inspection. Only those requests; the rest of the process is unchanged. Without `truststore`
+  the session is a plain one.
+- Hebrew for every new string, and for the search index download's own messages, which had none.
+
+### First run: build the search index here instead of downloading it (desktop)
+
+The search index is most of what a new installation downloads. On a slow connection the first-run
+box now offers to download the transcriptions instead, which are much smaller, and build the index
+on this computer.
+
+- **Two ways in the index's row** (`desktop/first_run_data.py`): when the index is missing and the
+  signed update list offers both it and the transcriptions (`Transcriptions.txt`, CC BY), the
+  index's row has **Download the search index (N MB)** (chosen) and **Slow connection? Download
+  the transcriptions (N MB) and build the index on this computer**, with a line saying the build
+  starts when the download ends, takes a while and keeps the processor busy. Both sizes come from
+  the list's offers. The transcriptions then have no row of their own. With the transcriptions
+  already on this computer the box is as before (and **Build from Transcriptions.txt** when the
+  list cannot be used).
+- **Download follows the choice:** with "build here" it installs the ticked databases and the
+  transcriptions, and no index. The button's size, the "In all" line and the index row's sizes
+  count the transcriptions' download, and the index that will be built at its size on disk. The
+  disk check counts that space too, on the index's volume, with the index download's margin.
+- **The build starts when the transcriptions are installed:** the window's own build, as **Build
+  from Transcriptions.txt** starts it (its confirmation, then the progress bar at the top of the
+  window). The restart question still comes only when a database that was missing was installed
+  (the transcriptions alone do not ask it), and it comes after the build has started.
+- Hebrew for the new strings.
+
+### The Data Manager and the research-data update window in Hebrew (desktop)
+
+- **Hebrew throughout.** The Data Manager's statuses, sources, actions, banners, column headers,
+  item names and their tooltips, the update window's reasons and "Open Data Manager", and
+  Settings' "Manage data...", "Install … data", "Version:" and data source names have Hebrew.
+  Before, a Hebrew window showed English buttons beside Hebrew ones in the same row.
+- **The Remove confirmation** is a template, translated before it is filled
+  (`shared/data_catalog.py::REMOVE_TEMPLATES`). It used to build an English sentence that no
+  translation could match.
+- **Figures in order.** A size with its unit, a version, a file name with its version and the
+  progress in MB sit in a left-to-right isolate in Hebrew (`desktop/data_wording.py::ltr`), so
+  "2050.4 MB to download" no longer reads "MB to download 2050.4". English is unchanged.
+- **Plain reasons for a failed download.** A dropped connection, a timeout or a refusal reads
+  "the connection was lost", "the server did not answer in time" or "the server refused the
+  download (HTTP n)" instead of the Python error; the error itself is in the log. A Remove that
+  the operating system refuses no longer shows its error text and the file's path.
+
+Closes both entries of the fragment `docs/open_issues.d/2026-12-06-desktop-data-windows-hebrew.md`
+(the untranslated windows, P2; the raw error text, P3), deleted in this change.
+
+### The Data Manager and a signed research-data update list (desktop)
+
+- **Data Manager** (Settings → Data → "Manage data...", and "Open Data Manager"
+  in the update offer): one row for the search index and each database the app reads (PGP,
+  FJMS, visual similarity, NLI cross-reference, FGP transcriptions, catalogue text, shelf tree,
+  title translations), with what it gives, the installed version, where it comes from
+  (bundled, downloaded, built here or missing), its size and a status. A missing database reads
+  "Install … data"; actions are install, update, repair, remove (only a downloaded copy, back
+  to the one the app came with) and check (a full integrity check, in the background). The
+  search index row offers the local build from Transcriptions.txt.
+- **Signed update list.** The app now downloads research data only from
+  `data-manifest-<seq>.signed.json` on the `data-latest` release, signed with a key whose public
+  half is pinned in the app (`shared/data_signing_keys.py`; decision 0012). A list that does not
+  verify, or is older than one already accepted, offers nothing and the installed data stays.
+  An update never installs an older version than the installed one. Databases can be offered
+  in parts and compressed with zstd. Builds with no key pinned refuse every list until the
+  publisher runs `scripts/data_signing_keygen.py` and pins the keys.
+- **Publishing scripts** (run by the publisher, never from a development container):
+  `build_data_manifest.py`, `sign_data_manifest.py`, `publish_data_release.py` (+ `.ps1`; assets
+  first, the list after them, pruning last, safe to re-run), `verify_data_release.py`.
+- `cryptography` is now a direct requirement (it was already installed with the pinned set).
+- **The search index as a download.** The Data Manager's search index row downloads a prebuilt
+  index (`main-index` in the signed list; parts on the release `index-<version>`) in resumable
+  parts, checks every file, its build record and its fit with this build (format, schema,
+  analyzers, tantivy, builder), and swaps it in while searching goes on (once no search reads
+  the old one); an interrupted download leaves the index you had. The local build from
+  Transcriptions.txt stays as fallback and repair, and the corpus itself can be listed as a
+  download (CC BY). With no index at all, Search is turned off with the reason and the startup
+  question offers the download or the build.
+- **Build record.** Every index build now writes `tantivy_db/index_provenance.json` (what built
+  it, from which corpus and catalogue, its document count); `scripts/build_index_package.py`
+  packages only an index whose record agrees with it and with the checkout. Indexes built
+  before keep working; they are packaged after a rebuild.
+- Pick from the shelf now shows when its tree is switched on but missing, and offers to install
+  it; Settings lists a missing PGP, FJMS or NLI source with an "Install … data" button.
+
+### Deploys install before the checkout and wait for a health check; requirements per app (web + desktop)
+
+#### Deploy (`deploy.sh`)
+- The commit's requirements are installed before the working tree changes, read from the commit
+  with `git show`: a failed `pip` leaves the tree, the running process and `.deployed_revision` as
+  they were (GS-37). A commit from before the per-app files gets `requirements.txt`, as before.
+- The checkout and the restart run as one process of their own (a new session, holding the deploy
+  lock, each command under a timeout, output in `~/.genizah-deploy.log`, which the deploy follows).
+  An interrupted deploy (exit 130) cannot stop between them. A failed, stuck or killed checkout
+  restores the old commit, removes the files the target had already written (never ignored server
+  data) and does not restart.
+- After the restart the deploy waits for `GET /healthz` on `127.0.0.1` (port: `GENIZAH_PORT`, the
+  unit's Environment, else 8081) and writes `.deployed_revision` only on `{"status":"ok"}`. On
+  timeout, or a unit that stops while waiting, it exits **4**. A rollback to a commit without the
+  route is checked with `systemctl is-active`, as before. New settings:
+  `GENIZAH_DEPLOY_HEALTH_TIMEOUT` (300), `GENIZAH_DEPLOY_HEALTH_INTERVAL` (2),
+  `GENIZAH_DEPLOY_RESET_TIMEOUT` (120), `GENIZAH_DEPLOY_RESTART_TIMEOUT` (180).
+
+#### Web
+- `GET`/`HEAD /healthz` (`web/health.py`): 200 `{"status":"ok"}` once the engine has started, the
+  search index is open and libraries.csv is fully loaded (the web loads it in the background after
+  startup); 503 `starting` while any of these may still come, `unavailable` once one cannot (a
+  failed engine start, no index, a catalogue load that ended without loading), with only those
+  check names. Session-free (no cookie), `no-store`, cheap to poll. Sidecars are neither
+  required nor reported.
+
+#### Requirements
+- `requirements-base.txt` (both apps), `requirements-web.txt` and `requirements-desktop.txt`;
+  `requirements.txt` includes both apps and installs what it did before. The server installs the
+  web file only, so it no longer gets PyQt6. `requirements-lock.txt` stays the one place versions
+  are pinned. `tests/test_web_requirements_complete.py` and
+  `tests/test_desktop_requirements_complete.py` fail when an app imports a package its file does
+  not install.
+
+#### CI
+- `cache: pip` on every job that installs the lock (what is installed is unchanged); a new
+  `web-requirements` job builds the server's environment, checks PyQt6 is absent, imports
+  `web.main` and runs the web requirements and health tests there.
+
+### Desktop: the two keys that sign the research-data list are pinned (desktop)
+
+- **The app now trusts the update list's two publishing keys** (`shared/data_signing_keys.py`):
+  `gs-data-1`, the primary, and `gs-data-2`, the offline backup (decision 0012). A list signed by
+  either is accepted; any other is refused. Until the first signed list is published, the Data
+  Manager reads "the update list is unavailable right now" instead of "this version of the app
+  cannot download data updates". `MIN_MANIFEST_SEQUENCE` stays 0 until then: the release step
+  that publishes the first list raises it (`scripts/sign_data_manifest.py --write-floor`).
+
+### Desktop: the offline pack files Setup copies are deleted once installed (desktop)
+
+- **The copied pack files no longer stay in Program Files until uninstall.** Setup makes the one
+  folder it copies offline data pack files into, `{app}\data-packs`, writable for users
+  (`[Dirs]`, `Permissions: users-modify` in `CompileScriptGenizah.iss`), so the app, run as a
+  standard user, deletes them once everything they hold is installed: about 10 GB freed on an
+  offline computer. A file anyone puts there is harmless: the app installs only what the signed
+  update list names and verifies, and loads no code from that folder. `tests/test_thin_bundle.py`
+  pins that this is the only folder made writable.
+
+### Desktop: plainer names for three research-data items (desktop)
+
+- **The Data Manager, Settings and the first-start window name three items plainly**, in both
+  languages (`shared/data_catalog.py::SPECS` labels):
+  - "Shelf tree" / "עץ המדפים" is now "Shelfmark map" / "מפת מספרי המדף";
+  - "NLI cross-reference" / "הצלבה עם הספרייה הלאומית" is now "National Library of Israel links" /
+    "קישורים לספרייה הלאומית";
+  - "FJMS enrichment" / "העשרת FJMS" is now "Friedberg catalogue details and joins" / "פרטי קטלוג
+    וצירופים מפרידברג", and its line says what it adds: catalogue details, criteria filters and
+    joins from the Friedberg Genizah Project (FJMS).
+
+### Composition Search: phrase-ranked candidates and Max frequency in pages, behind a switch (web + desktop)
+
+`COMPOSITION_PHRASE_CANDIDATES_ENABLED`, off by default on both apps: with it off,
+nothing changes (a golden file of the chunk method's full output pins it).
+
+With it on, the chunk method of Composition Search (Exact, Variants, Fuzzy; not the
+letter-level method) no longer reads only the first 50 documents holding a chunk's words
+anywhere:
+
+- A chunk's candidates are the pages holding every word, in every spelling its check
+  accepts; the pages holding the words as a near phrase come first. A phrase page past
+  the first 50 is found, and so is a page with lacuna brackets between two words.
+- Max frequency counts the distinct pages holding the phrase itself (a page's two
+  transcriptions once; a match across a page break on the page where it starts), so it
+  filters at any value, 50 and above included.
+- A page found by a common run of words stays in the results when a less common run of
+  the text is found on it too.
+- A chunk whose candidates cannot all be read in time keeps its pages in the results, and
+  the search says it may have missed some ("N+", partial).
+
+The "?" of Max frequency and the public API's description of `max_freq` say which count
+applies; `/api/parallels` echoes `max_freq_counts: "pages_with_phrase"` when the switch is
+on. To be measured on the real index (query time, candidates per chunk, how often a search
+ends partial) before it is turned on.
+
+### Desktop: the same Composition search gives the same grouped list (desktop)
+
+- **The grouped results no longer depend on when the search ran or on what the title cache held.**
+  A search that found the same pages could list a different number of results. Grouping names
+  each manuscript by its title, and a title fetched from the NLI catalogue before `libraries.csv` was
+  loaded (`תורה ` for a record the catalogue titles `תורה : ; עם ניקוד וטעמים`) stayed in
+  `nli_cache.pkl` for good, shared by every app version in the index folder; with it, one title
+  group passed the "Filter > 5" threshold and its six manuscripts left the list. A search shown
+  before the startup queue had loaded the catalogue and the Oxford parts also listed Oxford folios
+  one by one instead of as their part.
+- **The catalogue's title wins.** A manuscript is grouped by its `libraries.csv` title, empty or
+  not, whatever the cache holds (`MetadataManager.catalogue_first_title`); a title from the NLI
+  catalogue is used only for a manuscript the catalogue does not list. A title cached earlier for a
+  listed manuscript is replaced by the catalogue's, in `nli_cache.pkl` too, and such a manuscript is
+  no longer fetched from the network (`batch_fetch_shelfmarks`).
+- **Grouping waits for the catalogue.** When a search ends before the startup queue has loaded
+  `libraries.csv` and the Oxford parts, the status line reads "Waiting for the catalogue to load..."
+  and the grouping starts once they are in (`MetadataManager.wait_for_catalogue`, announced and
+  ended by `desktop/startup_work.py`); Stop ends the wait as it ends the grouping. Folios listed
+  one by one before the parts were in are grouped by part again (`SearchEngine.group_by_parts_again`).
+  A shelfmark and title fetch asked for in that window waits for the catalogue the same way.
+- Code: `shared/metadata_manager.py`, `shared/search_engine.py::group_composition_results`,
+  `desktop/gui_threads.py::GroupingThread`, `desktop/startup_work.py`. Tests:
+  `tests/test_composition_grouping_catalogue.py`, `tests/test_metadata_batch_cancel.py`,
+  `tests/test_startup_work.py`, `tests/test_startup_work_qt.py`.
+
+### A manuscript's tab title stays in the page's language (web)
+
+- **The tab title on a Hebrew Browse page no longer turns English.** The served page named the
+  manuscript in the page's language ("Or. 1324 — ספריית אוניברסיטת קיימברידג׳ | אתר הגניזה של
+  דיקטה"), but once the manuscript loaded Browse replaced it with "Or. 1324 | Dicta Genizah Search"
+  in both languages, so the English title also lost its library. Browse now writes the served
+  head's own title (`web/site_head.py::record_title`, the library from `record_library`) in the
+  page's language, after the first load and after every move to another manuscript or page.
+  `tests/render_smoke/test_browse_head_escaping.py`.
+
+### Export selected rows of a Shelfmark, Title or Catalog search; Excel sheet titles; Settings controls that did nothing; Hebrew strings (web)
+
+Deploy: code only.
+
+#### Fixed
+- **"Export selected" exported every row of a Shelfmark (`#`), Title (`$`) or Catalog (`%`)
+  search.** Those rows have no page uid, and the selection reached the Excel, Word and JSON
+  exports as a list of uids: ticking three rows sent three empty uids, which named every row,
+  and the file's name said nothing of it. A row is now named by its uid, else its manuscript,
+  the same on the page and in the stored export (`web/export_state.py::export_row_key`,
+  `selected_export_rows`). The parallels and Browse exports have no selection.
+- **A list whose name holds `\ * ? : / [ ]` could not be exported to Excel**: Excel refuses
+  those characters in a sheet title. The sheet now takes the name with each made `_`
+  (`web/export_service.py::excel_sheet_title`).
+- **Hebrew strings.** The Joins Lab's "{N} candidates added to ..." showed Hebrew readers a
+  literal "N" (its value spelled the placeholder as a bare `N`). Three strings had no Hebrew:
+  the print menu's tooltip while one-page printing is off (Browse), "Could not hide this
+  finding" (Computed Identifications), and the Admin page's *Identification Reviews* tab.
+  `tests/test_translation_placeholders.py` now checks that every value names its key's
+  placeholders and that every literal `tr()` key in `web/` has an entry.
+
+#### Removed
+- **Four controls on the web Settings page that nothing read**: *Results per page*, *Default
+  search mode*, *Default word gap* and *Enable Lab Mode by default*. Each saved a value no page
+  used; the Search page already remembers the last mode and gap used.
+
+### Supabase timeouts, /lists off the event loop, two bounded caches (web)
+
+- **Every Supabase client now has a request timeout.** Only the public read client
+  had one; `get_client()`, the per-user client and the sign-in / sign-up / refresh /
+  sign-out / mail / OAuth throwaways waited up to 120 s (the PostgREST default), so
+  a Supabase slowdown held a worker thread for two minutes per call and froze the
+  site for a call made on the event loop. `web/supabase_client.py::_client_options`:
+  PostgREST 15 s (`POSTGREST_TIMEOUT_S`; Supabase stops an authenticated statement
+  after 8 s), Storage 20 s (`STORAGE_TIMEOUT_S`). GoTrue keeps httpx's 5 s, pinned
+  by `tests/test_supabase_client_timeouts.py`.
+- **/lists and the "Add from List" dialogs read off the event loop (GS-94).** The
+  page made about 2N+8 Supabase reads on the loop for N lists (`_is_recent_list`
+  fetched the lists again for every list in the sidebar); the search page's
+  exclusion dialog and the Browse reading desk's read each list's items one by
+  one. `web/lists_reads.py` makes each view's reads in one worker call: at most
+  five per /lists render, one per list click, and for a dialog the lists plus one
+  paged read of all their items (`get_items_for_lists`), whatever the number of
+  lists. A failed read says "Your lists could not be loaded" with Retry, never
+  "no lists"; when only the counts fail, the sidebar shows no numbers. A read
+  answered after a newer one (Retry twice, two quick clicks) is dropped, and nothing
+  renders after the tab is closed.
+- **Two process-wide caches are bounded.** The Browse crossref cache (a dict
+  with one entry per manuscript, never evicted) is a `_TTLMemoryCache` (LRU, 6 h,
+  5000 entries, 16 MB); the joins cache drops expired entries and, past 2000
+  entries, the oldest on every write. Both appear in
+  `/_internal/memstat` (`runtime_caches.browse_crossref`, `.joins_panel`).
+
+### What a page says before its scripts run: one language, plain links, record titles, crawler files (web)
+
+Most of a page arrives over the websocket, so a client that runs no scripts (link previews,
+most AI fetchers, some crawlers) read little more than a "connection lost" notice. Nothing here changes the
+crawler policy: the plain record pages (`/manuscript/...`) stay `noindex`, closed to
+crawlers in robots.txt and canonical to `/browse`.
+
+- **One language per page.** The `<html>` tag said `lang="he"` on every page and
+  `og:locale` was `he_IL` whatever the page was written in. Both now follow the language the
+  page is written in (the visitor's), with `dir`; the default description is in that
+  language, and the keywords and `content-language` tags are gone. The home page, Start
+  Here, About and Help have a title and description in that language (`web/site_head.py`;
+  the template patch in `web/framework_patches.py`).
+- **A plain block on the information pages, for clients that run no scripts.** `/`, `/start`,
+  `/about` and `/help` carry a `<noscript>` block, as `/browse` does: the page's own heading and
+  the sentence under it, word for word, and plain links to the main pages. A crawler that renders
+  the page gets nothing from it (a `<noscript>` block is inert there); it reads what the page
+  itself draws, which already has one `<h1>` and real links in the side menu and footer
+  (`tests/test_info_pages_in_a_browser.py` checks both in Chromium).
+- **A manuscript's title and description.** The title names the holding library; the
+  description gives the shelfmark, catalogue title and library in the page's language, and
+  leaves out a title that only repeats a call number. Catalogue facts only.
+- **A system number the catalogue does not have** is `noindex` on `/browse`. A
+  `/browse?shelfmark=` that names one manuscript for certain
+  (`MetadataManager.unique_shelfmark_sys_id`) is canonical to its system number.
+- **Structured data.** The About block uses the canonical (lower-case) address and the
+  page's language; the Organization's logo is the square icon; a Dataset block states the
+  MiDRASH transcriptions' DOI and CC BY 4.0 licence as the home page cites them.
+- **llms.txt** no longer lists the API contract beside the sitemap as if it could be crawled
+  (robots.txt closes `/api/`), and tells the address to cite from the one to read.
+- **The crawler files.** Each manuscript sitemap is built once, kept compressed, and only
+  once the catalogue has been read to the end; the sitemaps, robots.txt and llms.txt send a
+  `Cache-Control` and no session cookie. `/static/...?v=<content hash>` is immutable for a
+  year. `/page/` moves to `/page` with a 308 instead of a 307.
+
+### Searches that said "0 results" for what they should have found (web + desktop)
+
+#### A pasted query with invisible marks finds what the plain word finds
+
+A word copied from a word processor, a web page or a PDF often carries characters that are
+not seen: a right-to-left mark, an embedding or isolate around it, a zero-width space, a
+byte-order mark or a soft hyphen. The search kept them, built its check from them, and said
+"0 results"; a mark before a mode sign (`=`, `?`, `%`, `$`, `#`) also hid the sign. Every
+search now handles them first (`shared/query_clean.py`, called by the engine for every app,
+the API and MCP): the marks are removed, a zero-width space between two words is a space,
+and the joiners ZWNJ / ZWJ are kept only inside an Arabic-script word. A Regex pattern is
+never changed. A query of such marks alone is empty, and the public API answers it with
+`query_required`. Nothing visible is changed, and there is no NFC normalization (the
+index's text has none).
+Tests: `tests/test_query_clean.py`, `tests/test_search_api.py`.
+
+#### A word ending in a backslash
+
+Every word goes to the index inside quotation marks, where a backslash escapes the next
+character: a word ending in one (`שלום\`) made the whole query a syntax error -- "0 results"
+in Exact and Fuzzy, an error in Variants. The backslash is now doubled in the index query
+(`_escape_phrase_backslashes`), so it is the literal character the word holds.
+Tests: `tests/test_query_backslash.py`.
+
+#### A search that found nothing says so (website)
+
+The results area said "Ready to search." both before any search and after one that found
+nothing, while the count above it said "0 Results". It now says "No results for <query> in
+<mode>." and offers the same query in Variants, in Fuzzy and in the catalogue (the catalogue
+where it is served; its count, which the page already looked up, is on its button, and the
+button goes when the catalogue holds nothing either), with the other Transcriptions choices
+when the search read fewer than all (a re-run runs the same query as text in the mode
+chosen: a shelfmark-shaped or English query is not sent elsewhere) -- one empty state, where the notice under the count used
+to say "No matches" separately (`web/pages/search_empty_state.py`). A list whose every row
+the filters hide says that instead. "0 results within current scope" no longer comes back on
+a plain search after a search-within chain was cleared (GS-104 (a)).
+Tests: `tests/test_search_empty_state.py`, `tests/test_web_translations_search.py`.
+
+### Search recall harness: what each word search mode finds against scholarly editions (ci)
+
+Tooling only; no product behaviour changes.
+
+- `scripts/measure_search_recall.py` (logic in `scripts/search_recall.py` and `scripts/search_recall_stats.py`) measures Exact, Variants Basic / Extended / Maximum and Fuzzy as the website runs them, against pages on which the editions builder places an FGP or PGP edition (by identifiers, never by text). Each word is searched in its own manuscript, completely and with production's budgets (the headline), and a seeded subsample also as the website shows it, where every miss counts and carries its cause.
+- Only words the editor marks as written are sampled: every cleaned word is tagged from the original edition under the row's own sign convention (the Genuzot team's, or the round-bracket restorations elsewhere), through the cleaner's character map; restored, expanded, deleted, corrected, interlinear and doubtful words are counted and left out.
+- Placement is checked, not assumed: pages with two different texts of one source are left out; `placement_audit.csv` comes back with a person's verdicts as an error rate beside every headline and a bound on the page-weighted recall of correctly placed pages (none is claimed before the audit, nor ever for the occurrence-weighted figure); pages whose every sampled word is absent from the HTR are flagged, kept, and give a labelled sensitivity estimate.
+- `--training-overlap unknown|yes|none` records whether the gold pages are in the transcription model's training data; every output carries the matching label.
+- Every word is classed by what the page's HTR holds of it (exact, split, merged, one or two edits away, absent); page-weighted (headline) and occurrence-weighted estimates, both with manuscript-cluster bootstraps; weighted paired differences between modes; letter-confusion counts.
+- The holdout is registered (`--registration`, its hash its id), drawn as slices of 1,000 pages of a fixed seeded order, every page a run consumes recorded in the evaluation ledger; a run touching a consumed page is refused unless `--another-look`, then recorded and reported as look N.
+- Runs resume, stop cleanly on `--limit`, `--max-minutes` or `--max-rss-mb`, write only under `--out` (refused inside the repository) and refuse loudly when the index, a sidecar or the gold join is missing or empty.
+- Guide: `docs/guides/SEARCH_RECALL_HARNESS.md`. Tests: `tests/test_search_recall.py`.
+
+### scripts/init.py and an index of scripts/ (ci)
+
+- `scripts/init.py` is a cross-platform twin of `scripts/init.ps1` for sessions without PowerShell
+  (cloud, Linux, macOS): the same sections in the same order (repo, worktree links, milestone,
+  open-issues tracker, security alerts, working notes, gates), `--no-gates` to skip the slow ones,
+  and always exit code 0. The tracker ceiling is read from `scripts/check_docs.py`. A timed-out
+  or unreachable alert check reads as NOT CHECKED. `tests/test_init_script.py` covers it.
+- `scripts/README.md` groups the scripts by purpose, one line each from the script's own header,
+  and marks the ones no other file names.
+
+### Fragment Puzzle: a puzzle's fragment data is checked when it is opened and encoded when it is drawn (web + desktop)
+
+Deploy: code only.
+
+#### Changed
+- **A published puzzle's fragments are checked when it is opened.** Each field is coerced to its
+  type and checked: the system number, the NLI image id, the library, finite numbers within
+  bounds; an image address off the known library hosts is dropped. A fragment that fails is left
+  out with a log line, and a published puzzle with no fragment left opens as "Could not load
+  document" (`shared/puzzle_model.py::fragment_from_dict`,
+  `shared/puzzle_publish_service.py::openable_published_document`). A puzzle saved in joins.db
+  (both apps) have their types and numbers checked the same way.
+- **The Katz Center scans' image server is a known library image host**
+  (`iiif-images.library.upenn.edu`, matched exactly: `shared/puzzle_image_service.py::DIRECT_IMAGE_HOSTS`),
+  so a published Katz fragment keeps its image address, which the desktop draws it from.
+- **The web Puzzle builds its canvas calls in one place.** `web/puzzle_js.py` writes every value
+  into the JavaScript as a JSON literal or a coerced number, and every image address with its
+  parameters quoted; `web/pages/puzzle.py` no longer builds those calls by hand
+  (`tests/test_puzzle_load_hardening.py`).
+- **A community join's fragment ids are checked and encoded.** Only a corpus system number is
+  kept as a joined fragment's id (`web/components/joins_panel.py::_corpus_sys_id`); the Reading
+  Desk's image fallback goes in an attribute of its own and Browse's "View whole document"
+  images escape their values (`tests/test_browse_join_ids_encoded.py`).
+
+#### Removed
+- **`/api/oxford_debug` and `/api/browse_debug/{sys_id}`.** Two diagnostic routes that answered
+  without any check; nothing in the repository called them (`tests/test_web_debug_routes_removed.py`).
+
+#### Fixed
+- **The `/_internal/*` diagnostics compare their secret header in constant time**
+  (`web/main.py::_memstat_secret_matches`, `secrets.compare_digest`; an absent header is refused
+  without an error; `tests/test_memstat_secret_compare.py`).
+
+### A maqaf, paseq or sof pasuq separates two words (web + desktop)
+
+- **Words joined by a maqaf are read as two words (both)** -- `strip_nikud` deleted the whole Hebrew points block, which also holds the word separators maqaf (U+05BE), paseq (U+05C0), sof pasuq (U+05C3) and nun hafukha (U+05C6), so `אל־משה` became the one word `אלמשה` and matched neither word nor the same phrase written with a space. It now turns a separator into a space and deletes only the points and cantillation (`shared/text_normalize.py`). Geresh and gershayim are unaffected.
+  - **Composition Search / Parallels** reads `אל־משה` as `אל` + `משה` (`shared/composition_windows.py::composition_tokens`): a pasted text with a maqaf finds the phrase written with a space. The paragraph-boundary count shown before the search (web and desktop) counts the same words, or Lab Mode's when it is on (`genizah_core.get_boundary_stats(..., lab=)`). Limit: corpus pages that themselves write the maqaf are still not found, because the corpus index keeps `אל־משה` as one token; that needs a corpus rebuild (owner decision).
+  - **FGP transcriptions**: choosing the reading-view source that contains the searched phrase, and the FGP-to-HTR alignment, now treat a maqaf as a word gap.
+  - **My Library (desktop): run "Re-index All" (אנדקס מחדש הכל) once** in the My Library tab. Newly extracted text stores `על־פי` as `על פי` (`extraction_format_version` 3 -> 4); a library indexed before this release keeps the joined form until you re-index it. Nothing re-indexes on its own.
+  - Unchanged on purpose, because their indexes or caches were built with the old behaviour (now `strip_nikud_joining_words`): Lab Mode's fingerprints, the scholarly-editions index (paseq and sof pasuq) and the novelty gate's cache key.
+- Suggested What's New item for the release (desktop): "Words joined by a maqaf (־) are now searched as two words, in Composition Search and in My Library. To apply this to your existing library, click \"Re-index All\" in the My Library tab." / "מילים המחוברות במקף (־) נחשבות עכשיו לשתי מילים, בחיפוש חיבורים וב'הספרייה שלי'. כדי להחיל זאת על הספרייה הקיימת, לחצו על \"אנדקס מחדש הכל\" בלשונית \"הספרייה שלי\"."
+
+### Plain manuscript pages: every source credited on the page, and indexing behind a switch (web)
+
+- **Every source credited on the page.** Each plain page names and links every source it shows,
+  in a marked credit (`class="credit"`): the record's identification and the whole text's
+  shelfmark (the National Library of Israel, with the manuscript's record in Ktiv), the FJMS
+  catalogue's lines (the Friedberg Genizah Project, now linked), the Princeton Geniza Project's
+  document (a new line), each edition and translation (its project and site added where its own
+  credit gives neither: a translation, an FGP text), the Bodleian part's line (now linked), the
+  NLI image cross-reference (a new line), and the MiDRASH automatic transcriptions, whose licence
+  is now named under their citation, "Licence: CC BY 4.0", linked to the licence's address, as the
+  /help page, the home page's footer and the desktop's About dialog already state it. No other
+  credit gets a licence line: the repository records none for the other sources. The whole
+  text's page also links Browse at its top.
+- **Indexing, behind `MANUSCRIPT_INDEXING_ENABLED` (default off).** `web/manuscript_indexing.py`
+  lets search engines index the record and the whole text where every source the page shows is
+  credited on it in a reasonable way: its name and a link to it, and its licence where the
+  repository records one, shown where it belongs in the page's served HTML (before each text, in
+  that text's own block; on the record, in the section that shows the source), every part was
+  read, and the whole text shows a text and holds none back for the caller's limits. Every source
+  the two pages can show has an entry (`SOURCES`) with its credit; an entry's `exclude` flag
+  (false for all) keeps every page that shows it noindex. Such a page says `noarchive` instead of
+  `noindex` and is canonical to itself; every other page keeps its head.
+- **robots.txt, llms.txt and the sitemap** change only with the switch on, while the shelfmark
+  and system number and a source of text have entries: the group for every crawler then opens
+  `/manuscript` except one page's own page (`Disallow: /manuscript/*/page/`); without an entry
+  for NLI's catalogue data, the whole texts alone (`Allow: /manuscript/*/text` inside
+  `Disallow: /manuscript`). llms.txt says what robots.txt does, and the sitemap lists what it
+  opens, `sitemap-manuscript-texts-<n>.xml` and `-records-`, as many 40,000-address files as
+  `MANUSCRIPT_SITEMAP_CHUNKS` releases (default 0), compressed and session-free like the other
+  sitemaps. The archive crawlers stay refused `/manuscript`; the pages stay `no-store` and
+  counted against the caller's limits.
+- **The way back is `withdraw`, never off.** `MANUSCRIPT_INDEXING_ENABLED=withdraw` keeps
+  robots.txt open as widely as on ever could (every plain page but one page's own page), serves
+  noindex on every plain page and lists none in the sitemap, so crawlers can fetch each page
+  that was open and read its noindex. Going from on straight to off would forbid them the pages
+  first, and what they had indexed would stay. A source excluded while the switch stays on is
+  marked on its entry (`exclude`), never by deleting it, so robots.txt stays open.
+- **Credit a reader can see.** A credit counts only before the text it covers, in that text's
+  block, and only inside the attribution the page marks as such: never the source material
+  around it (a catalogue title, a bibliography entry, a text's place), never inside hidden markup
+  (`hidden`, `aria-hidden`, `display:none`, `script`, `noscript`, ...) and never inside a
+  transcription that quotes it.
+- **A cut page is not offered for removal.** With the switch on, a search engine asking for a page
+  that would be indexed but for a part not read or texts held back for its limits gets 503
+  (record) or 429 (whole text) with Retry-After, not the cut page with noindex; a person gets the
+  cut page as before.
+- With the switch off, robots.txt, llms.txt and sitemap.xml are byte for byte as before and every
+  plain page keeps its head (`noindex`, canonical to Browse); its body gains only the credit
+  lines and the Browse link. No transcription text enters a page's head. Tests:
+  `tests/test_manuscript_indexing.py`, `tests/test_plain_page_credits.py`.
+
+### Desktop: shorter default export names, Save Image As that says when it fails, hotfix versions (desktop)
+
+- **The default export file name is at most 80 characters** and never a Windows device name such as `CON` or `COM1`. It used to be the whole search query, however long.
+- **The viewer's "Save Image As..." adds the chosen format's extension** when none was typed. It says so when the image could not be saved; before, nothing happened.
+- **The update check reads `11.6.1-hotfix` as newer than `11.6.1`**, not older. A release tag that is no version is reported as an error.
+- Code: `genizah_app.py::_sanitize_filename` (through `desktop/export_save.py::safe_file_stem`), `desktop/viewers.py::image_save_path`, `desktop/gui_threads.py::UpdateCheckerThread`. Tests: `tests/test_desktop_small_robustness.py`.
+
+### Desktop: the research-data update shows progress, verifies each file and says what failed (desktop)
+
+- **The research-data update no longer reports success after a failure.** A failed download used to end with "Update Complete". The run now has a window with the current file, the bytes done, each file's state and Cancel, and it ends with a summary: which files were updated, which failed and why, or that the update was cancelled. Escape or the window's X cancels, and closing the app mid-download exits cleanly.
+- **Each file is checked before it replaces the installed one.** The byte count must equal the server's Content-Length. When the manifest carries the optional `sha256` and `bytes` fields, those must match too (the three-field manifest still works). The file must open as SQLite and pass `PRAGMA quick_check`. Only then does one `os.replace` install it, so the previous file stays until the replacement has succeeded. The `.tmp` is removed on every failure, and the download stops when disk space runs short.
+- **The FGP transcriptions database (`fgp_transcriptions.db`) can now be updated** like the other three databases (GS-201, the updater-map part). The metadata manager's own connections are closed and reopened with the others, so enrichment reads the new files at once and Windows can replace them (GS-89).
+- **The log separates a failed check from no updates.** A failed or rate-limited manifest check (the GitHub API allows 60 requests an hour per address) is logged as `FAILED` or `NOT checked`, never as "up to date". `GENIZAH_DATA_RELEASE_URL` points a hand test at another release of this repository.
+- **The app update check reads versions by PEP 440.** `11.6.1-hotfix` is now newer than `11.6.1`, and a release tag that is no version is reported as an error, never as "up to date".
+- Code: `desktop/data_update.py` (new; replaces `GenizahGUI._start_sidecar_download` and its four helpers and the two threads in `desktop/gui_threads.py`), `shared/metadata_manager.py::reset_sidecar_services`. Tests: `tests/test_data_update.py`. Hand checks on Windows: `docs/desktop-smoke-checklist.md` section 11.
+
+### Desktop: My Library keeps the Cancel choice when the scan ends first (desktop)
+
+- **"Discard everything indexed in this run" or "Keep partial" is applied even when the scan finished while the question was open.** The code after the question used to call `cancel()` on a worker that was already gone. The error lost the choice, so a run the user asked to discard stayed in the library. Now the choice is applied at once when the scan has ended. When the scan's end is still on its way, or another scan has started meanwhile, it is applied once that scan ends, so no scan thread is writing when it runs.
+- Code: `desktop/my_library_tab.py` (`_on_cancel_clicked`, `_apply_cancel_choice_after_scan`). Tests: `tests/test_my_library_cancel_race.py`. Hand check: `docs/desktop-smoke-checklist.md` section 13.
+
+### Desktop: list export no longer fails silently (desktop)
+
+- **A list named with `: / \ [ ] * ?` exports to Excel.** The sheet title is cleaned (Excel refuses those characters, and openpyxl raised an error the user never saw). The offered file name is cleaned for Windows too.
+- **Re-exporting over a file still open in Excel or Word asks** Retry / Save under another name / Cancel, like every other desktop export (`desktop/export_save.py::save_export`). It used to do nothing.
+- **Any other failure, building or writing the file, shows an "Export Error" box with the reason.** The app's error handler only logs, so the user used to click Export and see nothing happen.
+- Code: `desktop/list_export.py` (new; the Lists tab's text, JSON, Excel and Word export, moved out of `genizah_app.py`). Tests: `tests/test_list_export.py`. Hand checks: `docs/desktop-smoke-checklist.md` section 12.
+
+### Sidecars under a folder named with `#` or `%`; browse to a missing page; list notes and tags (web + desktop)
+
+- **A data folder whose path holds `#`, `%` or `?` no longer loses every sidecar.** Each read-only
+  SQLite URI was built as `file:<path>?mode=ro`, so a folder `a#b` was cut at `#` (and SQLite
+  created an empty database at the cut path) and `c%41d` was read as `cAd`; the services reported
+  "unavailable". All of them now build it with `shared/thread_local_db.py::sqlite_file_uri`, which
+  escapes only those three characters, so every path that opened before opens the same file;
+  `tests/test_sqlite_file_uri.py` tests it and fails a `file:` URI built by hand in shared/, web/,
+  desktop/ or genizah_app.py.
+- **Previous / Next from a page number the manuscript lacks no longer skips a page.** With pages
+  1, 2, 4, 5, Previous from 3 went to 1 and Next from before the first page went to 2
+  (`SearchEngine.get_browse_page`, the `p_num` path: first loads, deep links, Go to page). A missing
+  page now sits between its neighbours: Previous goes to the nearest lower page, Next to the nearest
+  higher; the page itself still shows the page below it (the first page before the first, the last
+  after the last), and both apps show the number of the page they show.
+  `tests/test_browse_missing_page.py`.
+- **Desktop lists: a note and tags reach a manuscript already in another list.** `ListsManager.add_item`
+  took only the new list for an existing item, so importing a list file, or adding with a note to a
+  second list, dropped the note and tags of every manuscript already listed, while the tag filter
+  offered the dropped tags. A note and tags belong to the item, shared by its lists: an existing
+  note is never replaced (the incoming one fills only an empty one), tags are merged as a union,
+  and the sync sends the change as it sends any edit. `tests/test_lists_add_item_note_tags.py`.
+
 ## [11.6.1] - 2026-12-05 — Fixes in editions search and puzzle images
 
 **Website and desktop release.** Deploy: the code, then the editions index on the server

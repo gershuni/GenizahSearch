@@ -1,4 +1,0 @@
-## [Unreleased] -- Desktop: My Library keeps the Cancel choice when the scan ends first (desktop, branch `claude/desktop-data-update-exports`)
-
-- **"Discard everything indexed in this run" or "Keep partial" is applied even when the scan finished while the question was open.** The code after the question used to call `cancel()` on a worker that was already gone. The error lost the choice, so a run the user asked to discard stayed in the library. Now the choice is applied at once when the scan has ended. When the scan's end is still on its way, or another scan has started meanwhile, it is applied once that scan ends, so no scan thread is writing when it runs.
-- Code: `desktop/my_library_tab.py` (`_on_cancel_clicked`, `_apply_cancel_choice_after_scan`). Tests: `tests/test_my_library_cancel_race.py`. Hand check: `docs/desktop-smoke-checklist.md` section 13.

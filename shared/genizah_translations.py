@@ -6923,6 +6923,46 @@ TRANSLATIONS.update({
     "Comfortable rows": "שורות מרווחות",
 })
 
+# v12.0.0 the website's Download page: the thin installer (2026-12-09).
+TRANSLATIONS.update({
+    'Up to about 15 GB for the indexes and research data, on any drive; you choose which parts':
+        'עד כ-15 גיגה לאינדקסים ולנתוני המחקר, בכל כונן שתבחרו; אתם בוחרים אילו חלקים להוריד',
+    'On first start, choose the indexes and research data to download, ready to use, and the drive they are kept on':
+        'בהפעלה הראשונה בוחרים אילו אינדקסים ונתוני מחקר להוריד, מוכנים לשימוש, ובאיזה כונן לשמור אותם',
+    'No internet on that computer? Install the offline data pack from the Releases page.':
+        'אין אינטרנט במחשב? אפשר להתקין את חבילת הנתונים הלא מקוונת מדף ההורדות.',
+})
+
+# v12.0.0 desktop What's New bar and dialog (2026-12-09).
+TRANSLATIONS.update({
+    "New: interface and search improvements and fixes, and a choice of where the program's data is kept":
+        'חדש: שיפורים ותיקונים בממשק ובחיפוש, ובחירת מיקום נתוני התוכנה',
+    "The research data on the drive you choose: Settings → Data shows where the data is kept and how much room is left on the drive, and Move to another drive... moves it to any drive you choose, not only the one the program is installed on – for example when drive C is full. When a drive runs out of room, the program offers the move itself.":
+        'נתוני המחקר בכונן שתבחרו: הגדרות ← נתונים מראה היכן הנתונים שמורים וכמה מקום פנוי בכונן, ו"העברה לכונן אחר..." מעביר אותם לכל כונן שתבחרו, לא רק לזה שהתוכנה מותקנת בו – למשל כשכונן C מלא. כשחסר מקום בכונן, התוכנה מציעה את ההעברה בעצמה.',
+    'The search modes are simpler: Fuzzy search is now an option inside "Variants", and Regex an option inside "Advanced" (formerly "Responsa". New shortcut: &. The old shortcuts still work too).':
+        'מצבי החיפוש עברו פישוט: חיפוש מקורב הוא כעת אופציה בתוך "וריאנטים", וביטוי רגולרי הוא אופציה בתוך "חיפוש מתקדם" (לשעבר "פרויקט השו״ת". קיצור דרך חדש: &. הקיצורים הישנים עובדים גם הם).',
+    "Fuzzy search has been improved and finds more relevant results, and Advanced search (in both its forms) now explains its options more fully.":
+        'חיפוש מקורב עבר שיפור ומוצא יותר תוצאות רלוונטיות, והחיפוש המתקדם (על שתי צורותיו) כולל כעת הסברים מלאים יותר על האפשרויות השונות.',
+    '"Composition Search" is now called "Parallels Search", as on the website, in the same place (Ctrl+2). Its run button reads "Search".':
+        '"חיפוש חיבורים" נקרא עכשיו "חיפוש מקבילות", כמו באתר, באותו מקום (Ctrl+2). כפתור ההרצה נקרא "חיפוש".',
+    "Parallels Search now separates words joined by a maqaf. Re-index My Library for the fix to apply there.":
+        'חיפוש המקבילות מפריד כעת בין מילים המחוברות במקף. בנו מחדש את אינדקס הספרייה המקומית כדי שהתיקון יחול שם.',
+    "Manage data: Settings → Data → Manage data... shows every database and index with its version and source, installs updates only after checking them against a signed list, and lets you download the letter-level index for Parallels Search instead of building it.":
+        'ניהול נתונים: הגדרות ← נתונים ← ניהול נתונים... מציג כל מאגר ואינדקס עם הגרסה והמקור, מתקין עדכונים רק אחרי שנבדקו מול רשימה חתומה, ומאפשר להוריד את האינדקס לחיפוש מקבילות ברמת האות במקום לבנות אותו.',
+    'Settings in six tabs: the ⚙ beside the search box now opens the "Search" tab of Settings, in place of the Search Settings window. There you choose the defaults the program opens with (the search mode, the variants, the Parallels Search method).':
+        'הגדרות בשש לשוניות: ⚙ שליד תיבת החיפוש פותח עכשיו את לשונית "חיפוש" בהגדרות, במקום חלון הגדרות החיפוש. שם בוחרים את ברירות המחדל שהתוכנה נפתחת בהן (מצב החיפוש, הווריאנטים, שיטת חיפוש המקבילות).',
+    'Help beside the program: Help opens in a window beside the program, which keeps working, with a table of contents, Find in Help (Ctrl+F) and Back. Every tab has a "?" that opens it at the matching section.':
+        'עזרה לצד התוכנה: העזרה נפתחת בחלון לצד התוכנה, שממשיכה לעבוד, עם תוכן עניינים, חיפוש בעזרה (Ctrl+F) וחזרה אחורה. בכל לשונית יש "?" שפותח אותה בסעיף המתאים.',
+})
+
+# v12.0.0 the web What's New lines, shown for 30 days (web/release_announcement.py).
+TRANSLATIONS.update({
+    'New in the desktop app (version 12.0): a lean, simple installer, and the search indexes come ready to use, with no building and no separate downloads':
+        'חדש בתוכנה למחשב (גרסה 12.0): מתקין רזה ופשוט, והאינדקסים לחיפוש מגיעים מוכנים, בלי בנייה ובלי הורדות נפרדות',
+    'The search modes are simpler: Fuzzy is now an option inside Variants, and Regex an option inside Advanced (formerly Responsa); a search that finds nothing suggests what to try next':
+        'מצבי החיפוש עברו פישוט: חיפוש מקורב הוא כעת אופציה בתוך "וריאנטים", וביטוי רגולרי – אופציה בתוך "מתקדם" (לשעבר "פרויקט השו״ת"); וחיפוש שלא מצא דבר מציע מה לנסות',
+})
+
 # v11.6.0 desktop What's New bar and dialog, and the web What's New line (2026-12-04).
 TRANSLATIONS.update({
     'New in Composition Search: the search now also covers very short passages, and you can mark unique identifying words in your text':

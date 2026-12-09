@@ -36,7 +36,9 @@ def create_download_page():
                     tr('Download for Windows'),
                     icon='windows',
                 ).props('size=lg color=primary unelevated').classes('px-8 py-2')
-                download_btn.props['href'] = 'https://github.com/gershuni/GenizahSearch/releases'
+                # The latest program release: the Releases page's newest entries can be the
+                # data releases (offline-<n>, index-<version>), which hold no installer.
+                download_btn.props['href'] = 'https://github.com/gershuni/GenizahSearch/releases/latest'
                 download_btn.props['target'] = '_blank'
                 download_btn.props['rel'] = 'noopener'
 
@@ -72,7 +74,7 @@ def create_download_page():
             requirements = [
                 ('desktop_windows', tr('Windows 10 or Windows 11')),
                 ('memory', tr('8 GB RAM minimum')),
-                ('storage', tr('2 GB free disk space')),
+                ('storage', tr('Up to about 15 GB for the indexes and research data, on any drive; you choose which parts')),
             ]
 
             with ui.column().classes('gap-3'):
@@ -90,7 +92,7 @@ def create_download_page():
             steps = [
                 (tr('Download from GitHub Releases'), 'cloud_download'),
                 (tr('Follow the installation prompts'), 'install_desktop'),
-                (tr('On first launch, download the transcription data from Zenodo'), 'dataset'),
+                (tr('On first start, choose the indexes and research data to download, ready to use, and the drive they are kept on'), 'dataset'),
             ]
 
             with ui.column().classes('gap-4'):
@@ -104,3 +106,6 @@ def create_download_page():
                         # Step content
                         with ui.column().classes('gap-1 pt-1'):
                             ui.label(text).style('color: var(--text-secondary);')
+
+            ui.label(tr('No internet on that computer? Install the offline data pack from the Releases page.')).classes(
+                'text-sm mt-4').style('color: var(--text-muted);')
