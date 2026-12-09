@@ -1004,6 +1004,18 @@ def _compile_typed_term(term):
     return compile_search_regex(pattern, re.IGNORECASE)
 
 
+def compile_form_scanner(forms, inserter):
+    """The places a word's *forms* can begin, for a Responsa fast search
+    (shared/responsa_match.py::_Scanner): their prefix trees (_variant_alternation)
+    with *inserter* between letters and nothing around them, without IGNORECASE (the
+    forms are caseless; *inserter* lists every character it stands for). Native when
+    the forms are eligible, as the engine's other trees, else the interruptible route."""
+    pattern = _variant_alternation(forms, inserter=inserter)
+    if _native_eligible_forms(forms, flags=0):
+        return compile_generated_regex(pattern, 0, cost_per_start_ns=_tree_cost_ns(forms))
+    return compile_search_regex(pattern, 0)
+
+
 def _tree_cost_ns(forms):
     """Nanoseconds of one failing attempt of *forms* as _variant_alternation
     matches them (one prefix tree per form length, longest first): per tree its

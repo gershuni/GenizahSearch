@@ -277,6 +277,8 @@ Nothing here ships; these produce numbers or decks for a decision.
 - `measure_witness_coverage.py` -- asks whether the witness instrument finds other manuscripts or only the
   source one
 - `measure_responsa_wildcards.py` -- read-only measurements for the Responsa true-wildcard search
+- `measure_responsa_speed.py` -- Responsa AND and line-break search timings per phase and engine, the rows
+  compared between two checkouts, and the fast search checked against the pattern alone
 - `verify_responsa_wildcards.py` -- independent ground truth for Responsa search on the real data
 - `verify_compound_conditions.py` -- gate G8: Composition Search conditions on the real installed
   letter-level index

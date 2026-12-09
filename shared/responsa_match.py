@@ -41,6 +41,7 @@ begins with a star and ends with a letter (format 2), else the slow ``.*`` patte
 word made of stars alone is refused (``refuse_unsupported_stars``).
 """
 
+import bisect
 import functools
 import re
 import sys
@@ -58,7 +59,9 @@ from shared.responsa import (
     expand_judeo_arabic,
     expand_plene_defective,
 )
-from shared.search_regex import Pattern, compile as compile_search_regex
+from shared.search_regex import (
+    Pattern, compile as compile_search_regex,
+)
 from shared.text_normalize import strip_search_diacritics
 
 
@@ -747,6 +750,10 @@ class CompiledResponsa:
     flex_spacing: bool = False
     flags: int = re.IGNORECASE
     exact_pattern: str = ''                # the check with exact starts (_CheckPattern)
+    # Where the check's matches can start, so its search need not try every position
+    # (_LineSearch, _AndSearch): ('line', first word's plan, its group's | at the start)
+    # or ('and', term pattern, lookahead patterns); None: the plain search.
+    fast: Optional[tuple] = None
 
     @property
     def expanded_count(self):
@@ -768,10 +775,11 @@ class CompiledResponsa:
         order by."""
         return bool(self.plans) and all(p.star and not p.finite for p in self.plans)
 
-    def compile_check(self):
+    def compile_check(self, fast=True):
         """The check pattern, compiled: its ``search`` returns only a match ``accept``
-        takes (``_CheckPattern``)."""
-        return _CheckPattern(self)
+        takes (``_CheckPattern``). *fast* False: every position tried, as the pattern
+        alone does (the tests' reference)."""
+        return _CheckPattern(self, fast=fast)
 
     def accept(self, text, m):
         """Exact's whole-word predicate on every word the match holds: the
@@ -823,12 +831,19 @@ class _CheckPattern(Pattern):
     lookbehinds read) hid the acceptable ``beta`` before it.
     So once ``accept`` rejects a match, the text is searched on from that match with
     the exact pattern, which backtracks past such a place. A sequence's first word is
-    unbounded in both: the scan's next start reaches its next occurrence."""
+    unbounded in both: the scan's next start reaches its next occurrence.
 
-    def __init__(self, compiled):
+    A line query and an ``AND`` query are searched where their matches can start
+    (``compiled.fast``: _LineSearch, _AndSearch) -- the same match, found without trying
+    the pattern at every position of a whole manuscript (*fast* False: the pattern alone)."""
+
+    def __init__(self, compiled, fast=True):
         self.__dict__.update(compile_search_regex(compiled.check_pattern, compiled.flags).__dict__)
         self._responsa = compiled
         self._exact = None
+        kind = compiled.fast[0] if (fast and compiled.fast) else None
+        self._fast = (_LineSearch(compiled) if kind == 'line'
+                      else _AndSearch(compiled) if kind == 'and' else None)
 
     def _exact_regex(self):
         if self._exact is None:
@@ -836,15 +851,340 @@ class _CheckPattern(Pattern):
                 self._responsa.exact_pattern or self._responsa.check_pattern, self._responsa.flags)
         return self._exact
 
+    def _fast_applies(self, pos, endpos):
+        # A negative pos or endpos counts from the text's end in the regex module (from
+        # 0 in re): the pattern's own search keeps that difference; the engine passes none.
+        return self._fast is not None and pos >= 0 and (endpos is None or endpos >= 0)
+
+    def _check_search(self, string, pos, endpos):
+        if self._fast_applies(pos, endpos):
+            return self._fast.search(lambda s, p, e: Pattern.match(self, s, p, e), string, pos, endpos)
+        return Pattern.search(self, string, pos, endpos)
+
+    def _exact_search(self, string, pos, endpos):
+        exact = self._exact_regex()
+        if isinstance(self._fast, _LineSearch) and self._fast_applies(pos, endpos):
+            # The exact line pattern starts where the check's does: at a line's start.
+            return self._fast.search(exact.match, string, pos, endpos)
+        return exact.search(string, pos, endpos)
+
     def search(self, string, pos=0, endpos=None):
-        m = super().search(string, pos, endpos)
+        m = self._check_search(string, pos, endpos)
         if m is None or self._responsa.accept(string, m):
             return m
-        exact = self._exact_regex()
-        m = exact.search(string, m.start(), endpos)
+        m = self._exact_search(string, m.start(), endpos)
         while m is not None and not self._responsa.accept(string, m):
-            m = exact.search(string, m.start() + 1, endpos)
+            m = self._exact_search(string, m.start() + 1, endpos)
         return m
+
+
+# ==============================================================================
+#  Where a line or AND query's match can start
+# ==============================================================================
+
+# The characters a scanned form may hold: each matches only itself under IGNORECASE,
+# in re and in the regex module (the Hebrew block is caseless; the tests check it).
+_SCAN_FORM_CHARS = frozenset(map(chr, range(0x0590, 0x0600))) | frozenset('"\'\u2018\u2019')
+# Every character the check's inserter (MARK_TOLERANT_INSERTER) matches under
+# IGNORECASE in either engine -- the combining marks fold U+0399, U+03B9 and U+1FBE in
+# (the tests derive the set) -- matched without IGNORECASE.
+_SCAN_INSERTER_CHARS = (frozenset(map(chr, range(0x0300, 0x0370)))
+                        | frozenset('\u0399\u03b9\u1fbe"\'\u05f3\u05f4\u2018\u2019'))
+_SCAN_INSERTER = '[\u0300-\u036f\u0399\u03b9\u1fbe"\'\u05f3\u05f4\u2018\u2019]*'
+
+
+def _scan_forms(plan):
+    """*plan*'s forms as body_scanner reads them, longest first, or None for a word it
+    cannot stand for: a star word, or a form with a character outside _SCAN_FORM_CHARS
+    (a cased letter, a space)."""
+    if plan.starred:
+        return None
+    forms = sorted(set(plan.finite), key=len, reverse=True)
+    if not forms or any(not f or not set(f) <= _SCAN_FORM_CHARS for f in forms):
+        return None
+    return forms
+
+
+class _Scanner:
+    """Where a word can begin: a pattern of its forms -- letters with the inserter's marks
+    and quotes between them, nothing around them -- that matches wherever the check's
+    piece of the word can stand, and perhaps elsewhere, found without the piece's
+    lookbehinds, which cost the regex engine a try at every position. Native (stdlib re)
+    where its forms allow (search_engine.compile_form_scanner).
+
+    A native call may hold a subject of ``native_max_chars`` at most (search_regex); a
+    longer text is read in windows that long. A match holds only *alphabet* characters
+    (its forms' letters and the inserter's), so none crosses a window's end from before
+    the run of alphabet characters the window ends with: up to that run the window's
+    matches are the text's, and the next window begins at the run.
+
+    Forms that share a part (``#כהן``: כהן, וכהן, הכהן ...) are looked for by that part,
+    whose pattern opens with a letter, not with a branch at every position: a form's
+    match holds the part's match, and lies in the run of alphabet characters around it,
+    so the forms are searched only in such runs -- the same places."""
+
+    def __init__(self, forms, by_part=True):
+        from shared.search_engine import compile_form_scanner
+        self.pattern = compile_form_scanner(forms, _SCAN_INSERTER)
+        self.alphabet = frozenset(''.join(forms)) | _SCAN_INSERTER_CHARS
+        self.window = (self.pattern.native_max_chars
+                       if getattr(self.pattern, '_generated', False) else None)
+        part = _shared_part(forms) if by_part and len(forms) > 1 else ''
+        self._part = _Scanner([part], by_part=False) if len(part) >= 2 else None
+
+    def first(self, text, pos=0):
+        """The first position from *pos* where a match begins, or None."""
+        if self._part is None:
+            return self._first(text, pos)
+        n = len(text)
+        alphabet = self.alphabet
+        while True:
+            hit = self._part.first(text, pos)
+            if hit is None:
+                return None
+            start = hit
+            while start > pos and text[start - 1] in alphabet:
+                start -= 1
+            end = hit
+            while end < n and text[end] in alphabet:
+                end += 1
+            m = self.pattern.search(text, start, end)
+            if m is not None:
+                return m.start()
+            pos = end
+
+    def _first(self, text, pos):
+        n = len(text)
+        while True:
+            if self.window is None or n - pos <= self.window:
+                m = self.pattern.search(text, pos)
+                return None if m is None else m.start()
+            end = pos + self.window
+            cut = end
+            while cut > pos and text[cut - 1] in self.alphabet:
+                cut -= 1
+            if cut == pos:
+                # The whole window could be one match: one call over the rest.
+                m = self.pattern.search(text, pos)
+                return None if m is None else m.start()
+            m = self.pattern.search(text, pos, end)
+            if m is not None and m.start() < cut:
+                return m.start()
+            pos = cut
+
+    def starts(self, text, pos=0):
+        """Every position from *pos* where a match begins, in order (overlapping ones
+        too: the next search starts one past the last match's start)."""
+        out = []
+        q = self.first(text, pos)
+        while q is not None:
+            out.append(q)
+            q = self.first(text, q + 1)
+        return out
+
+
+def _shared_part(forms):
+    """The longest text every one of *forms* holds ('' when none)."""
+    shortest = min(forms, key=len)
+    for size in range(len(shortest), 0, -1):
+        for i in range(len(shortest) - size + 1):
+            part = shortest[i:i + size]
+            if all(part in f for f in forms):
+                return part
+    return ''
+
+
+def body_scanner(plan):
+    """*plan*'s _Scanner, or None where _scan_forms gives no forms. Flex spacing is the
+    caller's (its split forms are not scanned)."""
+    forms = _scan_forms(plan)
+    return None if forms is None else _Scanner(forms)
+
+
+class _TextMemo:
+    """What a fast search found in one text, kept while the same text is searched again
+    (a row's accepted match, the next one, the exact pattern's fallback)."""
+
+    def __init__(self):
+        self._text = None
+        self._memo = {}
+
+    def __call__(self, text):
+        if self._text is not text:
+            self._text, self._memo = text, {}
+        return self._memo
+
+
+class _LineSearch:
+    """A line query's search, trying its pattern only where a match can start.
+
+    Its pattern opens with ``^`` (MULTILINE: position 0 or just after a ``\\n``, in both
+    engines) and its first group's line holds the first word, never across a line break
+    -- ``.*`` stops at one, and so do the word's letters and marks. So a match starts at
+    the start of a line holding a place where that word can begin (body_scanner); with a
+    ``|`` before the group (``^\\s*``) also at an earlier line start whose lines up to the
+    word's are blank (``\\s`` is str.isspace in both engines). Matching the pattern at
+    those starts, in order, gives the match its search gives: a search tries the same
+    starts in the same order, and every other start fails."""
+
+    def __init__(self, compiled):
+        _kind, self._plan, self._line_start = compiled.fast
+        self._scanner = None
+        self._memo = _TextMemo()
+
+    def _candidates(self, text):
+        memo = self._memo(text)
+        if 'starts' not in memo:
+            if self._scanner is None:
+                self._scanner = body_scanner(self._plan)
+            out = []
+            pos = 0
+            while True:
+                q = self._scanner.first(text, pos)
+                if q is None:
+                    break
+                ls = text.rfind('\n', 0, q) + 1
+                run = [ls]
+                if self._line_start:
+                    # Blank lines before it: ^\s* may start the match at any of them.
+                    while ls > 0:
+                        prev = text.rfind('\n', 0, ls - 1) + 1
+                        if text[prev:ls - 1].strip():
+                            break
+                        ls = prev
+                        run.append(ls)
+                out.extend(reversed(run))
+                nl = text.find('\n', q)
+                if nl < 0:
+                    break
+                pos = nl + 1
+            memo['starts'] = out
+        return memo['starts']
+
+    def search(self, match, string, pos, endpos):
+        starts = self._candidates(string)
+        for c in starts[bisect.bisect_left(starts, pos):]:
+            if endpos is not None and c > endpos:
+                break
+            m = match(string, c, endpos)
+            if m is not None:
+                return m
+        return None
+
+
+class _AndSearch:
+    """An ``AND`` query's check, ``(?=lead)(?=[\\s\\S]*A0)...(?=[\\s\\S]*An)term``, found in
+    parts. Where it matches: the first position *c* where the term (the lead is the term
+    unnamed) matches and every lookahead word matches at or after *c*; each lookahead
+    gives back from the text's end, so its word's group is that word's last place. The
+    lookaheads read a whole manuscript from its end; here each word's places come from
+    body_scanner, each one confirmed with the word's own piece of the pattern
+    (``and_parts``), and the term is matched at *c* -- the same span and groups
+    (_AndMatch)."""
+
+    def __init__(self, compiled):
+        _kind, self._term_pattern, self._ahead_patterns = compiled.fast
+        self._plans = compiled.plans
+        self._flags = compiled.flags
+        self._compiled_parts = None
+        self._memo = _TextMemo()
+
+    def _parts(self):
+        if self._compiled_parts is None:
+            self._compiled_parts = (
+                compile_search_regex(self._term_pattern, self._flags),
+                [compile_search_regex(p, self._flags) for p in self._ahead_patterns],
+                [body_scanner(p) for p in self._plans])
+        return self._compiled_parts
+
+    def search(self, _match, string, pos, endpos):
+        term, ahead, scanners = self._parts()
+        memo = self._memo(string)
+        starts = memo.get('starts')
+        if starts is None:
+            starts = memo['starts'] = [s.starts(string) for s in scanners]
+        end = len(string) if endpos is None else min(endpos, len(string))
+        key = ('ahead', end)
+        if key not in memo:
+            found = {}
+            for i, (places, piece) in enumerate(zip(starts, ahead)):
+                last = None
+                for j in reversed(places[:bisect.bisect_left(places, end)]):
+                    last = piece.match(string, j, end)
+                    if last is not None:
+                        break
+                if last is None:
+                    found = None
+                    break
+                found[f'ra{i}'] = last
+            memo[key] = found
+        found = memo[key]
+        if not found:
+            return None
+        # The match starts at or before every lookahead word's last place.
+        latest = min(m.start() for m in found.values())
+        merged = memo.get('merged')
+        if merged is None:
+            merged = memo['merged'] = sorted(set().union(*starts))
+        for c in merged[bisect.bisect_left(merged, pos):]:
+            if c > latest:
+                break
+            m = term.match(string, c, end)
+            if m is not None:
+                return _AndMatch(m, found)
+        return None
+
+
+class _AndMatch:
+    """A match of an ``AND`` check found by _AndSearch: the term's match (its span and its
+    ``rt`` groups), and each lookahead word's ``ra`` group from that word's own match."""
+
+    __slots__ = ('_term', '_ahead')
+
+    def __init__(self, term, ahead):
+        self._term = term
+        self._ahead = ahead
+
+    def _owner(self, group):
+        return self._ahead.get(group, self._term) if isinstance(group, str) else self._term
+
+    def span(self, group=0):
+        return self._owner(group).span(group)
+
+    def start(self, group=0):
+        return self.span(group)[0]
+
+    def end(self, group=0):
+        return self.span(group)[1]
+
+    def group(self, *groups):
+        if len(groups) > 1:
+            return tuple(self.group(g) for g in groups)
+        g = groups[0] if groups else 0
+        return self._owner(g).group(g)
+
+    def __getitem__(self, group):
+        return self.group(group)
+
+    def groupdict(self, default=None):
+        out = self._term.groupdict(default)
+        out.update({name: m.group(name) for name, m in self._ahead.items()})
+        return out
+
+    @property
+    def string(self):
+        return self._term.string
+
+    @property
+    def pos(self):
+        return self._term.pos
+
+    @property
+    def endpos(self):
+        return self._term.endpos
+
+    def __repr__(self):
+        return f'<_AndMatch span={self.span()!r} match={self.group()!r}>'
 
 
 def _bounded_forms(plans):
@@ -918,6 +1258,18 @@ def _sequence(plans, names, gaps, max_gap, flex, strict, inserter=None, exact=Fa
         if name:
             groups.append((name, bs, be))
     return ''.join(out), groups
+
+
+def and_parts(plans, flex_spacing=False):
+    """The parts of an ``AND`` query's check pattern (build_patterns, *within_document*):
+    the term -- every word's piece, named ``rt{i}``, in one alternation -- and each word's
+    lookahead piece, named ``ra{i}``. The check is ``(?=lead)``, then ``(?=[\\s\\S]*A)``
+    for each lookahead piece A, then the term; the lead is the term without names.
+    _AndSearch matches the parts one by one."""
+    term = '(?:' + '|'.join(_word_piece(p, f'rt{i}', flex_spacing, *p.bounds, False)
+                            for i, p in enumerate(plans)) + ')'
+    ahead = [_word_piece(p, f'ra{i}', flex_spacing, *p.bounds, False) for i, p in enumerate(plans)]
+    return term, ahead
 
 
 def build_patterns(plans, max_gap, per_pair_gaps=None, *, flex_spacing=False, bidirectional=False,
@@ -1016,10 +1368,13 @@ def compile_components(components, responsa_options, var_mgr, max_gap, per_pair_
         check, highlight, groups = build_patterns(
             plans, max_gap, per_pair_gaps, highlight_brackets=not query_has_brackets, **shape)
         exact = build_patterns(plans, max_gap, per_pair_gaps, exact_starts=True, **shape)[0]
+    fast = None
+    if plans and not flex and opts.get('within_document') and all(_scan_forms(p) for p in plans):
+        fast = ('and',) + and_parts(plans)
     return CompiledResponsa(plans=plans, negated_words=negated,
                             warning='; '.join(warnings) if warnings else None,
                             options=state, check_pattern=check, highlight_pattern=highlight,
-                            groups=groups, flex_spacing=flex, exact_pattern=exact)
+                            groups=groups, flex_spacing=flex, exact_pattern=exact, fast=fast)
 
 
 def _line_word_separator(gap, flex=False):
@@ -1096,11 +1451,15 @@ def compile_line_groups(line_groups, line_gaps, responsa_options, var_mgr, query
                                                    flex_spacing=flex)
     exact = build_line_patterns(kept_groups, by_group, kept_gaps, query_has_brackets, exact_starts=True,
                                 flex_spacing=flex)[0]
+    fast = None
+    if plans and not flex and _scan_forms(by_group[0][0]):
+        # Its matches start at a line holding the first group's first word (_LineSearch).
+        fast = ('line', by_group[0][0], bool(kept_groups[0].line_start))
     return CompiledResponsa(plans=plans, negated_words=negated,
                             warning='; '.join(warnings) if warnings else None,
                             options=state, check_pattern=check, highlight_pattern=highlight,
                             groups=groups, flex_spacing=flex, flags=re.IGNORECASE | re.MULTILINE,
-                            exact_pattern=exact)
+                            exact_pattern=exact, fast=fast)
 
 
 # The looked-past characters a line's edge word commonly carries: brackets, quotes,
