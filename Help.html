@@ -133,9 +133,8 @@
         <li><b>Search mode:</b> Where the query is looked for, and how closely it must match.
             <ul>
                 <li><b>Exact (=):</b> The words exactly as typed, with no spelling variants.</li>
-                <li><b>Variants (?):</b> Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise.</li>
+                <li><b>Variants (?):</b> Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise. Choose Fuzzy in it to find near spellings instead.</li>
                 <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table. Choose Regex in it to search with a regular expression instead.</li>
-                <li><b>Fuzzy (~):</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead.</li>
                 <li><b>Title ($):</b> The catalogue titles of the works, not the text of the manuscripts.</li>
                 <li><b>Catalog (%):</b> The catalogue records about the manuscripts, in Hebrew and English; one result per manuscript.</li>
                 <li><b>Shelfmark (#):</b> Manuscripts by their shelfmark.</li>
@@ -148,6 +147,7 @@
                 <li><b>Basic:</b> Only the most common swaps.</li>
                 <li><b>Extended:</b> More kinds of swap: more results, more slowly.</li>
                 <li><b>Maximum:</b> The most kinds of swap: the most results, the slowest, with more noise.</li>
+                <li><b>Fuzzy:</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead.</li>
                 <li>With Slider chosen under Settings › Search › Variants, a slider sets the level in finer steps.</li>
                 <li>Settings › Search › Advanced variant settings... shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own. See <a href="#search-settings">Search Settings</a> below.</li>
                 <li>The × box: how many letters in each word may be swapped. Each level keeps its own number.</li>
@@ -156,9 +156,9 @@
     </ul>
     <ul>
         <li><b>Exact:</b> Matches only the exact word as typed.</li>
-        <li><b>Variants (?):</b> Accounts for common letter substitutions in these texts. After selecting Variants mode, choose a level: <b>Basic</b> (e.g., Dalet/Resh, He/Het, Vav/Yod), <b>Extended</b> (adds Qof/Kaf, Tet/Tav, etc.), or <b>Maximum</b> (broadest flexibility). Higher levels may return less relevant results ("noise") and take longer. The <b>×1 / ×2 / ×3</b> box next to the level buttons sets how many letters in each word may be swapped; each level keeps its own (by default ×1 for Basic, ×2 for Extended and Maximum). Settings shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own: see <a href="#search-settings">Search Settings</a> below.</li>
+        <li><b>Variants (?):</b> Accounts for common letter substitutions in these texts. After selecting Variants mode, choose a level: <b>Basic</b> (e.g., Dalet/Resh, He/Het, Vav/Yod), <b>Extended</b> (adds Qof/Kaf, Tet/Tav, etc.), or <b>Maximum</b> (broadest flexibility), or <b>Fuzzy</b>, after them. Higher levels may return less relevant results ("noise") and take longer. The <b>×1 / ×2 / ×3</b> box next to the level buttons sets how many letters in each word may be swapped; each level keeps its own (by default ×1 for Basic, ×2 for Extended and Maximum). Settings shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own: see <a href="#search-settings">Search Settings</a> below.</li>
         <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Search syntax inspired by the Bar-Ilan Responsa Project, offering both a textual syntax with operators for prefixes, suffixes, plene/defective spelling, wildcards, and proximity gaps, and an intuitive tabular search interface that builds the query for you. See <a href="#responsa">Advanced Search</a> below.</li>
-        <li><b>Fuzzy:</b> Uses Levenshtein distance to find similar words even with decoding errors.</li>
+        <li><b>Fuzzy (~):</b> In Variants mode, <b>Fuzzy</b>, chosen after the three levels, uses Levenshtein distance to find similar words even with decoding errors. The sign ~ still chooses it.</li>
         <li><b>Regex:</b> In Advanced mode, <b>Regex</b>, chosen instead of <b>Standard</b>, searches with a regular expression, for experienced users: see <a href="#regex">Regular expressions</a> below.</li>
         <li><b>Title:</b> Searches within the catalog titles of compositions. Example: searching "Mishneh Torah" will retrieve all manuscripts identified as Maimonides' Mishneh Torah. With <b>Fuzzy search</b>, the words can appear anywhere in the title, in any order, in plene or defective spelling.</li>
         <li><b>Catalog (%):</b> Searches the catalogue information about the manuscripts: the FJMS catalogue, the PGP descriptions and the library titles, in Hebrew and English, with their automatic translations. One result per manuscript, with the catalogue text that matched and its source. <b>Fuzzy search</b> adds plene and defective spellings and close spellings in Latin letters; <b>Automatic translations</b> can be switched off. When you open a manuscript from a result, you see the catalogue records where your words were found.</li>
@@ -1184,9 +1184,8 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>מצב חיפוש:</b> היכן מחפשים את השאילתה, ועד כמה עליה להתאים.
             <ul>
                 <li><b>מדויק (=):</b> המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.</li>
-                <li><b>וריאנטים (?):</b> גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש.</li>
+                <li><b>וריאנטים (?):</b> גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש. בחרו בו "מקורב" כדי למצוא כתיב קרוב במקום זאת.</li>
                 <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי. בחרו בו "ביטוי רגולרי" כדי לחפש בביטוי רגולרי במקום זאת.</li>
-                <li><b>מקורב (~):</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה "מרבי".</li>
                 <li><b>כותרת ($):</b> כותרות החיבורים בקטלוג, לא הטקסט של כתבי היד.</li>
                 <li><b>קטלוג (%):</b> רשומות הקטלוג על כתבי היד, בעברית ובאנגלית; תוצאה אחת לכל כתב יד.</li>
                 <li><b>מספר מדף (#):</b> כתבי יד לפי מספר המדף שלהם.</li>
@@ -1199,6 +1198,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
                 <li><b>בסיסי:</b> רק חילופי האותיות הנפוצים ביותר.</li>
                 <li><b>מורחב:</b> סוגים נוספים של חילופים: יותר תוצאות, לאט יותר.</li>
                 <li><b>מרבי:</b> הכי הרבה סוגי חילופים: הכי הרבה תוצאות, הכי לאט, ועם יותר רעש.</li>
+                <li><b>מקורב:</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה "מרבי".</li>
                 <li>כשבוחרים סליידר בהגדרות › חיפוש › וריאנטים, הסליידר קובע את הרמה בצעדים קטנים יותר.</li>
                 <li>בהגדרות › חיפוש › הגדרות וריאנטים מתקדמות... מוצגים הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ואפשר להוסיף זוגות משלכם. ראו <a href="#search-settings">הגדרות חיפוש</a> בהמשך.</li>
                 <li>תיבת ה-×: כמה אותיות בכל מילה מותר להחליף. לכל רמה מספר משלה.</li>
@@ -1207,9 +1207,9 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     </ul>
     <ul>
         <li><b>מדויק:</b> מוצא רק את המילה בדיוק כפי שנכתבה.</li>
-        <li><b>וריאנטים (?):</b> מתחשב בחילופי אותיות נפוצים בטקסטים אלו. לאחר בחירת מצב וריאנטים, בחרו רמה: <b>בסיסי</b> (למשל ד/ר, ה/ח, ו/י), <b>מורחב</b> (מוסיף ק/כ, ט/ת וכו'), או <b>מרבי</b> (הגמישות הרחבה ביותר). רמות גבוהות יותר עלולות להחזיר תוצאות פחות רלוונטיות (רעש) ולקחת יותר זמן. התיבה <b>×1 / ×2 / ×3</b> שליד כפתורי הרמה קובעת כמה אותיות בכל מילה אפשר להחליף; לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי). בהגדרות אפשר לראות את הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ולהוסיף זוגות משלכם: ראו <a href="#search-settings">הגדרות חיפוש</a> בהמשך.</li>
+        <li><b>וריאנטים (?):</b> מתחשב בחילופי אותיות נפוצים בטקסטים אלו. לאחר בחירת מצב וריאנטים, בחרו רמה: <b>בסיסי</b> (למשל ד/ר, ה/ח, ו/י), <b>מורחב</b> (מוסיף ק/כ, ט/ת וכו'), או <b>מרבי</b> (הגמישות הרחבה ביותר), או <b>מקורב</b>, אחריהן. רמות גבוהות יותר עלולות להחזיר תוצאות פחות רלוונטיות (רעש) ולקחת יותר זמן. התיבה <b>×1 / ×2 / ×3</b> שליד כפתורי הרמה קובעת כמה אותיות בכל מילה אפשר להחליף; לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי). בהגדרות אפשר לראות את הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ולהוסיף זוגות משלכם: ראו <a href="#search-settings">הגדרות חיפוש</a> בהמשך.</li>
         <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר חיפוש בהשראת פרויקט השו"ת של אוניברסיטת בר-אילן, המציע הן תחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר, תווים כלליים ומרווחים, והן ממשק חיפוש טבלאי אינטואיטיבי שבונה את השאילתה עבורכם. ראו <a href="#responsa">חיפוש מתקדם</a> להלן.</li>
-        <li><b>מקורב:</b> משתמש במרחק לווינשטיין (<bdi dir="ltr">Levenshtein distance</bdi>) למציאת מילים דומות גם אם יש שגיאות פענוח.</li>
+        <li><b>מקורב (~):</b> במצב וריאנטים, <b>מקורב</b>, שנבחר אחרי שלוש הרמות, משתמש במרחק לווינשטיין (<bdi dir="ltr">Levenshtein distance</bdi>) למציאת מילים דומות גם אם יש שגיאות פענוח. הסימן ~ עדיין בוחר בו.</li>
         <li><b>ביטוי רגולרי:</b> במצב מתקדם, <b>ביטוי רגולרי</b>, שנבחר במקום <b>סטנדרטי</b>, מחפש בביטוי רגולרי, למשתמשים מנוסים: ראו <a href="#regex">ביטויים רגולריים</a> להלן.</li>
         <li><b>כותרת:</b> חיפוש בתוך המידע הקטלוגי של הכותרות. דוגמה: חיפוש "משנה תורה" יביא את כל כתבי היד המזוהים כמשנה תורה לרמב"ם. עם <b>חיפוש מקורב</b>, המילים יכולות להופיע בכל מקום בכותרת ובכל סדר, בכתיב מלא או חסר.</li>
         <li><b>קטלוג (%):</b> חיפוש במידע הקטלוגי על כתבי היד: קטלוג FJMS, תיאורי PGP וכותרות הספריות, בעברית ובאנגלית, יחד עם התרגומים האוטומטיים שלהם. תוצאה אחת לכל כתב יד, עם הטקסט מהקטלוג שבו נמצאה ההתאמה ומקורו. <b>חיפוש מקורב</b> מוסיף כתיב מלא וחסר וכתיב קרוב באותיות לטיניות; אפשר לכבות את <b>תרגומים אוטומטיים</b>. כשפותחים כתב יד מתוצאה, מוצגות רשומות הקטלוג שבהן נמצאו המילים.</li>

@@ -76,14 +76,12 @@ ENTRIES = (
         (
             Line('The words exactly as typed, with no spelling variants.', 'Exact (=)', 'exact'),
             Line('Common spelling variants too, such as dalet for resh; a higher level finds more, '
-                 'more slowly and with more noise.', 'Variants (?)', 'variants'),
+                 'more slowly and with more noise. Choose Fuzzy in it to find near spellings '
+                 'instead.', 'Variants (?)', 'variants'),
             Line('Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, '
                  'spellings, wildcards and distances, typed or built in a table. Choose Regex in it '
                  'to search with a regular expression instead.',
                  'Advanced (&)', 'responsa'),
-            Line('Near spellings too, with a letter added, dropped, changed or swapped (two in '
-                 'words of five letters or more). A word of one or two letters is searched with '
-                 'the spelling variants of the Maximum level instead.', 'Fuzzy (~)', 'fuzzy'),
             Line('The catalogue titles of the works, not the text of the manuscripts.',
                  'Title ($)', 'Title'),
             Line('The catalogue records about the manuscripts, in Hebrew and English; one result '
@@ -96,9 +94,9 @@ ENTRIES = (
         ),
         'search-modes',
     ),
-    # The Variants level beside the Search tab's list: the level buttons (desktop) or the
-    # list's three Variants modes (web), or the slider where Settings turns it on, and x1-x3.
-    # Values are shared/variants.py::variant_preset_of's.
+    # The choice beside the Search tab's list once Variants is chosen: the three levels (the
+    # slider, where Settings turns it on), then Fuzzy, and x1-x3 for the levels. Values are
+    # shared/variants.py::variant_preset_of's, and the mode 'fuzzy'.
     Entry(
         'variant_options', 'Variant Level',
         'How widely letters are swapped, and how many letters in each word.',
@@ -107,6 +105,10 @@ ENTRIES = (
             Line('More kinds of swap: more results, more slowly.', 'Extended', 'extended'),
             Line('The most kinds of swap: the most results, the slowest, with more noise.',
                  'Maximum', 'maximum'),
+            # Fuzzy, a mode of the list until 12.0 (the engine's 'fuzzy'), is Variants' fourth choice.
+            Line('Near spellings too, with a letter added, dropped, changed or swapped (two in '
+                 'words of five letters or more). A word of one or two letters is searched with '
+                 'the spelling variants of the Maximum level instead.', 'Fuzzy', 'fuzzy'),
             Line('Where Settings turns on the slider, it sets the level in finer steps.', app=WEB),
             # The desktop's slider is chosen on Settings' Search tab since 2026-12-08.
             Line('With Slider chosen under Settings › Search › Variants, a slider sets the level in '
@@ -360,9 +362,14 @@ STANDARD_CHOICE = 'Standard (Responsa Project style)'
 # The mode list's Advanced item, on smaller lines under its name: the two modes it took the place
 # of, both still in it (both apps' lists), so that their users find them (advanced_caption).
 ADVANCED_ALSO = ('Responsa Project style', 'Regex')
-# A value a control has that its "?" describes under another choice: that hidden choice is
-# Advanced's.
-DESCRIBED_AS = {'Regex': 'responsa'}
+# Fuzzy is the Variants mode with Fuzzy chosen beside the list, after the three levels. The list
+# keeps a choice for it (the engine mode 'fuzzy'), hidden from the list, as for Regex; the list
+# then shows it as FUZZY_CHOICE, and under Variants a smaller line says Variants includes it.
+FUZZY_CHOICE = 'Variants · Fuzzy (~)'
+VARIANTS_ALSO = 'Includes Fuzzy (~)'
+# A value a control has that its "?" describes under another choice: those hidden choices are
+# Advanced's and Variants'.
+DESCRIBED_AS = {'Regex': 'responsa', 'fuzzy': 'variants'}
 # A left-to-right isolate and its end. Between them a sign or a pattern keeps its order inside a
 # right-to-left line (\b, not b\): Qt and the browsers honour them, where Qt ignores <bdi>.
 LRI, PDI = '\u2066', '\u2069'
@@ -392,9 +399,15 @@ def advanced_caption(tr) -> str:
     return f'{style} /\n{regex}'
 
 
+def variants_caption(tr) -> str:
+    """The line under Variants in both mode lists: it includes Fuzzy."""
+    return tr(VARIANTS_ALSO)
+
+
 def strings() -> set:
     """Every translation key the table uses."""
-    out = {HELP_BUTTON, LEARN_MORE, REGEX_CHOICE, STANDARD_CHOICE, *ADVANCED_ALSO}
+    out = {HELP_BUTTON, LEARN_MORE, REGEX_CHOICE, STANDARD_CHOICE, *ADVANCED_ALSO, FUZZY_CHOICE,
+           VARIANTS_ALSO}
     for e in ENTRIES + PHRASE_ENTRIES:
         out.update((e.name, e.lead))
         for ln in e.lines:

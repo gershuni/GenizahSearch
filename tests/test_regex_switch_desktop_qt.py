@@ -32,7 +32,6 @@ from tests.test_exclusion_surfaces import (  # noqa: E402,F401  (fixtures)
 pytestmark = pytest.mark.gui
 
 _APP = QApplication.instance() or QApplication([])
-_FUZZY = 3
 
 
 def _choose(w, index):
@@ -75,13 +74,13 @@ def test_the_list_keeps_a_hidden_row_for_regex(search_tab):  # noqa: F811  (the 
     assert not combo.model().item(row).isEnabled()
     assert combo.itemData(MODE_INDEX_REGEX) == 'Regex'
     assert combo.itemText(MODE_INDEX_REGEX) == tr(oh.REGEX_CHOICE)
-    # The arrow keys pass it by, both ways.
-    _choose(w, _FUZZY)
+    # The arrow keys pass it by, both ways (and Fuzzy's row before it, hidden too).
+    _choose(w, MODE_INDEX_RESPONSA)
     combo.setFocus()
     QTest.keyClick(combo, Qt.Key.Key_Down)
     assert combo.currentIndex() == MODE_INDEX_TITLE
     QTest.keyClick(combo, Qt.Key.Key_Up)
-    assert combo.currentIndex() == _FUZZY
+    assert combo.currentIndex() == MODE_INDEX_RESPONSA
 
 
 def test_choosing_regex_hides_the_rest_of_the_row(search_tab):  # noqa: F811
@@ -247,6 +246,12 @@ def test_the_list_names_the_modes_advanced_took_the_place_of(search_tab, monkeyp
     while small.horizontalAdvance(long_line) - widest < 8:
         long_line += 'W'
     combo.setItemData(MODE_INDEX_RESPONSA, f'x\n{long_line}', CAPTION_ROLE)
+    # The list sits after the query side, toward the row's far end (desktop/search_row1.py), past
+    # the 800px offscreen screen's middle: the window moves so the list starts 200px in, leaving the
+    # wider popup room beside it in either direction.
+    top = _panel.window()
+    top.move(top.x() - (combo.mapToGlobal(QPoint(0, 0)).x() - 200), top.y())
+    QApplication.processEvents()
     placed = []   # the popup's place as Qt puts it, in the same opening
     qt_show = QComboBox.showPopup
 

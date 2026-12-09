@@ -118,8 +118,8 @@ def _mode_list(catalog: bool):
     host = QWidget()
     row = QHBoxLayout(host)
     combo = ModeCombo()
-    combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"),
-                    tr("Regex (/)"), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
+    combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr(oh.FUZZY_CHOICE),
+                    tr(oh.REGEX_CHOICE), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
     if catalog:
         combo.addItem(tr("Catalog") + " (%)")
         combo.show_after(MODE_INDEX_CATALOG, MODE_INDEX_TITLE)
@@ -149,7 +149,7 @@ def test_the_mode_list_popup_follows_the_list_and_ticks_the_mode():
         popup = box.help_button.open_popup()
         texts = _popup_texts(popup)
         assert _labels_in(texts) == [tr(s) for s in (
-            'Exact (=)', 'Variants (?)', 'Advanced (&)', 'Fuzzy (~)', 'Title ($)',
+            'Exact (=)', 'Variants (?)', 'Advanced (&)', 'Title ($)',
             'Catalog (%)', 'Shelfmark (#)', 'PGP Tags')], 'the rows in the order the list shows them'
         ticked = [t for t in texts if t.startswith('✓')]
         assert len(ticked) == 1 and tr('Catalog (%)') in ticked[0]

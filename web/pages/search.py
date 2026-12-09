@@ -70,8 +70,12 @@ from shared.refinement import (RefinementStep, chain_needs_completion, complete_
                                steps_that_cannot_complete)
 from shared.search_engine import MODES_WITHOUT_GAP, MODES_WITHOUT_TABULAR, _consume_last_responsa_downgrade, consume_last_search_cutoff
 from shared.search_mode_signs import split_mode_sign
-from shared.option_help import REGEX_CHOICE, advanced_caption
-from web.pages.search_advanced_row import AdvancedRow, hide_regex_choice
+from shared.option_help import advanced_caption, variants_caption
+from web.pages.search_advanced_row import AdvancedRow
+from web.pages.search_variant_choice import (
+    VARIANT_MODES, VariantChoice, hide_choices, mode_options as build_mode_options, split_main_row,
+    ticked as variant_ticked,
+)
 from shared.query_clean import clean_query as clean_search_query
 from web.search_bootstrap import address_variant_level
 from shared.exclusion_service import (
@@ -765,7 +769,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
 
                 # Main Search Row: one line on wide screens
-                with ui.row().classes('w-full items-center gap-2 flex-wrap search-main-row'):
+                with ui.row().classes('w-full items-center gap-2 flex-wrap search-main-row') as search_main_row:
 
                     # Search Input (Main) — swaps between text input and tag select
                     with ui.column().classes('flex-grow min-w-80 gap-1') as query_column:
@@ -901,38 +905,12 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # Cat-2: deferred to let tag select mount before loading PGP tag options.
                     asyncio.ensure_future(_after_delay(0.1, load_pgp_tags))
 
-                    # Mode Selector - includes variant levels when not using slider
-                    with ui.column().classes('gap-1'):
+                    # Mode Selector: the levels and Fuzzy are chosen in the row under the line
+                    # (search_variant_choice.py); on a phone it takes the card's width (common.css).
+                    with ui.column().classes('gap-1 search-mode-col'):
                         h3(tr('Mode'), classes='text-sm font-medium search-field-label', style='color: var(--text-secondary);')
 
                         _responsa_label = tr('Advanced') + ' (&)'
-
-                        if use_slider:
-                            # Slider mode: single variants option, level controlled by slider
-                            mode_options = {
-                                'exact': tr('Exact') + ' (=)',
-                                'variants': tr('Variants') + ' (?)',
-                                'responsa': _responsa_label,
-                                'fuzzy': tr('Fuzzy') + ' (~)',
-                                'Regex': tr(REGEX_CHOICE),   # left out of the menu: Advanced's Regex choice
-                                'Shelfmark': tr('Shelfmark') + ' (#)',
-                                'Title': tr('Title') + ' ($)',
-                                'pgp_tags': tr('PGP Tags'),
-                            }
-                        else:
-                            # Preset mode: separate variant levels in dropdown
-                            mode_options = {
-                                'exact': tr('Exact') + ' (=)',
-                                'variants': tr('Variants Basic') + ' (?)',
-                                'variants_extended': tr('Variants Extended') + ' (??)',
-                                'variants_maximum': tr('Variants Maximum') + ' (???)',
-                                'responsa': _responsa_label,
-                                'fuzzy': tr('Fuzzy') + ' (~)',
-                                'Regex': tr(REGEX_CHOICE),   # left out of the menu: Advanced's Regex choice
-                                'Shelfmark': tr('Shelfmark') + ' (#)',
-                                'Title': tr('Title') + ' ($)',
-                                'pgp_tags': tr('PGP Tags'),
-                            }
 
                         # The release's one-time "New" (web/components/new_mark.py): the list is
                         # highlighted and so is its Catalog item, which says it is new. Shown one
@@ -942,26 +920,24 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                           and new_mark.is_new(CATALOG_SEARCH_USED_KEY)}
                         if catalog_is_new['value']:
                             new_mark.mark_used(CATALOG_SEARCH_USED_KEY)
-                        if _catalog_served:
-                            # After Title, before PGP Tags: the catalogue modes together.
-                            _tags_label = mode_options.pop('pgp_tags')
-                            mode_options['Catalog'] = (tr(new_mark.NEW_CATALOG_LABEL) if catalog_is_new['value']
-                                                       else tr('Catalog')) + ' (%)'
-                            mode_options['pgp_tags'] = _tags_label
+                        # Catalog after Title (the catalogue modes together), where it is served.
+                        mode_options = build_mode_options(use_slider, (
+                            (tr(new_mark.NEW_CATALOG_LABEL) if catalog_is_new['value'] else tr('Catalog'))
+                            + ' (%)') if _catalog_served else '')
 
-                        # Wide enough for its longest item ("Variants Maximum (???)") beside its "?".
+                        # Wide enough for its longest label ("מתקדם (&) · ביטוי רגולרי") beside its "?".
                         mode_select = ui.select(
                             mode_options,
                             value=saved_mode
-                        ).classes('w-60').props(f'outlined dense label="{tr("Mode")}"')
+                        ).classes('w-64').props(f'outlined dense label="{tr("Mode")}"')
                         # The Catalog item's tooltip says what it searches, where it is served; the
-                        # Regex item is not in the menu (the Advanced row chooses it); Advanced's
-                        # second line names the modes it took the place of.
+                        # levels, Fuzzy and Regex are not in the menu (chosen beside it); smaller
+                        # lines under Variants and Advanced name what is in them; a line above Title.
                         catalog_item = (tr(new_mark.NEW_CATALOG_LABEL) + ' (%)', tr('Catalog') + ' (%)',
                                         tr(new_mark.CATALOG_MODE_TIP)) if _catalog_served else ()
                         mode_select.add_slot('option', new_mark.option_slot(
-                            *catalog_item, hidden=hide_regex_choice(mode_select),
-                            captions={_responsa_label: advanced_caption(tr)}))
+                            *catalog_item, hidden=hide_choices(mode_select), divider_before=mode_options['Title'],
+                            captions={mode_options['variants']: variants_caption(tr), _responsa_label: advanced_caption(tr)}))
                         catalog_new_tip = None
                         if catalog_is_new['value']:
                             mode_select.classes(new_mark.NEW_CLASS)
@@ -972,6 +948,22 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         option_help.for_select(mode_select, 'search_tab_mode',
                                                aliases=option_help.VARIANT_LEVELS,
                                                tooltip=catalog_new_tip is None)
+                    # Search/Stop Button Container - buttons swap in same position. Right after the mode,
+                    # with the tool buttons: the side of the line that is the same in every mode.
+                    with ui.column().classes('items-center gap-0'):
+                        # Search Button
+                        search_btn = ui.button(tr('Search'), icon='search', on_click=lambda: execute_search()).classes(
+                            'btn-primary h-10 px-8'
+                        ).props('data-ux=search_results')
+
+                        # Stop Button (hidden by default) - replaces search button
+                        stop_btn = ui.button(
+                            tr('Stop'),
+                            icon='stop',
+                            on_click=lambda: cancel_search()
+                        ).classes('h-10 px-4').style('display: none;').props('outline color=red')
+                        stop_btn.tooltip(tr('Stops the search and shows partial results'))
+
                     # Tabular Search from any mode that searches the text (the only button for it): to
                     # Responsa, whose query it writes.
                     tabular_entry = ui.button(tr('Tabular Search'), icon='grid_view', on_click=lambda: (
@@ -1022,22 +1014,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     variant_slider = None
                     max_changes_select = None
 
-                    # Max Changes selector (visible for all variant modes in non-slider mode)
-                    with ui.column().classes('gap-1') as max_changes_col:
-                        h3(tr('Num Changes'), classes='text-sm font-medium search-field-label', style='color: var(--text-secondary);')
-                        max_changes_select = ui.select({1: '×1', 2: '×2', 3: '×3'}, value=saved_max_changes).classes('w-28').props('outlined dense')
-                        # On the select, not the column: it would show over the open "?" menu.
-                        max_changes_select.tooltip(option_help.line('variant_options', 'The × box'))
-                        # The level is chosen in the mode list; its "?" is beside the × box (the
-                        # heading above is for screen readers only), the list's level ticked.
-                        with max_changes_select.add_slot('after'):
-                            option_help.button('variant_options',
-                                               lambda: variant_preferences.level_of(mode_select.value))
-
-                    # Show max changes only for variant modes when not using slider
-                    is_variant_mode = saved_mode in ('variants', 'variants_extended', 'variants_maximum')
-                    max_changes_col.set_visibility(is_variant_mode and not use_slider)
-
                     def set_level(level_value):
                         """Remember this visitor's variant level (sent with each search)."""
                         current_preset['value'] = level_value
@@ -1062,21 +1038,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         tabular_entry.set_visibility(mode_select.value not in MODES_WITHOUT_TABULAR)
                     _sync_mode_extras()
                     mode_select.on_value_change(_sync_mode_extras)
-
-                    # Search/Stop Button Container - buttons swap in same position
-                    with ui.column().classes('items-center gap-0'):
-                        # Search Button
-                        search_btn = ui.button(tr('Search'), icon='search', on_click=lambda: execute_search()).classes(
-                            'btn-primary h-10 px-8'
-                        ).props('data-ux=search_results')
-
-                        # Stop Button (hidden by default) - replaces search button
-                        stop_btn = ui.button(
-                            tr('Stop'),
-                            icon='stop',
-                            on_click=lambda: cancel_search()
-                        ).classes('h-10 px-4').style('display: none;').props('outline color=red')
-                        stop_btn.tooltip(tr('Stops the search and shows partial results'))
 
                     # New Search (reset) button
                     with ui.column().classes('items-center gap-0'):
@@ -1154,6 +1115,26 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         ui.button(
                             icon='expand_less', on_click=collapse_panel
                         ).props(f'flat round dense size=sm aria-label="{tr("Collapse search panel")}"').tooltip(tr('Collapse search panel'))
+
+                # The line's two sides (common.css): the query, then what a mode shows or hides (the Gap,
+                # Tabular Search, the Transcriptions), take the room the other side leaves; the mode list,
+                # Search and the tool buttons keep their width and place in every mode.
+                split_main_row(search_main_row, [query_column, refine_badge, refine_cancel_btn, tag_column,
+                                                 gap_col, tabular_entry, sources_col])
+
+                # === The Variants row (web/pages/search_variant_choice.py): the levels, the × box,
+                # then Fuzzy and their "?" (the heading is for screen readers only); a row of its own
+                # below, as Advanced's is, so the mode list keeps its place. With the slider: its row ===
+                with ui.row().classes('w-full items-center gap-4 px-2') as max_changes_col:
+                    # Its wrapper is hidden as the heading is: a w-full wrapper took a line of its own
+                    # in this row, an empty band the height of the row's gap above the levels.
+                    h3(tr('Num Changes'), classes='text-sm font-medium search-field-label',
+                       style='color: var(--text-secondary);').classes(replace='search-field-label')
+                    variant_choice = VariantChoice(mode_select, lambda mode: (mode_select.set_value(mode), on_mode_change()),
+                                                   lambda: current_preset['value'], changes=saved_max_changes)
+                    max_changes_select = variant_choice.changes
+                    mode_select.on_value_change(lambda e: variant_choice.sync(e.value))   # a mode set in code too
+                max_changes_col.set_visibility(saved_mode in VARIANT_MODES and not use_slider)
 
                 # === The Advanced row (web/pages/search_advanced_row.py): Standard / Regex, then
                 # the four switches; shown in Advanced and in Regex ===
@@ -1285,13 +1266,17 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 with variant_slider_row:
                     with ui.row().classes('items-center gap-1 no-wrap'):
                         ui.label(tr('Variant Level')).classes('text-sm font-medium').style('color: var(--text-secondary);')
-                        # Ticks the slider's level; read when the menu opens (no slider yet here).
-                        option_help.button('variant_options', lambda: variant_preferences.level_of(
-                            int(variant_slider.value)) if variant_slider else None)
+                        # Ticks the slider's level or Fuzzy; read when the menu opens (no slider yet here).
+                        option_help.button('variant_options', lambda: variant_ticked(
+                            mode_select.value, variant_slider.value) if variant_slider else None)
                     variant_slider = ui.slider(min=10, max=300, value=current_preset['value'], step=10).classes('flex-grow').props('label-always')
                     max_changes_select = ui.select({1: '×1', 2: '×2', 3: '×3'}, value=saved_max_changes).classes('w-20').props('outlined dense')
                     max_changes_select.tooltip(option_help.line('variant_options', 'The × box'))
-                variant_slider_row.set_visibility(saved_mode == 'variants')
+                    slider_fuzzy = VariantChoice(mode_select, lambda mode: (mode_select.set_value(mode), on_mode_change()),
+                                                 lambda: current_preset['value'], levels=False, slider=variant_slider)
+                    mode_select.on_value_change(lambda e: (slider_fuzzy.sync(e.value), max_changes_select.set_visibility(e.value != 'fuzzy')))
+                variant_slider_row.set_visibility(saved_mode in VARIANT_MODES)
+                max_changes_select.set_visibility(saved_mode != 'fuzzy')
 
                 # Slider change handler
                 def on_slider_change():
@@ -1334,12 +1319,12 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 is_tags = mode == 'pgp_tags'
 
                 if use_slider:
-                    # Slider mode: show/hide slider row
+                    # Slider mode: show/hide slider row (Fuzzy too: it sits there)
                     if variant_slider_row:
-                        variant_slider_row.set_visibility(is_variants)
+                        variant_slider_row.set_visibility(mode in VARIANT_MODES)
                 else:
-                    # Preset mode: show/hide max changes column, update level based on mode
-                    max_changes_col.set_visibility(is_variants and not is_tags)
+                    # Preset mode: the level choice (Fuzzy too), and the level from the mode
+                    max_changes_col.set_visibility(mode in VARIANT_MODES and not is_tags)
                     if is_variants:
                         set_level(get_level_from_mode(mode))
                         _show_level_changes()
@@ -1358,7 +1343,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 if not is_tags:
                     _safe_set('search_mode', mode)
 
-            mode_select.on('update:model-value', on_mode_change)
+            mode_select.on('update:model-value', lambda: variant_choice.list_picked(on_mode_change))   # Variants: the visitor's level
 
             # The box says what to type in the mode chosen, with an example drawn afresh
             # (shared/search_mode_examples.py). On every change of mode, a mode set in

@@ -67,12 +67,13 @@ def _tab_through(panel, start, presses):
 
 def _row1_stops(w):
     """Row 1's controls in the order they are read."""
-    # The mode list's "?" (desktop/option_help.py::wrap) takes the keyboard focus like every "?";
-    # the Tabular Search button sits beside the list (desktop/search_row1.py).
-    return [w.query_input, w.mode_combo, w.mode_combo.parentWidget().help_button,
-            w.btn_query_builder, w.gap_input,
+    # What a mode shows or hides (the Gap, Tabular Search, the Transcriptions) sits between the
+    # query and the mode list, so the list keeps its place (desktop/search_row1.py); the list's
+    # "?" (desktop/option_help.py::wrap) takes the keyboard focus like every "?".
+    return [w.query_input, w.gap_input, w.btn_query_builder, w.sources_combo,
+            w.mode_combo, w.mode_combo.parentWidget().help_button,
             w.btn_pre_search_filters,
-            w.btn_search, w.btn_search_pause, w.corpus_scope_combo, w.sources_combo, w.btn_reset_search]
+            w.btn_search, w.btn_search_pause, w.corpus_scope_combo, w.btn_reset_search]
 
 
 def test_tab_walks_row_one_in_visual_order(bar):
@@ -94,19 +95,15 @@ def test_tab_continues_from_row_one_into_row_two(bar):
     assert seen[1] is first_row2
 
 
-def test_shift_tab_goes_back_from_gap_to_mode(bar):
+def test_shift_tab_goes_back_from_mode_to_gap(bar):
     w, panel, _, _ = bar
-    w.gap_input.setFocus(Qt.FocusReason.OtherFocusReason)
+    w.mode_combo.setFocus(Qt.FocusReason.OtherFocusReason)
     QApplication.processEvents()
-    QTest.keyClick(w.gap_input, Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-    QApplication.processEvents()
-    assert panel.focusWidget() is w.btn_query_builder
-    QTest.keyClick(panel.focusWidget(), Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-    QApplication.processEvents()
-    assert panel.focusWidget() is w.mode_combo.parentWidget().help_button
-    QTest.keyClick(panel.focusWidget(), Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-    QApplication.processEvents()
-    assert panel.focusWidget() is w.mode_combo
+    back = [s for s in (w.sources_combo, w.btn_query_builder, w.gap_input, w.query_input) if s.isVisible()]
+    for expected in back:
+        QTest.keyClick(panel.focusWidget(), Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
+        QApplication.processEvents()
+        assert panel.focusWidget() is expected, (type(panel.focusWidget()).__name__, type(expected).__name__)
 
 
 @pytest.mark.parametrize("field", ["gap_input", "exclude_input", "query_input"])

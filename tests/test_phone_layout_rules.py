@@ -278,12 +278,13 @@ SHARED_HOOKS = {
                                         'compare-text-toggle', 'compare-text-shown'],
     'web/pages/lists.py': ['lists-shell', 'lists-splitter', 'lists-sidebar', 'lists-content',
                            'lists-item-card', 'lists-item-actions'],
-    'web/pages/search.py': ['search-shell', 'search-main-row', 'search-row-btn', 'search-adv-panel',
+    'web/pages/search.py': ['search-shell', 'search-main-row', 'search-mode-col', 'search-row-btn', 'search-adv-panel',
                             'search-filters-panel', 'results-header', 'results-count-group',
                             'results-export-group', 'results-filter-btn', 'results-export-btn', 'tb-hidden',
                             'density-toggle',
                             'results-chip-break', 'results-count', 'has-selection',
                             'tab-builder-comps', 'tab-builder-comp', 'tab-builder-dist'],
+    'web/pages/search_variant_choice.py': ['search-query-side', 'search-action-side', 'variant-choice-row'],
     'web/pages/search_results.py': ['pagination-placeholder', 'results-list', 'result-card', 'result-snippet',
                                     'result-shelfmark', 'result-actions', 'result-head', 'result-badges',
                                     'result-title', 'result-index', 'expand-row', 'expand-thumb', 'expand-text',
@@ -579,10 +580,26 @@ def test_the_header_is_one_row_above_640px():
 def test_the_search_box_fits_the_card_on_a_phone():
     """The query column's 320px minimum (``min-w-80``) was wider than the card's
     inside on a phone, so the box and the Hebrew keys under it ran off the card;
-    below 640px it takes its own line at the card's width."""
+    below 640px it takes its own line at the card's width. The line's two sides
+    (web/pages/search_variant_choice.py::split_main_row) take the card's width there, and the
+    mode list, Search and the tool buttons wrap, rather than run off the card's edge."""
     assert "ui.column().classes('flex-grow min-w-80 gap-1') as query_column" in _read('web/pages/search.py')
     rules = _phone_rules(_read('web/static/common.css'))
-    assert '.search-main-row > .min-w-80 { min-width: 0 !important; flex-basis: 100%; }' in rules
+    assert ('.search-query-side, .search-query-side > .min-w-80 { min-width: 0 !important; flex-basis: 100%; }'
+            in rules)
+    assert '.search-main-row .search-action-side { flex: 1 1 100%; flex-wrap: wrap; }' in rules
+    # The Variants row under the line wraps too: its levels, × box, Fuzzy and "?" were wider than
+    # the card on a phone.
+    assert '.row.variant-choice-row { flex-wrap: wrap; }' in rules
+    # The mode list takes the card's width there: at 16rem it pushed the tool buttons past the
+    # card's edge below ~340px.
+    assert '.search-main-row .search-action-side > .search-mode-col { flex: 1 1 100%; min-width: 0; }' in rules
+    assert '.search-mode-col .q-select.w-64 { width: 100%; }' in rules
+    assert "ui.column().classes('gap-1 search-mode-col')" in _read('web/pages/search.py')
+    # ...and the level buttons inside it, which fill the row's width in English at 320px.
+    assert ('.variant-choice-row .q-btn-toggle.q-btn-group { flex-wrap: wrap; min-width: 0; max-width: 100%; }'
+            in rules)
+    assert "'items-center gap-1 variant-choice-row'" in _read('web/pages/search_variant_choice.py')
 
 
 def test_the_result_filters_are_never_off_screen_and_start_their_own_line_on_a_phone():

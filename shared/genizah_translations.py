@@ -137,6 +137,7 @@ TRANSLATIONS = {
     "Variants Basic": "וריאנטים בסיסי",
     "Variants Extended": "וריאנטים מורחב",
     "Variants Maximum": "וריאנטים מרבי",
+    "Variants Fuzzy": "וריאנטים מקורב",
     "Basic": "בסיסי",
     "Extended (??)": "מורחב (??)",
     "Extended": "מורחב",
@@ -6320,8 +6321,8 @@ TRANSLATIONS.update({
         "פתחתם כתב יד מתוצאות חיפוש **קטלוג**? **נמצא ברשומות הקטלוג** מציג כל רשומה שבה נמצאו המילים, במלואה, והמילים מסומנות בה.",
     "In **Title** search, **Fuzzy search** finds each word anywhere in the title, in any order, and in plene or defective spelling.":
         "בחיפוש **כותרת**, **חיפוש מקורב** מוצא כל מילה בכל מקום בכותרת, בכל סדר, ובכתיב מלא או חסר.",
-    "Type a sign followed by a space to pick the search mode: ? שלום for **Variants**, ~ for **Fuzzy**, $ for titles, % for the catalogues, # for shelfmarks, and & for **Advanced** search.":
-        "הקלידו סימן ואחריו רווח כדי לבחור את סוג החיפוש: ? שלום לחיפוש **וריאנטים**, ~ לחיפוש **מקורב**, $ לכותרות, % לקטלוגים, # למספרי מדף, ו-& לחיפוש **מתקדם**.",
+    "Type a sign followed by a space to pick the search mode: ? שלום for **Variants**, ~ for **Fuzzy** (in Variants), $ for titles, % for the catalogues, # for shelfmarks, and & for **Advanced** search.":
+        "הקלידו סימן ואחריו רווח כדי לבחור את סוג החיפוש: ? שלום לחיפוש **וריאנטים**, ~ לחיפוש **מקורב** (במצב וריאנטים), $ לכותרות, % לקטלוגים, # למספרי מדף, ו-& לחיפוש **מתקדם**.",
     "#שלום# finds the word with every prefix and suffix (600 forms), and %שלום finds it with and without ו and י.":
         "#שלום# מוצא את המילה עם כל התחיליות והסיומות (600 צורות), ו-%שלום מוצא אותה בכתיב מלא ובכתיב חסר (עם ו' ו-י' ובלעדיהן).",
     "Not sure of the **Advanced** search syntax? **Tabular Search** builds the query from boxes, with a live preview.":
@@ -7522,8 +7523,12 @@ TRANSLATIONS.update({
         "היכן מחפשים את השאילתה, ועד כמה עליה להתאים.",
     "The words exactly as typed, with no spelling variants.":
         "המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.",
-    "Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise.":
-        "גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש.",
+    "Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise. Choose Fuzzy in it to find near spellings instead.":
+        "גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש. בחרו בו \"מקורב\" כדי למצוא כתיב קרוב במקום זאת.",
+    # Fuzzy inside Variants: the mode list's name for its hidden Fuzzy choice, and the line
+    # under Variants.
+    "Variants · Fuzzy (~)": "וריאנטים · מקורב (~)",
+    "Includes Fuzzy (~)": "כולל מקורב (~)",
     "Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table. Choose Regex in it to search with a regular expression instead.":
         'לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי. בחרו בו "ביטוי רגולרי" כדי לחפש בביטוי רגולרי במקום זאת.',
     "The catalogue titles of the works, not the text of the manuscripts.":

@@ -12,6 +12,7 @@ tests/render_smoke/test_search_url_open_dispatch.py's.
 from __future__ import annotations
 
 import asyncio
+import json
 
 from nicegui import ui
 from nicegui.testing.user_interaction import UserInteraction
@@ -79,6 +80,7 @@ def test_the_mode_list_keeps_regex_out_of_its_menu():
             await asyncio.sleep(0.3)
             select = _mode_select(user)
             seen['label'] = select.options.get('Regex')
+            seen['position'] = list(select.options).index('Regex')
             seen['disable'] = select.props.get(':option-disable')
             seen['slot'] = select.slots['option'].template
 
@@ -88,8 +90,11 @@ def test_the_mode_list_keeps_regex_out_of_its_menu():
     assert ("<q-item-label caption v-if=\"props.opt.label === 'Advanced (&)'\">"
             "Responsa Project style /<br>Regex</q-item-label>") in seen['slot'], seen
     assert seen['label'] == label, seen
-    assert seen['disable'] == f"opt => opt.label === '{label}'", seen
-    assert f"v-if=\"props.opt.label !== '{label}'\"" in seen['slot'], seen
+    # Out of the menu and passed by the arrow keys, by its position (NiceGUI's option value),
+    # with the levels' and Fuzzy's (tests/render_smoke/test_fuzzy_choice_render_smoke.py).
+    hidden = seen['disable'].removeprefix('opt => ').removesuffix('.includes(opt.value)')
+    assert seen["position"] in json.loads(hidden), seen
+    assert f"v-if=\"!{hidden}.includes(props.opt.value)\"" in seen['slot'], seen
 
 
 def test_the_choice_and_the_mode_list_follow_each_other():

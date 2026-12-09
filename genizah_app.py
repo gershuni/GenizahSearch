@@ -60,8 +60,11 @@ from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
 from desktop.startup_work import StartupWork, shelfmark_completer_rows
 from desktop.search_scope import COMPOSITION, SEARCH, TABS, scope_of, scope_property, tab_for_index
 from desktop.search_run import comp_run_of, search_run_of
-from desktop.search_row1 import show_for_tags as show_row1_for_tags, show_mode_extras, tabular_search_button
+from desktop.search_row1 import (
+    keep_mode_list_in_place, show_for_tags as show_row1_for_tags, show_mode_extras, tabular_search_button,
+)
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
+from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
@@ -6675,7 +6678,7 @@ class GenizahGUI(QMainWindow):
         # Mode combo moved to row1 (next to search button)
         # ModeCombo: indices fixed (a history entry keeps one), rows in the order shown.
         self.mode_combo = ModeCombo()
-        self.mode_combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"), tr(REGEX_CHOICE), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
+        self.mode_combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr(FUZZY_CHOICE), tr(REGEX_CHOICE), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
         self.MODE_RESPONSA = 2
         self.MODE_PGP_TAGS = 7
         # The catalogue text search (desktop/catalog_search.py): index 8, where the installer put
@@ -6843,8 +6846,8 @@ class GenizahGUI(QMainWindow):
         self.btn_variant_maximum.clicked.connect(lambda: self._set_variant_preset(150))
 
         # Set default selection
-        self.btn_variant_extended.setChecked(True)
-        self._current_variant_preset = 70
+        self.btn_variant_basic.setChecked(True)   # Basic, as on the website, since 12.0
+        self._current_variant_preset = DEFAULT_LEVEL
 
         presets_layout.addWidget(self.btn_variant_basic)
         presets_layout.addWidget(self.btn_variant_extended)
@@ -7142,6 +7145,7 @@ class GenizahGUI(QMainWindow):
         responsa_sub_layout.addWidget(_oh.help_button('responsa_options', self.open_help_center))
         # Standard / Regex, each with its "?" (Standard's lists the signs), open the row.
         self.syntax_choice = SyntaxChoice(responsa_sub_layout, self.mode_combo, self.open_help_center)
+        self.fuzzy_choice = FuzzyChoice(self)   # ~ Fuzzy after the levels (desktop/variant_choice.py)
 
         responsa_sub_layout.addStretch()
 
@@ -7168,6 +7172,11 @@ class GenizahGUI(QMainWindow):
         self._pgp_tags_worker.finished.connect(self._on_pgp_tags_loaded)
         self._pgp_tags_worker.start()
 
+        # What a mode shows or hides goes before the mode list, so the list, Search and the
+        # buttons after them keep their place in every mode (desktop/search_row1.py).
+        keep_mode_list_in_place(row1, self.mode_combo, self.query_input,
+                                [self.refine_badge, self.refine_cancel_btn, self.gap_input,
+                                 self.btn_query_builder, self.sources_label, self.sources_combo])
         # A mode's own options right under the mode list, above the options of every mode.
         top_layout.addWidget(self.search_row1_container)
         top_layout.addWidget(self.responsa_sub_row)
@@ -19006,7 +19015,7 @@ class GenizahGUI(QMainWindow):
     def _on_search_mode_changed(self, index):
         """Show/hide variant controls and swap query/tag input based on selected mode."""
         is_exact = (index == 0)
-        is_variants = (index == 1)
+        is_variants = variant_row_shown(self, index)   # Variants, and Fuzzy in it
         is_pgp_tags = (index == self.MODE_PGP_TAGS)  # 7
 
         if hasattr(self, 'variant_controls_container'):
@@ -19243,11 +19252,7 @@ class GenizahGUI(QMainWindow):
         """Set variant level from preset button."""
         self._current_variant_preset = pairs_count
 
-        # Update button states
-        if hasattr(self, 'btn_variant_basic'):
-            self.btn_variant_basic.setChecked(pairs_count == 30)
-            self.btn_variant_extended.setChecked(pairs_count == 70)
-            self.btn_variant_maximum.setChecked(pairs_count == 150)
+        show_level(self, pairs_count)   # its button checked, none in Fuzzy
 
         # The shared VariantManager is NOT set here: a search may be running on it.
         # start_search applies the level shown once the previous search has stopped.
@@ -19272,7 +19277,7 @@ class GenizahGUI(QMainWindow):
             return self.variant_slider.value()
         elif hasattr(self, '_current_variant_preset'):
             return self._current_variant_preset
-        return 70  # Default
+        return DEFAULT_LEVEL
 
     def _sync_variant_sliders(self, value, source='search'):
         """Keep variant sliders synchronized between search and composition tabs."""
@@ -36254,8 +36259,7 @@ class GenizahGUI(QMainWindow):
             if 'text_position' in params:
                 self.text_position_combo.setCurrentIndex(params['text_position'])
             if 'variant_preset' in params:
-                self._current_variant_preset = params['variant_preset']
-                self._show_level_max_changes()
+                self._set_variant_preset(params['variant_preset'])   # its button checked too
             # restore corpus scope dropdown so
             # history re-use searches the same corpus as the original run.
             if 'corpus_scope' in params:
@@ -36466,7 +36470,7 @@ class GenizahGUI(QMainWindow):
                 'mode_index': self._history_mode_index(),
                 'gap': int(self.gap_input.text()) if self.gap_input.text().isdigit() else 0,
                 'text_position': self.text_position_combo.currentIndex(),
-                'variant_preset': getattr(self, '_current_variant_preset', 70),
+                'variant_preset': getattr(self, '_current_variant_preset', DEFAULT_LEVEL),
                 # capture corpus scope so history
                 # re-use restores the dropdown to the same value as when the
                 # search was originally run.
@@ -36798,7 +36802,7 @@ class GenizahGUI(QMainWindow):
                     'mode_index': self.mode_combo.currentIndex() if hasattr(self, 'mode_combo') else 0,
                     'gap': int(self.gap_input.text()) if hasattr(self, 'gap_input') and self.gap_input.text().isdigit() else 0,
                     'text_position': self.text_position_combo.currentIndex() if hasattr(self, 'text_position_combo') else 0,
-                    'variant_preset': getattr(self, '_current_variant_preset', 70),
+                    'variant_preset': getattr(self, '_current_variant_preset', DEFAULT_LEVEL),
                     'results': _session_rows(getattr(self, 'last_results', [])[:5000]),
                     # The restored count shows "+" if the search was cut off or the
                     # snapshot above drops rows.
@@ -37126,8 +37130,7 @@ class GenizahGUI(QMainWindow):
             if reg.get('text_position'):
                 self.text_position_combo.setCurrentIndex(reg['text_position'])
             if reg.get('variant_preset') is not None:
-                self._current_variant_preset = reg['variant_preset']
-                self._show_level_max_changes()
+                self._set_variant_preset(reg['variant_preset'])   # its button checked too
 
             # Restore exclusion state BEFORE displaying results
             self._domain_exclusions = set(reg.get('domain_exclusions', []))

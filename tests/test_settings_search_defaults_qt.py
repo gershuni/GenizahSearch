@@ -44,16 +44,37 @@ def test_catalog_only_when_installed_and_a_bad_value_is_ignored():
     assert sst.start_defaults({'default_search_mode': 'nonsense', 'default_variant_level': 99}) == {}
 
 
+def test_fuzzy_is_a_variant_default_and_a_mode_saved_before_still_reads():
+    """Fuzzy is Variants' choice since 12.0: the variant default offers it, the mode box not;
+    a start mode of Fuzzy saved before still opens Fuzzy (the list's hidden row)."""
+    from desktop.catalog_search import MODE_INDEX_FUZZY
+    assert 'fuzzy' not in [k for k, _ in sst.SEARCH_MODES]
+    assert [k for k, _ in sst.VARIANT_DEFAULTS] == [30, 70, 150, 'fuzzy']
+    assert sst.start_defaults({'default_variant_level': 'fuzzy'}) == {'variant_level': 'fuzzy'}
+    assert sst.start_defaults({'default_search_mode': 'fuzzy', 'default_variant_level': 70}) == {
+        'search_mode': MODE_INDEX_FUZZY, 'variant_level': 70}
+
+
+def test_basic_is_the_level_no_one_chose():
+    assert sst.DEFAULT_KEYS['variant_level'] == ('default_variant_level', 30)
+
+
 def test_the_lists_are_the_windows_own():
     """The modes, levels and options in the order and words of the boxes they set."""
     source = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     # Regex's row reads REGEX_CHOICE (hidden from the list; this box offers it under that name).
-    modes = ", ".join('tr(REGEX_CHOICE)' if k == 'regex' else f'tr("{label}")'
-                      for k, label in sst.SEARCH_MODES[:-1])
+    # Fuzzy's row (hidden too) is chosen beside the levels: the variant default offers it.
+    labels = {k: 'tr(REGEX_CHOICE)' if k == 'regex' else f'tr("{label}")'
+              for k, label in sst.SEARCH_MODES}
+    labels['fuzzy'] = 'tr(FUZZY_CHOICE)'
+    from desktop.catalog_search import MODE_VALUES
+    modes = ", ".join(labels[v.lower()] for v in MODE_VALUES[:-1])
     assert f"self.mode_combo.addItems([{modes}])" in source
+    assert all(sst.SEARCH_MODE_INDEX[k] == [v.lower() for v in MODE_VALUES].index(k)
+               for k, _ in sst.SEARCH_MODES)
     assert 'self.mode_combo.addItem(tr("Catalog") + " (%)")' in source
     from desktop.catalog_search import MODE_INDEX_CATALOG
-    assert [k for k, _ in sst.SEARCH_MODES].index('catalog') == MODE_INDEX_CATALOG
+    assert sst.SEARCH_MODE_INDEX['catalog'] == MODE_INDEX_CATALOG
     comp = ", ".join(f'tr("{label}")' for _k, label in sst.COMP_MODES)
     assert f"self.comp_mode_combo = QComboBox(); self.comp_mode_combo.addItems([{comp}])" in source
     for _axis, _label, items in sst.PASSAGE_AXES:
@@ -98,7 +119,7 @@ def boxes(dlg):
 def test_unset_defaults_show_todays_behaviour_and_ok_writes_none(dialog):
     dialog.refresh_search()
     shown = {name: box.currentData() for name, box in boxes(dialog).items()}
-    assert shown == {'search_mode': 'exact', 'variant_level': 70, 'comp_method': 'last',
+    assert shown == {'search_mode': 'exact', 'variant_level': 30, 'comp_method': 'last',
                      'comp_mode': 'exact', 'width': 'last', 'length': 'last', 'depth': 'last'}
     assert boxes(dialog)['comp_method'].currentText() == "As last used"
     dialog.save_search()                                   # OK, nothing touched
@@ -125,6 +146,48 @@ def test_ok_writes_what_changed_and_cancel_nothing(dialog):
     assert 'comp_method' not in sst.start_defaults(dialog.config)
 
 
+def test_a_level_saved_before_is_kept_and_restore_gives_basic(dialog):
+    """Extended saved in Settings stays Extended (it is the stored value, not the new default);
+    Restore default settings gives Basic."""
+    dialog.config.update({'default_variant_level': 70})
+    dialog.refresh_search()
+    level = boxes(dialog)['variant_level']
+    assert level.currentData() == 70
+    dialog.save_search()
+    assert dialog.config['default_variant_level'] == 70
+    assert sst.start_defaults(dialog.config) == {'variant_level': 70}
+    panel = dialog._search_panel
+    panel.reset_to_defaults({})
+    assert level.currentData() == 30 and not panel.chk_default_fuzzy.isChecked()
+
+
+def test_fuzzy_as_the_variant_default(dialog):
+    """The Fuzzy box beside the slider and the level box's Fuzzy are one choice; unticked, the
+    level chosen before comes back."""
+    dialog.refresh_search()
+    panel = dialog._search_panel
+    level = boxes(dialog)['variant_level']
+    level.setCurrentIndex(level.findData(150))
+    panel.chk_default_fuzzy.setChecked(True)
+    assert level.currentData() == 'fuzzy'
+    panel.chk_default_fuzzy.setChecked(False)
+    assert level.currentData() == 150
+    level.setCurrentIndex(level.findData('fuzzy'))
+    assert panel.chk_default_fuzzy.isChecked()
+    dialog.save_search()
+    assert dialog.config['default_variant_level'] == 'fuzzy'
+
+
+def test_a_fuzzy_start_mode_saved_before_shows_as_variants_with_fuzzy(dialog):
+    dialog.config.update({'default_search_mode': 'fuzzy'})
+    dialog.refresh_search()
+    assert boxes(dialog)['search_mode'].currentData() == 'variants'
+    assert boxes(dialog)['variant_level'].currentData() == 'fuzzy'
+    dialog.save_search()                                   # OK writes it the new way
+    assert dialog.config['default_search_mode'] == 'variants'
+    assert dialog.config['default_variant_level'] == 'fuzzy'
+
+
 # --- Applied when the last session is not restored ---------------------------
 
 def window():
@@ -132,7 +195,8 @@ def window():
     host = MagicMock()
     host._catalog_offered = False
     host.mode_combo = QComboBox()
-    host.mode_combo.addItems([label for _k, label in sst.SEARCH_MODES[:-1]])
+    from desktop.catalog_search import MODE_VALUES
+    host.mode_combo.addItems(list(MODE_VALUES[:-1]))     # the rows, in the window's order
     host.comp_mode_combo = QComboBox()
     host.comp_mode_combo.addItems([label for _k, label in sst.COMP_MODES])
     for axis, _label, items in sst.PASSAGE_AXES:

@@ -11,7 +11,11 @@ as its own Search Settings window until then.
   ("As last used"). :func:`start_defaults` reads them and :func:`apply_start_defaults` puts them
   on the main window.
 * **Variants**: the level buttons or the slider, and the default of the one chosen: a level
-  (``default_variant_level``, as above) or the slider's number of pairs (the Lab settings').
+  (``default_variant_level``, as above; Basic until one is set, the desktop's Extended until 12.0)
+  or the slider's number of pairs (the Lab settings'), or Fuzzy (a choice beside the slider): a
+  session then opens Variants with Fuzzy chosen (desktop/variant_choice.py). Fuzzy is not in the
+  Search mode box: a ``default_search_mode`` of 'fuzzy', saved before 12.0, still opens Variants
+  with Fuzzy chosen, and the boxes show it so.
 * **Advanced variant settings...**: short words, changes per word, aggressive mode, "Pairs at each
   level..." (desktop/variant_pairs_dialog.py), custom pairs and "Advanced Scoring..." (Lab Mode's
   weights). Its OK keeps the changes for the Settings window's OK; its Cancel puts them back.
@@ -31,6 +35,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from desktop.catalog_search import MODE_VALUES
 from genizah_core import tr
 from shared.option_help import REGEX_CHOICE
 
@@ -38,11 +43,16 @@ _LEVELS = (('basic', 'Basic'), ('extended', 'Extended'), ('maximum', 'Maximum'))
 
 # The Search tab's modes, in the order of its mode box (genizah_app ``mode_combo``; Catalog is last
 # and there only when the catalogue is installed). Its list hides Regex, the Advanced mode's Regex
-# switch (desktop/regex_switch.py); this box offers it, under the name the list shows for it.
+# choice (desktop/regex_switch.py); this box offers it, under the name the list shows for it. Fuzzy
+# is Variants' choice: the variant default offers it (VARIANT_DEFAULTS).
 SEARCH_MODES = (('exact', "Exact (=)"), ('variants', "Variants (?)"), ('responsa', "Advanced (&)"),
-                ('fuzzy', "Fuzzy (~)"), ('regex', REGEX_CHOICE), ('title', "Title ($)"),
+                ('regex', REGEX_CHOICE), ('title', "Title ($)"),
                 ('shelfmark', "Shelfmark (#)"), ('pgp_tags', "PGP Tags"), ('catalog', "Catalog"))
+# Each start mode's index in the Search tab's mode box (MODE_VALUES' order), 'fuzzy' too: a default
+# saved before 12.0.
+SEARCH_MODE_INDEX = {value.lower(): index for index, value in enumerate(MODE_VALUES)}
 VARIANT_LEVELS = ((30, 'Basic'), (70, 'Extended'), (150, 'Maximum'))
+VARIANT_DEFAULTS = VARIANT_LEVELS + (('fuzzy', 'Fuzzy'),)   # the variant default's box
 COMP_METHODS = (('passage', "Letter-level search when its index is installed"),
                 ('chunk', "Chunk search (slower)"))
 COMP_MODES = (('exact', "Exact"), ('variants', "Variants"), ('fuzzy', "Fuzzy"))   # comp_mode_combo's order
@@ -69,7 +79,7 @@ FOLLOWS_LAST = ('comp_method', 'width', 'length', 'depth')
 # show while it is not set).
 DEFAULT_KEYS = {
     'search_mode': ('default_search_mode', 'exact'),
-    'variant_level': ('default_variant_level', 70),
+    'variant_level': ('default_variant_level', 30),   # Basic (Extended until 12.0)
     'comp_method': ('default_comp_method', LAST),
     'comp_mode': ('default_comp_mode', 'exact'),
     'width': ('default_passage_width', LAST),
@@ -86,9 +96,9 @@ def _choices(name):
 
 def _own_choices(name):
     if name == 'search_mode':
-        return [k for k, _ in SEARCH_MODES]
+        return list(SEARCH_MODE_INDEX)
     if name == 'variant_level':
-        return [k for k, _ in VARIANT_LEVELS]
+        return [k for k, _ in VARIANT_DEFAULTS]
     if name == 'comp_method':
         return [k for k, _ in COMP_METHODS]
     if name == 'comp_mode':
@@ -108,7 +118,7 @@ def start_defaults(config: dict, *, catalog: bool = False) -> dict:
         if name == 'search_mode':
             if value == 'catalog' and not catalog:
                 continue
-            out[name] = _choices(name).index(value)
+            out[name] = SEARCH_MODE_INDEX[value]
         elif name == 'comp_mode':
             out[name] = _choices(name).index(value)
         else:
@@ -120,12 +130,16 @@ def apply_start_defaults(win, config: dict) -> None:
     """Put the defaults set here on the main window (``GenizahGUI._apply_start_defaults``): the
     Search mode, the variant level, Parallels Search's method, chunk search's mode and the
     letter-level options. Each only when it is set: one never set leaves today's behaviour (Exact,
-    Extended, and the method and options of the last session)."""
+    Basic, and the method and options of the last session). A variant default of Fuzzy opens
+    Variants with Fuzzy chosen."""
     found = start_defaults(config, catalog=bool(getattr(win, '_catalog_offered', False)))
     if 'search_mode' in found and hasattr(win, 'mode_combo') \
             and found['search_mode'] < win.mode_combo.count():
         win.mode_combo.setCurrentIndex(found['search_mode'])
-    if 'variant_level' in found:
+    if found.get('variant_level') == 'fuzzy':
+        from desktop.variant_choice import open_with_fuzzy
+        open_with_fuzzy(win)
+    elif 'variant_level' in found:
         lab = getattr(win, 'lab_engine', None)
         if not getattr(getattr(lab, 'settings', None), 'variant_use_slider', False):
             win._set_variant_preset(found['variant_level'])
@@ -374,7 +388,7 @@ class SearchSettingsPanel(QWidget):
         # The default of the one chosen: a level, or the slider's number of pairs.
         level = QComboBox()
         level.setObjectName("default_variant_level")
-        for value, text in VARIANT_LEVELS:
+        for value, text in VARIANT_DEFAULTS:
             level.addItem(tr(text), value)
         self.default_boxes['variant_level'] = level
         self.slider_container = QWidget()
@@ -391,6 +405,13 @@ class SearchSettingsPanel(QWidget):
         self.slider_variant_pairs.valueChanged.connect(lambda v: self.lbl_pairs_value.setText(str(v)))
         slider_row.addWidget(self.slider_variant_pairs, 1)
         slider_row.addWidget(self.lbl_pairs_value)
+        # Fuzzy beside the slider, as on the Search tab: the variant default box's Fuzzy.
+        self.chk_default_fuzzy = QCheckBox(tr("Fuzzy"))
+        self.chk_default_fuzzy.setObjectName("chk_default_fuzzy")
+        slider_row.addWidget(self.chk_default_fuzzy)
+        self._level_before_fuzzy = 30
+        self.chk_default_fuzzy.toggled.connect(self._default_fuzzy_toggled)
+        level.currentIndexChanged.connect(self._variant_default_changed)
         cell = QHBoxLayout()
         cell.addWidget(level)
         cell.addWidget(self.slider_container, 1)
@@ -420,6 +441,22 @@ class SearchSettingsPanel(QWidget):
         layout.addLayout(grid)
         self._defaults_loaded = None
 
+    def _default_fuzzy_toggled(self, on: bool) -> None:
+        level = self.default_boxes['variant_level']
+        if on == (level.currentData() == 'fuzzy'):
+            return
+        level.setCurrentIndex(level.findData('fuzzy' if on else self._level_before_fuzzy))
+
+    def _variant_default_changed(self, _index) -> None:
+        value = self.default_boxes['variant_level'].currentData()
+        if value != 'fuzzy':
+            self._level_before_fuzzy = value
+        blocked = self.chk_default_fuzzy.blockSignals(True)
+        try:
+            self.chk_default_fuzzy.setChecked(value == 'fuzzy')
+        finally:
+            self.chk_default_fuzzy.blockSignals(blocked)
+
     def _show_variant_default(self, slider: bool):
         self.default_boxes['variant_level'].setVisible(not slider)
         self.slider_container.setVisible(slider)
@@ -433,6 +470,11 @@ class SearchSettingsPanel(QWidget):
             value = (config or {}).get(key)
             index = combo.findData(value if value is not None else today)
             combo.setCurrentIndex(index if index >= 0 else max(0, combo.findData(today)))
+        if (config or {}).get(DEFAULT_KEYS['search_mode'][0]) == 'fuzzy':
+            # Saved before 12.0, when Fuzzy was a mode: Variants, with Fuzzy its default.
+            for name, value in (('search_mode', 'variants'), ('variant_level', 'fuzzy')):
+                combo = self.default_boxes[name]
+                combo.setCurrentIndex(combo.findData(value))
 
     def defaults_to_save(self) -> dict:
         """The defaults OK writes: those set before, and those changed since ``load_defaults``."""

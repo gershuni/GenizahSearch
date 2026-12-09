@@ -5,8 +5,9 @@ genizah_app.py's row with desktop/regex_switch.py.
 
 Regex is no longer a choice of the mode list: it is the Advanced mode with Regex chosen over
 Standard. Standard's "?" lists the signs; Regex's is a short guide to regular expressions. The
-list keeps the value 'Regex' (the engine mode), left out of its menu, so a saved mode, a link
-(mode=Regex), a history item and the old sign / still choose it; the list then reads
+list keeps the value 'Regex' (the engine mode), left out of its menu
+(web/pages/search_variant_choice.py::hide_choices), so a saved mode, a link (mode=Regex), a history
+item and the old sign / still choose it; the list then reads
 ``shared/option_help.py::REGEX_CHOICE``. With Regex chosen, the rest of the row is hidden: the
 switches act on words, which a pattern does not have.
 """
@@ -20,16 +21,6 @@ from web.translations import tr
 
 #: The modes that show the row: Advanced, and Regex (Advanced with Regex chosen).
 ADVANCED_MODES = frozenset({'responsa', 'Regex'})
-
-
-def hide_regex_choice(select) -> str:
-    """Keep the mode list's Regex item out of reach: its arrow keys pass it by (Quasar's
-    option-disable), and the option slot leaves it out of the menu by the label returned here
-    (NiceGUI hands the slot an option's label, not its value)."""
-    label = tr(oh.REGEX_CHOICE)
-    script = label.replace('\\', '\\\\').replace("'", "\\'")
-    select.props(f''':option-disable="opt => opt.label === '{script}'"''')
-    return label
 
 
 class AdvancedRow:

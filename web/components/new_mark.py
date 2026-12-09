@@ -18,6 +18,7 @@ dismiss (the desktop does the same, ``GenizahGUI._update_new_feature_marks``). K
 from __future__ import annotations
 
 import html
+import json
 
 from web import safe_storage
 
@@ -68,21 +69,28 @@ def _script_string(text: str) -> str:
     return text.replace('\\', '\\\\').replace("'", "\\'").replace('"', '&quot;')
 
 
-def option_slot(new_label: str = '', plain_label: str = '', tip: str = '', hidden: str = '',
-                captions: dict | None = None) -> str:
+#: The line above the item *divider_before* names (option_slot): one item, no element of its own.
+DIVIDER_STYLE = 'border-top: 1px solid rgba(128, 128, 128, .35); margin-top: 4px'
+
+
+def option_slot(new_label: str = '', plain_label: str = '', tip: str = '', hidden=(),
+                captions: dict | None = None, divider_before: str = '') -> str:
     """The mode list's option slot: Quasar's own item. The Catalog item, under either label, has
     *tip* as its tooltip (what it searches); NEW_OPTION_CLASS marks it while
     it reads *new_label*, so once its label is plain again, no item is highlighted. Without
-    labels (no Catalog item: the catalogue is not served) neither. The item
-    labelled *hidden* is left out of the menu (the Regex choice: web/pages/search_advanced_row.py).
-    *captions* maps an item's label to smaller lines under it, split at \\n (Advanced's: the
-    modes it took the place of)."""
-    new_q, plain_q, hidden_q = (_script_string(s) for s in (new_label, plain_label, hidden))
+    labels (no Catalog item: the catalogue is not served) neither. The items at the positions
+    *hidden* are left out of the menu (the levels, Fuzzy and Regex, chosen beside the list:
+    web/pages/search_variant_choice.py::hide_choices). *captions* maps an item's label to smaller
+    lines under it, split at \\n (Variants' and Advanced's: what is in them). The item labelled
+    *divider_before* has a line above it (Title's: the catalogue's modes below it)."""
+    new_q, plain_q, divider_q = (_script_string(s) for s in (new_label, plain_label, divider_before))
     catalog = new_label or plain_label
     lines = ''.join(f"<q-item-label caption v-if=\"props.opt.label === '{_script_string(label)}'\">"
                     + '<br>'.join(html.escape(line) for line in caption.split('\n'))
                     + '</q-item-label>' for label, caption in (captions or {}).items())
-    return (f"<q-item v-if=\"props.opt.label !== '{hidden_q}'\" v-bind=\"props.itemProps\""
+    return (f"<q-item v-if=\"!{json.dumps(list(hidden))}.includes(props.opt.value)\" v-bind=\"props.itemProps\""
+            + (f" :style=\"props.opt.label === '{divider_q}' ? '{DIVIDER_STYLE}' : ''\""
+               if divider_before else '')
             + (f" :class=\"{{'{NEW_OPTION_CLASS}': props.opt.label === '{new_q}'}}\"" if catalog else '')
             + '><q-item-section><q-item-label>{{ props.opt.label }}</q-item-label>' + lines
             + '</q-item-section>'

@@ -2154,12 +2154,17 @@ The Search tab's choice of syntax, Standard or Regex, at the start of the Advanc
 - **Class** `SyntaxChoice(layout, combo, open_help)` — Standard and Regex (`QRadioButton`s in one `QButtonGroup`), each with its "?" (`shared/option_help.py` entries `standard_syntax`, the signs, and `regex`, the guide; `desktop/option_help.py::wrap`, so each tooltip is that "?"'s lead), and a divider, inserted at the start of the Advanced row's layout (`GenizahGUI.syntax_choice`). `sync(index)`: the choice follows the list (Regex chosen in Regex); with Regex chosen, the rest of the row (the four switches and their "?") hides, as they act on words; returns whether the row shows (Advanced and Regex).
 - **Function** `advanced_row_shown(gui, index)` — `GenizahGUI._on_search_mode_changed`'s call: `sync` once the choice exists; returns whether the Advanced row shows.
 
+## desktop/variant_choice.py
+
+The Search tab's Fuzzy, chosen inside Variants (2026-12-09; the website's: `web/pages/search_variant_choice.py`). `FuzzyChoice` hides the mode list's Fuzzy row (`MODE_INDEX_FUZZY`, the engine mode 'fuzzy'; `ModeCombo.hide_index`), so saved indices, the history, a Fuzzy start mode saved before 12.0 and the sign `~` still choose it, and the list then reads `shared/option_help.py::FUZZY_CHOICE`; it puts the line "Includes Fuzzy (~)" under Variants (`ModeCombo.set_caption`) and a divider above Title (`ModeCombo.set_divider_before`, drawn by `_CaptionDelegate`), and adds the checkable **~ Fuzzy** after the level buttons (or the slider), before the row's "?". A level chosen, or the slider moved, leaves Fuzzy for Variants; Variants chosen in the list opens Fuzzy only when Settings' variant default is Fuzzy. `show_level` checks the level's button (none for a slider's count between levels, none in Fuzzy): the history and a restored session restore the level through `_set_variant_preset`. `DEFAULT_LEVEL` (30, Basic) is the level a session starts with. Tests: `tests/test_fuzzy_choice_desktop_qt.py`, `tests/test_settings_search_defaults_qt.py`.
+
 ## desktop/search_row1.py
 
 The Search tab's first row in PGP Tags mode: the text controls hide and the mode list stays, with its "?" (the row holds `desktop/option_help.py::wrap`'s box, not the list itself).
 
 - **Function** `show_for_tags(row, mode_list, tags, hidden)` — hides (`tags`) every row widget other than the list or the box holding it, or shows again exactly what it hid; returns what to pass next time (`GenizahGUI._show_row1_for_tags`).
 - **Function** `show_mode_extras(index, gap_field, tabular_button)` — the Gap field only in the modes that read the gap (`shared/search_engine.py::MODES_WITHOUT_GAP`), the Tabular Search button only in the modes that search the text, Regex aside (`MODES_WITHOUT_TABULAR`: not Title, Shelfmark, Catalog or PGP Tags, nor Regex, the Advanced mode's Regex switch); called after `show_for_tags` (`GenizahGUI._on_search_mode_changed`).
+- **Function** `keep_mode_list_in_place(row, mode_list, query, widgets)` — what a mode shows or hides (the refine badge, the Gap, Tabular Search, the Transcriptions) moves before the mode list, the list takes the width of its longest name (hidden ones too), and a stretch takes the query's room when PGP Tags hides it, so the list, Search and the buttons after them keep their place in every mode; `show_for_tags` keeps the room of what follows the list (`GenizahGUI` row 1).
 - **Function** `tabular_search_button(tr, choose_responsa, open_builder)` — the Tabular Search button beside the mode list: switches to Responsa, then opens the builder (`GenizahGUI.btn_query_builder`).
 
 ## desktop/search_run.py
@@ -5247,8 +5252,13 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 The Search page's Advanced row, moved out of `create_search_page` (2026-12-09): Standard and Regex, each with its "?" (Standard's lists the signs), a divider, then the four switches that widen each word and their "?" (the desktop's: `desktop/regex_switch.py`). Tests: `tests/render_smoke/test_regex_switch_render_smoke.py`.
 
 - **Class** `AdvancedRow(choose_mode, mode)` — builds the row: two one-choice `ui.radio`s, Standard (value 'responsa') and Regex ('Regex'), each followed by its "?" and with that "?"'s lead as its tooltip; choosing one calls `choose_mode`. `switches` are Variants, Judeo-Arabic, Flex Spacing and Bidirectional Gap. `sync(mode)` (on every value of the mode list, one set in code too) shows the row in Advanced and Regex, chooses Regex in Regex, and hides the divider, the switches and their "?" while Regex is chosen.
-- **Function** `hide_regex_choice(select)` — the mode list's Regex item passed by its arrow keys (`:option-disable`); returns its label, which `web/components/new_mark.py::option_slot(hidden=...)` leaves out of the menu.
 - **Constant** `ADVANCED_MODES` — `responsa`, `Regex`.
+
+## web/pages/search_variant_choice.py
+
+The Search page's mode list and the choice beside it once Variants is chosen (2026-12-09; the desktop's: `desktop/variant_choice.py`). `mode_options` builds the list in its order (Exact, Variants, Advanced, then Title, Catalog, Shelfmark, PGP Tags), keeping a choice for the Extended and Maximum levels (labelled as Variants), Fuzzy (`shared/option_help.py::FUZZY_CHOICE`) and Regex; `hide_choices` keeps those out of the menu and the arrow keys by position (NiceGUI hands Quasar an option's position as its value; `web/components/new_mark.py::option_slot`'s `hidden`), so links, saved modes, history items and the signs still choose them. `VariantChoice` is the row: the levels as a toggle, the × box, then a clearable **~ Fuzzy** toggle and the "?" (`ticked` ticks Fuzzy or the level); with the slider, the slider row's Fuzzy. `list_picked` opens the visitor's remembered level when Variants is picked in the list, never Fuzzy. Tests: `tests/render_smoke/test_fuzzy_choice_render_smoke.py`, `tests/test_option_help.py`.
+
+- **Function** `split_main_row(row, query_side_items)` — the search line's two sides (`web/static/common.css`): the query, then what a mode shows or hides (the Gap, Tabular Search, the Transcriptions), take the room the other side leaves; the mode list, Search and the tool buttons keep their width and place in every mode, and take a line of their own, in every mode alike, where the line is too narrow for both.
 
 ## web/pages/search_empty_state.py
 

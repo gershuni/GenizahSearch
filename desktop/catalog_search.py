@@ -30,8 +30,8 @@ COMBO_ROWS = (
     ("literal", "keyword"),       # 0 Exact (=)
     ("variants", "variants"),     # 1 Variants (?)
     ("exact", "responsa"),        # 2 Advanced (&), formerly Responsa (R)
-    ("fuzzy", "fuzzy"),           # 3 Fuzzy (~)
-    ("Regex", "regex"),           # 4 Regex (/)
+    ("fuzzy", "fuzzy"),           # 3 Fuzzy (~), Variants with Fuzzy chosen since 12.0
+    ("Regex", "regex"),           # 4 Regex (/), Advanced with Regex chosen
     ("Title", "title"),           # 5 Title ($)
     ("Shelfmark", "shelfmark"),   # 6 Shelfmark (#)
     (None, "pgp_tags"),           # 7 PGP Tags
@@ -41,7 +41,9 @@ COMBO_ROWS = (
 #: search_tab_mode entry names a choice by (the combo's item data, so its "?" ticks the mode).
 MODE_VALUES = ('exact', 'variants', 'responsa', 'fuzzy', 'Regex', 'Title', 'Shelfmark',
                'pgp_tags', 'Catalog')
+MODE_INDEX_VARIANTS = 1
 MODE_INDEX_RESPONSA = 2
+MODE_INDEX_FUZZY = 3
 MODE_INDEX_REGEX = 4
 MODE_INDEX_PGP_TAGS = 7
 MODE_INDEX_CATALOG = 8
@@ -102,6 +104,15 @@ class ModeCombo(QComboBox):
         """Show *text* in the popup on smaller lines under mode *index*'s name, one a line (split at
         \\n; Advanced's: the modes it took the place of); the closed combo shows the name alone."""
         self.setItemData(index, text, CAPTION_ROLE)
+        self._own_delegate()
+
+    def set_divider_before(self, index: int) -> None:
+        """A line in the popup above mode *index*'s row (Title's: the modes that search the text
+        above it, the catalogue's below)."""
+        self.setItemData(index, True, DIVIDER_ROLE)
+        self._own_delegate()
+
+    def _own_delegate(self) -> None:
         if not isinstance(self.itemDelegate(), _CaptionDelegate):
             self.setItemDelegate(_CaptionDelegate(self.itemDelegate(), self))
 
@@ -160,6 +171,8 @@ class ModeCombo(QComboBox):
 
 #: The data role of a row's caption (ModeCombo.set_caption).
 CAPTION_ROLE = Qt.ItemDataRole.UserRole + 1
+#: The data role of a row with a line above it (ModeCombo.set_divider_before).
+DIVIDER_ROLE = Qt.ItemDataRole.UserRole + 2
 
 
 class _CaptionDelegate(QStyledItemDelegate):
@@ -167,9 +180,11 @@ class _CaptionDelegate(QStyledItemDelegate):
     taller, its name in the upper part and the caption's lines under it, smaller and dimmer. The
     base draws the row's background once, over the whole row, then the name and each caption line
     as rows of their own without one (the lines as a model of their own), so each starts where the
-    names start, on their side (the right one in Hebrew), and a highlighted row is one piece."""
+    names start, on their side (the right one in Hebrew), and a highlighted row is one piece. A row
+    with a divider has a line above it, in a strip of its own outside the row's background."""
 
     _SCALE = 0.85
+    DIVIDER = 7   # the divider's strip, its line in the middle
     _PLAIN = ~(QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_HasFocus
                | QStyle.StateFlag.State_MouseOver)
 
@@ -205,9 +220,21 @@ class _CaptionDelegate(QStyledItemDelegate):
         if caption:
             _blank, lines, height = self._lines(option, caption, QPalette.ColorRole.PlaceholderText)
             size = QSize(size.width(), size.height() + len(lines) * height + 2)
+        if index.data(DIVIDER_ROLE):
+            size = QSize(size.width(), size.height() + self.DIVIDER)
         return size
 
     def paint(self, painter, option, index):
+        if index.data(DIVIDER_ROLE):
+            whole = option.rect
+            middle = whole.top() + self.DIVIDER // 2
+            painter.save()
+            painter.setPen(option.palette.color(QPalette.ColorRole.Mid))
+            painter.drawLine(whole.left() + 4, middle, whole.right() - 4, middle)
+            painter.restore()
+            option = QStyleOptionViewItem(option)
+            option.rect = QRect(whole.left(), whole.top() + self.DIVIDER, whole.width(),
+                                whole.height() - self.DIVIDER)
         caption = index.data(CAPTION_ROLE)
         if not caption:
             self._base.paint(painter, option, index)
@@ -309,7 +336,7 @@ SIGN_NAMES = {
     'variants': 'Variants Basic',
     'variants_extended': 'Variants Extended',
     'variants_maximum': 'Variants Maximum',
-    'fuzzy': 'Fuzzy',
+    'fuzzy': 'Variants Fuzzy',      # Variants' fourth choice since 12.0
     'Regex': 'Regex',
     'Title': 'Title',
     'Catalog': 'Catalog',

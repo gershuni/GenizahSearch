@@ -93,7 +93,7 @@ TIPS = (
         'Hunting joins? **Focus Search** > **Manuscript features** can keep only manuscripts in the same script, with about the same number of lines and line height as your fragment.',
         show='search:btn_pre_search_filters', used='features'),
     Tip('mode_signs',
-        "Type a sign followed by a space to pick the search mode: ? שלום for **Variants**, ~ for **Fuzzy**, $ for titles, % for the catalogues, # for shelfmarks, and & for **Advanced** search.",
+        "Type a sign followed by a space to pick the search mode: ? שלום for **Variants**, ~ for **Fuzzy** (in Variants), $ for titles, % for the catalogues, # for shelfmarks, and & for **Advanced** search.",
         show='query', used='mode_sign'),
     Tip('responsa_affixes',
         "#שלום# finds the word with every prefix and suffix (600 forms), and %שלום finds it with and without ו and י.",

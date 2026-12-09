@@ -202,7 +202,7 @@ def test_the_web_wires_every_entry():
 
 _SEARCH_LABELS = {   # each choice's label, and the mode name both lists show before the sign
     'exact': ('Exact (=)', 'Exact'), 'variants': ('Variants (?)', 'Variants'),
-    'responsa': ('Advanced (&)', 'Advanced'), 'fuzzy': ('Fuzzy (~)', 'Fuzzy'),
+    'responsa': ('Advanced (&)', 'Advanced'),
     'Title': ('Title ($)', 'Title'),
     'Catalog': ('Catalog (%)', 'Catalog'), 'Shelfmark': ('Shelfmark (#)', 'Shelfmark'),
     'pgp_tags': ('PGP Tags', 'PGP Tags'),
@@ -215,21 +215,25 @@ def test_the_search_mode_lines_name_the_modes_both_lists_have():
     assert {ln.value: ln.label for ln in e.lines if ln.value is not None} == {
         v: label for v, (label, _name) in _SEARCH_LABELS.items()}
     # The desktop names each row by index: one value a row, the website's.
-    # Regex's row is hidden (the Advanced row's switch): its "?" is Advanced's.
-    assert len(MODE_VALUES) == len(COMBO_ROWS) and set(MODE_VALUES) == set(e.values()) | {'Regex'}
-    assert oh.DESCRIBED_AS == {'Regex': 'responsa'}
+    # Regex's row and Fuzzy's are hidden (chosen in Advanced's row and Variants'): their "?" is
+    # Advanced's and Variants'.
+    assert len(MODE_VALUES) == len(COMBO_ROWS)
+    assert set(MODE_VALUES) == set(e.values()) | {'Regex', 'fuzzy'}
+    assert oh.DESCRIBED_AS == {'Regex': 'responsa', 'fuzzy': 'variants'}
     app = _read('genizah_app.py')
-    assert ('addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"), '
+    assert ('addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr(FUZZY_CHOICE), '
             'tr(REGEX_CHOICE), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])') in app
     assert 'addItem(tr("Catalog") + " (%)")' in app
-    # The website: each value is an item, labelled with the mode's name and its sign.
-    web = _read('web/pages/search.py')
-    for snippet in ("'exact': tr('Exact') + ' (=)'", "'variants': tr('Variants') + ' (?)'",
-                    "_responsa_label = tr('Advanced') + ' (&)'", "'responsa': _responsa_label",
-                    "'fuzzy': tr('Fuzzy') + ' (~)'", "'Regex': tr(REGEX_CHOICE),",
-                    "'Shelfmark': tr('Shelfmark') + ' (#)'", "'Title': tr('Title') + ' ($)'",
-                    "'pgp_tags': tr('PGP Tags')", "else tr('Catalog')) + ' (%)'"):
+    # The website: each value is an item, labelled with the mode's name and its sign; the
+    # hidden levels read as Variants.
+    web = _read('web/pages/search_variant_choice.py')
+    for snippet in ("'exact': tr('Exact') + ' (=)'", "variants = tr('Variants') + ' (?)'",
+                    "'variants': variants}", "options.update(variants_extended=variants, variants_maximum=variants)",
+                    "'responsa': tr('Advanced') + ' (&)'", "{'fuzzy': tr(oh.FUZZY_CHOICE),",
+                    "'Regex': tr(oh.REGEX_CHOICE)", "{'Shelfmark': tr('Shelfmark') + ' (#)'",
+                    "'Title': tr('Title') + ' ($)'", "'pgp_tags': tr('PGP Tags')"):
         assert snippet in web, snippet
+    assert "else tr('Catalog'))\n" in _read('web/pages/search.py')
     # ...so the popup's label reads in Hebrew as the website's item does.
     for label, name in _SEARCH_LABELS.values():
         assert _he(label) == _he(name) + label[len(name):], label
@@ -249,17 +253,25 @@ def test_both_apps_wire_the_search_mode_help():
 
 def test_a_popup_describes_only_the_choices_its_list_offers_in_its_order():
     e = oh.entry('search_tab_mode')
-    web_order = ['exact', 'variants', 'responsa', 'fuzzy', 'Regex', 'Shelfmark', 'Title', 'pgp_tags']
+    from web.pages.search_variant_choice import mode_options
+    web_order = list(mode_options(False))
+    assert web_order == ['exact', 'variants', 'variants_extended', 'variants_maximum', 'fuzzy',
+                         'responsa', 'Regex', 'Title', 'Shelfmark', 'pgp_tags']
     lines = e.lines_for(oh.WEB, web_order)
-    assert [ln.value for ln in lines if ln.value is not None] == [v for v in web_order if v != 'Regex'], (
-        'no Catalog, list order; the hidden Regex choice is not described')
+    assert [ln.value for ln in lines if ln.value is not None] == [
+        'exact', 'variants', 'responsa', 'Title', 'Shelfmark', 'pgp_tags'], (
+        'no Catalog, list order; the hidden levels, Fuzzy and Regex are not described')
+    assert list(mode_options(True, 'Catalog (%)')) == [
+        'exact', 'variants', 'fuzzy', 'responsa', 'Regex', 'Title', 'Catalog', 'Shelfmark',
+        'pgp_tags'], 'with the slider, one Variants choice; Catalog after Title'
     assert lines[-1].value is None and lines[-1].text.startswith('The sign in brackets')
     assert e.lines_for(oh.WEB) == e.lines, 'unfiltered without offered'
 
 
 def test_the_web_variant_levels_are_the_one_variants_choice():
     from web.components import option_help as woh
-    assert woh.VARIANT_LEVELS == {'variants_extended': 'variants', 'variants_maximum': 'variants'}
+    assert woh.VARIANT_LEVELS == {'variants_extended': 'variants', 'variants_maximum': 'variants',
+                                  'fuzzy': 'variants'}
     assert set(woh.VARIANT_LEVELS.values()) <= set(oh.entry('search_tab_mode').values())
 
 
@@ -269,7 +281,10 @@ def test_the_variant_level_lines_name_the_levels_both_apps_show():
     from shared.variants import variant_preset_of
     from web import variant_preferences
     e = oh.entry('variant_options')
-    assert e.values() == ('basic', 'extended', 'maximum')
+    assert e.values() == ('basic', 'extended', 'maximum', 'fuzzy')
+    from web.pages.search_variant_choice import ticked
+    assert [ticked(m) for m in ('variants', 'variants_extended', 'fuzzy')] == ['basic', 'extended', 'fuzzy']
+    assert ticked('variants', 150) == 'maximum' and ticked('fuzzy', 150) == 'fuzzy'
     # The tick is the level the controls show: the preset's, or the slider's.
     assert [variant_preset_of(n) for n in (30, 70, 150, 10, 300)] == [
         'basic', 'extended', 'maximum', 'basic', 'maximum']
@@ -282,7 +297,7 @@ def test_the_variant_level_lines_name_the_levels_both_apps_show():
     # Both apps show x1-x3 as a "×" box with no visible name: one line for both. The web's
     # "Num Changes" heading is for screen readers only, so no line may be labelled with it.
     assert 'self.spin_max_changes.setPrefix("×")' in app
-    web = _read('web/pages/search.py')
+    web = _read('web/pages/search.py') + _read('web/pages/search_variant_choice.py')
     assert web.count("ui.select({1: '×1', 2: '×2', 3: '×3'}") == 2
     assert "h3(tr('Num Changes'), classes='text-sm font-medium search-field-label'" in web
     assert "ui.label(tr('Variant Level'))" in web
@@ -303,7 +318,14 @@ def test_the_mode_list_names_the_modes_advanced_took_the_place_of():
             "סגנון פרויקט השו&quot;ת /<br>ביטוי רגולרי</q-item-label>") in slot, slot
     assert slot.index('{{ props.opt.label }}') < slot.index('caption')   # under the name
     assert 'caption' not in new_mark.option_slot()
-    assert "captions={_responsa_label: advanced_caption(tr)}" in _read('web/pages/search.py')
+    assert ("captions={mode_options['variants']: variants_caption(tr), _responsa_label: "
+            "advanced_caption(tr)}") in _read('web/pages/search.py')
+    assert oh.variants_caption(_he) == 'כולל מקורב (~)'
+    # The hidden choices by position (NiceGUI's option value), and the line above Title.
+    slot = new_mark.option_slot(hidden=[2, 4], divider_before='Title ($)')
+    assert '!' + '[2, 4].includes(props.opt.value)' in slot
+    assert "props.opt.label === 'Title ($)' ? '" + new_mark.DIVIDER_STYLE in slot
+    assert 'border-top' not in new_mark.option_slot()
     assert ("combo.set_caption(MODE_INDEX_RESPONSA, oh.advanced_caption(tr))"
             in _read('desktop/regex_switch.py'))
 
@@ -375,8 +397,10 @@ def test_both_apps_wire_the_responsa_and_variant_help():
     web, row = _read('web/pages/search.py'), _read('web/pages/search_advanced_row.py')
     assert "option_help.button('responsa_options')" in row and "option_help.button('regex')" in row
     assert "option_help.button('standard_syntax')" in row
-    assert web.count("option_help.button('variant_options',") == 2, 'the × box and the slider row'
-    assert "with max_changes_select.add_slot('after'):" in web
+    levels = _read('web/pages/search_variant_choice.py')
+    assert "option_help.button('variant_options', lambda: ticked(select.value))" in levels
+    assert web.count("option_help.button('variant_options',") == 1, 'the slider row'
+    assert "self.fuzzy.tooltip(option_help.line('variant_options', 'Fuzzy'))" in levels
     # The Advanced row's switches take their tooltips in one loop, by their labels.
     assert "switch.tooltip(option_help.line('responsa_options', label))" in row
     # Standard's and Regex's tooltips are their "?"'s leads (desktop: option_help.wrap's describe).
@@ -389,7 +413,8 @@ def test_both_apps_wire_the_responsa_and_variant_help():
         assert f"ui.checkbox(tr('{label}'))" in row and f"'{label}'" in row.split('zip(')[1], label
     # On the select itself: a ui.tooltip() after it belongs to the column (or the slider row)
     # and shows over the "?" menu beside it.
-    assert web.count("max_changes_select.tooltip(option_help.line('variant_options', 'The × box'))") == 2
+    assert web.count("max_changes_select.tooltip(option_help.line('variant_options', 'The × box'))") == 1
+    assert "self.changes.tooltip(option_help.line('variant_options', 'The × box'))" in levels
     assert "ui.tooltip(option_help.line('variant_options'" not in web
     # The old tooltips stated figures ("30 pairs", "1-3") or said less than the line.
     for gone in ('Basic variants (30 pairs)', 'Letter changes per word at this level (1-3)',

@@ -18,9 +18,10 @@ from web.translations import tr
 
 _TICK = '✓'
 
-#: The Search page's Variants levels, each a mode of its list where the level is not a slider:
-#: one choice, Variants, in its "?" (`for_select`'s aliases).
-VARIANT_LEVELS = {'variants_extended': 'variants', 'variants_maximum': 'variants'}
+#: The Search page's Variants levels, each a mode of its list where the level is not a slider,
+#: and Fuzzy, Variants' fourth choice: one choice, Variants, in its "?" (`for_select`'s aliases).
+VARIANT_LEVELS = {'variants_extended': 'variants', 'variants_maximum': 'variants',
+                  'fuzzy': 'variants'}
 
 
 # A sign's code box in the popup: a shade of grey that suits the light and the dark theme.

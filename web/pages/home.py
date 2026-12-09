@@ -922,7 +922,7 @@ def create_page():
     ניתן לחפש חופשי בטקסט המלא של הקורפוס, לדפדף בקטעים יחד עם הצילומים,
     לזהות מקבילות לטקסטים ידועים ולמצוא צירופים חדשים בין קטעים, ולשתף תגליות עם קהילת החוקרים.
     התעתיקים האוטומטיים כוללים שיבושים רבים, ועל כן מומלץ להשתמש בחיפוש מתקדם בצורות שונות:
-    וריאנטים לחילופים נפוצים בין אותיות, מקורב לחילופים חופשיים,
+    וריאנטים לחילופים נפוצים בין אותיות, ובו גם מקורב לחילופים חופשיים,
     וחיפוש מתקדם בעזרת מצב סגנון פרויקט השו&quot;ת או ביטוי רגולרי.
   </p>
 </div>
@@ -946,7 +946,7 @@ def create_page():
     You can run full-text search across the corpus, browse fragments alongside their images,
     identify parallels to known texts and find new joins between fragments, and share discoveries with the research community.
     The automatic transcriptions contain many errors, so it is recommended to use advanced search in various forms:
-    Variants for common letter swaps, Fuzzy for free substitutions,
+    Variants for common letter swaps, with its Fuzzy choice for free substitutions,
     and advanced search using Responsa-Project-style mode or regular expressions.
   </p>
 </div>
