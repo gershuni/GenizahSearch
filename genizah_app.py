@@ -87,7 +87,7 @@ from desktop.editions_index import EditionsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
 from desktop import crash_log, export_save, list_export
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
-from desktop import result_filters, search_sources
+from desktop import empty_search_offers, result_filters, search_sources
 from desktop import community_refresh  # the Community tab's requests, on a worker (GS-78)
 from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, matched_in_status_note,
                                     restore_matched_in_choice as _restore_matched_in_choice)
@@ -95,7 +95,7 @@ from desktop.search_sources import (SOURCE_CHOICES as _SOURCE_CHOICES, restore_s
                                     sources_restriction_note as _sources_restriction_note)
 from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_INDEX_REGEX, CATALOG_NEAR_TOOLTIP,
                                     CATALOG_TRANSLATIONS_TOOLTIP, MODE_VALUES, ModeCombo,
-                                    CatalogCountWorker, catalog_offered, catalog_options as _catalog_options,
+                                    catalog_offered, catalog_options as _catalog_options,
                                     combo_index as _mode_combo_index, engine_mode as _combo_engine_mode,
                                     show_mode_examples, signs_tooltip, source_text as _catalog_source_text,
                                     step_mode as _combo_step_mode, telemetry_mode as _combo_telemetry_mode)
@@ -23868,8 +23868,7 @@ class GenizahGUI(QMainWindow):
     _update_sources_visibility = search_sources.update_sources_visibility
     _update_sources_narrowed_style = search_sources.update_sources_narrowed_style
     _search_sources = search_sources.search_sources
-    _should_ask_english_query_destination = search_sources.should_ask_english_query_destination
-    _ask_english_query_destination = search_sources.ask_english_query_destination
+    _on_catalog_counted = empty_search_offers.on_catalog_counted
     _with_narrowed_sources_prefix = search_sources.with_narrowed_sources_prefix
     _MATCHED_IN_CHOICES = _MATCHED_IN_CHOICES
     _set_matched_in_choice = result_filters.set_matched_in_choice
@@ -24092,11 +24091,6 @@ class GenizahGUI(QMainWindow):
         )
         _search_mode_enum = f'lab_{_mode_key}' if _is_lab else _mode_key
 
-        # An English query: the catalogue records or the translations?
-        self._pending_sources_override = None    # 'translations' for this run: route_english_query
-        if not search_sources.route_english_query(self, query, MODE_INDEX_CATALOG):
-            return
-
         gap = int(self.gap_input.text()) if self.gap_input.text().isdigit() else 0
         # The word gap is at most MAX_WORD_GAP in Exact, Variants and Fuzzy;
         # Responsa and Regex take any gap. Refused here, with the
@@ -24163,7 +24157,7 @@ class GenizahGUI(QMainWindow):
         self._layout_offer = None
         if (not _is_lab and mode_idx != self.MODE_RESPONSA
                 and mode in ('literal', 'variants', 'fuzzy') and _corpus != 'local'):
-            self._layout_offer = (_run_id, query)
+            self._layout_offer = (_run_id, query, MODE_VALUES[mode_idx])
 
         self.is_searching = True; self.btn_search.setText(tr("Stop")); self.btn_search.setStyleSheet("background-color: #c0392b; color: white;")
         # The last run's "Search completed in ..." stays until cleared (timeout 0): it
@@ -24242,9 +24236,8 @@ class GenizahGUI(QMainWindow):
             _corpus_scope = "genizah"
             if hasattr(self, 'corpus_scope_combo'):
                 _corpus_scope = self.corpus_scope_combo.currentData() or "genizah"
-            # Which transcriptions this run reads, replayed by its step; the
-            # English-query question's one-off 'translations' (above) wins for this run alone.
-            _run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()
+            # Which transcriptions this run reads, replayed by its step.
+            _run_sources = self._search_sources()
             # The catalogue search's switches: the thread searches with
             # them and the step built from the run replays them.
             _run_catalog = (_catalog_options(self.chk_catalog_near.isChecked(),
@@ -25267,15 +25260,14 @@ class GenizahGUI(QMainWindow):
         self._layout_offer = None
         if not offer:
             return
-        run_id, query = offer
-        # The catalogue's count follows when there is no "Did you mean" to show.
-        self._catalog_offer_pending = (run_id, query)
-        # A narrowed Transcriptions choice offers the other choices too.
+        run_id, query, mode_value = offer
+        # A narrowed Transcriptions choice offers the other choices too; then the offers
+        # (desktop/empty_search_offers.py), the catalogue's count when it comes.
         search_sources.offer_narrowed_sources(self)
+        empty_search_offers.begin(self, run_id, query, mode_value)
         hebrew = layout_suggestion(query)
         occurs = getattr(self.searcher, 'words_occur', None) if self.searcher else None
         if not hebrew or occurs is None:
-            self._offer_catalog_count(run_id, query)
             return
         worker = _LayoutSuggestionWorker(occurs, hebrew, run_id, self)
         worker.checked.connect(self._on_layout_suggestion_checked)
@@ -25296,83 +25288,31 @@ class GenizahGUI(QMainWindow):
     def _on_layout_suggestion_checked(self, run_id, hebrew, found):
         """Show the line if the corpus has the words and no other search has
         started since (a newer run, or one running now)."""
-        if (run_id != self._run_seq or self.is_searching
+        if (not found or run_id != self._run_seq or self.is_searching
                 or run_id <= getattr(self, '_layout_cleared_run', 0)):
-            return
-        if not found:
-            pending = getattr(self, '_catalog_offer_pending', None)
-            if pending and pending[0] == run_id:
-                self._offer_catalog_count(*pending)
             return
         self._show_layout_suggestion(hebrew)
 
-    def _offer_catalog_count(self, run_id, query):
-        """Under a text search that found nothing, when no "Did you mean" is shown: how many
-        manuscripts' catalogue records hold the words (counted off the UI thread,
-        desktop/catalog_search.py), as a link that searches the catalogue."""
-        self._catalog_offer_pending = None
-        if not getattr(self, '_catalog_offered', False) or not query:
-            return
-        options = _catalog_options(self.chk_catalog_near.isChecked(), self.chk_catalog_translations.isChecked())
-        worker = CatalogCountWorker(query, options, run_id, self)
-        worker.counted.connect(self._on_catalog_counted)
-        if not hasattr(self, '_catalog_count_workers'):
-            self._catalog_count_workers = set()
-        self._catalog_count_workers.add(worker)
-        worker.finished.connect(lambda w=worker: self._catalog_count_worker_done(w))
-        worker.start()
-
-    def _catalog_count_worker_done(self, worker):
-        getattr(self, '_catalog_count_workers', set()).discard(worker)
-        worker.deleteLater()
-
-    def _on_catalog_counted(self, run_id, query, total):
-        """Show the offer if the catalogue holds the words and no other search has started."""
-        if (not total or run_id != self._run_seq or self.is_searching
-                or run_id <= getattr(self, '_layout_cleared_run', 0)):
-            return
-        import html as _html
-        offer = tr("{count} shelfmarks whose catalogue records mention {query}").format(
-            count=f"{total:,}", query=query)
-        text = (_html.escape(tr("No matches in the transcriptions.")) + ' <a href="catalog">'
-               + _html.escape(offer) + '</a>')
-        self.layout_suggestion_label.setText(self._with_narrowed_sources_prefix(text))
-        self._layout_suggestion = None
-        self._catalog_offer_query = query
-        self.layout_suggestion_label.setVisible(True)
-
     def _show_layout_suggestion(self, hebrew):
-        import html as _html
-        link = f'<a href="layout">{_html.escape(hebrew)}</a>'
-        # One run of text: in Hebrew the preposition is glued to the word.
-        text = _html.escape(tr("Did you mean {query}?")).replace('{query}', link)
-        self.layout_suggestion_label.setText(self._with_narrowed_sources_prefix(text))
         self._layout_suggestion = hebrew
-        self.layout_suggestion_label.setVisible(True)
+        empty_search_offers.render(self)   # with the offers under it
 
     def _hide_layout_suggestion(self):
         label = getattr(self, 'layout_suggestion_label', None)
         if label is not None:
             label.setVisible(False)
             label.clear()
-        self._layout_suggestion = None
+        self._layout_suggestion = self._empty_offers = None
         self._narrowed_sources_prefix = ''
 
     def _take_layout_suggestion(self, _href=None):
-        """The Hebrew, clicked: run it in the same mode, as if typed. The catalogue's count,
-        clicked: the same words in Catalog mode. One of the narrowed-choice offer's links,
+        """The Hebrew, clicked: run it in the same mode, as if typed. An offer, clicked
+        (desktop/empty_search_offers.py::take). One of the narrowed-choice offer's links,
         clicked: that choice, and the search runs again with it."""
         if _href and _href.startswith('sources:'):
             return search_sources.take_sources_link(self, _href)
-        if _href == 'catalog':
-            query = getattr(self, '_catalog_offer_query', None)
-            if not query or self.is_searching or not getattr(self, '_catalog_offered', False):
-                return
-            self._hide_layout_suggestion()
-            self.mode_combo.setCurrentIndex(MODE_INDEX_CATALOG)
-            self.query_input.setText(query)
-            self.toggle_search()
-            return
+        if _href and _href.startswith('offer:'):
+            return empty_search_offers.take(self, _href)
         hebrew = self._layout_suggestion
         if not hebrew or self.is_searching:
             return

@@ -2153,10 +2153,6 @@ TRANSLATIONS = {
     "Search restricted to the scholarly transcriptions and their translations": "החיפוש מוגבל לתעתיקים המדעיים ולתרגומיהם",
     "Search restricted to the translations (FGP and PGP)": "החיפוש מוגבל לתרגומים (FGP ו-PGP)",
     "in translations": "בתרגומים",
-    "This search is in English. Search the catalogue records or the translations?": "החיפוש באנגלית. לחפש ברשומות הקטלוג או בתרגומים?",
-    "Search the catalogue records": "חפשו ברשומות הקטלוג",
-    "Search the translations": "חפשו בתרגומים",
-    "Search the translations instead": "חפשו בתרגומים במקום זאת",
     # The "Matched in" result filter: its tag reuses "Matched in" and the
     # names of the kinds of text ("Automatic transcription", "Scholarly transcription", "Translation").
     "Show only the results that matched in this kind of text": "הצגת התוצאות שנמצאה בהן התאמה בסוג טקסט זה בלבד",
@@ -7303,8 +7299,6 @@ TRANSLATIONS.update({
     "Automatic translations": "תרגומים אוטומטיים",
     'Also search the automatic translations of the catalogue records (English to Hebrew and Hebrew to English)':
         "חיפוש גם בתרגומים האוטומטיים של רשומות הקטלוג (מאנגלית לעברית ומעברית לאנגלית)",
-    "Searched the catalogue records.": "החיפוש נערך ברשומות הקטלוג.",
-    "Search the transcriptions instead": "חפשו בתעתיקים במקום זאת",
     "Also searched: {forms}": "החיפוש כלל גם: {forms}",
     "No matches in the transcriptions.": "אין התאמות בתעתיקים.",
     "{count} shelfmarks whose catalogue records mention {query}": "{count} מספרי מדף שרשומות הקטלוג שלהם מזכירות את {query}",

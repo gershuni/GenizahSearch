@@ -163,6 +163,22 @@ def test_fuzzy_chosen_another_way_chooses_it_beside_the_levels(search_tab):  # n
     assert w.mode_combo.currentIndex() == MODE_INDEX_FUZZY and _state(w)['fuzzy']
 
 
+def test_an_empty_search_offer_chooses_fuzzy_beside_the_levels(search_tab):  # noqa: F811
+    """An empty search's Fuzzy offer (desktop/empty_search_offers.py::set_target) chooses the
+    hidden Fuzzy row, so the row shows Variants with Fuzzy chosen; its Variants offer, a level."""
+    from desktop.empty_search_offers import set_target
+    w, _panel = search_tab
+    _choose(w, 0)
+    set_target(w, 'fuzzy')
+    QApplication.processEvents()
+    assert w.mode_combo.currentIndex() == MODE_INDEX_FUZZY
+    assert _state(w)['row'] and _state(w)['fuzzy'] and not _state(w)['changes']
+    set_target(w, 'variants')
+    QApplication.processEvents()
+    assert w.mode_combo.currentIndex() == MODE_INDEX_VARIANTS
+    assert _state(w)['row'] and not _state(w)['fuzzy'] and _state(w)['level'] is not None
+
+
 def test_a_fuzzy_variant_default_opens_variants_with_fuzzy(search_tab):  # noqa: F811
     w, _panel = search_tab
     _choose(w, 0)

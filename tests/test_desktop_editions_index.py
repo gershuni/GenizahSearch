@@ -814,7 +814,7 @@ def test_the_search_sends_its_source_choice_and_its_results_keep_the_note():
     with open(genizah_app.__file__, encoding="utf-8") as f:
         src = f.read()
     # The thread call ends with the catalogue's switches since the catalogue search.
-    assert "_run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()" in src
+    assert "_run_sources = self._search_sources()" in src
     assert "sources=_run_sources, catalog_options=_run_catalog)" in src
     assert "self.search_thread.editions_signal.connect(_live(self._on_editions_unavailable))" in src
     assert "self._run_editions_unavailable = False" in src

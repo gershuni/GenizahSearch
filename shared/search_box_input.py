@@ -96,35 +96,6 @@ def has_hebrew_or_arabic_letter(text: str) -> bool:
     return False
 
 
-_LATIN_LETTER_RE = re.compile('[A-Za-z]')
-
-
-def is_latin_script_query(text: Optional[str]) -> bool:
-    """True when ``text`` holds a Latin letter and no Hebrew or Arabic letter: a query the
-    transcriptions cannot answer, which the search page searches in the catalogue (catalogue
-    text search plan, D6). An accented Latin letter (Fusṭāṭ) counts through its base letter."""
-    if not text or has_hebrew_or_arabic_letter(text):
-        return False
-    return bool(_LATIN_LETTER_RE.search(_without_accents(text)))
-
-
-def asks_where_to_search_english(text: Optional[str], *, text_mode: bool, sources: Optional[str],
-                                 translations_ready: bool, catalog_ready: bool) -> bool:
-    """Should an English (Latin-letter) query in a text mode be met with the question "the
-    catalogue records or the translations?" (both apps), rather than be
-    searched as it is? Only when both can answer it, and the Transcriptions choice reads no
-    translation already (``editions_search.TRANSLATION_SOURCES``: those are searched as
-    asked). Otherwise each app keeps what it did before the translations: the website sends
-    such a query to the catalogue, the desktop searches it as typed."""
-    from shared.editions_search import TRANSLATION_SOURCES
-    if not (text_mode and translations_ready and catalog_ready):
-        return False
-    if sources in TRANSLATION_SOURCES:
-        return False
-    # A shelfmark (T-S 12.123, Halper 331) is a shelfmark, not English words.
-    return is_latin_script_query(text) and search_box_input_kind(text) == 'text'
-
-
 def _words_are_shelfmark_words(text: str) -> bool:
     """No run of four or more letters that is neither a shelfmark word nor a Roman numeral."""
     for run in _LETTER_RUN_RE.findall(text):

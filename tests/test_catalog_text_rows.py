@@ -329,16 +329,6 @@ def test_a_cancelled_catalog_search_raises_as_a_worker_s_does(monkeypatch):
 
 # --- the search page's helpers -----------------------------------------------------------
 
-@pytest.mark.parametrize("text, latin", [
-    ("cheese", True), ("Fusṭāṭ", True), ("marriage contract", True), ("akuo", True),
-    ("כתובה", False), ("Maimonides רמב\"ם", False), ("123", False), ("", False), (None, False),
-    ("مكتوب", False),
-])
-def test_latin_script_queries(text, latin):
-    from shared.search_box_input import is_latin_script_query
-    assert is_latin_script_query(text) is latin
-
-
 def test_a_search_within_step_keeps_the_catalogue_switches():
     from shared.refinement import RefinementStep, _sources_argument
     step = RefinementStep(query="cheese", mode="Catalog",

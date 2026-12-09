@@ -354,22 +354,6 @@ def test_the_website_sends_all_s_editions_leg_the_translations():
     assert "sources" not in _leg_arguments(args, "editions")
 
 
-def test_an_english_query_is_asked_where_to_look_only_when_both_can_answer():
-    from shared.search_box_input import asks_where_to_search_english as asks
-    both = dict(text_mode=True, translations_ready=True, catalog_ready=True)
-    assert asks("dowry", sources="all", **both)
-    assert asks("Fusṭāṭ silk", sources="automatic", **both)
-    assert asks("widow", sources="editions", **both)
-    assert not asks("נדוניה", sources="all", **both)                    # Hebrew
-    for shelfmark in ("T-S 12.123", "Halper 331", "MS Heb c 57"):      # a shelfmark, not words
-        assert not asks(shelfmark, sources="all", **both), shelfmark
-    assert not asks("dowry נדוניה", sources="all", **both)              # mixed: not English
-    for sources in ("editions_translations", "translations"):           # already reads them
-        assert not asks("dowry", sources=sources, **both)
-    assert not asks("dowry", sources="all", **dict(both, text_mode=False))
-    assert not asks("dowry", sources="all", **dict(both, translations_ready=False))
-    assert not asks("dowry", sources="all", **dict(both, catalog_ready=False))
-
 
 def test_a_folded_result_is_led_by_its_transcription():
     """Two hits of one manuscript whose page was not identified are one result; when the

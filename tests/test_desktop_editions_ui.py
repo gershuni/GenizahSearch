@@ -684,28 +684,6 @@ def test_a_translation_choice_falls_back_to_all_until_the_index_holds_them():
     assert s._search_sources() == "translations"
 
 
-def test_the_english_query_question_needs_catalogue_and_translations_both_ready():
-    """_should_ask_english_query_destination (shared/search_box_input.py::
-    asks_where_to_search_english): only a text mode, outside My Library / Lab Mode, with both
-    the catalogue and the translations ready, and the combo not already reading a translation."""
-    s = _Search(translations_ready=True)
-    s._catalog_offered = True
-    s._should_ask_english_query_destination = MethodType(
-        GenizahGUI._should_ask_english_query_destination, s)
-    assert s._should_ask_english_query_destination("Fustat")
-    assert not s._should_ask_english_query_destination("שלום")        # Hebrew: never asked
-    s._catalog_offered = False
-    assert not s._should_ask_english_query_destination("Fustat")      # no catalogue
-    s._catalog_offered = True
-    s.searcher = SimpleNamespace(translations_ready=lambda: False)
-    assert not s._should_ask_english_query_destination("Fustat")      # translations not ready
-    s.searcher = SimpleNamespace(translations_ready=lambda: True)
-    s._search_sources_choice = "translations"
-    assert not s._should_ask_english_query_destination("Fustat")      # combo already reads translations
-    s._search_sources_choice = "all"
-    s.mode_combo.setCurrentIndex(5)                                    # Title: not a text mode
-    assert not s._should_ask_english_query_destination("Fustat")
-
 
 def _function_source(name):
     tree = ast.parse(open(genizah_app.__file__, encoding="utf-8").read())
@@ -717,7 +695,7 @@ def test_the_choice_is_laid_out_saved_and_restored():
     assert tab.index("row1.addWidget(self.corpus_scope_combo)") < tab.index("row1.addWidget(self.sources_combo)")
     assert "self.sources_label = QLabel(tr('Transcriptions') + ':')" in tab
     start = _function_source("start_search")
-    assert "_run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()" in start
+    assert "_run_sources = self._search_sources()" in start
     # The thread, and the step's params (each also carries the catalogue switches).
     assert start.count("sources=_run_sources, catalog_options=_run_catalog") == 2
     assert "'search_sources': getattr(self, '_search_sources_choice', 'all')" in _function_source("_save_session")
@@ -746,8 +724,6 @@ def test_the_choice_strings_are_translated():
                 "their translations, or some of them",
                 "Search restricted to the scholarly transcriptions and their translations",
                 "Search restricted to the translations (FGP and PGP)", "in translations",
-                "This search is in English. Search the catalogue records or the translations?",
-                "Search the catalogue records", "Search the translations",
                 "English Translation", "Hebrew Translation", "Translation"):
         assert TRANSLATIONS.get(key), key
         assert "תעתוק" not in TRANSLATIONS[key]
@@ -956,9 +932,11 @@ def test_help_describes_the_scholarly_transcriptions_in_both_languages():
     assert '<h3 id="scholarly-transcriptions">תעתיקים מדעיים בחיפוש</h3>' in he
     for block, words in ((en, ("<b>Transcriptions</b>", "<b>All</b>", "<b>Scholarly</b>",
                                "<b>Scholarly and translations</b>", "<b>Translations only</b>",
-                               "<b>Automatic only</b>", "<b>Search the translations</b>")),
+                               "<b>Automatic only</b>")),
                          (he, ("<b>תעתיקים</b>", "<b>הכל</b>", "<b>מדעיים</b>", "<b>מדעיים ותרגומים</b>",
-                               "<b>תרגומים בלבד</b>", "<b>אוטומטיים בלבד</b>", "<b>חפשו בתרגומים</b>"))):
+                               "<b>תרגומים בלבד</b>", "<b>אוטומטיים בלבד</b>"))):
         for word in words:
             assert word in block, word
+    # v12.0.0: an English query is searched as typed; the question it was met with is gone.
+    assert "<b>Search the translations</b>" not in en and "<b>חפשו בתרגומים</b>" not in he
     assert "תעתוק" not in html

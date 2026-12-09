@@ -2,7 +2,8 @@
 """What a text search that found nothing offers next, and in which order (pure).
 
 The website's empty state (``web/pages/search_input_notice.py::render_empty_state_actions``)
-draws these; the desktop can import the same order later (no Qt and no NiceGUI here).
+and the desktop's (``desktop/empty_search_offers.py``) draw these, in the same order (no Qt
+and no NiceGUI here).
 
 Offered only after a text search (Exact, Variants, Fuzzy) with a query: Variants unless the
 search ran in a Variants mode, Fuzzy unless it ran in Fuzzy, Advanced with ``#`` before the
@@ -116,3 +117,21 @@ def offer_order(mode: Optional[str], query: Optional[str], *, catalog_offered: b
             continue
         out.append(target)
     return tuple(out)
+
+
+def rerun_box_text(query: str, target: str) -> str:
+    """What the search box is given to run *query* again in the page mode *target*: the query
+    as it is, unless the page's sign parsing (``SearchEngine.parse_query_syntax``, the table
+    ``shared/search_mode_signs.py::MODE_SIGNS``) would read a sign at its start -- then
+    *target*'s own sign and a space before it (``? ?abc``: Variants, the query ``?abc``).
+    In Advanced (``responsa``) the page reads no sign at all (``#`` is its own syntax there:
+    ``parse_query_syntax(responsa_mode=True)``), so the query goes in as it is."""
+    from shared.search_mode_signs import MODE_SIGNS
+    if target == 'responsa':
+        return query
+    signs = {mode: sign for sign, mode in reversed(MODE_SIGNS)}
+    reads_a_sign = any(query.startswith(sign) and (not sign.isalpha() or query[len(sign):][:1].isspace())
+                       for sign, _mode in MODE_SIGNS)
+    if not reads_a_sign or target not in signs:
+        return query
+    return f'{signs[target]} {query}'

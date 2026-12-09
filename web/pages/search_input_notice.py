@@ -20,6 +20,7 @@ import logging
 
 from nicegui import run, ui
 
+from shared.empty_search_offers import rerun_box_text  # noqa: F401  (the re-runs' box text; tests import it here)
 from shared.keyboard_layout import layout_suggestion
 from shared.search_box_input import split_placeholder
 from web.catalog_assets import CATALOG_NEAR_FORMS_SHOWN
@@ -28,24 +29,6 @@ from web.state import state
 from web.translations import tr
 
 logger = logging.getLogger(__name__)
-
-
-def rerun_box_text(query, target):
-    """What the search box is given to run *query* again in the page mode *target*: the query
-    as it is, unless the page's sign parsing (``SearchEngine.parse_query_syntax``, the table
-    ``shared/search_mode_signs.py::MODE_SIGNS``) would read a sign at its start -- then
-    *target*'s own sign and a space before it (``? ?abc``: Variants, the query ``?abc``).
-    In Advanced (``responsa``) the page reads no sign at all (``#`` is its own syntax there:
-    ``parse_query_syntax(responsa_mode=True)``), so the query goes in as it is."""
-    from shared.search_mode_signs import MODE_SIGNS
-    if target == 'responsa':
-        return query
-    signs = {mode: sign for sign, mode in reversed(MODE_SIGNS)}
-    reads_a_sign = any(query.startswith(sign) and (not sign.isalpha() or query[len(sign):][:1].isspace())
-                       for sign, _mode in MODE_SIGNS)
-    if not reads_a_sign or target not in signs:
-        return query
-    return f'{signs[target]} {query}'
 
 
 class InputNotice:

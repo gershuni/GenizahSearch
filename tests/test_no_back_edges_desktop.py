@@ -139,6 +139,7 @@ DESKTOP_MODULES = [
     # the Search tab's Transcriptions choice, and its "Matched in" filter and the
     # Printed filter's counts, kept out of genizah_app.py (tests/test_size_ratchet.py).
     "desktop/search_sources.py",
+    "desktop/empty_search_offers.py",
     "desktop/result_filters.py",
     # the research-data update: verified downloads, progress, Cancel and a summary.
     "desktop/data_update.py",

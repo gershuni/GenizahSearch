@@ -2711,7 +2711,6 @@ What a search or go-to box holds (moved from `web/` on 2026-11-04, so the deskto
 - **Function** `typed_as_shelfmark` — True when the search box holds a shelfmark (not a system number, not words).
 - **Function** `go_to_kind` — where a go-to box sends the text: ``'sys_id'`` / ``'shelfmark'`` / ``'text'`` (None if blank); `search_box_input_kind`, plus the optional catalogue check `has_shelfmark` for text with a digit and no Hebrew/Arabic letter (`Mingana 9`). One rule for `web/home_query.py::home_query_target` and `shared/quick_open.py::quick_open_target`.
 - **Function** `split_placeholder` — ``(before, after)`` the placeholder in a translated sentence, so the query can be rendered as a link between the two halves.
-- **Function** `asks_where_to_search_english` — should an English (Latin-letter) query in a text mode be asked "the catalogue records or the translations?" (owner, 2026-11-29): only where both can answer and the Transcriptions choice reads no translation (`shared/editions_search.py::TRANSLATION_SOURCES`); otherwise the desktop searches it as typed. The desktop only since v12.0.0: the website searches every English query as typed and offers the catalogue after an empty search (`shared/empty_search_offers.py`). Tests: `tests/test_translations_search.py` and the apps' own.
 
 ## shared/empty_search_offers.py
 
@@ -2721,6 +2720,7 @@ What a text search that found nothing offers next, and in which order (2026-12-0
 - **Function** `query_script` — `'other'` for a Latin, Greek or Arabic letter, else `'hebrew'` (also the analytics' `script`).
 - **Function** `passage_letters` — the letters Parallels Search reads (`shared/passage_normalize.py::norm_stream_fast`).
 - **Function** `word_count` — the words, split at whitespace.
+- **Function** `rerun_box_text` — the box text that runs a query again in a target mode: the target's sign and a space first when the box would read a sign at its start; in Advanced the query as it is (moved from `web/pages/search_input_notice.py`, which re-exports it, so the desktop shares it).
 
 ## shared/search_mode_signs.py
 
@@ -5088,8 +5088,17 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 - The Search tab's Transcriptions choice (editions plan D1, translations plan), moved out of `genizah_app.py` (2026-11-29, `tests/test_size_ratchet.py`). `GenizahGUI`'s methods of these names are these functions (`_refresh_sources_combo = search_sources.refresh_sources_combo`), the window first. Tests: `tests/test_desktop_editions_ui.py`, `tests/test_desktop_layout_suggestion.py`
 - **Constant** `SOURCE_CHOICES` / **Function** `visible_source_choices`, `sources_combo_tooltip` — the combo's rows and tooltip; the two translation rows only while the scholarly transcriptions' index holds them
 - **Function** `refresh_sources_combo`, `update_sources_visibility`, `update_sources_narrowed_style`, `search_sources`, `restore_sources_choice` — the combo kept current, framed while not on All, and the choice a run reads
-- **Function** `route_english_query`, `should_ask_english_query_destination`, `ask_english_query_destination` — an English query: the catalogue records or the translations?
 - **Function** `offer_narrowed_sources`, `with_narrowed_sources_prefix`, `take_sources_link` — a narrowed choice that found nothing offers the other choices as links
+
+## desktop/empty_search_offers.py
+
+The Search tab's offers after a text search that found nothing (2026-12-09, v12.0.0; the desktop's side of `shared/empty_search_offers.py`): links on the line in the empty results box (`layout_suggestion_label`), under "Did you mean <Hebrew>?" and after the other Transcriptions choices. Wired into `GenizahGUI` by `_offer_layout_suggestion` (`begin`), `_show_layout_suggestion` (`render`), `_take_layout_suggestion` (`take`, hrefs `offer:<target>`) and the alias `_on_catalog_counted`. An English query is searched as typed (the question "the catalogue records or the translations?" is gone, as on the website). Tests: `tests/test_desktop_empty_search_offers.py`, `tests/test_desktop_layout_suggestion.py`.
+
+- **Function** `begin` — the run's offers (`offer_order`, with `_catalog_offered` and `passage_lifecycle.passage_available()`), shown at once; the catalogue counted off the UI thread (`count_catalog`, `CatalogCountWorker`, moved here from `GenizahGUI._offer_catalog_count`).
+- **Function** `on_catalog_counted` — the count onto the catalogue's link (shown only when it is above 0), unless another search started or the line was cleared.
+- **Function** `render` / `offers_html` / `offer_text` — the line's HTML: "Did you mean", then "Search again in:" and the links (Advanced as `Advanced: #<first word>`, the catalogue with its count, Parallels Search as a sentence).
+- **Function** `set_target` — the one place an offer sets the Search tab's mode (by `MODE_VALUES`).
+- **Function** `take` — a link clicked: the same query again through `set_target` and `shared/empty_search_offers.py::rerun_box_text` (Advanced with `#` before the first word), or `open_parallels`: the Parallels Search text filled in, letter-level search chosen, nothing run.
 
 ## desktop/result_filters.py
 

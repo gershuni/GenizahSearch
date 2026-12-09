@@ -14,7 +14,6 @@ from __future__ import annotations
 import html
 
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QMessageBox
 
 from genizah_core import tr
 
@@ -31,8 +30,7 @@ SOURCE_CHOICES = (('all', "All"), ('editions', "Scholarly"),
 TRANSLATION_SOURCE_CHOICE_KEYS = frozenset({'editions_translations', 'translations'})
 
 #: ' · Search restricted to ...' for a run whose Transcriptions choice reads only some of the
-#: texts (the combo's own choice, or the English-query question run with 'translations'
-#: for that search alone: should_ask_english_query_destination). Never for 'editions' or
+#: texts (the combo's own choice). Never for 'editions' or
 #: 'automatic' alone: the desktop named no such restriction before the translations, and
 #: only these two are named.
 SOURCES_RESTRICTION_NOTES = {
@@ -231,73 +229,6 @@ def search_sources(window):
     if choice in TRANSLATION_SOURCES and not window._translations_ready():
         return 'all'
     return choice
-
-
-# -- An English query: the catalogue records or the translations? --
-
-def should_ask_english_query_destination(window, query):
-    """Whether start_search should ask "the catalogue records or the translations?" for
-    *query* (shared/search_box_input.py::asks_where_to_search_english), given this window's
-    live state: a mode that reads the transcriptions, outside My Library alone and Lab Mode
-    (sources_apply -- the same gate the Transcriptions choice itself applies under), the
-    desktop's Catalog mode offered (desktop/catalog_search.py::catalog_offered, read once at
-    startup into ``_catalog_offered``), and the scholarly transcriptions' index holding the
-    translations. False whenever the combo already reads a translation choice: that search
-    is left to run as asked."""
-    if not window._sources_apply():
-        return False
-    from shared.search_box_input import asks_where_to_search_english
-    return asks_where_to_search_english(
-        query, text_mode=True, sources=getattr(window, '_search_sources_choice', 'all'),
-        translations_ready=window._translations_ready(),
-        catalog_ready=bool(getattr(window, '_catalog_offered', False)))
-
-
-def ask_english_query_destination(window):
-    """The question for an English query the catalogue and the translations could
-    both answer (should_ask_english_query_destination): 'catalog', 'translations', or None
-    when the reader cancelled."""
-    box = QMessageBox(window)
-    box.setWindowTitle(tr("Search"))
-    box.setIcon(QMessageBox.Icon.Question)
-    box.setText(tr("This search is in English. Search the catalogue records or the translations?"))
-    btn_catalog = box.addButton(tr("Search the catalogue records"), QMessageBox.ButtonRole.AcceptRole)
-    btn_translations = box.addButton(tr("Search the translations"), QMessageBox.ButtonRole.ActionRole)
-    box.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
-    box.setDefaultButton(btn_catalog)
-    box.exec()
-    clicked = box.clickedButton()
-    if clicked is btn_catalog:
-        return 'catalog'
-    if clicked is btn_translations:
-        return 'translations'
-    return None
-
-
-def route_english_query(window, query, catalog_mode_index):
-    """start_search's first step for an English (Latin-letter) query the catalogue and the
-    translations could both answer (shared/search_box_input.py::asks_where_to_search_english):
-    ask which, rather than search it as the words of the transcriptions -- the desktop never
-    routed an English query before the translations (asks_where_to_search_english is False
-    when either cannot answer it, or the Transcriptions choice is one of the two made for the
-    translations; "All" reads them too and still asks).
-
-    Returns whether start_search goes on with this run. 'translations' goes on, for this run
-    only (``_pending_sources_override``, which start_search has just reset to None; the saved
-    Transcriptions choice is untouched); 'catalog' switches to Catalog mode
-    (*catalog_mode_index*) and searches the same words there instead; Cancel stops."""
-    if not window._should_ask_english_query_destination(query):
-        return True
-    destination = window._ask_english_query_destination()
-    if destination is None:
-        return False
-    if destination == 'catalog':
-        window.mode_combo.setCurrentIndex(catalog_mode_index)
-        window.query_input.setText(query)
-        window.start_search()
-        return False
-    window._pending_sources_override = 'translations'
-    return True
 
 
 # -- A narrowed choice that found nothing offers the others ---------

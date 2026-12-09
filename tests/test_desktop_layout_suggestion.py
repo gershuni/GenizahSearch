@@ -8,7 +8,10 @@ search that found nothing, a query typed with the keyboard on the English layout
 ``words_occur`` says the corpus has the words, asked off the UI thread; not for a
 search that was not a text search, nor once another search has started or the
 search was reset; and the Hebrew, clicked, runs as if typed. In both languages:
-the Hebrew sentence glues the preposition to the word.
+the Hebrew sentence glues the preposition to the word. Since v12.0.0 the line also carries
+the search's other offers under it (desktop/empty_search_offers.py, its own tests in
+tests/test_desktop_empty_search_offers.py); the catalogue's count is asked for whenever the
+catalogue is among them, "Did you mean" or not (recorded here, never run).
 """
 
 import os
@@ -59,7 +62,8 @@ class _Window(QWidget):
         self._run_seq = 0
         self.is_searching = False
         self.searches = []
-        self.catalog_offers = []
+        self.catalog_offers = []          # the catalogue counts asked for (_record_catalog_counts)
+        self._catalog_offered = True
         # The narrowed-Transcriptions offer: a real combo, the run's own
         # recorded choice (_last_search_params), as the window carries it.
         self.sources_combo = QComboBox(self)
@@ -68,14 +72,10 @@ class _Window(QWidget):
         self._search_sources_choice = "all"
         self._last_search_params = None
 
-    def _offer_catalog_count(self, run_id, query):
-        """The catalogue's count, which follows when no "Did you mean" is shown: recorded."""
-        self.catalog_offers.append((run_id, query))
-
-    def finished_zero(self, query, text_search=True):
+    def finished_zero(self, query, text_search=True, mode='exact'):
         """What start_search and on_search_finished do for a run that found nothing."""
         self._run_seq += 1
-        self._layout_offer = (self._run_seq, query) if text_search else None
+        self._layout_offer = (self._run_seq, query, mode) if text_search else None
         self._offer_layout_suggestion()
         for worker in list(getattr(self, '_layout_suggestion_workers', ())):
             assert worker.wait(5000)
@@ -84,6 +84,26 @@ class _Window(QWidget):
 
     def toggle_search(self):
         self.searches.append(self.query_input.text())
+
+
+@pytest.fixture(autouse=True)
+def _record_catalog_counts(monkeypatch):
+    """The catalogue's count is recorded on the window, not counted (no catalogue here)."""
+    import desktop.empty_search_offers as offers
+    monkeypatch.setattr(offers, 'count_catalog',
+                        lambda window, run_id, query: window.catalog_offers.append((run_id, query)))
+    monkeypatch.setattr(offers, '_passage_offered', lambda: False)
+
+
+def _did_you_mean_line(w):
+    """The line's first part: "Did you mean <Hebrew>?" (the offers follow after <br>)."""
+    return w.layout_suggestion_label.text().split('<br>')[0]
+
+
+def _offers_only(w):
+    """The line shows the offers and nothing else: no "Did you mean", no other choices."""
+    text = w.layout_suggestion_label.text()
+    return text.startswith('Search again in:') or text.startswith('חיפוש חוזר במצב:')
 
 
 @pytest.fixture(params=["en", "he"])
@@ -97,7 +117,7 @@ def test_a_wrong_layout_query_is_offered_as_hebrew(lang):
     w.finished_zero("dcuk")
     assert w.searcher.asked == ["גבול"]
     assert not w.layout_suggestion_label.isHidden()
-    text = w.layout_suggestion_label.text()
+    text = _did_you_mean_line(w)
     assert '<a href="layout">גבול</a>' in text
     if lang == "he":
         assert text == 'האם התכוונתם ל<a href="layout">גבול</a>?'
@@ -126,12 +146,12 @@ def test_every_running_check_is_an_index_reader():
     slow.words_occur = lambda q: gate.wait(5)                 # the first check blocks
     w.searcher = slow
     w._run_seq = 1
-    w._layout_offer = (1, "dcuk")
+    w._layout_offer = (1, "dcuk", "exact")
     w._offer_layout_suggestion()
     (first,) = w._layout_suggestion_workers
     w.searcher = _Searcher({"גבול"})
     w._run_seq = 2
-    w._layout_offer = (2, "dcuk")
+    w._layout_offer = (2, "dcuk", "exact")
     w._offer_layout_suggestion()
     (second,) = w._layout_suggestion_workers - {first}
     assert second.wait(5000)
@@ -159,7 +179,7 @@ def test_nothing_offered_when_the_corpus_lacks_the_words(lang):
     w = _Window(known=())
     w.finished_zero("dcuk")
     assert w.searcher.asked == ["גבול"]
-    assert w.layout_suggestion_label.isHidden()
+    assert _offers_only(w), w.layout_suggestion_label.text()   # no "Did you mean"
 
 
 @pytest.mark.parametrize("query", ["ts 20.57", "hello123", "גבול", "q"])
@@ -167,8 +187,8 @@ def test_nothing_asked_when_the_query_spells_no_hebrew(query):
     w = _Window()
     w.finished_zero(query)
     assert w.searcher.asked == []
-    assert w.layout_suggestion_label.isHidden()
-    assert w.catalog_offers == [(1, query)]       # the catalogue's count is offered instead
+    assert _offers_only(w), w.layout_suggestion_label.text()   # no "Did you mean"
+    assert w.catalog_offers == [(1, query)]       # the catalogue's count is asked for
 
 
 def test_nothing_offered_after_a_search_that_was_not_a_text_search():
@@ -196,7 +216,7 @@ def test_no_check_without_the_engines_words_occur():
     w = _Window()
     w.searcher = object()                                    # an engine without the check
     w.finished_zero("dcuk")
-    assert w.layout_suggestion_label.isHidden()
+    assert _offers_only(w), w.layout_suggestion_label.text()
     assert w.catalog_offers == [(1, "dcuk")]
 
 
@@ -213,7 +233,7 @@ class _ZeroResultHost:
 
     def __init__(self, cancelled=False):
         from types import SimpleNamespace
-        self._layout_offer = (1, "dcuk")
+        self._layout_offer = (1, "dcuk", "exact")
         self._search_was_cancelled = cancelled
         self._search_cutoff = None
         self._refine_mode = False
@@ -246,7 +266,7 @@ def test_a_completed_zero_result_search_reaches_the_offer():
     the next start_search clear it."""
     host = _ZeroResultHost()
     host.on_search_finished([])
-    assert host.offered == [(1, "dcuk")]
+    assert host.offered == [(1, "dcuk", "exact")]
 
 
 def test_a_stopped_search_with_no_results_offers_nothing():
@@ -318,8 +338,7 @@ def test_nothing_narrowed_when_the_run_used_all():
     w = _Window()
     w._last_search_params = {"sources": "all"}
     w.finished_zero("hello123")
-    assert w.layout_suggestion_label.text() == ""
-    assert w.layout_suggestion_label.isHidden()       # nothing to show until the catalogue answers
+    assert _offers_only(w), w.layout_suggestion_label.text()   # the offers alone: no other choices
 
 
 def test_the_narrowed_offer_and_did_you_mean_show_together():
