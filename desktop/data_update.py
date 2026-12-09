@@ -55,7 +55,7 @@ from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QMessageBox, QProgressBar,
                              QPushButton, QVBoxLayout)
 
-from desktop.data_wording import ltr, network_reason, size_text
+from desktop.data_wording import isolated, ltr, network_reason, size_text
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
 from shared import data_catalog, data_http, data_signing, data_state
@@ -303,20 +303,58 @@ def release_url() -> str:
     return RELEASE_URL
 
 
+def _file_sha256(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(4 * 1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def same_as_offer(name: str, offer, state_file: str) -> bool:
+    """Whether the copy the app reads of ``name`` is byte for byte the list's file (its size, then
+    its SHA-256). Such a copy has no version of its own (an earlier installer left it) but needs no
+    download (owner, 2026-12-09: an upgrade must not download what it has). A match is kept in the
+    state (``data_state.record_matched``), so the next start, the Data Manager and the offline
+    pack read the version from there (``data_catalog.matched_version``) without hashing again."""
+    spec = data_catalog.spec(name)
+    sha = str(getattr(offer, 'sha256', '') or '').lower()
+    if spec is None or spec.kind not in (data_catalog.SQLITE, data_catalog.FILE) or not sha:
+        return False
+    downloaded, bundled = data_catalog.paths(spec)
+    path = downloaded if os.path.isfile(downloaded) else bundled
+    try:
+        st = os.stat(path)
+        if st.st_size != getattr(offer, 'bytes', None) or _file_sha256(path) != sha:
+            return False
+    except OSError:
+        return False
+    data_state.record_matched(state_file, name, file=path, size=st.st_size, mtime_ns=st.st_mtime_ns,
+                              sha256=sha, version=offer.version)
+    logger.info("Data update: %s here is the list's version %s, byte for byte; not offered", name,
+                offer.version)
+    return True
+
+
 def check_manifest(get=None, versions: Optional[Callable[[str], Optional[str]]] = None,
                    release_url: str = RELEASE_URL, *, state_file: Optional[str] = None,
                    keys=None, revoked=None, shipped_floor: Optional[int] = None,
                    app_version: str = APP_VERSION,
-                   absent: Optional[Callable[[str], bool]] = None) -> ManifestCheck:
+                   absent: Optional[Callable[[str], bool]] = None,
+                   identical: Optional[Callable[[str, object], bool]] = None) -> ManifestCheck:
     """Read and verify the newest signed list and list the databases newer than the installed
     ones (never an older one: ``version_allows``). A database whose file is ``absent`` (no file
     on disk: ``data_catalog.missing``) is not offered; one that is there without a readable
-    version is, as "installed (version unknown)"."""
+    version is, as "installed (version unknown)", unless it is ``identical`` to the list's file
+    (``same_as_offer``)."""
     from shared import data_manifest
     versions = versions or local_version
     absent = absent or data_catalog.missing
     if state_file is None:
         state_file = data_state.state_path(user_data_dir())
+    if identical is None:
+        def identical(name, offer):
+            return same_as_offer(name, offer, state_file)
     result = data_manifest.read_manifest(get, release_url=release_url, state_file=state_file, keys=keys,
                                          revoked=revoked, shipped_floor=shipped_floor)
     if result.status != data_manifest.VERIFIED:
@@ -332,6 +370,8 @@ def check_manifest(get=None, versions: Optional[Callable[[str], Optional[str]]] 
     for name, offer in data_manifest.offers(result.manifest, app_version, known).items():
         current = versions(name)
         if not version_allows(offer.version, current, repair=False):
+            continue
+        if current is None and identical(name, offer):
             continue
         updates.append(offer.as_update(data_catalog.spec(name).subdir, current, installed=True))
     return ManifestCheck('updates' if updates else 'none', updates, manifest=result.manifest,
@@ -1129,7 +1169,7 @@ def offer_data_update(parent, updates: list, previous: Optional[DataUpdateRun] =
             current = tr("not installed")
         elif current == VERSION_UNKNOWN:
             current = tr("installed (version unknown)")
-        lines.append("  - " + ltr(f"{u['name']}: {current} → {u.get('available', '')} "
+        lines.append("  - " + ltr(f"{u['name']}: {isolated(current)} → {u.get('available', '')} "
                                   f"({u.get('size_mb', 0)} MB)"))
         total_mb += u.get('size_mb', 0) or 0
     msg = (tr("New research data available:") + "\n\n" + "\n".join(lines)

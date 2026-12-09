@@ -281,10 +281,11 @@ def test_nothing_re_extracts_a_version_3_library_on_its_own():
 
 
 def test_the_change_is_announced_with_re_index_all():
-    path = os.path.join(REPO, "changelog.d", "2026-12-05-maqaf-word-separator.md")
-    with open(path, encoding="utf-8") as fh:
-        fragment = fh.read()
-    assert "Re-index All" in fragment and "אנדקס מחדש הכל" in fragment
+    """The entry was a changelog.d fragment until 12.0.0 folded it into CHANGELOG.md's section."""
+    with open(os.path.join(REPO, "CHANGELOG.md"), encoding="utf-8") as fh:
+        changelog = fh.read()
+    section = changelog[changelog.index("## [12.0.0]"):changelog.index("## [11.6.1]")]
+    assert "Re-index All" in section and "אנדקס מחדש הכל" in section
     with open(os.path.join(REPO, "CLAUDE.md"), encoding="utf-8") as fh:
         assert "LOCAL extractor is at `extraction_format_version` 4" in fh.read()
 

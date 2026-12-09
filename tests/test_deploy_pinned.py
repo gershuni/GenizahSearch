@@ -499,7 +499,9 @@ def test_without_curl_a_health_target_changes_nothing(server, tmp_path):
         if not os.path.isdir(directory):
             continue
         for name in os.listdir(directory):
-            if name != "curl" and not (bare / name).exists():
+            # lexists: a link made for an earlier PATH directory may point nowhere (a dangling link
+            # in the runner's /bin), and exists() would call it absent (public CI, 2026-12-09)
+            if name != "curl" and not os.path.lexists(bare / name):
                 (bare / name).symlink_to(os.path.join(directory, name))
     (server["shims"] / "curl").unlink()
     before = head(server)

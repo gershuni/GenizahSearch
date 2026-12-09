@@ -26,6 +26,7 @@ logger = logging.getLogger("genizah." + __name__)
 
 LRI = "⁦"     # left-to-right isolate
 PDI = "⁩"     # pop directional isolate
+FSI = "⁨"     # first-strong isolate
 
 
 def rtl() -> bool:
@@ -36,6 +37,14 @@ def ltr(text) -> str:
     """``text`` in a left-to-right isolate when the window is right to left; as is otherwise."""
     text = str(text)
     return f"{LRI}{text}{PDI}" if text and rtl() else text
+
+
+def isolated(text) -> str:
+    """``text`` in an isolate of its own direction when the window is right to left: inside a
+    left-to-right line, Hebrew words there no longer pull the neighbouring arrow and number into
+    their run (which shows "2.0.0 → מותקן" for "מותקן → 2.0.0")."""
+    text = str(text)
+    return f"{FSI}{text}{PDI}" if text and rtl() else text
 
 
 def mb_number(n: int) -> str:

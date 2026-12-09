@@ -13,6 +13,9 @@
   fed from ``installed_record``): an update installs
   only a newer version, a repair the same or a newer one. Only removing a downloaded copy goes
   back, to the copy the installed app came with.
+* ``matched``: a copy with no version of its own (one an earlier installer left) that was found to
+  be byte for byte the list's file, with its path, size and time (``record_matched``): it counts as
+  that version, so an upgrade is not offered what it already has (owner, 2026-12-09).
 * Writes are durable: a temporary file beside the state, flushed and ``fsync``-ed, then one
   replace (``shared/atomic_io.replace_file``), then the folder ``fsync``-ed where the system
   allows it. An interrupted write leaves the previous state.
@@ -235,6 +238,19 @@ def installed_record(state: dict, name: str) -> Optional[dict]:
 def record_installed(path: str, name: str, version: str, sha256: str, sequence: int) -> None:
     state, _status = load_state(path)
     state.setdefault('installed', {})[name] = {'version': version, 'sha256': sha256, 'sequence': sequence}
+    write_state_durable(path, state)
+
+
+def record_matched(path: str, name: str, *, file: str, size: int, mtime_ns: int, sha256: str,
+                   version: str) -> None:
+    """``name``'s copy at ``file``, which has no version of its own (one an earlier installer left), is
+    byte for byte the list's ``version``: kept with the copy's size and time, so the next start reads
+    the version here instead of hashing the file again (``data_catalog.matched_version``)."""
+    state, status = load_state(path)
+    if status == MALFORMED:
+        return      # just renamed aside: writing now would replace it with an empty state
+    state.setdefault('matched', {})[name] = {'file': file, 'size': size, 'mtime_ns': mtime_ns,
+                                             'sha256': sha256, 'version': version}
     write_state_durable(path, state)
 
 

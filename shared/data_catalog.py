@@ -404,6 +404,27 @@ def passage_offer_fits(offer) -> bool:
     return (getattr(offer, 'extra', None) or {}).get('layout') == layout_fingerprint()
 
 
+def _same_path(a: str, b: str) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def matched_version(state: Optional[dict], name: str, path: str) -> Optional[str]:
+    """The list's version that the copy at ``path`` was found to be, byte for byte, while it is the
+    same file (path, size and time unchanged): ``data_state.record_matched``. None otherwise."""
+    rec = ((state or {}).get('matched') or {}).get(name)
+    if not isinstance(rec, dict) or not isinstance(rec.get('version'), str) or not rec['version']:
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    if not _same_path(str(rec.get('file') or ''), path):
+        return None
+    if rec.get('size') != st.st_size or rec.get('mtime_ns') != st.st_mtime_ns:
+        return None
+    return rec['version']
+
+
 def inspect_artifact(s: ArtifactSpec, data_dir: Optional[str] = None, bundle: Optional[str] = None,
                      state: Optional[dict] = None, deep: bool = False, index_dir: Optional[str] = None,
                      cancelled: Callable[[], bool] = lambda: False) -> DiskState:
@@ -435,6 +456,8 @@ def inspect_artifact(s: ArtifactSpec, data_dir: Optional[str] = None, bundle: Op
         rec = (state.get('installed') or {}).get(s.name)
         if isinstance(rec, dict) and isinstance(rec.get('version'), str):
             version = rec['version']
+    if version is None and status == INSTALLED and state:
+        version = matched_version(state, s.name, path)
     return DiskState(status=status, source=source, path=path, version=version, detail=detail, size=size,
                      bundled_exists=bundled_exists, bundled_version=bundled_version)
 

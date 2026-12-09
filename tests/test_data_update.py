@@ -287,6 +287,7 @@ def _check(rel, tmp_path, versions, **kw):
     kw.setdefault('revoked', ())
     kw.setdefault('shipped_floor', 0)
     kw.setdefault('absent', lambda name: False)        # every file is there unless a test says not
+    kw.setdefault('identical', lambda name, offer: False)   # no file here is the list's, unless a test says so
     return du.check_manifest(get=rel.get, versions=versions, state_file=str(tmp_path / 'state.json'), **kw)
 
 
@@ -332,6 +333,61 @@ def test_the_startup_check_offers_no_absent_database_but_a_present_unreadable_on
     assert by_name['catalog_text.db']['current'] == 'installed (version unknown)'
 
 
+def _sqlite_file(path, rows=3):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path))
+    conn.execute('CREATE TABLE t (x)')
+    conn.executemany('INSERT INTO t VALUES (?)', [(i,) for i in range(rows)])
+    conn.commit()
+    conn.close()
+    return path.read_bytes()
+
+
+def test_a_copy_that_is_the_lists_file_is_not_offered_again(tmp_path, monkeypatch):
+    """A copy an earlier installer left has no version of its own. When it is byte for byte the
+    list's file, the startup check does not offer it (owner, 2026-12-09: an upgrade must not download
+    what it already has); a copy of the same size with other bytes still is. The match is kept, so
+    the copy reads as the list's version from then on (the next start, the Data Manager, the offline
+    pack) without being hashed again, until the file changes."""
+    bundle, data = tmp_path / 'bundle', tmp_path / 'data'
+    data.mkdir()
+    same = _sqlite_file(bundle / 'libraries_translations.db')
+    other = bundle / 'shelfmark_tree_data' / 'shelfmark_tree.db'
+    other.parent.mkdir(parents=True)
+    other.write_bytes(b'o' * 64)
+    monkeypatch.setattr(data_catalog, 'bundle_dir', lambda root='internal': str(bundle))
+    monkeypatch.setattr(data_catalog, 'user_data_dir', lambda: str(data))
+    entry = sqlite_entry(same, 'libraries_translations.db', '2026.12.6')
+    artifacts = {'libraries_translations.db': entry,
+                 'shelfmark_tree.db': sqlite_entry(b's' * 64, 'shelfmark_tree.db', '2026.12.6')}
+    state_file = str(data / 'state.json')
+
+    def check(arts, versions):
+        return du.check_manifest(get=_release(arts, sequence=3).get, versions=versions, state_file=state_file,
+                                 keys=KEYS, revoked=(), shipped_floor=0, absent=lambda name: False)
+
+    result = check(artifacts, lambda name: None)
+    assert [u['name'] for u in result.updates] == ['shelfmark_tree.db']     # same size, other bytes
+    state, _ = data_state.load_state(state_file)
+    assert set(state['matched']) == {'libraries_translations.db'}
+    spec = data_catalog.spec('libraries_translations.db')
+    disk = data_catalog.inspect_artifact(spec, state=state)
+    assert disk.source == data_catalog.BUNDLED and disk.version == '2026.12.6'
+
+    # the next start reads the version from the state: nothing offered, nothing hashed
+    monkeypatch.setattr(du, '_file_sha256', lambda path: pytest.fail('hashed again'))
+
+    def versions(name):
+        st, _ = data_state.load_state(state_file)
+        return data_catalog.inspect_artifact(data_catalog.spec(name), state=st).version
+
+    assert check({'libraries_translations.db': entry}, versions).status == 'none'
+
+    # a changed file is another copy: no version of its own until it is matched again
+    os.utime(bundle / 'libraries_translations.db', ns=(1_000_000_000, 1_000_000_000))
+    assert data_catalog.inspect_artifact(spec, state=state).version is None
+
+
 def test_the_startup_check_asks_the_disk_by_default(tmp_path, monkeypatch):
     """Without ``absent`` the check asks ``data_catalog.missing`` (no file opened)."""
     asked = []
@@ -343,7 +399,8 @@ def test_the_startup_check_asks_the_disk_by_default(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('lang, words', [('en', 'pgp.db: installed (version unknown) → 2.0.0'),
-                                         ('he', 'pgp.db: מותקן (גרסה לא ידועה) → 2.0.0')])
+                                         # its own isolate, so the arrow and the number stay after it
+                                         ('he', 'pgp.db: \u2068מותקן (גרסה לא ידועה)\u2069 → 2.0.0')])
 def test_the_offer_names_a_copy_whose_version_is_unknown(monkeypatch, lang, words):
     monkeypatch.setattr(genizah_core, 'CURRENT_LANG', lang)
     asked = []

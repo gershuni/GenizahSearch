@@ -240,10 +240,16 @@ def test_the_list_names_the_modes_advanced_took_the_place_of(search_tab, monkeyp
     small, names = QFontMetrics(delegate.caption_font(view.font())), QFontMetrics(view.font())
     widest = max(names.horizontalAdvance(model.index(row, 0).data())
                  for row in range(model.rowCount()) if not view.isRowHidden(row))
-    # A line a little wider than the names, so that the wider popup still fits beside the combo
-    # (a popup that would leave the screen is pushed onto it: the 400-W line below).
+    # A line a little wider than the names and than every other row's lines (Variants has its own
+    # since Fuzzy moved into it, wider than the names in the Windows runner's font: public CI,
+    # 2026-12-09), so that this line alone sets the width, and the wider popup still fits beside the
+    # combo (a popup that would leave the screen is pushed onto it: the 400-W line below).
+    advanced_row = combo._row(MODE_INDEX_RESPONSA)
+    others = max((small.horizontalAdvance(line) for row in range(model.rowCount())
+                  if row != advanced_row and not view.isRowHidden(row)
+                  for line in (model.index(row, 0).data(CAPTION_ROLE) or '').split('\n')), default=0)
     long_line = 'W'
-    while small.horizontalAdvance(long_line) - widest < 8:
+    while small.horizontalAdvance(long_line) - max(widest, others) < 8:
         long_line += 'W'
     combo.setItemData(MODE_INDEX_RESPONSA, f'x\n{long_line}', CAPTION_ROLE)
     # The list sits after the query side, toward the row's far end (desktop/search_row1.py), past

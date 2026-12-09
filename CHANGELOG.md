@@ -14,7 +14,8 @@ which is not public.
 installer carries no research data (decision 0013): the first start reads the signed update list
 on `data-latest` (list 3) and downloads the search index, the letter-level index and the
 databases; the offline data pack is `offline-3`. Installed copies of v11.6.1 and older keep
-their bundled databases; this version labels them "from an earlier version" and offers newer ones.
+their bundled databases; this version labels them "from an earlier version" and offers newer ones,
+but not one that is already the list's file byte for byte.
 The indexes and research data are kept in one folder that can be on any drive (decision 0014): the
 first-run window shows it with Change..., Settings → Data → Move to another drive... moves it with
 the settings, lists and My Library, a lack of room offers the move, and the uninstaller finds a
@@ -30,6 +31,18 @@ shelfmarks. A search that finds nothing offers the next try, by the query, in bo
 apps. The desktop's Help is a window beside the program. My Library: run "Re-index
 All" once (the extractor is at format 4: a maqaf separates words). The desktop's own modules now
 write to genizah.log.
+
+### Desktop: an upgrade does not download again the databases it already has (desktop)
+
+- **A database an earlier version installed, with no version of its own, is recognised.** At
+  the start, a copy whose size and SHA-256 are those of the update list's file counts as that
+  version: it is not offered for download, and the Data Manager and the offline pack show it with
+  that version. Each copy is hashed once; the match is kept in the data folder's state with the
+  file's path, size and time, and a changed file is checked again. A copy that differs is still
+  offered, as before (`desktop/data_update.py::same_as_offer`,
+  `shared/data_catalog.py::matched_version`, `shared/data_state.py::record_matched`).
+- **The offer's lines read in order in Hebrew.** "installed (version unknown)" is set apart from
+  the arrow and the version, which showed before it.
 
 ### Search: the offers after an empty search follow the query; "when to use it" in the mode "?"; a shorter New Features menu; two counts (web + desktop)
 
