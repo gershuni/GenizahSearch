@@ -17,8 +17,10 @@ import os
 from collections import OrderedDict
 from typing import Optional
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtWidgets import QComboBox
+from PyQt6.QtCore import QRect, QSize, Qt, QThread, pyqtSignal
+from PyQt6.QtGui import (QBrush, QFont, QFontMetrics, QPalette, QStandardItem,
+                         QStandardItemModel)
+from PyQt6.QtWidgets import QComboBox, QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from shared.catalog_text_rows import CATALOG_NEAR_TOOLTIP, CATALOG_TRANSLATIONS_TOOLTIP  # noqa: F401 (re-exported)
 
@@ -86,6 +88,53 @@ class ModeCombo(QComboBox):
         finally:
             self.blockSignals(blocked)
 
+    def hide_index(self, index: int) -> None:
+        """Keep mode *index* out of the list: its row hidden in the popup and disabled, so the
+        arrow keys and the wheel pass it by; setCurrentIndex still chooses it (the Regex row,
+        desktop/regex_switch.py). Called after show_after, which moves rows."""
+        row = self._row(index)
+        self.view().setRowHidden(row, True)
+        item = self.model().item(row)
+        if item is not None:
+            item.setEnabled(False)
+
+    def set_caption(self, index: int, text: str) -> None:
+        """Show *text* in the popup on smaller lines under mode *index*'s name, one a line (split at
+        \\n; Advanced's: the modes it took the place of); the closed combo shows the name alone."""
+        self.setItemData(index, text, CAPTION_ROLE)
+        if not isinstance(self.itemDelegate(), _CaptionDelegate):
+            self.setItemDelegate(_CaptionDelegate(self.itemDelegate(), self))
+
+    def showPopup(self) -> None:
+        super().showPopup()
+        # Qt sizes the popup to the names (Fusion's list, the app's, measures nothing else): wider
+        # by as much as a caption line is wider than the widest name, on the side away from the
+        # combo's edge (the left one in Hebrew).
+        view = self.view()
+        delegate = self.itemDelegate()
+        if not isinstance(delegate, _CaptionDelegate):
+            return
+        names = QFontMetrics(view.font())
+        small = QFontMetrics(delegate.caption_font(view.font()))
+        rows = [row for row in range(self.model().rowCount()) if not view.isRowHidden(row)]
+        name = max((names.horizontalAdvance(self.model().index(row, 0).data() or '')
+                    for row in rows), default=0)
+        caption = max((small.horizontalAdvance(line) for row in rows
+                       for line in (self.model().index(row, 0).data(CAPTION_ROLE) or '').split('\n')),
+                      default=0)
+        if caption > name:
+            popup = view.window()
+            geometry = popup.geometry()
+            if self.isRightToLeft():
+                geometry.setLeft(geometry.left() - (caption - name))
+            else:
+                geometry.setRight(geometry.right() + (caption - name))
+            screen = popup.screen().availableGeometry()   # and on the screen
+            geometry.setWidth(min(geometry.width(), screen.width()))
+            geometry.moveLeft(max(screen.left(), min(geometry.left(),
+                                                     screen.right() - geometry.width() + 1)))
+            popup.setGeometry(geometry)
+
     def _row(self, index: int) -> int:
         return self._shown.index(index) if 0 <= index < len(self._shown) else index
 
@@ -107,6 +156,83 @@ class ModeCombo(QComboBox):
 
     def setItemData(self, index: int, value, role=Qt.ItemDataRole.UserRole) -> None:
         super().setItemData(self._row(index), value, role)
+
+
+#: The data role of a row's caption (ModeCombo.set_caption).
+CAPTION_ROLE = Qt.ItemDataRole.UserRole + 1
+
+
+class _CaptionDelegate(QStyledItemDelegate):
+    """The popup's rows as the combo's own delegate (*base*) draws them; a row with a caption is
+    taller, its name in the upper part and the caption's lines under it, smaller and dimmer. The
+    base draws the row's background once, over the whole row, then the name and each caption line
+    as rows of their own without one (the lines as a model of their own), so each starts where the
+    names start, on their side (the right one in Hebrew), and a highlighted row is one piece."""
+
+    _SCALE = 0.85
+    _PLAIN = ~(QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_HasFocus
+               | QStyle.StateFlag.State_MouseOver)
+
+    def __init__(self, base, parent):
+        super().__init__(parent)
+        self._base = base
+        self._caption = QStandardItemModel(self)
+
+    def caption_font(self, font: QFont) -> QFont:
+        small = QFont(font)
+        if small.pointSizeF() > 0:
+            small.setPointSizeF(small.pointSizeF() * self._SCALE)
+        else:
+            small.setPixelSize(max(1, round(small.pixelSize() * self._SCALE)))
+        return small
+
+    def _lines(self, option, caption: str, colour: QPalette.ColorRole):
+        """A blank row (the background), then the caption's lines, as indexes of a model of their
+        own; and the height of a line."""
+        font = self.caption_font(option.font)
+        self._caption.clear()
+        for line in ['', *caption.split('\n')]:
+            item = QStandardItem(line)
+            item.setFont(font)
+            item.setForeground(option.palette.brush(colour))
+            self._caption.appendRow(item)
+        rows = [self._caption.index(i, 0) for i in range(self._caption.rowCount())]
+        return rows[0], rows[1:], QFontMetrics(font).height()
+
+    def sizeHint(self, option, index):
+        size = self._base.sizeHint(option, index)
+        caption = index.data(CAPTION_ROLE)
+        if caption:
+            _blank, lines, height = self._lines(option, caption, QPalette.ColorRole.PlaceholderText)
+            size = QSize(size.width(), size.height() + len(lines) * height + 2)
+        return size
+
+    def paint(self, painter, option, index):
+        caption = index.data(CAPTION_ROLE)
+        if not caption:
+            self._base.paint(painter, option, index)
+            return
+        lit = bool(option.state & QStyle.StateFlag.State_Selected)
+        blank, lines, height = self._lines(option, caption, QPalette.ColorRole.HighlightedText if lit
+                                           else QPalette.ColorRole.PlaceholderText)
+        self._base.paint(painter, option, blank)
+        whole, block = option.rect, len(lines) * height + 2
+        text = QStyleOptionViewItem(option)
+        text.state = option.state & self._PLAIN
+        palette = QPalette(option.palette)
+        for role in (QPalette.ColorRole.Window, QPalette.ColorRole.Base):   # the blank row's shows
+            palette.setBrush(role, QBrush(Qt.GlobalColor.transparent))
+        if lit:   # the name and the lines in the highlighted row's colour
+            for role in (QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText,
+                         QPalette.ColorRole.WindowText):
+                palette.setBrush(role, option.palette.brush(QPalette.ColorRole.HighlightedText))
+        text.palette = palette
+        text.rect = QRect(whole.left(), whole.top(), whole.width(), whole.height() - block)
+        self._base.paint(painter, text, index)
+        for n, line in enumerate(lines):
+            text.rect = QRect(whole.left(), whole.bottom() - block + 2 + n * height,
+                              whole.width(), height)
+            self._base.paint(painter, text, line)
 
 
 #: The combo index a mode a prefix names selects (parse_query_syntax / the live shortcut).

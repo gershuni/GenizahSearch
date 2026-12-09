@@ -13,6 +13,7 @@ No figures and no description of the engine: those belong in the spec and the ch
 """
 from __future__ import annotations
 
+import html
 from dataclasses import dataclass
 
 from shared.composition_phrase_switch import phrase_candidates_enabled
@@ -77,12 +78,12 @@ ENTRIES = (
             Line('Common spelling variants too, such as dalet for resh; a higher level finds more, '
                  'more slowly and with more noise.', 'Variants (?)', 'variants'),
             Line('Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, '
-                 'spellings, wildcards and distances, typed or built in a table.',
+                 'spellings, wildcards and distances, typed or built in a table. Choose Regex in it '
+                 'to search with a regular expression instead.',
                  'Advanced (&)', 'responsa'),
             Line('Near spellings too, with a letter added, dropped, changed or swapped (two in '
                  'words of five letters or more). A word of one or two letters is searched with '
                  'the spelling variants of the Maximum level instead.', 'Fuzzy (~)', 'fuzzy'),
-            Line('Patterns in regular-expression syntax, for experienced users.', 'Regex (/)', 'Regex'),
             Line('The catalogue titles of the works, not the text of the manuscripts.',
                  'Title ($)', 'Title'),
             Line('The catalogue records about the manuscripts, in Hebrew and English; one result '
@@ -119,18 +120,13 @@ ENTRIES = (
         ),
         'search-modes',
     ),
-    # The Search tab's Responsa row: four switches, one line per sign, and the Tabular Search.
+    # The Advanced row opens with a choice of how the query is read, Standard or Regex, each
+    # with its "?": Standard's is this one (one line per sign, and the Tabular Search), Regex's
+    # is 'regex' below.
     Entry(
-        'responsa_options', 'Advanced search',
-        'Ways to widen the search for each word, and signs that act on a single word.',
+        'standard_syntax', 'Standard syntax',
+        'Words as typed, and signs that act on a single word.',
         (
-            Line('Common spelling variants of each word too.', 'Variants'),
-            Line('Each word also with the Arabic article before it, alone or after a preposition '
-                 '(ואל, באל, לל and the like).', 'Judeo-Arabic'),
-            Line('A word also found when spaces split its letters, as in some automatic '
-                 'transcriptions.', 'Flex Spacing'),
-            Line('The words in the order typed or in reverse.', 'Bidirectional', app=DESKTOP),
-            Line('The words in the order typed or in reverse.', 'Bidirectional Gap', app=WEB),
             # One line per sign. The English labels are Latin: a Hebrew word with a sign before
             # it shows the sign on the wrong side in English text. For the same reason an English
             # example that starts with a sign opens with a right-to-left mark (U+200F).
@@ -148,6 +144,54 @@ ENTRIES = (
                  'Tabular Search'),
         ),
         'responsa',
+    ),
+    # The Advanced row's four switches, after Standard and Regex (hidden with Regex chosen).
+    Entry(
+        'responsa_options', 'Advanced search',
+        'Ways to widen the search for each word.',
+        (
+            Line('Common spelling variants of each word too.', 'Variants'),
+            Line('Each word also with the Arabic article before it, alone or after a preposition '
+                 '(ואל, באל, לל and the like).', 'Judeo-Arabic'),
+            Line('A word also found when spaces split its letters, as in some automatic '
+                 'transcriptions.', 'Flex Spacing'),
+            Line('The words in the order typed or in reverse.', 'Bidirectional', app=DESKTOP),
+            Line('The words in the order typed or in reverse.', 'Bidirectional Gap', app=WEB),
+        ),
+        'responsa',
+    ),
+    # Regex's own "?", beside Standard's: a short tutorial. Each example is checked against the engine
+    # (tests/test_regex_tutorial.py). The labels are Latin signs, so no right-to-left mark.
+    Entry(
+        'regex', 'Regular expressions',
+        'A pattern that describes the text sought. It is found anywhere in the text, also inside '
+        'a word.',
+        (
+            Line('Any one character, a space too, but not a line break (ש.ם: שלם, שים).', '.'),
+            Line('Any one of the characters in the brackets; א-ת in them is any Hebrew letter '
+                 '(ה[מנ]ה: המה, הנה).', '[ ]'),
+            Line('Any one character but those in the brackets, a line break too.', '[^ ]'),
+            Line('What comes before it, once or not at all (שלו?ם: שלם, שלום).', '?'),
+            Line('What comes before it, any number of times, even none (כו*הנים: כהנים, '
+                 'כוהנים).', '*'),
+            Line('What comes before it, once or more (הו+א: הוא, הווא).', '+'),
+            Line('What comes before it, from n to m times ([א-ת]{3,5}: three to five letters in a '
+                 'row).', '{n,m}'),
+            Line('The pattern before it or the one after it (שלום|שלם).', '|'),
+            Line('A group: | and the repeat signs act on all of it ((ו|ה)?שלום: שלום, ושלום, '
+                 'השלום); \\1 finds again what the first group found.', '( )'),
+            Line('A word edge: \\bאב\\b finds אב as a word of its own, not inside אבא. Niqqud, '
+                 'quotation marks, geresh and maqaf are not part of a word.', '\\b'),
+            Line('A letter or a digit (\\w); a space or a line break (\\s).', '\\w, \\s'),
+            Line('The start and the end of a page\'s text, not of each line; with (?m) at the start '
+                 'of the pattern, of each line.', '^, $'),
+            Line('\\ before a sign finds the sign itself (\\. finds a full stop).'),
+            Line('The text is read as transcribed, niqqud included: a pattern without niqqud does '
+                 'not find a pointed word.'),
+            Line('A pattern with [ or ] in it reads the text with the square brackets of the '
+                 'transcription; any other pattern reads it without them.'),
+        ),
+        'regex',
     ),
     Entry(
         'search_method', 'Search method',
@@ -303,7 +347,32 @@ _PHRASE_BY_KEY = {e.key: e for e in PHRASE_ENTRIES}
 
 # The order the Help pages list them in, by section.
 SEARCH_TAB = ('search_tab_mode', 'variant_options')
-RESPONSA = ('responsa_options',)
+RESPONSA = ('standard_syntax', 'responsa_options')
+REGEX = ('regex',)
+
+# Regex is the Advanced mode with Regex chosen over Standard. The mode list keeps a choice for it
+# (the engine mode 'Regex'), hidden from the list: a saved search, a link, Settings' start mode
+# and the old sign / still choose it, and the list then shows it as REGEX_CHOICE.
+REGEX_CHOICE = 'Advanced (&) · Regex'
+# The Advanced row's other choice, Regex's alternative: the syntax the mode had as Responsa
+# Project, named so that its users know it.
+STANDARD_CHOICE = 'Standard (Responsa Project style)'
+# The mode list's Advanced item, on smaller lines under its name: the two modes it took the place
+# of, both still in it (both apps' lists), so that their users find them (advanced_caption).
+ADVANCED_ALSO = ('Responsa Project style', 'Regex')
+# A value a control has that its "?" describes under another choice: that hidden choice is
+# Advanced's.
+DESCRIBED_AS = {'Regex': 'responsa'}
+# A left-to-right isolate and its end. Between them a sign or a pattern keeps its order inside a
+# right-to-left line (\b, not b\): Qt and the browsers honour them, where Qt ignores <bdi>.
+LRI, PDI = '\u2066', '\u2069'
+# The regular-expression guide's lines, whose labels are signs shown left to right (shown_label;
+# Standard's signs are signs too, but read with their Hebrew).
+SIGN_LINES = frozenset(ln for ln in BY_KEY['regex'].lines if ln.label)
+# The lines whose label is a sign, in a code box with no colon after it (label_html, the Helps):
+# the guide's and Standard's (its Tabular Search line names a button).
+BOXED_LINES = SIGN_LINES | frozenset(ln for ln in BY_KEY['standard_syntax'].lines
+                                     if ln.label != 'Tabular Search')
 METHOD = ('search_method',)
 LETTER_LEVEL =('match_width', 'passage_length', 'search_depth')
 CHUNK = ('search_mode', 'chunk_size', 'max_frequency', 'min_chunks')
@@ -316,9 +385,16 @@ def entry(key: str) -> Entry:
     return BY_KEY[key]
 
 
+def advanced_caption(tr) -> str:
+    """The lines under Advanced in both mode lists, one a line (split at \\n): the Responsa
+    Project's syntax, then Regex."""
+    style, regex = (tr(s) for s in ADVANCED_ALSO)
+    return f'{style} /\n{regex}'
+
+
 def strings() -> set:
     """Every translation key the table uses."""
-    out = {HELP_BUTTON, LEARN_MORE}
+    out = {HELP_BUTTON, LEARN_MORE, REGEX_CHOICE, STANDARD_CHOICE, *ADVANCED_ALSO}
     for e in ENTRIES + PHRASE_ENTRIES:
         out.update((e.name, e.lead))
         for ln in e.lines:
@@ -328,16 +404,46 @@ def strings() -> set:
     return out
 
 
+def ltr(text: str) -> str:
+    """*text* kept left to right in a right-to-left line: a sign or a pattern."""
+    return f'{LRI}{text}{PDI}'
+
+
+def shown_label(ln: Line, tr) -> str:
+    """A line's label as the popups and both Helps show it: a sign kept left to right."""
+    label = tr(ln.label)
+    return ltr(label) if ln in SIGN_LINES else label
+
+
+def label_html(ln: Line, tr, sign_style: str, pad: str = '') -> str:
+    """A line's label as both popups show it, before its text: a sign in a code box
+    (*sign_style*, *pad* inside its edges; the guide's kept left to right), with no colon after
+    it, which would read as part of the sign; any other label in bold, with a colon."""
+    label = html.escape(shown_label(ln, tr))
+    if ln in BOXED_LINES:
+        return f'<code style="{sign_style}">{pad}{label}{pad}</code>'
+    return f'<b>{label}:</b>'
+
+
 def help_markdown(keys, app: str, tr, offered=None) -> str:
     """The entries as a Markdown list, for the web Help: name and lead, then each line
     (`offered`: as in `Entry.lines_for`, for the choices this site offers)."""
-    def md(text):   # a Responsa sign is literal text, not emphasis
-        return tr(text).replace('*', r'\*')
+    def esc(out):   # a sign is literal text, not emphasis, a link or an escape
+        for sign in ('\\', '*', '[', ']'):
+            out = out.replace(sign, '\\' + sign)
+        return out
+
+    def md(text):
+        return esc(tr(text))
 
     rows = []
     for key in keys:
         e = entry(key)
         rows.append(f'- **{md(e.name)}**: {md(e.lead)}')
         for ln in e.lines_for(app, offered):
-            rows.append(f'    - **{md(ln.label)}:** {md(ln.text)}' if ln.label else f'    - {md(ln.text)}')
+            if ln in BOXED_LINES:   # in a code box, read as written (no escapes), with no colon
+                rows.append(f'    - `{shown_label(ln, tr)}` {md(ln.text)}')
+            else:
+                rows.append(f'    - **{esc(shown_label(ln, tr))}:** {md(ln.text)}' if ln.label
+                            else f'    - {md(ln.text)}')
     return '\n'.join(rows)

@@ -104,7 +104,8 @@ def test_gap_shows_only_where_the_search_reads_it_and_keeps_its_value():
     _run(go)
     for mode, (gap_shown, entry_shown) in shown.items():
         assert gap_shown is (mode not in MODES_WITHOUT_GAP), (mode, shown)
-        assert entry_shown is (mode not in {'Title', 'Shelfmark', 'Catalog', 'pgp_tags'}), (mode, shown)
+        # No Tabular Search in Regex either (Advanced with its switch on hides the row's other controls).
+        assert entry_shown is (mode not in {'Title', 'Shelfmark', 'Catalog', 'pgp_tags', 'Regex'}), (mode, shown)
     for mode in ('Regex', 'Title', 'Shelfmark', 'pgp_tags', 'exact', 'variants', 'fuzzy', 'responsa'):
         assert mode in shown, (mode, shown)    # each rule met in both directions
     assert seen['gap_value'] == 3, seen
@@ -120,7 +121,7 @@ def test_the_tabular_search_button_beside_the_mode_list_switches_to_responsa_and
             await asyncio.sleep(0.3)
             select = _mode_select(user)
             with user.client:
-                select.value = 'Regex'
+                select.value = 'fuzzy'
             await asyncio.sleep(0.05)
             # Found before the builder opens: it has a Flex Spacing switch of its own.
             entry, row = _entry(user), _responsa_row(user)
@@ -130,7 +131,7 @@ def test_the_tabular_search_button_beside_the_mode_list_switches_to_responsa_and
             seen['after'] = (select.value, _shown(entry), _shown(row), _builder_open(user))
 
     _run(go)
-    assert seen['before'] == ('Regex', True, False, False), seen
+    assert seen['before'] == ('fuzzy', True, False, False), seen
     assert seen['after'] == ('responsa', True, True, True), seen
 
 

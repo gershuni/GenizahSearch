@@ -68,8 +68,10 @@ from shared.browse_map_utils import get_library_display, LIBRARY_CODES, library_
 from shared.refinement import (RefinementStep, chain_needs_completion, complete_chain, compute_effective_restrict, step_partial,
                                needs_mode_labels, truncate_chain, replay_chain, scope_signature,
                                steps_that_cannot_complete)
-from shared.search_engine import MODES_WITHOUT_GAP, MODES_WITHOUT_TEXT, _consume_last_responsa_downgrade, consume_last_search_cutoff
+from shared.search_engine import MODES_WITHOUT_GAP, MODES_WITHOUT_TABULAR, _consume_last_responsa_downgrade, consume_last_search_cutoff
 from shared.search_mode_signs import split_mode_sign
+from shared.option_help import REGEX_CHOICE, advanced_caption
+from web.pages.search_advanced_row import AdvancedRow, hide_regex_choice
 from shared.query_clean import clean_query as clean_search_query
 from web.search_bootstrap import address_variant_level
 from shared.exclusion_service import (
@@ -912,7 +914,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                 'variants': tr('Variants') + ' (?)',
                                 'responsa': _responsa_label,
                                 'fuzzy': tr('Fuzzy') + ' (~)',
-                                'Regex': tr('Regex') + ' (/)',
+                                'Regex': tr(REGEX_CHOICE),   # left out of the menu: Advanced's Regex choice
                                 'Shelfmark': tr('Shelfmark') + ' (#)',
                                 'Title': tr('Title') + ' ($)',
                                 'pgp_tags': tr('PGP Tags'),
@@ -926,7 +928,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                 'variants_maximum': tr('Variants Maximum') + ' (???)',
                                 'responsa': _responsa_label,
                                 'fuzzy': tr('Fuzzy') + ' (~)',
-                                'Regex': tr('Regex') + ' (/)',
+                                'Regex': tr(REGEX_CHOICE),   # left out of the menu: Advanced's Regex choice
                                 'Shelfmark': tr('Shelfmark') + ' (#)',
                                 'Title': tr('Title') + ' ($)',
                                 'pgp_tags': tr('PGP Tags'),
@@ -952,11 +954,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             mode_options,
                             value=saved_mode
                         ).classes('w-60').props(f'outlined dense label="{tr("Mode")}"')
-                        if _catalog_served:
-                            # The Catalog item's tooltip says what it searches.
-                            mode_select.add_slot('option', new_mark.option_slot(
-                                tr(new_mark.NEW_CATALOG_LABEL) + ' (%)', tr('Catalog') + ' (%)',
-                                tr(new_mark.CATALOG_MODE_TIP)))
+                        # The Catalog item's tooltip says what it searches, where it is served; the
+                        # Regex item is not in the menu (the Advanced row chooses it); Advanced's
+                        # second line names the modes it took the place of.
+                        catalog_item = (tr(new_mark.NEW_CATALOG_LABEL) + ' (%)', tr('Catalog') + ' (%)',
+                                        tr(new_mark.CATALOG_MODE_TIP)) if _catalog_served else ()
+                        mode_select.add_slot('option', new_mark.option_slot(
+                            *catalog_item, hidden=hide_regex_choice(mode_select),
+                            captions={_responsa_label: advanced_caption(tr)}))
                         catalog_new_tip = None
                         if catalog_is_new['value']:
                             mode_select.classes(new_mark.NEW_CLASS)
@@ -1054,7 +1059,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # A mode set in code too (on_value_change).
                     def _sync_mode_extras(*_):
                         gap_col.set_visibility(mode_select.value not in MODES_WITHOUT_GAP)
-                        tabular_entry.set_visibility(mode_select.value not in MODES_WITHOUT_TEXT)
+                        tabular_entry.set_visibility(mode_select.value not in MODES_WITHOUT_TABULAR)
                     _sync_mode_extras()
                     mode_select.on_value_change(_sync_mode_extras)
 
@@ -1150,40 +1155,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             icon='expand_less', on_click=collapse_panel
                         ).props(f'flat round dense size=sm aria-label="{tr("Collapse search panel")}"').tooltip(tr('Collapse search panel'))
 
-                # === Responsa Sub-Options (visible only when mode is 'responsa') ===
-                responsa_sub_row = ui.row().classes('w-full items-center gap-4 px-2 flex-wrap')
-                with responsa_sub_row:
-                    # Sub-checkboxes for Responsa mode
-                    responsa_variants_cb = ui.checkbox(tr('Variants'))
-                    responsa_variants_cb.tooltip(option_help.line('responsa_options', 'Variants'))
-
-                    responsa_ja_cb = ui.checkbox(tr('Judeo-Arabic'))
-                    responsa_ja_cb.tooltip(option_help.line('responsa_options', 'Judeo-Arabic'))
-
-                    responsa_flex_cb = ui.checkbox(tr('Flex Spacing'))
-                    responsa_flex_cb.tooltip(option_help.line('responsa_options', 'Flex Spacing'))
-
-                    bidirectional_cb = ui.checkbox(tr('Bidirectional Gap'))
-                    bidirectional_cb.tooltip(option_help.line('responsa_options', 'Bidirectional Gap'))
-
-                    # One "?" for the switches, the signs and the Tabular Search (its button is beside the mode list).
-                    option_help.button('responsa_options')
-
-                    # Syntax legend
-                    with ui.row().classes('items-center gap-1 ml-4'):
-                        ui.label(tr('Syntax:')).classes('text-xs font-medium').style('color: var(--text-muted);')
-                        ui.label('#מילה').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('prefix'))
-                        ui.label('מילה#').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('suffix'))
-                        ui.label('%מילה').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('plene'))
-                        ui.label('מילה* / *מילה / מי*לה').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('wildcard'))
-                        ui.label('(א/ב)').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('OR'))
-                        ui.label('-מילה').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('Exclude'))
-                        ui.label('|מילה').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('Line starts'))
-                        ui.label('מילה|').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('Line ends'))
-
-
-                # Initially hide if mode is not responsa
-                responsa_sub_row.set_visibility(saved_mode == 'responsa')
+                # === The Advanced row (web/pages/search_advanced_row.py): Standard / Regex, then
+                # the four switches; shown in Advanced and in Regex ===
+                advanced_row = AdvancedRow(lambda mode: (mode_select.set_value(mode), on_mode_change()),
+                                           saved_mode)
+                responsa_sub_row = advanced_row.row
+                responsa_variants_cb, responsa_ja_cb, responsa_flex_cb, bidirectional_cb = advanced_row.switches
+                mode_select.on_value_change(lambda e: advanced_row.sync(e.value))   # a mode set in code too
 
                 # === Catalogue switches: both in Catalogue mode; Fuzzy
                 # search alone in Title mode, where it also looks for the words in any order ===
@@ -1354,7 +1332,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 mode = mode_select.value
                 is_variants = mode in ('variants', 'variants_extended', 'variants_maximum')
                 is_tags = mode == 'pgp_tags'
-                is_responsa = mode == 'responsa'
 
                 if use_slider:
                     # Slider mode: show/hide slider row
@@ -1371,8 +1348,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 query_column.set_visibility(not is_tags)
                 tag_column.set_visibility(is_tags)
 
-                # Responsa sub-options: visible only in Responsa mode
-                responsa_sub_row.set_visibility(is_responsa)
                 catalog_sub_row.set_visibility(mode in NEAR_SPELLINGS_MODES)
                 catalog_translations_cb.set_visibility(mode == 'Catalog')
                 catalog_near_tip.set_text(_near_tooltip(mode))

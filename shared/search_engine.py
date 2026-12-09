@@ -1061,6 +1061,9 @@ MODES_WITHOUT_GAP = frozenset({'Regex', 'Title', 'Shelfmark', 'Catalog', 'pgp_ta
 # records, PGP Tags the tags. Both apps hide the Tabular Search button there: the builder
 # writes a query on the text.
 MODES_WITHOUT_TEXT = frozenset({'Title', 'Shelfmark', 'Catalog', 'pgp_tags'})
+# The modes with no Tabular Search button: those, and Regex (the Advanced mode's Regex switch,
+# which hides the Advanced row's other controls).
+MODES_WITHOUT_TABULAR = MODES_WITHOUT_TEXT | {'Regex'}
 
 
 def _validate_word_gap(mode, gap, responsa_options=None):

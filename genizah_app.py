@@ -61,6 +61,7 @@ from desktop.startup_work import StartupWork, shelfmark_completer_rows
 from desktop.search_scope import COMPOSITION, SEARCH, TABS, scope_of, scope_property, tab_for_index
 from desktop.search_run import comp_run_of, search_run_of
 from desktop.search_row1 import show_for_tags as show_row1_for_tags, show_mode_extras, tabular_search_button
+from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 import desktop.result_view as rv
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
@@ -6674,7 +6675,7 @@ class GenizahGUI(QMainWindow):
         # Mode combo moved to row1 (next to search button)
         # ModeCombo: indices fixed (a history entry keeps one), rows in the order shown.
         self.mode_combo = ModeCombo()
-        self.mode_combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"), tr("Regex (/)"), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
+        self.mode_combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"), tr(REGEX_CHOICE), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
         self.MODE_RESPONSA = 2
         self.MODE_PGP_TAGS = 7
         # The catalogue text search (desktop/catalog_search.py): index 8, where the installer put
@@ -7138,13 +7139,9 @@ class GenizahGUI(QMainWindow):
         self.chk_bidirectional = QCheckBox(tr("Bidirectional"))
         self.chk_bidirectional.setToolTip(_oh.line('responsa_options', 'Bidirectional'))
         responsa_sub_layout.addWidget(self.chk_bidirectional)
-        # One "?" for the switches, the signs and the Tabular Search (its button is in row 1).
         responsa_sub_layout.addWidget(_oh.help_button('responsa_options', self.open_help_center))
-
-        # Syntax legend label
-        syntax_legend = QLabel("  #מילה " + tr("prefix") + "  ·  מילה# " + tr("suffix") + "  ·  %מילה " + tr("plene") + "  ·  *מילה " + tr("wildcard") + "  ·  (א/ב) " + tr("OR") + "  ·  -מילה " + tr("Exclude") + "  ·  |מילה " + tr("Line starts") + "  ·  מילה| " + tr("Line ends"))
-        syntax_legend.setStyleSheet("font-size: 10px; color: #7f8c8d;")
-        responsa_sub_layout.addWidget(syntax_legend)
+        # Standard / Regex, each with its "?" (Standard's lists the signs), open the row.
+        self.syntax_choice = SyntaxChoice(responsa_sub_layout, self.mode_combo, self.open_help_center)
 
         responsa_sub_layout.addStretch()
 
@@ -19010,7 +19007,6 @@ class GenizahGUI(QMainWindow):
         """Show/hide variant controls and swap query/tag input based on selected mode."""
         is_exact = (index == 0)
         is_variants = (index == 1)
-        is_responsa = (index == self.MODE_RESPONSA)  # 2
         is_pgp_tags = (index == self.MODE_PGP_TAGS)  # 7
 
         if hasattr(self, 'variant_controls_container'):
@@ -19020,7 +19016,7 @@ class GenizahGUI(QMainWindow):
 
         # Show/hide Responsa sub-options based on mode
         if hasattr(self, 'responsa_sub_row'):
-            self.responsa_sub_row.setVisible(is_responsa)
+            self.responsa_sub_row.setVisible(advanced_row_shown(self, index))  # Regex too
         if hasattr(self, 'catalog_sub_row'):
             self.catalog_sub_row.setVisible(index == MODE_INDEX_CATALOG)
 
@@ -24110,8 +24106,8 @@ class GenizahGUI(QMainWindow):
             else:
                 text = tr(
                     "In Exact, Variants and Fuzzy searches the word gap is at most {limit}; "
-                    "this search asks for {gap}.\n\nLower the gap, or search in Advanced or "
-                    "Regex mode, which have no limit.").format(limit=MAX_WORD_GAP, gap=gap)
+                    "this search asks for {gap}.\n\nLower the gap, or search in Advanced "
+                    "mode, which has no limit.").format(limit=MAX_WORD_GAP, gap=gap)
             _show_ok_notice(self, 'warning', tr("Word gap"), text)
             return
         if not self._free_search_slot():   # GS-14: before this run's state is written

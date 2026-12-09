@@ -3278,3 +3278,9 @@ html.blau-armed [data-blau-pane] { cursor: help; }
     .blau-switch.active { border-color: transparent; }
     .blau-switch.new { border-color: #f59e0b; }
 }
+
+/* The Help page: code (a sign, a query) in a box, as in the desktop Help; a shade of grey
+   that suits the light and the dark theme. web/pages/help.py::_md */
+.help-md code {
+    background: rgba(128, 128, 128, .2); padding: 0 .3em; border-radius: 4px;
+}

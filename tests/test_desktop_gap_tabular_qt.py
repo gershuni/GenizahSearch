@@ -39,7 +39,9 @@ def _shown(w):
 
 def _expected(index):
     mode = MODE_VALUES[index]
-    return mode not in MODES_WITHOUT_GAP, mode not in {'Title', 'Shelfmark', 'Catalog', 'pgp_tags'}
+    # No Tabular Search in Regex either: Advanced with its Regex switch on hides the row's
+    # other controls.
+    return mode not in MODES_WITHOUT_GAP, mode not in {'Title', 'Shelfmark', 'Catalog', 'pgp_tags', 'Regex'}
 
 
 def _choose(w, index):
@@ -90,7 +92,7 @@ def test_the_button_switches_to_responsa_and_opens_the_builder(search_tab, monke
     w, _panel = search_tab
     monkeypatch.setattr(app, "TabularQueryBuilderDialog", _Builder)
     monkeypatch.setattr(_Builder, "opened", [])
-    _choose(w, 4)                                       # Regex: no gap, the button
+    _choose(w, 3)                                       # Fuzzy: the gap, the button
     assert w.btn_query_builder.isVisible()
     QTest.mouseClick(w.btn_query_builder, Qt.MouseButton.LeftButton)
     QApplication.processEvents()

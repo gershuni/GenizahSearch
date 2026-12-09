@@ -68,14 +68,24 @@ def _script_string(text: str) -> str:
     return text.replace('\\', '\\\\').replace("'", "\\'").replace('"', '&quot;')
 
 
-def option_slot(new_label: str, plain_label: str, tip: str) -> str:
+def option_slot(new_label: str = '', plain_label: str = '', tip: str = '', hidden: str = '',
+                captions: dict | None = None) -> str:
     """The mode list's option slot: Quasar's own item. The Catalog item, under either label, has
     *tip* as its tooltip (what it searches); NEW_OPTION_CLASS marks it while
-    it reads *new_label*, so once its label is plain again, no item is highlighted."""
-    new_q, plain_q = _script_string(new_label), _script_string(plain_label)
-    return ('<q-item v-bind="props.itemProps" '
-            f":class=\"{{'{NEW_OPTION_CLASS}': props.opt.label === '{new_q}'}}\">"
-            '<q-item-section><q-item-label>{{ props.opt.label }}</q-item-label></q-item-section>'
-            f"<q-tooltip v-if=\"props.opt.label === '{new_q}' || props.opt.label === '{plain_q}'\">"
-            f'{html.escape(tip)}</q-tooltip>'
-            '</q-item>')
+    it reads *new_label*, so once its label is plain again, no item is highlighted. Without
+    labels (no Catalog item: the catalogue is not served) neither. The item
+    labelled *hidden* is left out of the menu (the Regex choice: web/pages/search_advanced_row.py).
+    *captions* maps an item's label to smaller lines under it, split at \\n (Advanced's: the
+    modes it took the place of)."""
+    new_q, plain_q, hidden_q = (_script_string(s) for s in (new_label, plain_label, hidden))
+    catalog = new_label or plain_label
+    lines = ''.join(f"<q-item-label caption v-if=\"props.opt.label === '{_script_string(label)}'\">"
+                    + '<br>'.join(html.escape(line) for line in caption.split('\n'))
+                    + '</q-item-label>' for label, caption in (captions or {}).items())
+    return (f"<q-item v-if=\"props.opt.label !== '{hidden_q}'\" v-bind=\"props.itemProps\""
+            + (f" :class=\"{{'{NEW_OPTION_CLASS}': props.opt.label === '{new_q}'}}\"" if catalog else '')
+            + '><q-item-section><q-item-label>{{ props.opt.label }}</q-item-label>' + lines
+            + '</q-item-section>'
+            + (f"<q-tooltip v-if=\"props.opt.label === '{new_q}' || props.opt.label === '{plain_q}'\">"
+               f'{html.escape(tip)}</q-tooltip>' if catalog else '')
+            + '</q-item>')

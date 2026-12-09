@@ -2147,12 +2147,19 @@ Focus Search, one scope per tab (GS-13): the Search and Composition tabs each ha
 - **Function** `scope_property(tab, field)` — `GenizahGUI.pre_search_filters` / `pre_search_restrict_sys_ids` (Search) and their `comp_` twins (Composition).
 - **Function** `tab_for_index(index)` — 0 Search, 1 Composition (the catalogue hand-off).
 
+## desktop/regex_switch.py
+
+The Search tab's choice of syntax, Standard or Regex, at the start of the Advanced row (2026-12-09; the website's: `web/pages/search_advanced_row.py`). Regex is the Advanced mode with Regex chosen: the mode list keeps its row (`MODE_INDEX_REGEX`, the engine mode 'Regex') hidden (`ModeCombo.hide_index`), so saved indices, the history, Settings' start mode and the old sign `/` still choose it, and the list then reads `shared/option_help.py::REGEX_CHOICE`. Under Advanced, the open list has smaller lines naming the modes it took the place of, one a line (`ModeCombo.set_caption` in `desktop/catalog_search.py`, `shared/option_help.py::advanced_caption`): its `_CaptionDelegate` has the combo's own delegate draw the row's background once and then the name and each line as rows of their own, so they start where the names start, in both directions, and a highlighted row is one piece; `ModeCombo.showPopup` widens the popup by as much as a line is wider than the widest name (Qt, in the app's Fusion style, sizes it to the names alone), away from the combo's edge and kept on the screen. Tests: `tests/test_regex_switch_desktop_qt.py`.
+
+- **Class** `SyntaxChoice(layout, combo, open_help)` — Standard and Regex (`QRadioButton`s in one `QButtonGroup`), each with its "?" (`shared/option_help.py` entries `standard_syntax`, the signs, and `regex`, the guide; `desktop/option_help.py::wrap`, so each tooltip is that "?"'s lead), and a divider, inserted at the start of the Advanced row's layout (`GenizahGUI.syntax_choice`). `sync(index)`: the choice follows the list (Regex chosen in Regex); with Regex chosen, the rest of the row (the four switches and their "?") hides, as they act on words; returns whether the row shows (Advanced and Regex).
+- **Function** `advanced_row_shown(gui, index)` — `GenizahGUI._on_search_mode_changed`'s call: `sync` once the choice exists; returns whether the Advanced row shows.
+
 ## desktop/search_row1.py
 
 The Search tab's first row in PGP Tags mode: the text controls hide and the mode list stays, with its "?" (the row holds `desktop/option_help.py::wrap`'s box, not the list itself).
 
 - **Function** `show_for_tags(row, mode_list, tags, hidden)` — hides (`tags`) every row widget other than the list or the box holding it, or shows again exactly what it hid; returns what to pass next time (`GenizahGUI._show_row1_for_tags`).
-- **Function** `show_mode_extras(index, gap_field, tabular_button)` — the Gap field only in the modes that read the gap (`shared/search_engine.py::MODES_WITHOUT_GAP`), the Tabular Search button only in the modes that search the text (`MODES_WITHOUT_TEXT`: not Title, Shelfmark, Catalog or PGP Tags); called after `show_for_tags` (`GenizahGUI._on_search_mode_changed`).
+- **Function** `show_mode_extras(index, gap_field, tabular_button)` — the Gap field only in the modes that read the gap (`shared/search_engine.py::MODES_WITHOUT_GAP`), the Tabular Search button only in the modes that search the text, Regex aside (`MODES_WITHOUT_TABULAR`: not Title, Shelfmark, Catalog or PGP Tags, nor Regex, the Advanced mode's Regex switch); called after `show_for_tags` (`GenizahGUI._on_search_mode_changed`).
 - **Function** `tabular_search_button(tr, choose_responsa, open_builder)` — the Tabular Search button beside the mode list: switches to Responsa, then opens the builder (`GenizahGUI.btn_query_builder`).
 
 ## desktop/search_run.py
@@ -2702,7 +2709,7 @@ What a search or go-to box holds (moved from `web/` on 2026-11-04, so the deskto
 The search-mode signs, one table for every box (2026-11-18): the engine's `parse_query_syntax`, the /search box's live switch (`web/pages/search.py`, `on_query_input_change`) and the go-to boxes (`web/home_query.py::mode_sign_target`); also the desktop query box's shortcuts tooltip (`desktop/catalog_search.py::signs_tooltip`, one line a sign named by `SIGN_NAMES`, `%` only where the catalogue is offered). Tests: `tests/test_search_mode_signs.py`, `tests/test_desktop_mode_signs_tooltip.py`.
 
 - **Constant** `MODE_SIGNS` — (sign, mode): `???` `??` `?` `=` `~` `/` `$` `#` `%` `&` `R`, a sign that begins another after it; of a mode's two, the one offered first (`&` before `R`, both Advanced, formerly Responsa).
-- **Constant** `LEGACY_SIGNS` — `R`: still read, never offered (the desktop shortcuts tooltip leaves it out; Help names `&`).
+- **Constant** `LEGACY_SIGNS` — `R` and `/`: still read, never offered (the desktop shortcuts tooltip leaves them out; Help names `&`). `/` chooses Regex, now the Advanced mode's Regex switch.
 - **Constant** `CATALOG_MODE` — `'Catalog'`, the mode of `%`, a sign only where the catalogue text search is served.
 - **Function** `split_mode_sign` — ``(mode, query)`` when the text begins with a sign and a space (``'$ שלום'`` -> ``('Title', 'שלום')``), else ``(None, text)``; keyword `catalog_served` for `%`.
 
@@ -4562,6 +4569,20 @@ and "50 or more").
   match)` — the line under a label (or an unlabelled one by its start): a control's tooltip
 - **Function** `strings` — every translation key the table uses
 - **Function** `help_markdown` — the entries as the web Help's Markdown list
+- **Function** `ltr(text)` / **Constant** `LRI`, `PDI` — *text* between a left-to-right isolate
+  and its end, so a sign or a pattern keeps its order in a Hebrew line (`\b`, not `b\`); Qt and the
+  browsers honour them, where Qt ignores `<bdi>`. The regular-expression guide's Hebrew lines carry
+  them around each pattern with a Latin letter in it, and Help.html as `&#x2066;`/`&#x2069;`
+- **Function** `shown_label(ln, tr)` / **Constant** `SIGN_LINES` — a line's label as every popup
+  and Help shows it: the guide's signs (its labelled lines) kept left to right
+- **Constant** `REGEX_CHOICE` / `STANDARD_CHOICE` — the mode list's label while Regex is chosen;
+  the Advanced row's Standard label (naming the Responsa Project)
+- **Function** `advanced_caption(tr)` / **Constant** `ADVANCED_ALSO` — the lines under Advanced in
+  both mode lists, one a line: "Responsa Project style /" and "Regex"
+- **Function** `label_html(ln, tr, sign_style, pad)` — a label as both popups show it: a sign in a
+  code box with no colon after it (a colon read as part of the sign), any other label in bold with
+  a colon. `help_markdown` gives a sign as a code span (the web Help's `.help-md code` rule in
+  `web/static/common.css` boxes it) and Help.html as `<li><code>`
 
 ## desktop/option_help.py
 
@@ -5041,7 +5062,7 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 ## web/components/new_mark.py
 
 - **Function** `is_new` / `mark_used` — whether this reader has not used a feature yet, kept per reader (`ui.catalog_search_used`, `ui.title_fuzzy_used`; `/reset-hints` forgets them) (2026-11-18)
-- **Function** `option_slot` — the mode list's option slot that highlights the Catalog item while it reads "New! Catalog (%)". The one-time "New" on /search: the mode list and its Catalog item until the first Catalog search, the Fuzzy search switch ("New! Fuzzy search") in Title mode until it is first used (search.py `_retire_catalog_new`, `_show_near_switch_new`); the desktop's is `GenizahGUI._update_new_feature_marks`
+- **Function** `option_slot` — the mode list's option slot that highlights the Catalog item while it reads "New! Catalog (%)", leaves the Regex item out of the menu (`hidden`) and draws smaller lines under an item (`captions`, split at a line break: Advanced's, the modes it took the place of). The one-time "New" on /search: the mode list and its Catalog item until the first Catalog search, the Fuzzy search switch ("New! Fuzzy search") in Title mode until it is first used (search.py `_retire_catalog_new`, `_show_near_switch_new`); the desktop's is `GenizahGUI._update_new_feature_marks`
 ## desktop/search_sources.py
 
 - The Search tab's Transcriptions choice (editions plan D1, translations plan), moved out of `genizah_app.py` (2026-11-29, `tests/test_size_ratchet.py`). `GenizahGUI`'s methods of these names are these functions (`_refresh_sources_combo = search_sources.refresh_sources_combo`), the window first. Tests: `tests/test_desktop_editions_ui.py`, `tests/test_desktop_layout_suggestion.py`
@@ -5220,6 +5241,14 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 ## web/pages/search_input_notice.py
 
 - **Class** `InputNotice` — the line under the search page's count, moved out of `create_search_page` (2026-11-29): "Searched as a shelfmark", "Searched the catalogue records", the English query's question, the near spellings, and "Did you mean <Hebrew>?" after an empty text search. Since 2026-12-05 (GS-104) also the page's `refs.empty_state_actions`: `render_empty_state_actions` draws the empty state's other Transcriptions choices and its re-runs in Variants / Fuzzy / the catalogue, and the catalogue count looked up after an empty text search is written onto that catalogue button (hidden at 0) instead of a second notice. A re-run runs the search's own query as text (`as_text`: no shelfmark or English-query routing); one that begins with a sign character gets the target mode's sign and a space first (`rerun_box_text`). Tests: `tests/test_web_translations_search.py`, `tests/test_search_empty_state.py`, `tests/render_smoke/test_search_box_input_render_smoke.py`
+
+## web/pages/search_advanced_row.py
+
+The Search page's Advanced row, moved out of `create_search_page` (2026-12-09): Standard and Regex, each with its "?" (Standard's lists the signs), a divider, then the four switches that widen each word and their "?" (the desktop's: `desktop/regex_switch.py`). Tests: `tests/render_smoke/test_regex_switch_render_smoke.py`.
+
+- **Class** `AdvancedRow(choose_mode, mode)` — builds the row: two one-choice `ui.radio`s, Standard (value 'responsa') and Regex ('Regex'), each followed by its "?" and with that "?"'s lead as its tooltip; choosing one calls `choose_mode`. `switches` are Variants, Judeo-Arabic, Flex Spacing and Bidirectional Gap. `sync(mode)` (on every value of the mode list, one set in code too) shows the row in Advanced and Regex, chooses Regex in Regex, and hides the divider, the switches and their "?" while Regex is chosen.
+- **Function** `hide_regex_choice(select)` — the mode list's Regex item passed by its arrow keys (`:option-disable`); returns its label, which `web/components/new_mark.py::option_slot(hidden=...)` leaves out of the menu.
+- **Constant** `ADVANCED_MODES` — `responsa`, `Regex`.
 
 ## web/pages/search_empty_state.py
 

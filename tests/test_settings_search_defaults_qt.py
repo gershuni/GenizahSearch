@@ -47,7 +47,9 @@ def test_catalog_only_when_installed_and_a_bad_value_is_ignored():
 def test_the_lists_are_the_windows_own():
     """The modes, levels and options in the order and words of the boxes they set."""
     source = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
-    modes = ", ".join(f'tr("{label}")' for _k, label in sst.SEARCH_MODES[:-1])
+    # Regex's row reads REGEX_CHOICE (hidden from the list; this box offers it under that name).
+    modes = ", ".join('tr(REGEX_CHOICE)' if k == 'regex' else f'tr("{label}")'
+                      for k, label in sst.SEARCH_MODES[:-1])
     assert f"self.mode_combo.addItems([{modes}])" in source
     assert 'self.mode_combo.addItem(tr("Catalog") + " (%)")' in source
     from desktop.catalog_search import MODE_INDEX_CATALOG

@@ -10,14 +10,14 @@ badge, the sources list).
 Beside the list, in every mode, two more rules: the Gap field shows only where the search reads
 the gap (`shared/search_engine.py::MODES_WITHOUT_GAP`), and the Tabular Search button (the only
 one: the Responsa options row has none) opens the builder from any mode that searches the text
-(`MODES_WITHOUT_TEXT`: not Title, Shelfmark, Catalog or PGP Tags), switching to Responsa, whose
-query it writes.
+(`MODES_WITHOUT_TABULAR`: not Title, Shelfmark, Catalog or PGP Tags, nor Regex, the Advanced
+mode's Regex switch), switching to Responsa, whose query it writes.
 """
 
 from __future__ import annotations
 
 from desktop.catalog_search import MODE_VALUES
-from shared.search_engine import MODES_WITHOUT_GAP, MODES_WITHOUT_TEXT
+from shared.search_engine import MODES_WITHOUT_GAP, MODES_WITHOUT_TABULAR
 
 
 def show_for_tags(row, mode_list, tags: bool, hidden: list | None) -> list | None:
@@ -46,13 +46,13 @@ def show_for_tags(row, mode_list, tags: bool, hidden: list | None) -> list | Non
 
 def show_mode_extras(index: int, gap_field, tabular_button) -> None:
     """Row 1 for the mode at combo *index*: the Gap field where the gap is read, the Tabular
-    Search button where the text is searched. Called after `show_for_tags`, so leaving PGP Tags ends with
+    Search button where the text is searched, Regex aside. Called after `show_for_tags`, so leaving PGP Tags ends with
     these rules, not with what that mode hid. Either widget may be None."""
     mode = MODE_VALUES[index] if 0 <= index < len(MODE_VALUES) else None
     if gap_field is not None:
         gap_field.setVisible(mode not in MODES_WITHOUT_GAP)
     if tabular_button is not None:
-        tabular_button.setVisible(mode not in MODES_WITHOUT_TEXT)
+        tabular_button.setVisible(mode not in MODES_WITHOUT_TABULAR)
 
 
 def tabular_search_button(tr, choose_responsa, open_builder):

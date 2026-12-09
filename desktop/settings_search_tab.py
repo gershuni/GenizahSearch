@@ -32,13 +32,15 @@ from PyQt6.QtWidgets import (
 )
 
 from genizah_core import tr
+from shared.option_help import REGEX_CHOICE
 
 _LEVELS = (('basic', 'Basic'), ('extended', 'Extended'), ('maximum', 'Maximum'))
 
 # The Search tab's modes, in the order of its mode box (genizah_app ``mode_combo``; Catalog is last
-# and there only when the catalogue is installed).
+# and there only when the catalogue is installed). Its list hides Regex, the Advanced mode's Regex
+# switch (desktop/regex_switch.py); this box offers it, under the name the list shows for it.
 SEARCH_MODES = (('exact', "Exact (=)"), ('variants', "Variants (?)"), ('responsa', "Advanced (&)"),
-                ('fuzzy', "Fuzzy (~)"), ('regex', "Regex (/)"), ('title', "Title ($)"),
+                ('fuzzy', "Fuzzy (~)"), ('regex', REGEX_CHOICE), ('title', "Title ($)"),
                 ('shelfmark', "Shelfmark (#)"), ('pgp_tags', "PGP Tags"), ('catalog', "Catalog"))
 VARIANT_LEVELS = ((30, 'Basic'), (70, 'Extended'), (150, 'Maximum'))
 COMP_METHODS = (('passage', "Letter-level search when its index is installed"),

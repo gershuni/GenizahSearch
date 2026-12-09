@@ -149,7 +149,7 @@ def test_the_mode_list_popup_follows_the_list_and_ticks_the_mode():
         popup = box.help_button.open_popup()
         texts = _popup_texts(popup)
         assert _labels_in(texts) == [tr(s) for s in (
-            'Exact (=)', 'Variants (?)', 'Advanced (&)', 'Fuzzy (~)', 'Regex (/)', 'Title ($)',
+            'Exact (=)', 'Variants (?)', 'Advanced (&)', 'Fuzzy (~)', 'Title ($)',
             'Catalog (%)', 'Shelfmark (#)', 'PGP Tags')], 'the rows in the order the list shows them'
         ticked = [t for t in texts if t.startswith('✓')]
         assert len(ticked) == 1 and tr('Catalog (%)') in ticked[0]
@@ -237,11 +237,29 @@ def test_the_responsa_popup_names_the_desktop_switches_and_ticks_nothing():
         assert f"<b>{tr('Bidirectional')}:</b>" in joined
         assert tr('Bidirectional Gap') not in joined, 'the web label'
         assert not any(t.startswith('✓') for t in texts)
-        # One line per sign, under the sign itself; the examples reach the popup as typed.
+        # The signs are Standard's "?", not the switches'.
+        assert f"<b>{tr('#word')}:</b>" not in joined
+        button.popup.more.linkActivated.emit('#')
+        assert opened == ['responsa']
+    finally:
+        host.close()
+
+
+def test_standards_popup_lists_the_signs():
+    host, button, opened = _row_with_help('standard_syntax')
+    try:
+        assert button.accessibleName() == tr('Help: {name}').format(name=tr('Standard syntax'))
+        texts = _popup_texts(button.open_popup())
+        joined = ' '.join(texts)
+        # One line per sign, the sign in a code box with no colon after it; the examples reach
+        # the popup as typed.
         for label in ('#word', 'word#', '%word', '*', '(a/b)', '-word', '|word / word|'):
-            assert f'<b>{tr(label)}:</b>' in joined, label
+            assert f'>&nbsp;{tr(label)}&nbsp;</code> ' in joined, label
+            assert f'<b>{tr(label)}:</b>' not in joined, label
         assert any(tr('Any string of letters, even none, at the start of a word, inside it or at '
                       'its end (כ*נים: כנים, כהנים, כוהנים).') in t for t in texts)
+        assert f"<b>{tr('Tabular Search')}:</b>" in joined
+        assert f"<b>{tr('Variants')}:</b>" not in joined, 'the switches have their own "?"'
         button.popup.more.linkActivated.emit('#')
         assert opened == ['responsa']
     finally:

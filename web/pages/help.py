@@ -38,7 +38,8 @@ def _md(content: str = '', *, extras=None, **kwargs):
     under it ran together into one paragraph, in some fifteen sections of this page in both
     languages. markdown2's `cuddled-lists` reads them as lists."""
     extras = list(ui.markdown.default_extras if extras is None else extras)
-    return ui.markdown(content, extras=extras + ['cuddled-lists'], **kwargs)
+    # help-md: its code (a sign, a query) in a grey box, as in the desktop Help (common.css).
+    return ui.markdown(content, extras=extras + ['cuddled-lists'], **kwargs).classes('help-md')
 
 # ---------------------------------------------------------------------------
 # The confidence section has both language call sites and a TOC entry: the
@@ -1245,9 +1246,8 @@ The site fetches metadata and images from:
         modes_data = [
             ('Exact (=)', 'Matches only the word or sequence of words exactly as given (that is, without allowing for errors or spelling variants). To search with gaps between words, fill in the "Gap" field with the desired number (up to 10).'),
             ('Variants (?)', 'Accounts for common letter substitutions in these texts (e.g., Dalet/Resh, He/Het, Vav/Yod). Choose a level: **Basic**, **Extended** or **Maximum** \u2014 a higher level gives broader recall but is slower and brings more irrelevant results. **Num Changes** sets how many letters in each word may be swapped (\u00d71, \u00d72 or \u00d73); each level keeps its own (by default \u00d71 for Basic, \u00d72 for Extended and Maximum). In the general settings you can switch the level buttons to a slider.'),
-            ('Advanced (&)', 'Formerly Responsa Project. Search syntax inspired by the Bar-Ilan Responsa Project, with prefix/suffix expansion, wildcards, spelling variants, and proximity gaps. Also includes a convenient and flexible tabular query builder. Familiar to Responsa Project users; easy to learn for newcomers. See [Advanced Search](#help-responsa) below.'),
+            ('Advanced (&)', 'Formerly Responsa Project. Search syntax inspired by the Bar-Ilan Responsa Project, with prefix/suffix expansion, wildcards, spelling variants, and proximity gaps. Also includes a convenient and flexible tabular query builder. Familiar to Responsa Project users; easy to learn for newcomers. See [Advanced Search](#help-responsa) below. Its **Regex** option, beside **Standard**, searches with a regular expression instead: see [Regular expressions](#help-regex).'),
             ('Fuzzy (~)', 'Finds near spellings, useful for decoding errors: whole words that differ from the query by one letter (two in words of 5 letters or more) — a letter added, dropped or changed, or two neighbouring letters swapped. A word of one or two letters is searched with the spelling variants of the **Maximum** level of Variants instead.'),
-            ('Regex (/)', 'Advanced search for experienced users. Example: \\b\u05d0[\u05d0-\u05ea]{3}\\b finds 4-letter words starting with Aleph. You can use your preferred AI assistant to help build a regex that fits your needs. For a more intuitive search with operators, Advanced search is recommended.'),
             ('Title ($)', 'Searches within the catalog titles of compositions. With Fuzzy search, the words can appear anywhere in the title, in any order, in plene or defective spelling.'),
             ('Shelfmark (#)', 'Fast search for shelfmarks (e.g., "T-S NS 13.15").'),
             ('PGP Tags', 'Browse manuscripts by topic tags from the Princeton Geniza Project (PGP). See [PGP Data](#help-pgp) below.'),
@@ -1352,6 +1352,14 @@ This mode offers two search methods inspired by the Bar-Ilan Responsa Project: a
 - **Flex Spacing**: Ignore erroneous spaces within words \u2014 very useful given the many spacing errors in automatic transcription, but adds load to the query
 - **Bidirectional Gap**: Search for terms in both forward and reverse order
         ''').style('color: var(--text-secondary);').classes('mb-4')
+
+        ui.element('a').props('name="help-regex"')   # Regex's "?" opens here
+        h3('Regular expressions', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
+        _md('''
+**Regex**, at the start of the Advanced row beside **Standard**, searches with a regular expression (the syntax of Python's `re`), for experienced users. With it chosen, the four switches and Tabular Search are hidden, and its own **?** shows this short guide. The old sign, `/` and a space before the query, chooses it, as does a link or a saved search from before.
+        ''').style('color: var(--text-secondary);').classes('mb-2')
+        _md(option_help.help_markdown(option_help.REGEX, option_help.WEB, str)).style(
+            'color: var(--text-secondary);').classes('mb-4')
 
         ui.element('a').props('name="help-tabular"')   # the builder's "?" opens here
         h3('Tabular Search', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
@@ -2077,9 +2085,8 @@ def _create_hebrew_content(precision=None, band_counts=None):
         modes_data = [
             ('מדויק (=)', 'מוצא רק את המילה או את רצף המילים בדיוק לפי הטקסט הנתון (כלומר בלי להתחשב בשגיאות או בחילופי כתיב). לחיפוש עם פערים בין המילים יש למלא את התיבה "מרווח" במספר הרצוי (עד 10).'),
             ('וריאנטים (?)', 'מתחשב בחילופי אותיות נפוצים בטקסטים אלו (למשל: ד/ר, ה/ח, ו/י). בחרו רמה: **בסיסי**, **מורחב** או **מרבי** — רמה גבוהה יותר מרחיבה את התוצאות אך איטית יותר ותביא תוצאות לא רלוונטיות רבות יותר. **מס\' שינויים** קובע כמה אותיות בכל מילה אפשר להחליף (×1, ×2 או ×3); לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי). בהגדרות הכלליות ניתן להחליף את כפתורי הרמה במחוון.'),
-            ('מתקדם (&)', 'לשעבר פרויקט השו"ת. חיפוש בתחביר בסגנון החיפוש המתקדם של פרויקט השו"ת של אוניברסיטת בר-אילן, עם הרחבת תחיליות/סיומות, תווים כלליים, חלופות כתיב ומרווחים. כולל גם בונה שאילתות טבלאי נוח וגמיש. מוכר למשתמשי פרויקט השו"ת; קל ללמוד גם למי שלא מכיר. ראו [חיפוש מתקדם](#help-responsa) להלן.'),
+            ('מתקדם (&)', 'לשעבר פרויקט השו"ת. חיפוש בתחביר בסגנון החיפוש המתקדם של פרויקט השו"ת של אוניברסיטת בר-אילן, עם הרחבת תחיליות/סיומות, תווים כלליים, חלופות כתיב ומרווחים. כולל גם בונה שאילתות טבלאי נוח וגמיש. מוכר למשתמשי פרויקט השו"ת; קל ללמוד גם למי שלא מכיר. ראו [חיפוש מתקדם](#help-responsa) להלן. האפשרות **ביטוי רגולרי** שבו, ליד **סטנדרטי**, מחפשת בביטוי רגולרי במקום זאת: ראו [ביטויים רגולריים](#help-regex).'),
             ('מקורב (~)', 'מוצא כתיב קרוב, שימושי לשגיאות פענוח: מילים שלמות השונות מהמילה המבוקשת באות אחת (בשתיים במילים של 5 אותיות ומעלה) — אות שנוספה, נשמטה או הוחלפה, או שתי אותיות סמוכות שהתחלפו. במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של וריאנטים בדרגה **מרבי**.'),
-            ('ביטוי רגולרי (/)', 'חיפוש מתקדם למשתמשים מנוסים. דוגמה: \\bא[א-ת]{3}\\b מוצא מילים בנות 4 אותיות המתחילות באל"ף. תוכלו להיעזר במנוע הבינה המלאכותית המועדף עליכם כדי לבנות ביטוי רגולרי המתאים לצרכיכם. לחיפוש אינטואיטיבי יותר עם אופרטורים מומלץ להשתמש בחיפוש המתקדם.'),
             ('כותרת ($)', 'חיפוש בתוך כותרות הקטלוג של חיבורים. עם חיפוש מקורב, המילים יכולות להופיע בכל מקום בכותרת ובכל סדר, בכתיב מלא או חסר.'),
             ('מספר מדף (#)', 'חיפוש מהיר של מספרי מדף (למשל: "T-S NS 13.15").'),
             ('תגיות PGP', 'עיון לפי נושאים בכתבי יד שקוטלגו על ידי פרויקט הגניזה של פרינסטון (Princeton Geniza Project). ראו [מידע PGP](#help-pgp) להלן.'),
@@ -2188,6 +2195,14 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - **ריווח גמיש**: התעלמות מרווחים שגויים בתוך מילים — שימושי מאוד בגלל ריבוי הרווחים השגויים בקריאה האוטומטית, אך מאט את החיפוש
 - **פער דו-כיווני**: המילים נמצאות גם בסדר הפוך
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
+
+        ui.element('a').props('name="help-regex"')   # Regex's "?" opens here
+        h3('ביטויים רגולריים', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary); direction: rtl; text-align: right;')
+        _md('''
+**ביטוי רגולרי**, בתחילת שורת החיפוש המתקדם ליד **סטנדרטי**, מחפש בביטוי רגולרי (התחביר של `re` בפייתון), למשתמשים מנוסים. כשהוא נבחר, ארבעת המתגים והחיפוש הטבלאי מוסתרים, וה-**?** שלו מציג את המדריך הקצר הזה. הסימן הקודם, `/` ורווח לפני השאילתה, בוחר בו, וכך גם קישור או חיפוש שמור מלפני כן.
+        ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-2')
+        _md(option_help.help_markdown(option_help.REGEX, option_help.WEB, TRANSLATIONS.__getitem__),
+            extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         ui.element('a').props('name="help-tabular"')   # the builder's "?" opens here
         h3('חיפוש טבלאי', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary); direction: rtl; text-align: right;')

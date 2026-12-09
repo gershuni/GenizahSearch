@@ -24,6 +24,8 @@ from shared import option_help as oh
 
 POPUP_WIDTH = 380
 _WARNING = '#e74c3c'   # the colour of the page's other warnings
+# A sign's code box in the popup: a shade of grey that suits the light and the dark theme.
+_SIGN_BOX = 'background-color: rgba(128, 128, 128, 56);'
 
 
 def lead(key: str) -> str:
@@ -43,6 +45,7 @@ def current_value(entry: oh.Entry, control):
     if not values or not isinstance(control, QComboBox):
         return None
     data = control.currentData()
+    data = oh.DESCRIBED_AS.get(data, data)   # the mode list's hidden Regex row: Advanced
     if data in values:
         return data
     i = control.currentIndex()
@@ -70,7 +73,7 @@ def describe(control, entry: oh.Entry) -> None:
         values = entry.values()
         lines = {ln.value: tr(ln.text) for ln in entry.lines if ln.value is not None}
         for i in range(control.count()):
-            data = control.itemData(i)
+            data = oh.DESCRIBED_AS.get(control.itemData(i), control.itemData(i))
             value = data if data in lines else (values[i] if i < len(values) else None)
             if value in lines:
                 control.setItemData(i, lines[value], Qt.ItemDataRole.ToolTipRole)
@@ -83,7 +86,7 @@ def popup_html(entry: oh.Entry, current=None, offered=None) -> list:
     for ln in entry.lines_for(oh.DESKTOP, offered):
         text = html.escape(tr(ln.text))
         if ln.label:
-            text = f'<b>{html.escape(tr(ln.label))}:</b> {text}'
+            text = f'{oh.label_html(ln, tr, _SIGN_BOX, pad="&nbsp;")} {text}'
         if ln.value is not None:
             text = ('✓ ' if ln.value == current else ' ') + text
         if ln.warning:
@@ -109,7 +112,9 @@ class OptionPopup(QFrame):
         if screen is not None:
             width = min(width, screen.availableGeometry().width() - 24)
         for text in popup_html(entry, current, offered):
-            lbl = QLabel(text)
+            # Qt takes a line's direction from its first letter and ignores the isolates around a
+            # sign, so a Hebrew line that opens with one (\b) would be laid out left to right.
+            lbl = QLabel(f'<div dir="rtl">{text}</div>' if self.isRightToLeft() else text)
             lbl.setWordWrap(True)
             lbl.setTextFormat(Qt.TextFormat.RichText)
             lbl.setFixedWidth(width)

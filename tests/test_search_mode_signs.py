@@ -30,8 +30,14 @@ def test_advanced_offers_its_new_sign_and_still_reads_r():
     for sign, mode in MODE_SIGNS:
         first.setdefault(mode, sign)
     assert first['responsa'] == '&'
-    assert LEGACY_SIGNS == {'R'} and ('R', 'responsa') in MODE_SIGNS
-    assert all(sign != first[mode] for sign, mode in MODE_SIGNS if sign in LEGACY_SIGNS)
+    assert LEGACY_SIGNS == {'R', '/'} and ('R', 'responsa') in MODE_SIGNS
+    assert first['responsa'] != 'R'
+
+
+def test_the_regex_sign_is_still_read_but_offered_nowhere():
+    """/ chose Regex, now Advanced with its Regex switch on: still read (a query typed that
+    way, an old habit), never offered, since the switch chooses it."""
+    assert ('/', 'Regex') in MODE_SIGNS and '/' in LEGACY_SIGNS
 
 
 def test_the_table_holds_every_sign_once():

@@ -134,9 +134,8 @@
             <ul>
                 <li><b>Exact (=):</b> The words exactly as typed, with no spelling variants.</li>
                 <li><b>Variants (?):</b> Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise.</li>
-                <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table.</li>
+                <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table. Choose Regex in it to search with a regular expression instead.</li>
                 <li><b>Fuzzy (~):</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead.</li>
-                <li><b>Regex (/):</b> Patterns in regular-expression syntax, for experienced users.</li>
                 <li><b>Title ($):</b> The catalogue titles of the works, not the text of the manuscripts.</li>
                 <li><b>Catalog (%):</b> The catalogue records about the manuscripts, in Hebrew and English; one result per manuscript.</li>
                 <li><b>Shelfmark (#):</b> Manuscripts by their shelfmark.</li>
@@ -160,7 +159,7 @@
         <li><b>Variants (?):</b> Accounts for common letter substitutions in these texts. After selecting Variants mode, choose a level: <b>Basic</b> (e.g., Dalet/Resh, He/Het, Vav/Yod), <b>Extended</b> (adds Qof/Kaf, Tet/Tav, etc.), or <b>Maximum</b> (broadest flexibility). Higher levels may return less relevant results ("noise") and take longer. The <b>×1 / ×2 / ×3</b> box next to the level buttons sets how many letters in each word may be swapped; each level keeps its own (by default ×1 for Basic, ×2 for Extended and Maximum). Settings shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own: see <a href="#search-settings">Search Settings</a> below.</li>
         <li><b>Advanced (&amp;):</b> Formerly Responsa Project. Search syntax inspired by the Bar-Ilan Responsa Project, offering both a textual syntax with operators for prefixes, suffixes, plene/defective spelling, wildcards, and proximity gaps, and an intuitive tabular search interface that builds the query for you. See <a href="#responsa">Advanced Search</a> below.</li>
         <li><b>Fuzzy:</b> Uses Levenshtein distance to find similar words even with decoding errors.</li>
-        <li><b>Regex:</b> Advanced search for experienced users. For example, <code>\bא[א-ת]{3}\b</code> finds 4-letter words starting with Aleph.</li>
+        <li><b>Regex:</b> In Advanced mode, <b>Regex</b>, chosen instead of <b>Standard</b>, searches with a regular expression, for experienced users: see <a href="#regex">Regular expressions</a> below.</li>
         <li><b>Title:</b> Searches within the catalog titles of compositions. Example: searching "Mishneh Torah" will retrieve all manuscripts identified as Maimonides' Mishneh Torah. With <b>Fuzzy search</b>, the words can appear anywhere in the title, in any order, in plene or defective spelling.</li>
         <li><b>Catalog (%):</b> Searches the catalogue information about the manuscripts: the FJMS catalogue, the PGP descriptions and the library titles, in Hebrew and English, with their automatic translations. One result per manuscript, with the catalogue text that matched and its source. <b>Fuzzy search</b> adds plene and defective spellings and close spellings in Latin letters; <b>Automatic translations</b> can be switched off. When you open a manuscript from a result, you see the catalogue records where your words were found.</li>
         <li><b>Shelfmark:</b> Fast search for shelfmarks (e.g., "T-S 13.15").</li>
@@ -169,7 +168,7 @@
 
     <h3>Additional Options</h3>
     <ul>
-        <li><b>Gap:</b> Defines how many words can separate search terms. A value of 0 requires an exact sequence. At most 10 in Exact, Variants and Fuzzy searches; Advanced searches have no limit. Regex, Title, Shelfmark, Catalog and PGP Tags searches do not use it, so the field is hidden in those modes.</li>
+        <li><b>Gap:</b> Defines how many words can separate search terms. A value of 0 requires an exact sequence. At most 10 in Exact, Variants and Fuzzy searches; Advanced searches have no limit. Title, Shelfmark, Catalog and PGP Tags searches, and Advanced searches with Regex chosen, do not use it, so the field is hidden there.</li>
         <li><b>Select All:</b> A checkbox at the top of the table allows you to select all results (or currently displayed results) for focused export.</li>
         <li><b>Preview:</b> Double-clicking a row opens the full Manuscript Viewer on that page. Clicking the "&#128065;" button will lead to the same result.</li>
         <li><b>Browse manuscript:</b> Clicking the "&#128214;" icon will open the manuscript in the "Browse by Shelfmark" tab. A similar browse button is also found in the Manuscript Viewer.</li>
@@ -217,20 +216,24 @@
     <p><i>Formerly Responsa Project: the same search mode, in the same place in the list. Its old sign, R and a space, still works.</i></p>
     <p>This mode offers two search methods inspired by the <b>Bar-Ilan Responsa Project</b> (&#1508;&#1512;&#1493;&#1497;&#1511;&#1496; &#1492;&#1513;&#1493;"&#1514;): a textual syntax with operators for prefixes, suffixes, plene/defective spelling and more; and an intuitive tabular search interface that builds the query for you.</p>
     <ul>
-        <li><b>Advanced search:</b> Ways to widen the search for each word, and signs that act on a single word.
+        <li><b>Standard syntax:</b> Words as typed, and signs that act on a single word.
+            <ul>
+                <li><code>#word</code> With grammatical prefixes too: ו, ה, ב, כ, ל, מ, ש and their combinations (&rlm;#שלום: ושלום, השלום, בשלום).</li>
+                <li><code>word#</code> With grammatical suffixes too: plural endings and possessive suffixes (שלום#: שלומו, שלומם, שלומות).</li>
+                <li><code>%word</code> In plene and defective spelling too (&rlm;%שלום: שלם).</li>
+                <li><code>*</code> Any string of letters, even none, at the start of a word, inside it or at its end (כ*נים: כנים, כהנים, כוהנים).</li>
+                <li><code>(a/b)</code> Any one of the words in the brackets.</li>
+                <li><code>-word</code> Rules the word out: results that contain it are not shown.</li>
+                <li><code>|word / word|</code> The word opens a line (| before it) or ends one (| after it).</li>
+                <li><b>Tabular Search:</b> Builds the same kind of query in a table, without typing the signs.</li>
+            </ul>
+        </li>
+        <li><b>Advanced search:</b> Ways to widen the search for each word.
             <ul>
                 <li><b>Variants:</b> Common spelling variants of each word too.</li>
                 <li><b>Judeo-Arabic:</b> Each word also with the Arabic article before it, alone or after a preposition (ואל, באל, לל and the like).</li>
                 <li><b>Flex Spacing:</b> A word also found when spaces split its letters, as in some automatic transcriptions.</li>
                 <li><b>Bidirectional:</b> The words in the order typed or in reverse.</li>
-                <li><b>#word:</b> With grammatical prefixes too: ו, ה, ב, כ, ל, מ, ש and their combinations (&rlm;#שלום: ושלום, השלום, בשלום).</li>
-                <li><b>word#:</b> With grammatical suffixes too: plural endings and possessive suffixes (שלום#: שלומו, שלומם, שלומות).</li>
-                <li><b>%word:</b> In plene and defective spelling too (&rlm;%שלום: שלם).</li>
-                <li><b>*:</b> Any string of letters, even none, at the start of a word, inside it or at its end (כ*נים: כנים, כהנים, כוהנים).</li>
-                <li><b>(a/b):</b> Any one of the words in the brackets.</li>
-                <li><b>-word:</b> Rules the word out: results that contain it are not shown.</li>
-                <li><b>|word / word|:</b> The word opens a line (| before it) or ends one (| after it).</li>
-                <li><b>Tabular Search:</b> Builds the same kind of query in a table, without typing the signs.</li>
             </ul>
         </li>
     </ul>
@@ -253,7 +256,31 @@
     <p><b>Across pages:</b> matches that run from one page into the next are found too, read from the pages that follow each other in the manuscript. When a search with <code>*</code> cannot read all of them in good time, the count shows "+" and the results line says which were not searched.</p>
 
     <h3>The four checkboxes</h3>
-    <p>When Advanced mode is active, <b>Variants</b>, <b>Judeo-Arabic</b>, <b>Flex Spacing</b> and <b>Bidirectional</b> (the first four options above) appear below the search field. Variants applies to the expanded forms too; Judeo-Arabic adds 8 forms of each word; Flex Spacing is very useful given the many spacing errors in the automatic transcription, but slows the search.</p>
+    <p>When Advanced mode is active, <b>Variants</b>, <b>Judeo-Arabic</b>, <b>Flex Spacing</b> and <b>Bidirectional</b> (the four options above) appear below the search field. Variants applies to the expanded forms too; Judeo-Arabic adds 8 forms of each word; Flex Spacing is very useful given the many spacing errors in the automatic transcription, but slows the search.</p>
+
+    <h3 id="regex">Regular expressions</h3>
+    <p><b>Regex</b>, at the start of the Advanced row beside <b>Standard</b>, searches with a regular expression (the syntax of Python's <code>re</code>), for experienced users. With it chosen, the four switches and Tabular Search are hidden, and its own &ldquo;?&rdquo; shows this short guide. The old sign, <code>/</code> and a space before the query, chooses it, as does a saved search from before.</p>
+    <ul>
+        <li><b>Regular expressions:</b> A pattern that describes the text sought. It is found anywhere in the text, also inside a word.
+            <ul>
+                <li><code>&#x2066;.&#x2069;</code> Any one character, a space too, but not a line break (ש.ם: שלם, שים).</li>
+                <li><code>&#x2066;[ ]&#x2069;</code> Any one of the characters in the brackets; א-ת in them is any Hebrew letter (ה[מנ]ה: המה, הנה).</li>
+                <li><code>&#x2066;[^ ]&#x2069;</code> Any one character but those in the brackets, a line break too.</li>
+                <li><code>&#x2066;?&#x2069;</code> What comes before it, once or not at all (שלו?ם: שלם, שלום).</li>
+                <li><code>&#x2066;*&#x2069;</code> What comes before it, any number of times, even none (כו*הנים: כהנים, כוהנים).</li>
+                <li><code>&#x2066;+&#x2069;</code> What comes before it, once or more (הו+א: הוא, הווא).</li>
+                <li><code>&#x2066;{n,m}&#x2069;</code> What comes before it, from n to m times ([א-ת]{3,5}: three to five letters in a row).</li>
+                <li><code>&#x2066;|&#x2069;</code> The pattern before it or the one after it (שלום|שלם).</li>
+                <li><code>&#x2066;( )&#x2069;</code> A group: | and the repeat signs act on all of it ((ו|ה)?שלום: שלום, ושלום, השלום); \1 finds again what the first group found.</li>
+                <li><code>&#x2066;\b&#x2069;</code> A word edge: \bאב\b finds אב as a word of its own, not inside אבא. Niqqud, quotation marks, geresh and maqaf are not part of a word.</li>
+                <li><code>&#x2066;\w, \s&#x2069;</code> A letter or a digit (\w); a space or a line break (\s).</li>
+                <li><code>&#x2066;^, $&#x2069;</code> The start and the end of a page's text, not of each line; with (?m) at the start of the pattern, of each line.</li>
+                <li>\ before a sign finds the sign itself (\. finds a full stop).</li>
+                <li>The text is read as transcribed, niqqud included: a pattern without niqqud does not find a pointed word.</li>
+                <li>A pattern with [ or ] in it reads the text with the square brackets of the transcription; any other pattern reads it without them.</li>
+            </ul>
+        </li>
+    </ul>
 
     <h3 id="tabular">Tabular Search</h3>
     <p>The Tabular Search provides a visual interface for constructing Advanced queries:</p>
@@ -1158,9 +1185,8 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
             <ul>
                 <li><b>מדויק (=):</b> המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.</li>
                 <li><b>וריאנטים (?):</b> גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש.</li>
-                <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי.</li>
+                <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי. בחרו בו "ביטוי רגולרי" כדי לחפש בביטוי רגולרי במקום זאת.</li>
                 <li><b>מקורב (~):</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה "מרבי".</li>
-                <li><b>ביטוי רגולרי (/):</b> תבניות בתחביר של ביטויים רגולריים, למשתמשים מנוסים.</li>
                 <li><b>כותרת ($):</b> כותרות החיבורים בקטלוג, לא הטקסט של כתבי היד.</li>
                 <li><b>קטלוג (%):</b> רשומות הקטלוג על כתבי היד, בעברית ובאנגלית; תוצאה אחת לכל כתב יד.</li>
                 <li><b>מספר מדף (#):</b> כתבי יד לפי מספר המדף שלהם.</li>
@@ -1184,7 +1210,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>וריאנטים (?):</b> מתחשב בחילופי אותיות נפוצים בטקסטים אלו. לאחר בחירת מצב וריאנטים, בחרו רמה: <b>בסיסי</b> (למשל ד/ר, ה/ח, ו/י), <b>מורחב</b> (מוסיף ק/כ, ט/ת וכו'), או <b>מרבי</b> (הגמישות הרחבה ביותר). רמות גבוהות יותר עלולות להחזיר תוצאות פחות רלוונטיות (רעש) ולקחת יותר זמן. התיבה <b>×1 / ×2 / ×3</b> שליד כפתורי הרמה קובעת כמה אותיות בכל מילה אפשר להחליף; לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי). בהגדרות אפשר לראות את הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ולהוסיף זוגות משלכם: ראו <a href="#search-settings">הגדרות חיפוש</a> בהמשך.</li>
         <li><b>מתקדם (&amp;):</b> לשעבר פרויקט השו"ת. תחביר חיפוש בהשראת פרויקט השו"ת של אוניברסיטת בר-אילן, המציע הן תחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר, תווים כלליים ומרווחים, והן ממשק חיפוש טבלאי אינטואיטיבי שבונה את השאילתה עבורכם. ראו <a href="#responsa">חיפוש מתקדם</a> להלן.</li>
         <li><b>מקורב:</b> משתמש במרחק לווינשטיין (<bdi dir="ltr">Levenshtein distance</bdi>) למציאת מילים דומות גם אם יש שגיאות פענוח.</li>
-        <li><b>ביטוי רגולרי (<bdi dir="ltr">Regex</bdi>):</b> חיפוש מתקדם למשתמשים מנוסים. לדוגמה, <code><bdi dir="ltr">\bא[א-ת]{3}\b</bdi></code> ימצא מילים בנות 4 אותיות המתחילות ב-א'.</li>
+        <li><b>ביטוי רגולרי:</b> במצב מתקדם, <b>ביטוי רגולרי</b>, שנבחר במקום <b>סטנדרטי</b>, מחפש בביטוי רגולרי, למשתמשים מנוסים: ראו <a href="#regex">ביטויים רגולריים</a> להלן.</li>
         <li><b>כותרת:</b> חיפוש בתוך המידע הקטלוגי של הכותרות. דוגמה: חיפוש "משנה תורה" יביא את כל כתבי היד המזוהים כמשנה תורה לרמב"ם. עם <b>חיפוש מקורב</b>, המילים יכולות להופיע בכל מקום בכותרת ובכל סדר, בכתיב מלא או חסר.</li>
         <li><b>קטלוג (%):</b> חיפוש במידע הקטלוגי על כתבי היד: קטלוג FJMS, תיאורי PGP וכותרות הספריות, בעברית ובאנגלית, יחד עם התרגומים האוטומטיים שלהם. תוצאה אחת לכל כתב יד, עם הטקסט מהקטלוג שבו נמצאה ההתאמה ומקורו. <b>חיפוש מקורב</b> מוסיף כתיב מלא וחסר וכתיב קרוב באותיות לטיניות; אפשר לכבות את <b>תרגומים אוטומטיים</b>. כשפותחים כתב יד מתוצאה, מוצגות רשומות הקטלוג שבהן נמצאו המילים.</li>
         <li><b>מספר מדף:</b> חיפוש מהיר של מספר מדף (למשל: "<bdi dir="ltr">T-S 13.15</bdi>").</li>
@@ -1193,7 +1219,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <h3>אפשרויות נוספות</h3>
     <ul>
-        <li><b>מרחק:</b> מגדיר כמה מילים יכולות להפריד בין מילות החיפוש. ערך 0 מחייב רצף מדויק. לכל היותר 10 בחיפוש מדויק, וריאנטים ומקורב; בחיפוש מתקדם אין מגבלה. חיפוש בביטוי רגולרי, בכותרת, במספר מדף, בקטלוג ובתגיות PGP אינו משתמש בו, ולכן השדה מוסתר במצבים אלה.</li>
+        <li><b>מרחק:</b> מגדיר כמה מילים יכולות להפריד בין מילות החיפוש. ערך 0 מחייב רצף מדויק. לכל היותר 10 בחיפוש מדויק, וריאנטים ומקורב; בחיפוש מתקדם אין מגבלה. חיפוש בכותרת, במספר מדף, בקטלוג ובתגיות PGP, וחיפוש מתקדם כשנבחר בו ביטוי רגולרי, אינם משתמשים בו, ולכן השדה מוסתר בהם.</li>
         <li><b>בחר הכל:</b> בראש הטבלה ישנה תיבת סימון המאפשרת לבחור את כל התוצאות (או את התוצאות המוצגות כרגע) לצורך ייצוא ממוקד.</li>
         <li><b>תצוגה מקדימה:</b> לחיצה כפולה על שורה תפתח את חלון <b>צפייה בכתב יד</b> באותו עמוד. לחיצה על לחצן ה"&#128065;" תוביל לאותה תוצאה.</li>
 		<li><b>עיין בכתב יד:</b> לחיצה על לחצן ה"&#128214;" תוביל לפתיחת כתב היד בלשונית עיון לפי מספר מדף. לחצן עיון דומה נמצא גם בחלון צפייה בכתב יד.</li>
@@ -1241,20 +1267,24 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <p><i>לשעבר פרויקט השו"ת: אותו מצב חיפוש, באותו מקום ברשימה. הסימן הקודם שלו, R ורווח, עדיין פועל.</i></p>
     <p>מצב זה מציע שתי דרכי חיפוש ברוח פרויקט השו"ת של אוניברסיטת בר-אילן: האחת בתחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר ועוד; והשנייה בצורת חיפוש טבלאי אינטואיטיבי, שבפועל בונה את השאילתה עבורכם.</p>
     <ul>
-        <li><b>חיפוש מתקדם:</b> דרכים להרחיב את החיפוש של כל מילה, וסימנים שפועלים על מילה אחת.
+        <li><b>תחביר סטנדרטי:</b> המילים כפי שהוקלדו, וסימנים שפועלים על מילה אחת.
+            <ul>
+                <li><code>#מילה</code> גם עם תחיליות דקדוקיות: ו, ה, ב, כ, ל, מ, ש וצירופיהן (#שלום: ושלום, השלום, בשלום).</li>
+                <li><code>מילה#</code> גם עם סיומות דקדוקיות: סיומות ריבוי וכינויי קניין (שלום#: שלומו, שלומם, שלומות).</li>
+                <li><code>%מילה</code> גם בכתיב מלא וחסר (%שלום: שלם).</li>
+                <li><code>*</code> כל רצף של אותיות, גם ריק, בתחילת המילה, בתוכה או בסופה (כ*נים: כנים, כהנים, כוהנים).</li>
+                <li><code>(א/ב)</code> כל אחת מהמילים שבסוגריים.</li>
+                <li><code>-מילה</code> שולל את המילה: תוצאות שהיא מופיעה בהן אינן מוצגות.</li>
+                <li><code>|מילה / מילה|</code> המילה פותחת שורה (| לפניה) או חותמת שורה (| אחריה).</li>
+                <li><b>חיפוש טבלאי:</b> בונה שאילתה כזאת בטבלה, בלי להקליד את הסימנים.</li>
+            </ul>
+        </li>
+        <li><b>חיפוש מתקדם:</b> דרכים להרחיב את החיפוש של כל מילה.
             <ul>
                 <li><b>וריאנטים:</b> גם חילופי כתיב נפוצים של כל מילה.</li>
                 <li><b>ערבית-יהודית:</b> כל מילה גם עם תווית היידוע הערבית (אל) לפניה, לבדה או אחרי מילית (ואל, באל, לל וכדומה).</li>
                 <li><b>ריווח גמיש:</b> מילה נמצאת גם כשרווחים מפרידים בין אותיותיה, כמו בחלק מהתעתיקים האוטומטיים.</li>
                 <li><b>דו-כיווני:</b> המילים בסדר שהוקלדו או בסדר ההפוך.</li>
-                <li><b>#מילה:</b> גם עם תחיליות דקדוקיות: ו, ה, ב, כ, ל, מ, ש וצירופיהן (#שלום: ושלום, השלום, בשלום).</li>
-                <li><b>מילה#:</b> גם עם סיומות דקדוקיות: סיומות ריבוי וכינויי קניין (שלום#: שלומו, שלומם, שלומות).</li>
-                <li><b>%מילה:</b> גם בכתיב מלא וחסר (%שלום: שלם).</li>
-                <li><b>*:</b> כל רצף של אותיות, גם ריק, בתחילת המילה, בתוכה או בסופה (כ*נים: כנים, כהנים, כוהנים).</li>
-                <li><b>(א/ב):</b> כל אחת מהמילים שבסוגריים.</li>
-                <li><b>-מילה:</b> שולל את המילה: תוצאות שהיא מופיעה בהן אינן מוצגות.</li>
-                <li><b>|מילה / מילה|:</b> המילה פותחת שורה (| לפניה) או חותמת שורה (| אחריה).</li>
-                <li><b>חיפוש טבלאי:</b> בונה שאילתה כזאת בטבלה, בלי להקליד את הסימנים.</li>
             </ul>
         </li>
     </ul>
@@ -1277,7 +1307,31 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <p><b>בין עמודים:</b> נמצאות גם התאמות שמתחילות בעמוד אחד ונמשכות בעמוד שאחריו בכתב היד. כשחיפוש עם <code>*</code> אינו מספיק לבדוק את כולן בזמן סביר, הספירה מסתיימת ב-"+", ושורת התוצאות מציינת מה לא נבדק.</p>
 
     <h3>ארבע תיבות הסימון</h3>
-    <p>כאשר החיפוש המתקדם פעיל, מופיעות מתחת לשדה החיפוש <b>וריאנטים</b>, <b>ערבית-יהודית</b>, <b>ריווח גמיש</b> ו<b>דו-כיווני</b> (ארבע האפשרויות הראשונות ברשימה שלמעלה). וריאנטים חל גם על הצורות המורחבות; ערבית-יהודית מוסיף 8 צורות לכל מילה; ריווח גמיש שימושי מאוד בגלל ריבוי הרווחים השגויים בתעתיק האוטומטי, אך מאט את החיפוש.</p>
+    <p>כאשר החיפוש המתקדם פעיל, מופיעות מתחת לשדה החיפוש <b>וריאנטים</b>, <b>ערבית-יהודית</b>, <b>ריווח גמיש</b> ו<b>דו-כיווני</b> (ארבע האפשרויות ברשימה שלמעלה). וריאנטים חל גם על הצורות המורחבות; ערבית-יהודית מוסיף 8 צורות לכל מילה; ריווח גמיש שימושי מאוד בגלל ריבוי הרווחים השגויים בתעתיק האוטומטי, אך מאט את החיפוש.</p>
+
+    <h3 id="regex">ביטויים רגולריים</h3>
+    <p><b>ביטוי רגולרי</b>, בתחילת שורת החיפוש המתקדם ליד <b>סטנדרטי</b>, מחפש בביטוי רגולרי (התחביר של <code><bdi dir="ltr">re</bdi></code> בפייתון), למשתמשים מנוסים. כשהוא נבחר, ארבעת המתגים והחיפוש הטבלאי מוסתרים, וה-&ldquo;?&rdquo; שלו מציג את המדריך הקצר הזה. הסימן הקודם, <code><bdi dir="ltr">/</bdi></code> ורווח לפני השאילתה, בוחר בו, וכך גם חיפוש שמור מלפני כן.</p>
+    <ul>
+        <li><b>ביטויים רגולריים:</b> תבנית שמתארת את הטקסט המבוקש. היא נמצאת בכל מקום בטקסט, גם בתוך מילה.
+            <ul>
+                <li><code>&#x2066;.&#x2069;</code> תו אחד כלשהו, גם רווח, אבל לא מעבר שורה (ש.ם: שלם, שים).</li>
+                <li><code>&#x2066;[ ]&#x2069;</code> אחד מהתווים שבסוגריים; א-ת בתוכם הוא כל אות עברית (ה[מנ]ה: המה, הנה).</li>
+                <li><code>&#x2066;[^ ]&#x2069;</code> תו אחד כלשהו חוץ מאלה שבסוגריים, גם מעבר שורה.</li>
+                <li><code>&#x2066;?&#x2069;</code> מה שלפניו, פעם אחת או אף לא פעם (שלו?ם: שלם, שלום).</li>
+                <li><code>&#x2066;*&#x2069;</code> מה שלפניו, מספר פעמים כלשהו, גם אף לא פעם (כו*הנים: כהנים, כוהנים).</li>
+                <li><code>&#x2066;+&#x2069;</code> מה שלפניו, פעם אחת או יותר (הו+א: הוא, הווא).</li>
+                <li><code>&#x2066;{n,m}&#x2069;</code> מה שלפניו, בין n ל-m פעמים ([א-ת]{3,5}: שלוש עד חמש אותיות ברצף).</li>
+                <li><code>&#x2066;|&#x2069;</code> התבנית שלפניו או התבנית שאחריו (שלום|שלם).</li>
+                <li><code>&#x2066;( )&#x2069;</code> קבוצה: | וסימני החזרה פועלים על כולה ((ו|ה)?שלום: שלום, ושלום, השלום); &#x2066;\1&#x2069; מוצא שוב את מה שהקבוצה הראשונה מצאה.</li>
+                <li><code>&#x2066;\b&#x2069;</code> גבול מילה: &#x2066;\bאב\b&#x2069; מוצא את אב כמילה בפני עצמה, לא בתוך אבא. ניקוד, מירכאות, גרש ומקף אינם חלק ממילה.</li>
+                <li><code>&#x2066;\w, \s&#x2069;</code> אות או ספרה (&#x2066;\w&#x2069;); רווח או מעבר שורה (&#x2066;\s&#x2069;).</li>
+                <li><code>&#x2066;^, $&#x2069;</code> תחילת הטקסט של עמוד וסופו, לא של כל שורה; עם &#x2066;(?m)&#x2069; בתחילת התבנית, של כל שורה.</li>
+                <li>\ לפני סימן מוצא את הסימן עצמו (&#x2066;\.&#x2069; מוצא נקודה).</li>
+                <li>הטקסט נקרא כפי שתועתק, עם הניקוד: תבנית בלי ניקוד אינה מוצאת מילה מנוקדת.</li>
+                <li>תבנית שיש בה &#x2066;[&#x2069; או &#x2066;]&#x2069; קוראת את הטקסט עם הסוגריים המרובעים של התעתיק; כל תבנית אחרת קוראת אותו בלעדיהם.</li>
+            </ul>
+        </li>
+    </ul>
 
     <h3 id="tabular">חיפוש טבלאי</h3>
     <p>החיפוש הטבלאי מספק ממשק ויזואלי לבניית שאילתות לחיפוש המתקדם:</p>

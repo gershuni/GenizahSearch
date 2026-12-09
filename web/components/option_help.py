@@ -23,10 +23,15 @@ _TICK = '✓'
 VARIANT_LEVELS = {'variants_extended': 'variants', 'variants_maximum': 'variants'}
 
 
+# A sign's code box in the popup: a shade of grey that suits the light and the dark theme.
+_SIGN_BOX = ('background: rgba(128, 128, 128, .2); padding: 0 .3em; border-radius: 4px; '
+             'font-family: monospace;')
+
+
 def _line_html(ln: oh.Line) -> str:
     text = html.escape(tr(ln.text))
     if ln.label:
-        text = f'<b>{html.escape(tr(ln.label))}:</b> {text}'
+        text = f'{oh.label_html(ln, tr, _SIGN_BOX)} {text}'
     return text
 
 

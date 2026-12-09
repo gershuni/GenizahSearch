@@ -33,7 +33,7 @@ MODE_SIGNS: Tuple[Tuple[str, str], ...] = (
     ('?', 'variants'),
     ('=', 'exact'),
     ('~', 'fuzzy'),
-    ('/', 'Regex'),
+    ('/', 'Regex'),        # Advanced with its Regex switch on; still read (LEGACY_SIGNS)
     ('$', 'Title'),
     ('#', 'Shelfmark'),
     ('%', CATALOG_MODE),
@@ -43,7 +43,8 @@ MODE_SIGNS: Tuple[Tuple[str, str], ...] = (
 
 #: Signs still read but no longer offered: the hints, tooltips and Help name the mode's other
 #: sign. ``R`` was Advanced's (then Responsa's) only sign; a Hebrew keyboard types ר there.
-LEGACY_SIGNS = frozenset({'R'})
+#: ``/`` chose Regex, now the Advanced mode's Regex switch: it chooses Advanced with the switch on.
+LEGACY_SIGNS = frozenset({'R', '/'})
 
 
 def split_mode_sign(text: Optional[str], *, catalog_served: bool,

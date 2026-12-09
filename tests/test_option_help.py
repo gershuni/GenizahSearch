@@ -34,7 +34,8 @@ def _he(s):
 
 def _plain(fragment):
     """Visible text of an HTML fragment: tags dropped, entities decoded, spaces collapsed."""
-    text = re.sub(r'<[^>]+>', ' ', fragment)
+    text = re.sub(r'</?bdi[^>]*>', '', fragment)   # an isolate inside a word or a label
+    text = re.sub(r'<[^>]+>', ' ', text)
     return re.sub(r'\s+', ' ', html.unescape(text)).strip()
 
 
@@ -48,26 +49,77 @@ def _help_halves():
 
 def test_the_table_has_the_options_of_the_page():
     assert [e.key for e in oh.ENTRIES] == [
-        'search_tab_mode', 'variant_options', 'responsa_options',
+        'search_tab_mode', 'variant_options', 'standard_syntax', 'responsa_options', 'regex',
         'search_method', 'match_width', 'passage_length', 'search_depth', 'search_mode',
         'chunk_size', 'max_frequency', 'min_chunks', 'paragraph_search', 'lab_mode']
-    groups = (oh.SEARCH_TAB, oh.RESPONSA, oh.METHOD, oh.LETTER_LEVEL, oh.CHUNK)
+    groups = (oh.SEARCH_TAB, oh.RESPONSA, oh.REGEX, oh.METHOD, oh.LETTER_LEVEL, oh.CHUNK)
     assert set().union(*groups) <= set(oh.BY_KEY)
     for e in oh.ENTRIES:
-        assert e.anchor in {'search-modes', 'responsa', 'search-method', 'letter-level-options',
+        assert e.anchor in {'search-modes', 'responsa', 'regex', 'search-method', 'letter-level-options',
                             'chunk-options', 'cross-paragraph', 'lab'}
         assert all(ln.app in (oh.BOTH, oh.DESKTOP, oh.WEB) for ln in e.lines), e.key
 
 
 # The Composition / Parallels page's entries; the Search tab's are checked on their own below.
-_SEARCH_TAB = set(oh.SEARCH_TAB) | set(oh.RESPONSA)
+_SEARCH_TAB = set(oh.SEARCH_TAB) | set(oh.RESPONSA) | set(oh.REGEX)
+# The regular-expression guide's labels are its signs, the same in both languages.
+_SIGNS = {ln.label for ln in oh.entry('regex').lines if ln.label}
 _PARALLELS = [e for e in oh.ENTRIES if e.key not in _SEARCH_TAB]
+
+
+def test_the_hebrew_guide_keeps_its_signs_left_to_right():
+    """In a right-to-left line \\b shows as b\\ and (?m) as (m?): each label of the guide, each
+    pattern with a Latin letter or a backslash sign in it, and a bracket named on its own, stand
+    between isolates (oh.ltr) in the Hebrew lines. A pattern of Hebrew letters (ש.ם) reads
+    right to left with its line, as it is."""
+    assert oh.SIGN_LINES == {ln for ln in oh.entry('regex').lines if ln.label}
+    isolated = re.compile(f'{oh.LRI}[^{oh.LRI}{oh.PDI}]*{oh.PDI}')
+    for ln in oh.entry('regex').lines:
+        he = _he(ln.text)
+        outside = isolated.sub(' ', he)
+        assert oh.LRI not in outside and oh.PDI not in outside, he
+        assert not re.search(r'\\\S|\(\?|(^|\s)[\[\]](\s|$)', outside), he
+        if ln.label:
+            assert oh.shown_label(ln, _he) == oh.ltr(_he(ln.label)), ln.label
+    assert oh.shown_label(oh.entry('search_tab_mode').lines[0], _he) == _he(
+        oh.entry('search_tab_mode').lines[0].label), 'a word label is left as it is'
+
+
+def test_each_surface_shows_the_signs_between_isolates():
+    """The web popup's line and the web Help's Markdown take the label as shown_label gives it,
+    in a code box with no colon after it, which would read as part of the sign (the desktop
+    popup and Help.html are checked elsewhere). A word label keeps its bold and its colon."""
+    from web.components import option_help as woh
+    line = next(ln for ln in oh.entry('regex').lines if ln.label == '\\b')
+    shown = woh._line_html(line)
+    assert shown.startswith('<code style="') and '>' + oh.ltr('\\b') + '</code> ' in shown
+    assert '<b>' not in shown and oh.PDI + ':' not in shown, shown
+    md = oh.help_markdown(oh.REGEX, oh.WEB, lambda s: s)
+    assert f'    - `{oh.LRI}\\b{oh.PDI}` A word edge' in md, md   # a code span: read as written
+    assert oh.PDI + '`:' not in md and '**' + oh.LRI not in md, md
+    variants = next(ln for ln in oh.entry('responsa_options').lines if ln.label == 'Variants')
+    assert woh._line_html(variants).startswith('<b>') and ':</b> ' in woh._line_html(variants)
+    md = oh.help_markdown(oh.RESPONSA, oh.WEB, lambda s: s)
+    assert '    - `*` Any string' in md and '**\\*:**' not in md, "Standard's * boxed as it is"
+    star = next(ln for ln in oh.entry('standard_syntax').lines if ln.label == '*')
+    assert woh._line_html(star).startswith('<code style="') and '>*</code> ' in woh._line_html(star)
+    # Standard's signs are read with their Hebrew (#מילה), so not kept left to right.
+    assert not any(oh.LRI in oh.shown_label(ln, str) for ln in oh.entry('standard_syntax').lines)
+
+
+def test_the_web_help_boxes_its_code():
+    """The web Help's code (the guide's signs among it) stands in a grey box, as Help.html's
+    does: every Markdown block of the page carries the class the box's rule is under."""
+    assert ".classes('help-md')" in _read('web/pages/help.py').split('def _md(')[1].split('\ndef ')[0]
+    css = _read('web/static/common.css')
+    rule = css.split('.help-md code {')[1].split('}')[0]
+    assert 'background:' in rule and 'border-radius:' in rule, rule
 
 
 def test_every_string_has_real_hebrew():
     for s in sorted(oh.strings()):
         assert s in TRANSLATIONS, f'no Hebrew for {s!r}'
-        if not re.search(r'[^\W\d_]', s):   # a sign alone ("*") is the same in both languages
+        if s in _SIGNS or not re.search(r'[^\W\d_]', s):   # a sign ("*", "\\b") is the same in both
             assert TRANSLATIONS[s] == s, s
             continue
         assert _HEBREW.search(TRANSLATIONS[s]), f'the "Hebrew" of {s!r} has no Hebrew letters'
@@ -78,6 +130,8 @@ def test_every_string_has_real_hebrew():
 def test_no_figures_but_the_two_rules(lang):
     tr = (lambda s: s) if lang == 'en' else _he
     for e in oh.ENTRIES:
+        if e.key == 'regex':   # its examples are patterns: {3,5}, \\1
+            continue
         for text in [e.lead] + [ln.text for ln in e.lines]:
             numbers = set(re.findall(r'\d[\d,.]*\d|\d', tr(text)))
             assert numbers <= _ALLOWED_NUMBERS, (
@@ -121,7 +175,7 @@ def test_every_choice_line_names_a_choice_the_control_has(rel):
 
 
 def test_the_desktop_wires_every_entry():
-    src = _read('genizah_app.py')
+    src = _read('genizah_app.py') + _read('desktop/regex_switch.py')
     for e in oh.ENTRIES:
         if e.key == 'variant_options':
             assert '_oh.variant_level_button(' in src
@@ -149,7 +203,7 @@ def test_the_web_wires_every_entry():
 _SEARCH_LABELS = {   # each choice's label, and the mode name both lists show before the sign
     'exact': ('Exact (=)', 'Exact'), 'variants': ('Variants (?)', 'Variants'),
     'responsa': ('Advanced (&)', 'Advanced'), 'fuzzy': ('Fuzzy (~)', 'Fuzzy'),
-    'Regex': ('Regex (/)', 'Regex'), 'Title': ('Title ($)', 'Title'),
+    'Title': ('Title ($)', 'Title'),
     'Catalog': ('Catalog (%)', 'Catalog'), 'Shelfmark': ('Shelfmark (#)', 'Shelfmark'),
     'pgp_tags': ('PGP Tags', 'PGP Tags'),
 }
@@ -161,16 +215,18 @@ def test_the_search_mode_lines_name_the_modes_both_lists_have():
     assert {ln.value: ln.label for ln in e.lines if ln.value is not None} == {
         v: label for v, (label, _name) in _SEARCH_LABELS.items()}
     # The desktop names each row by index: one value a row, the website's.
-    assert len(MODE_VALUES) == len(COMBO_ROWS) and set(MODE_VALUES) == set(e.values())
+    # Regex's row is hidden (the Advanced row's switch): its "?" is Advanced's.
+    assert len(MODE_VALUES) == len(COMBO_ROWS) and set(MODE_VALUES) == set(e.values()) | {'Regex'}
+    assert oh.DESCRIBED_AS == {'Regex': 'responsa'}
     app = _read('genizah_app.py')
     assert ('addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr("Fuzzy (~)"), '
-            'tr("Regex (/)"), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])') in app
+            'tr(REGEX_CHOICE), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])') in app
     assert 'addItem(tr("Catalog") + " (%)")' in app
     # The website: each value is an item, labelled with the mode's name and its sign.
     web = _read('web/pages/search.py')
     for snippet in ("'exact': tr('Exact') + ' (=)'", "'variants': tr('Variants') + ' (?)'",
                     "_responsa_label = tr('Advanced') + ' (&)'", "'responsa': _responsa_label",
-                    "'fuzzy': tr('Fuzzy') + ' (~)'", "'Regex': tr('Regex') + ' (/)'",
+                    "'fuzzy': tr('Fuzzy') + ' (~)'", "'Regex': tr(REGEX_CHOICE),",
                     "'Shelfmark': tr('Shelfmark') + ' (#)'", "'Title': tr('Title') + ' ($)'",
                     "'pgp_tags': tr('PGP Tags')", "else tr('Catalog')) + ' (%)'"):
         assert snippet in web, snippet
@@ -195,7 +251,8 @@ def test_a_popup_describes_only_the_choices_its_list_offers_in_its_order():
     e = oh.entry('search_tab_mode')
     web_order = ['exact', 'variants', 'responsa', 'fuzzy', 'Regex', 'Shelfmark', 'Title', 'pgp_tags']
     lines = e.lines_for(oh.WEB, web_order)
-    assert [ln.value for ln in lines if ln.value is not None] == web_order, 'no Catalog, list order'
+    assert [ln.value for ln in lines if ln.value is not None] == [v for v in web_order if v != 'Regex'], (
+        'no Catalog, list order; the hidden Regex choice is not described')
     assert lines[-1].value is None and lines[-1].text.startswith('The sign in brackets')
     assert e.lines_for(oh.WEB) == e.lines, 'unfiltered without offered'
 
@@ -234,23 +291,54 @@ def test_the_variant_level_lines_name_the_levels_both_apps_show():
         e.find(oh.WEB, 'Num Changes')
 
 
+def test_the_mode_list_names_the_modes_advanced_took_the_place_of():
+    """Under Advanced, on smaller lines of both apps' mode lists, one a line: the Responsa
+    Project's style and Regex (both still in it), in both languages, so that their users find
+    them."""
+    from web.components import new_mark
+    assert oh.advanced_caption(lambda s: s) == 'Responsa Project style /\nRegex'
+    assert oh.advanced_caption(_he) == 'סגנון פרויקט השו"ת /\nביטוי רגולרי'
+    slot = new_mark.option_slot(captions={"מתקדם (&)": 'סגנון פרויקט השו"ת /\nביטוי רגולרי'})
+    assert ("<q-item-label caption v-if=\"props.opt.label === 'מתקדם (&)'\">"
+            "סגנון פרויקט השו&quot;ת /<br>ביטוי רגולרי</q-item-label>") in slot, slot
+    assert slot.index('{{ props.opt.label }}') < slot.index('caption')   # under the name
+    assert 'caption' not in new_mark.option_slot()
+    assert "captions={_responsa_label: advanced_caption(tr)}" in _read('web/pages/search.py')
+    assert ("combo.set_caption(MODE_INDEX_RESPONSA, oh.advanced_caption(tr))"
+            in _read('desktop/regex_switch.py'))
+
+
 def test_the_responsa_lines_name_the_switches_each_app_shows():
-    e = oh.entry('responsa_options')
-    app, web = _read('genizah_app.py'), _read('web/pages/search.py')
+    e, standard = oh.entry('responsa_options'), oh.entry('standard_syntax')
+    app, web = _read('genizah_app.py'), _read('web/pages/search_advanced_row.py')
+    # Standard and Regex open the row, each with a "?" of its own: neither is one of the
+    # switches' lines.
+    desktop = _read('desktop/regex_switch.py')
+    assert 'QRadioButton(tr(oh.STANDARD_CHOICE))' in desktop and 'QRadioButton(tr("Regex"))' in desktop
+    assert ("ui.radio({'responsa': tr(oh.STANDARD_CHOICE)}" in web
+            and "ui.radio({'Regex': tr('Regex')}" in web)
+    # Standard names the Responsa Project, so that its users know the syntax (both languages).
+    assert 'Responsa Project' in oh.STANDARD_CHOICE and 'פרויקט השו"ת' in _he(oh.STANDARD_CHOICE)
+    for entry in (e, standard):
+        assert not any('Regex' in (ln.label or '') or 'regular expression' in ln.text
+                       for ln in entry.lines), entry.key
+    assert [ln.label for ln in e.lines] == ['Variants', 'Judeo-Arabic', 'Flex Spacing',
+                                            'Bidirectional', 'Bidirectional Gap']
     for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional'):
         assert f'QCheckBox(tr("{label}"))' in app, label
         assert e.find(oh.DESKTOP, label).label == label
     for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional Gap'):
         assert f"ui.checkbox(tr('{label}'))" in web, label
         assert e.find(oh.WEB, label).label == label
-    # The Tabular Search line names the button beside the mode list (both apps' only one).
+    # Standard's Tabular Search line names the button beside the mode list (both apps' only one).
+    assert standard.lines[-1].label == 'Tabular Search'
     assert ('QPushButton(tr("Tabular Search"))' in _read('desktop/search_row1.py')
-            and "ui.button(tr('Tabular Search')" in web)
+            and "ui.button(tr('Tabular Search')" in _read('web/pages/search.py'))
     # The two apps name the order switch differently; the line is the same.
     assert e.find(oh.DESKTOP, 'Bidirectional').text == e.find(oh.WEB, 'Bidirectional Gap').text
-    # Every sign the row's legend shows has its own line, labelled with the sign, in both
-    # languages; the line's example uses the sign as the label places it.
-    labels = {ln.label: ln for ln in e.lines}
+    # Every sign has its own line in Standard's "?" (there is no legend of them), labelled with
+    # the sign, in both languages; the line's example uses the sign as the label places it.
+    labels = {ln.label: ln for ln in standard.lines}
     for label, he, sign in (('#word', '#מילה', '#ש'), ('word#', 'מילה#', 'ם#'), ('%word', '%מילה', '%ש'),
                             ('*', '*', 'כ*נ'), ('(a/b)', '(א/ב)', None), ('-word', '-מילה', None),
                             ('|word / word|', '|מילה / מילה|', '|')):
@@ -272,7 +360,7 @@ def test_the_responsa_lines_name_the_switches_each_app_shows():
     for tr in (str, TRANSLATIONS.__getitem__):
         out = markdown2.markdown(oh.help_markdown(oh.RESPONSA, oh.WEB, tr),
                                  extras=['fenced-code-blocks', 'tables', 'cuddled-lists'])
-        assert '<strong>*:</strong>' in out and 'כ*נים' in out and '<em>' not in out
+        assert '<code>*</code>' in out and 'כ*נים' in out and '<em>' not in out
 
 
 def test_both_apps_wire_the_responsa_and_variant_help():
@@ -284,12 +372,21 @@ def test_both_apps_wire_the_responsa_and_variant_help():
         assert f"setToolTip(_oh.line('responsa_options', '{label}'))" in app, label
     for match in ('Basic', 'Extended', 'Maximum', 'The × box'):
         assert f"setToolTip(_oh.line('variant_options', '{match}'))" in app, match
-    web = _read('web/pages/search.py')
-    assert "option_help.button('responsa_options')" in web
+    web, row = _read('web/pages/search.py'), _read('web/pages/search_advanced_row.py')
+    assert "option_help.button('responsa_options')" in row and "option_help.button('regex')" in row
+    assert "option_help.button('standard_syntax')" in row
     assert web.count("option_help.button('variant_options',") == 2, 'the × box and the slider row'
     assert "with max_changes_select.add_slot('after'):" in web
+    # The Advanced row's switches take their tooltips in one loop, by their labels.
+    assert "switch.tooltip(option_help.line('responsa_options', label))" in row
+    # Standard's and Regex's tooltips are their "?"'s leads (desktop: option_help.wrap's describe).
+    assert "self.standard.props('inline dense').tooltip(option_help.lead('standard_syntax'))" in row
+    assert "self.regex.props('inline dense').tooltip(option_help.lead('regex'))" in row
+    choice = _read('desktop/regex_switch.py')
+    assert "_oh.wrap(self.standard, 'standard_syntax', open_help)" in choice
+    assert "_oh.wrap(self.regex, 'regex', open_help)" in choice
     for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional Gap'):
-        assert f".tooltip(option_help.line('responsa_options', '{label}'))" in web, label
+        assert f"ui.checkbox(tr('{label}'))" in row and f"'{label}'" in row.split('zip(')[1], label
     # On the select itself: a ui.tooltip() after it belongs to the column (or the slider row)
     # and shows over the "?" menu beside it.
     assert web.count("max_changes_select.tooltip(option_help.line('variant_options', 'The × box'))") == 2
@@ -298,8 +395,8 @@ def test_both_apps_wire_the_responsa_and_variant_help():
     for gone in ('Basic variants (30 pairs)', 'Letter changes per word at this level (1-3)',
                  'Include spelling variant pairs', 'Search for words in either order'):
         assert gone not in app and gone not in web, gone
-    # The legend's own help icon would read as a second "?".
-    assert not re.search(r"ui\.icon\('help_outline'\)[^\n]*\n\s*ui\.label\(tr\('Syntax:'\)\)", web)
+    # No legend of the signs in either app: Standard's "?" lists them.
+    assert "tr('Syntax:')" not in web and 'syntax_legend' not in app
 
 
 # -- the Help pages -----------------------------------------------------------------------------
@@ -316,21 +413,28 @@ def test_help_html_says_what_the_popup_says(lang):
         head = f'{tr(e.name)}: {tr(e.lead)}'
         assert head in text, f'{lang}: {e.key}: Help.html does not say {head!r}'
         for ln in e.lines_for(oh.DESKTOP):
-            line = f'{tr(ln.label)}: {tr(ln.text)}' if ln.label else tr(ln.text)
+            if ln in oh.BOXED_LINES:   # the sign in a code box, with no colon after it
+                label = oh.shown_label(ln, tr)
+                line = f'{label} {tr(ln.text)}'
+                box = '<li><code>' + label.replace(oh.LRI, '&#x2066;').replace(oh.PDI, '&#x2069;')
+                assert box + '</code> ' in half, f'{lang}: {e.key}: no code box for {ln.label!r}'
+                assert f'{label}: ' not in text, f'{lang}: {e.key}: a colon after {ln.label!r}'
+            else:
+                line = f'{oh.shown_label(ln, tr)}: {tr(ln.text)}' if ln.label else tr(ln.text)
             assert line in text, f'{lang}: {e.key}: Help.html does not say {line!r}'
         for ln in e.lines:
             if ln.app == oh.WEB and ln.label:
-                assert f'{tr(ln.label)}: {tr(ln.text)}' not in text, (
+                assert f'{oh.shown_label(ln, tr)}: {tr(ln.text)}' not in text, (
                     f'{lang}: {e.key}: a web-only line is in the desktop Help')
 
 
 def test_the_web_help_renders_the_table_with_its_anchors():
     src = _read('web/pages/help.py')
-    for anchor in ('search-modes', 'responsa', 'search-method', 'letter-level-options',
+    for anchor in ('search-modes', 'responsa', 'regex', 'search-method', 'letter-level-options',
                    'chunk-options', 'cross-paragraph', 'lab'):
         assert src.count(f'name="help-{anchor}"') == 2, f'help-{anchor}: once per language'
     calls = re.findall(r'option_help\.help_markdown\(([^)]*\))', src)
-    assert len(calls) == 13, calls   # six groups, two languages; the Search tab's in a helper
+    assert len(calls) == 15, calls   # seven groups, two languages; the Search tab's in a helper
     assert len(re.findall(r'_md\(_search_modes_help\(', src)) == 2, 'once per language'
     assert src.count('option_help.help_markdown(option_help.RESPONSA,') == 2, 'once per language'
     for figure in ('six seconds', 'twenty', 'roughly double', '(2\\u20133)', 'rare phrases'):

@@ -6423,14 +6423,14 @@ TRANSLATIONS.update({
 })
 
 # The word gap limit: at most 10 in Exact, Variants and Fuzzy;
-# Responsa and Regex have none. The Search press, and a saved step that is not run again.
+# Advanced (Regex too) has none. The Search press, and a saved step that is not run again.
 TRANSLATIONS.update({
     "In Exact, Variants and Fuzzy searches the word gap is at most {limit}; "
-    "this search asks for {gap}.\n\nLower the gap, or search in Advanced or "
-    "Regex mode, which have no limit.":
+    "this search asks for {gap}.\n\nLower the gap, or search in Advanced "
+    "mode, which has no limit.":
         "בחיפוש מדויק, וריאנטים ומקורב המרווח בין המילים הוא לכל היותר {limit}; "
-        "בחיפוש הזה הוא {gap}.\n\nהקטינו את המרווח, או חפשו במצב מתקדם "
-        "או ביטוי רגולרי, שאין בהם הגבלה.",
+        "בחיפוש הזה הוא {gap}.\n\nהקטינו את המרווח, או חפשו במצב מתקדם, "
+        "שאין בו הגבלה.",
     "The saved search \"{query}\" uses a word gap of {gap}. In Exact, Variants "
     "and Fuzzy searches the gap is at most {limit}, so this step was not run "
     "again. Its gap was not changed.":
@@ -7524,10 +7524,8 @@ TRANSLATIONS.update({
         "המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.",
     "Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise.":
         "גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש.",
-    "Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table.":
-        'לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי.',
-    "Patterns in regular-expression syntax, for experienced users.":
-        "תבניות בתחביר של ביטויים רגולריים, למשתמשים מנוסים.",
+    "Formerly Responsa Project. Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table. Choose Regex in it to search with a regular expression instead.":
+        'לשעבר פרויקט השו"ת. תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי. בחרו בו "ביטוי רגולרי" כדי לחפש בביטוי רגולרי במקום זאת.',
     "The catalogue titles of the works, not the text of the manuscripts.":
         "כותרות החיבורים בקטלוג, לא הטקסט של כתבי היד.",
     "Catalog (%)": "קטלוג (%)",
@@ -7552,8 +7550,13 @@ TRANSLATIONS.update({
         "תיבת ה-×: כמה אותיות בכל מילה מותר להחליף. לכל רמה מספר משלה.",
     # Responsa-style search (the Search tab's Responsa row; the switches' labels are older keys)
     "Responsa-style search": 'חיפוש בסגנון פרויקט השו"ת',
-    "Ways to widen the search for each word, and signs that act on a single word.":
-        "דרכים להרחיב את החיפוש של כל מילה, וסימנים שפועלים על מילה אחת.",
+    "Ways to widen the search for each word.":
+        "דרכים להרחיב את החיפוש של כל מילה.",
+    "Standard (Responsa Project style)": "סטנדרטי (סגנון פרויקט השו\"ת)",
+    "Responsa Project style": "סגנון פרויקט השו\"ת",
+    "Standard syntax": "תחביר סטנדרטי",
+    "Words as typed, and signs that act on a single word.":
+        "המילים כפי שהוקלדו, וסימנים שפועלים על מילה אחת.",
     "Common spelling variants of each word too.": "גם חילופי כתיב נפוצים של כל מילה.",
     "Each word also with the Arabic article before it, alone or after a preposition (ואל, באל, לל and the like).":
         "כל מילה גם עם תווית היידוע הערבית (אל) לפניה, לבדה או אחרי מילית (ואל, באל, לל וכדומה).",
@@ -7583,6 +7586,44 @@ TRANSLATIONS.update({
         "המילה פותחת שורה (| לפניה) או חותמת שורה (| אחריה).",
     "Builds the same kind of query in a table, without typing the signs.":
         "בונה שאילתה כזאת בטבלה, בלי להקליד את הסימנים.",
+    # The Advanced row's Regex choice, the mode list's name for it, and its "?" (a short tutorial)
+    "Advanced (&) · Regex": "מתקדם (&) · ביטוי רגולרי",
+    "Regular expressions": "ביטויים רגולריים",
+    # The tutorial's labels are the signs themselves, the same in both languages.
+    ".": ".", "[ ]": "[ ]", "[^ ]": "[^ ]", "?": "?", "+": "+", "{n,m}": "{n,m}", "|": "|",
+    "( )": "( )", "\\b": "\\b", "\\w, \\s": "\\w, \\s", "^, $": "^, $",
+    "A pattern that describes the text sought. It is found anywhere in the text, also inside a word.":
+        "תבנית שמתארת את הטקסט המבוקש. היא נמצאת בכל מקום בטקסט, גם בתוך מילה.",
+    "Any one character, a space too, but not a line break (ש.ם: שלם, שים).":
+        "תו אחד כלשהו, גם רווח, אבל לא מעבר שורה (ש.ם: שלם, שים).",
+    "Any one of the characters in the brackets; א-ת in them is any Hebrew letter (ה[מנ]ה: המה, הנה).":
+        "אחד מהתווים שבסוגריים; א-ת בתוכם הוא כל אות עברית (ה[מנ]ה: המה, הנה).",
+    "Any one character but those in the brackets, a line break too.":
+        "תו אחד כלשהו חוץ מאלה שבסוגריים, גם מעבר שורה.",
+    "What comes before it, once or not at all (שלו?ם: שלם, שלום).":
+        "מה שלפניו, פעם אחת או אף לא פעם (שלו?ם: שלם, שלום).",
+    "What comes before it, any number of times, even none (כו*הנים: כהנים, כוהנים).":
+        "מה שלפניו, מספר פעמים כלשהו, גם אף לא פעם (כו*הנים: כהנים, כוהנים).",
+    "What comes before it, once or more (הו+א: הוא, הווא).":
+        "מה שלפניו, פעם אחת או יותר (הו+א: הוא, הווא).",
+    "What comes before it, from n to m times ([א-ת]{3,5}: three to five letters in a row).":
+        "מה שלפניו, בין n ל-m פעמים ([א-ת]{3,5}: שלוש עד חמש אותיות ברצף).",
+    "The pattern before it or the one after it (שלום|שלם).":
+        "התבנית שלפניו או התבנית שאחריו (שלום|שלם).",
+    "A group: | and the repeat signs act on all of it ((ו|ה)?שלום: שלום, ושלום, השלום); \\1 finds again what the first group found.":
+        "קבוצה: | וסימני החזרה פועלים על כולה ((ו|ה)?שלום: שלום, ושלום, השלום); \u2066\\1\u2069 מוצא שוב את מה שהקבוצה הראשונה מצאה.",
+    "A word edge: \\bאב\\b finds אב as a word of its own, not inside אבא. Niqqud, quotation marks, geresh and maqaf are not part of a word.":
+        "גבול מילה: \u2066\\bאב\\b\u2069 מוצא את אב כמילה בפני עצמה, לא בתוך אבא. ניקוד, מירכאות, גרש ומקף אינם חלק ממילה.",
+    "A letter or a digit (\\w); a space or a line break (\\s).":
+        "אות או ספרה (\u2066\\w\u2069); רווח או מעבר שורה (\u2066\\s\u2069).",
+    "The start and the end of a page's text, not of each line; with (?m) at the start of the pattern, of each line.":
+        "תחילת הטקסט של עמוד וסופו, לא של כל שורה; עם \u2066(?m)\u2069 בתחילת התבנית, של כל שורה.",
+    "\\ before a sign finds the sign itself (\\. finds a full stop).":
+        "\\ לפני סימן מוצא את הסימן עצמו (\u2066\\.\u2069 מוצא נקודה).",
+    "The text is read as transcribed, niqqud included: a pattern without niqqud does not find a pointed word.":
+        "הטקסט נקרא כפי שתועתק, עם הניקוד: תבנית בלי ניקוד אינה מוצאת מילה מנוקדת.",
+    "A pattern with [ or ] in it reads the text with the square brackets of the transcription; any other pattern reads it without them.":
+        "תבנית שיש בה \u2066[\u2069 או \u2066]\u2069 קוראת את הטקסט עם הסוגריים המרובעים של התעתיק; כל תבנית אחרת קוראת אותו בלעדיהם.",
     # Search method
     # This text names only what actually differs between the two engines --
     # speed, and how much of the result list is worth reading. It does not claim
