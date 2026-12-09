@@ -62,6 +62,7 @@ from PyQt6.QtWidgets import (
 
 import genizah_core
 from desktop.widgets.flow_layout import FlowLayout
+from desktop.help_button import help_button, help_key
 from genizah_core import tr
 from shared.shelfmark_tree_columns import (NODE_ROWS, WIDE_COLUMNS, leaf_in_view, leaf_tooltip, load_view,
                                            passed_through, settle)
@@ -3579,6 +3580,9 @@ class ShelfPickerDialog(QDialog):
         self.details_button.toggled.connect(self._details_toggled)
         self.details_button.setToolTip(f"{tr('Show or hide the details pane')} (Alt+D)")
         head.addWidget(self.details_button)
+        # Help at its section: the "?" and F1 (the main window's F1 does not reach a dialog)
+        head.addWidget(help_button(self, "shelf"))
+        help_key(self, "shelf")
         # the keyboard: Alt+D the details pane, Ctrl+F the filter of the list in use
         QShortcut(QKeySequence("Alt+D"), self, activated=self.details_button.toggle)
         # ... and by the key on any layout, wherever the keyboard is in the picker: on the application,

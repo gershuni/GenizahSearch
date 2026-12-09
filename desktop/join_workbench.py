@@ -665,6 +665,7 @@ try:
     from desktop.gui_threads import SearchThread
     from desktop.widgets.filter_chip import make_filter_chip
     from desktop.widgets.flow_layout import FlowLayout
+    from desktop.help_button import help_button, help_key
     # The worker keeper lives in gui_threads (the main window uses it too). The list is
     # re-exported under its old name for callers that read jw._ORPHANED_WORKERS.
     from desktop.gui_threads import _ORPHANED_WORKERS, _keep_until_finished, _retire_worker  # noqa: F401
@@ -5726,6 +5727,7 @@ if _QT_AVAILABLE:
 
             self._init_ui()
             self.setWindowTitle(tr("Joins Lab"))
+            help_key(self, "joins-lab")   # the main window's F1 does not reach this window
             self.setMinimumSize(900, 680)
             self.resize(1000, 720)
 
@@ -5944,6 +5946,7 @@ if _QT_AVAILABLE:
                 pane, self._cold_start_from_shelf,
                 start=lambda: self.coldstart_input.text().strip() or self._anchor_sid)
             coldstart_row.addWidget(self.btn_coldstart_shelf)
+            coldstart_row.addWidget(help_button(self, "joins-lab"))
             layout.addLayout(coldstart_row)
 
             # 2. candidate-hunt surface — JoinCandidatePane.

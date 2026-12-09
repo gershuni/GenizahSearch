@@ -59,6 +59,7 @@ from genizah_core import (
     load_app_config, save_app_config, generate_tabular_syntax, get_logger,
 )
 from desktop.vs_cache import VSDownloadThread
+from desktop.help_button import help_button, help_key
 
 logger = get_logger(__name__)
 
@@ -127,19 +128,9 @@ class LabScoringDialog(QDialog):
         layout.addStretch()
 
         btn_box = QHBoxLayout()
-        # Help Button
-        btn_help = QPushButton("?")
-        btn_help.setFixedWidth(30)
-        btn_help.setStyleSheet("background-color: #f39c12; color: white; font-weight: bold; border-radius: 15px;")
-        # Find main window to call open_help_center
-        def open_help():
-            main = parent
-            while main and not hasattr(main, 'open_help_center'):
-                main = main.parent()
-            if main: main.open_help_center(anchor="lab")
-
-        btn_help.clicked.connect(open_help)
-        btn_box.addWidget(btn_help)
+        # Help at Lab Mode: the "?" and F1 (the main window's F1 does not reach a dialog)
+        btn_box.addWidget(help_button(self, "lab"))
+        help_key(self, "lab")
 
         btn_box.addStretch()
         self.btn_save = QPushButton(tr("Save & Close")); self.btn_save.clicked.connect(self.save_and_close)
@@ -879,6 +870,10 @@ class SettingsDialog(QDialog):
         # the config snapshot via _on_cancel.
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(12, 4, 12, 12)
+        # Help at the open tab's section: the "?" and F1 (the main window's F1 does not
+        # reach a dialog).
+        btn_layout.addWidget(help_button(self, self.help_section))
+        help_key(self, self.help_section)
         btn_layout.addStretch()
         btn_cancel = QPushButton(tr("ביטול") if is_heb else tr("Cancel"))
         btn_cancel.setFixedWidth(90)
@@ -1559,6 +1554,11 @@ class SettingsDialog(QDialog):
         dlg = LabScoringDialog(self, engine)
         dlg.exec()
         return dlg
+
+    def help_section(self):
+        """Help.html's section for the open tab: Search has its own, the rest are in Settings."""
+        key = self._tab_keys[self._tabs.currentIndex()] if self._tabs.currentIndex() >= 0 else ''
+        return 'search-settings' if key == 'search' else 'settings'
 
     def show_tab(self, name):
         """Bring a tab to the front by its key: 'general', 'display', 'search', 'data', 'indexes', 'about'."""

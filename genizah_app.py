@@ -104,6 +104,7 @@ from desktop.widgets.side_nav import (
 )
 from desktop.go_to_dialog import GoToDialog
 from desktop.shortcuts_dialog import ShortcutsDialog, arrow_keys, key_label
+from desktop.help_button import help_button
 # Pick from the shelf, the place on the shelf, previous / next in shelf order.
 # The module, not its names: tests replace pick_from_shelf and shelf_tree_service on it.
 import desktop.widgets.shelfmark_tree_picker as shelf_picker
@@ -13029,6 +13030,7 @@ class GenizahGUI(QMainWindow):
         self._catalog_count_label = QLabel("")
         self._catalog_count_label.setStyleSheet("color: #555; font-size: 12px;")
         top_row.addWidget(self._catalog_count_label)
+        top_row.addWidget(help_button(self, 'catalog-browse'))   # F1 had no button here
 
         layout.addLayout(top_row)
 
@@ -14402,6 +14404,7 @@ class GenizahGUI(QMainWindow):
         self.btn_delete_list.setToolTip(tr("Delete List"))
         self.btn_delete_list.clicked.connect(self.lists_delete_current_list)
         list_header.addWidget(self.btn_delete_list)
+        list_header.addWidget(help_button(self, 'lists'))
 
         main_layout.addLayout(list_header)
 
@@ -16235,6 +16238,7 @@ class GenizahGUI(QMainWindow):
         self.community_register_btn = QPushButton(tr("Register"))
         self.community_register_btn.clicked.connect(self._show_register_dialog)
         header_layout.addWidget(self.community_register_btn)
+        header_layout.addWidget(help_button(self, 'community'))
 
         main_layout.addWidget(header_widget)
 

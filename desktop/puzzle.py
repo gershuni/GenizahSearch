@@ -24,6 +24,7 @@ from PyQt6 import sip
 from genizah_core import get_logger, normalize_shelfmark, tr
 from desktop.gui_threads import PuzzleImageLoaderThread, PuzzleMetaLoaderThread, ShelfmarkResolveThread
 from desktop.shelfmark_picker import pick_shelfmark_option
+from desktop.help_button import help_button, help_key
 
 logger = get_logger(__name__)
 
@@ -777,6 +778,7 @@ class PuzzleCanvasWindow(QMainWindow):
         super().__init__(app)
         self.app = app
         self.setWindowTitle(tr("Fragment Puzzle"))
+        help_key(self, "puzzle")   # the main window's F1 does not reach this window
         self.setMinimumSize(900, 600)
         if hasattr(app, 'windowIcon'):
             self.setWindowIcon(app.windowIcon())
@@ -942,6 +944,7 @@ class PuzzleCanvasWindow(QMainWindow):
         self._publish_thread = None
 
         row1.addStretch()
+        row1.addWidget(help_button(self, "puzzle"))
 
         main_layout.addLayout(row1)
 

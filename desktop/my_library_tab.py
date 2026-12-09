@@ -67,6 +67,7 @@ from shared.local_indexer import (
     is_office_temp_file,
 )
 from genizah_core import Config, tr, CURRENT_LANG
+from desktop.help_button import help_button
 
 logger = logging.getLogger("genizah." + __name__)
 
@@ -1318,7 +1319,11 @@ class MyLibraryTab(QWidget):
         # ([ ] = excluded from search, [x] = included), so a whole folder can be
         # toggled in/out of search directly from this upper pane (set up in
         # _refresh_folder_list_ui; toggled via _on_folder_checkbox_changed).
-        root.addWidget(QLabel(tr("Indexed folders:")))
+        head = QHBoxLayout()
+        head.addWidget(QLabel(tr("Indexed folders:")))
+        head.addStretch()
+        head.addWidget(help_button(self, "my-library"))   # F1 had no button here
+        root.addLayout(head)
 
         self._folder_list = QListWidget()
         self._folder_list.setSelectionMode(
