@@ -690,7 +690,7 @@ def create_catalog_browse_page(
             if not rows:
                 with ui.column().classes('w-full items-center py-12'):
                     ui.icon('search_off').classes('text-5xl mb-4').style('color: var(--text-muted)')
-                    ui.label(tr('No manuscripts match the current filters')).classes(
+                    ui.label(tr('No shelfmarks match the current filters')).classes(
                         'text-lg'
                     ).style('color: var(--text-secondary)')
                 return
@@ -699,7 +699,7 @@ def create_catalog_browse_page(
             page_num = current_page['value']
             start = (page_num - 1) * PAGE_SIZE + 1
             end = min(page_num * PAGE_SIZE, total)
-            count_text = f"{tr('Showing')} {start}-{end} {tr('of')} {total:,} {tr('manuscripts')}"
+            count_text = f"{tr('Showing')} {start}-{end} {tr('of')} {total:,} {tr('shelfmarks')}"
             ui.label(count_text).classes('text-sm mb-1').style('color: var(--text-muted)')
 
             # Text filter summary sentence

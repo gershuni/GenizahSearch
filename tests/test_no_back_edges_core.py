@@ -98,6 +98,7 @@ EXTRACTED_MODULES = [
     "shared/shelfmark_tree_signs.py",    # the signs on the picker's rows, both apps
     "shared/shelfmark_tree_rows.py",  # the picker's table and thumbnail views, both apps
     "shared/background_work.py",      # startup builds give way to searches
+    "shared/results_count.py",        # the results count's wording, both apps
     "shared/fuzzy_profiles.py",       # the recall harness's candidate Fuzzy variants (off by default)
     "shared/edition_search_text.py",     # editions search: an edition's search text
     "shared/editions_indexer.py",        # editions search: the editions index builder

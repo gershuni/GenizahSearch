@@ -59,8 +59,8 @@ def _open_exclusion_dialog(monkeypatch, svc, written, seen, after=None):
         async with _app(object()) as user:
             await _get_page(user, '/search')
             await _connect(user)
-            assert await _until(lambda: _button(user, 'Exclude known manuscripts')), 'no exclusion button'
-            UserInteraction(user, {_button(user, 'Exclude known manuscripts')[0]}, None).click()
+            assert await _until(lambda: _button(user, 'Exclude known shelfmarks')), 'no exclusion button'
+            UserInteraction(user, {_button(user, 'Exclude known shelfmarks')[0]}, None).click()
             assert await _until(lambda: _button(user, 'Paste Shelfmarks') or any(
                 isinstance(e, ui.tab) for e in _all(user)))
             seen['shelf_button'] = bool(_prop(user, 'data-testid', 'exclude-from-shelf'))

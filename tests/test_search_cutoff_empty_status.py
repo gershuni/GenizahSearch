@@ -229,6 +229,7 @@ class _SummaryHost:
     _search_status_summary = APP._search_status_summary
     _count_text = APP._count_text
     _shown_results_capped = APP._shown_results_capped
+    _in_shelfmarks_note = APP._in_shelfmarks_note
     _search_excluded_note = APP._search_excluded_note
     _forget_responsa_notes = APP._forget_responsa_notes
 

@@ -148,7 +148,7 @@ def bar(p_state, container, results, filtered, rerender):
             ui.checkbox(tr(FILTER_LABEL), value=on,
                         on_change=lambda e: toggle(bool(e.value))).props('dense')
             if every:       # an empty first list: the very short passages count themselves
-                ui.label(tr('{n} of {m} manuscripts').format(n=len(found), m=len(every))).classes(
+                ui.label(tr('{n} of {m} shelfmarks').format(n=len(found), m=len(every))).classes(
                     'text-sm').style('color: var(--text-secondary);')
         if on and not found and not any(has_cue_hit(r) for r in _staged_rows(p_state, False)):
             with ui.row().classes('w-full items-center gap-2 mb-2 px-1'):

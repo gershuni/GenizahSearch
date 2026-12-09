@@ -477,7 +477,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <h3 id="advanced-options">More options</h3>
     <ul>
-        <li><b>Exclude Manuscripts:</b> Allows you to enter a list of known manuscripts to hide from results (they will appear under the "Excluded" category).</li>
+        <li><b>Exclude Shelfmarks:</b> Allows you to enter a list of shelfmarks you already know, to hide from results (they will appear under the "Excluded" category).</li>
         <li><b>Filter texts:</b> A menu of three ways to keep other texts out of your results. See <i>Filter Texts</i> below.</li>
         <li><b>Search again with the results:</b> In chunk search, once there are results, this link under the list (beside <b>&#9734; List</b>) searches again using the texts of the pages found as a basis for further searching. When you tick results it reads <i>Search again with the ticked results</i> and uses only those; the same item is on the menu that a right-click on the results opens. In letter-level search, use <i>Run auto-expand now</i> in the <b>Witnesses</b> window instead.</li>
     </ul>
@@ -595,7 +595,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
           shelfmarks or take a whole volume with <b>Select all in ...</b>, and open them in the Reading
           Desk. The Reading Desk, the Fragment Puzzle, a list and the Fragment Joins dialog take ticked
           shelfmarks too, each up to its limit; a tick past it is refused with the reason.</li>
-      <li><b>Exclude from the shelf:</b> in the Exclude Manuscripts dialog (Search and Parallels Search),
+      <li><b>Exclude from the shelf:</b> in the Exclude Shelfmarks dialog (Search and Parallels Search),
           <b>Pick from the shelf</b> ticks volumes, collections or shelfmarks and excludes them.</li>
       <li><b>On the shelf in Browse:</b> the manuscript's place on the shelf under its title, and
           <b>Previous / Next manuscript</b> (Ctrl+Shift+arrows) follow the shelf.</li>
@@ -1068,7 +1068,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="export">Exporting Data</h2>
     <p>At any stage, you can export results for external use:</p>
     <ul>
-        <li><b>XLSX (Excel) — Research workbook:</b> for Search results, a bilingual research workbook with four sheets (Search Results, Manuscripts, Bibliography, Credits and Info) with clickable image links per row and clickable PGP, Library Viewer, and GenizahSearch URLs per manuscript. When the export includes My Library results, a Local Documents sheet is added for them; an export of My Library results alone has only the Local Documents and Credits and Info sheets. A Parallels Search export has its own sheets instead: Report View, Raw Data and Query information, plus Excluded Manuscripts and Local Documents when they apply; one with only My Library results has Local Documents and Query information.</li>
+        <li><b>XLSX (Excel) — Research workbook:</b> for Search results, a bilingual research workbook with four sheets (Search Results, Manuscripts, Bibliography, Credits and Info) with clickable image links per row and clickable PGP, Library Viewer, and GenizahSearch URLs per manuscript. When the export includes My Library results, a Local Documents sheet is added for them; an export of My Library results alone has only the Local Documents and Credits and Info sheets. A Parallels Search export has its own sheets instead: Report View, Raw Data and Query information, plus Excluded Shelfmarks and Local Documents when they apply; one with only My Library results has Local Documents and Query information.</li>
         <li><b>CSV:</b> Raw data format, suitable for importing into other databases.</li>
         <li><b>TXT:</b> Simple readable text report.</li>
         <li><b>DOCX (Word):</b> Microsoft Word document with formatted report.</li>
@@ -1493,7 +1493,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <h3 id="advanced-options">אפשרויות נוספות</h3>
     <ul>
-        <li><b>החרג כתבי יד:</b> מאפשר להזין רשימה של כתבי יד שאתם כבר מכירים ורוצים להסתיר מהתוצאות (יופיעו תחת קטגוריית "מוחרגים").</li>
+        <li><b>החרג מספרי מדף:</b> מאפשר להזין רשימה של מספרי מדף שאתם כבר מכירים ורוצים להסתיר מהתוצאות (יופיעו תחת קטגוריית "מוחרגים").</li>
         <li><b>סנן טקסטים:</b> תפריט ובו שלוש דרכים להרחיק טקסטים אחרים מהתוצאות. ראו <a href="#filter-texts">סינון טקסטים</a> בהמשך.</li>
         <li><b>חפש שוב בעזרת התוצאות:</b> בחיפוש מקטעים, כשיש תוצאות, הקישור הזה שמתחת לרשימה (ליד <b>&#9734; רשימה</b>) מחפש שוב במאגר, הפעם תוך שימוש בטקסטים של העמודים שנמצאו כבסיס לחיפוש נוסף. כשסימנתם תוצאות הוא נקרא <i>חפש שוב בעזרת התוצאות המסומנות</i> ומשתמש רק בהן; אותו פריט נמצא גם בתפריט שנפתח בלחיצה ימנית על התוצאות. בחיפוש ברמת האות השתמשו במקום זאת ב<i>הפעל הרחבה אוטומטית</i> שבחלון <b>עדים</b>.</li>
     </ul>
@@ -1604,7 +1604,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
           סמנו מספרי מדף או כרך שלם ב<b>בחירת הכל ב־...</b>, ופתחו אותם בשולחן העיון. גם שולחן העיון, פאזל
           הקטעים, רשימה וחלון צירופי הקטעים מקבלים מספרי מדף מסומנים, כל אחד עד הגבול שלו; סימון שעובר
           אותו לא מתקבל, עם הסבר.</li>
-      <li><b>החרגה מהמדף:</b> בחלון "החרג כתבי יד" (בחיפוש ובחיפוש מקבילות), <b>בחירה מהמדף</b> מסמן
+      <li><b>החרגה מהמדף:</b> בחלון "החרג מספרי מדף" (בחיפוש ובחיפוש מקבילות), <b>בחירה מהמדף</b> מסמן
           כרכים, אוספים או מספרי מדף ומחריג אותם.</li>
       <li><b>המדף בעיון לפי מספר מדף:</b> מקומו של כתב היד על המדף מוצג מתחת לכותרת, ו<b>כתב היד הקודם /
           הבא</b> (Ctrl+Shift+חיצים) עוברים לפי סדר המדף.</li>
@@ -2063,7 +2063,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="export">ייצוא נתונים</h2>
     <p>בכל שלב ניתן לייצא את התוצאות לשימוש חיצוני:</p>
     <ul>
-        <li><b><bdi dir="ltr">XLSX</bdi> (אקסל) — חוברת מחקרית:</b> בתוצאות חיפוש, חוברת דו-לשונית בת 4 גיליונות (תוצאות חיפוש, כתבי יד, ביבליוגרפיה, קרדיט ומידע) עם קישורים לחיצים לתמונה בכל שורה וקישורים לחיצים ל-PGP, לצפייה בספרייה ול-GenizahSearch לכל כתב יד. כאשר הייצוא כולל תוצאות מ"הספרייה שלי", מתווסף עבורן גיליון "מסמכים מקומיים"; ייצוא של תוצאות מ"הספרייה שלי" בלבד כולל רק את הגיליונות "מסמכים מקומיים" ו"קרדיט ומידע". לייצוא של חיפוש מקבילות יש גיליונות משלו: "תצוגת דו"ח", "נתונים גולמיים" ו"מידע על השאילתה", ובנוסף "כתבי יד מוחרגים" ו"מסמכים מקומיים" כשהם רלוונטיים; ייצוא שכולו תוצאות מ"הספרייה שלי" כולל את "מסמכים מקומיים" ו"מידע על השאילתה".</li>
+        <li><b><bdi dir="ltr">XLSX</bdi> (אקסל) — חוברת מחקרית:</b> בתוצאות חיפוש, חוברת דו-לשונית בת 4 גיליונות (תוצאות חיפוש, כתבי יד, ביבליוגרפיה, קרדיט ומידע) עם קישורים לחיצים לתמונה בכל שורה וקישורים לחיצים ל-PGP, לצפייה בספרייה ול-GenizahSearch לכל כתב יד. כאשר הייצוא כולל תוצאות מ"הספרייה שלי", מתווסף עבורן גיליון "מסמכים מקומיים"; ייצוא של תוצאות מ"הספרייה שלי" בלבד כולל רק את הגיליונות "מסמכים מקומיים" ו"קרדיט ומידע". לייצוא של חיפוש מקבילות יש גיליונות משלו: "תצוגת דו"ח", "נתונים גולמיים" ו"מידע על השאילתה", ובנוסף "מספרי מדף מוחרגים" ו"מסמכים מקומיים" כשהם רלוונטיים; ייצוא שכולו תוצאות מ"הספרייה שלי" כולל את "מסמכים מקומיים" ו"מידע על השאילתה".</li>
         <li><b><bdi dir="ltr">CSV</bdi>:</b> פורמט נתונים גולמי, מתאים לייבוא למסדי נתונים אחרים.</li>
         <li><b><bdi dir="ltr">TXT</bdi>:</b> דוח טקסט פשוט וקריא.</li>
         <li><b><bdi dir="ltr">DOCX</bdi> (וורד):</b> מסמך מעוצב של מייקרוסופט וורד.</li>

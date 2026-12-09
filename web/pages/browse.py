@@ -2224,7 +2224,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 'document_id': state.sys_id}], pgpid=None, draw=False)
         desk = state.reading_desk_entries
         if len(batch) > 1:
-            ui.notify(tr('Loading {n} manuscripts...').format(n=len(batch)), type='ongoing', timeout=3000)
+            ui.notify(tr('Loading {n} shelfmarks...').format(n=len(batch)), type='ongoing', timeout=3000)
 
         def _load():
             """In the order chosen while each fits with those loaded before it: one that fails to
@@ -4258,7 +4258,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 if added_count > 0:
                                                     _persist_reading_desk_state()
                                                     update_content()
-                                                    ui.notify(f'{added_count} {tr("manuscripts added")}', type='positive')
+                                                    ui.notify(f'{added_count} {tr("shelfmarks added")}', type='positive')
                                                 else:
                                                     ui.notify(tr('All items already in Reading Desk'), type='info')
                                                 dialog_ref.close()
@@ -4309,7 +4309,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                     added_count += 1
                                                             if added_count > 0:
                                                                 try:
-                                                                    ui.notify(f'{added_count} {tr("manuscripts added")}', type='positive')
+                                                                    ui.notify(f'{added_count} {tr("shelfmarks added")}', type='positive')
                                                                 except RuntimeError:
                                                                     pass
                                                                 dialog_ref.close()

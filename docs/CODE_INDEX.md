@@ -1860,7 +1860,7 @@ host applies, a beginning of the choice that fits. `limit_for(purpose, pages_of=
 `reading_desk` 30 manuscripts and 1,000 pages, `puzzle` 30, `join` 30, `lists` 2,000, an exclusion None; the
 Puzzle and a join (`FRAGMENT_PURPOSES`) count fragments and their refusal says "Up to {n} fragments here".
 `desk_pages_function(page_count, fallback=None)`: never below what the desk draws, the larger of the index's
-pages (`SearchEngine.page_count`) and `fallback` (default the web's 2 images; the desktop passes its image count). `refusal_message(refusal, tr)`. `library_code(service, library_id)` (the code the apps use: the
+pages (`SearchEngine.page_count`) and `fallback` (default the web's 2 images; the desktop passes its image count). `refusal_message(refusal, tr)`; `chosen_text(count, tr)` the count of what is chosen ("1 shelfmark chosen", "2 shelfmarks chosen"), both apps' pickers. `library_code(service, library_id)` (the code the apps use: the
 library's short name when it is one of its `codes_of_library`, else its code) and `chip_name(service, chip,
 lang, code_of=None)` ("CUL T-S 32"; `code_of(sys_id)`, the manuscript's own `libraries.csv` code, comes first). Tests: `tests/test_shelfmark_tree_limits.py`.
 ## shared/shelfmark_tree_details.py
@@ -1953,6 +1953,10 @@ at hand blurred, `stp-look-spin`), and an image without an address is never draw
 `look_step` goes on past the list's ends by `ShelfmarkTreeService.neighbours`; closing outside the list `reveal`s it. `_ZOOM_JS.sharpen` asks a zoomed picture for twice
 its width (at least 1,200). Closing goes back to the list at the shelfmark seen last (`look_closed`). Tests:
 `tests/render_smoke/test_shelf_picker_quicklook_render_smoke.py`, `tests/test_shelf_picker_web_keys.py`.
+
+## shared/results_count.py
+
+How a results count is worded, once for both apps: "133 Results, in 113 shelfmarks" (the results, and the shelfmarks -- catalogue records -- they are in, which Search within searches). `number(n, capped, sep)`; `results_text(n, tr, capped, sep)` ("1 Result" for one); `in_shelfmarks_text(shelfmarks, tr, ...)` ("in 1 shelfmark"; '' for none); `results_in_text(n, shelfmarks, tr, ...)` the count line; `searching_within_text(shelfmarks, tr, ...)` the badge after Search within. A cut-off list ("+") stays plural. Callers: `web/pages/search.py::_results_text` and the refine badge, `web/pages/parallels.py` (the summary's count), `genizah_app.py` (`GenizahGUI._in_shelfmarks_note`, the "Search completed" and restore messages, the refine badge). Tests: `tests/test_results_count.py`.
 
 ## shared/search_serializer.py
 

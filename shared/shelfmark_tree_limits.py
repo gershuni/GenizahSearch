@@ -220,10 +220,17 @@ def refusal_message(refusal: Refusal, tr: Callable[[str], str]) -> str:
             n=f"{refusal.limit:,}", total=f"{refusal.total:,}")
     if refusal.unit == 'fragments':
         return tr('Up to {n} fragments here').format(n=f"{refusal.limit:,}")
-    return tr('Up to {n} manuscripts here').format(n=f"{refusal.limit:,}")
+    return tr('Up to {n} shelfmarks here').format(n=f"{refusal.limit:,}")
 
 
 # -- the names on the chips ----------------------------------------------------------------------
+
+def chosen_text(count: int, tr: Callable[[str], str]) -> str:
+    """The picker's count of what is chosen: "1 shelfmark chosen", "2 shelfmarks chosen"."""
+    if count == 1:
+        return tr('1 shelfmark chosen')
+    return tr('{n} shelfmarks chosen').format(n=f"{count:,}")
+
 
 def library_code(service, library_id: str) -> str:
     """The code the apps use for a library node ("CUL", "RNL", "HAS"): its short name when that is one

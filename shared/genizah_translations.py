@@ -206,7 +206,7 @@ TRANSLATIONS = {
     "Composition Title": "כותרת החיבור",
     "Paste source text...": "הדבק טקסט מקור...",
     "Load Text File": "טען קובץ טקסט",
-    "Exclude Manuscripts": "החרג כתבי יד",
+    "Exclude Shelfmarks": "החרג מספרי מדף",
     "Enter system IDs or shelfmarks to exclude (one per line). Matching values are filled automatically.": "הכנס מספרי מערכת או מספרי מדף להחרגה (אחד בשורה). הערכים המקבילים ימולאו אוטומטית.",
     # Exclude from the shelf on the desktop; the rest are the web's keys
     "The list could not be saved.": "לא ניתן היה לשמור את הרשימה.",
@@ -259,7 +259,7 @@ TRANSLATIONS = {
     "Main Appendix (Groups)": "נספח ראשי (קבוצות)",
     "Filtered by Text ({})": "סונן לפי טקסט ({})",
     "Filtered ({})": "מסוננים ({})",
-    "Filtered by Text (Manuscripts)": "סונן לפי טקסט (כתבי יד)",
+    "Filtered by Text (Shelfmarks)": "סונן לפי טקסט (מספרי מדף)",
     # LOCAL-only composition export terminology. Selected
     # only when EVERY exported comp item is a LOCAL "My Library" document — the
     # Genizah/mixed exports keep the "...Manuscripts" labels above.
@@ -269,9 +269,9 @@ TRANSLATIONS = {
     "Excluded Documents": "מסמכים שלא נכללו",
     "EXCLUDED DOCUMENTS": "מסמכים שלא נכללו",
     "Matched Text": "טקסט תואם",
-    "EXCLUDED MANUSCRIPTS": "כתבי יד מוחרגים",
+    "EXCLUDED SHELFMARKS": "מספרי מדף מוחרגים",
     "Excluded ({})": "מוחרגים ({})",
-    "Excluded Manuscripts": "כתבי יד מוחרגים",
+    "Excluded Shelfmarks": "מספרי מדף מוחרגים",
     "MAIN APPENDIX": "נספח ראשי",
     "Filtered": "מסוננים",
     "FILTERED": "מסוננים",
@@ -339,7 +339,7 @@ TRANSLATIONS = {
     "Nav": "ניווט",
     "Previous Manuscript (File Order)": "כתב היד הקודם (סדר קבצים)",
     "Next Manuscript (File Order)": "כתב היד הבא (סדר קבצים)",
-    "Total Manuscripts Found": "סה\"כ כתבי יד שנמצאו",
+    "Total Shelfmarks Found": "סה\"כ מספרי מדף שנמצאו",
     "Bibliography": "ביבליוגרפיה",
     "English Title": "כותרת באנגלית",
     "People": "אנשים",
@@ -797,7 +797,7 @@ TRANSLATIONS = {
     "Source Context": "הקשר חיפוש",
     "Manuscript Text": "תוכן כתב יד",
     "Appendix": "נספח",
-    "See Appendix for query information and excluded manuscripts.": "ראו נספח למידע על השאילתה וכתבי היד המוחרגים.",
+    "See Appendix for query information and excluded shelfmarks.": "ראו נספח למידע על השאילתה ומספרי המדף המוחרגים.",
 
     # --- Report Headers ---
     "REPORT_CREDIT_TXT": """הופק באמצעות Dicta Genizah Search Pro
@@ -2278,7 +2278,7 @@ TRANSLATIONS = {
     "Related": "קשור",
     "Citation": "ציטוט",
     "Optional notes about the relationship": "הערות אופציונליות על הקשר",
-    "Related Manuscripts": "כתבי יד קשורים",
+    "Related Shelfmarks": "מספרי מדף קשורים",
     "Change highlighted": "השינוי מודגש",
     "more": "עוד",
     "Correction in": "תיקון ב-",
@@ -2668,18 +2668,14 @@ TRANSLATIONS = {
     "Find more joins": "איתור צירופים נוספים",
 
     # --- Refused star shapes and short star words (shared/responsa_match.py) ---
-    "Showing {} of {} results (searching {} expanded terms + {} patterns)":
-        "מציג {} מתוך {} תוצאות (מחפש {} ביטויים מורחבים + {} תבניות)",
+    "(searching {} expanded terms + {} patterns)": "(מחפש {} ביטויים מורחבים + {} תבניות)",
     "patterns": "תבניות",
     # --- Matches across pages not searched (shared/search_engine.py) ---
     "Matches across a page break with more than {k} words on one side of it "
     "were not searched (a query with *).":
         "התאמות שעוברות מעמוד לעמוד ובהן יותר מ-{k} מילים בצד אחד של המעבר "
         "לא נחפשו (שאילתא עם *).",
-    "Matches that run across pages were not searched: a query with * reached "
-    "{n:,} manuscripts, more than the {limit:,} that can be read in time.":
-        "התאמות שעוברות בין עמודים לא נחפשו: שאילתא עם * הגיעה ל-{n:,} כתבי יד, "
-        "יותר מ-{limit:,} שאפשר לקרוא בזמן סביר.",
+    "Matches that run across pages were not searched: a query with * reached {n:,} shelfmarks, more than the {limit:,} that can be read in time.": "התאמות שעוברות בין עמודים לא נחפשו: שאילתא עם * הגיעה ל-{n:,} מספרי מדף, יותר מ-{limit:,} שאפשר לקרוא בזמן סביר.",
     "Matches across a page break could not be searched; the list may be incomplete.":
         "לא ניתן היה לחפש התאמות שעוברות מעמוד לעמוד; ייתכן שהרשימה חסרה.",
     "A * alone, or a word made only of *s, matches every word. "
@@ -2970,7 +2966,7 @@ TRANSLATIONS = {
     "Work / Title": "חיבור / כותרת",
     "Search authors...": "חיפוש מחברים...",
     "Search works...": "חיפוש חיבורים...",
-    "Showing {start}-{end} of {total} manuscripts": "מציג {start}-{end} מתוך {total} כתבי יד",
+    "Showing {start}-{end} of {total} shelfmarks": "מציג {start}-{end} מתוך {total} מספרי מדף",
     "Page {current} of {total}": "עמוד {current} מתוך {total}",
     "Previous": "הקודם",
     "Next": "הבא",
@@ -3085,8 +3081,8 @@ TRANSLATIONS = {
     "Min. chunk matches": "מינ' התאמות מקטע",
     # Desktop search status strings
     "Showing {} of {} results": "מציג {} מתוך {} תוצאות",
-    "Showing {} of {} results (searching {} expanded terms)": "מציג {} מתוך {} תוצאות (מחפש {} ביטויים מורחבים)",
-    "Showing {} of {} results (filtering {} domains)": "מציג {} מתוך {} תוצאות (מסנן {} תחומים)",
+    "(searching {} expanded terms)": "(מחפש {} ביטויים מורחבים)",
+    "(filtering {} domains)": "(מסנן {} תחומים)",
     "Nothing to export: every result in the table is hidden by a filter or an exclusion.":
         "אין מה לייצא: כל התוצאות בטבלה מוסתרות בסינון או בהחרגה.",
     "Load more results ({} not loaded)": "טען תוצאות נוספות ({} לא נטענו)",
@@ -3156,8 +3152,8 @@ TRANSLATIONS = {
     "Exclude Printed": "הסתר מודפסים",
     "Material": "חומר",
     "manuscripts match": "כתבי יד תואמים",
-    "No manuscripts match the current filters.": "אין כתבי יד התואמים לסינון הנוכחי.",
-    "No manuscripts match the current filters": "אין כתבי יד התואמים לסינון הנוכחי",
+    "No shelfmarks match the current filters.": "אין מספרי מדף התואמים לסינון הנוכחי.",
+    "No shelfmarks match the current filters": "אין מספרי מדף התואמים לסינון הנוכחי",
     # Chip bar strings
     "Clear all filters": "נקה את כל הסינונים",
     # Per-manuscript exclusion strings
@@ -3499,9 +3495,21 @@ TRANSLATIONS = {
     "Image adjustment controls — brightness, contrast, gamma & invert on all image viewers. Better reading of difficult manuscripts.": "בקרות התאמת תמונה — בהירות, ניגודיות, גמא והיפוך צבעים בכל מציגי התמונות. קריאה טובה יותר של כתבי יד קשים.",
     "Manuscript measurements — physical dimensions, margins, line counts & material now visible via Measurements button in browse. Plus 400K bibliography duplicates removed.": "מידות כתבי יד — מידות פיזיות, שוליים, מספר שורות וחומר זמינים כעת בלחצן מידות בעיון. בנוסף הוסרו 400 אלף כפילויות ביבליוגרפיות.",
     "Search within results — progressively narrow your search by restricting follow-up queries to manuscripts from your current result set.": "חיפוש בתוך תוצאות — צמצום הדרגתי של תוצאות חיפוש על ידי הגבלת שאילתות המשך לכתבי היד שנמצאו.",
-    # Search within results
-    "Search within": "חפש בתוך",
+    # Search within results. The count line says how many shelfmarks the results
+    # are in ("133 Results, in 113 shelfmarks"): a shelfmark is the unit counted (one
+    # catalogue record), whether a leaf or a codex; the button only names the action.
+    "Search within the results": "חפש בתוך התוצאות",
+    "in {} shelfmarks": "ב־{} מספרי מדף",
+    "in 1 shelfmark": "במספר מדף אחד",
+    # One result, one match: singular, not "1 Results"
+    "1 Result": "תוצאה אחת",
+    "Showing {} of 1 result": "מציג {} מתוך תוצאה אחת",
+    "Tag: {} - 1 result": "תגית: {} - תוצאה אחת",
+    "1 match": "התאמה אחת",
+    "{n} matches": "{n} התאמות",
+    "shelfmarks": "מספרי מדף",
     "Searching within": "מחפש בתוך",
+    "Searching within 1 shelfmark": "מחפש בתוך מספר מדף אחד",
     "manuscripts": "כתבי יד",
     "Re-evaluating refinement...": "מעריך מחדש צמצום...",
     "Restoring refinement chain...": "משחזר שרשרת צמצום...",
@@ -3526,16 +3534,16 @@ TRANSLATIONS = {
     'All chain terms highlighted — text snippets highlight terms from all refinement steps, not just the last one.': 'הדגשת כל מונחי השרשרת — קטעי טקסט מדגישים מונחים מכל שלבי הצמצום, לא רק מהאחרון.',
 
     # --- Exclude Known Manuscripts ---
-    'Exclude manuscripts': 'החרג כתבי יד',
-    'Exclude known manuscripts': 'החרג כתבי יד מוכרים',
+    "Exclude shelfmarks": "החרג מספרי מדף",
+    "Exclude known shelfmarks": "החרג מספרי מדף מוכרים",
     'From List': 'מרשימה',
     'From File': 'מקובץ',
     'From File / Manual': 'מקובץ / ידני',
     'Paste Shelfmarks': 'הדבק מספרי מדף',
     'Paste shelfmarks, one per line. Lines starting with # are ignored.': 'הדבק מספרי מדף, אחד בכל שורה. שורות המתחילות ב-# יתעלמו.',
     'Pasted shelfmarks': 'מספרי מדף שהודבקו',
-    'Excluded manuscripts': 'כתבי יד שהוחרגו',
-    'manuscripts excluded': 'כתבי יד הוחרגו',
+    "Excluded shelfmarks": "מספרי מדף שהוחרגו",
+    "shelfmarks excluded": "מספרי מדף הוחרגו",
     'excluded by': 'הוחרג על ידי',
     'Select a list first': 'בחר רשימה תחילה',
     'Upload a file first': 'העלה קובץ תחילה',
@@ -3557,13 +3565,13 @@ TRANSLATIONS = {
     'Load to Editor': 'טען לעורך',
     'Load selected list items into the editor tab so you can review and modify them': 'טען את פריטי הרשימה שנבחרו לעורך כדי שתוכל לעיין ולערוך אותם',
     'Select lists to exclude their manuscripts:': 'בחר רשימות להחרגת כתבי היד שלהן:',
-    "Select a list and click 'Load to Editor' to add its manuscripts to the exclusion list.": "בחר רשימה ולחץ 'טען לעורך' כדי להוסיף את כתבי היד שלה לרשימת ההחרגה.",
+    "Select a list and click 'Load to Editor' to add its shelfmarks to the exclusion list.": "בחר רשימה ולחץ 'טען לעורך' כדי להוסיף את מספרי המדף שלה לרשימת ההחרגה.",
     'Previous session': 'שיחה קודמת',
     'Manual entry': 'הזנה ידנית',
     'Resolve entered shelfmarks and show per-row status report': 'אתר מספרי מדף שהוזנו והצג דו"ח סטטוס לכל שורה',
     'Shelf map not available': 'מפת מספרי מדף לא זמינה',
     'No shelfmarks to resolve': 'אין מספרי מדף לאיתור',
-    'Exclude specific manuscripts by shelfmark or system ID': 'החרג כתבי יד ספציפיים לפי מספר מדף או מספר מערכת',
+    "Exclude specific shelfmarks, by shelfmark or system ID": "החרג מספרי מדף מסוימים, לפי מספר מדף או מספר מערכת",
     'Remove all exclusions': 'הסר את כל ההחרגות',
     'Select all': 'בחר הכל',
     'New: Search within results to narrow your search. Exclude known manuscripts from results via lists, files, or pasted shelfmarks.': 'חדש: חיפוש בתוך תוצאות לצמצום החיפוש. החרגת כתבי יד מוכרים מתוצאות באמצעות רשימות, קבצים או מספרי מדף.',
@@ -3881,8 +3889,8 @@ TRANSLATIONS.update({
     "Filter domains...": "סנן תחומים...",
     "Date Range": "טווח תאריכים",
     "Counting...": "סופר...",
-    "No manuscripts match": "אין כתבי יד תואמים",
-    "All manuscripts (no filters)": "כל כתבי היד (ללא סינון)",
+    "No shelfmarks match": "אין מספרי מדף תואמים",
+    "All shelfmarks (no filters)": "כל מספרי המדף (ללא סינון)",
     "From": "מ-",
     "To": "עד",
     "Normalized": "מנורמל",
@@ -3890,7 +3898,7 @@ TRANSLATIONS.update({
     "Active exclusions": "החרגות פעילות",
     "Removed": "הוסר",
     "All exclusions cleared": "כל ההחרגות נוקו",
-    "Excluded {} manuscripts from results": "הוחרגו {} כתבי יד מהתוצאות",
+    "Excluded {} shelfmarks from results": "הוחרגו {} מספרי מדף מהתוצאות",
     "No word search exclusions to import": "אין החרגות מחיפוש מילים לייבוא",
     "Imported": "יובא",
     "Selected: 0": "נבחרו: 0",
@@ -4472,7 +4480,7 @@ TRANSLATIONS.update({
     "List deleted permanently": "הרשימה נמחקה לצמיתות",
     "List restored": "הרשימה שוחזרה",
     "No items selected": "לא נבחרו פריטים",
-    "manuscripts added": "כתבי יד נוספו",
+    "shelfmarks added": "מספרי מדף נוספו",
     "Session expired. Please log out and log back in, then try again.": "פג תוקף ההתחברות. אנא התנתק והתחבר מחדש, ואז נסה שוב.",
     "Please login to save drafts": "אנא התחבר כדי לשמור טיוטות",
     "Please login to save": "אנא התחבר כדי לשמור",
@@ -5805,8 +5813,7 @@ TRANSLATIONS.update({
     # unconditional "run it again" would run a different search.
     "Restored {shown} of {total} results from the last search — to see the full list, run the search again with its original settings.":
         "שוחזרו {shown} מתוך {total} תוצאות מהחיפוש האחרון — לרשימה המלאה יש להריץ את החיפוש שוב עם ההגדרות המקוריות.",
-    "Letter-level search matched more than {cap} manuscripts — showing the strongest {cap}.":
-        "החיפוש ברמת האות מצא יותר מ־{cap} כתבי יד — מוצגים ה־{cap} החזקים ביותר.",
+    "Letter-level search matched more than {cap} shelfmarks — showing the strongest {cap}.": "החיפוש ברמת האות מצא יותר מ־{cap} מספרי מדף — מוצגים ה־{cap} החזקים ביותר.",
     # --- Multi-witness letter-level search ---------------------------------
     # One work survives in many manuscripts and no single witness of it
     # retrieves every other. "עדים" is the standard textual-criticism
@@ -5829,13 +5836,12 @@ TRANSLATIONS.update({
     "Search with these too": "חפש גם עם אלו",
     "Search with this manuscript too": "חפש גם עם כתב יד זה",
     "Clear selection": "נקה את הבחירה",
-    "{n} manuscripts selected": "נבחרו {n} כתבי יד",
+    "{n} shelfmarks selected": "נבחרו {n} מספרי מדף",
     "Added {n} witnesses — found {m} new matches.":
         "נוספו {n} עדים — נמצאו {m} התאמות חדשות.",
     "Could not load text for this manuscript.":
         "לא ניתן לטעון את הטקסט של כתב יד זה.",
-    "Could not load text for {n} manuscripts: {names}":
-        "לא ניתן לטעון את הטקסט של {n} כתבי יד: {names}",
+    "Could not load text for {n} shelfmarks: {names}": "לא ניתן לטעון את הטקסט של {n} מספרי מדף: {names}",
     "Auto-expand (optional)": "הרחבה אוטומטית (לא חובה)",
     "Repeatedly search with the best results as new witnesses. Reach goes up and top-of-list precision goes down.":
         "חיפוש חוזר ונשנה עם התוצאות הטובות ביותר כעדים חדשים. ההיקף גדל והדיוק בראש הרשימה יורד.",
@@ -6168,7 +6174,7 @@ TRANSLATIONS.update({
         "מספר מדף או מספר מערכת פותחים את כתב היד. "
         "מילים בעברית או בערבית נשלחות לחיפוש.",
     "For example T-S 12.123": "למשל T-S 12.123",
-    "Recent manuscripts": "כתבי יד אחרונים",
+    "Recent shelfmarks": "מספרי מדף אחרונים",
     # The keyboard shortcuts card (Ctrl+/; desktop/shortcuts_dialog.py).
     "Open a section, with the cursor in its results (Search, Composition Search) or its search box":
         "פתיחת לשונית, עם הסמן בתוצאות שלה (חפש, חיפוש חיבורים) או בתיבת החיפוש שלה",
@@ -6265,9 +6271,7 @@ TRANSLATIONS.update({
     "ALL: both, in one list.": "הכול: שניהם, ברשימה אחת.",
     "Put the text of a file in the box, instead of pasting it.":
         "הכנסת הטקסט של קובץ לתיבה, במקום להדביק אותו.",
-    "Manuscripts you already know: they are kept out of the results and listed "
-    "under Excluded.":
-        "כתבי יד שכבר ידועים לך: הם מוצאים מהתוצאות ומופיעים תחת מוחרגים.",
+    "Shelfmarks you already know: they are kept out of the results and listed under Excluded.": "מספרי מדף שכבר ידועים לך: הם מוצאים מהתוצאות ומופיעים תחת מוחרגים.",
     "Keep other texts out of your results: texts your composition quotes, works "
     "that quote it, or a text that must appear. Hover over an item for an example.":
         "הרחקת טקסטים אחרים מהתוצאות: טקסטים שהחיבור שלך מצטט, חיבורים שמצטטים אותו, "
@@ -6331,8 +6335,7 @@ TRANSLATIONS.update({
         "רשימת המיקום שליד תיבת החיפוש (**בכל מקום**, **תחילת טקסט**, **סוף טקסט**, **תחילת שורה**, **סוף שורה**) מגבילה את החיפוש לתחילת טקסט או שורה, או לסופם – שימושי באיתור צירופים.",
     "**Focus Search** narrows a search before it runs: by subject, author, work, date, or printed versus handwritten.":
         "הכפתור **מקד חיפוש** מצמצם את החיפוש מראש: לפי תחום, מחבר, חיבור, תאריך, ודפוס או כתב יד.",
-    "After a search, **Search within N manuscripts** searches again only in the manuscripts it found.":
-        "אחרי חיפוש, הכפתור **חפש בתוך N כתבי יד** מחפש שוב רק בכתבי היד שנמצאו.",
+    "After a search, **Search within the results** searches again only in the shelfmarks it found.": "אחרי חיפוש, הכפתור **חפש בתוך התוצאות** מחפש שוב רק במספרי המדף שנמצאו.",
     "Click the filter mark in a column heading to filter the results by text; tick **Exclude matches** to hide the matching results instead.":
         "לחצו על סמן הסינון בראש העמודה כדי לסנן את התוצאות לפי טקסט; סמנו **סנן התאמות** כדי להסתיר דווקא את התוצאות התואמות.",
     "Right-click a result to hide that manuscript, copy its shelfmark, or send a correction or a comment.":
@@ -6345,8 +6348,7 @@ TRANSLATIONS.update({
         "**סנן טקסטים** > **חיבורים מצטטים** > **טען מספריא**: בחרו את הקטע בחיבור שמצטט את הטקסט שלכם (למשל הרי\"ף לברכות), ועמודי החיבור הזה יוצאו מהתוצאות.",
     "**Filter texts** > **Add condition** shows only pages where another known text also appears: on the same image, on an adjacent one, or anywhere in the manuscript.":
         "**סנן טקסטים** > **הוסף תנאי** מציג רק עמודים שבהם מופיע גם טקסט ידוע נוסף: באותה תמונה, בתמונה סמוכה או בכל מקום בכתב היד.",
-    "Already know some witnesses? List them in **Exclude Manuscripts**: they move to the **Excluded** group and the new finds stand out.":
-        "כבר מכירים חלק מהעדים? רשמו אותם בחלון **החרג כתבי יד**: הם יעברו לקבוצת **מוחרגים**, והממצאים החדשים יבלטו.",
+    "Already know some witnesses? List them in **Exclude Shelfmarks**: they move to the **Excluded** group and the new finds stand out.": "כבר מכירים חלק מהעדים? רשמו אותם בחלון **החרג מספרי מדף**: הם יעברו לקבוצת **מוחרגים**, והממצאים החדשים יבלטו.",
     "Shelfmarks needn't be exact: TS NS 13 15 finds T-S NS 13.15.":
         "אין צורך להקליד מספר מדף מדויק: TS NS 13 15 מוצא את T-S NS 13.15.",
     "**Find** on the Browse tab marks a word as you type it; **View All** puts every page of the manuscript in one scroll.":
@@ -6851,7 +6853,7 @@ TRANSLATIONS.update({
 TRANSLATIONS.update({
     "This catalogue data file is too old for this criterion: it needs version 5.1.0 or later.":
         "קובץ נתוני הקטלוג ישן מדי למאפיין זה: נדרשת גרסה 5.1.0 ומעלה.",
-    "{n} of the {total} manuscripts in the results match": "{n} מתוך {total} כתבי היד שבתוצאות מתאימים",
+    "{n} of the {total} shelfmarks in the results match": "{n} מתוך {total} מספרי המדף שבתוצאות מתאימים",
     "The catalog data these features need is not available.":
         "נתוני הקטלוג הדרושים למאפיינים אלה אינם זמינים.",
     "The measurement filters could not be applied: every result is shown.":
@@ -6898,12 +6900,13 @@ TRANSLATIONS.update({
     "dpi": "dpi",
     "No features chosen.": "לא נבחרו מאפיינים.",
     "The count could not be computed.": "לא ניתן היה לחשב את המספר.",
-    "{n} manuscripts have these features": "ל־{n} כתבי יד יש מאפיינים אלה",
+    "{n} shelfmarks have these features": "ל־{n} מספרי מדף יש מאפיינים אלה",
+    "1 shelfmark has these features": "למספר מדף אחד יש מאפיינים אלה",
     ", of which {m} have no {label} recorded": ", מהם {m} ללא רישום של {label}",
-    "These criteria cover all {corpus} manuscripts. {uncatalogued} have no FJMS catalogue "
+    "These criteria cover all {corpus} shelfmarks. {uncatalogued} have no FJMS catalogue "
     "record: they match 'Not recorded', 'all except' and measured data ({sized} also have a "
     "catalogue size).":
-        "המאפיינים חלים על כל {corpus} כתבי היד. ל־{uncatalogued} אין רשומה בקטלוג FJMS: "
+        "המאפיינים חלים על כל {corpus} מספרי המדף. ל־{uncatalogued} אין רשומה בקטלוג FJMS: "
         "הם נכללים ב'ללא רישום', ב'הכול חוץ מ' ובנתונים הנמדדים (ל־{sized} מהם יש גם מידה "
         "בקטלוג).",
     "Some criteria were removed: this catalogue data is not available on this site yet.":
@@ -7303,7 +7306,7 @@ TRANSLATIONS.update({
     "Search the transcriptions instead": "חפשו בתעתיקים במקום זאת",
     "Also searched: {forms}": "החיפוש כלל גם: {forms}",
     "No matches in the transcriptions.": "אין התאמות בתעתיקים.",
-    "{count} manuscripts whose catalogue records mention {query}": "{count} כתבי יד שרשומות הקטלוג שלהם מזכירות את {query}",
+    "{count} shelfmarks whose catalogue records mention {query}": "{count} מספרי מדף שרשומות הקטלוג שלהם מזכירות את {query}",
     "PGP description": "תיאור PGP",
     "Library catalogue title": "כותרת בקטלוג הספרייה",
     "Textual frame": "מסגרת טקסטואלית",
@@ -7346,21 +7349,22 @@ TRANSLATIONS.update({
 })
 # The shelf picker's limits when ticking (shared/shelfmark_tree_limits.py).
 TRANSLATIONS.update({
-    "Up to {n} manuscripts here": "עד {n} כתבי יד כאן",
+    "Up to {n} shelfmarks here": "עד {n} מספרי מדף כאן",
     "Up to {n} fragments here": "עד {n} קטעים כאן",
     "The Reading Desk holds up to {n} pages; these would make {total}": "שולחן העיון מכיל עד {n} עמודים; אלה יגיעו ל־{total}",
     "Too many to choose here (up to {n})": "יותר מדי לבחירה כאן (עד {n})",
 })
 # The Reading Desk loading several from the shelf.
 TRANSLATIONS.update({
-    "Loading {n} manuscripts...": "טוען {n} כתבי יד...",
+    "Loading {n} shelfmarks...": "טוען {n} מספרי מדף...",
 })
 # Pick from the shelf, several at once (shelf tree picker).
 TRANSLATIONS.update({
     "Save as a list": "שמירה כרשימה",
     "+{n} more": "ועוד {n}",
     "Tick shelfmarks, or a whole volume, to choose them.": "סמנו סימני מדף, או כרך שלם, כדי לבחור אותם.",
-    "{n} manuscripts chosen": "{n} כתבי יד מסומנים",
+    "{n} shelfmarks chosen": "{n} מספרי מדף מסומנים",
+    "1 shelfmark chosen": "מספר מדף אחד מסומן",
     "Select all in {name}": "בחירת הכל ב־{name}",
     "Choose all of it": "בחירת הכל",
     "You signed in or out in another tab. Open the shelf again.": "נכנסתם לחשבון או יצאתם ממנו בלשונית אחרת. פתחו את המדף מחדש.",
@@ -7371,7 +7375,7 @@ TRANSLATIONS.update({
     "The list was made, but not everything was added to it. Try again to add the rest.": "הרשימה נוצרה, אך לא הכל נוסף אליה. נסו שוב כדי להוסיף את השאר.",
     "Saved as a list: {name}": "נשמר כרשימה: {name}",
     "From the shelf": "מהמדף",
-    "Exclude manuscripts from the shelf": "החרגת כתבי יד מהמדף",
+    "Exclude shelfmarks from the shelf": "החרגת מספרי מדף מהמדף",
     "Exclude them": "החרגה",
     "Choose whole volumes or single shelfmarks, library by library": "בחירת כרכים שלמים או סימני מדף בודדים, ספרייה אחר ספרייה",
 })
@@ -7509,7 +7513,7 @@ TRANSLATIONS.update({
     "Mark a word or phrase unique to the text you are searching for *with an asterisk on each side* to single out the passages that contain it":
         "סמנו מילה או ביטוי ייחודיים לטקסט שאתם מחפשים *בכוכביות משני צדדיהם* כדי לסמן במיוחד קטעים המכילים דווקא אותם",
     "Show only parallels with a marked word nearby": "הצג רק מקבילות שלידן נמצאה מילת זיהוי",
-    "{n} of {m} manuscripts": "{n} מתוך {m} כתבי יד",
+    "{n} of {m} shelfmarks": "{n} מתוך {m} מספרי מדף",
     "No manuscript in this list has a marked word beside its parallel.":
         "באף כתב יד ברשימה זו לא נמצאה מילת זיהוי ליד המקבילה.",
     "Marked word nearby: {words}": "מילת זיהוי בסמוך: {words}",

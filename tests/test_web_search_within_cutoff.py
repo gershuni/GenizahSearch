@@ -182,6 +182,9 @@ def _label_texts(user):
 
 _COUNTS = re.compile(r'Results|Search within|Searching within')
 
+#: The count line of a cut-off list of one shelfmark: its shelfmarks are "+" too.
+_CUT_OFF_COUNT = '1+ Results, in 1+ shelfmarks'
+
 
 async def _wait_for(predicate, timeout=15.0, user=None):
     """Wait until *predicate* holds; on a timeout, say what *user*'s page shows."""
@@ -235,14 +238,18 @@ def test_a_cut_off_list_shows_n_plus_and_search_within_completes_it_first(page):
         submit(a, WORD)
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)))
+        seen['count'] = next(t for t in _label_texts(a) if t.startswith('1+ Results'))
         seen['button'] = await _click_search_within(a)
         await wait_for_payloads(queue, 2)          # the completion job
-        await _wait_for(lambda: any('Searching within 2 manuscripts' in t for t in _label_texts(a)))
+        await _wait_for(lambda: any('Searching within 2 shelfmarks' in t for t in _label_texts(a)))
         submit(a, WORD2)
         await wait_for_payloads(queue, 3)
 
     run(driver)
-    assert seen['button'] == 'Search within 1+ manuscripts'
+    # The count says how many shelfmarks Search within searches, "+" with the results;
+    # the button only names the action.
+    assert seen['count'].startswith(_CUT_OFF_COUNT), seen['count']
+    assert seen['button'] == 'Search within the results'
     completion, within = queue.payloads[1], queue.payloads[2]
     assert completion['arguments']['query_str'] == WORD and completion['arguments']['ids_only'] is True
     assert within['arguments']['query_str'] == WORD2
@@ -259,9 +266,9 @@ def test_a_complete_list_is_searched_within_as_shown(page):
         await a.open('/search')
         submit(a, WORD)
         await wait_for_payloads(queue, 1)
-        await _wait_for(lambda: any(t.startswith('1 Results') for t in _label_texts(a)))
+        await _wait_for(lambda: any(t.startswith('1 Result,') for t in _label_texts(a)))
         await _click_search_within(a)
-        await _wait_for(lambda: any('Searching within 1 manuscripts' in t for t in _label_texts(a)))
+        await _wait_for(lambda: any(t.endswith('Searching within 1 shelfmark') for t in _label_texts(a)))
         submit(a, WORD2)
         await wait_for_payloads(queue, 2)
 
@@ -316,7 +323,7 @@ def test_completion_runs_the_search_that_ran_not_the_search_box(page):
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)))
         await _click_search_within(a)
         await wait_for_payloads(queue, 2)
-        await _wait_for(lambda: any('Searching within 2 manuscripts' in t for t in _label_texts(a)))
+        await _wait_for(lambda: any('Searching within 2 shelfmarks' in t for t in _label_texts(a)))
 
     run(driver)
     completion = queue.payloads[1]['arguments']
@@ -421,14 +428,14 @@ def test_stopped_rows_are_cut_off_and_search_within_completes_them(page, monkeyp
         seen['count'] = next(t for t in _label_texts(a) if '(partial)' in t)
         seen['button'] = await _click_search_within(a)
         await wait_for_payloads(queue, 2)          # the completion job
-        await _wait_for(lambda: any('Searching within 2 manuscripts' in t for t in _label_texts(a)))
+        await _wait_for(lambda: any('Searching within 2 shelfmarks' in t for t in _label_texts(a)))
         submit(a, WORD2)
         await wait_for_payloads(queue, 3)
 
     run(driver)
     # The count said "1 Results" after Stop.
-    assert seen['count'].startswith('1+ Results'), seen['count']
-    assert seen['button'] == 'Search within 1+ manuscripts'
+    assert seen['count'].startswith(_CUT_OFF_COUNT), seen['count']
+    assert seen['button'] == 'Search within the results'
     completion, within = queue.payloads[1], queue.payloads[2]
     assert completion['arguments']['query_str'] == WORD and completion['arguments']['ids_only'] is True
     assert set(within['arguments']['restrict_sys_ids']) == {'M1', 'M2'}
@@ -452,12 +459,12 @@ def test_search_within_again_keeps_the_completed_set(page):
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)))
         await _click_search_within(a)
         await wait_for_payloads(queue, 2)
-        await _wait_for(lambda: any('Searching within 2 manuscripts' in t for t in _label_texts(a)))
+        await _wait_for(lambda: any('Searching within 2 shelfmarks' in t for t in _label_texts(a)))
         _click(a, ui.button, lambda e: e.text == 'Cancel' and e.props.get('icon') == 'close')
         await _wait_for(lambda: not any('Searching within' in t for t in _label_texts(a)
                                         if t.startswith('Searching within')) or True)
         await _click_search_within(a)
-        await _wait_for(lambda: any('Searching within 2 manuscripts' in t for t in _label_texts(a)))
+        await _wait_for(lambda: any('Searching within 2 shelfmarks' in t for t in _label_texts(a)))
         submit(a, WORD2)
         await wait_for_payloads(queue, 3)
 
@@ -535,7 +542,7 @@ def test_a_failed_all_terms_completion_leaves_the_filter_off(page, monkeypatch):
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)))
         await _click_search_within(a)
         await wait_for_payloads(queue, 2)          # completion fails: within the shown rows
-        await _wait_for(lambda: any('Searching within 1+ manuscripts' in t for t in _label_texts(a)))
+        await _wait_for(lambda: any('Searching within 1+ shelfmarks' in t for t in _label_texts(a)))
         submit(a, WORD2)
         await wait_for_payloads(queue, 3)
         await _wait_for(lambda: any(t == 'Only results with all terms' for t in _label_texts(a)))
@@ -789,12 +796,14 @@ def test_a_lab_search_the_time_limit_stopped_is_cut_off(page, monkeypatch):
         submit(a, WORD)
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)), user=a)
+        seen['count'] = next(t for t in _label_texts(a) if t.startswith('1+ Results'))
         seen['button'] = await _search_within_text(a)
         seen['notes'] = list(a.notify.messages)
 
     run(driver, count=1)
     assert (queue.payloads[0]['kind'], queue.payloads[0]['method']) == ('lab', 'lab_search')
-    assert seen['button'] == 'Search within 1+ manuscripts'
+    assert seen['count'].startswith(_CUT_OFF_COUNT), seen['count']
+    assert seen['button'] == 'Search within the results'
     assert TIME_LIMIT_NOTE in seen['notes'], seen['notes']
 
 
@@ -814,7 +823,7 @@ def test_searching_within_a_cut_off_line_break_search_says_it_cannot_be_complete
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)), user=a)
         await _click_search_within(a)
-        await _wait_for(lambda: any('Searching within 1+ manuscripts' in t for t in _label_texts(a)), user=a)
+        await _wait_for(lambda: any('Searching within 1+ shelfmarks' in t for t in _label_texts(a)), user=a)
         seen['notes'] = list(a.notify.messages)
 
     run(driver, count=1)
@@ -842,7 +851,7 @@ def test_searching_within_a_star_search_that_left_crossings_out_does_not_run_it_
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)), user=a)
         await _click_search_within(a)
-        await _wait_for(lambda: any('Searching within 1+ manuscripts' in t for t in _label_texts(a)), user=a)
+        await _wait_for(lambda: any('Searching within 1+ shelfmarks' in t for t in _label_texts(a)), user=a)
         seen['notes'] = list(a.notify.messages)
 
     run(driver, count=1)
@@ -872,7 +881,7 @@ def test_a_step_searched_within_a_partial_step_is_not_run_again_either(page):
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)), user=a)
         await _click_search_within(a)
-        await _wait_for(lambda: any('Searching within 1+ manuscripts' in t for t in _label_texts(a)), user=a)
+        await _wait_for(lambda: any('Searching within 1+ shelfmarks' in t for t in _label_texts(a)), user=a)
         submit(a, WORD2)
         await wait_for_payloads(queue, 2)
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)), user=a)
@@ -905,7 +914,7 @@ def test_a_stopped_step_within_a_partial_step_is_completed(page, monkeypatch):
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any(t.startswith('2+ Results') for t in _label_texts(a)), user=a)
         await _click_search_within(a)
-        await _wait_for(lambda: any('Searching within 2+ manuscripts' in t for t in _label_texts(a)), user=a)
+        await _wait_for(lambda: any('Searching within 2+ shelfmarks' in t for t in _label_texts(a)), user=a)
         submit(a, WORD)
         await wait_for_payloads(queue, 2)
         await _wait_for(lambda: queue.held is not None and queue.held.handed, user=a)
@@ -1000,7 +1009,7 @@ def test_the_all_terms_filter_stays_off_over_a_line_break_step(page):
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)), user=a)
         await _click_search_within(a)
-        await _wait_for(lambda: any('Searching within 1+ manuscripts' in t for t in _label_texts(a)), user=a)
+        await _wait_for(lambda: any('Searching within 1+ shelfmarks' in t for t in _label_texts(a)), user=a)
         submit(a, WORD2)
         await wait_for_payloads(queue, 2)
         await _wait_for(lambda: any(t == 'Only results with all terms' for t in _label_texts(a)), user=a)
@@ -1038,9 +1047,9 @@ def test_a_restored_history_entry_is_not_the_shown_search(page):
         _restore_history(a, WORD3)
         box = _element(a, ui.input, lambda e: SEARCH_BOX in e.props)
         await _wait_for(lambda: box.value == WORD3, user=a)
-        await _wait_for(lambda: any(t.startswith('1 Results') for t in _label_texts(a)), user=a)
+        await _wait_for(lambda: any(t.startswith('1 Result,') for t in _label_texts(a)), user=a)
         await _click_search_within(a)
-        await _wait_for(lambda: any('Searching within 1 manuscripts' in t for t in _label_texts(a)), user=a)
+        await _wait_for(lambda: any(t.endswith('Searching within 1 shelfmark') for t in _label_texts(a)), user=a)
         submit(a, WORD2)
         await wait_for_payloads(queue, 2)
         await _wait_for(lambda: bool(stored(a, 'search_refinement_chain')), user=a)
@@ -1084,6 +1093,7 @@ def test_a_forced_stop_keeps_the_rows_already_shown(page, monkeypatch):
         submit(a, WORD)
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any('(partial)' in t for t in _label_texts(a)), user=a)
+        seen['count'] = next(t for t in _label_texts(a) if '(partial)' in t)
         with a._client:     # result cards show the shelfmark as html
             seen['html'] = [e.content for e in a._client.elements.values()
                             if isinstance(getattr(e, 'content', None), str)]
@@ -1094,7 +1104,8 @@ def test_a_forced_stop_keeps_the_rows_already_shown(page, monkeypatch):
 
     run(driver, count=1)
     assert any('S-M1' in h for h in seen['html']), 'the row shown is still shown'
-    assert seen['button'] == 'Search within 1+ manuscripts'
+    assert seen['count'].startswith(_CUT_OFF_COUNT), seen['count']
+    assert seen['button'] == 'Search within the results'
     assert any(n.startswith('The search stopped after') for n in seen['notes']), seen['notes']
     assert not any('exceeded its time limit' in n for n in seen['notes']), seen['notes']
     assert 'results-cut-off' in seen['export']['warnings']
@@ -1227,10 +1238,10 @@ def test_a_restored_chain_and_its_completion_each_run_under_one_limit(page, monk
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)))
         await _click_search_within(a)
         await wait_for_payloads(queue, 2)          # completes WORD
-        await _wait_for(lambda: any('Searching within 2 manuscripts' in t for t in _label_texts(a)))
+        await _wait_for(lambda: any('Searching within 2 shelfmarks' in t for t in _label_texts(a)))
         submit(a, WORD2)
         await wait_for_payloads(queue, 3)          # the chain is WORD > WORD2
-        await _wait_for(lambda: any(t.startswith('1 Results') for t in _label_texts(a)), user=a)
+        await _wait_for(lambda: any(t.startswith('1 Result,') for t in _label_texts(a)), user=a)
         await a.open('/search')
         await wait_for_payloads(queue, 5)          # the reload replays both steps
         await _wait_for(lambda: not any('Restoring refinement chain' in t for t in _label_texts(a)))

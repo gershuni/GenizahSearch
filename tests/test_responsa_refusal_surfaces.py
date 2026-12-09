@@ -322,7 +322,8 @@ def test_a_downgrade_comes_back_with_its_results_after_a_reload(page):  # noqa: 
                                   None)})
 
     def noted(user):
-        return [t for t in _label_texts(user) if ' Results' in t and 'Spelling variants disabled' in t]
+        # one row: "1 Result, in 1 shelfmark · Spelling variants disabled"
+        return [t for t in _label_texts(user) if ' Result' in t and 'Spelling variants disabled' in t]
 
     async def driver(a, b):
         await a.open('/search')

@@ -294,15 +294,15 @@ def test_the_panel_ticks_a_value_counts_and_applies(sidecar):
         text = _page_text(user)
         assert 'Semi-Cursive (1)' in text and 'Not recorded (4)' in text, text
         assert 'recorded for 2 of 6' in text, text
-        assert 'These criteria cover all 6 manuscripts. 2 have no FJMS catalogue record' in text
+        assert 'These criteria cover all 6 shelfmarks. 2 have no FJMS catalogue record' in text
         user.find(kind=ui.checkbox, content='Square (1)').click()
-        assert await _until(lambda: '1 manuscripts have these features' in _page_text(user))
+        assert await _until(lambda: '1 shelfmark has these features' in _page_text(user))
         with user._client:
             user.find(marker='catalog-criteria-mode-region').elements.pop().set_value('except')
         assert await _until(lambda: 'Oriental (1)' in _page_text(user))
         user.find(kind=ui.checkbox, content='Oriental (1)').click()
         # Square and not Oriental: none; A is both.
-        assert await _until(lambda: '0 manuscripts have these features' in _page_text(user))
+        assert await _until(lambda: '0 shelfmarks have these features' in _page_text(user))
         user.find(marker='catalog-criteria-apply').click()
         assert await _until(lambda: fake.result_criteria[-1] == {
             'style': {'values': ['Square'], 'mode': 'only'},

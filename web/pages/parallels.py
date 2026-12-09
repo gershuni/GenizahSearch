@@ -52,6 +52,7 @@ from shared.browse_map_utils import (
     library_codes_with_manuscripts,
 )
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from shared.results_count import results_text
 from shared.composition_windows import chunk_notice_message, is_warning as chunk_notice_is_warning
 
 # --- Multi-witness letter-level search ------------------------------------
@@ -76,6 +77,13 @@ from shared.passage_witness_source import (  # noqa: F401  (re-export)
 # -- and auto-expand refuses to START a round that would breach the cap
 # rather than silently shrinking top-K, which would make the control a lie.
 WITNESS_DEPTH_CAP = {'normal': WITNESS_CAP, 'deep': 8, 'deepest': 4}
+
+
+def matches_in_text(matches: int, shelfmarks: int) -> str:
+    """The results header: "12 matches in 5 shelfmarks", singular for one of either."""
+    first = tr('1 match') if matches == 1 else tr('{n} matches').format(n=matches)
+    second = tr('in 1 shelfmark') if shelfmarks == 1 else tr('in {} shelfmarks').format(shelfmarks)
+    return f"{first} {second}"
 
 
 def witness_depth_cap(ctx, widget_depth: str = None) -> int:
@@ -2132,7 +2140,7 @@ def create_parallels_page(initial_text: str = None):
                 # Manuscript count badge
                 if p_state.filter_manuscript_count is not None:
                     ui.label(
-                        f"{p_state.filter_manuscript_count:,} {tr('manuscripts')}"
+                        f"{p_state.filter_manuscript_count:,} {tr('shelfmarks')}"
                     ).classes('text-xs px-2 py-0.5 rounded ml-2').style(
                         'background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-light);'
                     )
@@ -3227,7 +3235,7 @@ def create_parallels_page(initial_text: str = None):
                 names.append(shelf or sid)
             more = f' (+{len(failed) - 5})' if len(failed) > 5 else ''
             ui.notify(
-                tr('Could not load text for {n} manuscripts: {names}').format(
+                tr('Could not load text for {n} shelfmarks: {names}').format(
                     n=len(failed), names=', '.join(names) + more),
                 type='warning')
         p_state.checked_for_promotion.clear()
@@ -3391,7 +3399,7 @@ def create_parallels_page(initial_text: str = None):
                     'border: 1px solid var(--primary-600);'):
                 ui.icon('groups').classes('text-lg').style(
                     'color: var(--primary-600);')
-                ui.label(tr('{n} manuscripts selected').format(
+                ui.label(tr('{n} shelfmarks selected').format(
                     n=len(chosen))).classes('text-sm font-medium')
                 ui.space()
                 ui.button(
@@ -4841,7 +4849,7 @@ def create_parallels_page(initial_text: str = None):
             p_state.restrict_sys_ids = restrict_sys_ids
             # If filters are active but match nothing, show message and return
             if restrict_sys_ids is not None and len(restrict_sys_ids) == 0:
-                ui.notify(tr("No manuscripts match the current filters."), type='warning')
+                ui.notify(tr("No shelfmarks match the current filters."), type='warning')
                 _stop_before_running()
                 return
 
@@ -5083,7 +5091,7 @@ def create_parallels_page(initial_text: str = None):
             if result_data.get('truncated_to_200'):
                 from shared.parallels_service import PARALLELS_GROUP_CAP
                 ui.notify(
-                    tr('Letter-level search matched more than {cap} manuscripts '
+                    tr('Letter-level search matched more than {cap} shelfmarks '
                        '— showing the strongest {cap}.').format(
                         cap=PARALLELS_GROUP_CAP),
                     type='info',
@@ -5451,22 +5459,22 @@ def create_parallels_page(initial_text: str = None):
                     for w in p_state.filter_works:
                         filter_parts.append(_get_p_display_name(w, opts_w))
                     if filter_parts:
-                        _filter_suffix = f" ({tr('filtered')}: {', '.join(filter_parts)}, {p_state.filter_manuscript_count:,} {tr('manuscripts')})"
+                        _filter_suffix = f" ({tr('filtered')}: {', '.join(filter_parts)}, {p_state.filter_manuscript_count:,} {tr('shelfmarks')})"
                     else:
-                        _filter_suffix = f" ({tr('filtered')}: {p_state.filter_manuscript_count:,} {tr('manuscripts')})"
+                        _filter_suffix = f" ({tr('filtered')}: {p_state.filter_manuscript_count:,} {tr('shelfmarks')})"
 
                 # Show message if results are partial (search was cancelled)
                 if is_partial:
                     chunks_done = p_state.chunks_processed
                     chunks_all = p_state.chunks_total
                     result_count = len(main_results) + len(filtered_results)
-                    summary_label.text = f"{tr('Partial results')} \u2014 {total_elapsed_str} \u2014 {chunks_done}/{chunks_all} {tr('chunks')}, {result_count} {tr('Results')}{_filter_suffix}"
+                    summary_label.text = f"{tr('Partial results')} \u2014 {total_elapsed_str} \u2014 {chunks_done}/{chunks_all} {tr('chunks')}, {results_text(result_count, tr)}{_filter_suffix}"
                     ui.notify(tr('Showing partial results'), type='warning', timeout=3000)
                 else:
                     # Set summary line that stays visible until next search
                     chunks_all = p_state.chunks_total
                     result_count = len(main_results) + len(filtered_results)
-                    summary_label.text = f"{tr('Search completed in')} {total_elapsed_str} \u2014 {chunks_all} {tr('chunks')}, {result_count} {tr('Results')}{_filter_suffix}"
+                    summary_label.text = f"{tr('Search completed in')} {total_elapsed_str} \u2014 {chunks_all} {tr('chunks')}, {results_text(result_count, tr)}{_filter_suffix}"
 
                 # Apply domain exclusions if any
                 if p_state.domain_exclusions and p_state.has_domain_data:
@@ -5900,9 +5908,9 @@ def create_parallels_page(initial_text: str = None):
             # All results were filtered - explain this to user
             results_header.text = f"{tr('All results filtered')} ({filtered_count} {tr('in filtered sources')}){partial_suffix}"
         elif filtered_count > 0:
-            results_header.text = f"{total_results} {tr('matches in')} {total_manuscripts} {tr('manuscripts')} ({filtered_count} {tr('filtered')}){partial_suffix}"
+            results_header.text = f"{matches_in_text(total_results, total_manuscripts)} ({filtered_count} {tr('filtered')}){partial_suffix}"
         else:
-            results_header.text = f"{total_results} {tr('matches in')} {total_manuscripts} {tr('manuscripts')}{partial_suffix}"
+            results_header.text = f"{matches_in_text(total_results, total_manuscripts)}{partial_suffix}"
 
         with results_container:
             # Container for main results
@@ -5972,7 +5980,7 @@ def create_parallels_page(initial_text: str = None):
         if excluded_ms_groups:
             with results_container:
                 with ui.expansion(
-                    text=f"{tr('Excluded Manuscripts')} ({len(excluded_ms_groups)})",
+                    text=f"{tr('Excluded Shelfmarks')} ({len(excluded_ms_groups)})",
                     icon='remove_circle_outline',
                     value=False  # collapsed by default
                 ).classes('w-full').style(

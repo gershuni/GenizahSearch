@@ -308,7 +308,7 @@ def test_the_window_adds_to_a_list_within_its_limit_and_to_the_puzzle(svc, monke
     entries = [{"sys_id": s, "shelfmark": s, "placement_id": ""} for s in SYS["as2"][:3]]
     note = win._shelf_add_to_list(entries)
     assert menus == [[{"sys_id": SYS["as2"][0]}, {"sys_id": SYS["as2"][1]}]]
-    assert note == "Up to 2 manuscripts here"                              # the list's room said
+    assert note == "Up to 2 shelfmarks here"                              # the list's room said
     assert [a.key for a in win._shelf_open_actions()] == ["list", "puzzle"]
     assert win._shelf_outcome(("puzzle", entries)) is None and taken == [entries]
     assert win._shelf_outcome(("open", entries[0])) == entries[0] and taken[-1] == ("open", entries[0])

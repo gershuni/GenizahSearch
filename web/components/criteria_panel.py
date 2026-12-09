@@ -591,10 +591,12 @@ class CriteriaControl:
             self._total_label.set_text(text)
             return
         if within is not None:
-            text = tr('{n} of the {total} manuscripts in the results match').format(
+            text = tr('{n} of the {total} shelfmarks in the results match').format(
                 n=_fmt(total['total'] or 0), total=_fmt(len(within)))
+        elif total['total'] == 1:
+            text = tr('1 shelfmark has these features')
         else:
-            text = tr('{n} manuscripts have these features').format(n=_fmt(total['total'] or 0))
+            text = tr('{n} shelfmarks have these features').format(n=_fmt(total['total'] or 0))
         for key, m in total.get('not_recorded', {}).items():
             text += tr(', of which {m} have no {label} recorded').format(
                 m=_fmt(m), label=criterion_label(key, self._lang))
@@ -611,7 +613,7 @@ class CriteriaControl:
         if note is None or self._note_label is None:
             return
         self._note_label.set_text(tr(
-            "These criteria cover all {corpus} manuscripts. {uncatalogued} have no FJMS "
+            "These criteria cover all {corpus} shelfmarks. {uncatalogued} have no FJMS "
             "catalogue record: they match 'Not recorded', 'all except' and measured data "
             "({sized} also have a catalogue size)."
         ).format(corpus=_fmt(note['corpus']), uncatalogued=_fmt(note['uncatalogued']),

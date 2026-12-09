@@ -194,7 +194,7 @@ def test_an_empty_search_names_its_query_and_mode_and_offers_the_others(server, 
     assert seen['html'] and 'No results for <bdi dir="auto"' in seen['html'][0]
     assert '>שלום</bdi> in Exact.' in seen['html'][0]
     assert seen['texts'] == ['Search again in:', 'Variants', 'Fuzzy',
-                             '5 manuscripts whose catalogue records mention שלום'], seen['texts']
+                             '5 shelfmarks whose catalogue records mention שלום'], seen['texts']
     # One empty state: the catalogue's count is on its button, not a second "no matches" notice.
     assert 'No matches in the transcriptions.' not in seen['all']
     assert seen['second']['mode'] == 'variants' and seen['second']['query_str'] == 'שלום', seen['second']

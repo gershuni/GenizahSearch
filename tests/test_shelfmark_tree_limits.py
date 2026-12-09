@@ -183,10 +183,20 @@ def test_the_desk_counts_never_below_what_it_draws():
 
 def test_the_refusal_messages():
     tr = str
-    assert lim.refusal_message(lim.Refusal('items', 30, 31), tr) == 'Up to 30 manuscripts here'
+    assert lim.refusal_message(lim.Refusal('items', 30, 31), tr) == 'Up to 30 shelfmarks here'
     assert lim.refusal_message(lim.Refusal('fragments', 30, 31), tr) == 'Up to 30 fragments here'
     assert lim.refusal_message(lim.Refusal('pages', 1000, 1100), tr) == (
         'The Reading Desk holds up to 1,000 pages; these would make 1,100')
+
+
+def test_what_is_chosen_is_counted_in_shelfmarks_and_one_is_singular():
+    from shared.genizah_translations import TRANSLATIONS
+    assert lim.chosen_text(1, str) == '1 shelfmark chosen'
+    assert lim.chosen_text(0, str) == '0 shelfmarks chosen'
+    assert lim.chosen_text(1200, str) == '1,200 shelfmarks chosen'
+    he = TRANSLATIONS.get
+    assert lim.chosen_text(1, he) == 'מספר מדף אחד מסומן'
+    assert lim.chosen_text(40, he) == '40 מספרי מדף מסומנים'
 
 
 def test_the_puzzle_and_a_join_count_fragments_and_say_so():

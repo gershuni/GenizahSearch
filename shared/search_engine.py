@@ -317,7 +317,7 @@ _EarlyHit = namedtuple('_EarlyHit', 'key at most score addr seam')
 CROSSING_NOTE_LONG = ("Matches across a page break with more than {k} words on one side of it "
                       "were not searched (a query with *).")
 CROSSING_NOTE_TOO_MANY = ("Matches that run across pages were not searched: a query with * reached "
-                          "{n:,} manuscripts, more than the {limit:,} that can be read in time.")
+                          "{n:,} shelfmarks, more than the {limit:,} that can be read in time.")
 CROSSING_NOTE_FAILED = "Matches across a page break could not be searched; the list may be incomplete."
 
 # Every message the engine translates and then fills with numbers. On the website the engine

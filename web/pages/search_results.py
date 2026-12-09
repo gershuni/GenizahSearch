@@ -800,7 +800,7 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
         ms_excluded = search_state.manuscript_excluded_results
         if ms_excluded:
             with ui.expansion(
-                text=f"{tr('Excluded manuscripts')} ({len(ms_excluded)})",
+                text=f"{tr('Excluded shelfmarks')} ({len(ms_excluded)})",
                 icon='person_remove',
                 value=False
             ).classes('w-full').style(

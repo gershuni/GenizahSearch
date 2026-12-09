@@ -687,7 +687,7 @@ def test_the_choices_offer_and_the_catalogue_link_share_one_notice(server, monke
         'No matches with this choice of transcriptions.', 'Try:',
         'All', 'Scholarly and translations', 'Translations only', 'Automatic only',
         'Search again in:', 'Variants', 'Fuzzy',
-        '5 manuscripts whose catalogue records mention שלום',
+        '5 shelfmarks whose catalogue records mention שלום',
     ], seen['texts']
     assert seen['notice'] == [], seen['notice']
 
@@ -719,7 +719,7 @@ def test_with_the_choice_all_the_catalogue_offer_alone_is_unchanged(server, monk
 
     run(driver, count=1)
     assert seen['texts'] == ['Search again in:', 'Variants', 'Fuzzy',
-                             '5 manuscripts whose catalogue records mention שלום'], seen['texts']
+                             '5 shelfmarks whose catalogue records mention שלום'], seen['texts']
     assert seen['notice'] == [], seen['notice']
 
 

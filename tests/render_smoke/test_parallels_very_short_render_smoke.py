@@ -137,8 +137,8 @@ def test_the_second_search_adds_its_own_group_and_evidence(language):
             assert f"{t('Further very short passages')} (1)" in expansions, expansions
             assert t('Show') in texts | {getattr(b, 'text', None) for b in
                                          user.find(kind=ui.button).elements}
-            # The first list is the first search's: one manuscript, one match.
-            assert '1 matches in 1 manuscripts' in texts or language == 'he'
+            # The first list is the first search's: one shelfmark, one match.
+            assert f"{t('1 match')} {t('in 1 shelfmark')}" in texts
 
     try:
         run_bounded(_go())

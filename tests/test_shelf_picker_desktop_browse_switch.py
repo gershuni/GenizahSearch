@@ -153,7 +153,7 @@ def test_the_switch_changes_the_mode_in_the_same_open_dialog_at_the_same_place(s
         assert dialog.path() == state["moved"]                               # where it was
         dialog.switch.click()                                                # on again: the choice is there
         _settle(dialog, lambda: dialog._paint_state is not None)
-        assert dialog.multi and dialog.count_label.text() == "1 manuscripts chosen"
+        assert dialog.multi and dialog.count_label.text() == "1 shelfmark chosen"
         dialog.switch.click()                                                # off: a click picks one
         _APP.processEvents()
         state["pick"] = _leaves(dialog)[1]

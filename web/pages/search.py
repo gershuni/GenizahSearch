@@ -15,6 +15,7 @@ from web import io_bound_result
 from web.lists_reads import load_lists_with_items  # the exclusion dialog's "From List" reads, off the loop
 from web.client_guard import client_gone
 from shared.editions_search import result_sys_ids, row_sys_ids
+from shared.results_count import results_in_text, searching_within_text
 from web.state import state
 from web.pages.search_helpers import compute_selected_uids, selected_rows, selection_key
 from web.translations import tr, tr_engine_message, is_rtl, get_language, using_language
@@ -1605,7 +1606,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 ui.separator()
                 with ui.row().classes('items-center gap-2 flex-wrap'):
                     ui.button(
-                        tr('Exclude known manuscripts'), icon='person_remove',
+                        tr('Exclude known shelfmarks'), icon='person_remove',
                         on_click=lambda: _show_exclusion_dialog()
                     ).classes('text-sm').props('outline dense no-caps')
                     # Show active exclusion count
@@ -1613,7 +1614,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     pre_excl_label.set_visibility(False)
                     if search_state.exclusion_sources:
                         n_total = sum(len(s.sys_ids) for s in search_state.exclusion_sources)
-                        pre_excl_label.text = f"{n_total} {tr('manuscripts excluded')}"
+                        pre_excl_label.text = f"{n_total} {tr('shelfmarks excluded')}"
                         pre_excl_label.set_visibility(True)
                         pre_excl_label.classes('text-xs text-red-600 font-medium')
 
@@ -1776,7 +1777,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 # Manuscript count badge
                 if search_state.filter_manuscript_count is not None:
                     ui.label(
-                        f"{search_state.filter_manuscript_count:,} {tr('manuscripts')}"
+                        f"{search_state.filter_manuscript_count:,} {tr('shelfmarks')}"
                     ).classes('text-xs px-2 py-0.5 rounded ml-2').style(
                         'background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-light);'
                     )
@@ -2518,14 +2519,15 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     if search_state.library_filter:
                         _update_library_btn()
 
-                    # "Search within" button
+                    # "Search within the results" button (the count line says how
+                    # many shelfmarks that is)
                     search_within_btn = ui.button(
-                        '', icon='filter_list',
+                        tr('Search within the results'), icon='filter_list',
                         on_click=lambda: _enter_refine_mode()
                     ).classes('text-sm').props('flat dense no-caps color=primary')
                     search_within_btn.set_visibility(False)
 
-                    # Entry-point 1 (top-toolbar "Exclude manuscripts"
+                    # Entry-point 1 (top-toolbar "Exclude shelfmarks"
                     # button) was removed — the filter-panel "Exclude known
                     # manuscripts" button at line ~1617 is the sole entry point.
                     # Per-source exclusion chips remain here so users still see
@@ -2698,7 +2700,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     ui.icon('compare').classes('text-sm').style('color: #ef6c00;')
                     ui.label(search_state.vs_restrict_label).classes('text-xs font-semibold').style('color: #ef6c00;')
                     if search_state.vs_restrict_sys_ids:
-                        ui.label(f'({len(search_state.vs_restrict_sys_ids):,} {tr("manuscripts")})').classes('text-xs').style('color: #e65100;')
+                        ui.label(f'({len(search_state.vs_restrict_sys_ids):,} {tr("shelfmarks")})').classes('text-xs').style('color: #e65100;')
                     def _clear_vs():
                         search_state.vs_restrict_sys_ids = None
                         search_state.vs_restrict_label = None
@@ -2789,7 +2791,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 ui.separator()
                 with ui.row().classes('items-center gap-2 flex-wrap'):
                     ui.button(
-                        tr('Exclude known manuscripts'), icon='person_remove',
+                        tr('Exclude known shelfmarks'), icon='person_remove',
                         on_click=lambda: _show_exclusion_dialog()
                     ).classes('text-sm').props('outline dense no-caps')
                     # Show active exclusion sources as chips
@@ -2939,8 +2941,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         ms_count = len(raw_ids)  # unique manuscript count
         search_state._refine_mode = True
         search_state._zero_result_refine = False
-        _ms = f"{ms_count:,}+" if capped else f"{ms_count:,}"
-        refine_badge.text = f"{tr('Searching within')} {_ms} {tr('manuscripts')}"
+        refine_badge.text = searching_within_text(ms_count, tr, capped, sep=True)
         refine_badge.set_visibility(True)
         refine_cancel_btn.set_visibility(True)
         # Scroll to search bar and focus
@@ -3062,7 +3063,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_state.running_label = None
             search_state.is_running = was_running
             if not was_running:
-                results_count.text = f"{_total_text(len(search_state.results))} {tr('Results')}{_downgrade_suffix()}"
+                results_count.text = f"{_results_text(search_state.results)}{_downgrade_suffix()}"
         if stopped['time_limit'] and notify_failure:
             # The time limit stopped the completion: the search within uses the shown rows.
             ui.notify(tr('Could not complete the cut-off results; searching within the shown ones.'),
@@ -3080,7 +3081,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # out would hide shown rows (the shown step only filters what is shown).
             completed = await _complete_chain(len(search_state.refinement_chain) - 1,
                                               notify_failure=False)
-            results_count.text = f"{_total_text(len(search_state.results))} {tr('Results')}{_downgrade_suffix()}"
+            results_count.text = f"{_results_text(search_state.results)}{_downgrade_suffix()}"
             earlier = len(search_state.refinement_chain) - 1
             if ((completed and completed['interrupted'])
                     or steps_that_cannot_complete(search_state.refinement_chain, earlier)):
@@ -3113,6 +3114,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         """A result total as shown: "N+" when the list leaves matches out."""
         return f"{n}+" if search_state.result_count_capped else f"{n}"
 
+    def _results_text(rows):
+        """"N Results, in M shelfmarks" (shared/results_count.py): the total and the shelfmarks
+        the results are in, which Search within searches. Both "+" when the list leaves matches out."""
+        return results_in_text(len(rows), len(result_sys_ids(rows)), tr, search_state.result_count_capped)
+
     def _downgrade_suffix():
         """The Responsa guard's downgrade of the results shown, on every line that
         counts them: it stays while they show -- a filter or exclusion
@@ -3124,19 +3130,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         return suffix + editions_count_suffix(search_state)
 
     def _update_search_within_btn():
-        """Show/hide search within button based on result availability."""
+        """Show/hide search within button based on result availability. The count line
+        says how many shelfmarks the results are in (_results_text); the button only
+        names the action."""
         has_results = len(search_state.results) > 0
         is_searching = search_state.is_running
-        # Compute unique manuscript count for the button
-        if has_results:
-            ms_ids = result_sys_ids(search_state.results)
-            ms_count = len(ms_ids)
-        else:
-            ms_count = 0
-        search_within_btn.set_visibility(ms_count > 0 and not is_searching)
-        if ms_count > 0:
-            _ms = f"{ms_count:,}+" if search_state.result_count_capped else f"{ms_count:,}"
-            search_within_btn.text = f"{tr('Search within')} {_ms} {tr('manuscripts')}"
+        search_within_btn.set_visibility(
+            has_results and not is_searching and any(map(row_sys_ids, search_state.results)))
 
     async def _undo_zero_result_refine():
         """Recover from zero-result refinement — re-run previous chain step's query."""
@@ -3434,7 +3434,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         render_results(filtered, page=0)
         shown = len(filtered)
-        results_count.text = f"{shown} / {_total_text(len(search_state.results))} {tr('Results')}{_scholarly_count_note()}{_matched_in_count_note()}{_downgrade_suffix()}"
+        results_count.text = f"{shown} / {_results_text(search_state.results)}{_scholarly_count_note()}{_matched_in_count_note()}{_downgrade_suffix()}"
         if notify:
             ui.notify(f"{len(filtered)} {tr('results match filters')}", type='info')
 
@@ -3497,9 +3497,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             shown = _apply_matched_in_filter(_apply_scholarly_filter(search_state.results))
             render_results(shown, page=0)
             if len(shown) != len(search_state.results) or _scholarly_count_note() or _matched_in_count_note():
-                results_count.text = f"{len(shown)} / {_total_text(len(search_state.results))} {tr('Results')}{_scholarly_count_note()}{_matched_in_count_note()}{_downgrade_suffix()}"
+                results_count.text = f"{len(shown)} / {_results_text(search_state.results)}{_scholarly_count_note()}{_matched_in_count_note()}{_downgrade_suffix()}"
             else:
-                results_count.text = f"{_total_text(len(search_state.results))} {tr('Results')}{_downgrade_suffix()}"
+                results_count.text = f"{_results_text(search_state.results)}{_downgrade_suffix()}"
             ui.notify(tr('Filters cleared'), type='info')
 
     # === Reset Search ===
@@ -4879,9 +4879,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         if search_state.library_filter:
             count_parts.append(tr('Library filter'))
         if count_parts:
-            results_count.text = f"{showing} {tr('of')} {_total_text(total)} {tr('Results')} ({', '.join(count_parts)}){_downgrade_suffix()}"
+            results_count.text = f"{showing} {tr('of')} {_results_text(search_state.results)} ({', '.join(count_parts)}){_downgrade_suffix()}"
         else:
-            results_count.text = f"{_total_text(total)} {tr('Results')}{_downgrade_suffix()}"
+            results_count.text = f"{_results_text(search_state.results)}{_downgrade_suffix()}"
         render_results(filtered, page=0, reset_expansion=reset_expansion)
 
     def _apply_manuscript_exclusions(reset_expansion=True):
@@ -4941,8 +4941,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     def _update_exclude_btn():
         """Render per-source exclusion chips next to the top results bar.
 
-        The top-toolbar "Exclude manuscripts" button was removed (duplicate of
-        the filter-panel "Exclude known manuscripts" entry point). Chips remain
+        The top-toolbar "Exclude shelfmarks" button was removed (duplicate of
+        the filter-panel "Exclude known shelfmarks" entry point). Chips remain
         as the sole indicator that exclusions are active, carrying the count
         per source. Single-source case now shows its count on the chip text.
         """
@@ -4995,7 +4995,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             return None
 
         # a whole collection is what an exclusion is for: the node boxes stay here
-        open_shelf_picker(_page_client.layout, tree, title=tr('Exclude manuscripts from the shelf'),
+        open_shelf_picker(_page_client.layout, tree, title=tr('Exclude shelfmarks from the shelf'),
                           mode='multi', purpose='search_exclude', on_confirm=_take,
                           confirm_label=tr('Exclude them'), lists_mgr=state.lists_mgr, node_boxes=True)
 
@@ -5008,7 +5008,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             ):
                 with ui.row().classes('items-center gap-2'):
                     ui.icon('person_remove').classes('text-xl').style('color: white !important;')
-                    ui.label(tr('Exclude manuscripts')).classes('text-lg font-bold').style('color: white !important;')
+                    ui.label(tr('Exclude shelfmarks')).classes('text-lg font-bold').style('color: white !important;')
                 ui.button(icon='close', on_click=dlg.close).props(
                     f'flat round size=sm text-color=white aria-label="{tr("Close")}"'
                 ).tooltip(tr('Close'))
@@ -5363,7 +5363,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 count_parts.append(tr(MATCHED_IN_FILTER_LABELS[search_state.matched_in_filter]))
             if search_state.library_filter:  # Indicator in the library-active branch
                 count_parts.append(tr('Library filter'))
-            results_count.text = f"{showing} {tr('of')} {_total_text(total)} {tr('Results')} ({', '.join(count_parts)}){_downgrade_suffix()}"
+            results_count.text = f"{showing} {tr('of')} {_results_text(search_state.results)} ({', '.join(count_parts)}){_downgrade_suffix()}"
             render_results(filtered, page=0)
         else:
             filtered = _apply_library_filter(filtered)  # Library-only post-word-search
@@ -5374,7 +5374,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             count_parts = [f"{n_excl} {tr('excluded')}"]
             if search_state.library_filter:  # Show indicator when library filter active
                 count_parts.append(tr('Library filter'))
-            results_count.text = f"{showing} {tr('of')} {_total_text(total)} {tr('Results')} ({', '.join(count_parts)}){_downgrade_suffix()}"
+            results_count.text = f"{showing} {tr('of')} {_results_text(search_state.results)} ({', '.join(count_parts)}){_downgrade_suffix()}"
             render_results(filtered, page=0)
 
     def _apply_domain_exclusions(reset_expansion=True):
@@ -5444,9 +5444,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         if search_state.library_filter:
             count_parts.append(tr('Library filter'))
         if count_parts:
-            results_count.text = f"{showing} {tr('of')} {_total_text(total)} {tr('Results')} ({', '.join(count_parts)}){_downgrade_suffix()}"
+            results_count.text = f"{showing} {tr('of')} {_results_text(search_state.results)} ({', '.join(count_parts)}){_downgrade_suffix()}"
         else:
-            results_count.text = f"{_total_text(total)} {tr('Results')}{_downgrade_suffix()}"
+            results_count.text = f"{_results_text(search_state.results)}{_downgrade_suffix()}"
 
         # Update result_domains for badge rendering (use visible page slice)
         page_start = search_state.current_page * PAGE_SIZE
@@ -5650,7 +5650,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 result_domains={},
             )
             # Update count display
-            results_count.text = f"{_total_text(len(search_state.results))} {tr('Results')}{_downgrade_suffix()}"
+            results_count.text = f"{_results_text(search_state.results)}{_downgrade_suffix()}"
             # Re-render with restored exclusions (manuscript exclusions first if active)
             if search_state.exclusion_sources:
                 _apply_manuscript_exclusions()
@@ -6195,7 +6195,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         # If effective restriction matches nothing, show message and return
         if effective_restrict is not None and len(effective_restrict) == 0:
-            ui.notify(tr("No manuscripts match the current filters."), type='warning')
+            ui.notify(tr("No shelfmarks match the current filters."), type='warning')
             discard_search_run(search_state)
             search_state.is_running = False
             search_state.is_cancelled = False
@@ -6489,7 +6489,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             else:
                 total_elapsed_str = f"{int(total_elapsed // 60)}:{int(total_elapsed % 60):02d}"
 
-            results_count.text = f"{_total_text(len(results))} {tr('Results')} · {total_elapsed_str} ({tr('partial')}){_downgrade_suffix()}"
+            results_count.text = f"{_results_text(results)} · {total_elapsed_str} ({tr('partial')}){_downgrade_suffix()}"
             status_label.text = ''
             if not _forced_stop:  # the time-limit notice above already says so
                 ui.notify(tr('Showing partial results'), type='warning', timeout=3000)
@@ -6654,9 +6654,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             for w in search_state.filter_works:
                 filter_parts.append(_get_display_name(w, opts_w))
             if filter_parts:
-                _filter_suffix = f" ({tr('filtered')}: {', '.join(filter_parts)}, {search_state.filter_manuscript_count:,} {tr('manuscripts')})"
+                _filter_suffix = f" ({tr('filtered')}: {', '.join(filter_parts)}, {search_state.filter_manuscript_count:,} {tr('shelfmarks')})"
             else:
-                _filter_suffix = f" ({tr('filtered')}: {search_state.filter_manuscript_count:,} {tr('manuscripts')})"
+                _filter_suffix = f" ({tr('filtered')}: {search_state.filter_manuscript_count:,} {tr('shelfmarks')})"
 
         # Merged status: results count + time + filter info in one label
         expanded_count = results[0].get('responsa_expanded_count', 0) if results else 0
@@ -6671,9 +6671,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             _searched = ' + '.join(
                 ([f"{expanded_count} {tr('expanded terms')}"] if expanded_count else [])
                 + ([f"{pattern_count} {tr('patterns')}"] if pattern_count else []))
-            results_count.text = f"{_total_text(len(results))} {tr('Results')} · {total_elapsed_str} ({tr('searching')} {_searched}){_filter_suffix}{_downgrade_suffix()}"
+            results_count.text = f"{_results_text(results)} · {total_elapsed_str} ({tr('searching')} {_searched}){_filter_suffix}{_downgrade_suffix()}"
         else:
-            results_count.text = f"{_total_text(len(results))} {tr('Results')} · {total_elapsed_str}{_filter_suffix}{_downgrade_suffix()}"
+            results_count.text = f"{_results_text(results)} · {total_elapsed_str}{_filter_suffix}{_downgrade_suffix()}"
         status_label.text = ''
 
         # PostHog event
@@ -7224,7 +7224,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # Back to a search still running: wait for that run, never a second one.
         asyncio.ensure_future(_after_delay(0, execute_search, _live_run))
     elif search_state.results:
-        results_count.text = f"{_total_text(len(search_state.results))} {tr('Results')}{_downgrade_suffix()}"
+        results_count.text = f"{_results_text(search_state.results)}{_downgrade_suffix()}"
         render_results(search_state.results, page=0)
         # On session restore (e.g. after a UI-language
         # change rebuilds the page from the snapshot), reveal the buttons whose data is

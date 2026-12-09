@@ -180,6 +180,7 @@ from shared.reading_desk_model import (
     DESK_SESSION_CHOICES, ReadingDeskEntry, ReadingDeskState, desk_from_session, desk_session_state,
 )
 from shared.editions_search import result_sys_ids, row_sys_ids
+from shared.results_count import in_shelfmarks_text, results_text, searching_within_text
 from shared.refinement import RefinementStep, compute_effective_restrict, needs_mode_labels, truncate_chain, replay_chain, scope_signature, enrich_snippet_with_chain_terms, compute_all_terms_filter, chain_needs_completion, only_partial, step_partial, saved_cutoff
 from shared.document_service import pgp_join_snippet, select_pgp_page_entry
 from shared.exclusion_service import (
@@ -7054,8 +7055,8 @@ class GenizahGUI(QMainWindow):
         self.btn_pre_search_filters.clicked.connect(lambda _c=False: self._open_pre_search_filter_dialog(SEARCH))
 
         # Exclude Manuscripts button for main search
-        self.btn_main_exclude = QPushButton(tr("Exclude Manuscripts"))
-        self.btn_main_exclude.setToolTip(tr("Exclude specific manuscripts by shelfmark or system ID"))
+        self.btn_main_exclude = QPushButton(tr("Exclude Shelfmarks"))
+        self.btn_main_exclude.setToolTip(tr("Exclude specific shelfmarks, by shelfmark or system ID"))
         self.btn_main_exclude.setStyleSheet("padding: 2px 8px;")
         self.btn_main_exclude.clicked.connect(
             lambda: self.open_exclude_dialog('search'))
@@ -7091,7 +7092,7 @@ class GenizahGUI(QMainWindow):
         row2.addWidget(self.btn_measurement_filter)
         row2.addWidget(self.btn_search_translations)
 
-        # "Search within N" button in toolbar
+        # "Search within the results" button in toolbar
         self.search_within_btn = QPushButton()
         self.search_within_btn.setStyleSheet(
             "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
@@ -7473,10 +7474,10 @@ class GenizahGUI(QMainWindow):
         top_row.addWidget(btn_load)
 
         # 1. Exclude & Filter (Moved to top row)
-        btn_exclude = QPushButton(tr("Exclude Manuscripts"))
+        btn_exclude = QPushButton(tr("Exclude Shelfmarks"))
         self.btn_comp_exclude = btn_exclude
         btn_exclude.setToolTip(tr(
-            "Manuscripts you already know: they are kept out of the results and listed "
+            "Shelfmarks you already know: they are kept out of the results and listed "
             "under Excluded."))
         btn_exclude.clicked.connect(
             lambda: self.open_exclude_dialog('composition'))
@@ -13514,7 +13515,7 @@ class GenizahGUI(QMainWindow):
             start = offset + 1
             end = min(offset + self._CATALOG_PAGE_SIZE, total)
             self._catalog_count_label.setText(
-                tr("Showing {start}-{end} of {total} manuscripts").format(start=start, end=end, total=f"{total:,}")
+                tr("Showing {start}-{end} of {total} shelfmarks").format(start=start, end=end, total=f"{total:,}")
             )
         else:
             self._catalog_count_label.setText(tr("No results"))
@@ -21546,7 +21547,7 @@ class GenizahGUI(QMainWindow):
             names = [self._witness_label(sid, rows) for sid in failed[:5]]
             more = f' (+{len(failed) - 5})' if len(failed) > 5 else ''
             self._witness_notify(tr(
-                "Could not load text for {n} manuscripts: {names}").format(
+                "Could not load text for {n} shelfmarks: {names}").format(
                 n=len(failed), names=', '.join(names) + more))
         self._refresh_witness_panel()
         if added:
@@ -22192,7 +22193,7 @@ class GenizahGUI(QMainWindow):
                 entry.error = tr("Could not load text for this manuscript.")
         if failed or over:
             self._witness_notify(tr(
-                "Could not load text for {n} manuscripts: {names}").format(
+                "Could not load text for {n} shelfmarks: {names}").format(
                 n=len(failed) + over,
                 names=', '.join(str(s) for s in (failed or [])[:5]) or '—'))
         self._refresh_witness_panel()
@@ -23399,7 +23400,7 @@ class GenizahGUI(QMainWindow):
             new_count_label.setStyleSheet("font-size: 11px; font-weight: bold; color: #2980b9;")
             if restrict is not None:
                 count_str = f"{len(restrict):,}"
-                new_count_label.setText(f"{count_str} {tr('manuscripts')}")
+                new_count_label.setText(f"{count_str} {tr('shelfmarks')}")
             elif scope.error and any(
                     k != 'include_mode' for k in filters):
                 # #17: the lookup could not run -- not "all manuscripts".
@@ -23601,7 +23602,7 @@ class GenizahGUI(QMainWindow):
         # Update status: the count is the standing set, which spans searches.
         excluded_count = len(self.word_excluded_sys_ids)
         self.status_label.setText(
-            tr("Excluded {} manuscripts from results").format(excluded_count)
+            tr("Excluded {} shelfmarks from results").format(excluded_count)
         )
         self._schedule_session_save()
 
@@ -25331,7 +25332,7 @@ class GenizahGUI(QMainWindow):
                 or run_id <= getattr(self, '_layout_cleared_run', 0)):
             return
         import html as _html
-        offer = tr("{count} manuscripts whose catalogue records mention {query}").format(
+        offer = tr("{count} shelfmarks whose catalogue records mention {query}").format(
             count=f"{total:,}", query=query)
         text = (_html.escape(tr("No matches in the transcriptions.")) + ' <a href="catalog">'
                + _html.escape(offer) + '</a>')
@@ -25613,7 +25614,9 @@ class GenizahGUI(QMainWindow):
         partial_tag = f" ({tr('Partial results')})" if was_cancelled else ""
         if not getattr(self, '_restoring_session', False):
             self.statusBar().showMessage(
-                f"{tr('Search completed in')} {elapsed_str} \u2014 {len(results)} {tr('Results')}{partial_tag}", 0
+                f"{tr('Search completed in')} {elapsed_str} \u2014 "
+                f"{results_text(len(results), tr, self._shown_results_capped())}"
+                f"{self._in_shelfmarks_note()}{partial_tag}", 0
             )
         if not restoring:
             self._focus_results_after_search()
@@ -25951,8 +25954,7 @@ class GenizahGUI(QMainWindow):
         self._refine_mode = True
         self._zero_result_refine = False
         self._zero_result_back_btn.setVisible(False)
-        self.refine_badge.setText(
-            f"{tr('Searching within')} {self._count_text(ms_count, capped, sep=True)} {tr('manuscripts')}")
+        self.refine_badge.setText(searching_within_text(ms_count, tr, capped, sep=True))
         self.refine_badge.setVisible(True)
         self.refine_cancel_btn.setVisible(True)
         self.query_input.setFocus()
@@ -26196,19 +26198,14 @@ class GenizahGUI(QMainWindow):
         self._schedule_session_save()
 
     def _update_search_within_btn(self):
-        """Show/hide search within button based on result availability."""
+        """Show/hide search within button based on result availability. The status line
+        says how many shelfmarks the results are in (_in_shelfmarks_note); the button
+        only names the action."""
         is_searching = getattr(self, 'is_searching', False)
-        results = getattr(self, 'last_results', [])
-        if results:
-            ms_ids = result_sys_ids(results)
-            ms_count = len(ms_ids)
-        else:
-            ms_count = 0
-        self.search_within_btn.setVisible(ms_count > 0 and not is_searching)
-        if ms_count > 0:
-            self.search_within_btn.setText(
-                f"🔍 {tr('Search within')} {self._count_text(ms_count, self._shown_results_capped(), sep=True)} "
-                f"{tr('manuscripts')}")
+        results = getattr(self, 'last_results', None) or []
+        self.search_within_btn.setVisible(
+            not is_searching and any(map(row_sys_ids, results)))
+        self.search_within_btn.setText(f"🔍 {tr('Search within the results')}")
 
     def _undo_zero_result_refine(self):
         """Recover from zero-result refinement -- replay chain to restore previous results."""
@@ -26613,6 +26610,13 @@ class GenizahGUI(QMainWindow):
         text = f"{n:,}" if sep else str(n)
         return text + "+" if capped else text
 
+    def _in_shelfmarks_note(self):
+        """', in M shelfmarks' after a results total (shared/results_count.py): the shelfmarks
+        the results are in, which Search within searches; '' with no results."""
+        where = in_shelfmarks_text(len(result_sys_ids(getattr(self, 'last_results', None) or [])),
+                                   tr, self._shown_results_capped())
+        return ', ' + where if where else ''
+
     def _forget_responsa_notes(self):
         """The Responsa notes of the results shown -- the guard's downgrade and the
         expanded-term and pattern counts -- go when those results are replaced or
@@ -26635,18 +26639,18 @@ class GenizahGUI(QMainWindow):
                                  self._shown_results_capped())
         expanded = getattr(self, '_responsa_expanded_count', 0)
         patterns = getattr(self, '_responsa_pattern_count', 0)
+        # "Showing 12 of 133 results, in 113 shelfmarks": the shelfmarks go with the
+        # total, the whole list Search within searches.
+        text = (tr("Showing {} of 1 result").format(visible) if total == "1"
+                else tr("Showing {} of {} results").format(visible, total))
+        text += self._in_shelfmarks_note()
         if domains:
-            text = tr("Showing {} of {} results (filtering {} domains)").format(
-                visible, total, domains)
+            text += " " + tr("(filtering {} domains)").format(domains)
         elif patterns > 0:
             # A star word is one pattern, not a list of terms.
-            text = tr("Showing {} of {} results (searching {} expanded terms + {} patterns)").format(
-                visible, total, expanded, patterns)
+            text += " " + tr("(searching {} expanded terms + {} patterns)").format(expanded, patterns)
         elif expanded > 0:
-            text = tr("Showing {} of {} results (searching {} expanded terms)").format(
-                visible, total, expanded)
-        else:
-            text = tr("Showing {} of {} results").format(visible, total)
+            text += " " + tr("(searching {} expanded terms)").format(expanded)
         text += self._search_excluded_note()
         if self._current_result_view().pending:          # their details decide the filter
             text += f" ({len(self._current_result_view().pending)} {tr('still loading')})"
@@ -27133,7 +27137,8 @@ class GenizahGUI(QMainWindow):
         self.load_next_batch()
         # Standing exclusions apply to a tag search too; say so when they hide rows.
         self.status_label.setText(self._with_search_summary(
-            tr("Tag: {} - {} results").format(tag, len(formatted))))
+            tr("Tag: {} - 1 result").format(tag) if len(formatted) == 1
+            else tr("Tag: {} - {} results").format(tag, len(formatted))))
         # emit search telemetry for the success path.
         # `tag` and `len(formatted)` are safe; only the bucket is included, not the count.
         # The tag text itself MUST NOT appear in any prop — only len(formatted) → bucket.
@@ -29487,7 +29492,7 @@ class GenizahGUI(QMainWindow):
         # src_lbl='LOCAL' item with a missing/non-97 sid still exports — fix 6).
         # `_local_only_comp_export` (every comp item is LOCAL) drives the LOCAL-only
         # credit suppression (5a), Genizah-sheet drop + "Documents" terminology
-        # (5b), and "Excluded Manuscripts" omission (fix 4). `local_ids` stays as
+        # (5b), and "Excluded Shelfmarks" omission (fix 4). `local_ids` stays as
         # the 97-prefix list used only for filepath-cache priming above.
         _all_comp_items = self._collect_comp_items(c_main, c_appx, c_filt, c_filt_appx, c_known)
         _has_local = any(_is_local_item(it) for it in _all_comp_items)
@@ -29760,7 +29765,7 @@ class GenizahGUI(QMainWindow):
                 add_rows(c_filt, tr("Filtered Main"))
                 for sig, items in sorted(c_filt_appx.items(), key=lambda x: len(x[1]), reverse=True):
                     add_rows(items, tr("Filtered Appendix"), sig)
-                add_rows(c_known, tr("Excluded Manuscripts"))
+                add_rows(c_known, tr("Excluded Shelfmarks"))
                 for _lbl, _items in c_extra: add_rows(_items, _lbl)
 
             # --- XLSX ---
@@ -30036,14 +30041,14 @@ class GenizahGUI(QMainWindow):
                         ws_raw.column_dimensions[col].width = width
 
                     # (fix 4): only Genizah known items go to the
-                    # "Excluded Manuscripts" sheet — LOCAL excluded rows already
+                    # "Excluded Shelfmarks" sheet — LOCAL excluded rows already
                     # render on the Local Documents sheet (no duplication). For a
                     # LOCAL-only export the sheet is never created.
                     _genizah_known = [
                         it for it in c_known if not (_has_local and _is_local_item(it))
                     ]
                     if _genizah_known and not _local_only_comp_export:
-                        ws_excluded = wb.create_sheet(tr("Excluded Manuscripts"))
+                        ws_excluded = wb.create_sheet(tr("Excluded Shelfmarks"))
                         ws_excluded.sheet_view.rightToLeft = True
                         ws_excluded.append([tr("System ID"), tr("Shelfmark"), tr("Title")])
                         for cell in ws_excluded[1]:
@@ -30206,11 +30211,11 @@ class GenizahGUI(QMainWindow):
                         ]
                     else:
                         stats_lines = [
-                            f"{tr('Total Manuscripts Found')}: {total_count}",
+                            f"{tr('Total Shelfmarks Found')}: {total_count}",
                             f"{tr('Main Manuscripts')}: {len(c_main)}",
                             f"{tr('Main Appendix (Groups)')}: {len(c_appx)}",
-                            f"{tr('Filtered by Text (Manuscripts)')}: {filtered_total}",
-                            f"{tr('Excluded Manuscripts')}: {known_count}",
+                            f"{tr('Filtered by Text (Shelfmarks)')}: {filtered_total}",
+                            f"{tr('Excluded Shelfmarks')}: {known_count}",
                         ]
                     if c_removed or c_unres:
                         stats_lines += [
@@ -30221,7 +30226,7 @@ class GenizahGUI(QMainWindow):
                     for line in stats_lines:
                         doc.add_paragraph(line)
                     if not _local_only_comp_export:
-                        doc.add_paragraph(tr("See Appendix for query information and excluded manuscripts."))
+                        doc.add_paragraph(tr("See Appendix for query information and excluded shelfmarks."))
                     doc.add_paragraph("")
 
                     available_width = section.page_width - section.left_margin - section.right_margin
@@ -30301,7 +30306,7 @@ class GenizahGUI(QMainWindow):
                         doc.add_paragraph(line)
 
                     # (fix 4 / 5b): only Genizah known items belong in the
-                    # "Excluded Manuscripts" table — LOCAL excluded rows already
+                    # "Excluded Shelfmarks" table — LOCAL excluded rows already
                     # rendered in the Local Documents blocks above. For a LOCAL-only
                     # export the excluded section is omitted entirely.
                     _docx_genizah_known = [
@@ -30310,7 +30315,7 @@ class GenizahGUI(QMainWindow):
                     excluded_table = None
                     if not _local_only_comp_export:
                         doc.add_paragraph("")
-                        doc.add_heading(tr("Excluded Manuscripts"), level=2)
+                        doc.add_heading(tr("Excluded Shelfmarks"), level=2)
                         if _docx_genizah_known:
                             excluded_table = doc.add_table(rows=1, cols=3)
                             excluded_table.autofit = False
@@ -30424,7 +30429,7 @@ class GenizahGUI(QMainWindow):
                 # (5b): LOCAL-only export uses "Documents" terminology
                 # for the summary + section headings; Genizah/mixed keep
                 # "Manuscripts".
-                _found_label = tr("Documents Found") if _local_only_comp_export else tr("Total Manuscripts Found")
+                _found_label = tr("Documents Found") if _local_only_comp_export else tr("Total Shelfmarks Found")
                 summary_lines = [
                     sep, tr("PARALLELS REPORT SUMMARY"), sep,
                     f"Title: {comp_title}",
@@ -30462,8 +30467,8 @@ class GenizahGUI(QMainWindow):
                         summary_lines.extend([
                             f"{tr('Main Manuscripts')}: {len(c_main)}",
                             f"{tr('Main Appendix (Groups)')}: {len(c_appx)}",
-                            f"{tr('Filtered by Text (Manuscripts)')}: {filtered_total}",
-                            f"{tr('Excluded Manuscripts')}: {known_count}"
+                            f"{tr('Filtered by Text (Shelfmarks)')}: {filtered_total}",
+                            f"{tr('Excluded Shelfmarks')}: {known_count}"
                         ])
                         detail_lines = [sep, tr("MAIN MANUSCRIPTS"), sep]
                     for item in c_main: detail_lines.extend(_fmt_entry(item))
@@ -30481,7 +30486,7 @@ class GenizahGUI(QMainWindow):
                             detail_lines.append(f"=== GROUP: {sig} ({len(items)} items) ===")
                             for item in items: detail_lines.extend(_fmt_entry(item))
                     if c_known:
-                        _excl_heading = tr("EXCLUDED DOCUMENTS") if _local_only_comp_export else tr("EXCLUDED MANUSCRIPTS")
+                        _excl_heading = tr("EXCLUDED DOCUMENTS") if _local_only_comp_export else tr("EXCLUDED SHELFMARKS")
                         detail_lines.extend([sep, _excl_heading, sep])
                         for item in c_known: detail_lines.extend(_fmt_entry(item))
                     for _lbl, _items in c_extra:
@@ -37111,7 +37116,7 @@ class GenizahGUI(QMainWindow):
             n_reg = len(reg.get('results', []))
             n_comp = len(comp.get('results', []))
             n_total = n_reg + n_comp
-            restore_msg = tr("Restoring previous session...") + f"  ({n_total:,} {tr('Results')})"
+            restore_msg = tr("Restoring previous session...") + f"  ({results_text(n_total, tr, sep=True)})"
             self.search_progress.setRange(0, n_total or 1)
             self.search_progress.setValue(0)
             self.search_progress.setFormat(restore_msg)

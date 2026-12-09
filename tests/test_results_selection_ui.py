@@ -196,12 +196,12 @@ def test_with_a_filter_on_the_selection_names_the_rows_shown(server, monkeypatch
         seen['unfiltered'] = (_state(a)[0], _ticked(a), len(_row_boxes(a)), _select_all(a).value)
 
     run(driver, count=1)
-    assert seen['filtered'] == ('2 of 3 Results (No scholarly transcription)', 2), seen
+    assert seen['filtered'] == ('2 of 3 Results, in 3 shelfmarks (No scholarly transcription)', 2), seen
     assert seen['first'] == ('1 selected', ['r2']), seen
     assert len(seen['copied']) == 1 and 'טקסט שני' in seen['copied'][0], seen
     assert 'טקסט ראשון' not in seen['copied'][0], seen
     assert seen['all'] == ('2 selected', ['r2', 'r3'], 2,
-                           '2 of 3 Results (No scholarly transcription)'), seen
+                           '2 of 3 Results, in 3 shelfmarks (No scholarly transcription)'), seen
     assert seen['unfiltered'] == ('2 selected', 2, 3, False), seen
 
 

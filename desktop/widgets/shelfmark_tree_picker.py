@@ -77,7 +77,7 @@ from shared.shelfmark_tree_rows import (
 from shared.shelfmark_tree_selection import (
     ALL, CHOOSABLE_KINDS, DIRECT, NODE, Chip, Selection, members_function, scope_for,
 )
-from shared.shelfmark_tree_limits import SelectionLimit, chip_name, refusal_message
+from shared.shelfmark_tree_limits import SelectionLimit, chip_name, chosen_text, refusal_message
 from shared.shelfmark_tree_signs import SIGNS, signs_text
 from shared.shelfmark_tree_view import PAGE_SIZE, direct_index, display_name, start_at
 
@@ -3630,7 +3630,7 @@ class ShelfPickerDialog(QDialog):
         self.clear_button = self.save_button = self.confirm_button = None
         self._stretch = None
         if self._can_multi:
-            self.count_label = QLabel(tr('{n} manuscripts chosen').format(n=0))
+            self.count_label = QLabel(chosen_text(0, tr))
             foot.addWidget(self.count_label)
         # what a tick, a confirm or an action says (a limit), in both modes
         self.note = QLabel('')
@@ -4780,7 +4780,7 @@ class ShelfPickerDialog(QDialog):
         for button in self.action_buttons.values():
             button.setEnabled(bool(len(self._sel)) and not self._busy)
         if self._paint_state is not None:
-            self.count_label.setText(tr('{n} manuscripts chosen').format(n=f"{self._paint_state['count']:,}"))
+            self.count_label.setText(chosen_text(self._paint_state['count'], tr))
         has = bool(len(self._sel))
         if self.switch is not None:
             self.switch.setEnabled(not self._busy)
@@ -5179,7 +5179,7 @@ class _AllChipsDialog(QDialog):
         self.chips: list = []
 
     def fill(self, state: dict) -> None:
-        self.total.setText(tr('{n} manuscripts chosen').format(n=f"{state['count']:,}"))
+        self.total.setText(chosen_text(state['count'], tr))
         while self.rows.count() > 1:
             item = self.rows.takeAt(0)
             widget = item.widget() if item is not None else None

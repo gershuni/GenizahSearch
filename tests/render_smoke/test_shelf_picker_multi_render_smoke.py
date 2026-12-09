@@ -706,7 +706,7 @@ def test_a_tick_past_the_limit_is_not_kept_and_says_so(tmp_path, monkeypatch):
         _run(go)
     finally:
         svc.close()
-    assert seen['told'] == ['Up to 2 manuscripts here']
+    assert seen['told'] == ['Up to 2 shelfmarks here']
     assert seen['total'].startswith('2 ') and seen['third'] == 'false'
 
 
@@ -840,6 +840,6 @@ def test_a_tick_is_asked_again_as_it_is_kept(tmp_path, monkeypatch):
         _run(go)
     finally:
         svc.close()
-    assert seen['told'] == ['Up to 30 manuscripts here']
+    assert seen['told'] == ['Up to 30 shelfmarks here']
     assert seen['total'].startswith('0 ')
     assert asked['n'] == 2                                            # counted, then asked again

@@ -141,9 +141,9 @@ def test_the_live_total_is_the_service_answer_and_names_the_unrecorded(svc):
         expected = svc.get_filter_sys_ids(criteria=criteria, universe=UNIVERSE)
         assert len(expected) == 5
         assert dlg.total_label.text() == (
-            "5 manuscripts have these features, of which 3 have no Region recorded")
+            "5 shelfmarks have these features, of which 3 have no Region recorded")
         assert dlg.note_label.text() == (
-            "These criteria cover all 6 manuscripts. 2 have no FJMS catalogue record: they match "
+            "These criteria cover all 6 shelfmarks. 2 have no FJMS catalogue record: they match "
             "'Not recorded', 'all except' and measured data (0 also have a catalogue size).")
     finally:
         dlg.deleteLater()
@@ -154,7 +154,7 @@ def test_all_except_an_attribute_is_counted(svc):
     except" has no "of which" -- and the count must not fail for it."""
     dlg = _open({'attributes': {'values': ['colophon'], 'mode': 'except'}})
     try:
-        assert dlg.total_label.text() == "5 manuscripts have these features"
+        assert dlg.total_label.text() == "5 shelfmarks have these features"
     finally:
         dlg.deleteLater()
 
@@ -407,7 +407,7 @@ def test_the_post_search_form_counts_within_the_results(svc):
         criteria = dlg.get_criteria()
         assert criteria == clean_criteria(saved)[0]
         kept = svc.match_result_criteria(criteria, results)
-        assert dlg.total_label.text() == f"{len(kept)} of the 3 manuscripts in the results match"
+        assert dlg.total_label.text() == f"{len(kept)} of the 3 shelfmarks in the results match"
         assert dlg.note_label.isHidden()
     finally:
         dlg.deleteLater()

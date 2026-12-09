@@ -111,7 +111,7 @@ def test_a_list_that_cannot_be_read_is_an_error_not_no_matches(reason):
         await _wait_for(user, 'could not be listed')
         text = _page_text(user)
         assert 'The catalog could not be listed. Try again in a moment.' in text, text
-        assert 'No manuscripts match the current filters' not in text, text
+        assert 'No shelfmarks match the current filters' not in text, text
 
     with patch.object(catalog_browse, 'get_fjms_service', return_value=_FailingFjms(reason)), \
             patch.object(state, 'meta_mgr', _meta()):

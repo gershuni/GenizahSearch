@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 
 import pytest
 
@@ -240,8 +241,9 @@ def test_new_search_resets_the_stored_filter():
 
 def _count_line(user):
     from nicegui import ui
-    return _element(user, ui.label, lambda e: str(e.text).rstrip().endswith('Results')
-                    or ' Results (' in str(e.text)).text
+    # "3 Results, in 2 shelfmarks", "1 of 3 Results, in 2 shelfmarks (Only PGP)"
+    return _element(user, ui.label, lambda e: re.search(r' Results(, | \(|$)', str(e.text).rstrip())
+                    is not None).text
 
 
 WORD = 'שלום'
@@ -360,9 +362,9 @@ def test_the_button_filters_the_results_by_their_pages(server, monkeypatch):  # 
 
     run(driver, count=1)
     assert sorted(set(checked)) == ['r1', 'r2', 'r3']
-    assert seen['only'] == ('1 of 3 Results (Has scholarly transcription)',
+    assert seen['only'] == ('1 of 3 Results, in 3 shelfmarks (Has scholarly transcription)',
                             'Has scholarly transcription', 'only_scholarly'), seen
-    assert seen['hide'] == ('2 of 3 Results (No scholarly transcription)',
+    assert seen['hide'] == ('2 of 3 Results, in 3 shelfmarks (No scholarly transcription)',
                             'No scholarly transcription', 'hide_scholarly'), seen
     assert seen['all'][1:] == ('Scholarly transcriptions', 'all'), seen
     assert seen['all'][0].startswith('3 Results'), seen
@@ -440,7 +442,7 @@ def test_a_kept_mode_applies_when_no_page_has_one_and_can_be_turned_off(server, 
         seen['off'] = (line, _filter_button(a).text, stored(a, 'search_scholarly_filter'))
 
     run(driver, count=1)
-    assert seen['kept'] == ('0 of 3 Results (Has scholarly transcription)',
+    assert seen['kept'] == ('0 of 3 Results, in 3 shelfmarks (Has scholarly transcription)',
                             'Has scholarly transcription'), seen
     assert seen['off'][1:] == ('Scholarly transcriptions', 'all'), seen
     assert seen['off'][0].startswith('3 Results'), seen
@@ -489,7 +491,7 @@ def test_a_kept_mode_waits_for_every_row_to_be_checked(server, monkeypatch, back
     run(driver, count=1)
     assert batches == [50, 10], batches
     if background == 'answers':
-        assert seen['end'] == ('2 of 60 Results (Has scholarly transcription)', True), seen
+        assert seen['end'] == ('2 of 60 Results, in 60 shelfmarks (Has scholarly transcription)', True), seen
     else:
         assert seen['end'][1] is False and seen['end'][0].startswith('60 Results'), seen
         assert 'scholarly' not in seen['end'][0], seen
@@ -539,8 +541,8 @@ def test_the_filters_panel_keeps_the_scholarly_filter(server, monkeypatch):  # n
         seen['Clear Filters'] = _count_line(a)
 
     run(driver, count=1)
-    assert seen == {'Apply Filters': '1 / 3 Results (Has scholarly transcription)',
-                    'Clear Filters': '1 / 3 Results (Has scholarly transcription)'}, seen
+    assert seen == {'Apply Filters': '1 / 3 Results, in 3 shelfmarks (Has scholarly transcription)',
+                    'Clear Filters': '1 / 3 Results, in 3 shelfmarks (Has scholarly transcription)'}, seen
 
 
 def test_the_button_keeps_the_rows_excluded_from_the_word_search_out(server, monkeypatch):  # noqa: F811
@@ -563,8 +565,8 @@ def test_the_button_keeps_the_rows_excluded_from_the_word_search_out(server, mon
             seen[name] = await _count_line_after(a, before, name)
 
     run(driver, count=1)
-    assert seen == {'only': '1 of 3 Results (1 excluded, Has scholarly transcription)',
-                    'hide': '1 of 3 Results (1 excluded, No scholarly transcription)'}, seen
+    assert seen == {'only': '1 of 3 Results, in 3 shelfmarks (1 excluded, Has scholarly transcription)',
+                    'hide': '1 of 3 Results, in 3 shelfmarks (1 excluded, No scholarly transcription)'}, seen
 
 
 def test_a_restored_history_entry_is_checked_before_the_filter_applies(server, monkeypatch):  # noqa: F811
@@ -598,8 +600,8 @@ def test_a_restored_history_entry_is_checked_before_the_filter_applies(server, m
         seen['restored'] = (_count_line(a), _shown(_filter_button(a)))
 
     run(driver, count=1)
-    assert seen['shown'] == '1 of 3 Results (Has scholarly transcription)', seen
-    assert seen['restored'] == ('1 of 2 Results (Has scholarly transcription)', True), seen
+    assert seen['shown'] == '1 of 3 Results, in 3 shelfmarks (Has scholarly transcription)', seen
+    assert seen['restored'] == ('1 of 2 Results, in 2 shelfmarks (Has scholarly transcription)', True), seen
 
 
 def test_a_session_restore_that_ends_after_a_new_search_changes_nothing(server, monkeypatch):  # noqa: F811
@@ -630,7 +632,7 @@ def test_a_session_restore_that_ends_after_a_new_search_changes_nothing(server, 
             await asyncio.sleep(0.05)
         submit(a, WORD)
         await wait_for_payloads(server.queue, 1)
-        while _count_line_now(a) != '1 of 3 Results (Has scholarly transcription)':
+        while _count_line_now(a) != '1 of 3 Results, in 3 shelfmarks (Has scholarly transcription)':
             assert loop.time() < deadline, _count_line_now(a)
             await asyncio.sleep(0.05)
         release.set()
@@ -640,8 +642,8 @@ def test_a_session_restore_that_ends_after_a_new_search_changes_nothing(server, 
         seen['hide'] = await _count_line_after(a, seen['after'], 'hide')
 
     run(driver, count=1)
-    assert seen['after'] == '1 of 3 Results (Has scholarly transcription)', seen
-    assert seen['hide'] == '2 of 3 Results (No scholarly transcription)', seen
+    assert seen['after'] == '1 of 3 Results, in 3 shelfmarks (Has scholarly transcription)', seen
+    assert seen['hide'] == '2 of 3 Results, in 3 shelfmarks (No scholarly transcription)', seen
 
 
 def test_each_row_is_checked_once_the_first_page_first(server, monkeypatch):  # noqa: F811
@@ -697,9 +699,9 @@ def test_changing_the_mode_keeps_the_filters_panel_fields(server, monkeypatch): 
             seen[name] = before = await _count_line_after(a, before, name)
 
     run(driver, count=1)
-    assert seen == {'panel': '2 / 3 Results',
-                    'only': '1 / 3 Results (Has scholarly transcription)',
-                    'hide': '1 / 3 Results (No scholarly transcription)'}, seen
+    assert seen == {'panel': '2 / 3 Results, in 3 shelfmarks',
+                    'only': '1 / 3 Results, in 3 shelfmarks (Has scholarly transcription)',
+                    'hide': '1 / 3 Results, in 3 shelfmarks (No scholarly transcription)'}, seen
 
 
 def _reset_button(user):
@@ -729,7 +731,7 @@ def test_reset_filters_shows_while_a_filter_is_on_and_clears_them(server, monkey
                          stored(a, 'search_scholarly_filter'), stored(a, 'search_pgp_filter'))
 
     run(driver, count=1)
-    assert seen['before'] == ('1 of 3 Results (Hiding PGP, Has scholarly transcription)', True), seen
+    assert seen['before'] == ('1 of 3 Results, in 3 shelfmarks (Hiding PGP, Has scholarly transcription)', True), seen
     assert seen['after'][0].startswith('3 Results'), seen
     assert seen['after'][1:] == (False, 'Scholarly transcriptions', 'all', 'all'), seen
 
@@ -776,7 +778,7 @@ def test_the_pgp_chip_menu_filters_and_the_chip_fills(server, monkeypatch):  # n
     run(driver, count=1)
     # Off: outline in the theme's colour (filter-chip-off); on: filled.
     assert seen['off'] == ('PGP', False, True), seen
-    assert seen['on'] == ('2 of 3 Results (Hiding PGP)', 'No PGP', True, 'hide_pgp', False), seen
+    assert seen['on'] == ('2 of 3 Results, in 3 shelfmarks (Hiding PGP)', 'No PGP', True, 'hide_pgp', False), seen
     assert seen['all'][0].startswith('3 Results') and seen['all'][1:] == ('PGP', False, True), seen
 
 
@@ -822,5 +824,5 @@ def test_a_chip_choice_applies_under_the_filters_panel_fields(server, monkeypatc
             seen[label] = _count_line(a)
 
     run(driver, count=1)
-    assert seen == {'panel': '2 / 3 Results', 'No PGP': '1 / 3 Results',
-                    'All': '2 / 3 Results'}, seen
+    assert seen == {'panel': '2 / 3 Results, in 3 shelfmarks', 'No PGP': '1 / 3 Results, in 3 shelfmarks',
+                    'All': '2 / 3 Results, in 3 shelfmarks'}, seen

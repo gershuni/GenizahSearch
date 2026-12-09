@@ -937,7 +937,7 @@ wheel, **+** / **-** / **0** zoom, **R** / **Shift+R** turn it, **Space** choose
 once: ticks it) and **Enter** opens it. **Esc** or **Q** goes back to the list, at the shelfmark you
 looked at last.
 
-**Exclude from the shelf:** in Search, **Exclude known manuscripts** > **Pick from the shelf** ticks
+**Exclude from the shelf:** in Search, **Exclude known shelfmarks** > **Pick from the shelf** ticks
 whole volumes, collections or single shelfmarks, with no limit, and excludes them all.
 
 **On the shelf in Browse:** under a manuscript's title, Browse shows its place on the shelf (library,
@@ -1003,7 +1003,7 @@ manuscript** follow the shelf, across volumes and collections.
 **Shift+R** מסובבים, **רווח** בוחר בו (בבחירת כמה: מסמן אותו) ו-**Enter** פותח אותו. **Esc** או **Q**
 חוזרים לרשימה, אל מספר המדף שבו הבטתם אחרון.
 
-**החרגה מהמדף:** בחיפוש, **החרג כתבי יד מוכרים** > **בחירה מהמדף** מסמן כרכים, אוספים או מספרי מדף
+**החרגה מהמדף:** בחיפוש, **החרג מספרי מדף מוכרים** > **בחירה מהמדף** מסמן כרכים, אוספים או מספרי מדף
 בודדים, בלי גבול, ומחריג את כולם.
 
 **המדף בעיון לפי מספר מדף:** מתחת לכותרת של כתב היד מוצג מקומו על המדף (ספרייה, אוסף, כרך ומיקומו
@@ -1164,7 +1164,7 @@ def _create_english_content(precision=None, band_counts=None):
                 ('responsa', 'Advanced Search'),
                 ('filters', 'Focused Search ("Search only in...")'),
                 ('search-within', 'Search Within Results'),
-                ('exclude-manuscripts', 'Exclude Known Manuscripts'),
+                ('exclude-manuscripts', 'Exclude Known Shelfmarks'),
                 ('translations', 'Catalog & Metadata Translations'),
                 ('parallels', 'Parallels Search'),
                 ('joins-lab', 'Joins Lab'),
@@ -1421,45 +1421,45 @@ Use the **Search only in...** panel (available on both Search and Parallels page
             h2('Search Within Results', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
-After running a search, click **"Search within N manuscripts"** in the results header to restrict your next query to only the manuscripts found in the current result set. This lets you progressively narrow results through multiple refinement steps. Note: the number of manuscripts shown ("N") can differ from the number of results shown, because one manuscript can have several results.
+After running a search, click **"Search within the results"** in the results header to restrict your next query to only the shelfmarks found in the current result set. This lets you progressively narrow results through multiple refinement steps. The count beside it says how many shelfmarks that is ("133 Results, in 113 shelfmarks"): one shelfmark can have several results.
 
 **How it works:**
 - Search for a term (e.g., "חנוכה") — results show all matching manuscripts
-- Click "Search within N manuscripts" — a badge appears on the search bar
-- Type a second term (e.g., "נרות") and search — results are restricted to manuscripts from the first search
+- Click "Search within the results" — a badge appears on the search bar
+- Type a second term (e.g., "נרות") and search — results are restricted to shelfmarks from the first search
 - A tag strip shows your refinement chain: [חנוכה] › [נרות]
 - Click × on any tag to remove that step and all subsequent steps
 - Click "Clear all" to return to unrestricted search
 
-**"Only results with all terms" checkbox:** When your chain has two or more steps, a checkbox appears on the tag strip. Checking it filters the display to show only pages from manuscripts that appeared in every step's results.
+**"Only results with all terms" checkbox:** When your chain has two or more steps, a checkbox appears on the tag strip. Checking it filters the display to show only pages from shelfmarks that appeared in every step's results.
 
-**Cross-mode refinement:** You can mix search modes freely — for example, search by Shelfmark, then refine with a text search, then narrow further with Advanced search. The restriction always operates at the manuscript level regardless of mode.
+**Cross-mode refinement:** You can mix search modes freely — for example, search by Shelfmark, then refine with a text search, then narrow further with Advanced search. The restriction always operates at the shelfmark level regardless of mode.
 
 **Note:** The restriction works at the manuscript level — if a manuscript contains "חנוכה" on page 1 and "נרות" on page 5, both pages may appear in refined results. Use the "Only results with all terms" checkbox to see only pages from manuscripts that matched all queries.
         ''').style('color: var(--text-secondary);')
 
-    # === Exclude Known Manuscripts ===
+    # === Exclude Known Shelfmarks ===
     with ui.card().classes('w-full p-6'):
         ui.element('a').props(f'name="help-exclude-manuscripts"')
         with ui.row().classes('items-center gap-3 mb-4'):
             ui.icon('person_remove').classes('text-2xl text-primary')
-            h2('Exclude Known Manuscripts', classes='text-xl font-bold', style='color: var(--text-primary);')
+            h2('Exclude Known Shelfmarks', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
-Click **Exclude known manuscripts** in the "Search only in..." panel (before searching) or in the **Filter Results** panel (after searching) to hide specific manuscripts from search results. Three methods are available:
+Click **Exclude known shelfmarks** in the "Search only in..." panel (before searching) or in the **Filter Results** panel (after searching) to hide specific shelfmarks from search results. Three methods are available:
 
 **Paste shelfmarks:** The default tab — paste a list of shelfmarks (one per line). Lines starting with # are ignored. Click Apply to resolve and exclude.
 
-**From List:** Expand any saved list to see individual manuscripts with checkboxes. Check entire lists or specific items. Multiple lists can be selected simultaneously.
+**From List:** Expand any saved list to see its shelfmarks with checkboxes. Check entire lists or specific items. Multiple lists can be selected simultaneously.
 
 **From File:** Upload a TXT file (one shelfmark per line) or CSV file (shelfmark column auto-detected). A resolution report shows per-row status — found, not found, or duplicate — before you apply.
 
 **Managing exclusions:**
-- Active exclusions appear as red tags in the results bar, one per source with the number of manuscripts it hides; click a tag to clear that source
-- A collapsible "Excluded manuscripts" section at the bottom of results shows what was hidden and why
+- Active exclusions appear as red tags in the results bar, one per source with the number of shelfmarks it hides; click a tag to clear that source
+- A collapsible "Excluded shelfmarks" section at the bottom of results shows what was hidden and why
 - Exclusions persist across searches and page navigation within your session
 - Exports (Excel/Word) only include visible manuscripts — excluded items are never exported
-- Exclusions are independent of "Search within results" refinement — they don't affect each other
+- Exclusions are independent of "Search within the results" refinement — they don't affect each other
         ''').style('color: var(--text-secondary);')
 
     # === Translations ===
@@ -2007,7 +2007,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
                 ('responsa', 'חיפוש מתקדם'),
                 ('filters', 'חיפוש ממוקד ("חפש רק ב...")'),
                 ('search-within', 'חיפוש בתוך תוצאות'),
-                ('exclude-manuscripts', 'החרגת כתבי יד מוכרים'),
+                ('exclude-manuscripts', 'החרגת מספרי מדף מוכרים'),
                 ('translations', 'תרגומי קטלוג ומטא-נתונים'),
                 ('parallels', 'חיפוש מקבילות'),
                 ('joins-lab', 'מעבדת צירופים'),
@@ -2264,45 +2264,45 @@ def _create_hebrew_content(precision=None, band_counts=None):
             h2('חיפוש בתוך תוצאות', classes='text-xl font-bold', style='color: var(--text-primary); direction: rtl; text-align: right;')
 
         _md('''
-לאחר חיפוש, לחצו על **"חפש בתוך N כתבי יד"** בכותרת התוצאות כדי להגביל את השאילתה הבאה לכתבי היד שנמצאו בתוצאות הנוכחיות. כך ניתן לצמצם תוצאות בהדרגה דרך מספר שלבי חיפוש. שימו לב: מספר כתבי היד המוצג ("N") יכול להיות שונה ממספר התוצאות המוצגות, משום שיכולות להיות כמה תוצאות באותו כתב יד.
+לאחר חיפוש, לחצו על **"חפש בתוך התוצאות"** בכותרת התוצאות כדי להגביל את השאילתה הבאה למספרי המדף שנמצאו בתוצאות הנוכחיות. כך ניתן לצמצם תוצאות בהדרגה דרך מספר שלבי חיפוש. המונה שלידו אומר בכמה מספרי מדף מדובר ("133 תוצאות, ב־113 מספרי מדף"): יכולות להיות כמה תוצאות באותו מספר מדף.
 
 **איך זה עובד:**
 - חפשו מונח (למשל "חנוכה") — התוצאות מציגות את כל כתבי היד התואמים
-- לחצו "חפש בתוך N כתבי יד" — תג מופיע על שורת החיפוש
-- הקלידו מונח שני (למשל "נרות") וחפשו — התוצאות מוגבלות לכתבי היד מהחיפוש הראשון
+- לחצו "חפש בתוך התוצאות" — תג מופיע על שורת החיפוש
+- הקלידו מונח שני (למשל "נרות") וחפשו — התוצאות מוגבלות למספרי המדף מהחיפוש הראשון
 - פס תגיות מציג את שרשרת הצמצום: [חנוכה] › [נרות]
 - לחצו × על תגית כדי להסיר אותה ואת כל השלבים שאחריה
 - לחצו "נקה הכל" לחזרה לחיפוש ללא הגבלות
 
-**תיבת סימון "רק תוצאות עם כל המונחים":** כאשר יש שני שלבים או יותר בשרשרת, מופיעה תיבת סימון בפס התגיות. סימון שלה מסנן את התצוגה ומציג רק דפים מכתבי יד שהופיעו בתוצאות של כל שלב.
+**תיבת סימון "רק תוצאות עם כל המונחים":** כאשר יש שני שלבים או יותר בשרשרת, מופיעה תיבת סימון בפס התגיות. סימון שלה מסנן את התצוגה ומציג רק דפים ממספרי מדף שהופיעו בתוצאות של כל שלב.
 
-**צמצום חוצה מצבים:** ניתן לשלב מצבי חיפוש בחופשיות — למשל חיפוש לפי מספר מדף, ואז צמצום בחיפוש טקסט, ואז צמצום נוסף בחיפוש מתקדם. ההגבלה פועלת תמיד ברמת כתב היד ללא קשר למצב.
+**צמצום חוצה מצבים:** ניתן לשלב מצבי חיפוש בחופשיות — למשל חיפוש לפי מספר מדף, ואז צמצום בחיפוש טקסט, ואז צמצום נוסף בחיפוש מתקדם. ההגבלה פועלת תמיד ברמת מספר המדף ללא קשר למצב.
 
 **הערה:** ההגבלה פועלת ברמת כתב היד — אם כתב יד א׳ מכיל "חנוכה" בדף 1 ו"נרות" בדף 5, שני הדפים עשויים להופיע בתוצאות המצומצמות. השתמשו בתיבת הסימון "רק תוצאות עם כל המונחים" כדי לראות רק דפים מכתבי יד שתאמו לכל השאילתות.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
-    # === Exclude Known Manuscripts (Hebrew) ===
+    # === Exclude Known Shelfmarks (Hebrew) ===
     with ui.card().classes('w-full p-6'):
         ui.element('a').props(f'name="help-exclude-manuscripts"')
         with ui.row().classes('items-center gap-3 mb-4'):
             ui.icon('person_remove').classes('text-2xl text-primary')
-            h2('החרגת כתבי יד מוכרים', classes='text-xl font-bold', style='color: var(--text-primary); direction: rtl; text-align: right;')
+            h2('החרגת מספרי מדף מוכרים', classes='text-xl font-bold', style='color: var(--text-primary); direction: rtl; text-align: right;')
 
         _md('''
-לחצו על **"החרג כתבי יד מוכרים"** בפאנל "חפש רק ב..." (לפני החיפוש) או בפאנל **סנן תוצאות** (אחרי החיפוש) כדי להסתיר כתבי יד ספציפיים מתוצאות החיפוש. שלוש שיטות זמינות:
+לחצו על **"החרג מספרי מדף מוכרים"** בפאנל "חפש רק ב..." (לפני החיפוש) או בפאנל **סנן תוצאות** (אחרי החיפוש) כדי להסתיר מספרי מדף מסוימים מתוצאות החיפוש. שלוש שיטות זמינות:
 
 **הדבקת מספרי מדף:** הלשונית הראשונה — הדביקו רשימת מספרי מדף (אחד בכל שורה). התוכנה תתעלם משורות המתחילות ב-#. לחצו "החל" לאיתור והחרגה.
 
-**מרשימה:** הרחיבו כל רשימה שמורה כדי לראות כתבי יד בודדים עם תיבות סימון. סמנו רשימות שלמות או פריטים ספציפיים. ניתן לבחור ממספר רשימות בו-זמנית.
+**מרשימה:** הרחיבו כל רשימה שמורה כדי לראות את מספרי המדף שבה עם תיבות סימון. סמנו רשימות שלמות או פריטים ספציפיים. ניתן לבחור ממספר רשימות בו-זמנית.
 
 **מקובץ:** העלו קובץ TXT (מספר מדף אחד בכל שורה) או CSV (עמודת מספרי מדף מזוהה אוטומטית). דו"ח איתור מציג סטטוס לכל שורה — נמצא, לא נמצא, כפול — לפני ההחלה.
 
 **ניהול החרגות:**
-- החרגות פעילות מוצגות כתגיות אדומות בשורת התוצאות, תגית לכל מקור עם מספר כתבי היד שהיא מסתירה; לחיצה על תגית מנקה את המקור
-- קטע מתקפל "כתבי יד שהוחרגו" בתחתית התוצאות מראה מה הוסתר ולמה
+- החרגות פעילות מוצגות כתגיות אדומות בשורת התוצאות, תגית לכל מקור עם כמות מספרי המדף שהיא מסתירה; לחיצה על תגית מנקה את המקור
+- קטע מתקפל "מספרי מדף שהוחרגו" בתחתית התוצאות מראה מה הוסתר ולמה
 - ההחרגות נשמרות בין חיפושים וניווט בדפים במהלך הביקור באתר
 - ייצוא (אקסל/וורד) כולל רק כתבי יד גלויים — פריטים מוחרגים לא מיוצאים
-- ההחרגות בלתי תלויות ב"חיפוש בתוך תוצאות" — הן לא משפיעות זו על זו
+- ההחרגות בלתי תלויות ב"חפש בתוך התוצאות" — הן לא משפיעות זו על זו
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
     # === Translations ===

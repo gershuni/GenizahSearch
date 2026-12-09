@@ -52,7 +52,7 @@ from nicegui import background_tasks, run, ui
 from shared.shelfmark_tree_columns import (NODE_ROWS, WIDE_COLUMNS, leaf_in_view, leaf_tooltip, load_view,
                                            passed_through, settle)
 from shared.shelfmark_tree_details import add_joins, field_lines, is_microfilm, item_details, opening_image
-from shared.shelfmark_tree_limits import chip_name, limit_for, refusal_message
+from shared.shelfmark_tree_limits import chip_name, chosen_text, limit_for, refusal_message
 from shared.shelfmark_tree_rows import (
     COLUMNS, DETAILS_KEY, HEADER_TIPS, SIZE_LABELS, SIZES, STORAGE_KEY, choice_value, details_shown, folds_columns,
     normal_size, normal_view, read_choice, row_details, shown_columns, wanted,
@@ -2756,7 +2756,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             set_box(row['row'], row['icon'], whole['state'])
             faded(row['row'], too_big(whole['total']) and whole['state'] != 'all', whole['total'])
         draw_chips(state['chips'])
-        count_label.set_text(tr('{n} manuscripts chosen').format(n=f"{state['count']:,}"))
+        count_label.set_text(chosen_text(state['count'], tr))
         enable_actions()
         if state['count']:
             clear_btn.enable()
@@ -2803,7 +2803,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
         def fill():
             now = ms['state'] or state
-            total.set_text(tr('{n} manuscripts chosen').format(n=f"{now['count']:,}"))
+            total.set_text(chosen_text(now['count'], tr))
             listing.clear()
             with listing:
                 for chip in now['chips']:
@@ -2961,7 +2961,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             name = ui.input(tr('List name'), value=label[:120]).props('dense outlined autofocus').classes('w-full')
             if target is not None:
                 name.bind_visibility_from(target, 'value', backward=lambda v: v == _NEW_LIST)
-            ui.label(tr('{n} manuscripts chosen').format(n=f"{len(ids):,}")).classes('text-sm')
+            ui.label(chosen_text(len(ids), tr)).classes('text-sm')
 
             async def do_save():
                 if saving['busy']:

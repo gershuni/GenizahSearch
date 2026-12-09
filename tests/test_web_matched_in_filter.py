@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 
 os.environ.setdefault('GENIZAH_STORAGE_SECRET', 'matched-in-filter-test-secret-0123456789abcdef')
 
@@ -203,8 +204,9 @@ def _choose(user, mode):
 
 def _count_line(user):
     from nicegui import ui
-    return _element(user, ui.label, lambda e: str(e.text).rstrip().endswith('Results')
-                    or ' Results (' in str(e.text)).text
+    # "3 Results, in 2 shelfmarks", "1 of 3 Results, in 2 shelfmarks (Only PGP)"
+    return _element(user, ui.label, lambda e: re.search(r' Results(, | \(|$)', str(e.text).rstrip())
+                    is not None).text
 
 
 def _count_line_now(user):
@@ -267,11 +269,11 @@ def test_the_chip_filters_by_kind_and_the_count_line_names_it(server, monkeypatc
             seen[name] = (line, _filter_button(a).text, stored(a, 'search_matched_in_filter'))
 
     run(driver, count=1)
-    assert seen['translation'] == ('1 of 3 Results (Translation)',
+    assert seen['translation'] == ('1 of 3 Results, in 3 shelfmarks (Translation)',
                                    'Matched in: Translation', 'translation'), seen
-    assert seen['scholarly'] == ('1 of 3 Results (Scholarly transcription)',
+    assert seen['scholarly'] == ('1 of 3 Results, in 3 shelfmarks (Scholarly transcription)',
                                  'Matched in: Scholarly transcription', 'scholarly'), seen
-    assert seen['automatic'] == ('2 of 3 Results (Automatic transcription)',
+    assert seen['automatic'] == ('2 of 3 Results, in 3 shelfmarks (Automatic transcription)',
                                  'Matched in: Automatic transcription', 'automatic'), seen
     assert seen['all'][1:] == ('Matched in', 'all'), seen
     assert seen['all'][0].startswith('3 Results'), seen
@@ -299,7 +301,7 @@ def test_reset_filters_clears_the_matched_in_chip(server, monkeypatch):  # noqa:
         seen['after'] = (_count_line(a), _filter_button(a).text, stored(a, 'search_matched_in_filter'))
 
     run(driver, count=1)
-    assert seen['chosen'] == ('1 of 3 Results (Translation)', 'Matched in: Translation'), seen
+    assert seen['chosen'] == ('1 of 3 Results, in 3 shelfmarks (Translation)', 'Matched in: Translation'), seen
     assert seen['after'][0].startswith('3 Results'), seen
     assert seen['after'][1:] == ('Matched in', 'all'), seen
 

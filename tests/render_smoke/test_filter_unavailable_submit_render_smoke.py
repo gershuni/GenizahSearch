@@ -53,7 +53,7 @@ MSG_FAILED = ('The filters could not be applied, so the search was not run. '
               'Try again, or remove the filters.')
 MSG_MISSING = ('The catalog data these filters need is not available, so the search '
                'was not run. Remove the filters to search.')
-NO_MATCH = 'No manuscripts match the current filters.'
+NO_MATCH = 'No shelfmarks match the current filters.'
 DROPPED_NOTICE = 'Some saved filters were removed: this catalog data is not available.'
 
 

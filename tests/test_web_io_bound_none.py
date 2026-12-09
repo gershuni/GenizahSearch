@@ -167,7 +167,7 @@ def test_a_cancelled_preview_title_lookup_does_not_crash_the_painter(page, monke
             # The painter got the early rows and is waiting on their titles.
             await _wait_for(SlowFirstTitles.entered.is_set)
             queue.finish([_row('M1')])          # the search ends: it cancels the painter
-            await _wait_for(lambda: _shows(a, '1 Results'), user=a)
+            await _wait_for(lambda: _shows(a, '1 Result,'), user=a)
             await asyncio.sleep(0.3)            # the painter's last step, if any
         finally:
             SlowFirstTitles.release.set()

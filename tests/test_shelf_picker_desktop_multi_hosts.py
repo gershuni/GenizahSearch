@@ -246,7 +246,7 @@ def test_the_desk_takes_up_to_thirty_with_what_it_holds_in_one_batch_and_keeps_t
     assert [w.sys_ids for w in _FakeWorker.made] == [added]                    # one source worker
     assert desk.enriched == added
     assert "29 added to the Reading Desk" in desk.status_label.text()
-    assert "Up to 30 manuscripts here" in desk.status_label.text()           # why the rest stayed
+    assert "Up to 30 shelfmarks here" in desk.status_label.text()           # why the rest stayed
 
 
 def test_the_desk_takes_pages_up_to_a_thousand_counting_those_on_it(app, svc):

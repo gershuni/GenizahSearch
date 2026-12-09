@@ -32,7 +32,7 @@ class ExcludeDialog(QDialog):
     def __init__(self, parent, existing_entries=None, lists_mgr=None, shelf_map=None, exclusion_sources=None,
                  *, purpose='', shelf_service=None, shelf_store=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("Exclude Manuscripts"))
+        self.setWindowTitle(tr("Exclude Shelfmarks"))
         self.resize(600, 500)
         layout = QVBoxLayout()
         self._purpose = purpose
@@ -184,7 +184,7 @@ class ExcludeDialog(QDialog):
         tab2_layout = QVBoxLayout(tab2)
 
         if self._lists_mgr:
-            tab2_layout.addWidget(QLabel(tr("Select a list and click 'Load to Editor' to add its manuscripts to the exclusion list.")))
+            tab2_layout.addWidget(QLabel(tr("Select a list and click 'Load to Editor' to add its shelfmarks to the exclusion list.")))
             self._list_widget = QListWidget()
             self._list_widget.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
             all_lists = self._lists_mgr.get_all_lists(include_recent=False)
@@ -310,7 +310,7 @@ class ExcludeDialog(QDialog):
 
         shelf_picker.pick_several_from_shelf(
             self, self._shelf_service, purpose=self._purpose, on_confirm=self._take_from_shelf,
-            store=self._shelf_store, title=tr("Exclude manuscripts from the shelf"),
+            store=self._shelf_store, title=tr("Exclude shelfmarks from the shelf"),
             confirm_label=tr("Exclude them"), lists_mgr=self._lists_mgr, on_list_saved=after_list_saved,
             on_staged=self._note_chosen_again, node_boxes=True)   # a whole collection excluded
 
@@ -815,7 +815,7 @@ class DomainFilterDialog(QDialog):
 
         # Tree widget with checkboxes
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels([tr("Domain"), tr("Manuscripts")])
+        self.tree.setHeaderLabels([tr("Domain"), tr("Shelfmarks")])
         self.tree.setColumnWidth(0, 380)
         self.tree.itemChanged.connect(self._handle_item_changed)
         layout.addWidget(self.tree)
@@ -1686,12 +1686,14 @@ class CriteriaDialog(QDialog):
         if tag != self._count_tag:
             return
         if self._within is not None:
-            text = tr("{n} of the {total} manuscripts in the results match").format(
+            text = tr("{n} of the {total} shelfmarks in the results match").format(
                 n=f"{total:,}", total=f"{len(self._within):,}")
         elif total == 0:
-            text = tr("No manuscripts match")
+            text = tr("No shelfmarks match")
+        elif total == 1:
+            text = tr("1 shelfmark has these features")
         else:
-            text = tr("{n} manuscripts have these features").format(n=f"{total:,}")
+            text = tr("{n} shelfmarks have these features").format(n=f"{total:,}")
         for key, n in (info.get('unrecorded') or {}).items():
             if n:
                 text += tr(", of which {m} have no {label} recorded").format(
@@ -1701,7 +1703,7 @@ class CriteriaDialog(QDialog):
         note = info.get('note')
         if note:  # read once per window
             self.note_label.setText(tr(
-                "These criteria cover all {corpus} manuscripts. {uncatalogued} have no FJMS catalogue "
+                "These criteria cover all {corpus} shelfmarks. {uncatalogued} have no FJMS catalogue "
                 "record: they match 'Not recorded', 'all except' and measured data ({sized} also have a "
                 "catalogue size).").format(corpus=f"{note['corpus']:,}",
                                            uncatalogued=f"{note['uncatalogued']:,}",
@@ -1777,7 +1779,7 @@ class PreSearchFilterDialog(QDialog):
         self.domain_filter_edit.textChanged.connect(self._filter_domain_list)
         domain_layout.addWidget(self.domain_filter_edit)
         self.domain_tree = QTreeWidget()
-        self.domain_tree.setHeaderLabels([tr("Domain"), tr("Manuscripts")])
+        self.domain_tree.setHeaderLabels([tr("Domain"), tr("Shelfmarks")])
         self.domain_tree.setColumnWidth(0, 250)
         self._populate_domains()
         # Restore selections
@@ -2351,7 +2353,7 @@ class PreSearchFilterDialog(QDialog):
         # Check if any actual filter is set (not just include_mode)
         has_filter = any(k != 'include_mode' for k in filters)
         if not has_filter:
-            self.count_label.setText(tr("All manuscripts (no filters)"))
+            self.count_label.setText(tr("All shelfmarks (no filters)"))
             self.count_label.setStyleSheet(_COUNT_STYLE_OK)
             self._result_set = None
             if hasattr(self, 'ok_btn'):
@@ -2394,14 +2396,14 @@ class PreSearchFilterDialog(QDialog):
             return
         self._result_set = result_set
         if result_set is None:
-            self.count_label.setText(tr("All manuscripts (no filters)"))
+            self.count_label.setText(tr("All shelfmarks (no filters)"))
             self.count_label.setStyleSheet(_COUNT_STYLE_OK)
         elif len(result_set) == 0:
-            self.count_label.setText(tr("No manuscripts match"))
+            self.count_label.setText(tr("No shelfmarks match"))
             self.count_label.setStyleSheet("font-size: 12px; font-weight: bold; color: #e74c3c; padding: 4px;")
         else:
             count_str = f"{len(result_set):,}"
-            self.count_label.setText(f"{count_str} {tr('manuscripts')}")
+            self.count_label.setText(f"{count_str} {tr('shelfmarks')}")
             self.count_label.setStyleSheet("font-size: 12px; font-weight: bold; color: #2980b9; padding: 4px;")
         if hasattr(self, 'ok_btn'):
             self.ok_btn.setEnabled(True)

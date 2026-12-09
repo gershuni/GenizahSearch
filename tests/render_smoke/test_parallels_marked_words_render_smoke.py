@@ -126,7 +126,7 @@ def test_the_filter_shows_only_the_manuscript_with_a_marked_word(language):
                 raise AssertionError(f'searches run: {calls}; notifications: '
                                      f'{list(user.notify.messages)}') from exc
             texts = _texts(user)
-            assert t('{n} of {m} manuscripts').format(n=1, m=2) in texts
+            assert t('{n} of {m} shelfmarks').format(n=1, m=2) in texts
             assert t('Marked word: {word}').format(word='קדשנו') in texts
             assert ONLY_B in texts
             (box,) = [e for e in user.client.elements.values()

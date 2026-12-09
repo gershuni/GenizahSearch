@@ -1134,7 +1134,7 @@ def create_feed_item(item: dict, on_refresh=None):
                             ui.separator().classes('my-2')
                             with ui.row().classes('w-full items-center gap-2'):
                                 ui.icon('link', size='sm').style('color: var(--primary-600);')
-                                ui.label(tr('Related Manuscripts')).classes('text-xs font-medium').style('color: var(--text-secondary);')
+                                ui.label(tr('Related Shelfmarks')).classes('text-xs font-medium').style('color: var(--text-secondary);')
 
                             with ui.row().classes('w-full flex-wrap gap-2'):
                                 relationship_labels = {

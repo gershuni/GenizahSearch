@@ -738,8 +738,15 @@ tr = app.tr
 EXCLUDED = tr("excluded")
 
 
-def _showing(visible, total, excluded=0):
-    line = tr("Showing {} of {} results").format(visible, total)
+def _showing(visible, total, ms, excluded=0, note=""):
+    """The Search status line: "Showing V of T results, in M shelfmarks" -- the
+    shelfmarks of the whole list, which Search within searches -- then *note* (the
+    domains or expanded terms) and the excluded count."""
+    line = (tr("Showing {} of 1 result").format(visible) if total == 1
+            else tr("Showing {} of {} results").format(visible, total))
+    line += (", " + tr("in 1 shelfmark") if ms == 1
+             else ", " + tr("in {} shelfmarks").format(ms))
+    line += f" {note}" if note else ""
     return line + (f" ({excluded} {EXCLUDED})" if excluded else "")
 
 
@@ -788,7 +795,7 @@ def test_the_next_batch_load_does_not_bring_an_excluded_row_back(window):
     assert w.results_table.rowCount() == 3, "the excluded later row of A was drawn (GS-9: only kept ones are)"
     assert _visible(w, A) == 0, (
         "the scroll load showed the excluded row again, or the manuscript's later row")
-    assert w.status_label.text() == _showing(2, 4, excluded=2)
+    assert w.status_label.text() == _showing(2, 4, 3, excluded=2)
 
 
 def test_an_exclusion_holds_across_searches_until_new(window):
@@ -798,14 +805,14 @@ def test_an_exclusion_holds_across_searches_until_new(window):
 
     _search(w, [_res(C, 1), _res(A, 5), _res(B, 2)])   # a later search
     assert _visible(w, A) == 0, "a later search showed a manuscript excluded in an earlier one"
-    assert w.status_label.text() == _showing(2, 3, excluded=1), (
+    assert w.status_label.text() == _showing(2, 3, 3, excluded=1), (
         "the later search hides a row and its status line does not say so")
 
     w._reset_search()                                   # New
     assert w.word_excluded_sys_ids == set()
     _search(w, [_res(A, 1)])
     assert _visible(w, A) == 1, "New must end the exclusion"
-    assert w.status_label.text() == _showing(1, 1)
+    assert w.status_label.text() == _showing(1, 1, 1)
 
 
 def test_the_status_counts_visible_rows_with_a_filter_and_an_exclusion(window):
@@ -815,7 +822,7 @@ def test_the_status_counts_visible_rows_with_a_filter_and_an_exclusion(window):
     w.excluded_sys_ids = {A}
     _search(w, [_res(A, 1), _res(B, 1), _res(C, 1)])
     assert _visible(w, A) == 0 and _visible(w, C) == 0
-    assert w.status_label.text() == _showing(1, 3, excluded=1), (
+    assert w.status_label.text() == _showing(1, 3, 3, excluded=1), (
         "the first number must be the rows the table shows")
 
 
@@ -844,7 +851,7 @@ def test_editing_the_exclude_list_rewrites_the_status_when_no_row_changes(window
     w.status_label.setText(tr("Loaded {} items.").format(2))   # metadata finished last
     w.excluded_sys_ids = {C}                                    # not in this table
     w._rerender_with_exclusions()
-    assert w.status_label.text() == _showing(2, 2)
+    assert w.status_label.text() == _showing(2, 2, 2)
 
 
 def test_the_exclude_list_applies_to_the_next_search(window):
@@ -860,8 +867,8 @@ def test_clearing_the_last_filter_rewrites_the_status(window):
     w = window
     w._printed_sys_ids = {C}
     _search(w, [_res(A, 1), _res(B, 1), _res(C, 1)])
-    for state, line in (("hide_printed", _showing(2, 3)), ("only_printed", _showing(1, 3)),
-                        ("all", _showing(3, 3))):
+    for state, line in (("hide_printed", _showing(2, 3, 3)), ("only_printed", _showing(1, 3, 3)),
+                        ("all", _showing(3, 3, 3))):
         w._open_results_filter_dialog(w.COL_PRINTED)
         assert w._printed_filter_state == state
         assert w.status_label.text() == line, f"stale status at Printed={state}"
@@ -873,10 +880,10 @@ def test_removing_the_last_exclusion_rewrites_the_status(window):
     w.exclusion_sources = [_src("lst", {A})]
     w.excluded_sys_ids = {A}
     w._rerender_with_exclusions()                       # the dialog's OK
-    assert w.status_label.text() == _showing(1, 2, excluded=1)
+    assert w.status_label.text() == _showing(1, 2, 2, excluded=1)
     w._remove_exclusion_source("lst", "search")         # and its per-source remove
     assert _visible(w, A) == 1
-    assert w.status_label.text() == _showing(2, 2), (
+    assert w.status_label.text() == _showing(2, 2, 2), (
         "the status still counts an exclusion that no longer exists")
 
 
@@ -902,7 +909,7 @@ def test_clearing_the_domain_filter_keeps_exclusions_and_says_so(window):
     w._domain_exclusions = set()                        # the Domain dialog, cleared
     w._apply_domain_exclusions()
     assert _visible(w, A) == 0
-    assert w.status_label.text() == _showing(2, 3, excluded=1)
+    assert w.status_label.text() == _showing(2, 3, 3, excluded=1)
 
 
 def test_the_domain_filter_line_counts_visible_rows_and_the_excluded(window):
@@ -914,9 +921,8 @@ def test_the_domain_filter_line_counts_visible_rows_and_the_excluded(window):
     w._domain_exclusions = {"Liturgy"}                  # the Domain dialog's OK
     w._apply_domain_exclusions()
     assert _visible(w, A) == 0 and _visible(w, B) == 0
-    assert w.status_label.text() == (
-        tr("Showing {} of {} results (filtering {} domains)").format(1, 3, 1)
-        + f" (1 {EXCLUDED})")
+    assert w.status_label.text() == _showing(
+        1, 3, 3, excluded=1, note=tr("(filtering {} domains)").format(1))
 
 
 def test_a_responsa_search_line_keeps_its_expanded_term_count(window):
@@ -924,9 +930,8 @@ def test_a_responsa_search_line_keeps_its_expanded_term_count(window):
     w.word_excluded_sys_ids = {A}
     first = dict(_res(A, 1), responsa_expanded_count=4)
     _search(w, [first, _res(B, 1)])
-    assert w.status_label.text() == (
-        tr("Showing {} of {} results (searching {} expanded terms)").format(1, 2, 4)
-        + f" (1 {EXCLUDED})")
+    assert w.status_label.text() == _showing(
+        1, 2, 2, excluded=1, note=tr("(searching {} expanded terms)").format(4))
 
 
 def test_a_stopped_search_line_says_its_results_are_partial(window):
@@ -935,7 +940,7 @@ def test_a_stopped_search_line_says_its_results_are_partial(window):
     w._search_was_cancelled = True                      # Stop, with results delivered
     _search(w, [_res(A, 1), _res(B, 1)])
     assert w.status_label.text() == (
-        _showing(1, 2, excluded=1) + f" ({tr('Partial results')})")
+        _showing(1, 2, 2, excluded=1) + f" ({tr('Partial results')})")
 
 
 def test_a_tag_search_says_that_exclusions_hide_rows(window, monkeypatch):
@@ -949,7 +954,7 @@ def test_a_tag_search_says_that_exclusions_hide_rows(window, monkeypatch):
                                          {"sys_id": B, "pgpid": 2}])
     assert _visible(w, A) == 0
     assert w.status_label.text() == (
-        tr("Tag: {} - {} results").format("letters", 2) + ". " + _showing(1, 2, excluded=1))
+        tr("Tag: {} - {} results").format("letters", 2) + ". " + _showing(1, 2, 2, excluded=1))
 
 
 @pytest.mark.parametrize("message, joined", [
@@ -962,7 +967,7 @@ def test_a_message_and_the_summary_read_as_two_sentences(window, message, joined
     w = window
     w.word_excluded_sys_ids = {A}
     _search(w, [_res(A, 1), _res(B, 1)])
-    assert w._with_search_summary(message) == joined + _showing(1, 2, excluded=1)
+    assert w._with_search_summary(message) == joined + _showing(1, 2, 2, excluded=1)
 
 
 def test_the_all_terms_rerender_keeps_the_excluded_note(window, monkeypatch):
@@ -977,7 +982,7 @@ def test_the_all_terms_rerender_keeps_the_excluded_note(window, monkeypatch):
     w._apply_all_terms_filter_and_rerender()
     assert _visible(w, A) == 0
     assert w.status_label.text() == (
-        _showing(1, 3, excluded=1) + f" ({tr('Only results with all terms')})")
+        _showing(1, 3, 3, excluded=1) + f" ({tr('Only results with all terms')})")
 
 
 def test_the_responsa_warning_stays_in_an_honest_line(window, monkeypatch):
@@ -991,9 +996,9 @@ def test_the_responsa_warning_stays_in_an_honest_line(window, monkeypatch):
     first = dict(_res(A, 1), responsa_warning="too many terms")
     _search(w, [first, _res(B, 1)])
     assert not [fn for ms, fn in timers if ms == 5000]
-    assert w._search_status_summary() == _showing(1, 2, excluded=1) + " · too many terms"
+    assert w._search_status_summary() == _showing(1, 2, 2, excluded=1) + " · too many terms"
     _search(w, [_res(A, 1), _res(B, 1)])
-    assert w._search_status_summary() == _showing(1, 2, excluded=1)
+    assert w._search_status_summary() == _showing(1, 2, 2, excluded=1)
 
 
 @pytest.mark.parametrize("then", ["tag search", "error", "New", "a search with no rows"])
@@ -1013,7 +1018,7 @@ def test_the_responsa_notes_go_with_their_results(window, monkeypatch, then):
         w._on_tag_search_results("letters", [{"sys_id": A, "pgpid": 1},
                                              {"sys_id": B, "pgpid": 2}])
         assert w.status_label.text() == (
-            tr("Tag: {} - {} results").format("letters", 2) + ". " + _showing(1, 2, excluded=1))
+            tr("Tag: {} - {} results").format("letters", 2) + ". " + _showing(1, 2, 2, excluded=1))
         return
     if then == "error":
         monkeypatch.setattr(app.QMessageBox, "critical", staticmethod(lambda *a, **k: None))
@@ -1042,7 +1047,7 @@ def test_metadata_completion_keeps_the_summary_when_rows_are_hidden(window, fini
         w.on_meta_finished(finish == "cancelled")
         message = (tr("Metadata load cancelled. Loaded {}/{}.").format(2, 2)
                    if finish == "cancelled" else tr("Loaded {} items.").format(2))
-    assert w.status_label.text() == message + " " + _showing(1, 2, excluded=1), (
+    assert w.status_label.text() == message + " " + _showing(1, 2, 2, excluded=1), (
         "metadata completion replaced the line that says rows are hidden")
 
 
@@ -1058,7 +1063,7 @@ def test_a_refinement_replay_leaves_the_summary_not_a_blank(window, monkeypatch,
     else:
         monkeypatch.setattr(app, "replay_chain", lambda chain, searcher, scope, **kw: set())
         w._replay_refinement_chain()
-    assert w.status_label.text() == _showing(1, 2, excluded=1)
+    assert w.status_label.text() == _showing(1, 2, 2, excluded=1)
 
 
 # --------------------------------------------------------------------------
@@ -1161,7 +1166,7 @@ def test_both_exclusion_sets_and_the_label_survive_a_restart(restore, case):
     assert "1" in w.lbl_main_exclude_status.text(), "the Exclude label says nothing is excluded"
     _search(w, [_res(A, 1), _res(B, 1), _res(C, 1)])
     assert _visible(w, A) == 0 and _visible(w, B) == 0
-    assert w.status_label.text() == _showing(1, 3, excluded=2)
+    assert w.status_label.text() == _showing(1, 3, 3, excluded=2)
 
 
 def test_a_restored_search_hides_what_the_restored_exclusions_exclude(restore):
@@ -1517,7 +1522,7 @@ def test_the_first_batch_skips_the_excluded_results(load_more):
     _search_in_flight(w, _rows(A, 20) + _rows(B, 30))
     assert {w.results_table.item(r, w.COL_SYS_ID).text() for r in range(w.results_table.rowCount())} == {B}
     assert w.results_table.rowCount() == 20 and _visible(w, B) == 20
-    assert w.status_label.text() == _showing(30, 50, excluded=20)
+    assert w.status_label.text() == _showing(30, 50, 2, excluded=20)
     assert w._current_result_view().remaining_after(w.results_loaded) == 10
 
 
@@ -1577,7 +1582,7 @@ def test_a_click_loads_exactly_one_batch_and_updates_the_count(load_more):
     w.btn_load_more_results.click()
     assert w.results_table.rowCount() == 30 and w.results_loaded == 70
     assert _load_more_state(w)[0] is False
-    assert w.status_label.text() == _showing(30, 70, excluded=40)
+    assert w.status_label.text() == _showing(30, 70, 2, excluded=40)
 
 
 class _Signal:
@@ -2000,12 +2005,12 @@ def test_the_all_terms_view_pages_only_the_matching_results(load_more, monkeypat
     w._apply_all_terms_filter_and_rerender()
     suffix = f" ({tr('Only results with all terms')})"
     assert _table_uids(w) == [f"{A}_{p}" for p in range(1, 21)]
-    assert w.status_label.text() == _showing(30, 50) + suffix
+    assert w.status_label.text() == _showing(30, 50, 2) + suffix
 
     assert _load_more_state(w) == (True, _load_more_text(10))
     w.btn_load_more_results.click()
     assert _table_uids(w) == [f"{A}_{p}" for p in range(1, 31)]
-    assert w.status_label.text() == _showing(30, 50) + suffix
+    assert w.status_label.text() == _showing(30, 50, 2) + suffix
     assert _load_more_state(w)[0] is False
 
 
@@ -2329,19 +2334,23 @@ def test_a_cut_off_list_shows_its_count_with_a_plus(window):
     w = window
     w._on_search_cutoff({"capped": True, "interrupted": False})
     _search(w, _rows(A, 3))
-    assert w.status_label.text() == _showing(3, "3+")
+    assert w.status_label.text() == _showing(3, "3+", "1+")
     w._on_search_cutoff({"capped": False, "interrupted": False})
     _search(w, _rows(A, 3))
     assert "3+" not in w.status_label.text()
 
 
-def test_search_within_counts_the_manuscripts_with_a_plus(window):
+def test_the_line_counts_the_shelfmarks_with_a_plus_and_the_button_names_the_action(window):
+    """The status line says how many shelfmarks the results are in -- "+" when the
+    list was cut -- and the button only says "Search within the results": a count on
+    it beside a different count on the line read as two numbers of the same thing."""
     w = window
     w.search_within_btn = QPushButton()
     w._on_search_cutoff({"capped": True, "interrupted": False})
     _search(w, _rows(A, 2) + _rows(B, 2))
+    assert w.status_label.text() == _showing(4, "4+", "2+")
     GenizahGUI._update_search_within_btn(w)
-    assert " 2+ " in w.search_within_btn.text()
+    assert w.search_within_btn.text() == f"🔍 {tr('Search within the results')}"
 
 
 def test_a_step_built_on_a_cut_off_step_is_marked_too(window):

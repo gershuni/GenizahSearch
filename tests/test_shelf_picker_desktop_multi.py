@@ -170,7 +170,7 @@ def test_quick_ticks_all_count_in_the_order_made(svc):
         _click_item(dialog, _grid_item(dialog, second))                      # the same box again: unticked
         assert _chosen(dialog, svc) == {first, third}
         assert _wait(lambda: _quiet(dialog) and dialog._paint_state['count'] == 2)
-        assert dialog.count_label.text() == "2 manuscripts chosen"
+        assert dialog.count_label.text() == "2 shelfmarks chosen"
     finally:
         _close(dialog)
 
@@ -257,7 +257,7 @@ def test_the_chips_that_do_not_fit_are_behind_plus_n_more_which_opens_every_chip
         bar.more.click()
         everything = dialog._all_chips
         assert everything is not None and len(everything.chips) == 24
-        assert everything.total.text() == "24 manuscripts chosen"
+        assert everything.total.text() == "24 shelfmarks chosen"
         gone = everything.chips[0].key
         everything.chips[0].remove.click()
         assert _wait(lambda: _quiet(dialog) and dialog._all_chips is not None and len(dialog._all_chips.chips) == 23)

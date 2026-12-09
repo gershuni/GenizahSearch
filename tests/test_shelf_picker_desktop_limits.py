@@ -85,7 +85,7 @@ def test_a_tick_past_the_limit_is_refused_and_says_the_limit(svc):
         for leaf in leaves[:4]:
             dialog._toggle_leaf(leaf)
         assert _chosen(dialog) == {lf.sys_id for lf in leaves[:3]}
-        assert dialog.note.text() == "Up to 3 manuscripts here"
+        assert dialog.note.text() == "Up to 3 shelfmarks here"
         assert store.load("test").count(members_function(svc)) == 3          # the refused one never kept
         dialog._toggle_leaf(leaves[0])                                       # removals always pass
         dialog._toggle_leaf(leaves[3])
@@ -154,7 +154,7 @@ def test_one_ticked_whole_from_before_stays_on_and_can_be_unticked(svc):
         dialog._toggle_leaf(leaves[0])                                       # a removal over the limit passes
         assert len(_chosen(dialog)) == 11
         dialog._toggle_leaf(leaves[0])                                       # adding it back does not
-        assert len(_chosen(dialog)) == 11 and dialog.note.text() == "Up to 5 manuscripts here"
+        assert len(_chosen(dialog)) == 11 and dialog.note.text() == "Up to 5 shelfmarks here"
         dialog._change(lambda s, m: s.add_node(svc.node("vol:100"), "all", m))   # (refused: adds one)
         assert len(_chosen(dialog)) == 11
     finally:

@@ -129,7 +129,7 @@ def test_the_material_shortcut_matches_as_the_cards_did(svc):
 
 def test_the_dialog_total_counts_within_the_candidates(svc, monkeypatch):
     """The features window, opened from More filters…, counts among the
-    candidates ("N of the M manuscripts in the results match") and hides the
+    candidates ("N of the M shelfmarks in the results match") and hides the
     corpus note -- the value lists stay on the corpus."""
     import asyncio
 
@@ -157,6 +157,6 @@ def test_the_dialog_total_counts_within_the_candidates(svc, monkeypatch):
     real_sleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda *_a, **_k: real_sleep(0))  # the debounce
     asyncio.run(control._update_total(1))
-    assert control._total_label.text.startswith("2 of the 3 manuscripts in the results match")
+    assert control._total_label.text.startswith("2 of the 3 shelfmarks in the results match")
     asyncio.run(control._load_note())
     assert note.text == ""

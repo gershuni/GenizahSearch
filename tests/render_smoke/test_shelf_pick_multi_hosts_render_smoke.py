@@ -111,7 +111,7 @@ def test_the_desk_adds_up_to_thirty_manuscripts_with_what_it_holds(tmp_path, mon
         took = await _confirm(user, picker, [_entry(rd.SID_A, 'Frag A')] + [_entry(s) for s in extra])
         assert took == [rd.SID_A] + extra[:28]            # the one there, then 28 new: 30 on the desk
         assert desks[-1] == [rd.SID_A, rd.SID_B] + extra[:28]
-        assert 'Up to 30 manuscripts here' in user.notify.messages
+        assert 'Up to 30 shelfmarks here' in user.notify.messages
 
     hosts._desk_run(tmp_path, monkeypatch, driver)
 
@@ -297,7 +297,7 @@ def test_nothing_shown_the_first_counts_in_the_limit(tmp_path, monkeypatch, brow
         took = await _confirm(user, browse_picker, [_entry(s) for s in extra])
         assert took == extra[:30]
         await _until(lambda: desks and desks[-1] == extra[:30])
-        assert 'Up to 30 manuscripts here' in user.notify.messages
+        assert 'Up to 30 shelfmarks here' in user.notify.messages
 
     _empty_browse_run(tmp_path, monkeypatch, driver)
 

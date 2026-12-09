@@ -89,7 +89,7 @@ class GoToDialog(QDialog):
 
         # (label, payload) pairs, most recent first.
         self._recent = list(recent)[:RECENT_SHOWN]
-        self.recent_label = QLabel(tr("Recent manuscripts"))
+        self.recent_label = QLabel(tr("Recent shelfmarks"))
         self.recent_list = QListWidget()
         self.recent_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.recent_list.itemActivated.connect(lambda _item: self.accept())

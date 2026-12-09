@@ -83,7 +83,7 @@ def test_the_count_is_of_the_main_list_as_the_header_counts_it(monkeypatch):
     results = [_row(MS_A, 1, ['אחת']), _row(MS_A, 2, []), _row(MS_B, 1, [])]
     filtered = [_row('990000000030205171', 1, ['אחת'])]
     pc.bar(_state(), _Ui(), results, filtered, rerender=None)
-    assert pc.tr('{n} of {m} manuscripts').format(n=1, m=2) in shown
+    assert pc.tr('{n} of {m} shelfmarks').format(n=1, m=2) in shown
 
 
 def test_marked_word_html_escapes_the_text_and_marks_the_word():
@@ -208,7 +208,7 @@ def test_a_manuscript_marked_only_in_a_very_short_passage_keeps_its_best_row(mon
     pc.set_only(p, True)
     shown, _filtered = pc.bar(p, quiet, results, [], rerender=None)
     assert shown == [best, own], 'MS_A is listed for its passage, by its best row; MS_C is not'
-    assert pc.tr('{n} of {m} manuscripts').format(n=2, m=3) in quiet.shown
+    assert pc.tr('{n} of {m} shelfmarks').format(n=2, m=3) in quiet.shown
 
 
 def test_a_manuscript_with_its_own_marked_word_keeps_only_those_rows():
@@ -262,7 +262,7 @@ def test_a_list_only_the_very_short_search_filled_has_the_bar(monkeypatch):
     pc.set_only(p, True)
     assert pc.bar(p, quiet, [], [], rerender=None) == ([], [])
     assert p.cue_marked_drawn == frozenset(), 'drawn'
-    assert pc.tr('{n} of {m} manuscripts').format(n=0, m=0) not in quiet.shown, (
+    assert pc.tr('{n} of {m} shelfmarks').format(n=0, m=0) not in quiet.shown, (
         'no count of an empty first list')
     assert pc.tr('No manuscript in this list has a marked word beside its parallel.') not in quiet.shown
     quiet.shown.clear()

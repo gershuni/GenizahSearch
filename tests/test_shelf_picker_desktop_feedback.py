@@ -79,7 +79,8 @@ def test_select_all_isolates_a_latin_name_in_hebrew_with_the_count_outside(svc):
 
 def test_what_is_chosen_is_marked_in_hebrew():
     assert genizah_core.tr("{n} are still chosen").format(n=28) == "28 עדיין מסומנים"
-    assert genizah_core.tr("{n} manuscripts chosen").format(n=40) == "40 כתבי יד מסומנים"
+    assert genizah_core.tr("{n} shelfmarks chosen").format(n=40) == "40 מספרי מדף מסומנים"
+    assert genizah_core.tr("1 shelfmark chosen") == "מספר מדף אחד מסומן"
 
 
 @pytest.mark.parametrize("multi", [False, True])

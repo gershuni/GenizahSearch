@@ -163,7 +163,7 @@ class InputNotice:
         with self.row:
             if intro:
                 ui.label(tr('No matches in the transcriptions.'))
-            link = self.link_like(tr('{count} manuscripts whose catalogue records mention {query}').format(
+            link = self.link_like(tr('{count} shelfmarks whose catalogue records mention {query}').format(
                 count=f'{count:,}', query=clean_query))
 
         async def _take():
@@ -212,7 +212,7 @@ class InputNotice:
             if not count:
                 button.set_visibility(False)
                 return
-            button.text = tr('{count} manuscripts whose catalogue records mention {query}').format(
+            button.text = tr('{count} shelfmarks whose catalogue records mention {query}').format(
                 count=f'{count:,}', query=clean_query)
         except Exception:
             logger.debug('The empty state was redrawn before the catalogue count arrived', exc_info=True)

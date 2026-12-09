@@ -430,7 +430,7 @@ def test_promotion_reports_failures_once_and_by_name():
     """Fifteen identical toasts naming no manuscript was a poor first
     experience of this feature."""
     src = _func_source('_promote_checked')
-    assert 'Could not load text for {n} manuscripts: {names}' in src
+    assert 'Could not load text for {n} shelfmarks: {names}' in src
     # ONE notify for the whole batch, driven by the list the helper returns.
     assert 'texts, failed = await run.io_bound(_fetch)' in src
     # NONE of the notifies may sit inside the per-manuscript loop -- that is

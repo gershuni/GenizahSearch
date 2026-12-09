@@ -144,9 +144,9 @@ def test_filter_dialog_shows_error_not_no_match(old_sidecar, monkeypatch):
     d._get_current_filter_dict = lambda: {'include_mode': True, 'criteria': LINES}
     d._update_count()
     text = d.count_label.text()
-    assert text != dlg_mod.tr("No manuscripts match"), (
+    assert text != dlg_mod.tr("No shelfmarks match"), (
         "the dialog told the user no manuscripts match a filter it could not apply")
-    assert text != dlg_mod.tr("All manuscripts (no filters)")
+    assert text != dlg_mod.tr("All shelfmarks (no filters)")
     assert text == dlg_mod.tr("Could not update filter count"), text
     assert d.ok_btn.isEnabled() is False, "OK would store an unknown scope"
 

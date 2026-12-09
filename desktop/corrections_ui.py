@@ -1698,7 +1698,7 @@ class DiscoveryDetailDialog(QDialog):
                 layout.addLayout(ms_layout)
             else:
                 # Multiple manuscripts - show in a list
-                ms_box = QGroupBox(f"{tr('Manuscripts')} ({len(self._manuscripts)})")
+                ms_box = QGroupBox(f"{tr('Shelfmarks')} ({len(self._manuscripts)})")
                 ms_box_layout = QVBoxLayout(ms_box)
                 self.manuscripts_list = QListWidget()
                 self.manuscripts_list.setMaximumHeight(80)
