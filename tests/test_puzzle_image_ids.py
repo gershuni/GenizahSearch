@@ -344,6 +344,27 @@ def test_a_lookup_whose_budget_ran_out_starts_nothing_later():
     assert before == 1 and len(asked) == 1, asked
 
 
+def test_a_lookup_past_its_deadline_asks_nothing_even_with_a_free_slot():
+    # The race behind the test above, without the timing: a pool thread that gets the slot after
+    # its lookup's deadline, or after its caller stopped waiting, must not ask. Nothing is kept
+    # either, so a later lookup with time left asks once.
+    asked = []
+
+    def _fetch(sys_id, suffix):
+        asked.append((sys_id, suffix))
+        return canvases()
+
+    shared = ids.ImageIdFinder(None, fetch_canvases=_fetch, volumes=lambda _s: [],
+                               in_cache=lambda *_a: False, workers=1, budget_s=0.3)
+    assert shared.canvases_now(S, 1, deadline=time.monotonic() - 1.0) is None
+    stopped = threading.Event()
+    stopped.set()
+    assert shared.canvases_now(S, 1, deadline=time.monotonic() + 5.0, stop=stopped) is None
+    assert asked == []
+    assert shared.canvases_now(S, 1, deadline=time.monotonic() + 5.0) is not None
+    assert asked == [(S, 1)]
+
+
 def test_one_finder_shared_by_threads_asks_each_list_once():
     lists = Lists({(S, 1): canvases()}, delay=0.2)
     shared = finder(lists)

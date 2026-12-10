@@ -208,12 +208,15 @@ class ImageIdFinder:
     # -- NLI's lists --------------------------------------------------------------------------
 
     def canvases_now(self, sys_id: str, suffix: int = 1,
-                     deadline: Optional[float] = None) -> Optional[List[Canvas]]:
+                     deadline: Optional[float] = None,
+                     stop: Optional[threading.Event] = None) -> Optional[List[Canvas]]:
         """NLI's canvases of the volume now: ``[]`` when NLI has no such volume, None when NLI
         did not say. Asked once: a second caller waits for the first one's answer. BLOCKING.
         ``deadline`` (``time.monotonic()``): a list not yet being asked by then is not asked at
         all (None, not kept), so a lookup whose budget ran out starts nothing later; one already
-        being asked finishes."""
+        being asked finishes. ``stop``: set by the caller once it has stopped waiting; a lookup
+        that gets a slot only after that does not ask either. The clock alone cannot promise
+        that: a wait's timeout and ``time.monotonic()`` do not agree to the millisecond."""
         key = (str(sys_id), int(suffix or 1))
         with self._lock:
             if key in self._lists:
@@ -228,6 +231,12 @@ class ImageIdFinder:
                     return self._lists[key]
             if not self._asking.acquire(timeout=_seconds_left(deadline)):
                 return None                  # no slot free before the deadline: not asked
+            if (deadline is not None and time.monotonic() >= deadline) or (
+                    stop is not None and stop.is_set()):
+                # A slot that came free only after the deadline, or after the caller stopped
+                # waiting (a thread that started late, a wait that ran a little long): not asked.
+                self._asking.release()
+                return None
             try:
                 got = self._fetch(*key)
                 value = None if got is None else [(_digits(i), str(label or '')) for i, label in got]
@@ -254,14 +263,17 @@ class ImageIdFinder:
             return
         pool = ThreadPoolExecutor(max_workers=min(self._workers, len(keys)),
                                   thread_name_prefix='puzzle-image-ids')
+        stop = threading.Event()
         try:
             deadline = time.monotonic() + self._budget_s
-            futures = [pool.submit(self.canvases_now, *key, deadline=deadline) for key in keys]
+            futures = [pool.submit(self.canvases_now, *key, deadline=deadline, stop=stop)
+                       for key in keys]
             _done, late = wait_for(futures, timeout=self._budget_s)
             if late:
                 logger.warning("puzzle image ids: %d of NLI's lists not in after %.0f s; their "
                                "fragments keep their ids", len(late), self._budget_s)
         finally:
+            stop.set()                       # before returning: nothing queued asks later
             pool.shutdown(wait=False, cancel_futures=True)
 
     # -- the manuscript's volumes -------------------------------------------------------------
