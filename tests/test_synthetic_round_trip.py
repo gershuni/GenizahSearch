@@ -5,8 +5,9 @@ Verifies that synthetic sys_ids round-trip cleanly through:
   - Comments (add/retrieve via real SupabaseCorrectionsClient.create_comment) —
     REAL assertions, not pass-body
   - Exclusions (filter inclusion — opaque-string set membership)
-  - Parallels (composition-search via TEXT input, NOT sys_id) —
-    posts canonical shelfmark text and asserts no 500
+  - Parallels (composition-search via TEXT input, NOT sys_id) — a synthetic
+    sys_id in a result row reaches the response verbatim and flagged; on the
+    real index no result is a synthetic row
   - Corrections READ-side (returns [] safely for synthetic IDs)
   - Corrections WRITE-side: UI button hidden
     AND backend rejects at the REAL write entry points
@@ -16,11 +17,11 @@ Verifies that synthetic sys_ids round-trip cleanly through:
     at the client-class level.
 
 Import notes:
-  - `from supabase_corrections_client import SupabaseCorrectionsClient` is the
-    Supabase comments + corrections write entry.
+  - `from desktop.supabase_corrections_client import SupabaseCorrectionsClient`
+    is the Supabase comments + corrections write entry.
   - `from web.user_lists import UserListsManager` is the web list-add entry.
-  - `from corrections_client import CorrectionsClient` is the REST-wrapper
-    write entry.
+  - `from desktop.corrections_client import CorrectionsClient` is the
+    REST-wrapper write entry.
 """
 from __future__ import annotations
 
@@ -219,88 +220,89 @@ class TestExclusionsRoundTrip:
 # ---------------------------------------------------------------------------
 
 
-class TestParallelsTextInputTolerance:
-    """/api/parallels takes `text`, not `sys_id`.
+@pytest.fixture
+def parallels_app(monkeypatch):
+    """POST /api/parallels as production serves it: the search API registered on its
+    own app (web/main.py mounts that app at /api), with the API open and fresh
+    rate-limit buckets."""
+    from fastapi import FastAPI
+    from web.search_api import (
+        init_search_api, _rate_limiter, _browse_rate_limiter, _parallels_rate_limiter,
+    )
 
-    There is no synthetic seed to pass. We verify the endpoint
-    tolerates `text` containing a canonical shelfmark string (the closest
-    user-input scenario where a synthetic row could be conceptually relevant).
-    """
+    monkeypatch.setenv("SEARCH_API_MODE", "open")
+    monkeypatch.setenv("SEARCH_API_POSTHOG_SAMPLE_N", "999999")
+    for limiter in (_rate_limiter, _browse_rate_limiter, _parallels_rate_limiter):
+        limiter.reset_for_tests()
+    app = FastAPI()
+    init_search_api(app_override=app)
+    return app
 
-    def test_parallels_with_synthetic_shelfmark_text_does_not_crash(self):
-        """POST /api/parallels with composition text mentioning a synthetic-row
-        shelfmark returns 200 (or 400 for short-text rejection, or 503 if the
-        engine is unavailable in the test environment) — never 500.
 
-        The test environment may not have a fully-initialized search engine;
-        the load-bearing assertion is "no unhandled 500 from the synthetic
-        text input itself." Skip cleanly if the API cannot bootstrap.
-        """
-        try:
-            from fastapi.testclient import TestClient
-            from web.api import target_app
-        except Exception as e:
-            pytest.skip(f"Cannot import web.api.target_app in test env: {e}")
+class TestParallelsSyntheticRowRoundTrip:
+    """/api/parallels takes `text`, not `sys_id`: a synthetic sys_id can only
+    arrive as a result row's. The searcher is stubbed to return one; the
+    endpoint, the parallels service and the serializer are production code."""
 
-        try:
-            client = TestClient(target_app)
-        except Exception as e:
-            pytest.skip(f"Cannot construct TestClient: {e}")
+    def test_synthetic_row_is_returned_verbatim_and_flagged(self, parallels_app, monkeypatch):
+        from fastapi.testclient import TestClient
+        from web.state import state
 
-        # Use sufficiently long composition text mentioning a synthetic shelfmark.
-        text = "מילון תלמודי " * 50  # ~600 chars; well above min length
-        try:
-            r = client.post(
-                "/api/parallels",
-                json={"text": text, "mode": "exact"},
-            )
-        except Exception as e:
-            # If the search infrastructure isn't initialized in this test env,
-            # the test cannot meaningfully exercise the endpoint — skip rather
-            # than fail.
-            pytest.skip(f"Parallels endpoint threw before reaching sys_id check: {e}")
-        # Load-bearing assertion: NEVER 500 on synthetic-shelfmark text input.
-        assert r.status_code != 500, (
-            f"Synthetic-shelfmark text crashed parallels: {r.status_code} {r.text[:200]}"
+        uid = "IE99_P1_FL1"
+        row = {
+            "uid": uid,
+            "raw_header": f"h_{SYNTHETIC_ID}_{uid}",
+            "src_lbl": "CUL",
+            "source_ctx": "composition snippet",
+            "text": "matched manuscript text",
+            "score": 5.0, "final_score": 5.0,
+            "has_boundary_matches": False, "boundary_match_count": 0,
+            "chunk_count": 1,
+            "chunk_hits": [(0, "composition snippet", 5.0, "matched manuscript text")],
+            "is_filtered": False,
+        }
+        searcher = MagicMock()
+        searcher.search_composition_logic.return_value = {
+            "main": [row], "filtered": [], "boundary_stats": None,
+        }
+        meta = MagicMock()
+        meta.get_meta_for_id.return_value = ("T-S NS 329.96", "")
+        meta.get_library_for_id.return_value = "CUL"
+        meta.parse_full_id_components.return_value = {
+            "sys_id": SYNTHETIC_ID, "ie_id": "IE99", "p_num": "1", "fl_id": "FL1",
+        }
+        monkeypatch.setattr(state, "searcher", searcher)
+        monkeypatch.setattr(state, "meta_mgr", meta)
+
+        r = TestClient(parallels_app).post(
+            "/api/parallels", json={"text": "מילון תלמודי " * 50, "mode": "exact"},
         )
+        assert r.status_code == 200, f"{r.status_code} {r.text[:300]}"
+        results = r.json()["results"]
+        assert len(results) == 1, results
+        assert results[0]["locator"]["sys_id"] == SYNTHETIC_ID
+        assert results[0]["is_synthetic"] is True
 
 
-class TestParallelsResultsNaturallyExcludeSynthetic:
-    """Synthetic rows have no Tantivy text → no chunks → no composition-parallel matches.
+class TestParallelsRealCorpusReturnsNoSyntheticRow:
+    """Synthetic rows (108 of them in libraries.csv) are catalogue records with no
+    text in the index, so a parallels search cannot return one. Runs on the real
+    index (`real_web_state`, which skips without it: the local-data lane,
+    tests/needs_local_data.py)."""
 
-    Coarse contract test: when the parallels endpoint returns successfully,
-    none of the response items should have is_synthetic=True (synthetic rows
-    have no Tantivy chunks, so they cannot match composition seeds).
-    """
+    def test_no_synthetic_row_in_real_results(self, real_web_state, parallels_app):
+        from fastapi.testclient import TestClient
 
-    def test_no_synthetic_in_main_results(self):
-        try:
-            from fastapi.testclient import TestClient
-            from web.api import target_app
-        except Exception as e:
-            pytest.skip(f"Cannot import web.api.target_app: {e}")
-        try:
-            client = TestClient(target_app)
-        except Exception as e:
-            pytest.skip(f"Cannot construct TestClient: {e}")
-
-        text = "any composition text " * 30
-        try:
-            r = client.post(
-                "/api/parallels",
-                json={"text": text, "mode": "exact"},
-            )
-        except Exception as e:
-            pytest.skip(f"Parallels endpoint threw: {e}")
-        if r.status_code == 200:
-            body = r.json()
-            for item in body.get("main_results", []) or []:
-                # Per shared serializer , each item carries
-                # is_synthetic at top level. Synthetic rows MUST NOT appear.
-                assert not item.get("is_synthetic"), (
-                    f"Synthetic row appeared in parallels results — unexpected "
-                    f"(synthetic rows have no Tantivy chunks): {item.get('locator')}"
-                )
+        with TestClient(parallels_app) as client:
+            r = client.post("/api/parallels", json={
+                "text": "אדון עולם אשר מלך", "chunk_size": 3, "mode": "exact",
+            })
+        assert r.status_code == 200, f"{r.status_code} {r.text[:300]}"
+        body = r.json()
+        rows = (body.get("results") or []) + (body.get("filtered") or [])
+        assert rows, "the composition found nothing in the real corpus"
+        synthetic = [row.get("locator") for row in rows if row.get("is_synthetic")]
+        assert not synthetic, f"synthetic rows in parallels results: {synthetic}"
 
 
 # ---------------------------------------------------------------------------
