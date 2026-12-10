@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-10 (recheck against the code: archived GS-15, GS-56, GS-84, GS-87, GS-89, GS-124, GS-143, GS-157, GS-269, GS-270; moved GS-36, GS-38, GS-63, GS-141, GS-142, GS-144, GS-272 to the backlog; rewrote the rows that are only partly fixed and the stale pointers). 178 open: P1 0, P2 30, P3 148.
+> **Last Updated:** 2026-12-10 (folded 2 fragment(s) from `docs/open_issues.d/`: 2026-12-10-desktop-clear-all-keeps-all-terms-rule.md, 2026-12-10-list-sync-seed-17173-removal-lost.md). 180 open: P1 0, P2 30, P3 150.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -24,16 +24,16 @@ the private repository; grep only).
 |------|------|------|------|------|
 | Search | 0 | 4 | 21 | 25 |
 | Browse and viewer | 0 | 3 | 7 | 10 |
-| Desktop app | 0 | 4 | 33 | 37 |
+| Desktop app | 0 | 4 | 34 | 38 |
 | Website | 0 | 5 | 30 | 35 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
-| Accounts and community | 0 | 7 | 25 | 32 |
+| Accounts and community | 0 | 7 | 26 | 33 |
 | Data and sidecars | 0 | 2 | 12 | 14 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 1 | 1 |
 | Server and operations | 0 | 1 | 1 | 2 |
-| **Total** | **0** | **30** | **148** | **178** |
+| **Total** | **0** | **30** | **150** | **180** |
 
 ## P1 - Critical
 
@@ -160,6 +160,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-335](ISSUE_DETAILS.md#gs-335) | Clear all in the refinement strip turns off "Only results with all terms" but keeps it hiding rows | `genizah_app.py::_clear_refinement_chain`, `_apply_all_terms_filter_and_rerender`; `desktop/result_view.py::rules_from_window` | 2026-12-10 | ❌ Open |
 | [GS-331](ISSUE_DETAILS.md#gs-331) | An NLI image whose transfer breaks after the headers never opens the NLI breaker | `desktop/image_loader.py::ImageLoaderThread._download_bytes` | 2026-12-06 | ❌ Open |
 | [GS-319](ISSUE_DETAILS.md#gs-319) | The Result dialog's "open in NLI's viewer" link names the page by its locator id | `desktop/result_dialog.py::open_viewer` | 2026-11-28 | ❌ Open |
 | [GS-313](ISSUE_DETAILS.md#gs-313) | The result viewer's previous / next stops at the loaded rows | `genizah_app.py::show_full_text_for_result`, `_collect_sorted_results` | 2026-11-27 | ❌ Open |
@@ -256,6 +257,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-336](ISSUE_DETAILS.md#gs-336) | List sync scenario seed 17173 loses a removal: the entry stays in the cloud list after a settle | `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 11, removal-lost) | 2026-12-10 | ❌ Open |
 | [GS-326](ISSUE_DETAILS.md#gs-326) | A discovery with more replies than the server's row cap shows only the oldest ones | `web/supabase_client.py::get_discovery_responses` | 2026-12-01 | ❌ Open |
 | [GS-305](ISSUE_DETAILS.md#gs-305) | The discovery dialogs never offer the image of a linked document | `web/pages/discoveries.py::create_new_discovery_dialog`, `open_edit_discovery_dialog` (`select_document`) | 2026-11-20 | ❌ Open |
 | [GS-306](ISSUE_DETAILS.md#gs-306) | The feed reads a discovery's document and additional shelfmarks from keys the web never writes | `web/supabase_client.py::create_discovery`, `get_community_feed` | 2026-11-20 | ⏳ Needs a check of the live `discoveries` table |

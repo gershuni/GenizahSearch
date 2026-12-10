@@ -4683,3 +4683,39 @@ lists, column headers, help texts, library and field names, keys built at run ti
 be dead. A pass needs to trace each one through those lookups (desktop, website, JavaScript, tests
 such as `tests/test_code_wording_ratchet.py`), starting with the 826, and remove only the keys
 proven unused.
+
+## GS-335
+
+**Clear all in the refinement strip turns off "Only results with all terms" but keeps it hiding rows** · P3 · Desktop app · ❌ Open · opened 2026-12-10
+
+Where: `genizah_app.py::_clear_refinement_chain`, `_apply_all_terms_filter_and_rerender`; `desktop/result_view.py::rules_from_window`
+
+All-terms is a rule of the result view since v11.4.0 (GS-9): `_apply_all_terms_filter_and_rerender`
+stores `_all_terms_applied = (last_results, common_uids)`, and `rules_from_window` applies those
+uids while `last_results` is the same object. `_clear_refinement_chain` (the strip's "Clear all",
+and removing the first chip through `_remove_refinement_step`) sets `_all_terms_filter = False`
+and hides the strip, but it neither resets `_all_terms_applied` nor re-renders. The list is still
+the same object, so the view and the status line keep hiding the rows outside the old all-terms
+set, and the checkbox that would undo it is gone with the strip. Found reading the code
+2026-12-10 (not reproduced in the running app: PyQt6 is not installed here). Fix sketch: in
+`_clear_refinement_chain`, when `_all_terms_applied` holds uids for the current list and no search
+is running, call `_apply_all_terms_filter_and_rerender()` (with the filter off it stores `None`).
+The comment above the refine completion ("put the full list back") describes the old swap.
+
+## GS-336
+
+**List sync scenario seed 17173 loses a removal: the entry stays in the cloud list after a settle** · P3 · Accounts and community · ❌ Open · opened 2026-12-10
+
+Where: `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 11, removal-lost)
+
+`python tests/list_sync_scenarios.py --seeds 17173-17173 --steps 200` fails invariant 11:
+"settle: B removed 990002::fl::FLa from list_954c8612 at step 169, but row 121 is still in cloud
+list 103". Desktop B removes an entry; after the settle the cloud row is still there. It failed
+the same way in two separate runs (2026-12-10, with `tantivy`, `rapidfuzz` and `regex`
+installed: without them downloads error out and the harness reports false invariant-3 failures).
+Controls the same day: seeds 0-49 x 60 steps pass, and seed 11362 still fails as GS-28 says. The
+seed is outside the suite's gate (500 seeds x 60 steps) and outside the documented 200-step sweep
+(seeds 0-1999). A 2026-09-27 sweep of seeds 10000-19999 x 200 steps reported only invariant-5
+seeds, so this may be newer than that sweep, or a scenario the harness's later growth made
+reachable. Next: replay it with the harness's trace output, find whether the removal was never
+queued, queued and dropped, or undone by a later download, then add the seed to the replay list.

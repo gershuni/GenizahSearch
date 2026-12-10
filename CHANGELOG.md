@@ -8,6 +8,58 @@ which is not public.
 
 ---
 
+## [12.1.1] - 2026-12-10 — Parallels Search from a long page
+
+**Website release.** Deploy: code only (no new data). Search for parallels from a long page, in
+Browse or in Quick View, no longer ends on the server's "414 Request-URI Too Large" page: the page's
+whole text reaches Parallels Search. No line in the New Features! menu; the version history has its
+entry. The installer stays at 12.0.0.
+
+### Search for parallels from a long page no longer fails with "414 Request-URI Too Large" (web)
+
+- Browse's "search for parallels" and Quick View's Find Parallels put the page's text in the address
+  (`/parallels?text=`). They cut it to 2,000 characters, but a Hebrew letter is six characters
+  encoded, so a long page (Ms. FR 9-002.1, page 16) made an address of about 12 KB. nginx refuses a
+  request line over 8 KB, and the reader got its error page instead of Parallels Search.
+- The text is now kept in the browser's user storage (`web/parallels_handoff.py`), and the page goes
+  to `/parallels?handoff=<id>`. The whole page arrives. So does a whole manuscript ("all pages"), up
+  to 200,000 characters; past that, the page says it was cut. A reload finds the same text: the last
+  three texts are kept for a day. An id the browser does not hold, such as an address shared with
+  someone else, opens Parallels Search with no text, and the page says so. The empty search's
+  "Search as a passage in Parallels Search" hands its query over the same way when clicked.
+- Where the storage refuses, the link carries the text as before. `shared/edition_target.py::parallels_url`
+  now cuts by encoded size (6,000 characters, about 1,000 Hebrew letters), so that address always fits.
+  The same goes for the empty-search link's address, used when it is opened in a new tab. Old
+  `?text=` links open as before.
+- Tests: `tests/test_parallels_handoff.py` covers the handoff and the fallback link. It also fails a
+  sender that builds a `text=` link again. `tests/render_smoke/test_parallels_handoff_render_smoke.py`
+  drives the page.
+
+### The website's last web/ service shims removed; two backlog items (web)
+
+- `web/document_service.py`, `web/fjms_service.py` and `web/corrections_service.py` are gone: they
+  only re-exported `shared.document_service`, `shared.fjms_service` and
+  `shared.corrections_service`, which the six website modules that used them (the search page and
+  its results, Browse and its enrichment, the joins panel, the version selector) now import
+  directly. The tests patch the `shared.*` names. `tests/test_no_web_service_shims.py` fails a file
+  back at one of those paths (or at `web/nli_crossref_service.py`), an import of one of the old
+  names, or a patch target that names one.
+- `shared/discovery_visibility.py` says why it stays with no importer in this repository: the
+  discovery build, kept in the private repository, uses it.
+- Backlog: GS-333, whether "Hide canonical works by the catalogue" comes back to Parallels Search
+  or its code goes (`shared/canonical_works.py` says so too); GS-334, the 1,474 of 5,339
+  translation keys never passed to `tr()` as a literal (826 of them appear as no string at all).
+
+### The synthetic sys_id parallels tests run again (ci)
+
+The two `/api/parallels` tests in `tests/test_synthetic_round_trip.py` always skipped: they imported
+`web.api.target_app`, a name that exists only inside `init_search_api`, and the second read a
+`main_results` key the API does not return. They now build the endpoint as the website does
+(`web.search_api.init_search_api`). One stubs the searcher and checks that a synthetic sys_id in a
+result row comes back verbatim with `is_synthetic` true. The other runs a real parallels search on
+the local index and checks that no result is a synthetic row (the local-data lane,
+`tests/needs_local_data.py`).
+
 ## [12.1.0] - 2026-12-10 — A navigation bar for Parallels Search results
 
 **Website release.** Deploy: code only (no new data). A manuscript opened from Parallels Search

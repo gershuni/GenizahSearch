@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.1.0
+# Dicta Genizah Search Pro 12.1.1
 
 **Collaborative Research Platform for the Cairo Genizah**
 

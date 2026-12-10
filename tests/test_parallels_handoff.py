@@ -193,6 +193,6 @@ def test_each_sender_hands_its_text_over_in_storage(path):
 
 
 def test_parallels_url_is_called_only_where_a_short_address_is_meant():
-    users = sorted(str(p.relative_to(ROOT)) for p in (ROOT / 'web').rglob('*.py')
+    users = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'web').rglob('*.py')
                    if 'parallels_url(' in p.read_text(encoding='utf-8'))
     assert users == ['web/pages/search_input_notice.py', 'web/parallels_handoff.py'], users

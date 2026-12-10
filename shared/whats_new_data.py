@@ -8,6 +8,27 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.1.1",
+        "date": "2026-12-10",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Parallels Search from a long page",
+            "he": "חיפוש מקבילות מעמוד ארוך"
+        },
+        "items": [
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "Searching for parallels from a long page, in Browse or in Quick View, no longer ends on an error page: the page's whole text reaches Parallels Search.",
+                "he": "חיפוש מקבילות מעמוד ארוך, מ\"עיון\" או מ\"מבט מהיר\", כבר אינו מסתיים בדף שגיאה: כל הטקסט של העמוד מגיע לחיפוש המקבילות."
+            }
+        ]
+    },
+    {
         "version": "12.1.0",
         "date": "2026-12-10",
         "apps": [
