@@ -8,6 +8,117 @@ which is not public.
 
 ---
 
+## [12.1.0] - 2026-12-10 — A navigation bar for Parallels Search results
+
+**Website release.** Deploy: code only (no new data). A manuscript opened from Parallels Search
+shows the results bar a Search result has, with previous / next match and previous / next
+shelfmark. The header's language switch names the other language, a page Chrome translates into
+Hebrew opens in the site's own Hebrew, and the text a reader must see as written is not
+translated. The desktop changes in this version (the Parallels Search button keeps its tooltip
+after an index rebuild, the saved-puzzle lookup, dead code removed) come with its next installer;
+the installer stays at 12.0.0.
+
+### Parallels Search: the results bar on Browse, by match and by shelfmark (web)
+
+A manuscript opened in Browse from Parallels Search now shows the bar a Search result shows,
+with two pairs of arrows, as the desktop's result viewer has: previous / next match, and
+previous / next shelfmark (to the next manuscript's first match). The count reads "Result 4
+of 52 · Shelfmark 2 of 26" and opens the list: each shelfmark once, as a heading with its
+title and number of matches that opens its first match, and its matches under it, the
+current one marked. The list holds every match in the order the result cards show; excluded
+and filtered manuscripts are not in it. A match's Browse button opens Browse at that match's
+place in the list, the shelfmark link at its best match (`web/pages/parallels.py::keep_parallels_trail`,
+`trail_url`). In `web/components/results_trail.py` a list now knows the page it came from
+(`source`, `SOURCES`: the bar names Parallels Search and its way back leads to `/parallels`,
+which restores the tab's last parallels search) and a result its manuscript (`TrailItem.group`,
+`group_starts`, `group_step`); Search's list has no groups and is unchanged.
+
+### Browser translation: the language switch names the other language, and the texts stay as written (web)
+
+A session recording showed a visitor reading the English site through their browser's Hebrew
+translation: the header's switch to the site's own Hebrew read "עב" among translated words, and the
+query in the "no results" sentence was moved out of place.
+
+- **The language switch** names the other language in that language: "עברית" on the English pages,
+  "English" on the Hebrew ones (it read "עב" / "EN"), with a tooltip in that language too. Both carry
+  `translate="no"` and their own `lang`, so a translated page still shows the way to the site's own
+  Hebrew (`web/language_address.py::LANGUAGE_SWITCH`, `web/main.py`). Measured from 320px to 1280px in
+  both languages: the header neither overflows nor overlaps.
+- **A page Chrome translates into Hebrew opens in the site's own Hebrew.** On an English page a
+  script watches for Chrome's translation (`translated-rtl` with a Hebrew `lang` on `<html>`; an
+  Arabic or Persian translation is left alone) and presses the header's switch, so the visitor's
+  choice is saved and the next page opens in Hebrew without a reload. With no answer within five
+  seconds it opens the page's Hebrew address itself
+  (`web/language_address.py::translated_hebrew_redirect_js`).
+- **Text a reader must see as written** carries `translate="no"` (`web/verbatim.py`), and the
+  interface around it stays translatable: the transcription on Browse, Quick View, the reading desk,
+  the whole-document dialog and the plain `/manuscript/<id>/text` pages; search snippets and the
+  expanded text; shelfmarks (search results, Quick View, the Browse heading, metadata, fragment list,
+  print masthead, Parallels, the plain pages); the dictionaries' headwords, forms, quotations,
+  locators and Lane's readings; Parallels' source and manuscript excerpts; the computed
+  identifications' excerpts; and the query in the "no results" sentence, the sentence itself still
+  translated. A translation of a manuscript (an edition's English), a catalogue record, a title and
+  the dictionaries' glosses and definitions stay translatable.
+
+### Old names and dead code removed; the tracker checked against the code (web + desktop)
+
+- **The website's Parallels Search page says Parallels Search everywhere**: its history menu
+  reads "Parallels Search History" / "No Parallels Search history", and the notices read "Search
+  restored from history", "Re-running Parallels Search from history" and "Parallels Search reset"
+  (they still said "composition"). `tests/test_parallels_search_name.py` now fails any text on
+  the page that says "composition" where the tool is meant.
+- **Help names the browse buttons as they read**: "All pages" and "One page" (כל העמודים / עמוד
+  אחד), not "View All". The public MCP server's tool descriptions call the chunk search "the
+  chunk search of the website's Parallels Search page".
+- **Desktop: the Parallels Search button keeps its tooltip after an index rebuild.** An in-place
+  build disables both Search buttons with the reason as their tooltip; at its end the Parallels
+  Search button came back with no tooltip. It now gets its own back
+  (`GenizahGUI._set_search_available`, tested in `tests/test_desktop_index_rebuild_progress.py`).
+- Dead code removed: the desktop's Visual Similarity download (`VSDownloadThread`,
+  `_start_vs_download`; its server route was removed on 2026-09-25) and the web Settings page's
+  commented-out button for it; `web/nli_crossref_service.py` (the service is
+  `shared/nli_crossref_service.py`); `SearchEngine._build_line_break_regex`, `ResponsaWordPlan`
+  and `build_responsa_line_patterns` (the line patterns come from `compile_line_groups`); a
+  Visual Similarity partner cache the search page read but nothing ever filled; and 118
+  translation keys no code asks for.
+- `scripts/fgp_rebuild_text_and_credit.py` and `scripts/fgp_fill_credits_bilingual.py` no longer
+  write: the FGP sidecar's text and credits come from the gate scripts since v9.11.0. Without
+  `--report` they refuse and exit 2; their helpers stay, imported by the gates and tests.
+- The tracker was checked against the code: ten rows and one backlog item closed, seven moved to
+  the backlog as owner tasks or deferred defects, sixteen narrowed to what is still open, and two
+  new defects filed. Comments and documents that named removed modules, old button labels or old
+  paths now name the current ones.
+
+### Saved puzzles: a lookup of NLI's new image ids that ran out of time asks nothing later (web + desktop)
+
+Opening a saved puzzle looks up NLI's current image ids within a time budget, a few lists at once.
+A lookup that got a request slot only after the budget ran out still asked NLI, after the puzzle had
+already opened with the old ids: a thread that started late, or a wait for a slot that ran a little
+past the budget. Now the finder tells its lookups when it stops waiting, and a lookup that gets a slot
+after the deadline or after that signal gives the slot back without asking
+(`shared/puzzle_image_ids.py`, `ImageIdFinder.canvases_now` and `_prefetch`).
+
+### The retired custom GPT's documents leave the repository (web)
+
+OpenAI retires custom GPTs on 2026-12-11; the MCP server (`integrations/mcp/`, `POST /mcp`)
+replaces the GenizahSearch GPT for ChatGPT, Claude and Gemini. Its setup guide, instructions,
+acceptance prompts and `validate.py` (which checked the instructions' length for the GPT editor) are
+removed from `integrations/chatgpt/`. What the website still serves stays: the `/api/chatgpt`
+facade the MCP server calls, its schema (`openapi.json`, built by `build_schema.py`), the privacy
+page at `/ai/privacy` and `/api/chatgpt/privacy`, and `smoke_test.py`. The schema and the facade's
+responses are checked by `tests/test_chatgpt_api.py`, `tests/test_chatgpt_details.py`,
+`tests/test_chatgpt_jobs.py`, `tests/test_chatgpt_pagination.py` and
+`tests/test_native_matching_api.py`. Nothing changes what the website, the desktop, the API or MCP
+offer.
+
+### Repository and tooling (ci)
+- The offline data pack's release carries the installer and says, in English and Hebrew, how to
+  install without internet (`scripts/publish_data_release.py --installer`).
+- Scripts that only the maintainers run, and documents only they read, are no longer in this
+  repository; the README is shorter and names the MCP server and the sources as the site credits
+  them. The import scripts need `SUPABASE_URL` set; they no longer fall back to a built-in
+  project address.
+
 ## [12.0.0] - 2026-12-09 — A lean, simple installer, a choice of data location, interface and search improvements
 
 **Website and desktop release.** Deploy: code only (the website reads no new data). The desktop

@@ -790,6 +790,7 @@ from web.start_content import demo_url, load_start_content  # the /start page's 
 from web.ai_listings import (current as ai_listings_current, page_description as ai_page_description,  # the live AI listings
                              whats_new_suffix as ai_whats_new_suffix)
 from web.release_announcement import (shown as release_lines_shown,  # 12.0.0's What's New lines
+                                      bar_shown as parallels_bar_line_shown,  # 12.1.0's line
                                       whats_new_suffix as release_whats_new_suffix)
 from web.discovery import (  # /help methods-section wiring — noindex predicate + band-precision/claim-count readers (patched as web.main.* in the render-smoke test)
     discovery_methods_noindex,
@@ -1960,6 +1961,12 @@ def create_layout():
                                     'and the search indexes come ready to use, with no building and '
                                     'no separate downloads'),
                                  '/download'))
+    # v12.1.0 (2026-12-10), approved with the release texts, newest on top: the navigation bar
+    # for Parallels Search results on Browse, for 30 days (web/release_announcement.py).
+    if parallels_bar_line_shown():
+        _new_surfaces.insert(0, (tr('New: a navigation bar between results opened in Browse from '
+                                    'Parallels Search'),
+                                 '/parallels'))
 
     _show_whats_new = bool(_new_surfaces) and current_page not in _WHATS_NEW_SUPPRESSED_ON
     # Each listing launch lights the unread dot again (whats_new_suffix), and so did 12.0.0's

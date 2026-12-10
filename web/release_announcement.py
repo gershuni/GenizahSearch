@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The 12.0.0 lines of the web What's New menu, shown for 30 days from the release.
+"""The dated lines of the web What's New menu, each release's shown for 30 days.
 
-Two lines (the desktop app's lean installer, and the simpler search modes), newest on top.
-They leave the menu by themselves after ``SHOWN_UNTIL``; nothing needs to be deployed for that.
+12.0.0: two lines (the desktop app's lean installer, and the simpler search modes), until
+``SHOWN_UNTIL``. 12.1.0: one line (the navigation bar for Parallels Search results on Browse),
+until ``BAR_SHOWN_UNTIL``. Newest on top. They leave the menu by themselves after their date;
+nothing needs to be deployed for that.
 
 The unread dot's key gets ``KEY_SUFFIX`` for good, not only while the lines are shown: the
 dot compares the key as a string with the one a reader dismissed, so a suffix that went away
@@ -15,6 +17,8 @@ from datetime import date
 
 SHOWN_UNTIL = date(2027, 1, 9)
 KEY_SUFFIX = '+12.0.0'
+BAR_SHOWN_UNTIL = date(2027, 1, 9)
+BAR_KEY_SUFFIX = '+12.1.0'
 
 
 def _today() -> date:
@@ -26,6 +30,11 @@ def shown() -> bool:
     return _today() <= SHOWN_UNTIL
 
 
+def bar_shown() -> bool:
+    """Whether the 12.1.0 line is in the menu today."""
+    return _today() <= BAR_SHOWN_UNTIL
+
+
 def whats_new_suffix() -> str:
-    """What the 12.0.0 lines add to the unread dot's key (for good; see the module docstring)."""
-    return KEY_SUFFIX
+    """What the dated lines add to the unread dot's key (for good; see the module docstring)."""
+    return KEY_SUFFIX + BAR_KEY_SUFFIX

@@ -58,10 +58,11 @@ from tests.render_smoke._bounded_run import run_user_driver
 
 @pytest.fixture(autouse=True)
 def _release_lines_off():
-    """12.0.0's two lines (web/release_announcement.py) are dated, and their suffix is in the
-    key for good. The tests here are about the gated lines and the key, so they run without
-    both; the 12.0.0 tests at the end put them back."""
+    """12.0.0's two lines and 12.1.0's line (web/release_announcement.py) are dated, and their
+    suffixes are in the key for good. The tests here are about the gated lines and the key, so
+    they run without them; the 12.0.0 and 12.1.0 tests at the end put them back."""
     with (patch('web.main.release_lines_shown', return_value=False),
+          patch('web.main.parallels_bar_line_shown', return_value=False),
           patch('web.main.release_whats_new_suffix', return_value='')):
         yield
 
@@ -759,3 +760,90 @@ def test_the_dot_lights_once_for_12_0_and_not_again_when_its_lines_leave():
         with patch('web.main.release_lines_shown', return_value=False):
             _run(dot_after_dismissing(before + KEY_SUFFIX, found))
     assert found == [True, False, False], found
+
+
+# --- v12.1.0's line (web/release_announcement.py): dated, on top of 12.0.0's ----------------
+
+_BAR_LINE = 'New: a navigation bar between results opened in Browse from Parallels Search'
+
+
+def test_the_12_1_line_leads_the_menu_while_it_is_shown():
+    async def driver(user):
+        await user.open('/search')
+        elements = _elements(user)
+        text = _texts(elements)
+        assert text.index(_BAR_LINE) < text.index(_INSTALLER_LINE), text
+        assert '/parallels' in _hrefs(elements)
+
+    with (patch('web.main.release_lines_shown', return_value=True),
+          patch('web.main.parallels_bar_line_shown', return_value=True)):
+        _run(driver)
+
+
+def test_the_12_1_line_is_translated():
+    async def driver(user):
+        await user.open('/search')
+        text = _texts(_elements(user))
+        assert 'חדש: סרגל ניווט בין תוצאות שנפתחו ב"עיון" מתוך חיפוש המקבילות' in text
+        assert _BAR_LINE not in text
+
+    with patch('web.main.parallels_bar_line_shown', return_value=True):
+        _run(driver, lang='he')
+
+
+def test_the_12_1_line_leaves_the_menu_by_itself():
+    """With every other line off, 12.1.0's line alone draws the button; after its date the
+    menu is empty again and the button goes."""
+    async def driver(user):
+        await user.open('/')
+        elements = _elements(user)
+        seen.append((bool(_by_class(elements, 'whats-new-btn-header')), _BAR_LINE in _texts(elements)))
+
+    from datetime import date, timedelta
+
+    from web import release_announcement
+    seen = []
+    with (patch('web.ai_listings._today', return_value=date(2026, 11, 1)),
+          patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''}),
+          patch('web.main.catalog_available', return_value=False),
+          patch('web.main.shelf_tree_available', return_value=False)):
+        for day in (release_announcement.BAR_SHOWN_UNTIL,
+                    release_announcement.BAR_SHOWN_UNTIL + timedelta(days=1)):
+            with (patch('web.main.parallels_bar_line_shown', side_effect=release_announcement.bar_shown),
+                  patch('web.release_announcement._today', return_value=day)):
+                _run(driver, passage_on=False)
+    assert seen == [(True, True), (False, False)], seen
+
+
+def test_the_dot_lights_once_for_12_1():
+    """A reader who dismissed the menu with 12.0.0's lines in it sees the dot again for 12.1.0's
+    line, once; with the new key stored it stays off."""
+    def dot_after_dismissing(key, found):
+        async def driver(user):
+            from nicegui import app
+            await user.open('/')
+            with user._client:
+                app.storage.user['whats_new_dismissed'] = key
+            await user.open('/')
+            found.append(bool(_by_class(_elements(user), 'whats-new-dot')))
+        return driver
+
+    from datetime import date
+
+    from web.release_announcement import BAR_KEY_SUFFIX, KEY_SUFFIX
+    found = []
+    with (patch('web.ai_listings._today', return_value=date(2026, 11, 1)),
+          patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''}),
+          patch('web.keyboard_shortcuts.served_dictionaries', return_value=dict(_EVERY_DICTIONARY)),
+          patch('web.editions_assets.served_to', side_effect=lambda editor: not editor),
+          patch('web.main.shelf_tree_available', return_value=True),
+          patch('web.main.catalog_available', return_value=True),
+          patch('web.main.release_lines_shown', return_value=True),
+          patch('web.main.parallels_bar_line_shown', return_value=True),
+          patch('web.main.release_whats_new_suffix', return_value=KEY_SUFFIX + BAR_KEY_SUFFIX)):
+        from web.main import whats_new_content_key
+        with patch('web.main.passage_available', return_value=True):
+            before = whats_new_content_key() + KEY_SUFFIX     # dismissed while 12.0.0 was new
+            _run(dot_after_dismissing(before, found))
+            _run(dot_after_dismissing(before + BAR_KEY_SUFFIX, found))
+    assert found == [True, False], found

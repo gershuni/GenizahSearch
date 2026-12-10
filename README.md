@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.0.0
+# Dicta Genizah Search Pro 12.1.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -28,26 +28,17 @@ English and Hebrew.
 
 ---
 
-## What's New in Version 12.0.0?
+## What's New in Version 12.1.0?
 
-**A lean, simple installer, a choice of data location, interface and search improvements.** The desktop installer
-now holds the program only. At the first start one window brings the search index, the
-letter-level index and the research databases, ready to use and from one place, and checks every
-file: no separate download of the transcriptions and no building (a slow connection can still
-build them on the computer). The new Data Manager (Settings → Data → Manage data...) shows
-each database and index with its version and source, installs checked updates, and repairs or
-removes any of them. You choose which parts to download, and the indexes and data can be kept
-on any drive: choose it in the first-start window, or later with Settings → Data → Move to
-another drive.... A computer without internet installs the same data from the data-pack files on
-the Releases page.
+**A navigation bar for Parallels Search results.** On the website, a manuscript opened from
+Parallels Search now shows the results bar a Search result has: move to the previous or next
+match, or straight to the next manuscript, and open the list of matches grouped by shelfmark.
+Visitors who read the site through their browser's translation reach the site's own Hebrew at
+once, and the manuscripts' text, shelfmarks and dictionary entries stay as written.
 
-- Search modes: Responsa is now **Advanced** (sign `&`), with Regex as a choice inside it and a short guide to regular expressions; Fuzzy (~) is a choice inside Variants, and finds more: words of one or two letters are now found in their other spellings too.
-- A search that finds nothing offers the same query in Variants, Fuzzy or the catalogue, ordered by the query, plus Advanced with `#` and Parallels Search for a pasted passage; an English query is searched as typed.
-- Results say how many shelfmarks they are in, and **Search within the results** searches them; Advanced searches with AND or a line break are much faster.
-- Parallels Search reads a maqaf, paseq or sof pasuq as a word gap (My Library: run Re-index All once).
-- One name in both apps: Composition Search and Find Parallels are now Parallels Search.
-- Desktop: Help opens beside the program, with contents, Find and Back, and every tab has a ?; Settings has six tabs, and the ⚙ beside the search box opens its Search tab, with the defaults the program opens with.
-- Fixes: translated titles in the installed program; pasted searches with invisible marks; Browse from a parallel opens the matching page; exports of ticked rows; the Community tab no longer freezes the window.
+- The language switch at the top of the page reads **עברית** / **English**; a page Chrome translates into Hebrew opens in the site's own Hebrew.
+- The Parallels Search page says Parallels Search everywhere, and Help names the Browse buttons as they read.
+- The desktop app stays at 12.0.0: a lean installer that brings the indexes and research data at the first start, kept on the drive you choose.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).
 

@@ -8,6 +8,43 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.1.0",
+        "date": "2026-12-10",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "A navigation bar for Parallels Search results",
+            "he": "סרגל ניווט בין תוצאות חיפוש המקבילות"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "A manuscript opened from Parallels Search shows a results bar, as one opened from Search does: arrows to the previous or next match and to the previous or next shelfmark, a count that opens the list of matches by shelfmark, and a way back to the results.",
+                "he": "כתב יד שנפתח מחיפוש מקבילות מציג סרגל תוצאות, כמו כתב יד שנפתח מהחיפוש: חצים להתאמה הקודמת או הבאה ולמספר המדף הקודם או הבא, מונה שפותח את רשימת ההתאמות לפי מספרי מדף, ודרך חזרה לתוצאות."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The language switch at the top of the page reads עברית or English, and a page Chrome translates into Hebrew opens in the site's own Hebrew.",
+                "he": "מתג השפה בראש הדף מציג \"עברית\" או \"English\", ודף ש-Chrome מתרגם לעברית נפתח בעברית של האתר עצמו."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "Read through a browser's translation, the site keeps the manuscripts' text, shelfmarks, search snippets and the dictionaries' headwords and quotations as written.",
+                "he": "בקריאה דרך תרגום הדפדפן, האתר משאיר כפי שנכתבו את טקסט כתבי היד, מספרי המדף, קטעי התוצאות, וערכי המילונים והציטוטים שבהם."
+            }
+        ]
+    },
+    {
         "version": "12.0.0",
         "date": "2026-12-09",
         "apps": [

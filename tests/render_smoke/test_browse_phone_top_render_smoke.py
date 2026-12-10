@@ -105,9 +105,10 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
 
     _run(PAGE, driver)
     content = seen['heading']
-    # the screen reader's line as before (both spans in one h2); a phone hides the library's
+    # the screen reader's line as before (both spans in one h2); a phone hides the library's.
+    # The shelfmark is verbatim: a browser's translation leaves it as written (web/verbatim.py)
     assert re.search(r'<h2 [^>]*><span class="browse-h2-lib">Cambridge University Library, </span>'
-                     r'<span class="browse-h2-sm">T-S 12.001</span></h2>', content), content
+                     r'<span class="browse-h2-sm" translate="no">T-S 12.001</span></h2>', content), content
     title, tips, taps = seen['title']
     assert title == LONG_TITLE and tips == [LONG_TITLE]                 # whole: not cut at five words
     # ... in a box of bounded size; and the title's row narrower than the title at every width

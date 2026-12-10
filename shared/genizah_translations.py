@@ -6801,6 +6801,12 @@ TRANSLATIONS.update({
         'עזרה לצד התוכנה: העזרה נפתחת בחלון לצד התוכנה, שממשיכה לעבוד, עם תוכן עניינים, חיפוש בעזרה (Ctrl+F) וחזרה אחורה. בכל לשונית יש "?" שפותח אותה בסעיף המתאים.',
 })
 
+# v12.1.0 the web What's New line, shown for 30 days (web/release_announcement.py).
+TRANSLATIONS.update({
+    'New: a navigation bar between results opened in Browse from Parallels Search':
+        'חדש: סרגל ניווט בין תוצאות שנפתחו ב"עיון" מתוך חיפוש המקבילות',
+})
+
 # v12.0.0 the web What's New lines, shown for 30 days (web/release_announcement.py).
 TRANSLATIONS.update({
     'New in the desktop app (version 12.0): a lean, simple installer, and the search indexes come ready to use, with no building and no separate downloads':
