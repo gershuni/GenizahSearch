@@ -271,7 +271,7 @@ doc gates.
 | `eval/` | evaluation data only: the Megillat Antiochus deck, aliases, query and graded runs (the scripts that read them live in `scripts/`) | stays |
 | `extension/` | browser extension sources and its build script | stays |
 | `fist_data/` | FJMS sidecar databases (gitignored) plus the tracked synthetic manifest | stays; DBs are provisioned, not committed |
-| `integrations/` | the ChatGPT integration's OpenAPI schema and privacy page | stays; served to the GPT |
+| `integrations/` | the MCP server's client packages and checks (`mcp/`); the `/api/chatgpt` facade's OpenAPI schema, its builder and the privacy page (`chatgpt/`) | stays; the schema is served at `/api/chatgpt/openapi.json`, the privacy page at `/ai/privacy` |
 | `migrations/` | Supabase SQL migrations | stays; a `supabase/` regrouping with `supabase_setup.sql` has been proposed but not done |
 | `pgp_data/` | PGP sidecar (`pgp.db`, gitignored); its import reports are kept in the private repository | stays |
 | `reports/` | where data pipelines write their CSV/TXT evidence (ignored); the one tracked file is read at runtime (`leading_zero_collisions.csv`) and one is written at start-up (`cudl_alias_collisions.csv`, untracked) | stays; the four phase-84 leftovers were moved to `docs/archive/reports/phase84/`, and the reports kept from earlier runs to the private repository at the same paths (2026-12-06) |
