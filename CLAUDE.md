@@ -8,7 +8,7 @@
 the tracker's newest entry, recent `_tmp/` working notes, and every gate's exit code. Run it
 instead of reading documentation to re-orient.
 
-**When the owner is asking a question, describing a problem, or thinking out loud, the
+**When the user is asking a question, describing a problem, or thinking out loud, the
 deliverable is your assessment — not a change.** Lead with the outcome: the first sentence
 answers "what happened". Then stop.
 
@@ -28,19 +28,12 @@ repository) — never raise the number.
 **A worktree never links to the main checkout's data.** Sessions run in
 `.claude/worktrees/<name>`, which has none of the gitignored sidecars (`nli_data/`, `fgp_data/`,
 `pgp_data/`, `fist_data/`, `blau_data/`). Never bridge that with a junction or symlink into
-`C:\GenizahSearch`: `git worktree remove --force` and `rm -rf` walk a junction as a directory, and
+the main checkout: `git worktree remove --force` and `rm -rf` walk a junction as a directory, and
 on 2026-11-04 that emptied the main checkout's `nli_data/` and `fgp_data/`. A session that needs a
 sidecar copies it under `%LOCALAPPDATA%\GenizahSearchPro\data\<dir>\` (the path every
 `shared/*_service.py` checks first) or points the service's env var at the main checkout's file
 where one exists (`GENIZAH_FJMS_DB_PATH`; `docs/guides/ENV_VARS.md`). `scripts/init.ps1` warns on
 any reparse point in a worktree; remove one with `cmd /c rmdir <link>`, never recursively.
-
-**Effort is routed, not pinned.** Sessions run at `high`. Raise with `/effort xhigh` for the
-calls where being wrong costs the owner grading hours — sample design and weighting, threshold
-selection, the precedence matrix, relation-label taxonomy, anything that decides what a public
-claim asserts. Drop to `/effort medium` for plumbing: deck builders, schema batches, harness
-scaffolding, mechanical edits. Say which tier you are on when it is not the default.
-Subagents run on Sonnet 5 (`CLAUDE_CODE_SUBAGENT_MODEL`).
 
 ## Project Overview
 
@@ -141,7 +134,7 @@ private repository.
 ## The private repository
 
 Planning records, operations guides and research notes live in a separate private repository,
-checked out beside this one at `C:\GenizahSearch-private` with the same relative paths. Tests
+checked out beside the main checkout as `GenizahSearch-private`, with the same relative paths. Tests
 find it through `GENIZAH_PRIVATE_DIR` or that sibling folder, and skip when it is absent. Never
 copy its contents, people's names, machine paths, server details or owner quotes into this public
 repository. Write planning notes there, never here. Its `docs/guides/REPOSITORY_LAYOUT.md` maps the
@@ -187,7 +180,7 @@ Never treat a flag alone as proof a feature is live.
 | `SHELFMARK_TREE_ENABLED` | `true` | "Pick from the shelf", the place on the shelf and previous / next in shelf order on Browse, both apps; desktop also Go to (without the file Browse keeps the old order) | `web/shelfmark_tree_assets.py::shelf_tree_service()`, desktop `desktop/widgets/shelfmark_tree_picker.py::shelf_tree_service()` -- `shelfmark_tree_data/shelfmark_tree.db` opened and checked |
 | `BLAU_DICTIONARY_ENABLED` | `true` | Blau's dictionary on `/browse` (click a word; several words are the expression search, once the 1.1.0 sidecar with its `tokens` table is deployed) | `shared/blau_service.py::BlauService.is_ready()` -- `blau_data/blau.db` present and checked |
 | `LANE_DICTIONARY_ENABLED` | `true` | Lane's Lexicon, its own tab in the dictionary panel | `shared/arabic_service.py::ArabicService.is_ready()` -- `arabic_data/arabic.db` present and checked |
-| `FRIEDMAN_DICTIONARY_ENABLED` | `false` — turned ON in production with v9.15.0 (owner, after the sidecar) | Friedman's Judeo-Arabic dictionary, its own tab, with the expression search (a machine reading; the tab and Help say it may contain errors) | `shared/friedman_service.py::FriedmanService.is_available()` -- `friedman_data/friedman.db` present and checked |
+| `FRIEDMAN_DICTIONARY_ENABLED` | `false` — turned ON in production with v9.15.0, after the sidecar | Friedman's Judeo-Arabic dictionary, its own tab, with the expression search (a machine reading; the tab and Help say it may contain errors) | `shared/friedman_service.py::FriedmanService.is_available()` -- `friedman_data/friedman.db` present and checked |
 | `WEB_PUZZLE_ENABLED` | `true` | the web Fragment Puzzle page | — |
 | `MCP_ENABLED` | `false` | the public MCP server at `POST /mcp` (replaces the GPT; `integrations/mcp/README.md`) | the `/api/chatgpt` facade being registered |
 | `MANUSCRIPT_INDEXING_ENABLED` | `false` | search engines indexing `/manuscript/<id>` and its `/text`; robots.txt, llms.txt, the sitemap (`MANUSCRIPT_SITEMAP_CHUNKS`). Also `withdraw`: **the only way back from on** (robots.txt stays open, every page noindex) | `web/manuscript_indexing.py` -- every source shown credited on the page (name, link, licence where recorded), none `exclude`d |
@@ -213,9 +206,8 @@ python scripts/run_local_tests.py
 ```
 
 **Do not run the whole suite as one `pytest tests/` process.** Measured
-2026-09-09: it was killed after 2h35m unfinished, holding 91.6 GB of private
-commit on a 63 GB machine and spending its time paging (45% of ONE core out of
-24). Nothing in this suite frees what it allocates, so the fix is bounded
+2026-09-09: it was killed after 2h35m unfinished, its memory far past the
+machine's RAM and its time spent paging. Nothing in this suite frees what it allocates, so the fix is bounded
 process lifetime: `run_local_tests.py` splits the same selection into balanced
 chunks of <=30 files across 4 disposable processes, using CI's own marker
 expression. `-j N` changes the lane count; `--dry-run` prints the plan.
@@ -345,11 +337,12 @@ every session's context.
 
 ### Releases
 
-PR numbers and commit ids below (9.15.0 and earlier) refer to the earlier, non-public repository.
+Entries name modules, decisions and issue IDs, never pull request numbers: those belong to the private
+development repository.
 
-- **v12.0.0 — A lean, simple installer, a choice of data location, interface and search improvements (2026-12-09)** — dev #218–#316 + release PR: thin installer (decision 0013), first-run window, Data Manager and signed list (`data-latest` list 3, floor 3), letter-level index download, offline pack `offline-3`, data location (decision 0014; #274–#299), Settings in six tabs (#295), one name Parallels Search (#273, #282), search modes (#306 Responsa → Advanced `&`, #310 Regex inside Advanced, #312 Fuzzy inside Variants and desktop Basic default; values `responsa`/`Regex`/`fuzzy` unchanged), counts in shelfmarks (#313, `shared/results_count.py`), empty-search offers (`shared/empty_search_offers.py`, #308 web, #311 desktop), Advanced AND/line speed (#307), desktop Help window (#302, #304), Community tab off the UI thread + Supabase HTTP/1.1 (#305, GS-78), Fuzzy short words take Variants Maximum (#278), maqaf separator (My Library re-index), desktop/shared logs reach genizah.log (#270, #272). Deploy: code only. Desktop What's New 12.0.0; web New Features! menu: two 12.0.0 lines first until 2027-01-09 (`web/release_announcement.py`; key suffix `+12.0.0` stays after). (both)
-- **v11.6.1 — Fixes in editions search and puzzle images (2026-12-05)** — dev #212-#216: editions index builder 6 marks, in each fragment's copy of a joined text, the parts another fragment holds (`shared/editions_indexer.py` `elsewhere`, `_canvas_owner`; `SearchEngine._edition_members` skips them, GS-323); the editions scan resumes at the next unsettled page after a crossing match (GS-324); saved puzzles' NLI ids from before NLI renumbered them are found again by place (`shared/puzzle_image_ids.py`, GS-318); `/privacy` (`web/legal/privacy.html`, deployed before the release). Deploy: code, then `scripts/deploy_editions_index.ps1` (either order); the desktop rebuilds its own editions index. No banner; desktop What's New stays 11.6.0; the version history has its entry. (both)
-- **v11.6.0 — Very short passages and marked words (2026-12-04)** — dev #203, #204, #206-#210: letter-level "Also very short passages" (`shared/passage_policy.py::compose_stages`, `shared/passage_stages.py::merge_stages`), marked words (`shared/passage_cues.py`), normal depth verifies 50K (`SHORT_RULE_CAPS`), short falls back to the ordinary pair (`ordinary_fallback`), Quoted texts by own 5-letter stretches (`shared/passage_quoted.py`), "?" option popups (Composition Search / Parallels, Search tab modes, Responsa, Variant level) from `shared/option_help.py`. Deploy: code only. Web `WHATS_NEW_VERY_SHORT_VERSION` "11.6.0-very-short" (gated on the letter-level index); desktop What's New 11.6.0. (both)
+- **v12.0.0 — A lean, simple installer, a choice of data location, interface and search improvements (2026-12-09)** — thin installer (decision 0013), first-run window, Data Manager and signed list (`data-latest` list 3, floor 3), letter-level index download, offline pack `offline-3`, data location (decision 0014), Settings in six tabs, one name Parallels Search, search modes (Responsa → Advanced `&`, Regex inside Advanced, Fuzzy inside Variants and desktop Basic default; values `responsa`/`Regex`/`fuzzy` unchanged), counts in shelfmarks (`shared/results_count.py`), empty-search offers (`shared/empty_search_offers.py`, web and desktop), Advanced AND/line speed, desktop Help window, Community tab off the UI thread + Supabase HTTP/1.1 (GS-78), Fuzzy short words take Variants Maximum, maqaf separator (My Library re-index), desktop/shared logs reach genizah.log. Deploy: code only. Desktop What's New 12.0.0; web New Features! menu: two 12.0.0 lines first until 2027-01-09 (`web/release_announcement.py`; key suffix `+12.0.0` stays after). (both)
+- **v11.6.1 — Fixes in editions search and puzzle images (2026-12-05)** — editions index builder 6 marks, in each fragment's copy of a joined text, the parts another fragment holds (`shared/editions_indexer.py` `elsewhere`, `_canvas_owner`; `SearchEngine._edition_members` skips them, GS-323); the editions scan resumes at the next unsettled page after a crossing match (GS-324); saved puzzles' NLI ids from before NLI renumbered them are found again by place (`shared/puzzle_image_ids.py`, GS-318); `/privacy` (`web/legal/privacy.html`, deployed before the release). Deploy: code, then `scripts/deploy_editions_index.ps1` (either order); the desktop rebuilds its own editions index. No banner; desktop What's New stays 11.6.0; the version history has its entry. (both)
+- **v11.6.0 — Very short passages and marked words (2026-12-04)** — letter-level "Also very short passages" (`shared/passage_policy.py::compose_stages`, `shared/passage_stages.py::merge_stages`), marked words (`shared/passage_cues.py`), normal depth verifies 50K (`SHORT_RULE_CAPS`), short falls back to the ordinary pair (`ordinary_fallback`), Quoted texts by own 5-letter stretches (`shared/passage_quoted.py`), "?" option popups (Composition Search / Parallels, Search tab modes, Responsa, Variant level) from `shared/option_help.py`. Deploy: code only. Web `WHATS_NEW_VERY_SHORT_VERSION` "11.6.0-very-short" (gated on the letter-level index); desktop What's New 11.6.0. (both)
 **Older releases: the one-liners before v11.0.0 are in an archive file (private repository): this list keeps the last three releases, and each release moves the oldest out (2026-11-17). v8.5.2 and older (SEED-006 back to v7.7.x) are in [`CHANGELOG.md`](CHANGELOG.md) only.**
 They were one-line duplicates of sections that file already carries in full, and nothing
 in them changes how you work today. If you need one, grep the changelog for its version.
