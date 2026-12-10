@@ -486,14 +486,14 @@ def test_a_reload_completes_the_search_that_ran_with_its_not_words(page):
     async def driver(a, b):
         await a.open('/search')
         with a._client:
-            _input(a, 'Words to exclude (space separated)').value = not_words
+            _input(a, 'Space-separated words').value = not_words
         submit(a, WORD)
         await wait_for_payloads(queue, 1)
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)))
         await a.open('/search')
         await _wait_for(lambda: any(t.startswith('1+ Results') for t in _label_texts(a)))
         with a._client:
-            _input(a, 'Words to exclude (space separated)').value = 'בבב'
+            _input(a, 'Space-separated words').value = 'בבב'
         await _click_search_within(a)
         await wait_for_payloads(queue, 2)
 

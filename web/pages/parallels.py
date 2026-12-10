@@ -2030,7 +2030,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                 # Text filter row
                 with ui.row().classes('w-full gap-2 items-end'):
                     with ui.column().classes('gap-1 flex-grow'):
-                        ui.label(tr('Text Filter')).classes('text-xs font-medium').style('color: var(--text-secondary);')
+                        ui.label(tr('Catalog description')).classes('text-xs font-medium').style('color: var(--text-secondary);')
                         with ui.row().classes('items-center gap-2 w-full'):
                             p_text_mode_select = ui.select(
                                 options={

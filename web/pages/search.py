@@ -1215,11 +1215,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
                             # NOT Filter Section
                             with ui.column().classes('gap-3 min-w-64'):
-                                ui.label(tr('Exclude Words')).classes('text-sm font-medium').style('color: var(--text-secondary);')
+                                ui.label(tr('Exclude words in the text')).classes('text-sm font-medium').style('color: var(--text-secondary);')
+                                # Direction follows the interface language: a fixed rtl
+                                # cut the start off the English placeholder on a narrow screen.
                                 not_filter = ui.input(
-                                    placeholder=tr('Words to exclude (space separated)')
-                                ).classes('w-full').props('outlined dense').style('direction: rtl;')
-                                ui.label(tr('Results containing these words will be filtered out')).classes('text-xs').style('color: var(--text-muted);')
+                                    placeholder=tr('Space-separated words')
+                                ).classes('w-full').props('outlined dense').style(
+                                    f"direction: {'rtl' if is_rtl() else 'ltr'};")
+                                ui.label(tr('Results whose text contains one of these words are hidden')).classes('text-xs').style('color: var(--text-muted);')
 
                             # Text Position Filter (for join detection)
                             with ui.column().classes('gap-1'):
@@ -1504,7 +1507,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 # Text filter row
                 with ui.row().classes('w-full gap-2 items-end'):
                     with ui.column().classes('gap-1 flex-grow'):
-                        ui.label(tr('Text Filter')).classes('text-xs font-medium').style('color: var(--text-secondary);')
+                        ui.label(tr('Catalog description')).classes('text-xs font-medium').style('color: var(--text-secondary);')
                         with ui.row().classes('items-center gap-2 w-full'):
                             text_mode_select = ui.select(
                                 options={

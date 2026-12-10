@@ -1934,9 +1934,9 @@ def create_catalog_browse_page(
                         mark='catalog-criteria',
                     ).build()
 
-                # Text Filter Card
+                # Catalog description (text) filter card
                 with ui.card().classes('w-full p-4 mt-2'):
-                    ui.label(tr('Text Filter')).classes(
+                    ui.label(tr('Catalog description')).classes(
                         'text-sm font-bold uppercase tracking-wide mb-2'
                     ).style('color: var(--text-secondary)')
 

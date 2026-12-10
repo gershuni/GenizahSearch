@@ -226,7 +226,7 @@ def test_search_all_reruns_the_shown_runs_level_changes_and_not_words(server, mo
 
     def not_box(user):
         return _element(user, ui.input,
-                        lambda e: e.props.get('placeholder') == 'Words to exclude (space separated)')
+                        lambda e: e.props.get('placeholder') == 'Space-separated words')
 
     async def driver(a):
         await a.open('/search')

@@ -1283,7 +1283,7 @@ Each page is one result. Its card says where the search matched — the automati
         _md('''
 The **More options** include a **Text Position** selector \u2014 *Anywhere*, *Start of text*, *End of text*, *Line starts*, or *Line ends* \u2014 that works in **every search mode**. It is especially useful for **finding joins** between fragments. For example, if you have part of a phrase at the start of a torn fragment, you can search for the rest of the phrase restricted to the *start* of fragments \u2014 or the *end* of fragments if you are looking for the preceding page of the manuscript. Advanced mode adds finer per-word and per-line control (see [Advanced Search](#help-responsa) below).
 
-Also under **More options**, **Exclude Words** hides results containing any of the words you enter (separated by spaces).
+Also under **More options**, **Exclude words in the text** hides results whose text contains any of the words you enter (separated by spaces). It reads the transcription; to leave out manuscripts by their catalog entry, use **Catalog description** under **Search only in…**.
         ''').style('color: var(--text-secondary);')
 
     # === Advanced Search (formerly Responsa-Style) ===
@@ -1851,7 +1851,7 @@ Browse the scholarly catalog by domain classification, author, or work title.
 
 **Author & Work Filters:** Use the search dropdowns to filter by author name or work title. Filters combine — selecting a domain and an author shows only manuscripts matching both.
 
-**Text Filter:** Type keywords to search across catalog titles, descriptions, and domain names. Choose ALL (all terms must match), ANY (any term matches), or NOT (exclude matching terms). Add multiple terms as color-coded tags.
+**Catalog description:** Type keywords to search across catalog titles, descriptions, and domain names. Choose ALL (all terms must match), ANY (any term matches), or NOT (exclude matching terms). Add multiple terms as color-coded tags.
 
 **Features:**
 - **Filter tags:** Active filters appear as removable tags above the results
@@ -2123,7 +2123,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
         _md('''
 תחת **אפשרויות נוספות** קיים בורר **מיקום בטקסט** — *בכל מקום*, *תחילת הטקסט*, *סוף הטקסט*, *תחילת שורות* או *סוף שורות* — הפועל ב**כל מצבי החיפוש**. הוא שימושי במיוחד ל**איתור צירופים** בין קטעים. לדוגמה, אם יש ברשותכם חלק של ביטוי בתחילת קטע קרוע, תוכלו לחפש את החלק השני של הביטוי רק בתחילתם של קטעים, או בסופם של קטעים אם אתם מחפשים את העמוד הקודם בכתב היד. המצב המתקדם מוסיף שליטה עדינה יותר ברמת המילה והשורה (ראו [חיפוש מתקדם](#help-responsa) להלן).
 
-תחת **אפשרויות נוספות** נמצאת גם התיבה **מילים להחרגה**: תוצאות המכילות אחת מהמילים שתזינו (מופרדות ברווח) יסוננו.
+תחת **אפשרויות נוספות** נמצאת גם התיבה **החרג מילים בטקסט**: תוצאות שהטקסט שלהן מכיל אחת מהמילים שתזינו (מופרדות ברווח) יוסתרו. היא קוראת את התעתיק; כדי להשמיט כתבי יד לפי רשומת הקטלוג שלהם, השתמשו ב**תיאור בקטלוג** תחת **חפש רק ב...**.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
     # === Advanced Search (formerly Responsa-Style) ===
@@ -2659,7 +2659,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
 **סינון לפי מחבר ויצירה:** השתמשו בתפריטי החיפוש לסינון לפי שם מחבר או כותרת יצירה. המסננים משתלבים — בחירת תחום ומחבר מציגה רק כתבי יד התואמים לשניהם.
 
-**סינון טקסט:** הקלידו מילות מפתח לחיפוש בכותרות, תיאורים ושמות תחומים. בחרו **כל** (כל המונחים), **אחד מ-** (די במונח אחד) או **ללא** (בלי המונח). הוסיפו מספר מונחים כתגיות צבעוניות.
+**תיאור בקטלוג:** הקלידו מילות מפתח לחיפוש בכותרות, תיאורים ושמות תחומים. בחרו **כל** (כל המונחים), **אחד מ-** (די במונח אחד) או **ללא** (בלי המונח). הוסיפו מספר מונחים כתגיות צבעוניות.
 
 **תכונות:**
 - **תגיות של מסננים:** מסננים פעילים מופיעים כתגיות ניתנות להסרה מעל התוצאות

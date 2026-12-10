@@ -6953,8 +6953,8 @@ class GenizahGUI(QMainWindow):
         row1.insertWidget(row1.indexOf(self.refine_badge), self.gap_input)
 
         # Exclude Words Filter (New)
-        self.exclude_input = QLineEdit(); self.exclude_input.setPlaceholderText(tr("Exclude Words"))
-        self.exclude_input.setToolTip(tr("Results containing these words will be filtered out"))
+        self.exclude_input = QLineEdit(); self.exclude_input.setPlaceholderText(tr("Exclude words in the text"))
+        self.exclude_input.setToolTip(tr("Results whose text contains one of these words are hidden"))
         self.exclude_input.setMaximumWidth(120)
         self.exclude_input.setMinimumWidth(60)   # shrinkable: elide under pressure, never overlap
         self.exclude_input.returnPressed.connect(self.toggle_search)
@@ -13131,7 +13131,7 @@ class GenizahGUI(QMainWindow):
         self._catalog_update_criteria_btn()
 
         # --- Text Filter ---
-        text_filter_label = QLabel(tr("Text Filter"))
+        text_filter_label = QLabel(tr("Catalog description"))
         text_filter_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-top: 6px; margin-bottom: 2px;")
         left_layout.addWidget(text_filter_label)
         text_row = QHBoxLayout()
