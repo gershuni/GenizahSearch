@@ -23,6 +23,8 @@ from web.components.version_selector import decision_for_version
 from web.pages.search_editions import (browse_url as editions_browse_url, edition_text, matched_in,
                                        member_label, page_not_identified, snippet_is_ltr)
 from web.translations import tr, is_rtl, get_language, in_visitor_language
+from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
+from shared.editions_search import is_translation as _is_translation
 from web.ux_timing import ux_done
 from web.feature_flags import WEB_PUZZLE_ENABLED, web_fgp_enabled
 from web.puzzle_add_link import puzzle_add_param
@@ -500,14 +502,18 @@ def _fgp_text_for_display(text) -> str:
 _BIDI_ISOLATE_STYLE = "unicode-bidi: isolate;"
 
 
-def _isolated_label(text, *, classes='', style=''):
+def _isolated_label(text, *, classes='', style='', as_written=False):
     """Render `text` as a bidi-isolated <bdi> via ui.html (text is escaped).
+
+    *as_written* (a shelfmark): marked ``translate="no"``, so a browser translating the page
+    leaves it alone (web/verbatim.py); a title stays translatable.
 
     Returns the created ui.html element so callers can chain .tooltip()/.style().
     """
     safe = html.escape(str(text if text is not None else ''))
     extra = (style + ' ' if style else '') + _BIDI_ISOLATE_STYLE
-    el = ui.html(f'<bdi dir="auto">{safe}</bdi>', sanitize=False)
+    no_translate = f' {VERBATIM_ATTR}' if as_written else ''
+    el = ui.html(f'<bdi dir="auto"{no_translate}>{safe}</bdi>', sanitize=False)
     if classes:
         el.classes(classes)
     el.style(extra)
@@ -726,7 +732,7 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
                     with ui.row().classes('w-full items-center gap-2 py-1 px-2 cursor-pointer').style(
                         'border-bottom: 1px solid var(--border-light); overflow: hidden; max-width: 100%;'
                     ).props('data-ux=result_quick_view').on('click', lambda r=excl_result, _ss=search_state, _r=refs: open_advanced_dialog(_ss, _r, None, r)):
-                        _isolated_label(excl_shelfmark, classes='text-sm font-medium truncate shrink-0', style=(
+                        _isolated_label(excl_shelfmark, classes='text-sm font-medium truncate shrink-0', as_written=True, style=(
                             'color: var(--text-secondary); max-width: 200px;'
                         ))
                         if excl_title:
@@ -774,7 +780,7 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
                         with ui.row().classes('items-center gap-2 flex-grow min-w-0 cursor-pointer').props('data-ux=result_quick_view').on(
                             'click', lambda r=excl_result, _ss=search_state, _r=refs: open_advanced_dialog(_ss, _r, None, r)
                         ):
-                            _isolated_label(excl_shelfmark, classes='text-sm font-medium truncate shrink-0', style=(
+                            _isolated_label(excl_shelfmark, classes='text-sm font-medium truncate shrink-0', as_written=True, style=(
                                 'color: var(--text-secondary); max-width: 200px;'
                             ))
                             if excl_title:
@@ -816,7 +822,7 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
                     with ui.row().classes('w-full items-center gap-2 py-1 px-2 cursor-pointer').style(
                         'border-bottom: 1px solid var(--border-light); overflow: hidden; max-width: 100%;'
                     ).props('data-ux=result_quick_view').on('click', lambda r=excl_result, _ss=search_state, _r=refs: open_advanced_dialog(_ss, _r, None, r)):
-                        _isolated_label(excl_shelfmark, classes='text-sm font-medium truncate shrink-0', style=(
+                        _isolated_label(excl_shelfmark, classes='text-sm font-medium truncate shrink-0', as_written=True, style=(
                             'color: var(--text-secondary); max-width: 200px;'
                         ))
                         if excl_title:
@@ -999,7 +1005,8 @@ def create_result_card(search_state, refs, index, result):
                 with ui.row().classes('items-center gap-2 flex-wrap result-badges'):
                     # Shelfmark first; the index chip
                     # goes last through CSS order (`result-index`).
-                    _isolated_label(shelfmark, classes='font-bold break-all result-shelfmark', style='color: var(--primary-700);')
+                    _isolated_label(shelfmark, classes='font-bold break-all result-shelfmark', style='color: var(--primary-700);',
+                                    as_written=True)
                     ui.label(f"#{index + 1}").classes('text-xs px-2 py-0.5 rounded shrink-0 result-index').style(
                         'background: var(--bg-tertiary); color: var(--text-muted);'
                     )
@@ -1323,6 +1330,9 @@ def create_result_card(search_state, refs, index, result):
             )
             if _snippet_ltr:
                 _snippet_box.props('dir="auto"')
+            # The manuscript's words, which a browser translating the page leaves alone; a
+            # catalogue record's or a translation's text stays translatable (web/verbatim.py).
+            verbatim(_snippet_box, not (result.get('catalogue') or _is_translation(result.get('edition'))))
             with _snippet_box:
                 ui.html(snippet_html, sanitize=False)
         _render_catalogue_source(result)
@@ -1433,7 +1443,9 @@ def create_result_card(search_state, refs, index, result):
                             ui.label('ההדגשה הופסקה מפני שחרגה ממגבלת הזמן.' if is_rtl()
                                      else 'Highlighting stopped because it exceeded the time limit.')
                         with ui.scroll_area().classes('w-full').style('max-height: 250px;'):
-                            with ui.element('div').classes('p-3 rounded-lg text-sm whitespace-pre-wrap expand-text').style(
+                            # The text a translation leads with stays translatable (web/verbatim.py).
+                            with verbatim(ui.element('div'), not _is_translation(result.get('edition'))).classes(
+                                    'p-3 rounded-lg text-sm whitespace-pre-wrap expand-text').style(
                                 'background: var(--bg-tertiary); direction: rtl; text-align: right; line-height: 2; font-size: 0.95rem;'
                             ):
                                 ui.html(escaped, sanitize=False)
@@ -2273,7 +2285,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                 ):
                     # Left: Shelfmark and page info
                     with ui.row().classes('items-center gap-3'):
-                        _isolated_label(display_shelfmark, classes='font-bold text-sm', style='color: var(--primary-700);')
+                        _isolated_label(display_shelfmark, classes='font-bold text-sm', style='color: var(--primary-700);',
+                                        as_written=True)
                         if title:
                             # Resolve title by language
                             _bar_title = title
@@ -2406,7 +2419,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                     with ui.row().classes('items-center justify-between w-full gap-2'):
                         # Left: Shelfmark (compact)
                         with ui.row().classes('items-center gap-2 min-w-0 flex-shrink'):
-                            _isolated_label(display_shelfmark, classes='text-sm font-bold truncate', style=(
+                            _isolated_label(display_shelfmark, classes='text-sm font-bold truncate', as_written=True, style=(
                                 'color: var(--primary-700); max-width: 400px;'
                             ))
                             # Resolve translated title for info bar — always language-aware
@@ -2667,6 +2680,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                                         show_line_numbers=show_ln,
                                         rtl=_quick_view_text_is_rtl(current_display_text.get('version'),
                                                                     source_text),
+                                        # A translation stays translatable; a transcription not.
+                                        verbatim=not (current_display_text.get('version') or {}).get(
+                                            'is_translation'),
                                     )
                                     with ui.element('div').classes('p-6'):
                                         ui.html(html_str, sanitize=False)

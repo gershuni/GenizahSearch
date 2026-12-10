@@ -63,6 +63,7 @@ from shared.ja_roots import STEM_NUMERALS, root_and_stem, stem_label, stem_query
 from web.components import expression_panel, friedman_panel, lane_panel, show_more, stem_buttons
 from web.safe_storage import safe_user_get, safe_user_set
 from web.translations import tr
+from web.verbatim import PROPS as VERBATIM_PROPS, verbatim
 
 logger = logging.getLogger(__name__)
 
@@ -491,8 +492,9 @@ def _attr(value: Any) -> str:
 
 
 def _rtl(text: str):
-    """A Hebrew-letter text, right-to-left whatever the UI direction."""
-    return ui.label(text).props('dir="rtl"')
+    """A Hebrew-letter text, right-to-left whatever the UI direction, which a browser translating
+    the page leaves alone (web/verbatim.py): every one here is a form, a quotation or a locator."""
+    return verbatim(ui.label(text).props('dir="rtl"'))
 
 
 def _gloss_pair(sense: BlauSense, lang: str) -> list[tuple[str, str]]:
@@ -513,7 +515,7 @@ def _render_sense(sense: BlauSense, lang: str, on_details=None) -> None:
             if sense.ja_text:
                 _rtl(sense.ja_text).classes('ja')
             if sense.arabic:
-                ui.label(sense.arabic).props('dir="rtl" lang="ar"').classes('ar')
+                ui.label(sense.arabic).props(f'dir="rtl" lang="ar" {VERBATIM_PROPS}').classes('ar')
             if sense.binyan:
                 ui.label(sense.binyan).classes('binyan').props(f'title="{_attr(tr("binyan"))}"')
             for attr, label in _FLAG_LABELS:
@@ -527,7 +529,7 @@ def _render_sense(sense: BlauSense, lang: str, on_details=None) -> None:
                 for name, url in sense.see:
                     ui.link(name, url, new_tab=True).props('dir="rtl"').classes('see-link')
                 if not sense.see and sense.cross_reference:
-                    ui.label(sense.cross_reference).props('dir="rtl" lang="ar"').classes('ar')
+                    ui.label(sense.cross_reference).props(f'dir="rtl" lang="ar" {VERBATIM_PROPS}').classes('ar')
         if sense.details_available and on_details is not None:
             show_more.render_details(lambda: on_details(sense.form_id), _render_form_details)
 
@@ -541,7 +543,7 @@ def _render_card(card: BlauCard, lang: str, on_stem: Optional[Callable[[str, str
                 ui.label('›').classes('sep')
                 _rtl(card.sub_entry).classes('name sub')
             if card.arabic:
-                ui.label(card.arabic).props('dir="rtl" lang="ar"').classes('ar')
+                ui.label(card.arabic).props(f'dir="rtl" lang="ar" {VERBATIM_PROPS}').classes('ar')
             if card.page is not None:
                 ui.label(f'{tr("p.")} {card.page}').classes('page')
             expression_panel.render_match_details(card)
@@ -741,7 +743,7 @@ def _render_expression_hit(hit: BlauExpressionHit, lang: str, on_details=None) -
                 ui.label('›').classes('sep')
                 _rtl(hit.sub_entry).classes('name sub')
             if hit.arabic:
-                ui.label(hit.arabic).props('dir="rtl" lang="ar"').classes('ar')
+                ui.label(hit.arabic).props(f'dir="rtl" lang="ar" {VERBATIM_PROPS}').classes('ar')
             if hit.page is not None:
                 ui.label(f'{tr("p.")} {hit.page}').classes('page')
             link = ui.link(tr('Open on the dictionary site'), hit.url, new_tab=True).classes('site')

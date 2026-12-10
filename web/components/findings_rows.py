@@ -95,6 +95,7 @@ from web.components.identification_review import (
     render_published_identification_reviews,
     report_mailto as _review_report_mailto,
 )
+from web.verbatim import ATTR as VERBATIM_ATTR  # the excerpts a browser's translation leaves alone
 
 # ---------------------------------------------------------------------------
 # Marker classes. Render-smoke assertions scope to these; an assertion that
@@ -2419,12 +2420,12 @@ def _render_excerpt(item: Mapping[str, Any], lang: str, load_excerpt) -> None:
                 if (row.get("text_layer") or "") == "htr":
                     label = f"{label} ({strings['frag_htr_note']})"
                 ui.label(label).classes("dnote text-xs")
-                _raw_html(f'<p class="{ROW_EXCERPT_CLASS}-text" dir="rtl">'
+                _raw_html(f'<p class="{ROW_EXCERPT_CLASS}-text" dir="rtl" {VERBATIM_ATTR}>'
                           f'{_piece_markup(row, "frag")}</p>')
             with ui.element("div").classes(f"{ROW_EXCERPT_CLASS}-pane"):
                 ui.label(strings["work_label"]).classes("dnote text-xs")
                 if row.get("work_span"):
-                    _raw_html(f'<p class="{ROW_EXCERPT_CLASS}-text" dir="rtl">'
+                    _raw_html(f'<p class="{ROW_EXCERPT_CLASS}-text" dir="rtl" {VERBATIM_ATTR}>'
                               f'{_piece_markup(row, "work")}</p>')
                     if row.get("work_source") == "reprojected":
                         ui.label(strings["reprojected_note"]).classes(

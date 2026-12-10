@@ -41,6 +41,6 @@ def test_keys_are_shown_with_final_letters():
     friedman = (REPO / 'web' / 'components' / 'friedman_panel.py').read_text(encoding='utf-8')
     blau = (REPO / 'web' / 'components' / 'blau_panel.py').read_text(encoding='utf-8')
     panel = (REPO / 'web' / 'components' / 'expression_panel.py').read_text(encoding='utf-8')
-    assert '_rtl(with_final_letters(match.matched))' in friedman
+    assert '_form(with_final_letters(match.matched))' in friedman   # _form: _rtl, left as written by a translation
     assert '_rtl(with_final_letters(candidate))' in blau
     assert "spelling = with_final_letters(" in panel

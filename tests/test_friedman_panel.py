@@ -120,7 +120,9 @@ def test_a_rejected_entry_shows_the_books_braces():
     """The book lists an entry in braces to reject it ({ } = listed elsewhere, held wrong); the
     panel shows every head through _head_label, which puts the braces back from the flag."""
     assert "'braced_head' in unit.flags" in SRC
-    assert "_rtl(_head_label(unit))" in SRC and "_rtl(_parent_label(unit, match.parent))" in SRC and "_rtl(_parent_label(unit, hit.parent))" in SRC
+    # _form: _rtl, which a browser's translation of the page leaves as written (web/verbatim.py).
+    assert "_form(_head_label(unit))" in SRC and "_form(_parent_label(unit, match.parent))" in SRC and "_form(_parent_label(unit, hit.parent))" in SRC
     assert "return _head_label(parent)" in SRC and "'braced_head' in parent.flags" in SRC
-    assert "_rtl(unit.head_text)" not in SRC and ".parent.head_text)" not in SRC, "no head is shown without the braces"
+    assert "_rtl(unit.head_text)" not in SRC and "_form(unit.head_text)" not in SRC and ".parent.head_text)" not in SRC, \
+        "no head is shown without the braces"
     assert "expression_panel.render_marked(_braced_words(unit, marked.words), marked.positions" in SRC,         "a marked head keeps its braces and the printed order"

@@ -51,6 +51,7 @@ from fastapi.responses import HTMLResponse, Response
 from shared import manuscript_record, page_texts
 from shared.api_errors import APIError
 from web import record_page as rp
+from web.verbatim import ATTR as VERBATIM_ATTR
 from web.state import state
 
 PAGE_SEGMENT = 'page'
@@ -173,9 +174,13 @@ def page_text_cap() -> int:
     return MAX_BROWSE_TEXT_CAP
 
 
-def _text_block(element_id: str, text: str, text_cap: int) -> str:
+def _text_block(element_id: str, text: str, text_cap: int, *, translation: bool = False) -> str:
+    """The text, marked ``translate="no"`` unless it is a translation: a browser translating
+    the page leaves the manuscript's words alone (web/verbatim.py)."""
     shown, cut = page_texts.cut_text(text, text_cap)
-    block = f'<div id="{rp.esc(element_id)}" class="text" dir="auto"><bdi>{rp.esc(shown)}</bdi></div>'
+    no_translate = '' if translation else f' {VERBATIM_ATTR}'
+    block = (f'<div id="{rp.esc(element_id)}" class="text" dir="auto"{no_translate}>'
+             f'<bdi>{rp.esc(shown)}</bdi></div>')
     if cut:
         block += (f'<p>The text is cut at {text_cap:,} characters, the most the API gives in one '
                   'request. Browse shows all of it.</p>')
@@ -187,7 +192,8 @@ def version_html(sys_id: str, version, *, text_cap: int, on_page: bool, several_
     source = {page_texts.PGP: 'pgp_editions', page_texts.FGP: 'fgp_editions'}.get(version.provider, '')
     return ('<article>' + _heading(version.credit, version.where, source)
             + scope_html(sys_id, version, on_page=on_page, several_pages=several_pages)
-            + _text_block(text_id(version), version.text, text_cap) + '</article>')
+            + _text_block(text_id(version), version.text, text_cap, translation=version.translation)
+            + '</article>')
 
 
 def automatic_html(text: str, *, text_cap: int, element_id: str = AUTOMATIC_ID) -> str:

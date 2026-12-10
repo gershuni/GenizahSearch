@@ -193,8 +193,9 @@ class TestFinding15BidiIsolation:
     def test_isolated_label_helper_exists_and_uses_bdi_and_isolate(self):
         src = _read(RESULTS_PY)
         assert "def _isolated_label(" in src, "expected _isolated_label helper (#15)"
-        # Helper renders a <bdi dir="auto"> and applies unicode-bidi: isolate.
-        assert "<bdi dir=\"auto\">" in src or "<bdi dir='auto'>" in src
+        # Helper renders a <bdi dir="auto"> (a shelfmark's also translate="no", web/verbatim.py)
+        # and applies unicode-bidi: isolate.
+        assert "<bdi dir=\"auto\"{no_translate}>" in src or "<bdi dir=\"auto\">" in src
         assert "unicode-bidi: isolate" in src
         # Text must be escaped before being put into ui.html.
         assert "html.escape(" in src

@@ -756,8 +756,8 @@ from web.api import init_api_routes
 from web.search_api import init_search_api
 from web.translations import tr, set_language, get_language, visitor_language
 from web.language_address import (  # noqa: E402
-    address_language, keep_language_in_history_js, localized_href, remember_address_language,
-    switch_language_js,
+    LANGUAGE_SWITCH, LANGUAGE_SWITCH_CLASS, address_language, keep_language_in_history_js, localized_href,
+    remember_address_language, switch_language_js, translated_hebrew_redirect_js,
 )
 from web.citation_chip import render_citation_chip
 from web.browse_head import (  # what a /browse address may put in the page
@@ -1764,6 +1764,8 @@ def create_layout():
 
     resolved_lang = _resolve_ui_language()
     set_language(resolved_lang)
+    if resolved_lang == 'en':
+        ui.add_head_html(f'<script>{translated_hebrew_redirect_js()}</script>')
     # A page reached with ?lang= keeps it in every address it later writes (web/language_address.py)
     if address_language():
         ui.add_head_html(f'<script>{keep_language_in_history_js(address_language())}</script>')
@@ -2103,8 +2105,16 @@ def create_layout():
                 safe_user_set('ui_language', new_lang)
                 ui.run_javascript(switch_language_js(new_lang))
 
-            lang_label = "EN" if resolved_lang == 'he' else "\u05E2\u05D1"
-            ui.button(lang_label, on_click=toggle_lang).props('flat round text-color=white').tooltip(tr('Switch language')).classes('lang-btn-header')
+            # The other language named, and the switch described, in that language ("עברית" on
+            # the English pages, "English" on the Hebrew ones), with translate="no": a reader whose
+            # browser translates the English pages into Hebrew still sees the word that leads to
+            # the site's own Hebrew. It used to read "עב" / "EN".
+            _other_lang = 'en' if resolved_lang == 'he' else 'he'
+            _switch_label, _switch_tip = LANGUAGE_SWITCH[_other_lang]
+            with ui.button(_switch_label, on_click=toggle_lang).props(
+                    f'flat dense no-caps text-color=white translate=no lang={_other_lang}'
+            ).classes(LANGUAGE_SWITCH_CLASS):
+                ui.tooltip(_switch_tip).props(f'translate=no lang={_other_lang}')
 
             # Theme toggle: light <-> dark only (parchment counts as light, so it
             # goes to dark). The icon and tooltip say what the next click does;

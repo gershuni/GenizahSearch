@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 from nicegui.storage import request_contextvar
 
+from web.language_address import LANGUAGE_SWITCH_CLASS  # the class the translation script presses
 from web.translations import get_language, language_from_accept_language, set_language
 
 
@@ -145,9 +146,13 @@ def test_the_toggle_switches_from_the_language_its_page_was_rendered_in(monkeypa
             with client:
                 wm.create_layout()
             buttons = [e for e in client.elements.values()
-                       if "lang-btn-header" in getattr(e, "_classes", [])]
+                       if LANGUAGE_SWITCH_CLASS in getattr(e, "_classes", [])]
             assert len(buttons) == 1, f"expected one language toggle, found {len(buttons)}"
             outcome["label"] = buttons[0].text
+            outcome["props"] = dict(buttons[0].props)
+            outcome["tooltip"] = [(e.text, dict(e.props)) for e in client.elements.values()
+                                  if type(e).__name__ == "Tooltip" and e.parent_slot
+                                  and e.parent_slot.parent is buttons[0]]
             set_language(other)  # another visitor's page renders meanwhile
             handlers = [listener.handler
                         for listener in buttons[0]._event_listeners.values()
@@ -164,7 +169,13 @@ def test_the_toggle_switches_from_the_language_its_page_was_rendered_in(monkeypa
     finally:
         set_language(previous)
 
-    assert outcome["label"] == ("EN" if page_lang == "he" else "עב")
+    # The other language named in that language, never translated by the browser, and said to
+    # be in that language (a translated English page must still show "עברית").
+    assert outcome["label"] == ("English" if page_lang == "he" else "עברית")
+    assert outcome["props"].get("translate") == "no"
+    assert outcome["props"].get("lang") == other
+    assert outcome["tooltip"] == [("Switch to English" if page_lang == "he" else "מעבר לעברית",
+                                   {"translate": "no", "lang": other})], outcome["tooltip"]
     assert saved == [("ui_language", other)], (
         f"a {page_lang!r} page's toggle saved {saved!r}; it must save {other!r}")
 

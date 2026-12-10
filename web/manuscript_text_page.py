@@ -40,6 +40,7 @@ from shared.api_errors import APIError
 from web import record_page as rp
 from web import transcription_page as tp
 from web.state import state
+from web.verbatim import ATTR as VERBATIM_ATTR
 
 TEXTS_PER_REQUEST = 50
 # The page list and both providers, then the window's page texts: each read has this long.
@@ -156,7 +157,7 @@ def render_text(sys_id: str, shelfmark: str, versions, pages, texts: dict, *, st
     end, shown_versions, shown_pages = paid_window(versions, pages, texts, start, paid)
     volumes = {page['volume'] for page in pages}
     body = [
-        f'<h1><bdi>{rp.esc(shelfmark)}</bdi>: the whole text</h1>',
+        f'<h1><bdi {VERBATIM_ATTR}>{rp.esc(shelfmark)}</bdi>: the whole text</h1>',
         '<p>Every text Dicta Genizah Search holds of this manuscript: the scholarly editions and '
         'translations, each once, then the automatic transcription of each page. Each text has '
         'its credit.</p>',

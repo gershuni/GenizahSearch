@@ -116,6 +116,8 @@ def test_the_address_decides_the_language_and_the_head_names_both_versions(path)
     assert _lang(he) == 'he' and 'dir="rtl"' in he
     assert _lang(en) == 'en'
     assert _lang(bare) == 'he'   # no lang: the browser, as before
+    assert 'translated-rtl' in en
+    assert 'translated-rtl' not in he and 'translated-rtl' not in bare
     he_url, en_url = f'{SITE}{path}{joiner}lang=he', f'{SITE}{path}'
     assert _one(he, r'<link rel="canonical" href="([^"]*)">') == he_url
     assert _one(en, r'<link rel="canonical" href="([^"]*)">') == en_url

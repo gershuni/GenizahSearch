@@ -53,6 +53,7 @@ from shared.manuscript_details import SECTIONS
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.api_near_misses import register_record_guesses, shelfmark_in_path
 from web.state import state
+from web.verbatim import ATTR as VERBATIM_ATTR
 
 logger = logging.getLogger(__name__)
 
@@ -775,7 +776,7 @@ def render_record(record) -> str:
     sys_id = record.sys_id
     library = _library(record.library_code)
     body = [
-        f'<h1><bdi>{esc(record.shelfmark or sys_id)}</bdi></h1>',
+        f'<h1><bdi {VERBATIM_ATTR}>{esc(record.shelfmark or sys_id)}</bdi></h1>',
         '<p>What Dicta Genizah Search holds about this manuscript, from its local copies of the '
         'catalogues and other sources. Each part names its source where the source gives one.</p>',
         f'<p>{esc(COPIES_NOTE)}</p>',
@@ -783,7 +784,7 @@ def render_record(record) -> str:
         _nli_catalogue_line(sys_id),
         _dl([
             ('System number', esc(sys_id)),
-            ('Shelfmark', esc(record.shelfmark)),
+            ('Shelfmark', f'<span {VERBATIM_ATTR}>{esc(record.shelfmark)}</span>' if record.shelfmark else ''),
             ('Other call numbers', esc('; '.join(record.other_call_numbers))),
             ('Title', esc(record.title)),
             ('Library', esc(library)),

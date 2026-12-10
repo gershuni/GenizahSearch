@@ -198,3 +198,59 @@ def test_the_history_guard_keeps_the_address_language_on_every_rewrite():
 def test_without_an_address_language_there_is_no_guard():
     assert la.keep_language_in_history_js(None) == ''
     assert la.keep_language_in_history_js('fr') == ''
+
+
+def _translated(lang, *, with_switch=True):
+    """Run the translation script in node against a fake page that Chrome then marks translated
+    into ``lang`` (class ``translated-rtl``, ``lang`` on <html>): how often the header's switch
+    was pressed, the addresses opened before the fallback timer, and those opened after it."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if node is None:
+        pytest.skip('node is not installed')
+    script = (
+        "const timers = []; global.setTimeout = (fn, ms) => { timers.push([fn, ms]); };"
+        "let watch = null; global.MutationObserver = class {"
+        " constructor(cb) { watch = cb; } observe() {} disconnect() { watch = null; } };"
+        "const classes = new Set(); const root = {classList: {contains: (c) => classes.has(c)}, lang: 'en'};"
+        "let presses = 0;"
+        "global.document = {documentElement: root, querySelector: (s) =>"
+        f" ({json.dumps(with_switch)} && s === '.{la.LANGUAGE_SWITCH_CLASS}') ? {{click() {{ presses++; }}}} : null}};"
+        "const opened = []; global.window = {location: {href: 'https://genizahsearch.com/search?q=x',"
+        " assign(u) { opened.push(u); }}};"
+        + la.translated_hebrew_redirect_js() +
+        f"const seen = watch; classes.add('translated-rtl'); root.lang = {json.dumps(lang)};"
+        "if (seen) { seen(); seen(); }"   # Chrome changes the class and lang: two notices
+        "let fallback = null, delays = [];"
+        "for (let i = 0; timers.length && i < 1000; i++) { const [fn, ms] = timers.shift();"
+        f" if (ms === {la.TRANSLATED_FALLBACK_MS}) {{ fallback = fn; delays.push(ms); }} else fn(); }}"
+        "const before = opened.slice(); if (fallback) fallback();"
+        "console.log(JSON.stringify({presses, before, after: opened, delays}));"
+    )
+    return json.loads(subprocess.run([node, '-e', script], capture_output=True, text=True, check=True).stdout)
+
+
+@pytest.mark.parametrize('lang', ['he', 'iw', 'he-IL'])
+def test_a_page_chrome_translates_into_hebrew_presses_the_switch_once(lang):
+    """The switch saves the visitor's choice and opens the Hebrew address (tests/
+    test_ui_language_per_visitor.py); opening the address alone left a saved English choice, and
+    every later page opened in English, was translated and reloaded."""
+    seen = _translated(lang)
+    assert seen['presses'] == 1
+    assert seen['before'] == [], 'the switch opens the page, not the script'
+    assert seen['delays'] == [la.TRANSLATED_FALLBACK_MS]
+    assert seen['after'] == ['https://genizahsearch.com/search?q=x&lang=he'], 'with no answer: the address'
+
+
+def test_without_the_switch_the_script_opens_the_hebrew_address_itself():
+    seen = _translated('he', with_switch=False)
+    assert seen['presses'] == 0 and seen['before'] == []
+    assert seen['after'] == ['https://genizahsearch.com/search?q=x&lang=he']
+
+
+@pytest.mark.parametrize('lang', ['ar', 'fa', 'en'])
+def test_a_translation_into_another_language_changes_nothing(lang):
+    """Arabic and Persian translations are marked translated-rtl too."""
+    assert _translated(lang) == {'presses': 0, 'before': [], 'after': [], 'delays': []}

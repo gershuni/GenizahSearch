@@ -147,6 +147,19 @@ def urlset_open() -> str:
             f'xmlns:xhtml="{XHTML_NS}">\n')
 
 
+# The header's language switch, by the language it leads to: its label and its tooltip, each in
+# that language whatever the page's own, so the reader who needs the switch can read it (web/main.py
+# marks both translate="no", so a browser's translation of the page leaves them alone).
+LANGUAGE_SWITCH = {
+    'he': ('עברית', 'מעבר לעברית'),
+    'en': ('English', 'Switch to English'),
+}
+# The switch's class: the header draws it (web/main.py), the translation script presses it.
+LANGUAGE_SWITCH_CLASS = 'lang-btn-header'
+# How long the translation script waits for the switch's answer before it opens the Hebrew address itself.
+TRANSLATED_FALLBACK_MS = 5000
+
+
 def switch_language_js(lang: str) -> str:
     """The language switch's script: open the page in the address bar at ``lang``'s address,
     every other parameter and the fragment kept. Both directions name the language, so the switch
@@ -154,6 +167,42 @@ def switch_language_js(lang: str) -> str:
     lang = lang if lang in LANGUAGES else 'en'
     return (f"(() => {{ const u = new URL(window.location.href); u.searchParams.set('{PARAM}', '{lang}');"
             " window.location.assign(u.toString()); })()")
+
+
+def translated_hebrew_redirect_js() -> str:
+    """On an English page, watch for Chrome translating it into Hebrew, then choose Hebrew as the
+    header's switch does, by pressing it: the switch saves the visitor's choice and opens the
+    page's Hebrew address, so the next page opens in Hebrew too. Opening the address alone left
+    a saved English choice in place, and every later page opened in English, was translated and
+    reloaded. NiceGUI holds the press until the page is connected; with no switch, or no answer
+    within ``TRANSLATED_FALLBACK_MS``, the script opens the Hebrew address itself (that page in
+    Hebrew, the choice unsaved)."""
+    return f"""
+    (() => {{
+        const root = document.documentElement;
+        let chosen = false;
+        function chooseHebrew() {{
+            setTimeout(() => {{ {switch_language_js('he')}; }}, {TRANSLATED_FALLBACK_MS});
+            const press = (tries) => {{
+                const button = document.querySelector('.{LANGUAGE_SWITCH_CLASS}');
+                if (button) {{ button.click(); return; }}
+                if (tries > 0) setTimeout(() => press(tries - 1), 50);
+            }};
+            press({TRANSLATED_FALLBACK_MS // 50});
+        }}
+        function checkTranslation() {{
+            // Arabic and Persian translations also get translated-rtl.
+            if (!chosen && root.classList.contains('translated-rtl') && /^(he|iw)(-|$)/i.test(root.lang)) {{
+                chosen = true;
+                observer.disconnect();
+                chooseHebrew();
+            }}
+        }}
+        const observer = new MutationObserver(checkTranslation);
+        observer.observe(root, {{attributes: true, attributeFilter: ['class', 'lang']}});
+        checkTranslation();
+    }})();
+    """
 
 
 def vary_page_language(request, response) -> None:

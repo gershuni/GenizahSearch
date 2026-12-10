@@ -68,6 +68,7 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
 # Promoted to web/components/typography.py.
 # Re-export the old private name so existing call sites and tests keep working unchanged.
 from web.components.typography import render_line_numbered_html as _render_line_numbered_html
+from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
 from web.clipboard import copy_on_click, copy_text_to_clipboard
 from web.components.text_size import current as text_size_now, head_style as text_size_head
 from web.components.text_size import scaled as scaled_text, text_size_buttons
@@ -815,10 +816,11 @@ def _document_transcription_html(full_text: str) -> str:
     The text is ESCAPED: it is rendered with ``ui.html(..., sanitize=False)``,
     and PGP editions use tag-like notation ('al-Ṣa<y>dalānī', '<upside down>')
     that a browser would otherwise parse as markup and drop. The only markup is
-    this wrapper; ``white-space: pre-wrap`` keeps the line breaks.
+    this wrapper; ``white-space: pre-wrap`` keeps the line breaks. ``translate="no"``: a browser
+    translating the page leaves the manuscript's words alone (web/verbatim.py).
     """
     return (
-        '<div dir="rtl" style="'
+        f'<div dir="rtl" {VERBATIM_ATTR} style="'
         'white-space: pre-wrap; '
         "font-family: 'SBL Hebrew', 'Frank Ruehl CLM', 'Ezra SIL', serif; "
         'font-size: 1.1rem; '
@@ -952,7 +954,7 @@ class _BrowseHeading(SemanticHeading):
         lib = (f'<span class="browse-h2-lib">{html_module.escape(self._library)}, </span>'
                if self._library else '')
         return (f'<h2 class="{self.heading_classes}" style="{self.heading_style}">{lib}'
-                f'<span class="browse-h2-sm">{html_module.escape(self._shelfmark)}</span></h2>')
+                f'<span class="browse-h2-sm" {VERBATIM_ATTR}>{html_module.escape(self._shelfmark)}</span></h2>')
 
 
 def _menu_entry(text: str, icon: str, *, on_click=None, href: str = '', js: str = '', classes: str = ''):
@@ -1490,7 +1492,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     'text-xs'
                                 ).style('background: var(--primary-100); color: var(--primary-700);')
                             # Shelfmark (LTR)
-                            ui.label(result.shelfmark).classes('font-medium').style(
+                            verbatim(ui.label(result.shelfmark)).classes('font-medium').style(
                                 'color: var(--text-primary); direction: ltr; text-align: left;'
                             )
                         # Title (RTL for Hebrew)
@@ -3237,7 +3239,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         with ui.column().classes('gap-1'):
                             ui.label(tr('Shelfmark')).classes('text-xs font-bold').style('color: var(--text-secondary);')
                             with ui.row().classes('items-center gap-2'):
-                                ui.label(page.shelfmark or 'N/A').classes('text-sm').style('color: var(--text-primary);')
+                                verbatim(ui.label(page.shelfmark or 'N/A')).classes('text-sm').style('color: var(--text-primary);')
                             if _catalog_entry_str:
                                 ui.label(_catalog_entry_str).classes('text-xs text-gray-500').style('color: var(--text-tertiary);')
 
@@ -3743,7 +3745,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     'items-center gap-2 cursor-pointer hover:bg-gray-50 p-1 rounded w-full'
                                 ).on('click', make_nav_to()):
                                     ui.icon('description').classes('text-gray-500').style('font-size: 1.1rem;')
-                                    ui.label(frag_shelfmark).classes('text-sm font-medium')
+                                    verbatim(ui.label(frag_shelfmark)).classes('text-sm font-medium')
                                     for frag_src in frag_sources:
                                         if frag_src == 'FJMS':
                                             ui.badge('FJMS', color='purple').props('outline dense').classes('text-xs')
@@ -4667,7 +4669,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                     else:
                                                                         section_text = '\n\n'.join(section_texts) if section_texts else content
                                                                     if section_text:
-                                                                        ui.label(section_text).style(
+                                                                        verbatim(ui.label(section_text), not is_translation).style(
                                                                             f'font-size: calc(1.2rem * var(--gs-text-scale, 1)); line-height: 1.9; direction: {text_dir}; text-align: {text_align}; '
                                                                             f'font-family: "David", "Frank Ruehl", "Noto Sans Hebrew", serif; white-space: pre-wrap; '
                                                                             f'overflow-wrap: break-word; word-break: break-word; '
@@ -4687,7 +4689,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                             pg_text = p.text if hasattr(p, 'text') else ''
                                                                             break
                                                                     if pg_text:
-                                                                        ui.label(pg_text).style(
+                                                                        verbatim(ui.label(pg_text)).style(
                                                                             'font-size: calc(1.2rem * var(--gs-text-scale, 1)); line-height: 1.9; direction: rtl; text-align: right; '
                                                                             'font-family: "David", "Frank Ruehl", "Noto Sans Hebrew", serif; white-space: pre-wrap; '
                                                                             'overflow-wrap: break-word; word-break: break-word; '
@@ -4712,12 +4714,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         initial_sections = None
                                         initial_is_ltr = False
                                         initial_is_fgp = False
+                                        initial_is_translation = False
                                         if initial_source and initial_source.get('content'):
                                             from shared.document_service import parse_transcription_sections
                                             initial_sections = parse_transcription_sections(initial_source['content'])
                                             is_translation = 'Translation' in (initial_source.get('doc_relation') or '')
                                             is_english = initial_source.get('language') == 'English'
                                             initial_is_ltr = is_translation and is_english
+                                            initial_is_translation = is_translation
                                             initial_is_fgp = source_provider(initial_source) == 'fgp'
 
                                         # Render each page's text
@@ -4762,7 +4766,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                         text_align = 'left'
 
                                                 if display_text:
-                                                    ui.label(display_text).style(
+                                                    # A translation's text stays translatable; the page's own text not.
+                                                    verbatim(ui.label(display_text),
+                                                             not (initial_is_translation and display_text != pg_text)).style(
                                                         f'font-size: calc(1.2rem * var(--gs-text-scale, 1)); line-height: 1.9; direction: {text_dir}; text-align: {text_align}; '
                                                         f'font-family: "David", "Frank Ruehl", "Noto Sans Hebrew", serif; white-space: pre-wrap; '
                                                         f'overflow-wrap: break-word; word-break: break-word; '
@@ -5953,7 +5959,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         f'{html_module.escape(page.title)}</div>'
                                     )
                                 ui.html(
-                                    f'<div style="font-size: 13pt; font-weight: 700;">'
+                                    f'<div {VERBATIM_ATTR} style="font-size: 13pt; font-weight: 700;">'
                                     f'{html_module.escape(_print_shelfmark)}</div>'
                                     f'{_print_title_html}'
                                     f'<div style="font-size: 10pt; margin-top: 2px;">'
@@ -6059,7 +6065,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # pane's words are looked up; unmarked, a click on
                             # a word does nothing.
                             blau_lookup_on = dictionaries.mark_pane(text_container)
-                            current_text = {'value': page.text}
+                            # 'translation': the text shown is a translation (the chooser's version_info),
+                            # which a browser may translate; a transcription it must leave alone.
+                            current_text = {'value': page.text, 'translation': False}
                             # The text's HTML element while a text is shown: a new text or the line numbers
                             # change its content in place (the line numbers' button made
                             # the window jump up). Drawn again from nothing, the pane was empty for a moment:
@@ -6084,6 +6092,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     line_height="2.2",
                                     font_size=scaled_text('1.4rem'),
                                     show_line_numbers=show_ln,
+                                    verbatim=not current_text['translation'],
                                 )
 
                             def render_text_content(text: str):
@@ -6113,6 +6122,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             def handle_version_change(new_text: str, version_info: dict):
                                 """Handle version selection - update displayed text."""
                                 current_text['value'] = new_text
+                                current_text['translation'] = bool((version_info or {}).get('is_translation'))
                                 state.exact_mark = target_mark_for(state, page, version_info)
                                 # The DISPLAYED text goes into `enrichment_refs`
                                 # beside the source it came from, because the
@@ -6246,7 +6256,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             with ui.row().classes('items-center gap-4'):
                                 ui.label(tr('Fullscreen Edit')).classes('font-bold').style('color: var(--text-primary);')
                                 if page.shelfmark:
-                                    ui.label(f"• {page.shelfmark}").classes('text-sm').style('color: var(--text-secondary);')
+                                    verbatim(ui.label(f"• {page.shelfmark}")).classes('text-sm').style('color: var(--text-secondary);')
                                 if state.draft_saved:
                                     ui.label(tr('Saved')).classes('text-green-600 text-sm font-bold')
                                 else:

@@ -21,6 +21,7 @@ from shared.blau_normalize import BROKEN_PLURAL, spelling_variant
 from shared.ja_roots import with_final_letters
 from shared.ja_expression import MAX_GAP, MAX_EXPRESSION_WORDS
 from web.translations import tr
+from web.verbatim import PROPS as VERBATIM_PROPS
 
 #: The gap control, the mark on a matched word, one place and its typed-word/printed-word pairs.
 GAP_CLASS = 'expr-gap'
@@ -51,11 +52,12 @@ def _attr(value: Any) -> str:
 
 
 def render_marked(words: Sequence[str], positions: Sequence[int], classes: str) -> None:
-    """The printed words, the matched ones marked (the text escaped; the marks are the only HTML)."""
+    """The printed words, the matched ones marked (the text escaped; the marks are the only HTML),
+    left alone by a browser translating the page (web/verbatim.py)."""
     marked = set(positions)
     parts = [f'<mark class="{HIT_MARK_CLASS}">{html.escape(word)}</mark>' if i in marked else html.escape(word)
              for i, word in enumerate(words)]
-    ui.html(' '.join(parts)).props('dir="rtl"').classes(classes)
+    ui.html(' '.join(parts)).props(f'dir="rtl" {VERBATIM_PROPS}').classes(classes)
 
 
 def render_gap(gap: int, text: str, on_gap: Optional[Callable[[int, str], Any]]) -> None:
@@ -85,7 +87,7 @@ def render_context(found: Any, render_hit: Callable[[Any], Any]) -> None:
             quoted = all(place.scope in {'quotation', 'arabic_quotation', 'citation'}
                          for hit in found.hits for place in hit.places)
             ui.label(tr(QUOTED_CONTEXT_LABEL if quoted else CONTEXT_LABEL)).classes('context-label')
-            ui.label(found.text).props('dir="rtl"').classes('context-words')
+            ui.label(found.text).props(f'dir="rtl" {VERBATIM_PROPS}').classes('context-words')
         for hit in found.hits:
             render_hit(hit)
 
@@ -98,7 +100,7 @@ def render_components(place: Any) -> None:
     with ui.element('div').classes(f'{COMPONENTS_CLASS} components'):
         ui.label(tr(MATCHED_LABEL)).classes('matched-label')
         for c in place.components:
-            ui.label(c.word if c.via == 'word' else f'{c.word} ({c.printed})').props('dir="rtl"').classes(
+            ui.label(c.word if c.via == 'word' else f'{c.word} ({c.printed})').props(f'dir="rtl" {VERBATIM_PROPS}').classes(
                 f'component {c.via}')
 
 def render_problem(answer: Any) -> bool:
@@ -136,7 +138,7 @@ def render_related(result: Any, render_hit: Callable[[Any], Any]) -> None:
     for related in getattr(result, 'related', ()):
         with ui.element('div').classes('dict-related-components'):
             ui.label(tr('No match for all selected words. Related components:')).classes('where')
-            ui.label(related.text).props('dir="rtl"').classes('context-words')
+            ui.label(related.text).props(f'dir="rtl" {VERBATIM_PROPS}').classes('context-words')
             for hit in related.hits:
                 render_hit(hit)
 

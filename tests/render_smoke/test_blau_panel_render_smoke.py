@@ -732,6 +732,36 @@ def test_lane_has_its_own_tab_beside_blau_s_with_the_perseus_line():
     _run(driver, dictionary, lane=lane)
 
 
+def test_a_browser_translating_the_page_leaves_the_forms_the_text_and_the_shelfmark_alone():
+    """A browser translating the page (Chrome's Google Translate and the like) skips what is marked
+    translate="no" (web/verbatim.py). Marked: Blau's headword and its Arabic, a sense's
+    Judeo-Arabic form, Lane's readings and headwords, the page's transcription and its shelfmark.
+    Not marked: the glosses, which a reader may want in their own language."""
+    dictionary, lane = _dictionary(), _lane()
+
+    async def driver(user):
+        await _open(user)
+        await _turn_on(user)
+        popover = _popover(user)
+        _fire(user, popover, blau_panel.LOOKUP_EVENT, {'word': 'כתאב'})
+        await _wait_until(lambda: _lane_sections(user) and _with_class(user, blau_panel.CARD_CLASS))
+        shown: dict = {}
+        for e in _all_elements(user):
+            if isinstance(e, (ui.label, ui.button)) and e.text:
+                shown.setdefault(e.text, set()).add(e.props.get('translate'))
+        for form in ('כתב', 'كتب', 'אלכתאב', 'ذلك', 'دلك', 'ذَا', 'ذُو'):
+            assert shown.get(form) == {'no'}, (form, shown.get(form))
+        for gloss in ("'letter'", "'מכתב, איגרת'", "'document, deed'"):
+            assert shown.get(gloss) == {None}, (gloss, shown.get(gloss))
+        html = [e.content for e in _all_elements(user) if isinstance(e, ui.html)]
+        texts = [c for c in html if 'line-numbered-text' in c or 'transcription-text' in c]
+        assert texts and all('translate="no"' in c for c in texts), texts
+        headings = [c for c in html if 'browse-h2-sm' in c]
+        assert headings and all('class="browse-h2-sm" translate="no"' in c for c in headings), headings
+
+    _run(driver, dictionary, lane=lane)
+
+
 def test_a_word_blau_lacks_opens_on_lane_s_tab_and_greys_blau_s():
     dictionary = _dictionary(result=empty_lookup('דלך', 'דלך', ('דלך',)))
     lane = _lane()

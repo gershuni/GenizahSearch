@@ -31,6 +31,7 @@ from typing import Optional, Tuple
 
 from shared.empty_search_offers import offer_order
 from shared.search_box_input import split_placeholder
+from web.verbatim import ATTR as VERBATIM_ATTR
 
 IDLE = 'idle'
 ZERO_IN_SCOPE = 'zero_in_scope'
@@ -90,10 +91,12 @@ def retry_modes(mode: Optional[str], query: str, *, catalog_offered: bool,
 def bidi_query_html(sentence: str, query: str) -> str:
     """*sentence* (translated, with ``{query}`` in it) as HTML with the query in a
     ``<bdi dir="auto">``, so a Hebrew query inside an English sentence (or the reverse) keeps
-    its own direction; every part escaped."""
+    its own direction; every part escaped. The query alone is ``translate="no"``: a browser
+    translating the page translates the sentence and leaves what the reader typed as typed
+    (web/verbatim.py)."""
     before, after = split_placeholder(sentence)
     safe = html.escape
-    return (f'{safe(before)}<bdi dir="auto" style="unicode-bidi: isolate; font-weight: 600;">'
+    return (f'{safe(before)}<bdi dir="auto" {VERBATIM_ATTR} style="unicode-bidi: isolate; font-weight: 600;">'
             f'{safe(query)}</bdi>{safe(after)}')
 
 

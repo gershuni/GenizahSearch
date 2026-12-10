@@ -27,6 +27,7 @@ from nicegui import ui
 from shared.arabic_service import SITE_URL, LaneEntry, LaneLookup, LaneRoot
 from web.components import expression_panel, show_more
 from web.translations import tr
+from web.verbatim import PROPS as VERBATIM_PROPS
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ def _attr(value: Any) -> str:
 
 
 def _arabic(text: str):
-    return ui.label(text).props('dir="rtl" lang="ar"')
+    return ui.label(text).props(f'dir="rtl" lang="ar" {VERBATIM_PROPS}')
 
 
 def _render_readings(result: LaneLookup, on_search: Optional[Callable[[str], Any]]) -> None:
@@ -73,7 +74,7 @@ def _render_readings(result: LaneLookup, on_search: Optional[Callable[[str], Any
         with ui.element('div').classes('chips'):
             for index, reading in enumerate(result.readings):
                 chip = ui.button(reading.spelling).props(
-                    'flat dense no-caps dir="rtl" lang="ar"').classes(
+                    f'flat dense no-caps dir="rtl" lang="ar" {VERBATIM_PROPS}').classes(
                     f'{CHIP_CLASS} chip' + (' active' if index == 0 else ''))
                 if index == 0:
                     chip.props('aria-current="true"')

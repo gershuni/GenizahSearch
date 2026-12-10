@@ -16,6 +16,7 @@ from web import io_bound_result
 from web.state import state
 from web.safe_storage import safe_user_get, safe_user_set
 from web.translations import tr, get_language
+from web.verbatim import verbatim  # the texts and shelfmarks a browser's translation leaves alone
 from urllib.parse import unquote
 import asyncio
 import re
@@ -6317,7 +6318,7 @@ def create_parallels_page(initial_text: str = None):
                         )
 
                     # Preview snippet
-                    ui.label(preview).classes('text-sm flex-grow').style(
+                    verbatim(ui.label(preview)).classes('text-sm flex-grow').style(
                         'color: var(--text-secondary); direction: rtl; text-align: right;'
                     )
                     parallels_cues.badge(item)
@@ -6343,7 +6344,7 @@ def create_parallels_page(initial_text: str = None):
                         ui.label(_source_heading_for(item)).classes(
                             'text-xs font-bold uppercase').style(
                             'color: var(--success);')
-                        with ui.element('div').classes('p-3 rounded-lg text-sm').style(
+                        with verbatim(ui.element('div')).classes('p-3 rounded-lg text-sm').style(
                             'background: var(--bg-tertiary); direction: rtl; text-align: right; line-height: 1.8; border: 1px solid var(--success); color: var(--text-primary);'
                         ):
                             ui.html(src_text_html, sanitize=False)
@@ -6351,7 +6352,7 @@ def create_parallels_page(initial_text: str = None):
                     # Manuscript match
                     with ui.column().classes('flex-1 gap-2'):
                         ui.label(tr('Manuscript Text')).classes('text-xs font-bold uppercase').style('color: var(--accent-amber);')
-                        with ui.element('div').classes('p-3 rounded-lg text-sm').style(
+                        with verbatim(ui.element('div')).classes('p-3 rounded-lg text-sm').style(
                             'background: var(--bg-tertiary); direction: rtl; text-align: right; line-height: 1.8; border: 1px solid var(--accent-amber); color: var(--text-primary);'
                         ):
                             ui.html(ms_text_html, sanitize=False)
@@ -6571,7 +6572,7 @@ def create_parallels_page(initial_text: str = None):
                         ui.label(f"#{idx + 1}").classes('text-xs px-2 py-1 rounded').style(
                             'background: var(--bg-tertiary); color: var(--text-muted);'
                         )
-                        ui.label(display_shelfmark).classes('text-lg font-bold').style('color: var(--primary-700);')
+                        verbatim(ui.label(display_shelfmark)).classes('text-lg font-bold').style('color: var(--primary-700);')
                     if title:
                         # Resolve title by language
                         _exp_title = title
@@ -6595,7 +6596,7 @@ def create_parallels_page(initial_text: str = None):
                     ui.label(_source_heading_for(item)).classes(
                         'text-xs font-bold uppercase').style(
                         'color: var(--success);')
-                    with ui.element('div').classes('p-4 rounded-lg text-sm').style(
+                    with verbatim(ui.element('div')).classes('p-4 rounded-lg text-sm').style(
                         'background: var(--bg-tertiary); direction: rtl; text-align: right; line-height: 1.8; border: 1px solid var(--success); color: var(--text-primary);'
                     ):
                         ui.html(src_text_html, sanitize=False)
@@ -6603,7 +6604,7 @@ def create_parallels_page(initial_text: str = None):
                 # Manuscript match
                 with ui.column().classes('flex-1 gap-2'):
                     ui.label(tr('Manuscript Match')).classes('text-xs font-bold uppercase').style('color: var(--accent-amber);')
-                    with ui.element('div').classes('p-4 rounded-lg text-sm').style(
+                    with verbatim(ui.element('div')).classes('p-4 rounded-lg text-sm').style(
                         'background: var(--bg-tertiary); direction: rtl; text-align: right; line-height: 1.8; border: 1px solid var(--accent-amber); color: var(--text-primary);'
                     ):
                         ui.html(ms_text_html, sanitize=False)

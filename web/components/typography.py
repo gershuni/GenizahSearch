@@ -3,6 +3,8 @@ from __future__ import annotations
 from nicegui import ui
 import html
 
+from web.verbatim import ATTR as VERBATIM_ATTR
+
 class SemanticHeading(ui.html):
     """
     A semantic heading element (h1-h6) that behaves like a UI element.
@@ -70,11 +72,16 @@ def render_line_numbered_html(
     font_size: str = "1.4rem",
     show_line_numbers: bool = True,
     rtl: bool = True,
+    verbatim: bool = True,
 ) -> str:
     """Render transcription text with an RTL-aware line-number gutter.
 
     *rtl* False: a left-to-right text (an English translation a search hit opened on),
     laid out left to right with its gutter on the left.
+
+    *verbatim* (default): the text is marked ``translate="no"``, so a browser translating the
+    page leaves the manuscript's words alone (web/verbatim.py). False for a translation, which a
+    reader may want in their own language.
 
     A "line" is one element of `text.split('\\n')`. Blank lines
     DO get a number — preserving 1-to-1 alignment with the Responsa
@@ -111,6 +118,7 @@ def render_line_numbered_html(
 
     if not text and not highlight_html:
         return ""
+    no_translate = f' {VERBATIM_ATTR}' if verbatim else ''
     direction = 'direction: rtl; text-align: right; ' if rtl else 'direction: ltr; text-align: left; '
 
     if not show_line_numbers:
@@ -120,7 +128,7 @@ def render_line_numbered_html(
         else:
             body = _html_module.escape(text).replace('\n', '<br>')
         return (
-            f'<div class="transcription-text" style="'
+            f'<div class="transcription-text"{no_translate} style="'
             f'font-size: {font_size}; line-height: {line_height}; '
             f'{direction}'
             f'font-family: \'David\', \'Frank Ruehl\', \'Noto Sans Hebrew\', serif; '
@@ -181,7 +189,7 @@ def render_line_numbered_html(
         )
 
     return (
-        f'<div class="line-numbered-text" style="'
+        f'<div class="line-numbered-text"{no_translate} style="'
         f'{direction}'
         f'line-height: {line_height}; font-size: {font_size}; '
         f'font-family: \'David\', \'Frank Ruehl\', \'Noto Sans Hebrew\', serif; '

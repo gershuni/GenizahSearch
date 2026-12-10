@@ -69,6 +69,9 @@ Curated pointers, not a listing.
   [web/safe_storage.py](../../web/safe_storage.py) is the chokepoint for per-user state
   ([docs/guides/MULTITENANT.md](../guides/MULTITENANT.md));
   [web/supabase_client.py](../../web/supabase_client.py) talks to Supabase.
+  [web/verbatim.py](../../web/verbatim.py) marks what a browser's translation of the page must
+  leave as written (`translate="no"`): a manuscript's text, a shelfmark, a dictionary's forms, a
+  typed query. A new place that shows one uses it; a translation of a manuscript stays translatable.
 - **Desktop (`desktop/` and `genizah_app.py`).** The PyQt6 main window is `genizah_app.py`;
   dialogs, widgets, the result viewer, the update UI and telemetry live in `desktop/`
   ([desktop/telemetry.py](../../desktop/telemetry.py) classifies crash frames by source-file

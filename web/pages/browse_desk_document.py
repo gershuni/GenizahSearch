@@ -31,6 +31,7 @@ from shared.reading_desk_document import (  # noqa: F401  (the desk's names, re-
     text_direction,
 )
 from web.translations import tr
+from web.verbatim import verbatim
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +156,9 @@ def render_document_text_panel(desk: Dict[str, Any], state: Any, view: str,
             # English note inside a Hebrew edition keeps its brackets and full stop in place;
             # the side the text hangs from stays the source's.
             direction = text_direction(source)
-            ui.label(source['content']).classes('rd-document-text w-full').style(
+            # An edition's text is the manuscript's words: a browser's translation leaves it alone;
+            # a translation stays translatable (web/verbatim.py).
+            verbatim(ui.label(source['content']), current != VIEW_TRANSLATION).classes('rd-document-text w-full').style(
                 f'{_TEXT_STYLE} direction: {direction}; unicode-bidi: plaintext; '
                 f'text-align: {"left" if direction == "ltr" else "right"};')
 

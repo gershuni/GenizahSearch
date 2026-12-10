@@ -44,6 +44,7 @@ from shared.friedman_service import (
 )
 from web.components import expression_panel, show_more, stem_buttons
 from web.translations import tr
+from web.verbatim import PROPS as VERBATIM_PROPS, verbatim
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +119,12 @@ def _rtl(text: str):
     return ui.label(text).props('dir="rtl"')
 
 
+def _form(text: str):
+    """A head, root, quotation or locator: right-to-left, and left alone by a browser translating
+    the page (web/verbatim.py). The Hebrew glosses, definitions and references stay translatable."""
+    return verbatim(_rtl(text))
+
+
 def _head_label(unit: FriedmanUnit) -> str:
     """The head as the book prints it: in braces when the book lists the entry only to reject it."""
     return f'{{{unit.head_text}}}' if 'braced_head' in unit.flags else unit.head_text
@@ -142,13 +149,13 @@ def _render_head(unit: FriedmanUnit, main: bool, marked: Optional[FriedmanPlace]
     with ui.element('div').classes('entry'):
         ui.label(tr(KIND_LABELS.get(unit.kind, unit.kind))).classes('kind')
         if construction and main:
-            _rtl(unit.entry_root).classes(f'name {ROOT_CLASS}')
+            _form(unit.entry_root).classes(f'name {ROOT_CLASS}')
         if construction and unit.binyan:
             _render_binyan(unit)
         if marked is not None and marked.words:   # the printed head, in its own order, the matched words marked
             expression_panel.render_marked(_braced_words(unit, marked.words), marked.positions, head_class)
         elif unit.head_text:
-            _rtl(_head_label(unit)).classes(head_class)
+            _form(_head_label(unit)).classes(head_class)
         if unit.binyan and not construction:
             _render_binyan(unit)
         if main and unit.printed_page:
@@ -172,13 +179,13 @@ def _foreign_apart(quote: Any) -> bool:
 def _render_quotation(n: int, quote: Any) -> None:
     with ui.element('div').classes(f'{QUOTE_CLASS} quotation'):
         if quote.quote:
-            _rtl(quote.quote).classes('ja')
+            _form(quote.quote).classes('ja')
         if quote.translation:
             _rtl(quote.translation).classes('gloss he')
         if _foreign_apart(quote):
-            ui.label(quote.foreign).props('dir="rtl" lang="ar"').classes('ar')
+            ui.label(quote.foreign).props(f'dir="rtl" lang="ar" {VERBATIM_PROPS}').classes('ar')
         if quote.locator:
-            _rtl(quote.locator).classes('locator')
+            _form(quote.locator).classes('locator')
 
 
 def _render_child(child: FriedmanUnit) -> None:
@@ -238,11 +245,11 @@ def _render_match(match: FriedmanMatch, on_stem: Optional[Callable[[str, str], A
             with ui.element('div').classes(f'{VIA_CLASS} via'):
                 ui.label(tr(VIA_LABELS.get(match.via, match.via))).classes('via-label')
                 if match.matched and match.via != 'head':
-                    _rtl(with_final_letters(match.matched))   # a lookup key: מלכ is shown מלך
+                    _form(with_final_letters(match.matched))   # a lookup key: מלכ is shown מלך
         if match.parent is not None and match.parent.head_text:
             with ui.element('div').classes('matched-key'):
                 ui.label(tr(UNDER)).classes('matched-label')
-                _rtl(_parent_label(unit, match.parent))
+                _form(_parent_label(unit, match.parent))
         if unit.definition:
             _rtl(unit.definition).classes('gloss he definition')
         if unit.references:
@@ -297,9 +304,9 @@ def _render_place(place: FriedmanPlace) -> None:
                 if place.quotation.translation:
                     _rtl(place.quotation.translation).classes('gloss he')
                 if _foreign_apart(place.quotation) and place.scope != "arabic_quotation":
-                    ui.label(place.quotation.foreign).props('dir="rtl" lang="ar"').classes('ar')
+                    ui.label(place.quotation.foreign).props(f'dir="rtl" lang="ar" {VERBATIM_PROPS}').classes('ar')
                 if place.quotation.locator:
-                    _rtl(place.quotation.locator).classes('locator')
+                    _form(place.quotation.locator).classes('locator')
         elif place.scope == "construction":
             ui.label(tr("Construction with inherited verb")).classes('where')
             expression_panel.render_marked(place.words, place.positions, 'ja')
@@ -317,7 +324,7 @@ def _render_hit(hit: FriedmanExpressionHit) -> None:
         if hit.parent is not None and hit.parent.head_text:
             with ui.element('div').classes('matched-key'):
                 ui.label(tr(UNDER)).classes('matched-label')
-                _rtl(_parent_label(unit, hit.parent))
+                _form(_parent_label(unit, hit.parent))
         if unit.definition:
             _rtl(unit.definition).classes('gloss he definition')
         if unit.references:
