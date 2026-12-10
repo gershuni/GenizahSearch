@@ -1033,6 +1033,5 @@ async def create_stats_view(users=None, pending=None, total_corrections=None):
         with ui.card().classes('w-full p-4 mt-4').style('border: 1px solid var(--accent-amber);'):
             with ui.row().classes('items-center gap-2'):
                 ui.icon('warning').style('color: var(--accent-amber);')
-                ui.label(f"{tr('The scholarly transcriptions index must be rebuilt')} "
-                         f"(scripts/deploy_editions_index.ps1). "
+                ui.label(f"{tr('The scholarly transcriptions index must be rebuilt')}. "
                          f"{tr('Changed since it was built')}: {', '.join(tr(x) for x in _drift)}.")

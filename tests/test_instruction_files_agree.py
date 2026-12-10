@@ -41,7 +41,6 @@ INSTRUCTION_FILES = (
     ".cursorrules",
     "README.md",
     "tests/README.md",
-    ".claude/skills/release/SKILL.md",
 )
 
 REQUIRED_PYTHON = "11"

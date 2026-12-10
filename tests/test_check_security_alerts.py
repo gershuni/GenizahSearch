@@ -168,9 +168,8 @@ def test_answers_are_read_line_by_line(monkeypatch):
     assert [a['number'] for a in csa.fetch('dependabot')] == [1, 2]
 
 
-def test_session_start_and_the_release_run_it():
+def test_session_start_runs_it():
     assert 'python scripts\\check_security_alerts.py' in _read('scripts', 'init.ps1')
-    assert 'python scripts/check_security_alerts.py' in _read('.claude', 'skills', 'release', 'SKILL.md')
 
 
 def test_the_audit_workflow():

@@ -32,7 +32,7 @@ It needs the real index and takes minutes. A pytest test that skipped without
 the data would report success for a check it never ran, so the contract is
 inverted, as in the private review-artifact verify script: missing data is a failure.
 Run it nightly on the machine that holds the index
-(scripts/schedule_nightly_search_gate.ps1), and by hand before merging a change
+(its scheduler is kept in the private repository), and by hand before merging a change
 to search-within, the cut-off signal or the ids-only mode.
 
 Exit codes: 0 verified · 1 verification failed · 2 required data missing.

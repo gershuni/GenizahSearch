@@ -31,8 +31,6 @@ Several of these are named in CLAUDE.md as what a session should run.
 - `private_repo.py` -- where the private repository's files are, for the scripts that read or write them
 - `server.py` -- command-line manager for the local web server (start, stop, restart, status; interactive
   menu)
-- `gen_code_index_section.py` -- writes a CODE_INDEX.md-style section for a Python module from its top-level
-  functions and classes
 
 ## Release and version
 
@@ -86,8 +84,6 @@ Several of these are named in CLAUDE.md as what a session should run.
 - `e2e_puzzle_autosave.py` -- real-browser check of the web Fragment Puzzle's saving (auto-save, restore,
   crop)
 - `e2e_puzzle_autosave_app.py` -- runs the web app with offline test seams for the puzzle browser check
-- `schedule_nightly_search_gate.ps1` -- registers the nightly real-index check of search combinations as a
-  Windows scheduled task
 - `verify_search_combinations.py` -- real-index check that combined searches do not miss what the
   50,000-candidate cut-off left out
 - `verify_export.py` -- no description in the file (code: exports mock results from the desktop app
@@ -131,10 +127,6 @@ The read-only data the apps serve. Each builder is paired with a verifier, liste
   frequency, for the variants slider
 - `apply_v08_repair.py` -- applies or verifies the cross-manuscript repair of the V0.8 corpus file
 - `build_v08_repair_manifest.py` -- derives the V0.8 repair manifest from the corpus itself
-- `phase86_apply.py` -- runs the CUDL-coverage synthetic-row regeneration sequence from one cross-platform
-  entry point
-- `phase86_inject_synthetic_to_main_db.py` -- injects synthetic catalogue ids into an existing
-  `fjms_enrichment.db` without a full export
 
 ### Dictionaries (Blau, Lane, Friedman)
 
@@ -217,17 +209,9 @@ Gates 1 to 5 of the FGP source-folders plan; each `.expect.json` holds the count
 
 ## Deploy
 
-Run by hand from a machine with server access. The verifiers are the gates run before a file is served.
+The sidecar deploy scripts are kept in the private repository. The verifiers here are the gates they run
+on the server before a file is served.
 
-- `deploy_arabic_sidecar.ps1` -- uploads the Arabic dictionary sidecar to the web server, checking it first
-- `deploy_blau_sidecar.ps1` -- uploads the Blau dictionary sidecar to the web server, checking it first
-- `deploy_catalog_text_sidecar.ps1` -- uploads the catalogue text search sidecar to the web server
-- `deploy_editions_index.ps1` -- builds the editions index on the web server and puts it in place
-- `deploy_fgp_sidecar.ps1` -- uploads the gate-4 FGP candidate to the web server as the FGP sidecar
-- `deploy_friedman_sidecar.ps1` -- uploads the Friedman dictionary sidecar to the web server, checking it
-  first
-- `deploy_pgp_sidecar.ps1` -- uploads `pgp.db` to the web server, only if the shipping guard passes
-- `deploy_shelfmark_tree_sidecar.ps1` -- uploads the shelf-tree sidecar to the web server
 - `refresh_pgp_data.ps1` -- runs the PGP data refresh as one sequence that stops at the first failing step
 - `refresh_cloudflare_realip.py` -- regenerates the nginx snippet that makes the real visitor address
   visible behind Cloudflare
@@ -327,7 +311,6 @@ Run once, or when the data they check changes. Most change nothing unless told t
 - `fix_instatution_sources.py` -- fixes catalogue rows whose source name was imported with a typo
 - `restore_pgp_translations.py` -- puts a withheld `pgp_translations` table back into `pgp.db`
 - `update_doc_relation.py` -- fills the `doc_relation` column from `transcriptions_linked.csv`
-- `cleanup_duplicate_lists.py` -- removes duplicate lists a sync problem created in Supabase
 - `assign_puzzle_draft_owners.py` -- gives saved Fragment Puzzle drafts without an owner an owner key
 
 ## Data import and export

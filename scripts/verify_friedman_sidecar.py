@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a Friedman sidecar FILE on its own: the deploy gate (scripts/deploy_friedman_sidecar.ps1).
+"""Verify a Friedman sidecar FILE on its own: the gate the Friedman sidecar deploy runs.
 
     python scripts/verify_friedman_sidecar.py --db friedman_data/friedman.db \
         --expect-units 7797 --expect-index-rows 3292 --expect-tokens 198096

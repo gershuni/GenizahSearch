@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """scripts/verify_search_combinations.py fails, never skips, when its data is absent.
 
-The check itself needs the real index (minutes; run nightly by
-scripts/schedule_nightly_search_gate.ps1). What CI can pin is the contract that
+The check itself needs the real index (minutes; run nightly by a scheduler
+kept in the private repository). What CI can pin is the contract that
 makes a nightly run trustworthy: a machine without the index gets exit 2 and a
 logged "missing-data" verdict naming each absent file, not a green run.
 """

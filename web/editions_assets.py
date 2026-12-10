@@ -99,7 +99,7 @@ def _check_drift(engine) -> None:
     _drift.update(checked=True, changed=changed)
     if changed:
         LOGGER.warning("The editions index was built from other inputs than those installed (%s): rebuild it "
-                       "(scripts/deploy_editions_index.ps1). Hits in changed editions open as changed.",
+                       "(the editions-index deploy). Hits in changed editions open as changed.",
                        ', '.join(changed))
 
 

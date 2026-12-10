@@ -12,8 +12,8 @@
 #   powershell -File scripts/refresh_pgp_data.ps1 -Execute      # all steps, writing to Supabase
 #   powershell -File scripts/refresh_pgp_data.ps1 -Execute -StartAt 4   # continue after reading the dry-run report
 #
-# Steps 0-8 run on the workstation. Deploying is a separate script, on purpose:
-#   powershell -File scripts/deploy_pgp_sidecar.ps1
+# Steps 0-8 run on the workstation. Deploying is a separate script, on purpose: the PGP
+# sidecar deploy, kept in the private repository.
 param(
     [switch]$Execute,
     [int]$StartAt = 0
@@ -69,6 +69,6 @@ Step 8 'shipping guard'                          @('scripts/check_shipping_sidec
 
 Write-Host ""
 Write-Host "Refresh complete. pgp_data/pgp.db is built and fit to ship."
-Write-Host "Deploy with:  powershell -File scripts/deploy_pgp_sidecar.ps1"
+Write-Host "Deploy it with the PGP sidecar deploy (private repository)."
 Write-Host "Then update web/stats_service.py::CORPUS_STATS (tests/test_seed023_stats_service.py pins it)."
 exit 0

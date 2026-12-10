@@ -41,7 +41,6 @@ ROOT_INSTRUCTION_DOCS = (
     '.cursorrules',
     'README.md',
     'tests/README.md',
-    '.claude/skills/release/SKILL.md',
 )
 ROOT_INSTRUCTION_TERM_EXEMPT = ('CLAUDE.md', 'CONTRIBUTING.md', '.cursorrules')
 

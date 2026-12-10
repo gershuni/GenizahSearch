@@ -40,16 +40,32 @@ MOVED_REPORTS = (
 
 RUNTIME_GATE = "reports/leading_zero_collisions.csv"
 
+# Maintainer-only files outside scripts/, kept in the private repository at the same paths.
+MOVED_FILES = (
+    ".claude/skills/release/SKILL.md",
+    "deploy.bat",
+    "tests/test_deploy_sidecar_gate_python.py",
+)
+
 ARCHIVED_SCRIPTS = (
     "audit_shelfmark_tree.py",
     "bench_passage_concurrency.py",
     "build_cudl_baseline_resolved.py",
     "build_fgp_query_set.py",
+    "cleanup_duplicate_lists.py",
     "create_admin.py",
     "create_og_image.py",
     "debug_full_gui.py",
     "debug_ts_ns_158_112_image_alignment.py",
     "delete_corrections.py",
+    "deploy_arabic_sidecar.ps1",
+    "deploy_blau_sidecar.ps1",
+    "deploy_catalog_text_sidecar.ps1",
+    "deploy_editions_index.ps1",
+    "deploy_fgp_sidecar.ps1",
+    "deploy_friedman_sidecar.ps1",
+    "deploy_pgp_sidecar.ps1",
+    "deploy_shelfmark_tree_sidecar.ps1",
     "discovery_v4_catalog_audit.py",
     "discovery_v4_verify_reference.py",
     "export_translation_audit_sample.py",
@@ -63,6 +79,8 @@ ARCHIVED_SCRIPTS = (
     "measure_span_rarity.py",
     "multichar_pairs.py",
     "persist_candidate_lists.py",
+    "phase86_apply.py",
+    "phase86_inject_synthetic_to_main_db.py",
     "preview_background_removal.py",
     "promote_to_admin.py",
     "puzzle_local_helper.py",
@@ -71,6 +89,7 @@ ARCHIVED_SCRIPTS = (
     "run_fgp_gate4_chooser_validation.ps1",
     "run_fgp_gate5_positions.ps1",
     "run_translate.py",
+    "schedule_nightly_search_gate.ps1",
     "search_output_snapshot.py",
     "test_bg_removal_samples.py",
     "test_nli_fetch.py",
@@ -119,6 +138,11 @@ def test_runtime_collision_gate_stays_tracked(tracked):
 @pytest.mark.parametrize("name", ARCHIVED_SCRIPTS)
 def test_archived_script_is_gone(name):
     assert not (ROOT / "scripts" / name).exists(), f"scripts/{name} is archived in the private repository"
+
+
+@pytest.mark.parametrize("rel", MOVED_FILES)
+def test_moved_file_is_not_tracked(tracked, rel):
+    assert rel not in tracked, f"{rel} is kept in the private repository"
 
 
 @pytest.mark.parametrize("name", KEPT_SCRIPTS)

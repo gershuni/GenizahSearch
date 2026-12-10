@@ -16,7 +16,7 @@ Inputs default to the repository's own sidecars and the main index's browse map;
 be named. The build takes about a minute. Promotion takes the exclusive lease the research
 workers' read leases wait on (shared/editions_search.py::promote_with_lease); a process that
 holds the index open for its lifetime (the web service) must be stopped first -- the deploy
-scripts do (scripts/deploy_editions_index.ps1, deploy_fgp_sidecar.ps1, deploy_pgp_sidecar.ps1).
+scripts do (the editions-index, FGP and PGP deploys).
 """
 from __future__ import annotations
 

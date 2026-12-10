@@ -29,7 +29,7 @@ USAGE
     python scripts/check_shipping_sidecar.py --allow-translations   # one-off override
 
 Called by ``scripts/build_data_manifest.py`` (``check_sidecar``, for every ``pgp.db`` it
-publishes) and by ``scripts/deploy_pgp_sidecar.ps1`` before an upload. Exit codes: 0 fit to ship,
+publishes) and by the web deploy of the sidecar before an upload. Exit codes: 0 fit to ship,
 1 not.
 """
 from __future__ import annotations
@@ -157,7 +157,7 @@ def parse_args(argv=None) -> argparse.Namespace:
                         help="print meta.source_revision (the repository revision this "
                              "sidecar was BUILT from) and exit; non-zero if it is absent "
                              "or the build was from a dirty tree. Used by "
-                             "scripts/deploy_pgp_sidecar.ps1 to bind data to code.")
+                             "the sidecar deploy to bind data to code.")
     return parser.parse_args(argv)
 
 
