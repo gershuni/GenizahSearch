@@ -91,6 +91,7 @@ ARCHIVED_SCRIPTS = (
     "run_translate.py",
     "schedule_nightly_search_gate.ps1",
     "search_output_snapshot.py",
+    "split_open_issues.ps1",
     "test_bg_removal_samples.py",
     "test_nli_fetch.py",
     "verify_newline_removal.py",

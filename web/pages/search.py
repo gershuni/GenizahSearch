@@ -10,7 +10,7 @@ A comprehensive search interface with:
 - Export capabilities
 """
 
-from nicegui import ui, run, app
+from nicegui import ui, run
 from web import io_bound_result
 from web.lists_reads import load_lists_with_items  # the exclusion dialog's "From List" reads, off the loop
 from web.client_guard import client_gone
@@ -478,25 +478,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _vs_mode_val = vs_mode or 'union'
         _vs_browse_val = vs_browse == 1
 
-        # Try tab storage cache first (fast, set by browse page), else recompute
-        _vs_cached = None
-        try:
-            _vs_cached = app.storage.tab.get('vs_partner_cache')
-        except Exception:
-            pass  # Cache operation failed; continue without cached data
-
-        if _vs_cached:
-            import json as _json_vs
-            try:
-                _vs_sys_ids = set(_json_vs.loads(_vs_cached))
-                del app.storage.tab['vs_partner_cache']  # One-time use
-            except Exception:
-                _vs_sys_ids = None  # Initialization failed; feature degrades gracefully
-        else:
-            _vs_sys_ids = None
-
-        if _vs_sys_ids is None and _vs_source_ids:
-            # Recompute from source IDs (handles refresh/new tab/shared link)
+        _vs_sys_ids = None
+        if _vs_source_ids:
+            # Computed from the source IDs in the URL (handles refresh/new tab/shared link)
             try:
                 from shared.visual_similarity_service import get_vs_service
                 _vs_svc = get_vs_service(thread_safe=True)
@@ -2642,7 +2626,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 restores (_show_run_controls: gap, NOT words, text position, variant level, Num
                 Changes, Lab Mode) go back first, whatever they hold now: edited controls would
                 otherwise run another search. Its "Search only in..." filters do
-                not yet (docs/open_issues.d/2026-11-18-search-all-transcriptions-filters.md).
+                not yet (GS-301).
                 Its NOT words leave out the Tabular Search's, which the search adds again, so
                 each is excluded once; its variant settings are passed as recorded, since the
                 search reads the visitor's stored ones, not the controls. The run read text, so
@@ -3426,7 +3410,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # The result filters' chips stay in force under the panel's filters, stacked as
         # _apply_printed_filter_and_render stacks them: a chip's choice re-renders through
         # here while a panel field is set. The
-        # exclusions do not yet (docs/open_issues.d/2026-11-16-filters-panel-ignores-result-filters.md).
+        # exclusions do not yet (GS-293).
         filtered = _apply_printed_filter(filtered)
         filtered = _apply_pgp_filter(filtered)
         filtered = _apply_scholarly_filter(filtered)

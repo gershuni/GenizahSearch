@@ -1,9 +1,8 @@
 """The unused /api/visual_similarity_db download route is not registered.
 
-No client calls it (the web button and the desktop download UI are both
-commented out, and the desktop installer bundles the file), so the web app
-does not serve it. The checks use Starlette route matching on a bare app built
-exactly as production registers the API routes; they send no HTTP request.
+No client calls it (the website offers no download, and the desktop gets the file through the
+signed data list), so the web app does not serve it. The checks use Starlette route matching on a
+bare app built exactly as production registers the API routes; they send no HTTP request.
 """
 from fastapi import FastAPI
 from starlette.routing import Match

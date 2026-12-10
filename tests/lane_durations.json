@@ -207,7 +207,6 @@
   "tests/test_deferred_tasks_page_context.py": 1.68,
   "tests/test_dependencies_declared.py": 14.76,
   "tests/test_deploy_pinned.py": 26.67,
-  "tests/test_deploy_sidecar_gate_python.py": 0.51,
   "tests/test_desktop_accounts_without_username.py": 0.57,
   "tests/test_desktop_accounts_without_username_qt.py": 0.67,
   "tests/test_desktop_angle_marks.py": 0.71,

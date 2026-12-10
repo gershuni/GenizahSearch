@@ -1704,7 +1704,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     answers None when it took them all, else the ids it took (an empty list: none); what it did not
     take stays chosen and the dialog stays open. A purpose of ``KEEP_CHOSEN_PURPOSES`` (the Reading
     Desk's) keeps what was taken ticked too, until the reader clears it; the dialog closes when the
-    host took them all. ``lists_mgr``: offer "Save as a list".
+    host took them all. ``lists_mgr``: offer "Add to List".
 
     ``switch_label``: a switch in the header between the two modes, in this same dialog and at the
     same place (Browse's "Open more than one"); ``mode`` is the one it opens in, and

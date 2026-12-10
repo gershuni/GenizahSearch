@@ -415,7 +415,7 @@ def test_an_empty_answer_says_what_was_looked_for():
         assert _with_class(user, blau_panel.EMPTY_CLASS) and not _with_class(user, blau_panel.CARD_CLASS)
         # Step B of the dictionary lookup plan: what was checked, and the root.
         assert blau_panel.NOTHING in texts and blau_panel.DISCLAIMER in texts
-        assert 'Nothing in the dictionary for this word.' not in texts, "Lane's line, not Blau's any more"
+        assert 'Nothing in the dictionary for this word.' not in texts, 'the old empty-answer line, which no tab says any more'
         assert 'Looked for' in texts and 'וזזז' in texts and 'זזז' in texts
         assert CREDIT_HE in texts and blau_panel.MIDRASH_CREDIT in texts
         assert SITE_URL in _links(user), 'an empty answer still links the credited site'

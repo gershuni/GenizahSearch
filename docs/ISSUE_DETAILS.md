@@ -8,9 +8,9 @@ re-checked it against the code that day.
 
 ## GS-1
 
-**Responsa: on a format-1 index the page-break step still reads every whole-manuscript document (recall of `*word` is fixed)** · P2 · Search · ❌ Partly fixed · opened 2026-10-21
+**Responsa star search on a format-1 index: the page-break step still loads up to 2,000 whole-manuscript documents, and above 2,000 skips page-break matches (N+), until a format-2 index is live** · P2 · Search · ❌ Partly fixed · opened 2026-10-21
 
-Where: `shared/responsa_match.py::star_route/star_queries`; `shared/search_engine.py::execute_search`
+Where: `shared/search_engine.py::_crossing_hits`, `_responsa_crossings`; `shared/config.py` (`RESPONSA_STAR_AGGREGATE_LIMIT`)
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -20,6 +20,14 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Notes:** `*כהנים *גדולים`: 369 V0.8 pages match the engine's own regex; the desktop finds 361, the website 360. Missed: 7 Judeo-Arabic forms (`אלכהנים`/`ואלכהנים`/`באלכהנים` … `אלגדולים`) and one `גדולים'`. 15 pages are found only because their whole manuscript also holds a listed form elsewhere (EVR ARAB I 118 p.168 is one; the website misses it). The 3,723 candidates include 1,829 whole-manuscript docs, 619M chars: 31 s with the `regex` module (desktop), 9.8 s with stdlib `re` (production workers). Candidate retrieval from real index terms ending in the word would fix recall and let Responsa read pages first. Owner decision. Measured: `tantivy.Query.regex_query` (tantivy 0.25) `.*כהנים` AND `.*גדולים` on page docs = 1,918 pages in 7 s.
 
 *Triage 2026-10-25:* partly fixed. v9.9.0 true wildcards (commits d4bd357d, 46281409, PRs #442-#443): a leading-star word is now a regex_query over the index's terms (shared/responsa_match.py:1362-1400: 'reversed' route or 'scan'), so any word ending in the letters matches, and the 'Responsa reads pages first' branch (shared/search_engine.py:4196-4210) reads scope:page docs with RESPONSA_PAGE_LIMIT and whole-manuscript docs only for crossings, replacing the single mixed query. CHANGELOG 9.9.0 says '*word now finds every word that ends with the letters'. Real-index gate scripts/verify_responsa_wildcards.py --phase 3 was not run by me. Re-check: re-read at ca809c56: recall is fixed on every index format -- shared/responsa_match.py::star_queries runs a regex_query over the term dictionary ('scan' route without the reversed field), so *כהנים finds אלכהנים; pages are read first (shared/search_engine.py:4197-4206). The cost half is not: on a format-1 index the crossing step still reads whole-manuscript/part documents (route 'aggregates', with their own limit). **Still open:** On a format-1 index (production until the owner's format-2 rebuild and swap; desktop copies not rebuilt) the crossing step still reads whole-manuscript documents.
+
+*Recheck 2026-12-10:* narrower than the row said. Recall is fixed, Responsa reads pages first, and on format 1 a star
+crossing regex-checks only a window each side of each page break. What is left: the documents
+are still loaded, up to `RESPONSA_STAR_AGGREGATE_LIMIT` (2,000); above it the page-break matches
+are not searched and the count is marked N+ (`_crossing_hits`). Only a format-2 index (seams)
+removes this; whether the website's index is format 2 cannot be checked here. Separately, a star
+query with AND, a text position or a line break reads whole aggregate documents with a full
+regex on any index, bounded at 2,000.
 
 ## GS-2
 
@@ -68,9 +76,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 ## GS-6
 
-**The reading view can render a V0.7 transcription while labelling it V0.8 — and can pick V0.7 over a fuller V0.8 for the same folio** · P2 · Browse and viewer · ❌ Open · opened 2026-08-14
+**Browse's page-text fetch ignores the source, so a folio can show its V0.7 copy (even over a fuller V0.8) under a 'V0.8' label** · P2 · Browse and viewer · ❌ Partly fixed · opened 2026-08-14
 
-Where: `web/pages/browse.py:2091,4278`; `shared/search_engine.py:5687,5743`
+Where: `shared/search_engine.py::get_full_text_by_id` (used by `get_browse_page`, `get_full_manuscript`, `page_texts`); `web/components/version_selector.py`; `web/pages/browse.py` (Reading Desk chooser)
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -81,11 +89,17 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 *Triage 2026-10-25:* still open. get_source_badge_class (browse.py:2091) still tests for 'V0.8'/'V0.7' in full_header and defaults to v08; get_full_text_by_id (search_engine.py:5687) still parses unique_id:"uid" and takes hit 0 (searcher.search(q, 1)) with no source filter, and get_full_manuscript (:5743) inherits it. Neither changed since 2026-08-14 (get_source_badge_class last touched by fff6c780). A V0.8-only server index would hide it; the desktop index holds both.
 
+*Recheck 2026-12-10:* partly fixed. The wrong source badge is gone (`get_source_badge_class` no longer exists). Still
+open: `get_full_text_by_id` runs `unique_id:"<uid>"` and takes hit 0 with no source filter, and a
+folio's V0.8 and V0.7 copies share one uid (`shared/indexer.py::iter_corpus_pages`); whatever it
+returns is labelled "V0.8 (Original)" / "V0.8 (HTR)" by the version chooser and the Reading
+Desk. `_page_texts` already chooses by source for the search path.
+
 ## GS-7
 
-**Image failure UX: an NLI metadata fetch failure still shows 'No images available' as if none existed** · P2 · Browse and viewer · ❌ Open · opened 2026-04-26
+**When the NLI fetch fails for a manuscript with no stored manifest, the viewers still say 'No images available'** · P2 · Browse and viewer · ❌ Partly fixed · opened 2026-04-26
 
-Where: `desktop/viewers.py:1296-1298`, `genizah_app.py:10819`, `web/static/manuscript_viewer.js:199`
+Where: `shared/metadata_manager.py::enrich_metadata`; `desktop/viewers.py::set_page`, `desktop/reading_desk_images.py`; `web/static/manuscript_viewer.js`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -96,11 +110,17 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 *Triage 2026-10-25:* still open. viewers.set_page still says tr('No images available') for any empty active_list (viewers.py:1296-1298) and genizah_app.py:10819 does the same; enrich_metadata (shared/metadata_manager.py:1253-1262) leaves images_nli empty on a failed manifest with no flag; the web viewer shows a generic 'Image not available' (manuscript_viewer.js:199). Only the Oxford path got specific failure messages (viewers.py:1423-1450).
 
+*Recheck 2026-12-10:* partly fixed. Since v9.14.0 `shared/nli_metadata_store.py` keeps the last good NLI manifest on
+disk, and `fetch_iiif_manifest` serves it, marked stale, when NLI cannot answer; the website says
+"Catalogue details from <date>". Left: a manuscript never fetched before (or pruned from the
+store) gets no images and no fetch-failed flag, and the desktop says "No images available"; the
+web viewer's last fallback says only "Image not available".
+
 ## GS-8
 
-**H2: Cached image reload only works for Oxford manuscripts when offline; NLI/CUL/JTS/Manchester cached images do not appear from disk cache** · P2 · Browse and viewer · ❌ Open · opened 2026-04-26
+**Offline, Browse does not reload cached Cambridge (CUDL) and JTS (Figgy) images: their manifests are cached only in memory** · P2 · Browse and viewer · ❌ Partly fixed · opened 2026-04-26
 
-Where: `desktop/image_loader.py` (cache key), `genizah_app.py` (browse load path), `desktop/viewers.py`
+Where: `shared/metadata_manager.py::fetch_external_iiif_data` (`_external_iiif_cached`, 6 h, 256 entries), `enrich_metadata`; `desktop/image_loader.py::cache_path_for`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -110,6 +130,12 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Notes:** Found 2026-04-26. Offline, only Oxford images reload from the disk cache: the other libraries' cache keys need FL ids from the live IIIF manifest, which cannot be fetched, so the lookup never runs. Fix: resolve FL ids from `nli_crossref.db` (or a cached per-sys_id FL list) before the live fetch; this also fixes most of H1. Full text archived 2026-10-06.
 
 *Triage 2026-10-25:* still open. image_loader.run keys the disk cache by FL id parsed from the URL (image_loader.py:64-72); images_nli is built only from the live nli_iiif_data canvas_map (metadata_manager.py:1256-1262), and the comment at :1236 says crossref is NOT used for image URLs. No offline FL-id resolution was added.
+
+*Recheck 2026-12-10:* partly fixed. NLI manifests are kept on disk since v9.14.0, so FL ids, and the disk cache keyed by
+them, resolve offline; Oxford and Manchester never needed a manifest (local part images, canvases
+from `nli_crossref.db`). Left: Cambridge and JTS manifests are cached only in memory, so offline
+after a restart enrichment gets no canvases, `images_ext` is empty, and the CUDL and Figgy images
+already on disk are never asked for. Real offline behaviour was not tested.
 
 ## GS-10
 
@@ -141,26 +167,11 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 *Triage 2026-10-25:* still open. desktop/gui_threads.py:1213-1216 LabCompositionThread.__init__ has no restrict_sys_ids parameter; the Lab branch of run_composition (genizah_app.py:30523-30543) passes none; btn_comp_pre_search_filters (genizah_app.py:6721-6731) is never disabled for Lab Mode.
 
-## GS-15
-
-**`btn_comp_run` renames itself after the first run** · P2 · Desktop app · ❌ Open · opened 2026-08-19
-
-Where: `genizah_app.py:5399` vs `:21532`, `:22373`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
-
-- **Issue:** **`btn_comp_run` renames itself after the first run**
-- **File:** `genizah_app.py:5399` vs `:21532`, `:22373`
-- **Status:** ❌ Open (found 2026-08-19)
-- **Notes:** Created as `tr("Analyze")`, restored as `tr("Analyze Composition")`, so the button's label silently changes once a composition search completes. Cosmetic, but it makes the control harder to describe in docs and support.
-
-*Triage 2026-10-25:* still open. Button is built with tr("Analyze") at genizah_app.py:7090; reset_comp_ui (:30015) and the completion path (:31524) set tr("Analyze Composition"). Both translations still exist (shared/genizah_translations.py:210-211). Line numbers in the row have shifted (file is now ~34K lines).
-
 ## GS-16
 
 **A disabled button with an inline `background-color` does not look disabled** · P2 · Desktop app · ❌ Open · opened 2026-08-19
 
-Where: `genizah_app.py:4598-4599` (`btn_search`), repo-wide pattern
+Where: `genizah_app.py:6671-6673` (`btn_search`), `:6755`, repo-wide pattern
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -170,6 +181,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Notes:** Qt's disabled palette is overridden by a literal `background-color` in a stylesheet, so `btn_search` renders full-strength green while it is disabled during startup and looks clickable. The Pause/Resume styles work around this with an explicit `QPushButton:disabled` rule; every other button in the file has the latent bug.
 
 *Triage 2026-10-25:* still open. btn_search is created disabled (:5937) with a literal background-color and no QPushButton:disabled rule; only the Pause/Resume styles (:23429, :23443) carry one. No app-level stylesheet exists (git grep), and _set_search_available (:34077) now disables btn_search/btn_comp_run during an index build with the same latent look.
+
+*Recheck 2026-12-10:* `btn_search` is now built at `genizah_app.py:6671` and styled at :6755; still no `:disabled` rule and no app-wide stylesheet.
 
 ## GS-17
 
@@ -220,7 +233,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 **Website restart can set off reload loops from open pages; backoff shipped 2026-10-21, saturation case and live check remain** · P2 · Website · ❌ Partly fixed · opened 2026-10-21
 
-Where: `web/static/js/reconnect_backoff.js`, `web/reconnect_backoff.py`, `web/framework_patches.py:540-625`
+Where: `web/static/js/reconnect_backoff.js`, `web/reconnect_backoff.py`, `web/framework_patches.py::_record_handshake`, `_patch_handshake_counter`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -231,11 +244,13 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 *Triage 2026-10-25:* partly fixed. web/static/js/reconnect_backoff.js and web/reconnect_backoff.py exist (commits f15f0bc6, 3ce1b27b, 569bb423, all 2026-10-21) and framework_patches.py counts handshakes (_record_handshake :540, _patch_handshake_counter :574). Not verifiable from code: behavior at an actual restart. **Still open:** A client not connected 60 s after creation is still pruned under sustained saturation; confirm at the next restart that unknown_client spikes once and /browse latency stays normal.
 
+*Recheck 2026-12-10:* line numbers moved (`_record_handshake` :609, `_patch_handshake_counter` :643); the live check still needs a restart.
+
 ## GS-22
 
-**Cloudflare caches no page/API response: HTML, robots, sitemap, manifest still get a re-signed Set-Cookie; assets and image routes fixed** · P2 · Website · ❌ Partly fixed · opened 2026-07-30
+**Cloudflare caches no page HTML: pages, the atlas manifest and 404s still get a re-signed Set-Cookie (_validate_session_id marks every session modified); crawler files, /manuscript, assets and image routes are fixed** · P2 · Website · ❌ Partly fixed · opened 2026-07-30
 
-Where: `web/framework_patches.py:96-124,166-189`
+Where: `web/framework_patches.py::_validate_session_id`, `_skips_session`, `_CacheSafeRequestTrackingMiddleware`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -246,11 +261,18 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 *Triage 2026-10-25:* partly fixed. Fixed part: _skips_session (framework_patches.py:122) exempts static assets (:73), _SESSION_FREE_PATHS and the six public image routes (_PUBLIC_IMAGE_ROUTE_RE, :117). Still open: _validate_session_id (:166-189) still calls mark_modified() on every request, and /robots.txt, /sitemap.xml and page HTML are not session-free, so they carry Set-Cookie; the API stays uncached by owner decision 0010. Last change to the file was 2026-10-21. **Still open:** Page HTML, robots.txt, sitemap.xml, the atlas manifest and 404s still re-issue the session cookie (owner decision: re-issue only a cookie older than N hours).
 
+*Recheck 2026-12-10:* partly fixed further. robots.txt, llms.txt, the sitemaps, `/manuscript/*`, the legal pages, the
+static assets and the library image proxies skip the session (`_skips_session`). Every other
+request still goes through `_validate_session_id`, which calls `mark_modified()` unconditionally,
+so page HTML, `/atlas-data/manifest.json` and 404s get the cookie and Cloudflare bypasses them.
+Re-issuing only a cookie older than N hours is not built. The data API stays uncached by
+decision 0010.
+
 ## GS-23
 
 **Web Joins Lab grid thumbnails for CUL/Manchester/JTS go to the NLI proxy until the breaker opens (3 failures); proxy has no provider fallbac** · P2 · Website · ❌ Open · opened 2026-06-21
 
-Where: `web/components/candidate_grid.py:484-547`, `web/api.py:1126`
+Where: `web/components/candidate_grid.py::build_thumbnail_url`, `web/api.py::nli_image_by_sysid`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -260,6 +282,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Notes:** The grid picks a thumbnail route once per card from the breaker's state, and the breaker opens only after 3 failures, so a fresh process, the gaps after its 60 s window, or an image-server-only outage send CUL/Manchester/JTS thumbnails to `/api/nli_image_by_sysid`, which has no provider fallback; the placeholder is permanent, and cards with an empty `library_code` always go there. Fixes: `resolve_image_url(surface='thumbnail')`, a server-side fallback, or one onerror retry. The live NLI up/down check is still not recorded. Full text archived 2026-10-19.
 
 *Triage 2026-10-25:* still open. build_thumbnail_url (candidate_grid.py:536-547) still chooses the provider proxy only when nli_circuit_breaker.is_open() and library_code is non-empty, else /api/nli_image_by_sysid; nli_image_by_sysid (api.py:1126) shows no provider fallback. Later commits to this file were toolbar/filter only.
+
+*Recheck 2026-12-10:* still open (the provider switch is breaker-only and the NLI proxy has no provider fallback); the code is now at `candidate_grid.py:518-580` and `api.py:1252`.
 
 ## GS-24
 
@@ -310,7 +334,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 **`/computed-identifications` costs ~2 s and only ~0.9 s is accounted for** · P2 · Discovery · ❌ Open · opened 2026-08-19
 
-Where: `web/pages/findings.py:1172` (`_fetch_approved_review_map`), `:1312`, `:2246-2283` (facet cascade)
+Where: `web/pages/findings.py::_fetch_approved_review_map`, `_populate_facets` (facet cascade)
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -320,6 +344,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Notes:** The loop is not blocked; the work is serial on the request's await chain (rows 187 ms + facet cascade 348 ms + elements 200-350 ms). Prime suspects for the rest: two uncached Supabase round trips, one the identification-reviews RPC on every render. Measure them and take a browser trace first; do not `asyncio.gather` the facets (it exhausts the heavy budget). Detail: `docs/specs/discovery-performance-situation-2026-08-20.md`, kept in the private repository. Full text archived 2026-10-19.
 
 *Triage 2026-10-25:* still open. _fetch_approved_review_map (findings.py:1232) still issues one uncached Supabase RPC per refresh via published_reviews_by_identification_async (web/identification_reviews.py:239); no caching or timing was added since 2026-08-19 (only a54f0f82 and 4f6e31f4 touched the page). The row's line numbers are stale. The cost itself needs a server trace, but nothing in code removes the suspect.
+
+*Recheck 2026-12-10:* pointers moved (`_fetch_approved_review_map` :1228, `_populate_facets` :2257); facets now have a cache, the reviews RPC is still uncached; timing needs a server trace.
 
 ## GS-28
 
@@ -359,6 +385,11 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Notes:** Posting a response always fails with an untranslated English error; the header always says "Responses (0)" and "No responses yet" shows even when web users replied (the web reads and writes `discovery_responses`, `web/supabase_client.py`). Reachable from the discoveries list (double-click, context-menu Edit) and the feed dialog. Fix: mirror the web client after checking the live table's columns and RLS (no DDL in the repo).
 
 *Triage 2026-10-25:* still open. desktop/supabase_corrections_client.py:1981-1995: add_discovery_response returns (None, 'Discovery responses not implemented in Supabase schema') and get_discovery_responses returns [] unconditionally.
+
+*Recheck 2026-12-10:* still stubs (`add_discovery_response` / `get_discovery_responses`). The table now exists in the
+repository (`migrations/create_discovery_responses_table.sql`, v11.5.3), so the stub's reason
+and the "no DDL in the repo" above are out of date, and mirroring the web client is now
+straightforward.
 
 ## GS-33
 
@@ -407,7 +438,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 ## GS-36
 
-**V0.8 corpus: cross-manuscript misattribution upstream; ~6% V0.7-only manuscripts absent from production (by owner decision)** · P2 · Data and sidecars · ❌ Partly fixed · opened 2026-08-16
+**V0.8 corpus: cross-manuscript misattribution upstream; ~6% V0.7-only manuscripts absent from production (by owner decision)** · ops · Data and sidecars · ❌ Partly fixed · opened 2026-08-16
 
 Where: `Transcriptions.txt` ingest (upstream); `data/v08_repair_manifest.json`
 
@@ -420,13 +451,19 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 *Triage 2026-10-25:* partly fixed. The hash-guarded repair manifest exists (data/v08_repair_manifest.json, commit 318cf117, applied by scripts/apply_v08_repair.py per DATA_LIFECYCLE.md:101); the 2026-08-16 server apply and reindex cannot be seen from the repo. The second half (V0.7-only absent) is an owner decision, not a bug. **Still open:** The ingest bug itself (MiDRASH team, upstream); three weak cases left unrepaired on purpose; the Lab index serves pre-repair text until rebuilt (server).
 
+*Recheck 2026-12-10:* moved to the backlog's server and owner tasks. The repository side is done
+(`data/v08_repair_manifest.json`, `scripts/apply_v08_repair.py`); what is left is the upstream
+ingest, the server's Lab index rebuild and the owner's V0.7 decision.
+
 ## GS-38
 
-**Server hygiene follow-up** · P2 · Server and operations · ❌ Open · opened 2026-10-20
+**Server hygiene follow-up** · ops · Server and operations · ❌ Open · opened 2026-10-20
 
 Where: the production server
 
 Details are kept in the private tracker.
+
+*Recheck 2026-12-10:* moved to the backlog's server and owner tasks: a production-server task.
 
 ## GS-39
 
@@ -683,21 +720,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. search_engine.py:4019-4037 still retrieves the L{n}: token as is and passes {line: word}; indexer.py:186-194 compares the line's first/last token with != word literally (no set of forms).
 
-## GS-56
-
-**A failed measurement lookup after a search still hides every row** · P3 · Search · ❌ Open · opened 2026-09-28
-
-Where: `shared/fjms_service.py::get_measurement_summaries_batch`; `web/pages/search.py:5222`; `genizah_app.py`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **A failed measurement lookup after a search still hides every row**
-- **File:** `shared/fjms_service.py::get_measurement_summaries_batch` (returns `{}` or a partial dict on error), the post-search measurement filters (`web/pages/search.py`, `genizah_app.py`)
-- **Status:** ❌ Open (2026-09-28, logged 2026-10-06)
-- **Notes:** A row without measurement data is excluded by a post-search measurement filter, so a batch error looks like "no rows match" -- the same false empty #17 fixed for the pre-search lookup (design C-10).
-
-*Triage 2026-10-25:* still open. get_measurement_summaries_batch still returns {} on a PRAGMA error (3578-3580) or a partial dict after logging the exception (3622-3624), with no failure signal; both callers use the result as the filter's data (search.py:5222, genizah_app.py:24968-24975).
-
 ## GS-57
 
 **One Regex pattern can match differently on the desktop and on the website** · P3 · Search · ❌ Open · opened 2026-09-28
@@ -730,9 +752,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-59
 
-**A query starting with `R` is run as a Responsa search in the other modes** · P3 · Search · ❌ Open · opened 2026-09-25
+**Shelfmark/Title search for an 'R <space>' shelfmark (e.g. Mosseri 'R 15', Turin 'R II 5') still runs as a Responsa search; parse_query_syntax ignores the current mode and R_SHELFMARK_RE guards only the homepage box** · P3 · Search · ❌ Partly fixed · opened 2026-09-25
 
-Where: `shared/search_engine.py::parse_query_syntax`; `genizah_app.py:23088`; `web/pages/search.py:2571`
+Where: `shared/search_engine.py::parse_query_syntax`, `shared/search_mode_signs.py::split_mode_sign`; `genizah_app.py::start_search`; `web/pages/search.py` (`on_query_input_change`, `execute_search`); `web/home_query.py::R_SHELFMARK_RE`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -742,6 +764,11 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** Outside Responsa mode a leading `R` still switches modes, so the Shelfmark search `RAR MS 85.126.35` runs as a Responsa search for `AR MS 85.126.35`. Restrict the bare `R` to the default word mode (or require a separator after it), never in Shelfmark/Title.
 
 *Triage 2026-10-25:* still open. prefix_map still ends with ('R','responsa') and parse_query_syntax only bypasses it when responsa_mode is True (lines 3389-3432); both callers pass only is_responsa. tests/test_responsa_regression.py:365 even pins 'R test' -> responsa.
+
+*Recheck 2026-12-10:* partly fixed. A letter sign now counts only with a space after it (v10.1.0), so "RAR MS 85.126.35"
+and "Rashi" stay in their mode. Left: "R <space>..." still switches Shelfmark and Title searches to
+Responsa in both apps, and 33 real shelfmarks have that form (Mosseri "R 1" to "R 34", Turin "R II
+5"); `R_SHELFMARK_RE` protects them only in the homepage and header box. Typing "#R 15" works.
 
 ## GS-61
 
@@ -775,7 +802,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-63
 
-**FGP version menu still lists whole-document rows unrelated to the displayed folio (demoted from the default, not hidden)** · P3 · Browse and viewer · ❌ Open · opened 2026-09-02
+**FGP version menu still lists whole-document rows unrelated to the displayed folio (demoted from the default, not hidden)** · ops · Browse and viewer · ❌ Open · opened 2026-09-02
 
 Where: `shared/fgp_service.py::choose_default_source`, _select_fgp_editions_by_similarity
 
@@ -787,6 +814,10 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** Owner ruling 2026-09-02 = text-match DEMOTION + incipit labels (done). Hiding rows that fail the word-overlap floor is a separate policy call. Data fact: the FGP export duplicates codex-level catalogue excerpts into every part folder — MS heb. g.2: 10 identical rows × 82 parts (829 rows); 23 of 144 multi-part Oxford codices are fully duplicated; all 6,733 Oxford FGP rows have `image_side=NULL`. Upstream data, not app code.
 
 *Triage 2026-10-25:* still open. shared/fgp_service.py:640-850 only demotes the default (reason 'demote_no_text_match'); _select_fgp_editions_by_similarity (869-900) falls back to folio_eds or all sources when nothing clears _SIM_FLOOR, so unrelated whole-doc rows still show. Last change to the file 2026-10-21 (4cb7273b, unrelated); the owner's hide-or-not policy call is still pending.
+
+*Recheck 2026-12-10:* moved to the backlog's server and owner tasks. The demotion the owner ruled for is done
+(`shared/fgp_service.py::choose_default_source`); hiding the rows is an owner decision, and the
+excerpts are duplicated across parts in FGP's own data.
 
 ## GS-64
 
@@ -893,9 +924,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-72
 
-**Desktop small gaps: no copy confirmation, lists/manuscript saves ignore last folder, a few strings lack Hebrew, no viewer paging keys** · P3 · Desktop app · ❌ Partly fixed · opened 2026-10-06
+**Desktop: Copy file name / Copy file location give no confirmation, and Save Manuscript, Import List and list export always open in the Reports folder** · P3 · Desktop app · ❌ Partly fixed · opened 2026-10-06
 
-Where: `genizah_app.py`, `desktop/result_dialog.py`, `shared/genizah_translations.py`
+Where: `genizah_app.py` (copy actions, Save Manuscript, Import List, `_get_default_save_folder`); `desktop/file_actions.py::copy_file_location`; `desktop/list_export.py`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -905,6 +936,12 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** (a) Copy file name / Copy file location show no confirmation (`act_copy_name`, `act_copy_loc`). (b) Personal Lists export/import and Browse Save Manuscript always open in the Reports folder (`_get_default_save_folder`/`_save_last_folder` are not used there). (c) About 11 `tr()` strings have no Hebrew (e.g. 'Filter Local', 'Only Local', 'No Local', and 'Identification Reviews' in `web/pages/admin.py`); the guard `tests/test_desktop_passage_gate.py::test_every_tr_string_has_a_hebrew_entry` covers 3 files and no other web page. (d) No keyboard shortcuts to page through images or results in the viewer, or to focus the search box.
 
 *Triage 2026-10-25:* partly fixed. Fixed: (d) 'focus the search box' - Ctrl+F -> _focus_section_field (genizah_app.py:2380, 16708; commits caecd7e0, d52619b9, 2026-10-24/25); also the three 'Filter/Only/No Local' labels pick their Hebrew text by CURRENT_LANG (25218-25234), so they are not shown untranslated. **Still open:** (a) Copy filename/file location still show no confirmation (genizah_app.py:5698, 5709); (b) Export List/Import List/Save Manuscript still start in Config.REPORTS_DIR (11508, 14938, 14982, 15033, 15046, 14653); (c) tr('Identification Reviews') in web/pages/admin.py:392 has no TRANSLATIONS entry; (d) no keyboard paging of images/results in the manuscript viewer (only the fullscreen window has arrow keys, viewers.py:610).
+
+*Recheck 2026-12-10:* partly fixed. Fixed: the viewer's paging keys (`desktop/result_dialog.py::_install_shortcuts`,
+v9.12.0) and the missing Hebrew strings ("Identification Reviews"; a scan of every `tr()` literal
+finds no other ASCII string missing a translation). Left: (a) the two copy actions only set the
+clipboard; (b) Save Manuscript, Import List and list export start in `Config.REPORTS_DIR` and never
+use `_get_default_save_folder` / `_save_last_folder`.
 
 ## GS-73
 
@@ -953,9 +990,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-76
 
-**Joins Lab and main-window threads not covered by the 2026-09-27 lifetime fix** · P3 · Desktop app · ❌ Open · opened 2026-09-27
+**Desktop threads: browse PGP/enrich/volume workers replaced while running, worker-capturing finished lambdas, Compare/card image races, Lab close leaves search/enrich running, unbounded quit** · P3 · Desktop app · ❌ Partly fixed · opened 2026-09-27
 
-Where: `genizah_app.py`, `desktop/join_workbench.py`, `desktop/image_loader.py`, `desktop/viewers.py`
+Where: `genizah_app.py` (`enrich_browse_worker`, `_browse_pgp_worker`, `_volume_manifest_worker`, `closeEvent`); `desktop/join_workbench.py`; `desktop/viewers.py::stop_threads`; `desktop/browse_prefetch.py`, `desktop/catalog_search.py`, `desktop/empty_search_offers.py`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -965,6 +1002,16 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** (a) seven main-window QThread holders are still replaced without being kept alive; (b) retention callbacks outside the Lab keep workers alive until the cycle collector runs; (c) CompareDialog folio stepping and card flips have the late-result race (display only); (d) `ImageLoaderThread` writes the disk cache in place, so a truncated JPEG can be accepted; (e) closing the Lab does not stop its workers; (f) quit time is unbounded overall. Full text archived 2026-10-19.
 
 *Triage 2026-10-25:* still open. (a) genizah_app.py:10140/10453/11116 replace ReadingDeskWorker / VolumeManifestThread holders without _retire_worker or _keep_until_finished (only meta_loader at 26437 is retired); (d) ImageLoaderThread.run still does img.save(local_path, 'JPEG', 85) in place (image_loader.py:133); (e) Lab closeEvent (join_workbench.py:6120) cancels only the per-anchor workers, not search/enrich workers. (b)(c)(f) not re-checked; no later commit touches these.
+
+*Recheck 2026-12-10:* partly fixed. Fixed: (d) the image cache is written atomically
+(`desktop/image_loader.py::_write_cache_atomically`, v11.0.0); the Reading Desk worker is kept
+until finished; the Lab's close retires its per-anchor workers; the post-exec settle is bounded.
+Left: (a) `enrich_browse_worker`, `_browse_pgp_worker` and `_volume_manifest_worker` are replaced
+while possibly running, with no parent and no retire; (b) finished-slot lambdas outside the Lab
+still capture the worker; (c) Compare page text is checked only against `wb._gen`, pane images
+have no per-request check, and card flips guard text but not image; (e) closing the Lab does not
+stop the anchor-side search or the current enrich worker; (f) no overall quit budget
+(`viewers.py::stop_threads` waits 2 s per thread, then terminate() and an unbounded wait()).
 
 ## GS-77
 
@@ -985,7 +1032,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **After a log-out a panel with nothing cached says "Offline - no cached data available"** · P3 · Desktop app · ❌ Open · opened 2026-09-27
 
-Where: `genizah_app.py::_refresh_community_panels` (`cached_only`)
+Where: `desktop/community_refresh.py::_show_cached` (via `refresh_community_panels(cached_only=True)` from `genizah_app.py::_finish_logout`)
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -995,6 +1042,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** Although the computer may be online; the next ordinary refresh replaces it.
 
 *Triage 2026-10-25:* still open. genizah_app.py:2941 (_finish_logout) calls _refresh_community_panels(cached_only=True) -> skip_api_calls=True; each panel then shows the 'Offline - no cached data available' item when it has no cache (15466, 15614, 15735, 16030 and the else branches).
+
+*Recheck 2026-12-10:* still real; the logic moved to `desktop/community_refresh.py::_show_cached`.
 
 ## GS-80
 
@@ -1056,21 +1105,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. joins_manager.save still does open(JOINS_FILE,'wb') + pickle.dump; lab_settings.save still does open(LAB_CONFIG_FILE,'w') + json.dump; `git log -S write_bytes_atomic` finds no commit for either file.
 
-## GS-84
-
-**After the all-terms rerender, scrolling adds rows the all-terms filter excluded** · P3 · Desktop app · ❌ Open · opened 2026-09-25
-
-Where: `genizah_app.py::_apply_all_terms_filter_and_rerender`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **After the all-terms rerender, scrolling adds rows the all-terms filter excluded**
-- **File:** `genizah_app.py::_apply_all_terms_filter_and_rerender`
-- **Status:** ❌ Open (2026-09-25)
-- **Notes:** The rerender restores the unfiltered `last_results` after its first batch, so later batches come from the unfiltered list ("Load more results" is hidden in that view for this reason).
-
-*Triage 2026-10-25:* still open. The rerender still restores the unfiltered last_results after the first batch (24868-24870). Only the Load-more BUTTON is guarded (_all_terms_view_active, 23850); check_scroll_load (23775-23778) calls load_next_batch unguarded, and load_next_batch (23886) reads last_results[results_loaded:].
-
 ## GS-85
 
 **Search-tab `excluded_shelfmarks` are never applied** · P3 · Desktop app · ❌ Open · opened 2026-09-25
@@ -1101,21 +1135,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. _restore_session still pumps the event loop (QApplication.processEvents at genizah_app.py:35594, 35637, 35747) and _reset_search (genizah_app.py:23626) has no _restoring_session guard, nor is btn_reset_search (6036) disabled during the restore; no commit since 2026-09-25 adds one.
 
-## GS-87
-
-**The installer's language choice is ignored: a fresh install opens in English** · P3 · Desktop app · ❌ Open · opened 2026-09-25
-
-Where: `CompileScriptGenizah.iss` ([Languages], [Run]), `genizah_core.py::load_language`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **The installer's language choice is ignored: a fresh install opens in English**
-- **File:** `CompileScriptGenizah.iss` ([Languages], [Run]), `genizah_core.py::load_language`
-- **Status:** ❌ Open (sweep 2026-09-25 #31; rechecked 2026-10-06)
-- **Notes:** With no `lang.pkl`, `load_language()` returns `'en'`; the installer offers Hebrew but records the choice nowhere the app reads. Pass it on (an argument on the [Run] line, or a file the first launch reads); keep it desktop-only, since `genizah_core` is also imported by the web server.
-
-*Triage 2026-10-25:* still open. load_language() still returns 'en' when Config.LANGUAGE_FILE is absent, and the [Run] entry launches the exe with no language argument or file; no other first-launch language source exists (CURRENT_LANG = load_language(), genizah_core.py:618).
-
 ## GS-88
 
 **Update download: Cancel can wait up to 600 s, closing leaves the download running, and a cancel is reported as a failure** · P3 · Desktop app · ❌ Open · opened 2026-09-25
@@ -1130,21 +1149,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** A stalled read blocks Cancel until the timeout; closing the dialog blocks the UI for 3 s and then closes whether or not the thread stopped; a deliberate cancel shows "Download Failed ... download manually?". The downloaded installer is run with `/VERYSILENT` without checking its size against the release asset.
 
 *Triage 2026-10-25:* still open. requests.get(..., timeout=600) with cancel checked only between 1 MB chunks (gui_threads.py:1582-1596); closeEvent does wait(3000) then accepts (update_ui.py:586); a cancel emits (False, 'Download cancelled') which on_download_finished shows as 'Download Failed' (470-494); Popen of /VERYSILENT without a size check (545).
-
-## GS-89
-
-**"Update Research Data" leaves enrichment on the old databases until restart** · P3 · Desktop app · ❌ Open · opened 2026-09-25
-
-Where: `shared/metadata_manager.py` (_fjms_svc, _nli_crossref_svc), `genizah_app.py:33905`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **"Update Research Data" leaves enrichment on the old databases until restart**
-- **File:** `shared/metadata_manager.py` (`_get_fjms_service`, `_get_crossref_service`: private module-level instances), `genizah_app.py::_reset_sidecar_connections`
-- **Status:** ❌ Open (sweep 2026-09-25 #42; rechecked 2026-10-06)
-- **Notes:** The reset closes the shared services but not `metadata_manager`'s own copies, which `enrich_metadata` reads, so catalog and NLI cross-reference enrichment keep the old files although the app says the new data is used at once. Reachable only when the desktop data updater has a release to download.
-
-*Triage 2026-10-25:* still open. _reset_sidecar_connections calls only reset_pgp_service/reset_fjms_service/reset_nli_crossref_service (genizah_app.py:33907-33912); metadata_manager still holds module-level _fjms_svc and _nli_crossref_svc with no reset hook (grep finds none), and enrich_metadata uses them (lines 1142, 1352).
 
 ## GS-90
 
@@ -1165,7 +1169,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **Website: Back to a search-within or visual-similarity search whose run is no longer kept runs it over the whole corpus** · P3 · Website · ❌ Open · opened 2026-10-22
 
-Where: `web/pages/search.py::_search_url` (5248), page start elif initial_query (6547); `web/search_runs.py`
+Where: `web/pages/search.py::_search_url`, page start `elif initial_query`; `web/search_runs.py`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1175,6 +1179,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** A scoped search's address carries its query and mode but not its scope (the refinement chain, or the visual-similarity set). Back restores it from its run (PR #436) or from the shared user-storage copy; when neither still holds it -- the run evicted, another tab's search in the shared copy -- the page searches the address's query unscoped, and the visitor sees whole-corpus results under it. Same before PR #436 (the address was then `?q=` alone). Raised by Codex on #436 (round 12) and left out of it. Fix sketch: add `scoped=1` to a scoped run's address; at page start, an unmatched scoped address fills the query box and says the search was within earlier results instead of running it.
 
 *Triage 2026-10-25:* still open. _search_url emits only q, tag, mode, Responsa options and run=<stamp> (web/pages/search.py:5248-5264); no scoped=1 marker exists (grep of web/pages/search.py and web/search_bootstrap.py), and an unmatched address falls through to execute_search at line 6547-6552. SearchRun.scoped (web/search_runs.py:49,68) only stops a page following a scoped run; it does not mark the address.
+
+*Recheck 2026-12-10:* still open (no scope marker in the address); `_search_url` is now `search.py:5755`, the page-start branch :7219.
 
 ## GS-92
 
@@ -1210,7 +1216,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **Supabase calls still on the event loop: /corrections save/approve/reject, add-all list create, comment picker, edit-mode read** · P3 · Website · ❌ Open · opened 2026-10-21
 
-Where: `web/pages/corrections.py`; `search.py:3414`; `comment_dialog.py:102`; `browse.py:2007` (the /lists page and the Add from List dialogs are off it since 2026-12-05)
+Where: `web/pages/corrections.py:554/822/837`; `web/pages/search.py:3787` (`create_list_sync`); `web/components/comment_dialog.py:112/157`; `web/pages/browse.py:2762` (the /lists page and the Add from List dialogs are off it since 2026-12-05)
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1223,11 +1229,13 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Update 2026-12-05:* the same pattern now covers the /lists page and the two "Add from List" dialogs (the search page's exclusion dialog, the Browse reading desk's). They made about 2N+8 reads on the loop for N lists: `lists_mgr.data` (lists and projects) more than once per render, the counts RPC, `_is_recent_list` for every list in the sidebar (each fetched the lists again, two reads), the shown list's items, the trash, and in the dialogs one items read per list. Each view now makes its reads in one worker call (`web/lists_reads.py`), with the client built on the loop: at most five per /lists render, one per list click, two plus one per 1000 items for a dialog, whatever the number of lists. The recent list is told from the lists in hand (`is_recent_list_entry`); a failed read shows "Your lists could not be loaded" with Retry, never "no lists". `tests/test_lists_reads_off_loop.py`. **Still on the loop:** the four call sites above (corrections, `create_list_sync`, the comment picker, the edit-mode corrections read), and the per-user client build with its proactive token refresh (`get_user_client()`), which every off-loop call still makes on the loop.
 
+*Recheck 2026-12-10:* all four remaining sites are still synchronous; line numbers updated.
+
 ## GS-95
 
 **Responsa downgrade warnings follow the server process's language, not the visitor's** · P3 · Website · ❌ Partly fixed · opened 2026-10-20
 
-Where: `shared/search_engine.py::_tr`; `web/translations.py::tr_engine_message`; `web/pages/search.py:2848`
+Where: `shared/search_engine.py::_tr`; `web/translations.py::tr_engine_message`; `web/pages/search.py:3130`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1237,6 +1245,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** Built in the research worker in the process's `lang.pkl` language ('en' when absent) and shown as is; the API repeats it. Fix: pin the workers to English, then split the joined labels on '; ' and `tr()` each on the web side.
 
 *Triage 2026-10-25:* partly fixed. e808fcbf (2026-10-23) added tr_engine_message (web/translations.py:273), which splits the engine's English notes on '; ' and translates each into the visitor's language; the results-line suffix (web/pages/search.py:2848) and the refusal notify (5765) use it. The workers are still not pinned to English: shared/search_engine.py::_tr reads genizah_core.CURRENT_LANG (from lang.pkl, 'en' when absent) and the web app never writes lang.pkl. **Still open:** Workers are not explicitly pinned to English, so the page translation only works while the server has no Hebrew lang.pkl; the API still repeats the process-language text.
+
+*Recheck 2026-12-10:* still partly fixed (workers read `CURRENT_LANG`); the notice line is now `search.py:3130`.
 
 ## GS-96
 
@@ -1255,9 +1265,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-97
 
-**Hebrew pages shift after first paint (CLS p50 ~0.84 on / and /search); the server HTML always says `lang="he"`** · P3 · Website · ❌ Open · opened 2026-10-20
+**Hebrew pages shift after first paint (CLS p50 ~0.84 on / and /search): body.hebrew-mode and Quasar's RTL layout are set only by script once Quasar has loaded** · P3 · Website · ❌ Partly fixed · opened 2026-10-20
 
-Where: `web/main.py::apply_theme_immediately`, `web/framework_patches.py::_patch_html_lang_attribute`
+Where: `web/main.py::apply_theme_immediately`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1267,6 +1277,12 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** English `/` p50 0.003. Probable cause: `dir` is set early, but Quasar's RTL layout and `body.hebrew-mode` only once Quasar has loaded. Render dir / lang / the class on the server, per visitor (3.18's template context carries the request).
 
 *Triage 2026-10-25:* still open. The installed nicegui/templates/index.html still emits lang="he" for every visitor, and apply_theme_immediately sets dir, lang and the hebrew-mode body class only from an inline script (web/main.py:2219-2253). The CLS figure itself is PostHog data and was not re-measured.
+
+*Recheck 2026-12-10:* partly fixed. The server HTML now carries the page's own `lang` and `dir`
+(`web/framework_patches.py::_PATCHED_HTML_TAG`, `web/site_head.py::set_document_language`,
+v12.0.0). Left: `body.hebrew-mode` is added only by the inline script, and Quasar's RTL layout is
+switched only by `Quasar.lang.set` once Quasar has loaded (up to 40 retries 50 ms apart). The CLS
+figure was not re-measured.
 
 ## GS-98
 
@@ -1362,7 +1378,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **Web small gaps: 700px Sefaria dialog, sidebar saved closed, My Edits vote stub ((a) 0-result 'Ready to search' and stale zero-result flag fixed 2026-12-05)** · P3 · Website · ❌ Partly fixed · opened 2026-10-06
 
-Where: `parallels.py:4161`; `main.py:2020`; `corrections.py:450`
+Where: `web/pages/parallels.py:4141`; `web/main.py::toggle_drawer`; `web/pages/corrections.py:450`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1374,6 +1390,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 *Triage 2026-10-25:* partly fixed. Fixed in part: (b) at <=480 px, web/static/common.css:1121-1131 forces .q-dialog .q-card min-width:0 (commit a5808ce4, 2026-10-22), so the 700px card no longer overflows a portrait phone. **Still open:** (a) a 0-hit search still shows 'Ready to search.' (search_results.py:358) and _clear_refinement_chain / _exit_refine_mode (search.py:2683-2836) still do not clear _zero_result_refine; (b) 700px min-width still applies at 481-700 px (parallels.py:4161); (c) toggle_drawer still saves not(stored value) (main.py:2020-2023); (d) corrections.py:450 still only notifies 'Voting feature coming soon'.
 
 *Fixed 2026-12-05 (branch `claude/search-query-clean-empty-state`):* **(a)** in full. A search that finished and found nothing now says so in the results area -- "No results for <query> in <mode>." (the query bidi-isolated) -- with the other Transcriptions choices when it read fewer than all and one-click re-runs of the same query in Variants, Fuzzy and the catalogue (the catalogue only where it is served and ready; its count, already looked up, is written onto its button): one empty state, `web/pages/search_empty_state.py`. Rows every filter hides say so too. "Ready to search." stays for a page where no search has finished. `_clear_refinement_chain` and `_exit_refine_mode` now clear `_zero_result_refine`, and the zero-in-scope state shows only while a chain exists. Tests: `tests/test_search_empty_state.py`. **Still open:** (b), (c), (d) as above.
+
+*Recheck 2026-12-10:* (b)-(d) still open; the Sefaria dialog is at `parallels.py:4141`, the drawer at `main.py:2327-2330`.
 
 ## GS-105
 
@@ -1409,7 +1427,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **Puzzle: Manchester fragments often show without background removal** · P3 · Website · ❌ Open · opened 2026-09-29
 
-Where: `web/api.py:1368` (manchester_image), :1964 (_fetch_provider_image), :1982 (puzzle_ext_image)
+Where: `web/api.py::manchester_image`, `_fetch_provider_image`, `puzzle_ext_image`; `shared/upstream_fetch.py::IMAGE_TIMEOUT`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1420,11 +1438,13 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. manchester_image still clamps width to 2000 and calls get_with_checked_redirects(..., timeout=30) (api.py:1410); _fetch_provider_image (1964-1979) passes no width/timeout; puzzle_ext_image's `except Exception: result_bytes = raw_bytes` (api.py:2036) is still cached via _write_new_file (create-only) under the processed name.
 
+*Recheck 2026-12-10:* still open; the routes moved (`api.py:1542`, :2120, :2141), and the timeout is now `IMAGE_TIMEOUT` (3 s connect, 15 s read), so a slow Manchester render fails sooner than the 30 s the row assumed.
+
 ## GS-108
 
-**Web `/lists`: unpaged list reads, and "Add page to list" leaves `page` empty** · P3 · Website · ❌ Open · opened 2026-09-27
+**Web lists: get_list_items is still unpaged (Joins Lab and Puzzle pickers, list Excel export, comment/joins/discoveries pickers), and Add page to list puts 'Page N' in the shelfmark instead of sending page** · P3 · Website · ❌ Partly fixed · opened 2026-09-27
 
-Where: `web/supabase_client.py::get_list_items`, `web/pages/browse.py` (Add page to list)
+Where: `web/supabase_client.py::get_list_items`, `add_list_item`; `web/user_lists.py`; `web/pages/joins_lab.py`, `web/pages/puzzle.py`; `web/pages/browse.py` (Add page to list)
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1434,6 +1454,13 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** A list over one response (1,000 rows by default) shows only its first rows. Add page to list puts "Page N" in the shelfmark, so a page without an FL id reaches the desktop as the whole manuscript; it could send `page`.
 
 *Triage 2026-10-25:* still open. supabase_client.py:1291 select('*').eq('list_id').order(...).execute() with no range/paging; browse.py:1695-1716 passes shelfmark f"... - Page N" and fl_id only; show_add_to_list_dialog (web/components/add_to_list_dialog.py:130) has no page parameter and add_list_item (1299) never writes page.
+
+*Recheck 2026-12-10:* partly fixed. The /lists page and both Add from List dialogs read page by page
+(`get_items_for_lists`, 1,000 a page, 2026-12-05). Left: `get_list_items` has no paging and still
+feeds `UserListsManager.get_items_in_list(_sync)` (the list Excel export, the comment dialog, the
+joins panel, the Discoveries pickers), `_get_list_item_count`, and directly the Joins Lab and
+Puzzle pickers; and Add page to list still sends a "<shelfmark> - Page N" shelfmark with no
+`page` (`add_list_item` takes none).
 
 ## GS-109
 
@@ -1559,15 +1586,21 @@ Moved 2026-10-25 from `v9.0.0 Discovery Milestone - open items (parked in docs/a
 
 ## GS-120
 
-**Help methods page reads a non-existent draw_size column, so every graded band shows 'not yet measured' sample figures** · P3 · Discovery · ❌ Open · opened 2026-08-09
+**Help methods page: a graded band never shows its sample draw size, because help.py reads draw_size and band_precision has no such column** · P3 · Discovery · ❌ Partly fixed · opened 2026-08-09
 
-Where: `web/pages/help.py:508-510` (_render_one_band); band_precision DDL
+Where: `web/pages/help.py::_measured_sample_parts`; the `band_precision` DDL (`docs/specs/discovery-sidecar-schema-v1.md`)
 
 Moved 2026-10-25 from `v9.0.0 Discovery Milestone - open items (parked in docs/archive/OPEN_ISSUES_V9_DISCOVERY_OPEN_ITEMS.md)`, where it read:
 
 ❌ **Open (2026-08-09; narrowed 2026-10-05) — the Help page's per-band sample line reads a column that does not exist, so every graded band says "not yet measured".** Checked 2026-10-06 on the deployed artifact (`528f6d36`): `web/pages/help.py` reads `row.get('draw_size')`, which `band_precision` does not have, and the real-mode `scope='band'` rows have NULL numerator/denominator, so the 4 graded bands print "not yet measured" for all three figures, in both languages. No test reaches the graded branch (`tests/render_smoke/test_help_methods_render_smoke.py` covers only the ungraded path). Full text archived 2026-10-19.
 
 *Triage 2026-10-25:* still open. web/pages/help.py:508 still calls row.get('draw_size'); the band_precision DDL (in the sidecar build script, kept in the private repository) has no such column, and in the deployed artifact all 6 scope='band' rows have NULL numerator/denominator (only tier_a is measured_pass). tests/render_smoke/test_help_methods_render_smoke.py has only the ungraded-tier test.
+
+*Recheck 2026-12-10:* partly fixed. The "not yet measured" lines are gone: `_measured_sample_parts` prints only the
+figures that are measured (v9.14.0). Left: it still reads `draw_size`, which `band_precision`
+does not have (the schema spec, and the builder's DDL), so the draw size can never appear; add the
+column or drop the read. With today's NULL numerators a graded band shows no sample line at all,
+and no render test reaches the graded branch.
 
 ## GS-121
 
@@ -1596,21 +1629,6 @@ Details are kept in the private tracker.
 Where: `discovery-v5-REVIEW.db` review_row (w000154); the work-domains curation script, kept in the private repository
 
 Details are kept in the private tracker.
-
-## GS-124
-
-**Web: no way to ask for a new confirmation email** · P3 · Accounts and community · ❌ Open · opened 2026-10-21
-
-Where: `web/auth_state.py` (`create_login_dialog`; the "not confirmed yet" sign-in error)
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **Web: no way to ask for a new confirmation email**
-- **File:** `web/auth_state.py` (`create_login_dialog`; the "not confirmed yet" sign-in error)
-- **Status:** ❌ Open (2026-10-21)
-- **Notes:** PostHog, 180 days to 2026-10-21: 37 people were stopped by "Email not confirmed"; 13 later signed in with a password, 13 with Google (the two overlap), 13 never signed in. A visitor whose link is lost or expired has no resend. Fix: a "Send the link again" action next to that error, calling Supabase `auth.resend(type="signup")` with the same no-enumeration answer. Whether "Forgot password?" also confirms an unconfirmed address is unverified.
-
-*Triage 2026-10-25:* still open. Grep for `resend` over web/, shared/, desktop/ *.py finds nothing; web/auth_state.py has no 'Send the link again' action (last commits d5d85975, a254e2e7 do not add one).
 
 ## GS-125
 
@@ -1802,7 +1820,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-138
 
-**A list Move becomes a copy in two cases** · P3 · Accounts and community · ❌ Open · opened 2026-09-27
+**A list Move made on another computer becomes a copy: this computer's next upload re-inserts the entry in the old list** · P3 · Accounts and community · ❌ Open · opened 2026-09-27
 
 Where: `shared/lists_sync.py`
 
@@ -1814,6 +1832,10 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** (a) A Move, or a removal from one of several lists, not uploaded before installing 2b-1 (the old per-entry `cloud_id` is not trusted): the first Download puts the entry back. (b) A Move made on another computer: this one's next upload re-inserts the entry in the old list. Nothing lost.
 
 *Triage 2026-10-25:* still open. Per-membership records (cloud_rows) are the only thing trusted; lists_manager.py:100-110 documents that a legacy scalar cloud_id never queues anything, and no code migrates legacy ids into records. Nothing in lists_sync.py/lists_manager.py changed after 2026-09-27.
+
+*Recheck 2026-12-10:* narrowed to (b). Case (a), a Move not uploaded before installing 2b-1, can come only from a
+desktop older than 9.4.0 (a legacy scalar `cloud_id` never queues anything,
+`shared/lists_manager.py`), so it is an upgrade leftover. Case (b) stands.
 
 ## GS-139
 
@@ -1847,7 +1869,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-141
 
-**A cloud note or tag set too long for the URL limit cannot be changed from the desktop** · P3 · Accounts and community · ❌ Open · opened 2026-09-27
+**A cloud note or tag set too long for the URL limit cannot be changed from the desktop** · deferred · Accounts and community · ⏸ Deferred · opened 2026-09-27
 
 Where: `shared/lists_sync.py::_patch`
 
@@ -1860,9 +1882,11 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. lists_sync.py:1815-1861: the PATCH filters on the full note/tags it replaces in the URL; _is_url_too_long (550) maps 414/431 to 'too_long' and nothing is written (counted as notes_too_long). Row records this as accepted (no hash columns); unchanged.
 
+*Recheck 2026-12-10:* moved to the backlog's deferred defects: the row records the URL filter as accepted by design.
+
 ## GS-142
 
-**Page entries without a folio id uploaded before 2b-1 appear twice after the first sync** · P3 · Accounts and community · ❌ Open · opened 2026-09-27
+**Page entries without a folio id uploaded before 2b-1 appear twice after the first sync** · deferred · Accounts and community · ⏸ Deferred · opened 2026-09-27
 
 Where: `shared/lists_sync.py` (matching), `migrations/add_list_item_page_column.sql`
 
@@ -1875,24 +1899,13 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. Matching still pairs by identity incl. page (_row_identity/_same_entry, lists_sync.py:138-168) and nothing migrates old whole-manuscript rows; migrations/add_list_item_page_column.sql exists and docs/guides/SUPABASE_GUIDE.md:162 documents the page column, but old rows are not rewritten. Upgrade-time artefact.
 
-## GS-143
-
-**A repeated Merge can still change a row's note or an entry's record (two rare seeds)** · P3 · Accounts and community · ⏳ Needs a check · opened 2026-09-27
-
-Where: `shared/lists_sync.py`, `tests/list_sync_scenarios.py`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **A repeated Merge can still change a row's note or an entry's record (two rare seeds)**
-- **File:** `shared/lists_sync.py`, `tests/list_sync_scenarios.py`
-- **Status:** ❌ Open (2026-09-27)
-- **Notes:** Beyond the suite's gate (500 seeds x 60 steps): of seeds 10000-19999 x 200 steps, 11940 (a second identical Merge rewrites a row's note) and 13918 (an entry loses its record for one list) break invariant 5; so does the pre-change engine on both. Replay: `python tests/list_sync_scenarios.py --seeds 11940,13918 --steps 200`.
-
-*Triage 2026-10-25:* needs a check. Replayed on the current tree: tests/list_sync_scenarios.py --seeds 11940,13918 --steps 200 -> failing=0; seeds 10000-15999 x 200 steps (6,000 seeds) show no invariant-5 failure, only two invariant-14 ones (seeds 11362 and 11917, not in the tracker). Engine and harness changed a lot after the row (shared/lists_sync.py last touched 2026-09-27 23:07, bbd6673a), so the old seeds may no longer mean the same scenario. **Would settle it:** The row's seeds no longer fail (replayed 2026-10-25: --seeds 11940,13918 --steps 200 gives failing=0), but tests/list_sync_scenarios.py grew by ~1,400 lines after the row was written, so the seed numbers may name different scenarios. Run python tests/list_sync_scenarios.py --seeds 16000-19999 --steps 200 --jobs 16 (about 5 min) to finish the 10000-19999 range; if invariant 5 stays clean the row can be closed as not reproducible.
+*Recheck 2026-12-10:* moved to the backlog's deferred defects. Only rows uploaded by desktops older than 9.4.0 (where
+2b-1 shipped) can be affected; matching is by page and nothing rewrites old rows, so this is a
+one-time upgrade leftover.
 
 ## GS-144
 
-**Lists renamed before 2b-1 lose or keep the wrong name** · P3 · Accounts and community · ❌ Open · opened 2026-09-27
+**Lists renamed before 2b-1 lose or keep the wrong name** · deferred · Accounts and community · ⏸ Deferred · opened 2026-09-27
 
 Where: `shared/lists_manager.py::update_list`, `shared/lists_sync.py::_map_lists`
 
@@ -1905,11 +1918,14 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. update_list (lists_manager.py:1003-1027) sets list_name_unsent and name_en only on a rename made by the current build; no code backfills the flag or name_en for older renames, and _map_lists take_name (2339-2344) takes the website's name for any list without the flag.
 
+*Recheck 2026-12-10:* moved to the backlog's deferred defects. Only renames made before 9.4.0 and never uploaded:
+`take_name` takes the website's name when `list_name_unsent` is not set. An upgrade leftover.
+
 ## GS-145
 
 **Desktop discovery authors cannot edit or delete their own discovery** · P3 · Accounts and community · ❌ Open · opened 2026-09-25
 
-Where: `desktop/supabase_corrections_client.py:1392` (_parse_discovery), :779; `desktop/corrections_ui.py:1606`
+Where: `desktop/supabase_corrections_client.py::_parse_discovery` (no `author_id`), `User.id = hash(user_id)`; `desktop/corrections_ui.py:1607`, `:1747`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1919,6 +1935,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** `_parse_discovery` never sets `author_id`, so `is_author` is always False for non-admins; `User.id` is also `hash(uuid) % 10**9`, which is not stable across runs. Compare UUIDs.
 
 *Triage 2026-10-25:* still open. _parse_discovery (1397-1416) still builds Discovery with no author_id (dataclass default None, line 176); User.id is still hash(user_id) % 10**9 (779, 793); corrections_ui.py:1606 still compares current_user.id == d.author_id. 624d173f (10-21) fixed Correction.author_id only, not Discovery.
+
+*Recheck 2026-12-10:* still open; `_parse_discovery` is now :1543-1567 (the row's :1392 is `_parse_comment`), and the comparisons are at `corrections_ui.py:1607` and :1747.
 
 ## GS-146
 
@@ -2037,7 +2055,7 @@ Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2
 
 **Oxford licence attribution is incomplete: no Schaaf number, no photographer credit, no per-object link** · P3 · Data and sidecars · ❌ Open · opened 2026-09-02
 
-Where: `web/services.py::ATTRIBUTION_BY_LIBRARY`; `shared/metadata_manager.py:36`; `oxford_full_db.json`
+Where: `web/services.py::ATTRIBUTION_BY_LIBRARY`; `shared/metadata_manager.py::OXFORD_IMAGE_CREDIT_EN`; `oxford_full_db.json`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -2048,11 +2066,13 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. The credit is still only the fixed string 'Image provided by the Bodleian Libraries, University of Oxford' (shared/metadata_manager.py:36, web/services.py:37-39); 'Schaaf' appears nowhere in web/, shared/ or desktop/, so no per-object number or photographer is carried. Needs upstream data.
 
+*Recheck 2026-12-10:* still blocked on upstream data (no Schaaf number anywhere); the credit constant is now `metadata_manager.py:171`.
+
 ## GS-156
 
 **`NICEGUI_RELOAD` defaults to `true` in code but is documented as `false`** · P3 · Documentation · ❌ Open · opened 2026-09-25
 
-Where: `web/main.py:3560-3561`; the private deployment guide; `docs/guides/ENV_VARS.md`
+Where: `web/main.py:4076-4077`; the private deployment guide; `docs/guides/ENV_VARS.md`
 
 Moved 2026-10-25 from `2. Documentation Issues / Stale/Outdated Content`, where it read:
 
@@ -2063,20 +2083,7 @@ Moved 2026-10-25 from `2. Documentation Issues / Stale/Outdated Content`, where 
 
 *Triage 2026-10-25:* still open. web/main.py:3560 `os.environ.get('NICEGUI_RELOAD', 'true')` (and NICEGUI_SHOW 'true' at :3561); the private deployment guide lists the defaults as false; grep finds neither variable in docs/guides/ENV_VARS.md.
 
-## GS-157
-
-**Stale operational facts in the guides and CI comments** · P3 · Documentation · ❌ Open · opened —
-
-Where: the private deployment guide, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml`
-
-Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2026-09-18)`, where it read:
-
-- **Issue:** **Stale operational facts in the guides and CI comments**
-- **File:** the private deployment guide, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml`, `scripts/ci_materialize_discovery_fixture.py`
-- **Status:** ❌ Open
-- **Notes:** `libraries.csv` "~15 MB / ~217K" (49.5 MB / 255,723), `fjms_enrichment.db` "941 MB" (1.6 GB), `Genizah_OLD.txt` (code: `AllGenizah_OLD.txt`), an `extension/store/` that does not exist; all three CI-side texts credit a test kept in the private repository with resolving the real artifact through `discovery_data/manifest.json`, which a private build script does.
-
-*Triage 2026-10-25:* still open. The deployment guide: :126 '~217K', :469 'extension/store/' (no such tracked path; extension/ has no store dir), :1107 'Genizah_OLD.txt', :1108 '~15 MB', :1123 '~941 MB'; ci.yml:218, ENV_VARS.md:32 and ci_materialize_discovery_fixture.py:41 still credit a private test (no manifest.json use; only a private build script reads it).
+*Recheck 2026-12-10:* the defaults are now `web/main.py:4076-4077`; neither variable is in ENV_VARS.md.
 
 ## GS-158
 
@@ -2250,26 +2257,11 @@ Moved 2026-10-25 from `5. Code Quality Debt / 2026-09-25 sweep: hygiene and tool
 
 *Triage 2026-10-25:* still open. (a) genizah_app.py:26410-26415 try/except Exception: pass around the LOCAL-id filter; (b) shared/local_indexer.py:4865-4868 final writer.commit() under 'except Exception: pass'; (c) genizah_app.py:28011 _strip_search_prefix; (d) desktop/gui_threads.py:522,650 store self.threshold, never read; (e) 16 in web/pages/parallels.py + 1 in search.py; (f) desktop/corrections_client.py:251-256 still /api/v1. (g) not checked (needs live policy).
 
-## GS-170
-
-**Desktop Visual Similarity download code is dead: its server route was removed** · debt · Desktop app · ❌ Open · opened 2026-09-25
-
-Where: `desktop/vs_cache.py::VSDownloadThread`; `desktop/settings_dialogs.py::_start_vs_download`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **Desktop Visual Similarity download code is dead: its server route was removed**
-- **File:** `desktop/vs_cache.py::VSDownloadThread`, `desktop/settings_dialogs.py::_start_vs_download` and callbacks, re-export in `genizah_app.py`
-- **Status:** ❌ Open (2026-09-25)
-- **Notes:** The unused `/api/visual_similarity_db` route was removed from the web app on 2026-09-25 (nothing called it). The desktop bundles the DB in the installer. Remove the dead code in a desktop PR; a future on-demand download (SEED-005) needs a new, rate-limited delivery path.
-
-*Triage 2026-10-25:* still open. desktop/vs_cache.py:128 (class VSDownloadThread, URL /api/visual_similarity_db at :142), desktop/settings_dialogs.py:62 and :1496-1510 (_start_vs_download, no caller left in the repo; a comment at :1489 says the route is gone) and the re-export at genizah_app.py:93 all still exist.
-
 ## GS-171
 
 **Desktop export keeps parallel row builders in two long methods** · debt · Desktop app · ❌ Open · opened 2026-09-25
 
-Where: `genizah_app.py::export_results`, `export_comp_report`
+Where: `genizah_app.py::_build_search_export` (behind `export_results`), `export_comp_report`
 
 Moved 2026-10-25 from `5. Code Quality Debt / Duplication to Address`, where it read:
 
@@ -2279,6 +2271,8 @@ Moved 2026-10-25 from `5. Code Quality Debt / Duplication to Address`, where it 
 - **Notes:** Each branches inline per format (xlsx/csv/docx/txt) with no shared row model, so a column change must be made in several places; the xlsx Library/Shelfmark swap fixed in v9.3.0 was this kind of drift. A shared row builder and a cross-format column test would pin it.
 
 *Triage 2026-10-25:* still open. export_results still branches inline per format (`if fmt == 'xlsx'` :28025, `elif fmt == 'csv'` :28213, `elif fmt == 'docx'` :28260); export_comp_report likewise (:28604, :28719). Only the LOCAL row has a shared helper (_build_export_data_row); the tests added since (tests/test_desktop_export_page_text.py) pin page text, not a cross-format column model.
+
+*Recheck 2026-12-10:* still open; `export_results` now hands its rows to the module-level `_build_search_export`, which still branches per format, as `export_comp_report` does.
 
 ## GS-172
 
@@ -2685,7 +2679,7 @@ Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2
 
 **Small hygiene gaps found by the inventory** · debt · Build, CI and tests · ❌ Open · opened —
 
-Where: .gitignore, `desktop/settings_dialogs.py:339`, `genizah_app.py:36939`, `scripts/verify_passage_index.py`
+Where: .gitignore, `desktop/help_window.py:108`, `genizah_app.py:38490`, `scripts/verify_passage_index.py`
 
 Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2026-09-18)`, where it read:
 
@@ -2695,6 +2689,8 @@ Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2
 - **Notes:** `.server.pid` is not gitignored; `icon.ico` is resolved by two different rules (`Config.BASE_DIR` vs `resource_path()`); nothing checks `version.py` against `version_info.txt`; `verify_passage_index.py` is run by no test or job (audit M32); the two scripts read untracked `reports/*` inputs (`cudl_orphans_all.csv`, `synthetic_ambiguity_residue_dryrun.csv`).
 
 *Triage 2026-10-25:* still open. .gitignore has only 'app.pid' (line 102), no .server.pid; settings_dialogs.py:339 uses Config.BASE_DIR while genizah_app.py:36939 uses resource_path(); no test mentions version_info.txt; git grep finds verify_passage_index only in its own docstring and docs; build_residue_patterns_artifact.py:3 still reads reports/synthetic_ambiguity_residue_dryrun.csv (reports/* is ignored, .gitignore:71).
+
+*Recheck 2026-12-10:* still open; the two `icon.ico` rules are now `desktop/help_window.py:108` (`Config.BASE_DIR`) and `genizah_app.py:38490` (`resource_path`).
 
 ## GS-203
 
@@ -3631,9 +3627,9 @@ Moved 2026-10-25 from `2026-05-29 Audit Follow-up (fan-out codebase audit + Code
 
 ## GS-268
 
-**FGP text drops the part of a line before a gershayim** · P2 · Data and sidecars · ❌ Open · opened 2026-10-25
+**FGP rows that still carry PDF text (no Word/line source, or held at gate 3: ~3,611) lose the text before a gershayim, catchwords and line breaks** · P2 · Data and sidecars · ❌ Partly fixed · opened 2026-10-25
 
-Where: `fgp_data/fgp_transcriptions.db` (`text_source='pdf_rtl'`), `shared/local_indexer.py::extract_pdf_pages`, `scripts/fgp_rebuild_text_and_credit.py`
+Where: `fgp_data/fgp_transcriptions.db` (`text_source='pdf_rtl'`); `scripts/fgp_gate3_text_pipeline.py` (held rows keep today's text)
 
 The PDF-extracted FGP text loses everything on a line before a `"`: `ועד י"ג שנים ואף על פי שלא` is stored
 as `ג שנים ואף על פי שלא`, `הה"ד` as `ד`, and the missing prefix is nowhere in the row. Measured on 805
@@ -3651,35 +3647,12 @@ entities). Fix sketch: rebuild the text from the structured sources (folder-B li
 per `docs/plans/FGP_SOURCE_FOLDERS_ASSESSMENT.md` §6.1, gated per changed line (§8.3,
 `docs/plans/FGP_TEXT_PIPELINE_RULES.md`), never from the PDF.
 
-## GS-269
-
-**FGP visual XML is applied by image number, not by source record** · P2 · Data and sidecars · ❌ Open · opened 2026-10-25
-
-Where: `scripts/fgp_rebuild_text_and_credit.py::build_xml_index`, `fgp_data/fgp_transcriptions.db` (`text_source='xml'`)
-
-The XML-primary rebuild keys the Talmud-project visual XML by C-number and writes it into every row
-of that image, whatever file the row came from. FIST attributes 5 of the 6,381 `xml` rows to a
-different team's edition (C192908 row 3717, whose own text reads `למשתה` / `בתר` where the XML reads
-`למשתי` / `כתר`) and 3 to the wrong `_G` region of the same photograph (rows 24067, 36404, 36406
-carry the G1 region's text); 3,099 team-200 rows have no FIST folder link and are unverified. Those
-rows show another edition's text under their own file's credit. Fix sketch: tie XML and line text to
-the source record (FIST `ImageTranscriptionFolder` ↔ `FileName`), never to the image; re-attribute the
-6,381 rows before any further rebuild (assessment §2, §7).
-
-## GS-270
-
-**FGP credit heuristic disagrees with FIST on 1,551 / 6,151 files** · P2 · Data and sidecars · ❌ Open · opened 2026-10-25
-
-Where: `scripts/fgp_fill_credits_bilingual.py`
-
-Credits derive the team from `image_id[:3]` and the catalogue/book from `image_id[3:7]`, but the
-14-digit id is not unique (8,131 ids carry 2–8 files) and FIST `dbo_Signature.SourceId/SubId`
-disagrees on 1,551 source prefixes and 6,151 sub-ids of 69,330 files. Concrete: rows 20076
-(T-S G2.98) and 22207 (T-S Misc.35.108) share `image_id` 60000010010951 and both show
-"תרביץ: רבעון למדעי היהדות" from sub-id `1`, while FIST assigns book sub-ids 3308 and 6413. Fix
-sketch: take team / catalogue / book from FIST (`FileName` → `SignatureId` → `SourceId/SubId`) at
-build time and keep the team-matched transcriber enrichment the script already adds (assessment
-§2, §6.2).
+*Recheck 2026-12-10:* partly fixed. v9.11.0 rebuilt the text of 27,849 existing rows from FGP's own Word files and
+per-line text (gate 3 counts 592 rows with a restored prefix), and later rounds gave PDF rows back
+glyphs and final letters. Left: rows still served from the PDF extraction keep its defects, and
+they are not only rows with no other source: gate 3 held 3,611 rows that have a Word or line
+reading, and a held row keeps today's PDF text. Counting how many still lose a prefix needs
+`fgp_data`.
 
 ## GS-271
 
@@ -3699,7 +3672,7 @@ PR #449 (round 10) and logged instead of fixed under that PR's review budget.
 
 ## GS-272
 
-**FIST's RecordStatus 1 / 5 and PermissionCommentCode 5309 have no ruling before FGP new rows ship** · P3 · Data and sidecars · ❌ Partly fixed · opened 2026-10-26
+**FIST's RecordStatus 1 / 5 and PermissionCommentCode 5309 have no ruling before FGP new rows ship** · ops · Data and sidecars · ❌ Partly fixed · opened 2026-10-26
 
 Where: `fist_data/FIST.db` `dbo_Signature.RecordStatus`, `PermissionCommentCode`; `scripts/fgp_gate2_rules.py`, `scripts/fgp_gate4_chooser_validation.py`
 
@@ -3721,11 +3694,15 @@ same unit), held by gate 4's R2f (`5d82aeb5`); `RecordStatus` 1 was ruled by the
 FJMS — transcriptions ship, translations are held, R2g (`3bbebf04`). Still without a ruling: code 5309 (180 of
 today's rows; no new row carries it).
 
+*Recheck 2026-12-10:* moved to the backlog's server and owner tasks. RecordStatus 1 and 5 are handled (R2f/R2g in
+`scripts/fgp_gate4_chooser_validation.py`); only PermissionCommentCode 5309 is left, a question for
+FGP, and nothing reads that field.
+
 ## GS-273
 
-**The reading desk saves a source choice it never applies, keyed by list position** · P3 · Website · ❌ Open · opened 2026-10-26
+**Reading desk: the saved version choice is keyed by list position (src_<i>), so it opens a different source when the fragment's PGP/FGP list changes** · P3 · Website · ❌ Partly fixed · opened 2026-10-26
 
-Where: `web/pages/browse.py` (reading-desk version `ui.select`, `state.reading_desk_selected_sources`), `web/pages/browse_state.py`
+Where: `web/pages/browse.py` (reading-desk version options, `state.reading_desk_selected_sources`)
 
 The reading desk's per-fragment version dropdown stores the chosen option under
 `state.reading_desk_selected_sources[sys_id]` and the browse snapshot persists it as `selected_sources`, but
@@ -3738,6 +3715,11 @@ larger sidecar). Found while validating the chooser against the larger FGP sidec
 `docs/plans/FGP_SOURCE_FOLDERS_ASSESSMENT.md`), whose check C3 keeps `fgp:<id>` stable for exactly this reason.
 Fix sketch: key the option by the source's stable id (`fgp:<id>` / `pgp:<id>`, `v08`), pass the saved key as the
 select's initial value when it is still among the options, and fall back to the default otherwise.
+
+*Recheck 2026-12-10:* partly fixed. The saved choice is now applied (it becomes the select's value when still on offer,
+and on_change saves it). Left: the key is still the list position (`f"src_{src_i}"`), so a saved
+`src_<i>` that is still in range opens a different source after the list changes; the stable ids
+of the fix sketch (`fgp:<id>`, `pgp:<id>`, `v08`) are not used.
 
 ## GS-274
 
@@ -4026,7 +4008,7 @@ differences rather than hidden. One test on the synthetic fixture: point `blau-f
 Where: `.claude/worktrees/*` cleanup (`git worktree remove --force`, `rm -rf`); `scripts/init.ps1`, `scripts/check_worktree_links.ps1`
 
 What happened. On 2026-11-03 a worktree session made directory junctions inside its worktree
-(`cmd /c mklink /J nli_data C:\GenizahSearch\nli_data`, likewise `pgp_data`, `fist_data` and
+(`cmd /c mklink /J nli_data <main checkout>\nli_data`, likewise `pgp_data`, `fist_data` and
 `fgp_data`) so its dev server would find the gitignored sidecars a worktree does not carry. On
 2026-11-04 at 00:11 a cleanup session working in the main checkout ran `git worktree remove --force`
 and then `rm -rf` on that worktree. Git for Windows and MSYS `rm` walk a junction as a directory, so
@@ -4218,9 +4200,9 @@ time goes to redrawing the canvas or to fetching larger images.
 
 ## GS-300
 
-**The image controls turn an image only in quarter turns** · P3 · Browse and viewer · ❌ Open · opened 2026-11-18
+**The Reading Desk's image toolbar turns an image only in quarter turns (no fine-rotation control)** · P3 · Browse and viewer · ❌ Partly fixed · opened 2026-11-18
 
-Where: `web/pages/browse_desk_images.py::_toolbar` (`window.rdRotate`, +/-90), the single-page viewer's rotate buttons in `web/pages/browse.py`
+Where: `web/pages/browse_desk_images.py::_toolbar` (`window.rdRotate`, +/-90)
 
 The Reading Desk's image toolbar and the Browse viewer rotate by 90 degrees a click. A fragment
 photographed at a slant cannot be set straight to read against its text; the Fragment Puzzle
@@ -4229,6 +4211,11 @@ turns a fragment freely. Asked for by the owner on 2026-11-18.
 Fix sketch: a fine-rotation control beside the quarter-turn buttons (a small slider or +/-1
 degree steps) writing the same `rotation` the viewer script already keeps per image, with
 Reset View returning it to zero.
+
+*Recheck 2026-12-10:* partly fixed. The single-page Browse viewer and its full-screen editor have a 1-degree rotation
+slider (`web/pages/browse.py::_rotation_slider`, v10.1.0), and Quick View has free rotation. Left:
+the Reading Desk toolbar calls `window.rdRotate` with -90 / +90 only, and its tune menu has no
+rotation.
 
 ## GS-301
 
@@ -4268,7 +4255,7 @@ for each holding library.
 
 ## GS-303
 
-**13 records in libraries.csv have no library code and no shelfmark** · P3 · Data and sidecars · ❌ Open · opened 2026-11-19
+**14 records in libraries.csv have no library code and no shelfmark** · P3 · Data and sidecars · ❌ Open · opened 2026-11-19
 
 Where: `libraries.csv` columns 2-3
 
@@ -4279,6 +4266,8 @@ Library of Russia 4, Manchester 1, Mosseri 2, a private collection in Jerusalem 
 the Hebrew Language 1, Frankfurt 1) and shows them by their system number; the other 2 are under "Location
 unknown". The codes and call numbers should still be filled at the source, which would make that
 table unnecessary; one of the 13 is a typed list of Bodleian fragments, not a manuscript.
+
+*Recheck 2026-12-10:* the count has grown: 14 rows have neither, 11 of them placed by `RECORD_LIBRARY`, so 3 are under "Location unknown".
 
 ## GS-304
 
@@ -4616,6 +4605,10 @@ nothing above INFO in the log. Found while moving the other reports out of `repo
 stays tracked for this reason). Fix sketch: seed the set from the current CSV's `normalized_key`
 column, or log a WARNING (or fail the alias-index build) when the gate file is missing.
 
+*Recheck 2026-12-10:* still empty. The tracked `reports/leading_zero_collisions.csv` holds only its header, so seeding
+the set from it would add nothing; the WARNING (or a failed build) on a missing file is the part
+of the fix that matters.
+
 ## GS-331
 
 **An NLI image whose transfer breaks after the headers never opens the NLI breaker** · P3 · Desktop app · ❌ Open · opened 2026-12-06
@@ -4634,9 +4627,9 @@ Left as it is for NLI because NLI's accounting was kept unchanged on purpose. Fi
 
 ## GS-332
 
-**50 shared/ modules log to a logger with no handler, so their lines never reach genizah.log** · P3 · Desktop app · ❌ Open · opened 2026-12-07
+**On the website, shared/ modules log to a logger with no handler, so their info lines are lost (the desktop half is fixed)** · P3 · Website · ❌ Open · opened 2026-12-07
 
-Where: `shared/*.py` (`logging.getLogger(__name__)`); `genizah_core.py::configure_logger`
+Where: `shared/*.py` (`logging.getLogger(__name__)`); the web app's logging setup (`web/main.py`)
 
 `configure_logger` puts the log file's handler (and the console's) on the `genizah` logger only and
 sets `propagate=False`; nothing configures the root logger, in either app. Fifty `shared/` modules
@@ -4656,3 +4649,8 @@ Fix sketch: `logging.getLogger("genizah." + __name__)` in `shared/`, extend
 these modules' records the `genizah` propagate fixture. On the website this moves their info lines
 into the `genizah` handlers (the console at INFO, the file at DEBUG): check the server log's volume
 before deploying.
+
+*Recheck 2026-12-10:* partly fixed; moved to Website. The desktop sends the `desktop.*` and `shared.*` loggers to
+genizah.log (`genizah_core.py::send_app_packages_to_log`, called at startup, v12.0.0). The web
+app does not call it and configures no root logger, so `shared/` warnings reach the service's
+stderr only through Python's last-resort handler and its info lines are dropped.

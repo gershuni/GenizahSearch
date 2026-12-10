@@ -1840,11 +1840,11 @@ def create_parallels_page(initial_text: str = None):
                     # Summary label (stays visible after search completes, hidden during search)
                     summary_label = ui.label('').classes('text-sm font-medium text-center w-full').style('color: var(--primary-600);')
 
-                    # Composition History Button + Menu
+                    # Parallels Search History Button + Menu
                     ui.separator().classes('my-1')
                     with ui.row().classes('w-full items-center justify-center'):
                         comp_history_btn = ui.button(
-                            tr('Composition History'), icon='history',
+                            tr('Parallels Search History'), icon='history',
                             on_click=lambda: (_refresh_comp_history_menu(), comp_history_menu.open())
                         ).props('flat dense no-caps').classes('text-sm')
 
@@ -4443,7 +4443,7 @@ def create_parallels_page(initial_text: str = None):
         history = _get_comp_history()
         if not history:
             with comp_history_menu:
-                ui.menu_item(tr('No composition history')).props('disable')
+                ui.menu_item(tr('No Parallels Search history')).props('disable')
             return
 
         def _build_web_filter_summary(filters: dict, max_len: int = 50) -> str:
@@ -4597,10 +4597,10 @@ def create_parallels_page(initial_text: str = None):
 
         comp_history_menu.close()
         if state_snapshot.get('results'):
-            ui.notify(tr('Composition restored from history'), type='info', timeout=2000)
+            ui.notify(tr('Search restored from history'), type='info', timeout=2000)
             return
 
-        ui.notify(tr('Re-running composition from history'), type='info', timeout=2000)
+        ui.notify(tr('Re-running Parallels Search from history'), type='info', timeout=2000)
         await execute_parallels()
 
     def _reset_parallels():
@@ -4664,7 +4664,7 @@ def create_parallels_page(initial_text: str = None):
         # Clear per-session export payload.
         from web.export_state import clear_parallels_export
         clear_parallels_export()
-        ui.notify(tr('Composition reset'), type='info', timeout=2000)
+        ui.notify(tr('Parallels Search reset'), type='info', timeout=2000)
 
     async def execute_parallels():
         # Prevent duplicate executions

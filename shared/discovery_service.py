@@ -2941,7 +2941,7 @@ class DiscoveryService:
         self, page_ids: Iterable[str], page: int = 1, page_size: Optional[int] = None,
         lang: str = "en",
     ) -> Dict[str, Any]:
-        """"Elsewhere in this manuscript", as NAMED works.
+        """"In this manuscript", as NAMED works.
 
         One row per DISTINCT canonical work identified anywhere in the given
         page set, each carrying its page count, its strongest band rank, its

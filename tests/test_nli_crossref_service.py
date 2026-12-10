@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from shared.nli_crossref_service import NliCrossrefService, get_nli_crossref_service, parse_folio_label
+from shared.nli_crossref_service import NliCrossrefService, parse_folio_label
 
 
 @pytest.fixture
@@ -1129,17 +1129,6 @@ def test_close_idempotent(test_db):
     svc = NliCrossrefService(db_path=test_db)
     svc.close()
     svc.close()  # Should not raise
-
-
-# ── Web shim import test ──────────────────────────────────────────
-
-
-def test_web_shim_import():
-    """web.nli_crossref_service shim re-exports NliCrossrefService and get_nli_crossref_service."""
-    from web.nli_crossref_service import NliCrossrefService as WebNliService
-    from web.nli_crossref_service import get_nli_crossref_service as web_get_service
-    assert WebNliService is NliCrossrefService
-    assert web_get_service is get_nli_crossref_service
 
 
 # ── _parse_cudl_label (genizah_core, 260419-cfx) ──────────────────

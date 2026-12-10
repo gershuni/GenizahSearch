@@ -8,7 +8,7 @@
     "CC-BY-SA"
   ],
   "minimum_hebrew_letters": 1000,
-  "note": "V4.1 candidate-only source expansion (docs/specs/discovery-v4.1-public-source-and-reference-comparison-plan.md). Same schema as scripts/discovery_v4_sources.json; the REF5 namespace keeps every REF4 raw id and the byte-stable V2/V4 prefixes untouched. Each record's fields are copied from the reviewed probe map, not re-derived from prose.",
+  "note": "V4.1 candidate-only source expansion (docs/specs/discovery-v4.1-public-source-and-reference-comparison-plan.md, kept in the private repository). Same schema as scripts/discovery_v4_sources.json; the REF5 namespace keeps every REF4 raw id and the byte-stable V2/V4 prefixes untouched. Each record's fields are copied from the reviewed probe map, not re-derived from prose.",
   "quarantined_pending_license": [
     {
       "source_ref": "Bamidbar Rabbah",

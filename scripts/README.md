@@ -58,8 +58,6 @@ Several of these are named in CLAUDE.md as what a session should run.
   regenerates the counts
 - `open_issues_model.py` -- the shape of the tracker, backlog and issue-details files (parsing and
   rendering)
-- `split_open_issues.ps1` -- one-time split of the tracker into a small tracker and an archive; must not be
-  re-run
 
 ## Tests and CI
 
@@ -171,10 +169,10 @@ Gates 1 to 5 of the FGP source-folders plan; each `.expect.json` holds the count
 - `fgp_glyph_reread.py` -- re-reads FGP's PDF-text transcriptions through their fonts' glyph names (GS-276)
 - `fgp_final_letters.py` -- infers the final letters the PDF font left as control characters, row by row,
   from a vocabulary
-- `fgp_rebuild_text_and_credit.py` -- rebuilds FGP transcription text quality and fills the per-source
-  credit
-- `fgp_fill_credits_bilingual.py` -- fills the empty `source_credit` rows with bilingual credits, with a
-  FIST fallback
+- `fgp_rebuild_text_and_credit.py` -- the old text and credit rebuild, keyed by image number; it no
+  longer writes (`--report` only) and stays for the helpers the gates import (GS-269)
+- `fgp_fill_credits_bilingual.py` -- the old credit fill by `image_id` prefix; it no longer writes
+  (`--report` only) and stays for the helpers gates 2 and 4 import (GS-270)
 - `check_fgp_sidecar.py` -- checks an FGP transcriptions sidecar before it is served (integrity, version,
   row count, checksum)
 

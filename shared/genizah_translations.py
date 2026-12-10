@@ -66,7 +66,6 @@ TRANSLATIONS = {
     "Settings & About": "הגדרות ואודות",
 
     # --- Main Search Tab ---
-    "Search terms, title or shelfmark...": "מילות חיפוש, כותרת או מספר מדף...",
     # The query box's shortcuts (desktop/catalog_search.py::signs_tooltip); the modes' names
     # are the mode lists' own ("Exact", "Variants Basic", ...).
     "Search Shortcuts (type the sign before the term):": "קיצורי דרך לחיפוש (הקלידו את הסימן לפני המונח):",
@@ -150,15 +149,6 @@ TRANSLATIONS = {
     "Title ($)": "כותרת ($)",
     "Shelfmark (#)": "מספר מדף (#)",
     "Exact match": "התאמה מדויקת",
-    "Basic variants": "וריאנטים בסיסיים",
-    "Basic variants (30 pairs)": "וריאנטים בסיסיים (30 זוגות)",
-    "Basic variants: ד/ר, ה/ח, ו/י/ן etc.": "וריאנטים בסיסיים: ד/ר, ה/ח, ו/י/ן וכו'",
-    "Extended variants": "וריאנטים מורחבים",
-    "Extended variants (70 pairs)": "וריאנטים מורחבים (70 זוגות)",
-    "Extended variants: Adds more swaps (א/ע, ק/כ etc.)": "וריאנטים מורחבים: מוסיף עוד חילופים (א/ע, ק/כ וכו')",
-    "Maximum variants": "וריאנטים מרביים",
-    "Maximum variants (150 pairs) - slower": "וריאנטים מרביים (150 זוגות) - איטי יותר",
-    "Maximum variants: Very broad search": "וריאנטים מרביים: חיפוש רחב מאוד",
     "Level": "דרגה",
     "Changes": "שינויים",
     "Num Changes": "מס' שינויים",
@@ -183,11 +173,6 @@ TRANSLATIONS = {
     "Flex Spacing": "ריווח גמיש",
     "Bidirectional Gap": "פער דו-כיווני",
     "Bidirectional": "דו-כיווני",
-    "Include spelling variant pairs": "כלול זוגות וריאנטים כתיביים",
-    "Expand with Judeo-Arabic article forms (al-)": "הרחב עם צורות ידיעה ערבית-יהודית (אל-)",
-    "Allow flexible spacing between characters (helps with OCR text)": "אפשר רווח גמיש בין תווים (מסייע לטקסט OCR)",
-    "Search for words in either order": "חפש מילים בכל סדר",
-    "Syntax:": "תחביר:",
     "prefix": "קידומת",
     "suffix": "סיומת",
     "both": "שניהם",
@@ -203,7 +188,6 @@ TRANSLATIONS = {
     "Variant search with configurable intensity": "חיפוש וריאנטים עם עוצמה מתכווננת",
 
     # --- Composition Tab ---
-    "Composition Title": "כותרת החיבור",
     "Paste source text...": "הדבק טקסט מקור...",
     "Load Text File": "טען קובץ טקסט",
     "Exclude Shelfmarks": "החרג מספרי מדף",
@@ -222,10 +206,8 @@ TRANSLATIONS = {
     "Enter text to filter this column:": "הכנס טקסט לסינון העמודה:",
     "Filter text...": "טקסט לסינון...",
     "Exclude matches (must NOT contain the text)": "סנן התאמות (חייב לא להכיל את הטקסט)",
-    "No composition data to export.": "אין נתוני חיבורים לייצוא.",
     "Excluded: {}": "הוחרגו: {}",
     "Chunk: ": "מקטע: ",
-    "Words per search block (Rec: 5-7)": "מילים בכל מקטע חיפוש (מומלץ: 5-7)",
     "Max Freq: ": "תדירות מקס': ",
     "Ignore phrases appearing > X times (filters common phrases)": "התעלם מביטויים המופיעים מעל X פעמים (מסנן ביטויים נפוצים)",
     "Filter > ": "סינון > ",
@@ -233,10 +215,6 @@ TRANSLATIONS = {
     "Sort by System ID/Shelfmark only": "מיין לפי מספר מערכת/מדף בלבד",
     "Sort by shelfmark only": "מיין לפי מספר מדף בלבד",
     "Disable Main/Appendix grouping": "בטל חלוקה לראשי/נספח",
-    "Analyze Composition": "נתח חיבור",
-    "Analyze": "נתח",
-    "Full Recursive Search": "חיפוש רקורסיבי מלא",
-    "Recursive Search in Results": "חיפוש רקורסיבי בתוצאות",
     "Deep Scan": "סריקה עמוקה",
     "Deep Limit:": "מגבלת עומק:",
     "Slower but checks deeper. Use for common phrases/quotes": "איטי יותר אך בודק לעומק. השתמש בביטויים/ציטוטים נפוצים.",
@@ -247,8 +225,6 @@ TRANSLATIONS = {
     "Save Report": "שמור דוח",
     "Composition Help": "עזרה בחיפוש מקבילות",
     "Scanning chunks...": "סורק...", 
-    "No composition matches found.": "לא נמצאו התאמות.",
-    "Grouping compositions...": "מקבץ חיבורים...",
     "Grouping results...": "מקבץ תוצאות...",
     "Waiting for the catalogue to load...": "ממתין לטעינת הקטלוג...",
     "Grouping Error": "שגיאה בקיבוץ",
@@ -276,7 +252,6 @@ TRANSLATIONS = {
     "Filtered": "מסוננים",
     "FILTERED": "מסוננים",
     "FILTERED APPENDIX": "נספח מסונן",
-    "Excluded Manuscripts ({})": "כתבי יד מוחרגים ({})",
     "Filtered Main": "ראשי מסונן",
     "Filtered Appendix": "נספח מסונן",
     "Filtered Main ({})": "ראשי מסונן ({})",
@@ -285,7 +260,6 @@ TRANSLATIONS = {
     "All Results ({})": "כל התוצאות ({})",
     "All Results": "כל התוצאות",
     "ALL RESULTS": "כל התוצאות",
-    "Untitled Composition": "חיבור ללא כותרת",
     "Metadata Missing": "חסרים נתונים",
     "Shelfmark/Title/Page info missing for some items.\nContinue using system IDs? Choose No to load metadata first.": "חסרים פרטי מספר מדף/כותרת/עמוד לחלק מהפריטים.\nלהמשיך עם מספרי מערכת? בחר 'לא' כדי לטעון נתונים תחילה.",
     "Loading shelfmarks and titles...": "טוען מספרי מדף וכותרות...",
@@ -294,7 +268,6 @@ TRANSLATIONS = {
     "Loading missing metadata...": "טוען נתונים חסרים...",
     "No items.": "אין פריטים.",
     "No Selections": "אין בחירה",
-    "Select compositions to run recursive search.": "יש לבחור תוצאות כדי להריץ חיפוש רקורסיבי.",
     "No Data": "אין נתונים",
     "Could not load full text for selected results.": "לא ניתן לטעון טקסט מלא עבור התוצאות שנבחרו.",
 
@@ -705,8 +678,6 @@ TRANSLATIONS = {
     "Failed to load library. Check internet connection.": "טעינת הספרייה נכשלה. בדוק חיבור לאינטרנט.",
 
     # --- Export Report Headers ---
-    "Composition Search": "חיפוש חיבורים", 
-    "COMPOSITION REPORT SUMMARY": "סיכום דוח חיפוש חיבורים", 
     "Total Results": "סך כל התוצאות",
     "Main Manuscripts": "כתבי יד ראשיים",
     "Main Appendix": "נספח ראשי",
@@ -719,7 +690,6 @@ TRANSLATIONS = {
     "Excluded": "הוחרגו", 
     "Filtered by Text": "סונן לפי טקסט",
     "Search_Results": "תוצאות_חיפוש",
-    "Composition_Report": "דוח_חיפוש_חיבורים",
     "Manuscript": "כתב יד",
     "MS": "כ\"י",
     "Browse Help": "עיון בכתב יד - עזרה",
@@ -982,7 +952,6 @@ TRANSLATIONS = {
 
     # --- Search source ---
     "from search: {}": "מחיפוש: {}",
-    "from composition search: {}": "מחיפוש חיבורים: {}",
     "from browse": "מעיון",
     "Added to list.": "נוסף לרשימה.",
     "Items are already in this list.": "הפריטים כבר נמצאים ברשימה זו.",
@@ -1405,9 +1374,7 @@ TRANSLATIONS = {
     "Show": "הצג",
     "recommended": "מומלץ",
     "results": "תוצאות",
-    "NAVIGATION": "ניווט",
     "Community": "קהילה",
-    "TOOLS": "כלים",
     "Dashboard": "לוח בקרה",
     "Home": "בית",
     "About the Genizah": "על הגניזה",
@@ -1417,7 +1384,6 @@ TRANSLATIONS = {
     "When they opened the attic of the Ben Ezra Synagogue in Cairo, they found the largest archive of medieval Jewish life ever discovered — over 350,000 pages spanning a thousand years.":
         "כשפתחו את עליית הגג של בית הכנסת בן עזרא בקהיר, מצאו שם את הארכיון הגדול ביותר של ימי הביניים היהודיים — למעלה מ-350,000 דפים שמספרים על אלף שנים של חיים.",
     "Help": "עזרה",
-    "Quick search...": "חיפוש מהיר...",
     "Lab Settings": "הגדרות מעבדה",
     "Help Center": "מרכז עזרה",
     # The Help page's meta description and plain block (web/site_head.py::INFO_PAGES).
@@ -1425,7 +1391,6 @@ TRANSLATIONS = {
         "מדריך למשתמש באתר הגניזה של דיקטה: חיפוש בטקסט מלא, תחביר פרויקט השו\"ת, עיון בקטלוג, מציג כתבי היד, פאזל הקטעים וכלי מחקר.",
     "Genizah Search": "חיפוש גניזה",
     "Cairo Genizah Search Engine": "מנוע חיפוש לגניזת קהיר",
-    "Welcome to Genizah Search Pro": "ברוכים הבאים ל-Genizah Search Pro",
     "Welcome to Dicta Genizah Search": "ברוכים הבאים לאתר הגניזה של דיקטה",
     "Dicta Genizah Search: Full-Text Manuscript Search": "אתר הגניזה של דיקטה: חיפוש בגניזה הקהירית",
     "Advanced research tools for Cairo Genizah manuscripts": "כלי מחקר מתקדמים לכתבי יד מגניזת קהיר",
@@ -1437,7 +1402,6 @@ TRANSLATIONS = {
     "Free Text Search": "חיפוש טקסט חופשי",
     "Spelling Variants": "וריאנטים",
     "Parallel Detection": "מקבילות",
-    "Join Search": "צירופים",
     "Advanced Search": "חיפוש מתקדם",
     # The home page's chips for the Responsa and Regex modes (web/pages/home.py::_chips).
     "Advanced Search (Responsa style)": "חיפוש מתקדם (בסגנון השו״ת)",
@@ -1475,19 +1439,7 @@ TRANSLATIONS = {
     "Learn more →": "← למידע נוסף",
     "Got it": "הבנתי",
 
-    "Display Settings": "הגדרות תצוגה",
-    "Lab Mode Parameters": "פרמטרים של מצב מעבדה",
-    "Lab Mode uses the Shmidman-Koppel-Porat algorithm for detecting parallel texts\n            based on rare-letter fingerprinting.": "מצב מעבדה משתמש באלגוריתם שמידמן-קופל-פורת לזיהוי טקסטים מקבילים\n            בהתבסס על טביעת אצבע של אותיות נדירות.",
-    "Candidate Limit": "מגבלת מועמדים",
-    "Maximum candidates to scan per query": "מספר מועמדים מקסימלי לסריקה בחיפוש",
-    "Display Limit": "מגבלת תצוגה",
-    "Maximum results to display": "מספר תוצאות מקסימלי להצגה",
-    "Default Chunk Size": "גודל קטע ברירת מחדל",
-    "Words per search chunk in composition search": "מילים לכל קטע חיפוש בחיפוש חיבורים",
     "Min Score": "ציון מינימלי",
-    "Minimum score for results": "ציון מינימלי לתוצאות",
-    "Settings saved": "ההגדרות נשמרו",
-    "Variant Search Configuration": "הגדרות חיפוש וריאנטים",
     "Custom Variant Pairs": "זוגות וריאנטים מותאמים אישית",
     "Add character pairs that should be treated as interchangeable (one per line: ק=א)": "הוסף זוגות תווים שיטופלו כמתחלפים (אחד בשורה: ק=א)",
     "Custom Variants": "וריאנטים מותאמים אישית",
@@ -1512,8 +1464,6 @@ TRANSLATIONS = {
     "Active": "פעיל",
     "Not loaded": "לא נטען",
     "Documents": "מסמכים",
-    "Genizah Search Pro v5.0": "Genizah Search Pro v5.0",
-    "Data Source: MiDRASH Project (Friedberg Genizah Project)": "מקור נתונים: פרויקט MiDRASH (פרויקט הגניזה של פרידברג)",
     "Text Search": "חיפוש טקסט",
     "Search in manuscripts": "חיפוש בכתבי יד",
     "Search for words and phrases in the Genizah corpus": "חפש מילים וביטויים בגניזה",
@@ -1629,13 +1579,10 @@ TRANSLATIONS = {
     "Clear and start a new search": "נקה והתחל חיפוש חדש",
     "Search reset": "החיפוש אופס",
     "Enter a search query": "הזן שאילתת חיפוש",
-    "Clear and start a new composition search": "נקה והתחל חיפוש הרכב חדש",
-    "Composition reset": "חיפוש ההרכב אופס",
     "Filter by lists": "סינון לפי רשימות",
     "All results": "כל התוצאות",
     "Favorites only": "מועדפים בלבד",
     "Full text not available": "טקסט מלא לא זמין",
-    "Advanced View": "תצוגה מתקדמת",
     "Quick View": "מבט מהיר",
     "Match Context": "הקשר התאמה",
     "View in Browse": "עיין בכתב יד",
@@ -1806,7 +1753,6 @@ TRANSLATIONS = {
     "Initializing...": "מאתחל...",
     "Service not available": "השירות אינו זמין",
     "Index not found": "האינדקס לא נמצא",
-    "Composition search not available": "חיפוש חיבורים אינו זמין",
     "No manuscript found": "לא נמצא כתב יד",
     "Enter at least 10 words": "הזן לפחות 10 מילים",
     "Enter at least 3 words": "הזן לפחות 3 מילים",
@@ -1829,7 +1775,6 @@ TRANSLATIONS = {
     "Theme changed": "ערכת הנושא שונתה",
     "Configure search and display preferences": "הגדר העדפות חיפוש ותצוגה",
     "Extended Variants": "וריאנטים מורחבים",
-    "Number of words per search chunk in composition search": "מספר מילים לכל קטע חיפוש בחיפוש חיבורים",
     "Exclude Words": "מילים להחרגה",
     "Exclude:": "החרג:",
     "Words to exclude (space separated)": "מילים להחרגה (מופרדות ברווח)",
@@ -1927,25 +1872,10 @@ TRANSLATIONS = {
 
     # --- Lists Sync ---
     "Sync Your Lists": "סנכרן את הרשימות שלך",
-    "Local Lists Available": "רשימות מקומיות זמינות",
-    "You have local lists that can be synced to your account.": "יש לך רשימות מקומיות שניתן לסנכרן לחשבון שלך.",
-    "This will make them available on all your devices.": "זה יהפוך אותן לזמינות בכל המכשירים שלך.",
-    "You have lists stored on this device. Sync them to your account?": "יש לך רשימות שמורות במכשיר זה. לסנכרן לחשבון שלך?",
-    "Sync Now": "סנכרן עכשיו",
-    "Move browser lists to your account": "העברת רשימות מהדפדפן לחשבון שלך",
-    "Your browser has saved lists that haven't been moved to your account yet.": "יש בדפדפן הזה רשימות שעדיין לא הועברו לחשבון שלך.",
-    "Moving them will make them available on all your devices and apps.": "אחרי ההעברה הן יהיו זמינות בכל המכשירים והיישומים שלך.",
     "Move to account": "העבר לחשבון",
-    "Browser lists found": "נמצאו רשימות בדפדפן",
-    "This browser has lists that haven't been moved to your account. Move them now?": "בדפדפן הזה יש רשימות שעדיין לא הועברו לחשבון שלך. להעביר עכשיו?",
     "Lists auto-sync between this site and the desktop app": "הרשימות מסונכרנות אוטומטית בין האתר לאפליקציה",
     "Refresh lists from cloud": "טען רשימות מהענן",
     "Later": "מאוחר יותר",
-    "Migration complete": "הסנכרון הושלם",
-    "Migration failed": "הסנכרון נכשל",
-    "Migration not available": "סנכרון לא זמין",
-    "Synced to your account": "מסונכרן לחשבון שלך",
-    "Local storage only - log in to sync": "אחסון מקומי בלבד - התחבר לסנכרון",
     "Your lists are synced across all your devices": "הרשימות שלך מסונכרנות בכל המכשירים שלך",
     "Lists are stored locally.": "הרשימות מאוחסנות מקומית.",
     "Log in to sync across devices": "התחבר לסנכרון בין מכשירים",
@@ -2079,7 +2009,6 @@ TRANSLATIONS = {
     "Total Users": "סך המשתמשים",
     "Editors & Admins": "עורכים ומנהלים",
     "Total Corrections": "סך התיקונים",
-    "Version History": "היסטוריית גרסאות",
     "User Corrections": "תיקוני משתמשים",
     "No other versions": "אין גרסאות אחרות",
     "User correction": "תיקון משתמש",
@@ -2143,9 +2072,8 @@ TRANSLATIONS = {
     "Search restricted to the scholarly transcriptions (FGP and PGP)": "החיפוש מוגבל לתעתיקים המדעיים (FGP ו-PGP)",
     "Search restricted to the automatic transcriptions": "החיפוש מוגבל לתעתיקים האוטומטיים",
     "Search all transcriptions": "חפש בכל התעתיקים",
-    # The translations (FGP and PGP) in the text search: the selector's two more options,
-    # its tip, the notices, the count line and the prompt an
-    # English query gets.
+    # The translations (FGP and PGP) in the text search: the selector's two more options
+    # (and Automatic only), its tip, the notices and the count line.
     "Scholarly and translations": "מדעיים ותרגומים",
     "Translations only": "תרגומים בלבד",
     "Automatic only": "אוטומטיים בלבד",
@@ -2928,11 +2856,6 @@ TRANSLATIONS = {
     "Number of Columns": "מספר טורים",
     "Number of Lines": "מספר שורות",
     "Script Place": "מקום כתב",
-    "From the catalogue records: manuscripts whose records do not describe the script are not included.":
-        "לפי המידע הקטלוגי; כתבי יד שהכתב שלהם לא תואר בו אינם נכללים.",
-    "Script and size": "כתב ומידות",
-    "Only manuscripts with a recorded value are included.": "נכללים רק כתבי יד שיש להם ערך רשום.",
-    "Size filters are not applied to parallel search": "סינון לפי מידות אינו חל על חיפוש מקבילות",
 
     # --- Catalog Dialog Sections ---
     "Shelfmark Description": "תיאור מספר מדף",
@@ -2974,9 +2897,6 @@ TRANSLATIONS = {
     "Unclassified": "לא מסווג",
     "Browse the manuscript corpus by scholarly domain classifications, author attributions, and work identifications.": "עיון בקורפוס כתבי היד לפי סיווגי תחום מדעיים, שיוכי מחבר וזיהויי חיבורים.",
     "Text Preview": "תצוגה מקדימה",
-    "From year": "משנה",
-    "To year": "עד שנה",
-    "Include undated": "כלול לא מתוארכים",
     "10th": "10",
     "11th": "11",
     "12th": "12",
@@ -3104,24 +3024,17 @@ TRANSLATIONS = {
     "No search history": "אין היסטוריית חיפוש",
     "Search restored from history": "חיפוש שוחזר מהיסטוריה",
     "Clear all": "נקה הכל",
-    "Composition History": "היסטוריית חיפוש מקבילות",
-    "No composition history": "אין היסטוריית חיפוש מקבילות",
-    "Composition restored from history": "חיפוש מקבילות שוחזר מהיסטוריה",
     "Recent searches — click to restore": "חיפושים אחרונים — לחץ לשחזור",
-    "Recent composition searches — click to restore": "חיפושי מקבילות אחרונים — לחץ לשחזור",
     "Clear search history": "נקה היסטוריית חיפוש",
-    "Clear composition history": "נקה היסטוריית חיפוש מקבילות",
     "Delete this entry": "מחק רשומה זו",
     "Clear all history": "נקה את כל ההיסטוריה",
     "Clear History": "ניקוי היסטוריה",
     "Clear all search history?": "לנקות את כל היסטוריית החיפוש?",
     "Resume Search": "חידוש חיפוש",
-    "A composition search was interrupted last time. Resume from where it stopped?": "חיפוש חיבורים הופסק בפעם הקודמת. לחדש מהמקום שבו הופסק?",
     "History Limit:": "מגבלת היסטוריה:",
     "Maximum search history entries per type": "מספר מרבי של רשומות היסטוריה לכל סוג חיפוש",
     "Last Searches": "חיפושים אחרונים",
     "Recent searches": "חיפושים אחרונים",
-    "Recent composition searches": "חיפושי מקבילות אחרונים",
     "{count} results": "{count} תוצאות",
     "Restore State:": "שחזור מצב:",
     "Ask": "שאל",
@@ -3622,7 +3535,6 @@ TRANSLATIONS = {
     'Search within suggestions': 'חפש בתוך ההצעות',
     'Union (any manuscript)': 'איחוד (כל כתב יד)',
     'Intersection (all manuscripts)': 'חיתוך (כל כתבי היד)',
-    'Download full visual similarity database': 'הורד מסד נתוני דמיון חזותי מלא',
     'Browse manuscript': 'עיין בכתב יד',
     'Add to puzzle': 'הוסף לפאזל',
     'Visual Similarity results for': 'תוצאות דמיון חזותי עבור',
@@ -3636,12 +3548,8 @@ TRANSLATIONS = {
     'Search restricted to visual suggestions for': 'חיפוש מוגבל להצעות חזותיות עבור',
     'Clear VS restriction': 'נקה הגבלת דמיון חזותי',
     'Downloading...': 'מוריד...',
-    'Download complete': 'ההורדה הושלמה',
     'Download failed': 'ההורדה נכשלה',
-    'Insufficient disk space': 'אין מספיק מקום בדיסק',
-    'Checksum mismatch': 'אי-התאמה בסכום ביקורת',
     'Visual suggestions for': 'הצעות חזותיות עבור',
-    'Visual similarity data is not available locally. Please download the database from Settings.': 'נתוני דמיון חזותי אינם זמינים מקומית. אנא הורד את מסד הנתונים מההגדרות.',
     'No visual suggestions found for this manuscript.': 'לא נמצאו הצעות דמיון חזותי לכתב יד זה.',
     'Add as Join': 'הוסף כצירוף',
     'Pick from visual suggestions': 'בחר מהצעות דמיון חזותי',
@@ -3901,7 +3809,6 @@ TRANSLATIONS.update({
     "Selected: 0": "נבחרו: 0",
     "Clear All Exclusions": "נקה את כל ההחרגות",
     "Re-running search from history": "מריץ מחדש חיפוש מההיסטוריה",
-    "Re-running composition from history": "מריץ מחדש חיבור מההיסטוריה",
     "sources": "מקורות",
 
     # --- List cloud-sync dialog (desktop) ---
@@ -4174,7 +4081,7 @@ TRANSLATIONS.update({
         "חלקים מהתוכנה קוראים את הנתונים רק בעת ההפעלה (מצב קטלוג, רשימת תגיות PGP, תרגומי כותרות). להפעיל מחדש כעת?",
     "The application cannot restart itself right now. The new data will be used the next time you start it.":
         "התוכנה אינה יכולה להפעיל את עצמה מחדש כרגע. הנתונים החדשים ישמשו בהפעלה הבאה.",
-    # Offline data packs: Install from file, and the pack files beside the program
+    # Offline data packs: From a folder or zip file, and the pack files beside the program
     # (shared/offline_pack.py, desktop/offline_pack.py)
     "All files": "כל הקבצים",
     "Install": "התקן",
@@ -4783,9 +4690,7 @@ TRANSLATIONS.update({
     # --- Refine bar ---
     "Filter by shelfmark, text, or title…":
         "סנן לפי מספר מדף, טקסט או כותר…",
-    "any material":          "כל חומר",
     "any library":           "כל ספרייה",
-    "any domain":            "כל תחום",
     # Joins Lab Domain filter: show only the chosen domains, or hide them
     "Show only":             "הצג רק",
     "Has dimensions":        "יש מידות",
@@ -4794,9 +4699,6 @@ TRANSLATIONS.update({
     "? — maybe":        "? — אולי",
     "N — dismissed":    "N — נדחה",
     "untriaged":             "ללא סיווג",
-    "Size filter":           "סנן גודל",
-    "min width (cm)":        "רוחב מינימאלי (ס\"מ)",
-    "max width (cm)":        "רוחב מקסימאלי (ס\"מ)",
 
     # --- Status / view toggle / pagination ---
     "Build a line-by-line query, then Find Candidates.":
@@ -4808,12 +4710,6 @@ TRANSLATIONS.update({
     # Feature 7 (Polish 3): RTL-correct glyphs — Prev points right, Next points left
     "Prev →":           "→ קודם",
     "← Next":           "הבא ←",
-
-    # --- Self-match readout (kept for backward compat) ---
-    "⚓ anchor matches this query ✓  ·  ":
-        "⚓ העוגן תואם שאילתה זו ✓  ·  ",
-    "⚓ anchor does NOT match this query ✗  ·  ":
-        "⚓ העוגן אינו תואם שאילתה זו ✗  ·  ",
 
     # --- Table headers ---
     "Shelfmark":             "מספר מדף",
@@ -4842,13 +4738,8 @@ TRANSLATIONS.update({
     "Current fragment":      "קטע נוכחי",
     "match material":        "התאם חומר",
     "width ±2 cm of anchor": "רוחב ±2 ס\"מ מהעוגן",
-    "Filter by width (cm)":  "סנן לפי רוחב (ס\"מ)",
     "min":                   "מינ",
     "max":                   "מקס",
-    # The note under "Filter by width (cm)": the filter also hides every fragment with
-    # no width, even at the full 0-200 range
-    "With this on, fragments with no recorded width are hidden too.":
-        "כשהסינון פעיל, מוסתרים גם קטעים שאין להם רוחב רשום.",
     "Reset":                 "איפוס",
     "Triage":                "סיווג",  # already exists but safe duplicate
 
@@ -5199,9 +5090,7 @@ TRANSLATIONS.update({
     # --- Add-to-List error (joins_lab.py:3142) ---
     "Could not load your lists. Please try again.":
         "לא ניתן לטעון את הרשימות שלכם. נסו שוב.",
-    # --- Filter checkboxes (candidate_grid.py:991, 994) ---
-    "Has dimensions data":
-        "קיימים נתוני מידות",
+    # --- Filter switch (web/components/candidate_grid.py) ---
     "Exclude size mismatch":
         "הסתר אי-התאמת גודל",
     # --- Table checkbox tooltip (candidate_grid.py:712) ---
@@ -5469,10 +5358,7 @@ TRANSLATIONS.update({
 # claim-free UI copy.
 TRANSLATIONS.update({
     # chrome (133-03)
-    "Connections Atlas": "אטלס החיבורים",
     "Beta": "בטא",
-    "A preview map of textual connections across the connected Cairo Genizah corpus.":
-        "מפת תצוגה מקדימה של חיבורים טקסטואליים ברחבי קורפוס גניזת קהיר המקושר.",
     "Positions and clusters are algorithmically derived from textual "
     "connections — proximity reflects textual similarity, not physical provenance.":
         "המיקומים והאשכולות מחושבים אלגוריתמית מתוך חיבורים טקסטואליים — "
@@ -5489,9 +5375,7 @@ TRANSLATIONS.update({
     "Continuation (same-work evidence)": "המשך (עדות לאותו חיבור)",
     "Citation / quotation": "ציטוט / מובאה",
     "Skip intro": "דלג על ההקדמה",
-    "Reduced motion": "תנועה מופחתת",
     # homepage teaser (133-05)
-    "Explore the Connections Atlas": "חקרו את אטלס החיבורים",
     "A preview map of textual connections across the Cairo Genizah — "
     "a claim-free, algorithmically laid-out overview.":
         "מפת תצוגה מקדימה של חיבורים טקסטואליים בגניזת קהיר — "
@@ -5501,35 +5385,18 @@ TRANSLATIONS.update({
     "The Genizah Atlas": "אטלס הגניזה",
     "The Visual Genizah Atlas": "אטלס הגניזה החזותי",
     "Explore the Genizah Atlas": "סיור באטלס הגניזה",
-    # === Computed Identifications announcement — homepage banner ===
+    # === Computed Identifications: the homepage's blurb ===
+    # (web/pages/home.py::_DISCOVERY_BLURB_PLAIN: the carousel slide and the Research Tools card.)
     # MATCH-framing, never assertion-framing: "may be the same work as", not
     # "is". No precision figure, no interval, no count — the surface shows
     # candidates for a reader to judge, and the wording must not promise more.
-    "Explore Computed Identifications": "עיון בזיהויים המחושבים",
     # The point of the surface, many computed
     # identifications OF KNOWN WORKS, so a reader can go looking for NEW
     # TEXTUAL WITNESSES ("עדי נוסח") of a work they study. Still match-framed
     # ("matched", "judge each match").
     #
-    # CARRIES A COUNT. `{count}` is the number of
-    # DISTINCT WORKS -- `meta.work_total`, the same figure the findings page
-    # headline shows, computed at request time and a literal NOWHERE: a committed
-    # launch figure fails the repo-wide scan.
-    #
-    # A count of works is a SIZE, not a rate: it says how much was matched, never
-    # how often the matching is right. Checked against the honesty gate's
-    # accuracy detector, which passes it in both languages.
-    #
     # "אלגוריתם ממוחשב" over the dictated "ממחושב" -- the standard form
     # of the word; the dictated form is a typo for the same term, not a variant.
-    "Software has matched Genizah fragments to {count} works we already know. Use "
-    "it to look for new witnesses to a text you study — and judge each match "
-    "yourself.":
-        "אלגוריתם ממוחשב התאים קטעי גניזה ל-{count} חיבורים מוכרים. השתמשו בו כדי "
-        "לחפש עדי נוסח חדשים לחיבור שאתם חוקרים — ושפטו כל התאמה בעצמכם.",
-    # The count-free form, kept as the DEGRADED variant: the homepage renders
-    # before any discovery read, so if the launch figure is unavailable the card
-    # must still say something true rather than print a zero or "None".
     "Software has matched Genizah fragments to works we already know. Use it to "
     "look for new witnesses to a text you study — and judge each match yourself.":
         "אלגוריתם ממוחשב התאים קטעי גניזה לחיבורים מוכרים. השתמשו בו כדי לחפש עדי "
@@ -5557,7 +5424,6 @@ TRANSLATIONS.update({
         "מפה אינטראקטיבית חדשה של חיבורים טקסטואליים ברחבי גניזת קהיר.",
     "The Genizah Atlas is temporarily unavailable": "אטלס הגניזה אינו זמין כרגע",
     # error / unavailable copy
-    "The Connections Atlas is temporarily unavailable": "אטלס החיבורים אינו זמין כרגע",
     "The preview will appear here as soon as it is ready.":
         "התצוגה המקדימה תופיע כאן ברגע שהיא תהיה מוכנה.",
     "The atlas could not be loaded.": "לא ניתן היה לטעון את האטלס.",
@@ -6173,8 +6039,6 @@ TRANSLATIONS.update({
     "For example T-S 12.123": "למשל T-S 12.123",
     "Recent shelfmarks": "מספרי מדף אחרונים",
     # The keyboard shortcuts card (Ctrl+/; desktop/shortcuts_dialog.py).
-    "Open a section, with the cursor in its results (Search, Composition Search) or its search box":
-        "פתיחת לשונית, עם הסמן בתוצאות שלה (חפש, חיפוש חיבורים) או בתיבת החיפוש שלה",
     "In a text box, such as Find, Ctrl with the arrows moves the cursor word by word, as usual.":
         "בתיבת טקסט, כמו מצא, Ctrl עם החצים מזיז את הסמן מילה אחר מילה, כרגיל.",
     "Put the cursor in the results list of the section in front":
@@ -6183,7 +6047,6 @@ TRANSLATIONS.update({
         "העברת הסמן לתיבת החיפוש של הלשונית הפתוחה",
     "In the search box: the search history (Enter runs a search, Delete removes it)":
         "בתיבת החיפוש: היסטוריית החיפושים (Enter מריץ חיפוש, Delete מוחק אותו)",
-    "Stop a running search (Search, Composition Search)": "עצירת חיפוש שרץ (חפש, חיפוש חיבורים)",
     "Go to: open a manuscript by its shelfmark or system number":
         "מעבר אל: פתיחת כתב יד לפי מספר מדף או מספר מערכת",
     "Larger, smaller or normal text": "טקסט גדול יותר, קטן יותר או בגודל הרגיל",
@@ -6195,8 +6058,6 @@ TRANSLATIONS.update({
     "In a list of results": "ברשימת תוצאות",
     "Tick or untick the result (Search)": "סימון התוצאה או ביטול הסימון (חפש)",
     "Tick every result, or untick them all (Search)": "סימון כל התוצאות, או ביטול כל הסימונים (חפש)",
-    "Open the result (Search, Composition Search, Personal Lists)":
-        "פתיחת התוצאה (חפש, חיפוש חיבורים, רשימות אישיות)",
     "Open it in Browse by Shelfmark": "פתיחה בעיון לפי מספר מדף",
     "In the source text: run the search": "בטקסט המקור: הרצת החיפוש",
     "Next / previous image": "התמונה הבאה / הקודמת",
@@ -6225,11 +6086,6 @@ TRANSLATIONS.update({
     "Normal": "רגיל",
     "Larger": "גדול יותר",
     "Largest": "הגדול ביותר",
-    "The text in the search, composition, identification and list results. "
-    "Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has "
-    "its own A- / A+ buttons.":
-        "הטקסט בתוצאות החיפוש, חיפוש החיבורים, העיון לפי זיהוי והרשימות. "
-        "אפשר גם Ctrl+= ו-Ctrl+-, ו-Ctrl+0 לגודל הרגיל. לתעתיק יש כפתורי A- / A+ משלו.",
     "Columns": "עמודות",
     "Show all columns": "הצגת כל העמודות",
     "Fit columns to window": "התאמת העמודות לחלון",
@@ -6350,8 +6206,6 @@ TRANSLATIONS.update({
         "אין צורך להקליד מספר מדף מדויק: TS NS 13 15 מוצא את T-S NS 13.15.",
     "**Find** on the Browse tab marks a word as you type it; **View All** puts every page of the manuscript in one scroll.":
         "השדה **מצא** בלשונית **עיון לפי מספר מדף** מדגיש מילה תוך כדי הקלדה; הכפתור **הכל** מציג את כל עמודי כתב היד בגלילה רציפה אחת.",
-    "🔍 **Parallels**, on the Browse tab and in the viewer, sends the page you are reading to Composition Search to find other copies of it.":
-        "הכפתור 🔍 **מקבילות**, בלשונית **עיון לפי מספר מדף** ובחלון הצפייה, שולח את העמוד שאתם קוראים ללשונית **חיפוש חיבורים** כדי למצוא עותקים נוספים שלו.",
     "The **Reading Desk** shows several manuscripts side by side with their images: 👁️ **Add to View** adds the one on screen, and the 🔗 joins menu opens all joined fragments at once.":
         "**שולחן עיון** מציג כמה כתבי יד זה לצד זה, עם התמונות שלהם: 👁️ **הוסף לתצוגה** מוסיף את כתב היד שעל המסך, ותפריט הצירופים 🔗 פותח בבת אחת את כל הקטעים שבצירוף.",
     "**Cite this page** copies a ready citation for the manuscript on screen.":
@@ -6376,8 +6230,6 @@ TRANSLATIONS.update({
         "רוצים לצרף קטעים פיזית אחד לשני? הכפתור 🧩 **פאזל** בלשונית **עיון לפי מספר מדף** מניח את הקטע על משטח עבודה: הסירו את הרקע, סובבו והתאימו את החלקים זה לזה, ואז ייצאו את התוצאה כתמונה אחת.",
     "Ask the community: in the **Community** tab, + shares a discovery or a question about a manuscript, and other researchers can reply.":
         "שאלו את הקהילה: בלשונית **קהילה**, לחצו על + כדי לשתף תגלית או שאלה על כתב יד, וחוקרים אחרים יוכלו להגיב.",
-    "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Composition Search** search them too when you choose **Local** or **ALL**.":
-        "תוכלו לחפש בקבצים שלכם! הלשונית **הספרייה שלי** מוסיפה לאינדקס את קובצי ה-Word, ה-PDF, הטקסט וה-Excel שלכם, כך שהלשוניות **חפש** ו-**חיפוש חיבורים** יחפשו גם בהם, אם בוחרים **מקומי** או **הכול**.",
     "F1 opens Help at the section you are in; the orange **?** buttons do the same.":
         "F1 פותח את העזרה בפרק של הלשונית שבה אתם נמצאים; גם הכפתורים הכתומים **?** עושים זאת.",
     "Ctrl+1 to Ctrl+7 jump between the sections, and Ctrl+F puts the cursor in the section's own search box.":
@@ -6406,8 +6258,6 @@ TRANSLATIONS.update({
         "אם אתם מחפשים חיבור בן כמה פסקאות, כמו תפילת שמונה עשרה או פיוט, נסו את האפשרות **חוצה-פסקאות בלבד**: התוכנה תחפש רק ביטויים שמחברים בין הפסקאות וכך תסנן ציטוטים של פסקה בפני עצמה.",
     "Many textual witnesses in one file? In the **Witnesses** window, tick **Split each file on blank lines** and press **Load from files** to add them all at once.":
         "יש לכם עדי נוסח רבים בקובץ אחד? בחלון **עדים**, סמנו **פצל כל קובץ לפי שורות ריקות** ולחצו על **טען מקבצים** כדי להוסיף את כולם בבת אחת.",
-    "In the viewer opened from Composition Search, **Next Manuscript ▶▶** skips the remaining pages of the fragment you are reading.":
-        "בחלון הצפייה שנפתח מהלשונית **חיפוש חיבורים**, הכפתור **לכתב היד הבא ◀◀** מדלג על שאר העמודים של הקטע שאתם קוראים.",
     "🌐 **View on Ktiv** opens the manuscript in the National Library of Israel's catalogue.":
         "הכפתור 🌐 **עיין בכתיב** פותח את כתב היד בקטלוג של הספרייה הלאומית.",
     "Can't find a manuscript you saw yesterday? **Personal Lists** keeps a **Recently Viewed** list with the last 50 you opened.":
@@ -6704,12 +6554,8 @@ TRANSLATIONS.update({
         'מודד את הספרייה המקומית לקראת בניית האינדקס לחיפוש ברמת האות...',
 })
 
-# Help consistency pass: the desktop Composition
-# history menu names the tab, and the notice HelpDialog shows when Help.html
-# cannot be loaded (the old built-in help texts were removed).
+# The notice HelpDialog shows when Help.html cannot be loaded.
 TRANSLATIONS.update({
-    'No Composition Search history':
-        'אין היסטוריית חיפוש חיבורים',
     'The Help file could not be loaded.':
         'לא ניתן היה לטעון את קובץ העזרה.',
     "Reinstall the application, or read the Help at <a href='https://genizahsearch.com/help'>genizahsearch.com/help</a>.":
@@ -7180,12 +7026,6 @@ TRANSLATIONS.update({
     "To look up verbs and inflected forms, type the root or the base form.":
         "מילון בלאו מתעד בעיקר הוראות ייחודיות בערבית-יהודית. "
         "כדי לחפש פעלים ונטיות יש להקליד את השורש או את צורת הבסיס.",
-    "Nothing in the dictionary for this word.": "המילה לא נמצאה במילון.",
-    # Blau's and Friedman's empty answer;
-    # Lane's tab keeps the line above.
-    "Not found as an entry or in the examples. A verb or an inflected form may be listed under its root: "
-    "type the root.":
-        "המילה לא נמצאה כערך ולא בדוגמאות. פועל או צורה נוטה עשויים להופיע תחת השורש: הקלידו את השורש.",
     # A root typed with a stem its dictionary does not list under it ("דלל III"; the stem's numeral
     # goes in {stem}).
     "Stem {stem} is not listed under this root.": "בניין {stem} אינו מופיע תחת השורש הזה.",
@@ -7796,6 +7636,14 @@ TRANSLATIONS.update({
         "סיכום דוח חיפוש מקבילות",
     "No Parallels Search history":
         "אין היסטוריית חיפוש מקבילות",
+    # The website's Parallels Search page: its history button, and what it says on a re-run
+    # from the history and on Reset.
+    "Parallels Search History":
+        "היסטוריית חיפוש מקבילות",
+    "Re-running Parallels Search from history":
+        "מריץ מחדש חיפוש מקבילות מההיסטוריה",
+    "Parallels Search reset":
+        "חיפוש מקבילות אופס",
     "Title of your text":
         "כותרת הטקסט",
     "Recent Parallels searches":

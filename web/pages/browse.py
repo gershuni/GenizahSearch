@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 
 
 def _lists_mgr_now():
-    """The reader's lists manager, made per access (the picker's "Save as a list")."""
+    """The reader's lists manager, made per access (the picker's "Add to List")."""
     from web.state import state as app_state
     return app_state.lists_mgr
 
@@ -4937,12 +4937,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
             else:
                 # Single page view
-                # Extract FL ID and check if we have an image
                 fl_id = page.fl_id
-                if not fl_id and page.image_url:
-                    match = re.search(r'FL(\d+)', page.image_url)
-                    if match:
-                        fl_id = match.group(1)
 
                 # Prepare image URLs
                 img_url = None

@@ -10,11 +10,12 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    (``ArtifactSpec.recommended``) without a file? Nothing missing: nothing is shown. An upgraded
    installation keeps the copies an earlier version left in the program's folder, so it sees no
    window.
-2. With no index, Search and Analyze are turned off with the reason (``index_download.mark_no_index``).
-   Then, when Setup copied offline data pack files beside the program (``data-packs``: a computer
-   that never goes online), they are installed without the network, through the same check as
-   "Install from file..." (``desktop/offline_pack.py::install_beside``). Until the place was chosen
-   once (``LOCATION_CONFIRMED_KEY``), and while the data can be moved, :class:`PackPlaceDialog`
+2. With no index, the Search buttons (the Search tab's and Parallels Search's) are turned off with
+   the reason (``index_download.mark_no_index``). Then, when Setup copied offline data pack files
+   beside the program (``data-packs``: a computer that never goes online), they are installed
+   without the network, through the same check as "From a folder or zip file..."
+   (``desktop/offline_pack.py::install_beside``). Until the place was chosen once
+   (``LOCATION_CONFIRMED_KEY``), and while the data can be moved, :class:`PackPlaceDialog`
    asks first, with the same "Kept in:" row: **Install here**, **Change...** (the move, then the
    restart; nothing installs now) or **Later** (nothing installs, nothing more is shown);
    the restart question follows when a database went in. Whatever is still missing afterwards
@@ -492,7 +493,7 @@ class FirstRunDialog(QDialog):
         self._databases: List[str] = []
         self.choice: Optional[str] = None
         self.language: Optional[str] = None
-        self.picked: List[str] = []           # "Install from file...": the files chosen
+        self.picked: List[str] = []           # "No internet on this computer?": the folder or files chosen
         self.stage = CHOOSE
         self.job: Optional['FirstRunInstall'] = None
         self.needs_restart = False

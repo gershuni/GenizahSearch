@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Install research data from an offline data pack: "Install from file...", and the first start
-with pack files beside the program.
+"""Install research data from an offline data pack: "From a folder or zip file...", and the first
+start with pack files beside the program.
 
 A pack (``shared/offline_pack.py``) is the signed update list and its parts in zip files, for a
 computer that cannot reach GitHub. Three ways in, one window (:class:`PackDialog`):
 
-* **Install from file...** in the Data Manager and in the first-run box
-  (``desktop/first_run_data.py::INSTALL_FROM_FILE``): the user picks one or more files
-  (:func:`pick_files`: pack zips, or a ``data-manifest-*.signed.json`` whose folder holds the
+* **From a folder or zip file...** in the Data Manager, and **No internet on this computer?** in
+  the first-run box (``desktop/first_run_data.py::INSTALL_FROM_FILE``): the user picks the folder
+  the pack files were saved in (:func:`pick_folder`) or one or more files (:func:`pick_files`: a
+  zip of that folder, the pack zips, or a ``data-manifest-*.signed.json`` whose folder holds the
   release's assets). The window opens at once and reads them in a thread (:class:`LookThread`):
   the envelope is verified as an online list is, with the floor only checked, and every artifact
   the list names is listed as complete (ticked, except a repair), incomplete (a part is in another
@@ -690,8 +691,9 @@ class PackDialog(QDialog):
 
 def install_from_file(win, parent=None, *, pick: Optional[Callable] = None, data_dir: Optional[str] = None,
                       index_dir: Optional[str] = None) -> Optional[PackDialog]:
-    """"Install from file...": the files the user picks, read in a thread, then the confirmation.
-    None when nothing was picked."""
+    """"From a folder or zip file..." (and the first-run box's "No internet on this computer?"):
+    the folder or files the user picks, read in a thread, then the confirmation. None when nothing
+    was picked."""
     host = parent if parent is not None else (win if isinstance(win, QWidget) else None)
     paths = (pick or pick_files)(host)
     if not paths:

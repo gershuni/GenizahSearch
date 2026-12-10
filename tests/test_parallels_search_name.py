@@ -7,6 +7,8 @@ are tested on real widgets in tests/test_parallels_search_layout_qt.py.
 """
 from __future__ import annotations
 
+import ast
+import glob
 import io
 import os
 import re
@@ -44,6 +46,49 @@ def test_no_on_screen_string_in_the_desktop_names_composition_search():
             assert 'Composition Search' not in text and 'composition search' not in text, (rel, text)
     for rel in ('desktop/shortcuts_dialog.py', 'desktop/startup_tips.py'):
         assert 'Composition Search' not in _read(rel), rel
+
+
+def _tr_texts(rel):
+    """The text of every tr() call in a file: a literal split over several lines is read whole,
+    and an f-string's {placeholders} are left out (they are names in the code, not words)."""
+    for node in ast.walk(ast.parse(_read(rel))):
+        if not (isinstance(node, ast.Call) and node.args):
+            continue
+        if (getattr(node.func, 'id', None) or getattr(node.func, 'attr', None)) != 'tr':
+            continue
+        arg = node.args[0]
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            yield arg.value
+        elif isinstance(arg, ast.JoinedStr):
+            yield ''.join(v.value for v in arg.values if isinstance(v, ast.Constant))
+
+
+def test_no_parallels_search_text_says_composition():
+    """The check above looks for "Composition Search" only, and so missed the website's
+    "Composition History", "Composition restored from history" and "Composition reset".
+    No tr() text in either app's Parallels Search code says "composition" now, except in the
+    scholarly sense: a join's relation, the texts a composition quotes, and the hover that
+    names the old tool."""
+    scholarly = ('Same composition', 'texts your composition quotes', 'Formerly Composition Search')
+    files = sorted({'genizah_app.py', 'desktop/parallels_tab.py', 'desktop/compound_ui.py',
+                    *(os.path.relpath(p, ROOT).replace(os.sep, '/')
+                      for pat in ('web/pages/parallels*.py', 'desktop/passage_*.py')
+                      for p in glob.glob(os.path.join(ROOT, pat)))})
+    assert 'web/pages/parallels.py' in files
+    for rel in files:
+        for text in _tr_texts(rel):
+            if 'composition' in text.lower():
+                assert any(s in text for s in scholarly), (rel, text)
+    for key in ('Parallels Search History', 'No Parallels Search history', 'Search restored from history',
+                'Re-running Parallels Search from history', 'Parallels Search reset'):
+        assert "tr('%s')" % key in _read('web/pages/parallels.py'), key
+        assert 'חיבור' not in TRANSLATIONS[key] and 'הרכב' not in TRANSLATIONS[key], key
+    for key in ('Parallels Search History', 'No Parallels Search history',
+                'Re-running Parallels Search from history', 'Parallels Search reset'):
+        assert 'חיפוש מקבילות' in TRANSLATIONS[key], key
+    for gone in ('Composition History', 'No composition history', 'Composition restored from history',
+                 'Re-running composition from history', 'Composition reset'):
+        assert gone not in TRANSLATIONS, gone
 
 
 def test_the_run_button_never_reads_analyze():

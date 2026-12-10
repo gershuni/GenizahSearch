@@ -140,7 +140,7 @@ from desktop.dialogs_scholarly import FjmsBibliographyDialog, FjmsCatalogDialog,
 from desktop.dialogs_filter import ExcludeDialog, DomainFilterDialog, PreSearchFilterDialog, LibraryFilterDialog, library_apply_selection  # noqa: F401
 from desktop.viewers import ZoomableScrollArea, FullscreenImageWindow, ManuscriptViewerWidget, _make_scrollable_row, _generate_oxford_dynamic_url  # noqa: F401
 from desktop.puzzle import PuzzleFragmentItem, PuzzleCanvasView, PuzzleExportThread, PuzzlePublishThread, PuzzleCanvasWindow  # noqa: F401
-from desktop.vs_cache import DesktopVSCache, VSFetchThread, VSDownloadThread  # noqa: F401
+from desktop.vs_cache import DesktopVSCache, VSFetchThread  # noqa: F401
 from desktop.my_library_tab import MyLibraryTab  # 7th tab
 from desktop.pdf_page_renderer import PdfRenderWorker
 from desktop.pdf_image_controller import PdfImageController
@@ -7821,6 +7821,8 @@ class GenizahGUI(QMainWindow):
         self.btn_comp_run = QPushButton(tr("Search")); self.btn_comp_run.clicked.connect(self.toggle_composition)
         self.btn_comp_run.setToolTip(tr(
             "Search the corpus for parallels to the text in the box."))
+        # Restored by _set_search_available when a build or download gives the index back.
+        self.btn_comp_run.setProperty('own_tooltip', self.btn_comp_run.toolTip())
         self.btn_comp_run.setStyleSheet(parallels_tab.RUN_STYLE)
         self.btn_comp_run.setEnabled(False)
         self.btn_comp_recursive = parallels_tab.make_search_again_link(self.run_recursive_composition)
@@ -22915,10 +22917,9 @@ class GenizahGUI(QMainWindow):
                 w.setEnabled(True)
             # Hidden, not just greyed, in letter-level mode: disabled they still
             # took about half the options row and pushed Lab Mode, "Sort by
-            # shelfmark only" and Analyze off a small screen. The values above are
-            # still forced and
-            # restored. The paragraph-mode combo lives in the paragraph row,
-            # which is shown and hidden as a whole below.
+            # shelfmark only" and the Search button off a small screen. The values
+            # above are still forced and restored. The paragraph-mode combo lives in
+            # the paragraph row, which is shown and hidden as a whole below.
             if name != 'boundary_mode_combo':
                 set_visible = getattr(w, 'setVisible', None)
                 if set_visible is not None:
@@ -35316,14 +35317,16 @@ class GenizahGUI(QMainWindow):
         self.ithread.start()
 
     def _set_search_available(self, available):
-        """The Search and Analyze buttons during an in-place build: disabled, with the
-        reason as their tooltip; back when the build ends."""
+        """The Search buttons of the Search tab and Parallels Search during an in-place build:
+        disabled, with the reason as their tooltip; back, with their own tooltip (the
+        ``own_tooltip`` property, empty when unset), when the build ends."""
         for name in ('btn_search', 'btn_comp_run'):
             btn = getattr(self, name, None)
             if btn is None:
                 continue
             btn.setEnabled(bool(available))
-            btn.setToolTip("" if available else tr("Searching is unavailable until the build ends."))
+            btn.setToolTip((btn.property('own_tooltip') or "") if available
+                           else tr("Searching is unavailable until the build ends."))
 
     def _tick_index_build(self, phase, done, total):
         state = getattr(self, '_index_build', None)

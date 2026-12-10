@@ -18,13 +18,17 @@ Fixes two FGP data-quality issues:
   ``fgp_shelfmark_meta.raw_json -> DataSource`` (the FGP team-leader credit,
   e.g. "יעקב זוסמן, ראש צוות FGP לספרות תלמודית"), joined by ``mms_id``.
 
-Operates IN PLACE on the DB path given. Run on a COPY first, validate, then swap.
-Idempotent: re-running recomputes from XML/PDF again (original content is read
-from the row, so re-running a rebuilt DB would re-extract from source files,
-which is fine — source files are the source of truth).
+**Retired as a writer (2026-12-10).** The served sidecar (2.0.0, v9.11.0) is built by
+gates 2-4 (``fgp_gate2_rules.py``, ``fgp_gate3_text_pipeline.py``,
+``fgp_gate4_chooser_validation.py``), which read each row's text and credit from its own
+FIST record. This script applied visual XML and the in-house credit by image number
+(``build_xml_index`` keys on the C-number alone; GS-269), so it now refuses to write and
+runs only with ``--report``. Its helpers (``parse_fgp_xml``, ``heb_ratio``,
+``_parse_datasource``, ``_collapse_blanks``, ``XML_DEFAULT_CREDIT``) stay: the gates and
+their tests import them.
 
 Usage:
-    python scripts/fgp_rebuild_text_and_credit.py <db_path> [--limit N] [--report]
+    python scripts/fgp_rebuild_text_and_credit.py <db_path> --report [--limit N]
 """
 from __future__ import annotations
 
@@ -217,6 +221,11 @@ def main() -> int:
                     help="only process rows whose c_number has a visual XML "
                          "(fast, targeted pass; leaves PDF-only rows untouched)")
     args = ap.parse_args()
+    if not args.report:
+        print("Refused: this script no longer writes. The FGP sidecar is built by gates 2-4, which take "
+              "text and credit from each row's own FIST record; this one keys by image number (GS-269). "
+              "Run with --report to see what it would have changed.", file=sys.stderr)
+        return 2
 
     conn = sqlite3.connect(args.db_path)
     conn.row_factory = sqlite3.Row

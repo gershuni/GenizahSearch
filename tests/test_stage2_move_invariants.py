@@ -2,7 +2,7 @@
 """Two things the 2026-09-20 desktop moves could break silently, pinned.
 
 ``--self-test-imports`` proves each moved module is importable inside the frozen app, and
-``tests/test_root_alias_stubs.py`` proves no consumer still names the old module. Neither sees
+``tests/test_no_root_alias_stubs.py`` proves no consumer still names the old module. Neither sees
 these two, because both are about what a SUCCESSFUL import leaves behind:
 
 1. ``desktop/join_workbench.py`` imports Qt and ``desktop.gui_threads`` inside one module-level

@@ -51,8 +51,6 @@ from shared.responsa import (
 )
 from shared.responsa import _SOFIT_TO_NORMAL, _MAX_GAP_TOKEN
 from shared.responsa_match import (
-    WordPlan as ResponsaWordPlan,
-    build_line_patterns as build_responsa_line_patterns,
     build_patterns as build_responsa_patterns,
     compile_components as compile_responsa_components,
     compile_line_groups as compile_responsa_line_groups,
@@ -4087,27 +4085,6 @@ class SearchEngine:
         return expand_responsa_stems(
             comp, responsa_options.get('variants', False), responsa_options.get('ja', False),
             responsa_options.get('variant_mode', 'exact'), self.var_mgr)
-
-    @staticmethod
-    def _build_line_break_regex(line_groups, line_gaps, expanded_groups):
-        """The line-break check regex for *line_groups* whose words are already
-        expanded (*expanded_groups*: per group, per component, its forms): the word
-        compiler's line patterns (shared/responsa_match.py::build_line_patterns),
-        every word bounded by Exact's whole-word edges. Returns compiled regex or None.
-        """
-        plans_by_group = []
-        for gi, group in enumerate(line_groups):
-            plans_by_group.append([
-                ResponsaWordPlan(component=comp, stems=sorted(expanded_groups[gi][ci], key=len, reverse=True))
-                for ci, comp in enumerate(group.components) if expanded_groups[gi][ci]])
-        check, _highlight, _groups = build_responsa_line_patterns(line_groups, plans_by_group, line_gaps)
-        if not check:
-            return None
-        try:
-            return compile_search_regex(check, re.IGNORECASE | re.MULTILINE)
-        except re.error as e:
-            LOGGER.warning("Line-break regex failed to compile: %s", e)
-            return None
 
     @bounded_search
     def _execute_line_break_search(self, line_groups, line_gaps, query_str,

@@ -13,8 +13,8 @@ def test_persist_and_restore_round_trip():
     """runtime_only fields are pristine; restorable fields survive."""
     storage = _make_storage()
     tab_storage = {}
-    # User-storage reads/writes route through
-    # web.safe_storage; tab storage remains direct in search_state.py.
+    # User-storage reads/writes route through web.safe_storage; search_state.py
+    # reads no tab storage (the run's snapshot is in web/search_runs.py).
     with patch('web.pages.search_state.app') as mock_app, \
          patch('web.safe_storage.app') as mock_safe_app:
         mock_app.storage.user = storage

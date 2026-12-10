@@ -82,17 +82,18 @@ _DEFAULT_DISCOVERY_DATA_DIR = os.path.join(
     "discovery_data",
 )
 
-# DEV/CI-ONLY directory override (findings browser-actionability CI
-# gate). The repo's real `discovery_data/` is gitignored, so a CI runner has no
-# sidecar and every discovery surface hides cleanly -- which is correct, and
-# also makes it impossible to drive the findings page in a real browser on CI.
-# The `findings-browser-check` job therefore materializes the SYNTHETIC fixture
-# sidecar (tests/fixtures/discovery_v2_fixture.py) into a temp directory and
-# points this at it.
+# DEV/CI-ONLY directory override (the findings page's browser check). The
+# repo's real `discovery_data/` is gitignored, so a CI runner has no sidecar and
+# every discovery surface hides cleanly -- which is correct, and also makes it
+# impossible to drive the findings page in a real browser there. The browser
+# check (kept in the private repository) therefore materializes the SYNTHETIC
+# fixture sidecar (tests/fixtures/discovery_v2_fixture.py, through
+# scripts/ci_materialize_discovery_fixture.py) into a temp directory and points
+# this at it.
 #
 # Why an env override rather than repointing the repo's manifest.json: that
-# manifest is how a test kept in the private repository resolves the REAL
-# artifact, so mutating it in place would silently redirect an unrelated gate.
+# manifest is how the loader resolves the REAL artifact, so mutating it in
+# place would silently redirect every check that reads the real one.
 #
 # This widens no trust boundary. It selects WHICH directory is read; it does
 # not skip a single validation -- the loader below still enforces the exact
@@ -576,7 +577,8 @@ def load_discovery_state() -> bool:
             raise _LoaderRefusal(
                 "PRAGMA integrity_check failed "
                 f"(detail withheld, {len(str(integrity_result))} chars) -- "
-                "run scripts/verify_discovery_sidecar.py against the artifact for detail"
+                "run the sidecar-verify script (kept in the private repository) against "
+                "the artifact for detail"
             )
 
         meta_rows = conn.execute("SELECT key, value FROM meta").fetchall()
@@ -781,7 +783,8 @@ def load_discovery_state() -> bool:
             raise _LoaderRefusal(
                 f"discovery_claim.claim_type: {len(invalid_claim_types)} distinct "
                 "value(s) outside the frozen vocabulary (values withheld) -- "
-                "run scripts/verify_discovery_sidecar.py against the artifact for detail"
+                "run the sidecar-verify script (kept in the private repository) against "
+                "the artifact for detail"
             )
 
         band_rows = conn.execute(
@@ -796,8 +799,8 @@ def load_discovery_state() -> bool:
             raise _LoaderRefusal(
                 f"discovery_evidence: {invalid_band_pairs} distinct "
                 "(evidence_source, confidence_band) combination(s) outside the frozen "
-                "vocabulary (values withheld) -- run scripts/verify_discovery_sidecar.py "
-                "against the artifact for detail"
+                "vocabulary (values withheld) -- run the sidecar-verify script (kept in "
+                "the private repository) against the artifact for detail"
             )
 
         new_state = _DiscoveryState(
@@ -820,7 +823,8 @@ def load_discovery_state() -> bool:
         # default here is withheld, so being safe costs no vigilance.
         logger.info(
             "Discovery sidecar not loaded (fail-closed): %s (detail withheld -- "
-            "run scripts/verify_discovery_sidecar.py against the artifact)",
+            "run the sidecar-verify script (kept in the private repository) against "
+            "the artifact)",
             type(exc).__name__,
         )
         new_state = _DiscoveryState(ready=False)

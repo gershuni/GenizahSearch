@@ -218,9 +218,9 @@ Details, one row per artifact, in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md). The sh
   earlier installer bundled in the program folder; the uninstaller offers, default No, to delete
   what the program downloaded for the user running it. A computer that cannot reach GitHub gets the
   same signed list and parts as an offline data pack (`scripts/build_offline_pack.py`, the
-  prerelease `offline-<seq>`): "Install from file..." in the Data Manager and the first-run box,
-  or pack files put beside Setup, which copies them into `{app}\data-packs\` and the first start
-  installs without a click. The import is [shared/offline_pack.py](../../shared/offline_pack.py)
+  prerelease `offline-<seq>`): "From a folder or zip file..." in the Data Manager, "No internet on
+  this computer?" in the first-run window, or pack files put beside Setup, which copies them into
+  `{app}\data-packs\` and the first start installs without a click. The import is [shared/offline_pack.py](../../shared/offline_pack.py)
   and [desktop/offline_pack.py](../../desktop/offline_pack.py): the network path's verification
   (`data_manifest.accept_envelope`) and the download's own runs, reading the pack's files.
 - **Supabase** holds the community data, and hosts the PGP reference tables that
@@ -266,7 +266,7 @@ doc gates.
 
 | Directory | What it is | Decision |
 |---|---|---|
-| `.claude/` | Claude Code settings and the release-runbook skill | stays; tool-specific |
+| `.claude/` | Claude Code settings | stays; tool-specific |
 | `.github/` | CI workflow ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)) | fixed by GitHub |
 | `data/` | the v0.8 repair manifest and few-shot prompt files | stays; **not bundled** by the spec (the frozen app never sees `data/`) |
 | `desktop/` | PyQt6 modules | grows: desktop-only root modules are proposed to move here |

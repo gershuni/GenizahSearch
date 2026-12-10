@@ -130,7 +130,8 @@ LAST_UPDATED_LABEL_RE = re.compile(r'Last[ \t]+updated', re.IGNORECASE)
 #
 # If a ceiling is hit, SPLIT the file (closed/historical content -> docs/archive/),
 # do not raise the number. scripts/archive_closed_issues.py does it for the tracker
-# (append-only; the older split_open_issues.ps1 rebuilds the archive and must not be re-run).
+# (append-only; the one-time split script, kept in the private repository, rebuilds the
+# archive and must not be re-run).
 CONTEXT_BUDGET = [
     ('CLAUDE.md', 40_000),
     # One line per defect; the text lives in docs/ISSUE_DETAILS.md. Lowered so the

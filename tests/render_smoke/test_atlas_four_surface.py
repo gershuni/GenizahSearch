@@ -10,7 +10,7 @@ broken beta from any surface. The surfaces are:
   1. PAGE   -- the ``/atlas`` page route (renders beta chrome, or clean-hides).
   2. DATA   -- the ``/atlas-data/manifest.json`` + ``/atlas-data/{asset_name}``
                routes (200 when ready, 404 otherwise).
-  3. NAV    -- the "Connections Atlas / Beta" nav item appended in
+  3. NAV    -- the "The Genizah Atlas" nav item (badge "Beta") appended in
                ``create_layout()`` (present or absent).
   4. TEASER -- the homepage teaser card on ``/`` (present + links to /atlas, or
                absent).
@@ -336,10 +336,11 @@ def test_data_surface(state, monkeypatch):
 
 @pytest.mark.parametrize("state", _STATES)
 def test_nav_surface(state, monkeypatch):
-    """The 'Connections Atlas / Beta' nav item is appended (present) only when
-    ready; absent while unavailable. create_layout() runs on every page (incl.
+    """The 'The Genizah Atlas' nav item (badge 'Beta') is appended (present) only
+    when ready; absent while unavailable. create_layout() runs on every page (incl.
     the clean-hidden /atlas), so the nav is asserted on the /atlas page in all
-    three states, isolated by the unique nav-item-badge class."""
+    three states, identified by its own label beside a nav-item-badge (other nav
+    items carry that class too; see `_nav_badge_present`)."""
     _apply_state(monkeypatch, state)
 
     async def driver(user, client):
@@ -347,8 +348,8 @@ def test_nav_surface(state, monkeypatch):
         present = _nav_badge_present(user)
         if state == "ready":
             assert present, (
-                "NAV/ready FAIL: the atlas nav item (unique 'nav-item-badge' "
-                "label) is absent even though the atlas is ready."
+                "NAV/ready FAIL: the atlas nav item ('The Genizah Atlas' beside a "
+                "'nav-item-badge' label) is absent even though the atlas is ready."
             )
         else:
             assert not present, (

@@ -156,7 +156,7 @@ DESKTOP_MODULES = [
     "desktop/passage_build_end.py",
     # the first run without research data: one question, then the Data Manager.
     "desktop/first_run_data.py",
-    # an offline data pack: Install from file, and the pack files beside the program.
+    # an offline data pack: From a folder or zip file, and the pack files beside the program.
     "desktop/offline_pack.py",
     # the Lists tab's export, every file through export_save.save_export.
     "desktop/list_export.py",

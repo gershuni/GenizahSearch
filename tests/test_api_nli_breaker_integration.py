@@ -43,7 +43,7 @@ def _initialize_api_routes():
     is not polluted across the test session.
 
     Persistence isolation: patch _save_nli_persistent_cache to a no-op so the
-    on-disk cache file (Config.INDEX_DIR/nli_fl_ids_cache.json) is NOT polluted
+    on-disk FL-id store (Config.INDEX_DIR/nli_fl_ids.db) is NOT polluted
     with test sys_ids. Otherwise a 200 success path persists 'sysid_recovery_*'
     to disk and breaks subsequent test runs.
     """

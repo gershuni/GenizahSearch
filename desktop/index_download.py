@@ -22,10 +22,10 @@ the index the user had; ``shared/index_swap.py::recover_index_dirs`` clears a cr
 into the parts folder through :func:`fetch_part`, which hashes it, and the package's checks are
 the same.
 
-**No index at all** (:func:`offer_index_setup`, at startup): Search and Analyze are turned off
-with the reason (:func:`mark_no_index`), the index bar says so, and the first-run box
-(``desktop/first_run_data.py``) offers the index with the research databases that are missing,
-or the local build from Transcriptions.txt.
+**No index at all** (:func:`offer_index_setup`, at startup): the Search buttons (the Search tab's
+and Parallels Search's) are turned off with the reason (:func:`mark_no_index`), the index bar says
+so, and the first-run box (``desktop/first_run_data.py``) offers the index with the research
+databases that are missing, or the local build from Transcriptions.txt.
 """
 from __future__ import annotations
 
@@ -506,7 +506,8 @@ SET_UP = "Set up the research data..."
 
 
 def mark_no_index(win) -> None:
-    """Search and Analyze off, with the reason as their tooltip and in the index bar."""
+    """The Search buttons (the Search tab's and Parallels Search's) off, with the reason as their
+    tooltip and in the index bar."""
     for name in ('btn_search', 'btn_comp_run'):
         btn = getattr(win, name, None)
         if btn is not None:

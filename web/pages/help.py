@@ -1825,7 +1825,7 @@ This page enables convenient continuous reading of a full manuscript, synchroniz
 **Features:**
 - **Images:** An image viewer displays the manuscript page. You can zoom, rotate, and view in full screen. To straighten a tilted fragment, open **Image adjustments** and drag the rotation slider (or use the arrow keys, one degree at a time)
 - **Page Navigation:** Use the arrows or page dropdown to navigate between pages
-- **View All:** Click to display all manuscript pages in one long scrollable view
+- **All pages:** Click to display all manuscript pages in one long scrollable view; **One page** returns to a single page
 - **Parallels Search:** Search for parallels to the current page's text
 - **Ktiv:** Opens the manuscript in the National Library of Israel's online catalog
 - **Edit & Comment:** Submit corrections or add scholarly comments for the benefit of the entire research community, or for yourself (requires login)
@@ -2632,7 +2632,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 **תכונות:**
 - **תמונות:** מציג התמונות מראה את עמוד כתב היד. ניתן לעשות זום, לסובב, ולצפות במסך מלא. כדי ליישר קטע עקום, פתחו את **כוונון תמונה** וגררו את פס הסיבוב (או השתמשו במקשי החצים, מעלה אחת בכל לחיצה)
 - **ניווט בעמודים:** השתמשו בחצים או בתפריט העמודים לניווט בין עמודים
-- **הצג הכל:** לחצו להצגת כל עמודי כתב היד ברצף אחד לגלילה
+- **כל העמודים:** לחצו להצגת כל עמודי כתב היד ברצף אחד לגלילה; לחיצה על **עמוד אחד** מחזירה לעמוד בודד
 - **חיפוש מקבילות:** חיפוש מקבילות לטקסט העמוד הנוכחי
 - **כתיב (Ktiv):** פתיחת כתב היד באתר "כתיב" של הספרייה הלאומית
 - **עריכה והערות:** הגישו תיקונים או הוסיפו הערות מחקריות לטובת כלל קהילת החוקרים, או לעצמכם (דורש התחברות)

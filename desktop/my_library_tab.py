@@ -124,12 +124,12 @@ class _UnifiedFileTreeWidget(QTreeWidget):
     """Single tree widget combining
     opt-out checkboxes and per-file status/pages columns.
 
-    Replaces the QSplitter[_OptoutTreeWidget | _status_table] layout. Three columns:
+    Replaces the old split layout (opt-out tree | _status_table). Three columns:
       - Col 0: Filename (with tri-state opt-out checkbox)
       - Col 1: Pages
       - Col 2: Status
 
-    Tri-state folder checkboxes work identically to the old _OptoutTreeWidget.
+    Tri-state folder checkboxes work identically to the old opt-out tree.
     The opt-out SET-DIFFERENCE/UNION algebra is preserved.
 
     Per-file status is updated via update_file_status(filename, pages, status)
@@ -690,11 +690,6 @@ class _UnifiedFileTreeWidget(QTreeWidget):
             return
         for i in range(node.childCount()):
             self._collect_leaves_by_state(node.child(i), unchecked_out, checked_out)
-
-
-# Keep old name as alias so any external code or tests referencing
-# _OptoutTreeWidget still resolve correctly.
-_OptoutTreeWidget = _UnifiedFileTreeWidget
 
 
 # ---------------------------------------------------------------------------
@@ -1364,8 +1359,8 @@ class MyLibraryTab(QWidget):
         refresh_row.addStretch()
         # Reset My Library destructive action (right end).
         # Button starts DISABLED;
-        # _update_reset_button_state() enables/disables based on
-        # (a) self._worker.isRunning() AND (b) start_recovery_probe() result.
+        # _update_reset_button_state() enables it while no scan worker and no
+        # schema rebuild is running.
         self._btn_reset = QPushButton(tr("Reset My Library"))
         self._btn_reset.setStyleSheet(
             "QPushButton { color: #c0392b; font-weight: bold; } "
@@ -1384,15 +1379,12 @@ class MyLibraryTab(QWidget):
         root.addWidget(self._progress_bar)
 
         # ---- Section 3: unified file tree ----
-        # Replace QSplitter[_OptoutTreeWidget | _status_table] with ONE
+        # Replace the old split layout (opt-out tree | _status_table) with ONE
         # unified tree showing Filename (checkbox) | Pages | Status columns.
         root.addWidget(QLabel(tr("File status & opt-outs:")))
 
         # Single unified tree — replaces both the old opt-out tree and status table.
         self._unified_tree = _UnifiedFileTreeWidget(self, self._parent_window)
-        # Keep _optout_tree as an alias so any external callers (e.g. _on_worker_finished
-        # prune block) that reference self._optout_tree still work.
-        self._optout_tree = self._unified_tree
         root.addWidget(self._unified_tree, stretch=2)
 
         # When the user picks a folder, repopulate the unified tree.
@@ -1933,8 +1925,8 @@ class MyLibraryTab(QWidget):
         _elapsed_ms = getattr(self._worker, '_elapsed_ms', 0.0)
         _operation_kind = getattr(self._worker, '_operation_kind', 'incremental_add')
         self._worker = None
-        # Re-enable Reset now that scan is done (subject
-        # to the start_recovery_probe re-check inside _update_reset_button_state).
+        # Re-enable Reset now that the scan is done (it stays disabled while
+        # a schema rebuild is running; see _update_reset_button_state).
         self._update_reset_button_state()
 
         # Reload BEFORE toast so by the time the user
@@ -2107,8 +2099,8 @@ class MyLibraryTab(QWidget):
         self._btn_cancel.setEnabled(False)
         self._worker = None
         self._indexer_mutex.unlock()
-        # Re-enable Reset after worker errored
-        # (start_recovery_probe will gate this if orphan rows persist).
+        # Re-enable Reset after the worker errored (orphan scan_runs rows do
+        # not block it: Reset is what cleans them up).
         self._update_reset_button_state()
         # Error path also invalidates the cache so
         # any subsequent folder click reflects the latest DB state.

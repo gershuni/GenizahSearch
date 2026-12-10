@@ -246,7 +246,7 @@ and what is not a defect (deferred, debt, test gaps, ideas, owner tasks) is in `
    `docs/archive/OPEN_ISSUES_ARCHIVE.md` in the private repository (~530 KB, grep only) and regenerates the counts.
 4. **Never hand-edit a count:** the Summary is generated; `tests/test_open_issues_fragments.py`
    fails when it drifts, and `collect_open_issues.py --apply` repairs it. Cite issues by ID, never
-   by line. Never re-run `scripts/split_open_issues.ps1 -Apply`: it rebuilds the archive from scratch.
+   by line. The one-time split script is kept in the private repository; never re-run it.
 
 ### When to Update Docs
 
@@ -299,7 +299,7 @@ every session's context.
 - **v9.0.0 is CLOSED.** Its planning record and exit audit are in the private repository; read the
   audit there before planning discovery, passage-matching or REL-01 work.
 - **Where code lives.** Search / metadata / variants / responsa / engines are in `shared/*.py`,
-  not `genizah_core.py` (which is a 755-line facade re-exporting 27 names). Desktop dialogs,
+  not `genizah_core.py` (a facade, plus logging, language, config and other helpers). Desktop dialogs,
   widgets, and update-UI are in `desktop/*.py`. **Grep `shared/` and `desktop/`**, not just the
   old god-files. (v8.3.0 decomposition) Layout, ownership and the guard tests:
   [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md).

@@ -412,7 +412,7 @@ def _storage_hook(monkeypatch, module, history_key, history=None, recorded=None)
 
 
 def test_parallels_history_restore_shares_no_list_with_the_saved_entry(monkeypatch, tmp_path):
-    """Restore an entry from the Composition History menu, then remove two chips."""
+    """Restore an entry from the Parallels Search History menu, then remove two chips."""
     import web.pages.parallels as parallels_page
     _found_lookup(monkeypatch, tmp_path)
     history = [_saved_comp_history_entry()]
@@ -425,14 +425,14 @@ def test_parallels_history_restore_shares_no_list_with_the_saved_entry(monkeypat
         async with _user(engine, {}) as user:
             await user.open('/parallels')
             history_btn = next(b for b in _elements(user, ui.button)
-                               if b.props.get('label') == 'Composition History')
+                               if b.props.get('label') == 'Parallels Search History')
             UserInteraction(user, {history_btn}, None).click()
             item = next(m for m in _elements(user, ui.menu_item)
                         if any(str(getattr(d, 'text', '')).startswith('ברוך אתה')
                                for d in m.descendants()))
             UserInteraction(user, {item}, None).click()
             for _ in range(60):
-                if 'Re-running composition from history' in user.notify.messages:
+                if 'Re-running Parallels Search from history' in user.notify.messages:
                     break
                 await asyncio.sleep(0.05)
             await asyncio.sleep(0.2)

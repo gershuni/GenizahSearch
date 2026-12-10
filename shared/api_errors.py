@@ -69,9 +69,9 @@ ERROR_CODES = frozenset({
     'edition_not_found',                  # 404 -- GET /api/browse version= names no edition of that manuscript
     'translations_unavailable',           # 400 -- sources='translations' where the editions index holds no translations
     'catalog_unavailable',                # 400 -- search_mode='catalog' where the catalogue text search is not served (CATALOG_TEXT_SEARCH_ENABLED, readiness)
-    # Responsa (shared/responsa_match.py): a star shape the engine does
-    # not search yet -- inside a word, a word of stars only, several stars -- is refused
-    # with a message, never answered with an empty list.
+    # Responsa (shared/responsa_match.py::refuse_unsupported_stars): a word of stars
+    # only (it matches every word) and a star word whose letters hold punctuation are
+    # refused with a message, never answered with an empty list.
     'responsa_unsupported_star',          # 400
     # A Responsa query still over Config.MAX_EXPANDED_TERMS after every step
     # down (variants, Judeo-Arabic, %, #) -- it was a 500.

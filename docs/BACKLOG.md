@@ -1,6 +1,6 @@
 # GenizahSearch - Backlog
 
-> **Last Updated:** 2026-12-07 (archived GS-37, GS-111, GS-179). 111 items.
+> **Last Updated:** 2026-12-10 (archived GS-170, its dead desktop download code removed; moved GS-36, GS-38, GS-63, GS-272 here as owner and server tasks and GS-141, GS-142, GS-144 as deferred defects; rechecked GS-171, GS-202). 117 items.
 
 What is not an open defect: deferred defects, code debt, test gaps, ideas and extensions,
 and server or owner tasks. Same row form and the same ID space as
@@ -14,15 +14,15 @@ move one to the tracker by moving its row and changing its section to a priority
 | Area | Deferred defects | Code debt | Test gaps | Ideas and extensions | Server and owner tasks | Total |
 |------|------|------|------|------|------|------|
 | Search | 0 | 5 | 0 | 7 | 0 | 12 |
-| Browse and viewer | 0 | 0 | 0 | 2 | 1 | 3 |
-| Desktop app | 2 | 11 | 1 | 9 | 0 | 23 |
+| Browse and viewer | 0 | 0 | 0 | 2 | 2 | 4 |
+| Desktop app | 2 | 10 | 1 | 9 | 0 | 22 |
 | Website | 0 | 7 | 0 | 3 | 2 | 12 |
 | Discovery | 0 | 3 | 0 | 2 | 2 | 7 |
-| Accounts and community | 0 | 7 | 3 | 5 | 3 | 18 |
-| Data and sidecars | 2 | 0 | 0 | 0 | 2 | 4 |
+| Accounts and community | 3 | 7 | 3 | 5 | 3 | 21 |
+| Data and sidecars | 2 | 0 | 0 | 0 | 4 | 6 |
 | Build, CI and tests | 0 | 5 | 24 | 0 | 0 | 29 |
-| Server and operations | 0 | 0 | 0 | 0 | 3 | 3 |
-| **Total** | **4** | **38** | **28** | **28** | **13** | **111** |
+| Server and operations | 0 | 0 | 0 | 0 | 4 | 4 |
+| **Total** | **7** | **37** | **28** | **28** | **17** | **117** |
 
 ## Deferred defects
 
@@ -32,6 +32,14 @@ move one to the tracker by moving its row and changing its section to a priority
 |----|-------|-------|--------|--------|
 | [GS-159](ISSUE_DETAILS.md#gs-159) | Desktop field translation has never worked in a packaged build (owner: not worth fixing, 2026-09-20) | `desktop/gui_threads.py::few_shot_data_dir`, `GenizahSearchPro.spec` datas | 2026-09-20 | ⏸ Deferred |
 | [GS-160](ISSUE_DETAILS.md#gs-160) | Results context menu detects LOCAL only from top-level res["source"], so a Lab LOCAL row with empty display.id gets the Genizah menu | `genizah_app.py:5645` (_show_results_context_menu), lines ~5681-5683 | 2026-05-31 | ⏸ Deferred |
+
+### Accounts and community
+
+| ID | Issue | Where | Opened | Status |
+|----|-------|-------|--------|--------|
+| [GS-141](ISSUE_DETAILS.md#gs-141) | A cloud note or tag set too long for the URL limit cannot be changed from the desktop | `shared/lists_sync.py::_patch` | 2026-09-27 | ⏸ Deferred |
+| [GS-142](ISSUE_DETAILS.md#gs-142) | Page entries without a folio id uploaded before 2b-1 appear twice after the first sync | `shared/lists_sync.py` (matching), `migrations/add_list_item_page_column.sql` | 2026-09-27 | ⏸ Deferred |
+| [GS-144](ISSUE_DETAILS.md#gs-144) | Lists renamed before 2b-1 lose or keep the wrong name | `shared/lists_manager.py::update_list`, `shared/lists_sync.py::_map_lists` | 2026-09-27 | ⏸ Deferred |
 
 ### Data and sidecars
 
@@ -58,8 +66,7 @@ move one to the tracker by moving its row and changing its section to a priority
 |----|-------|-------|--------|--------|
 | [GS-168](ISSUE_DETAILS.md#gs-168) | Desktop viewer: the MULTILINE test fires on every word separator and DOTALL is a no-op, so a Maximum pattern is recompiled on the UI thread | `desktop/widgets/__init__.py` (mark_pattern_hits), `desktop/result_dialog.py` (6 sites), `genizah_app.py` | 2026-10-12 | ❌ Open |
 | [GS-169](ISSUE_DETAILS.md#gs-169) | Dead code, swallowed errors and redundant catches | `genizah_app.py`, `shared/local_indexer.py`, `desktop/gui_threads.py`, `web/pages/parallels.py` | 2026-10-06 | ❌ Open |
-| [GS-170](ISSUE_DETAILS.md#gs-170) | Desktop Visual Similarity download code is dead: its server route was removed | `desktop/vs_cache.py::VSDownloadThread`; `desktop/settings_dialogs.py::_start_vs_download` | 2026-09-25 | ❌ Open |
-| [GS-171](ISSUE_DETAILS.md#gs-171) | Desktop export keeps parallel row builders in two long methods | `genizah_app.py::export_results`, `export_comp_report` | 2026-09-25 | ❌ Open |
+| [GS-171](ISSUE_DETAILS.md#gs-171) | Desktop export keeps parallel row builders in two long methods | `genizah_app.py::_build_search_export` (behind `export_results`), `export_comp_report` | 2026-09-25 | ❌ Open |
 | [GS-172](ISSUE_DETAILS.md#gs-172) | Dead branch passes kwargs `ColumnFilterDialog` does not accept | `genizah_app.py` `open_filter_dialog` (the `isinstance(col_idx, int)` branch) | 2026-09-19 | ❌ Open |
 | [GS-173](ISSUE_DETAILS.md#gs-173) | `GroupingThread` emits no terminal signal when cancelled | `gui_threads.py:353-354, 367-368` | 2026-08-19 | ❌ Open |
 | [GS-174](ISSUE_DETAILS.md#gs-174) | Dead signal connection to a method that does not exist | `genizah_app.py:21852` | 2026-08-19 | ❌ Open |
@@ -108,7 +115,7 @@ move one to the tracker by moving its row and changing its section to a priority
 | [GS-198](ISSUE_DETAILS.md#gs-198) | `scripts/verify_export.py` relies on the removed export fallback | `scripts/verify_export.py` | 2026-09-25 | ❌ Open |
 | [GS-199](ISSUE_DETAILS.md#gs-199) | `tests/test_translations_no_duplicate_keys.py` is committed with `\r\r\n` on every line | `tests/test_translations_no_duplicate_keys.py` | 2026-09-21 | ❌ Open |
 | [GS-201](ISSUE_DETAILS.md#gs-201) | fgp_transcriptions.db is in the installer spec with its producer scripts untracked | `GenizahSearchPro.spec`, `fgp_data/fgp_*.py` (untracked) | — | ❌ Partly fixed |
-| [GS-202](ISSUE_DETAILS.md#gs-202) | Small hygiene gaps found by the inventory | .gitignore, `desktop/settings_dialogs.py:339`, `genizah_app.py:36939`, `scripts/verify_passage_index.py` | — | ❌ Open |
+| [GS-202](ISSUE_DETAILS.md#gs-202) | Small hygiene gaps found by the inventory | .gitignore, `desktop/help_window.py:108`, `genizah_app.py:38490`, `scripts/verify_passage_index.py` | — | ❌ Open |
 
 ## Test gaps
 
@@ -221,6 +228,7 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-63](ISSUE_DETAILS.md#gs-63) | FGP version menu still lists whole-document rows unrelated to the displayed folio (demoted from the default, not hidden) | `shared/fgp_service.py::choose_default_source`, _select_fgp_editions_by_similarity | 2026-09-02 | ❌ Open |
 | [GS-255](ISSUE_DETAILS.md#gs-255) | Oxford images: no machine-fetchable image source (the Bodleian host is behind an Anubis bot-challenge; NLI refuses Bodleian-held ids) | `desktop/image_loader.py:188`, `desktop/viewers.py:1423-1450`, `web/api.py::oxford_image` | 2026-09-02 | ❌ Open |
 
 ### Website
@@ -249,13 +257,16 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-272](ISSUE_DETAILS.md#gs-272) | FIST's RecordStatus 1 / 5 and PermissionCommentCode 5309 have no ruling before FGP new rows ship | `fist_data/FIST.db` `dbo_Signature.RecordStatus`, `PermissionCommentCode`; `scripts/fgp_gate2_rules.py`, `scripts/fgp_gate4_chooser_validation.py` | 2026-10-26 | ❌ Partly fixed |
 | [GS-263](ISSUE_DETAILS.md#gs-263) | Line Height returns only with a catalog data release | `fist_data/fjms_enrichment.db`, `scripts/import_measurements.py::migrate_add_line_height` (670) | 2026-10-06 | ❌ Open |
 | [GS-264](ISSUE_DETAILS.md#gs-264) | FGP shipping: two loose ends | `desktop/gui_threads.py:1960` service_map; `DATA_LIFECYCLE.md:119`; the private deployment guide | 2026-10-05 | ❌ Open |
+| [GS-36](ISSUE_DETAILS.md#gs-36) | V0.8 corpus: cross-manuscript misattribution upstream; ~6% V0.7-only manuscripts absent from production (by owner decision) | `Transcriptions.txt` ingest (upstream); `data/v08_repair_manifest.json` | 2026-08-16 | ❌ Partly fixed |
 
 ### Server and operations
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-38](ISSUE_DETAILS.md#gs-38) | Server hygiene follow-up | the production server | 2026-10-20 | ❌ Open |
 | [GS-265](ISSUE_DETAILS.md#gs-265) | nginx real-visitor-address setup is pending | `scripts/genizah_cloudflare_realip.conf`, `refresh_cloudflare_realip.py`, server nginx site file | 2026-10-07 | ⏳ Needs a check |
 | [GS-266](ISSUE_DETAILS.md#gs-266) | Slow-request log exists app-side; the proxy's access log still lacks timing fields | `web/perf_watch.py`, `web/main.py`, the server's proxy configuration | 2026-07-30 | ❌ Partly fixed |
 | [GS-267](ISSUE_DETAILS.md#gs-267) | Neither PostHog drop counter is exposed by an HTTP route, so monitoring them at deploy needs a prod REPL | `web/api_hardening.py:531`, `shared/posthog_server.py:54` | — | ❌ Open |

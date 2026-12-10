@@ -784,7 +784,7 @@ def test_joinsdialog_opens_plain_and_closes():
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "corrections_ui.py").read_text(encoding="utf-8")
     assert "sys.modules[__name__]" not in src, (
-        "read the real module, not the root alias stub (tests/test_root_alias_stubs.py)"
+        "read the real module, not the root alias stub (tests/test_no_root_alias_stubs.py)"
     )
 
     # Find _show_vs_picker method body

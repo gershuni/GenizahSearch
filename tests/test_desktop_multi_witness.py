@@ -2787,7 +2787,7 @@ def _worker_src():
     src = _io.open(_os.path.join(_os.path.dirname(_APP_PATH), 'desktop',
                                  'gui_threads.py'), encoding='utf-8').read()
     assert 'sys.modules[__name__]' not in src, (
-        'read the real module, not the root alias stub (tests/test_root_alias_stubs.py)')
+        'read the real module, not the root alias stub (tests/test_no_root_alias_stubs.py)')
     return src
 
 

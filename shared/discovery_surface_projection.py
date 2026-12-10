@@ -177,7 +177,7 @@ SURFACE_CLAIM_FIELDS: Tuple[str, ...] = (
     "default_eligible",
 )
 
-#: "Elsewhere in this manuscript" NAMES the works. One row per distinct
+#: "In this manuscript" NAMES the works. One row per distinct
 #: canonical work identified anywhere in the manuscript.
 SURFACE_WORK_SUMMARY_FIELDS: Tuple[str, ...] = (
     "canonical_work_id",
@@ -504,7 +504,7 @@ def surface_safe_claim(row: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def surface_safe_work_summary(row: Mapping[str, Any]) -> Dict[str, Any]:
-    """One "elsewhere in this manuscript" work row"""
+    """One "In this manuscript" work row"""
     return _project(row, SURFACE_WORK_SUMMARY_FIELDS)
 
 

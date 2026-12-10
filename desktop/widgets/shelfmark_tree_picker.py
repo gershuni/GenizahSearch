@@ -12,8 +12,10 @@ where the tree has one and the interface is Hebrew, each written in its own dire
 The contract, the web picker's too: ``pick_from_shelf`` returns
 ``{sys_id, shelfmark, placement_id}``, or None when the dialog is closed without a pick; ``start``
 is a ``sys_id``, a placement id, a node id or a typed prefix
-(``shared.shelfmark_tree_view.start_at``). Single choice: a click, Enter or Space on a shelfmark
-picks it and closes the dialog.
+(``shared.shelfmark_tree_view.start_at``). Single choice: a click or Space on a shelfmark chooses
+it (marked, its details in the pane, the act button on) and the dialog stays open; Enter, a double
+click or the act button (``act_label``, "Select" unless the host names it) takes it and closes the
+dialog.
 
 Loads run off the UI thread, one at a time; a request made while one runs replaces any request
 still waiting, and a result is drawn only when no newer request has been made (a slower, earlier
@@ -27,9 +29,9 @@ AND the file opened and checked (``ShelfTreeOpener`` opens it once, off the UI t
 Until then, or when the file is missing or refused, hosts show no button and no place on the shelf.
 
 Multiple choice (``mode='multi'``; the web dialog's, on the same
-widget): a box on every shelfmark and on every node below the libraries, "Select all in <node>"
-over the node whose shelfmarks are shown, a chips bar with "+N more", a running count,
-Clear, Save as a list and one confirm. What is chosen is a
+widget): a box on every shelfmark (and, in the exclusion pickers, ``node_boxes``, on every node
+below the libraries), "Select all in <node>" over the node whose shelfmarks are shown, a chips
+bar with "+N more", a running count, Clear, Save as a list and one confirm. What is chosen is a
 ``shared.shelfmark_tree_selection.Selection`` (its logic is not repeated here), kept per purpose in
 a ``SelectionStore`` the host owns (the desktop keeps it in its session file) until it is
 applied or cleared. ``pick_several_from_shelf`` opens it; the host's ``on_confirm(entries, label)``

@@ -24,10 +24,17 @@ a verified HE + EN per team.
 
 Legacy ``source_credit`` is left untouched (back-compat).
 
-Run on a COPY first, validate the --report sample, then swap.
+**Retired as a writer (2026-12-10).** The served sidecar (2.0.0, v9.11.0) takes its
+credits from gates 2-4: ``fgp_gate2_rules.py::credit_for_unit`` credits each row from its
+own FIST unit, and ``fgp_gate4_chooser_validation.py`` writes ``source_credit_he`` /
+``source_credit_en`` on every carried row. This script took the team and catalogue/book
+from the ``image_id`` prefix and wrote every row, not only empty ones (GS-270), so it now
+refuses to write and runs only with ``--report``. Its helpers (``build_credit_parts``,
+``build_catalog_map``, ``build_book_map``, ``resolve_team_credit``) stay: gates 2 and 4 and
+their tests import them.
 
 Usage:
-    python scripts/fgp_fill_credits_bilingual.py <db_path> [--report] [--limit N]
+    python scripts/fgp_fill_credits_bilingual.py <db_path> --report [--limit N]
 """
 from __future__ import annotations
 
@@ -313,6 +320,11 @@ def main() -> int:
     ap.add_argument("--report", action="store_true", help="don't write; print coverage + samples")
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
+    if not args.report:
+        print("Refused: this script no longer writes. Gates 2-4 credit every row from its own FIST unit; "
+              "this one credits by image_id prefix and would overwrite them (GS-270). "
+              "Run with --report to see what it would have changed.", file=sys.stderr)
+        return 2
 
     conn = sqlite3.connect(args.db_path)
     conn.row_factory = sqlite3.Row

@@ -711,8 +711,8 @@ class ExportService:
         transcription_sys_ids: Optional[set] = None,
         printed_ids: Optional[set] = None,
         result_domains: Optional[Dict[str, List[str]]] = None,
-        # UI lang for conditional sheet RTL.
-        # Content is always English; lang ONLY controls view direction.
+        # UI lang: the sheets' view direction and the workbook's language
+        # (the docstring's Args say what follows it).
         lang: str = 'en',
         # The search reached its limit or was stopped: the count is "N+".
         result_count_capped: bool = False,
@@ -730,20 +730,17 @@ class ExportService:
         Export search results to a 4-sheet Excel workbook.
 
         Produces a 4-sheet workbook consisting of:
-        produces a 4-sheet workbook consisting of:
 
         1. **Search Results** (default-active) — unified 12-column
            main sheet. Sheet was renamed from ``"Genizah Results"``
            to ``"Search Results"``:
            ['System ID', 'Library', 'Shelfmark', 'Title', 'Image/Page',
             'Source', 'Snippet', 'Full Text', 'Has PGP', 'Is Printed',
-            'Domains', 'IIIF Manifest'].
+            'Domains', 'Image URL'].
            Snippet column uses rich-text rendering via
            ``shared_export_utils.build_rich_snippet_cell``.
-           IIIF Manifest column is DEFERRED (header present, cells
-           empty). Per-page IIIF resolution would require per-row plumbing
-           not warranted for this phase; the sys_id-scoped Library Viewer
-           URL on the Manuscripts sub-sheet provides reachability instead.
+           Image URL column: the row's folio image address
+           (``_image_url_cell``), a link when non-empty.
 
         2. **Manuscripts** (dossier sub-sheet) — one row per UNIQUE sys_id
            via :func:`shared.export_dossier.build_manuscript_row` (14 columns).
@@ -769,10 +766,10 @@ class ExportService:
         Cross-app parity with desktop preserved via shared
         :func:`shared.export_dossier.sheet_titles`.
 
-        Library name on all sheets is hard-pinned English — routes through
-        ``genizah_core.get_library_display(code, short=False, lang='en')``
-        directly, bypassing the UI-lang-aware instance method
-        :meth:`get_library_display`.
+        Library name on all sheets follows ``lang`` — routes through
+        ``genizah_core.get_library_display(code, short=False, lang=lang)``
+        directly, bypassing the instance method :meth:`get_library_display`,
+        which reads the UI language.
 
         Args:
             results: search result list (live or compacted).
@@ -783,8 +780,11 @@ class ExportService:
                 column renders 'Yes' / empty per row.
             result_domains: ``{sys_id: [domain_str, ...]}`` mapping;
                 Domains column renders pipe-joined string.
-            lang: UI language ('he' or 'en'). Controls sheet view direction
-                only; content stays English regardless.
+            lang: UI language ('he' or 'en'). Sets the sheet view direction,
+                the sheet titles and headers, library names, Source labels,
+                Domains, the Manuscripts and Bibliography rows (Hebrew where
+                their sources have it) and the Credits and Info sheet; the
+                Has PGP / Is Printed cells read 'Yes' in either.
 
         Returns:
             (bytes, filename) tuple.
@@ -824,7 +824,7 @@ class ExportService:
 
         # --- Build the meta_resolver callable ---
         # Maps sys_id -> {shelfmark, title, library_code, library_name};
-        # library_name is hard-pinned English. NEVER routes through
+        # library_name follows ``lang``. NEVER routes through
         # self.get_library_display (which
         # consults UI lang) on the dossier path.
         meta_mgr = self.meta_mgr
@@ -1021,7 +1021,7 @@ class ExportService:
 
             # Per-cell alignment (existing pattern).
             ws_main.cell(row=current_row, column=1).alignment = ltr_align  # System ID
-            ws_main.cell(row=current_row, column=2).alignment = ltr_align  # Library (English)
+            ws_main.cell(row=current_row, column=2).alignment = ltr_align  # Library
             ws_main.cell(row=current_row, column=3).alignment = rtl_align if rtl else ltr_align  # Shelfmark
             ws_main.cell(row=current_row, column=4).alignment = rtl_align if rtl else ltr_align  # Title
             ws_main.cell(row=current_row, column=5).alignment = ltr_align  # Image/Page

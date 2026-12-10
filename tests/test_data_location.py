@@ -179,7 +179,7 @@ def test_the_data_managers_folder_and_the_vs_cache_fallback_to_home(localappdata
         monkeypatch.setenv('LOCALAPPDATA', '')
         expected = os.path.join(APP, 'data')
     assert data_catalog.user_data_dir() == expected
-    # desktop/vs_cache.py and desktop/settings_dialogs.py's download folder are this folder too
+    # desktop/vs_cache.py keeps its cache in this folder too
     assert dl.data_dir() == expected
 
 

@@ -106,7 +106,8 @@ the release checklist requires the published list to serve the new version's fir
 ## Consequences
 
 - A computer with no internet access gets the data from an offline data pack: copied beside
-  Setup (installed at the first start) or chosen with "Install from file...". The packs carry the
+  Setup (installed at the first start) or chosen in the Data Manager or the first-run window (the
+  button was "Install from file..." when this was decided). The packs carry the
   index, so such a user no longer builds it from `Transcriptions.txt`. A pack is built and
   published for every list generation, because an app refuses a pack older than its floor.
 - The offline data pack doubles the disk the data takes while its copied files stay in the

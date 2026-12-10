@@ -196,7 +196,7 @@ async def get_manuscript_works_enveloped(
     page_ids: Iterable[str], *, page: int = 1, page_size: Optional[int] = None,
     lang: str = "en",
 ) -> Dict[str, Any]:
-    """"Elsewhere in this manuscript", as NAMED works."""
+    """"In this manuscript", as NAMED works."""
     if not discovery_available():
         return unavailable_envelope(meta={"reason": "sidecar_not_serving"})
     try:

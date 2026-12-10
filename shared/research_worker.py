@@ -296,7 +296,7 @@ def wants_editions(payload):
     from shared.dictionary_switch import OFF
     from shared.editions_search import SOURCES_AUTOMATIC, editions_switch, normalize_sources
     if payload.get('method') == 'execute_search_leg':
-        # One leg of a search with editions in a worker of its own (web/editions_jobs.py):
+        # One leg of a search with editions in a worker of its own (web/research_jobs.py):
         # only the editions leg reads them.
         return (payload.get('arguments') or {}).get('leg') == 'editions' and editions_switch() != OFF
     if payload.get('method') != 'execute_search':

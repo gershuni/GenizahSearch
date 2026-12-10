@@ -58,7 +58,6 @@ from genizah_core import (
     tr, CURRENT_LANG,
     load_app_config, save_app_config, generate_tabular_syntax, get_logger,
 )
-from desktop.vs_cache import VSDownloadThread
 from desktop.help_button import help_button, help_key
 
 logger = get_logger(__name__)
@@ -1615,10 +1614,6 @@ class SettingsDialog(QDialog):
         lay.addLayout(self._image_cache_limit)
         layout.addWidget(box)
 
-        # The server route /api/visual_similarity_db was removed on 2026-09-25; any future download needs a new, rate-limited delivery path, so do not re-enable this as is.
-        # — Visual Similarity Download — deferred (nginx proxy_max_temp_file_size blocks 1.3GB)
-        # TODO: re-enable after fixing nginx config for large file downloads
-
         layout.addStretch()
         return page
 
@@ -1698,49 +1693,6 @@ class SettingsDialog(QDialog):
 
         layout.addStretch()
         return page
-
-    def _start_vs_download(self):
-        """Start downloading the full visual_similarity.db with robustness checks."""
-        from shared import data_location
-        dest_dir = data_location.data_dir()
-        server_url = "https://genizahsearch.com"
-        self._vs_download_btn.setEnabled(False)
-        self._vs_download_btn.setText(tr("Downloading..."))
-        self._vs_download_progress.setVisible(True)
-        self._vs_download_progress.setRange(0, 100)
-        self._vs_download_progress.setValue(0)
-        self._vs_download_status.setText(tr("Downloading..."))
-
-        self._vs_dl_thread = VSDownloadThread(server_url, dest_dir, self)
-        self._vs_dl_thread.progress.connect(self._on_vs_download_progress)
-        self._vs_dl_thread.finished.connect(self._on_vs_download_complete)
-        self._vs_dl_thread.error.connect(self._on_vs_download_error)
-        self._vs_dl_thread.start()
-
-    def _on_vs_download_progress(self, downloaded, total):
-        if total > 0:
-            pct = int(downloaded * 100 / total)
-            self._vs_download_progress.setValue(pct)
-            mb_done = downloaded / (1024 * 1024)
-            mb_total = total / (1024 * 1024)
-            self._vs_download_status.setText(f"{mb_done:.0f} / {mb_total:.0f} MB ({pct}%)")
-
-    def _on_vs_download_complete(self, path):
-        self._vs_download_btn.setEnabled(True)
-        self._vs_download_btn.setText(tr("Download complete"))
-        self._vs_download_progress.setValue(100)
-        self._vs_download_status.setText(f"\u2713 {tr('Download complete')}")
-        self._vs_download_status.setStyleSheet("color: #27ae60; font-size: 11px;")
-        # Reset service singleton to pick up new local DB
-        from shared.visual_similarity_service import reset_vs_service
-        reset_vs_service()
-
-    def _on_vs_download_error(self, error_msg):
-        self._vs_download_btn.setEnabled(True)
-        self._vs_download_btn.setText(tr("Download full visual similarity database"))
-        self._vs_download_progress.setVisible(False)
-        self._vs_download_status.setText(f"\u2717 {tr('Download failed')}: {error_msg}")
-        self._vs_download_status.setStyleSheet("color: #e74c3c; font-size: 11px;")
 
     # ── About Tab ────────────────────────────────────────────────
     def _build_about_tab(self):

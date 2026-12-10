@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The Blau dictionary companion on /browse, RENDERED.
+"""The Blau dictionary companion on /browse and in the search page's Quick View, RENDERED.
 
 A reader clicks a word of the transcription; web/static/js/blau_lookup.js finds
 the word under the pointer, marks it, places the popover beside it (a sheet at
 the foot of a phone) and dispatches ``blau-lookup`` on the popover element;
-web/pages/browse.py asks ``shared.blau_service`` and draws the answer here.
+web/components/dictionary_lookup.py asks ``shared.blau_service`` and draws the answer here.
 This module draws what the service decided and decides nothing itself: no
 ranking, no merging, no cap -- those are the service's, and are tested there.
 

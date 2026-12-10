@@ -1145,7 +1145,7 @@ def test_the_witness_list_is_re_read_after_the_fetch():
 
 def test_reset_clears_the_witness_list():
     """Reset clears the source text, the results, the exclusions, every
-    persisted key and the tab snapshot, then says "Composition reset". The
+    persisted key and the tab snapshot, then says "Parallels Search reset". The
     witnesses survived all of it -- and since `_clear_active_snapshot()` ran,
     the screen and storage then disagreed: a reload resurrected nothing while
     the panel still showed seventeen witnesses."""

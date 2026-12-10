@@ -784,7 +784,7 @@ def build_server(facade_app) -> MCPServer:
             'reply starts a second search. A busy answer (research_queue_full, research_jobs_busy, or '
             'chatgpt_storage_limit with retry_after_seconds) started no search: wait '
             'retry_after_seconds, then send the same search again. Start with '
-            'exact; for a composition search two to four distinctive phrases separately, or '
+            'exact; for a composition, search two to four distinctive phrases separately, or '
             'find_chunk_parallels for a whole text. ' + SEARCH_MODES +
             ' limit is how many candidates to save (default 100, fuzzy 500), not the page size. '
             'When the last page of the job has next_page null and next_cursor set, more results '
@@ -872,7 +872,7 @@ def build_server(facade_app) -> MCPServer:
             'job like search_manuscripts and waits briefly: you get the first page or a job_id for '
             'get_research_job. Scores count matching letters; they are not probabilities. sort only '
             'with witnesses (fused unless asked otherwise). For word-chunk matching with a chunk size '
-            "(the website's composition search), use find_chunk_parallels."),
+            "(the chunk search of the website's Parallels Search page), use find_chunk_parallels."),
         annotations=STARTS_A_JOB,
         structured_output=False,
     )
@@ -902,8 +902,8 @@ def build_server(facade_app) -> MCPServer:
         name='find_chunk_parallels',
         title='Find parallels by word chunks',
         description=(
-            "Find manuscripts that share word chunks with a text, like the website's composition "
-            '(chunk) search: the text is cut into overlapping runs of chunk_size words and every run is '
+            "Find manuscripts that share word chunks with a text, like the chunk search of the website's "
+            'Parallels Search page: the text is cut into overlapping runs of chunk_size words and every run is '
             'searched in the corpus. Use it when the user asks for chunk search (Hebrew: חיפוש מקטעים) '
             'or a chunk size for parallels; for spelling-tolerant passage matching use '
             'find_passage_parallels. Give one text of at most 5,000 characters; label and search longer '

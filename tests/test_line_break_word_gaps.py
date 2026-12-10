@@ -2,22 +2,24 @@
 
 Intra-line [N] word gaps used to be DROPPED in line-break mode, so
 'word1 [2] word2' searched adjacent words while the UI claimed a gap. They are
-now captured into LineGroup.word_gaps and honored by the line-break regex.
+now captured into LineGroup.word_gaps and honored by the check pattern the
+line-break search compiles (shared/responsa_match.py::compile_line_groups).
 
 The whole-query Text Position 'line_start'/'line_end' is applied to the
-first/last group in _execute_line_break_search; the regex builder anchors those
-groups to the start/end of their line.
+first/last group in _execute_line_break_search; the compiled pattern anchors
+those groups to the start/end of their line.
 """
 
 from __future__ import annotations
 
-from genizah_core import SearchEngine, _parse_line_break_query
+from genizah_core import _parse_line_break_query
+from shared.responsa_match import compile_line_groups
 
 
-def _expanded(groups):
-    """Build expanded_groups (exact words only, no variant expansion) for the
-    pure _build_line_break_regex call."""
-    return [[set(c.words) for c in g.components] for g in groups]
+def _check(groups, line_gaps):
+    """The check _execute_line_break_search compiles for *groups*: its ``search``
+    returns only a match whose every word is a whole word."""
+    return compile_line_groups(groups, line_gaps, {'responsa_mode': True}, None).compile_check()
 
 
 # ---------------------------------------------------------------------------
@@ -39,32 +41,31 @@ def test_no_gap_token_yields_adjacent():
 
 def test_word_gap_allows_intervening_words():
     groups, line_gaps = _parse_line_break_query('אמר [2] רבי [|0] עקיבא')
-    rx = SearchEngine._build_line_break_regex(groups, line_gaps, _expanded(groups))
-    assert rx is not None
+    rx = _check(groups, line_gaps)
     # 'לו' sits between אמר and רבי on line 1; עקיבא on line 2. gap=2 permits it.
     assert rx.search('אמר לו רבי\nעקיבא')
     # adjacent also still matches (0 intervening words)
     assert rx.search('אמר רבי\nעקיבא')
+    # ... but not more words than the gap allows
+    assert not rx.search('אמר לו אז כך רבי\nעקיבא')
 
 
 def test_zero_gap_rejects_intervening_words():
     groups, line_gaps = _parse_line_break_query('אמר רבי [|0] עקיבא')  # no [N] → adjacent
-    rx = SearchEngine._build_line_break_regex(groups, line_gaps, _expanded(groups))
-    assert rx is not None
+    rx = _check(groups, line_gaps)
     assert rx.search('אמר רבי\nעקיבא')          # adjacent matches
     assert not rx.search('אמר לו רבי\nעקיבא')   # intervening word must NOT match
 
 
 # ---------------------------------------------------------------------------
-# Line anchors honored in the line-break regex
+# Line anchors honored in the line-break pattern
 # ---------------------------------------------------------------------------
 
 def test_line_end_anchor_requires_end_of_line():
     # Mirrors what the text_position='line_end' guard does: anchor the last group.
     groups, line_gaps = _parse_line_break_query('שלום [|0] עולם')
     groups[-1].line_end = True
-    rx = SearchEngine._build_line_break_regex(groups, line_gaps, _expanded(groups))
-    assert rx is not None
+    rx = _check(groups, line_gaps)
     assert rx.search('שלום\nעולם')              # עולם ends its line
     assert not rx.search('שלום\nעולם רבה')      # trailing word → not at line end
 
@@ -72,7 +73,6 @@ def test_line_end_anchor_requires_end_of_line():
 def test_line_start_anchor_requires_start_of_line():
     groups, line_gaps = _parse_line_break_query('שלום [|0] עולם')
     groups[0].line_start = True
-    rx = SearchEngine._build_line_break_regex(groups, line_gaps, _expanded(groups))
-    assert rx is not None
+    rx = _check(groups, line_gaps)
     assert rx.search('שלום עליכם\nעולם')        # שלום starts line 1
     assert not rx.search('ויאמר שלום\nעולם')    # שלום not at line start

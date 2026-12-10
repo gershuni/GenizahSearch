@@ -4,11 +4,12 @@
 Close an issue by setting its status cell to ``✅ Fixed (YYYY-MM-DD, <sha>)`` (or any
 status starting with ✅), then run this. Each closed row, with its section from
 docs/ISSUE_DETAILS.md, is APPENDED to docs/archive/OPEN_ISSUES_ARCHIVE.md; the
-archive is never rewritten (scripts/split_open_issues.ps1 once rebuilt it from
-scratch and would have replaced 355 KB with one run's yield). Only after every
-moved ID and headline is found in the archive are the rows and their details
-removed, and the Summary and the "Last Updated" line regenerated. The IDs stay
-taken: scripts/collect_open_issues.py never gives out an ID the archive holds.
+archive is never rewritten (the one-time split script, kept in the private
+repository, rebuilt it from scratch and would have replaced 355 KB with one run's
+yield). Only after every moved ID and headline is found in the archive are the
+rows and their details removed, and the Summary and the "Last Updated" line
+regenerated. The IDs stay taken: scripts/collect_open_issues.py never gives out
+an ID the archive holds.
 
     python scripts/archive_closed_issues.py            # dry run, prints the plan
     python scripts/archive_closed_issues.py --apply

@@ -251,8 +251,9 @@ def main() -> int:
     print(f'shared: {len(both)}   added by {args.candidate}: {len(added)}   '
           f'absent from {args.candidate}: {len(lost)}')
     if lost:
-        print('  ! the candidate LOST manuscripts -- expected only if the '
-              'policies differ in span width, not by the anchor tier alone')
+        print('  ! the candidate LOST manuscripts -- expected only where it accepts '
+              'less than the baseline (span floor, verify margin, density, '
+              'length floor or depth)')
     print()
 
     def label(sid: str) -> tuple:

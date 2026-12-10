@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Materialize a loader-ready SYNTHETIC discovery sidecar for CI.
 
-Used by the ``findings-browser-check`` job in
-``.github/workflows/ci.yml``.
+Used by the browser check of the findings page (kept in the private repository)
+and by any local run that needs the page without the real sidecar.
 
 WHY THIS EXISTS
 ---------------
@@ -38,8 +38,8 @@ fabricated; the only corpus identifiers that appear are the sidecar schema's
 own internal source_corpus codes, never a provider's real name.
 
 The repo's real ``discovery_data/manifest.json`` is deliberately NOT repointed:
-a test kept in the private repository resolves the REAL artifact through it,
-so mutating it in place would silently redirect an unrelated gate.
+the loader resolves the REAL artifact through it, so mutating it in place would
+silently redirect every check that reads the real one.
 
 Usage::
 
@@ -123,8 +123,9 @@ def preflight(dest_dir: Path, db_path: Path) -> None:
     if not da.load_discovery_state():
         raise SystemExit(
             "PRE-FLIGHT FAILED: the fixture sidecar did not pass the loader's "
-            "readiness contract. Run scripts/verify_discovery_sidecar.py against "
-            f"{db_path} for detail; the loader itself withholds artifact content by design."
+            "readiness contract. Run verify_discovery_sidecar.py (kept in the private "
+            f"repository) against {db_path} for detail; the loader itself withholds "
+            "artifact content by design."
         )
 
     from web.discovery import get_findings_enveloped

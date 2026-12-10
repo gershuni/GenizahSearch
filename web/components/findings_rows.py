@@ -2350,7 +2350,7 @@ def _raw_html(content: str):
     against the live DOM with a headless browser, the one place a server-side
     render test is structurally blind to). This content is trusted BY
     CONSTRUCTION: `_compose_excerpt_piece` escapes every text segment itself
-    and emits only its own literal tags. NiceGUI 3.8.0 is pinned in both
+    and emits only its own literal tags. NiceGUI 3.18.0 is pinned in both
     runtime requirement files, so the sanitizer control is part of the
     supported API rather than an optional compatibility path.
     """

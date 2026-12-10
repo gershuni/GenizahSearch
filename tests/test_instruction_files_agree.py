@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """The instruction files agree with each other and with the repo.
 
-Seven files tell a person or an agent how to work here: ``AGENTS.md`` (the canonical commands and
-layout rules), ``CLAUDE.md``, ``CONTRIBUTING.md``, ``.cursorrules``, ``README.md``,
-``tests/README.md`` and the release skill. They used to disagree on the Python version
-(3.10+ vs 3.11), on how to run the tests (``pytest tests/`` as one process, which the suite cannot
-survive -- see tests/README.md), and on whether FastAPI was removed (it was not; the standalone
-backend process was). Each of those was a real sentence someone could act on.
+Six files tell a person or an agent how to work here: ``AGENTS.md`` (the canonical commands and
+layout rules), ``CLAUDE.md``, ``CONTRIBUTING.md``, ``.cursorrules``, ``README.md`` and
+``tests/README.md`` (the release skill, the seventh, is kept in the private repository). They used
+to disagree on the Python version (3.10+ vs 3.11), on how to run the tests (``pytest tests/`` as
+one process, which the suite cannot survive -- see tests/README.md), and on whether FastAPI was
+removed (it was not; the standalone backend process was). Each of those was a real sentence someone
+could act on.
 
 Three rules, each proven able to fail before it was committed:
 

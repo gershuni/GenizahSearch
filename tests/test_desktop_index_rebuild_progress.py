@@ -1,6 +1,6 @@
 """The desktop's index rebuild as the user sees it in the main window (offscreen Qt, one
 file): the line with the progress and the time left, what it says about searching, the
-Search and Analyze buttons during an in-place build, and the swap at the end of a build
+Search buttons of the Search tab and Parallels Search during an in-place build, and the swap at the end of a build
 beside the live index (GenizahGUI._start_index_build and its slots; the bar is
 desktop/index_rebuild_bar.py).
 """
@@ -97,7 +97,7 @@ def window():
     w = GenizahGUI.__new__(GenizahGUI)
     QWidget.__init__(w)
     w.btn_search = QPushButton("Search", w)
-    w.btn_comp_run = QPushButton("Analyze", w)
+    w.btn_comp_run = QPushButton("Search", w)
     w.index_rebuild_bar = IndexRebuildBar(w)
     w.index_progress = QProgressBar(w)
     w.status_label = QLabel(w)
@@ -275,6 +275,18 @@ def test_a_finished_in_place_build_reloads_and_re_enables_search(window):
     assert window.searcher.calls == ['close', 'reload', 'browse_map_replaced']
     assert window.btn_search.isEnabled() and window.btn_search.toolTip() == ""
     assert not window.index_rebuild_bar.isVisibleTo(window)
+
+
+def test_the_parallels_search_button_gets_its_own_tooltip_back_after_an_in_place_build(window):
+    # It used to come back with none: the build's reason was replaced by "" for both buttons.
+    window.btn_comp_run.setToolTip("Find texts that share passages")
+    window.btn_comp_run.setProperty('own_tooltip', window.btn_comp_run.toolTip())
+    th = _started(window, 'inplace')
+    assert window.btn_comp_run.toolTip() == "Searching is unavailable until the build ends."
+    with patch.object(QMessageBox, 'information'):
+        th.finished_signal.emit(7)
+    assert window.btn_comp_run.isEnabled()
+    assert window.btn_comp_run.toolTip() == "Find texts that share passages"
 
 
 def test_a_cancelled_or_failed_build_returns_the_window_to_normal(window):

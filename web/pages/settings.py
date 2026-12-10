@@ -257,12 +257,6 @@ def create_settings_page():
                                 ui.badge(tr('Not loaded'), color='gray')
                         except Exception:
                             ui.badge(tr('Not loaded'), color='gray')  # Visual similarity lookup failed; continue
-                        # The server route /api/visual_similarity_db was removed; any future download needs a new, rate-limited delivery path, so do not re-enable this as is.
-                        # VS DB download deferred — nginx proxy_max_temp_file_size blocks 1.3GB response
-                        # ui.button(
-                        #     tr('Download full visual similarity database'), icon='download',
-                        #     on_click=lambda: ui.download('/api/visual_similarity_db', 'visual_similarity.db'),
-                        # ).props('flat dense size=sm no-caps').classes('text-xs')
 
                     ui.separator().classes('my-2')
 

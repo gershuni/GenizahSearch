@@ -2548,8 +2548,8 @@ def init_api_routes(app_override=None):
         _search_gap = payload.get('gap')
         _domain_name_map = payload.get('domain_name_map') or {}
 
-        # UI lang controls sheet view direction
-        # (content stays English regardless).
+        # UI lang controls the sheet view direction and the workbook's
+        # language (titles, headers, library names, domains).
         # Read the canonical per-user UI lang from the
         # safe_storage chokepoint (web/main.py:832-834, 1001-1002) — NOT
         # from the module-global get_language() in the translations module,

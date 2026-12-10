@@ -97,18 +97,18 @@ would be 10% of the wall clock spent re-learning a known fact.
 
 ## The one check that is not in any routine run
 
-`tests/test_verify_v3_review_offsets.py` proves the offset verifier can FAIL.
-It used to do that against the real `discovery-v5-REVIEW.db` (3.45 GB, 519,382
-rows), copying it once per mutation: **3,396 seconds for six tests, 66.5% of
-the entire suite's module time** -- and paid only here, because the file is
-`skipif(DB is None)` and CI has no review DB.
+The offset verifier's tests (`test_verify_v3_review_offsets.py`), which prove
+the verifier can FAIL, are kept in the private repository. They used to do that
+against the real `discovery-v5-REVIEW.db` (3.45 GB, 519,382 rows), copying it
+once per mutation: **3,396 seconds for six tests, 66.5% of the entire suite's
+module time** -- and paid only here, because the file is `skipif(DB is None)`
+and CI has no review DB.
 
-The mutation matrix now runs against `tests/review_offsets_fixture.py`, which is
-kept in the private repository (the tests that need it skip where it is absent),
-in about a second. The full-artifact check moved to the private repository
-too, it did not vanish: there it fails on missing data instead of skipping,
-takes an `--expect-rows` count before promoting a rebuild, and is registered
-to run nightly.
+The mutation matrix now runs against a small fixture
+(`review_offsets_fixture.py`, kept in the private repository too), in about a
+second. The full-artifact check is there as well, it did not vanish: it fails
+on missing data instead of skipping, takes an `--expect-rows` count before
+promoting a rebuild, and is registered to run nightly.
 
 A green routine suite is NOT evidence that the artifact verified. On a routine
 run that check does not execute at all.
@@ -120,10 +120,6 @@ HTTP-burst soaks or other long-running validations. Examples:
 
 - `tests/test_search_api_soak.py` (Phase 78 rate-limit soak — D-22 form 1)
 - `tests/e2e/test_performance.py` (existing performance suite)
-- `tests/test_verify_v3_review_offsets.py::test_the_real_review_artifact_verifies_clean`
-  (the full 3.45 GB artifact scan — and note that `slow` alone does NOT
-  deselect it here, which is why it carries `GENIZAH_VERIFY_REAL_ARTIFACT=1` as
-  well; see the section above)
 
 Phase 78 (Concern #7 from 78-REVIEWS.md) **deliberately does NOT** add a
 repo-wide `addopts = -m "not slow"` default-exclude to `pyproject.toml`. That
@@ -131,7 +127,7 @@ would silently exclude slow tests for every developer + CI invocation,
 changing behavior for tests unrelated to Phase 78.
 
 CI organisation: `.github/workflows/ci.yml` has eight jobs, six of which run
-tests (job names as in the workflow file):
+tests (job names as in the workflow file; `tests-all` only reports the shards):
 
 - `lint-and-docs` -- `ruff check .` and `python scripts/check_docs.py`; no pytest.
 - `tests` -- `python scripts/run_local_tests.py -m "not gui and not render_smoke
@@ -145,7 +141,6 @@ tests (job names as in the workflow file):
   repository runs it only through `.github/workflows/dev-render-smoke.yml`: on Linux, for a PR
   labelled `render-smoke` (check `render-smoke (labelled, ubuntu-latest)`). Label a release PR, or a
   PR that changes what a web page shows (the Help text too).
-- `findings-browser-check` -- one named Playwright test, kept in the private repository.
 - `gui-tests` -- `python scripts/run_gui_tests.py`, the Qt lane, headless (`offscreen`) on both
   systems; the script runs it the same way locally unless `QT_QPA_PLATFORM` is set. The
   development repository runs it only through `.github/workflows/dev-gui-tests.yml`: on Linux,
@@ -155,6 +150,9 @@ tests (job names as in the workflow file):
 - `slow-tests` (Phase 78, R2-#5) -- `pytest -m slow tests/`, the dedicated gate
   for the soak suite.
 - `atlas-bake-tests` -- `pytest tests/atlas_bake -m atlas_bake`.
+- `web-requirements` -- installs `requirements-web.txt` alone (no desktop stack), checks that
+  `web.main` imports, and runs `tests/test_web_requirements_complete.py` and
+  `tests/test_health_endpoint.py`.
 
 ### Running slow tests explicitly
 

@@ -91,7 +91,7 @@ def shelf_pick_button(on_pick: Optional[Handler] = None, *, on_open: Optional[Ca
 
     ``multi``: the multiple-choice mode; the handler (``on_pick`` or what ``on_open()`` returns) is
     ``on_confirm(entries, label)`` for ``purpose``, with ``confirm_label`` on the confirm button and
-    "Save as a list" offered through ``lists_mgr`` (or a callable answering it at the click: the
+    "Add to List" offered through ``lists_mgr`` (or a callable answering it at the click: the
     site's lists manager is made per access). ``hint``: the button's tooltip and accessible name, where
     it says more than "Pick from the shelf".
 

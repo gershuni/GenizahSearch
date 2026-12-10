@@ -565,7 +565,7 @@ def test_settings_counts_every_recommended_database():
     assert "sources.append" not in inspect.getsource(settings_dialogs)
 
 
-# ── Install from file (an offline data pack) ────────────────────────
+# ── From a folder or zip file (an offline data pack) ────────────────
 
 
 @pytest.fixture

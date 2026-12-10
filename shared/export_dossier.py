@@ -94,16 +94,16 @@ The pre-existing main-sheet ``Full Text`` column is GRANDFATHERED
 — that's downstream callers' concern, not this
 module's.
 
-English-only metadata content
+Metadata content follows ``lang``
 ---------------------------------------------
 
-Row content is always English regardless of any ``lang`` parameter passed to
-the row builders. ``lang`` on :func:`build_manuscript_row` exists ONLY for
-the CALLER's downstream sheet-view direction decision (Hebrew UI → RTL on
-the workbook sheet); this module never translates content. Library name
-resolution comes from the caller-supplied ``meta_resolver`` callable, which
-is expected to call ``genizah_core.get_library_display(code, short=False,
-lang='en')`` to hard-pin English.
+With ``lang='he'`` :func:`build_manuscript_row` prefers the Hebrew variant
+each source database holds (PGP description and type, the FJMS catalogue
+title, the Catalog Summary labels) and falls back to English where there is
+none; with ``lang='en'`` the content is English. Library name resolution
+comes from the caller-supplied ``meta_resolver`` callable, which is expected
+to call ``genizah_core.get_library_display(code, short=False, lang=lang)``
+so that the library name follows the same language.
 
 Module-scope factory imports
 -----------------------------------------------
