@@ -116,7 +116,8 @@ the release checklist requires the published list to serve the new version's fir
 - A publishing mistake (a missing entry, an `app` range that excludes the new version, an index
   built for another analyzer) now leaves a fresh install empty, which is why `--online` runs
   before the release and names each gap.
-- `check_shipping_sidecar.py` keeps guarding the web deploy (`scripts/deploy_pgp_sidecar.ps1`).
+- `check_shipping_sidecar.py` keeps guarding the web deploy of `pgp.db` (its deploy script is
+  kept in the private repository).
 
 ## Supersedes
 

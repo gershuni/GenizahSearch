@@ -119,7 +119,7 @@ proven otherwise, and settle it with `--show-ungraded`.
    marker scan plus a top-20 and 25-item sampled review, not an item-by-item reading. Each
    verdict carries its own basis in `reason`; check it before leaning on a single row.
 4. **Verdicts were assigned by LLM adjudication** (Sonnet subagents reading catalogue titles
-   and matched text), not by the owner. They were spot-checked, not audited. The WITNESS
+   and matched text), not by a human reader. They were spot-checked, not audited. The WITNESS
    entries catalogued as מגילת אנטיוכוס are solid; borderline INDIRECT calls are the soft
    ones.
 5. **`query.normalized.txt` is the normalized stream**, not the source text. Letters only,

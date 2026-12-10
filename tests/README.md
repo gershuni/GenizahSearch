@@ -8,11 +8,9 @@ python scripts/run_local_tests.py
 
 ## Why not `pytest tests/`
 
-Measured 2026-09-09 on the owner's machine (24 cores, 63 GB): the full non-GUI
-selection as ONE pytest process was killed after **2h35m without finishing**,
-holding 38.4 GB resident and **91.6 GB of private commit** -- system commit
-129.2 of 130.7 GB, 106 million page faults -- and using **45% of one core out
-of 24**. It was not computing, it was paging.
+Measured 2026-09-09: the full non-GUI selection as ONE pytest process was
+killed after **2h35m without finishing**, its memory far past the machine's RAM
+and its time spent paging. It was not computing.
 
 The same selection in chunks of <=30 files, each chunk its own process,
 finished in 90.9 minutes with no chunk over 5.6 GB. Process LIFETIME is the

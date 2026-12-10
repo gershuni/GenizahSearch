@@ -66,9 +66,9 @@ Where code and data live is documented once, in
 [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) (components by subsystem with the
 load-bearing modules named) and [`docs/architecture/DATA_LIFECYCLE.md`](docs/architecture/DATA_LIFECYCLE.md)
 (one row per data artifact: producer, consumers, where its location is decided). Binding
-decisions are one page each under [`docs/decisions/`](docs/decisions/README.md); the symbol-level
-index is `docs/CODE_INDEX.md`. The short version: `web/main.py` and `genizah_app.py` are the entry
-points; `shared/` is what both apps share and `genizah_core.py` is a permanent facade over it; the
+decisions are one page each under [`docs/decisions/`](docs/decisions/README.md). The short version:
+`web/main.py` and `genizah_app.py` are the entry points; `shared/` is what both apps share and
+`genizah_core.py` is a permanent facade over it; the
 `shared/*_service.py` modules own the SQLite sidecars; `web/safe_storage.py` is the chokepoint for
 per-user web state; `shared/discovery_relation_matrix.py` is the only source of a rendered relation.
 
@@ -254,7 +254,7 @@ and what is not a defect (deferred, debt, test gaps, ideas, owner tasks) is in `
 |------------------|-------------------|
 | Architecture/infrastructure | `CLAUDE.md`, `docs/architecture/OVERVIEW.md` (server steps: the deployment guide in the private repository) |
 | Supabase schema (tables, RLS) | `docs/guides/SUPABASE_GUIDE.md` |
-| Web app pages/components | `docs/CODE_INDEX.md` |
+| Web app pages/components | `docs/architecture/OVERVIEW.md` |
 | Environment variables | `CLAUDE.md`, `docs/guides/DEVELOPER_GUIDE.md` |
 | Major features | a `changelog.d/` file, never `CHANGELOG.md` itself (see its README); `README.md` |
 | **App version** | Run `python scripts/bump_version.py X.Y.Z` |
@@ -324,12 +324,9 @@ every session's context.
   all `99` (255,723/255,723 in `libraries.csv`). Import from `shared/sys_id_patterns.py`:
   `CORPUS_SYS_ID_RE`, or `ANY_SYS_ID_RE` only where a LOCAL header can arrive. A lint
   fails CI on a hand-rolled one.
-- **Web is not continuous-deploy.** Deploy DBs/assets first (`scp`), then push code.
 - **Still open:** the `Set-Cookie`-on-every-response Cloudflare BYPASS for ordinary page requests —
   see `docs/OPEN_ISSUES.md`. Partially mitigated 2026-08-13 (`ab064ff9`): static/immutable assets now
   bypass the session-cookie middleware and are cacheable; page HTML, APIs and auth are unchanged.
-- **The discovery beta is LIVE in production** (`DISCOVERY_ENABLED=1` since 2026-08-08). A planning
-  note in the private repository that says the flag must not be flipped is historical.
 - **The parallels tool is Parallels Search / חיפוש מקבילות in both apps** since v12.0.0 (the
   desktop called it Composition Search, the website's page Find Parallels). Code, flags, settings
   keys and routes keep the old names (`composition_tab`, `COMPOSITION_*`, `/parallels`), and so do
@@ -341,7 +338,7 @@ Entries name modules, decisions and issue IDs, never pull request numbers: those
 development repository.
 
 - **v12.0.0 — A lean, simple installer, a choice of data location, interface and search improvements (2026-12-09)** — thin installer (decision 0013), first-run window, Data Manager and signed list (`data-latest` list 3, floor 3), letter-level index download, offline pack `offline-3`, data location (decision 0014), Settings in six tabs, one name Parallels Search, search modes (Responsa → Advanced `&`, Regex inside Advanced, Fuzzy inside Variants and desktop Basic default; values `responsa`/`Regex`/`fuzzy` unchanged), counts in shelfmarks (`shared/results_count.py`), empty-search offers (`shared/empty_search_offers.py`, web and desktop), Advanced AND/line speed, desktop Help window, Community tab off the UI thread + Supabase HTTP/1.1 (GS-78), Fuzzy short words take Variants Maximum, maqaf separator (My Library re-index), desktop/shared logs reach genizah.log. Deploy: code only. Desktop What's New 12.0.0; web New Features! menu: two 12.0.0 lines first until 2027-01-09 (`web/release_announcement.py`; key suffix `+12.0.0` stays after). (both)
-- **v11.6.1 — Fixes in editions search and puzzle images (2026-12-05)** — editions index builder 6 marks, in each fragment's copy of a joined text, the parts another fragment holds (`shared/editions_indexer.py` `elsewhere`, `_canvas_owner`; `SearchEngine._edition_members` skips them, GS-323); the editions scan resumes at the next unsettled page after a crossing match (GS-324); saved puzzles' NLI ids from before NLI renumbered them are found again by place (`shared/puzzle_image_ids.py`, GS-318); `/privacy` (`web/legal/privacy.html`, deployed before the release). Deploy: code, then `scripts/deploy_editions_index.ps1` (either order); the desktop rebuilds its own editions index. No banner; desktop What's New stays 11.6.0; the version history has its entry. (both)
+- **v11.6.1 — Fixes in editions search and puzzle images (2026-12-05)** — editions index builder 6 marks, in each fragment's copy of a joined text, the parts another fragment holds (`shared/editions_indexer.py` `elsewhere`, `_canvas_owner`; `SearchEngine._edition_members` skips them, GS-323); the editions scan resumes at the next unsettled page after a crossing match (GS-324); saved puzzles' NLI ids from before NLI renumbered them are found again by place (`shared/puzzle_image_ids.py`, GS-318); `/privacy` (`web/legal/privacy.html`, deployed before the release). Deploy: code, then the editions-index deploy (private repository; either order); the desktop rebuilds its own editions index. No banner; desktop What's New stays 11.6.0; the version history has its entry. (both)
 - **v11.6.0 — Very short passages and marked words (2026-12-04)** — letter-level "Also very short passages" (`shared/passage_policy.py::compose_stages`, `shared/passage_stages.py::merge_stages`), marked words (`shared/passage_cues.py`), normal depth verifies 50K (`SHORT_RULE_CAPS`), short falls back to the ordinary pair (`ordinary_fallback`), Quoted texts by own 5-letter stretches (`shared/passage_quoted.py`), "?" option popups (Composition Search / Parallels, Search tab modes, Responsa, Variant level) from `shared/option_help.py`. Deploy: code only. Web `WHATS_NEW_VERY_SHORT_VERSION` "11.6.0-very-short" (gated on the letter-level index); desktop What's New 11.6.0. (both)
 **Older releases: the one-liners before v11.0.0 are in an archive file (private repository): this list keeps the last three releases, and each release moves the oldest out (2026-11-17). v8.5.2 and older (SEED-006 back to v7.7.x) are in [`CHANGELOG.md`](CHANGELOG.md) only.**
 They were one-line duplicates of sections that file already carries in full, and nothing

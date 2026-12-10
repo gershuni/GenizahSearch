@@ -272,7 +272,7 @@ def test_shallow_clone_is_refused_not_answered(monkeypatch, check_docs):
         docs/SEARCH_API.md   2026-09-08  ->  2026-09-08
         README.md            2026-09-06  ->  2026-09-08
         version.py           2026-09-06  ->  2026-09-08
-        docs/CODE_INDEX.md   2026-08-27  ->  2026-09-08
+        docs/CODE_INDEX.md   2026-08-27  ->  2026-09-08   (a file since removed)
 
     So shallowness does not make the gate skip -- it makes it compare against the
     WRONG commit, and any commit dated after a header would then fail the build

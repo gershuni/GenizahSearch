@@ -120,7 +120,6 @@ Full reference, curl examples, and interactive Swagger UI: [docs/SEARCH_API.md](
 For detailed documentation, see the [docs/](docs/DOCUMENTATION_INDEX.md) directory:
 
 * **[Documentation Index](docs/DOCUMENTATION_INDEX.md)** - Overview of all documentation
-* **[Code Index](docs/CODE_INDEX.md)** - Code structure and architecture
 
 ---
 

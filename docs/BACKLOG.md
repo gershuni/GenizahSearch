@@ -250,12 +250,12 @@ move one to the tracker by moving its row and changing its section to a priority
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
 | [GS-263](ISSUE_DETAILS.md#gs-263) | Line Height returns only with a catalog data release | `fist_data/fjms_enrichment.db`, `scripts/import_measurements.py::migrate_add_line_height` (670) | 2026-10-06 | ❌ Open |
-| [GS-264](ISSUE_DETAILS.md#gs-264) | FGP shipping: two loose ends | `desktop/gui_threads.py:1960` service_map; `DATA_LIFECYCLE.md:119`; `DEPLOYMENT_TECHNICAL.md` | 2026-10-05 | ❌ Open |
+| [GS-264](ISSUE_DETAILS.md#gs-264) | FGP shipping: two loose ends | `desktop/gui_threads.py:1960` service_map; `DATA_LIFECYCLE.md:119`; the private deployment guide | 2026-10-05 | ❌ Open |
 
 ### Server and operations
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
 | [GS-265](ISSUE_DETAILS.md#gs-265) | nginx real-visitor-address setup is pending | `scripts/genizah_cloudflare_realip.conf`, `refresh_cloudflare_realip.py`, server nginx site file | 2026-10-07 | ⏳ Needs a check |
-| [GS-266](ISSUE_DETAILS.md#gs-266) | Slow-request log exists app-side; nginx still lacks $request_time/$upstream_*/CF-Ray in its log format | `web/perf_watch.py` (new), `web/main.py`, nginx config (NOT yet changed) | 2026-07-30 | ❌ Partly fixed |
+| [GS-266](ISSUE_DETAILS.md#gs-266) | Slow-request log exists app-side; the proxy's access log still lacks timing fields | `web/perf_watch.py`, `web/main.py`, the server's proxy configuration | 2026-07-30 | ❌ Partly fixed |
 | [GS-267](ISSUE_DETAILS.md#gs-267) | Neither PostHog drop counter is exposed by an HTTP route, so monitoring them at deploy needs a prod REPL | `web/api_hardening.py:531`, `shared/posthog_server.py:54` | — | ❌ Open |

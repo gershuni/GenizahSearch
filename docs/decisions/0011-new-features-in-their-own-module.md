@@ -31,7 +31,7 @@ stays small.
 
 - A new module is registered where the guards look for it: `DESKTOP_MODULES` in
   `tests/test_no_back_edges_desktop.py` for `desktop/`, `EXTRACTED_MODULES` in
-  `tests/test_no_back_edges_core.py` for `shared/`, a section in `docs/CODE_INDEX.md`, and a
+  `tests/test_no_back_edges_core.py` for `shared/`, and a
   `changelog.d/` fragment.
 - If the wiring alone needs more lines, the ceiling is raised in the same PR and the PR
   description says why, so the raise is a decision made in review.

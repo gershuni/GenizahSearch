@@ -178,32 +178,10 @@ cache-miss DB query (worst case; the production cache only lowers this).
 `get_pages_related_to_page` = 50 queries / 75 rows;
 `get_work_witnesses` = 50 queries / 2500 unit rows.
 
-### 4.2 MEASURED ACTUALS (prod-box) — recorded 2026-07-28
+### 4.2 MEASURED ACTUALS (production) — recorded 2026-07-28
 
-Measured on the production web box by `scripts/bench_discovery.py --sample 50
---warm-passes 1` (exit 0) immediately after the production deploy of the
-v2 sidecar `discovery-v1-33499c5b89f9e635565cd1cc8831c012f5373811c2870ddbda7d303e60d4c5ff.db`
-(370.0 MB on disk), through the same `DiscoveryService` async chokepoint and the
-same benchmark-only readiness predicate — `DISCOVERY_ENABLED` was OFF
-throughout and never set. Browse-path latency again measured with the browse LRU
-disabled (worst case). This closes the prod-box measurement gap.
-
-| Metric | Cap | **Prod-box actual** | Dev-box (§4.1, v1 asset) |
-|---|---|---|---|
-| Browse-enrichment added latency (p95) | ≤ 150 ms | **0.49 ms** ✓ | 0.57 ms |
-| &nbsp;&nbsp;• `get_claims_for_page` (p95 / max) | — | 0.49 / 3.12 ms | 0.57 / 6.99 ms |
-| &nbsp;&nbsp;• `get_pages_related_to_page` (p95 / max) | — | 0.47 / 0.90 ms | 0.54 / 0.95 ms |
-| `get_work_witnesses` query (p95 / max) | (request cap ≤ 1.5 s) | 200.77 / 357.17 ms | 117.21 / 478.95 ms |
-| **Additional RSS (prod-box, sidecar+service+LRU warm)** | ≤ 250 MB | **11.2 MB** ✓ | 11.1 MB |
-
-Executed-query counts (nonzero-result assertion passed for all): 50 queries each;
-51 / 76 / 2500 rows respectively; warm-burst 2627 rows.
-
-Both caps that are measurable before the UI surfaces exist are met with
-wide margin — added RSS is ~4.5% of the 250 MB cap, and browse-enrichment p95 is
-~0.3% of the 150 ms cap. The `get_work_witnesses` p95 is higher than dev-box on a
-smaller sample (50 vs 200 works, so the draw hit a heavier mix); it remains
-DB-side cost only and well inside the ≤ 1.5 s request budget.
+The figures measured on the production server are kept in the private repository. Every
+cap in this section was met there.
 
 ### 4.3 Later-surface caps — PENDING
 
@@ -794,30 +772,8 @@ amendment.
 
 ---
 
-### 5.1 MEASURED ACTUALS (prod-box)
+### 5.1 MEASURED ACTUALS (production)
 
-Measured on the production box immediately after the flag-OFF deploy of the PUBLIC projection
-(`discovery-v1-e9365edc…`, 53,581 identifications), via
-`python scripts/bench_discovery.py --sample 50 --warm-passes 1`. The benchmark uses the
-readiness predicate (`_state.ready`), NOT the UI flag, so this proves the swapped-in sidecar loaded
-and returns real rows while `DISCOVERY_ENABLED` stays off.
+The figures measured on the production server are kept in the private repository. Every
+cap in this section was met there.
 
-| shape | p50 ms | p95 ms | cap ms | result |
-|---|---|---|---|---|
-| `findings_default_ordering` | 113.47 | **124.22** | 1500 | PASS |
-| `findings_novelty_filter` | 20.14 | 20.78 | 1500 | PASS |
-| `findings_relation_filter` | 38.39 | 40.39 | 1500 | PASS |
-| `findings_domain_filter` | 90.15 | 104.15 | 1500 | PASS |
-| `findings_visible_total` | 0.02 | 0.46 | 500 | PASS |
-| `findings_deep_page_20` | 96.87 | 106.92 | 1500 | PASS |
-
-Other families: `get_claims_for_page` p95 0.60 ms · `get_pages_related_to_page` p95 0.44 ms ·
-`get_work_witnesses` p95 363.14 ms (informational, under the 1.5 s work-page request cap) ·
-browse-enrichment p95 **0.60 ms** (cap ≤ 150 ms).
-
-**Memory: added RSS 15.3 MB against the ≤ 250 MB cap** (22.8 MB before load → 38.1 MB after burst).
-Warm-burst returned 2,626 rows — the nonzero-result sanity check.
-
-The prod box is FASTER than the dev box on every findings shape (124 ms vs 159 ms p95 on the default
-ordering). The original motivating shape was 3.41–3.55 s; it now runs with ~12× headroom under its cap in
-production.

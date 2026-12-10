@@ -329,11 +329,11 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
-| [GS-156](ISSUE_DETAILS.md#gs-156) | `NICEGUI_RELOAD` defaults to `true` in code but is documented as `false` | `web/main.py:3560-3561`; `docs/guides/DEPLOYMENT_TECHNICAL.md:1427`; `docs/guides/ENV_VARS.md` | 2026-09-25 | ❌ Open |
-| [GS-157](ISSUE_DETAILS.md#gs-157) | Stale operational facts in the guides and CI comments | `docs/guides/DEPLOYMENT_TECHNICAL.md`, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml` | — | ❌ Open |
+| [GS-156](ISSUE_DETAILS.md#gs-156) | `NICEGUI_RELOAD` defaults to `true` in code but is documented as `false` | `web/main.py:3560-3561`; the private deployment guide; `docs/guides/ENV_VARS.md` | 2026-09-25 | ❌ Open |
+| [GS-157](ISSUE_DETAILS.md#gs-157) | Stale operational facts in the guides and CI comments | the private deployment guide, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml` | — | ❌ Open |
 
 ### Server and operations
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
-| [GS-158](ISSUE_DETAILS.md#gs-158) | `scripts/cleanup_duplicate_lists.py` would lose entries | `scripts/cleanup_duplicate_lists.py` | 2026-09-27 | ❌ Open |
+| [GS-158](ISSUE_DETAILS.md#gs-158) | `scripts/cleanup_duplicate_lists.py` would lose entries | `scripts/cleanup_duplicate_lists.py` (kept in the private repository) | 2026-09-27 | ❌ Open |

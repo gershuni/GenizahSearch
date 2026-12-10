@@ -11,7 +11,7 @@
 
 The root data assets stay at the repository root. `libraries.csv`, `oxford_full_db.json`,
 `Help.html` and the transcription inputs (`Transcriptions.txt`, `AllGenizah_OLD.txt`) are resolved
-by `shared/config.py`; `icon.ico`, `ie_volume_map.json`, `bodleian_master_index.csv` and
+by `shared/config.py`; `icon.ico`, `ie_volume_map.json` and
 `libraries_translations.db` are bundled by literal path in the spec (and resolved at runtime by
 `browse_map_utils.py`, `settings_dialogs.py`/`genizah_app.py` and `translation_service.py`
 respectively); `cambridge_genizah.json` is resolved by the `scripts/` and tests that read it,
@@ -30,13 +30,13 @@ consolidation project, not a tidy-up.
 - A new data asset goes under a named data directory with a `Config` attribute, not at the root.
 - Consolidating the eight root finders and the `"GenizahSearchPro"` literals onto
   `shared/config.py` has been proposed but not done; until then, moving any listed asset is out of scope.
-- `.gitignore` rules still match two of these tracked files (`bodleian_master_index.csv`,
-  `GenizahSearchPro.spec`); they stay in the repository because they are already tracked; since
-  2026-09-18 `.gitignore` ends with explicit negations for them, so a deleted-and-recreated copy,
-  or a clean clone, can re-add them (`git check-ignore --no-index -q <path>` exits 1).
+- A `.gitignore` rule still matches one of these tracked files (`GenizahSearchPro.spec`); it stays
+  in the repository because it is already tracked; since 2026-09-18 `.gitignore` ends with an
+  explicit negation for it, so a deleted-and-recreated copy, or a clean clone, can re-add it
+  (`git check-ignore --no-index -q <path>` exits 1).
 - Since [decision 0013](0013-thin-installer.md) the spec no longer bundles
   `bodleian_master_index.csv` (no reader) or `libraries_translations.db` (it reaches the desktop
-  through the signed data list); both stay at the root, and `libraries.csv` stays in the bundle as
+  through the signed data list); the database stays at the root, the CSV was removed on 2026-12-10, and `libraries.csv` stays in the bundle as
   the catalogue and the root finders' sentinel.
 - One-off reports are not root assets. Since 2026-12-06 `char_merges_report.xlsx` (the input of the
   generated `shared/unified_variants.py`), `fist_gap_rows.csv`, `fist_gap_manifest.txt`,

@@ -2,7 +2,7 @@
 """The depth probe: how far down the OTHER method's list an exclusive find
 actually sits, at both grains.
 
-Complementarity (docs/specs/parallels-holdout-prereg.md) needs
+Complementarity (docs/specs/parallels-holdout-prereg.md, kept in the private repository) needs
 the depth probe to be a committed, deterministic script rather than a
 one-off used for a re-examination and never checked in.
 

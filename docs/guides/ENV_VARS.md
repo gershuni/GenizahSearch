@@ -54,19 +54,18 @@ PASSAGE_PARALLELS_ENABLED=false   # web-only. Gates method='passage' on /api/par
 GENIZAH_PASSAGE_DATA_DIR=/path/to/dir   # dev/CI-only. Overrides the dir web/passage_assets.py opens the passage index from (default: repo-root passage_index/current/, gitignored, multi-GB, machine-local). Read ONCE at import.
 GENIZAH_PRIVATE_DIR=/path/to/GenizahSearch-private   # dev-only (scripts and tests). The private repository's checkout. Unset = the folder GenizahSearch-private beside the MAIN checkout (also from a worktree); scripts/private_repo.py and tests/private_records.py decide it in one place. Tests that need a private record skip without it; scripts that need one stop with a clear message. Leave unset in CI.
 GENIZAH_RECALL_HARNESS_CANDIDATES=   # dev-only (scripts/measure_search_recall.py). 1: the search recall harness may run its two candidate variations of Fuzzy (fuzzy_maxshort, fuzzy_weighted; shared/fuzzy_profiles.py, docs/guides/SEARCH_RECALL_HARNESS.md "Candidate modes") when they are named in --modes. Off unless exactly 1; read at each use. Not a setting of the website, the desktop, the API or MCP, which cannot name either candidate; setting it there changes nothing.
-GENIZAH_REMOTE_REPO=/path/on/the/server   # single-operator machine only. The server checkout the scripts/deploy_*_sidecar.ps1 scripts deploy into (or pass -RemoteRepo). No default, so the server layout is not in the repository.
 DICTA_API_URL=https://...   # optional. Overrides the Dicta completions endpoint that shared/dicta_client.py uses (batch translation scripts, the website's Translate buttons, the desktop's field translation). Unset = the built-in endpoint.
 DICTA_PRIORITY_HEADER=... / DICTA_PRIORITY_KEY=...   # single-operator machine only, optional. Priority access to the Dicta API for the batch translation scripts (higher rate limits, more workers); both must be set. Never commit their values.
 GENIZAH_DEV_THIN_BUILD=           # the desktop build only (GenizahSearchPro.spec). 1: build even when scripts/check_thin_bundle.py --source refuses (no keys pinned, a floor of 0), to test the screens of an install without research data. The build then carries NOT_FOR_RELEASE.txt, which check_thin_bundle.py --dist (build_app.bat, CompileScriptGenizah.iss) refuses, so it never becomes an installer (decision 0013). Leave unset.
-GENIZAH_DATA_RELEASE_URL=         # desktop, hand tests only. The GitHub releases-API URL whose signed update list (data-manifest-<seq>.signed.json) the research-data update and the Data Manager read, instead of data-latest (desktop/data_update.py::release_url). Accepted only for this project's own repository (https://api.github.com/repos/gershuni/GenizahSearch/releases/...), so a test can point at a prerelease such as releases/tags/data-test holding a list signed with a pinned key (docs/desktop-smoke-checklist.md section 11). The list is verified there as on data-latest. Leave unset.
-GENIZAH_FJMS_DB_PATH=/abs/path/fjms_enrichment.db   # dev-only (both apps). An explicit fjms_enrichment.db for shared/fjms_service.py, ahead of its auto-detection (%LOCALAPPDATA%\GenizahSearchPro\data\fist_data\ first, then repo-root fist_data/). Its use: a git worktree under .claude/worktrees/ carries none of the gitignored sidecars, and the FJMS file (~1.5 GB) is the one not worth copying, so a worktree session points this at C:\GenizahSearch\fist_data\fjms_enrichment.db. NEVER bridge a worktree with a junction or symlink instead: `git worktree remove --force` and `rm -rf` walk a junction into the main checkout (2026-11-04, nli_data/ and fgp_data/ emptied; CLAUDE.md "How to work here", scripts/check_worktree_links.ps1). The other sidecars (nli_data, fgp_data, pgp_data, blau_data) have no such variable: copy them under %LOCALAPPDATA%\GenizahSearchPro\data\<dir>\, which every shared/*_service.py checks first. Leave unset in production.
+GENIZAH_DATA_RELEASE_URL=         # desktop, hand tests only. The GitHub releases-API URL whose signed update list (data-manifest-<seq>.signed.json) the research-data update and the Data Manager read, instead of data-latest (desktop/data_update.py::release_url). Accepted only for this project's own repository (https://api.github.com/repos/gershuni/GenizahSearch/releases/...), so a test can point at a prerelease such as releases/tags/data-test holding a list signed with a pinned key (the desktop smoke checklist, kept in the private repository). The list is verified there as on data-latest. Leave unset.
+GENIZAH_FJMS_DB_PATH=/abs/path/fjms_enrichment.db   # dev-only (both apps). An explicit fjms_enrichment.db for shared/fjms_service.py, ahead of its auto-detection (%LOCALAPPDATA%\GenizahSearchPro\data\fist_data\ first, then repo-root fist_data/). Its use: a git worktree under .claude/worktrees/ carries none of the gitignored sidecars, and the FJMS file (~1.5 GB) is the one not worth copying, so a worktree session points this at the main checkout's fist_data\fjms_enrichment.db. NEVER bridge a worktree with a junction or symlink instead: `git worktree remove --force` and `rm -rf` walk a junction into the main checkout and empty its data folders (CLAUDE.md "How to work here", scripts/check_worktree_links.ps1). The other sidecars (nli_data, fgp_data, pgp_data, blau_data) have no such variable: copy them under %LOCALAPPDATA%\GenizahSearchPro\data\<dir>\, which every shared/*_service.py checks first. Leave unset in production.
 GENIZAH_RESEARCH_WORKERS=1 / GENIZAH_RESEARCH_PRESTART=1   # web-only. Search workers (web/research_jobs.py): how many searches run at once across ALL visitors (default 1, max 4; the rest wait in one FIFO queue), and whether each slot starts its next worker ahead of the search so it skips the ~6 s catalogue load (default ON; an idle warm worker holds ~400 MB). A Title/Shelfmark lookup of up to 100 manuscripts (web/research_jobs.py INLINE_METADATA_ROWS) runs in the server process, in no worker and in no queue. The other GENIZAH_RESEARCH_* knobs and the trade-offs: docs/search-matching-timeouts.md.
 GENIZAH_EDITIONS_WORKERS=1   # web-only. The editions leg's own worker slots (web/research_jobs.py::get_editions_queue, default 1, max 4), beside GENIZAH_RESEARCH_WORKERS: a search with editions (`sources` all) runs its two legs at once, the main index in the main queue and the editions index here, so the editions never wait behind another visitor's search nor take a slot from one. Started on the first search with editions; each slot keeps a warm worker as the main queue does (~400 MB idle). Its slots are numbered after the main queue's, so their workers run on other CPUs.
 GENIZAH_INDEX_DIR=/path/to/folder   # both apps and every script that imports shared/config.py. Names the index folder (Config.INDEX_DIR: the search index, caches, settings, lists, My Library, genizah.log) outright, ahead of the portable <repo>/Genizah_Index, the legacy ~/Genizah_Tantivy_Index and %LOCALAPPDATA%\GenizahSearchPro\Index. Read once, when shared/config.py is first imported; the folder is made if missing, and if it cannot be made the import fails (never the portable folder instead). build_index.py --index-dir sets it for its own process before importing anything, so the build's logs go into that folder and nothing is made or written in <repo>/Genizah_Index or in the live index folder; set by hand, build_index.py also makes no Genizah_Index next to the code. Why: build_index.py used to make <repo>/Genizah_Index whatever its arguments, and its loggers wrote there before --index-dir was read; on a machine whose index is in ~/Genizah_Tantivy_Index, that empty folder then became the index folder of the app and of every script run from the repository. Set, it also turns off the desktop's chosen data folder (location.txt, decision 0014), as a portable Genizah_Index does: the databases are read from %LOCALAPPDATA%\GenizahSearchPro\data whatever folder the user moved the data to, Settings names the folder and says it was set by GENIZAH_INDEX_DIR, and Move is not offered. Leave unset otherwise.
 GENIZAH_EDITIONS_DIR=/path/to/Editions   # dev and gates only. The editions generation directory (shared/editions_indexer.py::default_generation_dir) instead of <INDEX_DIR>/Editions; read at each call, so research workers started with it read the same generation (scripts/verify_editions_search.py --web-timing sets it). Leave unset in production.
 PUZZLE_UPLOAD_SECRET=xxx (optional - HMAC secret for puzzle upload tokens; auto-generated if unset)
 POSTHOG_IP_SALT=xxx (optional - HMAC salt for hashing client IPs; auto-generated if unset, production should set explicitly so hashes survive restarts)
-# FORWARDED_ALLOW_IPS -- do NOT set it, not even to an empty value (uvicorn's own var). Unset = trust only 127.0.0.1 (nginx): uvicorn rewrites request.client to the right-most X-Forwarded-For entry not from a trusted host -- the one nginx appends as $remote_addr -- and every per-IP limiter and the PostHog IP hash key on that. EMPTY (a bare "FORWARDED_ALLOW_IPS=" line in .env, which web/main.py loads) trusts no host at all: request.client stays 127.0.0.1 and the puzzle limiter keys every visitor together. NEVER '*': uvicorn then takes the LEFT-most entry, which the visitor writes. Both pinned by tests/test_api_hardening_behind_cloudflare.py. Behind Cloudflare that appended entry is the visitor only with nginx's realip snippet: docs/guides/DEPLOYMENT_TECHNICAL.md, "Real visitor addresses behind Cloudflare".
+# FORWARDED_ALLOW_IPS -- do NOT set it, not even to an empty value (uvicorn's own var). Unset = trust only 127.0.0.1 (nginx): uvicorn rewrites request.client to the right-most X-Forwarded-For entry not from a trusted host -- the one nginx appends as $remote_addr -- and every per-IP limiter and the PostHog IP hash key on that. EMPTY (a bare "FORWARDED_ALLOW_IPS=" line in .env, which web/main.py loads) trusts no host at all: request.client stays 127.0.0.1 and the puzzle limiter keys every visitor together. NEVER '*': uvicorn then takes the LEFT-most entry, which the visitor writes. Both pinned by tests/test_api_hardening_behind_cloudflare.py. Behind Cloudflare that appended entry is the visitor only with nginx's realip snippet (scripts/genizah_cloudflare_realip.conf).
 API_TRUSTED_PROXIES=   # must stay EMPTY in this deployment (web/api_hardening.py). Extra LITERAL addresses (comma-separated, no CIDR) skipped when walking X-Forwarded-For; loopback is always trusted. NOT harmless: uvicorn has already resolved request.client to the visitor, so a visitor whose address is listed is skipped again and keyed on the entry to its left, which it wrote itself (XFF "F, V, V" with V listed -> F, for the API limiters and the PostHog hash; pinned by tests/test_api_hardening_behind_cloudflare.py). Never put Cloudflare ranges here -- nginx's realip snippet is where Cloudflare is trusted.
 
 # Search API (public HTTP/JSON API over the corpus)
@@ -81,9 +80,9 @@ SEARCH_API_VARIANTS_TIMEOUT=60        # /api/search variants-mode core timeout (
 SEARCH_API_FUZZY_TIMEOUT=110          # /api/search fuzzy-mode core timeout (s); heaviest mode. 110, NOT 300: bounded by the edge proxy, not by the engine -- see the note below
 SEARCH_API_PARALLELS_TIMEOUT=110      # /api/parallels composition core timeout (s). Same 110 s edge bound as fuzzy
 SEARCH_API_HEAVY_CONCURRENCY=2        # max concurrent heavy (variants/fuzzy/parallels method=chunk) requests; over -> 503 heavy_search_busy + Retry-After
-SEARCH_API_INTERACTIVE_CONCURRENCY=2  # max concurrent synchronous NON-heavy /api/search requests (exact/title/shelfmark/responsa); over -> 503 search_busy + Retry-After. Added 2026-11-03: these modes had no budget, so a scraper's searches stacked up in the research queue every visitor shares (GENIZAH_RESEARCH_WORKERS) and reader search p50 doubled on 11-02. Background jobs bypass it (their own admission: two per client, 32 in all).
-MANUSCRIPT_DETAILS_DAILY_LIMIT=2000   # per-address requests to /api/chatgpt/manuscript-details in a trailing 24 h, its OWN budget (not SEARCH_API_DAILY_LIMIT); MCP get_manuscript_details calls count, since they reach the route as the visitor. Over -> 429 daily_limit_reached pointing to /terms and /support. 0 disables. Added 2026-11-27: one client fetched 54,044 details in 14 days under the 30/min limiter.
-SEARCH_API_DAILY_LIMIT=2000           # per-address requests in a trailing 24 h, ONE budget across /api/search, /api/browse and /api/parallels (capabilities/criteria not counted); over -> 429 daily_limit_reached + Retry-After (time until enough of the oldest requests leave the window for the bucket to fall under the CURRENT limit: the oldest one normally, a later one right after you lowered the limit below a bucket's size). 0 disables. Added 2026-11-03: the per-minute buckets stop bursts, not a pull of 8,036 requests in six hours at ~20/min. The over-budget attempt itself is not recorded, so a bucket never exceeds the limit in memory; a request that is admitted and then refused as invalid (400) or busy (503) IS counted, because the check runs before validation and the concurrency budgets. Claude/ChatGPT connectors share egress addresses, so watch `daily_limit_reached` in PostHog (`search_api_request.error_code`) before lowering it.
+SEARCH_API_INTERACTIVE_CONCURRENCY=2  # max concurrent synchronous NON-heavy /api/search requests (exact/title/shelfmark/responsa); over -> 503 search_busy + Retry-After. Without it one client's searches can stack up in the research queue every visitor shares (GENIZAH_RESEARCH_WORKERS). Background jobs bypass it (their own admission: two per client, 32 in all).
+MANUSCRIPT_DETAILS_DAILY_LIMIT=2000   # per-address requests to /api/chatgpt/manuscript-details in a trailing 24 h, its OWN budget (not SEARCH_API_DAILY_LIMIT); MCP get_manuscript_details calls count, since they reach the route as the visitor. Over -> 429 daily_limit_reached pointing to /terms and /support. 0 disables.
+SEARCH_API_DAILY_LIMIT=2000           # per-address requests in a trailing 24 h, ONE budget across /api/search, /api/browse and /api/parallels (capabilities/criteria not counted); over -> 429 daily_limit_reached + Retry-After (time until enough of the oldest requests leave the window for the bucket to fall under the CURRENT limit: the oldest one normally, a later one right after you lowered the limit below a bucket's size). 0 disables. The per-minute buckets stop bursts, not a slow steady pull. The over-budget attempt itself is not recorded, so a bucket never exceeds the limit in memory; a request that is admitted and then refused as invalid (400) or busy (503) IS counted, because the check runs before validation and the concurrency budgets. Claude/ChatGPT connectors share egress addresses, so watch `daily_limit_reached` in PostHog (`search_api_request.error_code`) before lowering it.
 SEARCH_API_PASSAGE_TIMEOUT=30         # /api/parallels method='passage' core timeout (s); own ceiling, unrelated to SEARCH_API_PARALLELS_TIMEOUT
 SEARCH_API_PASSAGE_CONCURRENCY=4      # max concurrent method='passage' requests; its OWN semaphore + ThreadPoolExecutor(max_workers=4), never the default executor -> 503 passage_search_busy + Retry-After
 SEARCH_API_FUZZY_MAX_LIMIT=500        # fuzzy result-cap ceiling (recall over precision; non-fuzzy stays 100)
@@ -122,8 +121,8 @@ GENIZAH_MALLOC_TRIM_SECONDS=300       # periodic glibc malloc_trim(0) loop inter
 GENIZAH_MALLOC_TRIM_MIN_GROWTH_MB=64  # adaptive: trim only when RssAnon grew this much since the last trim (0 = every tick)
 GENIZAH_STORAGE_RETENTION_DAYS=90     # delete .nicegui storage-user files untouched for N days at startup (0 disables;
                                        # a browser absent longer is logged out on return — auth_session lives in the file)
-NLI_CACHE_MAX_ENTRIES=20000           # metadata nli_cache LRU bound (code default 75000; prod set 20000 on 2026-07-08)
-IIIF_MANIFEST_CACHE_MAX_ENTRIES=1500  # IIIF manifest cache bound (code default 5000; prod set 1500 on 2026-07-08)
+NLI_CACHE_MAX_ENTRIES=20000           # metadata nli_cache LRU bound (code default 75000)
+IIIF_MANIFEST_CACHE_MAX_ENTRIES=1500  # IIIF manifest cache bound (code default 5000)
 GENIZAH_GC_FREEZE=1                   # gc.collect(); gc.freeze() ONCE after the startup loaders finish (web/gc_freeze.py), so
                                        # full collections stop walking the 0.6-0.84 M startup objects on the event loop;
                                        # 0/false/no/off disables. Frozen objects leave gc.get_objects(): /_internal/objgraph
@@ -135,24 +134,21 @@ GENIZAH_GC_FREEZE_MAX_WAIT_SECONDS=180 # freeze anyway after waiting this long f
                                        # build and the FJMS prewarm (the log line then names what is still running)
 GENIZAH_GC_FREEZE_POLL_SECONDS=1.0    # how often the wait re-checks those loaders
 
-# Perf watch (2026-07-30 slowness diagnosis; web-only, web/perf_watch.py). Default ON and
-# deliberately quiet — nothing is logged while the app behaves. Added because a 9-second
-# response previously left NO server-side trace: nginx uses the default `combined` log format
-# (no $request_time/$upstream_response_time) and the only in-app timing was /lists-scoped and
-# flag-gated, so origin latency was invisible and had to be inferred from outside.
+# Perf watch (web-only, web/perf_watch.py). Default ON and deliberately quiet — nothing is
+# logged while the app behaves. It is the server-side trace of a slow response: the proxy's
+# access log has no request time.
 GENIZAH_PERF_WATCH=1                  # 0/false disables BOTH signals below
 GENIZAH_SLOW_REQUEST_MS=1500          # log any http request slower than this (all paths, incl. static)
 GENIZAH_LOOP_LAG_MS=300               # log event-loop stalls above this — THE decisive signal: uvicorn
                                        # runs ONE worker, so sync Supabase/NLI I/O on the loop stalls every
                                        # concurrent request incl. static files, while burning no CPU (so it
-                                       # is invisible in load average — prod read 0.03 during multi-second TTFBs)
+                                       # is invisible in load average)
 GENIZAH_LOOP_LAG_INTERVAL=1.0         # lag monitor tick, seconds (floor 0.1)
 GENIZAH_NOT_SCHEDULED_MS=60000        # (2026-08-19) above this, a tick that burned almost no CPU is
                                        # reported as "monitor NOT SCHEDULED" and kept OUT of max_lag_ms:
                                        # the process stopped running (laptop asleep, container throttled,
                                        # Windows console paused by a QuickEdit selection), it was not
-                                       # blocked. A 3,069,031 ms "event loop BLOCKED" reading was a
-                                       # sleeping laptop, and it poisoned the all-time maximum that every
+                                       # blocked, and must not set the all-time maximum that every
                                        # other perf line quotes. Each real stall now also names its KIND
                                        # from the same CPU measurement — GIL-bound Python (a run.io_bound
                                        # worker counts) vs blocking I/O on the loop.
@@ -254,14 +250,12 @@ IMAGE_CACHE_TTL=600                   # in-memory image cache lifetime, seconds 
 # refused for its rate spends no daily budget. Over either -> 429 (rate_limited / daily_limit_reached)
 # with Retry-After and Cache-Control: no-store. An image Cloudflare or the browser keeps never reaches
 # the server and costs nothing. Both are read again on every request (no restart); 0 switches either off.
-# Why: from 2026-11-24 one client took ~25,000 a day from Cambridge through /api/cambridge_image and
-# /api/puzzle_folios, from 2-3 addresses, with no limit. The defaults come from nginx 2026-11-16..30:
-# the heaviest day of an address with a browser's user agent was 2,866 image requests (p99 346), its
-# heaviest minute 408 (p99 93); the bulk client made 10,000-17,800 a day per address, <= 62 a minute.
+# Why: without a limit one client can pull a library's images in bulk through the proxies. The
+# defaults sit well above the heaviest day and minute measured for a reader in a browser.
 IMAGE_PROXY_DAILY_LIMIT=6000          # per-address image requests in a trailing 24 h, ONE budget across the routes
                                        # above (its own, not SEARCH_API_DAILY_LIMIT): twice the heaviest reader's day.
-                                       # Before lowering it, read the heaviest browser days in the nginx logs: a
-                                       # reader's search-result and shelf thumbnails count too
+                                       # Before lowering it, measure the heaviest readers' days: a reader's
+                                       # search-result and shelf thumbnails count too
 IMAGE_PROXY_MINUTE_LIMIT=1000         # per-address image requests in a sliding minute; above any reader's minute
                                        # (thumbnails arrive faster than a bulk client's pulls), so it stops bursts only
 
@@ -286,28 +280,21 @@ RECONNECT_DELAY_MAX_MS=0              # socket.io's reconnectionDelayMax, ms; 0 
                                        # retry after it finds the client deleted, and the page reloads
 
 # Deploy (deploy.sh, on the server; read from the shell that runs it, never by the app). deploy.sh
-# installs the commit's requirements before the checkout, runs checkout + restart as one process
-# of its own (output in ~/.genizah-deploy.log), then waits for GET /healthz (web/health.py) on
-# 127.0.0.1 and writes .deployed_revision only on {"status":"ok"}. Exit codes are listed at the
-# top of deploy.sh: 4 = restarted on the commit but not healthy before the deadline (or the unit
-# stopped while waiting); no record written. tests/test_deploy_pinned.py.
+# waits for GET /healthz (web/health.py) after the restart and records the running revision only
+# when it answers ok. Exit codes are listed at the top of deploy.sh; tests/test_deploy_pinned.py.
+# The procedure is in the deployment guide kept in the private repository.
 GENIZAH_PORT=8081                     # also the web app's own port (web/main.py APP_PORT; in dev the
                                        # next free one above it). deploy.sh asks this port: GENIZAH_PORT
-                                       # in its shell, else GENIZAH_PORT= in the unit's Environment
-                                       # (`systemctl show -p Environment`; an EnvironmentFile= value is
-                                       # not seen there), else 8081.
+                                       # in its shell, else the service's own setting, else 8081.
 GENIZAH_DEPLOY_HEALTH_TIMEOUT=300     # seconds deploy.sh waits after the restart for /healthz to answer
-                                       # ok; then exit 4. Ok needs the engine started (the journal's
-                                       # "[init] Engine initialization complete") AND libraries.csv fully
-                                       # loaded, which the web reads in the background after that (5 s for
-                                       # its 255,723 rows on a 4-vCPU test machine, alone; longer beside the
-                                       # other startup loaders). Raise it if a restart takes longer.
-GENIZAH_DEPLOY_HEALTH_INTERVAL=2      # seconds between two asks (each curl --max-time 3); each round
-                                       # also asks `systemctl is-active`, and a stopped unit ends the
-                                       # wait at once.
+                                       # ok; then exit 4. Ok needs the engine started AND libraries.csv fully
+                                       # loaded, which the web reads in the background after that. Raise it
+                                       # if a restart takes longer.
+GENIZAH_DEPLOY_HEALTH_INTERVAL=2      # seconds between two asks; each round also checks that the
+                                       # service is running, and a stopped service ends the wait at once.
 GENIZAH_DEPLOY_RESET_TIMEOUT=120      # seconds for `git reset --hard` (and for the restore of the old
                                        # commit after a failed one); killed after it, then restored.
-GENIZAH_DEPLOY_RESTART_TIMEOUT=180    # seconds for `sudo systemctl restart genizah-web`; exit 1 after it.
+GENIZAH_DEPLOY_RESTART_TIMEOUT=180    # seconds for the service restart; exit 1 after it.
 ```
 
 **Operational note — two PostHog drop counters:** The app runs TWO PostHog
@@ -323,8 +310,7 @@ directly.
 # GENIZAH_TELEMETRY_FORCE=1   # desktop only: deliver telemetry from a run FROM SOURCE
 #   (`python genizah_app.py`). Unset (the default), a non-frozen desktop run blocks every
 #   PostHog delivery path -- queue, crash path, self-test -- even with POSTHOG_API_KEY in
-#   .env, so a developer is not counted as a user or a crash (all 1,157 desktop_crash
-#   events in 30 days came from one dev box). The frozen .exe is unchanged.
+#   .env, so a developer is not counted as a user or a crash. The frozen .exe is unchanged.
 #   pytest never sends: tests/conftest.py blanks POSTHOG_API_KEY for the whole process and
 #   scripts/run_local_tests.py does the same for its child processes; a test that exercises
 #   delivery must install its own fake key. Web is unaffected.

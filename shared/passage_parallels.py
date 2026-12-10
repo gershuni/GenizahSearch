@@ -43,7 +43,8 @@ site:
 
   Consequence for any surface combining the two methods: rank WITHIN a
   method and append, never pool the raw scores into one sorted list. This
-  matches the evaluation rule in docs/specs/parallels-method-comparison.md
+  matches the evaluation rule in docs/specs/parallels-method-comparison.md,
+  kept in the private repository
   ("stratify by per-method rank/quantile, never by pooled raw score").
   `boundary_mode` accordingly must be `'full'` -- anything else raises
   ValueError rather than silently degrading (adversarial review finding #2;

@@ -4,7 +4,7 @@
 Why paired. The eval harness reports independent Wilson intervals per method,
 which throws away the pairing: both methods answered the SAME queries, so the
 decisive quantity is the per-query difference, not two marginal rates. The
-non-inferiority endpoint in docs/specs/parallels-holdout-prereg.md is defined
+non-inferiority endpoint in docs/specs/parallels-holdout-prereg.md (kept in the private repository) is defined
 on the paired difference, and this file is the analysis code that document
 freezes -- written and tested BEFORE any holdout data exists, so the analysis
 cannot be shaped around the answer.

@@ -3,7 +3,7 @@
 
 WHY THIS EXISTS
 ---------------
-`docs/specs/discovery-deploy.md` used to prescribe `scripts/bench_discovery.py`
+The discovery deploy runbook (kept in the private repository) used to prescribe `scripts/bench_discovery.py`
 as step 8's "readiness smoke". It is not one. `bench_findings_page()` runs
 2 buckets x 2**9 axis subsets x 3 units x 3 sorts plus deep-page and
 visible-total specs -- about 15,363 combinations, x5 repeats, ~76,815 timed

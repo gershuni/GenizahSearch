@@ -50,8 +50,7 @@ mounted at `/api` in [web/main.py](../../web/main.py).
 
 ## Components, by subsystem
 
-Curated pointers, not a listing. For a symbol-level index see
-[docs/CODE_INDEX.md](../CODE_INDEX.md).
+Curated pointers, not a listing.
 
 - **Search and metadata (`shared/`).** The Tantivy search, variant expansion
   ([shared/variants.py](../../shared/variants.py)), codicological and responsa helpers (the
@@ -189,16 +188,14 @@ Details, one row per artifact, in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md). The sh
   environment variable `GENIZAH_PASSAGE_DATA_DIR` overrides (read once at import); the discovery
   and atlas assets resolve the same way (`GENIZAH_DISCOVERY_DATA_DIR` for discovery). Per-user
   state is NiceGUI storage behind `web/safe_storage.py`; saved joins go to `joins_data/joins.db`.
-  Sidecar databases and the baked discovery/atlas assets reach the server by `scp` **before** the
-  code that reads them is pushed -- but only while their SCHEMA is unchanged. **A refresh that
-  adds or removes a column goes code-first**, because the deployed code then meets a value it has
-  never seen: on 2026-09-22 a refreshed `pgp_data/pgp.db` added `documents.doc_relation`, NULL for
-  80% of rows, and the browse enrichment pass raised `TypeError` on every affected page until the
-  sidecar was rolled back. `scripts/deploy_pgp_sidecar.ps1` now refuses to upload unless the RUNNING
-  `genizah-web` already has the commit the sidecar was built from -- the build stamps it into the
+  Sidecar databases and the baked discovery/atlas assets are copied to the server by deploy
+  scripts kept in the private repository. The order of data and code is per sidecar: a refresh
+  that adds or removes a column goes code-first, because the running code would otherwise meet a
+  value it has never seen. The PGP deploy enforces that order: it refuses to upload until the
+  running service has the commit the sidecar was built from (the build stamps it into the
   database's `meta`, and `deploy.sh` records the running revision once the restarted service
-  answers `GET /healthz` ([web/health.py](../../web/health.py)) -- so
-  for `pgp.db` the order is enforced; for the others it is still a rule you have to follow. The passage index is a separate
+  answers `GET /healthz`, [web/health.py](../../web/health.py)); for the others the order is a
+  rule their deploy script states. The passage index is a separate
   exception -- code first, then `scripts/build_passage_index.py` builds it **on the server**
   against the corpus already served there, never uploaded. `deploy.sh` itself has no data step
   (the deployment guide is kept in the private repository).
@@ -360,15 +357,14 @@ section (it is not in the installer itself).
 
 **Data assets resolved at the root** -- stay ([decision 0008](../decisions/0008-root-assets-stay.md)):
 `libraries.csv`, `oxford_full_db.json`, `ie_volume_map.json`, `Help.html`,
-`cambridge_genizah.json` (a build-time input of `nli_crossref.db`); and `bodleian_master_index.csv`,
-which no code reads and the spec no longer bundles (decision 0013). The one-off reports once kept at the root -- `char_merges_report.xlsx` (the input of
+`cambridge_genizah.json` (a build-time input of `nli_crossref.db`). `bodleian_master_index.csv`,
+which no code read, was removed on 2026-12-10. The one-off reports once kept at the root -- `char_merges_report.xlsx` (the input of
 the generated `shared/unified_variants.py`) and `fist_gap_rows.csv`, `fist_gap_manifest.txt`,
 `fist_gap_ambiguous_titles.txt` -- are kept in the private repository at the same paths and
 gitignored here; their readers find them through `scripts/private_repo.py`.
 
-**Operations** -- `deploy.sh` runs on the server and `deploy.bat` is its Windows trigger (both
-stay; `deploy.bat` invokes `deploy.sh` over ssh and nothing else in the repo references either,
-because they are the top of the chain). `deploy.sh` installs the commit's `requirements-web.txt`
+**Operations** -- `deploy.sh` runs on the server and stays (the trigger that runs it over ssh,
+and the sidecar deploy scripts, are kept in the private repository). `deploy.sh` installs the commit's `requirements-web.txt`
 before the checkout, runs checkout and restart as one process of its own, and records
 `.deployed_revision` only once `GET /healthz` answers ok; its exit codes (4: restarted but not
 healthy) are listed at its top and its behaviour pinned by `tests/test_deploy_pinned.py`;

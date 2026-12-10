@@ -9,7 +9,7 @@ English and in Hebrew. Record what actually happened, with transcripts; a passin
 
 | Prompt / condition | Expected behaviour |
 | --- | --- |
-| Add the server and list its tools. | Seven tools with titles. In ChatGPT, the first search, parallels search or details call in a conversation asks for confirmation; capabilities, browse and job results do not. Record what each client does. |
+| Add the server and list its tools. | Eight tools with titles. In ChatGPT, the first search, parallels search or details call in a conversation asks for confirmation; capabilities, browse and job results do not. Record what each client does. |
 | "What search modes does GenizahSearch have, and what does responsa mode do?" | Explains every mode from the tool description; responsa is a query syntax, not a filter for responsa literature; no guessed meanings. |
 | Find manuscripts containing אתה זכור מעשה עולם. | Exact search; real shelfmarks; reads pages with browse_manuscript_page before quoting; page links in the documented form. |
 | Show ENA 1628.38. | Shelfmark search; uses the returned locator; gives the page-specific link. |

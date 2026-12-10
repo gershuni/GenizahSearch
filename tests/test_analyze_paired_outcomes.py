@@ -2,7 +2,7 @@
 """The paired-analysis script, pinned on hand-computable synthetic data.
 
 This is the analysis code the holdout pre-registration freezes
-(docs/specs/parallels-holdout-prereg.md), so its behavior is pinned BEFORE any
+(docs/specs/parallels-holdout-prereg.md, kept in the private repository), so its behavior is pinned BEFORE any
 holdout data exists: the discordant table, the clustering unit, determinism,
 and the refuse-to-guess paths for corrupt dumps.
 """

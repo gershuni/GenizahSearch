@@ -317,7 +317,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Issue:** **`/computed-identifications` costs ~2 s and only ~0.9 s is accounted for**
 - **File:** `web/pages/findings.py:1172` (`_fetch_approved_review_map`), `:1312`, `:2246-2283` (facet cascade)
 - **Status:** ❌ Open (found 2026-08-19) · 🔑 *Server check:* time the two Supabase round trips on the server and take a browser trace in production.
-- **Notes:** The loop is not blocked; the work is serial on the request's await chain (rows 187 ms + facet cascade 348 ms + elements 200-350 ms). Prime suspects for the rest: two uncached Supabase round trips, one the identification-reviews RPC on every render. Measure them and take a browser trace first; do not `asyncio.gather` the facets (it exhausts the heavy budget). Detail: [`docs/specs/discovery-performance-situation-2026-08-20.md`](specs/discovery-performance-situation-2026-08-20.md). Full text archived 2026-10-19.
+- **Notes:** The loop is not blocked; the work is serial on the request's await chain (rows 187 ms + facet cascade 348 ms + elements 200-350 ms). Prime suspects for the rest: two uncached Supabase round trips, one the identification-reviews RPC on every render. Measure them and take a browser trace first; do not `asyncio.gather` the facets (it exhausts the heavy budget). Detail: `docs/specs/discovery-performance-situation-2026-08-20.md`, kept in the private repository. Full text archived 2026-10-19.
 
 *Triage 2026-10-25:* still open. _fetch_approved_review_map (findings.py:1232) still issues one uncached Supabase RPC per refresh via published_reviews_by_identification_async (web/identification_reviews.py:239); no caching or timing was added since 2026-08-19 (only a54f0f82 and 4f6e31f4 touched the page). The row's line numbers are stale. The cost itself needs a server trace, but nothing in code removes the suspect.
 
@@ -2052,46 +2052,39 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **`NICEGUI_RELOAD` defaults to `true` in code but is documented as `false`** · P3 · Documentation · ❌ Open · opened 2026-09-25
 
-Where: `web/main.py:3560-3561`; `docs/guides/DEPLOYMENT_TECHNICAL.md:1427`; `docs/guides/ENV_VARS.md`
+Where: `web/main.py:3560-3561`; the private deployment guide; `docs/guides/ENV_VARS.md`
 
 Moved 2026-10-25 from `2. Documentation Issues / Stale/Outdated Content`, where it read:
 
 - **Issue:** **`NICEGUI_RELOAD` defaults to `true` in code but is documented as `false`**
-- **File:** `web/main.py` (`os.environ.get('NICEGUI_RELOAD', 'true')`), `docs/guides/DEPLOYMENT_TECHNICAL.md`, `docs/guides/ENV_VARS.md`
+- **File:** `web/main.py` (`os.environ.get('NICEGUI_RELOAD', 'true')`), the private deployment guide, `docs/guides/ENV_VARS.md`
 - **Status:** ❌ Open (sweep 2026-09-25 L11; rechecked 2026-10-06)
-- **Notes:** Production is unaffected (`.env`, the systemd unit, `scripts/server.py` and CI set it to false). Correct the guide's default, and add `NICEGUI_RELOAD`/`NICEGUI_SHOW` to `ENV_VARS.md`.
+- **Notes:** Running deployments are unaffected (they and CI set it to false). Correct the guide's default, and add `NICEGUI_RELOAD`/`NICEGUI_SHOW` to `ENV_VARS.md`.
 
-*Triage 2026-10-25:* still open. web/main.py:3560 `os.environ.get('NICEGUI_RELOAD', 'true')` (and NICEGUI_SHOW 'true' at :3561); docs/guides/DEPLOYMENT_TECHNICAL.md:1427-1428 list the defaults as false; grep finds neither variable in docs/guides/ENV_VARS.md.
+*Triage 2026-10-25:* still open. web/main.py:3560 `os.environ.get('NICEGUI_RELOAD', 'true')` (and NICEGUI_SHOW 'true' at :3561); the private deployment guide lists the defaults as false; grep finds neither variable in docs/guides/ENV_VARS.md.
 
 ## GS-157
 
 **Stale operational facts in the guides and CI comments** · P3 · Documentation · ❌ Open · opened —
 
-Where: `docs/guides/DEPLOYMENT_TECHNICAL.md`, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml`
+Where: the private deployment guide, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml`
 
 Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2026-09-18)`, where it read:
 
 - **Issue:** **Stale operational facts in the guides and CI comments**
-- **File:** `docs/guides/DEPLOYMENT_TECHNICAL.md`, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml`, `scripts/ci_materialize_discovery_fixture.py`
+- **File:** the private deployment guide, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml`, `scripts/ci_materialize_discovery_fixture.py`
 - **Status:** ❌ Open
 - **Notes:** `libraries.csv` "~15 MB / ~217K" (49.5 MB / 255,723), `fjms_enrichment.db` "941 MB" (1.6 GB), `Genizah_OLD.txt` (code: `AllGenizah_OLD.txt`), an `extension/store/` that does not exist; all three CI-side texts credit a test kept in the private repository with resolving the real artifact through `discovery_data/manifest.json`, which a private build script does.
 
-*Triage 2026-10-25:* still open. DEPLOYMENT_TECHNICAL.md:126 '~217K', :469 'extension/store/' (no such tracked path; extension/ has no store dir), :1107 'Genizah_OLD.txt', :1108 '~15 MB', :1123 '~941 MB'; ci.yml:218, ENV_VARS.md:32 and ci_materialize_discovery_fixture.py:41 still credit a private test (no manifest.json use; only a private build script reads it).
+*Triage 2026-10-25:* still open. The deployment guide: :126 '~217K', :469 'extension/store/' (no such tracked path; extension/ has no store dir), :1107 'Genizah_OLD.txt', :1108 '~15 MB', :1123 '~941 MB'; ci.yml:218, ENV_VARS.md:32 and ci_materialize_discovery_fixture.py:41 still credit a private test (no manifest.json use; only a private build script reads it).
 
 ## GS-158
 
 **`scripts/cleanup_duplicate_lists.py` would lose entries** · P3 · Server and operations · ❌ Open · opened 2026-09-27
 
-Where: `scripts/cleanup_duplicate_lists.py`
+Where: `scripts/cleanup_duplicate_lists.py` (kept in the private repository)
 
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **`scripts/cleanup_duplicate_lists.py` would lose entries**
-- **File:** `scripts/cleanup_duplicate_lists.py`
-- **Status:** ❌ Open (2026-09-27)
-- **Notes:** Admin script, dry run unless `--delete`. With it: entries matched by `sys_id` alone, inserts naming `user_id` and `notes` (not `list_items` columns, so they fail), then every row of the duplicate deleted anyway.
-
-*Triage 2026-10-25:* still open. Script unchanged since 156742a9 (2026-02-01): inserts {'user_id','notes',...} (lines 124-131) but list_items has no such columns (docs/guides/SUPABASE_GUIDE.md:151-163), swallows the failure, then deletes all rows of the duplicate (line 137). Dry run unless --delete; hard-coded user id.
+Details are kept in the private tracker.
 
 ## GS-159
 
@@ -2481,14 +2474,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 Where: API endpoints
 
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **CSRF protection missing**
-- **File:** API endpoints
-- **Status:** ❌ Deferred
-- **Notes:** Low risk - NiceGUI uses WebSocket
-
-*Triage 2026-10-25:* still open. grep for csrf/origin checks over web/ and shared/ finds none (only a samesite='lax' cookie at web/api.py:314). The state-changing POST routes are anonymous, rate-limited compute endpoints (puzzle_process needs a signed upload token), so the row's low-risk judgement still holds; the decision stays deferred.
+Details are kept in the private tracker.
 
 ## GS-187
 
@@ -3307,7 +3293,7 @@ Moved 2026-10-25 from `Deferred to v7.15+ (Phase 95 follow-up backlog)`, where i
 
 - **#:** D-F2
 - **Item:** ⏸ Deferred — optional extension (seeded 2026-05-29, `SEED-003`) PDF OCR
-- **Description:** Scanned-PDF support via Tesseract or similar. Currently PyMuPDF text extraction skips image-only PDFs (no text layer). **Spike 001 corpus profiling found a LARGE share of the real library is image-only scans** (siddurim, Albeck midrash, ערוך, פילון, dictionaries, etc.) → currently unsearchable. BUT per Hillel: OCR is heavy + most users won't need it + off-the-shelf pre-OCR exists, so it must be an **opt-in optional extension**, NOT a core dependency. Deferred to `SEED-003-optional-ocr-extension.md`; surfaces on user demand / OCR milestone.
+- **Description:** Scanned-PDF support via Tesseract or similar. Currently PyMuPDF text extraction skips image-only PDFs (no text layer). **Spike 001 corpus profiling found a LARGE share of the real library is image-only scans** (siddurim, Albeck midrash, ערוך, פילון, dictionaries, etc.) → currently unsearchable. BUT OCR is heavy + most users won't need it + off-the-shelf pre-OCR exists, so it must be an **opt-in optional extension**, NOT a core dependency. Deferred to `SEED-003-optional-ocr-extension.md`; surfaces on user demand / OCR milestone.
 - **Priority:** P2
 
 *Triage 2026-10-25:* still open. git grep for tesseract/pytesseract in *.py (excluding tests) finds nothing; the seed is kept in the private planning record. Deferred by owner choice, no OCR code exists.
@@ -3608,15 +3594,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **FGP shipping: two loose ends** · ops · Data and sidecars · ❌ Open · opened 2026-10-05
 
-Where: `desktop/gui_threads.py:1960` service_map; `DATA_LIFECYCLE.md:119`; `DEPLOYMENT_TECHNICAL.md`
+Where: `desktop/gui_threads.py:1960` service_map; `DATA_LIFECYCLE.md:119`; the private deployment guide
 
-Moved 2026-10-25 from `4.5 FGP Transcriptions — data ready, integration pending (2026-06-18)`, where it read:
-
-- **Item:** **FGP shipping: two loose ends**
-- **Status:** ❌ Open (narrowed 2026-10-05) · 🔑 *Server check:* is `fgp_transcriptions.db` on the server, and is the flag not overridden there?
-- **Notes:** Phase C shipped in v8.2.0: the flag defaults ON in both apps (`39620cbb`), the DB is in the desktop installer, and per-transcription credits shipped in v8.2.2. Still open: (1) the desktop data updater does not handle `fgp_transcriptions.db` (its `service_map` in `desktop/gui_threads.py` lists only pgp, fjms and nli), so desktop users get new FGP data only from a new installer; (2) there is no web deploy runbook for the DB (scp + atomic rename; `docs/architecture/DATA_LIFECYCLE.md` calls the path undocumented). Original entry archived 2026-10-05.
-
-*Triage 2026-10-25:* still open. (1) service_map at desktop/gui_threads.py:1960-1964 still lists only pgp.db, fjms_enrichment.db, nli_crossref.db. (2) DATA_LIFECYCLE.md:115-119 still calls the delivery of fgp_transcriptions.db to the server 'undocumented' and DEPLOYMENT_TECHNICAL.md has no fgp_transcriptions entry. (3) The server check is an owner item nothing in the repo records.
+Details are kept in the private tracker.
 
 ## GS-265
 
@@ -3628,18 +3608,11 @@ Details are kept in the private tracker.
 
 ## GS-266
 
-**Slow-request log exists app-side; nginx still lacks $request_time/$upstream_*/CF-Ray in its log format** · ops · Server and operations · ❌ Partly fixed · opened 2026-07-30
+**Slow-request log exists app-side; the proxy's access log still lacks timing fields** · ops · Server and operations · ❌ Partly fixed · opened 2026-07-30
 
-Where: `web/perf_watch.py` (new), `web/main.py`, nginx config (NOT yet changed)
+Where: `web/perf_watch.py`, `web/main.py`, the server's proxy configuration
 
-Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
-
-- **Issue:** **No server-side latency signal existed at all — a 9-second response left no trace**
-- **File:** `web/perf_watch.py` (new), `web/main.py`, nginx config (NOT yet changed)
-- **Status:** ⚠️ App-side fixed (2026-07-30); nginx log format still open
-- **Notes:** App side fixed 2026-07-30: `web/perf_watch.py` logs every request slower than `GENIZAH_SLOW_REQUEST_MS` (1500) and event-loop lag above `GENIZAH_LOOP_LAG_MS` (300); its attribution was corrected 2026-08-19. Still open: add `$request_time`, `$upstream_connect_time`, `$upstream_header_time`, `$upstream_response_time` and `CF-Ray` to the nginx log format (a production config edit and reload). Full text archived 2026-10-06.
-
-*Triage 2026-10-25:* partly fixed. web/perf_watch.py is wired in web/main.py (SlowRequestTimingMiddleware, start_event_loop_lag_monitor, startup hook at :3524) with GENIZAH_SLOW_REQUEST_MS=1500 / GENIZAH_LOOP_LAG_MS=300 (perf_watch.py:85,89). No log_format/access_log exists anywhere in the repo, so the nginx change is a server-only edit. **Still open:** Add $request_time, $upstream_connect_time, $upstream_header_time, $upstream_response_time and CF-Ray to the nginx log format on the server (owner).
+Details are kept in the private tracker.
 
 ## GS-267
 
@@ -4277,7 +4250,7 @@ Fix sketch: `apply_run_filter_state(search_state, shown['pre_search_filters'])`,
 filter panel's controls, the criteria chips and the badge from `search_state`, as
 `_on_history_item_clicked` does for the fields it restores (it covers domains, authors, works,
 include mode, material, criteria and the text filters; the measurement fields would need the same).
-Found during the Codex review of gershuni/GenizahSearch-dev#50.
+Found during a code review.
 
 ## GS-302
 
@@ -4313,7 +4286,7 @@ table unnecessary; one of the 13 is a typed list of Bodleian fragments, not a ma
 
 Where: `shared/metadata_manager.py::_iter_shelfmark_sources` (iterates `self.csv_bank` while the catalogue is still being loaded), reached from `MetadataManager.resolve_system_by_shelfmark` -> `_get_shelfmark_index`
 
-Seen while driving the desktop window for the shelf picker PR (gershuni/GenizahSearch-dev#68):
+Seen while driving the desktop window for the shelf picker change:
 `GenizahGUI.go_to("T-S AS 39.7")` called 4.7 s after `on_startup_finished`, while `libraries.csv`
 was still filling `csv_bank` on another thread, raised `RuntimeError: dictionary changed size
 during iteration` out of `browse_load`. The same call a few seconds later works. A reader who types

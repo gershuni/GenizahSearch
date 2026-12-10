@@ -89,7 +89,7 @@ Without that variable a missing or stale EXE SKIPS instead of failing. `GENIZAH_
 (same PowerShell form) points the check at a build made elsewhere with `--distpath`, so a trial build
 never has to overwrite `dist/`.
 
-`deploy.sh` runs on the server (`deploy.bat` is its Windows trigger); never run it locally.
+`deploy.sh` runs on the server; never run it locally.
 `build_app.bat` builds from the checked-in `GenizahSearchPro.spec`; commit spec edits before building.
 
 ## Data Maintenance Workflows
@@ -100,10 +100,10 @@ python scripts/import_manchester_luna.py
 python scripts/import_jts_dpul.py
 python scripts/import_jts_dpul_v2.py
 # PGP refresh: ONE sequence that stops at the first failing step (never paste the steps
-# as separate lines -- exit codes are not consumed that way). Deploy is a separate script.
+# as separate lines -- exit codes are not consumed that way). Deploying it is a separate
+# step, kept in the private repository.
 powershell -File scripts/refresh_pgp_data.ps1                     # steps 0-3, through the import dry run
 powershell -File scripts/refresh_pgp_data.ps1 -Execute -StartAt 4 # steps 4-8, writing to Supabase
-powershell -File scripts/deploy_pgp_sidecar.ps1                   # guard -> scp -> restart, each gated
 python scripts/fix_nli_oxford_mislabel.py --dry-run
 python scripts/fix_nli_oxford_mislabel.py --apply
 python scripts/soak_search_api.py --url https://genizahsearch.com/api/search

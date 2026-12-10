@@ -6091,7 +6091,7 @@ in every version (website page, API, desktop dialog and update notes) and the he
 (#482); before the release, the dictionaries' look-up key (D or M, Alt + a click, a phone chip, Esc), a
 denser sidebar with an icon rail in the readers' order, a keyboard-shortcuts card, one sign-in button and the
 owner's Help Center corrections (#484); the data file of the coming catalogue text search, not served yet
-(#483); maintenance: the deploy scripts reach the server by the `genizah-prod` SSH alias, CI's token is
+(#483); maintenance: the deploy scripts reach the server through a configured SSH host, CI's token is
 read-only, and the PDF test fixtures are rebuilt the same way every time (#485). Web and desktop: installer
 9.14.0. Two new web sidecars, `blau_data/blau.db` and `arabic_data/arabic.db` (schema 1.0.0 each), deployed
 by `scripts/deploy_blau_sidecar.ps1` and `scripts/deploy_arabic_sidecar.ps1` after the code; not bundled in
@@ -9192,7 +9192,7 @@ Four fixes to the discovery deploy path and its benchmark, none of them runtime 
   operator to run `scripts/bench_discovery.py --sample 50 --warm-passes 1`. Neither flag
   bounds `bench_findings_page()`, which is invoked unconditionally and expands to ~15,363
   filter/unit/sort combinations x 5 repeats — about **76,815 timed statements, one to two
-  hours**. On 2026-08-19 that hung the V4.2 deploy until the ssh connection reset, and the
+  hours**. On 2026-08-19 that hung the V4.2 deploy until its connection reset, and the
   deploy was recorded as **failed** when steps 0–7 had succeeded and the swap was live and
   healthy. New `scripts/smoke_discovery_readiness.py` answers the actual question — can the
   app load what it now serves, and does that asset answer real reads — through the real
@@ -9205,9 +9205,9 @@ Four fixes to the discovery deploy path and its benchmark, none of them runtime 
   sites are covered rather than each of eighteen `conn.execute` calls. `--query-timeout-s`
   defaults to **30 s and is ON**; an abort raises a named `QueryBudgetExceeded`, distinct
   from a cap breach — a cap breach means the statement finished, only too slowly.
-- **ssh keepalive.** Both deploy-script helpers pass `ServerAliveInterval=15
-  ServerAliveCountMax=8`. A silent reset is indistinguishable from a real failure, which is
-  precisely how the V4.2 outcome was misread.
+- **Connection keepalive.** Both deploy-script helpers keep their server connection alive. A
+  silent reset is indistinguishable from a real failure, which is precisely how the V4.2
+  outcome was misread.
 - **The benchmark's bucket picks now match the population it times.** They were drawn with a
   hand-written `di.main_pool = 1` while the timed queries applied the default divergence
   filter, which removes **12.6%** of the main pool and **38.8%** of "more". A pick could
@@ -9824,8 +9824,8 @@ repository.
 - **Added regression coverage** for anonymous and authenticated browse-history
   behavior, authentication-context propagation, and event-loop offloading for
   notes and version data.
-- **Production mitigation:** nginx now rejects the exact anonymous crawler
-  signature that triggered the corpus-wide sweep. The independent synchronous
+- **Production mitigation:** the server now rejects the anonymous crawler
+  requests that triggered the corpus-wide sweep. The independent synchronous
   connected-fragments fetch remains tracked in `docs/OPEN_ISSUES.md` and is not
   claimed as fixed here.
 
@@ -10771,8 +10771,8 @@ read from stalling every other request on the site.
   AST guard forbidding the dead attribute across `web/`.
 
 ### Added — latency instrumentation (web)
-- **New `web/perf_watch.py`**, on by default and deliberately quiet. nginx logs the default
-  `combined` format (no `$request_time`) and the only in-app timing was `/lists`-scoped and
+- **New `web/perf_watch.py`**, on by default and deliberately quiet. The proxy's access log
+  recorded no request time and the only in-app timing was `/lists`-scoped and
   flag-gated, so a nine-second response previously left **no server-side trace at all**. Adds
   per-request slow-request logging plus an **event-loop lag monitor** — the one signal load
   average cannot show. Knobs: `GENIZAH_PERF_WATCH`, `GENIZAH_SLOW_REQUEST_MS`,
@@ -11882,11 +11882,9 @@ criteria. **Phase 86 delivered on that decision.**
 
 ### Migration Notes
 
-- **Deploy posture established:** scp DBs FIRST, then push code. The
-  2026-05-11 incident (deployed code without DB sync → catalog/PGP/bib data
-  loss → reverted to `6ce42522`) is now codified as the standard runbook.
-- **Web auto-deployed** 2026-05-12 via `deploy.sh` after scp of
-  `fjms_enrichment.db` + atomic systemd swap. Old DB preserved on server.
+- **Deploy order established:** a database the new code reads is deployed
+  before that code.
+- **Web deployed** 2026-05-12 with the new `fjms_enrichment.db`.
 - **Desktop installer** rebuilt and bundled with updated `libraries.csv`
   (108 synthetic rows) + `fjms_enrichment.db` (3,264 synthetic rows). No
   user-data migration required.
@@ -12350,7 +12348,7 @@ Bundles the two internal GSD milestones `v7.8` (Structural Foundation, 2026-04-1
 - **Library attribution credit lines**: All non-Oxford manuscripts showed NLI default attribution. Now each library gets proper credit: Manchester (CC BY-NC-SA 4.0), Oxford (CC BY-NC 4.0), Cambridge/JTS (from IIIF manifest), and NLI-digitized collections (BL, RNL, AIU, Gaster, Mosseri, etc.) acknowledge both holding institution and NLI digitization. Web credit footer links to correct library website (both apps)
 
 ### Infrastructure
-- Nginx: removed stale `location /api/` block that proxied to dead port 8000 (old FastAPI)
+- Server: removed a stale proxy rule for the old backend
 - `WEB_PUZZLE_ENABLED=true` set on production via `.env` for staged rollout
 
 ---
