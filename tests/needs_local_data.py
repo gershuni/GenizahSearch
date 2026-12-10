@@ -121,7 +121,6 @@ TESTS = {
     "tests/test_shelfmark_bridge.py::TestImageSourceInfoBridgeFallback::test_availability_flag_reports_the_decision": _NLI,
     "tests/test_shelfmark_bridge.py::TestImageSourceInfoBridgeFallback::test_cudl_form_classmarks_are_found_by_the_record_decision": _NLI,
     "tests/test_shelfmark_bridge.py::TestScanDiffBaselineStillResolves::test_baseline_shelfmarks_still_resolve_to_same_url": _NLI,
-    "tests/test_shipping_sidecar_guard.py::test_the_web_deploy_is_guarded_too": _PRIVATE,
 }
 
 # Tests that skip on CI AND on the development machine, so they run nowhere. NOT marked:
