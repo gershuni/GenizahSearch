@@ -1053,21 +1053,15 @@ def test_build_image_url_synthetic_sys_id_returns_empty():
     # Synthetic sys_ids (metadata-only manuscripts) have no NLI
     # image; the cell stays empty rather than emitting a broken link.
     from shared.export_dossier import build_image_url_for_row
-    from shared.synthetic_sys_id import is_synthetic_sys_id
+    from shared.synthetic_sys_id import encode_inventory_sys_id, is_synthetic_sys_id
 
-    # Pick a sys_id form known to be synthetic. The helper uses a centralized
-    # check; if the format definition changes, this test will follow.
-    # Pattern: a numeric sys_id well outside the real catalog range.
-    test_id = 'SYNTH_999999999'
-    if is_synthetic_sys_id(test_id):
-        assert build_image_url_for_row(test_id, 'CUL', '1') == ''
-    else:
-        # If the synthetic pattern changes, fall back to a known-synthetic
-        # example from the project: 9-digit IDs starting with 99 are reserved
-        # for synthetic per project convention. Skip this test gracefully
-        # rather than fail on naming-convention drift.
-        import pytest as _pytest
-        _pytest.skip(
-            "test_id is not recognised as synthetic — adjust to a known "
-            "synthetic pattern when shared.synthetic_sys_id changes."
-        )
+    # Built by the encoder, so the id follows the published format.
+    synthetic_id = encode_inventory_sys_id(123456)
+    assert is_synthetic_sys_id(synthetic_id)
+    assert build_image_url_for_row(synthetic_id, 'CUL', '1') == ''
+
+    # A real Alma id of the same length still gets its link: the empty cell
+    # above comes from the synthetic check, not from the id's shape.
+    real_id = '990025143260205171'
+    assert not is_synthetic_sys_id(real_id)
+    assert build_image_url_for_row(real_id, 'CUL', '1') != ''
