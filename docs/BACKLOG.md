@@ -1,6 +1,6 @@
 # GenizahSearch - Backlog
 
-> **Last Updated:** 2026-12-10 (archived GS-170, its dead desktop download code removed; moved GS-36, GS-38, GS-63, GS-272 here as owner and server tasks and GS-141, GS-142, GS-144 as deferred defects; rechecked GS-171, GS-202). 117 items.
+> **Last Updated:** 2026-12-10 (added GS-333 (the unreachable canonical-works option, kept to be checked) and GS-334 (translation keys with no literal use)). 119 items.
 
 What is not an open defect: deferred defects, code debt, test gaps, ideas and extensions,
 and server or owner tasks. Same row form and the same ID space as
@@ -13,16 +13,16 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | Area | Deferred defects | Code debt | Test gaps | Ideas and extensions | Server and owner tasks | Total |
 |------|------|------|------|------|------|------|
-| Search | 0 | 5 | 0 | 7 | 0 | 12 |
+| Search | 0 | 5 | 0 | 8 | 0 | 13 |
 | Browse and viewer | 0 | 0 | 0 | 2 | 2 | 4 |
 | Desktop app | 2 | 10 | 1 | 9 | 0 | 22 |
 | Website | 0 | 7 | 0 | 3 | 2 | 12 |
 | Discovery | 0 | 3 | 0 | 2 | 2 | 7 |
 | Accounts and community | 3 | 7 | 3 | 5 | 3 | 21 |
 | Data and sidecars | 2 | 0 | 0 | 0 | 4 | 6 |
-| Build, CI and tests | 0 | 5 | 24 | 0 | 0 | 29 |
+| Build, CI and tests | 0 | 6 | 24 | 0 | 0 | 30 |
 | Server and operations | 0 | 0 | 0 | 0 | 4 | 4 |
-| **Total** | **7** | **37** | **28** | **28** | **17** | **117** |
+| **Total** | **7** | **38** | **28** | **29** | **17** | **119** |
 
 ## Deferred defects
 
@@ -111,6 +111,7 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-334](ISSUE_DETAILS.md#gs-334) | 1,474 of the 5,339 translation keys are never passed to tr() as a literal: trace each one's use and remove the dead ones | `shared/genizah_translations.py` | 2026-12-10 | ❌ Open |
 | [GS-197](ISSUE_DETAILS.md#gs-197) | `requirements-lock.txt` is a Windows resolution, so Linux-only packages still float on deploy | `requirements-lock.txt`; `deploy.sh` (`-c requirements-lock.txt` since 2026-10-21) | 2026-10-21 | ❌ Open |
 | [GS-198](ISSUE_DETAILS.md#gs-198) | `scripts/verify_export.py` relies on the removed export fallback | `scripts/verify_export.py` | 2026-09-25 | ❌ Open |
 | [GS-199](ISSUE_DETAILS.md#gs-199) | `tests/test_translations_no_duplicate_keys.py` is committed with `\r\r\n` on every line | `tests/test_translations_no_duplicate_keys.py` | 2026-09-21 | ❌ Open |
@@ -168,6 +169,7 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-333](ISSUE_DETAILS.md#gs-333) | Parallels Search: 'Hide canonical works by the catalogue' is kept but nothing turns it on -- bring it back or remove it | `shared/canonical_works.py`; `hide_canonical` and `canonical_hidden` in `shared/parallels_service.py` | 2026-12-10 | ❌ Open |
 | [GS-283](ISSUE_DETAILS.md#gs-283) | Catalogue criteria: FJMS's "Additional conditions" (has image / identifications / bibliography count / transcription / translation / catalog scans) — dropped from the criteria plan, to look into later | `docs/plans/CATALOGUE_CRITERIA_PLAN.md` §4 (FJMS #15), §9 D12 | 2026-11-01 | ❌ Open |
 | [GS-231](ISSUE_DETAILS.md#gs-231) | Composition Search conditions (must / must not appear): built and released in v9.7.0, still awaiting the user's G8 cases and scope answer | `shared/compound_query.py`; `shared/passage_parallels.py::search_composition_logic`; `genizah_app.py` | 2026-10-14 | ❌ Partly fixed |
 | [GS-232](ISSUE_DETAILS.md#gs-232) | Variants verification could check words against the spelling set instead of one long regex | `shared/search_engine.py` (variant regex 2763-2791, _variant_alternation 796) | 2026-10-07 | ❌ Open |

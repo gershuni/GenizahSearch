@@ -15,7 +15,6 @@ from shared.fjms_service import (
     TEAM_DISPLAY_NAMES,
     FjmsService,
     fjms_domain_sort_key,
-    get_fjms_service,
     get_team_display_name,
 )
 
@@ -1719,17 +1718,6 @@ def test_get_filter_sys_ids_combined_multi_and_date(filter_svc):
     assert "SYS008" in result
     assert "SYS005" not in result  # 1300
     assert "SYS003" not in result  # 950
-
-
-# ── Web shim import test ─────────────────────────────────────────
-
-
-def test_web_shim_import():
-    """web.fjms_service shim re-exports FjmsService and get_fjms_service."""
-    from web.fjms_service import FjmsService as WebFjmsService
-    from web.fjms_service import get_fjms_service as web_get_fjms_service
-    assert WebFjmsService is FjmsService
-    assert web_get_fjms_service is get_fjms_service
 
 
 # ── 'Instatution' filter regression tests (260420 follow-up) ──────

@@ -48,7 +48,7 @@ from shared.synthetic_sys_id import is_synthetic_sys_id
 from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN, nli_image_credit, own_server_image_credit
 from shared.refinement import compute_all_terms_filter, enrich_snippet_with_chain_terms
 from genizah_core import SearchEngine, get_library_display, resolve_volume_suffix
-from web.document_service import (
+from shared.document_service import (
     get_all_sources_for_fragment, get_document_for_fragment, get_section_for_page,
 )
 from shared.fgp_service import (

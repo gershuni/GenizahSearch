@@ -86,7 +86,7 @@ from shared.exclusion_service import (
 )
 from web.components.shelfmark_tree_picker import open_shelf_picker
 from web.shelfmark_tree_assets import shelf_tree_service
-from web.document_service import (
+from shared.document_service import (
     get_sys_ids_with_transcriptions, get_sys_ids_with_pgp_text,
     get_fragments_by_tag, get_all_distinct_tags,
 )

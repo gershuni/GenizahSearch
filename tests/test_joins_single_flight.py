@@ -40,10 +40,10 @@ def slow_joins(monkeypatch):
 
     monkeypatch.setattr(joins_panel, 'get_fragment_joins', fake_get_fragment_joins)
     monkeypatch.setattr(joins_panel, 'state', type('S', (), {'meta_mgr': None})())
-    import web.document_service as ds
+    import shared.document_service as ds
     monkeypatch.setattr(ds, 'get_document_for_fragment', lambda sid: None)
     monkeypatch.setattr(ds, 'get_fragments_for_document', lambda pgpid: [])
-    import web.fjms_service as fjms
+    import shared.fjms_service as fjms
 
     class _NoFjms:
         def is_available(self):

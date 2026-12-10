@@ -3772,7 +3772,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                             def open_document_viewer():
                                 """Open dialog showing all fragment images and full transcription."""
-                                from web.document_service import get_transcription_for_document
+                                from shared.document_service import get_transcription_for_document
                                 dialog = ui.dialog()
                                 with dialog, ui.card().classes('w-[90vw] max-w-[900px] max-h-[90vh] p-0'):
                                     # Header

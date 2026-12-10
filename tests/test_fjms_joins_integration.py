@@ -111,8 +111,8 @@ class TestFjmsJoinsMergeIntoFetchConnectedFragments:
 
     @patch("web.components.joins_panel.get_fragment_joins")
     @patch("web.components.joins_panel.state")
-    @patch("web.document_service.get_document_for_fragment", return_value=None)
-    @patch("web.fjms_service.get_fjms_service")
+    @patch("shared.document_service.get_document_for_fragment", return_value=None)
+    @patch("shared.fjms_service.get_fjms_service")
     def test_fjms_joins_merge(self, mock_get_fjms, mock_doc_for_frag, mock_state, mock_get_joins, fjms_service, mock_meta_mgr):
         """FJMS joins appear in fetch_connected_fragments output with correct structure."""
         mock_get_joins.return_value = []  # No user joins
@@ -152,8 +152,8 @@ class TestViewAllFragmentsOfAnFjmsJoin:
 
     @patch("web.components.joins_panel.get_fragment_joins")
     @patch("web.components.joins_panel.state")
-    @patch("web.document_service.get_document_for_fragment", return_value=None)
-    @patch("web.fjms_service.get_fjms_service")
+    @patch("shared.document_service.get_document_for_fragment", return_value=None)
+    @patch("shared.fjms_service.get_fjms_service")
     def test_the_fragment_on_screen_is_in_the_details_first(self, mock_get_fjms, mock_doc_for_frag, mock_state,
                                                             mock_get_joins, fjms_service, mock_meta_mgr):
         mock_get_joins.return_value = []
@@ -183,8 +183,8 @@ class TestFjmsJoinsDeduplication:
 
     @patch("web.components.joins_panel.get_fragment_joins")
     @patch("web.components.joins_panel.state")
-    @patch("web.document_service.get_document_for_fragment", return_value=None)
-    @patch("web.fjms_service.get_fjms_service")
+    @patch("shared.document_service.get_document_for_fragment", return_value=None)
+    @patch("shared.fjms_service.get_fjms_service")
     def test_fjms_deduplication_with_user_joins(self, mock_get_fjms, mock_doc_for_frag, mock_state, mock_get_joins, fjms_service, mock_meta_mgr):
         """When a fragment appears in both user and FJMS joins, it is not duplicated but sources are merged."""
         # Simulate user join already containing T-S 12.200
@@ -231,8 +231,8 @@ class TestFjmsJoinsScholarAttribution:
 
     @patch("web.components.joins_panel.get_fragment_joins")
     @patch("web.components.joins_panel.state")
-    @patch("web.document_service.get_document_for_fragment", return_value=None)
-    @patch("web.fjms_service.get_fjms_service")
+    @patch("shared.document_service.get_document_for_fragment", return_value=None)
+    @patch("shared.fjms_service.get_fjms_service")
     def test_scholar_name_preserved(self, mock_get_fjms, mock_doc_for_frag, mock_state, mock_get_joins, fjms_service, mock_meta_mgr):
         """Scholar name is preserved in FJMS join data."""
         mock_get_joins.return_value = []
@@ -264,8 +264,8 @@ class TestFjmsJoinsGracefulDegradation:
 
     @patch("web.components.joins_panel.get_fragment_joins")
     @patch("web.components.joins_panel.state")
-    @patch("web.document_service.get_document_for_fragment", return_value=None)
-    @patch("web.fjms_service.get_fjms_service")
+    @patch("shared.document_service.get_document_for_fragment", return_value=None)
+    @patch("shared.fjms_service.get_fjms_service")
     def test_no_fjms_when_unavailable(self, mock_get_fjms, mock_doc_for_frag, mock_state, mock_get_joins):
         """No FJMS joins added when FjmsService is unavailable."""
         mock_get_joins.return_value = []
@@ -296,9 +296,9 @@ class TestDualSourceBadges:
 
     @patch("web.components.joins_panel.get_fragment_joins")
     @patch("web.components.joins_panel.state")
-    @patch("web.document_service.get_fragments_for_document")
-    @patch("web.document_service.get_document_for_fragment")
-    @patch("web.fjms_service.get_fjms_service")
+    @patch("shared.document_service.get_fragments_for_document")
+    @patch("shared.document_service.get_document_for_fragment")
+    @patch("shared.fjms_service.get_fjms_service")
     def test_dual_source_badges_pgp_and_fjms(self, mock_get_fjms, mock_doc_for_frag, mock_get_frags, mock_state, mock_get_joins, fjms_service, mock_meta_mgr):
         """When both PGP and FJMS return the same fragment, the entry has sources: ['PGP', 'FJMS']."""
         mock_get_joins.return_value = []  # No user joins
@@ -337,9 +337,9 @@ class TestDualSourceBadges:
 
     @patch("web.components.joins_panel.get_fragment_joins")
     @patch("web.components.joins_panel.state")
-    @patch("web.document_service.get_fragments_for_document")
-    @patch("web.document_service.get_document_for_fragment")
-    @patch("web.fjms_service.get_fjms_service")
+    @patch("shared.document_service.get_fragments_for_document")
+    @patch("shared.document_service.get_document_for_fragment")
+    @patch("shared.fjms_service.get_fjms_service")
     def test_single_source_unchanged(self, mock_get_fjms, mock_doc_for_frag, mock_get_frags, mock_state, mock_get_joins, fjms_service, mock_meta_mgr):
         """Fragments only in PGP have sources: ['PGP'], fragments only in FJMS have sources: ['FJMS']."""
         mock_get_joins.return_value = []  # No user joins
@@ -612,8 +612,8 @@ class TestFjmsMultiGroupWeb:
 
     @patch("web.components.joins_panel.get_fragment_joins")
     @patch("web.components.joins_panel.state")
-    @patch("web.document_service.get_document_for_fragment", return_value=None)
-    @patch("web.fjms_service.get_fjms_service")
+    @patch("shared.document_service.get_document_for_fragment", return_value=None)
+    @patch("shared.fjms_service.get_fjms_service")
     def test_fjms_multi_group_shows_all_scholars(self, mock_get_fjms, mock_doc_for_frag, mock_state, mock_get_joins, fjms_service, mock_meta_mgr):
         """Multi-group partners show all contributing scholars in web app."""
         mock_get_joins.return_value = []  # No user joins

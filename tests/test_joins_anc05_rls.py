@@ -51,11 +51,11 @@ def _no_op_monkeypatches(monkeypatch):
     monkeypatch.setattr('web.components.joins_panel.state',
                         type('S', (), {'meta_mgr': None})())
 
-    import web.document_service as ds
+    import shared.document_service as ds
     monkeypatch.setattr(ds, 'get_document_for_fragment', lambda sid: None)
     monkeypatch.setattr(ds, 'get_fragments_for_document', lambda pgpid: [])
 
-    import web.fjms_service as fjms
+    import shared.fjms_service as fjms
     class _FakeSvc:
         def is_available(self): return False
         def get_join_group(self, sid): return []
@@ -139,11 +139,11 @@ def test_confirmed_path_passes_status_confirmed_to_get_fragment_joins(monkeypatc
     monkeypatch.setattr('web.components.joins_panel.state',
                         type('S', (), {'meta_mgr': None})())
 
-    import web.document_service as ds
+    import shared.document_service as ds
     monkeypatch.setattr(ds, 'get_document_for_fragment', lambda sid: None)
     monkeypatch.setattr(ds, 'get_fragments_for_document', lambda pgpid: [])
 
-    import web.fjms_service as fjms
+    import shared.fjms_service as fjms
     class _FakeSvc:
         def is_available(self): return False
         def get_join_group(self, sid): return []
@@ -181,11 +181,11 @@ def test_default_path_passes_no_status_filter(monkeypatch):
     monkeypatch.setattr('web.components.joins_panel.state',
                         type('S', (), {'meta_mgr': None})())
 
-    import web.document_service as ds
+    import shared.document_service as ds
     monkeypatch.setattr(ds, 'get_document_for_fragment', lambda sid: None)
     monkeypatch.setattr(ds, 'get_fragments_for_document', lambda pgpid: [])
 
-    import web.fjms_service as fjms
+    import shared.fjms_service as fjms
     class _FakeSvc:
         def is_available(self): return False
         def get_join_group(self, sid): return []

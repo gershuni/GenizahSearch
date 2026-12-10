@@ -4654,3 +4654,32 @@ before deploying.
 genizah.log (`genizah_core.py::send_app_packages_to_log`, called at startup, v12.0.0). The web
 app does not call it and configures no root logger, so `shared/` warnings reach the service's
 stderr only through Python's last-resort handler and its info lines are dropped.
+
+## GS-333
+
+**Parallels Search: 'Hide canonical works by the catalogue' is kept but nothing turns it on -- bring it back or remove it** · idea · Search · ❌ Open · opened 2026-12-10
+
+Where: `shared/canonical_works.py`; `hide_canonical` and `canonical_hidden` in `shared/parallels_service.py`
+
+Shipped in v9.0.0 as a Parallels Search option ("Hide canonical works by the catalogue": one option
+serving both methods, which pushes results the catalogue identifies as well-known works down rather
+than removing them). The code is still in the tree and tested (`tests/test_canonical_works.py`),
+but no page, API field or desktop control passes `hide_canonical=True`, and nothing shows
+`canonical_hidden`. Kept on purpose (2026-12-10): check later whether the option should come back,
+on the website, the API and the desktop, or the code should go.
+
+## GS-334
+
+**1,474 of the 5,339 translation keys are never passed to tr() as a literal: trace each one's use and remove the dead ones** · debt · Build, CI and tests · ❌ Open · opened 2026-12-10
+
+Where: `shared/genizah_translations.py`
+
+The 2026-12-10 cleanup removed 118 keys that no code asks for, each checked for literal, f-string
+and data-driven use. Counted the same day on the runtime `TRANSLATIONS` dict (5,339 keys): 1,474
+are never the first argument of a literal `tr(...)` call in a tracked `.py` file, and 826 of those
+appear as no string literal at all in the tracked code and data outside
+`shared/genizah_translations.py`. Most of the rest are probably looked up from data -- option
+lists, column headers, help texts, library and field names, keys built at run time -- but some may
+be dead. A pass needs to trace each one through those lookups (desktop, website, JavaScript, tests
+such as `tests/test_code_wording_ratchet.py`), starting with the 826, and remove only the keys
+proven unused.

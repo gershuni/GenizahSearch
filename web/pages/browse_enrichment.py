@@ -21,7 +21,7 @@ from typing import Any, Dict, Optional
 from nicegui import ui, run
 
 from web.translations import tr, get_language, in_visitor_language
-from web.document_service import get_document_for_fragment, get_section_for_page, get_all_sources_for_fragment
+from shared.document_service import get_document_for_fragment, get_section_for_page, get_all_sources_for_fragment
 from web.feature_flags import web_fgp_enabled
 from shared.fgp_service import (
     get_fgp_sources_for_fragment, filter_sources_for_page, folio_label_for_displayed_page,

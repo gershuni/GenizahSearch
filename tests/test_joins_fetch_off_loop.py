@@ -168,10 +168,10 @@ def test_peek_and_fetch_share_one_cache_key(clean_cache, monkeypatch):
     monkeypatch.setattr(joins_panel, 'get_fragment_joins', lambda **kw: [])
     monkeypatch.setattr(joins_panel, 'WEB_PUZZLE_ENABLED', False)
     monkeypatch.setattr(joins_panel, 'state', SimpleNamespace(meta_mgr=None))
-    import web.document_service as ds
+    import shared.document_service as ds
     monkeypatch.setattr(ds, 'get_document_for_fragment', lambda sid: None)
     monkeypatch.setattr(ds, 'get_fragments_for_document', lambda pgpid: [])
-    import web.fjms_service as fjms
+    import shared.fjms_service as fjms
     monkeypatch.setattr(fjms, 'get_fjms_service',
                         lambda **kw: SimpleNamespace(is_available=lambda: False,
                                                      get_join_group=lambda sid: []))

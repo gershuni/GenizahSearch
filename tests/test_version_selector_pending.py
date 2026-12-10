@@ -12,11 +12,11 @@ from unittest.mock import MagicMock
 
 
 # Test 1: Import chain works
-def test_import_chain_from_web_shim():
-    """web.corrections_service should re-export get_pending_corrections_for_page."""
-    from web.corrections_service import get_pending_corrections_for_page
+def test_version_selector_takes_the_function_from_shared():
+    """version_selector uses shared.corrections_service's function (the web/ shim is gone)."""
+    import web.components.version_selector as vs
     from shared.corrections_service import get_pending_corrections_for_page as shared_fn
-    assert get_pending_corrections_for_page is shared_fn
+    assert vs.get_pending_corrections_for_page is shared_fn
 
 
 # Test 2: version_selector imports the function

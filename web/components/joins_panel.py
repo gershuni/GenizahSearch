@@ -341,7 +341,7 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
             })
 
         # --- Merge PGP document joins ---
-        from web.document_service import get_document_for_fragment, get_fragments_for_document
+        from shared.document_service import get_document_for_fragment, get_fragments_for_document
 
         resolved_pgpid = pgpid
         if not resolved_pgpid and document_id:
@@ -407,7 +407,7 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
 
         # --- Merge FJMS scholarly joins ---
         try:
-            from web.fjms_service import get_fjms_service
+            from shared.fjms_service import get_fjms_service
             fjms_svc = get_fjms_service(thread_safe=True)
             if fjms_svc.is_available() and document_id is not None:
                 fjms_joins = fjms_svc.get_join_group(document_id)

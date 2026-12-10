@@ -27,10 +27,10 @@ PAYLOAD = "x'-alert(1)-'\" onerror=\"alert(1)"
 def _no_io(monkeypatch, joins):
     monkeypatch.setattr('web.components.joins_panel.get_fragment_joins', lambda **kwargs: joins)
     monkeypatch.setattr('web.components.joins_panel.state', type('S', (), {'meta_mgr': None})())
-    import web.document_service as ds
+    import shared.document_service as ds
     monkeypatch.setattr(ds, 'get_document_for_fragment', lambda sid: None)
     monkeypatch.setattr(ds, 'get_fragments_for_document', lambda pgpid: [])
-    import web.fjms_service as fjms
+    import shared.fjms_service as fjms
 
     class _FakeSvc:
         def is_available(self):

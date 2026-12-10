@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """Recognise a manuscript that IS a canonical work, from its catalogue title.
 
+**Kept though nothing turns it on.** No page, API field or desktop control passes
+`hide_canonical=True` to `shared/parallels_service.py` any more; whether the option comes back or
+the code goes is backlog GS-333.
+
 Why by title and not by text. Widening the passage matcher surfaces a lot of
 scriptural and talmudic quotation: graded on 44 reference-source cards, 28 of
 them were `canonical`. The obvious fix -- filter against canonical TEXT, which

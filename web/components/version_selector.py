@@ -15,7 +15,7 @@ from nicegui import run, ui
 from web.translations import tr, get_language
 from web.supabase_client import get_corrections
 from web.auth_state import GlobalAuthState
-from web.corrections_service import get_pending_corrections_for_page
+from shared.corrections_service import get_pending_corrections_for_page
 from web.supabase_client import get_user_client
 from shared.fgp_service import (
     group_transcription_sources, source_relation_kind, pick_fgp_credit,

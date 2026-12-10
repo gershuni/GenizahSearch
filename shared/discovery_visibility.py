@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """Two-axis public/private visibility derivation.
 
+**Do not delete for want of an importer here.** Nothing in this repository imports this module
+but its test: its callers are the discovery build scripts, kept in the private repository, which
+import it from this checkout. It stays while they do.
+
 **Why two axes, not one.** The shipped schema *requires*
 `discovery_claim.source_corpus` to equal the identified work's
 `source_corpus` (`docs/specs/discovery-sidecar-schema-v1.md` SS1.2, enforced
