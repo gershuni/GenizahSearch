@@ -136,6 +136,8 @@ from web.passage_assets import (passage_available, get_passage_searcher,
 from web.research_jobs import ResearchJobError, run_research_call, with_request_settings
 from web.pages import parallels_cues, parallels_stages
 from web.pages.search_results import page_browse_url
+from web.components.results_trail import (MAX_ITEMS as TRAIL_MAX_ITEMS, TrailItem, get_trail, keep_trail,
+                                         short_text, short_title, trail_params)
 from web import variant_preferences
 from shared.api_errors import APIError
 
@@ -246,6 +248,77 @@ def _match_url(item, sys_id) -> str:
     pages is rarely the page that matched."""
     return page_browse_url(sys_id, item, state.meta_mgr, item.get('text', ''))
 
+def _best_item(items):
+    """The group's highest-scoring match: the one its shelfmark link and its place in the
+    results bar open."""
+    return max(items, key=lambda i: i.get('score', 0), default={})
+
+
+def keep_parallels_trail(p_state, groups) -> None:
+    """Keep the matches the results show, in their order, for the bar Browse shows to the
+    other results (web/components/results_trail.py, ``source="parallels"``): one entry a
+    match, grouped by its manuscript (``TrailItem.group``), so the bar moves by match and by
+    shelfmark. ``groups``: ``(key, group)`` pairs as the cards are built from them. Sets
+    ``p_state.trail_token``, ``p_state.trail_items`` (``id()`` of a match -> its place) and
+    ``p_state.trail_index`` (sys_id -> the place of its best match); the same list keeps its
+    code, so re-rendering it does not keep it again."""
+    entries = []   # (sys_id, match, TrailItem)
+    total = 0
+    for _key, group in groups:
+        sys_id = group.get('sys_id')
+        if not sys_id:
+            continue
+        items = group.get('items') or []
+        total += len(items)
+        title = ''
+        if state.meta_mgr:
+            try:
+                title = state.meta_mgr.get_meta_for_id(sys_id)[1] or ''
+            except Exception:
+                title = ''
+        for item in items:
+            if len(entries) >= TRAIL_MAX_ITEMS:
+                break
+            url = _match_url(item, sys_id)
+            if not url:
+                continue
+            entries.append((sys_id, item, TrailItem(
+                url=url, shelfmark=group.get('shelfmark', '') or '', text=short_text(item.get('text', '')),
+                title=short_title(title), group=str(sys_id))))
+    key = tuple(entry.url for _sid, _item, entry in entries)
+    from web.safe_storage import get_persisted_session_uuid
+    owner = get_persisted_session_uuid()
+    token = getattr(p_state, 'trail_token', None)
+    if not (key and key == getattr(p_state, 'trail_key', None) and get_trail(token, owner=owner) is not None):
+        p_state.trail_key = key
+        p_state.trail_token = keep_trail([entry for _sid, _item, entry in entries], owner=owner,
+                                         more=len(entries) < total, source='parallels')
+    p_state.trail_items, p_state.trail_index = {}, {}
+    if not p_state.trail_token:
+        return
+    best = {}
+    for i, (sid, item, _entry) in enumerate(entries):
+        p_state.trail_items[id(item)] = i
+        if sid not in best or item.get('score', 0) > best[sid][0]:
+            best[sid] = (item.get('score', 0), i)
+    p_state.trail_index = {sid: i for sid, (_score, i) in best.items()}
+
+
+def trail_url(p_state, url: str, sys_id, item=None) -> str:
+    """``url`` (a Browse address of ``sys_id``) with the results bar's parameters: at ``item``'s
+    place in the kept list, or with no ``item`` (the shelfmark link) at the manuscript's best
+    kept match. A match the list does not hold (past its cap, excluded) gets no bar: the bar
+    would mark another match as the one shown."""
+    token = getattr(p_state, 'trail_token', None)
+    if item is not None:
+        index = (getattr(p_state, 'trail_items', None) or {}).get(id(item))
+    else:
+        index = (getattr(p_state, 'trail_index', None) or {}).get(sys_id)
+    if not url or not token or index is None:
+        return url
+    return url + trail_params(token, index)
+
+
 def create_parallels_page(initial_text: str = None):
     """Create the parallels (composition) search page."""
 
@@ -318,6 +391,13 @@ def create_parallels_page(initial_text: str = None):
             self.witness_filtered: dict = {}
             self.witness_seq: int = 0          # for unique ids across removals
             self.checked_for_promotion: set = set()
+            # The list kept for Browse's bar to the other results (keep_parallels_trail):
+            # its code, its addresses (the same list keeps its code), sys_id -> its best
+            # match's place, id() of a match -> its place.
+            self.trail_token = None
+            self.trail_key = None
+            self.trail_index: dict = {}
+            self.trail_items: dict = {}
             self.auto_expanding: bool = False
             self.witness_progress: str = ''
             # The dispatch-time passage configuration of the LAST search, so
@@ -5892,6 +5972,8 @@ def create_parallels_page(initial_text: str = None):
             else:
                 visible_groups.append((group_key, group_data))
         sorted_groups = visible_groups
+        # The bar Browse shows to these results' other manuscripts (web/components/results_trail.py).
+        keep_parallels_trail(p_state, sorted_groups)
 
         # Lazy loading configuration
         BATCH_SIZE = 50
@@ -6052,7 +6134,7 @@ def create_parallels_page(initial_text: str = None):
                         # Clickable shelfmark — opens browse page
                         shelfmark_color = 'color: var(--accent-amber);' if is_filtered else 'color: var(--primary-700);'
                         if sys_id:
-                            ui.link(display_shelfmark, _match_url(max(items, key=lambda i: i.get('score', 0), default={}), sys_id), new_tab=True).classes(
+                            ui.link(display_shelfmark, trail_url(p_state, _match_url(_best_item(items), sys_id), sys_id), new_tab=True).classes(
                                 'text-lg font-bold no-underline hover:underline'
                             ).style(f'{shelfmark_color} cursor: pointer;')
                         else:
@@ -6282,7 +6364,7 @@ def create_parallels_page(initial_text: str = None):
                         ui.button(
                             tr('Browse'),
                             icon='menu_book',
-                            on_click=lambda: ui.navigate.to(_match_url(item, sys_id))
+                            on_click=lambda: ui.navigate.to(trail_url(p_state, _match_url(item, sys_id), sys_id, item))
                         ).props('flat dense size=sm color=primary')
 
                         # Metadata button
@@ -6532,7 +6614,7 @@ def create_parallels_page(initial_text: str = None):
                     ui.button(
                         tr('View manuscript'),
                         icon='menu_book',
-                        on_click=lambda sid=sys_id, i=item: ui.navigate.to(_match_url(i, sid))
+                        on_click=lambda sid=sys_id, i=item: ui.navigate.to(trail_url(p_state, _match_url(i, sid), sid, i))
                     ).props('flat dense').style('color: var(--primary-700);')
 
                 # Check if item is in any list

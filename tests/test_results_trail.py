@@ -192,3 +192,128 @@ def test_the_card_link_and_browse_are_wired():
     page = inspect.getsource(browse.create_browse_page)
     assert 'browse_results_bar(results_trail, kept=trail_kept, on_close=_update_browser_url)' in page
     assert 'params.update(trail_kept)' in page
+
+
+# --- Parallels Search ------------------------------------------------------------------------
+
+def test_a_list_knows_the_page_it_came_from():
+    search = rt.get_trail(rt.keep_trail(_items(1), owner='o'), owner='o')
+    par = rt.get_trail(rt.keep_trail(_items(1), owner='o', source='parallels'), owner='o')
+    assert rt.back_path(search) == '/search' and rt.back_path(par) == '/parallels'
+    assert rt.bar_label(search) == rt.tr('Search results') and rt.bar_label(par) == rt.tr('Parallels Search')
+    with pytest.raises(ValueError):
+        rt.keep_trail(_items(1), owner='o', source='nowhere')
+
+
+def test_the_way_back_accepts_only_its_own_page():
+    js = rt._back_js('tok12345', '/parallels')
+    assert "let u = \"/parallels\"" in js and 'v.startsWith("/parallels")' in js
+    assert 'v.startsWith("/search")' in rt._back_js('tok12345')
+
+
+def _group(sys_id, shelfmark, *scores):
+    return (sys_id or shelfmark, {'sys_id': sys_id, 'shelfmark': shelfmark,
+                                  'items': [{'score': s, 'text': f'match *{s}*'} for s in scores]})
+
+
+def _parallels(monkeypatch, owner='o'):
+    import web.safe_storage as ss
+    from web.pages import parallels as par
+    monkeypatch.setattr(ss, 'get_persisted_session_uuid', lambda: owner)
+    monkeypatch.setattr(par, 'state', SimpleNamespace(meta_mgr=None))
+    monkeypatch.setattr(par, 'page_browse_url',
+                        lambda sid, item, meta, snippet='': f"/browse?sys_id={sid}&s={item.get('score', 0)}")
+    return par
+
+
+def test_parallels_keeps_every_match_grouped_by_its_manuscript(monkeypatch):
+    par = _parallels(monkeypatch)
+    p_state = SimpleNamespace()
+    groups = [_group('990002', 'T-S 2', 10, 90, 40), _group(None, 'Unknown', 5), _group('990001', 'T-S 1', 7)]
+    par.keep_parallels_trail(p_state, groups)
+    trail = rt.get_trail(p_state.trail_token, owner='o')
+    assert trail.source == 'parallels' and not trail.more and rt.is_grouped(trail)
+    assert [(i.shelfmark, i.text) for i in trail.items] == [
+        ('T-S 2', 'match 10'), ('T-S 2', 'match 90'), ('T-S 2', 'match 40'), ('T-S 1', 'match 7')]
+    assert [i.group for i in trail.items] == ['990002'] * 3 + ['990001']
+    assert p_state.trail_index == {'990002': 1, '990001': 3}     # each manuscript's best match
+    # A match's Browse link carries its own place; the shelfmark (no match given) its best.
+    second = groups[0][1]['items'][2]
+    assert par.trail_url(p_state, '/browse?x', '990002', second).endswith(f'&trail={p_state.trail_token}&r=2')
+    assert par.trail_url(p_state, '/browse?x', '990002').endswith('&r=1')
+    assert par.trail_url(p_state, '/browse?x', '990009') == '/browse?x'
+    # A match the list does not hold gets no bar, even when its manuscript is in the list.
+    assert par.trail_url(p_state, '/browse?x', '990002', {'score': 99}) == '/browse?x'
+
+
+def test_a_match_past_the_cap_gets_no_bar(monkeypatch):
+    par = _parallels(monkeypatch)
+    monkeypatch.setattr(par, 'TRAIL_MAX_ITEMS', 2)
+    p_state = SimpleNamespace()
+    groups = [_group('990002', 'T-S 2', 10, 90, 40)]
+    par.keep_parallels_trail(p_state, groups)
+    assert rt.get_trail(p_state.trail_token, owner='o').more
+    cut = groups[0][1]['items'][2]
+    assert par.trail_url(p_state, '/browse?x', '990002', cut) == '/browse?x'
+    assert par.trail_url(p_state, '/browse?x', '990002').endswith('&r=1')   # the best kept match
+
+
+def test_parallels_keeps_the_same_list_once(monkeypatch):
+    par = _parallels(monkeypatch)
+    p_state = SimpleNamespace()
+    groups = [_group('990002', 'T-S 2', 10), _group('990001', 'T-S 1', 7)]
+    par.keep_parallels_trail(p_state, groups)
+    token = p_state.trail_token
+    par.keep_parallels_trail(p_state, list(groups))
+    assert p_state.trail_token == token
+    par.keep_parallels_trail(p_state, list(reversed(groups)))   # sorted anew: a new list
+    assert p_state.trail_token != token and p_state.trail_index == {'990001': 0, '990002': 1}
+
+
+def _grouped(*sizes):
+    items = []
+    for g, n in enumerate(sizes):
+        items += [TrailItem(url=f'/browse?sys_id=99{g}&m={k}', shelfmark=f'T-S {g}', text=f'm{g}.{k}',
+                            group=f'99{g}') for k in range(n)]
+    return rt.get_trail(rt.keep_trail(items, owner='o', source='parallels'), owner='o')
+
+
+def test_moving_by_shelfmark_goes_to_the_next_groups_first_result():
+    trail = _grouped(3, 1, 2)           # results 0-2 | 3 | 4-5
+    assert rt.group_starts(trail) == [0, 3, 4]
+    assert [rt.group_of(trail, i) for i in range(6)] == [0, 0, 0, 1, 2, 2]
+    assert rt.group_step(trail, 1, 1) == 3 and rt.group_step(trail, 1, -1) is None
+    assert rt.group_step(trail, 5, -1) == 3 and rt.group_step(trail, 4, 1) is None
+    assert rt.count_label(trail, 3) == (rt.tr('Result {index} of {total}').format(index='4', total='6') + ' · '
+                                        + rt.tr('Shelfmark {index} of {total}').format(index='2', total='3'))
+
+
+def test_an_ungrouped_list_counts_results_only():
+    trail = rt.get_trail(rt.keep_trail(_items(3), owner='o'), owner='o')
+    assert not rt.is_grouped(trail) and '·' not in rt.count_label(trail, 0)
+
+
+def test_the_grouped_list_shows_each_shelfmark_once_with_its_results_under_it():
+    trail = _grouped(2, 1)
+    out = rt.list_html(trail, 1)
+    assert out.count('results-trail-group') == 2 and out.count('results-trail-child') == 3
+    assert out.index('T-S 0') < out.index('m0.0') < out.index('m0.1') < out.index('T-S 1') < out.index('m1.0')
+    # The current result and its shelfmark are marked; a heading opens its group's first result.
+    assert out.count('data-current') == 1 and 'is-current-group' in out.split('T-S 1')[0]
+    assert f'href="/browse?sys_id=991&amp;m=0&amp;trail={trail.token}&amp;r=2"' in out
+
+
+def test_parallels_without_a_session_keeps_no_list(monkeypatch):
+    par = _parallels(monkeypatch, owner=None)
+    p_state = SimpleNamespace()
+    par.keep_parallels_trail(p_state, [_group('990001', 'T-S 1', 7)])
+    assert p_state.trail_token is None and p_state.trail_index == {}
+    assert par.trail_url(p_state, '/browse?sys_id=990001', '990001') == '/browse?sys_id=990001'
+
+
+def test_the_parallels_links_are_wired():
+    import inspect
+    from web.pages import parallels
+    src = inspect.getsource(parallels.create_parallels_page)
+    assert 'keep_parallels_trail(p_state, sorted_groups)' in src
+    assert src.count('trail_url(p_state, _match_url(') == 3

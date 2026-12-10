@@ -14,6 +14,13 @@ number, size and age: a restart, another browser, or a link sent to someone else
 and Browse opens as it always did. A result opened from the bar replaces the page in the tab's
 history (``location.replace``), so the browser's Back from any of them returns to the search.
 
+Parallels Search keeps its list the same way (``web/pages/parallels.py``: every match, in the
+order its cards show), under ``source="parallels"``: the bar then names that search and its way
+back leads to ``/parallels``, which restores the tab's last parallels search. Its matches carry
+their manuscript (``TrailItem.group``): the list then shows each shelfmark once, as a heading
+with its matches under it, and the bar gains a second pair of arrows, to the previous / next
+shelfmark, as the desktop's result viewer has. A list with no groups (Search) is as before.
+
 The search page's address (its ``run=`` code restores that exact search) is not known to the
 server, so the click on a result's link writes it in the browser, under the list's code
 (``SEARCH_PAGE_JS``); Browse's "Back to the search results" reads it there, else opens /search,
@@ -46,6 +53,9 @@ TEXT_CHARS = 90
 #: Characters of a result's title shown in the list (its beginning).
 TITLE_CHARS = 40
 
+#: The pages a list can come from: the way back to each, and the name the bar gives its results.
+SOURCES = {"search": ("/search", "Search results"), "parallels": ("/parallels", "Parallels Search")}
+
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,40}$")
 #: The UI's line-break sentinel in a snippet (SearchEngine.highlight).
 _LINE_BREAK = "‖"
@@ -57,6 +67,7 @@ class TrailItem:
     shelfmark: str
     text: str         # the matched words, short (short_text)
     title: str = ""   # the beginning of the manuscript's title (short_title)
+    group: str = ""   # the manuscript the result belongs to, when the list groups its results
 
 
 @dataclass
@@ -66,6 +77,7 @@ class Trail:
     items: tuple
     more: bool        # the search found more than the list holds (a capped count, or cut here)
     touched: float
+    source: str = "search"  # a key of SOURCES: the page the list came from
 
 
 _trails: "OrderedDict[str, Trail]" = OrderedDict()
@@ -98,9 +110,12 @@ def _prune(now: float) -> None:
         _trails.popitem(last=False)
 
 
-def keep_trail(items: Iterable[TrailItem], *, owner: Optional[str], more: bool = False) -> Optional[str]:
+def keep_trail(items: Iterable[TrailItem], *, owner: Optional[str], more: bool = False,
+               source: str = "search") -> Optional[str]:
     """Keep a search's results for its Browse links; their code, or None when there is no owner
-    to keep them for (no session) or no result."""
+    to keep them for (no session) or no result. ``source``: the page they came from (SOURCES)."""
+    if source not in SOURCES:
+        raise ValueError(f"unknown results source: {source!r}")
     if not owner:
         return None
     kept = []
@@ -114,7 +129,8 @@ def keep_trail(items: Iterable[TrailItem], *, owner: Optional[str], more: bool =
     token = secrets.token_urlsafe(9)
     now = time.monotonic()
     with _lock:
-        _trails[token] = Trail(token=token, owner=owner, items=tuple(kept), more=more, touched=now)
+        _trails[token] = Trail(token=token, owner=owner, items=tuple(kept), more=more, touched=now,
+                               source=source)
         _prune(now)
     return token
 
@@ -156,10 +172,48 @@ def item_url(trail: Trail, index: int) -> str:
     return trail.items[index].url + trail_params(trail.token, index)
 
 
+def is_grouped(trail: Trail) -> bool:
+    """Whether the list's results come grouped by manuscript (Parallels Search)."""
+    return any(item.group for item in trail.items)
+
+
+def group_starts(trail: Trail) -> list:
+    """The place of each group's first result, in the list's order (a run of results with one
+    ``group`` is one group)."""
+    starts = []
+    for i, item in enumerate(trail.items):
+        if i == 0 or item.group != trail.items[i - 1].group:
+            starts.append(i)
+    return starts
+
+
+def group_of(trail: Trail, index: int) -> int:
+    """The place (from 0) of the group that holds the result at ``index``."""
+    starts = group_starts(trail)
+    g = 0
+    for n, start in enumerate(starts):
+        if start <= index:
+            g = n
+    return g
+
+
+def group_step(trail: Trail, index: int, step: int) -> Optional[int]:
+    """The first result of the group ``step`` groups away from the one at ``index`` (-1 the
+    previous, +1 the next), or None past either end."""
+    starts = group_starts(trail)
+    g = group_of(trail, index) + step
+    return starts[g] if 0 <= g < len(starts) else None
+
+
 def count_label(trail: Trail, index: int) -> str:
     """"Result 7 of 143" ("143+" when the search found more than the list holds)."""
     total = f"{len(trail.items):,}" + ("+" if trail.more else "")
-    return tr("Result {index} of {total}").format(index=f"{index + 1:,}", total=total)
+    label = tr("Result {index} of {total}").format(index=f"{index + 1:,}", total=total)
+    if is_grouped(trail):
+        groups = f"{len(group_starts(trail)):,}" + ("+" if trail.more else "")
+        label += " · " + tr("Shelfmark {index} of {total}").format(
+            index=f"{group_of(trail, index) + 1:,}", total=groups)
+    return label
 
 
 def clear() -> None:
@@ -197,9 +251,21 @@ SEARCH_PAGE_JS = """
 """
 
 
-def _back_js(token: str) -> str:
-    return ("(() => { let u = '/search'; try { const all = JSON.parse(localStorage.getItem('gs-trail-back') || '{}');"
-            f" const v = all[{json.dumps(token)}]; if (typeof v === 'string' && v.startsWith('/search')) u = v; }}"
+def back_path(trail: Trail) -> str:
+    """The page the list came from: where the way back leads when the browser kept no address."""
+    return SOURCES.get(trail.source, SOURCES["search"])[0]
+
+
+def bar_label(trail: Trail) -> str:
+    """The bar's name for the list's results: "Search results", or the search it came from."""
+    return tr(SOURCES.get(trail.source, SOURCES["search"])[1])
+
+
+def _back_js(token: str, path: str = "/search") -> str:
+    """Back to the address the page kept under ``token`` when it is that page's, else ``path``."""
+    p = json.dumps(path)
+    return ("(() => { let u = " + p + "; try { const all = JSON.parse(localStorage.getItem('gs-trail-back') || '{}');"
+            f" const v = all[{json.dumps(token)}]; if (typeof v === 'string' && v.startsWith({p})) u = v; }}"
             " catch (err) {} location.href = u; })()")
 
 
@@ -208,7 +274,10 @@ def _back_js(token: str) -> str:
 def list_html(trail: Trail, index: int) -> str:
     """The scrolling list: one link a result (its number, shelfmark, the beginning of its title
     and its matched words), the current one marked; every text escaped. A click replaces the
-    page (the bar's own way), a middle click opens a tab as any link does."""
+    page (the bar's own way), a middle click opens a tab as any link does. A grouped list shows
+    each shelfmark once, as a heading that opens its first result, its results under it."""
+    if is_grouped(trail):
+        return _grouped_list_html(trail, index)
     rows = []
     for i, item in enumerate(trail.items):
         current = i == index
@@ -224,6 +293,34 @@ def list_html(trail: Trail, index: int) -> str:
     return "".join(rows)
 
 
+def _grouped_list_html(trail: Trail, index: int) -> str:
+    current_group = group_of(trail, index)
+    rows = []
+    starts = group_starts(trail)
+    for g, start in enumerate(starts):
+        end = starts[g + 1] if g + 1 < len(starts) else len(trail.items)
+        head = trail.items[start]
+        is_cur = g == current_group
+        title = (f'<span class="results-trail-title" dir="auto">{html.escape(head.title)}</span>'
+                 if head.title else '')
+        rows.append(
+            f'<a class="results-trail-group{" is-current-group" if is_cur else ""}" '
+            f'href="{html.escape(item_url(trail, start), quote=True)}">'
+            f'<span class="results-trail-num">{g + 1}</span>'
+            f'<span class="results-trail-sm" dir="auto">{html.escape(head.shelfmark)}</span>{title}'
+            f'<span class="results-trail-n">{end - start}</span></a>')
+        for i in range(start, end):
+            item = trail.items[i]
+            current = i == index
+            attrs = ' aria-current="true" data-current="1"' if current else ""
+            rows.append(
+                f'<a class="results-trail-item results-trail-child{" is-current" if current else ""}"{attrs} '
+                f'href="{html.escape(item_url(trail, i), quote=True)}">'
+                f'<span class="results-trail-num">#{i - start + 1}</span>'
+                f'<span class="results-trail-text" dir="auto">{html.escape(item.text)}</span></a>')
+    return "".join(rows)
+
+
 #: The list's links replace the page instead of adding a history entry; the current result
 #: is scrolled into view when the list opens.
 _LIST_JS = """
@@ -233,7 +330,7 @@ _LIST_JS = """
   if (!box.dataset.wired) {
     box.dataset.wired = '1';
     box.addEventListener('click', (e) => {
-      const a = e.target.closest('a.results-trail-item');
+      const a = e.target.closest('a.results-trail-item, a.results-trail-group');
       if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
       location.replace(a.href);
@@ -260,6 +357,13 @@ _STYLE = """
 [dir="ltr"] .results-trail-item.is-current { box-shadow: inset 3px 0 0 var(--border-focus, #10b981); }
 /* The dark theme's own selected-row colour: --primary-100 is a light green there too, under light text. */
 [data-theme="dark"] .results-trail-item.is-current { background: var(--bg-active); }
+.results-trail-group { display: flex; min-width: 0; gap: 8px; align-items: baseline; padding: 8px 12px 4px;
+  text-decoration: none; color: var(--text-primary); background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-light); position: sticky; top: 0; z-index: 1; }
+.results-trail-group:hover, .results-trail-group:focus { background: var(--bg-tertiary); }
+.results-trail-group.is-current-group .results-trail-sm { color: var(--primary-700); }
+.results-trail-n { margin-inline-start: auto; color: var(--text-muted); font-size: 0.75rem; flex-shrink: 0; }
+.results-trail-child { padding-inline-start: 28px; }
 .results-trail-num { color: var(--text-muted); font-size: 0.75rem; min-width: 2.5em; flex-shrink: 0; }
 .results-trail-sm { font-weight: 600; white-space: nowrap; flex-shrink: 0; }
 .results-trail-title { font-size: 0.85rem; color: var(--text-primary); flex: 0 1 auto; max-width: 15em;
@@ -302,8 +406,8 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
     ui.add_head_html(_STYLE)
     rtl = is_rtl()
 
-    def _go(i: int) -> None:
-        if 0 <= i < len(trail.items):
+    def _go(i: Optional[int]) -> None:
+        if i is not None and 0 <= i < len(trail.items):
             ui.run_javascript(f"location.replace({json.dumps(item_url(trail, i))})")
 
     def _close() -> None:
@@ -311,10 +415,19 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
         on_close()
 
     with ui.row(wrap=False).classes('w-full items-center gap-1 results-trail print-hide').props(
-            f'role=navigation aria-label="{tr("Search results")}" data-testid="results-trail"') as bar:
+            f'role=navigation aria-label="{html.escape(bar_label(trail), quote=True)}" data-testid="results-trail"') as bar:
         ui.button(icon='close', on_click=_close).props(
             f'flat round dense size=sm aria-label="{tr("Close")}" data-testid="results-trail-close"'
         ).tooltip(tr('Close'))
+        grouped = is_grouped(trail)
+        if grouped:
+            prev_group = group_step(trail, index, -1)
+            prev_sm = ui.button(icon='keyboard_double_arrow_right' if rtl else 'keyboard_double_arrow_left',
+                                on_click=lambda: _go(prev_group)).props(
+                f'flat round dense size=sm aria-label="{tr("Previous shelfmark")}" data-testid="results-trail-prev-group"'
+            ).tooltip(tr('Previous shelfmark'))
+            if prev_group is None:
+                prev_sm.disable()
         prev_btn = ui.button(icon='chevron_right' if rtl else 'chevron_left', on_click=lambda: _go(index - 1)).props(
             f'flat round dense size=sm aria-label="{tr("Previous result")}" data-testid="results-trail-prev"'
         ).tooltip(tr('Previous result'))
@@ -323,15 +436,15 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
         with ui.button(on_click=lambda: None).props(
                 'flat dense no-caps size=sm icon-right=expand_more data-testid="results-trail-count"'
         ).classes('results-trail-count'):
-            ui.label(tr('Search results') + ' · ' + count_label(trail, index)).classes('ellipsis')
+            ui.label(bar_label(trail) + ' · ' + count_label(trail, index)).classes('ellipsis')
             # The list scrolls, not the menu: room for the list and the way back above it.
             with ui.menu().props('max-height=80vh max-width=92vw') as menu:
                 with ui.column().classes('gap-0 no-wrap'):
-                    with ui.link(target='/search').classes('results-trail-item').props(
+                    with ui.link(target=back_path(trail)).classes('results-trail-item').props(
                             'data-testid="results-trail-back"') as back:
                         ui.icon('arrow_forward' if rtl else 'arrow_back').classes('text-sm')
                         ui.label(tr('Back to the search results'))
-                    back.on('click.prevent', lambda: ui.run_javascript(_back_js(trail.token)))
+                    back.on('click.prevent', lambda: ui.run_javascript(_back_js(trail.token, back_path(trail))))
                     listing = ui.html('', sanitize=False).classes('results-trail-list')
 
                 def _on_show() -> None:
@@ -344,4 +457,12 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
         ).tooltip(tr('Next result'))
         if index >= len(trail.items) - 1:
             next_btn.disable()
+        if grouped:
+            next_group = group_step(trail, index, 1)
+            next_sm = ui.button(icon='keyboard_double_arrow_left' if rtl else 'keyboard_double_arrow_right',
+                                on_click=lambda: _go(next_group)).props(
+                f'flat round dense size=sm aria-label="{tr("Next shelfmark")}" data-testid="results-trail-next-group"'
+            ).tooltip(tr('Next shelfmark'))
+            if next_group is None:
+                next_sm.disable()
     return bar

@@ -7381,6 +7381,7 @@ TRANSLATIONS.update({
     "Search results": "תוצאות החיפוש",
     "Result {index} of {total}": "תוצאה {index} מתוך {total}",
     "Back to the search results": "חזרה לתוצאות החיפוש",
+    "Shelfmark {index} of {total}": "מספר מדף {index} מתוך {total}",
 })
 # The shelf picker's limits when ticking (shared/shelfmark_tree_limits.py).
 TRANSLATIONS.update({
