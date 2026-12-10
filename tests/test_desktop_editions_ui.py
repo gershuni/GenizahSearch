@@ -473,21 +473,6 @@ def test_parallels_text_is_the_version_on_screen_but_never_a_translation():
     assert parallels_text(None, None) == ""
 
 
-def test_the_parallels_link_cuts_the_text_before_encoding_it():
-    """A whole edition or manuscript made a link the server refused: the
-    website's link carries the first PARALLELS_URL_TEXT_LIMIT characters, cut before encoding."""
-    from urllib.parse import parse_qs, urlparse
-    from shared.edition_target import PARALLELS_URL_TEXT_LIMIT, parallels_url
-    long_text = "שלום עליכם רבותי " * 400                    # 6,800 characters
-    url = parallels_url(long_text)
-    assert url.startswith("/parallels?text=")
-    sent = parse_qs(urlparse(url).query)["text"][0]
-    assert sent == long_text[:PARALLELS_URL_TEXT_LIMIT] and PARALLELS_URL_TEXT_LIMIT == 2000
-    assert len(url) < 16_000                                  # under the usual request-line limits
-    assert parse_qs(urlparse(parallels_url("קצר")).query)["text"] == ["קצר"]
-    assert parallels_url(None) == "/parallels?text="
-
-
 def _sent_to_composition(holder):
     sent = []
     holder.send_result_to_composition = lambda res, source_text=None, title=None: sent.append(source_text)

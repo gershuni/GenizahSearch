@@ -8048,3 +8048,11 @@ TRANSLATIONS.update({
     'Settings › Search › Advanced variant settings... shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own.':
         'בהגדרות › חיפוש › הגדרות וריאנטים מתקדמות... מוצגים הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ואפשר להוסיף זוגות משלכם.',
 })
+
+# Parallels Search, opened with a text a page kept in this browser's storage (web/parallels_handoff.py).
+TRANSLATIONS.update({
+    'The text sent to Parallels Search is no longer available in this browser. Send it again from its page.':
+        'הטקסט שנשלח לחיפוש מקבילות כבר אינו זמין בדפדפן זה. שלחו אותו שוב מהדף שלו.',
+    "Only the first {n} of the text's {total} characters were sent.":
+        'נשלחו רק {n} התווים הראשונים מתוך {total} התווים של הטקסט.',
+})

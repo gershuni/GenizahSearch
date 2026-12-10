@@ -2338,11 +2338,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             ui.notify(tr('No text available'), type='warning')
             return
 
-        # Navigate to parallels page with text as URL parameter, cut to the length a link can
-        # carry: a whole edition or manuscript made an address the server refused.
+        # The text goes in this browser's storage, not the address: a long page made an
+        # address nginx refused (HTTP 414) (web/parallels_handoff.py).
         try:
-            from shared.edition_target import parallels_url
-            ui.navigate.to(parallels_url(text_content))
+            from web.parallels_handoff import open_parallels
+            open_parallels(text_content)
         except Exception as e:
             logger.error(f"Error navigating to parallels: {e}")
             ui.notify(tr('Error'), type='negative')

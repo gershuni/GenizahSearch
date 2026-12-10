@@ -23,17 +23,30 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 _VERSION_RE = re.compile(r'^(fgp|pgp):(\d+)$')
 
 
-#: The most text a website link to Find Parallels carries (``/parallels?text=``): a Hebrew letter
-#: is six characters encoded, and a longer address is refused (HTTP 414) before Parallels opens.
-PARALLELS_URL_TEXT_LIMIT = 2000
+#: The most a website link to Parallels Search carries of its text, counted encoded
+#: (``/parallels?text=``). nginx refuses a request line over 8 KB (HTTP 414) before Parallels
+#: opens, and a Hebrew letter is six characters encoded (``%D7%A9``), so this is about 1,000
+#: Hebrew letters. The 2,000 *characters* this was in 12.1.0 made 12 KB of Hebrew, and a long
+#: page was refused. Browse and Quick View hand their text over in storage instead
+#: (web/parallels_handoff.py); this link is what they fall back to.
+PARALLELS_URL_ENCODED_LIMIT = 6000
 
 
 def parallels_url(text: Optional[str]) -> str:
-    """The website's link to Find Parallels with *text*, cut to PARALLELS_URL_TEXT_LIMIT
-    characters before it is encoded (cutting the encoded string would keep a sixth of it and
+    """The website's link to Parallels Search with *text*, cut whole characters at a time so
+    that the encoded text stays within PARALLELS_URL_ENCODED_LIMIT (cutting the encoded string
     could split an escape)."""
     from urllib.parse import quote
-    return '/parallels?text=' + quote((text or '')[:PARALLELS_URL_TEXT_LIMIT])
+    text = text or ''
+    encoded = quote(text)
+    if len(encoded) > PARALLELS_URL_ENCODED_LIMIT:
+        size = 0
+        for end, char in enumerate(text):
+            size += len(quote(char))
+            if size > PARALLELS_URL_ENCODED_LIMIT:
+                encoded = quote(text[:end])
+                break
+    return '/parallels?text=' + encoded
 
 
 def parallels_text(page_text: Optional[str], shown_text: Optional[str] = None,

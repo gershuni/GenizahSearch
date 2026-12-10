@@ -320,8 +320,10 @@ def trail_url(p_state, url: str, sys_id, item=None) -> str:
     return url + trail_params(token, index)
 
 
-def create_parallels_page(initial_text: str = None):
-    """Create the parallels (composition) search page."""
+def create_parallels_page(initial_text: str = None, handoff: str = None):
+    """Create the parallels (composition) search page. *initial_text*: the text in the address
+    (``?text=``); *handoff*: the id of a text a page kept in this browser's storage
+    (``?handoff=``, web/parallels_handoff.py)."""
 
     # === State ===
     class ParallelsState:
@@ -830,10 +832,26 @@ def create_parallels_page(initial_text: str = None):
             except Exception:
                 pass  # Browser storage operation failed; preference not persisted
 
-    # Decode initial text from URL or restore from storage
+    # The text a page handed over in storage (web/parallels_handoff.py), else the text in the
+    # address, else the last text restored from storage.
     decoded_text = ""
     source_sys_id = None  # For auto-exclude source manuscript
-    if initial_text:
+    handed = None
+    if handoff and not initial_text:
+        from web.parallels_handoff import taken_parallels_text
+        handed = taken_parallels_text(handoff)
+        if handed is None:
+            # Another browser, too old, or pushed out by newer ones: the page opens as it
+            # does with no text given, and says so.
+            ui.notify(tr('The text sent to Parallels Search is no longer available in this '
+                         'browser. Send it again from its page.'), type='warning')
+        elif handed.cut_from:
+            ui.notify(tr('Only the first {n} of the text\'s {total} characters were sent.').format(
+                n=f'{len(handed.text):,}', total=f'{handed.cut_from:,}'), type='info')
+    launched_text = handed.text if handed is not None else initial_text
+    if handed is not None:
+        decoded_text = handed.text
+    elif initial_text:
         try:
             decoded_text = unquote(initial_text)
             # Try to determine source sys_id from initial_text URL params
@@ -846,10 +864,10 @@ def create_parallels_page(initial_text: str = None):
         decoded_text = (_active_snapshot or {}).get('source_text') or _safe_get('parallels_source_text', '')
 
     # Auto-exclude source manuscript when launched from another module
-    if initial_text and state.meta_mgr:
+    if launched_text and state.meta_mgr:
         try:
             # Try to find a sys_id reference in the URL text (e.g., "99NNN...")
-            sys_match = CORPUS_SYS_ID_RE.search(initial_text)
+            sys_match = CORPUS_SYS_ID_RE.search(launched_text)
             if sys_match:
                 source_sys_id = sys_match.group(1)
                 p_state.auto_excluded_source_id = source_sys_id

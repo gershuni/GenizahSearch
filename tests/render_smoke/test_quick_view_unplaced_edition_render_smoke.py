@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlparse
 
 from nicegui import ui
 
@@ -49,16 +48,15 @@ def test_quick_view_shows_the_edition_and_find_parallels_searches_it():
         assert _edition_shown(user), (_version_label(user), sorted(_labels(user)))
         assert any('Page not identified' in label for label in _labels(user)), sorted(_labels(user))
 
+        # The text Find Parallels hands over (web/parallels_handoff.py; its own tests keep it).
         went = []
         [find] = _text_button(user, 'Find Parallels')
-        with patch.object(ui.navigate, 'to', side_effect=went.append):
+        with patch.object(search_results, 'open_parallels', side_effect=went.append):
             _click(user, find)
-        [url] = went
-        text = parse_qs(urlparse(url).query)['text'][0]
+        [text] = went
         assert 'מְשוך' in text, text[:120]
         assert 'שנייה' not in text, "searched the page's automatic text, not the edition on screen"
-        # The 2,000-character cut is on the text, not its encoding (six characters a letter):
-        # the whole edition (under 2,000 characters) goes, not its first ~330.
+        # The whole edition goes, uncut: it is no longer carried in the address.
         assert text.strip() == FGP_TEXT.strip() and len(text) > 400, len(text)
 
     _run(driver)
@@ -81,9 +79,8 @@ def test_find_parallels_while_editing_sends_the_editors_text():
             await _wait_until(lambda: _text_button(user, 'Find Parallels'))
             went = []
             [find] = _text_button(user, 'Find Parallels')
-            with patch.object(ui.navigate, 'to', side_effect=went.append):
+            with patch.object(search_results, 'open_parallels', side_effect=went.append):
                 _click(user, find)
-        [url] = went
-        assert parse_qs(urlparse(url).query)['text'] == ['my edit of the page']
+        assert went == ['my edit of the page']
 
     _run(driver)

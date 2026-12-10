@@ -18,7 +18,8 @@ from web.state import state
 from web.pages.search_helpers import selection_key
 from web.pages.search_empty_state import render_empty_state
 from web.pages.browse_editions import keep_target
-from shared.edition_target import parallels_text, parallels_url
+from shared.edition_target import parallels_text
+from web.parallels_handoff import open_parallels
 from web.components.version_selector import decision_for_version
 from web.pages.search_editions import (browse_url as editions_browse_url, edition_text, matched_in,
                                        member_label, page_not_identified, snippet_is_ltr)
@@ -3032,8 +3033,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                             # adv_state.edit_text), not the page it started from.
                             text = parallels_text(page_text, getattr(adv_state, 'edit_text', None))
                         dialog.close()
-                        # Cut the text, then encode it: a Hebrew letter is six characters encoded.
-                        ui.navigate.to(parallels_url(text))
+                        # Kept in this browser's storage, not put in the address: a long page made
+                        # an address nginx refused (web/parallels_handoff.py).
+                        open_parallels(text)
 
                     if text_for_parallels:
                         ui.button(

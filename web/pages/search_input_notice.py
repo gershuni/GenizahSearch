@@ -302,20 +302,22 @@ class InputNotice:
         return f'{name}: \u200f#{shown}'
 
     def _parallels_link(self, query):
-        """"Search as a passage in Parallels Search": /parallels with the query filled in (built
-        as ``web/start_content.py::demo_url`` builds it). It runs nothing there: the reader
-        presses that page's run button. The address is for a new tab; a click is counted, then
-        goes."""
+        """"Search as a passage in Parallels Search": /parallels with the query filled in. It runs
+        nothing there: the reader presses that page's run button. The address is for a new tab,
+        with the query cut to what an address can hold (``shared/edition_target.py::parallels_url``).
+        A click is counted, then hands the whole query over in this browser's storage
+        (web/parallels_handoff.py): a long pasted passage made an address nginx refused."""
+        from shared.edition_target import parallels_url
         from web.analytics import posthog_capture
-        from web.start_content import demo_url
-        url = demo_url('parallels', {'text': query})
+        from web.parallels_handoff import open_parallels
+        url = parallels_url(query)
         link = ui.link(tr('Search as a passage in Parallels Search'), url).classes(
             'search-empty-parallels').style('color: var(--primary-600);')
 
         def _take():
             posthog_capture('search_suggestion', dict(self._offer_props('parallels', query), taken=True),
                             client=self._client)
-            ui.navigate.to(url)
+            open_parallels(query)
         link.on('click.prevent', _take)
 
     def _set_target(self, target):

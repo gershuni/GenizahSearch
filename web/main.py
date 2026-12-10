@@ -2994,7 +2994,7 @@ def search_page_route(
         )
 
 @ui.page('/parallels', title='Textual Parallels | Dicta Genizah Search')
-def parallels_page_route(text: str = None):
+def parallels_page_route(text: str = None, handoff: str = None):
     safe_user_set('current_page', '/parallels')
     ui.add_head_html(page_meta(
         '/parallels',
@@ -3010,7 +3010,8 @@ def parallels_page_route(text: str = None):
     content = create_layout()
     with content:
         from web.pages.parallels import create_parallels_page
-        create_parallels_page(initial_text=text)
+        # handoff: a text a page kept in this browser's storage (web/parallels_handoff.py).
+        create_parallels_page(initial_text=text, handoff=handoff)
 
 @ui.page('/browse', title='Manuscript Browser | עיון בכתבי יד — Dicta Genizah Search')
 def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = None, page: int = None, shelfmark: str = None, volume_ie: str = None, embed: str = None, computed: str = None,
