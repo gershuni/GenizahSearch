@@ -66,8 +66,8 @@ TRANSCRIPTIONS_CSV = PGP_DATA_DIR / 'transcriptions_linked.csv'
 # Read back in chunks this size; PostgREST caps the length of an in() list.
 READBACK_CHUNK = 200
 
-# Supabase URL (same as web/supabase_client.py)
-SUPABASE_URL = os.environ.get('SUPABASE_URL', 'https://ylcpglwxompwjcufdemz.supabase.co')
+# The project this run writes to; no default, so a run never reaches a project by accident.
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '')
 
 
 def load_doc_relations(csv_path: Path) -> tuple:
@@ -168,6 +168,11 @@ def require_verified_inputs(pgp_data_dir: Path, allow_unverified: bool, contents
 def get_supabase_client() -> Client:
     """Create Supabase client with service role key for writes."""
     service_key = os.getenv('SUPABASE_SERVICE_KEY')
+
+    if not SUPABASE_URL:
+        print("ERROR: SUPABASE_URL environment variable not set")
+        print("Set it to the project URL this run should write to")
+        sys.exit(1)
 
     if not service_key:
         print("ERROR: SUPABASE_SERVICE_KEY environment variable not set")

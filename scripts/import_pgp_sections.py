@@ -598,7 +598,9 @@ def main(dry_run: bool = True, skip_clone: bool = False):
         supabase_key = os.environ.get('SUPABASE_SERVICE_KEY')
 
         if not supabase_url:
-            supabase_url = 'https://ylcpglwxompwjcufdemz.supabase.co'
+            print("  ERROR: SUPABASE_URL environment variable not set.")
+            print("         Set it to the project URL this run should write to.")
+            return 1
 
         if not supabase_key:
             print("  ERROR: SUPABASE_SERVICE_KEY environment variable not set.")
@@ -610,14 +612,14 @@ def main(dry_run: bool = True, skip_clone: bool = False):
     else:
         # For dry-run, still try to load sources for matching stats
         try:
-            supabase_url = os.environ.get('SUPABASE_URL', 'https://ylcpglwxompwjcufdemz.supabase.co')
+            supabase_url = os.environ.get('SUPABASE_URL')
             supabase_key = os.environ.get('SUPABASE_SERVICE_KEY') or os.environ.get('SUPABASE_ANON_KEY')
-            if supabase_key:
+            if supabase_url and supabase_key:
                 client = create_client(supabase_url, supabase_key)
                 sources_by_pgpid = load_existing_sources(client)
             else:
-                print("  No Supabase key available, skipping source matching in dry-run")
-                print("  (Set SUPABASE_SERVICE_KEY or SUPABASE_ANON_KEY for full dry-run stats)")
+                print("  No Supabase URL or key available, skipping source matching in dry-run")
+                print("  (Set SUPABASE_URL and SUPABASE_SERVICE_KEY or SUPABASE_ANON_KEY for full dry-run stats)")
         except Exception as e:
             print(f"  Could not load sources for dry-run matching: {e}")
             print("  Will still parse and report HTML statistics")

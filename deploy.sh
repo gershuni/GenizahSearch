@@ -148,7 +148,7 @@ section() {
 
     say "[4/5] Restarting $UNIT..."
     # Record what is actually RUNNING, and only once it serves. A checkout is not a deployment:
-    # scripts/deploy_pgp_sidecar.ps1 reads this file to learn what the process in memory is. Cleared
+    # a sidecar deploy reads this file to learn what the process in memory is. Cleared
     # before the restart; written by deploy.sh's health step only. Deliberately not in git.
     rm -f .deployed_revision
     if ! timeout -k 10 "$RESTART_TIMEOUT" sudo systemctl restart "$UNIT"; then

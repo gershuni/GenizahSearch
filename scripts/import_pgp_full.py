@@ -1128,7 +1128,9 @@ Prerequisites:
         supabase_key = os.environ.get('SUPABASE_SERVICE_KEY')
 
         if not supabase_url:
-            supabase_url = 'https://ylcpglwxompwjcufdemz.supabase.co'
+            print("ERROR: SUPABASE_URL environment variable not set.")
+            print("       Set it to the project URL this run should write to.")
+            return 1
 
         if not supabase_key:
             print("ERROR: SUPABASE_SERVICE_KEY environment variable not set.")

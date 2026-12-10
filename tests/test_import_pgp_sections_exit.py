@@ -64,6 +64,7 @@ def _run_main(mod, monkeypatch, tmp_path, fail_ids, fail_once=(), no_row_ids=())
     stats = {"pgpids_matched": 3, "pgpids_unmatched_in_db": 0, "editions_updated": 3,
              "translations_updated": 0}
     client = _Client(fail_ids, fail_once, no_row_ids)
+    monkeypatch.setenv("SUPABASE_URL", "https://example.invalid")
     monkeypatch.setenv("SUPABASE_SERVICE_KEY", "test-not-a-key")
     monkeypatch.setattr(mod, "clone_or_update_pgp_text", lambda _d: True)
     monkeypatch.setattr(mod, "scan_html_files",

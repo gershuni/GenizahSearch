@@ -3,9 +3,8 @@
 
 Why: every request reaches the origin from a Cloudflare edge, so without the realip
 module nginx logs (and forwards to the app as the right-most X-Forwarded-For entry) the
-EDGE address -- 2026-10-07: an overloading client showed up only as 172.70.153.x in
-/var/log/nginx/access.log and had to be found in the Cloudflare dashboard. The snippet
-tells nginx to trust the CF-Connecting-IP header ONLY from Cloudflare's published ranges.
+EDGE address, not the visitor's. The snippet tells nginx to trust the CF-Connecting-IP
+header ONLY from Cloudflare's published ranges.
 
 The snippet is only as good as the range list, so this script is deliberately strict:
 
@@ -144,7 +143,7 @@ def render(v4: Sequence[str], v6: Sequence[str], *, fetched_on: str,
         lines.append(f'# ips-v6 Last-Modified: {v6_last_modified}')
     lines += [
         '#',
-        '# Included inside each server { } block of /etc/nginx/sites-available/genizah.',
+        '# Included inside each server { } block of the nginx site configuration.',
         '# For a connection FROM one of these ranges, nginx replaces $remote_addr (and so the',
         '# access log, X-Real-IP and the entry $proxy_add_x_forwarded_for appends) with the',
         f'# {REAL_IP_HEADER} header. From any other peer the header is ignored, so a request',

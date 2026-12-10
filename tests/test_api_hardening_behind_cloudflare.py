@@ -1,6 +1,6 @@
-"""What address the app keys on behind Cloudflare -> nginx -> uvicorn (2026-10-07).
+"""What address the app keys on behind Cloudflare -> nginx -> uvicorn.
 
-Production chain: visitor -> Cloudflare edge -> nginx (127.0.0.1:8081 upstream) -> uvicorn
+The chain: visitor -> Cloudflare edge -> nginx (a loopback upstream) -> uvicorn
 (NiceGUI's `ui.run`) -> the app. Two things decide the "client IP" the app sees:
 
 1. nginx sends `X-Forwarded-For: $proxy_add_x_forwarded_for`, i.e. whatever arrived plus
@@ -17,8 +17,8 @@ These tests run the REAL uvicorn middleware as NiceGUI configures it and feed it
 header values nginx produces in each case. The header values are written out by hand from
 nginx's documented behaviour (they are not a model of nginx). They pin:
 
-* before the snippet the key is the Cloudflare edge (sweep item L8; why the source of the
-  2026-10-07 overload was invisible on the server);
+* before the snippet the key is the Cloudflare edge, so one visitor cannot be told from
+  another;
 * after it the key is the visitor, and a visitor cannot choose it by sending its own
   X-Forwarded-For or CF-Connecting-IP, through Cloudflare or straight to the origin;
 * the app's correctness rests on uvicorn's 127.0.0.1-only default and on no module in web/
@@ -40,7 +40,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 VISITOR = '198.51.100.7'        # the real visitor
 VISITOR6 = '2001:db8:1234::7'   # an IPv6 visitor
-EDGE = '172.70.153.10'          # a Cloudflare edge (172.64.0.0/13), as seen 2026-10-07
+EDGE = '172.70.153.10'          # a Cloudflare edge (172.64.0.0/13)
 FORGED = '203.0.113.66'         # an address someone wants to be keyed as
 ATTACKER = '192.0.2.50'         # a client connecting to the origin without Cloudflare
 
@@ -274,7 +274,7 @@ def test_client_ip_header_guard_can_fail():
 def test_committed_snippet_is_what_the_refresh_script_renders():
     """scripts/genizah_cloudflare_realip.conf must be byte-for-byte the refresh script's own
     rendering of the networks it lists (so the reviewed file and the tool cannot drift),
-    and must cover the edge seen on 2026-10-07."""
+    and must cover the edge address used above."""
     import ipaddress
     from scripts import refresh_cloudflare_realip as r
 

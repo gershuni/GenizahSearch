@@ -3,8 +3,8 @@
  * Supabase's confirmation, magic-link and password-reset links land on the site with the
  * session in the address: `#access_token=...&refresh_token=...&type=signup`. PostHog records
  * the page address in `$current_url`, `$pathname`-adjacent properties, `$referrer`, the
- * person's `$initial_current_url`, and the session recording's own events, so every visitor who
- * confirmed an email or reset a password left a live session in the analytics project.
+ * person's `$initial_current_url`, and the session recording's own events, all of which would
+ * otherwise carry that session.
  *
  * `__ghScrubEvent` copies an event (properties, $set, $set_once, recording data), replacing
  * the value of every token-bearing parameter with "[redacted]". Strings without "token" are

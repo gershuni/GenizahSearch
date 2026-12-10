@@ -585,12 +585,11 @@ def _walk_referrers(obj, max_depth: int) -> list:
 # Gated by the same MEMSTAT_SECRET header.
 #
 # SAFETY: tracemalloc.start(N) slows the entire process by ~N× because every
-# Python allocation must record an N-frame call stack. depth=25 is enough to
-# wedge a busy NiceGUI service (observed 2026-05-19 — accept queue backed up
-# to 134 connections). This endpoint therefore:
+# Python allocation must record an N-frame call stack; a deep stack can stall a
+# busy NiceGUI service. This endpoint therefore:
 #   - NEVER auto-starts tracemalloc. Explicit ?action=start is required.
 #   - Defaults depth to 1 (just the immediate allocation frame) when started.
-#   - Hard-caps depth at 5 to prevent another wedge.
+#   - Hard-caps depth at 5.
 #   - Provides ?action=stop so tracing can be disabled without a restart.
 # ---------------------------------------------------------------------------
 import tracemalloc as _tracemalloc

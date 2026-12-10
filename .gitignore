@@ -60,7 +60,6 @@ web.log
 .nicegui/
 data/*
 !data/few_shot_*.json
-!data/FEW_SHOT_NOTES.md
 # The corpus-repair manifest is the ONLY audit trail for edits to the gitignored
 # 1.4 GB Transcriptions.txt — it must be reviewable in version control.
 !data/v08_repair_manifest.json
@@ -139,10 +138,7 @@ TestLLMAPIsProgram.cs
 /pgp.db
 /libraries_translations.db
 
-# Legacy data files (unreferenced in codebase as of Phase 65 audit).
-# bodleian_master_index.csv is tracked AND bundled by GenizahSearchPro.spec although no code
-# reads it; dropping it from the spec is an owner call (Round 2 backlog). The rule below is
-# inert for the tracked file and is negated again at the end of this file.
+# Legacy data files that no code reads; local copies stay out of the repository.
 /bodleian_master_index.csv
 /CrossReference_Final.csv
 /nli_crossreference.csv
@@ -168,38 +164,24 @@ same_work_spike/
 corpus_mapper/
 corpus_mapper_output/
 
-# Local pattern-list file for an internal content-safety scan. NEVER commit this file.
+# Local configuration files; never commit.
 /.masking_patterns
-
-# Keyed attestation material for the content-safety scan. Env-held, gitignored;
-# rotating it invalidates every previously recorded attestation, so it is not
-# rotated casually.
 /.masking_attest_key
 
-# Phase 133 baked atlas asset (offline bake output). Lives OUTSIDE web/static/
-# on purpose -- the /static mount at web/main.py:740 serves web/static/
-# publicly, which would let the asset bypass the atlas-preview feature flag.
-# scp'd to the server like the other sidecar DBs; never committed.
+# Baked atlas asset (offline bake output). Lives OUTSIDE web/static/ on purpose: the
+# /static mount serves web/static/ publicly, which would bypass the atlas-preview flag.
+# Deployed like the other sidecar DBs; never committed.
 /atlas_data/
 
-# Phase 134 (Discovery Data Spine) built sidecar payload: discovery.db (+ any
-# schema-versioned siblings) plus the offline distillation's review/frame
-# artifacts. Never commit the built .db -- like the other sidecar DBs
-# (pgp.db, fjms_enrichment.db, atlas_data/), it is scp'd to the server /
-# bundled with the desktop installer, not tracked in git (DATA-08 deploy
-# posture: temp upload -> verify -> atomic rename -> code deploy).
+# Built discovery sidecar payload: discovery.db (+ any schema-versioned siblings) plus the
+# offline distillation's review/frame artifacts. Never commit the built .db: like the other
+# sidecar DBs (pgp.db, fjms_enrichment.db, atlas_data/), it is deployed, not tracked in git.
 /discovery_data/
 
 # Discovery BUILD depot: the intermediate and candidate artifacts a discovery
-# bake produces (reference corpora, match databases, private/public candidate
-# sidecars, preview copies, per-run manifests). Relocated here from /_tmp/ on
-# 2026-08-16 for one reason: /_tmp/ is this repo's SCRATCH directory -- CLAUDE.md
-# and scripts/init.ps1 both describe it as "working notes" and init.ps1 lists its
-# contents as ephemera -- and the V4 depot sitting in it included the local twin
-# of the artifact production serves, 10.9 GB whose content hash matches its own
-# asset_basename. Nothing had deleted it; the point is that clearing scratch is a
-# routine act and this was not scratch. Ignored for the same reason as
-# /discovery_data/: built payloads are scp'd, never committed. NOTE this is still
+# bake produces (reference corpora, match databases, candidate sidecars, preview
+# copies, per-run manifests). Kept out of /_tmp/, which is scratch, because these
+# are not. Ignored for the same reason as /discovery_data/. NOTE this is still
 # inside the working tree, so `git clean -xfd` would remove it exactly as it
 # would /discovery_data/ and /atlas_data/.
 /discovery_builds/
@@ -223,16 +205,10 @@ tmp/codex_*
 # ── Local research corpora, runtime sidecars, and root scratch ──
 # Ignoring only — nothing already tracked is untracked by this block.
 
-# Saved puzzle/join documents sidecar (joins.db + its WAL/SHM).
-# NEVER TRACK THIS — it is not merely hygiene, it is a data-loss guard.
-# PuzzleService creates the dir and schema at runtime (shared/puzzle_service.py
-# mkdir at ~L97), so the repo never needs to supply it; locally it is an empty
-# scratch DB. But on the WEB SERVER this same repo-root path holds the LIVE,
-# shared, user-created join documents (web/pages/puzzle.py ~L2247), and
-# deploy.sh runs `git reset --hard origin/$BRANCH`. reset --hard spares
-# untracked/ignored files but clobbers tracked ones — so a committed joins.db
-# would wipe every join users saved since that commit, on every deploy.
-# (Frozen desktop is unaffected: it uses %LOCALAPPDATA%\GenizahSearchPro\.)
+# Saved puzzle/join documents sidecar (joins.db + its WAL/SHM). NEVER TRACK THIS: it is a
+# data-loss guard. PuzzleService creates it at runtime (shared/puzzle_service.py), and on a
+# deployed web checkout this path holds the users' saved joins, which an update of the
+# checkout would overwrite if a copy were tracked.
 /joins_data/
 
 # PGP raw text dump (~317 MB), sibling of the already-ignored `pgp_data/*.db`
@@ -255,20 +231,15 @@ pgp_data/pgp-text/
 skills/*/state/throttle.json
 
 # Local passage-index build + evaluation output (parallel-search work). Multi-GB and
-# machine-local; added 2026-08-20 after a release-time `git add -A` would have staged
-# 3.6 GB of it from the repo root while a job was still writing to it.
+# machine-local.
 passage_index/
 
-# Work/author correction sheets for the private review artifact: generated from
-# the db by scripts/export_work_authors.py and scripts/report_author_issues.py,
-# edited by the owner, applied by scripts/apply_work_author_rulings.py. Every
-# applied ruling lives in the artifact's own `work_author_ruling` table, so
-# these files are working copies, not a record -- and they carry reference-work
-# titles, which do not belong in the repo.
+# Work/author correction sheets: generated by scripts/export_work_authors.py and
+# scripts/report_author_issues.py, applied by scripts/apply_work_author_rulings.py.
+# Working copies, not a record (each applied ruling is kept with the data).
 /work_authors*.csv
 
-# Generated by a scheduler script kept in the private repository: absolute paths to
-# ONE machine's python and repo, so it is per-machine, not shared.
+# Generated per machine by a scheduler script; not shared.
 scripts/nightly_verify_review_artifact.cmd
 scripts/nightly_verify_search_combinations.cmd
 
@@ -278,7 +249,6 @@ scripts/nightly_verify_search_combinations.cmd
 # rule wins silently. Negating them here (after every rule that matches them) keeps them
 # addable. Verify with `git check-ignore --no-index -v <path>` (prints nothing = addable).
 !/GenizahSearchPro.spec
-!/bodleian_master_index.csv
 # Read at runtime by shared/shelfmark_bridge.py (the alias index's collision gate).
 !/reports/leading_zero_collisions.csv
 

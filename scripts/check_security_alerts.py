@@ -2,9 +2,9 @@
 """Show GitHub's open security alerts, and fail while one needs a decision.
 
 The alerts (Dependabot, code scanning, secret scanning) are on the public
-repository, where nobody works, so nothing was read there until it held 251 of
-them. `scripts/init.ps1` runs this at session start and the release pre-flight
-runs it before a release. It only reads; it changes nothing on GitHub.
+repository, not the one where development happens, so they are read from here.
+`scripts/init.ps1` runs this at session start and the release pre-flight runs it
+before a release. It only reads; it changes nothing on GitHub.
 
 An alert BLOCKS when it is open and
 - Dependabot: high or critical, and the version pinned in THIS checkout is still

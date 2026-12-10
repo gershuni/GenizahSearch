@@ -38,9 +38,9 @@ DisableProgramGroupPage=yes
 DisableDirPage=no
 ; Uncomment the following line to run in non administrative install mode (install for current user only).
 ;PrivilegesRequired=lowest
-OutputDir=C:\GenizahSearch\dist
+OutputDir={#AddBackslash(SourcePath)}dist
 OutputBaseFilename=GenizahSearchPro_V12.0.0_Setup
-SetupIconFile=C:\GenizahSearch\icon.ico
+SetupIconFile={#AddBackslash(SourcePath)}icon.ico
 SolidCompression=yes
 WizardStyle=modern dynamic
 ; Auto-update support: close running app and restart after update
@@ -85,7 +85,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; below packages dist\GenizahSearchPro recursively, so a stale dist from an earlier build that
 ; carried the databases, or a GENIZAH_DEV_THIN_BUILD=1 test copy, would ship whatever it holds.
 ; The check therefore has to live here too, against the BUILT tree.
-#if Exec("cmd.exe", "/c python scripts\check_thin_bundle.py --dist", "C:\GenizahSearch") != 0
+#if Exec("cmd.exe", "/c python scripts\check_thin_bundle.py --dist", SourcePath) != 0
   #error dist\GenizahSearchPro is not a release build without research data. Run: python scripts\check_thin_bundle.py --dist
 #endif
 
@@ -98,8 +98,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "{app}\data-packs"; Permissions: users-modify
 
 [Files]
-Source: "C:\GenizahSearch\dist\GenizahSearchPro\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\GenizahSearch\dist\GenizahSearchPro\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#AddBackslash(SourcePath)}dist\GenizahSearchPro\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#AddBackslash(SourcePath)}dist\GenizahSearchPro\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; A computer that never goes online: offline data pack files put in one folder with this Setup are
 ; copied beside the program, and its first start installs them through the same signed check as a
 ; download, with no click and no network (shared\offline_pack.py, desktop\offline_pack.py). They are

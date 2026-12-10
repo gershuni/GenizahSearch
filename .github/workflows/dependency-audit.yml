@@ -1,8 +1,7 @@
 name: dependency audit
 
-# Known vulnerabilities in the pinned versions (pip-audit, PyPI's advisories). GitHub's own
-# alerts are on the public repository only, where nobody works, and reached 179 before
-# anyone looked.
+# Known vulnerabilities in the pinned versions (pip-audit, PyPI's advisories), checked here
+# as well as in GitHub's own alerts, which are on the public repository only.
 # - A PR that changes a requirements file: the versions it pins must be clean.
 # - Every Monday, in the public repository (its minutes are free): a new advisory against an
 #   unchanged pin fails the run, and GitHub mails the repository owner.
