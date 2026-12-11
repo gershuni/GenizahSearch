@@ -163,6 +163,9 @@ class CatalogTextService:
     """Read-only access to the catalogue text sidecar. See the module docstring."""
 
     def __init__(self, db_path: Optional[str] = None, thread_safe: bool = False):
+        """``thread_safe``: a connection per thread, as ``get_catalog_text_service`` opens it. Without
+        it one connection serves every caller, for one thread at a time (scripts, tests): on
+        CPython 3.12+ threads running the same SQL on one connection get each other's rows."""
         self._conn: Any = None
         self._meta: dict[str, str] = {}
         # Words -> their near spellings in this file (``_near_in_file``); searches run in several

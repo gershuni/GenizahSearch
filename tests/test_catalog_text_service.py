@@ -263,10 +263,15 @@ def test_near_spellings_are_remembered_per_word(service, monkeypatch):
     assert calls == ["saadia"]
 
 
-def test_the_near_spelling_cache_is_bounded_and_safe_across_threads(service, monkeypatch):
+def test_the_near_spelling_cache_is_bounded_and_safe_across_threads(sidecar, monkeypatch, caplog):
+    # The service as the apps open it (get_catalog_text_service: a connection per thread), not
+    # the module's `service`: one connection shared by threads that run the same SQL is unsafe on
+    # CPython 3.12+ (wrong rows, "bad parameter or other API misuse"), and a failure here must not
+    # leave wrong near spellings in the cache the later tests read.
     import threading
     monkeypatch.setattr(svc, "NEAR_CACHE_SIZE", 3)
-    service._near_cache.clear()
+    service = CatalogTextService(db_path=str(sidecar), thread_safe=True)
+    assert service.is_ready(), service.unavailable_reason
     errors = []
 
     def search(word):
@@ -277,11 +282,16 @@ def test_the_near_spelling_cache_is_bounded_and_safe_across_threads(service, mon
             errors.append(exc)
     words = ["Saadia", "ketuba", "Fustat", "cheese", "כתובה", "תפילין", "letters", "contract"]
     threads = [threading.Thread(target=search, args=(w,)) for w in words]
-    for th in threads:
-        th.start()
-    for th in threads:
-        th.join()
-    assert not errors and len(service._near_cache) <= 3
+    try:
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+    finally:
+        service.close()
+    # search() logs an sqlite3.Error and answers empty, so a failed query shows only in the log.
+    failed = [r.getMessage() for r in caplog.records if r.name == svc.logger.name and "failed" in r.getMessage()]
+    assert not errors and not failed and len(service._near_cache) <= 3
 
 
 def test_near_spellings_respect_the_translations_switch(service):
