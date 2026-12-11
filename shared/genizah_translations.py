@@ -1387,8 +1387,8 @@ TRANSLATIONS = {
     "Lab Settings": "הגדרות מעבדה",
     "Help Center": "מרכז עזרה",
     # The Help page's meta description and plain block (web/site_head.py::INFO_PAGES).
-    "User guide for Dicta Genizah Search: full-text search, Responsa syntax, catalog browsing, manuscript viewer, fragment puzzle, and research tools.":
-        "מדריך למשתמש באתר הגניזה של דיקטה: חיפוש בטקסט מלא, תחביר פרויקט השו\"ת, עיון בקטלוג, מציג כתבי היד, פאזל הקטעים וכלי מחקר.",
+    "User guide for Dicta Genizah Search: full-text search, Advanced (Responsa-style) syntax, catalog browsing, manuscript viewer, fragment puzzle, and research tools.":
+        "מדריך למשתמש באתר הגניזה של דיקטה: חיפוש בטקסט מלא, תחביר מתקדם (בסגנון פרויקט השו\"ת), עיון בקטלוג, מציג כתבי היד, פאזל הקטעים וכלי מחקר.",
     "Genizah Search": "חיפוש גניזה",
     "Cairo Genizah Search Engine": "מנוע חיפוש לגניזת קהיר",
     "Welcome to Dicta Genizah Search": "ברוכים הבאים לאתר הגניזה של דיקטה",
@@ -2478,30 +2478,11 @@ TRANSLATIONS = {
     "Fuzzy search is slower and uses more server resources.":
         "חיפוש מקורב איטי יותר ועמוס יותר על השרת.",
     "↕ gap": "↕ מרווח",
-    # New Search (reset) button + mode/syntax info popup
+    # New Search (reset) button
     "New Search — clear the query and results (keeps the anchor)":
         "חיפוש חדש — ניקוי השאילתה והתוצאות (העוגן נשמר)",
-    "About search modes & syntax": "אודות מצבי החיפוש והתחביר",
-    "Search modes & syntax": "מצבי חיפוש ותחביר",
-    "Your query always runs as Responsa syntax (shown in the collapsed search bar). "
-    "The mode controls how each word is matched:":
-        "השאילתה תמיד מורצת בתחביר בסגנון פרויקט השו״ת (המוצג בשורת החיפוש המכווצת). "
-        "המצב קובע כיצד כל מילה מותאמת:",
-    "Exact — match each word as written, no expansion. This is the raw Responsa query.":
-        "מדויק — התאמה לכל מילה כפי שנכתבה, ללא הרחבה. זוהי שאילתת החיפוש הגולמית.",
-    "Variants — also match known spelling variants of each word.":
-        "וריאנטים — התאמה גם לווריאנטי כתיב ידועים של כל מילה.",
-    "Fuzzy — approximate matching: finds words within 1–2 letter changes "
-    "(typos, missing or swapped letters), independent of the variant tables. Slowest.":
-        "מקורב — מאתר מילים במרחק עריכה של 1–2 אותיות "
-        "(שגיאות כתיב, אותיות חסרות או מוחלפות), ללא תלות בטבלאות הווריאנטים. האיטי ביותר.",
-    "You can type Responsa operators directly in a word box (space = sequence, "
-    "a/b = alternatives); the gear menu adds the #, %, *, − modifiers.":
-        "ניתן להקליד אופרטורים של חיפוש בסגנון פרויקט השו״ת ישירות בתיבת מילה (רווח = רצף, א/ב = חלופות); "
-        "תפריט גלגל השיניים מוסיף את הסימנים #, %, *, −.",
 
     # --- Joins Lab page + search-type selector — full HE i18n sweep ---
-    "Responsa-style": "בסגנון השו״ת",
     "Search type": "סוג חיפוש",
     "Search types": "סוגי חיפוש",
     "About search types": "אודות סוגי החיפוש",
@@ -2513,8 +2494,8 @@ TRANSLATIONS = {
     "main search bar (Fuzzy = approximate, within 1–2 letter changes; Regex = a regular expression).":
         "מדויק / וריאנטים / מקורב / ביטוי רגולרי — שורת טקסט חופשי אחת שמחפשת כמו שורת החיפוש "
         "הראשית (מקורב = במרחק 1–2 אותיות; ביטוי רגולרי = regex).",
-    "Search in Responsa syntax": "חיפוש בתחביר השו״ת",
-    "Responsa syntax": "תחביר השו״ת",
+    "Search in Advanced syntax": "חיפוש בתחביר המתקדם",
+    "Advanced syntax": "התחביר המתקדם",
     "Space separates words; click the gear icon for the same options per word.":
         "רווח מפריד בין מילים; לחצו על סמל גלגל השיניים לאותן אפשרויות לכל מילה.",
     "with variants": "עם וריאנטים",

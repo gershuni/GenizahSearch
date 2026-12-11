@@ -5,7 +5,7 @@
     / Anywhere;
   - the lone word box is full-width (flex-basis 100%) so its placeholder is never
     clipped;
-  - a mode/syntax info popup (help_outline) is present next to the Mode buttons.
+  - a mode/syntax info popup (info_outline) is present next to the Mode buttons.
 
 Helpers scope every query to the builder's OWN subtree — the shared NiceGUI
 auto-index client accumulates elements across tests in a session.
@@ -171,9 +171,9 @@ def test_mode_info_popup_present():
     handle, root = _build()
     info_btns = [
         el for el in _walk(root) if isinstance(el, ui.button)
-        and el._props.get('icon') == 'help_outline'
+        and el._props.get('icon') == 'info_outline'
     ]
-    assert info_btns, 'expected a help_outline info button next to the Mode buttons'
+    assert info_btns, 'expected an info_outline button next to the Mode buttons'
 
 
 # ---------------------------------------------------------------------------

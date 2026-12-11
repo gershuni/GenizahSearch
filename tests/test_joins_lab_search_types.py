@@ -205,3 +205,37 @@ def test_reset_from_single_line_restores_responsa():
     assert handle['get_search_type']() == 'responsa'
     assert handle['is_empty']() is True
     assert handle['build_query']()['kind'] == 'responsa'
+
+
+def _help_buttons(root):
+    """The "?" buttons of shared/option_help.py in *root*, by key."""
+    return {m[len('option-help-'):]: el for el in _walk(root)
+            for m in getattr(el, '_markers', []) if m.startswith('option-help-')}
+
+
+def _menu_texts(btn):
+    from nicegui import ui
+    return [getattr(el, 'content', '') or getattr(el, 'text', '')
+            for el in _walk(btn) if isinstance(el, (ui.html, ui.label))]
+
+
+def test_advanced_and_regex_have_the_search_pages_help():
+    """Advanced and Regex carry the Search page's "?" (the same entries), each right after its
+    button; Advanced's leaves out Tabular Search, which Joins Lab does not have."""
+    from nicegui import ui
+    from shared import option_help as oh
+    handle, root = _build()
+    helps = _help_buttons(root)
+    assert set(helps) == {'standard_syntax', 'regex'}
+    row = [el for el in _walk(root) if isinstance(el, ui.button)]
+    for key, label in (('standard_syntax', 'Advanced'), ('regex', 'Regex')):
+        assert row.index(helps[key]) == row.index(_type_button(root, label)[0]) + 1
+    texts = ' '.join(_menu_texts(helps['standard_syntax']))
+    assert tr(oh.entry('standard_syntax').lead) in texts
+    assert tr('Tabular Search') not in texts
+    assert tr(oh.entry('regex').lead) in ' '.join(_menu_texts(helps['regex']))
+
+
+def test_other_side_has_no_syntax_help():
+    _, root = _build(show_search_type=False)
+    assert _help_buttons(root) == {}

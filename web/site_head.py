@@ -174,7 +174,7 @@ INFO_PAGES = {
                None),
     # The Help page shows no sentence under its heading: its block has the heading and the links alone.
     '/help': ('Help Center', None,
-              'User guide for Dicta Genizah Search: full-text search, Responsa syntax, catalog browsing, '
+              'User guide for Dicta Genizah Search: full-text search, Advanced (Responsa-style) syntax, catalog browsing, '
               'manuscript viewer, fragment puzzle, and research tools.'),
 }
 

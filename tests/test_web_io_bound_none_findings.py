@@ -713,7 +713,7 @@ async def _type_joins_query(user):
     with user._client:
         boxes = [e for e in user._client.elements.values()
                  if isinstance(e, ui.input) and e.props.get('placeholder') in (
-                     'Search in Responsa syntax', 'Enter Hebrew text to search')]
+                     'Search in Advanced syntax', 'Enter Hebrew text to search')]
     assert boxes, 'no builder word box'
     for box in boxes:
         _fire(user, box, 'update:modelValue', WORD)

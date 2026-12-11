@@ -39,6 +39,7 @@ from typing import Optional
 from nicegui import ui
 
 from shared.joins_lab import BuilderRow, SideQuery
+from web.components import option_help
 from web.translations import tr
 
 
@@ -353,12 +354,12 @@ _RESPONSA_SYNTAX_OPS = [
 
 
 def _responsa_syntax_tooltip() -> str:
-    """Build the word-box tooltip: the Responsa operator legend exactly as the main
+    """Build the word-box tooltip: the Advanced operator legend exactly as the main
     search lists it (operator = meaning), assembled at request time so tr() honors
     the request language."""
     legend = '  ·  '.join(f'{op} = {tr(mk)}' for op, mk in _RESPONSA_SYNTAX_OPS)
     return (
-        tr('Responsa syntax') + ': ' + legend + '. '
+        tr('Advanced syntax') + ': ' + legend + '. '
         + tr('Space separates words; click the gear icon for the same options per word.')
     )
 
@@ -674,10 +675,10 @@ def create_joins_builder(
             else 'min-width: 80px; max-width: 180px;'
         )
         with ui.column().classes('items-center gap-0').style(col_style):
-            # Word text input (RTL). The lone box shows the short "Search in Responsa
+            # Word text input (RTL). The lone box shows the short "Search in Advanced
             # syntax" placeholder; the detailed syntax help lives in the tooltip
             # below.
-            placeholder = tr('Search in Responsa syntax') if single_word else ''
+            placeholder = tr('Search in Advanced syntax') if single_word else ''
             # RTL: `input-style` targets the inner <input> so typed Hebrew flows
             # right-to-left (a wrapper-level `style(direction:rtl)` alone does NOT
             # reach the native input). Wrapper keeps direction:rtl for placeholder.
@@ -909,9 +910,16 @@ def create_joins_builder(
                             f'{btn_props} size=sm'
                         ).on('click', lambda t=tv: _set_search_type(t))
                         type_btns[tv] = b
+                        # The Search page's "?" for the same syntax (shared/option_help.py):
+                        # Advanced's signs (Joins Lab has no Tabular Search) and Regex's guide.
+                        if tv == 'responsa':
+                            option_help.button('standard_syntax', omit=('Tabular Search',))
+                        elif tv == 'regex':
+                            option_help.button('regex')
 
-                    # Info popup — explains the search types.
-                    with ui.button(icon='help_outline').props('flat dense round size=sm').style(
+                    # Info popup — explains the search types. An "i", not a "?": the "?"
+                    # beside Advanced and Regex are the syntax guides, and Regex's sits next to it.
+                    with ui.button(icon='info_outline').props('flat dense round size=sm').style(
                         'color: var(--text-muted);'
                     ).tooltip(tr('About search types')):
                         with ui.menu(), ui.card().classes('p-3 gap-1').style('max-width: 360px;'):

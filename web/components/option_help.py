@@ -56,9 +56,10 @@ def _page_route(client) -> str:
         return ''
 
 
-def button(key: str, current=None, offered=None):
+def button(key: str, current=None, offered=None, omit=()):
     """The "?" and its menu. `current`, if given, returns the control's value, to tick it;
-    `offered`, the choices the control has, in its order (`oh.Entry.lines_for`)."""
+    `offered`, the choices the control has, in its order (`oh.Entry.lines_for`); `omit`, the
+    labels of lines about something the page does not have (Joins Lab has no Tabular Search)."""
     from web.analytics import posthog_capture
     entry = oh.entry(key)
     client = ui.context.client
@@ -75,6 +76,8 @@ def button(key: str, current=None, offered=None):
             ui.label(tr(entry.name)).classes('text-sm font-bold')
             ui.label(tr(entry.lead)).classes('text-sm')
             for ln in entry.lines_for(oh.WEB, offered):
+                if ln.label and ln.label in omit:
+                    continue
                 with ui.row().classes('no-wrap items-start gap-1 w-full'):
                     if ln.value is not None:
                         ticks[ln.value] = ui.label('').classes('text-sm').style(

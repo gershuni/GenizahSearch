@@ -2971,7 +2971,7 @@ def search_page_route(
     ui.add_head_html(page_meta(
         '/search',
         title='Full-Text Search | חיפוש טקסט מלא — Dicta Genizah Search',
-        description='Search across 500,000+ Cairo Genizah manuscript fragments with variant-aware full-text search, Responsa syntax, and domain filters.',
+        description='Search across 500,000+ Cairo Genizah manuscript fragments with variant-aware full-text search, Advanced (Responsa-style) syntax, and domain filters.',
         noindex=True,  # search result pages should not be indexed
         needs_iiif=True,
     ))
