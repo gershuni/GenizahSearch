@@ -8041,3 +8041,11 @@ TRANSLATIONS.update({
     "Only the first {n} of the text's {total} characters were sent.":
         'נשלחו רק {n} התווים הראשונים מתוך {total} התווים של הטקסט.',
 })
+
+# NiceGUI's own notices, which its template writes in English only (web/connection_notice.py).
+TRANSLATIONS.update({
+    'Connection lost.': 'החיבור נותק.',
+    'Trying to reconnect...': 'מנסה להתחבר מחדש...',
+    'Message too long': 'ההודעה ארוכה מדי',
+    'The message is too large for WebSocket transmission.': 'ההודעה גדולה מדי למשלוח.',
+})

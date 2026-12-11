@@ -483,6 +483,76 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
 }
 
 /* ========================================================================
+   NiceGUI's notices: "Connection lost" (#popup) and "Message too long"
+   ------------------------------------------------------------------------
+   nicegui.css paints .nicegui-error-popup white under body--light and black
+   under body--dark. Those are Quasar's dark mode, which this site never
+   turns on (its themes are data-theme), so in the dark theme the theme's
+   light text sat on a white card: 1.10:1. The colours below are the theme's
+   own, so each theme is right, parchment included.
+   "Connection lost" is also made one small line at the bottom centre (it
+   was a card over the sidebar's last buttons) and waits 5 s, not 2: a drop
+   that reconnects sooner shows nothing. Its hide is immediate, which is
+   what lets web/static/js/reconnect_backoff.js start the delay over when
+   the visitor comes back to the tab. Hebrew: web/connection_notice.py.
+   tests/test_connection_notice.py
+   ======================================================================== */
+body .nicegui-error-popup {
+    background-color: var(--bg-card) !important;
+    color: var(--text-secondary);
+    border: 1px solid var(--border-medium);
+    box-shadow: var(--shadow-md);
+}
+body .nicegui-error-popup > span:first-child {
+    color: var(--text-primary);
+}
+
+#popup.nicegui-error-popup {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    margin: 0 0 1rem;
+    max-width: calc(100vw - 1.5rem);
+    padding: 0.4rem 1rem;
+    padding-inline-start: 2.2rem;
+    flex-direction: row;
+    gap: 0.35em;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+#popup.nicegui-error-popup[aria-hidden="false"] {
+    transition-delay: 5000ms;
+}
+#popup.nicegui-error-popup[aria-hidden="true"] {
+    transition-duration: 0s;
+}
+#popup.nicegui-error-popup > span:first-child {
+    font-weight: 600;
+}
+/* NiceGUI's warning sign becomes a small spinner: the page is retrying, not broken. */
+#popup.nicegui-error-popup > span:first-child::before {
+    content: "";
+    left: auto;
+    right: auto;
+    inset-inline-start: 0.95rem;
+    top: 50%;
+    width: 0.85em;
+    height: 0.85em;
+    margin-top: -0.425em;
+    border: 2px solid var(--text-muted);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: connection-notice-spin 0.9s linear infinite;
+}
+@keyframes connection-notice-spin {
+    to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #popup.nicegui-error-popup > span:first-child::before { animation: none; }
+}
+
+/* ========================================================================
    Base Styles
    ======================================================================== */
 

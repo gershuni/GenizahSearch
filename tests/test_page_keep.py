@@ -1,0 +1,268 @@
+# -*- coding: utf-8 -*-
+"""A page whose socket dropped is kept five minutes, and the socket's ping is not touched.
+
+NiceGUI deletes a page ``reconnect_timeout`` seconds (30 here) after its socket
+drops. A laptop that slept, a phone, a background tab the browser froze were
+away longer: their handshake was refused and the page reloaded, behind the
+"Connection lost" notice. Measured against the real app in Chromium: a 10 s
+outage resumed in place, a 45 s one reloaded; with the page kept 300 s the 45 s
+one resumed too, and the page still answered.
+
+The obvious setting, ``ui.run(reconnect_timeout=300)``, is the wrong one:
+NiceGUI derives the socket's ping from it (interval 0.8 x, timeout 0.4 x), so an
+idle socket would be pinged every 240 s -- longer than a proxy keeps an idle
+connection open -- and a dead one noticed minutes late. NiceGUI reads the time a
+page is kept from the PAGE, though, so ``web.framework_patches._patch_page_keep``
+answers there and leaves the app-wide value alone. Pinned here: the answer, its
+limits, that a real client outlives the app-wide time and still goes at the end
+of its own, and the lines of the INSTALLED NiceGUI all of this stands on.
+
+The cost is memory: a kept page is its whole element tree, about 2.1 MB each on
+this app (measured: one visitor moving between pages 160 times, RssAnon +336 MB
+while they were kept), and every page a visitor navigates away from waits as
+long. So the longer time is given only while no more than
+RECONNECT_PAGE_KEEP_MAX (200) pages are waiting; past that, a page whose socket
+drops gets NiceGUI's own time, as before.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import itertools
+import re
+from pathlib import Path
+
+import nicegui
+import nicegui.nicegui as nicegui_server
+import pytest
+from nicegui import core, ui
+from nicegui.client import Client
+from nicegui.testing.general import prepare_simulation
+from starlette.requests import Request
+
+import web.framework_patches as fp
+
+NICEGUI = Path(nicegui.__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
+_paths = itertools.count()
+
+
+def _request(path: str) -> Request:
+    return Request({'type': 'http', 'method': 'GET', 'path': path, 'headers': [],
+                    'query_string': b'',
+                    'session': {'id': '11111111-1111-4111-8111-111111111111'}})
+
+
+async def _handshake(client: Client, sid: str) -> bool:
+    return await nicegui_server._on_handshake(sid, {
+        'client_id': client.id, 'tab_id': 'tab-1', 'document_id': 'doc-1',
+        'next_message_id': str(client.outbox.next_message_id)})
+
+
+@pytest.fixture
+def patched(monkeypatch):
+    """The patch as the web app applies it, with the default five minutes."""
+    for name in ('RECONNECT_PAGE_KEEP_SECONDS', 'RECONNECT_PAGE_KEEP_MAX'):
+        monkeypatch.delenv(name, raising=False)
+    prepare_simulation()
+    fp.apply_all_patches()
+    assert fp._page_keep_seconds == 300.0 and fp._page_keep_max == 200
+    monkeypatch.setattr(fp, '_pages_waiting_counted_at', float('-inf'))  # count afresh in each test
+    yield
+    for name in ('RECONNECT_PAGE_KEEP_SECONDS', 'RECONNECT_PAGE_KEEP_MAX'):
+        monkeypatch.delenv(name, raising=False)
+    fp.apply_all_patches()  # whatever a test set, the next test starts from the defaults
+
+
+# --- the setting ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize('raw, expected', [
+    (None, 300.0), ('', 300.0), ('120', 120.0), ('45.5', 45.5), (' 600 ', 600.0),
+    ('0', 0.0),                                             # off: NiceGUI's own rule
+    ('soon', 300.0), ('-5', 300.0), ('inf', 300.0), ('nan', 300.0),   # unreadable: the default
+])
+def test_the_setting_is_read_from_the_environment(monkeypatch, raw, expected):
+    if raw is None:
+        monkeypatch.delenv('RECONNECT_PAGE_KEEP_SECONDS', raising=False)
+    else:
+        monkeypatch.setenv('RECONNECT_PAGE_KEEP_SECONDS', raw)
+    assert fp.page_keep_seconds() == expected
+    assert fp.DEFAULT_PAGE_KEEP_SECONDS == 300.0
+
+
+@pytest.mark.parametrize('raw, expected', [
+    (None, 200), ('', 200), ('50', 50), (' 1000 ', 1000),
+    ('0', 200), ('-3', 200), ('many', 200), ('2.5', 200),   # unreadable or below 1: the default
+])
+def test_the_limit_is_read_from_the_environment(monkeypatch, raw, expected):
+    if raw is None:
+        monkeypatch.delenv('RECONNECT_PAGE_KEEP_MAX', raising=False)
+    else:
+        monkeypatch.setenv('RECONNECT_PAGE_KEEP_MAX', raw)
+    assert fp.page_keep_max() == expected
+    assert fp.DEFAULT_PAGE_KEEP_MAX == 200
+
+
+# --- the answer -----------------------------------------------------------------------------
+
+
+def test_a_page_is_kept_five_minutes_and_the_app_wide_value_is_left_alone(patched):
+    app_wide = core.app.config.reconnect_timeout
+    assert app_wide < 300, 'the simulation runs with a short reconnect_timeout'
+    assert ui.page(f'/_page_keep_{next(_paths)}').resolve_reconnect_timeout() == 300.0
+    # The ping is derived from THIS value (see the seams below): it must not have moved.
+    assert core.app.config.reconnect_timeout == app_wide
+
+
+def test_a_page_that_sets_its_own_time_keeps_it(patched):
+    """tests/test_citation_chip_reconnect.py sets 0.1 s on a page and waits for the deletion."""
+    assert ui.page(f'/_page_keep_{next(_paths)}', reconnect_timeout=0.1).resolve_reconnect_timeout() == 0.1
+    assert ui.page(f'/_page_keep_{next(_paths)}', reconnect_timeout=900).resolve_reconnect_timeout() == 900
+
+
+def test_the_answer_is_never_below_the_app_wide_value_and_zero_turns_it_off(patched, monkeypatch):
+    page = ui.page(f'/_page_keep_{next(_paths)}')
+    app_wide = core.app.config.reconnect_timeout
+    monkeypatch.setattr(fp, '_page_keep_seconds', app_wide / 2)
+    assert page.resolve_reconnect_timeout() == app_wide
+    monkeypatch.setattr(fp, '_page_keep_seconds', 0.0)
+    assert page.resolve_reconnect_timeout() == app_wide
+    monkeypatch.setenv('RECONNECT_PAGE_KEEP_SECONDS', '0')
+    fp.apply_all_patches()  # a second apply re-reads the setting and wraps nothing twice
+    assert fp._page_keep_seconds == 0.0
+    assert page.resolve_reconnect_timeout() == app_wide
+    assert fp._nicegui_resolve_reconnect_timeout(page) == app_wide
+    assert not getattr(fp._nicegui_resolve_reconnect_timeout, '_genizah_page_keep', False), \
+        "the patch wrapped itself: NiceGUI's own answer is lost"
+
+
+# --- a real client --------------------------------------------------------------------------
+
+
+def test_a_dropped_page_outlives_the_app_wide_time_resumes_and_is_deleted_at_the_end(patched, monkeypatch):
+    monkeypatch.setattr(core.app.config, 'reconnect_timeout', 0.05)   # NiceGUI's own rule: gone in 0.05 s
+    monkeypatch.setattr(fp, '_page_keep_seconds', 0.6)
+
+    async def _run():
+        core.loop = asyncio.get_running_loop()
+        path = f'/_page_keep_{next(_paths)}'
+        client = Client(ui.page(path), request=_request(path))
+        with client:
+            ui.label('kept')
+        assert await _handshake(client, 'test-keep-1')
+
+        client.handle_disconnect('test-keep-1')          # the socket drops ...
+        await asyncio.sleep(0.3)                         # ... for six times the app-wide time
+        assert client.id in Client.instances and not client.is_deleted, \
+            'the page was deleted at the app-wide reconnect_timeout: a returning browser reloads'
+        assert await _handshake(client, 'test-keep-2'), 'the kept page refused its own browser'
+        assert client.has_socket_connection
+
+        client.handle_disconnect('test-keep-2')          # it drops again and never comes back
+        await asyncio.sleep(1.0)
+        assert client.id not in Client.instances, 'a page nobody returned to was kept past its time'
+
+    asyncio.run(_run())
+
+
+# --- the limit ------------------------------------------------------------------------------
+
+
+def test_past_the_limit_a_dropped_page_gets_niceguis_own_time_again(patched, monkeypatch):
+    """Three pages drop with room for two: the third is gone at the app-wide time, the two
+    that were given the longer time keep it, and the count is there for /_internal/memstat."""
+    monkeypatch.setattr(core.app.config, 'reconnect_timeout', 0.05)
+    monkeypatch.setattr(fp, '_page_keep_seconds', 30.0)
+    monkeypatch.setattr(fp, '_page_keep_max', 2)
+    monkeypatch.setattr(fp, '_PAGES_WAITING_RECOUNT_S', 0.0)   # count at every question
+
+    async def _run():
+        core.loop = asyncio.get_running_loop()
+        clients = []
+        for n in range(3):
+            path = f'/_page_keep_{next(_paths)}'
+            client = Client(ui.page(path), request=_request(path))
+            with client:
+                ui.label('kept')
+            assert await _handshake(client, f'test-limit-{n}')
+            clients.append(client)
+        waiting_before = fp._page_keep_snapshot()['waiting']
+        monkeypatch.setattr(fp, '_page_keep_max', waiting_before + 2)   # room for two more
+        for n, client in enumerate(clients):
+            client.handle_disconnect(f'test-limit-{n}')
+            await asyncio.sleep(0.01)                    # each deletion asks for its time in turn
+        assert fp._page_keep_snapshot() == {'seconds': 30.0, 'max': waiting_before + 2,
+                                            'waiting': waiting_before + 3}
+        await asyncio.sleep(0.4)
+        first, second, third = clients
+        assert first.id in Client.instances and second.id in Client.instances, 'pages within the limit were not kept'
+        assert third.id not in Client.instances, 'a page past the limit was kept all the same'
+        assert await _handshake(first, 'test-limit-back'), 'a kept page refused its own browser'
+        for client in (first, second):
+            client.delete()
+
+    asyncio.run(_run())
+
+
+def test_the_count_is_taken_at_most_once_a_second(patched, monkeypatch):
+    """It is asked for every message sent to every page: it must not walk every page each time."""
+    walks = []
+
+    class _Counting(dict):
+        def values(self):
+            walks.append(1)
+            return super().values()
+
+    monkeypatch.setattr(Client, 'instances', _Counting(Client.instances))
+    page = ui.page(f'/_page_keep_{next(_paths)}')
+    for _ in range(500):
+        assert page.resolve_reconnect_timeout() == 300.0
+    assert len(walks) == 1, len(walks)
+
+
+def test_the_count_is_registered_for_memstat(patched):
+    from web.api import get_runtime_cache_stats
+    snapshot = get_runtime_cache_stats()['page_keep']
+    assert snapshot['seconds'] == 300.0 and snapshot['max'] == 200 and snapshot['waiting'] >= 0
+
+
+# --- the installed NiceGUI ------------------------------------------------------------------
+
+
+def test_the_installed_nicegui_still_reads_these_times_where_the_patch_expects():
+    """A NiceGUI upgrade that moves one of these must fail here, not in production."""
+    client = (NICEGUI / 'client.py').read_text(encoding='utf-8')
+    assert 'await asyncio.sleep(self.page.resolve_reconnect_timeout())' in client, \
+        'the deletion no longer waits for the PAGE\'s time'
+    outbox = (NICEGUI / 'outbox.py').read_text(encoding='utf-8')
+    assert re.search(r'max_age = .*client\.page\.resolve_reconnect_timeout\(\)', outbox), \
+        'the messages kept to resend are no longer aged by the PAGE\'s time: a page kept five ' \
+        'minutes would resume without the messages it missed'
+    server = (NICEGUI / 'nicegui.py').read_text(encoding='utf-8')
+    assert 'sio.eio.ping_interval = max(app.config.reconnect_timeout * 0.8, 4)' in server
+    assert 'sio.eio.ping_timeout = max(app.config.reconnect_timeout * 0.4, 2)' in server
+    # Nothing else may read the page's time: a third reader would get five minutes unasked.
+    readers = [path.relative_to(NICEGUI).as_posix() for path in sorted(NICEGUI.rglob('*.py'))
+               if 'resolve_reconnect_timeout()' in path.read_text(encoding='utf-8')]
+    assert readers == ['client.py', 'outbox.py'], readers
+    # The page's time can drop to NiceGUI's own once the limit is passed, and _emit ages the
+    # resend history by it. That is safe only because nothing is sent to a page with no socket
+    # and the rewind on return comes before anything new is sent: a waiting page's history is
+    # never aged. A NiceGUI that sent to it while it waits would reload it on return.
+    assert 'if not client or not client.has_socket_connection:' in outbox
+    assert 'return self.tab_id is not None' in client and 'self.tab_id = None' in client
+    rewind, handlers = client.find('self.outbox.try_rewind('), client.find('for t in self.connect_handlers:')
+    assert 0 <= rewind < handlers, 'the rewind on return no longer comes before anything new is sent'
+    # Pruning leaves a page that is waiting for its browser alone, however long it waits;
+    # the same dict is how the limit counts the pages that are waiting.
+    assert 'not client._delete_tasks and' in client
+    assert 'self._delete_tasks[document_id] = \\' in client and 'self._delete_tasks.pop(document_id)' in client
+
+
+def test_the_app_wide_timeout_is_still_passed_to_nicegui_unchanged():
+    """ui.run keeps NICEGUI_RECONNECT_TIMEOUT (30): the ping follows it."""
+    source = (ROOT / 'web' / 'main.py').read_text(encoding='utf-8')
+    assert "reconnect_timeout = int(os.environ.get('NICEGUI_RECONNECT_TIMEOUT', '30'))" in source
+    assert 'reconnect_timeout=reconnect_timeout,' in source
+    assert "('Page keep', _patch_page_keep)," in (ROOT / 'web' / 'framework_patches.py').read_text(encoding='utf-8')

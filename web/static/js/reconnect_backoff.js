@@ -5,6 +5,9 @@
  * hidden tab waits to be viewed. NiceGUI's first "timeout" is its switch to polling, not
  * a reload: it passes at once. A handshake refusal is never dropped; a reconnect cancels
  * a pending "timeout" reload. Every other error passes through.
+ * Wake: a tab viewed again, or a network that is back, with the connection lost retries at
+ * once, where socket.io would first wait out its 1-5 s schedule; and the "Connection lost"
+ * notice that came up while nobody was looking starts its delay (common.css) over.
  * Tests: tests/test_reconnect_backoff.py (a Node vm harness over this file). */
 (function () {
   'use strict';
@@ -16,6 +19,8 @@
   var CAP_MS = cfg.cap_ms > 0 ? cfg.cap_ms : 60000;
   var DELAY_MAX_MS = cfg.delay_max_ms > 0 ? cfg.delay_max_ms : 0;  // 0: socket.io's own schedule
   var STABLE_MS = 60000;   // a connection up this long ends the run of reloads
+  var WAKE = cfg.wake !== false;
+  var WAKE_REST_MS = 2000; // at most one wake in this long: a slow attempt is not cut short twice
   var KEY = 'gs_reload_n', N_MAX = 30;
   var IHF = 'Implicit handshake failed';
   var memoryN = 0;         // used when sessionStorage is unavailable (private mode, blocked storage)
@@ -106,10 +111,44 @@
     };
   }
 
+  // The connection is lost and the visitor is back, or the network is: retry NOW. disconnect()
+  // ends socket.io's schedule (and an attempt left hanging), connect() opens at once, and an open
+  // that fails goes back to that schedule. NiceGUI syncs next_message_id on socket.io's
+  // reconnect_attempt, which an open made here does not emit, so it is synced here. Never for a
+  // socket that has not been connected yet, nor after a refused handshake: that socket is gone
+  // and the page is waiting to reload.
+  function waker(socket, state) {
+    var resting = false;
+    return function () {
+      var nav = window.navigator;
+      if (document.hidden || (nav && nav.onLine === false)) return;
+      if (!state.lost || state.refused || socket.connected || resting) return;
+      resting = true;
+      setTimeout(function () { resting = false; }, WAKE_REST_MS);
+      try {
+        if (window.nextMessageId !== undefined) socket.io.opts.query.next_message_id = window.nextMessageId;
+      } catch (e) { /* no query to sync */ }
+      socket.disconnect();
+      socket.connect();
+    };
+  }
+
+  // NiceGUI's notice (#popup) is up from the moment the socket drops, so a visitor returning to
+  // the tab met it before the retry above could take it down. Hidden and shown again, its delay
+  // starts over: it appears only if the page is still disconnected after it.
+  function rearmNotice() {
+    var p = document.getElementById('popup');
+    if (!p || p.getAttribute('aria-hidden') !== 'false') return;
+    p.setAttribute('aria-hidden', 'true');
+    void window.getComputedStyle(p).opacity;  // the hide is computed before the notice is shown again
+    p.setAttribute('aria-hidden', 'false');
+  }
+
   function wrapSocket(socket, fallback) {
     if (!socket || typeof socket.on !== 'function') return socket;
     var on = socket.on;
     var listeners = [];
+    var state = {lost: false, refused: false};  // lost: was connected, is not now
     socket.on = function (event, handler) {
       if (event !== 'connect_error' || typeof handler !== 'function') return on.apply(this, arguments);
       var d = deferring(this, handler, fallback);
@@ -119,13 +158,26 @@
     // A connection that stays up STABLE_MS ends the run: the next reload starts from base again.
     var stable = null;
     on.call(socket, 'connect', function () {
+      state.lost = false;
       for (var i = 0; i < listeners.length; i++) listeners[i].reconnected();
       clearTimeout(stable);
       stable = setTimeout(function () { writeN(0); }, STABLE_MS);
     });
     var dropped = function () { clearTimeout(stable); stable = null; };
-    on.call(socket, 'disconnect', dropped);
-    on.call(socket, 'connect_error', dropped);
+    on.call(socket, 'disconnect', function () { state.lost = true; dropped(); });
+    on.call(socket, 'connect_error', function (err) {
+      if (err && err.message === IHF) state.refused = true;
+      dropped();
+    });
+    if (WAKE) {
+      var wake = waker(socket, state);
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) return;
+        try { rearmNotice(); } catch (e) { /* the notice is NiceGUI's: the retry does not depend on it */ }
+        wake();
+      });
+      if (typeof window.addEventListener === 'function') window.addEventListener('online', wake);
+    }
     return socket;
   }
 

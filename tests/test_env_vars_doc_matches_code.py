@@ -69,8 +69,10 @@ def _code_defaults():
         DEFAULT_BROWSE_CORE_WARMUP_TIMEOUT,
     )
     from shared import host_circuit_breaker, upstream_fetch
-    from web import upstream_admission
+    from web import framework_patches, upstream_admission
     return {
+        "RECONNECT_PAGE_KEEP_SECONDS": framework_patches.DEFAULT_PAGE_KEEP_SECONDS,
+        "RECONNECT_PAGE_KEEP_MAX": framework_patches.DEFAULT_PAGE_KEEP_MAX,
         "HOST_CIRCUIT_THRESHOLD": host_circuit_breaker.HOST_CIRCUIT_THRESHOLD,
         "HOST_CIRCUIT_WINDOW": host_circuit_breaker.HOST_CIRCUIT_WINDOW,
         "UPSTREAM_CONNECT_TIMEOUT": upstream_fetch.UPSTREAM_CONNECT_TIMEOUT,

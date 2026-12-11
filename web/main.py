@@ -1243,6 +1243,10 @@ POSTHOG_SCRIPT += _ux_timing_head_html()
 from web.reconnect_backoff import head_html as _reconnect_backoff_head_html  # noqa: E402
 ui.add_head_html(_reconnect_backoff_head_html(), shared=True)
 
+# NiceGUI's "Connection lost" notice, in the page's language (web/connection_notice.py).
+from web.connection_notice import head_html as _connection_notice_head_html  # noqa: E402
+ui.add_head_html(_connection_notice_head_html(), shared=True)
+
 
 # posthog_capture moved to web/analytics.py to avoid circular imports
 from web.analytics import posthog_capture  # noqa: F401 — re-export
@@ -4105,8 +4109,9 @@ if __name__ in {'__main__', '__mp_main__'}:
 
     favicon_path = os.path.join(os.path.dirname(__file__), 'static', 'favicon.ico')
 
-    # Reconnect timeout (seconds) - how long client waits before giving up reconnection
-    # Higher value = more patient reconnection attempts under load
+    # NiceGUI's reconnect timeout (seconds). It sets the socket's ping (interval 0.8 x,
+    # timeout 0.4 x), so it stays short. How long a page whose socket dropped is KEPT is
+    # set apart from it: RECONNECT_PAGE_KEEP_SECONDS (web/framework_patches.py::_patch_page_keep).
     reconnect_timeout = int(os.environ.get('NICEGUI_RECONNECT_TIMEOUT', '30'))
 
     ui.run(

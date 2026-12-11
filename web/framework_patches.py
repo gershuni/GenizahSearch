@@ -11,6 +11,7 @@ import functools
 import inspect
 import json
 import logging
+import math
 import mimetypes
 import os
 import re
@@ -694,6 +695,124 @@ def _patch_handshake_counter() -> None:
     logger.debug('Handshake counter patch applied (NiceGUI %s)', _NV)
 
 
+# How long the server keeps a page whose socket dropped, in seconds. NiceGUI's own rule is
+# its reconnect_timeout (NICEGUI_RECONNECT_TIMEOUT, 30): a laptop that slept, a phone, a
+# background tab the browser froze were all away longer, were refused on return and reloaded.
+DEFAULT_PAGE_KEEP_SECONDS = 300.0
+# At most this many pages wait for their browser at once before the next ones get NiceGUI's own
+# rule again. A kept page is its whole element tree: about 2.1 MB each, measured 2026-12-11 on
+# this app (160 pages left by one visitor, RssAnon +336 MB). Every page a visitor navigates away
+# from waits too, so without a limit a burst of page views -- a crawler, the reload loop of
+# GS-20 -- would hold ten times the memory it held at 30 s.
+DEFAULT_PAGE_KEEP_MAX = 200
+_page_keep_seconds = DEFAULT_PAGE_KEEP_SECONDS  # both read once, by _patch_page_keep
+_page_keep_max = DEFAULT_PAGE_KEEP_MAX
+_nicegui_resolve_reconnect_timeout = None  # NiceGUI's own, kept by the patch
+_PAGES_WAITING_RECOUNT_S = 1.0
+_pages_waiting_count = 0
+_pages_waiting_counted_at = float('-inf')
+
+
+def page_keep_seconds() -> float:
+    """RECONNECT_PAGE_KEEP_SECONDS; 0 keeps NiceGUI's own rule. Unreadable: the default."""
+    raw = os.environ.get('RECONNECT_PAGE_KEEP_SECONDS', '').strip()
+    if not raw:
+        return DEFAULT_PAGE_KEEP_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_PAGE_KEEP_SECONDS
+    return value if math.isfinite(value) and value >= 0 else DEFAULT_PAGE_KEEP_SECONDS
+
+
+def page_keep_max() -> int:
+    """RECONNECT_PAGE_KEEP_MAX: how many pages may wait at once. Unreadable or below 1: the default."""
+    try:
+        value = int(os.environ.get('RECONNECT_PAGE_KEEP_MAX', '').strip() or DEFAULT_PAGE_KEEP_MAX)
+    except ValueError:
+        return DEFAULT_PAGE_KEEP_MAX
+    return value if value >= 1 else DEFAULT_PAGE_KEEP_MAX
+
+
+def _pages_waiting() -> int:
+    """Pages whose socket dropped and that are waiting for their browser.
+
+    Counted at most once a second: this is asked for every message sent to every page
+    (``Outbox._emit``), and a count that is a second old is enough for a limit.
+    """
+    global _pages_waiting_count, _pages_waiting_counted_at
+    now = time.monotonic()
+    if now - _pages_waiting_counted_at >= _PAGES_WAITING_RECOUNT_S:
+        from nicegui.client import Client
+        _pages_waiting_counted_at = now
+        _pages_waiting_count = sum(1 for client in tuple(Client.instances.values()) if client._delete_tasks)
+    return _pages_waiting_count
+
+
+def _page_keep_snapshot() -> dict:
+    """For ``/_internal/memstat`` (registered as ``page_keep``)."""
+    from nicegui.client import Client
+    # memstat calls this from a worker thread: copy the values in one step before counting.
+    waiting = sum(1 for client in tuple(Client.instances.values()) if client._delete_tasks)
+    return {'seconds': _page_keep_seconds, 'max': _page_keep_max, 'waiting': waiting}
+
+
+def _patch_page_keep() -> None:
+    """Keep a page whose socket dropped for RECONNECT_PAGE_KEEP_SECONDS (300), not 30.
+
+    NiceGUI deletes a page ``reconnect_timeout`` seconds after its socket drops; a
+    browser that comes back later is refused and reloads (web/reconnect_backoff.py).
+    Raising ``ui.run(reconnect_timeout=...)`` would lengthen that, but NiceGUI also
+    derives the socket's ping from it (interval 0.8 x, timeout 0.4 x): at 300 an idle
+    socket is pinged every 240 s, longer than a proxy keeps an idle connection, and a
+    dead one is noticed minutes late. The time a page is kept is read from the PAGE,
+    in two places -- the deletion (``Client.handle_disconnect``) and the age of the
+    messages kept to resend (``Outbox._emit``) -- so this patch answers both there
+    and leaves the app-wide value, and with it the ping, alone. A page that sets its
+    own ``reconnect_timeout`` keeps it; the answer is never below the app-wide value;
+    0 turns the patch off.
+
+    The cost is memory, about 2 MB a page, and a page the visitor navigated away
+    from is kept as long. So the longer time is given only while no more than
+    RECONNECT_PAGE_KEEP_MAX (200) pages are waiting; past that a page whose socket
+    drops gets NiceGUI's own time, as before this patch. The deletion asks once,
+    when the socket drops, so a page already waiting keeps the time it was given.
+    ``/_internal/memstat`` shows ``page_keep``. tests/test_page_keep.py
+    """
+    global _page_keep_seconds, _page_keep_max, _nicegui_resolve_reconnect_timeout
+    if _NV > _PATCH_AUDIT_THRESHOLD:
+        logger.warning('Page keep patch skipped: NiceGUI %s exceeds audited %s',
+                       _NV, _PATCH_AUDIT_THRESHOLD)
+        return
+
+    from nicegui.page import page as _page
+
+    _page_keep_seconds = page_keep_seconds()
+    _page_keep_max = page_keep_max()
+    current = _page.resolve_reconnect_timeout
+    if getattr(current, '_genizah_page_keep', False):
+        return
+    _nicegui_resolve_reconnect_timeout = current
+
+    @functools.wraps(current)
+    def _resolve_reconnect_timeout(self) -> float:
+        own = current(self)
+        if self.reconnect_timeout is not None or _page_keep_seconds <= own:
+            return own
+        # A page that asks as its socket drops is already among those counted.
+        return own if _pages_waiting() > _page_keep_max else _page_keep_seconds
+
+    _resolve_reconnect_timeout._genizah_page_keep = True
+    _page.resolve_reconnect_timeout = _resolve_reconnect_timeout
+    try:
+        from web.api import register_runtime_cache_stats
+        register_runtime_cache_stats('page_keep', _page_keep_snapshot)
+    except Exception as e:  # the pages are still kept; only /_internal/memstat misses the count
+        logger.warning('Page keep stats not registered: %s', e)
+    logger.debug('Page keep patch applied: %s s, at most %s pages (NiceGUI %s)',
+                 _page_keep_seconds, _page_keep_max, _NV)
+
+
 def apply_all_patches() -> None:
     """Apply all NiceGUI monkey-patches. Call once before ui.run().
 
@@ -709,6 +828,7 @@ def apply_all_patches() -> None:
         ('httpx SSL context', _patch_httpx_ssl_context),
         ('expects_arguments memo', _patch_expects_arguments_memo),
         ('Handshake counter', _patch_handshake_counter),
+        ('Page keep', _patch_page_keep),
     ]:
         try:
             fn()

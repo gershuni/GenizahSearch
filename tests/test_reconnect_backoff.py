@@ -44,7 +44,7 @@ IHF = 'Implicit handshake failed'
 @pytest.fixture
 def defaults(monkeypatch):
     for name in ('RECONNECT_BACKOFF_ENABLED', 'RECONNECT_BACKOFF_BASE_MS',
-                 'RECONNECT_BACKOFF_CAP_MS', 'RECONNECT_DELAY_MAX_MS'):
+                 'RECONNECT_BACKOFF_CAP_MS', 'RECONNECT_DELAY_MAX_MS', 'RECONNECT_WAKE_ENABLED'):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -54,7 +54,8 @@ def defaults(monkeypatch):
 def test_head_html_inlines_the_script_after_its_config(defaults):
     html = rb.head_html()
     config = json.loads(re.search(r'<script>window\.GS_RECONNECT=(\{.*?\});</script>', html).group(1))
-    assert config == {'base_ms': 1500, 'cap_ms': 60000, 'delay_max_ms': 0}  # 0: socket.io's own 5 s
+    assert config == {'base_ms': 1500, 'cap_ms': 60000, 'delay_max_ms': 0,  # 0: socket.io's own 5 s
+                      'wake': True}
     assert JS.read_text(encoding='utf-8') in html, 'the script must be inlined, not fetched'
     assert html.index('GS_RECONNECT=') < html.index("defineProperty(window, 'io'"), \
         'the config must be set before the script reads it'
@@ -67,7 +68,7 @@ def test_head_html_reads_its_numbers_from_the_environment(defaults, monkeypatch)
     monkeypatch.setenv('RECONNECT_BACKOFF_BASE_MS', '2000')
     monkeypatch.setenv('RECONNECT_BACKOFF_CAP_MS', '90000')
     monkeypatch.setenv('RECONNECT_DELAY_MAX_MS', '20000')
-    assert rb.config() == {'base_ms': 2000, 'cap_ms': 90000, 'delay_max_ms': 20000}
+    assert rb.config() == {'base_ms': 2000, 'cap_ms': 90000, 'delay_max_ms': 20000, 'wake': True}
     monkeypatch.setenv('RECONNECT_BACKOFF_BASE_MS', 'soon')
     monkeypatch.setenv('RECONNECT_BACKOFF_CAP_MS', '0')
     assert rb.config()['base_ms'] == 1500 and rb.config()['cap_ms'] == 60000
@@ -78,6 +79,14 @@ def test_nothing_is_served_when_switched_off(defaults, monkeypatch, value):
     monkeypatch.setenv('RECONNECT_BACKOFF_ENABLED', value)
     assert not rb.enabled()
     assert rb.head_html() == ''
+
+
+@pytest.mark.parametrize('value', ['0', 'false', 'off', 'No'])
+def test_the_wake_has_its_own_switch(defaults, monkeypatch, value):
+    """Off, socket.io's own schedule retries as before; the reload backoff is still served."""
+    monkeypatch.setenv('RECONNECT_WAKE_ENABLED', value)
+    assert rb.enabled() and rb.config()['wake'] is False
+    assert '"wake": false' in rb.head_html()
 
 
 def test_the_backoff_does_not_depend_on_posthog(defaults, monkeypatch):
@@ -112,6 +121,15 @@ def test_the_installed_nicegui_still_has_the_seams_this_relies_on():
         'head HTML must be emitted before the deferred socket.io.min.js'
     server = (NICEGUI / 'nicegui.py').read_text(encoding='utf-8')
     assert "ConnectionRefusedError('Implicit handshake failed')" in server
+    # The wake: an open it makes itself emits no reconnect_attempt, where nicegui.js syncs
+    # the query's next_message_id from window.nextMessageId; the notice is #popup's aria-hidden.
+    assert re.search(r'on\("reconnect_attempt",\s*\(\)\s*=>\s*\{[^}]*'
+                     r'options\.query\.next_message_id = window\.nextMessageId', js), \
+        'nicegui.js no longer syncs next_message_id on reconnect_attempt'
+    assert 'query: options.query,' in js, 'the socket no longer shares the query object it syncs'
+    assert 'document.getElementById("popup").ariaHidden = false' in js
+    assert 'document.getElementById("popup").ariaHidden = true' in js
+    assert '<div id="popup" class="nicegui-error-popup" aria-hidden="true">' in template
 
 
 # --- the browser half, in Node ------------------------------------------------------------------
@@ -130,13 +148,30 @@ for (const c of cases) {
     getItem: (k) => { if (storageThrows) throw new Error('SecurityError'); return k in store ? store[k] : null; },
     setItem: (k, v) => { if (storageThrows) throw new Error('SecurityError'); store[k] = String(v); },
   };
-  const docListeners = {};
+  const docListeners = {}, winListeners = {};
+  // c.notice: #popup's aria-hidden when the page starts ('false' = the notice is up); absent: no #popup
+  const noticeLog = [], computed = [], wakes = [];
+  const popup = c.notice === undefined ? null : {
+    attrs: { 'aria-hidden': c.notice },
+    getAttribute(name) { return this.attrs[name]; },
+    setAttribute(name, value) { this.attrs[name] = value; noticeLog.push([t, value]); },
+  };
   const document = {
     hidden: !!c.hidden,
     addEventListener: (type, fn) => { (docListeners[type] = docListeners[type] || []).push(fn); },
     removeEventListener: (type, fn) => { docListeners[type] = (docListeners[type] || []).filter((f) => f !== fn); },
+    getElementById: (id) => (id === 'popup' ? popup : null),
   };
-  const win = { sessionStorage, document };
+  const win = {
+    sessionStorage, document,
+    navigator: { onLine: true },
+    addEventListener: (type, fn) => { (winListeners[type] = winListeners[type] || []).push(fn); },
+    getComputedStyle: (el) => {
+      if (c.style === 'throws') throw new Error('no style');
+      return { get opacity() { computed.push([t, el.getAttribute('aria-hidden')]); return '0'; } };
+    },
+  };
+  if (c.next !== undefined) win.nextMessageId = c.next;
   if (c.cfg) win.GS_RECONNECT = c.cfg;
   if (c.posthog) win.posthog = { capture: (name, props) => captured.push([name, props]) };
   const M = Object.create(Math); M.random = () => (c.rnd === undefined ? 0.5 : c.rnd);
@@ -156,14 +191,19 @@ for (const c of cases) {
     if (opts && Array.isArray(opts.transports)) opts.transports = opts.transports.map(() => function () {});
     const listeners = {};
     return {
+      connected: false,
+      io: { opts: opts || {} },  // the Manager keeps the options, and with them the query object
       on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return this; },
       emitReserved(ev, ...args) { for (const fn of (listeners[ev] || []).slice()) fn.apply(this, args); },
+      disconnect() { wakes.push([t, 'disconnect']); return this; },
+      connect() { wakes.push([t, 'connect', (this.io.opts.query || {}).next_message_id]); return this; },
     };
   };
   fakeIo.protocol = 5;
   win.io = fakeIo;
   // nicegui.js: window.socket = io(url, {...}); window.socket.on(event, handler)
   const socket = win.io('ws://x', c.opts || { path: '/_nicegui_ws/socket.io', query: { client_id: 'c1' } });
+  const standing = (docListeners.visibilitychange || []).length;  // the wake's own, for the page's life
   socket.on('connect_error', function (err) { events.push([t, err.message]); });
   const events2 = [];
   if (c.listeners === 2) socket.on('connect_error', function (err) { events2.push([t, err.message]); });
@@ -180,16 +220,23 @@ for (const c of cases) {
     runUntil(at);
     t = Math.max(t, at);
     if (op === 'error') socket.emitReserved('connect_error', new Error(arg));
-    else if (op === 'connect') socket.emitReserved('connect');
-    else if (op === 'disconnect') socket.emitReserved('disconnect', 'transport close');
+    else if (op === 'connect') { socket.connected = true; socket.emitReserved('connect'); }
+    else if (op === 'disconnect') { socket.connected = false; socket.emitReserved('disconnect', 'transport close'); }
     else if (op === 'show' || op === 'hide') {
       document.hidden = op === 'hide';
       for (const fn of (docListeners.visibilitychange || []).slice()) fn();
-    }
+    } else if (op === 'offline') win.navigator.onLine = false;
+    else if (op === 'online') {
+      win.navigator.onLine = true;
+      for (const fn of (winListeners.online || []).slice()) fn();
+    } else if (op === 'next') win.nextMessageId = arg;  // nicegui.js counts the messages it has had
+    else if (op === 'notice') popup.attrs['aria-hidden'] = arg;  // nicegui.js shows / hides #popup
   }
   runUntil(Infinity);
   out.push({ events, events2, captured, storage: store, io_opts: ioCalls, flag: win.__gsReconnectBackoff,
-             protocol: win.io.protocol, waiting: (docListeners.visibilitychange || []).length });
+             protocol: win.io.protocol, waiting: (docListeners.visibilitychange || []).length - standing,
+             standing, wakes, notice: noticeLog, computed,
+             notice_now: popup ? popup.attrs['aria-hidden'] : null });
 }
 process.stdout.write(JSON.stringify(out));
 """
@@ -369,3 +416,88 @@ def test_each_connect_error_listener_keeps_its_own_pending_reload(tmp_path):
     """One page-global slot let a second listener take the deferred error from NiceGUI's."""
     (case,) = _run_cases(tmp_path, [{'steps': [[0, 'error', IHF]], 'listeners': 2}])
     assert case['events'] == [[1500, IHF]] and case['events2'] == [[3000, IHF]], case
+
+
+# --- the wake: back in view, or back online, with the connection lost (2026-12-11) --------------
+#
+# A visitor who returned to a tab whose socket had dropped waited out socket.io's schedule (up
+# to 5 s between attempts) behind the "Connection lost" notice. Measured in Chromium against
+# the real app: up to 3.4 s without the wake and under 0.1 s with it; behind an attempt left
+# hanging on a websocket that never answers, 20.3 s without and 23 ms with.
+
+UP_THEN_LOST = [[0, 'connect'], [1000, 'hide'], [2000, 'disconnect']]
+
+
+@needs_node
+def test_a_tab_viewed_again_with_the_connection_lost_retries_at_once(tmp_path):
+    viewed, online = _run_cases(tmp_path, [
+        {'steps': UP_THEN_LOST + [[9000, 'next', 7], [60000, 'show']], 'next': 3},
+        # The network went and came back while the tab was in view.
+        {'steps': [[0, 'connect'], [2000, 'offline'], [2000, 'disconnect'], [40000, 'online']], 'next': 4},
+    ])
+    # disconnect() ends socket.io's waiting schedule, connect() opens now; the query carries the
+    # id of the next message the page expects, as NiceGUI's own reconnect_attempt would set it.
+    assert viewed['wakes'] == [[60000, 'disconnect'], [60000, 'connect', 7]], viewed
+    assert online['wakes'] == [[40000, 'disconnect'], [40000, 'connect', 4]], online
+    assert viewed['events'] == [] and online['events'] == [], 'a wake is not a reload'
+    assert viewed['standing'] == 1 and viewed['waiting'] == 0
+
+
+@needs_node
+def test_nothing_is_woken_that_should_not_be(tmp_path):
+    cases = {
+        'still connected': [[0, 'connect'], [1000, 'hide'], [5000, 'show']],
+        # The first connect is still on its way (a page opened in a background tab).
+        'never connected': [[0, 'hide'], [5000, 'show'], [6000, 'online']],
+        # socket.io destroyed the refused socket: the page is waiting to reload.
+        'refused': UP_THEN_LOST + [[3000, 'error', IHF], [5000, 'show']],
+        'hidden when the network returns': UP_THEN_LOST + [[5000, 'online']],
+        'viewed while offline': UP_THEN_LOST + [[3000, 'offline'], [5000, 'show']],
+        'reconnected by socket.io first': UP_THEN_LOST + [[3000, 'connect'], [5000, 'show']],
+    }
+    results = _run_cases(tmp_path, [{'steps': steps} for steps in cases.values()])
+    for name, result in zip(cases, results):
+        assert result['wakes'] == [], (name, result['wakes'])
+    switched_off, = _run_cases(tmp_path, [
+        {'steps': UP_THEN_LOST + [[5000, 'show'], [6000, 'online']], 'cfg': {'wake': False}, 'notice': 'false'}])
+    assert switched_off['wakes'] == [] and switched_off['notice'] == [], switched_off
+    assert switched_off['standing'] == 0, 'switched off, the script listens for nothing'
+
+
+@needs_node
+def test_a_refused_handshake_still_reloads_after_a_wake(tmp_path):
+    """The page the wake reconnects to may be gone (a restart, or kept past its time): the
+    refusal goes through the backoff exactly as before."""
+    (case,) = _run_cases(tmp_path, [{'steps': UP_THEN_LOST + [[60000, 'show'], [60100, 'error', IHF]]}])
+    assert case['wakes'] == [[60000, 'disconnect'], [60000, 'connect', None]], case
+    assert case['events'] == [[61600, IHF]], case
+
+
+@needs_node
+def test_a_wake_is_not_repeated_within_two_seconds(tmp_path):
+    """Each wake ends the attempt in flight: flipping between tabs must not keep cutting a
+    slow one short."""
+    (case,) = _run_cases(tmp_path, [{'steps': UP_THEN_LOST + [
+        [10000, 'show'], [10500, 'hide'], [11000, 'show'], [11500, 'online'], [12100, 'hide'], [12200, 'show']]}])
+    assert [w[0] for w in case['wakes'] if w[1] == 'connect'] == [10000, 12200], case['wakes']
+
+
+@needs_node
+def test_the_notice_starts_its_delay_over_when_the_tab_is_viewed_again(tmp_path):
+    """nicegui.js shows #popup the moment the socket drops, so in a hidden tab its delay ran
+    out unseen and the returning visitor met the notice before the reconnect took it down.
+    Hidden, computed, shown again: the CSS delay (common.css) starts from the return."""
+    up, not_up, no_popup, no_style = _run_cases(tmp_path, [
+        {'steps': UP_THEN_LOST + [[2000, 'notice', 'false'], [60000, 'show']], 'notice': 'true'},
+        {'steps': UP_THEN_LOST + [[60000, 'show']], 'notice': 'true'},
+        {'steps': UP_THEN_LOST + [[60000, 'show']]},
+        {'steps': UP_THEN_LOST + [[2000, 'notice', 'false'], [60000, 'show']], 'notice': 'true',
+         'style': 'throws'},
+    ])
+    assert up['notice'] == [[60000, 'true'], [60000, 'false']], up
+    assert up['computed'] == [[60000, 'true']], 'the hide must be computed before the notice is shown again'
+    assert up['notice_now'] == 'false', 'still disconnected: the notice is due again after its delay'
+    assert not_up['notice'] == [] and no_popup['notice'] == []
+    # The notice is NiceGUI's; whatever happens to it, the retry is made.
+    for case in (up, not_up, no_popup, no_style):
+        assert [w[1] for w in case['wakes']] == ['disconnect', 'connect'], case

@@ -276,8 +276,34 @@ RECONNECT_BACKOFF_BASE_MS=1500        # first reload wait, ms (doubles per conse
 RECONNECT_BACKOFF_CAP_MS=60000        # the exponential's cap, ms; the jitter spreads around it, so the
                                        # longest wait is 1.5 x this
 RECONNECT_DELAY_MAX_MS=0              # socket.io's reconnectionDelayMax, ms; 0 keeps socket.io's 5000.
-                                       # Keep any value well below NICEGUI_RECONNECT_TIMEOUT (30 s): a
+                                       # Keep any value well below RECONNECT_PAGE_KEEP_SECONDS: a
                                        # retry after it finds the client deleted, and the page reloads
+
+# Coming back to a page (2026-12-11; web-only). A visitor away from a tab for more than 30 s (a
+# laptop that slept, a phone, a tab the browser froze) came back to NiceGUI's "Connection lost"
+# card and then a reload: NiceGUI deletes a page reconnect_timeout seconds after its socket
+# drops, and refuses the browser that returns later. Three things changed, each on its own:
+#  - the page is KEPT longer (web/framework_patches.py::_patch_page_keep). Not by raising
+#    NICEGUI_RECONNECT_TIMEOUT: NiceGUI derives the socket's ping from that (interval 0.8 x,
+#    timeout 0.4 x), and at 300 an idle socket is pinged every 240 s -- longer than a proxy keeps
+#    an idle connection -- and a dead one is noticed minutes late. The cost is memory: a kept page
+#    held about 2.1 MB here (measured: 160 pages, RssAnon +336 MB), and a page the visitor
+#    navigated away from is kept as long. So at most RECONNECT_PAGE_KEEP_MAX pages wait at once;
+#    past that a page whose socket drops gets the 30 s rule again. /_internal/memstat shows
+#    `page_keep` (seconds, max, waiting);
+#  - the reconnect script retries at once when the tab is viewed again or the network is back,
+#    where socket.io waits out its 1-5 s schedule (measured: up to 3.4 s before, under 0.1 s
+#    after; behind an attempt left hanging on a dead websocket, 20.3 s before);
+#  - the card is one small line in the theme's colours, shown after 5 s and in Hebrew on a Hebrew
+#    page (web/static/common.css, web/connection_notice.py; no setting).
+# A restart still reloads every open page: its state lived in the process that ended.
+RECONNECT_PAGE_KEEP_SECONDS=300       # how long the server keeps a page whose socket dropped; never
+                                       # below NICEGUI_RECONNECT_TIMEOUT. 0 = NiceGUI's own rule (30 s)
+RECONNECT_PAGE_KEEP_MAX=200           # pages that may wait at once before the next get the 30 s rule:
+                                       # about 2.1 MB each, so 200 is about 420 MB at the worst
+RECONNECT_WAKE_ENABLED=1              # 0/false: socket.io's own schedule retries, as before
+NICEGUI_RECONNECT_TIMEOUT=30          # ui.run(reconnect_timeout=...): the socket's ping follows it
+                                       # (24 s interval, 12 s timeout). Leave it; see above
 
 # Deploy (deploy.sh, on the server; read from the shell that runs it, never by the app). deploy.sh
 # waits for GET /healthz (web/health.py) after the restart and records the running revision only

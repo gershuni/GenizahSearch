@@ -22,6 +22,18 @@ came after the server had deleted the client, and a page that used to resume
 seamlessly reloaded. The refused handshakes are cheap; the reloads are what is
 spread.
 
+Wake (2026-12-11): a visitor who comes back to a tab whose connection dropped
+(a laptop that slept, a phone, a network that changed) waited out socket.io's
+schedule, up to 5 s, behind NiceGUI's "Connection lost" notice. The script now
+retries at once when the tab is viewed again or the browser reports the network
+back, and starts the notice's delay over (web/static/common.css shows it after
+5 s), so a return that reconnects shows no notice. Only a socket that has been
+connected is woken, never one whose handshake was refused, and at most once in
+2 s. Measured in Chromium against the app: up to 3.4 s before, under 0.1 s
+after; behind an attempt left hanging on a websocket that never answers, 20.3 s
+before. The page it reconnects to is kept by the server for
+RECONNECT_PAGE_KEEP_SECONDS (web/framework_patches.py::_patch_page_keep).
+
 ``head_html`` INLINES the script: a ``src`` with ``defer`` would run after
 socket.io.min.js, and a parser-blocking fetch is worse than ~5 KB inline. It is
 added once for every page with ``ui.add_head_html(..., shared=True)`` in
@@ -31,9 +43,10 @@ The server side counts the handshakes it refuses:
 ``handshakes``).
 
 Env (docs/guides/ENV_VARS.md): RECONNECT_BACKOFF_ENABLED (default on; '0' turns
-it off), RECONNECT_BACKOFF_BASE_MS, RECONNECT_BACKOFF_CAP_MS (the reload backoff)
-and RECONNECT_DELAY_MAX_MS (socket.io's reconnectionDelayMax; unset or 0 keeps
-socket.io's 5 s -- keep any value well below NICEGUI_RECONNECT_TIMEOUT).
+the whole script off), RECONNECT_BACKOFF_BASE_MS, RECONNECT_BACKOFF_CAP_MS (the
+reload backoff), RECONNECT_DELAY_MAX_MS (socket.io's reconnectionDelayMax; unset
+or 0 keeps socket.io's 5 s -- keep any value well below the time a page is kept)
+and RECONNECT_WAKE_ENABLED (default on; '0' leaves the retry to socket.io).
 Independent of POSTHOG_API_KEY: the backoff is not analytics.
 """
 
@@ -53,8 +66,16 @@ DEFAULT_CAP_MS = 60000        # the exponential's cap (the jitter spreads around
 DEFAULT_DELAY_MAX_MS = 0      # socket.io's reconnectionDelayMax; 0 = leave socket.io's 5000
 
 
+_OFF = ('0', 'false', 'no', 'off')
+
+
 def enabled() -> bool:
-    return os.environ.get('RECONNECT_BACKOFF_ENABLED', '1').strip().lower() not in ('0', 'false', 'no', 'off')
+    return os.environ.get('RECONNECT_BACKOFF_ENABLED', '1').strip().lower() not in _OFF
+
+
+def wake_enabled() -> bool:
+    """Retry at once when the tab is viewed again or the network is back."""
+    return os.environ.get('RECONNECT_WAKE_ENABLED', '1').strip().lower() not in _OFF
 
 
 def _positive_int_env(name: str, default: int) -> int:
@@ -79,6 +100,7 @@ def config() -> dict:
         'base_ms': _positive_int_env('RECONNECT_BACKOFF_BASE_MS', DEFAULT_BASE_MS),
         'cap_ms': _positive_int_env('RECONNECT_BACKOFF_CAP_MS', DEFAULT_CAP_MS),
         'delay_max_ms': _non_negative_int_env('RECONNECT_DELAY_MAX_MS', DEFAULT_DELAY_MAX_MS),
+        'wake': wake_enabled(),
     }
 
 
