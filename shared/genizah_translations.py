@@ -6786,6 +6786,12 @@ TRANSLATIONS.update({
         'עזרה לצד התוכנה: העזרה נפתחת בחלון לצד התוכנה, שממשיכה לעבוד, עם תוכן עניינים, חיפוש בעזרה (Ctrl+F) וחזרה אחורה. בכל לשונית יש "?" שפותח אותה בסעיף המתאים.',
 })
 
+# v12.2.0 the web What's New line, shown for 30 days (web/release_announcement.py).
+TRANSLATIONS.update({
+    'New: a video tour of the site (25 min), chapter by chapter':
+        'חדש: סיור מודרך בווידאו באתר (25 דקות), פרק אחר פרק',
+})
+
 # v12.1.0 the web What's New line, shown for 30 days (web/release_announcement.py).
 TRANSLATIONS.update({
     'New: a navigation bar between results opened in Browse from Parallels Search':

@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.1.1
+# Dicta Genizah Search Pro 12.2.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -28,16 +28,15 @@ English and Hebrew.
 
 ---
 
-## What's New in Version 12.1.0?
+## What's New in Version 12.2.0?
 
-**A navigation bar for Parallels Search results.** On the website, a manuscript opened from
-Parallels Search now shows the results bar a Search result has: move to the previous or next
-match, or straight to the next manuscript, and open the list of matches grouped by shelfmark.
-Visitors who read the site through their browser's translation reach the site's own Hebrew at
-once, and the manuscripts' text, shelfmarks and dictionary entries stay as written.
+**A video tour of the site.** A 25-minute video tour of the website's main features, in Hebrew
+with Hebrew and English subtitles, is offered from the home page, the Start page and the Help
+Center. The Start page lists its eight chapters, each opening the video on YouTube at its place.
+A page you come back to after a short break now resumes where it was instead of reloading.
 
-- The language switch at the top of the page reads **עברית** / **English**; a page Chrome translates into Hebrew opens in the site's own Hebrew.
-- The Parallels Search page says Parallels Search everywhere, and Help names the Browse buttons as they read.
+- The "Connection lost" notice is one small, readable line, in Hebrew on a Hebrew page, shown only after 5 seconds without a connection.
+- The search page's two exclude filters are named for the text they read: **Exclude words in the text** and **Catalog description**.
 - The desktop app stays at 12.0.0: a lean installer that brings the indexes and research data at the first start, kept on the drive you choose.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).

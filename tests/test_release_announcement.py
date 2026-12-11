@@ -1,4 +1,4 @@
-"""web/release_announcement.py: 12.0.0's What's New lines and 12.1.0's line leave by their date,
+"""web/release_announcement.py: 12.0.0's What's New lines and the 12.1.0 and 12.2.0 lines leave by their date,
 and the dot's key keeps their suffixes after they leave (a suffix that went with them would light the dot
 again for nothing). The menu itself: tests/render_smoke/test_whats_new_banner.py."""
 
@@ -22,8 +22,15 @@ def test_the_12_1_line_is_shown_through_its_last_day_and_not_after():
         assert not ra.bar_shown()
 
 
+def test_the_12_2_line_is_shown_through_its_last_day_and_not_after():
+    with patch.object(ra, '_today', return_value=ra.TOUR_SHOWN_UNTIL):
+        assert ra.tour_shown()
+    with patch.object(ra, '_today', return_value=ra.TOUR_SHOWN_UNTIL + timedelta(days=1)):
+        assert not ra.tour_shown()
+
+
 def test_the_suffix_stays_when_the_lines_leave():
     for day in (ra.SHOWN_UNTIL - timedelta(days=30), ra.SHOWN_UNTIL + timedelta(days=365),
-                ra.BAR_SHOWN_UNTIL + timedelta(days=365)):
+                ra.BAR_SHOWN_UNTIL + timedelta(days=365), ra.TOUR_SHOWN_UNTIL + timedelta(days=365)):
         with patch.object(ra, '_today', return_value=day):
-            assert ra.whats_new_suffix() == ra.KEY_SUFFIX + ra.BAR_KEY_SUFFIX
+            assert ra.whats_new_suffix() == ra.KEY_SUFFIX + ra.BAR_KEY_SUFFIX + ra.TOUR_KEY_SUFFIX

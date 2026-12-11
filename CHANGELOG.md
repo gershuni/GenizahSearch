@@ -8,6 +8,128 @@ which is not public.
 
 ---
 
+## [12.2.0] - 2026-12-11 — A video tour of the site
+
+**Website release.** Deploy: code only (no new data, nothing to set on the server). A 25-minute
+video tour of the website is offered from the home page, the Start page and the Help Center, by
+chapter. A page the visitor comes back to after a short break resumes where it was instead of
+reloading, and the "Connection lost" notice is one small, readable line, in Hebrew on a Hebrew
+page. The two filters that exclude words are named for the text they read, and the Joins Lab says
+Advanced. The web New Features! menu has one 12.2.0 line until 2027-01-10. The desktop changes in
+this version (the exclude filters' names) come with its next installer; the installer stays at
+12.0.0.
+
+### A video tour of the site, from the Start page; each Start route ends with the other two (web)
+
+A 25-minute video tour of the main features (in Hebrew, with Hebrew and English subtitles) is
+offered on the website:
+
+- **Start page:** a section at `/start#tour` lists the video's eight chapters, each a link that
+  opens the video on YouTube at that chapter, with a link to the whole video.
+- **Home page:** "Watch a video tour (25 min)" / "סיור מודרך בווידאו (25 דקות)" beside
+  "Start here", leading to the Start page's chapters.
+- **Help Center:** the same link under the page title.
+
+Nothing from YouTube loads on the site: every link opens the video there. The address, the
+chapter times and titles and the words are kept in one place (`web/video_tour.py`).
+
+The Start page's three routes are easier to move between:
+
+- Each route ends with "Continue with another route" / "המשיכו במסלול אחר" and the other two
+  routes, so changing route no longer means scrolling back up to the choices.
+- The open route now comes straight after the route choices; the video tour and "The four
+  revolutions in Genizah Studies" follow the routes.
+
+### Coming back to a page: no reload after a short absence, and a quiet "Connection lost" notice (web)
+
+#### Fixed
+- **The "Connection lost" notice was unreadable in the dark theme.** It is
+  NiceGUI's own card, painted white unless Quasar's dark mode is on; this site's
+  themes do not use Quasar's, so the dark theme's light text sat on white
+  (measured 1.10:1). It now takes the theme's own colours in every theme
+  (9.85:1 in dark, 13.35:1 for the bold line). The "Message too long" card is
+  the same element and is fixed with it.
+- **The notice was English on a Hebrew page.** NiceGUI translates it only for
+  the one language given to `ui.run`. Both notices are now written in Hebrew
+  when the page is Hebrew (`web/connection_notice.py`).
+
+#### Changed
+- **The notice is one small line, and waits 5 seconds.** It was a 256 x 103 px
+  card over the sidebar's last buttons, 2 seconds after any drop. It is now a
+  single line at the bottom centre of the page, with a small spinner where the
+  warning sign was, shown only when the page has been disconnected for 5
+  seconds, and gone the moment the page reconnects. A visitor who comes back
+  to a tab no longer meets a notice that came up while the tab was hidden: its
+  delay starts over at the return.
+- **A page reconnects the moment you come back to it.** When the tab is viewed
+  again, or the browser reports the network back, the page retries at once
+  where socket.io waited out its schedule of 1 to 5 seconds. Measured in
+  Chromium against the app: up to 3.4 s before, under 0.1 s after; behind an
+  attempt left hanging on a websocket that never answers, 20.3 s before.
+  Setting: `RECONNECT_WAKE_ENABLED` (default on).
+- **A page is kept for 5 minutes after its connection drops, not 30 seconds.**
+  A laptop that slept, a phone, or a background tab the browser froze came back
+  after the server had deleted the page, and the page reloaded. It now resumes
+  where it was (measured: a 45 s outage reloaded before; 45 s and 150 s outages
+  resume now). The socket's ping is unchanged (24 s, 12 s): the time is set for
+  the page (`web/framework_patches.py::_patch_page_keep`), not through
+  `NICEGUI_RECONNECT_TIMEOUT`, which NiceGUI also derives the ping from.
+  Setting: `RECONNECT_PAGE_KEEP_SECONDS` (default 300; 0 restores the old
+  rule).
+- **The cost is memory, and it is limited.** A kept page held about 2.1 MB in
+  a local measurement (160 pages, +336 MB), and a page the visitor navigated
+  away from is kept as long. At most `RECONNECT_PAGE_KEEP_MAX` pages (default
+  200, about 420 MB at the worst) wait at once; past that a page whose
+  connection drops gets the 30-second rule again. `/_internal/memstat` shows
+  `page_keep` (`seconds`, `max`, `waiting`).
+
+A restart of the website still reloads every open page, and so does the
+browser's Back button: neither is changed here.
+
+### Two exclude filters named for what they read (web + desktop)
+
+The search page had two filters that both took words to exclude, under names that did not say
+which text they read: **Exclude Words** (More options; the transcription, after the search) and
+**Text Filter** (Search only in…; the catalog record, before the search). They are now
+**Exclude words in the text** / החרג מילים בטקסט and **Catalog description** / תיאור בקטלוג,
+in the search page, Parallels Search, Catalog Browse, the desktop app and Help.
+
+- The exclude box no longer forces right-to-left in the English interface: the fixed `rtl` cut
+  the start off its placeholder on a narrow screen (`web/pages/search.py`). Its placeholder is
+  now the shorter "Space-separated words".
+
+### Joins Lab: Advanced, not Responsa, and the Search page's "?" beside Advanced and Regex (web)
+
+The Joins Lab named its search syntax Responsa, after the Search page had renamed the mode
+Advanced (v12.0.0): its word box read "Search in Responsa syntax" and its tooltip "Responsa
+syntax". They now read "Search in Advanced syntax" / "חיפוש בתחביר המתקדם" and "Advanced syntax"
+/ "התחביר המתקדם", and the Help page's description says Advanced (Responsa-style) syntax. Beside
+Advanced and Regex the Joins Lab now has the Search page's "?" guides for the same syntax
+(`web/components/option_help.py::button`, `omit`: the Joins Lab has no Tabular Search); its own
+popup about the search types is an "i". The unused strings of the old mode popup are removed from
+`shared/genizah_translations.py`.
+
+### The catalogue thread test runs the service as the apps open it (ci)
+
+`tests/test_catalog_text_service.py::test_the_near_spelling_cache_is_bounded_and_safe_across_threads`
+ran eight threads against the module's `CatalogTextService(db_path=...)`, which keeps one
+connection for every caller. On CPython 3.12 and 3.13 threads running the same SQL on one
+connection get each other's rows ("bad parameter or other API misuse", `float(None)`, `IndexError`),
+so the test failed every time there, and left wrong near spellings in the cache that
+`test_near_spellings_respect_the_translations_switch` read next. It passes on 3.11, which CI runs,
+and the apps were never affected: `get_catalog_text_service()` opens a connection per thread
+(`ThreadLocalConnection`), clean on 3.11, 3.12 and 3.13 alike. The test now opens its own service
+that way, and also fails on a query error `search` caught and logged. The constructor's docstring
+says the single-connection mode is for one thread at a time.
+
+### The synthetic sys_id export-image test runs again (ci)
+
+`tests/test_smoke_round2_export_gaps.py::test_build_image_url_synthetic_sys_id_returns_empty`
+always skipped: its sample id, `SYNTH_999999999`, is not a synthetic sys_id, and the test skipped
+rather than fail when the check said so. It now builds the id with
+`shared.synthetic_sys_id.encode_inventory_sys_id`, checks that the export leaves its Image URL cell
+empty, and checks that a real Alma id of the same length still gets a link.
+
 ## [12.1.1] - 2026-12-10 — Parallels Search from a long page
 
 **Website release.** Deploy: code only (no new data). Search for parallels from a long page, in

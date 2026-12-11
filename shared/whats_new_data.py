@@ -8,6 +8,67 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.2.0",
+        "date": "2026-12-11",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "A video tour of the site, and pages that resume after a break",
+            "he": "סיור מודרך בווידאו באתר, ודפים שממשיכים אחרי הפסקה"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "A 25-minute video tour of the site's main features, in Hebrew with Hebrew and English subtitles, is divided into eight chapters on the Start page. Each chapter opens the video on YouTube at its place, and the home page and the Help Center link to it.",
+                "he": "סיור מודרך בווידאו (25 דקות) בתכונות העיקריות של האתר, בעברית עם כתוביות בעברית ובאנגלית, מחולק לשמונה פרקים בדף \"התחילו כאן\". כל פרק פותח את הסרטון ב-YouTube במקומו, ודף הבית ומרכז העזרה מקשרים אליו."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "On the Start page, each route ends with the other two, so changing route no longer means scrolling back up.",
+                "he": "בדף \"התחילו כאן\" כל מסלול מסתיים בשני המסלולים האחרים, כך שאין עוד צורך לגלול למעלה כדי להחליף מסלול."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "A page you come back to after a short break (a laptop that slept, a phone, a background tab) resumes where it was for up to 5 minutes instead of reloading, and it reconnects the moment you return.",
+                "he": "דף שחוזרים אליו אחרי הפסקה קצרה (מחשב שנכנס למצב שינה, טלפון, לשונית ברקע) ממשיך מאותו מקום עד 5 דקות במקום להיטען מחדש, ומתחבר מחדש ברגע החזרה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "The \"Connection lost\" notice is readable in the dark theme and in Hebrew on a Hebrew page. It is now one small line, shown only after 5 seconds without a connection.",
+                "he": "ההודעה על אובדן החיבור קריאה בערכת הנושא הכהה ומופיעה בעברית בדף עברי. היא עכשיו שורה קטנה אחת, שמופיעה רק אחרי 5 שניות ללא חיבור."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The search page's two filters that take words to exclude are named for the text they read: \"Exclude words in the text\" and \"Catalog description\".",
+                "he": "שני המסננים בדף החיפוש שמקבלים מילים להחרגה נקראים לפי הטקסט שהם קוראים: \"החרג מילים בטקסט\" ו\"תיאור בקטלוג\"."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The Joins Lab calls its search syntax Advanced, as the Search page does, and has the Search page's \"?\" guides beside Advanced and Regex.",
+                "he": "מעבדת הצירופים קוראת לתחביר החיפוש שלה \"מתקדם\", כמו דף החיפוש, ולצד \"מתקדם\" ו\"ביטוי רגולרי\" יש בה את מדריכי ה-\"?\" של דף החיפוש."
+            }
+        ]
+    },
+    {
         "version": "12.1.1",
         "date": "2026-12-10",
         "apps": [
