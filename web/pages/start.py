@@ -29,6 +29,7 @@ from web.start_content import (
     work_url,
 )
 from web.translations import get_language
+from web import video_tour
 
 
 logger = logging.getLogger(__name__)
@@ -116,6 +117,7 @@ _UI_COPY = {
         "he": "חדשים בגניזת קהיר? קראו את סיפורה",
     },
     "choose": {"en": "Choose your route", "he": "בחרו מסלול"},
+    "other_routes": {"en": "Continue with another route", "he": "המשיכו במסלול אחר"},
     "revolutions_title": {"en": "The four revolutions in Genizah Studies", "he": "ארבע המהפכות בחקר הגניזה"},
     "revolutions_intro": {
         "en": "Access to the Genizah changed in four cumulative waves. Each rests on the people and institutions that came before it.",
@@ -293,20 +295,21 @@ def _compact_link(
     action_id: str,
     difficulty: str,
     icon: str,
-) -> None:
+    event: str = "welcome_action_clicked",
+    on_click: Callable[[], None] | None = None,
+) -> Any:
     """Render a concise icon-led link instead of another full text card."""
     aria = html.escape(f"{title}. {description}", quote=True)
-    with ui.link(target=href).classes("start-compact-link no-underline").props(
+
+    def tracked_click() -> None:
+        _track(event, route_id=route_id, action_id=action_id, difficulty=difficulty)
+        if on_click is not None:
+            on_click()
+
+    link = ui.link(target=href).classes("start-compact-link no-underline").props(
         f'aria-label="{aria}"'
-    ).on(
-        "click",
-        lambda: _track(
-            "welcome_action_clicked",
-            route_id=route_id,
-            action_id=action_id,
-            difficulty=difficulty,
-        ),
-    ):
+    ).on("click", tracked_click)
+    with link:
         with ui.element("span").classes("start-compact-icon"):
             ui.icon(icon).props("aria-hidden=true")
         with ui.element("span").classes("start-compact-copy"):
@@ -315,6 +318,7 @@ def _compact_link(
         ui.icon("arrow_back" if get_language() == "he" else "arrow_forward").classes(
             "start-compact-arrow"
         ).props("aria-hidden=true")
+    return link
 
 
 def _show_more_collection(
@@ -370,6 +374,56 @@ def _navigate_true_random() -> None:
         difficulty="introductory",
     )
     navigate_random_fragment()
+
+
+def _track_tour(action_id: str) -> None:
+    _track("welcome_action_clicked", route_id="tour", action_id=action_id, difficulty="introductory")
+
+
+def _render_video_tour(lang: str) -> None:
+    """The video tour: a link to the whole video and one to each chapter, all on YouTube.
+
+    Nothing from YouTube loads here; every link opens the video there, in a new tab.
+    """
+    with ui.element("section").classes("start-section w-full").props(
+        f"id={video_tour.TOUR_ANCHOR}"
+    ).mark("start-tour"):
+        with ui.element("div").classes("start-tour w-full"):
+            ui.icon("smart_display").classes("start-tour-icon text-3xl").props("aria-hidden=true")
+            with ui.column().classes("gap-2 flex-1 min-w-0"):
+                h2(video_tour.words("heading", lang), classes="text-2xl font-bold", style="margin:0;")
+                ui.label(video_tour.words("facts", lang)).classes("start-tour-facts")
+                with ui.element("p").classes("start-card-description").style("margin:0;"):
+                    sentence = video_tour.words("not_a_guide", lang)
+                    center = video_tour.words("help_center", lang)
+                    before, _, after = sentence.partition(center)
+                    ui.label(before).classes("inline")
+                    ui.link(center, "/help").classes("start-tour-help-link")
+                    ui.label(after).classes("inline")
+                with ui.row().classes("start-actions mt-1"):
+                    ui.link(
+                        video_tour.words("watch_on_youtube", lang),
+                        video_tour.watch_url(),
+                        new_tab=True,
+                    ).classes("start-action-primary").props('rel="noopener noreferrer"').on(
+                        "click", lambda: _track_tour("video_tour")
+                    ).mark("start-tour-watch")
+                h3(video_tour.words("chapters", lang), classes="text-base font-bold mt-2")
+                with ui.element("ol").classes("start-tour-chapters w-full"):
+                    for number, chapter in enumerate(video_tour.CHAPTERS, 1):
+                        title = video_tour.chapter_title(chapter, lang)
+                        time = video_tour.clock(chapter.seconds)
+                        aria = video_tour.words("chapter_aria", lang).format(title=title, time=time)
+                        with ui.element("li"):
+                            with ui.link(
+                                target=video_tour.watch_url(chapter.seconds), new_tab=True
+                            ).classes("start-tour-chapter no-underline").props(
+                                f'rel="noopener noreferrer" aria-label="{html.escape(aria, quote=True)}"'
+                            ).on(
+                                "click", lambda n=number: _track_tour(f"video_chapter_{n}")
+                            ).mark("start-tour-chapter"):
+                                ui.label(time).classes("start-tour-time").props("dir=ltr")
+                                ui.label(title).classes("start-tour-title")
 
 
 def _render_atlas_invitation(lang: str) -> None:
@@ -462,6 +516,36 @@ def _route_card(
     return card
 
 
+def _render_other_routes(
+    route_id: str,
+    lang: str,
+    *,
+    on_select: Callable[[str], None],
+) -> None:
+    """End a route with the other two, so changing route needs no scroll back to the top."""
+    selected = "he" if lang == "he" else "en"
+    heading = _copy("other_routes", lang)
+    with ui.element("nav").classes("start-route-next w-full").props(
+        f'aria-label="{html.escape(heading, quote=True)}"'
+    ).mark(f"start-route-next-{route_id}"):
+        h3(heading, classes="text-lg font-bold mb-3")
+        with ui.element("div").classes("start-compact-grid w-full"):
+            for other_id, route in _ROUTE_COPY.items():
+                if other_id == route_id:
+                    continue
+                _compact_link(
+                    title=route["title"][selected],
+                    description=route["description"][selected],
+                    href=f"#start-{other_id}",
+                    route_id=other_id,
+                    action_id=f"route_{other_id}_from_{route_id}",
+                    difficulty="introductory" if other_id != "research" else "research",
+                    icon=route["icon"],
+                    event="welcome_route_selected",
+                    on_click=lambda chosen=other_id: on_select(chosen),
+                ).mark(f"start-route-next-{route_id}-{other_id}")
+
+
 def _render_content_error(lang: str) -> None:
     with ui.column().classes("w-full max-w-4xl mx-auto gap-4 p-4"):
         h1(_copy("title", lang), classes="text-3xl font-bold")
@@ -532,7 +616,7 @@ def create_start_page() -> None:
             text-decoration: none;
         }
         .start-about-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-        .start-section { scroll-margin-top: 1rem; padding-block: clamp(1.25rem, 3vw, 2.25rem); }
+        .start-section { scroll-margin-top: 4.5rem; padding-block: clamp(1.25rem, 3vw, 2.25rem); }
         .start-section + .start-section { border-top: 1px solid var(--border-light); }
         .start-section-intro { max-width: 760px; color: var(--text-secondary); line-height: 1.65; }
         .start-revolutions-summary {
@@ -643,7 +727,13 @@ def create_start_page() -> None:
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .start-compact-arrow { color: var(--primary-600); }
-        .start-route-panel { animation: start-route-in .18s ease-out; }
+        .start-route-panel {
+            border-top: 1px solid var(--border-light); animation: start-route-in .18s ease-out;
+        }
+        .start-route-next {
+            margin-top: 2.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border-light);
+        }
+        .start-route-next .start-compact-description { white-space: normal; }
         @keyframes start-route-in {
             from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
@@ -675,6 +765,30 @@ def create_start_page() -> None:
             align-self: flex-start; min-height: 44px; display: inline-flex;
             align-items: center; color: var(--primary-600); font-weight: 600;
         }
+        .start-tour {
+            display: flex; gap: 1rem; align-items: flex-start; padding: clamp(1rem, 2.5vw, 1.4rem);
+            border: 1px solid var(--border-light); border-radius: 14px;
+            background: var(--bg-card); box-shadow: var(--shadow-sm);
+        }
+        .start-tour-icon { color: var(--primary-600); flex: none; }
+        .start-tour-facts { color: var(--text-muted); font-size: .85rem; font-weight: 600; }
+        .start-tour-help-link { color: var(--primary-700); font-weight: 600; }
+        .start-tour-chapters {
+            column-count: 2; column-gap: 1.25rem; padding: 0; margin: 0; list-style: none;
+        }
+        .start-tour-chapters > li { break-inside: avoid; }
+        .start-tour-chapter {
+            min-height: 44px; display: flex; align-items: center; gap: .75rem;
+            padding: .35rem .25rem; border-bottom: 1px solid var(--border-light); color: inherit;
+        }
+        .start-tour-chapter:hover { border-color: var(--primary-600); }
+        .start-tour-chapter:hover .start-tour-title { text-decoration: underline; text-underline-offset: 3px; }
+        .start-tour-chapter:focus-visible { outline: 3px solid var(--primary-600); outline-offset: 2px; border-radius: 6px; }
+        .start-tour-time {
+            flex: none; min-width: 3.2rem; color: var(--primary-700); font-weight: 700;
+            font-variant-numeric: tabular-nums; unicode-bidi: isolate;
+        }
+        .start-tour-title { min-width: 0; color: var(--text-primary); line-height: 1.4; }
         .start-revolution-grid {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
             gap: 1rem; padding: 0; margin: 1rem 0 0; list-style: none;
@@ -710,6 +824,10 @@ def create_start_page() -> None:
         }
         @media (max-width: 820px) {
             .start-search-grid, .start-compact-grid { grid-template-columns: 1fr; }
+            .start-tour-chapters { column-count: 1; }
+        }
+        @media (max-width: 480px) {
+            .start-tour-icon { display: none; }
         }
         @media (max-width: 620px) {
             .start-computed-grid { grid-template-columns: 1fr; }
@@ -747,48 +865,6 @@ def create_start_page() -> None:
                         on_select=lambda selected=route_id: select_route(selected),
                         active=route_id == "explore",
                     )
-
-        with ui.element("details").classes(
-            "start-section start-revolutions-disclosure w-full"
-        ).props(
-            "id=start-revolutions"
-        ).mark("start-revolutions"):
-            with ui.element("summary").classes(
-                "start-revolutions-summary w-full"
-            ).mark("start-revolutions-summary"):
-                h2(_copy("revolutions_title", lang), classes="text-2xl font-bold")
-                ui.icon("expand_more").classes("start-revolutions-chevron").props(
-                    "aria-hidden=true"
-                )
-            with ui.element("div").classes("start-revolutions-content"):
-                ui.label(_copy("revolutions_intro", lang)).classes(
-                    "start-section-intro mt-2"
-                )
-                with ui.element("ol").classes("start-revolution-grid w-full"):
-                    selected = "he" if rtl else "en"
-                    for revolution in _REVOLUTIONS_COPY:
-                        with ui.element("li").classes("start-revolution").mark(
-                            "start-revolution-card"
-                        ):
-                            ui.label(str(revolution["number"])).classes(
-                                "start-revolution-number"
-                            ).props("aria-hidden=true")
-                            h3(
-                                str(revolution["title"][selected]),
-                                classes="start-card-title mb-2",
-                            )
-                            ui.label(str(revolution["body"][selected])).classes(
-                                "start-revolution-body"
-                            )
-                            if revolution["links"]:
-                                with ui.element("div").classes("start-source-links"):
-                                    for label, href in revolution["links"]:
-                                        ui.link(label, href, new_tab=True).classes(
-                                            "start-source-link"
-                                        ).props("rel=noopener noreferrer")
-                with ui.element("div").classes("start-notice mt-4"):
-                    ui.icon("travel_explore").props("aria-hidden=true")
-                    ui.label(_copy("revolutions_conclusion", lang))
 
         explore_section = ui.element("section").classes(
             "start-section start-route-panel w-full"
@@ -1008,5 +1084,54 @@ def create_start_page() -> None:
                         difficulty="research",
                         icon="extension",
                     )
+
+        for route_id, section in route_sections.items():
+            with section:
+                _render_other_routes(route_id, lang, on_select=select_route)
+
+        _render_video_tour(lang)
+
+        with ui.element("details").classes(
+            "start-section start-revolutions-disclosure w-full"
+        ).props(
+            "id=start-revolutions"
+        ).mark("start-revolutions"):
+            with ui.element("summary").classes(
+                "start-revolutions-summary w-full"
+            ).mark("start-revolutions-summary"):
+                h2(_copy("revolutions_title", lang), classes="text-2xl font-bold")
+                ui.icon("expand_more").classes("start-revolutions-chevron").props(
+                    "aria-hidden=true"
+                )
+            with ui.element("div").classes("start-revolutions-content"):
+                ui.label(_copy("revolutions_intro", lang)).classes(
+                    "start-section-intro mt-2"
+                )
+                with ui.element("ol").classes("start-revolution-grid w-full"):
+                    selected = "he" if rtl else "en"
+                    for revolution in _REVOLUTIONS_COPY:
+                        with ui.element("li").classes("start-revolution").mark(
+                            "start-revolution-card"
+                        ):
+                            ui.label(str(revolution["number"])).classes(
+                                "start-revolution-number"
+                            ).props("aria-hidden=true")
+                            h3(
+                                str(revolution["title"][selected]),
+                                classes="start-card-title mb-2",
+                            )
+                            ui.label(str(revolution["body"][selected])).classes(
+                                "start-revolution-body"
+                            )
+                            if revolution["links"]:
+                                with ui.element("div").classes("start-source-links"):
+                                    for label, href in revolution["links"]:
+                                        ui.link(label, href, new_tab=True).classes(
+                                            "start-source-link"
+                                        ).props("rel=noopener noreferrer")
+                with ui.element("div").classes("start-notice mt-4"):
+                    ui.icon("travel_explore").props("aria-hidden=true")
+                    ui.label(_copy("revolutions_conclusion", lang))
+
 
 __all__ = ["create_start_page"]

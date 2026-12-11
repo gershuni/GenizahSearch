@@ -18,14 +18,14 @@ from web.supabase_client import get_user_client
 from web.auth_state import GlobalAuthState
 from web.client_guard import client_gone, show_load_error
 from web.client_nav import go_to_js
-from web.translations import tr, is_rtl
+from web.translations import tr, is_rtl, get_language
 from web.components.typography import h1, h2, h3
 from web.atlas_assets import atlas_preview_available
 from web.discovery_assets import discovery_available
 from web.analytics import posthog_capture
 from web.home_query import catalogue_has_shelfmark, home_query_target
 from web.catalog_assets import catalog_available
-from web import hebrew_keyboard
+from web import hebrew_keyboard, video_tour
 from web.components.shelf_pick import browse_url_for_pick, shelf_pick_button
 from web.reading_desk_handoff import choice_limit as desk_choice_limit, open_in_reading_desk
 
@@ -204,7 +204,7 @@ def create_page():
             # curious about the Genizah but without a query in mind.  This is
             # a native anchor (rather than a click-only card), so it keeps the
             # browser's keyboard, context-menu, and open-in-new-tab behavior.
-            with ui.row().classes('w-full justify-center mt-3'):
+            with ui.row().classes('w-full justify-center items-center gap-3 flex-wrap mt-3'):
                 with ui.link(target='/start').classes(
                     'no-underline inline-flex items-center justify-center gap-2 px-5 py-2'
                 ).props('data-testid=home-start-cta').style(
@@ -223,6 +223,22 @@ def create_page():
                 ):
                     ui.icon('explore').props('aria-hidden=true').classes('text-lg')
                     ui.label(tr("What's on this website? Start here to explore the Cairo Genizah"))
+                # The video tour's chapters, on the Start page (web/video_tour.py): lighter than
+                # "Start here", which stays the main way in.
+                with ui.link(target=video_tour.TOUR_PATH).classes(
+                    'no-underline inline-flex items-center justify-center gap-2 px-5 py-2'
+                ).props('data-testid=home-video-tour').style(
+                    'min-height: 44px; border-radius: 999px; '
+                    'border: 1px solid var(--primary-700); color: var(--primary-700); font-weight: 600;'
+                ).on(
+                    'click',
+                    lambda: posthog_capture(
+                        'welcome_action_clicked',
+                        {'route_id': 'home', 'action_id': 'home_video_tour', 'difficulty': 'introductory'},
+                    ),
+                ):
+                    ui.icon('smart_display').props('aria-hidden=true').classes('text-lg')
+                    ui.label(video_tour.words('watch_tour', get_language()))
 
         from web.pages.ai_tools import create_ai_card
         create_ai_card()

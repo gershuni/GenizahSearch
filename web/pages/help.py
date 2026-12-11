@@ -10,6 +10,7 @@ from typing import Mapping
 
 from nicegui import ui
 from web.translations import get_language
+from web import video_tour
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.discovery_assets import discovery_available
 from web.atlas_assets import atlas_preview_available
@@ -1139,6 +1140,15 @@ def create_help_page(precision=None, band_counts=None):
             classes='text-3xl font-bold mb-4',
             style='color: var(--text-primary);'
         )
+
+        # The video tour's chapters are on the Start page (web/video_tour.py).
+        with ui.link(target=video_tour.TOUR_PATH).classes(
+            'no-underline inline-flex items-center gap-2 self-start -mt-6'
+        ).props('data-testid=help-video-tour').style(
+            'min-height: 44px; color: var(--primary-700); font-weight: 600;'
+        ):
+            ui.icon('smart_display').props('aria-hidden=true').classes('text-xl')
+            ui.label(video_tour.words('watch_tour', get_language()))
 
         with ui.column().classes('w-full gap-6'):
             if is_hebrew:

@@ -262,6 +262,91 @@ def test_about_and_start_are_bilingual_companion_pages(monkeypatch):
     _run('he', hebrew_driver)
 
 
+def test_each_route_ends_with_the_other_two_and_opens_them(monkeypatch):
+    _set_gates(monkeypatch, enabled=False)
+    routes = ('explore', 'search', 'research')
+
+    async def driver(user):
+        await user.open('/start')
+        elements = _elements(user)
+        panels = {route_id: _marked(elements, f'start-route-{route_id}')[0] for route_id in routes}
+        for route_id in routes:
+            ends = _marked(elements, f'start-route-next-{route_id}')
+            assert len(ends) == 1
+            assert ends[0].parent_slot.parent is panels[route_id]
+            for other_id in routes:
+                links = _marked(elements, f'start-route-next-{route_id}-{other_id}')
+                if other_id == route_id:
+                    assert links == []
+                    continue
+                assert len(links) == 1
+                assert (getattr(links[0], '_props', None) or {}).get('href') == f'#start-{other_id}'
+
+        # From the end of Explore, open Research: it shows alone and its card at the top is marked.
+        _click_element(user, _marked(elements, 'start-route-next-explore-research')[0])
+        assert panels['explore'].visible is False
+        assert panels['search'].visible is False
+        assert panels['research'].visible is True
+        assert 'start-route-card-active' in _marked(elements, 'start-route-choice-research')[0]._classes
+        assert 'start-route-card-active' not in _marked(elements, 'start-route-choice-explore')[0]._classes
+
+        # The routes come straight after their choices; the tour and the revolutions follow them.
+        order = [
+            _marked(elements, 'start-route-choice-research')[0].id,
+            panels['explore'].id,
+            panels['search'].id,
+            panels['research'].id,
+            _marked(elements, 'start-tour')[0].id,
+            _marked(elements, 'start-revolutions')[0].id,
+        ]
+        assert order == sorted(order)
+
+    _run('en', driver)
+
+    async def hebrew_driver(user):
+        await user.open('/start')
+        await user.should_see('המשיכו במסלול אחר')
+
+    _run('he', hebrew_driver)
+
+
+def test_start_lists_the_video_tour_chapters_as_youtube_links(monkeypatch):
+    from web import video_tour
+
+    _set_gates(monkeypatch, enabled=False)
+    chapter_urls = {video_tour.watch_url(chapter.seconds) for chapter in video_tour.CHAPTERS}
+
+    def check(user, lang):
+        elements = _elements(user)
+        sections = _marked(elements, 'start-tour')
+        assert len(sections) == 1
+        assert (getattr(sections[0], '_props', None) or {}).get('id') == video_tour.TOUR_ANCHOR
+        hrefs = _hrefs(elements)
+        assert video_tour.watch_url() in hrefs
+        assert chapter_urls <= hrefs
+        assert '/help' in hrefs
+        links = _marked(elements, 'start-tour-chapter')
+        assert len(links) == len(video_tour.CHAPTERS)
+        assert all((getattr(link, '_props', None) or {}).get('target') == '_blank' for link in links)
+        texts = {str(getattr(element, 'text', '') or '') for element in elements}
+        headings = '\n'.join(str(getattr(element, 'content', '') or '') for element in elements)
+        assert video_tour.words('heading', lang) in headings
+        assert {video_tour.chapter_title(chapter, lang) for chapter in video_tour.CHAPTERS} <= texts
+        assert {video_tour.clock(chapter.seconds) for chapter in video_tour.CHAPTERS} <= texts
+
+    async def english_driver(user):
+        await user.open('/start')
+        check(user, 'en')
+
+    _run('en', english_driver)
+
+    async def hebrew_driver(user):
+        await user.open('/start')
+        check(user, 'he')
+
+    _run('he', hebrew_driver)
+
+
 def test_about_tools_include_atlas_and_computed_when_ready(monkeypatch):
     _set_gates(monkeypatch, enabled=True)
 
