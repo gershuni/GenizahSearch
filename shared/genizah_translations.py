@@ -6783,6 +6783,12 @@ TRANSLATIONS.update({
         'עזרה לצד התוכנה: העזרה נפתחת בחלון לצד התוכנה, שממשיכה לעבוד, עם תוכן עניינים, חיפוש בעזרה (Ctrl+F) וחזרה אחורה. בכל לשונית יש "?" שפותח אותה בסעיף המתאים.',
 })
 
+# v12.3.0 the web What's New line, shown for 30 days (web/release_announcement.py).
+TRANSLATIONS.update({
+    'New: choose how a new search starts, on the rebuilt Settings page':
+        'חדש: בחירה איך חיפוש חדש נפתח, בדף ההגדרות החדש',
+})
+
 # v12.2.0 the web What's New line, shown for 30 days (web/release_announcement.py).
 TRANSLATIONS.update({
     'New: a video tour of the site (25 min), chapter by chapter':

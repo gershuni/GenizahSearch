@@ -4,7 +4,8 @@
 12.0.0: two lines (the desktop app's lean installer, and the simpler search modes), until
 ``SHOWN_UNTIL``. 12.1.0: one line (the navigation bar for Parallels Search results on Browse),
 until ``BAR_SHOWN_UNTIL``. 12.2.0: one line (the video tour, its chapters on the Start page),
-until ``TOUR_SHOWN_UNTIL``. Newest on top. They leave the menu by themselves after their date;
+until ``TOUR_SHOWN_UNTIL``. 12.3.0: one line (the new Settings page, defaults for a new search),
+until ``SETTINGS_SHOWN_UNTIL``. Newest on top. They leave the menu by themselves after their date;
 nothing needs to be deployed for that.
 
 The unread dot's key gets ``KEY_SUFFIX`` for good, not only while the lines are shown: the
@@ -22,6 +23,8 @@ BAR_SHOWN_UNTIL = date(2027, 1, 9)
 BAR_KEY_SUFFIX = '+12.1.0'
 TOUR_SHOWN_UNTIL = date(2027, 1, 10)
 TOUR_KEY_SUFFIX = '+12.2.0'
+SETTINGS_SHOWN_UNTIL = date(2027, 1, 11)
+SETTINGS_KEY_SUFFIX = '+12.3.0'
 
 
 def _today() -> date:
@@ -43,6 +46,11 @@ def tour_shown() -> bool:
     return _today() <= TOUR_SHOWN_UNTIL
 
 
+def settings_shown() -> bool:
+    """Whether the 12.3.0 line is in the menu today."""
+    return _today() <= SETTINGS_SHOWN_UNTIL
+
+
 def whats_new_suffix() -> str:
     """What the dated lines add to the unread dot's key (for good; see the module docstring)."""
-    return KEY_SUFFIX + BAR_KEY_SUFFIX + TOUR_KEY_SUFFIX
+    return KEY_SUFFIX + BAR_KEY_SUFFIX + TOUR_KEY_SUFFIX + SETTINGS_KEY_SUFFIX

@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.2.0
+# Dicta Genizah Search Pro 12.3.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -28,15 +28,16 @@ English and Hebrew.
 
 ---
 
-## What's New in Version 12.2.0?
+## What's New in Version 12.3.0?
 
-**A video tour of the site.** A 25-minute video tour of the website's main features, in Hebrew
-with Hebrew and English subtitles, is offered from the home page, the Start page and the Help
-Center. The Start page lists its eight chapters, each opening the video on YouTube at its place.
-A page you come back to after a short break now resumes where it was instead of reloading.
+**A new Settings page.** The website's Settings are one page in four sections (Display, Search,
+Parallels Search, and Saved work and search history), each setting named for what it does, with
+labels above their controls on a phone. You can now choose how a new search starts: its search
+mode, the transcriptions it searches, and Parallels Search's method and options. A link, a search
+you go back to and a search from Browse keep their own settings.
 
-- The "Connection lost" notice is one small, readable line, in Hebrew on a Hebrew page, shown only after 5 seconds without a connection.
-- The search page's two exclude filters are named for the text they read: **Exclude words in the text** and **Catalog description**.
+- Two new buttons: **Clear search history** (Search's and Parallels Search's lists) and **Restore default settings**. Each asks first, and neither touches your saved work.
+- The text-size control shows its effect on the blessing that opens Genizah letters.
 - The desktop app stays at 12.0.0: a lean installer that brings the indexes and research data at the first start, kept on the drive you choose.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).

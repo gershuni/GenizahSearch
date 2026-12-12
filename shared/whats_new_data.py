@@ -8,6 +8,43 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.3.0",
+        "date": "2026-12-12",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "A new Settings page, and defaults for a new search",
+            "he": "דף הגדרות חדש, וברירות מחדל לחיפוש חדש"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "Choose how a new search starts: the search mode, the transcriptions it searches, and Parallels Search's method and options. A link, a search you go back to and a search from Browse keep their own settings.",
+                "he": "אפשר לבחור איך חיפוש חדש נפתח: מצב החיפוש, התעתיקים שבהם מחפשים, והשיטה והאפשרויות של חיפוש מקבילות. קישור, חיפוש שחוזרים אליו וחיפוש מדף העיון שומרים על ההגדרות שלהם."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The Settings page is one page in four sections (Display, Search, Parallels Search, Saved work and search history), each setting named for what it does, with labels above their controls on a phone.",
+                "he": "דף ההגדרות הוא דף אחד בארבעה חלקים (תצוגה, חיפוש, חיפוש מקבילות, שמירת העבודה והיסטוריית החיפוש), כל הגדרה נקראת לפי מה שהיא עושה, ובטלפון התוויות מעל הפקדים."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "New buttons clear both search histories (Search's and Parallels Search's) and restore the default settings. Each asks first, and neither touches your saved work.",
+                "he": "כפתורים חדשים מנקים את שתי היסטוריות החיפוש (של החיפוש ושל חיפוש המקבילות) ומשחזרים את הגדרות ברירת המחדל. כל אחד מהם שואל קודם, ואף אחד מהם אינו נוגע בעבודה השמורה."
+            }
+        ]
+    },
+    {
         "version": "12.2.0",
         "date": "2026-12-11",
         "apps": [
