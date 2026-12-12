@@ -607,9 +607,9 @@ def test_catalog_is_shown_under_title_and_every_index_stays():
     for index in (cs.MODE_INDEX_CATALOG, 6, cs.MODE_INDEX_PGP_TAGS, cs.MODE_INDEX_TITLE):
         combo.setCurrentIndex(index)
         assert combo.currentIndex() == index and combo.currentText() == combo.itemText(index)
-    combo.setItemText(cs.MODE_INDEX_CATALOG, "New! Catalog")
+    combo.setItemText(cs.MODE_INDEX_CATALOG, "Catalog (%)")
     combo.setItemData(cs.MODE_INDEX_PGP_TAGS, "tags tip")
-    assert QComboBox.itemText(combo, 6) == "New! Catalog"
+    assert QComboBox.itemText(combo, 6) == "Catalog (%)"
     assert combo.itemData(cs.MODE_INDEX_PGP_TAGS) == "tags tip" == QComboBox.itemData(combo, 8)
 
 

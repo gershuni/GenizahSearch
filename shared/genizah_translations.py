@@ -6146,12 +6146,7 @@ TRANSLATIONS.update({
         "יש לכם כמה עדי נוסח של החיבור שאתם מחפשים? הוסיפו כל אחד מהם בחלון **עדים**: החיפוש נעשה בכל עותק בנפרד והתוצאות ממוזגות, וכך מוצאים יותר מאשר בכל עותק לבדו.",
     "In **Advanced** search, * stands for any letters inside a word: כהנ* גדו* finds both כהן גדול and כהנים גדולים.":
         "בחיפוש **מתקדם**, הסימן * מייצג אותיות כלשהן בתוך מילה: כהנ* גדו* מוצא גם כהן גדול וגם כהנים גדולים.",
-    # Their one-time "New" on the mode list's Catalog item and on the Fuzzy search switch, in the
-    # house form "New! <name>" (desktop GenizahGUI._update_new_feature_marks,
-    # web/components/new_mark.py).
-    "New! Catalog": "חדש! קטלוג",
-    "New! Fuzzy search": "חדש! חיפוש מקורב",
-    # The Catalog item's tooltip, and the list's while it is new.
+    # The website's Catalog item's tooltip (web/components/mode_list.py).
     "Search the catalogue information": "חיפוש במידע קטלוגי",
     # The catalogue search and Title's Fuzzy search.
     "**Catalog** mode searches what the catalogues say about each manuscript: the FJMS catalogue, PGP's descriptions and the library titles, in Hebrew and English. Type % and a space to switch to it.":

@@ -3062,7 +3062,6 @@ class GenizahGUI(QMainWindow):
             QApplication.instance().installEventFilter(self._layout_shortcuts)
 
         self._wire_tip_signals()
-        self._update_new_feature_marks()
 
         # Two menu layouts, chosen in Settings and kept in config.pkl as
         # nav_layout (the tabs stay, and the side menu is an
@@ -3464,9 +3463,6 @@ class GenizahGUI(QMainWindow):
                 # recomputed here so, if it is showing, it is spent now rather
                 # than during a construction the user never watched.
                 self._update_witness_affordance()
-            if hasattr(self, 'search_tab') and current_widget is self.search_tab:
-                # And the search section's one-time "New" (_update_new_feature_marks).
-                self._update_new_feature_marks()
             if hasattr(self, 'community_tab') and current_widget == self.community_tab:
                 logger.debug("Matched community_tab, _community_data_loaded=%s", getattr(self, '_community_data_loaded', False))
                 # Load community data when tab is first shown or refresh if needed
@@ -17675,19 +17671,6 @@ class GenizahGUI(QMainWindow):
     _MODE_INDEX_RESPONSA = 2
     _MODE_INDEX_TITLE = 5
     _MODE_INDEX_PGP_TAGS = 7
-    # The one-time "New", in orange: the mode list's frame, its Catalog item, the Fuzzy search
-    # switch.
-    _NEW_COMBO_STYLE = "QComboBox { border: 2px solid #e67e22; border-radius: 3px; }"
-    _NEW_SWITCH_STYLE = "QCheckBox { color: #e67e22; font-weight: bold; }"
-    _NEW_COLOR = "#e67e22"
-    # Each "New" is shown one time: on the launch the reader first sees it
-    # (_announcement_allowed / _mark_announcement_seen keep it spent in config.pkl), and gone at
-    # once when the reader chooses a mode, works the switch, or uses the feature.
-    _ANNOUNCE_CATALOG_MODE = 'catalog_mode_new_seen'
-    _ANNOUNCE_TITLE_FUZZY = 'title_fuzzy_new_seen'
-    _FEATURE_ANNOUNCEMENT = {'catalog_search': _ANNOUNCE_CATALOG_MODE, 'title_fuzzy': _ANNOUNCE_TITLE_FUZZY}
-    #The Catalog item's tooltip; the list's own while it is new.
-    CATALOG_MODE_TIP = "Search the catalogue information"
 
     def _tips_offered(self):
         """The tips this window can show: the catalogue search's only where it is offered."""
@@ -17708,100 +17691,15 @@ class GenizahGUI(QMainWindow):
                 found.add('title_fuzzy')
         return found
 
-    def _new_mark_features_used(self):
-        """What retires the one-time "New" marks: a feature the tips record as used
-        (startup_tips.mark_used), or one the search history shows, read once a launch (a
-        search run before the marks came)."""
-        from_history = self.__dict__.get('_new_mark_history')
-        if from_history is None:
-            from_history = set()
-            try:
-                from shared.session_persistence import get_history
-                from_history = self._catalog_features_in(get_history())
-            except Exception:                                    # noqa: BLE001
-                logger.debug("New marks: reading the search history failed", exc_info=True)
-            self._new_mark_history = from_history
-        return startup_tips.features_used() | from_history
-
-    def _search_tab_is_current(self):
-        """Whether the search section is in front: a "New" is spent on first SIGHT, not when
-        computed during a construction or behind another section (_composition_tab_is_current)."""
-        tabs = getattr(self, 'tabs', None)
-        tab = getattr(self, 'search_tab', None)
-        if tabs is None or tab is None:
-            return False
-        try:
-            return tabs.currentWidget() is tab
-        except Exception:                                    # noqa: BLE001
-            return False
-
-    def _update_new_feature_marks(self):
-        """The release's one-time "New", as letter-level search was
-        announced: the control highlighted and its label saying it is new, no badge. The mode
-        list's frame and its Catalog item ("New! Catalog (%)", the list's tooltip saying what it
-        searches) while the catalogue search is offered; the Fuzzy search switch ("New! Fuzzy
-        search") in Title mode. Each is shown one time: on the launch the reader first sees it,
-        until the reader chooses a mode or works the switch (_mode_chosen, _title_switch_clicked)
-        or uses the feature (_feature_used), and never where the feature is already in use."""
-        combo = getattr(self, 'mode_combo', None)
-        if combo is None:
-            return
-        used = self._new_mark_features_used()
-        catalog_new = (bool(getattr(self, '_catalog_offered', False)) and combo.count() > MODE_INDEX_CATALOG
-                       and 'catalog_search' not in used
-                       and self._announcement_allowed(self._ANNOUNCE_CATALOG_MODE))
-        if catalog_new != self.__dict__.get('_catalog_new_shown', False):
-            self._catalog_new_shown = catalog_new
-            combo.setStyleSheet(self._NEW_COMBO_STYLE if catalog_new else "")
-            # While new, the list's tooltip says what Catalog searches; then its own line again.
-            combo.setToolTip(tr(self.CATALOG_MODE_TIP) if catalog_new
-                             else _oh.lead('search_tab_mode'))
-            combo.setItemText(MODE_INDEX_CATALOG, tr("New! Catalog" if catalog_new else "Catalog") + " (%)")
-            bold = QFont(combo.font())
-            bold.setBold(True)
-            combo.setItemData(MODE_INDEX_CATALOG, QColor(self._NEW_COLOR) if catalog_new else None,
-                              Qt.ItemDataRole.ForegroundRole)
-            combo.setItemData(MODE_INDEX_CATALOG, bold if catalog_new else None, Qt.ItemDataRole.FontRole)
-        if catalog_new and self._search_tab_is_current():
-            self._mark_announcement_seen(self._ANNOUNCE_CATALOG_MODE)
-        near = getattr(self, 'chk_catalog_near', None)
-        if near is not None:
-            near_new = (combo.currentIndex() == self._MODE_INDEX_TITLE and 'title_fuzzy' not in used
-                        and self._announcement_allowed(self._ANNOUNCE_TITLE_FUZZY))
-            near.setText(tr("New! Fuzzy search" if near_new else "Fuzzy search"))
-            near.setStyleSheet(self._NEW_SWITCH_STYLE if near_new else "")
-            if near_new and self._search_tab_is_current():
-                self._title_new_shown = True
-                self._mark_announcement_seen(self._ANNOUNCE_TITLE_FUZZY)
-
-    def _mode_chosen(self):
-        """The reader chose a mode in the list (activated: a mode set in code, a session restored,
-        never fires it). The list's "New" has been seen; the switch's too once the reader leaves
-        Title mode after it showed."""
-        self._retire_announcement(self._ANNOUNCE_CATALOG_MODE)
-        if (self.__dict__.get('_title_new_shown')
-                and self.mode_combo.currentIndex() != self._MODE_INDEX_TITLE):
-            self._retire_announcement(self._ANNOUNCE_TITLE_FUZZY)
-        self._update_new_feature_marks()
-
     def _title_switch_clicked(self, checked):
-        """The reader worked the Fuzzy search switch in Title mode: its "New" has been seen, and
-        turned on it is Title's Fuzzy search used."""
-        if self.mode_combo.currentIndex() != self._MODE_INDEX_TITLE:
-            return
-        if checked:
+        """The reader turned the Fuzzy search switch on in Title mode: Title's Fuzzy search is
+        used, and its startup tip no longer needed."""
+        if checked and self.mode_combo.currentIndex() == self._MODE_INDEX_TITLE:
             self._feature_used('title_fuzzy')
-        else:
-            self._retire_announcement(self._ANNOUNCE_TITLE_FUZZY)
-            self._update_new_feature_marks()
 
     def _feature_used(self, feature):
-        """A feature was used: its startup tip and its "New" are no longer needed."""
+        """A feature was used: its startup tip is no longer needed."""
         startup_tips.mark_used(feature)
-        key = self._FEATURE_ANNOUNCEMENT.get(feature)
-        if key:
-            self._retire_announcement(key)
-        self._update_new_feature_marks()
 
     def _maybe_show_startup_tip(self):
         try:
@@ -18033,9 +17931,7 @@ class GenizahGUI(QMainWindow):
             if self.tabs.currentWidget() is getattr(self, 'catalog_browse_tab', None) else None)
         for shortcut in self._section_shortcuts[:self.tabs.count()]:
             shortcut.activated.connect(lambda: startup_tips.mark_used('section_key'))
-        # The reader's own acts spend the one-time "New" (_update_new_feature_marks): choosing a
-        # mode in the list, working the Fuzzy search switch in Title mode.
-        self.mode_combo.activated.connect(lambda _row: self._mode_chosen())
+        # The reader turning the Fuzzy search switch on in Title mode retires its tip.
         near = getattr(self, 'chk_catalog_near', None)
         if near is not None:
             near.clicked.connect(self._title_switch_clicked)
@@ -19051,9 +18947,6 @@ class GenizahGUI(QMainWindow):
                 self.catalog_sub_row.setVisible(True)
             self.chk_catalog_translations.setVisible(not in_title)
             self.chk_catalog_near.setToolTip(near_spellings_tooltip('Title' if in_title else 'Catalog', tr))
-        update_marks = getattr(self, '_update_new_feature_marks', None)
-        if update_marks is not None:
-            update_marks()
 
     def _show_row1_for_tags(self, tags):
         """PGP Tags: row 1 keeps only its mode list and "?" (desktop/search_row1.py)."""
@@ -24285,7 +24178,7 @@ class GenizahGUI(QMainWindow):
             self._last_search_params['catalog_options'] = {'near_spellings': True}
             self._feature_used('title_fuzzy')
         elif mode == 'Catalog':
-            # The first Catalog search retires its "New" and its startup tip.
+            # The first Catalog search retires its startup tip.
             self._feature_used('catalog_search')
 
         # Every signal that writes the table or the status line is dropped

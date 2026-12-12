@@ -233,7 +233,7 @@ def test_the_search_mode_lines_name_the_modes_both_lists_have():
                     "'Regex': tr(oh.REGEX_CHOICE)", "{'Shelfmark': tr('Shelfmark') + ' (#)'",
                     "'Title': tr('Title') + ' ($)'", "'pgp_tags': tr('PGP Tags')"):
         assert snippet in web, snippet
-    assert "else tr('Catalog'))\n" in _read('web/pages/search.py')
+    assert "tr('Catalog') + ' (%)' if _catalog_served else ''" in _read('web/pages/search.py')
     # ...so the popup's label reads in Hebrew as the website's item does.
     for label, name in _SEARCH_LABELS.values():
         assert _he(label) == _he(name) + label[len(name):], label
@@ -247,8 +247,7 @@ def test_both_apps_wire_the_search_mode_help():
     assert 'self.mode_combo.setItemData(0, tr("Exact match"))' not in app
     web = _read('web/pages/search.py')
     assert re.search(r"option_help\.for_select\(mode_select, 'search_tab_mode',\s*"
-                     r"aliases=option_help\.VARIANT_LEVELS,\s*tooltip=catalog_new_tip is None\)", web)
-    assert "mode_select.tooltip(option_help.lead('search_tab_mode'))" in web
+                     r"aliases=option_help\.VARIANT_LEVELS\)", web)
 
 
 def test_a_popup_describes_only_the_choices_its_list_offers_in_its_order():
@@ -310,22 +309,22 @@ def test_the_mode_list_names_the_modes_advanced_took_the_place_of():
     """Under Advanced, on smaller lines of both apps' mode lists, one a line: the Responsa
     Project's style and Regex (both still in it), in both languages, so that their users find
     them."""
-    from web.components import new_mark
+    from web.components import mode_list
     assert oh.advanced_caption(lambda s: s) == 'Responsa Project style /\nRegex'
     assert oh.advanced_caption(_he) == 'סגנון פרויקט השו"ת /\nביטוי רגולרי'
-    slot = new_mark.option_slot(captions={"מתקדם (&)": 'סגנון פרויקט השו"ת /\nביטוי רגולרי'})
+    slot = mode_list.option_slot(captions={"מתקדם (&)": 'סגנון פרויקט השו"ת /\nביטוי רגולרי'})
     assert ("<q-item-label caption v-if=\"props.opt.label === 'מתקדם (&)'\">"
             "סגנון פרויקט השו&quot;ת /<br>ביטוי רגולרי</q-item-label>") in slot, slot
     assert slot.index('{{ props.opt.label }}') < slot.index('caption')   # under the name
-    assert 'caption' not in new_mark.option_slot()
+    assert 'caption' not in mode_list.option_slot()
     assert ("captions={mode_options['variants']: variants_caption(tr), _responsa_label: "
             "advanced_caption(tr)}") in _read('web/pages/search.py')
     assert oh.variants_caption(_he) == 'כולל מקורב (~)'
     # The hidden choices by position (NiceGUI's option value), and the line above Title.
-    slot = new_mark.option_slot(hidden=[2, 4], divider_before='Title ($)')
+    slot = mode_list.option_slot(hidden=[2, 4], divider_before='Title ($)')
     assert '!' + '[2, 4].includes(props.opt.value)' in slot
-    assert "props.opt.label === 'Title ($)' ? '" + new_mark.DIVIDER_STYLE in slot
-    assert 'border-top' not in new_mark.option_slot()
+    assert "props.opt.label === 'Title ($)' ? '" + mode_list.DIVIDER_STYLE in slot
+    assert 'border-top' not in mode_list.option_slot()
     assert ("combo.set_caption(MODE_INDEX_RESPONSA, oh.advanced_caption(tr))"
             in _read('desktop/regex_switch.py'))
 

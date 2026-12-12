@@ -103,16 +103,15 @@ def button(key: str, current=None, offered=None, omit=()):
     return btn
 
 
-def for_select(select, key: str, *, aliases=None, tooltip: bool = True):
+def for_select(select, key: str, *, aliases=None):
     """A "?" in the select's `after` slot, describing the choices the select has, and the lead
-    line as its tooltip (`tooltip=False` while the page shows another one there). `aliases`
-    maps a value of the select to the choice it is described under."""
+    line as its tooltip. `aliases` maps a value of the select to the choice it is described
+    under."""
     aliases = aliases or {}
     known = set(oh.entry(key).values())
     offered = list(dict.fromkeys(aliases.get(v, v) for v in select.options
                                  if aliases.get(v, v) in known)) or None
-    if tooltip:
-        select.tooltip(tr(oh.entry(key).lead))
+    select.tooltip(tr(oh.entry(key).lead))
     with select.add_slot('after'):
         button(key, lambda: aliases.get(select.value, select.value), offered)
     return select

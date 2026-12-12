@@ -1,15 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the one-time "New" on /search (web/components/new_mark.py),
-on the real page in a NiceGUI User simulation. As letter-level search was announced: the control
-highlighted and its label saying it is new, no badge; shown ONE time.
+"""Render-smoke: the search-mode list on /search, on the real page in a NiceGUI User simulation.
 
-* With the catalogue search served, a reader who has not seen it sees the mode list highlighted,
-  with the tooltip "Search the catalogue information", its Catalog item reading "New! Catalog (%)"
-  -- and it is spent for later visits at once. Choosing a mode (the reader's own pick) makes it
-  plain on the page; the Catalog item keeps its tooltip. Where it was seen, plain; where the
-  catalogue is not served, nothing.
-* In Title mode the Fuzzy search switch is highlighted and reads "New! Fuzzy search", until the
-  reader works the switch or leaves Title mode.
+* With the catalogue search served, its Catalog item reads "Catalog (%)" and says what it searches
+  in its tooltip (web/components/mode_list.py); the list's own tooltip is its "?"'s lead. Nothing is
+  highlighted and nothing is written for later visits: the one-time "New" the release announced it
+  with was removed on 2026-12-12. Where the catalogue is not served, no Catalog item.
+* New Search hides the Title / Catalog switches.
 """
 from __future__ import annotations
 
@@ -21,10 +17,13 @@ from tests.render_smoke.test_search_measurement_filters_render_smoke import _use
 
 import web.pages.search as search_page
 from shared import fjms_service
+from shared import option_help as oh
 from shared.fjms_service import FjmsService
 from tests.criteria_sidecar import build_criteria_sidecar
-from web.components.new_mark import (CATALOG_MODE_TIP, CATALOG_SEARCH_USED_KEY, KEYS, NEW_CLASS,
-                                     NEW_OPTION_CLASS, TITLE_FUZZY_USED_KEY)
+from web.components.mode_list import CATALOG_MODE_TIP
+
+#: What the removed "New" kept per reader; nothing writes them now.
+_OLD_NEW_KEYS = ('ui.catalog_search_used', 'ui.title_fuzzy_used')
 
 
 def _mode_list(user):
@@ -61,12 +60,14 @@ def _state(user):
     slot = mode.slots.get('option')
     template = (slot.template or '') if slot else ''
     with user._client:
-        tips = [c.text for c in mode.default_slot.children if isinstance(c, ui.tooltip)]
-    return {'list': NEW_CLASS in mode.classes,
-            'catalog': mode.options.get('Catalog'),
-            'item tip': NEW_OPTION_CLASS in template and CATALOG_MODE_TIP in template,
+        # element.tooltip() puts a ui.tooltip in the page aimed at the element (props target).
+        tips = [e.text for e in user._client.elements.values()
+                if isinstance(e, ui.tooltip) and e.props.get('target') == f'#{mode.html_id}']
+    return {'catalog': mode.options.get('Catalog'),
+            'item tip': CATALOG_MODE_TIP in template,
             'list tip': tips,
-            'switch': (near.text, NEW_CLASS in near.classes)}
+            'highlighted': any('gs-new' in c for c in [*mode.classes, *near.classes]) or 'gs-new' in template,
+            'switch': near.text}
 
 
 def _open(monkeypatch, tmp_path, saved, *, served=True, steps=()):
@@ -80,7 +81,6 @@ def _open(monkeypatch, tmp_path, saved, *, served=True, steps=()):
         async with _user(saved, written) as user:
             await user.open('/search')
             facts['shown'] = _state(user)
-            facts['spent'] = {k: v for k, v in written.items() if k in KEYS}
             for name, step in steps:
                 step(user)
                 facts[name] = _state(user)
@@ -93,40 +93,23 @@ def _open(monkeypatch, tmp_path, saved, *, served=True, steps=()):
     return facts, written
 
 
-PLAIN = ('Fuzzy search', False)
+def _plain(catalog='Catalog (%)'):
+    return {'catalog': catalog, 'item tip': catalog is not None, 'list tip': [oh.entry('search_tab_mode').lead],
+            'highlighted': False, 'switch': 'Fuzzy search'}
 
 
-def test_a_new_reader_sees_it_one_time_until_choosing_a_mode(monkeypatch, tmp_path):
-    facts, _ = _open(monkeypatch, tmp_path, {'search_mode': 'exact'},
-                     steps=[('title', lambda u: _choose(u, 'Title')), ('exact', lambda u: _choose(u, 'exact'))])
-    assert facts['shown'] == {'list': True, 'catalog': 'New! Catalog (%)', 'item tip': True,
-                              'list tip': [CATALOG_MODE_TIP], 'switch': PLAIN}, facts
-    assert facts['spent'] == {CATALOG_SEARCH_USED_KEY: True}, facts       # seen: spent for later visits
-    # the reader's own pick: the list plain, its item's tooltip stays; the switch's "New" in Title
-    assert facts['title'] == {'list': False, 'catalog': 'Catalog (%)', 'item tip': True, 'list tip': [],
-                              'switch': ('New! Fuzzy search', True)}, facts
-    assert facts['exact']['switch'] == PLAIN, facts                       # gone on leaving Title
+def test_the_list_is_plain_and_its_catalog_item_says_what_it_searches(monkeypatch, tmp_path):
+    facts, written = _open(monkeypatch, tmp_path, {'search_mode': 'exact'},
+                           steps=[('title', lambda u: _choose(u, 'Title')), ('exact', lambda u: _choose(u, 'exact'))])
+    assert facts['shown'] == _plain(), facts
+    assert facts['title'] == _plain() and facts['exact'] == _plain(), facts
+    assert not set(_OLD_NEW_KEYS) & set(written), written
 
 
-def test_a_reader_who_saw_it_sees_it_plain(monkeypatch, tmp_path):
-    facts, _ = _open(monkeypatch, tmp_path, {'search_mode': 'exact', CATALOG_SEARCH_USED_KEY: True})
-    assert facts['shown'] == {'list': False, 'catalog': 'Catalog (%)', 'item tip': True, 'list tip': [],
-                              'switch': PLAIN}, facts
-
-
-def test_nothing_where_the_catalogue_is_not_served(monkeypatch, tmp_path):
+def test_no_catalog_item_where_the_catalogue_is_not_served(monkeypatch, tmp_path):
     facts, written = _open(monkeypatch, tmp_path, {'search_mode': 'exact'}, served=False)
-    assert facts['shown'] == {'list': False, 'catalog': None, 'item tip': False, 'list tip': [],
-                              'switch': PLAIN}, facts
-    assert CATALOG_SEARCH_USED_KEY not in written
-
-
-def test_the_fuzzy_switch_says_new_in_title_mode_until_worked(monkeypatch, tmp_path):
-    facts, written = _open(monkeypatch, tmp_path, {'search_mode': 'Title', CATALOG_SEARCH_USED_KEY: True},
-                           steps=[('worked', lambda u: _reader_sets(u, _fuzzy_switch(u), True))])
-    assert facts['shown']['switch'] == ('New! Fuzzy search', True), facts
-    assert facts['spent'] == {TITLE_FUZZY_USED_KEY: True}, facts
-    assert facts['worked']['switch'] == PLAIN, facts
+    assert facts['shown'] == _plain(catalog=None), facts
+    assert not set(_OLD_NEW_KEYS) & set(written), written
 
 
 def _new_search(user):
@@ -158,7 +141,7 @@ def test_new_search_hides_the_title_and_catalog_switches(monkeypatch, tmp_path):
             near = _fuzzy_switch(user)
             seen[key] = (_mode_list(user).value, near.parent_slot.parent.visible)
 
-        _open(monkeypatch, tmp_path / mode, {'search_mode': mode, CATALOG_SEARCH_USED_KEY: True},
+        _open(monkeypatch, tmp_path / mode, {'search_mode': mode},
               steps=[('before', lambda u: look(u, 'before')),
                      ('reset', lambda u: (_new_search(u), look(u, 'after')))])
         assert seen == {'before': (mode, True), 'after': ('exact', False)}, (mode, seen)

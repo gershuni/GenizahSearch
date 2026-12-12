@@ -161,8 +161,12 @@ def test_the_chatgpt_plugin_replaces_the_gpt_everywhere(settings):
     home_hrefs, home_text = _page('/')
     assert PLUGIN in home_hrefs and '/chatgpt' not in home_hrefs
     assert 'the GenizahSearch GPT' not in home_text  # the GPT's What's New entry is gone
-    assert 'New: GenizahSearch in ChatGPT - ask about the manuscripts' in home_text
+    # The What's New entry only while the launch is announced (2026-12-12: every line in that
+    # menu carries a date).
+    assert 'New: GenizahSearch in ChatGPT - ask about the manuscripts' not in home_text
     assert _redirect() == (307, PLUGIN)
+    settings(AI_CHATGPT_PLUGIN_URL=PLUGIN, AI_LAUNCH_ANNOUNCE_UNTIL='2026-11-30')
+    assert 'New: GenizahSearch in ChatGPT - ask about the manuscripts' in _page('/')[1]
 
 
 def test_claude_first_keeps_the_gpt_beside_it(settings):
@@ -191,10 +195,13 @@ def test_after_the_announcement_the_strip_is_quiet_but_keeps_the_buttons(setting
     hrefs, text, classes = _render('/')
     assert 'gs-ai-new' not in classes and _strip_title() == 'Explore the Genizah with AI'
     assert PLUGIN in hrefs
-    # The header's What's New entry stays until the next announcement wave.
-    assert 'New: GenizahSearch in ChatGPT - ask about the manuscripts' in text
+    # The header's What's New entry ends with the announcement (2026-12-12: every line in that
+    # menu carries a date).
+    assert 'New: GenizahSearch in ChatGPT' not in text
     settings(AI_CHATGPT_PLUGIN_URL=PLUGIN, AI_LAUNCH_ANNOUNCE_UNTIL='2026-11-30')
-    assert 'gs-ai-new' in _render('/')[2]
+    _, text, classes = _render('/')
+    assert 'gs-ai-new' in classes
+    assert 'New: GenizahSearch in ChatGPT - ask about the manuscripts' in text
 
 
 def test_the_announcement_is_hebrew_in_the_hebrew_ui(settings):

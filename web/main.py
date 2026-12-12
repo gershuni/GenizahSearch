@@ -772,7 +772,7 @@ from web.home_query import catalogue_has_shelfmark, home_query_target  # the hea
 from web.catalog_assets import catalog_available  # and offers % where the catalogue search is served
 from web import hebrew_keyboard  # the on-screen keys in the header's box (and the script for every page's boxes)
 from web.components.shelf_pick import browse_url_for_pick, shelf_pick_button  # the header's shelf button
-from web.shelfmark_tree_assets import shelf_tree_available  # the 11.0.0 What's New line and its key
+from web.shelfmark_tree_assets import shelf_tree_available  # the 11.0.0 What's New key
 from web.reading_desk_handoff import choice_limit as desk_choice_limit, open_in_reading_desk  # ... and its several
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.atlas_assets import (
@@ -786,7 +786,6 @@ from web.atlas_assets import (
 )
 from web.discovery_assets import load_discovery_state, discovery_available  # noqa: F401 -- discovery_available is the gating predicate, imported here so the discovery surfaces can use it from this module
 from web.passage_assets import load_passage_state, passage_available  # passage-matching parallels search
-from web.start_content import demo_url, load_start_content  # the /start page's own prepared parallels demo, reused by the What's New toast
 from web.ai_listings import (current as ai_listings_current, page_description as ai_page_description,  # the live AI listings
                              whats_new_suffix as ai_whats_new_suffix)
 from web.video_tour import TOUR_PATH as VIDEO_TOUR_PATH  # where the 12.2.0 line leads
@@ -1894,68 +1893,19 @@ def create_layout():
     # /whats-new is every version's news itself.
     _WHATS_NEW_SUPPRESSED_ON = ('/parallels', '/help', '/whats-new')
 
-    # Both entries land on a PREFILLED search rather than an empty form
-    # A reader who has just been told a new search
-    # method exists and is then shown a blank textarea has to go and find
-    # something to paste into it before the announcement means anything.
-    #
-    # The text comes from `/start`'s own prepared demo -- the Deror Yikra
-    # stanzas -- rather than a copy of it. That file is schema-validated and
-    # the URL is rebuilt from typed fields by `demo_url` (deliberately, so
-    # the JSON can never become an open-redirect), and one source of truth
-    # means the announcement cannot drift from the Start page.
-    #
-    # Failure here must not take the shell down with it: `load_start_content`
-    # raises on a malformed content file, and `/start` degrades to a fallback
-    # page when it does. This control is on EVERY page, so it degrades to the
-    # bare form instead.
-    _parallels_demo_target = '/parallels'
-    try:
-        _demo = (load_start_content().get('demos') or {}).get('parallels') or {}
-        if _demo.get('enabled'):
-            _parallels_demo_target = demo_url('parallels', _demo)
-    except Exception:                                        # noqa: BLE001
-        pass
-
     _new_surfaces = []
-    # v12.0.0 (2026-12-09): the menu keeps the lines from 10.1.0 on and the AI-listing launch
-    # line; the older ones (the letter-level search, 9.16.0's long passages, 9.9.0 to 10.0.0,
-    # and the GPT line) were dropped. /whats-new keeps every version. Every line left is
-    # gated, so the menu can be empty again: `bool(_new_surfaces)` below hides the button then
-    # (tests/render_smoke/test_whats_new_banner.py). The dot's key is whats_new_content_key()'s,
-    # from _whats_new_gates(), not from this list, so dropping lines here lit no dot.
-    # Once the ChatGPT plugin or the Claude connector is live (a production setting), the
-    # newest entry names it.
+    # Every line here carries an end date. v12.0.0 (2026-12-09) dropped the lines before
+    # 10.1.0 and the GPT line; 2026-12-12 dropped the rest that had none: 10.1.0's catalogue,
+    # 11.0.0's Pick from the shelf, 11.2.0's Quick look and 11.6.0's "Also very short passages".
+    # /whats-new keeps every version, and the Help Center links to it. The dot's key is
+    # whats_new_content_key()'s, from _whats_new_gates(), not from this list, so dropping lines
+    # here lit no dot. Once the dated lines end the menu is empty and `bool(_new_surfaces)`
+    # below hides the button (tests/render_smoke/test_whats_new_banner.py).
+    # While a ChatGPT plugin or Claude connector launch is announced (AI_LAUNCH_ANNOUNCE_UNTIL,
+    # a production setting, with a listing live), the oldest entry names it.
     _ai = ai_listings_current()
-    if _ai.live:
+    if _ai.announcing:
         _new_surfaces.append((tr(AI_LAUNCH_WHATS_NEW[tuple(n for n, _ in _ai.live)]), '/ai'))
-    # v10.1.0 (2026-11-18), approved with the release texts, newest on top. Gated like the
-    # key: the Catalog mode and the % sign exist only where the catalogue text search is served.
-    if catalog_available():
-        _new_surfaces.insert(0, (tr('New: search the catalogue information about the manuscripts. '
-                                    'Choose Catalog search, or type % and a space.'),
-                                 '/search?mode=Catalog'))
-    # v11.0.0 (2026-11-22), approved with the release texts, newest on
-    # top. Gated like the key: the shelf button exists only where the shelf tree is served.
-    if shelf_tree_available():
-        _new_surfaces.insert(0, (tr('New: Pick from the shelf - choose manuscripts by library and '
-                                    'collection, preview them, and open one or several together.'),
-                                 '/browse'))
-    # v11.2.0 (2026-11-25), approved with the release texts, newest on top. Gated like the
-    # shelf line (Quick look is in Pick from the shelf), and under the same key.
-    if shelf_tree_available():
-        _new_surfaces.insert(0, (tr('New: Quick look in Pick from the shelf - press Q on a shelfmark to '
-                                    'see its image filling the window, and move along the shelf with '
-                                    'the arrows. Press W to open Pick from the shelf!'),
-                                 '/browse'))
-    # v11.6.0 (2026-12-04), approved with the release texts, newest on top. Gated like the
-    # 9.16.0 line, under its own key: "Also very short passages" and marked words exist only
-    # where letter-level parallels are served, and it leads to the same prefilled demo.
-    if passage_available():
-        _new_surfaces.insert(0, (tr('New in letter-level parallels search: "Also very short passages", '
-                                    'and marked words (*word*) that single out the passages you are '
-                                    'looking for'),
-                                 _parallels_demo_target))
     # v12.0.0 (2026-12-09), approved with the release texts, newest on top: the desktop app's
     # lean installer and the simpler search modes, for 30 days (web/release_announcement.py).
     if release_lines_shown():
@@ -3470,9 +3420,7 @@ def reset_hints_route():
     ensure_session_uuid()  # mint UUID before storage pops
     # The dictionaries switch is new again only while the lookup is off (blau_panel.switch_is_new).
     from web.components.blau_panel import SEEN_KEY as dictionaries_seen
-    from web.components.new_mark import KEYS as new_mark_keys
-    for key in ('whats_new_dismissed', 'hint_responsa_seen', 'hint_tabular_seen', dictionaries_seen,
-                *new_mark_keys):
+    for key in ('whats_new_dismissed', 'hint_responsa_seen', 'hint_tabular_seen', dictionaries_seen):
         safe_user_pop(key, None)
     ui.navigate.to('/')
 
