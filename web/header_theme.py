@@ -35,8 +35,17 @@ def header_theme_label(theme: str | None) -> str:
     return tr('Switch to the dark theme')
 
 
+#: The Settings page's theme list (web/pages/settings.py): it follows the other switchers too.
+SETTINGS_THEME_MARKER = 'settings-theme'
+
+
 def sync_header_theme_button(theme: str) -> None:
-    """Point this page's header button at the theme after ``theme``."""
+    """Point this page's header button at the theme after ``theme``, and show ``theme`` in the
+    Settings page's theme list where this page has one (a value set in code sends no change
+    event, so the list does not switch the theme again)."""
+    for select in ElementFilter(kind=ui.select, marker=SETTINGS_THEME_MARKER, local_scope=False):
+        if select.value != theme and theme in select.options:
+            select.value = theme
     icon = header_theme_icon(theme)
     label = header_theme_label(theme)
     for btn in ElementFilter(kind=ui.button, marker=HEADER_THEME_MARKER, local_scope=False):

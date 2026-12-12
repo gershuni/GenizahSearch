@@ -3007,7 +3007,7 @@ TRANSLATIONS = {
     "Search restored from history": "חיפוש שוחזר מהיסטוריה",
     "Clear all": "נקה הכל",
     "Recent searches — click to restore": "חיפושים אחרונים — לחץ לשחזור",
-    "Clear search history": "נקה היסטוריית חיפוש",
+    "Clear search history": "ניקוי היסטוריית החיפוש",
     "Delete this entry": "מחק רשומה זו",
     "Clear all history": "נקה את כל ההיסטוריה",
     "Clear History": "ניקוי היסטוריה",
@@ -3079,7 +3079,7 @@ TRANSLATIONS = {
     "Work": "חיבור",
 
     # Dicta Translation Integration
-    "Show translations": "הצג תרגומים",
+    "Show translations": "הצגת תרגומים",
     "Hide translations": "הסתר תרגומים",
     "Don't show translations": "אל תציג תרגומים",
     "Translated": "מתורגם",
@@ -8051,4 +8051,13 @@ TRANSLATIONS.update({
     'Trying to reconnect...': 'מנסה להתחבר מחדש...',
     'Message too long': 'ההודעה ארוכה מדי',
     'The message is too large for WebSocket transmission.': 'ההודעה גדולה מדי למשלוח.',
+    # The rebuilt web Settings page (web/pages/settings.py, 2026-12-11).
+    "Size of the manuscripts' text": 'גודל הטקסט של כתבי היד',
+    'A new search opens with these. A link, a search you go back to and one from your history keep their own.': 'חיפוש חדש נפתח עם ההגדרות האלה. קישור, חיפוש שחוזרים אליו וחיפוש מההיסטוריה נפתחים עם ההגדרות שלהם.',
+    'Variant settings': 'הגדרות וריאנטים',
+    'A Parallels Search page opens with these, unless it shows a search of its own.': 'דף חיפוש המקבילות נפתח עם ההגדרות האלה, אלא אם הוא מציג חיפוש משלו.',
+    'Clear the recent searches of Search and of Parallels Search?': 'לנקות את החיפושים האחרונים של החיפוש ושל חיפוש המקבילות?',
+    'Search history cleared': 'היסטוריית החיפוש נוקתה',
+    'Restore default settings': 'שחזור הגדרות ברירת המחדל',
+    "The display, search and Parallels Search settings go back to the website's. Your language, your additional pairs, your saved work and your search history are kept.": 'הגדרות התצוגה, החיפוש וחיפוש המקבילות יחזרו להגדרות של האתר. השפה, זוגות האותיות הנוספים, העבודה השמורה והיסטוריית החיפוש יישארו כפי שהם.',
 })

@@ -103,6 +103,7 @@ from web.pages.search_input_notice import InputNotice
 from web.pages.search_result_filters import FilterMenus, MatchedInChip
 from shared.config import Config
 from web import variant_preferences
+from web import search_defaults  # what a new search opens with (Settings)
 from shared.fgp_service import get_sys_ids_with_fgp_sources
 from shared.search_regex import SearchBudgetExceeded
 from shared.transcription_service import union_manual_transcriptions
@@ -270,8 +271,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # 1): offered only where the open editions generation holds them.
     _translations_served = _translations_served_to(_Auth.is_editor())
     _sources_options = source_choices(_translations_served)
-    # A fresh page opens the Transcriptions selector on All, never the
-    # remembered choice; a page that rejoins or restores a RUN shows its own (below).
+    # The Transcriptions selector opens on All, never the remembered choice; a new search
+    # opens on the visitor's default (Settings, once the address is read below), and a page
+    # that rejoins or restores a RUN shows its own.
     saved_sources = 'all'
     # Set when a search finds them no longer served to this reader (_editions_still_served).
     _editions_access = {'lost': False}
@@ -342,6 +344,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         initial_run=initial_run,
         saved_run=_saved_run,
         live_run=_live_run.snapshot.get('last_run') if _live_run is not None else None,
+        default_mode=search_defaults.default_mode(use_slider=use_slider),
     )
     # An address, a session or a run from when the catalogue was served: where it is not, its
     # mode is Exact and its rows are neither restored nor rejoined.
@@ -352,6 +355,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _live_run = None
     saved_mode = bootstrap_state['mode']
     saved_query = bootstrap_state['query']
+    if not use_slider and saved_mode in variant_preferences.PRESET_PAIRS:
+        # The page opens on a level that is not the stored mode's (a default, a mode= link):
+        # Num Changes shows that level's x1-x3.
+        saved_max_changes = variant_preferences.max_changes(variant_preferences.level_of(saved_mode))
     restore_saved_results = bootstrap_state['restore_saved_results']
     restore_saved_filters = bootstrap_state['restore_saved_filters']
     restore_saved_exclusions = bootstrap_state['restore_saved_exclusions']
@@ -365,16 +372,26 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     # A page that rejoins a run, or restores the rows of one, shows the texts that run
     # searched, not the visitor's current choice; with the run's snapshot gone (a restart, an
-    # eviction) the rows come back from user storage with the run that made them. A fresh
-    # search -- an address without its run -- keeps the current choice.
+    # eviction) the rows come back from user storage with the run that made them. A run is
+    # shown again even with no rows -- Back to the run its address names (restore_run_filters),
+    # or /search restoring the query that run searched -- and shows its own texts, not the
+    # visitor's default. A fresh search -- an address without its run, or text typed and never
+    # searched -- keeps the current choice.
+    _empty_run_shown = bootstrap_state['restore_run_filters'] or (
+        initial_query is None and bool(saved_query) and isinstance(_saved_run, dict)
+        and _saved_run.get('query') == saved_query)
     if _live_run is not None:
         _restored_run = _live_run.snapshot.get('last_run')
-    elif restore_saved_results and _saved_results_count:
+    elif restore_saved_results and (_saved_results_count or _empty_run_shown):
         _restored_run = _saved_run
     else:
         _restored_run = None
     # The run shown again was this reader's search: its feature's one-time "New" is spent.
     new_mark.mark_used_by_run(_restored_run)
+    # An address that names no settings of its own -- a fresh page, a go-to box's link --
+    # is a new search: the visitor's default. A mode=, tag, domain or Browse link keeps All.
+    if bootstrap_state['defaults_apply']:
+        saved_sources = search_defaults.default_sources(_sources_options)
     _restored_sources = _restored_run.get('sources') if isinstance(_restored_run, dict) else None
     _restored_catalog = _restored_run.get('catalog_options') if isinstance(_restored_run, dict) else None
     if isinstance(_restored_catalog, dict):
@@ -3496,8 +3513,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         """Reset all search state, clear results, filters, exclusions, and persistent storage."""
         # Clear query input
         query_input.value = ''
-        mode_select.value = 'exact'
+        # The visitor's default for a new search (Settings), else Exact; the texts searched too.
+        new_mode = search_defaults.default_mode(use_slider=use_slider) or 'exact'
+        if new_mode not in mode_select.options:
+            new_mode = 'exact'
+        mode_select.value = new_mode
         on_mode_change()  # set in code: no change event, so the mode's own controls follow by hand
+        if sources_select is not None:
+            sources_select.value = search_defaults.default_sources(sources_select.options)
         # Clear results
         search_state.results = []
         search_state.responsa_warning = None
@@ -3589,7 +3612,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # keep their UX-driven writes here to wipe the query bar on New Search.
         clear_search_snapshot()
         _safe_set('search_query', '')
-        _safe_set('search_mode', 'exact')
+        _safe_set('search_mode', new_mode)
         # Bootstrap-input precedent: text_position is NOT a
         # SearchUIState field and is excluded from _SEARCH_SNAPSHOT_KEYS,
         # so reset it directly here — same shape as search_query/search_mode.

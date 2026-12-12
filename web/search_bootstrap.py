@@ -96,6 +96,7 @@ def resolve_search_bootstrap(
     initial_run: str | None = None,
     saved_run: Dict[str, Any] | None = None,
     live_run: Dict[str, Any] | None = None,
+    default_mode: str | None = None,
 ) -> Dict[str, Any]:
     """Resolve whether persisted search UI state should be reused for this request.
 
@@ -111,6 +112,17 @@ def resolve_search_bootstrap(
     A URL with only ``q`` (addresses stamped before runs had codes) is Back when its
     query matches ``saved_query`` and ``saved_results_count`` is positive (see
     it restores no filters (829cd7cf).
+
+    ``default_mode`` is the visitor's default for a new search (``web/search_defaults.py``),
+    None when they have set none. It is the mode of a ``q=`` link without ``mode=`` (what the
+    go-to boxes open; Exact without it) and of a page with no address that has no search of
+    its own to restore (the last search's mode without it). Back, a rejoined run, a ``mode=``
+    link, a tag, a domain link and a search from Browse keep their own.
+
+    ``defaults_apply`` in the answer says the address names no settings of its own: a page
+    with no address, or a ``q=`` link without ``mode=``, tag, domain or Browse that is not
+    Back. There the visitor's other defaults (the transcriptions searched) apply; a run shown
+    again still shows its own.
     """
     explicit_mode = initial_mode if initial_mode in VALID_SEARCH_MODES else None
 
@@ -159,8 +171,12 @@ def resolve_search_bootstrap(
         # hits browser Back -- the snapshot's mode must be restored.
         resolved_mode = saved_mode or 'exact'
     elif has_route_context:
-        # URL-driven searches should be deterministic and not inherit hidden mode state.
-        resolved_mode = 'exact'
+        # URL-driven searches should be deterministic and not inherit hidden mode state:
+        # the visitor's own default (a setting they chose) is not hidden state.
+        resolved_mode = (default_mode or 'exact') if plain_route else 'exact'
+    elif default_mode and not saved_query and saved_results_count <= 0:
+        # Nothing of the last search to restore: a new search.
+        resolved_mode = default_mode
     else:
         resolved_mode = saved_mode or 'exact'
 
@@ -182,6 +198,8 @@ def resolve_search_bootstrap(
         'restore_run_filters': (is_back_navigation and stamped) or rejoin,
         'restore_saved_exclusions': restore_saved_state,
         'rejoin_run': rejoin,
+        'defaults_apply': (not has_route_context) or (
+            plain_route and explicit_mode is None and not is_back_navigation),
     }
 
 

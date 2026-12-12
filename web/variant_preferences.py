@@ -105,6 +105,12 @@ def _key(name):
     return f'variant_pref_{name}'
 
 
+def default(name):
+    """The website default of a Settings-page preference (a copy, safe to change)."""
+    value = _PREFERENCES[name]
+    return dict(value) if isinstance(value, dict) else value
+
+
 def get(name):
     """This visitor's value (the website default if never set or unreadable)."""
     from web.safe_storage import safe_user_get

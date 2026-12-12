@@ -25,6 +25,7 @@ def test_restores_saved_state_without_route_context():
         'restore_run_filters': False,
         'restore_saved_exclusions': True,
         'rejoin_run': False,
+        'defaults_apply': True,
     }
 
 
@@ -49,6 +50,7 @@ def test_query_route_uses_clean_default_state():
         'restore_run_filters': False,
         'restore_saved_exclusions': False,
         'rejoin_run': False,
+        'defaults_apply': True,
     }
 
 
@@ -91,6 +93,7 @@ def test_tag_route_forces_tag_mode_and_clears_saved_query():
         'restore_run_filters': False,
         'restore_saved_exclusions': False,
         'rejoin_run': False,
+        'defaults_apply': False,
     }
 
 
@@ -115,6 +118,7 @@ def test_browse_navigation_disables_saved_state_restore():
         'restore_run_filters': False,
         'restore_saved_exclusions': False,
         'rejoin_run': False,
+        'defaults_apply': False,
     }
 
 
@@ -303,6 +307,7 @@ def test_back_to_a_responsa_search_restores_its_results_and_its_runs_filters():
         'restore_run_filters': True,
         'restore_saved_exclusions': True,
         'rejoin_run': False,
+        'defaults_apply': False,
     }
 
 
@@ -406,6 +411,7 @@ def test_back_to_a_search_still_running_rejoins_it():
         'restore_run_filters': True,
         'restore_saved_exclusions': False,
         'rejoin_run': True,
+        'defaults_apply': False,
     }
 
 

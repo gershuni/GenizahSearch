@@ -140,6 +140,7 @@ from web.pages.search_results import page_browse_url
 from web.components.results_trail import (MAX_ITEMS as TRAIL_MAX_ITEMS, TrailItem, get_trail, keep_trail,
                                          short_text, short_title, trail_params)
 from web import variant_preferences
+from web import search_defaults  # the method and letter-level options a page opens with (Settings)
 from shared.api_errors import APIError
 
 
@@ -1720,6 +1721,15 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                         cfg = _restored_search_config
                         engine = cfg.get('engine') if isinstance(cfg, dict) else None
                         if engine not in ('chunk', 'passage', 'lab'):
+                            # No search of its own to show: the visitor's defaults (Settings),
+                            # each checked against the control's own choices.
+                            found = search_defaults.parallels_defaults()
+                            if found.get('method') == 'chunk':
+                                method_radio.value = 'chunk'
+                            for axis, widget in (('width', passage_width), ('length', passage_length),
+                                                 ('depth', passage_depth)):
+                                if found.get(axis) in widget.options:
+                                    widget.value = found[axis]
                             on_passage_mode_change()
                             return
                         try:
