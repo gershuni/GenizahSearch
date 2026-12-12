@@ -8,6 +8,73 @@ which is not public.
 
 ---
 
+## [12.3.1] - 2026-12-12 — What's New from the Help Center
+
+**Website release.** Deploy: code only (no new data, nothing to set on the server). The New
+Features! menu lists only news with an end date. The lines for 10.1.0's catalogue search, 11.0.0's
+Pick from the shelf, 11.2.0's Quick look and 11.6.0's very short passages are gone, and the
+ChatGPT / Claude line is shown only while its launch is announced. The Help Center links to What's
+New in every version. The search mode list no longer marks Catalog, or Title's Fuzzy search, as new.
+The privacy policy says that PostHog shows some visitors a short, optional survey. This version has
+no New Features! line; the version history has its entry. The desktop's share (the "New" marks
+removed) comes with its next installer; the installer stays at 12.0.0.
+
+### The catalogue search's launch promotion removed (web + desktop)
+
+#### Removed
+- **The one-time "New"** on the catalogue search, in both apps: the highlighted search-mode list
+  with its "New! Catalog (%)" item, and "New! Fuzzy search" on Title's switch. The list and the
+  switch now always read as they do once the "New" is spent.
+  - Website: `web/components/new_mark.py` and its amber classes in `common.css` are gone;
+    `/reset-hints` no longer clears its keys. What the readers' storage already holds is left
+    unread.
+  - Desktop: `GenizahGUI._update_new_feature_marks` and its call sites are gone. The
+    `catalog_mode_new_seen` / `title_fuzzy_new_seen` flags already in config.pkl are left unread.
+- **The website's New Features! line** for the catalogue search ("New: search the catalogue
+  information about the manuscripts...", from 10.1.0). The menu's key is unchanged, so no reader
+  gets the unread dot. `/whats-new` keeps the 10.1.0 entry.
+
+#### Kept
+- The Catalog item's tooltip, "Search the catalogue information", built by the mode list's option
+  slot, now in `web/components/mode_list.py`. The slot's captions, hidden choices and line above
+  Title are unchanged.
+- The three desktop startup tips: Catalog mode, "Found in the catalogue records" and Title's Fuzzy
+  search. Turning Fuzzy search on in Title mode still retires its tip, and so does running a
+  Catalog search or a Title search with Fuzzy search.
+- `option_help.for_select` loses its `tooltip=` switch, which only the "New" used.
+
+### New Features! keeps only dated lines; the Help Center links to every version's news (web)
+
+#### Changed
+- **The header's New Features! menu shows only lines with an end date.** The lines that had
+  none are dropped: 11.6.0's "Also very short passages", 11.2.0's Quick look in Pick from the
+  shelf, and 11.0.0's Pick from the shelf (10.1.0's catalogue line went with the catalogue
+  search's promotion). `/whats-new` keeps every version (`shared/whats_new_history.py` is
+  unchanged).
+- **The ChatGPT / Claude line is shown only while its launch is announced** (`_ai.announcing`:
+  a live listing and the production setting `AI_LAUNCH_ANNOUNCE_UNTIL`), not for as long as a
+  listing is live.
+- The unread dot's key is unchanged: it still comes from `_whats_new_gates()` and
+  `whats_new_content_key()`, as when v12.0.0 dropped lines, so dropping these lit no dot.
+- When the dated 12.x lines end (9–11 January 2027) the menu is empty and its button hides, as
+  `bool(_new_surfaces)` already did.
+- The menu's unused prefilled parallels demo link (`_parallels_demo_target`, from `/start`'s
+  demo) is gone with the 11.6.0 line that used it.
+
+#### Added
+- **The Help Center links to "What's New in every version"** (`/whats-new`), beside the video
+  tour's link, in both languages (`web/pages/help.py`), so the history stays reachable once the
+  menu's button hides.
+
+### The privacy policy names the reader surveys (web)
+
+- **Privacy policy (`web/legal/privacy.html`).** The PostHog entry says that PostHog shows some
+  visitors a short, optional survey about using the site, and that the answers are kept with the
+  other PostHog records and, while the reader is signed in, linked to the account in the same way.
+  Last updated: 12 December 2026.
+- `tests/test_site_privacy_page.py` ties the sentence to the code: it is required while `web/main.py`
+  lets posthog-js show surveys (no `disable_surveys: true`), and must go if that changes.
+
 ## [12.3.0] - 2026-12-12 — A new Settings page
 
 **Website release.** Deploy: code only (no new data, nothing to set on the server). The website's

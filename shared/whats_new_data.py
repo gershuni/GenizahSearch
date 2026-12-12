@@ -8,6 +8,43 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.3.1",
+        "date": "2026-12-12",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "What's New from the Help Center",
+            "he": "מה חדש, ממרכז העזרה"
+        },
+        "items": [
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The Help Center links to What's New in every version, so every release's news is one click away.",
+                "he": "מרכז העזרה מקשר ל\"מה חדש בכל גרסה\", כך שהחדשות של כל גרסה נמצאות במרחק לחיצה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The New Features! menu lists only recent news, each line for a limited time. Older news is in What's New in every version.",
+                "he": "התפריט \"תכונות חדשות!\" מציג רק חדשות אחרונות, כל שורה לזמן מוגבל. חדשות ישנות יותר נמצאות ב\"מה חדש בכל גרסה\"."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The search mode list no longer marks Catalog, or Title's Fuzzy search, as new.",
+                "he": "רשימת מצבי החיפוש כבר אינה מסמנת את \"קטלוג\" ואת \"חיפוש מקורב\" בכותרת כחדשים."
+            }
+        ]
+    },
+    {
         "version": "12.3.0",
         "date": "2026-12-12",
         "apps": [
