@@ -493,12 +493,9 @@ TRANSLATIONS = {
     "Configure variant search behavior for Standard Search modes.": "הגדירו את התנהגות חיפוש הווריאנטים במצבי החיפוש הרגיל.",
     "Variant Search Limits:": "מגבלות חיפוש וריאנטים:",
     "Variant search settings": "הגדרות חיפוש וריאנטים",
-    "Use slider instead of preset buttons (Basic, Extended, Maximum)": "השתמש בסליידר במקום כפתורי הפריסט (בסיסי, מורחב, מרבי)",
-    "Use slider instead of preset buttons (?, ??, ???)": "השתמש בסליידר במקום כפתורי הפריסט (?, ??, ???)",
-    "When enabled, shows a slider in the search bar instead of preset buttons": "כאשר מופעל, מציג סליידר בשורת החיפוש במקום כפתורי הפריסט",
-    "When enabled, shows a slider in the search bar instead of ?, ??, ??? buttons": "כאשר מופעל, מציג סליידר בשורת החיפוש במקום כפתורי ?, ??, ???",
-    "Custom Variant Pairs:": "זוגות וריאנטים מותאמים אישית:",
-    "Add character pairs that should be treated as interchangeable (e.g. ק=א means ק↔א).": "הוסף זוגות תווים שיטופלו כברי-חילוף (למשל ק=א פירושו ק↔א).",
+    "A slider instead of fixed levels (Basic, Extended, Maximum)": "סרגל בחירה במקום רמות קבועות (בסיסי, מורחב, מרבי)",
+    "The search bar shows a slider for the number of letter pairs instead of the level buttons": "בשורת החיפוש מוצג סרגל בחירה של מספר זוגות האותיות במקום כפתורי הרמות",
+    "Additional pairs of letters or letter groups:": "זוגות נוספים של אותיות או צירופי אותיות:",
     "Enter one pair per line:\nק=א\nכו=מ\nב=פ": "הזינו זוג אחד בכל שורה:\nק=א\nכו=מ\nב=פ",
     "Minimum Match %:": "אחוז התאמה מינימלי:",
     "Minimum percent of query terms required for Stage 1 candidates.": "אחוז מינימלי של מונחי שאילתה הדרוש למועמדי שלב 1.",
@@ -548,12 +545,11 @@ TRANSLATIONS = {
     # --- Variant Search Settings ---
     "Standard Search - Variant Limits:": "חיפוש רגיל - הגבלות וריאנטים:",
     "(Affects regular search modes: Variants (?), Extended (??), Maximum (???))": "(משפיע על מצבי חיפוש רגילים: וריאנטים (?), מורחב (??), מקסימלי (???))",
-    "Limit Short Words (≤N chars):": "הגבל מילים קצרות (≤N תווים):",
-    "Max Changes per Word:": "מקסימום שינויים למילה:",
-    "Aggressive Mode (ignore word length limits)": "מצב אגרסיבי (התעלם מהגבלות אורך)",
-    "Words with this length or less get only 1 character change. Increase to be more conservative.": "מילים באורך זה או פחות מקבלות רק שינוי תו אחד. הגדל להיות יותר שמרני.",
+    "Short word length (letters):": "אורך מילה קצרה (באותיות):",
+    "Max changes per word, at each level:": "מספר השינויים המרבי למילה בכל רמה:",
+    "Apply the max changes to short words too": "החלת מספר השינויים המרבי גם על מילים קצרות",
+    "Words of up to this many letters get at most one change": "במילים שאורכן עד מספר זה של אותיות: לכל היותר שינוי אחד",
     "Maximum character substitutions per word. Higher = more results but slower.": "מספר החלפות תווים מקסימלי למילה. גבוה יותר = יותר תוצאות אך איטי יותר.",
-    "Like old behavior: apply max changes to all words regardless of length. More results, more noise.": "כמו ההתנהגות הישנה: החל שינויים מקסימליים על כל המילים ללא קשר לאורך. יותר תוצאות, יותר רעש.",
 
     "Save & Close": "שמור וסגור",
     "Copied": "הועתק",
@@ -1439,16 +1435,17 @@ TRANSLATIONS = {
     "Learn more →": "← למידע נוסף",
     "Got it": "הבנתי",
 
-    "Min Score": "ציון מינימלי",
-    "Custom Variant Pairs": "זוגות וריאנטים מותאמים אישית",
-    "Add character pairs that should be treated as interchangeable (one per line: ק=א)": "הוסף זוגות תווים שיטופלו כמתחלפים (אחד בשורה: ק=א)",
+    "Minimum match score": "ציון התאמה מזערי",
+    "Additional pairs of letters or letter groups": "זוגות נוספים של אותיות או צירופי אותיות",
+    "One pair per line, e.g. ק=א or כו=מ. The list starts with the pairs the website adds.": "זוג אחד בכל שורה, למשל ק=א או כו=מ. הרשימה מתחילה בזוגות שהאתר מוסיף.",
     "Custom Variants": "וריאנטים מותאמים אישית",
     "Variant Search Limits": "מגבלות חיפוש וריאנטים",
-    "Limit Short Words (≤N chars)": "הגבל מילים קצרות (≤N תווים)",
+    "Short word length (letters)": "אורך מילה קצרה (באותיות)",
     "Words this length or shorter get only 1 character change": "מילים באורך זה או קצר יותר מקבלות שינוי תו אחד בלבד",
-    "Max Changes per Word": "שינויים מקסימליים למילה",
+    "Max changes per word, at each level": "מספר השינויים המרבי למילה בכל רמה",
+    "The same setting as the × box beside the variant levels in the search bar": "אותה הגדרה כמו תיבת ה-× שליד רמות הווריאנטים בשורת החיפוש",
     "Maximum character substitutions per word": "החלפות תווים מקסימליות למילה",
-    "Apply max changes to all words regardless of length": "החל שינויים מקסימליים על כל המילים ללא תלות באורך",
+    "More results, but also more noise": "יותר תוצאות, אבל גם יותר רעש",
     "Save Variant Settings": "שמור הגדרות וריאנטים",
     "Variant settings saved": "הגדרות וריאנטים נשמרו",
     "Variant Pairs Level": "רמת זוגות וריאנטים",
@@ -1784,7 +1781,7 @@ TRANSLATIONS = {
     "Results containing these words will be filtered out": "תוצאות המכילות מילים אלה יסוננו",
     "Display settings": "הגדרות תצוגה",
     "Search settings": "הגדרות חיפוש",
-    "Theme": "ערכת נושא",
+    "Theme": "ערכת צבעים",
     "Light": "בהיר",
     "Dark": "כהה",
     "Configure advanced search parameters and algorithms": "הגדר פרמטרים ואלגוריתמים מתקדמים לחיפוש",
@@ -2997,11 +2994,11 @@ TRANSLATIONS = {
     "High frequency": "תדירות גבוהה",
     # Session persistence
     "Session Persistence": "שמירת מצב",
-    "Control how search state is saved between sessions": "שליטה באופן שמירת מצב החיפוש בין מפגשים",
-    "Save search state between sessions": "שמור מצב חיפוש בין מפגשים",
-    "When enabled, your search results, exclusions, and filters are preserved when you return": "כאשר מופעל, תוצאות החיפוש, ההחרגות והמסננים נשמרים כשאתה חוזר",
-    "Search history entries": "רשומות היסטוריית חיפוש",
-    "Maximum number of past searches to remember per search type": "מספר מרבי של חיפושים קודמים לזכור לכל סוג חיפוש",
+    "Saved work and search history": "שמירת העבודה והיסטוריית החיפוש",
+    "Keep the state of your work for later": "שמירת מצב העבודה להמשך",
+    "Keeps searches, filters and where you are reading for your next visit": "לשמירת החיפושים, המסננים ומצב הקריאה לקראת הביקור הבא",
+    "Recent searches kept": "מספר החיפושים האחרונים לשמירה",
+    "Search and Parallels Search each keep their own list": "לחיפוש ולחיפוש המקבילות יש רשימה נפרדת",
     "Session restored": "המצב שוחזר",
     "Restoring previous session...": "משחזר מצב קודם...",
     "Save and restore search state across restarts": "שמור ושחזר מצב חיפוש בין הפעלות",
@@ -3770,7 +3767,7 @@ TRANSLATIONS.update({
     "Max character changes per word (1-3)": "מקסימום שינויי תווים למילה (1-3)",
     "Letter changes per word at this level (1-3)": "שינויי אותיות למילה ברמה זו (1-3)",
     "Filter results by physical measurements (post-search)": "סנן תוצאות לפי מידות פיזיות (לאחר החיפוש)",
-    "Variant search (uses slider level)": "חיפוש וריאנטים (משתמש ברמת המחוון)",
+    "Variant search (uses slider level)": "חיפוש וריאנטים (משתמש ברמת סרגל הבחירה)",
     "Variant intensity": "עוצמת וריאנטים",
     "Number of variant pairs to use. Higher = more substitutions but slower search.\nBased on frequency: top pairs are most common HTR confusions.": "מספר זוגות הווריאנטים לשימוש. גבוה יותר = יותר תחליפים אך חיפוש איטי יותר.\nמבוסס על תדירות: הזוגות המובילים הם בלבולי ה-HTR הנפוצים ביותר.",
     "Use Dynamic Corpus Stats (HTR-Aware)": "השתמש בסטטיסטיקת מאגר דינמית (מודעת HTR)",
@@ -4325,12 +4322,12 @@ TRANSLATIONS.update({
     # --- Misc desktop / web ---
     "Admin": "ניהול",
     "Copy full citation": "העתק ציטוט מלא",
-    "Dark theme": "ערכת נושא כהה",
-    "Light theme": "ערכת נושא בהירה",
-    "Parchment theme": "ערכת נושא קלף",
+    "Dark theme": "ערכת צבעים: כהה",
+    "Light theme": "ערכת צבעים: בהירה",
+    "Parchment theme": "ערכת צבעים: קלף",
     "Switch language": "החלף שפה",
-    "Switch to the light theme": "מעבר לערכת הנושא הבהירה",
-    "Switch to the dark theme": "מעבר לערכת הנושא הכהה",
+    "Switch to the light theme": "מעבר לערכת הצבעים הבהירה",
+    "Switch to the dark theme": "מעבר לערכת הצבעים הכהה",
     "Open navigation menu": "פתח תפריט ניווט",
     "Toggle sidebar": "הצג/הסתר סרגל צד",
     "February 2025": "פברואר 2025",
@@ -4374,8 +4371,8 @@ TRANSLATIONS.update({
     "Please login to save drafts": "אנא התחבר כדי לשמור טיוטות",
     "Please login to save": "אנא התחבר כדי לשמור",
     "Please login to submit": "אנא התחבר כדי לשלוח",
-    "Refresh page to see changes": "רענן את הדף כדי לראות שינויים",
-    "Parameters for composition/parallel search using the Shmidman-Koppel-Porat algorithm.": "פרמטרים לחיפוש חיבור/מקבילות באמצעות אלגוריתם שמידמן-קופל-פורת.",
+    "Applies the next time a search page opens": "ההגדרה תחול בפתיחה הבאה של דף חיפוש",
+    'Used only by Parallels Search with "Lab Mode (experimental)" ticked (the Shmidman-Koppel-Porat algorithm).': 'משמש רק את חיפוש המקבילות כשמסומן "מצב מעבדה (ניסיוני)" (האלגוריתם של שמידמן, קופל ופורת).',
     "Visual Similarity Database": "מסד נתוני דמיון חזותי",
     "Unnamed": "ללא שם",
 
@@ -6090,7 +6087,7 @@ TRANSLATIONS.update({
     "more spellings, more slowly and with more noise. The slider in the Search "
     "tab moves with it.":
         "כמה סוגים של חילופי אותיות לנסות, הנפוצים קודם. ערך גבוה מוצא יותר צורות "
-        "כתיב, לאט יותר ועם יותר רעש. המחוון בלשונית החיפוש זז יחד איתו.",
+        "כתיב, לאט יותר ועם יותר רעש. סרגל הבחירה בלשונית החיפוש זז יחד איתו.",
     "When more than this many results share one catalog title (many copies of "
     "one prayer book, for example), they are gathered under that title in the "
     "Appendix, so they do not crowd the main results.":
@@ -7427,7 +7424,7 @@ TRANSLATIONS.update({
     "The most kinds of swap: the most results, the slowest, with more noise.":
         "הכי הרבה סוגי חילופים: הכי הרבה תוצאות, הכי לאט, ועם יותר רעש.",
     "Where Settings turns on the slider, it sets the level in finer steps.":
-        "כשהמחוון מופעל בהגדרות, הוא קובע את הרמה בצעדים קטנים יותר.",
+        "כשסרגל הבחירה מופעל בהגדרות, הוא קובע את הרמה בצעדים קטנים יותר.",
     "The × box: how many letters in each word may be swapped. Each level keeps its own number.":
         "תיבת ה-×: כמה אותיות בכל מילה מותר להחליף. לכל רמה מספר משלה.",
     # Responsa-style search (the Search tab's Responsa row; the switches' labels are older keys)
@@ -7560,7 +7557,7 @@ TRANSLATIONS.update({
     "Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more). A word of one or two letters is searched with the spelling variants of the Maximum level instead. A good next try when Exact finds nothing: it also finds words the automatic transcription misread.":
         'גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה). במילה של אות אחת או שתיים החיפוש נעשה במקום זאת בחילופי הכתיב של הדרגה "מרבי". כדאי לנסות כש"מדויק" אינו מוצא דבר: הוא מוצא גם מילים שהתעתיק האוטומטי קרא לא נכון.',
     "The slider beside it: how many kinds of letter swap are tried, the most common first. Higher finds more spellings, more slowly and with more noise.":
-        "המחוון שלידו: כמה סוגים של חילופי אותיות לנסות, הנפוצים קודם. ערך גבוה מוצא יותר צורות כתיב, לאט יותר ועם יותר רעש.",
+        "סרגל הבחירה שלידו: כמה סוגים של חילופי אותיות לנסות, הנפוצים קודם. ערך גבוה מוצא יותר צורות כתיב, לאט יותר ועם יותר רעש.",
     "how many kinds of letter swap are tried.": "כמה סוגים של חילופי אותיות לנסות.",
     "how many letters in a word may change.": "כמה אותיות במילה מותר לשנות.",
     # Chunk size
@@ -7960,7 +7957,7 @@ TRANSLATIONS.update({
     '{level} · pairs {first}–{last} · with the levels before it, about {share} of the differences':
         '{level} · זוגות {first}–{last} · עם הרמות שלפניה, כ-{share} מההבדלים',
     'The slider · pairs \u20661–{last} · about {share} of the differences':
-        'הסליידר · זוגות \u20661–{last} · כ-{share} מההבדלים',
+        'סרגל הבחירה · זוגות \u20661–{last} · כ-{share} מההבדלים',
     '… {count} more': '… ועוד {count}',
     'Show fewer': 'פחות',
 })
@@ -8008,15 +8005,15 @@ TRANSLATIONS.update({
         'כשהתוכנה נפתחת בלי לשחזר את המצב הקודם. "חדש" שומר על המצב שבשימוש.',
     'Search mode:': 'מצב חיפוש:',
     'Variants:': 'וריאנטים:',
-    'Levels': 'רמות',
-    'Slider': 'סליידר',
+    'Levels': 'רמות קבועות',
+    'Slider': 'סרגל בחירה',
     'Variant default:': 'ברירת מחדל וריאנטים:',
     'Advanced variant settings...': 'הגדרות וריאנטים מתקדמות...',
     'Advanced variant settings': 'הגדרות וריאנטים מתקדמות',
     'Parallels Search method:': 'שיטת חיפוש המקבילות:',
     'Chunk search mode:': 'מצב חיפוש המקטעים:',
     'Letter-level search when its index is installed': 'חיפוש ברמת האות, כשהאינדקס שלו מותקן',
-    'As last used': 'על פי השימוש האחרון',
+    'As last used': 'כמו בחיפוש האחרון',
     'Match width:': 'רוחב התאמה:',
     'Passage length:': 'אורך הקטע:',
     'Search depth:': 'עומק החיפוש:',
@@ -8027,7 +8024,7 @@ TRANSLATIONS.update({
     'Restore default settings...': 'שחזור הגדרות ברירת המחדל...',
     'Restore default settings?': 'לשחזר את הגדרות ברירת המחדל?',
     'Every setting goes back to its default, except the language, telemetry, where the data is kept and your custom variant pairs. If you click Cancel in the Settings window, the reset is undone.':
-        'כל ההגדרות יחזרו לברירת המחדל, חוץ מהשפה, הטלמטריה, מיקום הנתונים וזוגות הווריאנטים המותאמים אישית שלכם. אם תלחצו על "ביטול" בחלון ההגדרות, האיפוס יתבטל.',
+        'כל ההגדרות יחזרו לברירת המחדל, חוץ מהשפה, הטלמטריה, מיקום הנתונים וזוגות האותיות הנוספים שלכם. אם תלחצו על "ביטול" בחלון ההגדרות, האיפוס יתבטל.',
     'What was chosen the last time Parallels Search was used.':
         'מה שנבחר בפעם האחרונה שבה השתמשו בחיפוש מקבילות.',
 })
@@ -8035,7 +8032,7 @@ TRANSLATIONS.update({
 # The variant level's "?" on the desktop: where its slider is chosen (Settings, Search, Variants).
 TRANSLATIONS.update({
     'With Slider chosen under Settings › Search › Variants, a slider sets the level in finer steps.':
-        'כשבוחרים סליידר בהגדרות › חיפוש › וריאנטים, הסליידר קובע את הרמה בצעדים קטנים יותר.',
+        'כשבוחרים סרגל בחירה בהגדרות › חיפוש › וריאנטים, הסרגל קובע את הרמה בצעדים קטנים יותר.',
     'Settings › Search › Advanced variant settings... shows the pairs each level uses, each with its calculated frequency, and takes pairs of your own.':
         'בהגדרות › חיפוש › הגדרות וריאנטים מתקדמות... מוצגים הזוגות שבהם משתמשת כל רמה, כל אחד עם התדירות המחושבת שלו, ואפשר להוסיף זוגות משלכם.',
 })

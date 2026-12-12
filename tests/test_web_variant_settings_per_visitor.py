@@ -584,15 +584,15 @@ def test_settings_page_choices_belong_to_one_visitor(server):
         await a.open('/settings')
         box = _element(a, ui.textarea, lambda e: str(e.props.get('placeholder', '')).startswith('ק=א'))
         _fire(a, box, 'blur', pair)
-        aggressive = _element(a, ui.switch, lambda e: 'Aggressive' in str(e.text))
+        aggressive = _element(a, ui.switch, lambda e: 'short words too' in str(e.text))
         _fire(a, aggressive, 'update:modelValue', True)
         numbers = [e for e in a._client.elements.values() if isinstance(e, ui.number)]
         by_max = {int(e._props.get('max')): e for e in numbers if int(e._props.get('max')) != 3
                   if (e._props.get('min'), e._props.get('max')) != (5, 100)}  # not History entries
-        _fire(a, by_max[5], 'update:modelValue', 4)     # Limit Short Words
+        _fire(a, by_max[5], 'update:modelValue', 4)     # Short word length
         extended = _element(a, ui.number, lambda e: 'max-changes-extended' in e._markers)
-        _fire(a, extended, 'update:modelValue', 3)      # Max Changes per Word, Extended
-        _fire(a, by_max[100], 'update:modelValue', 55)  # Lab Min Score
+        _fire(a, extended, 'update:modelValue', 3)      # Max changes per word, Extended
+        _fire(a, by_max[100], 'update:modelValue', 55)  # Lab Mode's minimum match score
         await asyncio.sleep(0.05)
         assert stored(a, 'search_max_changes_by_level') == {'basic': 1, 'extended': 3, 'maximum': 2}
         await a.open('/search')
@@ -623,7 +623,7 @@ def test_settings_page_has_only_the_lab_control_the_website_reads():
     source = (pathlib.Path(__file__).resolve().parents[1] / 'web' / 'pages' / 'settings.py').read_text(encoding='utf-8')
     for gone in ("tr('Candidate Limit')", "tr('Display Limit')", "tr('Default Chunk Size')", '.save()'):
         assert gone not in source, gone
-    assert "tr('Min Score')" in source
+    assert "tr('Minimum match score')" in source
 
 
 def test_joins_executor_sends_the_visitor_settings_it_was_built_with(server):

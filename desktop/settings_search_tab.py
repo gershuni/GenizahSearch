@@ -234,9 +234,8 @@ class SearchSettingsPanel(QWidget):
         self.spin_variant_min_len.setRange(1, 5)
         self.spin_variant_min_len.setValue(2)
         self.spin_variant_min_len.setMaximumWidth(80)
-        self.spin_variant_min_len.setToolTip(tr(
-            "Words with this length or less get only 1 character change. Increase to be more conservative."))
-        grid.addWidget(QLabel(tr("Limit Short Words (≤N chars):")), 1, 0)
+        self.spin_variant_min_len.setToolTip(tr("Words of up to this many letters get at most one change"))
+        grid.addWidget(QLabel(tr("Short word length (letters):")), 1, 0)
         grid.addWidget(self.spin_variant_min_len, 1, 1)
 
         from shared.variants import max_changes_by_preset
@@ -253,12 +252,11 @@ class SearchSettingsPanel(QWidget):
             changes_row.addWidget(QLabel(tr(label)))
             changes_row.addWidget(spin)
         changes_row.addStretch()
-        grid.addWidget(QLabel(tr("Max Changes per Word:")), 2, 0)
+        grid.addWidget(QLabel(tr("Max changes per word, at each level:")), 2, 0)
         grid.addLayout(changes_row, 2, 1)
 
-        self.chk_variant_aggressive = QCheckBox(tr("Aggressive Mode (ignore word length limits)"))
-        self.chk_variant_aggressive.setToolTip(tr(
-            "Like old behavior: apply max changes to all words regardless of length. More results, more noise."))
+        self.chk_variant_aggressive = QCheckBox(tr("Apply the max changes to short words too"))
+        self.chk_variant_aggressive.setToolTip(tr("More results, but also more noise"))
         grid.addWidget(self.chk_variant_aggressive, 3, 0, 1, 2)
         grid.setColumnStretch(2, 1)
         layout.addLayout(grid)
@@ -276,7 +274,7 @@ class SearchSettingsPanel(QWidget):
         pairs_row.addWidget(pairs_hint, 1)
         layout.addLayout(pairs_row)
 
-        lbl_custom = QLabel(tr("Custom Variant Pairs:"))
+        lbl_custom = QLabel(tr("Additional pairs of letters or letter groups:"))
         lbl_custom.setStyleSheet("font-weight: bold; margin-top: 15px;")
         layout.addWidget(lbl_custom)
         # Each example in a right-to-left isolate: in the English window the comma between them

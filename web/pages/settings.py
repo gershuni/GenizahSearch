@@ -79,13 +79,12 @@ def create_settings_page():
 
                     # Session Persistence Settings
                     ui.separator().classes('my-2')
-                    h3(tr('Session Persistence'), classes='text-base font-semibold', style='color: var(--text-primary);')
-                    ui.label(tr('Control how search state is saved between sessions')).classes('text-xs').style('color: var(--text-muted);')
+                    h3(tr('Saved work and search history'), classes='text-base font-semibold', style='color: var(--text-primary);')
 
                     # Enable/disable toggle
                     persist_enabled = _safe_get('session_persistence_enabled', True)
-                    persist_switch = ui.switch(tr('Save search state between sessions'), value=persist_enabled)
-                    ui.label(tr('When enabled, your search results, exclusions, and filters are preserved when you return')).classes('text-xs mr-10').style('color: var(--text-muted);')
+                    persist_switch = ui.switch(tr('Keep the state of your work for later'), value=persist_enabled)
+                    ui.label(tr('Keeps searches, filters and where you are reading for your next visit')).classes('text-xs mr-10').style('color: var(--text-muted);')
 
                     def toggle_persistence():
                         _safe_set('session_persistence_enabled', persist_switch.value)
@@ -94,7 +93,7 @@ def create_settings_page():
 
                     # History limit
                     with ui.row().classes('items-center gap-2 mt-2'):
-                        ui.label(tr('Search history entries')).classes('text-sm font-medium').style('color: var(--text-secondary);')
+                        ui.label(tr('Recent searches kept')).classes('text-sm font-medium').style('color: var(--text-secondary);')
                         history_limit = _safe_get('search_history_limit', 20)
                         history_limit_input = ui.number(
                             value=history_limit,
@@ -107,7 +106,7 @@ def create_settings_page():
 
                         history_limit_input.on('update:model-value', change_history_limit)
 
-                    ui.label(tr('Maximum number of past searches to remember per search type')).classes('text-xs mr-10').style('color: var(--text-muted);')
+                    ui.label(tr('Search and Parallels Search each keep their own list')).classes('text-xs mr-10').style('color: var(--text-muted);')
 
             # === Variant Settings Tab ===
             # Kept per visitor (web.variant_preferences) and sent with that
@@ -119,10 +118,12 @@ def create_settings_page():
                     with ui.row().classes('w-full gap-6 flex-wrap'):
                         # Min word length
                         with ui.column().classes('gap-1'):
-                            ui.label(tr('Limit Short Words (≤N chars)')).classes('text-sm font-medium').style('color: var(--text-secondary);')
+                            ui.label(tr('Short word length (letters)')).classes('text-sm font-medium').style('color: var(--text-secondary);')
                             variant_min_len = ui.number(
                                 value=variant_preferences.get('variant_min_word_len'), min=1, max=5
                             ).props('outlined dense').classes('w-20')
+                            ui.label(tr('Words of up to this many letters get at most one change')).classes(
+                                'text-xs max-w-xs').style('color: var(--text-muted);')
 
                             def apply_min_len():
                                 if variant_min_len.value is not None:
@@ -131,7 +132,7 @@ def create_settings_page():
 
                         # Max changes per level: the same preference as the search bar's Num Changes.
                         with ui.column().classes('gap-1'):
-                            ui.label(tr('Max Changes per Word')).classes('text-sm font-medium').style('color: var(--text-secondary);')
+                            ui.label(tr('Max changes per word, at each level')).classes('text-sm font-medium').style('color: var(--text-secondary);')
                             with ui.row().classes('items-center gap-2'):
                                 for _level, _label in (('basic', tr('Basic')), ('extended', tr('Extended')),
                                                        ('maximum', tr('Maximum'))):
@@ -144,31 +145,33 @@ def create_settings_page():
                                         if _input.value is not None:
                                             variant_preferences.set_max_changes(_lvl, int(_input.value))
                                     _changes.on('update:model-value', apply_max_changes)
+                            ui.label(tr('The same setting as the × box beside the variant levels in the search bar')).classes(
+                                'text-xs max-w-xs').style('color: var(--text-muted);')
 
                     # Toggles
                     ui.separator().classes('my-2')
 
-                    variant_aggressive = ui.switch(tr('Aggressive Mode (ignore word length limits)'),
+                    variant_aggressive = ui.switch(tr('Apply the max changes to short words too'),
                                                    value=variant_preferences.get('variant_aggressive'))
-                    ui.label(tr('Apply max changes to all words regardless of length')).classes('text-xs mr-10').style('color: var(--text-muted);')
+                    ui.label(tr('More results, but also more noise')).classes('text-xs mr-10').style('color: var(--text-muted);')
 
                     def apply_aggressive():
                         variant_preferences.set('variant_aggressive', bool(variant_aggressive.value))
                     variant_aggressive.on('update:model-value', apply_aggressive)
 
-                    variant_use_slider = ui.switch(tr('Use slider instead of preset buttons (Basic, Extended, Maximum)'),
+                    variant_use_slider = ui.switch(tr('A slider instead of fixed levels (Basic, Extended, Maximum)'),
                                                    value=variant_preferences.get('variant_use_slider')).classes('mt-2')
-                    ui.label(tr('When enabled, shows a slider in the search bar instead of preset buttons')).classes('text-xs mr-10').style('color: var(--text-muted);')
+                    ui.label(tr('The search bar shows a slider for the number of letter pairs instead of the level buttons')).classes('text-xs mr-10').style('color: var(--text-muted);')
 
                     def apply_use_slider():
                         variant_preferences.set('variant_use_slider', bool(variant_use_slider.value))
-                        ui.notify(tr('Refresh page to see changes'), type='info')
+                        ui.notify(tr('Applies the next time a search page opens'), type='info')
                     variant_use_slider.on('update:model-value', apply_use_slider)
 
                     # Custom Variants
                     ui.separator().classes('my-2')
-                    with ui.expansion(tr('Custom Variant Pairs'), icon='edit').classes('w-full'):
-                        ui.label(tr('Add character pairs that should be treated as interchangeable (one per line: ק=א)')).classes('text-xs mb-2').style('color: var(--text-muted);')
+                    with ui.expansion(tr('Additional pairs of letters or letter groups'), icon='edit').classes('w-full'):
+                        ui.label(tr('One pair per line, e.g. ק=א or כו=מ. The list starts with the pairs the website adds.')).classes('text-xs mb-2').style('color: var(--text-muted);')
                         custom_variants = variant_preferences.get('custom_variants')
                         existing_text = '\n'.join(custom_variants.keys()) if custom_variants else ''
                         custom_textarea = ui.textarea(
@@ -195,12 +198,13 @@ def create_settings_page():
             # kept per visitor like the variant preferences.
             with ui.tab_panel('lab'):
                 with ui.column().classes('w-full gap-4'):
-                    ui.label(tr('Parameters for composition/parallel search using the Shmidman-Koppel-Porat algorithm.')).classes('text-xs').style('color: var(--text-muted);')
+                    ui.label(tr('Used only by Parallels Search with "Lab Mode (experimental)" ticked '
+                                 '(the Shmidman-Koppel-Porat algorithm).')).classes('text-xs').style('color: var(--text-muted);')
 
                     with ui.row().classes('w-full gap-6 flex-wrap'):
                         # Min Score
                         with ui.column().classes('gap-1'):
-                            ui.label(tr('Min Score')).classes('text-sm font-medium').style('color: var(--text-secondary);')
+                            ui.label(tr('Minimum match score')).classes('text-sm font-medium').style('color: var(--text-secondary);')
                             min_score = ui.number(
                                 value=variant_preferences.get('comp_min_score'), min=10, max=100
                             ).props('outlined dense').classes('w-20')

@@ -147,10 +147,10 @@ def test_the_custom_pairs_text_names_two_letters_for_one():
     key = 'Add character pairs for the variant search to use (e.g. {first}, {second}).'
     shown = TRANSLATIONS[key].format(first='ק=א', second='כו=מ')
     assert shown == 'הוסיפו זוגות תווים שחיפוש הווריאנטים ישתמש בהם (למשל ק=א, כו=מ).'
-    assert (TRANSLATIONS['Variants:'], TRANSLATIONS['Levels'], TRANSLATIONS['Slider']) == ('וריאנטים:', 'רמות', 'סליידר')
+    assert (TRANSLATIONS['Variants:'], TRANSLATIONS['Levels'], TRANSLATIONS['Slider']) == ('וריאנטים:', 'רמות קבועות', 'סרגל בחירה')
     assert TRANSLATIONS['Variant default:'] == 'ברירת מחדל וריאנטים:'
     assert TRANSLATIONS['Advanced variant settings...'] == 'הגדרות וריאנטים מתקדמות...'
-    assert TRANSLATIONS['As last used'] == 'על פי השימוש האחרון'
+    assert TRANSLATIONS['As last used'] == 'כמו בחיפוש האחרון'
     assert settings_search_tab.parse_custom_pairs(' כו=מ \n\nא') == {'כו=מ': True}
 
 

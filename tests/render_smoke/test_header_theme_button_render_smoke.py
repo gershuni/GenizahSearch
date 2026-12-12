@@ -81,5 +81,5 @@ def test_header_button_alternates_light_and_dark_english():
 
 
 def test_header_button_alternates_light_and_dark_hebrew():
-    _drive('he', 'מעבר לערכת הנושא הכהה', 'מעבר לערכת הנושא הבהירה')
+    _drive('he', 'מעבר לערכת הצבעים הכהה', 'מעבר לערכת הצבעים הבהירה')
 

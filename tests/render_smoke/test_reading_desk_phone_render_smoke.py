@@ -235,7 +235,7 @@ def test_the_way_back_shows_when_the_shelfmark_found_nothing(tmp_path):
 
 
 def test_a_reader_who_keeps_nothing_between_sessions_still_has_the_way_back(tmp_path):
-    """With "Save search state between sessions" off the desk left is kept on the page only,
+    """With "Keep the state of your work for later" off the desk left is kept on the page only,
     never in the reader's storage, as the desk itself."""
     seen = {}
 
