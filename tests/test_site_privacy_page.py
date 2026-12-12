@@ -141,6 +141,14 @@ def test_each_disclosure_follows_the_code(words, code_file, code_phrase, disclos
     assert (code_phrase in _read(code_file)) == (disclosure in words), (code_file, disclosure)
 
 
+def test_the_surveys_are_disclosed_while_the_code_lets_them_show(words):
+    # posthog-js shows the surveys set up in PostHog unless init turns them off; their
+    # answers, written text included, join the records linked to a signed-in account.
+    surveys_on = 'disable_surveys: true' not in _read('web/main.py')
+    assert surveys_on == ('PostHog also shows some visitors a short, optional survey' in words)
+    assert surveys_on == ('while you are signed in, linked to your account in the same way' in words)
+
+
 def test_the_page_makes_no_promise_the_code_breaks(words):
     # Passwords pass through the web server; Google sign-in data also reaches PostHog.
     for overclaim in ('we never see them', 'only to create your account'):
