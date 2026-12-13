@@ -21,6 +21,7 @@ SEARCH = (REPO / 'web' / 'pages' / 'search.py').read_text(encoding='utf-8')
 HOME = (REPO / 'web' / 'pages' / 'home.py').read_text(encoding='utf-8')
 SEARCH_RESULTS = (REPO / 'web' / 'pages' / 'search_results.py').read_text(encoding='utf-8')
 MAIN = (REPO / 'web' / 'main.py').read_text(encoding='utf-8')
+READING = (REPO / 'web' / 'pages' / 'browse_reading.py').read_text(encoding='utf-8')
 
 
 def _browse_key_script() -> str:
@@ -50,10 +51,33 @@ def test_the_page_arrows_follow_the_page_direction():
 def test_every_browse_row_on_the_card_has_its_key_in_the_page_script():
     script = _browse_key_script()
     for action, key_test in (('zoom-in', "e.key === '+'"), ('zoom-out', "e.key === '-'"),
-                             ('zoom-reset', "e.code === 'Digit0'"), ('fullscreen', "e.code === 'KeyF'")):
+                             ('zoom-reset', "e.code === 'Digit0'")):
         assert key_test in script, action
         assert f"action = '{action}'" in script, action
         assert f'data-action="{action}"' in BROWSE, f'no button carries data-action="{action}"'
+    # F: the reading mode, by the green card's button (web/pages/browse_reading.py); over the
+    # image's own full screen, out of that first, by the image's button.
+    from web.pages import browse_reading
+    assert browse_reading.ACTION == 'reading'
+    assert "e.code === 'KeyF'" in script and "action = 'reading'" in script
+    assert 'data-action="{ACTION}"' in READING
+    assert ("if (action === 'reading' && document.querySelector('.fullscreen-mode')) action = 'fullscreen';"
+            in script)
+    assert 'data-action="fullscreen"' in BROWSE
+
+
+def test_esc_leaves_the_reading_mode_by_its_exit_button():
+    """The card's Esc row: the bar's Exit, after the dictionary's panel has had the key (an Esc
+    it took closes the panel only)."""
+    from web.pages import browse_reading
+    rows = dict((text, k) for title, section in ks.sections(False, False)
+                if title == 'Browse by Shelfmark' for k, text in section)
+    assert rows['Reading mode'] == ('F',) and rows['Exit reading mode'] == ('Esc',)
+    script = _browse_key_script()
+    esc = script.index("if (e.key === 'Escape') {")
+    exit_click = f"document.querySelector('[{browse_reading.EXIT_ATTR}]')?.click();"
+    assert exit_click in script[esc:script.index('return;', esc)]
+    assert 'if (!e.defaultPrevented)' in script[esc:script.index(exit_click)]
 
 
 def test_the_quick_view_rows_match_its_key_script():
@@ -81,14 +105,18 @@ def test_the_browse_keys_leave_the_browser_s_own_shortcuts_alone():
                   # and the arrows must not reach the manuscript behind it.
                   "if (document.querySelector('.q-dialog, .q-menu')) return;"):
         assert guard in script, guard
-        assert script.index(guard) < script.index("action = 'fullscreen'")
+        assert script.index(guard) < script.index("action = 'reading'")
 
 
 def test_the_buttons_tooltips_name_their_keys():
     for snippet in ("tooltip(f'{tr(\"Zoom in\")} (+)')", "tooltip(f'{tr(\"Zoom out\")} (−)')",
-                    "tooltip(f'{tr(\"Reset View\")} (0)')", "tooltip(f'{tr(\"Fullscreen Image\")} (F)')",
+                    "tooltip(f'{tr(\"Reset View\")} (0)')",
                     "tooltip(f'{tr(\"Next Page\")} (", "tooltip(f'{tr(\"Previous Page\")} ("):
         assert snippet in BROWSE, snippet
+    # F is the reading mode's now; the image's full screen is its button's alone
+    assert "f'{tr(\"Reading mode\")} (F)')" in READING
+    assert "tooltip(f'{tr(\"Exit reading mode\")} (Esc)')" in READING
+    assert "tooltip(f'{tr(\"Fullscreen Image\")} (F)')" not in BROWSE
 
 
 def test_question_mark_and_slash_are_handled_on_every_page():
@@ -130,10 +158,12 @@ def test_the_dictionary_rows_match_the_key_script():
     """D or M tapped then a click, Alt + a click, selected words + D, Esc."""
     assert "event.code === 'KeyD' || event.code === 'KeyM'" in BLAU_JS
     assert "var viaAlt = event.altKey" in BLAU_JS and "if (event.key === 'Escape') {" in BLAU_JS
-    with_dict = [k for _, rows in ks.sections(False, True) for k, _ in rows]
-    without = [k for _, rows in ks.sections(False, False) for k, _ in rows]
-    for keys in (('D', 'or', 'M', 'then', 'click'), ('Alt', 'click'), ('Select words', 'D'), ('Esc',)):
-        assert keys in with_dict and keys not in without, keys
+    with_dict = [row for _, rows in ks.sections(False, True) for row in rows]
+    without = [row for _, rows in ks.sections(False, False) for row in rows]
+    for row in ((('D', 'or', 'M', 'then', 'click'), 'Look up a word in the dictionaries'),
+                (('Alt', 'click'), 'Look up a word in the dictionaries'),
+                (('Select words', 'D'), 'Look up the selected words'), (('Esc',), 'Close the dictionary')):
+        assert row in with_dict and row not in without, row
 
 
 def test_no_plus_beside_or_and_then():

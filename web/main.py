@@ -2986,7 +2986,8 @@ def parallels_page_route(text: str = None, handoff: str = None):
 def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = None, page: int = None, shelfmark: str = None, volume_ie: str = None, embed: str = None, computed: str = None,
                       version: str = None, span: str = None, fp: str = None,
                       cq: str = None, cnear: str = None, ctr: str = None, place: str = None, desk: str = None,
-                      trail: str = None, r: str = None, q: str = None, query: str = None, search: str = None):
+                      trail: str = None, r: str = None, q: str = None, query: str = None, search: str = None,
+                      reading: str = None):
     # The names agents tried for a shelfmark: with no sys_id and no
     # shelfmark, the first of q, query, search that holds a value is the shelfmark. text and
     # term are not read; fl_id stays the page locator. A blank sys_id is dropped with it, or
@@ -3113,7 +3114,9 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
                            # several from the header's or the home page's shelf picker (web/reading_desk_handoff.py)
                            desk_from_shelf=(desk or '') == 'shelf' and not _embed,
                            # opened from a search result: the bar to its other results (web/components/results_trail.py)
-                           results_trail=(trail, r) if trail and not _embed else None)
+                           results_trail=(trail, r) if trail and not _embed else None,
+                           # the reading mode, kept across a reload and the search's next result (web/pages/browse_reading.py)
+                           initial_reading=(reading or '').strip() == '1' and not _embed)
 
 @ui.page('/joins-lab', title='Joins Lab | Dicta Genizah Search')
 def joins_lab_page_route(
@@ -3422,7 +3425,9 @@ def reset_hints_route():
     ensure_session_uuid()  # mint UUID before storage pops
     # The dictionaries switch is new again only while the lookup is off (blau_panel.switch_is_new).
     from web.components.blau_panel import SEEN_KEY as dictionaries_seen
-    for key in ('whats_new_dismissed', 'hint_responsa_seen', 'hint_tabular_seen', dictionaries_seen):
+    from web.pages.browse_reading import SEEN_KEY as reading_mode_seen
+    for key in ('whats_new_dismissed', 'hint_responsa_seen', 'hint_tabular_seen', dictionaries_seen,
+                reading_mode_seen):
         safe_user_pop(key, None)
     ui.navigate.to('/')
 

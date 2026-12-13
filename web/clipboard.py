@@ -70,6 +70,18 @@ def copy_on_click(element, text: str, *, success_message: str | None = None):
     return element
 
 
+def copy_address_on_click(element, *, drop_params: tuple = (), success_message: str | None = None):
+    """Make a click on ``element`` copy the page's own address, ``drop_params`` taken out of it; return
+    ``element``. The address is read in the browser, at the click (the page rewrites it as the reader
+    moves on), and written there, as ``copy_on_click``; the toast follows the browser's answer."""
+    drop = json.dumps(list(drop_params))
+    element.on('click', lambda e: _say_copied(e.args, success_message), js_handler=(
+        '(async () => { try { const u = new URL(location.href); '
+        f'{drop}.forEach((p) => u.searchParams.delete(p)); '
+        'await navigator.clipboard.writeText(u.href); emit(true); } catch (e) { emit(false); } })'))
+    return element
+
+
 async def copy_text_to_clipboard(text: str, *, success_message: str | None = None,
                                  timeout: float = 5.0) -> bool:
     """Copy ``text`` in the browser; toast the real outcome; return True on success.

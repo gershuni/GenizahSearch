@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Keyboard shortcuts on the website, and the card that lists them.
 
-/browse has several shortcuts (page arrows, zoom, full screen). They
+/browse has several shortcuts (page arrows, zoom, the reading mode). They
 are named where the buttons are (their tooltips) and listed in one card:
 
 - ``?`` on any page, or "Keyboard shortcuts" in the sidebar, opens the card
@@ -64,7 +64,8 @@ def sections(rtl: bool, dictionaries: bool) -> list[tuple[str, list[tuple[tuple[
         (('+',), 'Zoom in'),
         (('−',), 'Zoom out'),
         (('0',), 'Reset View'),
-        (('F',), 'Fullscreen Image'),
+        (('F',), 'Reading mode'),
+        (('Esc',), 'Exit reading mode'),
     ]
     if dictionaries:
         # D or M tapped arms the next click (a held letter blocks a laptop

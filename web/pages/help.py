@@ -1087,7 +1087,7 @@ _SHORTCUTS_HELP = {
 
 **Keyboard shortcuts:** press **?** on any page, or choose **Keyboard shortcuts** in the side menu, for the full list. The ones used most:
 - **/** — jump to the search box.
-- On **Browse**: the arrow keys turn the page, in the direction of the page buttons; **+** and **−** zoom in and out; **0** resets the view; **F** turns full screen on and off.
+- On **Browse**: the arrow keys turn the page, in the direction of the page buttons; **+** and **−** zoom in and out; **0** resets the view; **F** turns the reading mode on and off.
 - Dictionaries: see [Browse by Shelfmark](#help-browse).
 
 The keys do nothing while you type in a box or while a window is open.
@@ -1102,7 +1102,7 @@ The keys do nothing while you type in a box or while a window is open.
 
 **קיצורי מקלדת:** הקישו **?** בכל עמוד, או בחרו **קיצורי מקלדת** בתפריט הצד, כדי לראות את הרשימה המלאה. השימושיים ביותר:
 - **/** — מעבר לתיבת החיפוש.
-- ב**עיון**: מקשי החצים מעבירים עמוד, בכיוון של כפתורי העמודים; **+** ו-**−** מגדילים ומקטינים; **0** מאפס את התצוגה; **F** מפעיל ומבטל מסך מלא.
+- ב**עיון**: מקשי החצים מעבירים עמוד, בכיוון של כפתורי העמודים; **+** ו-**−** מגדילים ומקטינים; **0** מאפס את התצוגה; **F** מפעיל ומבטל את מצב הקריאה.
 - מילונים: ראו [עיון לפי מספר מדף](#help-browse).
 
 המקשים אינם פועלים בזמן הקלדה בתיבה או כשחלון פתוח.
@@ -1849,6 +1849,7 @@ This page enables convenient continuous reading of a full manuscript, synchroniz
 - **Images:** An image viewer displays the manuscript page. You can zoom, rotate, and view in full screen. To straighten a tilted fragment, open **Image adjustments** and drag the rotation slider (or use the arrow keys, one degree at a time)
 - **Page Navigation:** Use the arrows or page dropdown to navigate between pages
 - **Moving between results:** A manuscript opened from Search or from Parallels Search shows a bar above it: the arrows go to the previous or next result (from Parallels Search also to the previous or next shelfmark), the count opens the list of results, with a link back to them at its top
+- **Reading mode:** the **Reading mode** button in the shelfmark's green card, or **F**, fills the screen with the image and the text side by side, under one bar: the page, the results' arrows, the version, the dictionaries' switch, Copy Link and Exit. On a phone the bar's switch shows the image or the text. **Esc** leaves it
 - **All pages:** Click to display all manuscript pages in one long scrollable view; **One page** returns to a single page
 - **Parallels Search:** Search for parallels to the current page's text
 - **Ktiv:** Opens the manuscript in the National Library of Israel's online catalog
@@ -2659,6 +2660,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - **תמונות:** מציג התמונות מראה את עמוד כתב היד. ניתן לעשות זום, לסובב, ולצפות במסך מלא. כדי ליישר קטע עקום, פתחו את **כוונון תמונה** וגררו את פס הסיבוב (או השתמשו במקשי החצים, מעלה אחת בכל לחיצה)
 - **ניווט בעמודים:** השתמשו בחצים או בתפריט העמודים לניווט בין עמודים
 - **מעבר בין תוצאות:** כתב יד שנפתח מהחיפוש או מחיפוש מקבילות מציג מעליו סרגל: החצים עוברים לתוצאה הקודמת או הבאה (ומחיפוש מקבילות גם למספר המדף הקודם או הבא), המונה פותח את רשימת התוצאות, ובראשה קישור לחזרה אליהן
+- **מצב קריאה:** הכפתור **מצב קריאה** בכרטיס הירוק של מספר המדף, או **F**, ממלא את המסך בתמונה ובטקסט זה לצד זה, מתחת לסרגל אחד: העמוד, החיצים של התוצאות, הגרסה, מתג המילונים, העתקת הקישור ויציאה. בטלפון המתג שבסרגל מציג את התמונה או את הטקסט. **Esc** יוצא ממנו
 - **כל העמודים:** לחצו להצגת כל עמודי כתב היד ברצף אחד לגלילה; לחיצה על **עמוד אחד** מחזירה לעמוד בודד
 - **חיפוש מקבילות:** חיפוש מקבילות לטקסט העמוד הנוכחי
 - **כתיב (Ktiv):** פתיחת כתב היד באתר "כתיב" של הספרייה הלאומית

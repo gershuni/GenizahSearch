@@ -113,6 +113,7 @@ from web.pages.browse_state import (
     reset_view, image_key,
 )
 from web.pages.browse_image_tools import ADJUST_TOGGLE_JS, VIEW_AFRESH_JS, ImageAdjustments, fullscreen_page_nav
+from web.pages import browse_reading
 from web.browse_bootstrap import resolve_browse_bootstrap
 from web.pages.browse_editions import (link_target as _edition_link_target, mark_html,
                                       note_stale_edition as _note_stale_edition,
@@ -1087,7 +1088,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                        initial_version: Optional[str] = None, initial_span: Optional[str] = None,
                        initial_fp: Optional[str] = None, catalogue_search: Optional[dict] = None,
                        initial_placement: Optional[str] = None, desk_from_shelf: bool = False,
-                       results_trail: Optional[tuple] = None):
+                       results_trail: Optional[tuple] = None, initial_reading: bool = False):
     """Create the professional manuscript viewer page UI.
 
     results_trail (``trail=``, ``r=``): opened from a search result; the bar to that search's other
@@ -1258,6 +1259,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     _page_lang = get_language()  # the page's language, its head's: the tab title is written in it
     _url_state = {'highlight': highlight, 'last_sys_id': initial_sys_id}  # Track across navigations
     trail_kept = {}  # the search results bar's address parameters (web/components/results_trail.py)
+    reading = browse_reading.ReadingMode(state, embedded=embedded, initially=initial_reading, trail_kept=trail_kept,
+                                         update_address=lambda: _update_browser_url())  # F (``reading=1``)
     # The manuscript's place on the shelf (_load_shelf_place): {'sys_id', 'info'}, and 'want', the
     # (sys_id, placement id) the reader arrived by from the shelf, for a manuscript with two places.
     shelf_info: dict = {}
@@ -1363,6 +1366,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             from web.components.catalog_found import address_params
             params.update(address_params(catalogue_search))
         params.update(trail_kept)  # the bar to the search's other results, while it is shown
+        params.update(reading.address_params())
         qs = urlencode(params)
         new_url = f'/browse?{qs}'
         shelfmark = page.shelfmark or state.sys_id
@@ -1383,6 +1387,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
     # Add custom styles
     ui.add_head_html(VIEWER_STYLES)
+    ui.add_head_html(browse_reading.head_html())
     ui.add_head_html(text_size_head(text_size_now()))  # the visitor's text size (A- A+)
 
     def update_search_error():
@@ -3201,6 +3206,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             on_click=_copy_share_link
                         ).props(f'flat round dense aria-label="{tr("Copy Link")}"').style(
                             'color: #ffffff !important;').tooltip(tr('Copy Link')).classes('browse-header-tool')
+                        reading.toggle_button()  # the reading mode (F)
 
                         # ⋮, a phone's: every control above, the green card being the
                         # shelfmark and the title alone there.
@@ -5590,6 +5596,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     if WEB_PUZZLE_ENABLED:
                                         _menu_entry(tr('Add to Puzzle'), 'extension', on_click=add_to_puzzle)
 
+                # The reading mode's bar (shown while it is on): web/pages/browse_reading.py
+                reading.bar(page, single_page=_is_single_page, load_page=load_page, has_image=has_image)
+
                 # === SIDE-BY-SIDE LAYOUT: Image (left) + Text (right) ===
                 # State for image panel visibility
                 show_image_panel = {'value': has_image}  # Start visible if image available
@@ -5698,7 +5707,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
                                     ui.button(icon='restart_alt').props(f'flat round size=sm text-color=white aria-label="{tr("Reset View")}" data-action="zoom-reset"').on('click', zoom_reset, [], js_handler=ZOOM_RESET_JS).tooltip(f'{tr("Reset View")} (0)')
                                     ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
-                                    ui.button(icon='fullscreen', on_click=toggle_image_fullscreen).props(f'flat round size=sm text-color=white aria-label="{tr("Fullscreen Image")}" data-action="fullscreen"').tooltip(f'{tr("Fullscreen Image")} (F)')
+                                    ui.button(icon='fullscreen', on_click=toggle_image_fullscreen).props(f'flat round size=sm text-color=white aria-label="{tr("Fullscreen Image")}" data-action="fullscreen"').tooltip(tr('Fullscreen Image'))
 
                             # Image adjustment controls row (web/pages/browse_image_tools.py)
                             with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust').style(
@@ -5867,7 +5876,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                              # Orange for Unsaved/Edit Mode
                             panel_style += ' border: 3px solid #f39c12;'
 
-                    with ui.card().style(panel_style):
+                    with ui.card().classes('browse-text-card').style(panel_style):
                         if state.edit_mode:
                             # === EDIT MODE ===
                             # Edit Bar
@@ -6186,7 +6195,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     if dict_on:
                                         # The switch, the hint and the "type a word" button
                                         # (web/components/dictionary_lookup.py).
-                                        dictionaries.switch(text_container, blau_popover, blau_lookup_on)
+                                        reading.place_dictionary(dictionaries.switch(
+                                            text_container, blau_popover, blau_lookup_on), version_row)
 
                                     # The text's tools by the text: copy it, with the citation
                                     # "How to cite" gives this page; print; edit; send a comment.
@@ -6218,7 +6228,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                                 if state.enrichment_loaded:
                                     with version_row:
-                                        create_version_selector(
+                                        _chooser = create_version_selector(
                                             document_id=page.sys_id,
                                             page_number=page.p_num,
                                             original_text=page.text or '',
@@ -6235,6 +6245,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             prefer_version=target_version_for(state, page),
                                         )
                                         _note_stale_edition(state)
+                                    reading.place_chooser(_chooser, version_row)  # in the reading mode's bar
 
                             # Initial render
                             render_text_content(page.text if page.text else None)
@@ -6446,7 +6457,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         await search_shelfmark()
 
     # === Main Layout ===
-    with ui.column().classes('w-full max-w-7xl mx-auto p-4 browse-root'):
+    with ui.column().classes('w-full max-w-7xl mx-auto p-4 browse-root') as _browse_root:
+        reading.attach(_browse_root)
         # Page title
         # Changed to H1
         if not embedded:
@@ -6525,10 +6537,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         refs.loading_row = loading_row
 
         # Opened from a search result: the bar to that search's other results.
-        browse_results_bar(results_trail, kept=trail_kept, on_close=_update_browser_url)
+        reading.trail = browse_results_bar(results_trail, kept=trail_kept, on_close=_update_browser_url)
 
         # Main content container
-        content_container = ui.column().classes('w-full')
+        content_container = ui.column().classes('w-full browse-content')
         # Expose it on refs so deferred enrichment (Phase B) can check page
         # liveness before rebuilding UI on a torn-down client.
         refs.content_container = content_container
@@ -6659,6 +6671,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 if (e.key === 'Escape') {
                     if (document.querySelector('.fullscreen-mode')) {
                         document.querySelector('[data-action="fullscreen"]')?.click();
+                    } else if (document.querySelector('.browse-reading .browse-reading-bar')) {
+                        // the reading mode by its Exit, once the event is through: an Esc the
+                        // dictionary's panel took (it prevents the default) closes the panel only
+                        setTimeout(() => { if (!e.defaultPrevented) document.querySelector('[data-reading-exit]')?.click(); }, 0);
                     }
                     return;
                 }
@@ -6680,7 +6696,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 else if (e.key === '+' || e.key === '=') action = 'zoom-in';
                 else if (e.key === '-') action = 'zoom-out';
                 else if (e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') action = 'zoom-reset';
-                else if (e.code === 'KeyF' || e.key === 'f' || e.key === 'F') action = 'fullscreen';
+                else if (e.code === 'KeyF' || e.key === 'f' || e.key === 'F') action = 'reading';
+                // F over the image's own full screen (its button) leaves that first
+                if (action === 'reading' && document.querySelector('.fullscreen-mode')) action = 'fullscreen';
                 if (action) document.querySelector('[data-action="' + action + '"]')?.click();
             });
         </script>

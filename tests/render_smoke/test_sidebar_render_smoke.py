@@ -154,7 +154,7 @@ def test_question_mark_and_the_sidebar_open_the_card_of_shortcuts():
         [card] = _cards(user)
         texts = [getattr(el, 'text', '') for el in _all_elements(user)]
         for wanted in ('Keyboard shortcuts', 'Show this list', 'Jump to the search box', 'Next Page',
-                       'Fullscreen Image', 'Run the search'):
+                       'Reading mode', 'Run the search'):
             assert wanted in texts, wanted
 
         await user.open('/about')

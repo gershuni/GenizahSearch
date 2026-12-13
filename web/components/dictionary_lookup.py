@@ -257,13 +257,15 @@ class DictionaryLookup:
             container.props[blau_panel.CHIP_LABEL_ATTR] = tr(blau_panel.CHIP_LABEL)
         return lookup_on
 
-    def switch(self, container, popover: Popover, lookup_on: bool) -> None:
+    def switch(self, container, popover: Popover, lookup_on: bool) -> tuple:
         """The switch, then (while it is on) the hint and the "type a word" button -- whose click the
         script handles: a server handler would race its close. The switch is the letters עع and, from
         640px, its label; highlighted and saying "New!" until this visitor first turns it on.
-        ``container``: the pane it marks; ``lookup_on``: what ``mark_pane`` said."""
+        ``container``: the pane it marks; ``lookup_on``: what ``mark_pane`` said. Returns the switch and
+        the "type a word" button (Browse's reading mode moves them into its bar), or () with no
+        dictionary served."""
         if not self.on:
-            return
+            return ()
         capture = self.capture
         _blau_lang = get_language()
         _blau_client = ui.context.client
@@ -325,3 +327,4 @@ class DictionaryLookup:
                     {'on': on, 'was_new': was_new}, client=_blau_client)
 
         blau_switch.on_click(_toggle_blau)
+        return blau_switch, blau_type

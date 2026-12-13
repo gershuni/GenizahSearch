@@ -160,8 +160,11 @@ def test_the_cards_words_are_short_and_its_names_whole():
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)
         card = _card(user)
+        # Not the reading mode's "New! Reading mode": a label for a short time (browse_reading.NEW_UNTIL),
+        # out of sight on a phone (its own rule there), pinned in test_browse_reading_mode_render_smoke.
+        from web.pages.browse_reading import NEW_CLASS
         seen['buttons'] = sorted((b.text, b.props.get('aria-label')) for b in card.descendants()
-                                 if isinstance(b, ui.button) and b.text)
+                                 if isinstance(b, ui.button) and b.text and NEW_CLASS not in b.classes)
 
     _run(PAGE, driver)
     assert seen['buttons'] == [('Metadata', 'Show Metadata'), ('Parallels Search', 'Parallels Search')]

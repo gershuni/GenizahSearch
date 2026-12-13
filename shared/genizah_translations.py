@@ -8063,3 +8063,10 @@ TRANSLATIONS.update({
     'Restore default settings': 'שחזור הגדרות ברירת המחדל',
     "The display, search and Parallels Search settings go back to the website's. Your language, your additional pairs, your saved work and your search history are kept.": 'הגדרות התצוגה, החיפוש וחיפוש המקבילות יחזרו להגדרות של האתר. השפה, זוגות האותיות הנוספים, העבודה השמורה והיסטוריית החיפוש יישארו כפי שהם.',
 })
+
+# Browse's reading mode (web/pages/browse_reading.py)
+TRANSLATIONS.update({
+    "Reading mode": "מצב קריאה",
+    "Exit reading mode": "צא ממצב קריאה",
+    "New! Reading mode": "חדש! מצב קריאה",
+})

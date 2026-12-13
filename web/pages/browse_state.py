@@ -163,6 +163,10 @@ class BrowseState:
         # The image's full screen (F): kept here, not only as a class in the
         # browser, so a rebuilt page (Prev/Next, the arrow keys) stays in it.
         self.image_fullscreen: bool = False
+        # The reading mode (F; web/pages/browse_reading.py), and which pane a phone shows in it:
+        # the page's, so a page turn stays in it.
+        self.reading_mode: bool = False
+        self.reading_pane: str = 'image'
         self.highlight_terms: Optional[str] = None
         # (sys_id, p_num) the `?highlight=` phrase arrived for. The
         # `must_contain` override applies on that folio only; None until the

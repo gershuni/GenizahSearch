@@ -400,26 +400,29 @@ _STYLE = """
 """
 
 
-def browse_results_bar(results_trail: Optional[tuple], *, kept: dict, on_close: Callable[[], None]) -> None:
+def browse_results_bar(results_trail: Optional[tuple], *, kept: dict,
+                       on_close: Callable[[], None]) -> Optional[tuple]:
     """Browse's bar, for its ``(trail, r)`` parameters: placed when the list is this browser's
     and holds that place, its parameters then put in ``kept`` (Browse writes them into its
     address, so a reload shows the bar again). Closing the bar empties ``kept`` before
     ``on_close``. An unknown list (a restart, another browser) places nothing, and Browse's next
-    address leaves its parameters out."""
+    address leaves its parameters out. Returns ``(trail, index)`` when placed (the reading mode's
+    bar has the list's arrows too), else None."""
     if not results_trail:
-        return
+        return None
     token, raw_index = results_trail
     from web.safe_storage import get_persisted_session_uuid
     trail = get_trail(token, owner=get_persisted_session_uuid())
     index = parse_index(raw_index)
     if trail is None or index is None or index >= len(trail.items):
-        return
+        return None
     kept.update({TRAIL_PARAM: trail.token, INDEX_PARAM: index})
 
     def _closed() -> None:
         kept.clear()
         on_close()
     place_results_bar(trail, index, on_close=_closed)
+    return trail, index
 
 
 def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None]):
