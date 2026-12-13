@@ -126,10 +126,12 @@ class InputNotice:
         props = self._offer_props('Catalog', clean_query)
 
         async def _take():
+            # As _rerun_in: run as text, with Catalog's sign before a query the page would
+            # otherwise read a sign from (``?abc`` of ``=?abc``).
             posthog_capture('search_suggestion', dict(props, taken=True), client=self._client)
-            self._query_input.value = clean_query
+            self._query_input.value = rerun_box_text(clean_query, 'Catalog')
             self._set_target('Catalog')
-            await self._run_search()
+            await self._run_search(as_text=True)
         link.on('click', _take)
         link.on('keydown.enter', _take)
         self._count_shown('Catalog', clean_query)
@@ -237,6 +239,84 @@ class InputNotice:
                 self._settle_offers(clean_query)   # no count is looked up: the button stays
             return
         await self._offer_catalog_search(clean_query, generation)
+
+    # --- the catalogue beside a short text search that found something ------------------
+
+    def _catalogue_also_wanted(self, clean_query, mode):
+        """Whether a text search that found rows is followed by the catalogue's count: a
+        text mode, 1-3 words, the catalogue served and ready, outside a Search-within chain,
+        and nothing narrowing the rows (pre-search filters, exclusions, the result filters,
+        NOT words, a text position) -- the comparison with the rows' shelfmarks would be
+        wrong there."""
+        from shared.empty_search_offers import word_count
+        from shared.search_box_input import TEXT_MODES
+        from web.components.filter_panel import has_active_filters
+        from web.pages.search_state import preview_shows_final_rows
+        s = self._search_state
+        if mode not in TEXT_MODES or not 1 <= word_count(clean_query) <= 3:
+            return False
+        if not self._catalog_served or s.refinement_chain or s.result_count_capped:
+            return False
+        last_run = s.last_run if isinstance(s.last_run, dict) else {}
+        if (has_active_filters(s) or not preview_shows_final_rows(s)
+                or last_run.get('exclude_words') or last_run.get('text_position')):
+            return False
+        return bool(self._catalog_ready())
+
+    async def offer_catalogue_also(self, clean_query, mode, text_shelfmarks, generation):
+        """After the rows of a short text search: "Also: N shelfmarks whose catalogue records
+        mention <query>", added to this notice, when the catalogue counts at least as many
+        shelfmarks as the results header (*text_shelfmarks*). Common words occur in many
+        catalogue records, so the catalogue answers many short texts; the threshold keeps
+        names and leaves most common phrases out. One count, off the loop, after the rows are
+        drawn; nothing if it fails or the reader started another search meanwhile. Counted
+        (PostHog search_suggestion, kind=catalogue_also) once per search when shown and when
+        taken; never the query."""
+        if not self._catalogue_also_wanted(clean_query, mode):
+            return
+        from shared.catalog_text_service import get_catalog_text_service
+        opts = dict(self._catalog_switches(), limit=0)
+        try:
+            result = await run.io_bound(lambda: get_catalog_text_service().search(clean_query, **opts))
+        except Exception:
+            logger.debug('Catalogue count failed for %r', clean_query, exc_info=True)
+            return
+        s = self._search_state
+        if s.search_generation != generation or s.is_running or s.result_count_capped:
+            return
+        count = result.total if result is not None else 0
+        if not count or count < text_shelfmarks:
+            return
+        self._show_catalogue_also(clean_query, count, text_shelfmarks)
+
+    def _show_catalogue_also(self, clean_query, count, text_shelfmarks):
+        """The line itself, added to the row as it stands (the row is shown, nothing on it
+        cleared): a link that runs the same text in Catalog."""
+        from shared.empty_search_offers import query_script, word_count
+        from web.analytics import posthog_capture
+        props = {'kind': 'catalogue_also', 'mode': 'Catalog', 'words': word_count(clean_query),
+                 'script': query_script(clean_query), 'catalogue_count': count,
+                 'text_shelfmarks': text_shelfmarks}
+        self.row.set_visibility(True)
+        with self.row:
+            link = self.link_like(tr('Also: {count} shelfmarks whose catalogue records mention {query}').format(
+                count=f'{count:,}', query=clean_query)).props('dir="auto"')
+
+        async def _take():
+            # As _rerun_in: the search's own text, run as text, with Catalog's sign before a
+            # query the page would otherwise read a sign from (``?abc`` of ``=?abc``).
+            posthog_capture('search_suggestion', dict(props, taken=True), client=self._client)
+            self._query_input.value = rerun_box_text(clean_query, 'Catalog')
+            self._set_target('Catalog')
+            await self._run_search(as_text=True)
+        link.on('click', _take)
+        link.on('keydown.enter', _take)
+        generation = self._search_state.search_generation
+        if self._shown_counted[0] != generation:
+            self._shown_counted = (generation, set())
+        if 'catalogue_also' not in self._shown_counted[1]:
+            self._shown_counted[1].add('catalogue_also')
+            posthog_capture('search_suggestion', dict(props, taken=False), client=self._client)
 
     # --- the results area's empty state (web/pages/search_empty_state.py) ---------------
 

@@ -4719,3 +4719,26 @@ seed is outside the suite's gate (500 seeds x 60 steps) and outside the document
 seeds, so this may be newer than that sweep, or a scenario the harness's later growth made
 reachable. Next: replay it with the harness's trace output, find whether the removal was never
 queued, queued and dropped, or undone by a later download, then add the seed to the replay list.
+
+## GS-337
+
+**Website: fold Title mode into Catalog** · idea · Search · ❌ Open · opened 2026-12-13
+
+Where: `shared/search_mode_signs.py::MODE_SIGNS`, `web/search_bootstrap.py`, `shared/option_help.py`, `shared/search_mode_examples.py`
+
+Catalog already searches the catalogue records, titles included, and Title is little used. Kept
+as an idea (2026-12-13), not planned now.
+
+First check what Title finds that Catalog doesn't: titles held only in the NLI title cache, and
+Title's substring match against Catalog's whole words with Hebrew prefixes.
+
+Then, only where the catalogue is served and ready:
+- Title leaves the web mode list and its "?" line, and Catalog's line names the titles of the
+  works.
+- `$`, `mode=Title` links, saved and history searches in Title, and an "As last used" Title
+  default all open Catalog. Map them on the website's side, since the sign table is shared with
+  the desktop.
+- Help, examples and translations follow.
+
+Where the catalogue isn't served, Title stays. Unchanged: the public API and MCP
+(`search_mode='title'` is documented), and the desktop, whose Title also searches My Library.

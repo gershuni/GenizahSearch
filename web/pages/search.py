@@ -6685,6 +6685,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # check is one query, off the loop).
             asyncio.ensure_future(_after_delay(0, _notice.offer_after_empty_text_search, clean_query, mode,
                                                this_generation))
+        elif results:  # the catalogue's count beside a short text search's rows (offer_catalogue_also)
+            asyncio.ensure_future(_after_delay(0, _notice.offer_catalogue_also, clean_query, mode,
+                                               len(result_sys_ids(results)), this_generation))
         if mode == 'Catalog' and results:
             _notice.show_near_forms((results[0].get('catalogue_search') or {}).get('near_forms') or [])
         # Reveal the library filter button

@@ -7184,6 +7184,7 @@ TRANSLATIONS.update({
     "Also searched: {forms}": "החיפוש כלל גם: {forms}",
     "No matches in the transcriptions.": "אין התאמות בתעתיקים.",
     "{count} shelfmarks whose catalogue records mention {query}": "{count} מספרי מדף שרשומות הקטלוג שלהם מזכירות את {query}",
+    "Also: {count} shelfmarks whose catalogue records mention {query}": "וגם: {count} מספרי מדף שרשומות הקטלוג שלהם מזכירות את {query}",
     "PGP description": "תיאור PGP",
     "Library catalogue title": "כותרת בקטלוג הספרייה",
     "Textual frame": "מסגרת טקסטואלית",

@@ -1,6 +1,6 @@
 # GenizahSearch - Backlog
 
-> **Last Updated:** 2026-12-10 (added GS-333 (the unreachable canonical-works option, kept to be checked) and GS-334 (translation keys with no literal use)). 119 items.
+> **Last Updated:** 2026-12-13 (added GS-337 (fold Title mode into Catalog on the website, an idea)). 120 items.
 
 What is not an open defect: deferred defects, code debt, test gaps, ideas and extensions,
 and server or owner tasks. Same row form and the same ID space as
@@ -13,7 +13,7 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | Area | Deferred defects | Code debt | Test gaps | Ideas and extensions | Server and owner tasks | Total |
 |------|------|------|------|------|------|------|
-| Search | 0 | 5 | 0 | 8 | 0 | 13 |
+| Search | 0 | 5 | 0 | 9 | 0 | 14 |
 | Browse and viewer | 0 | 0 | 0 | 2 | 2 | 4 |
 | Desktop app | 2 | 10 | 1 | 9 | 0 | 22 |
 | Website | 0 | 7 | 0 | 3 | 2 | 12 |
@@ -22,7 +22,7 @@ move one to the tracker by moving its row and changing its section to a priority
 | Data and sidecars | 2 | 0 | 0 | 0 | 4 | 6 |
 | Build, CI and tests | 0 | 6 | 24 | 0 | 0 | 30 |
 | Server and operations | 0 | 0 | 0 | 0 | 4 | 4 |
-| **Total** | **7** | **38** | **28** | **29** | **17** | **119** |
+| **Total** | **7** | **38** | **28** | **30** | **17** | **120** |
 
 ## Deferred defects
 
@@ -169,6 +169,7 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-337](ISSUE_DETAILS.md#gs-337) | Website: fold Title mode into Catalog | `shared/search_mode_signs.py::MODE_SIGNS`, `web/search_bootstrap.py`, `shared/option_help.py`, `shared/search_mode_examples.py` | 2026-12-13 | ❌ Open |
 | [GS-333](ISSUE_DETAILS.md#gs-333) | Parallels Search: 'Hide canonical works by the catalogue' is kept but nothing turns it on -- bring it back or remove it | `shared/canonical_works.py`; `hide_canonical` and `canonical_hidden` in `shared/parallels_service.py` | 2026-12-10 | ❌ Open |
 | [GS-283](ISSUE_DETAILS.md#gs-283) | Catalogue criteria: FJMS's "Additional conditions" (has image / identifications / bibliography count / transcription / translation / catalog scans) — dropped from the criteria plan, to look into later | `docs/plans/CATALOGUE_CRITERIA_PLAN.md` §4 (FJMS #15), §9 D12 | 2026-11-01 | ❌ Open |
 | [GS-231](ISSUE_DETAILS.md#gs-231) | Composition Search conditions (must / must not appear): built and released in v9.7.0, still awaiting the user's G8 cases and scope answer | `shared/compound_query.py`; `shared/passage_parallels.py::search_composition_logic`; `genizah_app.py` | 2026-10-14 | ❌ Partly fixed |
