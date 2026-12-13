@@ -508,6 +508,54 @@ def test_band_claim_counts_display_deduplicated(tmp_path):
     assert sum(counts_after_flip.values()) == deduped_before_total - 1
 
 
+def _hide_one_display_evidence(db_path) -> None:
+    conn = _connect_rw(db_path)
+    conn.execute(
+        "UPDATE discovery_evidence SET routing_status = 'review_only' WHERE evidence_id = "
+        "(SELECT display_evidence_id FROM discovery_claim ORDER BY claim_id LIMIT 1)"
+    )
+    conn.commit()
+    conn.close()
+
+
+def test_band_claim_counts_are_read_once_per_loaded_artifact(tmp_path):
+    """/help reads these counts on every view; the query costs about a second
+    on a real sidecar, so one service instance answers it once per artifact."""
+    db_path = _copy_fixture(tmp_path)
+    svc = _service_for(db_path)
+    first = svc.get_band_claim_counts()
+    assert first
+
+    _hide_one_display_evidence(db_path)
+    assert svc.get_band_claim_counts() == first  # the cached answer
+
+    # The connection does see the change: only the cache held the old answer.
+    svc._band_claim_counts_cache = None
+    assert sum(svc.get_band_claim_counts().values()) == sum(first.values()) - 1
+
+
+def test_band_claim_counts_cache_follows_the_loaded_path(tmp_path):
+    first_path = _copy_fixture(tmp_path)
+    second_dir = tmp_path / "second"
+    second_dir.mkdir()
+    second_path = second_dir / Path(first_path).name
+    shutil.copy(first_path, second_path)
+    _hide_one_display_evidence(second_path)
+
+    current = {"path": str(first_path)}
+    svc = DiscoveryService(path_provider=lambda: current["path"], availability_callable=lambda: True)
+    first = svc.get_band_claim_counts()
+    current["path"] = str(second_path)
+    assert sum(svc.get_band_claim_counts().values()) == sum(first.values()) - 1
+
+
+def test_band_claim_counts_cache_hands_out_copies(tmp_path):
+    svc = _service_for(_copy_fixture(tmp_path))
+    first = svc.get_band_claim_counts()
+    first.clear()
+    assert svc.get_band_claim_counts()
+
+
 # ---------------------------------------------------------------------------
 # Exact-string constants.
 # ---------------------------------------------------------------------------

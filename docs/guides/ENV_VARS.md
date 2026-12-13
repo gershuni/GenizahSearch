@@ -289,8 +289,11 @@ RECONNECT_DELAY_MAX_MS=0              # socket.io's reconnectionDelayMax, ms; 0 
 #    an idle connection -- and a dead one is noticed minutes late. The cost is memory: a kept page
 #    held about 2.1 MB here (measured: 160 pages, RssAnon +336 MB), and a page the visitor
 #    navigated away from is kept as long. So at most RECONNECT_PAGE_KEEP_MAX pages wait at once;
-#    past that a page whose socket drops gets the 30 s rule again. /_internal/memstat shows
-#    `page_keep` (seconds, max, waiting);
+#    past that a page whose socket drops gets the 30 s rule again. A page a crawler or an
+#    automated browser asked for always gets the 30 s rule: crawlers dropped about a page a
+#    second, kept all 200 places full, and garbage collection over their pages stopped the
+#    process for 3-4 s every ~24 s (2026-12-13). /_internal/memstat shows `page_keep` (seconds, max,
+#    waiting, crawler_pages_not_kept);
 #  - the reconnect script retries at once when the tab is viewed again or the network is back,
 #    where socket.io waits out its 1-5 s schedule (measured: up to 3.4 s before, under 0.1 s
 #    after; behind an attempt left hanging on a dead websocket, 20.3 s before);

@@ -7,6 +7,7 @@ called before ``ui.run()`` / NiceGUI initialises its routes.
 from __future__ import annotations
 
 import collections
+import contextvars
 import functools
 import inspect
 import json
@@ -708,6 +709,15 @@ DEFAULT_PAGE_KEEP_MAX = 200
 _page_keep_seconds = DEFAULT_PAGE_KEEP_SECONDS  # both read once, by _patch_page_keep
 _page_keep_max = DEFAULT_PAGE_KEEP_MAX
 _nicegui_resolve_reconnect_timeout = None  # NiceGUI's own, kept by the patch
+# True while Client.handle_disconnect runs for a page a crawler asked for. The deletion task it
+# starts copies this context, so the time asked for there is NiceGUI's own: a crawler never
+# comes back to its page. Measured 2026-12-13: crawlers built about 4,600 pages an hour and
+# opened about 4,000 sockets, enough to keep all 200 places full, and garbage collection over
+# their pages stopped the web process for 3-4 s about every 24 s (py-spy: one line of Python
+# held for 4 s while every other thread was idle).
+_crawler_page_dropping: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    'genizah_crawler_page_dropping', default=False)
+_crawler_pages_not_kept = 0
 _PAGES_WAITING_RECOUNT_S = 1.0
 _pages_waiting_count = 0
 _pages_waiting_counted_at = float('-inf')
@@ -754,7 +764,20 @@ def _page_keep_snapshot() -> dict:
     from nicegui.client import Client
     # memstat calls this from a worker thread: copy the values in one step before counting.
     waiting = sum(1 for client in tuple(Client.instances.values()) if client._delete_tasks)
-    return {'seconds': _page_keep_seconds, 'max': _page_keep_max, 'waiting': waiting}
+    return {'seconds': _page_keep_seconds, 'max': _page_keep_max, 'waiting': waiting,
+            'crawler_pages_not_kept': _crawler_pages_not_kept}
+
+
+def _is_crawler_client(client) -> bool:
+    """Whether the page was asked for by a crawler or an automated browser (its user agent)."""
+    from web.crawler_visibility import is_automated_user_agent
+    request = getattr(client, 'request', None)
+    if request is None:
+        return False
+    try:
+        return is_automated_user_agent(request.headers.get('user-agent'))
+    except Exception:  # a request without readable headers is treated as a person's
+        return False
 
 
 def _patch_page_keep() -> None:
@@ -777,7 +800,13 @@ def _patch_page_keep() -> None:
     RECONNECT_PAGE_KEEP_MAX (200) pages are waiting; past that a page whose socket
     drops gets NiceGUI's own time, as before this patch. The deletion asks once,
     when the socket drops, so a page already waiting keeps the time it was given.
-    ``/_internal/memstat`` shows ``page_keep``. tests/test_page_keep.py
+
+    A page a crawler or an automated browser asked for (its user agent,
+    web/crawler_visibility.py::is_automated_user_agent) always gets NiceGUI's own
+    time: nobody comes back to it, and crawlers dropped about a page a second.
+    The page is not passed to the question, so ``Client.handle_disconnect`` is
+    wrapped to mark the deletion task it starts (a context variable, copied into
+    the task). ``/_internal/memstat`` shows ``page_keep``. tests/test_page_keep.py
     """
     global _page_keep_seconds, _page_keep_max, _nicegui_resolve_reconnect_timeout
     if _NV > _PATCH_AUDIT_THRESHOLD:
@@ -785,10 +814,25 @@ def _patch_page_keep() -> None:
                        _NV, _PATCH_AUDIT_THRESHOLD)
         return
 
+    from nicegui.client import Client
     from nicegui.page import page as _page
 
     _page_keep_seconds = page_keep_seconds()
     _page_keep_max = page_keep_max()
+    handle_disconnect = Client.handle_disconnect
+    if not getattr(handle_disconnect, '_genizah_page_keep', False):
+        @functools.wraps(handle_disconnect)
+        def _handle_disconnect(self, socket_id: str) -> None:
+            if not _is_crawler_client(self):
+                return handle_disconnect(self, socket_id)
+            token = _crawler_page_dropping.set(True)
+            try:
+                return handle_disconnect(self, socket_id)
+            finally:
+                _crawler_page_dropping.reset(token)
+
+        _handle_disconnect._genizah_page_keep = True
+        Client.handle_disconnect = _handle_disconnect
     current = _page.resolve_reconnect_timeout
     if getattr(current, '_genizah_page_keep', False):
         return
@@ -796,8 +840,12 @@ def _patch_page_keep() -> None:
 
     @functools.wraps(current)
     def _resolve_reconnect_timeout(self) -> float:
+        global _crawler_pages_not_kept
         own = current(self)
         if self.reconnect_timeout is not None or _page_keep_seconds <= own:
+            return own
+        if _crawler_page_dropping.get():
+            _crawler_pages_not_kept += 1
             return own
         # A page that asks as its socket drops is already among those counted.
         return own if _pages_waiting() > _page_keep_max else _page_keep_seconds

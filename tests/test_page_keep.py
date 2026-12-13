@@ -23,6 +23,10 @@ while they were kept), and every page a visitor navigates away from waits as
 long. So the longer time is given only while no more than
 RECONNECT_PAGE_KEEP_MAX (200) pages are waiting; past that, a page whose socket
 drops gets NiceGUI's own time, as before.
+
+A page a crawler asked for always gets NiceGUI's own time: nobody comes back to it. Measured
+2026-12-13, crawlers opened about 4,000 sockets an hour, enough to keep all 200 places full, and
+garbage collection over their pages stopped the web process for 3-4 s about every 24 s.
 """
 
 from __future__ import annotations
@@ -40,15 +44,49 @@ from nicegui.client import Client
 from nicegui.testing.general import prepare_simulation
 from starlette.requests import Request
 
+import web.analytics_bot_filter as abf
 import web.framework_patches as fp
+from web.crawler_visibility import is_automated_user_agent
 
 NICEGUI = Path(nicegui.__file__).resolve().parent
 ROOT = Path(__file__).resolve().parents[1]
 _paths = itertools.count()
 
 
-def _request(path: str) -> Request:
-    return Request({'type': 'http', 'method': 'GET', 'path': path, 'headers': [],
+GOOGLEBOT = ('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; '
+             '+http://www.google.com/bot.html) Chrome/141.0.7390.122 Safari/537.36')
+CHROME = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+          'Chrome/142.0.0.0 Safari/537.36')
+CRAWLERS = (
+    GOOGLEBOT,
+    'Mozilla/5.0 (compatible; GoogleOther)',
+    'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like '
+    'Gecko) Chrome/141.0.7390.122 Mobile Safari/537.36 (compatible; GoogleOther)',
+    'meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)',
+    'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+    'Mozilla/5.0 (compatible; ElevenlabsCrawler/1.0; +https://elevenlabs.io/docs/bots)',
+    'Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)',
+    'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36',
+)
+PEOPLE = (
+    CHROME,
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like '
+    'Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0',
+    'Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) '
+    'Chrome/142.0.0.0 Mobile Safari/537.36',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) '
+    'Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0',
+    '',
+    None,
+)
+
+
+def _request(path: str, user_agent: str | None = None) -> Request:
+    headers = [(b'user-agent', user_agent.encode('latin-1'))] if user_agent else []
+    return Request({'type': 'http', 'method': 'GET', 'path': path, 'headers': headers,
                     'query_string': b'',
                     'session': {'id': '11111111-1111-4111-8111-111111111111'}})
 
@@ -192,8 +230,9 @@ def test_past_the_limit_a_dropped_page_gets_niceguis_own_time_again(patched, mon
         for n, client in enumerate(clients):
             client.handle_disconnect(f'test-limit-{n}')
             await asyncio.sleep(0.01)                    # each deletion asks for its time in turn
-        assert fp._page_keep_snapshot() == {'seconds': 30.0, 'max': waiting_before + 2,
-                                            'waiting': waiting_before + 3}
+        snapshot = fp._page_keep_snapshot()
+        assert {key: snapshot[key] for key in ('seconds', 'max', 'waiting')} == \
+            {'seconds': 30.0, 'max': waiting_before + 2, 'waiting': waiting_before + 3}
         await asyncio.sleep(0.4)
         first, second, third = clients
         assert first.id in Client.instances and second.id in Client.instances, 'pages within the limit were not kept'
@@ -203,6 +242,62 @@ def test_past_the_limit_a_dropped_page_gets_niceguis_own_time_again(patched, mon
             client.delete()
 
     asyncio.run(_run())
+
+
+# --- crawlers -------------------------------------------------------------------------------
+
+
+def test_a_crawlers_page_gets_niceguis_own_time_while_a_persons_is_kept(patched, monkeypatch):
+    monkeypatch.setattr(core.app.config, 'reconnect_timeout', 0.05)
+    monkeypatch.setattr(fp, '_page_keep_seconds', 0.6)
+    monkeypatch.setattr(fp, '_crawler_pages_not_kept', 0)
+
+    async def _run():
+        core.loop = asyncio.get_running_loop()
+        clients = {}
+        for who, user_agent in (('crawler', GOOGLEBOT), ('person', CHROME)):
+            path = f'/_page_keep_{next(_paths)}'
+            client = Client(ui.page(path), request=_request(path, user_agent))
+            with client:
+                ui.label('kept')
+            assert await _handshake(client, f'test-crawler-{who}')
+            clients[who] = client
+        for who, client in clients.items():
+            client.handle_disconnect(f'test-crawler-{who}')
+        assert not fp._crawler_page_dropping.get(), 'the mark outlived the disconnect'
+        await asyncio.sleep(0.3)                         # six times the app-wide time
+        assert clients['crawler'].id not in Client.instances, "a crawler's page was kept"
+        person = clients['person']
+        assert person.id in Client.instances and not person.is_deleted, "a person's page was not kept"
+        assert fp._crawler_pages_not_kept == 1
+        assert fp._page_keep_snapshot()['crawler_pages_not_kept'] == 1
+        assert await _handshake(person, 'test-crawler-back'), "the person's page refused its browser"
+        person.delete()
+
+    asyncio.run(_run())
+
+
+def test_crawlers_are_told_from_people_by_their_user_agent():
+    for user_agent in CRAWLERS:
+        assert is_automated_user_agent(user_agent), user_agent
+    for user_agent in PEOPLE:
+        assert not is_automated_user_agent(user_agent), user_agent
+
+
+def test_every_user_agent_the_analytics_filter_flags_is_a_crawler_here():
+    """The two tests must not drift apart: the browser's (AUTOMATED_JS) is the older one."""
+    found = re.search(r'return /(.+)/i\s*\n\s*\.test\(navigator\.userAgent', abf.AUTOMATED_JS)
+    assert found, 'user-agent test not found in AUTOMATED_JS'
+    in_the_browser = re.compile(found.group(1), re.IGNORECASE)
+    # Each alternative of the browser's test, as a user agent of its own.
+    samples = tuple(f"x {alternative.replace(chr(92) + 'b', '').replace(chr(92), '')} y"
+                    for alternative in found.group(1).split('|'))
+    assert len(samples) >= 10
+    for user_agent in CRAWLERS + PEOPLE + samples:
+        if user_agent and in_the_browser.search(user_agent):
+            assert is_automated_user_agent(user_agent), user_agent
+    for user_agent in samples:
+        assert in_the_browser.search(user_agent), user_agent
 
 
 def test_the_count_is_taken_at_most_once_a_second(patched, monkeypatch):
@@ -258,6 +353,20 @@ def test_the_installed_nicegui_still_reads_these_times_where_the_patch_expects()
     # the same dict is how the limit counts the pages that are waiting.
     assert 'not client._delete_tasks and' in client
     assert 'self._delete_tasks[document_id] = \\' in client and 'self._delete_tasks.pop(document_id)' in client
+
+
+def test_the_installed_nicegui_starts_the_deletion_inside_handle_disconnect():
+    """The crawler mark reaches the deletion only because NiceGUI starts the deletion task inside
+    ``Client.handle_disconnect`` and a new task copies the caller's context variables."""
+    client = (NICEGUI / 'client.py').read_text(encoding='utf-8')
+    start = client.index('    def handle_disconnect(')
+    body = client[start:client.index('\n    def ', start + 1)]
+    assert 'await asyncio.sleep(self.page.resolve_reconnect_timeout())' in body
+    assert "background_tasks.create(delete_content(), name=f'delete content {document_id}')" in body
+    tasks = (NICEGUI / 'background_tasks.py').read_text(encoding='utf-8')
+    assert 'task = core.loop.create_task(_ensure_coroutine(awaitable), name=name)' in tasks
+    server = (NICEGUI / 'nicegui.py').read_text(encoding='utf-8')
+    assert 'client.handle_disconnect(sid)' in server
 
 
 def test_the_app_wide_timeout_is_still_passed_to_nicegui_unchanged():

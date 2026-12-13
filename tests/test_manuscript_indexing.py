@@ -404,10 +404,12 @@ def test_robots_txt_opens_the_whole_texts_first_and_the_records_last(switch, mon
     switch(True)
     _only(monkeypatch, 'identifiers')
     texts = _site().get('/robots.txt').text
-    assert texts == closed.replace('Disallow: /manuscript\n', 'Disallow: /manuscript\nAllow: /manuscript/*/text\n', 1)
+    # Two groups carry the stage's lines: the general one and the one that repeats it for the
+    # crawlers kept off /browse (web/crawler_visibility.py::BROWSE_LIMITED_ROBOTS_AGENTS).
+    assert texts == closed.replace('Disallow: /manuscript\n', 'Disallow: /manuscript\nAllow: /manuscript/*/text\n', 2)
     _only(monkeypatch, 'identifiers', 'nli_catalogue')
     opened = _site().get('/robots.txt').text
-    assert opened == closed.replace('Disallow: /manuscript\n', 'Disallow: /manuscript/*/page/\n', 1)
+    assert opened == closed.replace('Disallow: /manuscript\n', 'Disallow: /manuscript/*/page/\n', 2)
     for agent in ('Googlebot', 'bingbot', 'GPTBot', 'SomeNewCrawler'):
         # The whole texts first: the records and one page's own page stay closed.
         assert allowed(texts, agent, WHOLE) and allowed(texts, agent, WHOLE + '?from=51')
@@ -417,6 +419,12 @@ def test_robots_txt_opens_the_whole_texts_first_and_the_records_last(switch, mon
         assert not allowed(opened, agent, PAGE)
         for robots in (texts, opened):
             assert not allowed(robots, agent, '/api/search') and allowed(robots, agent, '/browse')
+    for agent in ('GoogleOther', 'Meta-WebIndexer', 'ElevenlabsCrawler'):
+        # The same stages, and /browse refused throughout.
+        assert allowed(texts, agent, WHOLE) and not allowed(texts, agent, RECORD)
+        assert allowed(opened, agent, RECORD) and not allowed(opened, agent, PAGE)
+        for robots in (closed, texts, opened):
+            assert not allowed(robots, agent, '/browse') and not allowed(robots, agent, '/api/search')
     for robots in (closed, texts, opened):
         for agent in ('ChatGPT-User', 'Claude-User', 'Perplexity-User'):
             assert allowed(robots, agent, PAGE) and allowed(robots, agent, RECORD)

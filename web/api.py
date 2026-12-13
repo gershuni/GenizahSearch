@@ -27,6 +27,8 @@ from urllib.parse import urlparse
 from web.crawler_visibility import (
     ARCHIVE_DISALLOWED_PATHS,
     ARCHIVE_USER_AGENT_TOKENS,
+    BROWSE_LIMITED_ROBOTS_AGENTS,
+    BROWSE_PATH,
     GENERAL_DISALLOWED_PATHS,
     PERSON_FETCHER_ROBOTS_AGENTS,
     RECORD_PAGE_PATH,
@@ -452,6 +454,12 @@ def init_api_routes(app_override=None):
             f"{agents(PERSON_FETCHER_ROBOTS_AGENTS)}"
             f"{disallows(GENERAL_DISALLOWED_PATHS)}"
             "\n"
+            "# Crawlers that build a whole manuscript page per visit and bring no readers:\n"
+            "# kept off /browse; their group repeats every other rule.\n"
+            f"{agents(BROWSE_LIMITED_ROBOTS_AGENTS)}"
+            f"{disallows(GENERAL_DISALLOWED_PATHS)}{general_record_lines(RECORD_PAGE_PATH)}"
+            f"Disallow: {BROWSE_PATH}\n"
+            "\n"
             "# Keep Wayback captures focused on user-facing pages, not app internals.\n"
             f"{agents(ARCHIVE_USER_AGENT_TOKENS)}"
             f"{disallows(ARCHIVE_DISALLOWED_PATHS)}"
@@ -577,6 +585,12 @@ def init_api_routes(app_override=None):
             ('/accessibility', '0.3', 'yearly'),
             ('/privacy', '0.3', 'yearly'),
         ]
+        # A sitemap lists only pages a search engine may index: while /help
+        # carries noindex (web/discovery.py::discovery_methods_noindex), listing
+        # it is a contradiction Search Console reports as an error.
+        from web.discovery import discovery_methods_noindex
+        if discovery_methods_noindex():
+            pages = [page for page in pages if page[0] != '/help']
         # A page with a language address is listed in both languages (web/language_address.py)
         from web.language_address import static_sitemap_xml
         xml = static_sitemap_xml(pages)

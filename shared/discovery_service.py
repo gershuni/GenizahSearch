@@ -2297,6 +2297,13 @@ class DiscoveryService:
         # serve one artifact's headline for the other.
         self._launch_stats_cache: Optional[Tuple[tuple, Dict[str, Any]]] = None
 
+        # The per-band claim counts /help shows, cached per (path, version) for
+        # the same reason: the query joins every claim to its display evidence
+        # (about 1.1 s warm and 4 s cold on a 233K-claim sidecar), and /help
+        # used to run it on every view. The answer cannot change while the
+        # same artifact is loaded.
+        self._band_claim_counts_cache: Optional[Tuple[tuple, Dict[Tuple[str, str], int]]] = None
+
         # Text-vs-text excerpts (PLAN-textvtext-excerpts.md): whether the
         # LOADED sidecar carries the excerpt-v1 marker AND the
         # `discovery_excerpt` table, cached per (path, version) for the SAME
@@ -2644,6 +2651,13 @@ class DiscoveryService:
         conn = self._get_conn()
         if conn is None:
             return {}
+        # Keyed on the path and version `_get_conn()` just resolved, as
+        # `get_launch_stats_enveloped` does. A failed read is not cached, so the
+        # next view retries it.
+        key = (self._last_path, self._last_version)
+        cached = self._band_claim_counts_cache
+        if cached is not None and cached[0] == key:
+            return dict(cached[1])
         try:
             cur = conn.execute(
                 """
@@ -2654,13 +2668,15 @@ class DiscoveryService:
                 GROUP BY e.evidence_source, e.confidence_band
                 """
             )
-            return {
+            counts = {
                 (row["evidence_source"], row["confidence_band"]): row["n"]
                 for row in cur.fetchall()
             }
         except Exception as e:
             logger.error("DiscoveryService.get_band_claim_counts error: %s", e)
             return {}
+        self._band_claim_counts_cache = (key, counts)
+        return dict(counts)
 
     def get_claims_for_page(
         self, page_id: str, page: int = 1, page_size: Optional[int] = None,

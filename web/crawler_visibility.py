@@ -1,5 +1,7 @@
 """Crawler visibility policy for non-document web app URLs."""
 
+import re
+
 ARCHIVE_USER_AGENT_TOKENS = (
     'archive.org_bot',
     'special_archiver',
@@ -80,6 +82,36 @@ PERSON_FETCHER_ROBOTS_AGENTS = (
     'Perplexity-User',
 )
 
+# The manuscript viewer. Every visit builds the whole interactive page, as for a reader.
+BROWSE_PATH = '/browse'
+
+# Crawlers refused BROWSE_PATH, and only that: each builds one full page per manuscript and
+# brings no readers to it. From 00:00 to 05:18 UTC on 2026-12-13 crawlers built about 4,600
+# pages an hour against fewer than 120 from people, and these three about 1,900 of them
+# (GoogleOther about 1,070, Meta's web indexer about 710, ElevenLabs' crawler about 120); Meta's
+# began at about 1,500 an hour on 2026-12-09. Garbage collection over the pages crawlers left
+# stopped the web process for 3-4 s about every 24 s, for every reader. GoogleOther is Google's
+# research crawler: its rules affect no Google product, so Google Search (Googlebot) is
+# unchanged. Their group repeats every rule of the general group, since a crawler obeys only
+# the group that names it.
+BROWSE_LIMITED_ROBOTS_AGENTS = (
+    'GoogleOther',
+    'GoogleOther-Image',
+    'GoogleOther-Video',
+    'Meta-WebIndexer',
+    'ElevenlabsCrawler',
+)
+
+# A user agent that announces an automated client: the test the analytics tags make in the
+# browser (web/analytics_bot_filter.py::AUTOMATED_JS), plus Meta's crawlers, which do not
+# say "bot". tests/test_page_keep.py checks that it flags everything AUTOMATED_JS flags.
+_AUTOMATED_USER_AGENT_RE = re.compile(
+    r'bot/|\bbot\b|crawl|spider|slurp|headless|lighthouse|googleother|google-inspectiontool'
+    r'|google-agent|mediapartners-google|adsbot|apis-google|feedfetcher'
+    r'|meta-webindexer|meta-externalagent|meta-externalfetcher|facebookexternalhit',
+    re.IGNORECASE,
+)
+
 # Internet Archive should preserve public pages, not implementation assets or
 # transient app states that are not useful as standalone archived documents.
 ARCHIVE_DISALLOWED_PATHS = (
@@ -123,6 +155,11 @@ def is_archive_crawler(user_agent: str | None) -> bool:
     """Return True for known Internet Archive crawler user agents."""
     ua = (user_agent or '').lower()
     return any(token in ua for token in ARCHIVE_USER_AGENT_TOKENS)
+
+
+def is_automated_user_agent(user_agent: str | None) -> bool:
+    """Return True for a user agent that says it is a crawler or an automated browser."""
+    return bool(user_agent) and _AUTOMATED_USER_AGENT_RE.search(user_agent) is not None
 
 
 def is_seo_tool_crawler(user_agent: str | None) -> bool:
