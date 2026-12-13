@@ -3176,18 +3176,15 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     expanded_panel.style('background: var(--bg-card); border-color: var(--border-light) !important; display: block !important;')
                 query_input.run_method('focus')
 
-    # === Auto-collapse on Scroll (Simplified Approach) ===
-    # Using a debounced scroll detection that only collapses - user manually expands
-    # This avoids complex bidirectional sync issues
-
-    scroll_collapse_enabled = {'value': True}  # Can be disabled during search
+    # === Auto-collapse on Scroll ===
+    # The page's script only asks (`search_panel_fold`); collapse_panel folds. A
+    # `display` the script wrote lasted until the next redraw put the server's styles
+    # back: the strip hidden again, the form still hidden, neither shown (2026-12-13).
+    ui.on('search_panel_fold', lambda: None if search_state.is_panel_collapsed else collapse_panel())
 
     async def setup_scroll_collapse():
-        """Set up scroll-based auto-collapse using JavaScript."""
-        # Get a stable reference to the results container
-        collapsed_id = f'collapsed-{id(collapsed_panel)}'
+        """Ask for the fold when the results pane is scrolled down."""
         expanded_id = f'expanded-{id(expanded_panel)}'
-        collapsed_panel.props(f'id="{collapsed_id}"')
         expanded_panel.props(f'id="{expanded_id}"')
 
         js_code = f'''
@@ -3233,17 +3230,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         collapseTimeout = null;
                     }}
 
-                    // Only collapse when scrolling down past threshold
+                    // Only collapse when scrolling down past threshold. The server
+                    // folds (search_panel_fold); nothing here writes a style.
                     if (scrollDelta > scrollThreshold && currentScrollTop > 100) {{
                         collapseTimeout = setTimeout(() => {{
                             const expandedEl = document.getElementById('{expanded_id}');
-                            const collapsedEl = document.getElementById('{collapsed_id}');
-                            if (expandedEl && collapsedEl) {{
-                                const isVisible = !expandedEl.style.display || !expandedEl.style.display.includes('none');
-                                if (isVisible) {{
-                                    expandedEl.style.cssText = 'display: none !important;';
-                                    collapsedEl.style.cssText = 'background: var(--bg-card); border-color: var(--border-light) !important; display: block !important;';
-                                }}
+                            if (expandedEl && getComputedStyle(expandedEl).display !== 'none') {{
+                                emitEvent('search_panel_fold');
                             }}
                         }}, 100);
                     }}
