@@ -211,6 +211,52 @@ def test_the_way_back_accepts_only_its_own_page():
     assert 'v.startsWith("/search")' in rt._back_js('tok12345')
 
 
+def test_the_way_back_to_quick_view_names_the_result_and_only_for_a_search():
+    search = rt.get_trail(rt.keep_trail(_items(3), owner='o'), owner='o')
+    par = rt.get_trail(rt.keep_trail(_items(3), owner='o', source='parallels'), owner='o')
+    sys_id = rt.parse_qs(rt.urlsplit(search.items[1].url).query)['sys_id'][0]
+    assert rt.quick_view_value(search, 1) == f'1:{sys_id}'          # its page unknown
+    paged = rt.Trail(token=search.token, owner='o', touched=0.0, more=False, items=(
+        rt.TrailItem(url='/browse?sys_id=990001&fl_id=1627&volume_ie=IE1&page=3', shelfmark='a', text=''),
+        rt.TrailItem(url='/browse?sys_id=990002&page=4&highlight=x', shelfmark='b', text='')))
+    assert rt.quick_view_value(paged, 0) == '0:990001:f1627' and rt.quick_view_value(paged, 1) == '1:990002:p4'
+    assert rt.quick_view_value(par, 1) == '', 'Quick View is the search page\'s'
+    assert rt.quick_view_value(search, 3) == '' and rt.quick_view_value(search, -1) == ''
+    bare = rt.Trail(token=search.token, owner='o', items=(rt.TrailItem(url='/browse?shelfmark=x', shelfmark='x', text=''),),
+                    more=False, touched=0.0)
+    assert rt.quick_view_value(bare, 0) == ''
+    # the way back sets qv with it, and always drops one kept in the address without it
+    with_qv, plain = rt._back_js('tok12345', '/search', '1:99'), rt._back_js('tok12345')
+    assert 'url.searchParams.delete("qv")' in with_qv and 'url.searchParams.set("qv", "1:99")' in with_qv
+    assert 'url.searchParams.delete("qv")' in plain and 'if ("") ' in plain
+
+
+def test_the_way_back_to_quick_view_is_wired():
+    """The search route takes ``qv`` and the search page hands it on (call sites)."""
+    import inspect
+    import web.main
+    from web.pages import search
+    route = inspect.getsource(web.main.search_page_route)
+    assert 'qv: str = None' in route and 'initial_quick_view=qv' in route
+    assert 'reopen_quick_view(search_state, refs, initial_quick_view)' in inspect.getsource(search.create_search_page)
+    # Quick View opened by the reader overtakes a way back still waiting
+    from web.pages import search_results
+    assert "search_state.quick_view_opened = getattr(search_state, 'quick_view_opened', 0) + 1" in \
+        inspect.getsource(search_results.open_advanced_dialog)
+    # a search's own list drawn once it ended is what a way back still waiting ends on: the page's
+    # final draws say so (``settled``), a redraw (Select all, a filter, a page) never does
+    drawn = inspect.getsource(search_results.render_results)
+    assert "    if settled:\n        search_state.list_settled = getattr(search_state, 'search_generation', 0)" in drawn
+    page = inspect.getsource(search.create_search_page)
+    assert '_render_results(search_state, refs, results, page, scroll_to_top, reset_expansion, settled=settled)' in page
+    finals = [line.strip() for line in page.splitlines() if 'settled=True)' in line]
+    assert finals == ['render_results([], settled=True)'] * 3 + ['render_results(results, page=0, settled=True)'] * 2 + [
+        'render_results(search_state.results, page=0, settled=True)', 'render_results([], settled=True)'], finals
+    # the stopped search's draw comes after its titles' wait, not before
+    stopped = page.split('_fetch_partial_titles) or {}', 1)[1]
+    assert stopped.index('render_results(results, page=0, settled=True)') < stopped.index('return')
+
+
 def _group(sys_id, shelfmark, *scores):
     return (sys_id or shelfmark, {'sys_id': sys_id, 'shelfmark': shelfmark,
                                   'items': [{'score': s, 'text': f'match *{s}*'} for s in scores]})

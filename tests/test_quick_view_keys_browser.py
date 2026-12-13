@@ -6,6 +6,8 @@ Quasar slider and an ARIA one -- and the dialog's ``show`` handler runs as NiceG
 
 * an arrow presses the next / previous result's button, with Shift the page's; in Hebrew the next one is
   to the left (as /browse);
+* Enter presses Browse, from Quick View's own key buttons too; a control of its own with the focus (a
+  button, a link) keeps Enter, and so do the text fields, Shift and Ctrl;
 * F (by its key on a Hebrew keyboard too, with Shift too) presses the full-screen button; a focused slider
   keeps only its arrows (as /browse), a text field types the letter, Ctrl+F stays the browser's find;
 * a text field, a textarea, an editable text or a slider with the focus keeps its arrows (the caret
@@ -34,6 +36,11 @@ _PAGE = f"""<!doctype html><html><head><meta charset="utf-8"></head><body>
   <button {QUICK_VIEW_KEY_ATTR}="prev-page">previous page</button>
   <button {QUICK_VIEW_KEY_ATTR}="next-page">next page</button>
   <button {QUICK_VIEW_KEY_ATTR}="fullscreen">full screen</button>
+  <a href="#browse" {QUICK_VIEW_KEY_ATTR}="browse">browse</a>
+  <button id="copy">copy</button>
+  <a href="#elsewhere" id="other-link">another link</a>
+  <button {QUICK_VIEW_KEY_ATTR}="quasar-next" id="qbtn"><span tabindex="-1" id="qbtn-inner"></span>Quasar's Next</button>
+  <button id="qbtn-other"><span tabindex="-1" id="qbtn-other-inner"></span>Quasar's other button</button>
   <input id="field" value="abc">
   <textarea id="area">abc</textarea>
   <div id="editable" contenteditable="true">abc</div>
@@ -43,6 +50,12 @@ _PAGE = f"""<!doctype html><html><head><meta charset="utf-8"></head><body>
 </div></div>
 <script>
 window.log = [];
+// As Quasar's QBtn: Enter is the button's own -- it stops it there and presses itself.
+for (const id of ['qbtn', 'qbtn-other']) {{
+  document.getElementById(id).addEventListener('keydown', (e) => {{
+    if (e.key === 'Enter') {{ e.preventDefault(); e.stopPropagation(); window.log.push(id + ' pressed itself'); }}
+  }});
+}}
 document.addEventListener('click', (e) => {{
   const b = e.target.closest('[{QUICK_VIEW_KEY_ATTR}]');
   if (b) window.log.push(b.getAttribute('{QUICK_VIEW_KEY_ATTR}'));
@@ -152,6 +165,52 @@ def test_ctrl_f_stays_the_browser_s_find(browser):
     page = _page(browser)
     for modifier in ('Alt', 'Control', 'Meta'):
         assert _press(page, f'{modifier}+f') == [], modifier
+    page.close()
+
+
+def test_enter_presses_browse(browser):
+    page = _page(browser)
+    assert _press(page, 'Enter') == ['browse']
+    page.evaluate('() => document.activeElement.blur()')
+    page.evaluate('() => { window.log = []; }')
+    page.keyboard.press('Enter')                 # nothing focused: the page's body
+    assert page.evaluate('() => window.log') == ['browse']
+    page.close()
+
+
+def test_enter_on_quick_view_s_own_key_buttons_presses_browse_not_them(browser):
+    """A reader who clicked Next with the mouse has the focus on Next: Enter is still Browse."""
+    page = _page(browser)
+    for name in ('next-result', 'prev-result', 'next-page', 'fullscreen'):
+        assert _press(page, 'Enter', focus=f'[{QUICK_VIEW_KEY_ATTR}="{name}"]') == ['browse'], name
+    page.close()
+
+
+def test_enter_on_a_quasar_button_of_quick_view_s_own_presses_browse_not_it(browser):
+    """Quasar's button stops Enter on itself, and a mouse click leaves the focus on its inner part."""
+    page = _page(browser)
+    assert _press(page, 'Enter', focus='#qbtn-inner') == ['browse']
+    assert _press(page, 'Enter', focus='#qbtn') == ['browse']
+    page.close()
+
+
+def test_enter_on_another_quasar_button_presses_that_button(browser):
+    page = _page(browser)
+    assert _press(page, 'Enter', focus='#qbtn-other-inner') == ['qbtn-other pressed itself']
+    page.close()
+
+
+@pytest.mark.parametrize('focus', ['#copy', '#other-link', '#field', '#area', '#editable', '#thumb'])
+def test_a_control_or_a_text_field_with_the_focus_keeps_enter(browser, focus):
+    page = _page(browser)
+    assert _press(page, 'Enter', focus=focus) == [], focus
+    page.close()
+
+
+def test_shift_ctrl_alt_and_cmd_enter_are_left_alone(browser):
+    page = _page(browser)
+    for modifier in ('Shift', 'Alt', 'Control', 'Meta'):
+        assert _press(page, f'{modifier}+Enter') == [], modifier
     page.close()
 
 

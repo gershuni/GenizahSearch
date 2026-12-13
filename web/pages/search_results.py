@@ -33,6 +33,7 @@ from web.components.image_resolution import katz_place
 from web.components.filter_panel import persist_value
 from web.components.bodleian_links import render_bodleian_links
 from web.components.results_trail import (MAX_ITEMS as TRAIL_MAX_ITEMS, SEARCH_PAGE_JS as TRAIL_SEARCH_PAGE_JS,
+                                         QUICK_VIEW_PARAM as TRAIL_QUICK_VIEW_PARAM,
                                          TrailItem, keep_trail, short_text, short_title, trail_params)
 from web.pages.browse_state import (page_has_reading_view, normalize_rotation, clamp_rotation,
                                     ROTATION_MIN, ROTATION_MAX)
@@ -199,6 +200,21 @@ def keep_results_trail(search_state, results) -> None:
         search_state.trail_token, search_state.trail_size = token, len(items)
 
 
+def quick_view_trail_params(search_state, results, index, result) -> str:
+    """The part Quick View's Browse address gains to show the bar to the search's other results,
+    as the card's Browse link does (keep_results_trail): the result's place in the list the bar
+    was kept for. Quick View may still hold an older list (or this result alone): then its place
+    is found in the kept one; a result not in it shows no bar."""
+    kept, token = getattr(search_state, 'trail_results', None), getattr(search_state, 'trail_token', None)
+    if not token or not kept:       # no list kept (a host without the bar)
+        return ''
+    if results is not kept or not 0 <= index < len(kept) or kept[index] is not result:
+        index = next((i for i, other in enumerate(kept) if other is result), -1)
+    if not 0 <= index < search_state.trail_size:
+        return ''
+    return trail_params(token, index)
+
+
 def _snippet_match_phrase(snippet: str) -> str:
     """The first ``*...*``-marked matched phrase in a search ``snippet``,
     whitespace-collapsed, for the ``/browse?highlight=`` deep-link param.
@@ -332,23 +348,39 @@ _QUICK_VIEW_KEYS_WINDOW = '__gsQuickViewKeys'
 #: or last) does nothing. The arrows follow the page as the buttons do: in Hebrew the next one
 #: is to the left (as /browse, web/pages/browse.py's key script). Left alone: Alt, Ctrl and Cmd
 #: (the browser's own); a text field, an editable text or a slider with the focus; another
-#: dialog or a menu over Quick View (the shortcuts card, a correction, a list). The listener
+#: dialog or a menu over Quick View (the shortcuts card, a correction, a list). F is full screen;
+#: Enter opens Browse (the header's Browse link) -- unless a control of its own has the focus (a
+#: button, a link, a tab: Enter presses it), Quick View's own key buttons excepted, the ones a
+#: reader moving with the mouse leaves the focus on (on an inner part of the button, as Quasar
+#: focuses it). Enter is caught before it reaches the control: Quasar's button takes Enter for
+#: itself and stops it there. The listeners
 #: goes with the dialog's ``hide`` (``_QUICK_VIEW_KEYS_OFF_JS``), and takes itself off at the
 #: next key if the card is no longer on the page (the page rebuilt without a hide).
 _QUICK_VIEW_KEYS_JS = r'''() => {
   const root = '__QV_ROOT__', rtl = __QV_RTL__, slot = '__QV_WINDOW__';
-  if (window[slot]) document.removeEventListener('keydown', window[slot]);
-  const onKey = (e) => {
+  const off = () => {
+    const kept = window[slot];
+    if (kept) {
+      document.removeEventListener('keydown', kept[0]);
+      document.removeEventListener('keydown', kept[1], true);
+    }
+    window[slot] = null;
+  };
+  if (window[slot]) off();
+  // Two listeners: the arrows and F as the key comes back up (what took it first keeps it), Enter
+  // on its way down (``capture``).
+  const listener = (capture) => (e) => {
     const card = document.getElementById(root);
-    if (!card) {
-      document.removeEventListener('keydown', onKey);
-      if (window[slot] === onKey) window[slot] = null;
+    if (!card) {           // the page rebuilt without a hide: both listeners go
+      off();
       return;
     }
     // F, as on /browse: by its place on the keyboard too (a Hebrew layout types another letter there).
     const isF = e.code === 'KeyF' || e.key === 'f' || e.key === 'F';
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && !isF) return;
-    if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+    const isEnter = e.key === 'Enter';
+    if (isEnter !== capture) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && !isF && !isEnter) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || (isEnter && e.shiftKey)) return;
     if (document.querySelector('.q-menu')) return;
     const dialogs = document.querySelectorAll('.q-dialog');
     if (!dialogs.length || !dialogs[dialogs.length - 1].contains(card)) return;
@@ -357,20 +389,30 @@ _QUICK_VIEW_KEYS_JS = r'''() => {
                    || active.isContentEditable)) return;
     // A focused slider owns the arrow keys only.
     if (!isF && e.target.closest && e.target.closest('.q-slider, [role="slider"]')) return;
+    if (isEnter && active && active !== document.body && !active.closest('[__QV_ATTR__]')
+        && active.closest('button, a, select, [role="button"], [role="tab"], [role="menuitem"], '
+                          + '[role="checkbox"], [role="switch"], [tabindex]:not([tabindex="-1"])')) return;
     const forward = (e.key === 'ArrowLeft') === rtl;
-    const name = isF ? 'fullscreen' : (forward ? 'next' : 'prev') + (e.shiftKey ? '-page' : '-result');
+    const name = isF ? 'fullscreen' : isEnter ? 'browse'
+               : (forward ? 'next' : 'prev') + (e.shiftKey ? '-page' : '-result');
     const button = card.querySelector('[__QV_ATTR__="' + name + '"]');
     if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
     e.preventDefault();
+    if (isEnter) e.stopPropagation();      // the focused button does not press itself as well
     button.click();
   };
-  window[slot] = onKey;
+  const onKey = listener(false), onEnter = listener(true);
+  window[slot] = [onKey, onEnter];
   document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', onEnter, true);
 }'''
 
 _QUICK_VIEW_KEYS_OFF_JS = r'''() => {
-  const slot = '__QV_WINDOW__';
-  if (window[slot]) document.removeEventListener('keydown', window[slot]);
+  const slot = '__QV_WINDOW__', kept = window[slot];
+  if (kept) {
+    document.removeEventListener('keydown', kept[0]);
+    document.removeEventListener('keydown', kept[1], true);
+  }
   window[slot] = null;
 }'''.replace('__QV_WINDOW__', _QUICK_VIEW_KEYS_WINDOW)
 
@@ -482,6 +524,19 @@ QUICK_VIEW_DONE_READS_KEPT = 3
 #: How often an open Quick View looks for the search's redrawn result list (Next enabled once
 #: more results came in after the only one).
 QUICK_VIEW_LIST_WATCH_S = 1.0
+#: Back to Quick View from Browse's results bar (``?qv=<place>:<sys_id>``,
+#: web/components/results_trail.py): how often the search page looks for the result in its list,
+#: and for how long at most (the search may run again first).
+QUICK_VIEW_RETURN_POLL_S = 0.25
+QUICK_VIEW_RETURN_WAIT_S = 120.0
+_QUICK_VIEW_RETURN_RE = re.compile(r'(\d{1,6}):(\d{6,30})(?::([fp]\d{1,15}))?')
+#: The address without ``qv`` once it has been used: a reload does not open Quick View again,
+#: nor does the way back the search page keeps for Browse (results_trail.SEARCH_PAGE_JS).
+_QUICK_VIEW_RETURN_DROP_JS = ('(() => { try { const u = new URL(location.href);'
+                              f" if (u.searchParams.has('{TRAIL_QUICK_VIEW_PARAM}')) {{"
+                              f" u.searchParams.delete('{TRAIL_QUICK_VIEW_PARAM}');"
+                              " history.replaceState(history.state, '', u.pathname + u.search + u.hash); }"
+                              ' } catch (err) {} })()')
 
 
 def _quick_view_retrieve(future):
@@ -903,7 +958,10 @@ def toggle_expansion(search_state, refs, index):
             asyncio.ensure_future(_run_lazy())
 
 
-def render_results(search_state, refs, results, page=None, scroll_to_top=False, reset_expansion=True):
+def render_results(search_state, refs, results, page=None, scroll_to_top=False, reset_expansion=True,
+                   settled=False):
+    """``settled``: the search's own list, drawn once it has ended (or restored with the page),
+    which a way back to Quick View still waiting ends on (reopen_quick_view); never a redraw."""
     refs.results_container.clear()
     # Apply "all terms" post-filter if active
     if search_state._all_terms_filter and search_state.refinement_chain:
@@ -911,6 +969,8 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
         if common_uids is not None:
             results = [r for r in results if (r.get('uid') or r.get('display', {}).get('id')) in common_uids]
     search_state.displayed_results = results  # Track full filtered set for Advanced View navigation
+    if settled:
+        search_state.list_settled = getattr(search_state, 'search_generation', 0)
     # Sync per-session export payload with displayed (post-filter) results (singleton mirror removed).
     from web.export_state import update_search_export_results
     update_search_export_results(results)
@@ -1819,6 +1879,92 @@ def create_result_card(search_state, refs, index, result):
 
 
 
+def parse_quick_view_return(value) -> tuple | None:
+    """``(place, sys_id, leaf)`` of the result Browse's bar came back to Quick View for; ``leaf``
+    is its page (``f<fl_id>``, else ``p<page>``, as quick_view_return_leaf), '' when unknown.
+    None if malformed."""
+    match = _QUICK_VIEW_RETURN_RE.fullmatch((value or '').strip()) if isinstance(value, str) else None
+    return (int(match.group(1)), match.group(2), match.group(3) or '') if match else None
+
+
+def quick_view_return_leaf(result) -> str:
+    """The page a result matched, as its Browse address names it (page_browse_url): ``f<fl_id>``,
+    else ``p<page>``; '' when unknown."""
+    fl_id, _ie_id, p_num = result_page_ids(result, state.meta_mgr)
+    return f'f{fl_id}' if fl_id else (f'p{p_num}' if p_num else '')
+
+
+def quick_view_return_index(results, index, sys_id, leaf='', *, finished: bool, leaf_of=None) -> int | None:
+    """Where that result is in the search's list. With its page known (``leaf``): its place when
+    the place holds it, else wherever it is -- in any list that holds it, the unfiltered one a
+    restored page draws first included (Quick View then follows the list as it changes). Without:
+    its place when the place holds its manuscript, waiting while the list has not reached it.
+    Once the search has finished and the result is not found: the manuscript's first result. None
+    meanwhile, and when the manuscript is not in the list."""
+    leaf_of = leaf_of or quick_view_return_leaf
+
+    def same(res, exact):
+        display = (res or {}).get('display') or {} if isinstance(res, dict) else {}
+        return str(display.get('id') or '') == sys_id and (not exact or leaf_of(res) == leaf)
+    if 0 <= index < len(results) and same(results[index], bool(leaf)):
+        return index
+    if leaf:
+        found = next((i for i, res in enumerate(results) if same(res, True)), None)
+        if found is not None:
+            return found
+    if not finished:
+        return None
+    return next((i for i, res in enumerate(results) if same(res, False)), None)
+
+
+def reopen_quick_view(search_state, refs, value) -> None:
+    """Back to Quick View from Browse's results bar: once the search's list holds the result
+    (restored with the page, or as the search runs again), Quick View opens on it; the address
+    then drops ``qv``. Nothing for a malformed value, a manuscript not in the list, a search that
+    never comes (QUICK_VIEW_RETURN_WAIT_S), or a return overtaken: the reader opened Quick View
+    or started another search meanwhile.
+
+    The search it waits for: the list the page came back with (drawn before this is called), or
+    the first search started after it -- the page starts it before the browser connects, so
+    nothing started by the first look means none is coming. ``search_generation`` names a search,
+    and ``list_settled`` the search whose own list render_results drew once it had ended (a search
+    that stopped, failed or found nothing included; ``settled``): the return ends then, not when
+    the search says it has ended, which may come before its list is drawn."""
+    target = parse_quick_view_return(value)
+    if target is None:
+        return
+    index, sys_id, leaf = target
+    deadline = time.monotonic() + QUICK_VIEW_RETURN_WAIT_S
+    opened = getattr(search_state, 'quick_view_opened', 0)
+    came_back = getattr(search_state, 'search_generation', 0)
+    # the list the page came back with, already drawn; else the search it starts
+    seen = {'search': came_back if getattr(search_state, 'list_settled', -1) == came_back else None}
+
+    def look() -> None:
+        generation = getattr(search_state, 'search_generation', 0)
+        settled = getattr(search_state, 'list_settled', -1)
+        if seen['search'] is None:
+            if generation > came_back:
+                seen['search'] = came_back + 1     # the first search after the page came back
+            elif not getattr(search_state, 'is_running', False):
+                seen['search'] = came_back         # no search started: none is coming, nothing to wait for
+                settled = came_back
+        search = seen['search']
+        overtaken = (getattr(search_state, 'quick_view_opened', 0) != opened
+                     or search not in (None, generation))
+        finished = search is not None and settled == search
+        results = list(search_state.displayed_results or []) if search is not None else []
+        at = None if overtaken else quick_view_return_index(results, index, sys_id, leaf, finished=finished)
+        if at is None and not overtaken and not finished and time.monotonic() < deadline:
+            return
+        timer.cancel()
+        ui.run_javascript(_QUICK_VIEW_RETURN_DROP_JS)
+        if at is not None:
+            open_advanced_dialog(search_state, refs, at, results[at])
+
+    timer = ui.timer(QUICK_VIEW_RETURN_POLL_S, look)
+
+
 def open_advanced_dialog(search_state, refs, index, result):
     """Open an enhanced Advanced View dialog with in-place navigation and IIIF image viewer.
 
@@ -1826,6 +1972,8 @@ def open_advanced_dialog(search_state, refs, index, result):
     uses index=0, and disables navigation. This is used for excluded results and tag search.
     """
     standalone = (index is None)
+    # A way back to Quick View still waiting (reopen_quick_view) is overtaken.
+    search_state.quick_view_opened = getattr(search_state, 'quick_view_opened', 0) + 1
     # ux_timing: from here (the click) until the content is shown; the fetch runs
     # in a task with no page of its own, so keep the page's client.
     _ux_t0 = time.perf_counter()
@@ -2696,6 +2844,35 @@ def open_advanced_dialog(search_state, refs, index, result):
         page_idx, _img_args, ie_id = _quick_view_image_inputs(result, page, current_p_num,
                                                              adv_state.current_fl_id)
         fl_id, is_oxford, _vol_suffix = _img_args['fl_id'], _img_args['is_oxford'], _img_args['volume_suffix']
+
+        def _browse_url() -> str:
+            """Browse at the page on screen, with the matched phrase and the bar to the search's
+            other results (as the card's Browse link)."""
+            url = f'/browse?sys_id={sys_id}'
+            if fl_id:
+                url += f'&fl_id={fl_id}'
+            if ie_id:
+                url += f'&volume_ie={ie_id}'
+            if current_p_num:
+                url += f'&page={current_p_num}'
+            # Carry the matched phrase.
+            url += _browse_match_params(result, snippet)
+            # A scholarly transcription leading this result, on its own page: that
+            # edition, its exact match marked (as the card's link).
+            if _hit_scope_version(result, adv_state, page):
+                url = editions_browse_url(result, state.meta_mgr) or url
+            return url + quick_view_trail_params(search_state, adv_state.results,
+                                                 adv_state.current_result_idx, result)
+
+        def _browse_button(url: str) -> None:
+            """The header's Browse: a labelled button (its icon alone on a phone), the one Enter
+            presses. A link, so that Browse is a page of its own (PGP data and all)."""
+            label = tr('Browse Full Manuscript')
+            with ui.link(target=url).classes('no-underline').props(
+                    f'{QUICK_VIEW_KEY_ATTR}=browse').tooltip(f'{label} (Enter)'):
+                with ui.button(icon='menu_book').props(
+                        f'unelevated no-caps size=sm color=primary aria-label="{label}"'):
+                    ui.label(tr('Browse')).classes('gt-xs q-ml-xs')
         # The image Browse shows first (quick_view_image): an aligned Cambridge image
         # before NLI's, Oxford's own; a synthetic record only a library's image.
         _img = quick_view_image(sys_id, page_idx, external=adv_state.external_images,
@@ -2822,22 +2999,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                     # Right: Action buttons
                     with ui.row().classes('items-center gap-1'):
                         if sys_id:
-                            browse_url = f'/browse?sys_id={sys_id}'
-                            if fl_id:
-                                browse_url += f'&fl_id={fl_id}'
-                            if ie_id:
-                                browse_url += f'&volume_ie={ie_id}'
-                            if current_p_num:
-                                browse_url += f'&page={current_p_num}'
-                            # Carry the matched phrase.
-                            browse_url += _browse_match_params(result, snippet)
-                            # A scholarly transcription leading this result, on its own page: that
-                            # edition, its exact match marked (as the card's link).
-                            if _hit_scope_version(result, adv_state, page):
-                                browse_url = editions_browse_url(result, state.meta_mgr) or browse_url
-                            # Use ui.link for full page reload to ensure browse page recreates with PGP data
-                            with ui.link(target=browse_url).classes('no-underline').tooltip(tr('Browse')):
-                                ui.button(icon='menu_book').props(f'flat round size=sm aria-label="{tr("Browse")}"')
+                            _browse_button(_browse_url())
 
                         if display_text:
                             ui.button(icon='content_copy', on_click=lambda t=display_text: copy_result_text(t)).props(f'flat round size=sm aria-label="{tr("Copy")}"').tooltip(tr('Copy'))
@@ -2968,21 +3130,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                         # Right: Action buttons
                         with ui.row().classes('items-center gap-1 shrink-0 flex-wrap'):
                             if sys_id:
-                                browse_url = f'/browse?sys_id={sys_id}'
-                                if fl_id:
-                                    browse_url += f'&fl_id={fl_id}'
-                                if ie_id:
-                                    browse_url += f'&volume_ie={ie_id}'
-                                if current_p_num:
-                                    browse_url += f'&page={current_p_num}'
-                                # Carry the matched phrase.
-                                browse_url += _browse_match_params(result, snippet)
-                                # A scholarly transcription leading this result, on its own page: that
-                                # edition, its exact match marked (as the card's link).
-                                if _hit_scope_version(result, adv_state, page):
-                                    browse_url = editions_browse_url(result, state.meta_mgr) or browse_url
-                                with ui.link(target=browse_url).classes('no-underline').tooltip(tr('Browse Full Manuscript')):
-                                    ui.button(icon='menu_book').props(f'flat round size=sm color=green aria-label="{tr("Browse Full Manuscript")}"')
+                                _browse_button(_browse_url())
 
                             def make_add_handler(r):
                                 def handler():
@@ -3517,19 +3665,7 @@ def open_advanced_dialog(search_state, refs, index, result):
 
                 with ui.row().classes('gap-4 flex-wrap'):
                     if sys_id:
-                        browse_url = f'/browse?sys_id={sys_id}'
-                        if fl_id:
-                            browse_url += f'&fl_id={fl_id}'
-                        if ie_id:
-                            browse_url += f'&volume_ie={ie_id}'
-                        if current_p_num:
-                            browse_url += f'&page={current_p_num}'
-                        # Carry the matched phrase.
-                        browse_url += _browse_match_params(result, snippet)
-                        # A scholarly transcription leading this result, on its own page: that
-                        # edition, its exact match marked (as the card's link).
-                        if _hit_scope_version(result, adv_state, page):
-                            browse_url = editions_browse_url(result, state.meta_mgr) or browse_url
+                        browse_url = _browse_url()
                         # Use ui.link for full page reload to ensure browse page recreates with PGP data
                         with ui.link(target=browse_url).classes('btn-primary no-underline'):
                             ui.icon('menu_book').classes('mr-2')

@@ -60,6 +60,7 @@ from web.pages.search_results import (
     render_preview_results as _render_preview_results,
     create_result_card as _create_result_card,
     open_advanced_dialog as _open_advanced_dialog,
+    reopen_quick_view,
     copy_result_text,
     show_add_to_list_dialog as show_add_to_list_dialog_local,
 )
@@ -216,7 +217,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                        from_browse: int = None,
                        vs_src: str = None, vs_mode: str = None, vs_browse: int = None,
                        initial_run: str = None, initial_near: int = None,
-                       initial_translations: int = None):
+                       initial_translations: int = None, initial_quick_view: str = None):
     """Create the advanced search page."""
 
 
@@ -5645,9 +5646,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     def toggle_expansion(index):
         _toggle_expansion(search_state, refs, index)
 
-    def render_results(results, page=None, scroll_to_top=False, reset_expansion=True):
+    def render_results(results, page=None, scroll_to_top=False, reset_expansion=True, settled=False):
         _update_reset_filters_btn()
-        _render_results(search_state, refs, results, page, scroll_to_top, reset_expansion)
+        _render_results(search_state, refs, results, page, scroll_to_top, reset_expansion, settled=settled)
         # The shown rows changed: the count of selected ones and the export's selection follow.
         update_selection_ui()
 
@@ -6079,7 +6080,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 search_btn.style('display: inline-flex;')
                 stop_btn.style('display: none;')
                 progress_bar.classes('opacity-0')
-                render_results([])
+                render_results([], settled=True)
 
             from shared.fjms_service import FilterUnavailable
             try:
@@ -6121,7 +6122,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_btn.style('display: inline-flex;')
             stop_btn.style('display: none;')
             progress_bar.classes('opacity-0')
-            render_results([])
+            render_results([], settled=True)
             _ux_first_rows('zero')
             return
 
@@ -6326,7 +6327,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # The message stays on the status line: a refused query is not "0 results".
             status_label.text = error_msg
             results_count.text = f"0 {tr('Results')}"
-            render_results([])
+            render_results([], settled=True)
             _ux_first_rows('error')
             return
 
@@ -6429,7 +6430,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     pass  # Translation lookup failed; continue without translation
 
             # Render what we have (no enrichment badges -- acceptable for partial results)
-            render_results(results, page=0)
+            render_results(results, page=0, settled=True)
             _ux_first_rows('partial')
             if _typed_shelfmark:
                 _notice.show_shelfmark_notice()
@@ -6674,7 +6675,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 pass  # Filter operation failed; continue with defaults
 
         # IMMEDIATE RENDER — user sees results with title translations only
-        render_results(results, page=0)
+        render_results(results, page=0, settled=True)
         _ux_first_rows('ok' if results else 'zero')
         if _typed_shelfmark:
             _notice.show_shelfmark_notice()
@@ -7137,7 +7138,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         asyncio.ensure_future(_after_delay(0, execute_search, _live_run))
     elif search_state.results:
         results_count.text = f"{_results_text(search_state.results)}{_downgrade_suffix()}"
-        render_results(search_state.results, page=0)
+        render_results(search_state.results, page=0, settled=True)
         # On session restore (e.g. after a UI-language
         # change rebuilds the page from the snapshot), reveal the buttons whose data is
         # already restored — library (needs only results) + exclude (exclusion_sources).
@@ -7155,13 +7156,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # Back to a run that found nothing: it ran, and it is shown as it was.
         search_state.progress = 1.0   # finished: the empty state names it (search_empty_state.py)
         results_count.text = f"0 {tr('Results')}{_downgrade_suffix()}"
-        render_results([])
+        render_results([], settled=True)
     elif initial_query:
         _ux_url_start['nav'] = True
         # Next tick, not a fixed wait: a 0.5 s wait here delayed every homepage-box
         # search's first rows; execute_search reads only server-side values and
         # what it sends waits in the outbox for the socket.
         asyncio.ensure_future(_after_delay(0, execute_search))
+    reopen_quick_view(search_state, refs, initial_quick_view)  # back to Quick View from Browse's bar
 
     # --- Deferred initialization (runs after UI renders) ---
 

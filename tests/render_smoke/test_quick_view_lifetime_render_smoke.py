@@ -28,6 +28,8 @@ import html
 import json
 import threading
 import time
+
+import pytest
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -90,10 +92,12 @@ class _Library:
 
 
 @ui.page(PAGE)
-def _lifetime_page(case: str = 'abc', start: int = 0, img: str = '1', alone: int = 0):
+def _lifetime_page(case: str = 'abc', start: int = 0, img: str = '1', alone: int = 0, trail: int = 0):
     results = [_result({'a': A, 'b': B, 'c': C}[c], img) for c in case]
     search_state = SimpleNamespace(displayed_results=results, title_translations={}, printed_ids=set(),
                                    translation_data={})
+    if trail:   # the bar's list, kept as the results page keeps it (keep_results_trail): A and B only
+        search_state.trail_results, search_state.trail_token, search_state.trail_size = results, 'tok', 2
     _STATE['search_state'] = search_state
 
     def _open():
@@ -127,8 +131,8 @@ def _fire(user, element, event):
                     sender=element, client=user._client, args={}))
 
 
-async def _open(user, case='abc', shown='TEXT OF T-S A 1', start=0, img='1', alone=0):
-    await user.open(f'{PAGE}?case={case}&start={start}&img={img}&alone={alone}')
+async def _open(user, case='abc', shown='TEXT OF T-S A 1', start=0, img='1', alone=0, trail=0):
+    await user.open(f'{PAGE}?case={case}&start={start}&img={img}&alone={alone}&trail={trail}')
     await qv._wait_until(lambda: qv._button(user, 'Open Quick View'))
     [opener] = qv._button(user, 'Open Quick View')
     qv._click(user, opener)
@@ -744,6 +748,311 @@ def test_staying_on_a_result_preloads_the_image_the_next_one_draws():
                 'the image preloaded is not the one Quick View draws'
 
     _run(driver, library=library)
+
+
+def _browse_links(user):
+    return sorted({e.props.get('href') for e in qv._elements(user)
+                   if isinstance(e, ui.link) and not e.is_deleted and '/browse?' in (e.props.get('href') or '')})
+
+
+def test_quick_view_s_browse_shows_the_bar_to_the_search_s_other_results():
+    """As the card's Browse link: the bar's list code and the result's place in it, on every Browse
+    button of Quick View, following the result on screen."""
+    async def driver(user):
+        await _open(user, trail=1)
+        links = _browse_links(user)
+        assert links and all(u.endswith('&trail=tok&r=0') and f'sys_id={A}' in u for u in links), links
+        _next(user)
+        await qv._wait_until(lambda: 'TEXT OF T-S B 2' in _text(user))
+        links = _browse_links(user)
+        assert links and all(u.endswith('&trail=tok&r=1') and f'sys_id={B}' in u for u in links), links
+        _next(user)                            # C: past the list the bar was kept for
+        await qv._wait_until(lambda: 'TEXT OF T-S C 3' in _text(user))
+        links = _browse_links(user)
+        assert links and not any('trail=' in u for u in links), links
+
+    _run(driver)
+
+
+def _browse_button_links(user):
+    return [e for e in qv._elements(user) if isinstance(e, ui.link) and not e.is_deleted
+            and e.props.get(search_results.QUICK_VIEW_KEY_ATTR) == 'browse']
+
+
+def test_the_header_s_browse_is_one_labelled_button_in_both_layouts():
+    """The one Enter presses: labelled, at the result's Browse address, in the header and in full screen."""
+    async def driver(user):
+        await _open(user, trail=1)
+        [link] = _browse_button_links(user)
+        assert any(isinstance(d, ui.label) and d.text == 'Browse' for d in link.descendants()), \
+            'the header\'s Browse has no label'
+        assert link.props['href'].endswith('&trail=tok&r=0') and f'sys_id={A}' in link.props['href']
+        qv._click(user, qv._button(user, 'Fullscreen')[0])
+        await qv._wait_until(lambda: qv._button(user, 'Exit Fullscreen'))
+        await asyncio.sleep(0.1)
+        [link] = _browse_button_links(user)
+        assert any(isinstance(d, ui.label) and d.text == 'Browse' for d in link.descendants())
+        assert link.props['href'].endswith('&trail=tok&r=0')
+
+    _run(driver)
+
+
+def test_quick_view_opened_on_one_result_finds_its_place_in_the_bar_s_list():
+    async def driver(user):
+        await _open(user, start=1, alone=1, trail=1, shown='TEXT OF T-S B 2')
+        links = _browse_links(user)
+        assert links and all(u.endswith('&trail=tok&r=1') for u in links), links
+
+    _run(driver)
+
+
+def test_quick_view_without_a_kept_list_adds_no_bar():
+    async def driver(user):
+        await _open(user)
+        links = _browse_links(user)
+        assert links and not any('trail=' in u for u in links), links
+
+    _run(driver)
+
+
+@ui.page(PAGE + '-return')
+def _return_page(qv: str = '', running: int = 0, later: int = 0, case: str = 'abc', leaves: str = '',
+                 then: str = ''):
+    """The search page come back to from Browse's bar with ``qv``: its list there at once (drawn
+    as a restored page draws it), or (``later``) none yet, and with ``running`` the search the page
+    starts at once (search 2); ``leaves``: each result's page (``f<n>``), as quick_view_return_leaf
+    reads it (patched in _run_return). A test ends a search as the page does: its list drawn,
+    ``list_settled`` set to it. ``then``: what happens before the browser connects (the first
+    look): ``failed`` -- the page's search ends with nothing and the reader starts another, which
+    lists the result; ``another`` -- the reader starts another search over the restored list."""
+    marks = leaves.split(',') if leaves else [''] * len(case)
+    results = [dict(_result({'a': A, 'b': B, 'c': C}[c]), leaf=m) for c, m in zip(case, marks)]
+    search_state = SimpleNamespace(displayed_results=[] if later else results, title_translations={},
+                                   printed_ids=set(), translation_data={}, is_running=False,
+                                   search_generation=1, quick_view_opened=0, list_settled=0 if later else 1)
+    _STATE['search_state'], _STATE['results'] = search_state, results
+    with ui.column(), using_language('en'):
+        search_results.reopen_quick_view(search_state, SimpleNamespace(), qv)
+    if running:
+        search_state.is_running, search_state.search_generation = True, 2
+    if then == 'failed':
+        search_state.search_generation, search_state.list_settled = 2, 2      # ended: nothing drawn
+    if then in ('failed', 'another'):
+        search_state.search_generation += 1                                 # the reader's search
+        search_state.is_running, search_state.displayed_results = True, results
+
+
+def _returned(user, qv_value, *, running=0, later=0, case='abc', leaves='', then=''):
+    return user.open(f'{PAGE}-return?qv={qv_value}&running={running}&later={later}&case={case}'
+                     f'&leaves={leaves}&then={then}')
+
+
+def _run_return(driver):
+    """_run, each result's page read from its ``leaf`` (no metadata in this harness)."""
+    async def wrapped(user):
+        with patch.object(search_results, 'quick_view_return_leaf', lambda res: res.get('leaf', '')):
+            await driver(user)
+    _run(wrapped)
+
+
+def _spy_scripts():
+    sent, real = [], Client.run_javascript
+
+    def spy(self, code, *args, **kwargs):
+        sent.append(code)
+        return real(self, code, *args, **kwargs)
+    return sent, patch.object(Client, 'run_javascript', spy)
+
+
+def test_back_to_quick_view_opens_it_on_the_result_and_drops_qv_from_the_address():
+    sent, spy = _spy_scripts()
+
+    async def driver(user):
+        with spy:
+            await _returned(user, f'1:{B}')
+            await qv._wait_until(lambda: 'TEXT OF T-S B 2' in _text(user), timeout=4)
+            assert 'TEXT OF T-S B 2' in _text(user) and len(_dialogs(user)) == 1
+            assert any("searchParams.delete('qv')" in code for code in sent), 'qv was left in the address'
+
+    _run(driver)
+
+
+def test_back_to_quick_view_waits_for_the_search_to_list_the_result():
+    async def driver(user):
+        await _returned(user, f'2:{C}', running=1, later=1)
+        await asyncio.sleep(0.6)
+        assert _dialogs(user) == [], 'Quick View opened before the search listed the result'
+        search_state = _STATE['search_state']
+        search_state.displayed_results = _STATE['results'][:2]       # the search still running
+        await asyncio.sleep(0.6)
+        assert _dialogs(user) == [], 'Quick View opened on another result'
+        search_state.displayed_results = _STATE['results']
+        await qv._wait_until(lambda: 'TEXT OF T-S C 3' in _text(user), timeout=4)
+        assert 'TEXT OF T-S C 3' in _text(user)
+
+    _run(driver)
+
+
+def test_back_to_quick_view_waits_for_its_place_though_the_manuscript_came_earlier():
+    """A's second hit, the third result: the first (A's first hit) is not it."""
+    async def driver(user):
+        await _returned(user, f'2:{A}', running=1, later=1, case='aba')
+        search_state = _STATE['search_state']
+        search_state.displayed_results = _STATE['results'][:2]       # the search still running
+        await asyncio.sleep(0.6)
+        assert _dialogs(user) == [], 'Quick View opened on the manuscript\'s first hit'
+        search_state.displayed_results = _STATE['results']
+        await qv._wait_until(lambda: 'Result 3 / 3' in qv._labels(user), timeout=4)
+        assert 'Result 3 / 3' in qv._labels(user), sorted(qv._labels(user))
+
+    _run(driver)
+
+
+def test_back_to_quick_view_opens_on_the_result_itself_in_the_unfiltered_list_and_follows_the_filter():
+    """A restored page draws its rows unfiltered first: the bar's place 1 (A's second hit, f2, in the
+    filtered list) is B there. Quick View opens on A's f2, not on A's first hit, and stays on it when
+    the filtered list comes."""
+    async def driver(user):
+        with patch.object(search_results, 'QUICK_VIEW_LIST_WATCH_S', 0.1):
+            await _returned(user, f'1:{A}:f2', case='aba', leaves='f1,f1,f2')
+            await qv._wait_until(lambda: 'Result 3 / 3' in qv._labels(user), timeout=4)
+            assert 'Result 3 / 3' in qv._labels(user), sorted(qv._labels(user))
+            results = _STATE['results']
+            _STATE['search_state'].displayed_results = [results[0], results[2]]   # the saved filter applied
+            await qv._wait_until(lambda: 'Result 2 / 2' in qv._labels(user), timeout=4)
+            assert 'Result 2 / 2' in qv._labels(user), sorted(qv._labels(user))
+
+    _run_return(driver)
+
+
+def test_back_to_quick_view_is_overtaken_by_quick_view_opened_meanwhile():
+    async def driver(user):
+        await _returned(user, f'1:{B}:f1', running=1, later=1, leaves='f1,f1,f1')
+        await asyncio.sleep(0.4)
+        search_state = _STATE['search_state']
+        search_state.quick_view_opened += 1        # the reader opened a result's Quick View
+        search_state.displayed_results = _STATE['results']
+        await asyncio.sleep(0.8)
+        assert _dialogs(user) == [], 'a second Quick View opened over the reader\'s'
+
+    _run_return(driver)
+
+
+def test_back_to_quick_view_is_overtaken_by_another_search():
+    async def driver(user):
+        await _returned(user, f'1:{B}:f1', running=1, later=1, leaves='f1,f1,f1')
+        await asyncio.sleep(0.4)
+        search_state = _STATE['search_state']
+        search_state.search_generation += 1        # the reader searched for something else
+        search_state.displayed_results = _STATE['results']
+        await asyncio.sleep(0.8)
+        assert _dialogs(user) == [], 'the other search\'s list opened Quick View'
+
+    _run_return(driver)
+
+
+def test_back_to_quick_view_waits_for_the_list_of_a_search_that_has_ended():
+    """A stopped search says it has ended, then draws its rows after a wait (their titles)."""
+    async def driver(user):
+        await _returned(user, f'1:{B}:f1', running=1, later=1, leaves='f1,f1,f1')
+        search_state = _STATE['search_state']
+        search_state.is_running, search_state.progress = False, 1.0     # ended, its list not drawn yet
+        await asyncio.sleep(0.8)
+        assert _dialogs(user) == []
+        search_state.displayed_results, search_state.list_settled = _STATE['results'], 2
+        await qv._wait_until(lambda: 'TEXT OF T-S B 2' in _text(user), timeout=4)
+        assert 'TEXT OF T-S B 2' in _text(user)
+
+    _run_return(driver)
+
+
+def test_back_to_quick_view_ends_with_a_search_that_failed_or_found_nothing():
+    """The page's search ends at once with nothing, before any look, and the reader searches again:
+    that search's list opens nothing."""
+    async def driver(user):
+        await _returned(user, f'1:{B}:f1', later=1, leaves='f1,f1,f1', then='failed')
+        await asyncio.sleep(0.8)
+        assert _dialogs(user) == []
+
+    _run_return(driver)
+
+
+def test_back_to_quick_view_over_a_restored_list_is_overtaken_by_a_search_before_the_first_look():
+    async def driver(user):
+        await _returned(user, f'1:{B}:f1', leaves='f1,f1,f1', then='another')
+        await asyncio.sleep(0.8)
+        assert _dialogs(user) == [], 'the reader\'s new search opened Quick View'
+
+    _run_return(driver)
+
+
+def test_back_to_quick_view_with_no_search_coming_ends_at_the_first_look():
+    sent, spy = _spy_scripts()
+
+    async def driver(user):
+        with spy:
+            await _returned(user, f'1:{B}:f1', later=1, leaves='f1,f1,f1')
+            await qv._wait_until(lambda: any("searchParams.delete('qv')" in c for c in sent), timeout=3)
+            assert any("searchParams.delete('qv')" in code for code in sent), 'still waiting'
+            assert _dialogs(user) == []
+
+    _run_return(driver)
+
+
+def test_back_to_quick_view_finds_the_manuscript_when_the_list_comes_in_another_order():
+    async def driver(user):
+        await _returned(user, f'0:{B}')                              # place 0 is A now
+        await qv._wait_until(lambda: 'TEXT OF T-S B 2' in _text(user), timeout=4)
+        assert 'TEXT OF T-S B 2' in _text(user) and 'Result 2 / 3' in qv._labels(user), sorted(qv._labels(user))
+
+    _run(driver)
+
+
+@pytest.mark.parametrize('value', ['0:990000000000000000', 'abc', '1:', ':990051700020205171', ''])
+def test_back_to_quick_view_with_a_result_not_listed_or_a_malformed_value_opens_nothing(value):
+    async def driver(user):
+        await _returned(user, value)
+        await asyncio.sleep(0.8)
+        assert _dialogs(user) == []
+
+    _run(driver)
+
+
+@ui.page(PAGE + '-bar')
+def _bar_page(source: str = 'search'):
+    """Browse's results bar on result 2 of a search's (or Parallels Search's) list."""
+    from web.components import results_trail as rt
+    items = tuple(rt.TrailItem(url=f'/browse?sys_id={s}&page=1', shelfmark=SHELFMARKS[s], text='') for s in (A, B, C))
+    trail = rt.Trail(token='tok12345', owner='o', items=items, more=False, touched=0.0, source=source)
+    with using_language('en'):
+        rt.place_results_bar(trail, 1, on_close=lambda: None)
+
+
+def _by_testid(user, testid):
+    return [e for e in qv._elements(user) if e.props.get('data-testid') == testid and not e.is_deleted]
+
+
+def test_the_results_bar_offers_the_way_back_to_quick_view_for_a_search_only():
+    sent, spy = _spy_scripts()
+
+    async def driver(user):
+        with spy:
+            await user.open(f'{PAGE}-bar?source=search')
+            [item] = _by_testid(user, 'results-trail-quick-view')
+            assert any(isinstance(d, ui.label) and d.text == 'Back to Quick View' for d in item.descendants())
+            assert _by_testid(user, 'results-trail-back'), 'the way back to the search results went'
+            with user._client:      # its listener is 'click.prevent' (the link itself is not followed)
+                for listener in list(item._event_listeners.values()):
+                    if listener.type.split('.')[0] == 'click':
+                        events.handle_event(listener.handler, events.GenericEventArguments(
+                            sender=item, client=user._client, args={}))
+            await asyncio.sleep(0.1)
+            assert any(f'url.searchParams.set("qv", "1:{B}:p1")' in code for code in sent), sent[-3:]
+            await user.open(f'{PAGE}-bar?source=parallels')
+            assert _by_testid(user, 'results-trail-quick-view') == [], 'Parallels Search has no Quick View'
+            assert _by_testid(user, 'results-trail-back')
+
+    _run(driver)
 
 
 def test_the_read_ahead_limit_holds_and_frees_its_place_when_the_thread_ends():

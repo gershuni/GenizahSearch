@@ -37,6 +37,7 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Callable, Iterable, Optional
+from urllib.parse import parse_qs, urlsplit
 
 from web.translations import is_rtl, tr
 
@@ -55,6 +56,9 @@ TITLE_CHARS = 40
 
 #: The pages a list can come from: the way back to each, and the name the bar gives its results.
 SOURCES = {"search": ("/search", "Search results"), "parallels": ("/parallels", "Parallels Search")}
+#: The search page's parameter that opens Quick View on a result (``<place>:<sys_id>``,
+#: web/pages/search_results.py::reopen_quick_view): the bar's way back to Quick View.
+QUICK_VIEW_PARAM = "qv"
 
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,40}$")
 #: The UI's line-break sentinel in a snippet (SearchEngine.highlight).
@@ -261,12 +265,33 @@ def bar_label(trail: Trail) -> str:
     return tr(SOURCES.get(trail.source, SOURCES["search"])[1])
 
 
-def _back_js(token: str, path: str = "/search") -> str:
-    """Back to the address the page kept under ``token`` when it is that page's, else ``path``."""
-    p = json.dumps(path)
+def _back_js(token: str, path: str = "/search", quick_view: str = "") -> str:
+    """Back to the address the page kept under ``token`` when it is that page's, else ``path``;
+    with ``quick_view`` (``<place>:<sys_id>``), that page opens Quick View on the result, and
+    without it never does (an address kept with it)."""
+    p, qv, name = json.dumps(path), json.dumps(quick_view or ""), json.dumps(QUICK_VIEW_PARAM)
     return ("(() => { let u = " + p + "; try { const all = JSON.parse(localStorage.getItem('gs-trail-back') || '{}');"
             f" const v = all[{json.dumps(token)}]; if (typeof v === 'string' && v.startsWith({p})) u = v; }}"
-            " catch (err) {} location.href = u; })()")
+            " catch (err) {}"
+            f" try {{ const url = new URL(u, location.origin); url.searchParams.delete({name});"
+            f" if ({qv}) url.searchParams.set({name}, {qv}); u = url.pathname + url.search; }} catch (err) {{}}"
+            " location.href = u; })()")
+
+
+def quick_view_value(trail: Trail, index: int) -> str:
+    """The way back to Quick View's ``<place>:<sys_id>:<leaf>`` for the result at ``index``: its
+    place in the list, its manuscript and its page as its address names it (``f<fl_id>``, else
+    ``p<page>``, else nothing), so that the search page finds this result and not another of the
+    manuscript's. '' when the list is not a search's (Quick View is the search page's) or its
+    address names no sys_id."""
+    if trail.source != "search" or not 0 <= index < len(trail.items):
+        return ""
+    query = parse_qs(urlsplit(trail.items[index].url).query)
+    sys_id, fl_id, page = (query.get(k, [""])[0] for k in ("sys_id", "fl_id", "page"))
+    if not sys_id.isdigit():
+        return ""
+    leaf = f"f{fl_id}" if fl_id.isdigit() else (f"p{page}" if page.isdigit() else "")
+    return f"{index}:{sys_id}:{leaf}" if leaf else f"{index}:{sys_id}"
 
 
 # --- Browse: the bar ----------------------------------------------------------------------------
@@ -445,6 +470,14 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
                         ui.icon('arrow_forward' if rtl else 'arrow_back').classes('text-sm')
                         ui.label(tr('Back to the search results'))
                     back.on('click.prevent', lambda: ui.run_javascript(_back_js(trail.token, back_path(trail))))
+                    to_quick_view = quick_view_value(trail, index)
+                    if to_quick_view:
+                        with ui.link(target=back_path(trail)).classes('results-trail-item').props(
+                                'data-testid="results-trail-quick-view"') as again:
+                            ui.icon('open_in_full').classes('text-sm')
+                            ui.label(tr('Back to Quick View'))
+                        again.on('click.prevent', lambda: ui.run_javascript(
+                            _back_js(trail.token, back_path(trail), to_quick_view)))
                     listing = ui.html('', sanitize=False).classes('results-trail-list')
 
                 def _on_show() -> None:

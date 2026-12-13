@@ -129,6 +129,8 @@ class SearchUIState:
         self.translation_data: dict = {}  # sys_id -> {description_he, document_type_he}
         self.title_translations: dict = {}  # sys_id -> {original_title, english_title, hebrew_title, source}
         self.search_generation: int = 0  # Monotonic counter to discard stale background enrichment
+        self.quick_view_opened: int = 0  # Quick View opened: a way back to it still waiting is overtaken
+        self.list_settled: int = -1      # the search (its generation) whose list was drawn once it had ended
         # Refinement chain state (search within results)
         self.refinement_chain: list = []               # list of RefinementStep (the chain)
         self.last_variant_settings: dict = None        # variant settings of the last search sent (recorded on its step)
