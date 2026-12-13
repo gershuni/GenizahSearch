@@ -114,6 +114,13 @@ def test_the_storage_retention_figure_follows_the_setting(words, monkeypatch):
     ('web/pages/search.py', "'query': clean_query", 'the searches you run, including the search text'),
     # Sign-in tokens are scrubbed from every PostHog event.
     ('web/main.py', 'before_send: window.__ghScrubEvent', 'Sign-in tokens in the address'),
+    # Unhandled server exceptions reach PostHog error tracking, scrubbed, under a fixed id.
+    ('web/error_tracking.py', "EVENT_NAME = '$exception'",
+     "When the website's server meets an unexpected error, PostHog also receives an error report"),
+    ('web/error_tracking.py', "DISTINCT_ID = 'web-server'",
+     'Error reports are not linked to you or your account'),
+    ('web/error_tracking.py', "text = _SCRIPT_TEXT_RE.sub('[text]', text)",
+     'with email addresses, sign-in tokens and Hebrew and Arabic text removed'),
     # Neither analytics tag loads in an automated browser.
     ('web/analytics_bot_filter.py', 'if (!window.__ghAutomated', 'Neither is loaded in automated browsers'),
     ('web/analytics_bot_filter.py', "GA_HOSTS = ('genizahsearch.com', 'www.genizahsearch.com')",

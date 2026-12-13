@@ -69,6 +69,8 @@ Curated pointers, not a listing.
   [web/safe_storage.py](../../web/safe_storage.py) is the chokepoint for per-user state
   ([docs/guides/MULTITENANT.md](../guides/MULTITENANT.md));
   [web/supabase_client.py](../../web/supabase_client.py) talks to Supabase.
+  [web/error_tracking.py](../../web/error_tracking.py) sends the server's unhandled exceptions to
+  PostHog error tracking, through `shared/posthog_server.py`'s queue, rate-limited and scrubbed.
   [web/verbatim.py](../../web/verbatim.py) marks what a browser's translation of the page must
   leave as written (`translate="no"`): a manuscript's text, a shelfmark, a dictionary's forms, a
   typed query. A new place that shows one uses it; a translation of a manuscript stays translatable.

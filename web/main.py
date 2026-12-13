@@ -262,6 +262,13 @@ async def _mark_non_document_paths_noindex(request, call_next):
 # request with a 403/404 before calling through — so blocked crawler and archive
 # requests were never timed, contradicting the all-paths claim. Anything added
 # after this line will again wrap outside it.
+#
+# Unhandled server exceptions -> PostHog error tracking (web/error_tracking.py):
+# its middleware sits just inside the timing one, so it sees an exception from any
+# page, route or middleware below (the mounted /api app included) and re-raises it.
+# It also registers app.on_exception, the asyncio loop handler and threading.excepthook.
+from web.error_tracking import install as _install_error_tracking  # noqa: E402
+_install_error_tracking(app)
 app.add_middleware(SlowRequestTimingMiddleware)
 
 
@@ -294,6 +301,19 @@ def _memstat_secret_matches(given) -> bool:
     if not _MEMSTAT_SECRET or not isinstance(given, str):
         return False
     return _secrets.compare_digest(given.encode('utf-8'), _MEMSTAT_SECRET.encode('utf-8'))
+
+
+@app.get('/_internal/error-check')
+def _error_check_endpoint(x_memstat_secret: str = Header(default='')):
+    """Fail on purpose, so a deploy can be checked: a server error arrives in PostHog error
+    tracking (web/error_tracking.py). Same gate as /_internal/memstat; the issue is titled
+    ErrorTrackingCheck, and the rate limit sends at most one every 10 minutes."""
+    if not _MEMSTAT_SECRET:
+        raise HTTPException(status_code=503, detail='disabled (MEMSTAT_SECRET unset)')
+    if not _memstat_secret_matches(x_memstat_secret):
+        raise HTTPException(status_code=401, detail='unauthorized')
+    from web.error_tracking import ErrorTrackingCheck
+    raise ErrorTrackingCheck('forced server error for the PostHog error tracking check')
 
 
 @app.get('/_internal/memstat')

@@ -346,3 +346,14 @@ directly.
 #   pytest never sends: tests/conftest.py blanks POSTHOG_API_KEY for the whole process and
 #   scripts/run_local_tests.py does the same for its child processes; a test that exercises
 #   delivery must install its own fake key. Web is unaffected.
+
+# Server error tracking (2026-12-13; web-only, web/error_tracking.py)
+# The web server's unhandled Python exceptions go to PostHog error tracking as `$exception`
+# events (`$exception_source=server`, `$lib=posthog-python`, distinct_id `web-server`), through
+# shared/posthog_server.py's queue -- the ASGI middleware (pages and /api), NiceGUI's
+# app.on_exception, the asyncio loop handler and threading.excepthook. Sent only with
+# POSTHOG_API_KEY set AND once the process has answered a request under a public host name
+# (nginx passes `Host: genizahsearch.com`; a local run sees localhost, a machine name or a
+# private address, so it never sends -- a tunnel to a dev machine would). One event per
+# fingerprint per 10 minutes, at most 500 a UTC day (DAILY_CAP: under 16K a month).
+POSTHOG_SERVER_EXCEPTIONS=1           # 0/false/off stops them; nothing else changes
