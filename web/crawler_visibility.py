@@ -162,6 +162,26 @@ def is_automated_user_agent(user_agent: str | None) -> bool:
     return bool(user_agent) and _AUTOMATED_USER_AGENT_RE.search(user_agent) is not None
 
 
+# Crawlers taken never to run a page, so never to open its socket: Meta's and ElevenLabs' (nginx,
+# 07:00-07:20 UTC on 2026-12-13: their 547 pages opened no socket, where Googlebot and GoogleOther
+# opened one for nearly every page), Facebook's link-preview fetcher, Common Crawl (its FAQ says
+# it runs no JavaScript), and the AI-training fetchers measured not to run scripts. Their page is
+# dropped soon after it is sent (web/framework_patches.py). A crawler missing here only keeps
+# NiceGUI's own 60 s; one wrongly here would be refused if it ran the page late, and reload it, so
+# a crawler that can run pages never belongs: Google's, Bing's, Apple's, and Yandex's (its
+# documentation says it renders some pages, though none of its 108 here opened a socket).
+_NEVER_CONNECTS_RE = re.compile(
+    r'meta-webindexer|meta-externalagent|facebookexternalhit|elevenlabscrawler'
+    r'|gptbot|claudebot|ccbot|bytespider',
+    re.IGNORECASE,
+)
+
+
+def never_connects_user_agent(user_agent: str | None) -> bool:
+    """Return True for a crawler known never to open the page's socket (it runs no scripts)."""
+    return bool(user_agent) and _NEVER_CONNECTS_RE.search(user_agent) is not None
+
+
 def is_seo_tool_crawler(user_agent: str | None) -> bool:
     """Return True for known SEO-tool crawler user agents (Semrush etc.)."""
     ua = (user_agent or '').lower()

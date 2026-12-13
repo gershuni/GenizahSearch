@@ -24,9 +24,11 @@ long. So the longer time is given only while no more than
 RECONNECT_PAGE_KEEP_MAX (200) pages are waiting; past that, a page whose socket
 drops gets NiceGUI's own time, as before.
 
-A page a crawler asked for always gets NiceGUI's own time: nobody comes back to it. Measured
+A page a crawler asked for goes 5 s after its socket drops: nobody comes back to it. Measured
 2026-12-13, crawlers opened about 4,000 sockets an hour, enough to keep all 200 places full, and
-garbage collection over their pages stopped the web process for 3-4 s about every 24 s.
+garbage collection over their pages stopped the web process for 3-4 s about every 24 s; with
+NiceGUI's own 30 s for them, still 1.8-2.3 s about every 14 s. A crawler that never opens a socket
+(Meta's, ElevenLabs') has its page deleted 5 s after it is sent, not at NiceGUI's 60 s.
 """
 
 from __future__ import annotations
@@ -79,6 +81,13 @@ PEOPLE = (
     'Chrome/142.0.0.0 Mobile Safari/537.36',
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) '
     'Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0',
+    # In-app browsers: Instagram's and Facebook's (iOS, Android). Never Facebook's preview fetcher.
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like '
+    'Gecko) Mobile/15E148 Instagram 400.0.0.21.83 (iPhone15,2; iOS 18_6; en_US; en; scale=3.00; 1179x2556)',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like '
+    'Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/500.0.0.40.100;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/18.6]',
+    'Mozilla/5.0 (Linux; Android 14; SM-S918B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, '
+    'like Gecko) Version/4.0 Chrome/142.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/500.0.0.40.100;]',
     '',
     None,
 )
@@ -277,6 +286,155 @@ def test_a_crawlers_page_gets_niceguis_own_time_while_a_persons_is_kept(patched,
     asyncio.run(_run())
 
 
+def test_a_crawlers_page_is_kept_five_seconds():
+    assert fp.CRAWLER_PAGE_SECONDS == 5.0
+
+
+async def _connected_page(user_agent, sid):
+    path = f'/_page_keep_{next(_paths)}'
+    client = Client(ui.page(path), request=_request(path, user_agent))
+    with client:
+        ui.label('crawled')
+    assert await _handshake(client, sid)
+    return client
+
+
+def test_a_crawlers_page_lives_until_crawler_seconds_then_goes_not_at_niceguis_own_time(patched, monkeypatch):
+    """NiceGUI's own time is long here (30 s): the crawler's page goes in CRAWLER_PAGE_SECONDS, not
+    before, and one whose socket comes back within that time is kept."""
+    monkeypatch.setattr(core.app.config, 'reconnect_timeout', 30.0)
+    monkeypatch.setattr(fp, 'CRAWLER_PAGE_SECONDS', 0.3)
+
+    async def _run():
+        core.loop = asyncio.get_running_loop()
+        gone = await _connected_page(GOOGLEBOT, 'test-crawler-gone')
+        back = await _connected_page(GOOGLEBOT, 'test-crawler-back')
+        gone.handle_disconnect('test-crawler-gone')
+        back.handle_disconnect('test-crawler-back')
+        await asyncio.sleep(0.1)
+        assert gone.id in Client.instances and not gone.is_deleted, "a crawler's page went before its time"
+        assert await _handshake(back, 'test-crawler-back-2'), "a crawler's page refused its socket in time"
+        await asyncio.sleep(0.5)
+        assert gone.id not in Client.instances, "a crawler's page waited NiceGUI's own 30 s"
+        assert back.id in Client.instances and not back.is_deleted, \
+            "a crawler's page whose socket came back in time was deleted"
+        back.delete()
+
+    asyncio.run(_run())
+
+
+def test_a_persons_page_dropped_inside_a_crawlers_disconnect_is_still_kept(patched, monkeypatch):
+    """The crawler's mark is copied into whatever its disconnect runs: a person's page dropped
+    from there (a disconnect handler, a task it started) must not get the crawler's time."""
+    monkeypatch.setattr(core.app.config, 'reconnect_timeout', 0.05)
+    monkeypatch.setattr(fp, '_page_keep_seconds', 2.0)
+    monkeypatch.setattr(fp, 'CRAWLER_PAGE_SECONDS', 0.05)
+
+    async def _run():
+        core.loop = asyncio.get_running_loop()
+        crawler = await _connected_page(GOOGLEBOT, 'test-nested-crawler')
+        person = await _connected_page(CHROME, 'test-nested-person')
+        crawler.on_disconnect(lambda: person.handle_disconnect('test-nested-person'))
+        crawler.handle_disconnect('test-nested-crawler')
+        assert not person.has_socket_connection, 'the handler did not drop the person\'s page'
+        await asyncio.sleep(1.0)                         # room for a slow runner to start the deletions
+        assert crawler.id not in Client.instances, "a crawler's page was kept"
+        assert person.id in Client.instances and not person.is_deleted, \
+            "a person's page dropped inside a crawler's disconnect got the crawler's time"
+        person.delete()
+
+    asyncio.run(_run())
+
+
+def _sent_page(user_agent):
+    """A page built and sent as the app sends it, through Client.build_response."""
+    path = f'/_page_keep_{next(_paths)}'
+    request = _request(path, user_agent)
+    client = Client(ui.page(path), request=request)
+    with client:
+        ui.label('sent')
+    client.build_response(request)
+    return client
+
+
+META = CRAWLERS[3]
+# Crawlers taken never to run a page (web/crawler_visibility.py::never_connects_user_agent), one
+# user agent for each name on its list.
+NEVER_CONNECTS = (
+    META,
+    CRAWLERS[4],                                            # facebookexternalhit
+    CRAWLERS[5],                                            # ElevenlabsCrawler
+    CRAWLERS[8],                                            # ClaudeBot
+    'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
+    'CCBot/2.0 (https://commoncrawl.org/faq/)',
+    'Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 '
+    '(compatible; Bytespider; spider-feedback@bytedance.com)',
+)
+
+
+def test_a_page_for_a_crawler_that_never_connects_goes_soon_after_it_is_sent(patched, monkeypatch):
+    monkeypatch.setattr(fp, 'CRAWLER_PAGE_SECONDS', 0.3)
+    monkeypatch.setattr(fp, '_crawler_pages_dropped_unconnected', 0)
+    assert 'meta-webindexer' in META
+
+    async def _run():
+        core.loop = asyncio.get_running_loop()
+        dropped = _sent_page(META)
+        # Google runs the page and connects, sometimes late: its page keeps NiceGUI's own 60 s.
+        google, person = _sent_page(GOOGLEBOT), _sent_page(CHROME)
+        connected = _sent_page(META)       # one that did open its socket is left alone
+        assert await _handshake(connected, 'test-never-connects')
+        await asyncio.sleep(0.1)
+        assert dropped.id in Client.instances and not dropped.is_deleted, 'a page was dropped before its time'
+        await asyncio.sleep(0.5)
+        assert dropped.id not in Client.instances and dropped.is_deleted, \
+            "a page for a crawler that never connects waited NiceGUI's 60 s"
+        for kept in (google, person, connected):
+            assert kept.id in Client.instances and not kept.is_deleted, kept.request.headers.get('user-agent')
+        assert fp._crawler_pages_dropped_unconnected == 1
+        assert fp._page_keep_snapshot()['crawler_pages_dropped_unconnected'] == 1
+        for kept in (google, person, connected):
+            kept.delete()
+
+    asyncio.run(_run())
+
+
+def test_the_early_drop_leaves_a_page_whose_socket_dropped_to_its_own_deletion(patched, monkeypatch):
+    """A listed crawler that connected and then dropped keeps the time handle_disconnect gave it,
+    counted from the drop, not from the page being sent."""
+    monkeypatch.setattr(fp, 'CRAWLER_PAGE_SECONDS', 0.3)
+    monkeypatch.setattr(fp, '_crawler_pages_dropped_unconnected', 0)
+
+    async def _run():
+        core.loop = asyncio.get_running_loop()
+        page = _sent_page(META)                    # its early drop is due at 0.3 s
+        assert await _handshake(page, 'test-pending')
+        await asyncio.sleep(0.2)
+        page.handle_disconnect('test-pending')     # its own deletion is due at 0.5 s
+        await asyncio.sleep(0.2)                   # 0.4 s: the early drop has run
+        assert page.id in Client.instances and not page.is_deleted, \
+            'the early drop cut short the time a dropped socket was given'
+        assert fp._crawler_pages_dropped_unconnected == 0
+        await asyncio.sleep(0.4)
+        assert page.id not in Client.instances, 'the dropped page was never deleted'
+
+    asyncio.run(_run())
+
+
+def test_only_crawlers_that_run_no_scripts_are_named_as_never_connecting():
+    from web.crawler_visibility import never_connects_user_agent
+    for user_agent in NEVER_CONNECTS:
+        assert never_connects_user_agent(user_agent), user_agent
+        # Every one is a crawler too, so its page also goes soon after its socket drops.
+        assert is_automated_user_agent(user_agent), user_agent
+    # Google, Bing, Yandex (its documentation says it renders pages) and headless browsers run
+    # scripts and may connect late; people's browsers, in-app ones included, are never named.
+    assert 'YandexBot' in CRAWLERS[6]
+    for user_agent in tuple(ua for ua in CRAWLERS if ua not in NEVER_CONNECTS) + PEOPLE:
+        assert not never_connects_user_agent(user_agent), user_agent
+
+
 def test_crawlers_are_told_from_people_by_their_user_agent():
     for user_agent in CRAWLERS:
         assert is_automated_user_agent(user_agent), user_agent
@@ -320,6 +478,8 @@ def test_the_count_is_registered_for_memstat(patched):
     from web.api import get_runtime_cache_stats
     snapshot = get_runtime_cache_stats()['page_keep']
     assert snapshot['seconds'] == 300.0 and snapshot['max'] == 200 and snapshot['waiting'] >= 0
+    assert snapshot['crawler_seconds'] == 5.0
+    assert snapshot['crawler_pages_not_kept'] >= 0 and snapshot['crawler_pages_dropped_unconnected'] >= 0
 
 
 # --- the installed NiceGUI ------------------------------------------------------------------
@@ -367,6 +527,20 @@ def test_the_installed_nicegui_starts_the_deletion_inside_handle_disconnect():
     assert 'task = core.loop.create_task(_ensure_coroutine(awaitable), name=name)' in tasks
     server = (NICEGUI / 'nicegui.py').read_text(encoding='utf-8')
     assert 'client.handle_disconnect(sid)' in server
+
+
+def test_the_installed_nicegui_sends_every_page_through_build_response_and_prunes_at_60_s():
+    """The early drop of a never-connected crawler page hangs on these, and on a socket for a
+    page that is gone making the browser reload it (why Google's pages are left alone)."""
+    page = (NICEGUI / 'page.py').read_text(encoding='utf-8')
+    assert 'client.build_response(request' in page
+    client = (NICEGUI / 'client.py').read_text(encoding='utf-8')
+    assert 'def prune_instances(cls, *, client_age_threshold: float = 60.0)' in client
+    server = (NICEGUI / 'nicegui.py').read_text(encoding='utf-8')
+    handshake = server[server.index('async def _on_handshake'):]
+    assert "client = Client.instances.get(data['client_id'])\n    if not client:\n        return False" in handshake
+    script = (NICEGUI / 'static' / 'nicegui.js').read_text(encoding='utf-8')
+    assert 'reloading because handshake failed' in script
 
 
 def test_the_app_wide_timeout_is_still_passed_to_nicegui_unchanged():

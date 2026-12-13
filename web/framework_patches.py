@@ -6,6 +6,7 @@ called before ``ui.run()`` / NiceGUI initialises its routes.
 
 from __future__ import annotations
 
+import asyncio
 import collections
 import contextvars
 import functools
@@ -710,14 +711,22 @@ _page_keep_seconds = DEFAULT_PAGE_KEEP_SECONDS  # both read once, by _patch_page
 _page_keep_max = DEFAULT_PAGE_KEEP_MAX
 _nicegui_resolve_reconnect_timeout = None  # NiceGUI's own, kept by the patch
 # True while Client.handle_disconnect runs for a page a crawler asked for. The deletion task it
-# starts copies this context, so the time asked for there is NiceGUI's own: a crawler never
-# comes back to its page. Measured 2026-12-13: crawlers built about 4,600 pages an hour and
+# starts copies this context, so the time asked for there is CRAWLER_PAGE_SECONDS: a crawler
+# never comes back to its page. Measured 2026-12-13: crawlers built about 4,600 pages an hour and
 # opened about 4,000 sockets, enough to keep all 200 places full, and garbage collection over
 # their pages stopped the web process for 3-4 s about every 24 s (py-spy: one line of Python
 # held for 4 s while every other thread was idle).
 _crawler_page_dropping: contextvars.ContextVar[bool] = contextvars.ContextVar(
     'genizah_crawler_page_dropping', default=False)
 _crawler_pages_not_kept = 0
+# How long a crawler's page lives once its socket drops, and once it is sent if the crawler is
+# taken never to open a socket (web/crawler_visibility.py::never_connects_user_agent). NiceGUI's own times were
+# 30 s and 60 s. Measured after v12.3.2 (2026-12-13, 07:00-07:30 UTC): Google's renderer stayed
+# connected about 33 s (median of 1,284 sessions; 90th percentile 36 s), and Meta's, Yandex's and
+# ElevenLabs' 645 pages in 20 minutes never connected. Every full garbage collection walks every
+# page still alive: it stopped the process for 1.8-2.3 s about every 14 s (py-spy, three in 45 s).
+CRAWLER_PAGE_SECONDS = 5.0
+_crawler_pages_dropped_unconnected = 0
 _PAGES_WAITING_RECOUNT_S = 1.0
 _pages_waiting_count = 0
 _pages_waiting_counted_at = float('-inf')
@@ -765,7 +774,9 @@ def _page_keep_snapshot() -> dict:
     # memstat calls this from a worker thread: copy the values in one step before counting.
     waiting = sum(1 for client in tuple(Client.instances.values()) if client._delete_tasks)
     return {'seconds': _page_keep_seconds, 'max': _page_keep_max, 'waiting': waiting,
-            'crawler_pages_not_kept': _crawler_pages_not_kept}
+            'crawler_seconds': CRAWLER_PAGE_SECONDS,
+            'crawler_pages_not_kept': _crawler_pages_not_kept,
+            'crawler_pages_dropped_unconnected': _crawler_pages_dropped_unconnected}
 
 
 def _is_crawler_client(client) -> bool:
@@ -778,6 +789,33 @@ def _is_crawler_client(client) -> bool:
         return is_automated_user_agent(request.headers.get('user-agent'))
     except Exception:  # a request without readable headers is treated as a person's
         return False
+
+
+def _never_connects(request) -> bool:
+    """Whether the request comes from a crawler taken never to open the page's socket."""
+    from web.crawler_visibility import never_connects_user_agent
+    try:
+        return never_connects_user_agent(request.headers.get('user-agent'))
+    except Exception:  # unreadable headers: leave the page to NiceGUI's own pruning
+        return False
+
+
+async def _drop_if_never_connected(client) -> None:
+    """Delete a crawler's page CRAWLER_PAGE_SECONDS after it was sent, unless it connected.
+
+    A page whose socket opened is left alone: if the socket drops, ``handle_disconnect`` gives it
+    CRAWLER_PAGE_SECONDS. NiceGUI's own pruning (``Client.prune_instances``) would delete it 60 s
+    after it was built, and it is checked the same way: no socket and no deletion already waiting.
+    """
+    global _crawler_pages_dropped_unconnected
+    from nicegui.client import Client
+    await asyncio.sleep(CRAWLER_PAGE_SECONDS)
+    if client.is_deleted or client.has_socket_connection or client._delete_tasks:
+        return
+    if Client.instances.get(client.id) is not client:
+        return
+    _crawler_pages_dropped_unconnected += 1
+    client.delete()
 
 
 def _patch_page_keep() -> None:
@@ -802,11 +840,15 @@ def _patch_page_keep() -> None:
     when the socket drops, so a page already waiting keeps the time it was given.
 
     A page a crawler or an automated browser asked for (its user agent,
-    web/crawler_visibility.py::is_automated_user_agent) always gets NiceGUI's own
-    time: nobody comes back to it, and crawlers dropped about a page a second.
-    The page is not passed to the question, so ``Client.handle_disconnect`` is
-    wrapped to mark the deletion task it starts (a context variable, copied into
-    the task). ``/_internal/memstat`` shows ``page_keep``. tests/test_page_keep.py
+    web/crawler_visibility.py::is_automated_user_agent) goes CRAWLER_PAGE_SECONDS
+    (5) after its socket drops, never later than NiceGUI's own time: nobody comes
+    back to it, and crawlers dropped about a page a second. The page is not passed
+    to the question, so ``Client.handle_disconnect`` is wrapped to mark the
+    deletion task it starts (a context variable, copied into the task). A page a
+    crawler taken never to open a socket asked for (``never_connects_user_agent``) is
+    deleted CRAWLER_PAGE_SECONDS after it is sent, through a wrapped
+    ``Client.build_response``; any other unconnected page keeps NiceGUI's 60 s.
+    ``/_internal/memstat`` shows ``page_keep``. tests/test_page_keep.py
     """
     global _page_keep_seconds, _page_keep_max, _nicegui_resolve_reconnect_timeout
     if _NV > _PATCH_AUDIT_THRESHOLD:
@@ -823,9 +865,9 @@ def _patch_page_keep() -> None:
     if not getattr(handle_disconnect, '_genizah_page_keep', False):
         @functools.wraps(handle_disconnect)
         def _handle_disconnect(self, socket_id: str) -> None:
-            if not _is_crawler_client(self):
-                return handle_disconnect(self, socket_id)
-            token = _crawler_page_dropping.set(True)
+            # Set either way: a person's page dropped from inside a crawler's disconnect (one of
+            # its handlers, or a task one started) would otherwise inherit the crawler's mark.
+            token = _crawler_page_dropping.set(_is_crawler_client(self))
             try:
                 return handle_disconnect(self, socket_id)
             finally:
@@ -833,6 +875,19 @@ def _patch_page_keep() -> None:
 
         _handle_disconnect._genizah_page_keep = True
         Client.handle_disconnect = _handle_disconnect
+    build_response = Client.build_response
+    if not getattr(build_response, '_genizah_page_keep', False):
+        @functools.wraps(build_response)
+        def _build_response(self, request, *args, **kwargs):
+            response = build_response(self, request, *args, **kwargs)
+            if _never_connects(request):
+                from nicegui import background_tasks
+                background_tasks.create(_drop_if_never_connected(self),
+                                        name=f'drop unconnected crawler page {self.id}')
+            return response
+
+        _build_response._genizah_page_keep = True
+        Client.build_response = _build_response
     current = _page.resolve_reconnect_timeout
     if getattr(current, '_genizah_page_keep', False):
         return
@@ -842,10 +897,10 @@ def _patch_page_keep() -> None:
     def _resolve_reconnect_timeout(self) -> float:
         global _crawler_pages_not_kept
         own = current(self)
-        if self.reconnect_timeout is not None or _page_keep_seconds <= own:
-            return own
         if _crawler_page_dropping.get():
             _crawler_pages_not_kept += 1
+            return min(own, CRAWLER_PAGE_SECONDS)
+        if self.reconnect_timeout is not None or _page_keep_seconds <= own:
             return own
         # A page that asks as its socket drops is already among those counted.
         return own if _pages_waiting() > _page_keep_max else _page_keep_seconds
