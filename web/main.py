@@ -795,6 +795,7 @@ from web.release_announcement import (shown as release_lines_shown,  # 12.0.0's 
                                       bar_shown as parallels_bar_line_shown,  # 12.1.0's line
                                       tour_shown as video_tour_line_shown,  # 12.2.0's line
                                       settings_shown as settings_line_shown,  # 12.3.0's line
+                                      reading_shown as reading_line_shown,  # 12.4.0's line
                                       whats_new_suffix as release_whats_new_suffix)
 from web.discovery import (  # /help methods-section wiring — noindex predicate + band-precision/claim-count readers (patched as web.main.* in the render-smoke test)
     discovery_methods_noindex,
@@ -1936,6 +1937,13 @@ def create_layout():
     if settings_line_shown():
         _new_surfaces.insert(0, (tr('New: choose how a new search starts, on the rebuilt Settings page'),
                                  '/settings'))
+    # v12.4.0 (2026-12-13), approved with the release texts, newest on top: Browse's reading mode
+    # and the Quick View improvements, for 30 days (web/release_announcement.py).
+    if reading_line_shown():
+        _new_surfaces.insert(0, (tr('New: a reading mode when browsing a manuscript, and Quick View '
+                                    'improvements - a better full screen, faster navigation, and '
+                                    'moving between Browse and Quick View'),
+                                 '/help#help-browse'))
 
     _show_whats_new = bool(_new_surfaces) and current_page not in _WHATS_NEW_SUPPRESSED_ON
     # Each listing launch lights the unread dot again (whats_new_suffix), and so did 12.0.0's

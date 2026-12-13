@@ -8,6 +8,261 @@ which is not public.
 
 ---
 
+## [12.4.0] - 2026-12-13 — Reading mode and a faster Quick View
+
+**Website release.** Deploy: code only (no new data, nothing to set on the server). Browse gains a
+reading mode (F, or the new button in the shelfmark's green card): the image and the text fill the
+screen side by side under one compact bar. The search page's Quick View moves through results with
+the arrow keys (Shift and an arrow for the pages), opens Browse with Enter, stays open while a search
+is still running, shows the next result at once, keeps the version chosen, and its full screen takes
+the whole screen. Browse opened from Quick View shows the bar to the search's other results, with a
+way back to Quick View. The manuscript image shows the whole leaf at 100% and starts every new image
+from the whole page; the adjustments respond at once; full screen has its own page buttons. The
+About page's photo is about 100 KB instead of 3.6 MB; the server writes far fewer log lines and frees
+crawlers' pages sooner. The Help Center describes Quick View and its keys. The web New Features! menu
+has one 12.4.0 line until 2027-01-12. Nothing changes in the desktop app; the installer stays at
+12.0.0.
+
+### Browse's reading mode (web)
+
+#### Added
+- **A reading mode on the Browse page.** F, or the new button in the shelfmark's green card, puts
+  the browser in full screen and hides the site's header, the side menu, the info bars and the
+  footer. One compact bar stays. It holds:
+  - the shelfmark;
+  - the page, with Previous / Next page;
+  - Previous / Next result, when Browse was opened from a search;
+  - the version chooser, moved there and not redrawn, so the version the reader chose stays;
+  - the dictionaries' switch (the letters עع) and, while the lookup is on, "type a word": the same
+    controls and the same preference as in the text's head, which the mode hides. They are moved
+    there and back, so a reader who starts in the mode can turn on click-to-look-up or type a word
+    without leaving it;
+  - Copy Link, whose link leaves the mode out;
+  - Exit.
+
+  The image and the text share the rest of the screen side by side. On a phone one pane shows at a
+  time, and the bar's Image / Text switch changes it. A phone's bar has two lines: the shelfmark, the
+  page and the results, then the tools.
+- **Leaving the mode.** Esc, Exit, F again, or leaving the browser's full screen leave the mode. An
+  Esc that the dictionary panel takes leaves the mode on.
+- **The mode stays on** across page turns and Next / Previous result. The address carries
+  `reading=1`, so a reload or the next result opens in the mode. Opening the next result loads a
+  new page, so the browser leaves its full screen there; a tap on the bar asks for it again. Where
+  the browser has no full screen (an iPhone, a page in a frame), the layout still takes the whole
+  window.
+- **The button is new for a short time.** Until the reader first turns the mode on, and never after
+  2027-01-15 (`browse_reading.NEW_UNTIL`; a later release moves it), the green card's button is
+  amber and reads "New! Reading mode", as the dictionaries switch did. On a phone it is the icon
+  with an amber dot. Nothing to dismiss; `/reset-hints` forgets it.
+- The mode is not offered in the editor, in the all-pages and Reading Desk views, or on an
+  embedded page. Code: `web/pages/browse_reading.py`; the address parameter is read in
+  `web/main.py`'s `/browse` route.
+
+#### Changed
+- **F opens the reading mode, not the image's full screen.** The image's own button still opens
+  the image's full screen, and F leaves the image's full screen while it is open. The keyboard
+  card ("?") lists F as Reading mode and Esc as Exit reading mode.
+  The Help Center says the same: the keyboard list names F as the reading mode, and Browse's
+  features gain a Reading mode line (`web/pages/help.py`, both languages).
+
+### Quick View stays open during a search and moves between results at once; F for full screen (web)
+
+#### Fixed
+- **Quick View closed by itself while a search was still running.** It is opened from a result
+  card, and a running search redraws its result list several times (rows coming in, then their
+  enrichment), deleting the cards; NiceGUI deletes a dialog with the place it was made in. The
+  dialog is now made in a holder of its own in the page's layout, and both are deleted once it has
+  closed (`web/pages/search_results.py::open_advanced_dialog`). While it is open, Next and Previous
+  follow the redrawn list from the hit on screen, and Next is enabled once more results come in
+  after the only one shown. The version chooser no longer applies its default, nor the dictionary
+  panel its error, into a page redrawn or a Quick View closed meanwhile
+  (`web/components/version_selector.py`, `web/components/blau_panel.py`).
+- **Next / Previous result left the previous result on screen for 1-5 s.** Quick View waited
+  for the manuscript's library images (Cambridge, JTS...: 1.2-3.4 s the first time, measured
+  2026-12-13 on 12 manuscripts; about 15 ms once in memory) before drawing anything but the
+  header. The previous result, its info bar with it, now gives way to a loading sign with the
+  coming result's shelfmark within 0.15 s (Esc in full screen meanwhile still leaves it), and the reader
+  staying on a result for 0.4 s reads the next one's library images ahead, in the way they move,
+  so moving there does not wait for them (at most four such reads at once in the process; none for
+  a result opened on its own or a manuscript already in memory). An answer is used only for the
+  load it was asked for: a late answer from an earlier result or page (A, B, A again; Next page,
+  then Previous page) no longer replaces what the reader moved to, and nothing draws into a Quick
+  View closed while it loaded.
+
+#### Added
+- **F for full screen in Quick View**, as on /browse: by its key on a Hebrew keyboard too, with the
+  focus anywhere but a text field. The header button's tooltip names it.
+
+### The arrow keys move through Quick View's results, with Shift its pages (web)
+
+#### Added
+- **The arrow keys in the search page's Quick View.** An arrow goes to the next or previous
+  result, Shift and an arrow to the next or previous page of the manuscript open, by pressing
+  those buttons (`web/pages/search_results.py::_QUICK_VIEW_KEYS_JS`). The keys had no effect
+  there before; only /browse had them. The rules are Browse's: in Hebrew the next one is to the
+  left; nothing happens at the first or last result or page, with the focus in a text field, an
+  editable text or a slider, with Alt, Ctrl or Cmd, or while another dialog or a menu is open
+  over Quick View. The listener is added when the dialog is shown and removed when it is hidden,
+  and it removes itself if the dialog leaves the page without being hidden. The buttons'
+  tooltips name their keys, as on /browse.
+
+### Quick View's full screen takes the whole screen (web)
+
+#### Fixed
+- **Full screen in the search page's Quick View hardly changed anything.** Quick View already
+  fills the window, and its Full screen button only hid the info bar: the text and image kept the
+  content's width cap (1152 px of a 1600 px window, measured 2026-12-13) and the image gained 60 px
+  of height. Full screen now drops the cap, so the two panels take the whole width, and asks for
+  the browser's own full screen in the click, as Fragment Puzzle's full screen does
+  (`web/pages/search_results.py::_QUICK_VIEW_FULLSCREEN_JS`). Exit, the header button again, or
+  Esc leave both; closing Quick View leaves the browser's full screen too. Where the browser does
+  not allow it (an iPhone, a page inside a frame), the panels still take the whole window. The
+  header button shows Exit Fullscreen while it is on.
+
+### Quick View keeps the version chosen; the next image is ready; the shelf picker leaves nothing behind; Quick View's keys on the card (web)
+
+#### Fixed
+- **Quick View put the default version back over the one the reader chose** when the page was
+  drawn again: on full screen and back, and when the page count of a manuscript without automatic
+  text came late. Full screen's text panel also showed the default version, never the chosen one.
+  The chosen version now stays over a redraw of its page, named in the chooser, and goes with the
+  page (another page or result shows its default); an English translation chosen reads left to
+  right in full screen too (`web/pages/search_results.py`, `web/components/version_selector.py`
+  `reader_choice`).
+- **Each "Pick from the shelf" left its whole dialog in the page**, hidden, with its quick look
+  and the place NiceGUI keeps for each, for as long as the page stayed open; "+N more" and the
+  picker's own Add to List left that place. Closed, they now go
+  (`web/components/shelfmark_tree_picker.py`).
+
+#### Added
+- **The next result's image is ready in Quick View.** The reader staying on a result for 0.4 s
+  has the browser load the next one's first image (its 400-px one, the one Quick View draws
+  first, chosen as Quick View will choose it), so moving there shows it from the browser's cache.
+- **Quick View on the keyboard-shortcuts card** ("?"): the arrows for the next and previous
+  result, Shift and an arrow for the page, F for full screen.
+
+### Browse from Quick View shows the results bar (web)
+
+#### Fixed
+- **Browse opened from Quick View had no bar to the search's other results**, the one Browse
+  shows when it is opened from a result card. Quick View's Browse buttons (the header's, full
+  screen's and the Actions card's) now carry the bar's list and the result's place in it, as the
+  card's link does, following the result on screen; a result past the list the bar was kept for
+  opens Browse without it (`web/pages/search_results.py::quick_view_trail_params`).
+
+### Quick View's Browse is a labelled button and Enter; back to Quick View from Browse's results bar (web)
+
+#### Changed
+- **Quick View's Browse is a labelled button** ("Browse", its icon alone on a phone) in the header
+  and in full screen, in place of a small icon among the others (`web/pages/search_results.py`).
+
+#### Added
+- **Enter opens Browse from Quick View**, at the page on screen with the results bar. A button, a
+  link or a text field with the focus keeps its own Enter; Quick View's own buttons (Next,
+  Previous, the pages, full screen) do not, so Enter after moving with the mouse still opens
+  Browse. On the keyboard-shortcuts card ("?").
+- **Back to Quick View from Browse's results bar**: under "Back to the search results" in the
+  bar's list, "Back to Quick View" goes back to the search with Quick View open on the result
+  Browse shows. The search page opens it once its list holds that result -- the result itself,
+  by its page (`?qv=<place>:<sys_id>:<page>`), so a list restored unfiltered first, or come back
+  in another order, finds it; the manuscript's first result only when the search has ended
+  without it -- and then drops `qv` from its address. It opens nothing when the reader opened
+  Quick View or started another search meanwhile
+  (`web/components/results_trail.py::quick_view_value`,
+  `web/pages/search_results.py::reopen_quick_view`). Only for a search's list: Parallels Search
+  has no Quick View.
+
+### The manuscript image: the whole leaf at 100%, page buttons in full screen, a steadier view (web)
+
+#### Fixed
+- **The image at 100% now shows the whole leaf.** In the panel, ui.html's wrapper div had no
+  height of its own, so the image's `max-height: 100%` had nothing to resolve against: a tall
+  leaf ran past the bottom of its box and lost its foot until the reader zoomed out. Full screen
+  already had the fix; the rule now covers the panel too (`.image-container
+  .img-loading-container > div { display: contents; }` in `web/pages/browse.py`).
+- **Every new image starts from the whole page, upright and unadjusted.** A page turn,
+  another library's photograph of the leaf and another manuscript each reset the zoom, the
+  rotation and the adjustments, in the page and in both viewers (`browse_state.reset_view`).
+  The rotation used to carry over into the next manuscript. A reload of the same page, after a
+  correction or a comment, keeps the view (`browse_state.image_key`); it used to reset it. A
+  click on the library already on screen no longer redraws the image or resets the view.
+- **Reset View resets once.** The browser reset both viewers, and then the server sent a
+  second reset about 0.3 s later. That second reset undid any zoom made in between. The server
+  now only records the reset.
+- **A drag keeps the image in its box.** Before, a drag could move the image out of sight, and
+  only Reset brought it back. On each axis, at least half of the smaller of the image and the
+  box now stays inside the box. The drag also starts on the dark area around the image. The
+  image follows the pointer at once, without the 0.1 s transition that made it trail behind
+  (`web/static/manuscript_viewer.js`: `_clampPan`, `_follow`).
+- **A pinch zooms about the fingers.** It zoomed about the middle of the image, so a pinch at
+  the foot of a page sent the foot off the screen. The point under the fingers now stays under
+  them, and two fingers pan.
+
+#### Changed
+- **The image adjustments respond at once.** Brightness, contrast, gamma, invert and the
+  `tune` toggle are applied in the browser (`window.browseAdjust`, on both viewers). Each step
+  used to go to the server and back, about 0.3 s. The page only records the values, so the
+  sliders of a rebuilt page and of the fullscreen editor match what the image shows
+  (`web/pages/browse_image_tools.py`). The `tune` row stays open on the next page, its sliders
+  back at their defaults.
+- **Each slider sits beside its icon.** Before, a slider could wrap onto the next line without
+  its icon. **Reset Image** is now a text button; its icon was the same as Reset View's.
+- **Full screen has its own Previous and Next buttons, with the page number.** Over 30 days,
+  21 of 157 readers who turned pages left full screen to turn a page and went back in, 42 times
+  in all. A page turned there stays in full screen. On a phone the page number is hidden and
+  the two arrows stay.
+
+### The About page's Schechter photo is about 100 KB instead of 3.6 MB (web)
+
+#### Fixed
+- **`/about` loaded the Schechter photo as Wikimedia Commons' original: 3,628,141 bytes at
+  5665x5000 px**, for a figure at most 728 CSS px wide. The page now serves copies resized from that
+  file under `web/static/about/`, whole and uncropped: 728 px (101,338 bytes) for ordinary screens
+  and 1456 px (356,591 bytes) for 2x screens, chosen by the browser through `srcset`, loaded lazily,
+  with a content hash so the browser and Cloudflare keep them. The photo is public domain on Commons
+  (attribution not required); the caption is unchanged, and the source file is named in
+  `web/pages/about.py` (`SCHECHTER_SOURCE`). The banner image stays on Commons: its original is
+  438 KB at 1894x1293, about twice the 900x320 banner, and the home page shows the same file.
+  `tests/test_about_page_images.py` renders both language versions and fails on any image larger
+  than 500 KB or any remote image whose size was not measured.
+
+### The web process no longer logs a line per outgoing request (web)
+
+#### Fixed
+- **The web process logged 883K lines (55 MB) in 4.6 hours** on the live server on 2026-12-13,
+  formatted by a rich console handler on the event loop's thread (a py-spy sample showed
+  `rich/text.py::highlight_regex` there). The handler and the root logger's INFO level come from the
+  MCP SDK: `MCPServer()` calls `logging.basicConfig` when the public MCP server is on. The two
+  largest sources are gone:
+  - httpx's `HTTP Request:` INFO line for every request (86K lines): httpx and httpcore now log at
+    WARNING (`web/log_levels.py::quiet_request_loggers`, called by `web/main.py` at import), so their
+    warnings and errors are still written.
+  - `[get_user_client] No auth_session tokens` (62K lines), written for every signed-out visitor's
+    community read, is now DEBUG (`web/supabase_client.py::get_user_client`).
+  `tests/test_web_log_levels.py` reproduces the live configuration (root at INFO with a handler)
+  and checks both, and that `web/main.py` makes the call at module level.
+
+### A crawler's page is freed 5 s after it leaves, not 30-60 s (web)
+
+After v12.3.2 the website still stopped for 1.8-2.3 s about every 14 s (py-spy on production,
+2026-12-13: three stops in 45 s, each with one line of Python held while nothing else ran), and
+page changes still took 2-6 s when one landed. Each stop is a full garbage collection walking
+every page still in memory, and most of those were crawlers' pages: Google's renderer stays
+connected about 33 s and its page was then kept NiceGUI's 30 s more, and Meta's, Yandex's and
+ElevenLabs' crawlers opened no socket here, so NiceGUI deleted their pages only 60 s after building
+them.
+
+- A page a crawler or an automated browser asked for goes `CRAWLER_PAGE_SECONDS` (5 s) after its
+  socket drops (`web/framework_patches.py::_patch_page_keep`).
+- A page for a crawler taken never to open a socket (`web/crawler_visibility.py::never_connects_user_agent`:
+  Meta's, ElevenLabs', Common Crawl and the AI-training fetchers) is deleted 5 s after it is sent,
+  unless it connected. Every other page keeps NiceGUI's 60 s: a browser whose socket names a page
+  that is gone reloads it, and Google's renderer can connect late. Yandex is left off: its
+  documentation says it renders some pages.
+- A person's page dropped from inside a crawler's disconnect no longer inherits the crawler's time
+  (nothing in the app does that today).
+- `/_internal/memstat` `page_keep` adds `crawler_seconds` and `crawler_pages_dropped_unconnected`.
+
 ## [12.3.2] - 2026-12-13 — Faster page changes
 
 **Website release.** Deploy: code only (no new data, nothing to set on the server). A page built for

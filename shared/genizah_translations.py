@@ -6778,6 +6778,13 @@ TRANSLATIONS.update({
         'עזרה לצד התוכנה: העזרה נפתחת בחלון לצד התוכנה, שממשיכה לעבוד, עם תוכן עניינים, חיפוש בעזרה (Ctrl+F) וחזרה אחורה. בכל לשונית יש "?" שפותח אותה בסעיף המתאים.',
 })
 
+# v12.4.0 the web What's New line, shown for 30 days (web/release_announcement.py).
+TRANSLATIONS.update({
+    'New: a reading mode when browsing a manuscript, and Quick View improvements - a better full '
+    'screen, faster navigation, and moving between Browse and Quick View':
+        'חדש: מצב קריאה בעיון בכתב יד, ושיפורים במבט המהיר - מסך מלא משופר, ניווט מהיר יותר, ומעבר בין עיון למבט מהיר',
+})
+
 # v12.3.0 the web What's New line, shown for 30 days (web/release_announcement.py).
 TRANSLATIONS.update({
     'New: choose how a new search starts, on the rebuilt Settings page':

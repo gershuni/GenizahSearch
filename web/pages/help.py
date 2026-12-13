@@ -1088,6 +1088,7 @@ _SHORTCUTS_HELP = {
 **Keyboard shortcuts:** press **?** on any page, or choose **Keyboard shortcuts** in the side menu, for the full list. The ones used most:
 - **/** — jump to the search box.
 - On **Browse**: the arrow keys turn the page, in the direction of the page buttons; **+** and **−** zoom in and out; **0** resets the view; **F** turns the reading mode on and off.
+- In **Quick View**: the arrow keys go to the next or previous result, **Shift** and an arrow to the page; **F** full screen; **Enter** opens Browse.
 - Dictionaries: see [Browse by Shelfmark](#help-browse).
 
 The keys do nothing while you type in a box or while a window is open.
@@ -1103,6 +1104,7 @@ The keys do nothing while you type in a box or while a window is open.
 **קיצורי מקלדת:** הקישו **?** בכל עמוד, או בחרו **קיצורי מקלדת** בתפריט הצד, כדי לראות את הרשימה המלאה. השימושיים ביותר:
 - **/** — מעבר לתיבת החיפוש.
 - ב**עיון**: מקשי החצים מעבירים עמוד, בכיוון של כפתורי העמודים; **+** ו-**−** מגדילים ומקטינים; **0** מאפס את התצוגה; **F** מפעיל ומבטל את מצב הקריאה.
+- ב**מבט מהיר**: מקשי החצים עוברים לתוצאה הבאה או הקודמת, **Shift** וחץ לעמוד; **F** מסך מלא; **Enter** פותח את העיון.
 - מילונים: ראו [עיון לפי מספר מדף](#help-browse).
 
 המקשים אינם פועלים בזמן הקלדה בתיבה או כשחלון פתוח.
@@ -1285,6 +1287,8 @@ The site fetches metadata and images from:
 The **Search History** button (clock icon) near the **Search** button lists your recent searches. Clicking one restores its query with all its settings, then runs the search again.
 
 In **Settings** you can choose what a new search opens with: its search mode and the transcriptions it searches.
+
+**Quick View**, from a result's button, shows its page's image and text over the results, and stays open while the search is still running. The arrow keys move to the next or previous result, **Shift** and an arrow to the next or previous page; **F** turns full screen on and off, and **Enter** opens the page in Browse, with the bar to the search's other results and a way back to Quick View.
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
         _md('''
@@ -2128,6 +2132,8 @@ def _create_hebrew_content(precision=None, band_counts=None):
 כפתור **היסטוריית חיפוש** (סמל השעון) שליד כפתור **חפש** מציג את החיפושים האחרונים שלכם. לחיצה על אחד מהם משחזרת את השאילתה כולל כל מאפייניה, ואז מריצה את החיפוש מחדש.
 
 ב**הגדרות** אפשר לבחור במה חיפוש חדש נפתח: מצב החיפוש והתעתיקים שבהם מחפשים.
+
+**מבט מהיר**, מהכפתור שבתוצאה, מציג את התמונה והטקסט של העמוד מעל התוצאות, ונשאר פתוח גם בזמן שהחיפוש עדיין רץ. מקשי החצים עוברים לתוצאה הבאה או הקודמת, **Shift** וחץ לעמוד הבא או הקודם; **F** מפעיל ומבטל מסך מלא, ו-**Enter** פותח את העמוד בעיון, עם סרגל התוצאות האחרות של החיפוש ודרך חזרה למבט המהיר.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         _md('''

@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.3.2
+# Dicta Genizah Search Pro 12.4.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -28,16 +28,17 @@ English and Hebrew.
 
 ---
 
-## What's New in Version 12.3.0?
+## What's New in Version 12.4.0?
 
-**A new Settings page.** The website's Settings are one page in four sections (Display, Search,
-Parallels Search, and Saved work and search history), each setting named for what it does, with
-labels above their controls on a phone. You can now choose how a new search starts: its search
-mode, the transcriptions it searches, and Parallels Search's method and options. A link, a search
-you go back to and a search from Browse keep their own settings.
+**A reading mode, and a faster Quick View.** Browse has a reading mode: press **F**, or the
+**Reading mode** button in the shelfmark's green card, and the image and the text fill the screen
+side by side under one compact bar, with the page, the results' arrows, the version, the
+dictionaries and Copy Link. The search page's Quick View moves through the results with the arrow
+keys (Shift and an arrow for the pages), opens the page in Browse with **Enter**, stays open while a
+search is still running, and shows the next result at once.
 
-- Two new buttons: **Clear search history** (Search's and Parallels Search's lists) and **Restore default settings**. Each asks first, and neither touches your saved work.
-- The text-size control shows its effect on the blessing that opens Genizah letters.
+- Quick View keeps the version you chose, its full screen takes the whole screen, and Browse opened from it shows the bar to the search's other results, with a way back to Quick View.
+- The manuscript image shows the whole leaf at 100%; every new image starts from the whole page, upright; the image adjustments respond at once; full screen has its own page buttons.
 - The desktop app stays at 12.0.0: a lean installer that brings the indexes and research data at the first start, kept on the drive you choose.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).

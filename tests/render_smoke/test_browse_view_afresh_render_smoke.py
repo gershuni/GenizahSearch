@@ -168,6 +168,11 @@ def test_a_load_overtaken_during_its_title_lookup_leaves_the_newer_page_alone():
             sent = ' '.join(str(c.args[0]) for c in run_js.call_args_list)
             assert VIEW_AFRESH_JS not in sent, 'the overtaken load reset the newer page'
             assert _image_element(user) is shown, 'the overtaken load drew the page again'
+            # The view is kept in the page's state; the markup shows it only once the page is
+            # drawn again, and Phase B's redraw may or may not have come after the zoom (it
+            # failed about one run in three when it came first). Draw it again here.
+            _rebuild(user)
+            await _wait_until(lambda: _image_element(user) not in (None, shown))
             markup = _image_markup(user)
             assert 'scale(2.25)' in markup and 'rotate(-90deg)' in markup, markup
             assert _slider(user, 'Brightness').value == 30

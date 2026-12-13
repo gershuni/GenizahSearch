@@ -8,6 +8,59 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.4.0",
+        "date": "2026-12-13",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Reading mode and a faster Quick View",
+            "he": "מצב קריאה, ומבט מהיר משופר"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "Browse has a reading mode: press F, or the Reading mode button in the shelfmark's green card, and the image and the text fill the screen side by side under one compact bar, with the page, the results' arrows, the version, the dictionaries and Copy Link. Esc leaves it.",
+                "he": "בעיון יש מצב קריאה: הקישו F, או לחצו על הכפתור מצב קריאה בכרטיס הירוק של מספר המדף, והתמונה והטקסט ממלאים את המסך זה לצד זה, מתחת לסרגל אחד עם העמוד, החצים של התוצאות, הגרסה, המילונים והעתקת הקישור. Esc יוצא ממנו."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "In the search page's Quick View, the arrow keys move to the next or previous result, Shift and an arrow to the next or previous page, F turns full screen on and off, and Enter opens the page in Browse.",
+                "he": "במבט המהיר שבדף החיפוש, מקשי החצים עוברים לתוצאה הבאה או הקודמת, Shift וחץ לעמוד הבא או הקודם, F מפעיל ומבטל מסך מלא, ו-Enter פותח את העמוד בעיון."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "Quick View stays open while a search is still running, shows the next result at once, keeps the version you chose, and its full screen takes the whole screen.",
+                "he": "המבט המהיר נשאר פתוח בזמן שהחיפוש עדיין רץ, מציג מיד את התוצאה הבאה, שומר על הגרסה שבחרתם, והמסך המלא שלו תופס את כל המסך."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "Browse opened from Quick View shows the bar to the search's other results, and its list leads back to Quick View.",
+                "he": "עיון שנפתח מהמבט המהיר מציג את סרגל התוצאות האחרות של החיפוש, והרשימה שבו מחזירה למבט המהיר."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The manuscript image shows the whole leaf at 100%, every new image starts from the whole page, upright, the image adjustments respond at once, and full screen has its own page buttons.",
+                "he": "תמונת כתב היד מוצגת במלואה ב-100%, כל תמונה חדשה נפתחת מהעמוד כולו ובלי סיבוב, כוונון התמונה מגיב מיד, ובמסך המלא יש כפתורי עמודים משלו."
+            }
+        ]
+    },
+    {
         "version": "12.3.2",
         "date": "2026-12-13",
         "apps": [
