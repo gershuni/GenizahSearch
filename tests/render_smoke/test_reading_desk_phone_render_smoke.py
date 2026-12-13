@@ -194,6 +194,22 @@ def _leave_by_a_shelfmark(user):
     _click(user, names[0])
 
 
+async def _until(ready, what, timeout=30.0):
+    """Wait for *ready*, and fail saying *what* did not happen. ``_wait_until`` gives up silently
+    after 10 s: on a slow Windows runner the shelfmark's page had not come by then, the test forced its
+    error onto a page still loading, the load drew the manuscript over it, and the error screen's check
+    failed for a reason it did not name. A longer wait costs nothing when the page comes."""
+    await _wait_until(ready, timeout=timeout)
+    assert ready(), what
+
+
+def _settled_on_frag_c(user, state):
+    """The shelfmark's search finished: its page drawn, its enrichment landed (Phase B's own redraw done,
+    so nothing of the load is left to draw the page again), and the way back offered."""
+    return (_back_button(user) is not None and not state.is_loading and state.enrichment_loaded
+            and state.current_page is not None and state.current_page.shelfmark == 'Frag C')
+
+
 def test_the_way_back_shows_when_the_shelfmark_found_nothing(tmp_path):
     """A shelfmark clicked in the desk that finds nothing leaves the page on its error (or
     welcome) screen, drawn before anything else returned: the way back is drawn first, so it is there too."""
@@ -210,14 +226,13 @@ def test_the_way_back_shows_when_the_shelfmark_found_nothing(tmp_path):
         [state] = states
         _leave_by_a_shelfmark(user)
         # the shelfmark's search finished (it draws the page it found): then its failure is drawn
-        await _wait_until(lambda: _back_button(user) is not None and not state.is_loading
-                          and state.current_page is not None and state.current_page.shelfmark == 'Frag C')
+        await _until(lambda: _settled_on_frag_c(user, state), "the shelfmark's page did not settle")
         redraw = [b for b in _all_elements(user) if isinstance(b, ui.button)
                   and ({b.text, b.props.get('aria-label')} & {'Show Metadata', 'Hide Metadata'})]
         state.error, state.current_page = 'Nothing found', None
         _click(user, redraw[0])                                         # the page drawn again, on its error
-        await _wait_until(lambda: any(isinstance(e, ui.label) and e.text == 'Nothing found'
-                                      for e in _all_elements(user)))
+        await _until(lambda: any(isinstance(e, ui.label) and e.text == 'Nothing found'
+                                 for e in _all_elements(user)), 'the error was not drawn')
         seen['error_screen'] = not any('browse-header-card' in e.classes for e in _all_elements(user))
         seen['back'] = _back_button(user) is not None
         # and it brings the desk back from there: no page to draw it around, its first fragment's is loaded
@@ -352,8 +367,8 @@ def test_leaving_by_a_shelfmark_brings_the_way_back_into_sight(tmp_path):
         with patch.object(Client, 'run_javascript', spy):
             _leave_by_a_shelfmark(user)
             # and the search went on to the manuscript it found (the first try raised there and stopped it)
-            await _wait_until(lambda: _back_button(user) is not None and state.current_page is not None
-                              and state.current_page.shelfmark == 'Frag C')
+            await _until(lambda: _back_button(user) is not None and state.current_page is not None
+                         and state.current_page.shelfmark == 'Frag C', 'the search did not reach Frag C')
         seen['top'] = [c for c in sent if c == di.TO_THE_TOP_JS]
 
     with patch.object(browse, 'BrowseState', Recording):
@@ -378,13 +393,13 @@ def test_back_from_an_empty_result_with_no_page_to_load_keeps_the_desk(tmp_path)
         await _wait_until(lambda: _switch(user) is not None)
         [state] = states
         _leave_by_a_shelfmark(user)
-        await _wait_until(lambda: _back_button(user) is not None and not state.is_loading
-                          and state.current_page is not None and state.current_page.shelfmark == 'Frag C')
+        await _until(lambda: _settled_on_frag_c(user, state), "the shelfmark's page did not settle")
         redraw = [b for b in _all_elements(user) if isinstance(b, ui.button)
                   and ({b.text, b.props.get('aria-label')} & {'Show Metadata', 'Hide Metadata'})]
         state.error, state.current_page = 'Nothing found', None
         _click(user, redraw[0])
-        await _wait_until(lambda: _back_button(user) is not None and _one(user, 'browse-header-card') is None)
+        await _until(lambda: _back_button(user) is not None and _one(user, 'browse-header-card') is None,
+                     'the error screen, with its way back, was not drawn')
         service = browse.get_service()
         real = service.get_browse_page.side_effect
         service.get_browse_page.side_effect = lambda *a, **k: None          # the page does not come,
