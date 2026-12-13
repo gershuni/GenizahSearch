@@ -8,6 +8,50 @@ which is not public.
 
 ---
 
+## [12.3.2] - 2026-12-13 — Faster page changes
+
+**Website release.** Deploy: code only (no new data, nothing to set on the server). A page built for
+a crawler or an automated browser is no longer kept five minutes after it closes, which kept the
+server pausing every half minute. robots.txt keeps GoogleOther, Meta's web indexer and ElevenLabs'
+crawler off /browse. The Help Center reads its counts once per data file. The sitemap leaves out
+/help while /help is marked noindex. This version has no New Features! line; the version history has
+its entry. Nothing changes in the desktop app; the installer stays at 12.0.0.
+
+### Crawlers' pages are no longer kept five minutes, and three crawlers are kept off /browse (web)
+
+#### Fixed
+- **The web process stopped for 3-4 s about every 24 s, for every reader.** Measured 2026-12-13
+  on the live server: 779 stops in 4.6 hours, each on the CPU, none waiting on input or output.
+  A py-spy sample showed both stops in its window as one trivial line of Python held for 4 s
+  while every other thread was idle: garbage collection. It walked the pages that crawlers left
+  behind: from 00:00 to 05:18 UTC they built about 4,600 pages an hour against fewer than 120 from
+  people, and opened about 4,000 sockets an hour. Since v12.2.0 every page whose socket drops is
+  kept five minutes, up to 200 at once, so crawler pages kept all 200 places full. A page asked
+  for by a crawler or an automated browser (its user agent,
+  `web/crawler_visibility.py::is_automated_user_agent`) now gets NiceGUI's own 30 s again
+  (`web/framework_patches.py::_patch_page_keep`), which also leaves the 200 places to readers.
+  `/_internal/memstat` counts them in `page_keep.crawler_pages_not_kept`.
+- **robots.txt keeps GoogleOther, Meta's web indexer and ElevenLabs' crawler off `/browse`**
+  (`BROWSE_LIMITED_ROBOTS_AGENTS`), and only there: their group repeats every rule of the general
+  group. They built about 1,900 of the 4,600 crawler pages an hour (GoogleOther about 1,070,
+  Meta's about 710, ElevenLabs' about 120) and bring no readers. GoogleOther is Google's research
+  crawler and its rules affect no Google product: Google Search's own crawler keeps `/browse`.
+  Meta's and ElevenLabs' pages do not say outright that they honour robots.txt; if they keep
+  coming, the next step is to refuse them at the server.
+
+### The Help Center opens about a second faster; the sitemap leaves out a noindex /help (web)
+
+#### Fixed
+- **The Help Center waited for a corpus-wide count on every view.** `/help` read the per-band
+  claim counts of its methods section with a query that joins every claim to its display evidence:
+  about 1.1 s warm and up to 4 s cold on a 233K-claim sidecar, measured locally, matching the
+  1.1-1.7 s (and up to 6.5 s) time to first byte measured on the live page. The counts are now read
+  once per loaded sidecar (`shared/discovery_service.py::get_band_claim_counts`, keyed on the path
+  and version, like the launch statistics). A failed read is not kept, so the next view retries it.
+- **`/sitemap-static.xml` listed `/help` while `/help` carries noindex** (the pre-release methods
+  section; `web/discovery.py::discovery_methods_noindex`). Search engines report a listed noindex
+  page as an error. `/help` is listed again once it may be indexed.
+
 ## [12.3.1] - 2026-12-12 — What's New from the Help Center
 
 **Website release.** Deploy: code only (no new data, nothing to set on the server). The New

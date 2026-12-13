@@ -8,6 +8,35 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.3.2",
+        "date": "2026-12-13",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Faster page changes",
+            "he": "מעבר מהיר יותר בין דפים"
+        },
+        "items": [
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "Moving between pages is faster and steadier, also while automated crawlers visit the site.",
+                "he": "המעבר בין דפים מהיר ויציב יותר, גם בזמן שסורקים אוטומטיים מבקרים באתר."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The Help Center opens about a second faster.",
+                "he": "מרכז העזרה נפתח כשנייה מהר יותר."
+            }
+        ]
+    },
+    {
         "version": "12.3.1",
         "date": "2026-12-12",
         "apps": [
