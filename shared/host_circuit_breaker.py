@@ -73,10 +73,14 @@ class HostBreaker:
             return time.monotonic() < self._open_until
 
     def retry_after(self) -> int:
-        """Whole seconds left in the open window (0 when closed)."""
+        """Whole seconds left in the open window (0 when closed), never more than the window.
+
+        ``left`` is rounded to the microsecond before it is rounded up: ``now + window`` is
+        rounded when it is stored, so with an unchanged clock ``left`` can come out a hair
+        over the window (60.000000000000014), and ``ceil`` would make that 61."""
         with self._lock_of():
             left = self._open_until - time.monotonic()
-        return max(1, math.ceil(left)) if left > 0 else 0
+        return max(1, math.ceil(round(left, 6))) if left > 0 else 0
 
     def record_failure(self, failure_type: str, path: str) -> None:
         just_opened = False

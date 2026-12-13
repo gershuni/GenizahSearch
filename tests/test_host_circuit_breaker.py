@@ -147,6 +147,23 @@ def test_retry_after_is_the_time_left_in_the_window():
     assert hcb.breaker_for(MAN).retry_after() == 0
 
 
+# A monotonic reading where ``(now + 60) - now`` comes out a hair over 60: the sum crosses a
+# power of two (128 to 256) and is rounded up. Windows' coarse clock often gives the same
+# reading again for ``retry_after``, so this is what a fresh runner sees.
+_ROUNDS_UP = 100.3
+
+
+def test_retry_after_never_exceeds_the_window_when_the_clock_has_not_moved():
+    window = hcb.HOST_CIRCUIT_WINDOW
+    assert (_ROUNDS_UP + window) - _ROUNDS_UP > window     # the reading still rounds up
+    with patch('shared.host_circuit_breaker.time.monotonic', return_value=_ROUNDS_UP):
+        _trip(CAM)
+        assert hcb.breaker_for(CAM).retry_after() == window
+        with pytest.raises(uf.HostUnavailable) as caught:
+            uf.guarded_get(CAM, path='t', getter=_answering(200))
+    assert caught.value.retry_after == window
+
+
 # --- guarded_get classification -------------------------------------------------------
 
 @pytest.mark.parametrize('status', [500, 502, 503, 504, 429])
