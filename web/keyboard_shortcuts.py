@@ -13,8 +13,9 @@ are named where the buttons are (their tooltips) and listed in one card:
 ``SECTIONS`` is what the card lists, and each row is a shortcut that exists: the
 keys are handled in web/static/js/shortcuts.js (every page), web/pages/browse.py's
 key script (Browse by Shelfmark), web/static/js/blau_lookup.js (the dictionaries,
-the M key) and web/pages/search.py (Space through the results). The tests read
-those scripts for each key.
+the M key), web/pages/search.py (Space through the results) and
+web/pages/search_results.py's Quick View key script. The tests read those scripts
+for each key.
 """
 from __future__ import annotations
 
@@ -53,8 +54,9 @@ def sections(rtl: bool, dictionaries: bool) -> list[tuple[str, list[tuple[tuple[
     """The card's sections: ``(title, [(keys, what they do)])``, untranslated; ``keys``
     are pressed together (``PLAIN_WORDS`` are actions, not keys).
 
-    The page arrows follow the page's direction, as the buttons do: in Hebrew the next
-    page is to the left. The dictionary rows only where a dictionary is served."""
+    The arrows follow the page's direction, as the buttons do: in Hebrew the next page
+    (and Quick View's next result) is to the left. The dictionary rows only where a
+    dictionary is served."""
     next_key, prev_key = ('←', '→') if rtl else ('→', '←')
     browse = [
         ((next_key,), 'Next Page'),
@@ -80,6 +82,11 @@ def sections(rtl: bool, dictionaries: bool) -> list[tuple[str, list[tuple[tuple[
         ('Search', [(('Enter',), 'Run the search'),
                     (('Space',), 'Scroll the results down'),
                     (('Shift', 'Space'), 'Scroll the results up')]),
+        ('Quick View', [((next_key,), 'Next result'),
+                        ((prev_key,), 'Previous result'),
+                        (('Shift', next_key), 'Next Page'),
+                        (('Shift', prev_key), 'Previous Page'),
+                        (('F',), 'Fullscreen')]),
     ]
 
 

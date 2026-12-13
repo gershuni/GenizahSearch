@@ -967,8 +967,9 @@ def render_lookup(result: Optional[BlauAnswer], *, credit_he: str = '', credit_e
                     button.set_text(f'+{remaining} {tr("more entries")} · {tr("Show more examples")}')
                 except Exception:
                     logger.exception('Additional dictionary examples could not be read')
-                    with extra:
-                        ui.label(tr('The dictionary lookup failed. Please try again.'))
+                    if not extra.is_deleted:   # the panel closed meanwhile
+                        with extra:
+                            ui.label(tr('The dictionary lookup failed. Please try again.'))
                 finally:
                     if not button.is_deleted:
                         button.enable()

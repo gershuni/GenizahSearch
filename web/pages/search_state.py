@@ -235,6 +235,23 @@ class AdvancedViewState:
         # The image's angle, kept across the dialog's redraws (full screen, edit
         # mode, a folio, a late page count); 0 again for another result.
         self.rotation = 0
+        # Which load an answer belongs to: Next/Previous result counts both, Next/Previous page the
+        # second. An answer is used only while the pair is still the one it was asked under (an
+        # earlier result's answer, after A -> B -> A, is not).
+        self.result_seq: int = 0
+        self.page_seq: int = 0
+        # Between Next/Previous result and its content: what is drawn meanwhile is the loading sign.
+        self.loading: bool = False
+        # The dialog is closing or closed: nothing late draws into it.
+        self.closed: bool = False
+        # The way the reader moves through the results (+1 / -1): the neighbour fetched ahead.
+        self.travel: int = 1
+        # sys_id -> the task reading that manuscript's library images (quick_view_external_images),
+        # the current one's and the neighbour's fetched ahead; a few at most.
+        self.external_tasks: dict = {}
+        # The version the reader chose on the page on screen ({'text', 'info'}), kept over a redraw
+        # of that page (full screen, a late page count); None on a new result or page.
+        self.reader_choice: Optional[dict] = None
 
 
 # ---------------------------------------------------------------------------

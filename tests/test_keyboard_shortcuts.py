@@ -19,6 +19,7 @@ BLAU_JS = (REPO / 'web' / 'static' / 'js' / 'blau_lookup.js').read_text(encoding
 BROWSE = (REPO / 'web' / 'pages' / 'browse.py').read_text(encoding='utf-8')
 SEARCH = (REPO / 'web' / 'pages' / 'search.py').read_text(encoding='utf-8')
 HOME = (REPO / 'web' / 'pages' / 'home.py').read_text(encoding='utf-8')
+SEARCH_RESULTS = (REPO / 'web' / 'pages' / 'search_results.py').read_text(encoding='utf-8')
 MAIN = (REPO / 'web' / 'main.py').read_text(encoding='utf-8')
 
 
@@ -34,7 +35,8 @@ def test_every_string_on_the_card_has_its_hebrew():
 
 def test_the_page_arrows_follow_the_page_direction():
     def keys(rtl):
-        rows = dict((text, k) for _, section in ks.sections(rtl, False) for k, text in section)
+        rows = dict((text, k) for title, section in ks.sections(rtl, False)
+                    if title == 'Browse by Shelfmark' for k, text in section)
         return rows['Next Page'], rows['Previous Page']
 
     assert keys(rtl=True) == (('←',), ('→',))
@@ -52,6 +54,23 @@ def test_every_browse_row_on_the_card_has_its_key_in_the_page_script():
         assert key_test in script, action
         assert f"action = '{action}'" in script, action
         assert f'data-action="{action}"' in BROWSE, f'no button carries data-action="{action}"'
+
+
+def test_the_quick_view_rows_match_its_key_script():
+    from web.pages import search_results
+    script = search_results._QUICK_VIEW_KEYS_JS
+    for rtl, (next_key, prev_key) in ((True, ('←', '→')), (False, ('→', '←'))):
+        rows = dict(next(rows for title, rows in ks.sections(rtl, False) if title == 'Quick View'))
+        rows = {text: keys for keys, text in rows.items()}
+        assert rows == {'Next result': (next_key,), 'Previous result': (prev_key,),
+                        'Next Page': ('Shift', next_key), 'Previous Page': ('Shift', prev_key),
+                        'Fullscreen': ('F',)}, rows
+    # in Hebrew (rtl) the next one is to the left; Shift moves by page; F, by its key too
+    assert "const forward = (e.key === 'ArrowLeft') === rtl;" in script
+    assert "(forward ? 'next' : 'prev') + (e.shiftKey ? '-page' : '-result')" in script
+    assert "e.code === 'KeyF'" in script and "isF ? 'fullscreen'" in script
+    for name in ('next-result', 'prev-result', 'next-page', 'prev-page', 'fullscreen'):
+        assert f'{{QUICK_VIEW_KEY_ATTR}}={name}' in SEARCH_RESULTS, f'no Quick View button is {name}'
 
 
 def test_the_browse_keys_leave_the_browser_s_own_shortcuts_alone():

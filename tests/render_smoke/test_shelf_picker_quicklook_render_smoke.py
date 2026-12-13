@@ -47,6 +47,14 @@ def _switch_page(start: str = ''):
                       pick_label='Open')
 
 
+@ui.page('/_test/shelf-look-gone')
+def _gone_page(start: str = ''):
+    from web.components.shelfmark_tree_picker import open_shelf_picker
+    SERVICE['container'] = container = ui.column()
+    SERVICE['picker'] = open_shelf_picker(container, SERVICE['svc'], PICKED.append, start=start or None,
+                                          pick_label='Open')
+
+
 def _els(user, attr):
     with user.client:
         return [e for e in user.client.elements.values() if attr in e.props and not e.is_deleted]
@@ -54,6 +62,22 @@ def _els(user, attr):
 
 def _testid(user, testid):
     return [e for e in _els(user, 'data-testid') if e.props['data-testid'] == testid]
+
+
+def _close_picker(user, dialog):
+    """Esc: the dialog closes, then Quasar's ``hide`` (fired here as the browser would)."""
+    from nicegui import events
+    with user.client:
+        dialog.close()
+        for listener in list(dialog._event_listeners.values()):
+            if listener.type == 'hide':
+                events.handle_event(listener.handler, events.GenericEventArguments(
+                    sender=dialog, client=user.client, args={}))
+
+
+def _ids(user):
+    with user.client:
+        return set(user.client.elements)
 
 
 async def _until(predicate, timeout=5.0):
@@ -166,6 +190,81 @@ def test_the_pane_s_button_opens_it_at_the_pane_s_page_and_the_arrows_walk(tmp_p
     assert where.startswith('2 of ') and page_label == 'Image 1 of 3'
     assert shows[0][3] == {'fresh': True, 'like': None, 'none': False} and shows[-1][1] == f'/img/{SECOND}/1?width=__W__'
     assert 'kind: "leaves"' in seen['back']                      # the keyboard back on its row
+
+
+def test_a_closed_picker_leaves_nothing_behind_its_quick_look_included(tmp_path, monkeypatch):
+    """Each "Pick from the shelf" left its whole dialog (and its quick look) hidden in the page, kept
+    alive by NiceGUI's placeholder for it: closed, they go."""
+    from nicegui import events
+    scripts = []
+    svc = _setup(tmp_path, monkeypatch, scripts)
+    seen = {}
+
+    async def go():
+        async with _app(object()) as user:
+            await _get_page(user, f'/_test/shelf-look-gone?start={FIRST}')
+            await _connect(user)
+            assert await _until(lambda: _testid(user, 'shelf-quick-look'))
+            UserInteraction(user, {_testid(user, 'shelf-quick-look')[0]}, None).click()
+            assert await _until(lambda: _testid(user, 'shelf-look'))
+            picker, container = SERVICE['picker'], SERVICE['container']
+            with user.client:
+                looks = [d for d in user.client.elements.values()
+                         if isinstance(d, ui.dialog) and d is not picker]
+                seen['looks'] = len(looks)
+                picker.close()
+                for listener in list(picker._event_listeners.values()):
+                    if listener.type == 'hide':
+                        events.handle_event(listener.handler, events.GenericEventArguments(
+                            sender=picker, client=user.client, args={}))
+            await asyncio.sleep(0.1)
+            seen['picker_deleted'] = picker.is_deleted
+            seen['looks_deleted'] = all(d.is_deleted for d in looks)
+            with user.client:
+                seen['left'] = [type(e).__name__ for e in user.client.elements.values() if e.id > container.id]
+
+    try:
+        _run(go)
+    finally:
+        svc.close()
+    assert seen['looks'] == 1, seen
+    assert seen['picker_deleted'], 'a closed picker stays in the page'
+    assert seen['looks_deleted'], "a closed picker's quick look stays in the page"
+    assert seen['left'] == [], f"a closed picker left {seen['left']} behind"
+
+
+def test_a_picker_closed_while_its_lists_are_read_draws_nothing_after(tmp_path, monkeypatch):
+    import threading
+    from web.components import shelfmark_tree_picker as picker
+    scripts = []
+    svc = _setup(tmp_path, monkeypatch, scripts)
+    reading, real = threading.Event(), picker.load_view
+    seen = {}
+
+    def slow_view(*args, **kwargs):
+        reading.set()
+        time.sleep(0.6)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(picker, 'load_view', slow_view)
+
+    async def go():
+        async with _app(object()) as user:
+            await _get_page(user, f'/_test/shelf-look-gone?start={FIRST}')
+            await _connect(user)
+            assert await _until(reading.is_set), 'its lists were never read'
+            _close_picker(user, SERVICE['picker'])
+            await asyncio.sleep(0.05)
+            after_close = _ids(user)
+            await asyncio.sleep(1.0)                # past the read
+            seen['deleted'] = SERVICE['picker'].is_deleted
+            seen['new'] = sorted(_ids(user) - after_close)
+
+    try:
+        _run(go)
+    finally:
+        svc.close()
+    assert seen['deleted']
+    assert seen['new'] == [], f"a closed picker drew {len(seen['new'])} elements when its read came"
 
 
 def test_q_on_a_row_opens_it_and_enter_takes_it(tmp_path, monkeypatch):

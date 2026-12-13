@@ -164,6 +164,7 @@ def create_version_selector(
     full_original_text: Optional[str] = None,
     must_contain: Optional[str] = None,
     prefer_version: Optional[str] = None,
+    reader_choice: Optional[Dict[str, Any]] = None,
 ):
     """Create a version selector dropdown.
 
@@ -189,6 +190,10 @@ def create_version_selector(
         prefer_version: a scholarly transcription's search hit (``fgp:<id>`` /
             ``pgp:<id>``, editions plan section 3.4): that source is the default, ahead of
             every rule above, when it is among *all_sources*.
+        reader_choice: the version the reader chose on this page, which the caller shows already
+            (``{'text', 'info'}``, *info* as ``on_version_change`` gave it, with its ``label`` and
+            ``label_color``): a redraw of the same page (Quick View's full screen, a late page count)
+            names it, and applies no default over it.
     """
     container = ui.row().classes('items-center gap-2')
     # The default is applied from a task started below, which has no page of
@@ -230,6 +235,10 @@ def create_version_selector(
         if marks_button is not None:
             marks_button.set_visibility((info or {}).get('uid') in _marks_uids)
         if _notify_caller:
+            # What the chooser names it by now, for a redraw that keeps it (reader_choice).
+            info = dict(info or {})
+            info.setdefault('label', version_label.text)
+            info.setdefault('label_color', version_label._style.get('color', ''))
             _notify_caller(text, info)
 
     with container:
@@ -409,6 +418,8 @@ def create_version_selector(
             )
             if versions_data is None:
                 return  # cancelled or app stopping (run.io_bound returned None)
+            if container.is_deleted:
+                return  # its page was redrawn meanwhile (another page or result, a dialog closed)
             current_default = versions_data.get('current_default')
 
             if current_default:
@@ -423,17 +434,28 @@ def create_version_selector(
                 version_label.text = 'V0.8'
 
         async def _safe_load():
+            if container.is_deleted:
+                return  # redrawn before the default was applied: the new chooser applies its own
             try:
                 with page_client:
                     await load_and_apply_latest()
             except RuntimeError:
                 pass  # Parent element was deleted (NiceGUI timer lifecycle)
 
-        # Use call_later instead of ui.timer to avoid parent_slot RuntimeError
-        # when content_container.clear() destroys the timer's parent element
-        asyncio.get_event_loop().call_later(
-            0.1, lambda: asyncio.create_task(_safe_load())
-        )
+        if reader_choice:
+            # The reader's choice, on screen already: named, and no default applied over it.
+            _chosen = reader_choice.get('info') or {}
+            version_label.text = _chosen.get('label') or version_label.text
+            if _chosen.get('label_color'):
+                version_label.style(f"color: {_chosen['label_color']};")
+            if marks_button is not None:
+                marks_button.set_visibility(_chosen.get('uid') in _marks_uids)
+        else:
+            # Use call_later instead of ui.timer to avoid parent_slot RuntimeError
+            # when content_container.clear() destroys the timer's parent element
+            asyncio.get_event_loop().call_later(
+                0.1, lambda: asyncio.create_task(_safe_load())
+            )
 
         with version_label as btn:
             menu = ui.menu()
@@ -444,6 +466,8 @@ def create_version_selector(
                 menu_data = await fetch_version_menu_data_async(
                     document_id, page_number
                 )
+                if menu.is_deleted:
+                    return  # its page was redrawn while the menu loaded
                 if menu_data is None:
                     # Cancelled or app stopping: close the "Loading..." menu; the
                     # next click loads it again.

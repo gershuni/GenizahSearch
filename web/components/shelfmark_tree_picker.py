@@ -1677,6 +1677,29 @@ def _list_options(data) -> dict:
     return out
 
 
+def _own_holder(container):
+    """A hidden holder in ``container`` to make a dialog in. NiceGUI ties a dialog to the place it is
+    made in: a placeholder there deletes the dialog when that place goes, and keeps the dialog object
+    alive until then. Made in the page's layout, both stayed for the page's lifetime; made in a holder
+    of its own, deleting the holder takes the placeholder."""
+    with container:
+        return ui.element().classes('hidden')
+
+
+def _dialog_deleted_on_hide(container) -> ui.dialog:
+    """A dialog for one opening: it and its holder (_own_holder) are deleted once it has closed."""
+    holder = _own_holder(container)
+    with holder:
+        dialog = ui.dialog()
+
+    def gone():
+        for element in (dialog, holder):
+            if not element.is_deleted:
+                element.delete()
+    dialog.on('hide', gone)
+    return dialog
+
+
 def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any]] = None,
                       start: Optional[str] = None, title: Optional[str] = None, *, mode: str = 'single',
                       purpose: str = '', on_confirm: Optional[Callable[[list, str], Any]] = None,
@@ -1754,9 +1777,10 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     words = {'single': pick_label or tr('Select'), 'multi': confirm_label or tr('Done')}
     switch = None
 
+    picker_holder = _own_holder(container)   # the picker and its quick look go with it, once closed
     with container:
         ui.add_css(_CSS)
-        with ui.dialog() as dialog, ui.card().classes('stp-card').props(
+        with picker_holder, ui.dialog() as dialog, ui.card().classes('stp-card').props(
                 f'dir={"rtl" if is_rtl() else "ltr"} data-testid="shelf-picker"') as card_el:
             with ui.row().classes('w-full items-center justify-between no-wrap'):
                 h3(title or tr('Pick from the shelf'), classes='text-lg font-semibold m-0')
@@ -2249,7 +2273,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             if box is not None and not box.is_deleted:
                 _run_js(box, 'window.__stpZoom && ' + code.replace('ID', str(box.id)))
 
-        with container:
+        with picker_holder:
             with ui.dialog().props('maximized') as dlg, ui.card().classes('stp-look').props(
                     f'dir={"rtl" if rtl else "ltr"} data-testid="shelf-look"'):
                 # the bar in three groups: back to the list and the shelfmark with its arrows (the start side),
@@ -2678,7 +2702,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         ms['sgen'] = gen = ms['sgen'] + 1
         state = await run.io_bound(_selection_state, service, ms['sel'].copy(), tuple(ms['boxes']),
                                    st['list_node'], lang)
-        if state is None or gen != ms['sgen']:
+        if state is None or gen != ms['sgen'] or dialog.is_deleted:
             return
         ms['state'] = state
         paint()
@@ -2715,7 +2739,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
     def paint():
         state = ms['state']
-        if state is None:
+        if state is None or dialog.is_deleted:      # closed: nothing of it is drawn again
             return
         chosen = state['chosen']
         for sid, items in list(ms['ticks'].items()):
@@ -2794,7 +2818,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         state = ms['state']
         if state is None:
             return
-        with container, ui.dialog() as everything, ui.card().classes('stp-all-chips').props(
+        with _dialog_deleted_on_hide(picker_holder) as everything, ui.card().classes('stp-all-chips').props(
                 f'dir={"rtl" if is_rtl() else "ltr"}'):
             with ui.row().classes('w-full items-center justify-between no-wrap'):
                 total = ui.label('').classes('font-semibold')
@@ -2815,7 +2839,6 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 fill()
 
         fill()
-        everything.on('hide', lambda: everything.delete())
         everything.open()
 
     async def remove_chip(key: str):
@@ -2950,7 +2973,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         options = await _load_list_options(lists_mgr)
         if not still_open() or not owner_ok():   # switched off, closed, or another tab, while it was read
             return
-        with container, ui.dialog() as ask, ui.card().classes('stp-save-card').props(
+        with _dialog_deleted_on_hide(picker_holder) as ask, ui.card().classes('stp-save-card').props(
                 f'dir={"rtl" if is_rtl() else "ltr"} data-testid="shelf-save-list"'):
             ui.label(tr('Add to List')).classes('font-semibold')
             target = None
@@ -3002,7 +3025,6 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             with ui.row().classes('w-full justify-end'):
                 ui.button(tr('Cancel'), on_click=ask.close).props('flat no-caps')
                 save_btn = ui.button(tr('Save'), on_click=do_save).props('unelevated no-caps color=primary')
-        ask.on('hide', lambda: ask.delete())
         ask.open()
 
     # -- drawing ------------------------------------------------------------------------------
@@ -3303,7 +3325,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             st['owed'].add(only)                   # ... and so is this list, by whichever load is the last
         view = await run.io_bound(load_view, service, tuple(st['path']), dict(st['filters']),
                                   dict(st['shown']), lang, labels, _title_of)
-        if gen != st['gen'] or view is None:      # None: the app is stopping
+        if gen != st['gen'] or view is None or dialog.is_deleted:   # None: the app is stopping
             return
         # The last load answers for every list changed meanwhile: a filter typed in one column while
         # another column's load was under way is not left with its old list.
@@ -3421,14 +3443,20 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                         ms['sel'] = kept
                         store.save_selection(purpose, ms['owner'], kept)
         first = await run.io_bound(start_at, service, start)
+        if dialog.is_deleted:                       # closed while it opened
+            return
         st['path'] = first.path
         st['ready'] = True                          # from now on a flip draws again (before: this does)
         if first.leaf is not None:
             st['highlight'] = first.leaf.id
             one['leaf'] = first.leaf                # opened at a manuscript: it is the one selected
             idx = await run.io_bound(direct_index, service, first.leaf)
+            if dialog.is_deleted:
+                return
             st['shown'][f"l:{first.leaf.node_id}"] = max(PAGE_SIZE, ((idx // PAGE_SIZE) + 1) * PAGE_SIZE)
         await draw()
+        if dialog.is_deleted:
+            return
         enable_actions()
         if first.leaf is not None and pane['leaf'] is None:
             await show_details(first.leaf)
@@ -3450,6 +3478,16 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         if keys:
             st['owed'].update(keys[:-1])
             await draw(only=keys[-1])
+
+    def picker_gone():
+        # Closed (Esc, its button, a pick): the picker goes, with its quick look and the placeholders
+        # NiceGUI ties them to (_own_holder). A read still on its way draws nothing after it: each
+        # checks dialog.is_deleted (draw, refresh, paint, begin, still_open, open_now) or the pane's
+        # own elements (show_details).
+        for element in (look['dlg'], dialog, picker_holder):
+            if element is not None and not element.is_deleted:
+                element.delete()
+    dialog.on('hide', picker_gone)
 
     show_mode()
     draw_empty_pane()

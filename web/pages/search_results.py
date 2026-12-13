@@ -64,7 +64,9 @@ import logging
 import re
 from shared.search_regex import compile as compile_search_regex, SearchBudgetExceeded, search_budget
 import html
+import json
 import asyncio
+import threading
 import time
 
 logger = logging.getLogger(__name__)
@@ -274,6 +276,25 @@ def _quick_view_result_label(idx: int, total: int, result) -> str:
     return f"{label} · {tr('Page not identified')}" if page_not_identified(result) else label
 
 
+def _quick_view_hit_key(result) -> tuple:
+    display = (result.get('display') or {}) if isinstance(result, dict) else {}
+    return (display.get('id'), display.get('img'), result.get('raw_header') if isinstance(result, dict) else None,
+            result.get('snippet') if isinstance(result, dict) else None)
+
+
+def _quick_view_hit_index(results, hit):
+    """Where ``hit`` stands in ``results``: the same row, else the first with its manuscript, page,
+    header and snippet (a redraw may hand over copies); None when it is not there."""
+    for i, row in enumerate(results):
+        if row is hit:
+            return i
+    key = _quick_view_hit_key(hit)
+    for i, row in enumerate(results):
+        if _quick_view_hit_key(row) == key:
+            return i
+    return None
+
+
 def _quick_view_text_is_rtl(version_info, text) -> bool:
     """Is the text Quick View shows right-to-left? Every transcription is; a translation
     (``is_translation`` in the chooser's ``version_info``) only when it holds Hebrew or Arabic
@@ -297,12 +318,232 @@ def _quick_view_has_reading_view(sys_id, page, current_text) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Quick View keys: the arrows press its buttons
+# ---------------------------------------------------------------------------
+
+#: The attribute on the buttons the arrows press: ``prev-result`` / ``next-result`` (the
+#: header's), ``prev-page`` / ``next-page`` (beside the text, and in full screen).
+QUICK_VIEW_KEY_ATTR = 'data-qv-key'
+#: The listener the dialog's ``show`` adds, on ``window`` so that there is never more than one.
+_QUICK_VIEW_KEYS_WINDOW = '__gsQuickViewKeys'
+
+#: The dialog's ``show`` handler: an arrow presses the next or previous result's button, with
+#: Shift the next or previous page's -- the buttons themselves, so a disabled one (the first
+#: or last) does nothing. The arrows follow the page as the buttons do: in Hebrew the next one
+#: is to the left (as /browse, web/pages/browse.py's key script). Left alone: Alt, Ctrl and Cmd
+#: (the browser's own); a text field, an editable text or a slider with the focus; another
+#: dialog or a menu over Quick View (the shortcuts card, a correction, a list). The listener
+#: goes with the dialog's ``hide`` (``_QUICK_VIEW_KEYS_OFF_JS``), and takes itself off at the
+#: next key if the card is no longer on the page (the page rebuilt without a hide).
+_QUICK_VIEW_KEYS_JS = r'''() => {
+  const root = '__QV_ROOT__', rtl = __QV_RTL__, slot = '__QV_WINDOW__';
+  if (window[slot]) document.removeEventListener('keydown', window[slot]);
+  const onKey = (e) => {
+    const card = document.getElementById(root);
+    if (!card) {
+      document.removeEventListener('keydown', onKey);
+      if (window[slot] === onKey) window[slot] = null;
+      return;
+    }
+    // F, as on /browse: by its place on the keyboard too (a Hebrew layout types another letter there).
+    const isF = e.code === 'KeyF' || e.key === 'f' || e.key === 'F';
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && !isF) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+    if (document.querySelector('.q-menu')) return;
+    const dialogs = document.querySelectorAll('.q-dialog');
+    if (!dialogs.length || !dialogs[dialogs.length - 1].contains(card)) return;
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA'
+                   || active.isContentEditable)) return;
+    // A focused slider owns the arrow keys only.
+    if (!isF && e.target.closest && e.target.closest('.q-slider, [role="slider"]')) return;
+    const forward = (e.key === 'ArrowLeft') === rtl;
+    const name = isF ? 'fullscreen' : (forward ? 'next' : 'prev') + (e.shiftKey ? '-page' : '-result');
+    const button = card.querySelector('[__QV_ATTR__="' + name + '"]');
+    if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
+    e.preventDefault();
+    button.click();
+  };
+  window[slot] = onKey;
+  document.addEventListener('keydown', onKey);
+}'''
+
+_QUICK_VIEW_KEYS_OFF_JS = r'''() => {
+  const slot = '__QV_WINDOW__';
+  if (window[slot]) document.removeEventListener('keydown', window[slot]);
+  window[slot] = null;
+}'''.replace('__QV_WINDOW__', _QUICK_VIEW_KEYS_WINDOW)
+
+
+def _quick_view_keys_js(root_id: str, rtl: bool) -> str:
+    """The dialog's ``show`` handler for the card ``root_id`` (its html id)."""
+    return (_QUICK_VIEW_KEYS_JS.replace('__QV_ROOT__', root_id)
+            .replace('__QV_RTL__', 'true' if rtl else 'false')
+            .replace('__QV_WINDOW__', _QUICK_VIEW_KEYS_WINDOW)
+            .replace('__QV_ATTR__', QUICK_VIEW_KEY_ATTR))
+
+
+# ---------------------------------------------------------------------------
+# Quick View full screen: the whole window, and the browser's own full screen
+# ---------------------------------------------------------------------------
+
+#: The card's class while Quick View is in full screen. The server lays the dialog out; the class
+#: tells the browser's click handler (``_QUICK_VIEW_FULLSCREEN_JS``) which way a click goes.
+QUICK_VIEW_FULLSCREEN_CLASS = 'qv-fullscreen'
+#: The content's width cap, dropped in full screen so the panels take the whole window.
+_QUICK_VIEW_CONTENT_CAP = 'max-w-6xl'
+#: The attribute on full screen's Exit button, which leaving the browser's full screen presses.
+QUICK_VIEW_FULLSCREEN_EXIT_ATTR = 'data-qv-fullscreen-exit'
+_QUICK_VIEW_FULLSCREEN_WINDOW = '__gsQuickViewFullscreen'
+
+#: The Full screen and Exit buttons' click, in the browser: as Fragment Puzzle's full screen
+#: (web/pages/puzzle.py, toggleFullscreen), the browser's own full screen is asked for where it is
+#: allowed -- within the click, which the browser requires -- and left with Quick View's. Leaving
+#: it otherwise (Esc) presses Exit, so the layout follows. Where it is refused, the layout alone.
+_QUICK_VIEW_FULLSCREEN_JS = r'''() => {
+  const card = document.getElementById('__QV_ROOT__');
+  const slot = '__QV_FS_WINDOW__';
+  const state = window[slot] || (window[slot] = {asked: false, onChange: null});
+  const leaving = !!card && card.classList.contains('__QV_FS_CLASS__');
+  try {
+    if (!leaving) {
+      if (!state.onChange) {
+        state.onChange = () => {
+          if (!document.fullscreenElement && state.asked) {
+            state.asked = false;
+            // Full screen's Exit, or, while a result loads (no Exit drawn), the header's button.
+            const exit = document.querySelector('[__QV_FS_EXIT__]')
+              || document.querySelector('[__QV_KEY_ATTR__="fullscreen"]');
+            if (exit) exit.click();
+          }
+        };
+        document.addEventListener('fullscreenchange', state.onChange);
+      }
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().then(() => { state.asked = true; }).catch(() => {});
+      }
+    } else if (state.asked) {
+      state.asked = false;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+  } catch (e) { /* the window-filling layout works without it */ }
+}'''
+
+#: The dialog's ``hide``: Quick View closed in full screen leaves the browser's full screen too.
+_QUICK_VIEW_FULLSCREEN_OFF_JS = r'''() => {
+  const state = window['__QV_FS_WINDOW__'];
+  if (!state) return;
+  if (state.onChange) document.removeEventListener('fullscreenchange', state.onChange);
+  window['__QV_FS_WINDOW__'] = null;
+  try {
+    if (state.asked && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (e) { /* nothing to leave */ }
+}'''.replace('__QV_FS_WINDOW__', _QUICK_VIEW_FULLSCREEN_WINDOW)
+
+
+def _quick_view_fullscreen_js(root_id: str) -> str:
+    """The Full screen and Exit buttons' click handler for the card ``root_id`` (its html id)."""
+    return (_QUICK_VIEW_FULLSCREEN_JS.replace('__QV_ROOT__', root_id)
+            .replace('__QV_FS_WINDOW__', _QUICK_VIEW_FULLSCREEN_WINDOW)
+            .replace('__QV_FS_CLASS__', QUICK_VIEW_FULLSCREEN_CLASS)
+            .replace('__QV_FS_EXIT__', QUICK_VIEW_FULLSCREEN_EXIT_ATTR)
+            .replace('__QV_KEY_ATTR__', QUICK_VIEW_KEY_ATTR))
+
+
+def _quick_view_key_hint(rtl: bool, forward: bool, page: bool) -> str:
+    """The key a Quick View arrow button's tooltip names, as /browse's: ``←`` / ``→``, with
+    ``Shift+`` for a page. In Hebrew the next one is to the left."""
+    arrow = ('←' if rtl else '→') if forward else ('→' if rtl else '←')
+    return f'Shift+{arrow}' if page else arrow
+
+
+# ---------------------------------------------------------------------------
 # Quick View image: the one Browse shows first
 # ---------------------------------------------------------------------------
 
 #: How long Quick View waits for the manuscript's library images before it shows the
 #: NLI image; a later answer that changes the image swaps it in.
 QUICK_VIEW_EXTERNAL_WAIT_S = 2.5
+#: How long a result is on screen before the next one's library images are read ahead (the reader
+#: pressing on quickly fetches nothing ahead), and how many such reads run at once in the process.
+QUICK_VIEW_PREFETCH_DWELL_S = 0.4
+QUICK_VIEW_PREFETCH_LIMIT = 4
+#: How long the previous result may stay on screen under the new header before the loading sign
+#: replaces it (an answer from memory comes sooner, and then nothing flickers).
+QUICK_VIEW_LOADING_SIGN_S = 0.15
+#: Marks Quick View's loading sign (data-qv-loading).
+QUICK_VIEW_LOADING_ATTR = 'data-qv-loading'
+#: The read-aheads running now, in all dialogs: each counted until its thread has finished.
+_quick_view_prefetches = 0
+_quick_view_prefetch_lock = threading.Lock()
+#: Library-image reads a Quick View keeps once finished (the current manuscript, the one read
+#: ahead, the last one); reads still running are all kept, so none is started twice.
+QUICK_VIEW_DONE_READS_KEPT = 3
+#: How often an open Quick View looks for the search's redrawn result list (Next enabled once
+#: more results came in after the only one).
+QUICK_VIEW_LIST_WATCH_S = 1.0
+
+
+def _quick_view_retrieve(future):
+    """A read's failure, retrieved: it is only a missed read, already logged where awaited."""
+    if not future.cancelled():
+        future.exception()
+
+
+def _quick_view_prefetch(sys_id: str):
+    """Read ``sys_id``'s library images ahead, in a thread, unless QUICK_VIEW_PREFETCH_LIMIT are
+    running: the task, or None. The count falls when the thread ends (or when it is cancelled before
+    it started), never when a caller stops waiting: a running thread cannot be cancelled
+    (web/bounded_io.py)."""
+    global _quick_view_prefetches
+    with _quick_view_prefetch_lock:
+        if _quick_view_prefetches >= QUICK_VIEW_PREFETCH_LIMIT:
+            return None
+        _quick_view_prefetches += 1
+    released = []
+
+    def _release():
+        global _quick_view_prefetches
+        with _quick_view_prefetch_lock:
+            if not released:
+                released.append(True)
+                _quick_view_prefetches -= 1
+
+    def _work():
+        try:
+            return quick_view_external_images(sys_id)
+        finally:
+            _release()
+
+    try:
+        work = run.thread_pool.submit(_work)
+    except RuntimeError:        # the executor is shutting down
+        _release()
+        return None
+    work.add_done_callback(lambda w: _release() if w.cancelled() else None)   # never ran
+    future = asyncio.wrap_future(work)
+    future.add_done_callback(_quick_view_retrieve)
+    return future
+
+
+def _quick_view_usable_read(task) -> bool:
+    """A library-image read still running, or finished with an answer: not failed, cancelled or
+    empty (``run.io_bound`` gives None when the app stops)."""
+    if task is None:
+        return False
+    if not task.done():
+        return True
+    return not task.cancelled() and task.exception() is None and bool(task.result())
+
+
+def _quick_view_keep_read(tasks: dict, sys_id: str, task) -> None:
+    """Keep ``task`` as ``sys_id``'s read in ``tasks``, as the latest: every read still running (so
+    none is started twice), and of the finished ones the last QUICK_VIEW_DONE_READS_KEPT."""
+    tasks.pop(sys_id, None)
+    tasks[sys_id] = task
+    done = [key for key, kept in tasks.items() if kept.done()]
+    for key in done[:-QUICK_VIEW_DONE_READS_KEPT]:
+        tasks.pop(key)
 #: The credit under an NLI image in Quick View (non-empty: switchImageCredit() skips a falsy value).
 QUICK_VIEW_NLI_CREDIT = 'הספרייה הלאומית / National Library of Israel'
 
@@ -405,6 +646,52 @@ def quick_view_image(sys_id, page_idx, *, page=None, fl_id=None, is_oxford=False
     )
 
 
+def _quick_view_image_inputs(result, page, p_num, fl_id=None):
+    """What :func:`quick_view_image` takes for ``result`` on its page ``p_num`` (``page``: that
+    BrowsePage, or None; ``fl_id``: the page's), as Quick View draws it and reads it ahead:
+    ``(page_idx, keyword arguments, the volume's IE id)``."""
+    display = result.get('display') or {}
+    sys_id = display.get('id', '')
+    shelfmark = display.get('shelfmark', 'Unknown')
+    library_code = display.get('library_code', '')
+    ie_id = None
+    if 'raw_header' in result and state.meta_mgr:
+        try:
+            parsed = state.meta_mgr.parse_full_id_components(result['raw_header'])
+            if not fl_id and not getattr(page, 'metadata_only', False):
+                fl_id = parsed.get('fl_id')
+            ie_id = parsed.get('ie_id')
+        except Exception:
+            pass  # an unparsable header: the page's own identity
+    # A search hit may still carry an older catalogue label. Use the
+    # browsed page's identity for both the image and its error handler.
+    is_oxford = page.is_oxford if page else is_oxford_manuscript(shelfmark, library_code)
+    # the volume suffix of a multi-IE manuscript
+    vol_suffix = 1
+    if ie_id and sys_id:
+        from genizah_core import get_volumes_for_sys_id
+        for vol in get_volumes_for_sys_id(sys_id) or []:
+            if vol['ie_id'] == ie_id:
+                vol_suffix = vol['suffix']
+                break
+    return (max(0, p_num - 1),
+            dict(page=page, fl_id=fl_id, is_oxford=is_oxford, shelfmark=shelfmark, volume_suffix=vol_suffix),
+            ie_id)
+
+
+def _quick_view_thumb_url(img_url: str) -> str:
+    """The 400-px image Quick View draws first (initProgressiveImages loads the full one after)."""
+    if img_url.startswith('/api/'):  # every library proxy takes width= (web/api.py)
+        return f"{img_url}{'&' if '?' in img_url else '?'}width=400"
+    return img_url
+
+
+def _quick_view_preload_js(url: str) -> str:
+    """Asks the browser for ``url`` now, into its cache (an image proxy's good answer is kept a
+    week, a provisional one not: web/api.py)."""
+    return f'(new Image()).src = {json.dumps(url)};'
+
+
 def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: bool,
                         credit_falls_back_to_nli: bool = False, rotation: int = 0, nli_fl=None, page=None) -> str:
     """Quick View's ``<img>``: a 400-px image first, the full one from ``data-full-src``
@@ -418,9 +705,7 @@ def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: 
     """
     safe_img_url = html.escape(img_url, quote=True)
     safe_sys_id = (sys_id or '').replace("'", "\\'").replace('"', '\\"')
-    thumb = safe_img_url
-    if img_url.startswith('/api/'):  # every library proxy takes width= (web/api.py)
-        thumb = f"{safe_img_url}{'&amp;' if '?' in img_url else '?'}width=400"
+    thumb = html.escape(_quick_view_thumb_url(img_url), quote=True)
     fallback = ' data-credit-fallback="nli"' if credit_falls_back_to_nli else ''
     if is_oxford and page and page.is_oxford:
         direct = page.bodleian_links.get('current', '')
@@ -1568,8 +1853,14 @@ def open_advanced_dialog(search_state, refs, index, result):
         adv_state.hit_scope = None
         adv_state.results = search_state.displayed_results
 
-    with ui.dialog().props('maximized') as dialog:
-        with ui.card().classes('w-full h-full flex flex-col').style('background: var(--bg-secondary);'):
+    # NiceGUI deletes a dialog with the place it was made in, and the click comes from a result card,
+    # which every redraw of the result list deletes (a running search redraws it several times): the
+    # dialog closed under the reader. It is made in a holder of its own in the page's layout instead,
+    # and both are deleted once it has closed.
+    with ui.context.client.layout:
+        qv_holder = ui.element().classes('hidden')
+    with qv_holder, ui.dialog().props('maximized') as dialog:
+        with ui.card().classes('w-full h-full flex flex-col').style('background: var(--bg-secondary);') as qv_card:
             # === Header Bar (compact: close, shelfmark, result nav, fullscreen) ===
             adv_state.header_container = ui.row().classes('w-full px-4 py-2 items-center justify-between shrink-0').style(
                 'background: var(--bg-header); color: white;'
@@ -1591,15 +1882,20 @@ def open_advanced_dialog(search_state, refs, index, result):
 
                 # Right: Navigation and Fullscreen
                 with ui.row().classes('items-center gap-2'):
+                    # The arrow keys press these two, with Shift the page buttons (_QUICK_VIEW_KEYS_JS).
                     adv_state.prev_btn = ui.button(
                         icon='chevron_right' if is_rtl() else 'chevron_left',
                         on_click=lambda: navigate_result(-1)
-                    ).props(f'flat round color=white size=sm aria-label="{tr("Previous")}"').tooltip(tr('Previous'))
+                    ).props(f'flat round color=white size=sm aria-label="{tr("Previous")}" '
+                            f'{QUICK_VIEW_KEY_ATTR}=prev-result').tooltip(
+                        f'{tr("Previous")} ({_quick_view_key_hint(is_rtl(), forward=False, page=False)})')
 
                     adv_state.next_btn = ui.button(
                         icon='chevron_left' if is_rtl() else 'chevron_right',
                         on_click=lambda: navigate_result(1)
-                    ).props(f'flat round color=white size=sm aria-label="{tr("Next")}"').tooltip(tr('Next'))
+                    ).props(f'flat round color=white size=sm aria-label="{tr("Next")}" '
+                            f'{QUICK_VIEW_KEY_ATTR}=next-result').tooltip(
+                        f'{tr("Next")} ({_quick_view_key_hint(is_rtl(), forward=True, page=False)})')
 
                     if standalone:
                         adv_state.prev_btn.set_enabled(False)
@@ -1607,14 +1903,30 @@ def open_advanced_dialog(search_state, refs, index, result):
 
                     ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-400')
 
-                    def toggle_fullscreen():
-                        adv_state.is_fullscreen = not adv_state.is_fullscreen
-                        render_content(adv_state.results[adv_state.current_result_idx])
-
-                    ui.button(
+                    # Full screen: the panels take the whole window (no width cap), the browser's
+                    # own full screen asked for in the click (_QUICK_VIEW_FULLSCREEN_JS); this
+                    # button and full screen's Exit leave both.
+                    fullscreen_btn = ui.button(
                         icon='fullscreen',
-                        on_click=toggle_fullscreen
-                    ).props(f'flat round color=white size=sm aria-label="{tr("Fullscreen")}"').tooltip(tr('Fullscreen'))
+                        on_click=lambda: set_fullscreen(not adv_state.is_fullscreen)
+                    ).props(f'flat round color=white size=sm aria-label="{tr("Fullscreen")}" '
+                            f'{QUICK_VIEW_KEY_ATTR}=fullscreen')
+                    fullscreen_btn.on('click', js_handler=_quick_view_fullscreen_js(qv_card.html_id))
+                    with fullscreen_btn:   # its key named, as on /browse
+                        fullscreen_tip = ui.tooltip(f'{tr("Fullscreen")} (F)')
+
+                    def set_fullscreen(on: bool):
+                        adv_state.is_fullscreen = on
+                        if on:
+                            qv_card.classes(add=QUICK_VIEW_FULLSCREEN_CLASS)
+                            adv_state.content_container.classes(remove=_QUICK_VIEW_CONTENT_CAP)
+                        else:
+                            qv_card.classes(remove=QUICK_VIEW_FULLSCREEN_CLASS)
+                            adv_state.content_container.classes(add=_QUICK_VIEW_CONTENT_CAP)
+                        label = tr('Exit Fullscreen') if on else tr('Fullscreen')
+                        fullscreen_btn.props(f'icon={"fullscreen_exit" if on else "fullscreen"} aria-label="{label}"')
+                        fullscreen_tip.text = f'{label} (F)'
+                        render_content(adv_state.results[adv_state.current_result_idx])
 
             # === Info Bar (shelfmark, buttons, chips — rendered in render_content) ===
             adv_state.info_bar_container = ui.element('div').classes('w-full shrink-0 adv-info-bar').style(
@@ -1626,7 +1938,8 @@ def open_advanced_dialog(search_state, refs, index, result):
             # width (common.css); Quasar sizes it to its content otherwise, and
             # on a phone the panels ran 48px past the right edge.
             with ui.scroll_area().classes('flex-grow adv-scroll'):
-                adv_state.content_container = ui.column().classes('w-full max-w-6xl mx-auto px-4 py-2 gap-2 adv-content adv-tab-text')
+                adv_state.content_container = ui.column().classes(
+                    f'w-full {_QUICK_VIEW_CONTENT_CAP} mx-auto px-4 py-2 gap-2 adv-content adv-tab-text')
 
             # The dictionary popover (web/components/dictionary_lookup.py): once per dialog, in the
             # card beside the scroll area. Not inside it: Quasar's scroll area has `contain: strict`,
@@ -1650,11 +1963,64 @@ def open_advanced_dialog(search_state, refs, index, result):
         # closing transition), so neither the deletion check nor the request counter would stop it.
         dialog.on_value_change(lambda e: None if e.value else _dict_hide())
 
+    # The arrow keys, in the browser only while the dialog is shown: added by its `show`, taken off by its `hide`.
+    dialog.on('show', js_handler=_quick_view_keys_js(qv_card.html_id, is_rtl()))
+    dialog.on('hide', js_handler=_QUICK_VIEW_KEYS_OFF_JS)
+    dialog.on('hide', js_handler=_QUICK_VIEW_FULLSCREEN_OFF_JS)
+
+    def _closing(e):
+        # As soon as the close starts (`hide` comes after Quasar's closing transition): what is
+        # still loading for the dialog draws nothing.
+        if not e.value:
+            adv_state.closed = True
+    dialog.on_value_change(_closing)
+
+    def _closed():
+        # Nothing deletes the dialog with a result card any more: it goes with its holder (and the
+        # holder's canary, which keeps the dialog object alive), once closed.
+        adv_state.closed = True
+        for element in (dialog, qv_holder):
+            if not element.is_deleted:
+                element.delete()
+    dialog.on('hide', _closed)
+
+    def _dialog_gone() -> bool:
+        container = adv_state.content_container
+        return adv_state.closed or container is None or container.is_deleted
+
+    def _update_result_nav():
+        idx, results = adv_state.current_result_idx, adv_state.results
+        if adv_state.result_label is None or adv_state.result_label.is_deleted or not 0 <= idx < len(results):
+            return
+        adv_state.result_label.set_text(_quick_view_result_label(idx, len(results), results[idx]))
+        adv_state.prev_btn.set_enabled(idx > 0)
+        adv_state.next_btn.set_enabled(idx < len(results) - 1)
+
+    def _follow_result_list():
+        """The search redraws its list while Quick View is open (rows coming in, its enrichment):
+        Quick View moves through the new list, from the hit on screen. A hit the new list does not
+        hold leaves Quick View in the list it was opened in."""
+        if standalone:
+            return
+        current = getattr(search_state, 'displayed_results', None)
+        if not isinstance(current, list) or current is adv_state.results:
+            return
+        idx = adv_state.current_result_idx
+        if not 0 <= idx < len(adv_state.results):
+            return
+        new_idx = _quick_view_hit_index(current, adv_state.results[idx])
+        if new_idx is None:
+            return
+        adv_state.results, adv_state.current_result_idx = current, new_idx
+        _update_result_nav()
+
     def navigate_result(direction: int):
         """Navigate to prev/next result with in-place update (no dialog close/reopen)."""
+        _follow_result_list()
         new_idx = adv_state.current_result_idx + direction
         if 0 <= new_idx < len(adv_state.results):
             adv_state.current_result_idx = new_idx
+            adv_state.travel = 1 if direction > 0 else -1
             # A different hit owns a different page: let it claim the scope.
             adv_state.hit_scope = None
             load_result(new_idx)
@@ -1666,16 +2032,16 @@ def open_advanced_dialog(search_state, refs, index, result):
         if page is None or page.total_pages:
             return
 
-        selected = (adv_state.current_result_idx, adv_state.current_sys_id)
+        seq = (adv_state.result_seq, adv_state.page_seq)
 
         def late(count):
-            # Still the page on screen, of the result still selected (Next/Previous result changes the
-            # selection before its own page arrives), in a dialog still open: render it
-            # again with its count.
-            if (adv_state.current_page is page and page.sys_id == adv_state.current_sys_id
-                    and (adv_state.current_result_idx, adv_state.current_sys_id) == selected
-                    and not adv_state.content_container.is_deleted
-                    and apply_page_count(page, count)):
+            # Still the load the count was asked under (Next/Previous result or page counts a new one
+            # before its own page arrives), in a dialog still open: the page takes its count. On
+            # screen already, it is rendered again with it; still loading, its load draws it with it.
+            if ((adv_state.result_seq, adv_state.page_seq) != seq or _dialog_gone()
+                    or not apply_page_count(page, count)):
+                return
+            if adv_state.current_page is page and not adv_state.loading:
                 adv_state.current_p_num, adv_state.total_pages = page.p_num, page.total_pages
                 render_content(adv_state.results[adv_state.current_result_idx])
 
@@ -1683,16 +2049,16 @@ def open_advanced_dialog(search_state, refs, index, result):
         suffix = resolve_volume_suffix(page.sys_id, adv_state.volume_ie)
         apply_page_count(page, await count_pages(page.sys_id, suffix=suffix, on_late=late))
 
-    async def _apply_late_external_images(task, selected):
+    async def _apply_late_external_images(task, result_seq):
         """The library images came after Quick View drew its image (QUICK_VIEW_EXTERNAL_WAIT_S):
         if they change the image, swap the image and its credit in place. Only those two: a
         full render_content would also rebuild the text and put back the default edition
-        the reader may have changed meanwhile."""
+        the reader may have changed meanwhile. For any page of the same result (``result_seq``)."""
         try:
-            ext = await task
+            ext = await asyncio.shield(task)   # shared (read ahead, a later visit): not cancelled with this
         except Exception:
             return
-        if not ext or (adv_state.current_result_idx, adv_state.current_sys_id) != selected:
+        if not ext or adv_state.result_seq != result_seq or adv_state.loading or _dialog_gone():
             return
         adv_state.external_images = ext
         choice, image_el = adv_state.image_choice, adv_state.image_el
@@ -1777,10 +2143,19 @@ def open_advanced_dialog(search_state, refs, index, result):
     def load_result(idx: int):
         """Load a result into the dialog, updating UI in-place."""
         _dict_hide()
+        # A new load: what an earlier one still has on the way is dropped when it comes.
+        adv_state.result_seq += 1
+        adv_state.page_seq += 1
+        seq = (adv_state.result_seq, adv_state.page_seq)
+        adv_state.loading = True
+        adv_state.reader_choice = None
         result = adv_state.results[idx]
         display = result.get('display', {})
         adv_state.current_sys_id = display.get('id', '')
         adv_state.current_fl_id = None
+        # The previous result's page and image are not this one's: nothing draws them under its header.
+        adv_state.current_page = None
+        adv_state.image_choice = None
 
         # Reset enrichment data for new result
         adv_state.fjms_data = None
@@ -1824,33 +2199,34 @@ def open_advanced_dialog(search_state, refs, index, result):
             except Exception:
                 pass  # Browse enrichment failed; continue with available data
 
+        # What this load reads, taken now: the reader may move on before its reads start.
+        sys_id, p_num, volume_ie = adv_state.current_sys_id, adv_state.current_p_num, adv_state.volume_ie
+        background_tasks.create(_loading_sign_soon(seq), name='quick-view-loading-sign')
+
         # Fetch page data asynchronously
         async def fetch_and_render():
-            # Next/Previous result may choose another result while this one loads: then that
-            # one's own load renders it, and this one stops.
-            selected = (adv_state.current_result_idx, adv_state.current_sys_id)
-
+            # Next/Previous result (or page) may start another load while this one reads, or the
+            # dialog close: then this one stops, and that one's own load renders it.
             def superseded():
-                return (adv_state.current_result_idx, adv_state.current_sys_id) != selected
+                return (adv_state.result_seq, adv_state.page_seq) != seq or _dialog_gone()
 
             # The library images, fetched beside the page so the image is Browse's
             # (quick_view_image); not again for another page of the same manuscript.
             ext_task = None
             ext_deadline = 0.0
             _ext = adv_state.external_images
-            if (adv_state.current_sys_id and not is_synthetic_sys_id(adv_state.current_sys_id)
-                    and not (_ext and _ext.get('sys_id') == adv_state.current_sys_id)):
+            if (sys_id and not is_synthetic_sys_id(sys_id)
+                    and not (_ext and _ext.get('sys_id') == sys_id)):
                 adv_state.external_images = None
-                ext_task = asyncio.ensure_future(
-                    run.io_bound(quick_view_external_images, adv_state.current_sys_id))
+                # Read ahead while the reader was on the previous result, or read now.
+                ext_task = _external_images_task(sys_id)
                 # The wait counts from here, not from the end of the reads below: they would
                 # add their own time to it.
                 ext_deadline = asyncio.get_running_loop().time() + QUICK_VIEW_EXTERNAL_WAIT_S
 
-            if adv_state.current_sys_id:
+            if sys_id:
                 page = await run.io_bound(in_visitor_language(lambda: _quick_view_browse_page(
-                    service, adv_state.current_sys_id, p_num=adv_state.current_p_num,
-                    volume_ie=adv_state.volume_ie
+                    service, sys_id, p_num=p_num, volume_ie=volume_ie
                 )))
                 await count_pages_without_text(page)
                 if superseded():
@@ -1865,8 +2241,8 @@ def open_advanced_dialog(search_state, refs, index, result):
 
             # Fetch FJMS + crossref enrichment (kept only while this result is still the one chosen)
             fjms_data = crossref_data = None
-            if adv_state.current_sys_id:
-                sid = adv_state.current_sys_id
+            if sys_id:
+                sid = sys_id
                 try:
                     from shared.fjms_service import get_fjms_service
                     fjms = get_fjms_service(thread_safe=True)
@@ -1895,7 +2271,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                     left = max(0.0, ext_deadline - asyncio.get_running_loop().time())
                     external = await asyncio.wait_for(asyncio.shield(ext_task), left)
                 except asyncio.TimeoutError:
-                    background_tasks.create(_apply_late_external_images(ext_task, selected),
+                    background_tasks.create(_apply_late_external_images(ext_task, seq[0]),
                                             name='quick-view-external-images')
                 except Exception:
                     logger.debug('Quick View: library images not read', exc_info=True)
@@ -1905,32 +2281,159 @@ def open_advanced_dialog(search_state, refs, index, result):
             if external:
                 adv_state.external_images = external
 
+            adv_state.loading = False
             render_content(result)
             ux_done(_ux_client, 'result_quick_view', 'ok' if adv_state.current_page else 'error',
                     server_ms=(time.perf_counter() - _ux_t0) * 1000,
                     img_selector='img.adv-zoomable-image')
+            _follow_result_list()
+            background_tasks.create(_prefetch_after_dwell(seq[0]), name='quick-view-prefetch')
+
+        async def load():
+            try:
+                await fetch_and_render()
+            except Exception:
+                logger.exception('Quick View: result %s not loaded', sys_id)
+                # Not the loading sign for ever: what there is, if this is still the load on screen.
+                if (adv_state.result_seq, adv_state.page_seq) == seq and not _dialog_gone():
+                    adv_state.loading = False
+                    render_content(result)
 
         # Cat-2: deferred enrichment fetch after dialog mount - sync UI builder cannot await.
-        asyncio.ensure_future(fetch_and_render())
+        asyncio.ensure_future(load())
+
+    async def _loading_sign_soon(seq):
+        """The loading sign, if the load ``seq`` has not drawn its result within
+        QUICK_VIEW_LOADING_SIGN_S."""
+        await asyncio.sleep(QUICK_VIEW_LOADING_SIGN_S)
+        if adv_state.loading and (adv_state.result_seq, adv_state.page_seq) == seq and not _dialog_gone():
+            _render_loading()
+
+    def _render_loading():
+        container = adv_state.content_container
+        if container is None or container.is_deleted:
+            return
+        _dict_hide()
+        container.clear()
+        adv_state.image_el = adv_state.image_credit_el = None
+        # The previous result's info bar goes too: its PGP / FJMS buttons open sections no longer drawn.
+        info_bar = adv_state.info_bar_container
+        if info_bar is not None and not info_bar.is_deleted:
+            info_bar.clear()
+        idx, results = adv_state.current_result_idx, adv_state.results
+        display = (results[idx].get('display') or {}) if 0 <= idx < len(results) else {}
+        library_code = display.get('library_code', '')
+        library_name = get_library_display(library_code, short=False, lang=get_language()) if library_code else ''
+        with container:
+            with ui.column().classes('w-full items-center justify-center py-16 gap-2').props(
+                    f'{QUICK_VIEW_LOADING_ATTR} role=status aria-live=polite'):
+                if display.get('shelfmark'):   # the result coming
+                    _isolated_label(f"{library_name}, {display['shelfmark']}" if library_name else display['shelfmark'],
+                                    classes='text-sm font-bold', style='color: var(--primary-700);', as_written=True)
+                ui.spinner(size='lg')
+                ui.label(tr('Loading...')).classes('text-sm').style('color: var(--text-secondary);')
+
+    def _external_images_task(sys_id):
+        """The read of ``sys_id``'s library images: the one already running or answered (read ahead,
+        or an earlier visit in this dialog), else a new one."""
+        task = adv_state.external_tasks.get(sys_id)
+        if not _quick_view_usable_read(task):
+            task = asyncio.ensure_future(run.io_bound(quick_view_external_images, sys_id))
+            task.add_done_callback(_quick_view_retrieve)   # a load moved on before it awaited it
+        _quick_view_keep_read(adv_state.external_tasks, sys_id, task)   # the latest, reused or new
+        return task
+
+    async def _prefetch_after_dwell(result_seq):
+        """The reader stays on a result: read the library images of the next one, in the way they
+        move, ahead, so moving there does not wait for them (QUICK_VIEW_EXTERNAL_WAIT_S). A result opened
+        on its own has none (its list is itself)."""
+        await asyncio.sleep(QUICK_VIEW_PREFETCH_DWELL_S)
+        if adv_state.result_seq != result_seq or adv_state.loading or _dialog_gone():
+            return
+        idx = adv_state.current_result_idx + adv_state.travel
+        if not 0 <= idx < len(adv_state.results):
+            return
+        nxt = adv_state.results[idx]
+        sys_id = (nxt.get('display') or {}).get('id', '')
+        if not sys_id or is_synthetic_sys_id(sys_id):
+            return
+        from web.components.image_resolution import cached_external_images
+        # Another manuscript's library images, unless read already or in memory.
+        if (sys_id != adv_state.current_sys_id
+                and not _quick_view_usable_read(adv_state.external_tasks.get(sys_id))
+                and cached_external_images(sys_id) is None):
+            task = _quick_view_prefetch(sys_id)
+            if task is not None:
+                _quick_view_keep_read(adv_state.external_tasks, sys_id, task)
+        await _preload_image(result_seq, nxt, sys_id)
+
+    async def _preload_image(result_seq, nxt, sys_id):
+        """The next result's first image -- its 400-px one, what Quick View draws first -- asked of the
+        browser now, chosen as render_content will choose it, so moving there draws it from the
+        browser's cache."""
+        def stale():
+            return adv_state.result_seq != result_seq or adv_state.loading or _dialog_gone()
+        from web.components.image_resolution import cached_external_images
+        if sys_id == adv_state.current_sys_id:
+            ext = adv_state.external_images
+        else:
+            task = adv_state.external_tasks.get(sys_id)
+            if _quick_view_usable_read(task):
+                try:
+                    ext = await asyncio.shield(task)
+                except Exception:
+                    return   # no library images: the image would be chosen without them
+            else:
+                cached = cached_external_images(sys_id)
+                ext = {**cached, 'sys_id': sys_id} if cached is not None else None
+        if stale():
+            return
+        display = nxt.get('display') or {}
+        try:
+            p_num = int(display.get('img') or 1)
+        except (TypeError, ValueError):
+            p_num = 1
+        volume_ie = None
+        if 'raw_header' in nxt and state.meta_mgr:
+            try:
+                volume_ie = state.meta_mgr.parse_full_id_components(nxt['raw_header']).get('ie_id')
+            except Exception:
+                pass  # its first volume
+        try:
+            page = await run.io_bound(lambda: _quick_view_browse_page(service, sys_id, p_num=p_num,
+                                                                      volume_ie=volume_ie))
+        except Exception:
+            return
+        if stale():
+            return
+        page_idx, img_args, _ie = _quick_view_image_inputs(nxt, page, page.p_num if page else p_num,
+                                                           page.fl_id if page else None)
+        url = quick_view_image(sys_id, page_idx, external=ext, **img_args).get('img_url')
+        if url and not qv_holder.is_deleted:
+            qv_holder.client.run_javascript(_quick_view_preload_js(_quick_view_thumb_url(url)))
 
     async def load_page(direction: int = 0, p_num: int = None):
         """Load a specific page within the current manuscript."""
-        if not adv_state.current_sys_id:
+        # Not while a result loads (its previous page's buttons may still be on screen).
+        if not adv_state.current_sys_id or adv_state.loading or _dialog_gone():
             return
         _dict_hide()
 
-        selected = (adv_state.current_result_idx, adv_state.current_sys_id)
+        adv_state.page_seq += 1
+        seq = (adv_state.result_seq, adv_state.page_seq)
+        sys_id, volume_ie = adv_state.current_sys_id, adv_state.volume_ie
         target_p_num = p_num if p_num is not None else adv_state.current_p_num
         page = await run.io_bound(in_visitor_language(lambda: _quick_view_browse_page(
-            service, adv_state.current_sys_id, p_num=target_p_num, direction=direction,
-            volume_ie=adv_state.volume_ie
+            service, sys_id, p_num=target_p_num, direction=direction,
+            volume_ie=volume_ie
         )))
 
         if page:
             await count_pages_without_text(page)
-            if (adv_state.current_result_idx, adv_state.current_sys_id) != selected:
-                return  # another result was chosen meanwhile
+            if (adv_state.result_seq, adv_state.page_seq) != seq or _dialog_gone():
+                return  # another result or page was chosen meanwhile, or the dialog closed
             adv_state.current_page = page
+            adv_state.reader_choice = None   # the version chosen was the previous page's
             adv_state.current_p_num = page.p_num
             adv_state.total_pages = page.total_pages
             adv_state.current_fl_id = page.fl_id
@@ -2060,8 +2563,16 @@ def open_advanced_dialog(search_state, refs, index, result):
 
     def render_content(result):
         """Render the main content area."""
+        if adv_state.loading:
+            # Full screen pressed between Next/Previous result and its content: the loading sign,
+            # never the previous result's page under this result's header.
+            _render_loading()
+            return
         # Another result, page, edit mode or fullscreen: the dictionary panel's word is gone.
         _dict_hide()
+        # This drawing's result and page: a control drawn now and used after the reader moved on (or
+        # closed Quick View) changes nothing (handle_version_change).
+        drawn_for = (adv_state.result_seq, adv_state.page_seq)
         adv_state.content_container.clear()
         adv_state.image_el = adv_state.image_credit_el = None  # set again below when drawn
 
@@ -2081,6 +2592,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                 width = await ui.run_javascript('window.innerWidth', timeout=1.0)
             except Exception:
                 width = None  # no answer in time: behave as on a wide screen
+            if section.is_deleted or _dialog_gone():
+                return  # another result, page or full screen meanwhile, or Quick View closed
             if isinstance(width, (int, float)) and width <= 640 and adv_tabs.value != 'info':
                 adv_tabs.value = 'info'  # fires _set_adv_tab
                 switched = True
@@ -2178,37 +2691,13 @@ def open_advanced_dialog(search_state, refs, index, result):
             except Exception as pgp_err:
                 logger.error(f"Advanced View: Failed to fetch PGP transcription: {pgp_err}")
 
-        # Extract FL ID and IE ID from header
-        fl_id = adv_state.current_fl_id
-        ie_id = None
-        if 'raw_header' in result and state.meta_mgr:
-            try:
-                parsed = state.meta_mgr.parse_full_id_components(result['raw_header'])
-                if not fl_id and not getattr(page, 'metadata_only', False):
-                    fl_id = parsed.get('fl_id')
-                ie_id = parsed.get('ie_id')
-            except Exception:
-                pass  # URL parse failed; return error response
-
-        # A search hit may still carry an older catalogue label. Use the
-        # browsed page's identity for both the image and its error handler.
-        is_oxford = page.is_oxford if page else is_oxford_manuscript(shelfmark, library_code)
-
-        # Compute image URL (with volume suffix for multi-IE manuscripts)
-        has_image = bool(sys_id)
-        page_idx = max(0, current_p_num - 1)
-        _vol_suffix = 1
-        if ie_id and sys_id:
-            from genizah_core import get_volumes_for_sys_id
-            _vols = get_volumes_for_sys_id(sys_id)
-            if _vols:
-                for _v in _vols:
-                    if _v['ie_id'] == ie_id:
-                        _vol_suffix = _v['suffix']
-                        break
+        # The FL id, the volume (IE id) and the image's inputs (with the volume suffix of a
+        # multi-IE manuscript), as the next result's preload takes them (_quick_view_image_inputs).
+        page_idx, _img_args, ie_id = _quick_view_image_inputs(result, page, current_p_num,
+                                                             adv_state.current_fl_id)
+        fl_id, is_oxford, _vol_suffix = _img_args['fl_id'], _img_args['is_oxford'], _img_args['volume_suffix']
         # The image Browse shows first (quick_view_image): an aligned Cambridge image
         # before NLI's, Oxford's own; a synthetic record only a library's image.
-        _img_args = dict(page=page, fl_id=fl_id, is_oxford=is_oxford, shelfmark=shelfmark, volume_suffix=_vol_suffix)
         _img = quick_view_image(sys_id, page_idx, external=adv_state.external_images,
                                 **_img_args) if sys_id else {}
         img_url = _img.get('img_url') or None
@@ -2261,6 +2750,12 @@ def open_advanced_dialog(search_state, refs, index, result):
             display_text = pgp_transcription['content']
         else:
             display_text = current_text or snippet_text
+        # A redraw of the page the reader chose a version on (full screen, a late page count):
+        # that version, not the default again (version_selector's reader_choice).
+        reader_choice = adv_state.reader_choice
+        if reader_choice is not None:
+            display_text = reader_choice['text']
+        shown_version = reader_choice['info'] if reader_choice is not None else None
 
         # Highlight terms come from the snippet's *...* match markers.
         if snippet and '*' in snippet and display_text:
@@ -2307,7 +2802,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                             prev_pg_btn = ui.button(
                                 icon='chevron_right' if is_rtl() else 'chevron_left',
                                 on_click=lambda: load_page(direction=-1)
-                            ).props(f'flat round size=sm aria-label="{tr("Previous Page")}"').tooltip(tr('Previous Page'))
+                            ).props(f'flat round size=sm aria-label="{tr("Previous Page")}" '
+                                    f'{QUICK_VIEW_KEY_ATTR}=prev-page').tooltip(
+                                f'{tr("Previous Page")} ({_quick_view_key_hint(is_rtl(), forward=False, page=True)})')
                             prev_pg_btn.set_enabled(current_p_num > 1)
 
                             ui.label(_page_of_pages(current_p_num, total_pages)).classes('text-sm font-medium')
@@ -2315,7 +2812,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                             next_pg_btn = ui.button(
                                 icon='chevron_left' if is_rtl() else 'chevron_right',
                                 on_click=lambda: load_page(direction=1)
-                            ).props(f'flat round size=sm aria-label="{tr("Next Page")}"').tooltip(tr('Next Page'))
+                            ).props(f'flat round size=sm aria-label="{tr("Next Page")}" '
+                                    f'{QUICK_VIEW_KEY_ATTR}=next-page').tooltip(
+                                f'{tr("Next Page")} ({_quick_view_key_hint(is_rtl(), forward=True, page=True)})')
                             next_pg_btn.set_enabled(current_p_num < total_pages)
                         else:
                             ui.label(f"{tr('Page')} 1").classes('text-sm')
@@ -2343,20 +2842,23 @@ def open_advanced_dialog(search_state, refs, index, result):
                         if display_text:
                             ui.button(icon='content_copy', on_click=lambda t=display_text: copy_result_text(t)).props(f'flat round size=sm aria-label="{tr("Copy")}"').tooltip(tr('Copy'))
 
-                        # Exit fullscreen
-                        def exit_fullscreen():
-                            adv_state.is_fullscreen = False
-                            render_content(result)
-                        ui.button(icon='fullscreen_exit', on_click=exit_fullscreen).props(f'flat round size=sm aria-label="{tr("Exit Fullscreen")}"').tooltip(tr('Exit Fullscreen'))
+                        # Exit fullscreen (leaving the browser's full screen, by Esc, presses it too)
+                        ui.button(icon='fullscreen_exit', on_click=lambda: set_fullscreen(False)).props(
+                            f'flat round size=sm aria-label="{tr("Exit Fullscreen")}" {QUICK_VIEW_FULLSCREEN_EXIT_ATTR}'
+                        ).on('click', js_handler=_quick_view_fullscreen_js(qv_card.html_id)).tooltip(tr('Exit Fullscreen'))
 
                 # Two-panel layout for fullscreen
                 with ui.row().classes('w-full gap-4 flex-nowrap').style('height: calc(100vh - 120px);'):
                     # Text panel
                     with ui.card().classes('flex-1 h-full overflow-hidden').style('border-radius: 12px;'):
                         with ui.scroll_area().classes('w-full h-full'):
+                            # an English translation chosen reads left to right, as in the normal layout
+                            _fs_dir = ('direction: rtl; text-align: right; '
+                                       if _quick_view_text_is_rtl(shown_version, display_text)
+                                       else 'direction: ltr; text-align: left; ')
                             with ui.element('div').classes('p-6').style(
-                                'direction: rtl; text-align: right; '
-                                'line-height: 2.4; font-size: 1.3rem; font-family: "SBL Hebrew", "David", serif;'
+                                _fs_dir
+                                + 'line-height: 2.4; font-size: 1.3rem; font-family: "SBL Hebrew", "David", serif;'
                             ) as _fs_text:
                                 # The dictionary works here too; its switch is in the normal layout.
                                 if dict_popover is not None:
@@ -2648,7 +3150,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                     dict_pane_on = False   # the reader's dictionary switch, once the pane is marked
                     # 'version': the chooser's choice once the reader (or its loader) makes one,
                     # for Find Parallels (shared/edition_target.py::parallels_text).
-                    current_display_text = {'value': display_text, 'html': text_html, 'version': None}
+                    current_display_text = {'value': display_text, 'html': text_html, 'version': shown_version}
 
                     def render_text_section(html_to_render: str):
                         """Render pre-formatted HTML text content + optional line-number gutter.
@@ -2748,7 +3250,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                                             prev_page_btn = ui.button(
                                                 icon='chevron_right' if is_rtl() else 'chevron_left',
                                                 on_click=lambda: load_page(direction=-1)
-                                            ).props(f'flat round size=xs aria-label="{tr("Previous Page")}"').tooltip(tr('Previous Page'))
+                                            ).props(f'flat round size=xs aria-label="{tr("Previous Page")}" '
+                                                    f'{QUICK_VIEW_KEY_ATTR}=prev-page').tooltip(
+                                                f'{tr("Previous Page")} '
+                                                f'({_quick_view_key_hint(is_rtl(), forward=False, page=True)})')
                                             prev_page_btn.set_enabled(current_p_num > 1)
 
                                             page_input = ui.number(value=current_p_num, min=1, max=total_pages).classes('w-20').props('dense outlined borderless')
@@ -2766,7 +3271,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                                             next_page_btn = ui.button(
                                                 icon='chevron_left' if is_rtl() else 'chevron_right',
                                                 on_click=lambda: load_page(direction=1)
-                                            ).props(f'flat round size=xs aria-label="{tr("Next Page")}"').tooltip(tr('Next Page'))
+                                            ).props(f'flat round size=xs aria-label="{tr("Next Page")}" '
+                                                    f'{QUICK_VIEW_KEY_ATTR}=next-page').tooltip(
+                                                f'{tr("Next Page")} '
+                                                f'({_quick_view_key_hint(is_rtl(), forward=True, page=True)})')
                                             next_page_btn.set_enabled(current_p_num < total_pages)
 
                                     with ui.row().classes('gap-1'):
@@ -2812,10 +3320,18 @@ def open_advanced_dialog(search_state, refs, index, result):
 
                             def handle_version_change(new_text: str, version_info: dict):
                                 """Handle version selection - update displayed text."""
+                                if (adv_state.result_seq, adv_state.page_seq) != drawn_for or _dialog_gone():
+                                    # The chooser of a page or result already left (its controls stay
+                                    # until the next one is drawn): its choice is not the new page's.
+                                    return
                                 if version_info.get('is_fgp') or version_info.get('source') == 'fgp':
                                     new_text = _fgp_text_for_display(new_text)
                                 current_display_text['value'] = new_text
                                 current_display_text['version'] = version_info
+                                if not version_info.get('is_default'):
+                                    # The reader's own: a redraw of this page keeps it (full screen, a
+                                    # late page count); the chooser's default is not kept.
+                                    adv_state.reader_choice = {'text': new_text, 'info': version_info}
                                 # Re-apply search term highlighting to new version text
                                 new_html = _apply_highlight_marks(new_text or '', adv_state.highlight_terms)
                                 current_display_text['html'] = new_html
@@ -2850,6 +3366,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 # transcription that does not contain the hit.
                                 must_contain=_hit_scope_phrase(snippet, adv_state, page),
                                 prefer_version=_hit_scope_version(result, adv_state, page),
+                                reader_choice=adv_state.reader_choice,
                             )
 
                             create_comment_button(
@@ -3261,5 +3778,18 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 ui.label(ref_display).classes('text-xs').style('color: var(--text-primary);')
 
     load_result(adv_state.current_result_idx)
+    if not standalone:
+        # The search redraws its list while Quick View is open: Next follows it then, not only on the
+        # next move (one result shown, the rest still coming, left Next disabled).
+        _lists_seen = [adv_state.results]
+
+        def _watch_result_list():
+            current = getattr(search_state, 'displayed_results', None)
+            if current is adv_state.results or current is _lists_seen[0] or adv_state.loading or _dialog_gone():
+                return
+            _lists_seen[0] = current   # looked through once, found or not
+            _follow_result_list()
+        with qv_holder:     # goes with the dialog
+            ui.timer(QUICK_VIEW_LIST_WATCH_S, _watch_result_list)
     dialog.open()
 

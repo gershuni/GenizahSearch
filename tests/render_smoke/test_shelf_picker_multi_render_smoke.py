@@ -66,6 +66,22 @@ async def _until(predicate, timeout=5.0):
     return predicate()
 
 
+def _close_picker(user, dialog):
+    """Esc: the dialog closes, then Quasar's ``hide`` (fired here as the browser would)."""
+    from nicegui import events
+    with user.client:
+        dialog.close()
+        for listener in list(dialog._event_listeners.values()):
+            if listener.type == 'hide':
+                events.handle_event(listener.handler, events.GenericEventArguments(
+                    sender=dialog, client=user.client, args={}))
+
+
+def _ids(user):
+    with user.client:
+        return set(user.client.elements)
+
+
 def _leaf(user, sys_id):
     return next(e for e in _els(user, 'data-leaf') if e.props.get('data-sys-id') == sys_id)
 
@@ -843,3 +859,39 @@ def test_a_tick_is_asked_again_as_it_is_kept(tmp_path, monkeypatch):
     assert seen['told'] == ['Up to 30 shelfmarks here']
     assert seen['total'].startswith('0 ')
     assert asked['n'] == 2                                            # counted, then asked again
+
+
+def test_a_picker_closed_while_its_choice_is_counted_paints_nothing_after(tmp_path, monkeypatch):
+    import threading
+    from web.components import shelfmark_tree_picker as picker
+    svc = _setup(tmp_path)
+    counting, real = threading.Event(), picker._selection_state
+    seen = {}
+
+    def slow_count(*args, **kwargs):
+        counting.set()
+        time.sleep(0.6)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(picker, '_selection_state', slow_count)
+
+    async def go():
+        async with _app(object()) as user:
+            await _get_page(user, f'/_test/shelf-picker-multi?start={SYS["as2"][6]}')
+            await _connect(user)
+            assert await _until(counting.is_set), 'the choice was never counted'
+            with user.client:
+                [dialog] = [d for d in user.client.elements.values() if isinstance(d, ui.dialog)]
+            _close_picker(user, dialog)
+            await asyncio.sleep(0.05)
+            after_close = _ids(user)
+            await asyncio.sleep(1.0)                # past the count
+            seen['deleted'] = dialog.is_deleted
+            seen['new'] = sorted(_ids(user) - after_close)
+
+    try:
+        _run(go)
+    finally:
+        svc.close()
+    assert seen['deleted']
+    assert seen['new'] == [], f"a closed picker painted {len(seen['new'])} elements when its count came"
+

@@ -245,7 +245,9 @@ def test_quick_view_keeps_the_angle_through_its_redraws_and_resets_it_for_anothe
                 qv._click(user, right)
             assert 'advViewer.setRotation(120)' in _sent(run_js)
 
-            [back] = qv._button(user, 'Exit Fullscreen')
+            # Full screen's own Exit (the header button reads Exit Fullscreen too while it is on).
+            [back] = [b for b in qv._button(user, 'Exit Fullscreen')
+                      if search_results.QUICK_VIEW_FULLSCREEN_EXIT_ATTR in b.props]
             qv._click(user, back)
             await qv._wait_until(lambda: _qv_slider(user) is not None)
             assert _qv_slider(user).value == 120
