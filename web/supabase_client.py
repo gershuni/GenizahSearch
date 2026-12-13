@@ -497,7 +497,9 @@ def get_user_client() -> Client:
         refresh_token = auth_session.get('refresh_token')
 
         if not access_token or not refresh_token:
-            logger.info("[get_user_client] No auth_session tokens — returning anonymous singleton")
+            # DEBUG: every signed-out visitor's community read passes here (62K lines in
+            # 4.6 hours on the live server, 2026-12-13); it is the ordinary path, not news.
+            logger.debug("[get_user_client] No auth_session tokens — returning anonymous singleton")
             return get_client()
 
         # Proactive refresh: if access_token is near expiry, rotate

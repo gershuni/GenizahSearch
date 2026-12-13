@@ -35,7 +35,9 @@ from web.safe_storage import ensure_session_uuid, safe_user_get, safe_user_set, 
 from web.auth_state import GlobalAuthState
 from web.client_nav import make_link
 from web.perf_watch import SlowRequestTimingMiddleware, start_event_loop_lag_monitor
+from web.log_levels import quiet_request_loggers
 apply_all_patches()
+quiet_request_loggers()   # no httpx line per request (web/log_levels.py)
 
 
 # ---------------------------------------------------------------------------

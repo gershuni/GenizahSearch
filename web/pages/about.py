@@ -11,6 +11,9 @@ A visually engaging introduction for general audiences:
 - Credits and further reading
 """
 
+import hashlib
+from pathlib import Path
+
 from nicegui import ui
 from web.translations import get_language
 from web.components.typography import h2
@@ -24,10 +27,42 @@ def _html(content: str):
     return ui.html(content, sanitize=False)
 
 
-# Wikimedia Commons images (public domain)
-# Hero: T-S K5.13 manuscript fragment - a real Genizah page, much more evocative than the renovated synagogue
+# Wikimedia Commons images, both public domain: Commons marks each "Public domain", attribution
+# not required (checked 2026-12-13). The captions below are the page's own wording.
+# Hero: T-S K5.13 manuscript fragment - a real Genizah page, much more evocative than the renovated synagogue.
+# Loaded from Commons: the original is 438 KB at 1894x1293, about twice the 900x320 banner, and the
+# home page shows the same file.
 HERO_IMAGE = 'https://upload.wikimedia.org/wikipedia/commons/f/f7/Education_%28T-S_K5.13%29_%28cropped%29.jpg'
-SCHECHTER_IMAGE = 'https://upload.wikimedia.org/wikipedia/commons/9/9e/Solomon_Schechter_studying_the_fragments_of_the_Cairo_Genizah%2C_c._1898.jpg'
+
+# Schechter: the Commons original is 3.6 MB at 5665x5000, for a figure at most 728 CSS px wide
+# (.about-figure). The page serves copies resized from that file, whole and uncropped (the library's
+# stamp in the corner stays): 728 px for ordinary screens, 1456 px for 2x screens.
+SCHECHTER_SOURCE = ('https://commons.wikimedia.org/wiki/'
+                    'File:Solomon_Schechter_studying_the_fragments_of_the_Cairo_Genizah,_c._1898.jpg')
+_STATIC_DIR = Path(__file__).resolve().parent.parent / 'static'
+SCHECHTER_FILES = {728: 'about/schechter-1898-728.jpg', 1456: 'about/schechter-1898-1456.jpg'}
+SCHECHTER_SIZE = (1456, 1285)   # the larger copy's width and height: the figure's aspect ratio
+
+
+def _static_url(name: str) -> str:
+    """``/static/<name>`` with its content hash, so the browser and Cloudflare keep it (web/main.py)."""
+    try:
+        version = hashlib.md5((_STATIC_DIR / name).read_bytes()).hexdigest()[:10]
+    except OSError:
+        return f'/static/{name}'
+    return f'/static/{name}?v={version}'
+
+
+SCHECHTER_IMAGE = _static_url(SCHECHTER_FILES[728])
+SCHECHTER_SRCSET = ', '.join(f'{_static_url(name)} {width}w' for width, name in SCHECHTER_FILES.items())
+
+
+def _schechter_img(alt: str) -> str:
+    """The Schechter figure's image: the browser picks the copy its screen needs."""
+    width, height = SCHECHTER_SIZE
+    return (f'<img src="{SCHECHTER_IMAGE}" srcset="{SCHECHTER_SRCSET}" '
+            f'sizes="(max-width: 760px) 100vw, 728px" width="{width}" height="{height}" '
+            f'loading="lazy" decoding="async" alt="{alt}">')
 
 
 def _new_research_tool_cards(*, is_hebrew: bool) -> str:
@@ -218,6 +253,7 @@ def create_about_page():
     }
     .about-figure img {
         width: 100%;
+        height: auto;
         display: block;
     }
     .about-figure figcaption {
@@ -447,7 +483,7 @@ def _create_hebrew_content():
         # Schechter image
         _html(f'''
         <figure class="about-figure">
-            <img src="{SCHECHTER_IMAGE}" alt="שלמה שכטר בוחן קטעי גניזה">
+            {_schechter_img('שלמה שכטר בוחן קטעי גניזה')}
             <figcaption>שלמה שכטר בוחן קטעי גניזה בספריית קמברידג', סביבות 1898</figcaption>
         </figure>
         ''')
@@ -677,7 +713,7 @@ def _create_english_content():
         # Schechter image
         _html(f'''
         <figure class="about-figure">
-            <img src="{SCHECHTER_IMAGE}" alt="Solomon Schechter studying Genizah fragments">
+            {_schechter_img('Solomon Schechter studying Genizah fragments')}
             <figcaption>Solomon Schechter studying Genizah fragments at Cambridge, c. 1898</figcaption>
         </figure>
         ''')
