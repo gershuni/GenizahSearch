@@ -386,6 +386,9 @@ let _zoomReportSeq = 0;
  * @param {string} options.gammaFilterId - ID of the SVG gamma filter element
  * @param {number} [options.minZoom=0.25] - Smallest zoom level
  * @param {number} [options.maxZoom=8] - Largest zoom level
+ * @param {boolean} [options.keepAdjustments=false] - A new image shows the adjustments
+ *     this viewer holds. Only for a page that draws its sliders from them (/browse); a
+ *     page that draws neutral sliders with each image (search's Quick View) leaves it off.
  * @param {function} [options.onChange] - Called with the viewer ZOOM_NOTIFY_MS
  *     after the last zoom change made here (buttons, wheel, double-click,
  *     pinch, fit, reset); never for a level pushed in with update()/setTransform().
@@ -398,6 +401,7 @@ function createManuscriptViewer(options) {
     const gammaFilterId = options.gammaFilterId;
     const minZoom = options.minZoom || MIN_ZOOM;
     const maxZoom = options.maxZoom || MAX_ZOOM;
+    const keepAdjustments = !!options.keepAdjustments;
     const onChange = typeof options.onChange === 'function' ? options.onChange : null;
 
     const viewer = {
@@ -451,6 +455,10 @@ function createManuscriptViewer(options) {
                 } else {
                     this._adoptInlineTransform();
                 }
+                // The adjustments are the viewer's, not the element's: where the
+                // page draws its sliders from the values it heard (/browse, which
+                // redraws the same page's image), the new image shows them too.
+                if (keepAdjustments) this._applyFilters();
             }
 
             // Attach mousedown directly to the IMAGE element. Move/up are
@@ -460,6 +468,17 @@ function createManuscriptViewer(options) {
             // each drag independently instead of the last-initialised one winning.
             this.el.onmousedown = this.onMouseDown.bind(this);
             this.el.ondragstart = function(e) { e.preventDefault(); };
+            // The drag also starts on the box around the image -- the dark
+            // band beside a page, the room around one zoomed out -- which
+            // could not be grabbed (2026-12-13). Only where the press lands
+            // on the box or a wrapper of the image: a link, a button or an
+            // overlay drawn over it keeps its own press.
+            var self = this;
+            this.container.onmousedown = function(e) {
+                var t = e.target;
+                if (self.el && t !== self.el && t && t.contains && t.contains(self.el)) self.onMouseDown(e);
+            };
+            this.container.style.cursor = 'grab';
 
             // Mouse wheel zoom - attach to image
             this.el.onwheel = this.onWheel.bind(this);
@@ -577,6 +596,7 @@ function createManuscriptViewer(options) {
             this.state.x = this.state.x * k + (anchor.x - centre.x) * (1 - k);
             this.state.y = this.state.y * k + (anchor.y - centre.y) * (1 - k);
             this.state.scale = next;
+            this._clampPan(centre);
             this.applyTransform();
             this.updateLabel();
             this._changed(now === true);
@@ -645,6 +665,43 @@ function createManuscriptViewer(options) {
             this._notifyTimer = setTimeout(report, ZOOM_NOTIFY_MS);
         },
 
+        // The image stays in its box: a drag could carry it out of sight,
+        // with nothing to bring it back but Reset (2026-12-13). On each axis
+        // the drawn image keeps inside the box at least half of the smaller
+        // of the two: a page zoomed in still covers half the box, a small one
+        // shows at least half of itself. The drawn size is the layout box
+        // (offsetWidth/Height, untransformed) turned and scaled; with no
+        // layout to measure nothing is held. `centre`: _layoutCentre(),
+        // measured once for a drag or a pinch.
+        _clampPan: function(centre) {
+            if (!this.el || !this.container) return;
+            var w0 = this.el.offsetWidth, h0 = this.el.offsetHeight;
+            if (!(w0 > 0 && h0 > 0)) return;
+            var box = this.container.getBoundingClientRect();
+            if (!box || !(box.width > 0 && box.height > 0)) return;
+            var rad = (this.state.rotation || 0) * Math.PI / 180;
+            var cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+            var w = this.state.scale * (w0 * cos + h0 * sin);
+            var h = this.state.scale * (w0 * sin + h0 * cos);
+            var c = centre || this._layoutCentre();
+            var keepX = Math.min(w, box.width) / 2;
+            var keepY = Math.min(h, box.height) / 2;
+            // The drawn box [c + t - w/2, c + t + w/2] overlaps the box by keepX or more.
+            var minX = box.left + keepX - w / 2 - c.x;
+            var maxX = box.left + box.width - keepX + w / 2 - c.x;
+            var minY = box.top + keepY - h / 2 - c.y;
+            var maxY = box.top + box.height - keepY + h / 2 - c.y;
+            this.state.x = Math.max(minX, Math.min(maxX, this.state.x));
+            this.state.y = Math.max(minY, Math.min(maxY, this.state.y));
+        },
+
+        // The image follows the pointer or the fingers at once while they
+        // move: the 0.1 s transform transition (for the buttons' steps) left
+        // it trailing behind.
+        _follow: function(on) {
+            if (this.el) this.el.style.transition = on ? 'none' : '';
+        },
+
         update: function(scale, rotation) {
             this.state.scale = scale;
             this.state.rotation = rotation;
@@ -672,6 +729,8 @@ function createManuscriptViewer(options) {
             this.state.isDragging = true;
             this.state.startX = e.clientX - this.state.x;
             this.state.startY = e.clientY - this.state.y;
+            this._dragCentre = this._layoutCentre();
+            this._follow(true);
             this.el.style.cursor = 'grabbing';
             // Bind move/up for THIS drag only (removed on mouseup) so
             // concurrent viewers don't clobber each other's window handlers.
@@ -687,6 +746,7 @@ function createManuscriptViewer(options) {
 
             this.state.x = e.clientX - this.state.startX;
             this.state.y = e.clientY - this.state.startY;
+            this._clampPan(this._dragCentre);
 
             var self = this;
             requestAnimationFrame(function() { self.applyTransform(); });
@@ -694,6 +754,7 @@ function createManuscriptViewer(options) {
 
         onMouseUp: function() {
             this.state.isDragging = false;
+            this._follow(false);
             if (this.el) this.el.style.cursor = 'grab';
             // Detach this drag's document listeners (paired with onMouseDown).
             if (this._boundMove) document.removeEventListener('mousemove', this._boundMove);
@@ -706,12 +767,21 @@ function createManuscriptViewer(options) {
             return Math.sqrt(dx * dx + dy * dy);
         },
 
+        _touchMid: function(touches) {
+            return { x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 };
+        },
+
         onTouchStart: function(e) {
             if (e.touches.length === 2) {
                 e.preventDefault();
-                this._pinch = { distance: this._touchDistance(e.touches), scale: this.state.scale };
+                this._pinch = {
+                    distance: this._touchDistance(e.touches), scale: this.state.scale,
+                    mid: this._touchMid(e.touches), x: this.state.x, y: this.state.y,
+                    centre: this.el ? this._layoutCentre() : null
+                };
                 this.state.isDragging = false;
                 this._tap = null;
+                this._follow(true);
             } else if (e.touches.length === 1) {
                 var touch = e.touches[0];
                 // A tap that ends where it began, quickly, may be half of a
@@ -722,6 +792,8 @@ function createManuscriptViewer(options) {
                     this.state.isDragging = true;
                     this.state.startX = touch.clientX - this.state.x;
                     this.state.startY = touch.clientY - this.state.y;
+                    this._dragCentre = this._layoutCentre();
+                    this._follow(true);
                 }
             }
         },
@@ -736,9 +808,23 @@ function createManuscriptViewer(options) {
             }
             if (this._pinch && e.touches.length === 2) {
                 e.preventDefault();
+                var p = this._pinch;
                 var distance = this._touchDistance(e.touches);
-                if (this._pinch.distance > 0) {
-                    this.state.scale = this.clampZoom(this._pinch.scale * distance / this._pinch.distance);
+                if (p.distance > 0) {
+                    var scale = this.clampZoom(p.scale * distance / p.distance);
+                    // The page under the fingers stays under them (it zoomed
+                    // about the middle of the image, so a pinch at the foot of
+                    // a page sent the foot off the screen): zoomBy's arithmetic
+                    // from the pinch's start, anchored at the fingers' first
+                    // midpoint, then moved with the midpoint -- two fingers pan.
+                    if (p.centre) {
+                        var k = scale / p.scale;
+                        var mid = this._touchMid(e.touches);
+                        this.state.x = p.x * k + (p.mid.x - p.centre.x) * (1 - k) + (mid.x - p.mid.x);
+                        this.state.y = p.y * k + (p.mid.y - p.centre.y) * (1 - k) + (mid.y - p.mid.y);
+                    }
+                    this.state.scale = scale;
+                    this._clampPan(p.centre);
                     requestAnimationFrame(function() {
                         self.applyTransform();
                         self.updateLabel();
@@ -749,12 +835,14 @@ function createManuscriptViewer(options) {
                 e.preventDefault();
                 this.state.x = e.touches[0].clientX - this.state.startX;
                 this.state.y = e.touches[0].clientY - this.state.startY;
+                this._clampPan(this._dragCentre);
                 requestAnimationFrame(function() { self.applyTransform(); });
             }
         },
 
         onTouchEnd: function(e) {
             if (e.touches.length < 2 && this._pinch) {
+                this._dragCentre = this._pinch.centre;
                 this._pinch = null;
                 // A pinch that drops to one finger goes on as a pan of the
                 // zoomed image from where that finger is:
@@ -768,6 +856,7 @@ function createManuscriptViewer(options) {
             }
             if (e.touches.length === 0) {
                 this.state.isDragging = false;
+                this._follow(false);
                 var tap = this._tap;
                 this._tap = null;
                 if (tap && !tap.moved && Date.now() - tap.time < DOUBLE_TAP_MS) {
@@ -818,6 +907,7 @@ function createManuscriptViewer(options) {
         setContrast: function(val) { this.state.contrast = val; this._applyFilters(); },
         setGamma: function(val) { this.state.gamma = val; this._applyFilters(); },
         toggleInvert: function() { this.state.invert = !this.state.invert; this._applyFilters(); },
+        setInvert: function(on) { this.state.invert = !!on; this._applyFilters(); },
         resetAdjustments: function() {
             this.state.brightness = 0;
             this.state.contrast = 0;

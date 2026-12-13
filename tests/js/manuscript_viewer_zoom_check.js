@@ -53,7 +53,11 @@ function makePage(opts) {
         },
         getElementById(id) { return byId[id] || null; },
         createElement(tag) { return new FakeElement(tag.toUpperCase()); },
+        addEventListener() {},
+        removeEventListener() {},
     };
+    // The image's layout box, untransformed (the pan limit measures from it); left out, the viewer holds nothing.
+    if (opts.layout) { image.offsetWidth = opts.layout.width; image.offsetHeight = opts.layout.height; }
     const sandbox = {
         document,
         console: { log() {}, warn() {}, error() {} },
@@ -84,7 +88,8 @@ function makePage(opts) {
     const changes = [];
     const viewer = sandbox.createManuscriptViewer({
         imageSelector: '.image', containerSelector: '.box', zoomLabelSelector: '.label',
-        gammaFilterId: 'gamma', onChange: (v) => changes.push(v.state.scale),
+        gammaFilterId: 'gamma', keepAdjustments: !!opts.keepAdjustments,
+        onChange: (v) => changes.push(v.state.scale),
     });
     viewer.init();
     return { viewer, image, container, label, changes, constants: {
@@ -339,6 +344,113 @@ const checks = {
         // init() on the SAME element keeps the live state.
         page.viewer.init();
         assert.ok(near(page.viewer.state.scale, 3.375));
+    },
+
+    'a drag keeps the image in its box, and the image follows the pointer at once'() {
+        // A 400x300 image filling its 400x300 box at (100, 50); centre (300, 200).
+        const { viewer, image } = makePage({ layout: { width: 400, height: 300 } });
+        const press = { button: 0, clientX: 300, clientY: 200, preventDefault() {}, stopPropagation() {} };
+        viewer.onMouseDown(press);
+        assert.equal(image.style.transition, 'none', 'no 0.1 s trail behind the pointer');
+        viewer.onMouseMove({ clientX: 1300, clientY: -900, preventDefault() {} });
+        // At least half of the box stays covered: x in [-200, 200], y in [-150, 150].
+        assert.equal(viewer.state.x, 200);
+        assert.equal(viewer.state.y, -150);
+        assert.equal(image.style.transform, 'translate(200px, -150px) rotate(0deg) scale(1)');
+        viewer.onMouseMove({ clientX: 350, clientY: 210, preventDefault() {} });
+        assert.equal(viewer.state.x, 50, 'inside the limit the pan is the pointer\'s');
+        assert.equal(viewer.state.y, 10);
+        viewer.onMouseUp();
+        assert.equal(image.style.transition, '', 'the buttons\' steps ease again');
+        // Zoomed in 3x the page is 1200x900: it may travel until half the box is still page,
+        // its left edge in the middle of the box (x = 600).
+        viewer.fit();
+        viewer.zoomBy(3, undefined, undefined, true);
+        viewer.onMouseDown(press);
+        viewer.onMouseMove({ clientX: 99999, clientY: 200, preventDefault() {} });
+        assert.equal(viewer.state.x, 600);
+        viewer.onMouseUp();
+        // Without a layout to measure (the page not drawn yet), nothing is held.
+        const loose = makePage();
+        loose.viewer.onMouseDown(press);
+        loose.viewer.onMouseMove({ clientX: 5300, clientY: 200, preventDefault() {} });
+        assert.equal(loose.viewer.state.x, 5000);
+    },
+
+    'a zoom brings a page carried off back into the box'() {
+        const { viewer } = makePage({ layout: { width: 400, height: 300 } });
+        viewer.zoomBy(4, undefined, undefined, true);   // about the middle: no pan
+        viewer.state.x = 2000;                          // carried off, not drawn there yet
+        viewer.zoomBy(0.25, 300, 200, true);            // back to 1: 2000 * 0.25 = 500, held at 200
+        assert.equal(viewer.state.scale, 1);
+        assert.equal(viewer.state.x, 200);
+    },
+
+    'a press on the box around the image starts a drag; one on a link over it does not'() {
+        const { viewer, image, container } = makePage({ layout: { width: 400, height: 300 } });
+        assert.equal(typeof container.onmousedown, 'function');
+        assert.equal(container.style.cursor, 'grab');
+        const wrapper = { contains: (el) => el === image };   // the box, or a wrapper of the image
+        const link = { contains: () => false };               // a credit, Open in Bodleian
+        const press = (target) => ({ button: 0, target, clientX: 150, clientY: 100, preventDefault() {}, stopPropagation() {} });
+        container.onmousedown(press(link));
+        assert.equal(viewer.state.isDragging, false);
+        container.onmousedown(press(image));
+        assert.equal(viewer.state.isDragging, false, 'the image has its own handler; the press is not taken twice');
+        container.onmousedown(press(wrapper));
+        assert.equal(viewer.state.isDragging, true);
+        viewer.onMouseUp();
+    },
+
+    'a pinch zooms about the fingers, and two fingers pan'() {
+        const { viewer, image } = makePage();
+        const ev = (touches) => ({ touches, preventDefault() {} });
+        const two = (cx, cy, half) => [{ clientX: cx - half, clientY: cy }, { clientX: cx + half, clientY: cy }];
+        // Fingers 100px right of and 50px below the image's centre (300, 200).
+        viewer.onTouchStart(ev(two(400, 250, 20)));
+        assert.equal(image.style.transition, 'none');
+        viewer.onTouchMove(ev(two(400, 250, 40)));
+        assert.equal(viewer.state.scale, 2);
+        // translate' = translate * k + (anchor - centre) * (1 - k), k = 2
+        assert.equal(viewer.state.x, -100);
+        assert.equal(viewer.state.y, -50);
+        // The page point under the fingers is still under them: centre + t + 2 * (100, 50).
+        assert.equal(300 + viewer.state.x + 2 * 100, 400);
+        assert.equal(200 + viewer.state.y + 2 * 50, 250);
+        // Both fingers move 30px left, apart as they were: the page moves with them.
+        viewer.onTouchMove(ev(two(370, 250, 40)));
+        assert.equal(viewer.state.scale, 2);
+        assert.equal(viewer.state.x, -130);
+        viewer.onTouchEnd(ev([]));
+        assert.equal(image.style.transition, '');
+        assert.equal(viewer.state.isDragging, false);
+    },
+
+    'a new image shows the adjustments the viewer holds, where the page asks for it'() {
+        const redraw = (page) => {
+            // The image drawn again: a new element, after the latest report, untouched by any filter.
+            page.image.style.filter = '';
+            page.image.style.transform = 'translate(0px, 0px) rotate(0deg) scale(2.25)';
+            page.image.dataset.zoomSeq = '99';
+            page.viewer.el = null;
+            page.viewer._boundEl = {};
+            page.viewer.init();
+        };
+        const page = makePage({ keepAdjustments: true });  // /browse: its sliders follow the viewer
+        page.viewer.setBrightness(30);
+        page.viewer.setInvert(true);
+        page.viewer.setInvert(true);
+        assert.equal(page.viewer.state.invert, true, 'setInvert sets, it does not flip');
+        redraw(page);
+        assert.equal(page.viewer.state.scale, 2.25, 'the page\'s level taken over');
+        assert.equal(page.image.style.filter, 'brightness(1.3) contrast(1) invert(1)');
+        page.viewer.setInvert(false);
+        assert.equal(page.image.style.filter, 'brightness(1.3) contrast(1) invert(0)');
+        // Search's Quick View draws neutral sliders with each result: its new image stays neutral.
+        const quick = makePage();
+        quick.viewer.setBrightness(-100);
+        redraw(quick);
+        assert.equal(quick.image.style.filter, '', 'the previous result\'s adjustments not put on the next');
     },
 
     'where the toolbar figure is hidden a badge over the image shows the level'() {

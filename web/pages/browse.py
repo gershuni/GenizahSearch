@@ -110,7 +110,9 @@ from web.pages.browse_state import (
     BrowseState, page_has_reading_view, persist_browse_snapshot, clear_browse_snapshot, restore_browse_snapshot,
     keep_desk_to_return, desk_to_return, forget_desk_to_return,
     clamp_zoom, zoom_percent, normalize_rotation, clamp_rotation, ROTATION_MIN, ROTATION_MAX,
+    reset_view, image_key,
 )
+from web.pages.browse_image_tools import ADJUST_TOGGLE_JS, VIEW_AFRESH_JS, ImageAdjustments, fullscreen_page_nav
 from web.browse_bootstrap import resolve_browse_bootstrap
 from web.pages.browse_editions import (link_target as _edition_link_target, mark_html,
                                       note_stale_edition as _note_stale_edition,
@@ -494,6 +496,9 @@ VIEWER_STYLES = '''
     .browse-image-title { display: none; }
     .browse-image-adjust { display: none !important; padding: 4px 8px !important; }
     .browse-image-adjust.is-open { display: flex !important; }
+    /* Previous / page / Next on the image's own toolbar, in full screen only */
+    .browse-fs-nav { display: none !important; }
+    .fullscreen-mode .browse-fs-nav { display: flex !important; }
     /* Laptop and up: the lookup is a short row, the green card is one line
        WHEN IT FITS, with the title cut to the width, and the two panels get
        the height. Nothing forces the line: beside the 280px drawer a 1024px
@@ -602,9 +607,14 @@ VIEWER_STYLES = '''
         .browse-image-tools { gap: 2px !important; flex-wrap: nowrap !important; }
         .browse-image-tools .q-separator, .zoom-level-label { display: none !important; }
         .browse-image-adjust .browse-rotate-slider { flex: 1 1 calc(100% - 80px); }
+        .browse-image-adjust .browse-rotate-pair { flex: 1 1 100%; }
         .browse-image-head .q-btn, .browse-image-adjust .q-btn {
             min-width: 34px !important; min-height: 34px !important; width: 34px; height: 34px; padding: 0 !important;
         }
+        /* Reset Image is words, not an icon: as wide as they are */
+        .browse-image-adjust .q-btn.browse-reset-image { width: auto; padding: 0 8px !important; }
+        /* full screen's page figure goes; its two arrows stay */
+        .browse-fs-page { display: none !important; }
 
         /* The image sets the height of its box: no dark band above or below
            it. The box's inline `height: calc(60vh - 100px)` beat every earlier
@@ -752,7 +762,12 @@ VIEWER_STYLES = '''
         height: auto !important;
         width: 100% !important;
     }
-    .fullscreen-mode .image-container .img-loading-container > div { display: contents; }
+    /* ui.html wraps the <img> in a div of auto height, so the image's
+       max-height: 100% had nothing to resolve against. Full screen had it
+       first (above); the panel too: a tall leaf at 100% ran past the bottom of
+       its box and lost its foot until zoomed out (2026-12-13). The wrapper
+       takes no box of its own, and the image fits the box it is drawn in. */
+    .image-container .img-loading-container > div { display: contents; }
 
     /* Zoomable Image Class */
     .zoomable-image {
@@ -782,6 +797,7 @@ VIEWER_STYLES = '''
         containerSelector: '.image-container',
         zoomLabelSelector: '.zoom-level-label',
         gammaFilterId: 'gamma-main',
+        keepAdjustments: true,
         onChange: window.browseZoomChanged
     });
     // The viewer the toolbar buttons drive: the fullscreen editor's while its
@@ -798,6 +814,24 @@ VIEWER_STYLES = '''
         if (action === 'in') viewer.zoomIn();
         else if (action === 'out') viewer.zoomOut();
         else if (action === 'fit') viewer.fit();
+    };
+    // The image adjustments, applied here as a slider moves, to both viewers
+    // (the panel's and the fullscreen editor's), so whichever is drawn next
+    // shows what the sliders say. 'invert' without a value flips it; 'reset'
+    // puts the adjustments and the rotation back, the zoom kept. Returns the
+    // value applied (INVERT_JS sends it to the page).
+    window.browseAdjust = function(kind, value) {
+        var active = window.browseActiveViewer ? window.browseActiveViewer() : null;
+        if (kind === 'invert' && typeof value !== 'boolean') value = !(active && active.state.invert);
+        [window.manuscriptViewer, window.fsEditViewer].forEach(function(v) {
+            if (!v) return;
+            if (kind === 'brightness') v.setBrightness(value);
+            else if (kind === 'contrast') v.setContrast(value);
+            else if (kind === 'gamma') v.setGamma(value / 100);
+            else if (kind === 'invert') v.setInvert(value);
+            else if (kind === 'reset') { v.resetAdjustments(); v.setRotation(0); }
+        });
+        return value;
     };
 </script>
 <svg style="position:absolute;width:0;height:0"><filter id="gamma-main"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="1.0"/><feFuncG type="gamma" amplitude="1" exponent="1.0"/><feFuncB type="gamma" amplitude="1" exponent="1.0"/></feComponentTransfer></filter></svg>
@@ -1541,16 +1575,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
         state.is_loading = True
         state.error = None
-        state.zoom_level = 1.0  # Reset zoom on page change
-        # Reset image adjustments on page change (must use content_container context for async tasks)
-        with content_container:
-            for key in ('brightness', 'contrast'):
-                if slider_refs.get(key): slider_refs[key].value = 0
-            if slider_refs.get('gamma'): slider_refs['gamma'].value = 100
-            # The viewer's own zoom and pan go too: the next page's image is
-            # drawn at 100%, and the viewer must start from there (its scale
-            # is the browser's, not pushed from here).
-            _run_page_javascript('if(window.manuscriptViewer) { window.manuscriptViewer.resetAdjustments(); window.manuscriptViewer.fit(); }')
+        # A new image starts from the whole page, upright and unadjusted; a reload
+        # of the same page keeps the view (browse_state.image_key). Decided once
+        # Phase A says which page this is (a load by fl_id learns it there).
+        _prev_image = image_key(state.current_page)
         update_content()  # Show loading spinner
 
         # === Phase A: Fast page fetch ===
@@ -1730,11 +1758,19 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     pass  # Translation lookup failed; continue without translation
                 return title_result
             try:
-                state.title_translation = await run.io_bound(_fetch_title_translations)
-                state.oxford_translations = {}  # Will be populated in Phase B
+                _title = await run.io_bound(_fetch_title_translations)
+                if my_gen == _load_generation['value']:
+                    state.title_translation = _title
+                    state.oxford_translations = {}  # Will be populated in Phase B
             except Exception:
                 pass  # Translation lookup failed; continue without translation
 
+        # A load overtaken during the lookup stops here: the newer one draws its own page,
+        # and this one's reset would undo what the reader did there since (2026-12-13).
+        if my_gen != _load_generation['value']:
+            return
+        if state.current_page is not None and image_key(state.current_page) != _prev_image:
+            _start_view_afresh()
         state.is_loading = False
         update_content()  # Phase A complete: show image + header + title translation
         if my_gen == _load_generation['value']:
@@ -2497,8 +2533,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     # keyboard handler clicks them for + and -.
     ZOOM_IN_JS = "() => { if (window.browseZoom) window.browseZoom('in'); }"
     ZOOM_OUT_JS = "() => { if (window.browseZoom) window.browseZoom('out'); }"
-    # Reset applies in the browser first (the two viewers), then reaches the
-    # server for the sliders and the page's own state.
+    # Reset applies in the browser (the two viewers; the 0 key clicks the
+    # button), then reaches the server for the sliders and the page's own state.
     ZOOM_RESET_JS = ('(e) => { [window.manuscriptViewer, window.fsEditViewer].forEach('
                      'function(v) { if (v && v.reset) v.reset(); }); emit(e); }')
     ROTATE_LIVE_JS = ('(angle) => { [window.manuscriptViewer, window.fsEditViewer].forEach('
@@ -2523,21 +2559,19 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     ui.on('browse_zoom', _zoom_changed)
 
     def zoom_reset():
-        """Reset zoom to 100%."""
-        state.zoom_level = 1.0
-        state.rotation = 0  # Also reset rotation
+        """Reset View: the whole page, upright and unadjusted. The button's
+        js_handler has reset both viewers (the 0 key clicks the button, so it
+        is the only way here); this records it and puts the sliders back. It
+        pushes nothing to the viewers: a second reset a round trip later undid
+        whatever the reader zoomed in between (2026-12-13)."""
+        reset_view(state)
         _sync_rotation_sliders()
-        # Reset image adjustments
-        for key in ('brightness', 'contrast'):
-            if slider_refs.get(key): slider_refs[key].value = 0
-            if slider_refs.get(f'fs_{key}'): slider_refs[f'fs_{key}'].value = 0
-        if slider_refs.get('gamma'): slider_refs['gamma'].value = 100
-        if slider_refs.get('fs_gamma'): slider_refs['fs_gamma'].value = 100
-        # The button's js_handler has reset both viewers already; the keyboard
-        # and any other caller reach this handler alone, so do it here too.
-        ui.run_javascript('''
-            [window.manuscriptViewer, window.fsEditViewer].forEach(function(v) { if (v && v.reset) v.reset(); });
-        ''')
+        image_adjust.sync()
+
+    def _start_view_afresh():
+        """A new image: the whole page, upright and unadjusted, here and in the viewers."""
+        reset_view(state)
+        _run_page_javascript(VIEW_AFRESH_JS)
 
     def _sync_rotation_sliders():
         """Both rotation sliders (the panel's and the full-screen editor's) show
@@ -2584,6 +2618,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         slider_refs[key] = slider
         ui.label().bind_text_from(slider, 'value', backward=lambda v: f'{clamp_rotation(v)}°').classes(
             'text-white text-xs browse-rotate-angle').style('min-width: 2.8em; direction: ltr; unicode-bidi: isolate;')
+
+    image_adjust = ImageAdjustments(state, slider_refs, _sync_rotation_sliders, _rotation_slider)
 
     # The image card of the page on screen, for the full-screen toggle.
     image_card = {'el': None}
@@ -5032,14 +5068,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     from them. It used to reload both (load_page): the page dimmed, then
                     every enrichment source was asked again and the whole page rebuilt a
                     second time, seconds later."""
+                    if source == state.active_source and state.current_page is not None:
+                        return  # the library on screen: nothing to change (it reset the view)
                     state.active_source = source
                     state.source_user_override = True
                     if state.current_page is not None and not state.is_loading:
-                        state.zoom_level = 1.0
+                        _start_view_afresh()  # another photograph: a new image
                         update_content()
-                        _run_page_javascript(
-                            'if(window.manuscriptViewer) { window.manuscriptViewer.resetAdjustments();'
-                            ' window.manuscriptViewer.fit(); }')
                     else:  # no page yet: load it, in the chosen source
                         await load_page(direction=0)
 
@@ -5653,6 +5688,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 _ox_direct_link = page.bodleian_links.get('current', '')
                                 render_bodleian_links(page.bodleian_links)
                                 with ui.row().classes('gap-1 browse-image-tools') as _image_tools_row:
+                                    fullscreen_page_nav(page, _is_single_page, load_page)  # full screen only
                                     ui.button(icon='remove').props(f'flat round size=sm text-color=white aria-label="{tr("Zoom out")}" data-action="zoom-out"').on('click', js_handler=ZOOM_OUT_JS).tooltip(f'{tr("Zoom out")} (−)')
                                     ui.label(f'{zoom_percent(state.zoom_level)}%').classes('zoom-level-label text-white text-sm px-2')
                                     ui.button(icon='add').props(f'flat round size=sm text-color=white aria-label="{tr("Zoom in")}" data-action="zoom-in"').on('click', js_handler=ZOOM_IN_JS).tooltip(f'{tr("Zoom in")} (+)')
@@ -5664,51 +5700,22 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
                                     ui.button(icon='fullscreen', on_click=toggle_image_fullscreen).props(f'flat round size=sm text-color=white aria-label="{tr("Fullscreen Image")}" data-action="fullscreen"').tooltip(f'{tr("Fullscreen Image")} (F)')
 
-                            # Image adjustment controls row
+                            # Image adjustment controls row (web/pages/browse_image_tools.py)
                             with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust').style(
                                 'background: #1a1a1a; border-top: 1px solid #333;'
                             ) as _image_adjust_row:
-                                _rotation_slider('rotate', 'w-24')
-                                ui.icon('brightness_6').classes('text-white text-sm').tooltip(tr('Brightness'))
-                                slider_refs['brightness'] = ui.slider(
-                                    min=-100, max=100, step=1, value=0,
-                                    on_change=lambda e: ui.run_javascript(f'if(window.manuscriptViewer) window.manuscriptViewer.setBrightness({e.value})')
-                                ).props('dark dense').classes('w-20')
-                                ui.icon('contrast').classes('text-white text-sm').tooltip(tr('Contrast'))
-                                slider_refs['contrast'] = ui.slider(
-                                    min=-100, max=100, step=1, value=0,
-                                    on_change=lambda e: ui.run_javascript(f'if(window.manuscriptViewer) window.manuscriptViewer.setContrast({e.value})')
-                                ).props('dark dense').classes('w-20')
-                                ui.icon('timeline').classes('text-white text-sm').tooltip(tr('Gamma'))
-                                slider_refs['gamma'] = ui.slider(
-                                    min=20, max=300, step=1, value=100,
-                                    on_change=lambda e: ui.run_javascript(f'if(window.manuscriptViewer) window.manuscriptViewer.setGamma({e.value / 100})')
-                                ).props('dark dense').classes('w-20')
-                                ui.button(
-                                    icon='exposure',
-                                    on_click=lambda: ui.run_javascript('if(window.manuscriptViewer) window.manuscriptViewer.toggleInvert()')
-                                ).props('flat round size=sm text-color=white').tooltip(tr('Invert Colors'))
-                                def _reset_image_adj():
-                                    if slider_refs.get('brightness'): slider_refs['brightness'].value = 0
-                                    if slider_refs.get('contrast'): slider_refs['contrast'].value = 0
-                                    if slider_refs.get('gamma'): slider_refs['gamma'].value = 100
-                                    ui.run_javascript('if(window.manuscriptViewer) window.manuscriptViewer.resetAdjustments()')
-                                    if state.rotation:  # the row's rotation too, the zoom kept
-                                        _set_rotation(0)
-                                ui.button(
-                                    icon='restart_alt',
-                                    on_click=_reset_image_adj
-                                ).props('flat round size=sm text-color=white').tooltip(tr('Reset Image'))
+                                image_adjust.controls(editor=False)
+                            if state.adjust_open:
+                                _image_adjust_row.classes(add='is-open')
 
-                            # The slider row above is folded behind this one
-                            # button in the tools row at every width.
+                            # The slider row above is folded behind this one button in the
+                            # tools row at every width; it opens in the browser.
                             with _image_tools_row:
-                                ui.button(
-                                    icon='tune',
-                                    on_click=lambda: _image_adjust_row.classes(toggle='is-open'),
-                                ).props(f'flat round size=sm text-color=white aria-label="{tr("Image adjustments")}"').classes(
-                                    'browse-adjust-toggle'
-                                ).tooltip(tr('Image adjustments'))
+                                ui.button(icon='tune').props(
+                                    f'flat round size=sm text-color=white aria-label="{tr("Image adjustments")}"'
+                                ).classes('browse-adjust-toggle').on(
+                                    'click', lambda e, row=_image_adjust_row: image_adjust.heard_toggle(e, row),
+                                    js_handler=ADJUST_TOGGLE_JS).tooltip(tr('Image adjustments'))
 
                             # Image display area - using div instead of scroll_area for drag support
                             with ui.element('div').classes('image-container w-full').style(
@@ -6283,37 +6290,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 with ui.element('div').classes('fullscreen-image-toolbar').style(
                                     'border-top: 1px solid #444; padding: 2px 8px;'
                                 ):
-                                    _rotation_slider('fs_rotate', 'w-24')
-                                    ui.icon('brightness_6').style('color: #ccc; font-size: 1rem;').tooltip(tr('Brightness'))
-                                    slider_refs['fs_brightness'] = ui.slider(
-                                        min=-100, max=100, step=1, value=0,
-                                        on_change=lambda e: ui.run_javascript(f'if(window.fsEditViewer) window.fsEditViewer.setBrightness({e.value})')
-                                    ).props('dark dense').classes('w-20')
-                                    ui.icon('contrast').style('color: #ccc; font-size: 1rem;').tooltip(tr('Contrast'))
-                                    slider_refs['fs_contrast'] = ui.slider(
-                                        min=-100, max=100, step=1, value=0,
-                                        on_change=lambda e: ui.run_javascript(f'if(window.fsEditViewer) window.fsEditViewer.setContrast({e.value})')
-                                    ).props('dark dense').classes('w-20')
-                                    ui.icon('timeline').style('color: #ccc; font-size: 1rem;').tooltip(tr('Gamma'))
-                                    slider_refs['fs_gamma'] = ui.slider(
-                                        min=20, max=300, step=1, value=100,
-                                        on_change=lambda e: ui.run_javascript(f'if(window.fsEditViewer) window.fsEditViewer.setGamma({e.value / 100})')
-                                    ).props('dark dense').classes('w-20')
-                                    ui.button(
-                                        icon='exposure',
-                                        on_click=lambda: ui.run_javascript('if(window.fsEditViewer) window.fsEditViewer.toggleInvert()')
-                                    ).props('flat round size=sm').tooltip(tr('Invert Colors'))
-                                    def _fs_reset_adj():
-                                        if slider_refs.get('fs_brightness'): slider_refs['fs_brightness'].value = 0
-                                        if slider_refs.get('fs_contrast'): slider_refs['fs_contrast'].value = 0
-                                        if slider_refs.get('fs_gamma'): slider_refs['fs_gamma'].value = 100
-                                        ui.run_javascript('if(window.fsEditViewer) window.fsEditViewer.resetAdjustments()')
-                                        if state.rotation:
-                                            _set_rotation(0)
-                                    ui.button(
-                                        icon='restart_alt',
-                                        on_click=_fs_reset_adj
-                                    ).props('flat round size=sm').tooltip(tr('Reset Image'))
+                                    image_adjust.controls(editor=True)  # the panel's, on both viewers
 
                                 # Image display area
                                 with ui.element('div').classes('fullscreen-edit-image img-loading-container').props('id="fs-image-panel"'):
@@ -6402,7 +6379,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             containerSelector: '#fs-image-panel',
                                             zoomLabelSelector: '.fullscreen-image-toolbar .zoom-level-label',
                                             gammaFilterId: 'gamma-fs',
+                                            keepAdjustments: true,
                                             onChange: window.browseZoomChanged
+                                        });
+                                        // The adjustments as the panel's viewer holds them (every
+                                        // change reaches both), so this image shows what its sliders say.
+                                        var mainViewer = window.manuscriptViewer;
+                                        if (mainViewer) ['brightness', 'contrast', 'gamma', 'invert'].forEach(function(k) {
+                                            window.fsEditViewer.state[k] = mainViewer.state[k];
                                         });
                                         window.fsEditViewer.init();
                                     }

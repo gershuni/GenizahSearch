@@ -100,4 +100,6 @@ def test_the_full_screen_image_fits_the_window():
     box = box[:box.index('}')]
     assert 'flex: 1 1 0 !important' in box and 'min-height: 0 !important' in box
     assert '100vh' not in box, 'a 100vh box under the toolbar runs off the screen'
-    assert '.fullscreen-mode .image-container .img-loading-container > div { display: contents; }' in css
+    # The wrapper takes no box in the panel either (it cut a tall leaf's foot at 100%, 2026-12-13),
+    # so the rule is the image box's at every size, full screen included.
+    assert '\n    .image-container .img-loading-container > div { display: contents; }' in css

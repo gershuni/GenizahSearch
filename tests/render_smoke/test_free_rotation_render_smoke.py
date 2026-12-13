@@ -139,15 +139,23 @@ def test_the_ninety_degree_buttons_move_the_slider_with_one_push_each():
 
 
 def test_reset_image_zeroes_the_rotation_too():
+    """Reset Image is done in the browser (browseAdjust('reset'): the adjustments and the
+    rotation of both viewers, the zoom kept); the page records it and moves the slider back,
+    and pushes nothing a round trip later."""
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)
         [slider] = _sliders(user, 'browse-rotate-slider')
         _set(user, slider, 25)
+        [reset] = _button(user, 'Reset Image')
         with patch.object(ui, 'run_javascript') as run_js:
-            _click(user, _button_with_tooltip(user, 'Reset Image'))
+            _click(user, reset)
         assert slider.value == 0
         sent = _sent(run_js)
-        assert 'resetAdjustments()' in sent and 'setRotation(0)' in sent and 'scale' not in sent, sent
+        assert 'setRotation' not in sent and 'scale' not in sent, sent
+        [listener] = [l for l in reset._event_listeners.values() if l.type == 'click']
+        assert "browseAdjust('reset')" in listener.js_handler
+        script = browse.VIEWER_STYLES
+        assert "else if (kind === 'reset') { v.resetAdjustments(); v.setRotation(0); }" in script
 
     _run_browse(OPEN_PAGE, driver)
 

@@ -138,11 +138,13 @@ def test_reset_view_and_rotation_never_push_a_scale():
         await _wait_until(lambda: 'rotate(-90deg)' in _image_markup(user))
         assert 'scale(2.25)' in _image_markup(user), 'the rotation left the level alone'
 
-        # Reset View: both viewers reset in the browser, and the page's own state with them.
+        # Reset View: both viewers reset in the browser (its js_handler), the page's own state
+        # here. The server sends no second reset: arriving a round trip later, it undid
+        # whatever the reader zoomed in between.
         with patch.object(ui, 'run_javascript') as run_js:
             _click(user, _action_button(user, 'zoom-reset'))
         sent = ' '.join(str(c.args[0]) for c in run_js.call_args_list)
-        assert 'v.reset()' in sent
+        assert 'reset()' not in sent and 'setRotation' not in sent, sent
         _rebuild(user)
         await _wait_until(lambda: 'scale(1.0)' in _image_markup(user))
         assert 'rotate(0deg)' in _image_markup(user)

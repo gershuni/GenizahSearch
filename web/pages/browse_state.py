@@ -86,6 +86,46 @@ def clamp_rotation(degrees) -> int:
     return max(ROTATION_MIN, min(ROTATION_MAX, angle))
 
 
+# The image adjustments: each slider's range and its untouched value (gamma in
+# hundredths, as its slider runs). manuscript_viewer.js applies them.
+ADJUST_RANGES = {'brightness': (-100, 100), 'contrast': (-100, 100), 'gamma': (20, 300)}
+ADJUST_DEFAULTS = {'brightness': 0, 'contrast': 0, 'gamma': 100}
+
+
+def clamp_adjustment(kind: str, value) -> int:
+    """A slider's value held to its range as a whole number; not a finite number -> its default."""
+    low, high = ADJUST_RANGES[kind]
+    try:
+        number = int(round(float(value)))
+    except (TypeError, ValueError, OverflowError):
+        return ADJUST_DEFAULTS[kind]
+    return max(low, min(high, number))
+
+
+def reset_adjustments(state: 'BrowseState') -> None:
+    """Brightness, contrast, gamma and invert back to untouched."""
+    for kind, value in ADJUST_DEFAULTS.items():
+        setattr(state, kind, value)
+    state.invert = False
+
+
+def reset_view(state: 'BrowseState') -> None:
+    """A new image opens as a new one: the whole page, upright and unadjusted. A page turn,
+    another library's photograph and another manuscript are each a new image: what the
+    reader set for one is not what the next needs (decided 2026-12-13)."""
+    state.zoom_level = 1.0
+    state.rotation = 0
+    reset_adjustments(state)
+
+
+def image_key(page) -> tuple | None:
+    """Which page is on screen, to tell a new image from a reload of the same page (after a
+    correction or a comment), which keeps the view. None before the first page."""
+    if page is None:
+        return None
+    return (page.sys_id, page.uid, page.p_num)
+
+
 def page_has_reading_view(page) -> bool:
     """Whether the reading view offers its versions, Edit, Comment, Notes and Joins for ``page``.
 
@@ -110,6 +150,16 @@ class BrowseState:
         # `reportSeq`), drawn on the image as `data-zoom-seq`.
         self.zoom_seq: int = 0
         self.rotation: int = 0
+        # The image adjustments as the sliders show them (gamma in hundredths).
+        # They are applied in the browser and heard here, so a page turn or a
+        # rebuild draws the sliders where the reader left them; another
+        # manuscript starts from these defaults (`reset_view`).
+        self.brightness: int = 0
+        self.contrast: int = 0
+        self.gamma: int = 100
+        self.invert: bool = False
+        # The adjustment row behind `tune`, open or closed.
+        self.adjust_open: bool = False
         # The image's full screen (F): kept here, not only as a class in the
         # browser, so a rebuilt page (Prev/Next, the arrow keys) stays in it.
         self.image_fullscreen: bool = False

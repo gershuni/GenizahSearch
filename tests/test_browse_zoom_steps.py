@@ -140,10 +140,19 @@ def test_the_browse_buttons_zoom_in_the_browser_and_keep_their_hooks():
     assert 'drawnSeq < (this.reportSeq || 0)' in js
     transform = browse[browse.index('def update_image_transform'):browse.index('async def _submit_correction_now')]
     assert 'setRotation(' in transform and 'scale' not in transform.split('"""')[2]
-    # A page change starts the viewer from the whole page again.
-    assert 'window.manuscriptViewer.fit();' in browse
+    # A new image starts both viewers from the whole page; a reload of the same page keeps
+    # the view (tests/render_smoke/test_browse_view_afresh_render_smoke.py).
+    load = browse[browse.index('    async def load_page('):browse.index('    def _leave_edit(')]
+    assert '_prev_image = image_key(state.current_page)' in load
+    assert 'image_key(state.current_page) != _prev_image:\n            _start_view_afresh()' in load
+    assert '.fit()' not in load and 'resetAdjustments' not in load
     # The fullscreen editor's image is the shared viewer too, not an inline copy.
     assert "imageSelector: '#fs-zoomable-image'" in browse and 'onWheel: function' not in browse
+    # Both /browse viewers put their adjustments on a redrawn image (their sliders follow
+    # them); the search Quick View's, whose sliders start neutral, does not.
+    assert browse.count('keepAdjustments: true,') == 2
+    search = (REPO / 'web' / 'pages' / 'search.py').read_text(encoding='utf-8')
+    assert 'createManuscriptViewer(' in search and 'keepAdjustments' not in search
     # The <script> URL is stamped, so a page built after a deploy never runs an hour-old cached viewer.
     assert 'manuscript_viewer.js?v=__VIEWER_JS_VERSION__' in browse
     assert "'''.replace('__VIEWER_JS_VERSION__', _viewer_js_version())" in browse
