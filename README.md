@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.4.0
+# Dicta Genizah Search Pro 12.5.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -28,17 +28,17 @@ English and Hebrew.
 
 ---
 
-## What's New in Version 12.4.0?
+## What's New in Version 12.5.0?
 
-**A reading mode, and a faster Quick View.** Browse has a reading mode: press **F**, or the
-**Reading mode** button in the shelfmark's green card, and the image and the text fill the screen
-side by side under one compact bar, with the page, the results' arrows, the version, the
-dictionaries and Copy Link. The search page's Quick View moves through the results with the arrow
-keys (Shift and an arrow for the pages), opens the page in Browse with **Enter**, stays open while a
-search is still running, and shows the next result at once.
+**Clearer credits and search fixes.** The home page's **Data Sources** box now credits every source
+the site draws on: the National Library of Israel, the Friedberg Genizah Project, the Princeton
+Geniza Project, the Bodleian, Cambridge, Manchester, Penn, the Jewish Theological Seminary, Sefaria
+and Dicta, each with a line on what the site has from it. Browse credits Cambridge's own image of a
+Mosseri fragment to Cambridge.
 
-- Quick View keeps the version you chose, its full screen takes the whole screen, and Browse opened from it shows the bar to the search's other results, with a way back to Quick View.
-- The manuscript image shows the whole leaf at 100%; every new image starts from the whole page, upright; the image adjustments respond at once; full screen has its own page buttons.
+- A manuscript whose shelfmark names only its collection (such as Manchester's Gaster printed series) is named on its pages by its own number.
+- After a short text search that found results, a line offers the shelfmarks whose catalogue records mention the same words.
+- The search form no longer disappears after you scroll the results and search again.
 - The desktop app stays at 12.0.0: a lean installer that brings the indexes and research data at the first start, kept on the drive you choose.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).

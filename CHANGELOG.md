@@ -8,6 +8,173 @@ which is not public.
 
 ---
 
+## [12.5.0] - 2026-12-14 — Clearer credits and search fixes
+
+**Website release.** Deploy: code only (no new data, nothing to set on the server). The home page's
+credits box is now "Data Sources": after MiDRASH's citation it credits every source the site draws
+on, each with a line on what the site has from it. Browse credits Cambridge's own image of a Mosseri
+fragment to Cambridge. A record whose shortest shelfmark has no number (539 Manchester records were
+all "Gaster, Moses Collection") is named on its website pages by its own numbered call number, so
+those pages no longer share one title. After a short Exact, Variants or Fuzzy search that found rows,
+a line offers the shelfmarks whose catalogue records mention the same words (an experiment, counted
+in PostHog). The search form no longer vanishes after a scroll and another search. The web server's
+own unhandled errors now reach PostHog error tracking, scrubbed and bounded; the privacy policy says
+so. This version has no New Features! line; the version history has its entry. The desktop app is
+unchanged; the installer stays at 12.0.0.
+
+### The home page credits all its data sources (web)
+
+The home page's credits box cited only the MiDRASH transcriptions. It is now headed "Data
+Sources" and, after MiDRASH's citation, gives each source a short line, its name linked, saying
+what the site has from it, checked against the code that shows it: the National Library of Israel
+(Ktiv), through which the Friedberg Genizah Project's data came; the Friedberg Genizah Project;
+the Princeton Geniza Project; the Bodleian Libraries; the Cambridge Digital Library; the
+University of Manchester Library, the University of Pennsylvania Libraries and the Jewish
+Theological Seminary Library; Sefaria (Computed Identifications named only while they are
+served); and Dicta Translation. The dictionaries are not listed there: each dictionary panel
+shows its own credit.
+
+- `web/pages/home.py::DATA_SOURCES` (each source's evidence in its comment) and `data_sources`;
+  the projects' links are `web/manuscript_indexing.py`'s. Hebrew in
+  `shared/genizah_translations.py`.
+- `README.md` "Credits & Data" gives each source in more detail;
+  `docs/architecture/DATA_LIFECYCLE.md` records that the FIST database, and all of the FGP data
+  with it, came from the National Library of Israel.
+- The Hebrew of "Transcriptions provided by the MiDRASH Project" put MiDRASH first, so the
+  right-to-left line began with it; it now ends the line.
+- The dataset's structured data (`web/site_head.py::dataset_data`) still describes the MiDRASH
+  transcriptions only: it is the one published dataset the site searches.
+
+### Cambridge's image of a Mosseri fragment is credited to Cambridge on Browse (web)
+
+A fix. Browse showed Cambridge Digital Library's own image of a Mosseri Collection fragment over
+the credit "Mosseri Collection · image: National Library of Israel". That fixed credit
+(`web/services.py::ATTRIBUTION_BY_LIBRARY`) is for NLI's image. It overrode the credit by server
+(`shared/metadata_manager.py::own_server_image_credit`), which names Cambridge University Library,
+as the desktop viewer and Quick View already did.
+
+- `web/components/image_resolution.py::image_credits`: a library's own image keeps its own credit,
+  and the fixed per-library credits apply only to NLI's image. NLI's image of a Mosseri fragment is
+  still credited "Mosseri Collection · image: National Library of Israel".
+- `own_server_image_credit`: when a record's provider is not written, a Mosseri record's library
+  images are counted as Cambridge's, as a CUL record's were (`shared/cudl_identity.py::CAMBRIDGE_LIBRARY_CODES`).
+- Tests: `tests/test_image_credit_by_server.py::test_a_mosseri_leafs_cambridge_image_is_cambridges`.
+
+### A manuscript whose shelfmark has no number is named on its website pages by its own (web)
+
+A fix. Both apps show a record under the shortest of its call numbers, and for 652 records the
+shortest has no number: it names a collection, not the record. 539 Manchester records were all
+"Gaster, Moses Collection" (each is "Gaster Printed series <n>"), so their /browse pages had one
+title, description and heading, and Google Search Console reported them as duplicates ("Duplicate,
+Google chose different canonical than user").
+
+- `shared/heading_shelfmark.py` (new, pure): such a record gets a heading, its one numbered call
+  number, when it has exactly one, no other record of its library holds it (compared without
+  case, spacing, a leading "Ms." or an institution written out before "Ms."), and it is plain:
+  never an image file name, a printed catalogue's reference, or a form with an owner or an
+  institution before the number. 563 records over the 2026-12-14 catalogue (Manchester 539, HAS
+  19, Mosseri 4, NLI 1); 0.4 s more at catalogue load. A record with two numbered call numbers
+  (HAS "Kaufmann GEN 36" and "GEN 446") keeps its shelfmark.
+- `MetadataManager._load_csv_bank` stores it as `heading_shelfmark` (a failure leaves none). The
+  shelfmark itself is unchanged, so lookup, the Shelfmark search, joins, lists, exclusions, the
+  CUDL identity, the puzzle, the desktop app, results and exports are as before.
+- Where a page names its record: Browse's served title, description, structured data
+  (`alternateName` keeps the catalogue's) and no-script block (`web/main.py`; the heading wins over a
+  `shelfmark=` in the address, as the visible heading does); the title it writes once the manuscript
+  is shown, the heading, the catalogue panel's Shelfmark, Copy shelfmark, the citation, the print
+  headers (one page and all pages) and the full-screen editor (`web/pages/browse.py::_record_heading`,
+  `BrowsePage.shelfmark` unchanged); the reading-mode bar; and the plain record page's heading and
+  title, which lists the catalogue's among the other call numbers
+  (`shared/manuscript_record.py::record_from_row`).
+- A shelfmark with a number is left as it is, even where several records share it (JTS "Ms.
+  2852" for each "ENA 2852.<n>"): choosing among such a record's other call numbers showed
+  numbers the catalogue itself contradicts, so that waits for its own review.
+- Not yet: the Reading Desk's fragment labels, Add to List, Send Comment and the enrichment
+  dialogs (catalogue, bibliography, measurements, visual similarity) still name such a record by
+  its shelfmark (some of them store it or look it up).
+- Tests: `tests/test_heading_shelfmark.py`, `tests/render_smoke/test_browse_heading_shelfmark_render_smoke.py`.
+
+### A catalogue line above the results of a short text search (web)
+
+An experiment. Most searches for catalogue information find something in the text, so they
+never see the catalogue offer that follows an empty search. After an Exact, Variants or Fuzzy
+search of 1-3 words that found rows, the notice row now adds "Also: N shelfmarks whose
+catalogue records mention <query>" (Hebrew: "וגם: ..."), when the catalogue counts at least as
+many shelfmarks as the results header. The link runs the same text in Catalog.
+
+- `web/pages/search_input_notice.py::InputNotice.offer_catalogue_also`: one count with the
+  visitor's switches (`limit=0`), off the loop, scheduled after the rows are drawn
+  (`web/pages/search.py`, beside the empty search's offer); dropped when another search began.
+- Not after a typed shelfmark, in a Search-within chain, where the catalogue isn't served or
+  ready, when the results count is cut off, or when filters, exclusions, NOT words or a text
+  position narrow the rows (the comparison would be wrong there).
+- Counted as PostHog `search_suggestion` with a new kind, `catalogue_also` (`mode`, `words`,
+  `script`, `catalogue_count`, `text_shelfmarks`; never the query), once per search when shown
+  and again when taken. The threshold is a starting point, to be tuned from these counts.
+- Both catalogue links on the notice (this one and the one after an empty search) now run a
+  query that begins with a sign character (`?abc` of `=?abc`) in Catalog as it is, through
+  `rerun_box_text` and as text, as the empty state's buttons do; before, the page read the sign.
+- Tests: `tests/test_search_catalogue_also.py`.
+
+### The search form no longer vanishes after a scroll and another search (web)
+
+#### Fixed
+- **The /search form and its one-line strip could both disappear.** Scrolling the results down
+  folds the form into its strip. The fold was done by the page's script, writing `display` on both
+  cards, while the server's styles for them still said "form shown, strip hidden". The next redraw
+  of that part of the page, such as the next search, put the strip back to the server's
+  `display: none` and left the form under the script's `display: none !important`, with nothing to
+  open the form again but Esc twice or a reload (seen in production 2026-12-13; reproduced locally
+  with inline styles identical to the reported page's). The script now only asks
+  (`search_panel_fold`), and the server folds with `collapse_panel` in `web/pages/search.py`, as the
+  phone fold and the strip's own controls do; the strip also names the query, which it did not after
+  a scripted fold. `tests/render_smoke/test_search_scroll_fold_render_smoke.py` fails without the fix.
+
+### The web server's own errors in PostHog error tracking (web)
+
+Until now PostHog error tracking received only the browser's errors (posthog-js autocapture). The
+web server's unhandled Python exceptions now arrive there too, as `$exception` events shaped like
+posthog-python's (`$exception_list` with raw Python frames, `$exception_level`,
+`$exception_handled`), marked `$exception_source=server` and `$lib=posthog-python` so a filter
+tells them from browser errors.
+
+- `web/error_tracking.py`, wired in `web/main.py` (`install`): an ASGI middleware just inside the
+  request-timing one catches what escapes a page or an `/api/*` route (the mounted `/api` app
+  included) and re-raises it unchanged; NiceGUI's `app.on_exception` covers UI handlers, timers
+  and `background_tasks`; the asyncio loop's exception handler covers tasks whose exception
+  nobody read; `threading.excepthook` covers dead threads. The previous handler and hook still run.
+- Only through `shared/posthog_server.py`'s queue (`enqueue_event`), never a direct POST.
+- Production only: `POSTHOG_API_KEY` set, and the process has answered a request under a public
+  host name (a local run sees localhost, a machine name or a private address). Tests blank the
+  key. `POSTHOG_SERVER_EXCEPTIONS=0` turns it off (`docs/guides/ENV_VARS.md`).
+- Bounded: one event per fingerprint (type and innermost in-app line) per 10 minutes, the next
+  carrying `suppressed_since_last`; at most 500 a UTC day, so under 16K a month against the
+  100K free tier it shares with browser errors.
+- Scrubbed: no request body, query string, header, cookie or user id is read; the message is cut
+  to 500 characters with emails, tokens, secrets, URL queries, UUIDs and Hebrew/Arabic text
+  replaced; file names are repository-relative; no local variables. Events go under the fixed
+  id `web-server` with no person profile. The privacy policy says so.
+- `/_internal/error-check` fails on purpose (an `ErrorTrackingCheck` issue), behind the same
+  `X-Memstat-Secret` gate as `/_internal/memstat` (503 without `MEMSTAT_SECRET`, 401 with a wrong
+  one), so a deploy can be checked end to end.
+- Deploy: code only. After deploy, see the PR for how to check a forced error arrives.
+
+### A host breaker's Retry-After is never more than its window (web + desktop)
+
+#### Fixed
+- **An image host's breaker could say 61 seconds for a 60-second window.**
+  `shared/host_circuit_breaker.py::HostBreaker.retry_after` rounded the time left up with
+  `math.ceil`, and the end of the window (`now + window`) is itself rounded when it is stored: when
+  that sum crosses a power of two, the time left with an unchanged clock comes out a hair over the
+  window (60.000000000000014), and Windows' coarse monotonic clock often does give the same reading
+  again. It is now rounded to the microsecond before it is rounded up, so the 503's `Retry-After`
+  (`web/upstream_admission.py`), `HostUnavailable.retry_after` and the runtime stats never exceed
+  the window; a breaker that is open still answers at least 1, and a closed one 0.
+  This made `tests/test_host_circuit_breaker.py::test_open_breaker_raises_host_unavailable_without_calling_the_getter`
+  fail now and then on CI (`61 == 60`, Windows, about one run in sixteen by simulation).
+  `test_retry_after_never_exceeds_the_window_when_the_clock_has_not_moved` holds the clock at a
+  reading where the sum rounds up (100.3) and fails without the fix.
+
 ## [12.4.0] - 2026-12-13 — Reading mode and a faster Quick View
 
 **Website release.** Deploy: code only (no new data, nothing to set on the server). Browse gains a

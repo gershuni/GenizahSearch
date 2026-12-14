@@ -8,6 +8,59 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.5.0",
+        "date": "2026-12-14",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Clearer credits and search fixes",
+            "he": "ציון מקורות ברור יותר ותיקונים בחיפוש"
+        },
+        "items": [
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The home page's Data Sources box credits every source the site draws on, each with a line on what the site has from it.",
+                "he": "התיבה \"מקורות נתונים\" בדף הבית מציינת את כל המקורות שהאתר נשען עליהם, ולכל אחד שורה על מה שהאתר קיבל ממנו."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "Browse credits Cambridge's own image of a Mosseri Collection fragment to Cambridge University Library.",
+                "he": "בעיון, תמונה של קטע מאוסף מוסרי שמקורה בקיימברידג' מיוחסת לספריית אוניברסיטת קיימברידג'."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "A manuscript whose shelfmark names only its collection, such as the Gaster printed series in Manchester, is named on its pages by its own number.",
+                "he": "כתב יד שמספר המדף שלו מציין רק את האוסף, כמו סדרת גסטר המודפסת במנצ'סטר, מופיע בדפיו במספר שלו עצמו."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "After a short text search of one to three words that found results, a line above them offers the shelfmarks whose catalogue records mention the same words.",
+                "he": "אחרי חיפוש קצר בטקסט, של מילה עד שלוש מילים, שמצא תוצאות, שורה מעליהן מציעה את מספרי המדף שרשומות הקטלוג שלהם מזכירות את אותן המילים."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "The search form no longer disappears after you scroll the results down and search again.",
+                "he": "טופס החיפוש כבר לא נעלם אחרי גלילה בתוצאות וחיפוש נוסף."
+            }
+        ]
+    },
+    {
         "version": "12.4.0",
         "date": "2026-12-13",
         "apps": [
