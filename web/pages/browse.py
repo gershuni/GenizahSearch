@@ -28,6 +28,7 @@ from shared.fgp_service import (
 from shared.transcription_credits import resolve_transcription_credit
 from shared.shelfmark_tree_limits import desk_pages_function, limit_for, refusal_message
 from shared.export_utils import GENIZAHSEARCH_URL
+from shared.heading_shelfmark import record_heading
 from shared.blau_service import get_blau_service
 from shared.arabic_service import get_arabic_service
 from shared.friedman_service import get_friedman_service
@@ -39,6 +40,14 @@ logger = logging.getLogger(__name__)
 
 #: Manuscripts one confirm of the shelf picker adds to the Reading Desk: each loads
 #: a whole manuscript; the rest stay chosen for the next.
+
+
+def _record_heading(page) -> str:
+    """What Browse names ``page``'s record with: its catalogue shelfmark, or for a record whose
+    shelfmark has no number its own number (shared/heading_shelfmark.py). ``page.shelfmark`` stays
+    the catalogue's: lookups, joins, corrections and the Oxford check read it."""
+    from web.state import state as app_state
+    return record_heading(getattr(app_state, 'meta_mgr', None), page.sys_id, page.shelfmark or '')
 
 
 def _lists_mgr_now():
@@ -1227,7 +1236,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 page_citation['value'] = None
                 set_page_citation(None)
                 return
-            _sm = page.shelfmark or ''
+            _sm = _record_heading(page)
             # kept for the text's "Copy text", which copies it under the text
             page_citation['value'] = browse_page_citation(
                 version_info,
@@ -1369,7 +1378,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         params.update(reading.address_params())
         qs = urlencode(params)
         new_url = f'/browse?{qs}'
-        shelfmark = page.shelfmark or state.sys_id
+        shelfmark = _record_heading(page) or state.sys_id
         safe_url = _json.dumps(new_url)
         # The served head's title for this manuscript, in the page's language (web/main.py's /browse)
         safe_title = _json.dumps(record_title(_page_lang, shelfmark, record_library(_page_lang, page.library_code)))
@@ -3034,7 +3043,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     with ui.row().classes('flex-1 items-center justify-center gap-4 browse-header-center'):
                         # Shelfmark with Library Name - H2 (a phone: the shelfmark alone; the library
                         # is in the ⋮ menu's place on the shelf and the metadata)
-                        _BrowseHeading(page.library_name, page.shelfmark or f"ID: {page.sys_id}",
+                        _BrowseHeading(page.library_name, _record_heading(page) or f"ID: {page.sys_id}",
                                        classes='text-xl font-bold',
                                        style='color: #ffffff !important; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);'
                                        ).classes('browse-header-h2')
@@ -3193,7 +3202,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             ''')
                         # Copy the shelfmark, then share (handy on a phone above all): both in
                         # sight on every width, beside ⋮ on a phone.
-                        _copy_sm = page.shelfmark or page.sys_id or ''
+                        _copy_sm = _record_heading(page) or page.sys_id or ''
                         if _copy_sm:
                             # through the site's copy (web/clipboard.py): exact, "copied" only when the browser
                             # says so, and written in the click itself, which a phone's browser asks
@@ -3281,7 +3290,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         with ui.column().classes('gap-1'):
                             ui.label(tr('Shelfmark')).classes('text-xs font-bold').style('color: var(--text-secondary);')
                             with ui.row().classes('items-center gap-2'):
-                                verbatim(ui.label(page.shelfmark or 'N/A')).classes('text-sm').style('color: var(--text-primary);')
+                                verbatim(ui.label(_record_heading(page) or 'N/A')).classes('text-sm').style('color: var(--text-primary);')
                             if _catalog_entry_str:
                                 ui.label(_catalog_entry_str).classes('text-xs text-gray-500').style('color: var(--text-tertiary);')
 
@@ -4021,7 +4030,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     # a version chooser, this has to be revisited -- and
                     # `test_the_all_pages_sheet_credits_the_automatic_transcription`
                     # is the test that will say so.
-                    _fmv_shelfmark = page.shelfmark or f"ID: {page.sys_id}"
+                    _fmv_shelfmark = _record_heading(page) or f"ID: {page.sys_id}"
                     if page.library_name:
                         _fmv_shelfmark = f"{page.library_name}, {_fmv_shelfmark}"
                     _fmv_credit = resolve_transcription_credit(None, lang=get_language())
@@ -5957,7 +5966,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 f"{tr('Folio')} {page.folio_label}" if page.folio_label
                                 else f"{tr('Page')} {page.p_num}"
                             )
-                            _print_shelfmark = page.shelfmark or f"ID: {page.sys_id}"
+                            _print_shelfmark = _record_heading(page) or f"ID: {page.sys_id}"
                             if page.library_name:
                                 _print_shelfmark = f"{page.library_name}, {_print_shelfmark}"
                             with ui.element('div').classes('print-only').style(
@@ -6269,7 +6278,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             with ui.row().classes('items-center gap-4'):
                                 ui.label(tr('Fullscreen Edit')).classes('font-bold').style('color: var(--text-primary);')
                                 if page.shelfmark:
-                                    verbatim(ui.label(f"• {page.shelfmark}")).classes('text-sm').style('color: var(--text-secondary);')
+                                    verbatim(ui.label(f"• {_record_heading(page)}")).classes('text-sm').style('color: var(--text-secondary);')
                                 if state.draft_saved:
                                     ui.label(tr('Saved')).classes('text-green-600 text-sm font-bold')
                                 else:

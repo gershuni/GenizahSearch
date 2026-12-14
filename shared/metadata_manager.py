@@ -37,6 +37,7 @@ from shared.nli_circuit_breaker import (
 from shared import nli_metadata_store as _nli_store
 from shared.codicological import CodicologicalManager, bodleian_cache_needs_refresh
 from shared.browse_map_utils import normalize_shelfmark, natural_sort_key, _strip_library_prefix
+from shared.heading_shelfmark import headings as _headings
 from shared.sys_id_patterns import ANY_SYS_ID_RE, CORPUS_SYS_ID_RE
 from shared.text_normalize import strip_search_diacritics
 from shared.url_hosts import CAMBRIDGE_HOSTS, CUDL_HOSTS, is_on_host
@@ -1007,6 +1008,16 @@ class MetadataManager:
                         'library_code': library_code,
                         'call_numbers_raw': call_numbers_raw,
                     }
+            # A record whose shelfmark has no number gets a heading for its website pages: its one
+            # numbered call number of its own (shared/heading_shelfmark.py; 539 Manchester records
+            # were all "Gaster, Moses Collection"). The shelfmark itself stays the shortest.
+            try:
+                for sys_id, heading in _headings(self.csv_bank).items():
+                    self.csv_bank[sys_id]['heading_shelfmark'] = heading
+            except MemoryError:
+                raise
+            except Exception as e:  # the pages keep the shelfmark, as before
+                LOGGER.warning("Choosing headings for numberless shelfmarks failed: %s", e)
             self._csv_bank_loaded = True
             # CSV data is authoritative for shelfmark browsing; force the normalized index
             # to rebuild after background loading completes.

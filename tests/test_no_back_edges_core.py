@@ -187,6 +187,7 @@ EXTRACTED_MODULES = [
     "shared/search_tokenizer.py",
     "shared/session_persistence.py",
     "shared/shelfmark_alias.py",         # a loose shelfmark's catalogue spellings
+    "shared/heading_shelfmark.py",       # a numberless shelfmark's heading on the website
     "shared/shelfmark_bridge.py",
     "shared/supabase_provider.py",
     "shared/synthetic_sys_id.py",

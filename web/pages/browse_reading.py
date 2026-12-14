@@ -32,6 +32,7 @@ from typing import Callable, Optional
 
 from nicegui import ui
 
+from shared.heading_shelfmark import record_heading
 from web.clipboard import copy_address_on_click
 from web.safe_storage import safe_user_get, safe_user_set
 from web.translations import is_rtl, tr
@@ -390,7 +391,9 @@ class ReadingMode:
         with ui.row(wrap=False).classes(f'{BAR_CLASS} w-full items-center print-hide').props(
                 f'role=toolbar aria-label="{tr("Reading mode")}"') as bar:
             bar.on('click', js_handler=RESUME_JS)
-            ui.label(page.shelfmark or page.sys_id or '').classes('browse-reading-shelfmark').props('dir=auto')
+            from web.state import state as app_state  # the catalogue: what Browse's heading names it
+            named = record_heading(getattr(app_state, 'meta_mgr', None), page.sys_id, page.shelfmark or '')
+            ui.label(named or page.sys_id or '').classes('browse-reading-shelfmark').props('dir=auto')
             # The page: no data-action, the arrow keys press the page's own buttons.
             with ui.row(wrap=False).classes('items-center browse-reading-group'):
                 prev_off = single_page or page.current_idx <= 1

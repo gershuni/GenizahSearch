@@ -3070,10 +3070,12 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
         except Exception:
             _row = None  # Catalogue lookup failed; the tags name the system number
         _record = row_record(_tag_sys_id, _row)
-        # The address's shelfmark (unless it is the system number itself), else the catalogue's, else
-        # the system number
+        # A record whose shelfmark has no number by its own number, whatever the address says, as
+        # Browse's heading names it (shared/heading_shelfmark.py); else the address's shelfmark (unless
+        # it is the system number itself), else the catalogue's, else the system number
         _address_name = shelfmark if (shelfmark or '').strip() != _tag_sys_id else ''
-        _shelfmark_display = _address_name or (_row.get('shelfmark') if _row else '') or _tag_sys_id
+        _shelfmark_display = (((_row or {}).get('heading_shelfmark') or '') or _address_name
+                              or (_row.get('shelfmark') if _row else '') or _tag_sys_id)
         # The holding library: in English for the structured data, as the plain record names it (without
         # lang= it followed the language the desktop app last saved on this machine,
         # genizah_core.CURRENT_LANG, not the page), and in the page's language for its title

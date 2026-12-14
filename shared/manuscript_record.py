@@ -23,6 +23,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
+from shared.heading_shelfmark import heading_for
+
 # The parts every record has.
 PART_NAMES = ('domains', 'catalogue', 'catalogue_refs', 'bibliography', 'document', 'pgp_editions',
               'fgp_editions', 'pages', 'images', 'library_links')
@@ -254,8 +256,12 @@ class ManuscriptRecord:
 
 
 def record_from_row(sys_id: str, row: dict, parts: dict) -> ManuscriptRecord:
-    """The record from its libraries.csv row (always in memory) and the parts that were read."""
-    shelfmark = (row.get('shelfmark') or '').strip()
+    """The record from its libraries.csv row (always in memory) and the parts that were read.
+
+    Its shelfmark is what the record's pages are headed with: the catalogue's, or for a record
+    whose catalogue shelfmark has no number its heading (shared/heading_shelfmark.py), with the
+    catalogue's then among the other call numbers."""
+    shelfmark = heading_for(row, (row.get('shelfmark') or '').strip())
     others = [c for c in (row.get('call_numbers_raw') or []) if c and c.strip() != shelfmark]
     return ManuscriptRecord(sys_id=sys_id, shelfmark=shelfmark, title=(row.get('title') or '').strip(),
                             library_code=(row.get('library_code') or '').strip(),
