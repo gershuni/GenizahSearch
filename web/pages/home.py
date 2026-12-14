@@ -10,6 +10,7 @@ A professional research dashboard providing:
 """
 
 import asyncio
+import html
 import logging
 
 from nicegui import run, ui
@@ -28,8 +29,81 @@ from web.catalog_assets import catalog_available
 from web import hebrew_keyboard, video_tour
 from web.components.shelf_pick import browse_url_for_pick, shelf_pick_button
 from web.reading_desk_handoff import choice_limit as desk_choice_limit, open_in_reading_desk
+from web.manuscript_indexing import BODLEIAN_URL, FGP_URL, NLI_URL, PGP_URL
 
 logger = logging.getLogger(__name__)
+
+#: The home page's "Data Sources" box, after MiDRASH's citation: each source as
+#: ((name, link), ...), what the site has from it, in short. English; Hebrew in
+#: shared/genizah_translations.py. README.md's "Credits & Data" gives each in more detail. The
+#: dictionaries are left out: each dictionary panel credits its own.
+#:
+#: Each phrase is what the code shows from the source:
+#: - NLI: the catalogue is libraries.csv (its rows added from FGP's catalogue came through NLI too);
+#:   the Ktiv bibliography is MARC 581 (web/components/bibliography_dialog.py); the cross-reference
+#:   is nli_crossref.db's nli_images (web/page_count.py, web/pages/browse.py). Its images are the
+#:   default where no library server's are shown (web/components/image_resolution.py). All of
+#:   FGP's data came from NLI in the FIST database (docs/architecture/DATA_LIFECYCLE.md).
+#: - FGP: fist_data/fjms_enrichment.db (domains, catalogue, references, bibliography, measurements,
+#:   joins), visual_similarity.db (suggested joins), the shelfmark tree's order, and
+#:   fgp_data/fgp_transcriptions.db (transcriptions; Hebrew and English translations).
+#: - PGP: pgp_data/pgp.db (editions and translations, document type, languages, dates,
+#:   descriptions, tags; its joins). Its Hebrew descriptions and tag names are the site's.
+#: - Bodleian: oxford_full_db.json and the images of hebrew.bodleian.ox.ac.uk.
+#: - Cambridge: CUDL's classmarks in the shelfmark search (shared/shelfmark_bridge.py), its TEI
+#:   record linked from the record page (shared/library_manifests.py), its item list behind
+#:   catalogue rows missing from NLI's (scripts/generate_synthetic_rows.py); images of CUL and
+#:   Mosseri records whose CUDL pages line up (shared/cudl_identity.py).
+#: - Manchester: its LUNA server; Penn: the Katz Center's manuscripts, from its digital
+#:   collections; JTS: Princeton's digital library.
+DATA_SOURCES = (
+    ((('National Library of Israel (Ktiv)', NLI_URL),),
+     "The catalogue, the Ktiv bibliography, the cross-reference of manuscript images, and images "
+     "wherever the holding library's own are not shown. The Friedberg Genizah Project's data came "
+     "to this site through it."),
+    ((('Friedberg Genizah Project (FGP)', FGP_URL),),
+     "Catalogue records and descriptions, domains, bibliography, measurements, the shelf order, "
+     "joins and suggested joins, and scholarly transcriptions and translations."),
+    ((('Princeton Geniza Project (PGP)', PGP_URL),),
+     "Scholarly editions and translations, document descriptions, dates and tags, and the "
+     "grouping of fragments into documents."),
+    ((('Bodleian Libraries', BODLEIAN_URL),),
+     "The catalogue and images of the Oxford fragments."),
+    ((('Cambridge Digital Library', 'https://cudl.lib.cam.ac.uk/'),),
+     "Some catalogue data, and images of manuscripts of Cambridge University Library and the "
+     "Mosseri Collection."),
+    ((('University of Manchester Library', 'https://www.library.manchester.ac.uk/'),
+      ('University of Pennsylvania Libraries', 'https://digitalcollections.library.upenn.edu/'),
+      ('Jewish Theological Seminary Library', 'https://www.jtsa.edu/library-special-collections/')),
+     "Images of manuscripts they hold; the Seminary's through Princeton's digital library."),
+)
+#: Sefaria: the Parallels Search loads its texts (web/pages/parallels.py). Computed
+#: Identifications match fragments mostly against its texts, with other open sources
+#: (shared/discovery_visibility.py), so they are named only while they are served.
+SEFARIA = (('Sefaria', 'https://www.sefaria.org/'),)
+SEFARIA_DETAIL = "Classical Jewish texts for the Parallels Search."
+SEFARIA_DETAIL_WITH_IDENTIFICATIONS = "Classical Jewish texts for the Parallels Search and Computed Identifications."
+#: Every machine translation of catalogue data (web/pages/help.py, "Catalog & Metadata Translations").
+DICTA_TRANSLATION = (
+    (('Dicta Translation', 'https://translate.dicta.org.il/'),),
+    "Machine translation of the catalogue data between Hebrew and English.")
+
+
+def data_sources(identifications_shown: bool) -> tuple:
+    """The "Data Sources" box's lines after MiDRASH's citation; the Sefaria line names Computed
+    Identifications only when they are served."""
+    sefaria_detail = SEFARIA_DETAIL_WITH_IDENTIFICATIONS if identifications_shown else SEFARIA_DETAIL
+    return DATA_SOURCES + ((SEFARIA, sefaria_detail), DICTA_TRANSLATION)
+
+
+def _data_source_html(names, detail: str) -> str:
+    """One line of the "Data Sources" box: the source's linked name(s), then what the site has from it."""
+    link_style = 'color: var(--primary-600); text-decoration: none; font-weight: 600;'
+    links = ', '.join(
+        f'<a href="{html.escape(url)}" target="_blank" rel="noopener noreferrer" style="{link_style}">'
+        f'{html.escape(tr(name))}</a>'
+        for name, url in names)
+    return f'{links} — {html.escape(tr(detail))}'
 
 
 def _open_picked_in_browse(selection: dict) -> None:
@@ -896,7 +970,7 @@ def create_page():
                 ui.icon('info').classes('text-2xl').style('color: var(--primary-600);')
                 with ui.column().classes('flex-1 gap-2'):
                     # Changed to H3
-                    h3(tr('Data Source'), classes='text-lg font-bold', style='color: var(--text-primary);')
+                    h3(tr('Data Sources'), classes='text-lg font-bold', style='color: var(--text-primary);')
                     ui.label(tr('Transcriptions provided by the MiDRASH Project')).classes('text-sm').style('color: var(--text-secondary);')
 
                     # Citation
@@ -911,6 +985,13 @@ def create_page():
 
                     # License
                     ui.label(tr('Licensed under CC BY 4.0')).classes('text-xs mt-2').style('color: var(--text-muted);')
+
+                    # The other sources, as README.md's "Credits & Data" lists them.
+                    ui.label(tr('Catalogue data, images and texts')).classes('text-sm mt-3').style('color: var(--text-secondary);')
+                    with ui.column().classes('gap-1'):
+                        for _names, _detail in data_sources(_discovery_ready):
+                            ui.html(_data_source_html(_names, _detail), sanitize=False).classes('text-xs').style(
+                                'color: var(--text-muted); line-height: 1.6;')
 
         # === SEO content + FAQ, at the bottom of the page ===
         # One block per UI language (no longer rendering both side-by-side).

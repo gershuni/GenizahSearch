@@ -1726,9 +1726,44 @@ TRANSLATIONS = {
     "How does it work?": "איך זה עובד?",
     "found": "נמצאו",
     "Data Source": "מקור נתונים",
-    "Transcriptions provided by the MiDRASH Project": "MiDRASH התעתיקים מסופקים על ידי פרויקט",
+    "Transcriptions provided by the MiDRASH Project": "התעתיקים מסופקים על ידי פרויקט MiDRASH",
     "View Dataset on Zenodo": "צפה במאגר הנתונים ב-Zenodo",
     "Licensed under CC BY 4.0": "ברישיון CC BY 4.0",
+    # The home page's "Data Sources" box (web/pages/home.py::DATA_SOURCES, data_sources).
+    "Catalogue data, images and texts": "נתוני קטלוג, תמונות וטקסטים",
+    "National Library of Israel (Ktiv)": "הספרייה הלאומית של ישראל (כתיב)",
+    "The catalogue, the Ktiv bibliography, the cross-reference of manuscript images, and images "
+    "wherever the holding library's own are not shown. The Friedberg Genizah Project's data came "
+    "to this site through it.":
+        "הקטלוג, הביבליוגרפיה של כתיב, ההצלבה לתמונות כתבי היד, ותמונות בכל מקום שתמונות הספרייה "
+        "המחזיקה אינן מוצגות. נתוני פרויקט הגניזה של פרידברג הגיעו לאתר דרכה.",
+    "Friedberg Genizah Project (FGP)": "פרויקט הגניזה של פרידברג (FGP)",
+    "Catalogue records and descriptions, domains, bibliography, measurements, the shelf order, "
+    "joins and suggested joins, and scholarly transcriptions and translations.":
+        "רשומות ותיאורים קטלוגיים, תחומים, ביבליוגרפיה, מידות, סדר המדפים, צירופים והצעות "
+        "לצירופים, ותעתיקים ותרגומים מדעיים.",
+    "Princeton Geniza Project (PGP)": "פרויקט הגניזה של פרינסטון (PGP)",
+    "Scholarly editions and translations, document descriptions, dates and tags, and the "
+    "grouping of fragments into documents.":
+        "מהדורות ותרגומים מדעיים, תיאורי מסמכים, תאריכים ותגיות, וקיבוץ הקטעים למסמכים.",
+    "Bodleian Libraries": "ספריות הבודליאנה",
+    "The catalogue and images of the Oxford fragments.": "הקטלוג והתמונות של קטעי אוקספורד.",
+    "Cambridge Digital Library": "הספרייה הדיגיטלית של קיימברידג'",
+    "Some catalogue data, and images of manuscripts of Cambridge University Library and the "
+    "Mosseri Collection.":
+        "חלק מנתוני הקטלוג, ותמונות של כתבי יד מספריית אוניברסיטת קיימברידג' ומאוסף מוסרי.",
+    "University of Manchester Library": "ספריית אוניברסיטת מנצ'סטר",
+    "University of Pennsylvania Libraries": "ספריות אוניברסיטת פנסילבניה",
+    "Jewish Theological Seminary Library": "ספריית בית המדרש לרבנים באמריקה",
+    "Images of manuscripts they hold; the Seminary's through Princeton's digital library.":
+        "תמונות של כתבי יד שבאוספיהן; של בית המדרש לרבנים דרך הספרייה הדיגיטלית של פרינסטון.",
+    "Classical Jewish texts for the Parallels Search.":
+        "טקסטים של הספרות היהודית הקלסית לחיפוש המקבילות.",
+    "Classical Jewish texts for the Parallels Search and Computed Identifications.":
+        "טקסטים של הספרות היהודית הקלסית לחיפוש המקבילות ולזיהויים המחושבים.",
+    "Dicta Translation": "מנוע התרגום של דיקטה",
+    "Machine translation of the catalogue data between Hebrew and English.":
+        "תרגום ממוחשב של נתוני הקטלוג בין עברית לאנגלית.",
     "When publishing material from this site, please cite:": "בכל פרסום של החומר המוצג כאן, אנא צטטו את:",
     "Citation copied!": "הציטוט הועתק!",
     "Copy citation": "העתק ציטוט",

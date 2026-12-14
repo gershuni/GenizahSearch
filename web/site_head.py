@@ -27,7 +27,7 @@ scripts reads only what is here.
   links, the same words (``tests/test_info_pages_in_a_browser.py``).
 - **Structured data** for the home page (``website_data``, ``organization_data``,
   ``dataset_data``), written with ``web/browse_head.py::json_ld_script``. The dataset's facts
-  are the ones the home page states under "Data Source" (``web/pages/home.py``): the MiDRASH
+  are the ones the home page states under "Data Sources" (``web/pages/home.py``): the MiDRASH
   transcriptions, their Zenodo DOI and their CC BY 4.0 licence.
 
 No NiceGUI page code: ``web/main.py`` wires these into its routes.
@@ -233,7 +233,7 @@ _WEBSITE_DESCRIPTION = {
     'en': 'Full-text search of Cairo Genizah manuscripts — texts, images, catalogue and metadata for 255,000 '
           'Cairo Genizah fragments.',
 }
-# As the home page's "Data Source" box gives them (web/pages/home.py).
+# As the home page's "Data Sources" box gives them (web/pages/home.py).
 MIDRASH_DOI = 'https://doi.org/10.5281/zenodo.17734473'
 MIDRASH_DATASET = 'MiDRASH Automatic Transcriptions of the Cairo Geniza Fragments'
 CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/'
