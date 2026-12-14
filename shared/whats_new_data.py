@@ -8,6 +8,27 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "12.5.1",
+        "date": "2026-12-14",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Search engines find the manuscript pages",
+            "he": "מנועי חיפוש מוצאים את דפי כתבי היד"
+        },
+        "items": [
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The site map now leads search engines to each manuscript's plain record page instead of Browse. The record page is light and quick to read, so the search engines' visits weigh less on the site.",
+                "he": "מפת האתר מפנה עכשיו את מנועי החיפוש לרשומה הפשוטה של כל כתב יד, ולא לעיון. הרשומה קלה ומהירה לקריאה, כך שביקורי מנועי החיפוש מכבידים פחות על האתר."
+            }
+        ]
+    },
+    {
         "version": "12.5.0",
         "date": "2026-12-14",
         "apps": [
