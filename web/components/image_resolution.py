@@ -413,7 +413,8 @@ def image_credits(entry: Dict[str, Any], library_code: str, is_oxford: bool,
     memory (``apply_cached_external_images``). The manifest's credit, a library's own
     where it has one (``web.services.ATTRIBUTION_BY_LIBRARY``), the Bodleian's for
     Oxford; a Katz record's own; Cambridge's and JTS's images, from their own servers,
-    their library's name alone. The NLI credit is the catalogue's (the library and
+    their library's name alone, ahead of a library's fixed credit (a Mosseri leaf's
+    image from CUDL is Cambridge's, not NLI's). The NLI credit is the catalogue's (the library and
     Ktiv), else the NLI manifest's (shared/metadata_manager.py: the rule both apps keep).
     ``with_katz=False``: Phase B applies the Katz credit itself, after its enrichment,
     from the entry that enrichment answered with. ``own_images=False``: the library's
@@ -426,12 +427,17 @@ def image_credits(entry: Dict[str, Any], library_code: str, is_oxford: bool,
     from web.translations import get_language
     entry = entry or {}
     nli_attribution = nli_image_credit(entry)
+    own = (own_server_image_credit(entry, library_code=library_code, lang=get_language())
+           if own_images else '')
     if own_images:
-        attribution = (own_server_image_credit(entry, library_code=library_code, lang=get_language())
-                       or entry.get('attribution', '') or '')
+        attribution = own or entry.get('attribution', '') or ''
     else:
         attribution = nli_attribution
-    if library_code in ATTRIBUTION_BY_LIBRARY:
+    if own:
+        # A library's own image keeps its credit: the fixed ones below are for NLI's image, and
+        # Mosseri's ("Mosseri Collection · image: National Library of Israel") stood under Cambridge's.
+        pass
+    elif library_code in ATTRIBUTION_BY_LIBRARY:
         lib_attr = _get_library_attribution(library_code)
         if lib_attr is not None:
             attribution = lib_attr

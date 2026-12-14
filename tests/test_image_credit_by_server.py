@@ -63,6 +63,33 @@ def test_browse_takes_the_rule():
     assert ir.image_credits(_cambridge(), 'CUL', False, own_images=False) == (KTIV, KTIV)
 
 
+MOSSERI_KTIV = 'Mosseri Collection, "Ktiv" Project, The National Library of Israel.'
+
+
+@pytest.mark.parametrize('lang', ['en', 'he'])
+def test_a_mosseri_leafs_cambridge_image_is_cambridges(monkeypatch, lang):
+    """Mosseri's fixed credit ("Mosseri Collection · image: National Library of Israel") stood under
+    Cambridge's own image of a Mosseri leaf on Browse; the desktop viewer and Quick View named Cambridge."""
+    from web import services
+    from web.components import image_resolution as ir
+    monkeypatch.setattr(services, 'get_language', lambda: lang)
+    monkeypatch.setattr('web.translations.get_language', lambda: lang)
+    cambridge = get_library_display('CUL', short=False, lang=lang)
+    fixed = services._get_library_attribution('Mosseri')
+    mosseri = _cambridge(attribution=MOSSERI_KTIV, marc={'attribution': MOSSERI_KTIV})
+    assert ir.image_credits(mosseri, 'Mosseri', False) == (cambridge, MOSSERI_KTIV)
+    # the provider unwritten: a Mosseri record's images are Cambridge's too
+    assert ir.image_credits(dict(mosseri, external_provider=''), 'Mosseri', False) == (cambridge, MOSSERI_KTIV)
+    assert own_server_image_credit(dict(mosseri, external_provider=''), library_code='Mosseri',
+                                   lang=lang) == cambridge
+    # NLI's image (Cambridge's not in hand, or none): the fixed credit still names NLI
+    assert ir.image_credits(mosseri, 'Mosseri', False, own_images=False) == (fixed, MOSSERI_KTIV)
+    assert ir.image_credits(dict(mosseri, images_ext=[]), 'Mosseri', False) == (fixed, MOSSERI_KTIV)
+    assert 'National Library of Israel' in fixed or 'הספרייה הלאומית' in fixed
+    # the other fixed credits are unchanged: BL's image is NLI's
+    assert ir.image_credits({'images_ext': CANVAS}, 'BL', False)[0] == services._get_library_attribution('BL')
+
+
 def test_the_first_draws_credit_waits_for_phase_b():
     """NLI's credit showed, then the library's. The first draw's (NLI's default) is out of
     sight, its room kept, until Phase B draws the right one; seen after 8s if Phase B never does."""

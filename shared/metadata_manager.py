@@ -191,8 +191,10 @@ def own_server_image_credit(entry, *, provider: str = '', library_code: str = ''
         return ''
     provider = (provider or entry.get('external_provider') or '').lower()
     library = _OWN_SERVER_LIBRARY.get(provider)
-    if library is None and not provider and library_code == 'CUL':
-        library = 'CUL'  # Cambridge's images, the provider unwritten
+    if library is None and not provider:
+        from shared.cudl_identity import CAMBRIDGE_LIBRARY_CODES
+        if library_code in CAMBRIDGE_LIBRARY_CODES:
+            library = 'CUL'  # Cambridge's images (a CUL or Mosseri record's), the provider unwritten
     if library is None:
         return ''
     from shared.browse_map_utils import get_library_display
