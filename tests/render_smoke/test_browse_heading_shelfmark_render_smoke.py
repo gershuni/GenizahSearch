@@ -92,11 +92,17 @@ def test_the_written_title_and_the_visible_heading_name_the_records_own_number()
         return [code for client, code in sent
                 if client is user._client and 'history.replaceState' in code and 'document.title' in code]
 
+    def headings(user):
+        return [e.content for e in _all_elements(user) if isinstance(e, browse._BrowseHeading)]
+
     async def driver(user):
         await user.open(f'/browse?sys_id={SID}')
-        await _wait_until(lambda: written(user))
+        # Both: the title is written (browse.py, the address and title script) before the
+        # header card draws its heading, so waiting for the title alone read no heading
+        # about half the time.
+        await _wait_until(lambda: written(user) and headings(user))
         got['written'] = written(user)
-        got['headings'] = [e.content for e in _all_elements(user) if isinstance(e, browse._BrowseHeading)]
+        got['headings'] = headings(user)
 
     with patch.object(state, 'meta_mgr', CATALOGUE), patch.object(Client, 'run_javascript', recording):
         _run_browse(shown, driver, lang='en')
