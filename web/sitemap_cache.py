@@ -4,7 +4,9 @@
 ``/sitemap.xml`` lists ``/sitemap-manuscripts-<n>.xml``, 20,000 manuscripts each (web/api.py):
 each manuscript's ``/browse?sys_id=`` address and its Hebrew one (``&lang=he``), every entry with
 the ``xhtml:link`` alternates of both (``web/language_address.py::sitemap_url``), so 40,000
-entries a file, under the sitemap protocol's 50,000. Until 2026-12 each chunk was rebuilt as one string on every request, and the
+entries a file, under the sitemap protocol's 50,000. The index leaves out the files whose
+manuscripts the released records files list instead (``chunks_listed``,
+web/manuscript_indexing.py::records_cover); those files are still served. Until 2026-12 each chunk was rebuilt as one string on every request, and the
 sorted id list was kept as soon as the catalogue held any row: the catalogue is read in the
 background (``MetadataManager.start_background_loading``), so a sitemap asked for during that
 read kept a partial list until the next restart.
@@ -89,9 +91,6 @@ class SitemapIds:
     def ready(self) -> bool:
         return self._ids is not None
 
-    def chunk_count(self, meta_mgr) -> int:
-        return (len(self.ids(meta_mgr)) + CHUNK_SIZE - 1) // CHUNK_SIZE
-
     def chunk(self, meta_mgr, number: int) -> Optional[bytes]:
         """Chunk ``number`` gzip-compressed, built once; None when there is no such chunk."""
         ids = self.ids(meta_mgr)
@@ -104,6 +103,17 @@ class SitemapIds:
             with self._lock:
                 kept = self._chunks.setdefault(number, kept)
         return kept
+
+
+def chunks_listed(total: int, covered: int = 0) -> range:
+    """The chunks the sitemap index lists, of a catalogue of *total* manuscripts: every chunk but
+    those whose manuscripts are all among the first *covered* (web/manuscript_indexing.py::
+    records_cover: listed by the records files instead). The files left out are still served.
+    *total* is the length of the one id list the request read (``SitemapIds.ids``): read the
+    catalogue once, since it may finish loading between two reads."""
+    count = (total + CHUNK_SIZE - 1) // CHUNK_SIZE
+    first = count if covered >= total else max(0, covered) // CHUNK_SIZE
+    return range(first, count)
 
 
 def accepts_gzip(accept_encoding: Optional[str]) -> bool:

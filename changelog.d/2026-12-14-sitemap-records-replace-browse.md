@@ -1,0 +1,9 @@
+## [Unreleased] -- The sitemap points search engines at the plain record instead of Browse (web, branch `web/plain-pages-replace-browse-in-sitemap`)
+
+The sitemap gave Google's crawler 520,000 Browse addresses and 80,000 plain-page addresses. In the week after manuscript indexing was turned on, it fetched about 84,000 Browse pages and about 200 plain ones. Each Browse page is a whole interactive page, and Google's renderer then keeps calling its socket.
+
+- Each released records file (`sitemap-manuscript-records-<n>.xml`, 40,000 manuscripts) now takes the Browse files of the same manuscripts (`sitemap-manuscripts-<n>.xml`, 20,000 each) out of `sitemap.xml` (`web/manuscript_indexing.py::records_cover`, `web/sitemap_cache.py::chunks_listed`). That is two Browse files, or for the last records file the one that is left. While this holds, each manuscript is listed once, by its record or by Browse. Raising `MANUSCRIPT_SITEMAP_CHUNKS` moves the manuscripts over 40,000 at a time. At 7, every record is listed and no Browse file is.
+- Only while the records are listed and a record may be indexed (NLI's catalogue data has an entry and is not excluded), and while the records list holds exactly Browse's manuscripts in the same order. Otherwise every Browse file stays listed: with the switch off or `withdraw` as before, and beside the records where they are listed.
+- `sitemap.xml` reads the catalogue once a request. Until the catalogue is read to the end, it lists no manuscript file and asks not to be kept. Before, a request answered just as loading finished could leave manuscripts out and still be kept a day.
+- Browse is unchanged: it stays indexable and canonical to itself, and its sitemap files are still served.
+- llms.txt no longer says the sitemap lists the Browse address. That address is still the one to cite.

@@ -361,6 +361,9 @@ def test_the_api_contract_is_not_listed_as_a_crawlable_endpoint():
 
 def test_the_citation_address_and_the_reading_address_are_told_apart():
     joined = ' '.join(line.strip() for line in _section(_llms(), 'Crawler guidance').splitlines())
-    assert "A manuscript's stable address, the one to cite and the one the sitemap lists, is /browse?sys_id=<sys_id>" in joined
+    # The citation address does not follow the sitemap, which may list the plain record pages
+    # in Browse's place (web/manuscript_indexing.py::records_cover).
+    assert "A manuscript's stable address, the one to cite, is /browse?sys_id=<sys_id>." in joined
+    assert 'sitemap lists' not in joined
     assert 'citation-worthy' not in joined
     assert "a fetcher that acts on a person's request fetches /manuscript/<sys_id>" in joined

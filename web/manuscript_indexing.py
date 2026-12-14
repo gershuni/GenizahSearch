@@ -49,6 +49,16 @@ fail-closed, and nothing else on the site does:
   closed. Without an entry for the shelfmark and system number, or for every source of text,
   ``closed``; without one for NLI's catalogue data, which every record shows, ``texts`` (``Allow:
   /manuscript/*/text`` inside ``Disallow: /manuscript``). The sitemap lists what robots.txt opens.
+- **The records replace Browse in the sitemap** (``records_cover``, 2026-12-14): with both
+  listed, search engines fetched Browse (a whole interactive page each) far more than the
+  plain record. So each released records file takes the Browse files of the same manuscripts
+  out of the sitemap index: a records file holds 40,000 manuscripts and a Browse file 20,000,
+  in the same sorted order, so a records file takes out two Browse files (the last records
+  file, whatever Browse files are left). While that holds, each manuscript is listed once, by
+  its record or by Browse. Only while a record may be indexed (``all``, NLI's catalogue data
+  not excluded) and both lists hold the same manuscripts; otherwise the index lists every
+  Browse file, as before. Browse itself is unchanged: indexable, canonical to itself, its
+  files still served.
 
 An indexable page says ``noarchive`` in its robots meta tag and its X-Robots-Tag header (no
 ``noindex``) and is canonical to itself; ``Cache-Control: no-store`` stays, since every request
@@ -651,6 +661,20 @@ def sitemap_index_entries() -> list:
     no page could be indexed."""
     kinds = sitemap_kinds()
     return sitemap_files({kind: len(sitemap_sys_ids(kind)) for kind in kinds}) if kinds else []
+
+
+def records_cover(browse_ids: list) -> int:
+    """How many of *browse_ids* (the Browse sitemap's manuscripts, sorted), from the first, the
+    released records files list (web/sitemap_cache.py::chunks_listed takes out the
+    Browse files those cover). 0 unless the sitemap lists the records, a record may be indexed
+    (every source a record always shows has an entry and is not excluded) and the records list
+    holds exactly the manuscripts *browse_ids* holds, in the same order."""
+    if 'records' not in sitemap_kinds() or not all(allowed(key) for key in RECORD_ALWAYS_SHOWN):
+        return 0
+    records = sitemap_sys_ids('records')
+    if not browse_ids or records != browse_ids:
+        return 0
+    return min(sitemap_chunks_released() * SITEMAP_CHUNK, len(records))
 
 
 def sitemap_chunk(kind: str, chunk: int, sys_ids: list) -> Optional[str]:

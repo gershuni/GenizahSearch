@@ -501,6 +501,109 @@ def test_the_sitemap_waits_for_the_catalogue(switch, monkeypatch):
     assert indexing._sitemap_ids == {}
 
 
+def _small_files(monkeypatch):
+    """Browse files of two manuscripts and records files of four, as the real 20,000 and 40,000:
+    the fixture's 11 manuscripts fill six Browse files and three records files."""
+    import web.sitemap_cache as sitemap_cache
+    monkeypatch.setattr(sitemap_cache, 'CHUNK_SIZE', 2)
+    monkeypatch.setattr(indexing, 'SITEMAP_CHUNK', 4)
+    assert len(fx.PAGE_CATALOGUE) == 11
+
+
+def _listed(client):
+    """(the index's Browse files by number, the manuscripts they list, the manuscripts the
+    records files list): every file the index names, fetched."""
+    browse_files, browse_ids, record_ids = [], [], []
+    for entry in _index_entries(client):
+        path = entry[len(SITE):]
+        found = re.fullmatch(r'/sitemap-manuscripts-(\d+)\.xml', path)
+        if found:
+            browse_files.append(int(found.group(1)))
+            browse_ids += sorted(set(re.findall(r'/browse\?sys_id=(\d+)', client.get(path).text)))
+        elif path.startswith('/sitemap-manuscript-records-'):
+            record_ids += re.findall(r'/manuscript/(\d+)</loc>', client.get(path).text)
+    return browse_files, browse_ids, record_ids
+
+
+def test_each_released_records_file_takes_its_manuscripts_out_of_the_browse_files_listed(switch, monkeypatch):
+    """Each manuscript is listed once, by its record page or by Browse: a records file holds the
+    manuscripts of two Browse files, in the same order, so each one released takes two Browse
+    files out of the index, and the last records file the last, shorter Browse file. The files
+    left out are still served."""
+    _small_files(monkeypatch)
+    every = sorted(fx.PAGE_CATALOGUE)
+    site = _site()
+    assert _listed(site) == ([0, 1, 2, 3, 4, 5], every, [])           # nothing released
+    for released, browse_files in ((1, [2, 3, 4, 5]), (2, [4, 5]), (3, []), (9, [])):
+        monkeypatch.setenv(indexing.SITEMAP_CHUNKS_ENV, str(released))
+        files, browse_ids, record_ids = _listed(site)
+        assert files == browse_files, released
+        assert record_ids == every[:released * 4] and browse_ids == every[released * 4:], released
+    left_out = site.get('/sitemap-manuscripts-0.xml')
+    assert left_out.status_code == 200 and every[0] in left_out.text
+    entries = _index_entries(site)
+    assert entries[0] == f'{SITE}/sitemap-static.xml' and entries[1] == f'{SITE}/sitemap-manuscript-texts-0.xml'
+
+
+@pytest.mark.parametrize('state_name', ['off', 'withdraw', 'texts only', 'records excluded',
+                                        'another manuscript in the catalogue'])
+def test_browse_keeps_every_file_while_a_record_cannot_be_indexed_in_its_place(switch, monkeypatch, state_name):
+    """With the switch off or withdrawn, without the records open, with NLI's catalogue data
+    excluded (robots.txt still opens the records, and the sitemap still lists them, but every
+    record says noindex), or with a catalogue whose records list differs from Browse's (a LOCAL
+    number), the index lists every Browse file, as before."""
+    _small_files(monkeypatch)
+    monkeypatch.setenv(indexing.SITEMAP_CHUNKS_ENV, '9')
+    if state_name == 'off':
+        switch(False)
+    elif state_name == 'withdraw':
+        switch('withdraw')
+    elif state_name == 'texts only':
+        _only(monkeypatch, 'identifiers')
+    elif state_name == 'records excluded':
+        _credit(monkeypatch, 'nli_catalogue', exclude=True)
+        assert indexing.robots_stage() == 'all'
+    else:
+        from web.state import state
+        rows = {**fx.PAGE_CATALOGUE, '970000000010205171': ('My Library 1', 'LOCAL', '', ['My Library 1'])}
+        monkeypatch.setattr(state, 'meta_mgr', fx.manager(rows))
+    from web.state import state
+    assert _listed(_site())[0] == [0, 1, 2, 3, 4, 5]
+    assert indexing.records_cover(sorted(state.meta_mgr.csv_bank)) == 0
+
+
+def test_the_index_reads_the_catalogue_once_a_request(switch, monkeypatch):
+    """The catalogue may finish loading during a request. The index answers from its one read:
+    nothing listed and nothing kept, never a manuscript listed twice or left out for a day; the
+    next request lists every manuscript once."""
+    _small_files(monkeypatch)
+    monkeypatch.setenv(indexing.SITEMAP_CHUNKS_ENV, '1')
+    from web.sitemap_cache import LOADING_CACHE_CONTROL
+    from web.state import state
+    site = _site()
+    reads = []
+
+    def loaded():
+        reads.append(1)
+        return len(reads) > 1                 # loading finishes right after the first read
+
+    monkeypatch.setattr(state.meta_mgr, 'catalogue_loaded', loaded)
+    first = site.get('/sitemap.xml')
+    assert reads and re.findall(r'<loc>([^<]+)</loc>', first.text) == [f'{SITE}/sitemap-static.xml']
+    assert first.headers['cache-control'] == LOADING_CACHE_CONTROL
+    every = sorted(fx.PAGE_CATALOGUE)
+    assert _listed(site) == ([2, 3, 4, 5], every[4:], every[:4])
+
+
+def test_no_browse_file_is_left_out_while_the_catalogue_is_read(switch, monkeypatch):
+    monkeypatch.setenv(indexing.SITEMAP_CHUNKS_ENV, '9')
+    from web.state import state
+    monkeypatch.setattr(state, 'meta_mgr', fx.manager(fx.PAGE_CATALOGUE, loaded=False))
+    assert indexing.records_cover([]) == 0
+    assert indexing.records_cover(sorted(fx.PAGE_CATALOGUE)) == 0
+    assert _index_entries(_site()) == [f'{SITE}/sitemap-static.xml']
+
+
 def test_the_plain_pages_sitemaps_carry_no_session():
     from web.framework_patches import _is_crawler_file_path
     for path in ('/sitemap-manuscript-texts-0.xml', '/sitemap-manuscript-records-12.xml'):

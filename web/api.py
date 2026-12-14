@@ -36,6 +36,7 @@ from web.crawler_visibility import (
 )
 from web.sitemap_cache import (  # the manuscript sitemaps built once, and the crawler files' cache headers
     LOADING_CACHE_CONTROL, ROBOTS_CACHE_CONTROL, SITEMAP_CACHE_CONTROL, SitemapIds, chunk_response,
+    chunks_listed,
 )
 
 # Shared NLI circuit breaker + env-driven timeouts.
@@ -506,7 +507,7 @@ def init_api_routes(app_override=None):
             f"{llms_sections()}"
             "## Machine-readable endpoints\n"
             "\n"
-            "- [Sitemap index](https://genizahsearch.com/sitemap.xml): all indexable URLs\n"
+            "- [Sitemap index](https://genizahsearch.com/sitemap.xml): the site's pages, and a page for each manuscript\n"
             "\n"
             "## For programs that call the API\n"
             "\n"
@@ -530,8 +531,7 @@ def init_api_routes(app_override=None):
             "## Crawler guidance\n"
             "\n"
             "- /search and /parallels are dynamic result pages. A manuscript's stable\n"
-            "  address, the one to cite and the one the sitemap lists, is\n"
-            "  /browse?sys_id=<sys_id>.\n"
+            "  address, the one to cite, is /browse?sys_id=<sys_id>.\n"
             "- /browse is drawn by scripts: a fetcher that runs none gets only a short\n"
             "  summary and a link. To read a manuscript without running scripts, a fetcher\n"
             "  that acts on a person's request fetches /manuscript/<sys_id> (above).\n"
@@ -551,11 +551,17 @@ def init_api_routes(app_override=None):
         sitemaps = [
             'https://genizahsearch.com/sitemap-static.xml',
         ]
-        for i in range(_sitemap_ids.chunk_count(state.meta_mgr)):
-            sitemaps.append(f'https://genizahsearch.com/sitemap-manuscripts-{i}.xml')
-        # The plain pages' files: none until a plain page can be indexed (web/manuscript_indexing.py).
-        from web.manuscript_indexing import sitemap_index_entries
-        sitemaps.extend(sitemap_index_entries())
+        # The catalogue is read once: it may finish loading during the request, and two reads
+        # could then list a manuscript twice or not at all. Until it is read to the end, no
+        # manuscript file, and nothing kept.
+        browse_ids = _sitemap_ids.ids(state.meta_mgr)
+        if browse_ids:
+            # The plain pages' files: none until a plain page can be indexed; the Browse files of
+            # the manuscripts the released records files list are left out (web/manuscript_indexing.py).
+            from web.manuscript_indexing import records_cover, sitemap_index_entries
+            for i in chunks_listed(len(browse_ids), records_cover(browse_ids)):
+                sitemaps.append(f'https://genizahsearch.com/sitemap-manuscripts-{i}.xml')
+            sitemaps.extend(sitemap_index_entries())
         entries = '\n'.join(
             f'  <sitemap>\n    <loc>{s}</loc>\n  </sitemap>'
             for s in sitemaps
@@ -566,7 +572,7 @@ def init_api_routes(app_override=None):
             f'{entries}\n'
             '</sitemapindex>\n'
         )
-        cache = SITEMAP_CACHE_CONTROL if _sitemap_ids.ready() else LOADING_CACHE_CONTROL
+        cache = SITEMAP_CACHE_CONTROL if browse_ids else LOADING_CACHE_CONTROL
         return Response(content=xml, media_type="application/xml", headers={'Cache-Control': cache})
 
     @target_app.get('/sitemap-static.xml')
