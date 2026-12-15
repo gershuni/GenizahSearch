@@ -242,7 +242,9 @@ flag with a fail-closed check of its data: `discovery_available()`, `passage_ava
 them (`WEB_PUZZLE_ENABLED`, `IDENTIFICATION_REVIEWS_ENABLED`) are read directly.
 `MANUSCRIPT_INDEXING_ENABLED` is ANDed the same way, with credits instead of data: a plain
 manuscript page is indexed only when every source it shows is credited on it, and none is
-excluded (`web/manuscript_indexing.py`). One deliberate
+excluded (`web/manuscript_indexing.py`). `GOOGLEBOT_DAILY_EXEMPT_ENABLED` is ANDed with Google's
+published Googlebot ranges, fetched by a thread and never by a request: without a current list
+nobody is exempt from the plain pages' daily budgets (`web/verified_googlebot.py`). One deliberate
 exception: the browse connections panel's *existence* follows the flag alone so that a
 flag-ON/sidecar-missing window shows a "temporarily unavailable" panel instead of none
 (`web/pages/browse_enrichment.py`, pinned by `tests/test_discovery_panel_browse_wiring.py`). The flag table

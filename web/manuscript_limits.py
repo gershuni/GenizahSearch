@@ -42,11 +42,14 @@ MINUTE_LIMITER = RateLimiter(default_limit=DETAILS_MINUTE_LIMIT_DEFAULT)
 DAILY_BUDGET = make_details_daily_budget()
 
 
-def charge(caller: str, *, limiter=None, daily_budget=None) -> None:
+def charge(caller: str, *, limiter=None, daily_budget=None, daily: bool = True) -> None:
     """Spend one request of *caller*'s counters; raises APIError (429, with Retry-After) when
-    either refuses. *limiter* / *daily_budget* replace the shared pair (tests only)."""
+    either refuses. *limiter* / *daily_budget* replace the shared pair (tests only).
+    *daily* False spends the minute limiter only: the record page passes it for verified
+    Googlebot (web/verified_googlebot.py); the details route never does."""
     (limiter or MINUTE_LIMITER).check(caller)
-    (daily_budget or DAILY_BUDGET).check(caller)
+    if daily:
+        (daily_budget or DAILY_BUDGET).check(caller)
 
 
 def reset_for_tests() -> None:

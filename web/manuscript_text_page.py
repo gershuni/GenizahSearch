@@ -206,14 +206,16 @@ def _start(raw) -> int:
     return int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 9 and int(raw) >= 1 else 0
 
 
-async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool, user_agent: str = ''):
+async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool, user_agent: str = '',
+                       daily: bool = True):
     """(response, outcome, every part read). *user_agent*: a search engine is asked to come
-    back (429) for a page that would be indexed but for the texts its limits held back."""
+    back (429) for a page that would be indexed but for the texts its limits held back.
+    *daily* False: verified Googlebot, which spends no daily budget (web/verified_googlebot.py)."""
     if not rp._catalogue_ready():
         return rp._loading(), 'loading', None
     from web.search_api import charge_browse, charge_browse_texts
     try:
-        charge_browse(caller)
+        charge_browse(caller, daily=daily)
     except APIError as exc:
         return rp._refused(exc), exc.code, None
     row = rp.catalogue_row(sys_id)
@@ -245,7 +247,7 @@ async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool,
             return _try_again(sys_id, shelfmark), 'text_unread', False
         texts = read['texts'].value or {}
     # One request for each text, before any is shown: the page ends where the requests do.
-    paid, refusal = charge_browse_texts(caller, window_cost(versions, pages, texts, start))
+    paid, refusal = charge_browse_texts(caller, window_cost(versions, pages, texts, start), daily=daily)
     body, shown = render_text(sys_id, shelfmark, versions, pages, texts, start=start,
                               text_cap=tp.page_text_cap(),
                               library=(row.get('library_code') or '').strip(),
@@ -265,6 +267,7 @@ async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool,
 def register_text_route(app, chosen_pool) -> None:
     """The route on *app*; *chosen_pool* gives the record page's pool (web/record_page.py)."""
     from web.api_hardening import _resolve_rate_limit_key
+    from web.verified_googlebot import spends_daily_budget
 
     async def manuscript_whole_text(request: Request, sys_id: str) -> Response:
         started, caller = time.monotonic(), _resolve_rate_limit_key(request)
@@ -272,7 +275,7 @@ def register_text_route(app, chosen_pool) -> None:
         try:
             response, outcome, complete = await _text_answer(
                 sys_id, request.query_params.get('from'), caller, chosen_pool(),
-                request.headers.get('user-agent', ''))
+                request.headers.get('user-agent', ''), spends_daily_budget(request, caller))
             status = response.status_code
             return response
         finally:

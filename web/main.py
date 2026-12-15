@@ -4035,7 +4035,19 @@ async def _prewarm_verb_forms(services: list) -> None:
             print(f"[init] {name} verb forms not built at startup (non-fatal): {e}", flush=True)
 
 
+async def start_googlebot_ranges_on_startup():
+    """Google's published Googlebot ranges, fetched in a thread once a day while
+    GOOGLEBOT_DAILY_EXEMPT_ENABLED is on (web/verified_googlebot.py)."""
+    try:
+        from web.verified_googlebot import start
+        if start():
+            print("[init] Googlebot ranges: refreshing in the background.", flush=True)
+    except Exception as e:
+        print(f"[init] Googlebot ranges not started (non-fatal): {e}", flush=True)
+
+
 app.on_startup(compact_export_storage_on_startup)
+app.on_startup(start_googlebot_ranges_on_startup)
 app.on_startup(start_malloc_trim_on_startup)
 app.on_startup(start_perf_watch_on_startup)
 app.on_startup(open_blau_sidecar_on_startup)

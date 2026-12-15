@@ -860,11 +860,12 @@ def unknown_manuscript(sys_id: str) -> HTMLResponse:
     return _page('No such manuscript', body, status=404)
 
 
-def _charge(caller: str):
-    """None, or the page that refuses the request (and its outcome)."""
+def _charge(caller: str, daily: bool = True):
+    """None, or the page that refuses the request (and its outcome). *daily*: as for
+    ``manuscript_limits.charge``."""
     from web import manuscript_limits
     try:
-        manuscript_limits.charge(caller)
+        manuscript_limits.charge(caller, daily=daily)
     except APIError as exc:
         return _refused(exc), exc.code
     return None
@@ -879,12 +880,14 @@ def _capture(request, caller, started, mode, status, outcome, match, complete) -
                       ua_family=request_ua_family(request))
 
 
-async def _record_answer(sys_id: str, caller: str, pool: RecordPool, user_agent: str = ''):
+async def _record_answer(sys_id: str, caller: str, pool: RecordPool, user_agent: str = '',
+                         daily: bool = True):
     """(response, outcome, record complete). *user_agent*: a search engine is asked to come back
-    for a record that would be indexed but for a part not read (web/manuscript_indexing.py)."""
+    for a record that would be indexed but for a part not read (web/manuscript_indexing.py).
+    *daily* False: verified Googlebot, which spends no daily budget (web/verified_googlebot.py)."""
     if not _catalogue_ready():
         return _loading(), 'loading', None
-    refused = _charge(caller)
+    refused = _charge(caller, daily)
     if refused:
         return refused[0], refused[1], None
     row = catalogue_row(sys_id)
@@ -959,6 +962,7 @@ async def _lookup_answer(query: str, caller: str, pool: RecordPool):
 def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
     """Register both routes on *app* (``web/api.py::init_api_routes``). *pool*: tests only."""
     from web.api_hardening import _resolve_rate_limit_key
+    from web.verified_googlebot import spends_daily_budget
 
     def chosen_pool() -> RecordPool:
         return pool or default_pool()
@@ -972,7 +976,8 @@ def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
                 response, outcome = guessed, 'shelfmark_in_path'
             else:
                 response, outcome, complete = await _record_answer(
-                    sys_id, caller, chosen_pool(), request.headers.get('user-agent', ''))
+                    sys_id, caller, chosen_pool(), request.headers.get('user-agent', ''),
+                    spends_daily_budget(request, caller))
             status = response.status_code
             return response
         finally:
