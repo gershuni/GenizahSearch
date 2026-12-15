@@ -40,7 +40,7 @@ def test_the_entries_are_sound():
 
 
 def test_the_current_version_has_its_entry():
-    """Each release adds its entry with its release texts, unless the owner listed it in
+    """Each release adds its entry with its release texts, unless it is listed in
     ``WITHOUT_ENTRY`` (nothing a reader sees)."""
     listed = [r['version'] for r in wnh.releases()]
     assert APP_VERSION in listed or APP_VERSION in WITHOUT_ENTRY, (

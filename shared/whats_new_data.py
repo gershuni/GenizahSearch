@@ -6,8 +6,7 @@ now do or what got better, no internals, no loss figures.
 Each release adds its entry here with its release texts, unless it is in ``WITHOUT_ENTRY``.
 """
 
-#: Released versions with nothing a reader sees, so no entry (the owner decides it for each
-#: release). The release gate in ``tests/test_whats_new_history.py`` accepts them without one.
+#: Released versions with nothing a reader sees, so no entry (decided for each release). The release gate in ``tests/test_whats_new_history.py`` accepts them without one.
 WITHOUT_ENTRY = (
     "12.5.2",
 )

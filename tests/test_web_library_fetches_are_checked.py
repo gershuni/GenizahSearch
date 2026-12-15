@@ -67,6 +67,9 @@ EXEMPT = {
         'PostHog analytics: a fixed capture URL, the response is not read',
     ('web/supabase_client.py', 'change_password'):
         "Supabase auth: the app's own backend at the fixed SUPABASE_URL",
+    ('web/verified_googlebot.py', 'fetch_ranges'):
+        "Google's published Googlebot ranges: the fixed RANGES_URL on developers.google.com, "
+        'not a library host; the read is capped at MAX_BYTES',
     ('web/mcp_server.py', '_facade'):
         "MCP adapter: an in-process ASGI call (httpx.ASGITransport) into this app's own "
         '/api sub-app; it never opens a network connection',
