@@ -16,7 +16,8 @@ An entry is one release::
 ``apps`` on the release says which apps it shipped to; on an item, where a
 reader sees it. ``category`` is one of ``CATEGORIES``. Every release adds its
 entry (``tests/test_whats_new_history.py`` fails while ``version.APP_VERSION``
-has none).
+has none), except one with nothing a reader sees, which the owner lists in
+``WITHOUT_ENTRY`` instead.
 """
 from __future__ import annotations
 

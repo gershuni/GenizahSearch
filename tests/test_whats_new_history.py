@@ -2,7 +2,8 @@
 """What's New in every version (shared/whats_new_history.py): the entries, the
 reader functions, GET /api/whats-new, and the desktop dialog's HTML.
 
-The release gate: every release adds its entry, so ``version.APP_VERSION`` must be listed.
+The release gate: every release adds its entry, so ``version.APP_VERSION`` must be listed,
+in the history or in ``WITHOUT_ENTRY``.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from shared import whats_new_history as wnh
+from shared.whats_new_data import HISTORY, WITHOUT_ENTRY
 from version import APP_VERSION
 
 
@@ -38,9 +40,19 @@ def test_the_entries_are_sound():
 
 
 def test_the_current_version_has_its_entry():
-    """Each release adds its entry with its release texts."""
-    assert APP_VERSION in [r['version'] for r in wnh.releases()], (
+    """Each release adds its entry with its release texts, unless the owner listed it in
+    ``WITHOUT_ENTRY`` (nothing a reader sees)."""
+    listed = [r['version'] for r in wnh.releases()]
+    assert APP_VERSION in listed or APP_VERSION in WITHOUT_ENTRY, (
         f'shared/whats_new_data.py has no entry for {APP_VERSION}')
+
+
+def test_a_version_without_an_entry_is_a_real_version_with_none():
+    """A version is either in the history or in ``WITHOUT_ENTRY``, never both."""
+    listed = {r['version'] for r in HISTORY}
+    for version in WITHOUT_ENTRY:
+        wnh.version_key(version)  # raises on anything but X.Y.Z
+        assert version not in listed, f'{version} has an entry and is in WITHOUT_ENTRY'
 
 
 def test_the_history_starts_at_9_0_0():
