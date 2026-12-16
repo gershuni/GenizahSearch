@@ -134,6 +134,9 @@ DESKTOP_MODULES = [
     "desktop/editions_index.py",
     # a search hit opens on its scholarly transcription, its match marked.
     "desktop/edition_view.py",
+    # Browse's search hit: the folio a result opened on, its hit scrolled to, kept out of
+    # genizah_app.py (tests/test_size_ratchet.py).
+    "desktop/browse_hit.py",
     # the search mode combo's rows and the catalogue text search.
     "desktop/catalog_search.py",
     # the Search tab's Transcriptions choice, and its "Matched in" filter and the

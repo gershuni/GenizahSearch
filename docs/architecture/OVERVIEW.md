@@ -80,7 +80,9 @@ Curated pointers, not a listing.
   and Browse (the search's pattern, else its matched text across line breaks), and
   [web/first_hit.py](../../web/first_hit.py) scrolls the text pane to the hit, which
   [shared/snippet_hit.py](../../shared/snippet_hit.py) finds by its snippet's words; the desktop
-  twin is `desktop/widgets::scroll_to_first_match`.
+  twin is `desktop/widgets::scroll_to_first_match`, and
+  [desktop/browse_hit.py](../../desktop/browse_hit.py) keeps Browse's: the folio a result opened on,
+  its hit scrolled to and the transcription chosen to hold it.
 - **Desktop (`desktop/` and `genizah_app.py`).** The PyQt6 main window is `genizah_app.py`;
   dialogs, widgets, the result viewer, the update UI and telemetry live in `desktop/`
   ([desktop/telemetry.py](../../desktop/telemetry.py) classifies crash frames by source-file

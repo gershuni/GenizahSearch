@@ -32,6 +32,7 @@ from desktop.widgets import (  # noqa: E402
     exact_hit_at, first_drawn_hit, mark_hits, page_text_shown, result_hit, result_hit_snippet,
     result_page_hit, scroll_to_first_match,
 )
+from desktop import browse_hit  # noqa: E402
 from genizah_app import GenizahGUI  # noqa: E402
 from shared.search_engine import SearchEngine  # noqa: E402
 
@@ -307,8 +308,8 @@ def test_a_crossing_span_ending_at_the_joining_newline_is_marked():
     assert mark_hits(page, ResultDialog._manual_highlight_spans(host, "u"), None) == "ותני עלה *אמר*"
     b = SimpleNamespace(browse_highlight_data=[{"uid": "u", "span": [len(page) - 3, len(page) + 1]},
                                                {"uid": "other", "span": [0, 2]}])
-    assert GenizahGUI._browse_page_spans(b, "u") == [(len(page) - 3, len(page) + 1)]
-    assert mark_hits(page, GenizahGUI._browse_page_spans(b, "u"), None) == "ותני עלה *אמר*"
+    assert browse_hit.spans_on_page(b.browse_highlight_data, "u") == [(len(page) - 3, len(page) + 1)]
+    assert mark_hits(page, browse_hit.spans_on_page(b.browse_highlight_data, "u"), None) == "ותני עלה *אמר*"
 
 
 def test_browse_marks_a_crossing_span_and_the_patterns_matches_together():
@@ -324,8 +325,8 @@ def test_browse_marks_a_crossing_span_and_the_patterns_matches_together():
     assert mark_hits(page, [(at, at + 7)], pattern) == "א   ב *אמר רבי* ג"
     assert mark_hits(page, [(5, 99)], None) == page                       # outside: dropped
     src = inspect.getsource(GenizahGUI.browse_render_page)
-    assert ("page_text = mark_hits(page_text, self._browse_page_spans(pd.get('uid')), "
-            "self.browse_highlight_pattern)") in src
+    assert "hit_spans = browse_hit.spans_on_page(self.browse_highlight_data, pd.get('uid'))" in src
+    assert "page_text = mark_hits(page_text, hit_spans, self.browse_highlight_pattern)" in src
 
 
 def test_the_first_drawn_hit_is_the_first_red_bold_character():
@@ -480,10 +481,17 @@ class _Browse:
         self.browse_find_input = SimpleNamespace(text=lambda: "")
         self.current_browse_sid, self.current_browse_volume_ie, self.current_browse_p = SID, None, 7
         self._browse_hit_folio = folio
-        for name in ("_browse_claim_hit_folio", "_browse_reveal_hit", "_browse_page_key", "_browse_hit_text",
+        for name in ("_browse_reveal_hit", "_browse_page_key",
                      "_browse_mark_search_hits", "_browse_markers_are_ours",
                      "_browse_display_version_text", "_browse_display_pgp_text"):
             setattr(self, name, MethodType(getattr(GenizahGUI, name), self))
+
+    def _browse_claim_hit_folio(self):
+        """What browse_render_page calls (desktop/browse_hit.py)."""
+        browse_hit.claim_hit_folio(self, getattr(self, "browse_page_uid", None))
+
+    def _browse_hit_text(self):
+        return browse_hit.hit_text(self)
 
     def show(self, sid, p_num, text=PAGE):
         """What browse_render_page does around the text: the folio's state, the claim, the render."""
@@ -594,14 +602,15 @@ def test_a_scholarly_transcriptions_hit_keeps_its_snippet_on_its_folio():
     b = _Browse()
     b.browse_hit_page_uid, b.browse_page_uid = "fgp:1", "recto"     # an edition row's uid
     b._browse_edition_target = SimpleNamespace(owns=lambda key: True)
-    from genizah_app import _browse_on_hit_page
-    assert _browse_on_hit_page(b)
+    assert browse_hit.on_hit_page(b)
     b._browse_edition_target = None
-    assert not _browse_on_hit_page(b)
+    assert not browse_hit.on_hit_page(b)
     b.browse_hit_page_uid = None                                    # a row with no page known
-    assert _browse_on_hit_page(b)
+    assert browse_hit.on_hit_page(b)
+    browse_hit.claim_hit_folio(b, "verso")                          # the page drawn is recorded
+    assert b.browse_page_uid == "verso"
     src = inspect.getsource(GenizahGUI.browse_render_page)
-    assert src.index("self.browse_page_uid = pd.get('uid')") < src.index("self._browse_claim_hit_folio()")
+    assert "browse_hit.claim_hit_folio(self, pd.get('uid'))" in src
 
 
 def test_browse_takes_the_snippet_only_on_the_page_the_hit_stands_on():
@@ -695,7 +704,7 @@ def test_the_hit_text_steers_the_transcription_chooser_on_the_hit_folio_only():
     assert b._browse_hit_text() is None               # another folio
     b.browse_text.close()
     src = inspect.getsource(GenizahGUI._on_browse_pgp_loaded)
-    assert "must_contain=self._browse_hit_text()" in src
+    assert "must_contain=browse_hit.hit_text(self)" in src
 
 
 def test_another_manuscript_drops_the_search():
@@ -748,13 +757,18 @@ def test_browse_load_without_a_result_drops_any_search():
 def test_open_result_in_browse_asks_browse_load_to_keep_the_search():
     src = inspect.getsource(GenizahGUI.open_result_in_browse)
     load = src.rindex("self.browse_load()")
-    assert src.index("self._browse_keep_search = True") < load
-    assert src.index("self._browse_hit_folio = True if") < load
+    assert src.index("browse_hit.arm(self)") < load
+    host = SimpleNamespace(browse_highlight_pattern=PATTERN, _browse_edition_target=None)
+    browse_hit.arm(host)
+    assert host._browse_keep_search is True and host._browse_hit_folio is True
+    host = SimpleNamespace(browse_highlight_pattern=None, _browse_edition_target=None)
+    browse_hit.arm(host)                     # nothing to scroll to: no folio claimed
+    assert host._browse_keep_search is True and host._browse_hit_folio is None
 
 
 def test_browse_render_page_claims_before_marking_and_reveals_after_drawing():
     src = inspect.getsource(GenizahGUI.browse_render_page)
-    assert (src.index("self._browse_claim_hit_folio()")
-            < src.index("mark_hits(page_text, self._browse_page_spans(pd.get('uid')), self.browse_highlight_pattern)")
+    assert (src.index("browse_hit.claim_hit_folio(self, pd.get('uid'))")
+            < src.index("mark_hits(page_text, hit_spans, self.browse_highlight_pattern)")
             < src.index("apply_line_numbered_text(")
             < src.index("self._browse_reveal_hit()"))

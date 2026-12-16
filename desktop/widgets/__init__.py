@@ -327,7 +327,7 @@ def result_hit_page(data):
 def result_hit(data):
     """(snippet, crossing, page uid) of search row *data*'s hit, whichever folio its row now
     follows (``result_hit_page``): Browse decides on each page it draws whether to use them
-    (genizah_app._browse_on_hit_page)."""
+    (desktop/browse_hit.py::on_hit_page)."""
     if not isinstance(data, dict):
         return None, False, None
     return result_hit_snippet(data), bool(data.get('cross_page')), result_hit_page(data)
