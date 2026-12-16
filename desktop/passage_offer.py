@@ -3,10 +3,10 @@
 
 It replaces the old "Build letter-level index?" box and the silent switch back to chunk search
 (the approved board "When it is missing", 2026-12-07). ``GenizahGUI._maybe_offer_passage_build``
-calls :func:`ask` at startup, once the letter-level index has been looked for and is not there
-(unless "Do not ask again" was ticked: app config ``passage_build_prompt`` = ``never``), and every
-time someone picks letter-level search without it (``explicit``: no "Do not ask again" then; the
-user just asked for it).
+calls :func:`maybe_ask`, which asks (:func:`ask`) at startup, once the letter-level index has been
+looked for and is not there (unless "Do not ask again" was ticked: app config
+``passage_build_prompt`` = ``never``), and every time someone picks letter-level search without it
+(``explicit``: no "Do not ask again" then; the user just asked for it).
 
 * The update list is read first, in a thread (``data_manager.ListThread``; a read of the last ten
   minutes serves), for the letter-level index's entry (one of this build's layout,
@@ -31,7 +31,7 @@ from PyQt6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBo
 
 from desktop import data_manager, data_update, passage_download, passage_lifecycle
 from desktop.data_wording import amount_text, size_text
-from genizah_core import save_app_config, tr
+from genizah_core import load_app_config, save_app_config, tr
 from shared import data_catalog as dc
 from shared import data_manifest
 
@@ -205,6 +205,48 @@ class _Asking(QObject):
     @pyqtSlot(object)
     def on_listed(self, result):
         _ask_with(self.win, self.explicit, result, self.run_box)
+
+
+def maybe_ask(win, explicit: bool = False) -> None:
+    """Ask (:func:`ask`) when letter-level search has no index and the question is worth asking.
+
+    Asked once per launch at startup, unless "Do not ask again" was ticked; every time letter-level
+    search is picked without the index (``explicit``, which overrides both: those exist to stop US
+    nagging, and the user just asked for this on purpose). Silent while an index is there or on its
+    way, while the window closes, and while the MAIN index is missing too: the first-run window
+    offers both then.
+
+    While the index is still being opened at startup (``_passage_load_in_flight``), "no index"
+    means "no answer yet": nothing is asked, and an explicit request is kept for the load, whose
+    own call (``GenizahGUI._on_passage_loaded``) then asks as explicitly as it was asked for, or
+    not at all if the index is there."""
+    if getattr(win, '_close_pending', False):
+        return
+    if getattr(win, '_passage_load_in_flight', False):
+        win._passage_offer_owed = bool(getattr(win, '_passage_offer_owed', False) or explicit)
+        return
+    explicit = bool(explicit or win.__dict__.pop('_passage_offer_owed', False))
+    if not explicit and getattr(win, '_passage_offer_shown', False):
+        return
+    if passage_lifecycle.passage_available():
+        return                      # there is one; nothing to offer
+    if getattr(win, '_passage_build_in_flight', False):
+        return
+    if passage_download.active(win) is not None:
+        return                      # one is on its way
+    engine = getattr(win, 'searcher', None)
+    if engine is None or getattr(engine, 'index', None) is None:
+        # The MAIN index is missing too, and the first-run window offers the letter-level index
+        # with it. Stacking a second modal on a user who has no index at all is noise.
+        return
+    if not explicit:
+        try:
+            if load_app_config().get(NEVER_KEY) == 'never':
+                return
+        except Exception:                                    # noqa: BLE001
+            logger.exception('could not read the passage build preference')
+    win._passage_offer_shown = True
+    ask(win, explicit=explicit)
 
 
 def ask(win, explicit: bool = False, *, list_result=None, run_box: Optional[Callable] = None,

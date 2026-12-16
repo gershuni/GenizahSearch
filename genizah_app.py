@@ -19384,6 +19384,8 @@ class GenizahGUI(QMainWindow):
 
     def _on_passage_loaded(self, result):
         self._passage_load_in_flight = False
+        if getattr(self, '_passage_reason_opening', False):
+            self._show_passage_reason(None)     # opened: the line saying so goes
         if getattr(self, '_close_pending', False):
             return          # on the way out; installing would only be undone
         index = getattr(result, 'index', None)
@@ -19453,42 +19455,10 @@ class GenizahGUI(QMainWindow):
 
     def _maybe_offer_passage_build(self, explicit=False):
         """When letter-level search has no index: the question that offers to
-        download it or build it here, or neither now
-        (desktop/passage_offer.py; the approved board, 2026-12-07). It replaces
-        the old build-only box and the silent switch back to chunk search: the
-        download needs no transcriptions file on this computer.
-
-        Asked once per launch at startup, unless "Do not ask again" was ticked;
-        every time letter-level search is picked without the index (`explicit`,
-        which overrides both: those exist to stop US nagging, and the user just
-        asked for this on purpose). Silent while an index is there or on its way,
-        while the window closes, and while the MAIN index is missing too: the
-        first-run window offers both then."""
-        if not explicit and getattr(self, '_passage_offer_shown', False):
-            return
-        if getattr(self, '_close_pending', False):
-            return
-        if passage_lifecycle.passage_available():
-            return                      # there is one; nothing to offer
-        if getattr(self, '_passage_build_in_flight', False):
-            return
-        if passage_download.active(self) is not None:
-            return                      # one is on its way
-        engine = getattr(self, 'searcher', None)
-        if (engine is None or getattr(engine, 'index', None) is None):
-            # The MAIN index is missing too, and the first-run window offers
-            # the letter-level index with it. Stacking a second modal on a
-            # user who has no index at all is noise.
-            return
-        if not explicit:
-            try:
-                if load_app_config().get(passage_offer.NEVER_KEY) == 'never':
-                    return
-            except Exception:                                # noqa: BLE001
-                logger.exception(
-                    'could not read the passage build preference')
-        self._passage_offer_shown = True
-        passage_offer.ask(self, explicit=explicit)
+        download it or build it here, or neither now, when it is worth asking
+        (`passage_offer.maybe_ask`: once at startup, every time it is asked
+        for; not while the index is still being opened)."""
+        passage_offer.maybe_ask(self, explicit=explicit)
 
     def _passage_release_seam(self, expect_generation):
         """Called ON THE WORKER THREAD. Hops to the UI thread, releases
@@ -22683,6 +22653,9 @@ class GenizahGUI(QMainWindow):
             passage_lifecycle.REASON_NOT_BUILT: tr(
                 "The letter-level index has not been built on this computer "
                 "yet. You can build it from Settings."),
+            # Not a gate reason: what NOT_BUILT shows while the index loads.
+            'opening': tr(
+                "the letter-level index is being opened").capitalize() + ".",
             passage_lifecycle.REASON_LAB_ACTIVE: tr(
                 "Lab Mode is on. Turn Lab Mode off to use letter-level "
                 "search."),
@@ -22712,8 +22685,12 @@ class GenizahGUI(QMainWindow):
             # on any click of the letter-level option, and it can actually
             # start the build. A line repeating it under the control, which
             # can only point at Settings, is noise beside a dialog that is
-            # either already on screen or one click away.
-            key = None
+            # either already on screen or one click away. Not while the index
+            # is still being opened at startup: no dialog comes then (the load
+            # asks if it finds none), so the line says what is happening.
+            key = ('opening' if getattr(self, '_passage_load_in_flight', False)
+                   else None)
+        self._passage_reason_opening = key == 'opening'
         text = self._passage_reason_text(key) if key else ""
         lbl.setText(text)
         lbl.setVisible(bool(text))

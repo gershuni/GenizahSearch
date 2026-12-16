@@ -1090,7 +1090,7 @@ def test_the_offer_stays_silent_when_it_would_be_useless(monkeypatch, case):
     index at all is noise."""
     monkeypatch.setattr(pl, 'passage_available',
                         lambda: case == 'already_available')
-    monkeypatch.setattr(genizah_app, 'load_app_config',
+    monkeypatch.setattr(genizah_app.passage_offer, 'load_app_config',
                         lambda: {'passage_build_prompt':
                                  'never' if case == 'never_again' else ''})
     w = _offer_window(monkeypatch,
@@ -1104,7 +1104,7 @@ def test_with_no_corpus_to_build_from_the_question_still_comes(monkeypatch, tmp_
     """It used to be silent: there was nothing to build from. The index is a
     download now (desktop/passage_offer.py), which needs no transcriptions."""
     monkeypatch.setattr(pl, 'passage_available', lambda: False)
-    monkeypatch.setattr(genizah_app, 'load_app_config', lambda: {})
+    monkeypatch.setattr(genizah_app.passage_offer, 'load_app_config', lambda: {})
     monkeypatch.setattr(genizah_app.Config, 'FILE_V8',
                         str(tmp_path / 'absent.txt'))
     w = _offer_window(monkeypatch)
@@ -1124,6 +1124,103 @@ def test_the_offer_only_fires_once_the_load_has_reported():
     offering there would prompt on every single launch."""
     seg = _function_source('_on_passage_loaded')
     assert '_maybe_offer_passage_build()' in seg
+
+
+# Letter-level search picked by hand while the index is still being opened at
+# startup (`_passage_load_in_flight`): the gate can only say "not built" then.
+
+class _Loaded:
+    def __init__(self, index):
+        self.index, self.live_dir = index, 'd' if index is not None else ''
+        self.status = 'live_ok' if index is not None else 'no_prior_state'
+
+
+def _load_window(monkeypatch, never=True):
+    """The real pick handler, offer path (`passage_offer.maybe_ask`), reason
+    line and load slot; the question is recorded, not shown. `never`: "Do not
+    ask again" was ticked in an earlier launch."""
+    state = {'available': False}
+    monkeypatch.setattr(pl, 'passage_available', lambda: state['available'])
+    monkeypatch.setattr(pl, 'install_passage_state',
+                        lambda st: state.update(available=True) or True)
+    monkeypatch.setattr(genizah_app.passage_offer, 'load_app_config',
+                        lambda: {'passage_build_prompt': 'never' if never else ''})
+    w = _window(scope='genizah')
+    w.asked = []
+    monkeypatch.setattr(genizah_app.passage_offer, 'ask',
+                        lambda win, explicit=False: w.asked.append(explicit))
+    w.comp_method_combo = _Combo([('chunk', ''), ('passage', '')], index=0)
+    w.lbl_comp_passage_reason = _Label()
+    w.applied = []
+    w._apply_passage_mode_ui = lambda on: w.applied.append(on)
+    w._show_passage_reason = lambda key: APP._show_passage_reason(w, key)
+    w._maybe_offer_passage_build = (
+        lambda explicit=False: APP._maybe_offer_passage_build(w, explicit))
+    w._revalidate_comp_method = lambda: None
+    w._save_session = lambda: None
+    return w
+
+
+def _pick_letter_level(w):
+    w.comp_method_combo.setCurrentIndex(1)
+    APP._on_comp_method_changed(w, 1)
+
+
+def test_a_pick_while_the_index_opens_asks_nothing_and_is_honoured(monkeypatch):
+    """The index is on this computer and about two seconds from being open.
+    Offering to download or build it there asked for one that already exists;
+    the pick is kept instead, and the load turns letter-level search on."""
+    w = _load_window(monkeypatch)
+    w._passage_load_in_flight = True            # as `_start_passage_load` sets it
+    _pick_letter_level(w)
+    assert w.asked == [], (
+        'the download / build question came while the index was still being '
+        'opened, for an index that is already on this computer')
+    assert w.comp_method_combo.currentData() == 'chunk'
+    assert w._comp_method_deferred == 'passage', 'the pick was not kept'
+    assert w.lbl_comp_passage_reason.visible and w.lbl_comp_passage_reason.text == (
+        genizah_app.tr('the letter-level index is being opened').capitalize() + '.'), (
+        'the pick snapped back to chunk with nothing saying why')
+
+    APP._on_passage_loaded(w, _Loaded(object()))
+    assert w.comp_method_combo.currentData() == 'passage', (
+        'the load found the index and the pick made during it was dropped')
+    assert w.applied[-1] is True
+    assert w.asked == []
+    assert not w.lbl_comp_passage_reason.visible, 'the opening line outlived the load'
+    assert '_passage_offer_owed' not in w.__dict__
+
+
+def test_a_pick_while_the_index_opens_is_asked_explicitly_if_none_is_found(
+        monkeypatch):
+    """The load that finds no index asks as it does at every startup -- but
+    the pick made during it asked on purpose, so "Do not ask again" does not
+    silence it, as it would not have a second later."""
+    w = _load_window(monkeypatch, never=True)
+    w._passage_load_in_flight = True
+    _pick_letter_level(w)
+    APP._on_passage_loaded(w, _Loaded(None))
+    assert w.asked == [True], (
+        'a pick made while the index was being opened went unanswered once '
+        'the load found none')
+    assert not w.lbl_comp_passage_reason.visible, (
+        'the line still says the index is being opened after the load found none')
+    assert w._comp_method_deferred == 'passage', 'kept for the build it asks for'
+    assert '_passage_offer_owed' not in w.__dict__, 'asked once, not again'
+
+
+@pytest.mark.parametrize('never', [True, False])
+def test_a_pick_after_a_load_that_found_nothing_still_asks(monkeypatch, never):
+    w = _load_window(monkeypatch, never=never)
+    w._passage_load_in_flight = True
+    APP._on_passage_loaded(w, _Loaded(None))
+    startup = [] if never else [False]
+    assert w.asked == startup, 'the startup question no longer follows its rules'
+    _pick_letter_level(w)
+    assert w.asked == startup + [True], (
+        'picking letter-level search with no index no longer offers it')
+    assert not w.lbl_comp_passage_reason.visible, (
+        'the dialog owns "not built"; the opening line is for the load only')
 
 
 def test_build_now_does_not_ask_the_same_question_twice():
@@ -1174,8 +1271,9 @@ def test_clicking_the_unbuilt_option_offers_to_build_it():
 def test_an_explicit_click_overrides_dont_ask_again():
     """Those guards exist to stop US nagging. The user just asked on purpose,
     so suppressing the dialog would make the control look broken."""
-    seg = _function_source('_maybe_offer_passage_build')
-    assert 'not explicit and getattr(self' in seg, (
+    from desktop import passage_offer
+    seg = inspect.getsource(passage_offer.maybe_ask)
+    assert 'not explicit and getattr(win' in seg, (
         'the once-per-launch guard still suppresses an explicit click')
     assert "if not explicit:" in seg, (
         "'don't ask again' still suppresses an explicit click")
@@ -1308,10 +1406,20 @@ def test_the_build_dialog_shows_a_determinate_bar():
 def test_the_not_built_line_is_gone_now_that_a_dialog_says_it():
     """The dialog appears at startup and on any click of the letter-level
     option, and it can actually start the build. A line under the control
-    that can only point at Settings is noise beside it."""
-    seg = _function_source('_show_passage_reason')
-    assert 'REASON_NOT_BUILT' in seg and 'key = None' in seg, (
+    that can only point at Settings is noise beside it. While the index is
+    still being opened no dialog comes, and the line says that instead."""
+    w = _Win()
+    w.lbl_comp_passage_reason = _Label()
+    APP._show_passage_reason(w, pl.REASON_NOT_BUILT)
+    assert not w.lbl_comp_passage_reason.visible and not w.lbl_comp_passage_reason.text, (
         'the not-built reason still renders an inline label')
+    w._passage_load_in_flight = True
+    APP._show_passage_reason(w, pl.REASON_NOT_BUILT)
+    assert w.lbl_comp_passage_reason.visible
+    assert w.lbl_comp_passage_reason.text == (
+        genizah_app.tr('the letter-level index is being opened').capitalize() + '.')
+    APP._show_passage_reason(w, pl.REASON_LAB_ACTIVE)          # other reasons as before
+    assert w.lbl_comp_passage_reason.text == APP._passage_reason_text(w, pl.REASON_LAB_ACTIVE)
     assert 'Settings \u2192' not in _app_source(), (
         'the "(Settings -> Build...)" suffix is still being appended')
 
@@ -3104,7 +3212,8 @@ def test_a_build_is_refused_while_the_index_downloads():
 
 
 def test_the_build_offer_is_silent_while_the_index_downloads():
-    assert 'passage_download.active' in _function_source('_maybe_offer_passage_build')
+    from desktop import passage_offer
+    assert 'passage_download.active' in inspect.getsource(passage_offer.maybe_ask)
 
 
 def test_a_close_cancels_the_download_and_waits_for_it():
