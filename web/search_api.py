@@ -550,7 +550,8 @@ DEFAULT_HEAVY_CONCURRENCY = 2
 # Synchronous non-heavy /api/search requests (exact, title,
 # shelfmark, responsa, basic variants are heavy) had NO concurrency budget, so
 # a scraper's searches stacked up in the research queue every website visitor
-# shares (web/research_jobs.py: GENIZAH_RESEARCH_WORKERS slots, one FIFO).
+# shares (web/research_jobs.py: GENIZAH_RESEARCH_WORKERS slots, one queue; since
+# 2026-12-16 the queue itself also keeps a worker and a waiting place for visitors).
 # Reader search p50 server time was 2.7 s on 2026-11-02 against 1.0-1.3 s on
 # quiet days. This budget caps how many API searches can sit in that queue at
 # once; over it, 503 search_busy at once instead of a 30 s wait for a 504.
@@ -3020,8 +3021,8 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 from shared.composition_windows import standard_notices
                 bundle.composition_notices = standard_notices(text, req.chunk_size, req.boundary_mode)
         elif req.method == 'passage':
-            # Passage's OWN bounded budget (semaphore capacity 4 +
-            # its own dedicated ThreadPoolExecutor), never the chunk path's
+            # Passage's OWN bounded budget (semaphore capacity 4; the matching
+            # runs in the research queue's workers, as an API job), never the chunk path's
             # heavy semaphore/default-executor pair -- the two-budgets
             # lesson (docs/specs/discovery-budgets.md SS2/SS3). Routed
             # through run_through_passage_budget, the SAME function

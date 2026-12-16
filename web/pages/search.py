@@ -6243,8 +6243,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 logger.exception(f"Search Error: {e}")
                 return []
 
-        # Admission, FIFO waiting and process termination are shared by text,
-        # parallels and API searches. Waiting does not occupy NiceGUI's pool.
+        # Admission, waiting (a visitor's search before the API's) and process termination
+        # are shared by text, parallels and API searches. Waiting does not occupy NiceGUI's pool.
         _painter = (asyncio.ensure_future(_paint_previews(search_state.search_generation, get_language()))
                     if _preview_wanted and attach is None else None)
         try:

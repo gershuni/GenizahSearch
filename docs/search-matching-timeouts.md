@@ -32,7 +32,12 @@ witness's candidates and rendering the rows found have no checkpoint; both are
 bounded (the posting budget, `verify_cap`), and the kill after the grace period
 remains the fallback for them.
 
-The web process owns a FIFO queue. Stop removes a queued request or kills its
+The web process owns the queue. A free worker takes the oldest visitor's search
+first; public API jobs (synchronous, background and MCP alike) run on at most one
+worker fewer than there are and wait in at most one place fewer, so the API alone
+never makes a visitor wait or turns one away (`web/research_jobs.py`). Within each,
+first come first served. Each job leaves one server-log line, `Research job:` with
+its origin, method, outcome, time waiting and time running. Stop removes a queued request or kills its
 running process; its slot is released after process exit. A crashed worker does
 not take down the server. Workers also exit when their parent server disappears.
 Waiting uses a separate thread pool so it does not occupy the browsing pool.
@@ -85,7 +90,8 @@ Start with one worker and measure real broad queries, peak worker memory, queue
 wait, and concurrent browse response times before increasing concurrency.
 
 With one worker, every visitor's text search, Parallels search and API search
-waits in the same FIFO queue: a search starts only when the one before it ends.
+waits in the same queue: a search starts only when the one before it ends (a
+visitor's before any API job).
 `GENIZAH_RESEARCH_WORKERS=2` (in the server's `.env`, then restart) runs two at
 once. Workers are pinned to one CPU each, never the first: two get separate CPUs
 only with at least three (`nproc`); on two CPUs they share one. Each running
@@ -293,7 +299,8 @@ pages; record both search completion and browse latency. Exercise Stop, queue
 saturation, and memory pressure before raising allowances. Do not remove the
 resource protections simply to make a benchmark pass.
 
-Local tests cover actual subprocess cancellation, FIFO admission, worker crash
+Local tests cover actual subprocess cancellation, FIFO admission, the API's share
+of workers and waiting places, worker crash
 recovery, OS allocation rejection, memory watchdogs, event-loop responsiveness,
 background API lifecycle, and existing search/API behavior. They do not replace
 production-sized load testing or the Windows Python 3.11 render-smoke CI job.

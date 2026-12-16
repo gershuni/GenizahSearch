@@ -1,8 +1,14 @@
-"""One FIFO queue for isolated research computations (no NiceGUI imports).
+"""One queue for isolated research computations (no NiceGUI imports).
 
 The web process owns admission and cancellation. Each computation gets a fresh
 subprocess, so killing a pathological query also releases its native threads,
 indexes and memory. Nothing in the child imports web.main.
+
+Website visitors' searches and the public API's share the queue's workers. A free
+worker takes the oldest visitor's search first, and API jobs run on at most one
+worker fewer than there are, so a visitor waits only behind other visitors (on
+2026-12-15 an AI agent's API searches kept both workers busy, and Exact searches on
+the website took about 20 s instead of 1). Within each, first come first served.
 
 Each slot starts its next subprocess before a search arrives (a "warm" worker,
 GENIZAH_RESEARCH_PRESTART=0 turns this off): it loads the catalogue, which costs
@@ -58,6 +64,10 @@ METADATA_SEARCH_MODES = frozenset({'Title', 'Shelfmark', 'Catalog'})
 INLINE_METADATA_ROWS = 100
 _TO_WORKER = object()   # IsolatedEngine._metadata_search: the search goes to a worker
 _time_limit_stop = threading.local()
+# Who a job is for (its payload's 'origin'): a visitor's search on the website, or the
+# public API's (web/search_api.py, its background jobs and the MCP server's: api_engine).
+WEBSITE_ORIGIN = 'website'
+API_ORIGIN = 'api'
 
 
 def consume_time_limit_stop() -> bool:
@@ -152,6 +162,13 @@ class Job:
     # waiting caller hands each one on once.
     preview: list | None = None
     preview_sequence: int = 0
+    # An API job (payload 'origin'), which waits behind every visitor's search.
+    api: bool = False
+    # When it was queued and when a worker took it (time.monotonic), and whether that
+    # worker had been started ahead (warm): the server log's line for each job.
+    queued_at: float = field(default_factory=time.monotonic)
+    started_at: float | None = None
+    warm: bool | None = None
 
 
 @dataclass(eq=False)
@@ -232,6 +249,11 @@ class ResearchQueue:
         self.capacity = _integer(capacity_env, 1, maximum=4)
         self.slot_offset = slot_offset
         self.queue_limit = _integer('GENIZAH_RESEARCH_QUEUE_SIZE', 16, maximum=64)
+        # API jobs run on one worker fewer than there are, and wait in one place fewer:
+        # a visitor's search always has a worker and a place to wait for it. With a
+        # single worker (or place) the API may still use it, after any visitor's search.
+        self.api_workers = max(1, self.capacity - 1)
+        self.api_places = max(1, self.queue_limit - 1)
         self.memory_mb = _integer('GENIZAH_RESEARCH_MEMORY_MB', 4096, minimum=128, maximum=65536)
         self.reserve_mb = _integer('GENIZAH_WEB_RESERVE_MB', 1024, minimum=128, maximum=65536)
         self.result_mb = _integer('GENIZAH_RESEARCH_RESULT_MB', 512, maximum=512)
@@ -257,22 +279,28 @@ class ResearchQueue:
         # the consumer where they could strand a future.
         if len(pickle.dumps(payload)) > 16 * 1024 * 1024:
             raise ResearchJobError('Search input is too large for the worker queue.')
-        job = Job(payload)
+        job = Job(payload, api=isinstance(payload, dict) and payload.get('origin') == API_ORIGIN)
         with self.condition:
             if self.closed:
                 raise ResearchJobError('Search service is shutting down. Please retry shortly.')
-            if len(self.pending) >= self.queue_limit:
+            if len(self.pending) >= self.queue_limit or (
+                    job.api and sum(j.api for j in self.pending) >= self.api_places):
                 raise ResearchJobError('The search queue is full. Please try again shortly.')
             self.pending.append(job)
             self.condition.notify_all()
         return job
 
     def position(self, job):
+        """Where *job* waits, 1 = next (0: not waiting): behind the visitors' searches
+        queued before it, and an API job behind every visitor's search too."""
         with self.condition:
-            try:
-                return list(self.pending).index(job) + 1
-            except ValueError:
+            pending = list(self.pending)
+            if job not in pending:
                 return 0
+            ahead = pending[:pending.index(job)]
+            if job.api:
+                return sum(not j.api for j in pending) + sum(j.api for j in ahead) + 1
+            return sum(not j.api for j in ahead) + 1
 
     def cancel(self, job):
         job.cancel.set()
@@ -280,27 +308,54 @@ class ResearchQueue:
             if job in self.pending:
                 self.pending.remove(job)
                 job.future.set_exception(InterruptedError('Search cancelled'))
+                self._log_job(job, 'stopped while waiting')
             self.condition.notify_all()
+
+    def _next_job(self):
+        """The job a free worker takes (with the condition held), or None: the oldest
+        visitor's search, else the oldest API job while fewer than api_workers run."""
+        for job in self.pending:
+            if not job.api:
+                return job
+        if self.pending and sum(j.api for j in self.active) < self.api_workers:
+            return self.pending[0]
+        return None
+
+    @staticmethod
+    def _log_job(job, outcome):
+        """One server-log line a job: whose, what, how long it waited and ran (no query)."""
+        now = time.monotonic()
+        waited = (job.started_at or now) - job.queued_at
+        ran = now - job.started_at if job.started_at is not None else 0.0
+        method = job.payload.get('method') if isinstance(job.payload, dict) else None
+        log.info('Research job: origin=%s method=%s outcome=%s waited=%.1fs ran=%.1fs warm=%s',
+                 API_ORIGIN if job.api else WEBSITE_ORIGIN, method, outcome, waited, ran,
+                 {True: 'yes', False: 'no'}.get(job.warm, '-'))
 
     def _consume(self, slot):
         while True:
             self._start_spare(slot)
             with self.condition:
-                while not self.closed and not self.pending:
+                while not self.closed and (job := self._next_job()) is None:
                     self.condition.wait()
                 if self.closed:
                     return
-                job = self.pending.popleft()
+                self.pending.remove(job)
+                job.started_at = time.monotonic()
                 self.active.add(job)
+            outcome = 'answered'
             try:
                 value = self._execute(job, slot)
                 job.future.set_result(value)
             except BaseException as exc:
+                outcome = 'stopped' if isinstance(exc, InterruptedError) else type(exc).__name__
                 job.future.set_exception(exc)
             finally:
+                # Counted as running until its worker is gone (_execute discards it).
                 with self.condition:
                     self.active.discard(job)
                     self.condition.notify_all()
+                self._log_job(job, outcome)
 
     def _memory_for_new_worker(self):
         return available_memory() >= (self.reserve_mb + 128 * self.capacity) * 1024**2
@@ -375,6 +430,7 @@ class ResearchQueue:
             # worker's loading and its wait for the index leases included.
             job.payload['started_at'] = time.time()
         worker = self._take_spare(slot)
+        job.warm = worker is not None
         if worker is None:
             # Don't start another worker while the machine lacks even the website's
             # reserve. This wait has no time cutoff and is immediately cancellable.
@@ -612,7 +668,7 @@ class IsolatedEngine:
     another visitor's search.
     """
     def __init__(self, engine, kind, *, options=None, cancel=None, status=None, deadline=None,
-                 settings=None):
+                 settings=None, origin=WEBSITE_ORIGIN):
         self._engine = engine
         self._kind = kind
         self._options = options or {}
@@ -620,12 +676,14 @@ class IsolatedEngine:
         self._status = status
         self._deadline = deadline
         self._settings = dict(settings or {})
+        # Who its jobs are for (ResearchQueue serves a visitor's before the API's).
+        self._origin = origin
 
     def controlled(self, *, cancel=None, status=None, seconds=None):
         return IsolatedEngine(self._engine, self._kind, options=self._options,
                               cancel=cancel, status=status,
                               deadline=None if seconds is None else time.monotonic() + seconds,
-                              settings=self._settings)
+                              settings=self._settings, origin=self._origin)
 
     def with_settings(self, **values):
         """A view of this engine whose jobs carry these settings (checked).
@@ -637,7 +695,8 @@ class IsolatedEngine:
         return IsolatedEngine(self._engine, self._kind, options=self._options,
                               cancel=self._cancel, status=self._status,
                               deadline=self._deadline,
-                              settings={**self._settings, **request_settings(**values)})
+                              settings={**self._settings, **request_settings(**values)},
+                              origin=self._origin)
 
     def job_settings(self):
         """The settings snapshot a job of this wrapper hands its worker."""
@@ -771,7 +830,7 @@ class IsolatedEngine:
             queue = get_queue()
             payload = {'kind': self._kind, 'method': name, 'arguments': arguments,
                        'options': self._options, 'settings': self.job_settings(),
-                       'time_limit': time_limit}
+                       'time_limit': time_limit, 'origin': self._origin}
             parallel = _reads_editions_in_parallel(name, arguments)
             if preview is not None:
                 payload['preview'] = True
@@ -961,11 +1020,14 @@ def api_engine(engine, request, seconds):
 
     API jobs run with the website defaults only (``controlled`` starts a wrapper
     with no per-search settings), never with anything a website visitor chose.
+    They are API jobs in the queue (API_ORIGIN): a synchronous request's, a
+    background job's and the MCP server's alike, since all of them come here.
     """
     if not isinstance(engine, IsolatedEngine):
         return engine
     background = request.scope.get('research_job')
-    return IsolatedEngine(engine._engine, engine._kind, options=engine._options).controlled(
+    return IsolatedEngine(engine._engine, engine._kind, options=engine._options,
+                          origin=API_ORIGIN).controlled(
         cancel=background.cancel if background else None,
         status=background.update if background else None,
         seconds=None if background else seconds,

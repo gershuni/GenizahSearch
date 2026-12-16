@@ -1,5 +1,6 @@
 """Real subprocess lifecycle tests, without loading the research corpus."""
 import asyncio
+import logging
 import os
 from pathlib import Path
 import sys
@@ -9,13 +10,28 @@ import subprocess
 import psutil
 import pytest
 
-from web.research_jobs import ResearchJobError, ResearchQueue, run_research_call
+from web.research_jobs import (API_ORIGIN, WEBSITE_ORIGIN, IsolatedEngine, Job, ResearchJobError,
+                               ResearchQueue, api_engine, run_research_call)
 
 
 @pytest.fixture
 def queue(tmp_path, monkeypatch):
-    monkeypatch.setenv('GENIZAH_RESEARCH_WORKERS', '1')
-    monkeypatch.setenv('GENIZAH_RESEARCH_QUEUE_SIZE', '2')
+    manager = _test_queue(tmp_path, monkeypatch, workers=1, queue_size=2)
+    yield manager
+    manager.close()
+
+
+@pytest.fixture
+def two_workers(tmp_path, monkeypatch):
+    """Production's number of workers: the API must leave one to the website."""
+    manager = _test_queue(tmp_path, monkeypatch, workers=2, queue_size=4)
+    yield manager
+    manager.close()
+
+
+def _test_queue(tmp_path, monkeypatch, *, workers, queue_size):
+    monkeypatch.setenv('GENIZAH_RESEARCH_WORKERS', str(workers))
+    monkeypatch.setenv('GENIZAH_RESEARCH_QUEUE_SIZE', str(queue_size))
     monkeypatch.setenv('GENIZAH_WEB_RESERVE_MB', '128')
     script = tmp_path / 'worker.py'
     script.write_text('import sys\nsys.path.insert(0, ' + repr(str(Path(__file__).resolve().parents[1])) + ')\n' + '''
@@ -43,9 +59,7 @@ if request.get('compressed'):
 else:
     (root / 'output.pkl').write_bytes(encoded)
 ''', encoding='utf-8')
-    manager = ResearchQueue(command=[sys.executable, str(script)])
-    yield manager
-    manager.close()
+    return ResearchQueue(command=[sys.executable, str(script)])
 
 
 def wait_for(predicate, timeout=5):
@@ -147,6 +161,138 @@ def test_fifo_queue_and_queued_cancellation(queue):
     with pytest.raises(InterruptedError):
         first.future.result(timeout=5)
     assert third.future.result(timeout=5)['value']['query'] == 'third'
+
+
+API = {'origin': API_ORIGIN}
+# Starting two worker processes at once is slow on a loaded machine; a broken rule
+# still fails, because then the awaited job never starts.
+STARTUP = 15
+
+
+def test_api_jobs_leave_a_worker_to_the_website(two_workers):
+    """With two workers, API jobs run on one: a second waits, and a visitor's search
+    arriving after it runs at once on the other worker."""
+    first = two_workers.submit({**API, 'block': True})
+    wait_for(lambda: first.status == 'Searching', STARTUP)
+    second = two_workers.submit({**API, 'block': True})
+    time.sleep(0.5)  # long enough for a free worker to have taken it
+    assert second.process is None and two_workers.position(second) == 1
+    visitor = two_workers.submit({'query': 'visitor'})
+    assert visitor.future.result(timeout=STARTUP)['value']['query'] == 'visitor'
+    assert second.process is None  # still waiting: the API has its one worker
+    two_workers.cancel(first)
+    with pytest.raises(InterruptedError):
+        first.future.result(timeout=STARTUP)
+    wait_for(lambda: second.status == 'Searching', STARTUP)  # the API's worker is free again
+    two_workers.cancel(second)
+    with pytest.raises(InterruptedError):
+        second.future.result(timeout=STARTUP)
+
+
+def test_two_visitors_may_use_both_workers(two_workers):
+    """The limit is the API's: visitors' searches still use every worker."""
+    first = two_workers.submit({'block': True})
+    second = two_workers.submit({'block': True})
+    wait_for(lambda: first.status == 'Searching' and second.status == 'Searching', STARTUP)
+    for job in (first, second):
+        two_workers.cancel(job)
+        with pytest.raises(InterruptedError):
+            job.future.result(timeout=STARTUP)
+
+
+def test_a_visitor_goes_ahead_of_waiting_api_jobs(queue):
+    """With one worker the API still has it, but a visitor queued later goes first."""
+    blocker = queue.submit({'block': True})
+    wait_for(lambda: blocker.status == 'Searching')
+    api = queue.submit({**API, 'query': 'api'})
+    visitor = queue.submit({'query': 'visitor'})
+    assert queue.position(visitor) == 1 and queue.position(api) == 2
+    queue.cancel(blocker)
+    with pytest.raises(InterruptedError):
+        blocker.future.result(timeout=5)
+    assert visitor.future.result(timeout=5)['value']['query'] == 'visitor'
+    assert api.future.result(timeout=5)['value']['query'] == 'api'
+    assert visitor.started_at < api.started_at
+
+
+def test_api_jobs_keep_a_place_in_the_queue_for_a_visitor(queue):
+    """Queue size 2: API jobs may wait in one place, so a visitor is never turned away
+    by the API alone."""
+    blocker = queue.submit({'block': True})
+    wait_for(lambda: blocker.status == 'Searching')
+    api = queue.submit({**API, 'query': 'api'})
+    with pytest.raises(ResearchJobError, match='queue is full'):
+        queue.submit({**API, 'query': 'second api'})
+    visitor = queue.submit({'query': 'visitor'})
+    queue.cancel(blocker)
+    with pytest.raises(InterruptedError):
+        blocker.future.result(timeout=5)
+    assert visitor.future.result(timeout=5)['value']['query'] == 'visitor'
+    assert api.future.result(timeout=5)['value']['query'] == 'api'
+
+
+def test_each_job_leaves_one_log_line_without_its_query(queue, caplog):
+    caplog.set_level(logging.INFO, logger='web.research_jobs')
+    blocker = queue.submit({'block': True, 'method': 'execute_search'})
+    wait_for(lambda: blocker.status == 'Searching')
+    waiting = queue.submit({**API, 'method': 'search_composition_logic', 'query': 'שמעון'})
+    queue.cancel(waiting)
+    queue.cancel(blocker)
+    with pytest.raises(InterruptedError):
+        blocker.future.result(timeout=5)
+
+    def lines():
+        return [r.getMessage() for r in caplog.records if r.getMessage().startswith('Research job:')]
+    wait_for(lambda: len(lines()) == 2)  # a running job's line follows its answer
+    lines = lines()
+    assert lines[0].startswith('Research job: origin=api method=search_composition_logic '
+                               'outcome=stopped while waiting waited=')
+    assert lines[0].endswith('ran=0.0s warm=-')
+    assert lines[1].startswith('Research job: origin=website method=execute_search outcome=stopped waited=')
+    assert 'שמעון' not in '\n'.join(lines)
+
+
+class _RecordingQueue:
+    """Stands in for ResearchQueue: records each payload, answers with no rows."""
+
+    def __init__(self):
+        self.payloads = []
+
+    def submit(self, payload):
+        self.payloads.append(payload)
+        job = Job(payload)
+        job.future.set_result({'value': []})
+        return job
+
+    def position(self, job):
+        return 0
+
+    def cancel(self, job):
+        pass
+
+
+class _Engine:
+    def execute_search(self, query_str, mode, gap, progress_callback=None, max_rows=None):
+        raise AssertionError('runs in a worker, never in this process')
+
+
+def test_api_engine_s_jobs_are_api_jobs_and_the_website_s_are_not(monkeypatch):
+    """api_engine is the one door for the API's synchronous routes, its background jobs
+    and the MCP server's; every view of its engine keeps the origin."""
+    from types import SimpleNamespace
+    import threading
+    from web import research_jobs
+    recording = _RecordingQueue()
+    monkeypatch.setattr(research_jobs, 'get_queue', lambda: recording)
+    website = IsolatedEngine(_Engine(), 'search')
+    background = SimpleNamespace(cancel=threading.Event(), update=lambda *args: None)
+    synchronous = api_engine(website, SimpleNamespace(scope={}), 30)
+    engines = [website, website.with_settings(), synchronous, synchronous.with_settings(),
+               api_engine(website, SimpleNamespace(scope={'research_job': background}), 30)]
+    for engine in engines:
+        assert engine.execute_search('ראובן', 'literal', 0, max_rows=10) == []
+    assert [p['origin'] for p in recording.payloads] == [
+        WEBSITE_ORIGIN, WEBSITE_ORIGIN, API_ORIGIN, API_ORIGIN, API_ORIGIN]
 
 
 @pytest.mark.parametrize('native', [False, True])
