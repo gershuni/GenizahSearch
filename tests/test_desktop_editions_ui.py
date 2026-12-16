@@ -424,7 +424,8 @@ class _Browse:
         self._browse_edition_target = EditionTarget.from_row(row)
         self.parent = _Parent(*items)
         for name in ("_on_browse_pgp_loaded", "_browse_display_pgp_text", "_browse_mark_search_hits",
-                     "_browse_markers_are_ours", "_browse_page_key", "_browse_keep_version"):
+                     "_browse_markers_are_ours", "_browse_page_key", "_browse_keep_version",
+                     "_browse_reveal_hit"):
             setattr(self, name, MethodType(getattr(GenizahGUI, name), self))
 
     def _update_browse_pgp_button(self, doc):

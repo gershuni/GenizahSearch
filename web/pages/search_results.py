@@ -61,6 +61,9 @@ from web.components.joins_panel import fetch_connected_fragments, create_joins_d
 from urllib.parse import quote
 from web.components.typography import h3
 from web.clipboard import copy_text_to_clipboard
+from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
+from web.first_hit import place_hit_anchor, reveal_first_hit_js
+from web.hit_marks import marked_html, merge_spans, pattern_spans, phrase_spans
 import logging
 import re
 from shared.search_regex import compile as compile_search_regex, SearchBudgetExceeded, search_budget
@@ -116,6 +119,8 @@ def _browse_match_params(result, snippet: str) -> str:
     catalogue = browse_params(result)
     if catalogue:
         return catalogue
+    if isinstance(result, dict) and 'metadata_only' in result:
+        return ''      # a title or shelfmark row: its snippet is the page's opening, its *note* no hit
     phrase = _snippet_match_phrase(snippet)
     return f'&highlight={quote(phrase)}' if phrase else ''
 
@@ -785,37 +790,48 @@ def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: 
 # Quick View text -> HTML (escaped by construction)
 # ---------------------------------------------------------------------------
 
-def _apply_highlight_marks(text: str, terms: list) -> str:
-    """Quick View text as HTML: escaped, search terms marked, newlines as <br>.
+def _apply_highlight_marks(text: str, terms: list, pattern: str | None = None,
+                           snippet: str | None = None, crossing: bool = False) -> str:
+    """Quick View text as HTML: escaped, search hits marked, newlines as <br>.
 
     The result goes to ``ui.html(..., sanitize=False)``, so the only markup in it
     is what this function writes itself. Transcription notation such as
     ``<upside down>`` or ``al-Ṣa<y>dalānī`` stays visible text.
 
-    Terms are matched exactly (case-sensitive) on the RAW text, all at once with
-    one alternation, longest first, so a later term can never match inside
-    markup an earlier term inserted, and overlapping terms never nest. A mark
-    that crosses a line break is closed and reopened on each line, so every row
-    of the line-numbered grid (render_line_numbered_html) has balanced tags.
+    The hits are the matches of the search's own *pattern* (the result's
+    ``highlight_pattern``), as the desktop marks them; without a pattern, or where it
+    finds nothing on this text, the *terms* (the snippet's ``*...*`` stretches), each
+    word by word across any whitespace: a snippet shows a line break inside a hit as
+    ``‖``, so a hit over a line break, looked for literally, was never marked
+    (web/hit_marks.py). Matched on the RAW text, all at once, longest first, so
+    nothing matches inside markup and marks never nest. A mark that crosses a line
+    break is closed and reopened on each line, so every row of the line-numbered grid
+    (render_line_numbered_html) has balanced tags. Marks are ``highlight-match``
+    (common.css: readable in light AND dark).
+
+    The pattern matches more than the hit (inside a longer word, off the line a position
+    search asked for), so the hit itself is found by the result's *snippet*, the words
+    around it (shared/snippet_hit.py): it is marked too -- a hit that runs on to the next
+    page (*crossing*, the row's ``cross_page``), as far as this page goes -- and the scroll
+    goes to it (web/first_hit.py's anchor). Not on another version's text, whose words differ.
     Pure function: no ui.* calls (it runs from version_selector's deferred path).
     """
     if not text:
         return ''
-    uniq = sorted({t for t in (terms or []) if t}, key=lambda t: (-len(t), t))
-    if not uniq:
-        return html.escape(text).replace('\n', '<br>')
-    rx = re.compile('|'.join(re.escape(t) for t in uniq))
-    out = []
-    pos = 0
-    for m in rx.finditer(text):
-        out.append(html.escape(text[pos:m.start()]))
-        out.append('\n'.join(
-            f'<mark class="highlight-match">{html.escape(part)}</mark>' if part else ''  # common.css: readable in light AND dark
-            for part in m.group(0).split('\n')
-        ))
-        pos = m.end()
-    out.append(html.escape(text[pos:]))
-    return ''.join(out).replace('\n', '<br>')
+    hit = snippet_hit_span(text, snippet, crossing)
+    spans = pattern_spans(text, pattern) or phrase_spans(text, terms or [])
+    marked = marked_html(text, merge_spans([*spans, hit] if hit else spans), 'mark', 'highlight-match')
+    if hit:
+        marked = place_hit_anchor(marked, hit[0])
+    return marked.replace('\n', '<br>')
+
+
+def _reveal_first_match(element, text_html) -> None:
+    """Scroll Quick View's text so its first match (``_apply_highlight_marks``'s first mark) is
+    in sight, once *element*, which holds the text, is drawn (web/first_hit.py). Nothing is
+    sent for a text without a match."""
+    if text_html and 'class="highlight-match"' in text_html:
+        element.client.run_javascript(reveal_first_hit_js(element.id))
 
 
 def _fgp_text_for_display(text) -> str:
@@ -2934,12 +2950,24 @@ def open_advanced_dialog(search_state, refs, index, result):
             display_text = reader_choice['text']
         shown_version = reader_choice['info'] if reader_choice is not None else None
 
-        # Highlight terms come from the snippet's *...* match markers.
-        if snippet and '*' in snippet and display_text:
-            adv_state.highlight_terms = _SNIPPET_MATCH_RE.findall(snippet)
+        # The hits: the search's own pattern, else the snippet's *...* match markers.
+        # A title, shelfmark or catalogue row's snippet is the page's opening, not a hit: a
+        # `*note*` of its own is no search mark.
+        hit_snippet = snippet if 'metadata_only' not in result and snippet_marks_hit(snippet) else None
+        if hit_snippet and display_text:
+            adv_state.highlight_terms = _SNIPPET_MATCH_RE.findall(hit_snippet)
         else:
             adv_state.highlight_terms = []
-        text_html = _apply_highlight_marks(display_text or '', adv_state.highlight_terms)
+        adv_state.highlight_pattern = result.get('highlight_pattern') or None
+        # Where its hit stands: on the result's own page, or the page a scholarly transcription's
+        # hit whose page is not identified opens on (_hit_scope_version).
+        adv_state.highlight_snippet = (hit_snippet
+                                       if _on_result_page or _hit_scope_version(result, adv_state, page)
+                                       else None)
+        adv_state.highlight_crossing = bool(result.get('cross_page'))
+        text_html = _apply_highlight_marks(display_text or '', adv_state.highlight_terms,
+                                           adv_state.highlight_pattern, adv_state.highlight_snippet,
+                                           adv_state.highlight_crossing)
 
         with adv_state.content_container:
             if _catalogue_lookup:
@@ -3027,6 +3055,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                     dictionaries.mark_pane(_fs_text)
                                 if text_html:
                                     ui.html(text_html, sanitize=False)
+                                    _reveal_first_match(_fs_text, text_html)
                                 else:
                                     ui.label(tr('No text available')).style('color: var(--text-muted);')
 
@@ -3321,7 +3350,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                         source_text = current_display_text.get('value') or ''
                         text_content_container.clear()
                         with text_content_container:
-                            with ui.scroll_area().classes('w-full').style('max-height: 70vh;'):
+                            # As tall as the screen allows beside the image (common.css): a scroll
+                            # area is 16rem tall unless told otherwise.
+                            with ui.scroll_area().classes('w-full adv-text-scroll'):
                                 if source_text or html_to_render:
                                     html_str = _render_line_numbered_html(
                                         text=source_text,
@@ -3341,6 +3372,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                                     # a page with no automatic text and no edition (or that text chosen)
                                     ui.label(tr('No text available')).classes('p-6').style('color: var(--text-muted);')
                         text_content_container.update()
+                        # Drawn anew, the pane is back at its top: the first match in sight instead.
+                        _reveal_first_match(text_content_container, html_to_render)
 
                     # Page Text Section with inline editing. Built on a page with a reading view
                     # even when nothing is shown yet: the chooser's default renders into it.
@@ -3481,7 +3514,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                                     # late page count); the chooser's default is not kept.
                                     adv_state.reader_choice = {'text': new_text, 'info': version_info}
                                 # Re-apply search term highlighting to new version text
-                                new_html = _apply_highlight_marks(new_text or '', adv_state.highlight_terms)
+                                new_html = _apply_highlight_marks(new_text or '', adv_state.highlight_terms,
+                                                                  adv_state.highlight_pattern,
+                                                                  adv_state.highlight_snippet,
+                                                                  adv_state.highlight_crossing)
                                 current_display_text['html'] = new_html
                                 render_text_section(new_html)
                                 source = version_info.get('source', 'unknown')

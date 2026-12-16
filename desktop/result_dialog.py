@@ -10,7 +10,6 @@ from PyQt6.QtWidgets import (
     QTextBrowser, QToolButton, QToolTip, QVBoxLayout, QWidget,
 )
 from PyQt6.QtCore import QMargins, QObject, QPoint, QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6 import sip
 from PyQt6.QtGui import (
     QColor, QDesktopServices, QFont, QGuiApplication, QKeySequence, QPalette, QPixmap, QShortcut,
 )
@@ -28,6 +27,7 @@ from desktop.widgets import (
     text_has_pattern_markers,
     _format_add_to_list_label,
     FindNavigator, LibraryLinkButton, apply_find_highlight, mark_pattern_hits, markers_to_bold_html, text_lines_to_html,
+    exact_hit_at, mark_hits, result_hit_snippet, result_page_hit, scroll_to_first_match,
     _get_folio_number_from_shelfmark,
     _get_folio_image_index,
 )
@@ -150,6 +150,23 @@ def fit_window_geometry(available: QRect, want: QSize, minimum: QSize,
     x = max(min(x, available.left() + available.width() - fw), available.left())
     y = max(min(y, available.top() + available.height() - fh), available.top())
     return QPoint(x, y), QSize(w, h)
+
+
+def _page_hit(dialog):
+    """(snippet, crossing) of the result *dialog* shows, on the page its hit stands on
+    (desktop/widgets::result_page_hit): the folio a scholarly-transcription hit claims, else
+    the row's hit page -- where its match starts, or the page it was found on, which the row
+    keeps when it follows the folio shown (_rd_align_data_with_page). Module-level, not a
+    method: test hosts borrow the methods that call it."""
+    data = getattr(dialog, 'data', None)
+    target = getattr(dialog, '_rd_edition_target', None)
+    page_key = getattr(dialog, '_rd_page_key', None)
+    if target is not None and callable(page_key):
+        snippet = result_hit_snippet(data)
+        if snippet is None or not target.owns(page_key()):
+            return None, False
+        return snippet, bool(data.get('cross_page'))
+    return result_page_hit(data, getattr(dialog, 'current_page_uid', None))
 
 
 class ResultDialog(QDialog):
@@ -2105,6 +2122,8 @@ class ResultDialog(QDialog):
             self.data = {k: v for k, v in self.data.items() if k not in self._EDITION_ROW_KEYS}
             self.data['display'] = dict(self.data.get('display') or {})
         self.data['raw_header'] = page_data.get('full_header', self.data.get('raw_header', ''))
+        # The page the row was found on, before the row follows another (_page_hit).
+        self.data.setdefault('hit_page_uid', self.data.get('uid'))
         self.data['uid'] = page_data.get('uid', self.data.get('uid'))
         self.data['full_text'] = page_data.get('text', self.data.get('full_text', ''))
         display_block = self.data.get('display', {})
@@ -2149,7 +2168,11 @@ class ResultDialog(QDialog):
         would otherwise be taken for marked text and never highlighted.
         """
         pattern_str = (getattr(self, 'data', None) or {}).get('highlight_pattern')
-        if not text or text_has_pattern_markers(text, pattern_str):
+        # The page's own marked copy (load_page): its marks include the result's spans, which
+        # re-marking from the pattern alone would erase -- a hit that runs on to the next page.
+        if not text or text == getattr(self, '_rd_original_marked_text', None):
+            return text
+        if text_has_pattern_markers(text, pattern_str):
             return text
         return mark_pattern_hits(text, pattern_str)
 
@@ -2163,6 +2186,10 @@ class ResultDialog(QDialog):
             )
             # V0.8 or a correction: not a Genuzot transcription, so no legend "?".
             sync_marks_legend_button(getattr(self, 'btn_rd_marks_legend', None), None)
+            # Another version in the pane: its hit in sight, as load_page does for the page.
+            snippet, crossing = _page_hit(self)
+            scroll_to_first_match(self.text_ms, (getattr(self, 'data', None) or {}).get('highlight_pattern'),
+                                  snippet, crossing)
 
     def _rd_display_pgp_text(self, text, is_rtl=True):
         """Display PGP edition/translation text with proper directionality."""
@@ -2179,6 +2206,7 @@ class ResultDialog(QDialog):
         target = getattr(self, '_rd_edition_target', None)
         exact = (target.marked(text, self.rd_version_combo.currentData(), self._rd_page_key())
                  if target and hasattr(self, 'rd_version_combo') else None)
+        exact_at = exact_hit_at(text, exact) if exact is not None else None
         text = exact if exact is not None else self._mark_search_hits(text)
         # Escaped, as _htmlify does: editions carry `<...>` marks that setHtml
         # would drop with their contents.
@@ -2205,6 +2233,12 @@ class ResultDialog(QDialog):
         # it first), so it decides the legend "?".
         sync_marks_legend_button(getattr(self, 'btn_rd_marks_legend', None),
                                  getattr(self, 'rd_version_combo', None))
+        # The edition the search's source policy chose replaces the page's text after it was
+        # scrolled: its hit in sight again -- the exact mark of a scholarly-transcription hit,
+        # else what _mark_search_hits marked (scroll_to_first_match: the first hit drawn).
+        snippet, crossing = _page_hit(self)
+        scroll_to_first_match(self.text_ms, (getattr(self, 'data', None) or {}).get('highlight_pattern'),
+                              snippet, crossing, exact=exact_at)
 
     def _on_rd_pgp_loaded(self, sys_id, sources, pgp_doc):
         """Handle PGP sources loaded from background thread."""
@@ -2750,39 +2784,13 @@ class ResultDialog(QDialog):
     def _refresh_find_highlights(self):
         apply_find_highlight(self.text_ms, self.find_ms_input.text().strip())
 
-    def _scroll_to_first_highlight(self, text_browser, pattern_str):
-        """Scroll text_browser viewport to the first regex match of pattern_str.
+    def _scroll_to_first_highlight(self, text_browser, pattern_str, page_hit=(None, False)):
+        """Scroll text_browser to the hit *page_hit* places -- (snippet, crossing) of the
+        result's own page (_page_hit) -- else its first drawn hit, else the first match of
+        pattern_str (desktop/widgets::scroll_to_first_match)."""
+        scroll_to_first_match(text_browser, pattern_str, *page_hit)
 
-        Deferred via QTimer.singleShot(0) so it runs after Qt layout — the
-        dialog renders before .exec(), and before the widget is mapped
-        ensureCursorVisible() has no viewport geometry to scroll within.
 
-        Uses toPlainText() instead of regex-on-HTML because setHtml() wraps
-        matches in <b style='color:red;'>...</b> and the original
-        highlight_pattern won't match cleanly across tags.
-        """
-        if not pattern_str or text_browser is None:
-            return
-        def _do_scroll():
-            # Deferred past the host's deleteLater(): the browser may be gone.
-            if sip.isdeleted(text_browser):
-                return
-            try:
-                flags = re.IGNORECASE
-                if '\\n' in pattern_str or pattern_str.startswith('^') or '^\\' in pattern_str:
-                    flags |= re.MULTILINE
-                regex = re.compile(pattern_str, flags)
-            except re.error:
-                return
-            plain = text_browser.toPlainText()
-            m = regex.search(plain)
-            if not m:
-                return
-            cursor = text_browser.textCursor()
-            cursor.setPosition(m.start())
-            text_browser.setTextCursor(cursor)
-            text_browser.ensureCursorVisible()
-        QTimer.singleShot(0, _do_scroll)
 
     def _show_catalogue_found(self, data):
         """The lower pane for a catalogue search's row: where the search found the manuscript.
@@ -2943,27 +2951,13 @@ class ResultDialog(QDialog):
         t = re.sub(r'\*(.*?)\*', r"<b style='color:red;'>\1</b>", t)
         return f"<div dir='rtl'>{t}</div>"
 
-    def _apply_manual_highlights_to_text(self, text, uid):
-        if not text or not uid:
-            return text
-        spans = []
-        for ph in self.data.get('page_highlights', []) if self.data else []:
-            if ph.get('uid') == uid:
-                span = ph.get('span')
-                if span and len(span) == 2:
-                    spans.append(span)
-        if not spans:
-            return text
-        # Apply in reverse order to keep indices stable
-        spans.sort(key=lambda s: s[0], reverse=True)
-        for s, e in spans:
-            if s is None or e is None:
-                continue
-            if s < 0 or e > len(text) or s >= e:
-                continue
-            text = text[:e] + "*" + text[e:]
-            text = text[:s] + "*" + text[s:]
-        return text
+    def _manual_highlight_spans(self, uid):
+        """The result's own spans (its ``page_highlights``) on the page *uid*, for mark_hits."""
+        if not uid:
+            return []
+        return [tuple(ph['span']) for ph in (self.data or {}).get('page_highlights') or []
+                if isinstance(ph, dict) and ph.get('uid') == uid
+                and isinstance(ph.get('span'), (list, tuple)) and len(ph['span']) == 2]
 
     # -- Composition Search conditions ------------------------------------------
 
@@ -3541,13 +3535,13 @@ class ResultDialog(QDialog):
         # --- Render Text ---
         raw_text = page_data['text']
         clean_text = raw_text  # BEFORE manual annotation markers (see below)
-        raw_text = self._apply_manual_highlights_to_text(raw_text, self.current_page_uid)
+        manual_spans = self._manual_highlight_spans(self.current_page_uid)
         pattern_str = self._pattern_for_current_page()
 
         # Derive the search phrase from the
         # CLEAN page text and `highlight_pattern`, never from `raw_text`. A page
-        # with saved `page_highlights` already carries `*...*` markers from
-        # `_apply_manual_highlights_to_text`, and a `*...*` scan of `raw_text`
+        # with saved `page_highlights` carries `*...*` markers for them
+        # (`_manual_highlight_spans`), and a `*...*` scan of `raw_text`
         # could pick the reader's own annotation as the "search hit" -- which
         # would then steer the shared default-source policy (must_contain) to a
         # transcription chosen for an unrelated note. None when this page carries
@@ -3564,16 +3558,10 @@ class ResultDialog(QDialog):
             except re.error:
                 pass
         
-        if pattern_str:
-            try:
-                flags = re.IGNORECASE
-                if '\\n' in pattern_str or pattern_str.startswith('^') or '^\\' in pattern_str:
-                    flags |= re.MULTILINE
-                regex = re.compile(pattern_str, flags)
-                highlighted_text = regex.sub(r'*\g<0>*', raw_text)
-                raw_text = highlighted_text
-            except re.error as _re_exc:
-                logger.debug("result_dialog: invalid highlight regex %r: %s", pattern_str, _re_exc)
+        # The result's own spans on this page and the pattern's matches, marked together
+        # (desktop/widgets::mark_hits): marking one over the other nested their markers
+        # (`וי*אמר *אמר**`) and left the hit undrawn.
+        raw_text = mark_hits(clean_text, manual_spans, pattern_str)
 
         # Diagnostic, deliberately at WARNING and deliberately narrow: the
         # results-table snippet is built from the SAME regex, so if the snippet
@@ -3607,7 +3595,7 @@ class ResultDialog(QDialog):
         )
         sync_marks_legend_button(self.btn_rd_marks_legend, None)  # V0.8 on screen
         self._refresh_find_highlights()
-        self._scroll_to_first_highlight(self.text_ms, pattern_str)
+        self._scroll_to_first_highlight(self.text_ms, pattern_str, _page_hit(self))
 
         # Load versions for this page
         self._rd_load_versions()

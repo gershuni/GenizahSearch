@@ -66,7 +66,7 @@ class _BrowseHarness:
         self.browse_highlight_data = None
         self.browse_find_input = type("_I", (), {"text": staticmethod(lambda: "")})()
         for name in ("_browse_mark_search_hits", "_browse_markers_are_ours",
-                     "_browse_display_version_text", "_browse_display_pgp_text"):
+                     "_browse_display_version_text", "_browse_display_pgp_text", "_browse_reveal_hit"):
             setattr(self, name, MethodType(getattr(GenizahGUI, name), self))
 
 

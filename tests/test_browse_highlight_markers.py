@@ -65,7 +65,7 @@ class _BrowseHarness:
         for name in ("_browse_display_version_text",
                      "_browse_original_display_text",
                      "_browse_mark_search_hits",
-                     "_browse_markers_are_ours"):
+                     "_browse_markers_are_ours", "_browse_reveal_hit"):
             setattr(self, name, MethodType(getattr(GenizahGUI, name), self))
 
 
@@ -202,7 +202,8 @@ def test_browse_render_page_captures_the_marked_text_after_marking():
     src = inspect.getsource(GenizahGUI.browse_render_page)
     plain_capture = src.index("self.browse_original_page_text = pd['text']")
     pattern_sub = src.index(
-        "page_text = mark_pattern_hits(page_text, self.browse_highlight_pattern)")
+        "page_text = mark_hits(page_text, self._browse_page_spans(pd.get('uid')), "
+        "self.browse_highlight_pattern)")
     marked_capture = src.index("self.browse_original_marked_text = page_text")
     assert plain_capture < pattern_sub < marked_capture, (
         "browse_original_marked_text must be captured AFTER the highlight "

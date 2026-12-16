@@ -56,7 +56,9 @@ def _load_function(name: str):
 
 
 def _highlight(text, terms):
-    return _load_function("_apply_highlight_marks")(text, terms)
+    # module-level now, and built on web/hit_marks.py: the real function, not a copy of its source
+    from web.pages.search_results import _apply_highlight_marks
+    return _apply_highlight_marks(text, terms)
 
 
 class _Probe(HTMLParser):

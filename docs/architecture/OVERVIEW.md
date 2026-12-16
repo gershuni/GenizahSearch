@@ -76,6 +76,11 @@ Curated pointers, not a listing.
   typed query. A new place that shows one uses it; a translation of a manuscript stays translatable.
   [web/video_tour.py](../../web/video_tour.py) holds the video tour's YouTube address, chapters
   and words: the Start page lists the chapters at `/start#tour`, and home and Help link there.
+  [web/hit_marks.py](../../web/hit_marks.py) marks a search hit in a page's text for Quick View
+  and Browse (the search's pattern, else its matched text across line breaks), and
+  [web/first_hit.py](../../web/first_hit.py) scrolls the text pane to the hit, which
+  [shared/snippet_hit.py](../../shared/snippet_hit.py) finds by its snippet's words; the desktop
+  twin is `desktop/widgets::scroll_to_first_match`.
 - **Desktop (`desktop/` and `genizah_app.py`).** The PyQt6 main window is `genizah_app.py`;
   dialogs, widgets, the result viewer, the update UI and telemetry live in `desktop/`
   ([desktop/telemetry.py](../../desktop/telemetry.py) classifies crash frames by source-file

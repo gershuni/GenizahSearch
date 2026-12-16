@@ -2776,6 +2776,9 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 @media (min-width: 1440px) { .adv-text-col .transcription-text { font-size: 20px !important; max-width: 760px; } }
 /* Tabs exist only on a phone. */
 .adv-tabs { display: none; }
+/* Quick View's text, as tall as the screen allows beside the image: NiceGUI's scroll area is
+   16rem tall unless told otherwise. A phone's text scrolls with the dialog (below). */
+.adv-text-col .adv-text-scroll { height: max(16rem, min(70vh, calc(100vh - 380px))); }
 @media (max-width: 640px) {
     .adv-tabs { display: flex; position: sticky; top: 0; z-index: 3; background: var(--bg-secondary); }
     .adv-tab-text .adv-image-col, .adv-tab-text .adv-info { display: none !important; }

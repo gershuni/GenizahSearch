@@ -220,6 +220,10 @@ class AdvancedViewState:
         self.volume_ie: Optional[str] = None
         # Highlighted search terms for re-application on version change
         self.highlight_terms: List[str] = []
+        # The result's search pattern, which marks first (search_results._apply_highlight_marks)
+        self.highlight_pattern: Optional[str] = None
+        self.highlight_snippet: Optional[str] = None   # the result's snippet: where its hit stands
+        self.highlight_crossing: bool = False          # ... and whether its hit runs on to the next page
         # UI element references for in-place updates
         self.result_label = None
         self.score_badge = None

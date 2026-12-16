@@ -97,7 +97,7 @@ def test_browse_shows_the_button_for_a_genuzot_text_and_hides_it_for_v08():
     b.btn_b_marks_legend = make_marks_legend_button(None)
     b.browse_version_combo = _combo_with(("g", {"source": "fgp_edition", "marks_legend": True}))
     for name in ("_browse_mark_search_hits", "_browse_markers_are_ours",
-                 "_browse_display_version_text", "_browse_display_pgp_text"):
+                 "_browse_display_version_text", "_browse_display_pgp_text", "_browse_reveal_hit"):
         setattr(b, name, MethodType(getattr(GenizahGUI, name), b))
     b.browse_version_combo.setCurrentIndex(1)
     b._browse_display_pgp_text(GENUZOT["content"])

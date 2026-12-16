@@ -271,10 +271,10 @@ def test_load_page_captures_marked_text_before_htmlify():
         "through _htmlify, so _rd_load_versions can seed the redisplay "
         "cache with the highlight intact."
     )
-    # The capture must happen AFTER the highlight-pattern substitution
-    # (raw_text = highlighted_text) and BEFORE _rd_load_versions() runs --
-    # otherwise it would capture the pre-highlight text.
+    # The capture must happen AFTER the highlight marking (the result's spans and
+    # the pattern together: raw_text = mark_hits(...)) and BEFORE
+    # _rd_load_versions() runs -- otherwise it would capture the pre-highlight text.
     capture_pos = src.index('self._rd_original_marked_text = raw_text')
-    highlight_sub_pos = src.index('raw_text = highlighted_text')
+    highlight_sub_pos = src.index('raw_text = mark_hits(clean_text, manual_spans, pattern_str)')
     load_versions_pos = src.index('self._rd_load_versions()')
     assert highlight_sub_pos < capture_pos < load_versions_pos

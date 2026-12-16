@@ -72,6 +72,7 @@ from desktop.widgets import (
     text_has_pattern_markers,
     ActionsHoverWidget, LibraryLinkButton, _format_add_to_list_label,
     FindNavigator, apply_find_highlight, markers_to_bold_html, mark_pattern_hits, text_lines_to_html,
+    exact_hit_at, mark_hits, page_text_shown, result_hit, scroll_to_first_match,
     _get_folio_number_from_shelfmark,
     _get_folio_image_index, _get_folio_side_image_index,
     _get_initial_image_index,
@@ -118,6 +119,7 @@ from shared.shelfmark_tree_limits import (LIST_MAX_ITEMS, READING_DESK_MAX_ITEMS
 from shared.shelfmark_tree_view import (crumbs as shelf_crumbs, display_name as shelf_display_name,
                                         place_of as shelf_place_of, placement_request_is_spent,
                                         position as shelf_position, step_from as shelf_step_from)
+from shared.snippet_hit import snippet_hit_span
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 from shared.quick_open import quick_open_target
@@ -1887,6 +1889,29 @@ _TRANSLATION_LABEL_BY_LANGUAGE = {'English': "English Translation", 'Hebrew': "H
 _CREDIT_CHARS = 40
 
 
+def _browse_on_hit_page(window):
+    """Is the page Browse draws the one a search result's hit stands on? The folio a result
+    opened Browse on may show another: an Oxford verso opens on its recto (_browse_load_part),
+    and two volumes may share a page number. Off it, the result's snippet is no guide to the
+    hit, nor the pattern's first match a hit to choose a transcription by. A scholarly
+    transcription's hit claims its folio by the edition (an edition row's uid may name the
+    edition). Module-level, not a method: test hosts borrow the methods that call it."""
+    if getattr(window, '_browse_edition_target', None) is not None:
+        return True
+    hit_uid = getattr(window, 'browse_hit_page_uid', None)
+    page_uid = getattr(window, 'browse_page_uid', None)
+    return hit_uid is None or page_uid is None or hit_uid == page_uid
+
+
+def _spans_on_page(highlight_data, uid):
+    """A result's own spans (its ``page_highlights``) on the page *uid*."""
+    if not uid:
+        return []
+    return [tuple(ph['span']) for ph in highlight_data or []
+            if isinstance(ph, dict) and ph.get('uid') == uid
+            and isinstance(ph.get('span'), (list, tuple)) and len(ph['span']) == 2]
+
+
 def _edition_credit(edition, cut=True):
     """Who made an edition, in the interface's language (the other when it has none), cut to
     _CREDIT_CHARS -- as the website's cards credit it -- unless *cut* is False (exports)."""
@@ -2312,6 +2337,14 @@ class GenizahGUI(QMainWindow):
         self.current_browse_volume_ie = None  # Active IE for multi-volume manuscripts (None = default/all)
         self.browse_highlight_data = []
         self.browse_highlight_pattern = None
+        self.browse_hit_snippet = None   # the result's snippet: where its hit stands (shared/snippet_hit.py)
+        self.browse_hit_crossing = False  # ... and whether the hit runs on to the next page
+        self.browse_hit_page_uid = None   # ... and the page it stands on (result_hit_page)
+        self.browse_page_uid = None       # the page Browse draws (browse_render_page)
+        # The folio a result opened Browse on, whose hit is scrolled to (_browse_claim_hit_folio):
+        # None, True until a folio is shown, then its _browse_page_key().
+        self._browse_hit_folio = None
+        self._browse_keep_search = False
         # Codicological Parts (Neubauer) browsing state
         self.current_browse_part_id = None
         self.current_browse_part_folios = []
@@ -4747,7 +4780,7 @@ class GenizahGUI(QMainWindow):
         Deliberately a CONTEXT test, not an attempt to tell inserted markers
         from source characters. Marked text reaches a render three ways --
         freshly marked here, the stored marked copy on a V0.8 switch-back,
-        and span markers from ``_apply_browse_highlights`` that no pattern
+        and span markers from the result's own spans (``mark_hits``) that no pattern
         would match -- and a finer test false-negatived on the legitimate
         ones, silently dropping real highlights. Since nothing inserts a
         marker outside a search, the search context answers it without ever
@@ -4777,7 +4810,12 @@ class GenizahGUI(QMainWindow):
         would otherwise be taken for marked text and never highlighted.
         """
         pattern = getattr(self, 'browse_highlight_pattern', None)
-        if not text or text_has_pattern_markers(text, pattern):
+        # The page's own marked copy (browse_render_page): its marks include the result's
+        # spans, which re-marking from the pattern alone would erase -- a hit that runs on to
+        # the next page.
+        if not text or text == getattr(self, 'browse_original_marked_text', None):
+            return text
+        if text_has_pattern_markers(text, pattern):
             return text
         return mark_pattern_hits(text, pattern)
 
@@ -4828,6 +4866,74 @@ class GenizahGUI(QMainWindow):
             is_html=True,
         )
         apply_find_highlight(self.browse_text, self.browse_find_input.text().strip())
+        self._browse_reveal_hit()
+
+    def _browse_claim_hit_folio(self):
+        """The folio a search or parallels result opened Browse on (open_result_in_browse) is the
+        one whose hit is brought into sight. Reaching another manuscript drops the search and its
+        marks, as the website's Browse does (_clear_search_scope_for_new_manuscript)."""
+        folio = getattr(self, '_browse_hit_folio', None)
+        if folio is True:
+            self._browse_hit_folio = self._browse_page_key()
+        elif folio is not None and folio[0] != self.current_browse_sid:
+            self.browse_highlight_pattern = None
+            self.browse_highlight_data = []
+            self.browse_hit_snippet = None
+            self.browse_hit_crossing = False
+            self._browse_edition_target = None
+            self._browse_hit_folio = None
+
+    def _browse_reveal_hit(self, exact=None):
+        """Scroll Browse's text to its first search hit (desktop/widgets::scroll_to_first_match),
+        on the folio the result opened on only: the marks stay on the manuscript's other folios,
+        and a reader paging on starts each at its top. The hit is where the result's snippet
+        places it, else the first one drawn; *exact*: where an edition's exact mark stands,
+        the occurrence its hit resolved to (desktop/widgets::exact_hit_at), first."""
+        folio = getattr(self, '_browse_hit_folio', None)
+        if folio is None or folio is True or folio != self._browse_page_key():
+            return
+        # The snippet places the hit on the page it stands on only (_browse_on_hit_page).
+        on_hit_page = _browse_on_hit_page(self)
+        scroll_to_first_match(self.browse_text, self.browse_highlight_pattern,
+                              getattr(self, 'browse_hit_snippet', None) if on_hit_page else None,
+                              on_hit_page and getattr(self, 'browse_hit_crossing', False),
+                              exact=exact)
+
+    def _browse_hit_text(self):
+        """The result's hit in the page's own text, on the folio the result opened Browse on,
+        for the transcription chooser's ``must_contain``, as the Manuscript Viewer does
+        (_rd_search_match_text); None on any other folio. The hit where the result places it:
+        by its snippet (shared/snippet_hit.py), else by its own span on this page, else the
+        search's first match -- which may be another alternative's, inside a longer word
+        (Variants `(אמר|אמד)` matches `אמר` in `ויאמר` lines before the hit `אמד`). A hit
+        that runs on to the next page matches no page alone, and the pattern's first match on
+        it may be another, inside a longer word: then None, and the default choice."""
+        folio = getattr(self, '_browse_hit_folio', None)
+        page = getattr(self, 'browse_original_page_text', '') or ''
+        if folio is None or folio is True or folio != self._browse_page_key() or not page:
+            return None
+        # Another page than the hit's (_browse_on_hit_page): its first match is no hit.
+        if getattr(self, 'browse_hit_crossing', False) or not _browse_on_hit_page(self):
+            return None
+        span = snippet_hit_span(page, getattr(self, 'browse_hit_snippet', None))
+        if span is None:
+            spans = sorted((s, min(e, len(page))) for s, e in _spans_on_page(
+                getattr(self, 'browse_highlight_data', None), getattr(self, 'browse_page_uid', None))
+                if isinstance(s, int) and isinstance(e, int) and 0 <= s < min(e, len(page)))
+            span = spans[0] if spans else None
+        if span is not None:
+            return page[span[0]:span[1]]
+        pattern = self.browse_highlight_pattern
+        if not pattern:
+            return None
+        flags = re.IGNORECASE
+        if '\\n' in pattern or pattern.startswith('^') or '^\\' in pattern:
+            flags |= re.MULTILINE
+        try:
+            found = re.search(pattern, page, flags)
+        except re.error:
+            return None
+        return found.group(0) if found else None
 
     # ── PGP Version Selector Helpers (shared by Browse tab and ResultDialog) ──
 
@@ -5146,8 +5252,11 @@ class GenizahGUI(QMainWindow):
         doc_id = self.current_browse_sid
         page_num = self.current_browse_p or 1
 
-        # Store original text for this document
-        original_text = self.browse_text.toPlainText()
+        # Store original text for this document: the page's own, as browse_render_page stored
+        # it, while the pane shows it -- the pane's copy has its runs of spaces collapsed, which
+        # the stored marked copy no longer matches (_browse_original_display_text).
+        original_text = page_text_shown(getattr(self, 'browse_original_page_text', None),
+                                        self.browse_text.toPlainText())
         self.browse_original_page_text = original_text
 
         # Reset version cache, PGP state, and combo for new document
@@ -9962,10 +10071,13 @@ class GenizahGUI(QMainWindow):
             if message and hasattr(self, 'status_label'):
                 self.status_label.setText(tr(message))
             if edition_data is None:
+                # On the folio a result opened Browse on, a transcription holding its hit, as
+                # the result window chooses (ResultDialog: _rd_search_match_text).
                 edition_data = self._auto_select_pgp_edition(
                     self.browse_version_combo, sources=sources,
                     htr_text=getattr(self, 'browse_original_page_text', '') or '',
-                    sys_id=self.current_browse_sid)
+                    sys_id=self.current_browse_sid,
+                    must_contain=self._browse_hit_text())
             if edition_data:
                 content = edition_data.get('content', '')
                 if content:
@@ -10959,6 +11071,7 @@ class GenizahGUI(QMainWindow):
         target = getattr(self, '_browse_edition_target', None)
         exact = (target.marked(text, self.browse_version_combo.currentData(), self._browse_page_key())
                  if target and hasattr(self, 'browse_version_combo') else None)
+        exact_at = exact_hit_at(text, exact) if exact is not None else None
         text = exact if exact is not None else self._browse_mark_search_hits(text)
         # Escaped: editions carry `<...>` marks (FGP's `<רא>` line fillers,
         # PGP's `מיב<מ>נא` added letters) that setHtml would drop with their
@@ -10982,6 +11095,8 @@ class GenizahGUI(QMainWindow):
         # it first), so it decides the legend "?".
         sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None),
                                  getattr(self, 'browse_version_combo', None))
+        # The edition chosen for the page replaced its text: the hit in sight again.
+        self._browse_reveal_hit(exact=exact_at)
 
     def _browse_refresh_pgp_for_page(self):
         """Re-fetch PGP/FGP sources for current page (called on page change within same manuscript)."""
@@ -12706,24 +12821,9 @@ class GenizahGUI(QMainWindow):
 
         self.browse_render_page(page_data)
 
-    def _apply_browse_highlights(self, text, uid):
-        if not text or not uid:
-            return text
-        spans = []
-        for ph in self.browse_highlight_data or []:
-            if ph.get('uid') == uid and ph.get('span'):
-                span = ph.get('span')
-                if span and len(span) == 2:
-                    spans.append(tuple(span))
-        if not spans:
-            return text
-        spans.sort(key=lambda s: s[0], reverse=True)
-        for s, e in spans:
-            if s < 0 or e > len(text) or s >= e:
-                continue
-            text = text[:e] + "*" + text[e:]
-            text = text[:s] + "*" + text[s:]
-        return text
+    def _browse_page_spans(self, uid):
+        """The result's own spans (its ``page_highlights``) on the page *uid*, for mark_hits."""
+        return _spans_on_page(self.browse_highlight_data, uid)
 
     def browse_load_all(self):
         """Load all pages into the text browser for continuous scrolling."""
@@ -28240,6 +28340,10 @@ class GenizahGUI(QMainWindow):
         # Persist highlight data for browse pane
         self.browse_highlight_data = res.get('page_highlights', []) if isinstance(res, dict) else []
         self.browse_highlight_pattern = res.get('highlight_pattern') if isinstance(res, dict) else None
+        # The result's hit, whichever folio the Manuscript Viewer's row now follows: Browse
+        # uses the snippet on the page the hit stands on only (_browse_on_hit_page), which an
+        # Oxford verso may reach by its recto.
+        self.browse_hit_snippet, self.browse_hit_crossing, self.browse_hit_page_uid = result_hit(res)
         # A catalogue search's result: Browse shows where the search found the manuscript, for as
         # long as it shows that manuscript (_update_browse_found).
         self._browse_catalogue_row = res if isinstance(res, dict) and res.get('catalogue') else None
@@ -28310,6 +28414,10 @@ class GenizahGUI(QMainWindow):
         # folio it arrived for (desktop/edition_view.py); any other result clears it.
         from desktop.edition_view import EditionTarget
         self._browse_edition_target = EditionTarget.from_row(res) if isinstance(res, dict) else None
+        # browse_load() starts a browse afresh and drops a search's marks: this one keeps them,
+        # and the folio it opens on scrolls to the first hit (_browse_reveal_hit).
+        self._browse_keep_search = True
+        self._browse_hit_folio = True if (self.browse_highlight_pattern or self._browse_edition_target) else None
         self.browse_load()
 
     def _lookup_local_filepath(self, sys_id: str):
@@ -34030,6 +34138,9 @@ class GenizahGUI(QMainWindow):
                                              allow_cross=True, volume_ie=self.current_browse_volume_ie)
 
     def browse_load(self):
+        # Opened from a search or parallels result (open_result_in_browse), its search stays.
+        keep_search = getattr(self, '_browse_keep_search', False)
+        self._browse_keep_search = False
         if not self.searcher: return
         # hide LOCAL-only controls when loading a Genizah manuscript.
         self._show_local_browse_controls(False)
@@ -34042,8 +34153,13 @@ class GenizahGUI(QMainWindow):
             self.browse_open_file_btn.setVisible(False)
         if hasattr(self, 'browse_open_file_location_btn'):
             self.browse_open_file_location_btn.setVisible(False)
-        self.browse_highlight_data = []
-        self.browse_highlight_pattern = None
+        if not keep_search:
+            self.browse_highlight_data = []
+            self.browse_highlight_pattern = None
+            self.browse_hit_snippet = None
+            self.browse_hit_crossing = False
+            self._browse_edition_target = None
+            self._browse_hit_folio = None
         sid = self.browse_sys_input.text().strip()
         shelf_query = self.browse_shelf_input.text().strip()
         fl_id = self.browse_fl_input.text().strip()
@@ -34483,6 +34599,10 @@ class GenizahGUI(QMainWindow):
         if self.current_browse_sid:
             self.btn_b_catalog.setEnabled(True)
 
+        # The folio a result opened on claims its hit; another manuscript drops the search.
+        self.browse_page_uid = pd.get('uid')
+        self._browse_claim_hit_folio()
+
         # Apply highlights (manual spans first, then pattern)
         page_text = pd['text']
         # Capture THIS page's V0.8 synchronously so the version selector's
@@ -34490,12 +34610,11 @@ class GenizahGUI(QMainWindow):
         # async PGP/FGP worker last captured (which froze on page 1 / the prior
         # page when switching back from an FGP transcription).
         self.browse_original_page_text = pd['text']
-        page_text = self._apply_browse_highlights(page_text, pd.get('uid'))
-        # Was an inline copy of mark_pattern_hits -- including its pre-fix
-        # form, which inserted markers WITHOUT neutralizing the page's own
-        # asterisks. One implementation now, so the fix reaches
-        # this path too.
-        page_text = mark_pattern_hits(page_text, self.browse_highlight_pattern)
+        # The result's own spans on this page and the pattern's matches, marked together
+        # (mark_hits): a pattern match elsewhere on the page no longer erases a span -- the
+        # part of a hit that runs on to the next page, which the pattern matches on no page
+        # alone. Literal asterisks neutralized as mark_pattern_hits does.
+        page_text = mark_hits(page_text, self._browse_page_spans(pd.get('uid')), self.browse_highlight_pattern)
         # 260903: remember the `*…*`-MARKED page text (the plain
         # browse_original_page_text above is captured before marking and is
         # still what the FGP/PGP coverage checks need). Without this, switching
@@ -34524,7 +34643,8 @@ class GenizahGUI(QMainWindow):
             is_html=True,
         )
         apply_find_highlight(self.browse_text, self.browse_find_input.text().strip())
-        
+        self._browse_reveal_hit()
+
         full_header = pd.get('full_header', '')
         _, _, shelf, title = self._get_meta_for_header(full_header)
 

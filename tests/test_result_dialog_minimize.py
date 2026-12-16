@@ -404,7 +404,9 @@ def test_teardown_is_wired_to_finished_and_to_close_event():
 
 
 def test_deferred_highlight_scroll_checks_the_browser_still_exists():
-    src = inspect.getsource(RD._scroll_to_first_highlight)
+    from desktop.widgets import scroll_to_first_match
+    assert 'scroll_to_first_match(text_browser, pattern_str, ' in inspect.getsource(RD._scroll_to_first_highlight)
+    src = inspect.getsource(scroll_to_first_match)
     assert 'sip.isdeleted(text_browser)' in src
     assert (src.index('sip.isdeleted(text_browser)')
             < src.index('plain = text_browser.toPlainText()'))

@@ -79,6 +79,8 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
 from web.components.typography import render_line_numbered_html as _render_line_numbered_html
 from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
 from web.clipboard import copy_on_click, copy_text_to_clipboard
+from web.first_hit import first_hit_offset, place_hit_anchor, reveal_first_hit_js
+from web.hit_marks import phrase_marked_html
 from web.components.text_size import current as text_size_now, head_style as text_size_head
 from web.components.text_size import scaled as scaled_text, text_size_buttons
 
@@ -2870,30 +2872,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         update_content()
 
     def highlight_text(text: str) -> str:
-        """Apply highlighting to search terms in text, safely escaping HTML."""
-        if not text:
-            return ""
-
-        # First escape HTML to prevent XSS
-        escaped_text = html_module.escape(text)
-
-        if not state.highlight_terms:
-            return escaped_text
-
-        # Split highlight terms and apply highlighting
-        terms = state.highlight_terms.split()
-        highlighted = escaped_text
-
-        for term in terms:
-            # Escape the term for safe display, then do case-insensitive replacement
-            escaped_term = html_module.escape(term)
-            pattern = re.compile(re.escape(escaped_term), re.IGNORECASE)
-            highlighted = pattern.sub(
-                f'<span class="highlight-term">{escaped_term}</span>',
-                highlighted
-            )
-
-        return highlighted
+        """*text* HTML-escaped, the search's ``?highlight=`` phrase marked: whole where it
+        stands whole, else word by word (web/hit_marks.py::phrase_marked_html)."""
+        return phrase_marked_html(text, state.highlight_terms) if text else ""
 
     def extract_folio_number(full_header: str) -> str:
         """Extract folio number from header if available."""
@@ -6105,7 +6086,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                   if state.exact_mark and on_target_folio(state, page)
                                                   else None)
                                 if highlight_html is None and state.highlight_terms:
-                                    highlight_html = highlight_text(text)
+                                    # Each word is marked apart: the phrase itself is the hit
+                                    # brought into sight (web/first_hit.py).
+                                    highlight_html = place_hit_anchor(
+                                        highlight_text(text), first_hit_offset(text, state.highlight_terms))
                                 return _render_line_numbered_html(
                                     text=text,
                                     highlight_html=highlight_html,
@@ -6115,23 +6099,45 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     verbatim=not current_text['translation'],
                                 )
 
-                            def render_text_content(text: str):
-                                """Render text content with optional highlighting + optional line-number gutter."""
+                            def _reveal_first_hit(text_html: str):
+                                """The first search hit in sight (web/first_hit.py), on the folio the
+                                search or parallels link arrived for only: the marks stay on the
+                                manuscript's other folios, a plain aid to the eye, and a reader paging
+                                on starts each at its top.
+
+                                The folio claims the search before its text is looked at: one shown
+                                without a mark (another version's text) must not leave the search to
+                                the next folio with one."""
+                                on_hit_folio = ((state.exact_mark and on_target_folio(state, page))
+                                                or _search_scope_phrase(page))
+                                if on_hit_folio and 'class="highlight-term"' in text_html:
+                                    text_container.client.run_javascript(reveal_first_hit_js(text_container.id))
+
+                            def render_text_content(text: str, reveal: bool = False):
+                                """Render text content with optional highlighting + optional line-number gutter.
+                                *reveal*: a new text (the page's, another version): its first hit in sight.
+                                The line numbers' button leaves the reader where they were."""
                                 shown = text_view['html']
                                 if text and shown is not None and not shown.is_deleted:
-                                    shown.set_content(_text_html(text))
+                                    text_html = _text_html(text)
+                                    shown.set_content(text_html)
+                                    if reveal:
+                                        _reveal_first_hit(text_html)
                                     return
                                 text_view['html'] = None
                                 text_container.clear()
+                                text_html = _text_html(text) if text else ''
                                 with text_container:
                                     with ui.scroll_area().classes('w-full').style('height: calc(60vh - 80px); padding: 20px;'):
                                         if text:
-                                            text_view['html'] = ui.html(_text_html(text), sanitize=False)
+                                            text_view['html'] = ui.html(text_html, sanitize=False)
                                         else:
                                             with ui.column().classes('items-center justify-center h-full'):
                                                 ui.icon('text_snippet', size='4rem').style('color: var(--text-muted);')
                                                 ui.label(tr('No text available')).classes('mt-4 text-xl').style('color: var(--text-muted);')
                                 text_container.update()
+                                if reveal:
+                                    _reveal_first_hit(text_html)
 
                             def _toggle_line_numbers():
                                 """Persist toggle via safe_storage chokepoint, then re-render."""
@@ -6155,7 +6161,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 # separate: the export takes the pair or
                                 # neither.
                                 enrichment_refs['current_version_text'] = new_text
-                                render_text_content(new_text)
+                                render_text_content(new_text, reveal=True)
                                 # The printed credit follows the DISPLAYED text.
                                 # Before this, the sheet credited MiDRASH for an
                                 # FGP or PGP edition or a reader's own
@@ -6257,7 +6263,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     reading.place_chooser(_chooser, version_row)  # in the reading mode's bar
 
                             # Initial render
-                            render_text_content(page.text if page.text else None)
+                            render_text_content(page.text if page.text else None, reveal=True)
 
                 # Comments section - below panels
                 from web.components import create_notes_panel

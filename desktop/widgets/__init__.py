@@ -3,12 +3,14 @@
 import html
 import re
 
+from PyQt6 import sip
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QLabel, QMenu, QTextEdit, QToolButton, QCompleter
-from PyQt6.QtCore import Qt, QEvent, QRect, QUrl
+from PyQt6.QtCore import Qt, QEvent, QRect, QTimer, QUrl
 from PyQt6.QtGui import QColor, QDesktopServices, QTextCursor, QTextCharFormat
 
 from genizah_core import tr
 from shared.codicological import get_bodleian_links
+from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 
 
@@ -160,6 +162,61 @@ def mark_pattern_hits(text, pattern_str):
     return marked if hits else text
 
 
+def _pattern_flags(pattern_str):
+    flags = re.IGNORECASE
+    if '\\n' in pattern_str or pattern_str.startswith('^') or '^\\' in pattern_str:
+        flags |= re.MULTILINE
+    return flags
+
+
+def mark_hits(text, spans, pattern_str):
+    """Wrap a result's own page *spans* (its ``page_highlights``, as (start, end) in ``text``)
+    and every ``pattern_str`` match with ``*...*`` markers: one marker pair for each stretch
+    they cover together, so a span the pattern also matches is not marked twice and a pattern
+    match elsewhere on the page does not erase a span -- a hit that runs on to the next page,
+    which the pattern matches on no page alone.
+
+    A span ending one past the text ends at its end: a crossing's span on the page it starts
+    on takes in the newline that joins the pages (shared/index_seams.py: it belongs to the
+    page before). Any other span outside the text is dropped. Literal asterisks are
+    neutralized to spaces when a marker goes in, as ``mark_pattern_hits`` does; ``text``
+    unchanged when nothing is marked."""
+    if not text:
+        return text
+    stretches = []
+    for span in spans or ():
+        try:
+            s, e = span
+        except (TypeError, ValueError):
+            continue
+        if s is None or e is None:
+            continue
+        if e == len(text) + 1:
+            e = len(text)
+        if 0 <= s < e <= len(text):
+            stretches.append((s, e))
+    if pattern_str:
+        try:
+            stretches += [m.span() for m in re.compile(pattern_str, _pattern_flags(pattern_str))
+                          .finditer(text.replace('*', ' ')) if m.end() > m.start()]
+        except re.error:
+            pass
+    if not stretches:
+        return text
+    merged = []
+    for s, e in sorted(stretches):
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    out, at, plain = [], 0, text.replace('*', ' ')
+    for s, e in merged:
+        out += [plain[at:s], '*', plain[s:e], '*']
+        at = e
+    out.append(plain[at:])
+    return ''.join(out)
+
+
 def text_has_pattern_markers(text, pattern_str):
     """Does ``text`` already carry markers this pattern put there?
 
@@ -210,6 +267,203 @@ def markers_to_bold_html(html_text, color='red'):
         return html_text
     return _HIGHLIGHT_MARKER_RE.sub(
         f"<b style='color:{color};'>\\1</b>", html_text)
+
+
+#: How the text views draw a search hit (markers_to_bold_html, ResultDialog._htmlify).
+_HIT_COLOR = QColor('red')
+_BOLD = 700
+
+
+def first_drawn_hit(document):
+    """The position of the first character *document* draws as a search hit (red bold), or
+    None: a scholarly transcription's exact mark, a hit marked from its page spans (one that
+    runs on to the next page), or the pattern's first match."""
+    block = document.begin()
+    while block.isValid():
+        it = block.begin()
+        while not it.atEnd():
+            fragment = it.fragment()
+            fmt = fragment.charFormat()
+            if fmt.fontWeight() >= _BOLD and fmt.foreground().color() == _HIT_COLOR:
+                return fragment.position()
+            it += 1
+        block = block.next()
+    return None
+
+
+def _first_match(plain, pattern_str):
+    if not pattern_str:
+        return None
+    try:
+        m = re.compile(pattern_str, _pattern_flags(pattern_str)).search(plain)
+    except re.error:
+        return None
+    return m.start() if m else None
+
+
+def page_text_shown(stored, shown):
+    """*stored*, a page's own text, while a view shows it; else what the view shows (*shown*,
+    its ``toPlainText``). A view's copy is not the page's text: its runs of spaces collapse
+    (setHtml), a line's opening spaces go, a hit's markers are drawn away and a ``*`` the
+    marking neutralized is a space. Compared word for word, a ``*`` as a space."""
+    if stored and shown is not None and \
+            stored.replace('*', ' ').split() == shown.replace('*', ' ').split():
+        return stored
+    return shown
+
+
+def result_hit_page(data):
+    """The uid of the page a search row's hit stands on: its first page span's (where the match
+    starts), else the page it was found on (``hit_page_uid``, kept when the Manuscript
+    Viewer's row follows another folio), else its own."""
+    if not isinstance(data, dict):
+        return None
+    for ph in data.get('page_highlights') or ():
+        if isinstance(ph, dict) and ph.get('uid'):
+            return ph['uid']
+    return data.get('hit_page_uid', data.get('uid'))
+
+
+def result_hit(data):
+    """(snippet, crossing, page uid) of search row *data*'s hit, whichever folio its row now
+    follows (``result_hit_page``): Browse decides on each page it draws whether to use them
+    (genizah_app._browse_on_hit_page)."""
+    if not isinstance(data, dict):
+        return None, False, None
+    return result_hit_snippet(data), bool(data.get('cross_page')), result_hit_page(data)
+
+
+def result_page_hit(data, page_uid):
+    """(snippet, crossing) of search row *data* on the page *page_uid*: the snippet places the
+    hit by the words around it, and a crossing row's hit runs on to the next page. (None,
+    False) on any page but the hit's own (``result_hit_page``), where words like the
+    snippet's are no hit."""
+    snippet = result_hit_snippet(data)
+    hit_uid = result_hit_page(data)
+    if snippet is None or hit_uid is None or hit_uid != page_uid:
+        return None, False
+    return snippet, bool(data.get('cross_page'))
+
+
+def result_hit_snippet(data):
+    """A search result's snippet, which places its hit in the page's text by the words around
+    it (shared/snippet_hit.py); None for a row whose snippet marks no hit -- a title,
+    shelfmark or catalogue row's is the page's opening (``metadata_only``), and an edition's
+    own ``*note*`` in it is no hit."""
+    if not isinstance(data, dict) or 'metadata_only' in data:
+        return None
+    for key in ('snippet', 'raw_file_hl'):
+        if snippet_marks_hit(data.get(key)):
+            return data[key]
+    return None
+
+
+def _visible(char):
+    """Is *char* one a view shows as itself? Its whitespace runs collapse (setHtml) and its
+    ``*...*`` pairs are drawn away (markers_to_bold_html)."""
+    return not (char.isspace() or char == '*')
+
+
+def exact_hit_at(text, marked):
+    """Where the view shows the occurrence a scholarly transcription's hit resolved to: *marked*
+    is *text* with it marked (desktop/edition_view.py::EditionTarget.marked). A view keeps
+    every character of *text* but its whitespace, whose runs it collapses (a line's opening
+    spaces it drops), and its ``*`` (an edition's own ``*note*`` drawn away too): so (how many
+    of the others stand before the occurrence, its first word), which ``scroll_to_first_match``
+    checks before it trusts the place. Its own place, not its words: the same words may stand
+    around another occurrence. None when *marked* adds no mark to *text*."""
+    if not text or not marked or len(marked) <= len(text):
+        return None
+    start = 0
+    while start < len(text) and text[start] == marked[start]:
+        start += 1
+    tail = 0
+    while tail < len(text) - start and text[-1 - tail] == marked[-1 - tail]:
+        tail += 1
+    words = text[start:len(text) - tail].replace('*', ' ').split()
+    if not words:
+        return None
+    # A Regex hit may start with a line break: its first word is where it shows.
+    return sum(1 for char in text[:start] if _visible(char)), words[0]
+
+
+def _document_position(plain, offset):
+    """The document position of *plain*'s character at *offset* (a Python index): a
+    QTextDocument counts in UTF-16 units, a character beyond the Basic Multilingual Plane two."""
+    return offset + sum(1 for char in plain[:offset] if ord(char) > 0xFFFF)
+
+
+def _visible_offset(plain, count):
+    """The offset in *plain* of the character after *count* visible ones (``_visible``)."""
+    for at, char in enumerate(plain):
+        if _visible(char):
+            if not count:
+                return at
+            count -= 1
+    return None
+
+
+def scroll_to_first_match(text_browser, pattern_str, snippet=None, crossing=False, exact=None):
+    """Scroll ``text_browser`` so the search's hit sits a third of the way down; one already
+    in the top two thirds stays where it is (the website's Quick View and Browse do the same:
+    web/first_hit.py).
+
+    *exact*: the view draws a scholarly transcription's exact mark, the occurrence its hit
+    resolved to, at (visible characters before it, its first word) (``exact_hit_at``): there
+    when that word stands there, else the first hit drawn.
+    Otherwise the hit is where the result's *snippet*
+    places it, by the words around it (shared/snippet_hit.py; *crossing*: the row's hit runs
+    on to the next page): the pattern also matches inside a longer word, and a position
+    search accepts only a match at its place, so its first match may stand lines before the
+    hit. Not found there (another page, another version), the first hit the view draws
+    (``first_drawn_hit``), else the first match of ``pattern_str``. Without a search (no
+    pattern, no snippet that marks a hit, no exact mark) nothing moves: an edition's own
+    ``*note*`` is drawn red bold too.
+
+    Deferred with QTimer.singleShot(0) so it runs after Qt's layout: a view filled before it
+    is shown has no viewport geometry to scroll within. Positions are read in toPlainText(),
+    whose characters are the document's: a document counts one beyond the Basic Multilingual
+    Plane as two (UTF-16), Python as one (``_document_position``). The text cursor goes to the
+    hit too.
+    """
+    if text_browser is None:
+        return
+
+    def _do_scroll():
+        # Deferred past the host's deleteLater(): the browser may be gone.
+        if sip.isdeleted(text_browser):
+            return
+        plain = text_browser.toPlainText()
+        at = None                       # a position in the document (first_drawn_hit's)
+        if exact:
+            count, word = exact
+            found = _visible_offset(plain, count)
+            if found is not None and plain.startswith(word, found):
+                at = _document_position(plain, found)
+            else:
+                at = first_drawn_hit(text_browser.document())
+        if at is None:
+            span = snippet_hit_span(plain, snippet, crossing)
+            at = _document_position(plain, span[0]) if span else None
+        if at is None and (pattern_str or snippet_marks_hit(snippet)):
+            at = first_drawn_hit(text_browser.document())
+        if at is None:
+            found = _first_match(plain, pattern_str)
+            at = _document_position(plain, found) if found is not None else None
+        if at is None:
+            return
+        cursor = text_browser.textCursor()
+        cursor.setPosition(at)
+        # Where the hit is before the cursor moves there: setTextCursor scrolls it into view.
+        hit = text_browser.cursorRect(cursor)
+        height = text_browser.viewport().height()
+        bar = text_browser.verticalScrollBar()
+        value = bar.value()
+        text_browser.setTextCursor(cursor)
+        if 0 <= hit.top() and hit.bottom() <= height * 2 // 3:
+            return              # in the top two thirds already: left where it is
+        bar.setValue(value + hit.top() - height // 3)
+    QTimer.singleShot(0, _do_scroll)
 
 
 #: "Find in text": every match, and the one the arrows are on.

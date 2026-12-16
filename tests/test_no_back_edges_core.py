@@ -185,6 +185,7 @@ EXTRACTED_MODULES = [
     "shared/search_mode_examples.py",    # the search box's lead text and example query per mode
     "shared/search_serializer.py",
     "shared/search_tokenizer.py",
+    "shared/snippet_hit.py",             # where a result's hit stands, by its snippet's words
     "shared/session_persistence.py",
     "shared/shelfmark_alias.py",         # a loose shelfmark's catalogue spellings
     "shared/heading_shelfmark.py",       # a numberless shelfmark's heading on the website

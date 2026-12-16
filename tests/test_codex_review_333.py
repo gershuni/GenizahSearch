@@ -98,7 +98,7 @@ class TestSearchPhraseComesFromCleanText:
         assert "clean_text = raw_text" in body
         assert "re.search(pattern_str, clean_text" in body
         clean_at = body.index("clean_text = raw_text")
-        manual_at = body.index("_apply_manual_highlights_to_text")
+        manual_at = body.index("_manual_highlight_spans")
         assert clean_at < manual_at, "the clean copy must be taken before manual markers"
 
     def test_no_star_scan_feeds_the_must_contain_phrase(self):
