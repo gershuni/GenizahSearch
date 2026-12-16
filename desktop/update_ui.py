@@ -113,7 +113,7 @@ class UpdateNotificationBar(QFrame):
 # keeps the value and shows nothing to whoever already read it.
 # Change it together with the bar and dialog
 # texts.
-WHATS_NEW_CONTENT_VERSION = "12.0.0"
+WHATS_NEW_CONTENT_VERSION = "12.6.0"
 
 
 class WhatsNewBar(QFrame):
@@ -207,7 +207,8 @@ class WhatsNewBar(QFrame):
         # v11.6.0: very short passages and marked words in Composition Search.
         # v12.0.0: upgrading users only (a new install sees the first-run window): the
         # improvements and the data location, with no details in the line.
-        self.lbl_msg.setText(tr("New: interface and search improvements and fixes, and a choice of where the program's data is kept"))
+        # v12.6.0: a result opens at its hit, in both of the desktop's text views.
+        self.lbl_msg.setText(tr("New: a search result opens at its hit, in the Manuscript Viewer and in Browse"))
         self.show()
 
     def on_learn_more(self):
@@ -381,15 +382,14 @@ class WhatsNewDialog(QDialog):
         # maqaf, the Data Manager, Settings in six tabs and Help beside the program; the
         # installer itself is for new users (the first-run window, the release page).
         # 11.6.0's stay in "All versions".
+        # v12.6.0: four bullets, the result opening at its hit, Browse's marks and chosen
+        # transcription, a hit that runs on to the next page, and the settings and filter
+        # names released on the website in 12.2.0 and 12.3.0. 12.0.0's stay in "All versions".
         items = [
-            tr("The research data on the drive you choose: Settings → Data shows where the data is kept and how much room is left on the drive, and Move to another drive... moves it to any drive you choose, not only the one the program is installed on – for example when drive C is full. When a drive runs out of room, the program offers the move itself."),
-            tr('The search modes are simpler: Fuzzy search is now an option inside "Variants", and Regex an option inside "Advanced" (formerly "Responsa". New shortcut: &. The old shortcuts still work too).'),
-            tr("Fuzzy search has been improved and finds more relevant results, and Advanced search (in both its forms) now explains its options more fully."),
-            tr('"Composition Search" is now called "Parallels Search", as on the website, in the same place (Ctrl+2). Its run button reads "Search".'),
-            tr("Parallels Search now separates words joined by a maqaf. Re-index My Library for the fix to apply there."),
-            tr("Manage data: Settings → Data → Manage data... shows every database and index with its version and source, installs updates only after checking them against a signed list, and lets you download the letter-level index for Parallels Search instead of building it."),
-            tr('Settings in six tabs: the ⚙ beside the search box now opens the "Search" tab of Settings, in place of the Search Settings window. There you choose the defaults the program opens with (the search mode, the variants, the Parallels Search method).'),
-            tr('Help beside the program: Help opens in a window beside the program, which keeps working, with a table of contents, Find in Help (Ctrl+F) and Back. Every tab has a "?" that opens it at the matching section.'),
+            tr("A result opens at its hit: in the Manuscript Viewer and in Browse, the text scrolls by itself so the first hit sits a third of the way down. A hit already in view stays where it is."),
+            tr("Browse opened from a search or Parallels Search result marks the result's hits again, and the transcription it shows first is one that holds the hit."),
+            tr("A hit that runs on to the next page is marked on the page where it starts."),
+            tr('The settings say what they do, in plain Hebrew, and the two exclude filters are named for the text they read: "Exclude words in the text" and "Catalog description".'),
         ]
         bullet = "\u200f\u2022 " if is_heb else "\u2022 "
         features_text = "\n\n".join(f"{bullet}{item}" for item in items)

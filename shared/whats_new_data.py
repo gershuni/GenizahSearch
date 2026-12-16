@@ -13,6 +13,61 @@ WITHOUT_ENTRY = (
 
 HISTORY = [
     {
+        "version": "12.6.0",
+        "date": "2026-12-16",
+        "apps": [
+            "web",
+            "desktop"
+        ],
+        "title": {
+            "en": "Results open at the hit",
+            "he": "תוצאות החיפוש נפתחות במקום ההתאמה"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A search or Parallels Search result opens at its hit: in Quick View and Browse on the website, and in the Manuscript Viewer and Browse in the desktop app, the text scrolls so the first hit sits a third of the way down.",
+                "he": "תוצאה של חיפוש או של חיפוש מקבילות נפתחת במקום ההתאמה: במבט המהיר ובעיון באתר, ובצפייה בכתב יד ובעיון בתוכנה, הטקסט נגלל כך שההתאמה הראשונה נמצאת כשליש מראש החלון."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "Quick View marks a hit that runs over a line break, and its text box is taller.",
+                "he": "המבט המהיר מסמן התאמה שעוברת שורה, ותיבת הטקסט שלו גבוהה יותר."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "Browse marks the phrase the search found, not each of its words wherever they stand.",
+                "he": "העיון מסמן את הצירוף שהחיפוש מצא, ולא כל אחת ממילותיו בכל מקום שהיא מופיעה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Browse opened from a search or Parallels Search result marks the result's hits again, shows first a transcription that holds the hit, and marks a hit that runs on to the next page on the page where it starts.",
+                "he": "עיון שנפתח מתוצאה של חיפוש או של חיפוש מקבילות מסמן שוב את ההתאמות, מציג ראשון תעתיק שההתאמה נמצאת בו, ומסמן התאמה שנמשכת אל העמוד הבא בעמוד שבו היא מתחילה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The settings say what they do, in plain Hebrew, and the two exclude filters are named for the text they read: \"Exclude words in the text\" and \"Catalog description\", as on the website.",
+                "he": "ההגדרות מסבירות בעברית פשוטה מה הן עושות, ושני מסנני ההחרגה נקראים לפי הטקסט שהם בודקים: \"החרג מילים בטקסט\" ו\"תיאור בקטלוג\", כמו באתר."
+            }
+        ]
+    },
+    {
         "version": "12.5.1",
         "date": "2026-12-14",
         "apps": [

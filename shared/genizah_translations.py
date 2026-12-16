@@ -6813,6 +6813,20 @@ TRANSLATIONS.update({
         'עזרה לצד התוכנה: העזרה נפתחת בחלון לצד התוכנה, שממשיכה לעבוד, עם תוכן עניינים, חיפוש בעזרה (Ctrl+F) וחזרה אחורה. בכל לשונית יש "?" שפותח אותה בסעיף המתאים.',
 })
 
+# v12.6.0 desktop What's New bar and dialog (2026-12-16).
+TRANSLATIONS.update({
+    'New: a search result opens at its hit, in the Manuscript Viewer and in Browse':
+        'חדש: תוצאת חיפוש נפתחת במקום ההתאמה, בצפייה בכתב יד ובעיון',
+    'A result opens at its hit: in the Manuscript Viewer and in Browse, the text scrolls by itself so the first hit sits a third of the way down. A hit already in view stays where it is.':
+        'תוצאה נפתחת במקום ההתאמה: בצפייה בכתב יד ובעיון, הטקסט נגלל מעצמו כך שההתאמה הראשונה נמצאת כשליש מראש החלון. התאמה שכבר נראית נשארת במקומה.',
+    "Browse opened from a search or Parallels Search result marks the result's hits again, and the transcription it shows first is one that holds the hit.":
+        'עיון שנפתח מתוצאה של חיפוש או של חיפוש מקבילות מסמן שוב את ההתאמות, והתעתיק שמוצג ראשון הוא תעתיק שההתאמה נמצאת בו.',
+    'A hit that runs on to the next page is marked on the page where it starts.':
+        'התאמה שנמשכת אל העמוד הבא מסומנת בעמוד שבו היא מתחילה.',
+    'The settings say what they do, in plain Hebrew, and the two exclude filters are named for the text they read: "Exclude words in the text" and "Catalog description".':
+        'ההגדרות מסבירות בעברית פשוטה מה הן עושות, ושני מסנני ההחרגה נקראים לפי הטקסט שהם בודקים: "החרג מילים בטקסט" ו"תיאור בקטלוג".',
+})
+
 # v12.4.0 the web What's New line, shown for 30 days (web/release_announcement.py).
 TRANSLATIONS.update({
     'New: a reading mode when browsing a manuscript, and Quick View improvements - a better full '

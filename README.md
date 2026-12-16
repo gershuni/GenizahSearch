@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.5.2
+# Dicta Genizah Search Pro 12.6.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -12,7 +12,7 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 
 **You need** Windows 10 or 11 and 8 GB of memory.
 
-1. **Download** `GenizahSearchPro_V12.0.0_Setup.exe` from the [latest release](https://github.com/gershuni/GenizahSearch/releases/latest) and run it.
+1. **Download** `GenizahSearchPro_V12.6.0_Setup.exe` from the [latest release](https://github.com/gershuni/GenizahSearch/releases/latest) and run it.
 2. **First start:** choose where the data is kept (any drive) and which parts to download. Only the
    search index (about 8 GB) is needed to search; the letter-level index and the research databases
    are optional, up to about 15 GB in all. Settings → Data → **Manage data...** adds or removes
@@ -28,18 +28,17 @@ English and Hebrew.
 
 ---
 
-## What's New in Version 12.5.0?
+## What's New in Version 12.6.0?
 
-**Clearer credits and search fixes.** The home page's **Data Sources** box now credits every source
-the site draws on: the National Library of Israel, the Friedberg Genizah Project, the Princeton
-Geniza Project, the Bodleian, Cambridge, Manchester, Penn, the Jewish Theological Seminary, Sefaria
-and Dicta, each with a line on what the site has from it. Browse credits Cambridge's own image of a
-Mosseri fragment to Cambridge.
+**Results open at the hit.** Open a search or Parallels Search result, in Quick View or Browse on
+the website or in the desktop app's Manuscript Viewer and Browse, and its text opens where the
+search found it: the first hit a third of the way down, marked, with no need to look for it on a
+long page.
 
-- A manuscript whose shelfmark names only its collection (such as Manchester's Gaster printed series) is named on its pages by its own number.
-- After a short text search that found results, a line offers the shelfmarks whose catalogue records mention the same words.
-- The search form no longer disappears after you scroll the results and search again.
-- The desktop app stays at 12.0.0: a lean installer that brings the indexes and research data at the first start, kept on the drive you choose.
+- Quick View marks a hit that runs over a line break, and its text box is taller.
+- Browse marks the phrase the search found, not each of its words wherever they stand.
+- Desktop: Browse opened from a result shows its marks again, and a hit that runs on to the next page is marked.
+- A new desktop installer, 12.6.0, with the settings in plain Hebrew and the two exclude filters named for the text they read.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).
 
