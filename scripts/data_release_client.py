@@ -121,7 +121,9 @@ class GhClient:
         self.repo = repo
 
     def _gh(self, *args, capture=True) -> str:
-        out = subprocess.run(['gh', *args], check=True, capture_output=capture, text=True)
+        # gh writes UTF-8. Without an encoding the output is decoded with the locale's code page
+        # (cp1255 on a Hebrew Windows), which cannot read the offline release's Hebrew notes.
+        out = subprocess.run(['gh', *args], check=True, capture_output=capture, text=True, encoding='utf-8')
         return out.stdout if capture else ''
 
     def release_exists(self, tag: str) -> bool:

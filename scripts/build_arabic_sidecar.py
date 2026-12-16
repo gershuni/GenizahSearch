@@ -623,7 +623,8 @@ def _get(url: str) -> bytes:
 
 
 def _gh(path: str, jq: str) -> str:
-    out = subprocess.run(["gh", "api", path, "--jq", jq], capture_output=True, text=True, timeout=300)
+    out = subprocess.run(["gh", "api", path, "--jq", jq], capture_output=True, text=True, encoding="utf-8",
+                         timeout=300)
     if out.returncode != 0:
         raise SourceError(f"gh api {path}: {out.stderr.strip()}")
     return out.stdout
