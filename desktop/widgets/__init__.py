@@ -14,7 +14,7 @@ from shared.codicological import get_bodleian_links
 from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 
 class LibraryLinkButton(QToolButton):
