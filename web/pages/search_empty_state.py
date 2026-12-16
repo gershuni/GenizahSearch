@@ -6,7 +6,8 @@ while the count above it said "0 Results". Four states are told apart now
 (``empty_state_kind``, pure):
 
 * ``IDLE`` -- no search has finished on this page (or it was cleared, or the last one was
-  refused or never ran): the magnifier and "Ready to search.", as before.
+  refused or never ran): the magnifier and "Ready to search.", as before; the same when the
+  page opens with no search to run (``render_idle_state``, called by ``web/pages/search.py``).
 * ``ZERO_IN_SCOPE`` -- a search within results found nothing: "0 results within current
   scope" and "Back to previous step", as before; only while a refinement chain exists, so a
   flag left over from an earlier chain never comes back on a plain search.
@@ -23,6 +24,11 @@ while the count above it said "0 Results". Four states are told apart now
 
 The page's actions come from its ``InputNotice`` (``refs.empty_state_actions``), which
 holds the controls a re-run sets. Tests: ``tests/test_search_empty_state.py``.
+
+Each state also sets the small note under the search box (``refs.midrash_note``,
+``web/components/midrash_link.py::search_note``), apart from it: MiDRASH's search of full
+manuscripts, on its own site -- under ``HIDDEN`` and ``NO_RESULTS`` the same search there (not
+once Search within has narrowed it), under the others the site's own page.
 """
 from __future__ import annotations
 
@@ -100,10 +106,24 @@ def bidi_query_html(sentence: str, query: str) -> str:
             f'{safe(query)}</bdi>{safe(after)}')
 
 
+def render_idle_state() -> None:
+    """Before a search, in the results area (the caller's container): the magnifier and "Ready to
+    search."."""
+    from nicegui import ui
+
+    from web.translations import tr
+
+    muted = 'color: var(--text-muted);'
+    with ui.column().classes('w-full h-64 items-center justify-center').mark('search-idle-state'):
+        ui.icon('search').classes('text-5xl').style(muted)
+        ui.label(tr("Ready to search.")).classes('mt-4').style(muted)
+
+
 def render_empty_state(search_state, refs) -> None:
     """The results area's empty state (inside ``refs.results_container``, already cleared)."""
     from nicegui import ui
 
+    from web.components import midrash_link
     from web.translations import tr
 
     actions = getattr(refs, 'empty_state_actions', None)
@@ -115,6 +135,11 @@ def render_empty_state(search_state, refs) -> None:
         zero_result_refine=bool(getattr(search_state, '_zero_result_refine', False)),
         chain_length=len(search_state.refinement_chain or []))
     muted = 'color: var(--text-muted);'
+    # Not once Search within has narrowed the search, as under the results (run_on_screen).
+    midrash_link.search_note(getattr(refs, 'midrash_note', None),
+                             midrash_link.run_on_screen(search_state) if kind in (HIDDEN, NO_RESULTS)
+                             else None,
+                             where='search_results' if kind == HIDDEN else 'search_empty')
     with refs.results_container:
         if kind == ZERO_IN_SCOPE:
             with ui.column().classes('w-full h-64 items-center justify-center'):
@@ -123,9 +148,7 @@ def render_empty_state(search_state, refs) -> None:
                           on_click=lambda: refs.undo_zero_result_refine()).classes('mx-auto')
             return
         if kind == IDLE:
-            with ui.column().classes('w-full h-64 items-center justify-center'):
-                ui.icon('search').classes('text-5xl').style(muted)
-                ui.label(tr("Ready to search.")).classes('mt-4').style(muted)
+            render_idle_state()
             return
         if kind == HIDDEN:
             with ui.column().classes('w-full h-64 items-center justify-center'):

@@ -35,6 +35,8 @@ from web.components.toggle_button import set_btn_on
 from web.components import mode_list
 from web.components import option_help
 from web.search_bootstrap import resolve_search_bootstrap, VALID_SEARCH_MODES, withhold_unserved_catalog
+from web.pages.search_empty_state import render_idle_state
+from web.components import midrash_link
 from web.pages.search_state import (
     MATCHED_IN_FILTER_STATES, SCHOLARLY_FILTER_STATES, SearchUIState, SearchPageRefs,
     get_search_history, add_to_search_history,
@@ -1148,6 +1150,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 catalog_translations_cb.set_visibility(saved_mode == 'Catalog')
                 second_line(search_main_row, [gap_col, tabular_entry, sources_col,
                                               max_changes_col, responsa_sub_row, catalog_sub_row])
+                # A small note right under the search line: MiDRASH's search (web/components/midrash_link.py).
+                midrash_note = midrash_link.note_under(search_main_row)
 
                 # Advanced Options panel (inside expanded_panel, collapses with search bar);
                 # opened from the row's button, its own header hidden.
@@ -2760,6 +2764,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             results_container = ui.scroll_area().classes('w-full flex-grow results-scroll-area').style(
                 'background: var(--bg-secondary); min-height: 300px;'
             )
+            if not initial_query:  # no search from the address: "Ready to search." (search_empty_state.py)
+                with results_container:
+                    render_idle_state()
 
     # === Refinement UI helper functions ===
 
@@ -3494,6 +3501,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # Reset results count label
         results_count.text = tr('Results')
         _notice.clear()  # the shelfmark note or layout suggestion of the last search
+        midrash_link.search_note(midrash_note)  # the note under the search box: the site's own page again
         # A layout-suggestion check still running for the last search finds another
         # generation and shows nothing.
         search_state.search_generation += 1
@@ -5622,7 +5630,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # Wired after all callbacks are defined; passed to extracted rendering functions.
     refs = SearchPageRefs(
         results_container=results_container,
-        query_input=query_input,
+        query_input=query_input, midrash_note=midrash_note,
         page_client=_page_client,
         page_size=PAGE_SIZE,
         update_search_within_btn=_update_search_within_btn,

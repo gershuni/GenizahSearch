@@ -1555,6 +1555,19 @@ TRANSLATIONS = {
     "Search again in:": "חיפוש חוזר במצב:",
     "Search as a passage in Parallels Search": "חפשו כקטע בחיפוש מקבילות",
     "The filters hide all {count} results.": "המסננים מסתירים את כל {count} התוצאות.",
+    # Links to MiDRASH's Hebrew Manuscripts Search (web/components/midrash_link.py):
+    "full manuscripts from Paris, the Vatican and Oxford": "כתבי יד שלמים מפריז, מהוותיקן ומאוקספורד",
+    "Search these words in {manuscripts}": "חפשו את המילים האלה ב{manuscripts}",
+    "Search {manuscripts}": "חפשו ב{manuscripts}",
+    "Find parallels in {manuscripts}": "חפשו מקבילות ב{manuscripts}",
+    "on MiDRASH's site": "באתר MiDRASH",
+    "opens MiDRASH's site in a new tab": "נפתח באתר MiDRASH בלשונית חדשה",
+    "Hide the links to MiDRASH's site": "הסתרת הקישורים לאתר MiDRASH",
+    "The links to MiDRASH's site are hidden. You can show them again in Settings.":
+        "הקישורים לאתר MiDRASH הוסתרו. אפשר להציג אותם שוב בהגדרות.",
+    "Show the links to MiDRASH's search of full manuscripts": "הצגת הקישורים לחיפוש כתבי היד השלמים של MiDRASH",
+    "Small notes under the search box and under Parallels Search's text box, leading to MiDRASH's own site":
+        "הערות קטנות מתחת לתיבת החיפוש ומתחת לתיבת הטקסט של חיפוש מקבילות, המובילות לאתר של MiDRASH",
     "Select a result to view": "בחר תוצאה לצפייה",
     "Showing first 200 results. Refine search.": "מציג 200 תוצאות ראשונות. דייק את החיפוש.",
     "Browse Full Manuscript": "עיין בכתב יד מלא",

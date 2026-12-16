@@ -275,6 +275,8 @@ class SearchPageRefs:
     page_client: Any                 # ui.context.client
 
     page_size: int = 50              # PAGE_SIZE constant
+    # The note under the search box (web/components/midrash_link.py::search_note).
+    midrash_note: Any = None
 
     # Callback functions (set after definition in create_search_page)
     update_search_within_btn: Any = None

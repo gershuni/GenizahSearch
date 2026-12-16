@@ -74,10 +74,14 @@
     }
 
     // Events that promise to carry no query text (the on-screen Hebrew keyboard's,
-    // web/hebrew_keyboard.py). PostHog adds the page address to every event -- `$current_url`,
-    // `$referrer`, the session's entry address -- and on /search that address holds `?q=`, so
-    // for these events every address loses its query and fragment.
-    var QUERY_FREE_EVENTS = { hebrew_keyboard_opened: true, hebrew_keyboard_used: true };
+    // web/hebrew_keyboard.py; the links to MiDRASH's site and their X,
+    // web/components/midrash_link.py). PostHog adds the page address to every event --
+    // `$current_url`, `$referrer`, the session's entry address -- and on /search that address
+    // holds `?q=`, so for these events every address loses its query and fragment.
+    var QUERY_FREE_EVENTS = {
+        hebrew_keyboard_opened: true, hebrew_keyboard_used: true,
+        external_search_link: true, external_search_link_hidden: true
+    };
     var URL_TAIL = /^(https?:\/\/[^?#\s]*)[?#].*$/i;
 
     // Writes in place: it is only given scrub's copies.

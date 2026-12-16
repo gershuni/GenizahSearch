@@ -34,6 +34,7 @@ from web.components.filter_panel import (
     corpus_universe, create_filter_handlers, filter_unavailable_message,
 )
 from web.components.criteria_panel import CriteriaControl
+from web.components import midrash_link
 
 logger = logging.getLogger(__name__)
 
@@ -1044,6 +1045,8 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
 
                     # Word count
                     word_count_label = ui.label('0 ' + tr('Words')).classes('text-sm').style('color: var(--text-muted);')
+                    # MiDRASH's Find parallels with this text, on its own site (web/components/midrash_link.py).
+                    midrash_link.parallels_link(text_input)
 
                     def update_word_count():
                         text = text_input.value or ""

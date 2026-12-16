@@ -17,6 +17,7 @@ from web.safe_storage import safe_user_get as _safe_get
 from web.state import state
 from web.pages.search_helpers import selection_key
 from web.pages.search_empty_state import render_empty_state
+from web.components import midrash_link
 from web.pages.browse_editions import keep_target
 from shared.edition_target import parallels_text
 from web.parallels_handoff import open_parallels
@@ -1072,6 +1073,11 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
                     on_change=on_page_change_bottom).props('max-pages=7 boundary-numbers')
         else:
             ui.element('div').classes('pagination-placeholder').style('height: 40px; visibility: hidden;')
+
+        # The note under the search box: the same search in MiDRASH's search of full manuscripts
+        # (web/components/midrash_link.py); not once Search within has narrowed it.
+        midrash_link.search_note(getattr(refs, 'midrash_note', None),
+                                 midrash_link.run_on_screen(search_state), where='search_results')
 
         # Collapsible excluded results section (domain-excluded)
         excluded = search_state.domain_excluded_results

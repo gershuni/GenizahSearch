@@ -231,6 +231,8 @@ EXTRACTED_MODULES = [
     "shared/index_provenance.py",
     # The letter-level index's package.
     "shared/passage_package.py",
+    # The addresses of MiDRASH's search of full manuscripts (links only).
+    "shared/midrash_mss.py",
 ]
 
 # Compound statement types whose bodies run at import time

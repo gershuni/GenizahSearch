@@ -4,7 +4,8 @@ Settings Page - Dicta Genizah Search
 
 One page in four sections (2026-12-11; it had four tabs):
 
-* **Display**: language, theme, the manuscript text's size, the catalogue translations.
+* **Display**: language, theme, the manuscript text's size, the catalogue translations, the links
+  to MiDRASH's site (their X hides them; this shows them again).
 * **Search**: what a new search opens with (``web/search_defaults.py``), and the variant
   settings, folded.
 * **Parallels Search**: the method and letter-level options a page opens with, where letter-level
@@ -158,6 +159,17 @@ def _display_section(_safe_get, _safe_set, text_size):
             _safe_set('show_translations', bool(translations_switch.value))
             ui.navigate.reload()   # the sidebar's switch shows it too
         translations_switch.on('update:model-value', toggle_translations)
+
+        # The small notes leading to MiDRASH's site (web/components/midrash_link.py): the X on one
+        # hides them all; this shows them again. Not offered while the website draws none.
+        from shared import midrash_mss
+        from web.components import midrash_link
+        if midrash_mss.links_enabled():
+            midrash_switch = ui.switch(tr(midrash_link.SETTING), value=not midrash_link.hidden()).mark(
+                'settings-midrash-links')
+            _hint(tr(midrash_link.SETTING_HINT))
+            midrash_switch.on('update:model-value',
+                              lambda: midrash_link.set_hidden(not midrash_switch.value))
 
 
 def _search_section(defaults, variant_preferences, option_help):
@@ -343,6 +355,8 @@ def _saved_work_section(_safe_get, _safe_set, defaults, variant_preferences, tex
             _safe_set('theme', 'light')
             _safe_set(text_size.KEY, text_size.DEFAULT)
             _safe_set('show_translations', False)
+            from web.components import midrash_link
+            midrash_link.set_hidden(False)
             defaults.clear_defaults()
             for name in ('variant_min_word_len', 'variant_aggressive', 'comp_min_score',
                          'variant_use_slider'):

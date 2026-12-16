@@ -76,6 +76,11 @@ Curated pointers, not a listing.
   typed query. A new place that shows one uses it; a translation of a manuscript stays translatable.
   [web/video_tour.py](../../web/video_tour.py) holds the video tour's YouTube address, chapters
   and words: the Start page lists the chapters at `/start#tour`, and home and Help link there.
+  [web/components/midrash_link.py](../../web/components/midrash_link.py) draws every link to
+  MiDRASH's search of full manuscripts on its own site (home, search page, Parallels Search);
+  the addresses, the mode mapping and the switch are
+  [shared/midrash_mss.py](../../shared/midrash_mss.py). Links only: nothing reads that site. Each
+  note's X hides them all for that reader; Settings (Display) shows them again.
   [web/hit_marks.py](../../web/hit_marks.py) marks a search hit in a page's text for Quick View
   and Browse (the search's pattern, else its matched text across line breaks), and
   [web/first_hit.py](../../web/first_hit.py) scrolls the text pane to the hit, which
@@ -246,7 +251,7 @@ Every surface behind an **asset-backed** flag (`DISCOVERY_ENABLED`, `ATLAS_PREVI
 flag with a fail-closed check of its data: `discovery_available()`, `passage_available()`,
 `atlas_preview_available()`. A flag alone is never proof such a feature is live
 ([decision 0004](../decisions/0004-flag-and-readiness.md)); plain toggles with no data behind
-them (`WEB_PUZZLE_ENABLED`, `IDENTIFICATION_REVIEWS_ENABLED`) are read directly.
+them (`WEB_PUZZLE_ENABLED`, `IDENTIFICATION_REVIEWS_ENABLED`, `MIDRASH_MSS_LINKS_ENABLED`) are read directly.
 `MANUSCRIPT_INDEXING_ENABLED` is ANDed the same way, with credits instead of data: a plain
 manuscript page is indexed only when every source it shows is credited on it, and none is
 excluded (`web/manuscript_indexing.py`). `GOOGLEBOT_DAILY_EXEMPT_ENABLED` is ANDed with Google's

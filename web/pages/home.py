@@ -28,6 +28,7 @@ from web.home_query import catalogue_has_shelfmark, home_query_target
 from web.catalog_assets import catalog_available
 from web import hebrew_keyboard, video_tour
 from web.components.shelf_pick import browse_url_for_pick, shelf_pick_button
+from web.components import midrash_link
 from web.reading_desk_handoff import choice_limit as desk_choice_limit, open_in_reading_desk
 from web.manuscript_indexing import BODLEIAN_URL, FGP_URL, NLI_URL, PGP_URL
 
@@ -274,6 +275,10 @@ def create_page():
                                   on_several=open_in_reading_desk,
                                   several_label=tr('Open'), limit=desk_choice_limit,
                                   testid='home-shelf-pick')
+            # MiDRASH's search of full manuscripts on MiDRASH's own site: a plain line, not a card
+            # among this site's tools (web/components/midrash_link.py; off with
+            # MIDRASH_MSS_LINKS_ENABLED=0).
+            midrash_link.home_line()
             # A first-class escape hatch for the many visitors who arrive
             # curious about the Genizah but without a query in mind.  This is
             # a native anchor (rather than a click-only card), so it keeps the

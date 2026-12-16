@@ -177,7 +177,7 @@ def test_restore_default_settings_keeps_language_pairs_and_work(site):
               variant_pref_comp_min_score=55, variant_pref_custom_variants=pair,
               search_max_changes_by_level={'basic': 3, 'extended': 3, 'maximum': 3},
               session_persistence_enabled=False, search_history_limit=50,
-              ui_language='en', search_history=[{'query': 'x'}])
+              ui_language='en', search_history=[{'query': 'x'}], midrash_links_hidden=True)
         work = {'search_query': 'שמור', 'search_results': [{'sys_id': '990001'}],
                 'search_last_run': {'url_stamp': 'run-kept-1', 'query': 'שמור'},
                 'composition_history': [{'text': 'y'}], 'parallels_results': [{'sys_id': '990002'}]}
@@ -200,6 +200,7 @@ def test_restore_default_settings_keeps_language_pairs_and_work(site):
         assert stored(a, 'search_max_changes_by_level') == max_changes_by_preset(None)
         assert stored(a, 'session_persistence_enabled') is True
         assert stored(a, 'search_history_limit') == 20
+        assert stored(a, 'midrash_links_hidden') is False   # MiDRASH's notes shown again
         # Kept: the language, the additional pairs, the history, the saved work.
         assert {key: stored(a, key) for key in work} == work
         assert stored(a, 'ui_language') == 'en'

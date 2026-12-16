@@ -114,8 +114,10 @@ def test_a_cycle_does_not_hang_or_drop_the_event():
     assert ACCESS not in out.stdout and '[redacted]' in out.stdout
 
 
-@pytest.mark.parametrize('name', ['hebrew_keyboard_opened', 'hebrew_keyboard_used'])
-def test_keyboard_events_carry_no_query_in_any_address(name):
+@pytest.mark.parametrize('name', ['hebrew_keyboard_opened', 'hebrew_keyboard_used',
+                                  'external_search_link', 'external_search_link_hidden'])
+def test_query_free_events_carry_no_query_in_any_address(name):
+    """The on-screen keyboard's events and the MiDRASH links' (web/components/midrash_link.py)."""
     search = 'https://genizahsearch.com/search?q=%D7%A9%D7%9C%D7%95%D7%9D&mode=exact#x'
     event = {
         'event': name,
