@@ -138,14 +138,20 @@ tests (job names as in the workflow file; `tests-all` only reports the shards):
   seconds and the skipped tests; `--timings-out`), kept 30 days.
 - `tests-all` (shown as `tests`) -- one pass/fail for all the shards.
 - `render-smoke-tests` -- `pytest tests/render_smoke -m render_smoke`, the NiceGUI lane. The development
-  repository runs it only through `.github/workflows/dev-render-smoke.yml`: on Linux, for a PR
-  labelled `render-smoke` (check `render-smoke (labelled, ubuntu-latest)`). Label a release PR, or a
-  PR that changes what a web page shows (the Help text too).
+  repository runs it only through `.github/workflows/dev-render-smoke.yml`: on Linux, once, when a
+  PR is given the label `render-smoke` (check `render-smoke (labelled, ubuntu-latest)`). Run it
+  locally on a release PR, or a PR that changes what a web page shows (the Help text too).
 - `gui-tests` -- `python scripts/run_gui_tests.py`, the Qt lane, headless (`offscreen`) on both
   systems; the script runs it the same way locally unless `QT_QPA_PLATFORM` is set. The
   development repository runs it only through `.github/workflows/dev-gui-tests.yml`: on Linux,
-  for a PR labelled `gui-tests` (check `gui-tests (labelled, ubuntu-latest)`). Label a release
-  PR, or a PR that changes desktop code, to see the Linux result before publishing.
+  once, when a PR is given the label `gui-tests` (check `gui-tests (labelled, ubuntu-latest)`).
+  Run it locally on a release PR, or a PR that changes desktop code.
+  **Both labelled lanes start only for the label, never for a push** (since 2026-12-16: rerun on
+  every push, the two had used 1,344 of the free plan's 2,000 monthly Actions minutes by
+  mid-December). The label is for the Linux result before publishing: put it on after the PR's
+  last push, both labels in one step if the PR wants both (adding one label runs the other
+  labelled lane again). A push leaves the new commit with no check under the lane's name; to
+  test it, take the label off and put it back.
   `tests/test_ci_workflows.py` keeps both copies' steps equal to the jobs they copy.
 - `slow-tests` (Phase 78, R2-#5) -- `pytest -m slow tests/`, the dedicated gate
   for the soak suite.

@@ -28,7 +28,7 @@ concurrency:
 # Only lint-and-docs runs in the development repository: it is the check the
 # publishing step waits for. Every other job runs in the public repository, on
 # each published commit, and carries the same `if:` below. (The development
-# repository's two test lanes, on Linux, for a PR labelled `gui-tests` or
+# repository's two test lanes, on Linux, started by giving a PR the label `gui-tests` or
 # `render-smoke`, are dev-gui-tests.yml and dev-render-smoke.yml: workflows of
 # their own, so that this one never runs for a label and never leaves a skipped
 # `tests` check behind.)

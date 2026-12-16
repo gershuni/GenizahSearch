@@ -82,9 +82,13 @@ def test_the_labelled_lane_is_linux_only_and_never_public(name, job, public_job,
 
 
 @every_lane
-def test_the_lane_starts_for_a_push_and_for_a_label(name, job, public_job, label):
-    types = _on(_load(name))["pull_request"]["types"]
-    assert set(types) == {"opened", "synchronize", "reopened", "labeled"}
+def test_only_a_label_starts_the_lane(name, job, public_job, label):
+    """Not a push: when every push to a labelled PR ran both lanes again, they used 1,344 of
+    the free plan's 2,000 monthly minutes by mid-December 2026. A push now leaves the new
+    commit with no check under the lane's name; the label, taken off and put back, tests it."""
+    on = _on(_load(name))
+    assert set(on) == {"pull_request"}
+    assert on["pull_request"]["types"] == ["labeled"]
 
 
 def test_the_lanes_have_names_of_their_own():

@@ -1,10 +1,14 @@
 name: dev render-smoke
 
-# As dev-gui-tests.yml: ci.yml's render-smoke-tests, on Linux, for a PR labelled
-# `render-smoke` (release PRs, changes to what a web page shows). v11.2.0's release
-# commit failed in the public CI on a render-smoke test that no development check had
-# run; with the label it fails on the PR instead. One run costs about 10 of the free
-# plan's monthly minutes, so the label is not for every PR.
+# As dev-gui-tests.yml: ci.yml's render-smoke-tests, on Linux, once, when a PR is
+# given the label `render-smoke` (release PRs, changes to what a web page shows).
+# v11.2.0's release commit failed in the public CI on a render-smoke test that no
+# development check had run; with the label it fails on the PR instead. Run
+# `pytest tests/render_smoke -m render_smoke` locally first, and put the label on after
+# the PR's last push. Only a label starts this lane, as dev-gui-tests.yml says why: by
+# mid-December, when every push to a labelled PR ran it again, it had used 613 of the
+# free plan's 2,000 monthly minutes (79 runs of ~7 min). To test a newer commit, take
+# the label off and put it back.
 #
 # A workflow of its own for the reason given in dev-gui-tests.yml, and separate from
 # that one, so the two labels do not start each other's lane. In the public repository,
@@ -12,7 +16,7 @@ name: dev render-smoke
 # name no other check uses.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [labeled]
 
 permissions:
   contents: read
@@ -25,7 +29,7 @@ concurrency:
 jobs:
   render-smoke-labelled:
     name: render-smoke (labelled, ubuntu-latest)
-    # On a labelled PR EVERY event runs the tests; the reason is in dev-gui-tests.yml.
+    # On a labelled PR every `labeled` event runs the tests; the reason is in dev-gui-tests.yml.
     if: >-
       github.repository != 'gershuni/GenizahSearch'
       && contains(github.event.pull_request.labels.*.name, 'render-smoke')

@@ -1,11 +1,21 @@
 name: dev GUI tests
 
 # The development repository runs only ci.yml's lint-and-docs. This adds a test
-# lane (dev-render-smoke.yml is the other): ci.yml's gui-tests, on Linux, for a PR
-# labelled `gui-tests` (release PRs, desktop work). Linux is where the Qt lane fails in ways a Windows machine
-# cannot show; Windows is covered by the local `scripts/run_gui_tests.py`, which
-# runs headless as CI does. One run costs about 8 of the free plan's monthly
-# minutes, most of which lint-and-docs uses, so the label is not for every PR.
+# lane (dev-render-smoke.yml is the other): ci.yml's gui-tests, on Linux, once, when
+# a PR is given the label `gui-tests`. Linux is where the Qt lane fails in ways a
+# Windows machine cannot show; Windows is covered by the local
+# `scripts/run_gui_tests.py`, which runs headless as CI does. Run that first: the label
+# is for the Linux result before publishing (release PRs, desktop work), put on after
+# the PR's last push.
+#
+# Only a label starts it. Until 2026-12-16 every push to a labelled PR ran it again,
+# and by mid-December the two labelled lanes had used 1,344 of the free plan's 2,000
+# monthly minutes (this one 731, in 85 runs of ~8 min; lint-and-docs 538; 176 went to
+# runs a newer push cancelled), and the account's Actions stop at the allowance. A
+# push to a labelled PR now leaves its new commit with no check under this name, not
+# a skipped one. To test a newer commit, take the label off and put it back. Adding
+# the other lane's label runs this one again (see the job below): give a PR both
+# labels in one step, and the second event's run replaces the first's.
 #
 # A workflow of its own, not a job in ci.yml: a label must start this lane, and
 # a ci.yml run started by a label would leave skipped jobs behind under real
@@ -14,7 +24,7 @@ name: dev GUI tests
 # name no other check uses.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [labeled]
 
 permissions:
   contents: read
@@ -27,11 +37,11 @@ concurrency:
 jobs:
   gui-tests-labelled:
     name: gui-tests (labelled, ubuntu-latest)
-    # On a labelled PR EVERY event runs the tests, another label too (`labeled` cannot be filtered
-    # by name). A run that skipped would still leave a check under this name, and a skipped check
+    # On a labelled PR every `labeled` event runs the tests, another label too (`labeled` cannot
+    # be filtered by name). A run that skipped would still leave a check under this name, and a skipped check
     # counts as passing: it could stand over a failed run on the same commit. So the latest
     # `gui-tests (labelled, ubuntu-latest)` on a labelled PR is always a real result, at the cost
-    # of a repeat run when someone adds another label to it (rare here).
+    # of a repeat run when someone adds another label to it.
     if: >-
       github.repository != 'gershuni/GenizahSearch'
       && contains(github.event.pull_request.labels.*.name, 'gui-tests')
