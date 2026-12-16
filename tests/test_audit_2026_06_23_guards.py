@@ -196,25 +196,38 @@ def test_lab_composition_search_local_lab_scan_logs_exc_info():
     assert has_exc_info, "LOCAL-LAB scan log should pass exc_info=True"
 
 
-def test_result_dialog_regex_error_sites_log():
-    """#7: the three re.error highlight handlers in result_dialog now log."""
-    src = (ROOT / "desktop" / "result_dialog.py").read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    re_error_handlers = []
+def _re_error_handlers(tree):
+    """Every `except re.error ...` handler under *tree*."""
+    out = []
     for node in ast.walk(tree):
         if isinstance(node, ast.ExceptHandler) and node.type is not None:
-            # match `except re.error ...`
             t = node.type
             if isinstance(t, ast.Attribute) and t.attr == 'error' and \
                isinstance(t.value, ast.Name) and t.value.id == 're':
-                re_error_handlers.append(node)
-    # Highlight sites the audit targeted (3 of the re.error handlers; the 4th is
-    # an early `return` guard, not a swallow). Require at least 3 that log.
+                out.append(node)
+    return out
+
+
+def test_result_dialog_regex_error_sites_log():
+    """#7: the three re.error highlight handlers log. The Manuscript Viewer's page marking moved
+    into desktop/widgets::mark_hits (the result's spans and the pattern's matches marked
+    together), so two stay in result_dialog and the third is mark_hits's own."""
+    src = (ROOT / "desktop" / "result_dialog.py").read_text(encoding="utf-8")
+    re_error_handlers = _re_error_handlers(ast.parse(src))
+    # Highlight sites the audit targeted (2 of the re.error handlers here; the other is an
+    # early guard, not a swallow). Require at least 2 that log.
     logging_re_handlers = [h for h in re_error_handlers if _handler_logs(h)]
-    assert len(logging_re_handlers) >= 3, (
-        f"expected >=3 logging re.error handlers, found {len(logging_re_handlers)} "
+    assert len(logging_re_handlers) >= 2, (
+        f"expected >=2 logging re.error handlers, found {len(logging_re_handlers)} "
         f"of {len(re_error_handlers)} total"
     )
+    assert "mark_hits(clean_text, manual_spans, pattern_str)" in src
+    widgets = ast.parse((ROOT / "desktop" / "widgets" / "__init__.py").read_text(encoding="utf-8"))
+    mark_hits = [n for n in ast.walk(widgets) if isinstance(n, ast.FunctionDef) and n.name == "mark_hits"]
+    assert len(mark_hits) == 1, "desktop/widgets::mark_hits not found"
+    handlers = _re_error_handlers(mark_hits[0])
+    assert handlers and all(_handler_logs(h) for h in handlers), \
+        "mark_hits must log an invalid highlight pattern, not swallow it"
 
 
 # ---------------------------------------------------------------------------

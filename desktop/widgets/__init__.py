@@ -1,6 +1,7 @@
 """Shared desktop UI widgets and helper functions."""
 
 import html
+import logging
 import re
 
 from PyQt6 import sip
@@ -12,6 +13,8 @@ from genizah_core import tr
 from shared.codicological import get_bodleian_links
 from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
+
+logger = logging.getLogger(__name__)
 
 
 class LibraryLinkButton(QToolButton):
@@ -199,8 +202,10 @@ def mark_hits(text, spans, pattern_str):
         try:
             stretches += [m.span() for m in re.compile(pattern_str, _pattern_flags(pattern_str))
                           .finditer(text.replace('*', ' ')) if m.end() > m.start()]
-        except re.error:
-            pass
+        except re.error as exc:
+            # Logged, not swallowed: an invalid highlight pattern draws no marks, and the log
+            # says why (the Manuscript Viewer's own handler did so before it called this).
+            logger.debug("mark_hits: invalid highlight regex %r: %s", pattern_str, exc)
     if not stretches:
         return text
     merged = []
