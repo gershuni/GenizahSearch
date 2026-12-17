@@ -119,22 +119,32 @@ function switchImageCredit(source) {
     } catch (e) { /* cosmetic */ }
 }
 
+// The website's address of a Bodleian image (/api/bodleian_image/<folder>/<file>), or '' for
+// any other URL. A reader's browser never loads the Bodleian's own image address: only the
+// website's server asks the Bodleian, as one named client (shared/bodleian_images.py, GS-255).
+function bodleianProxyPath(url) {
+    const m = /^https:\/\/hebrew\.bodleian\.ox\.ac\.uk\/fragments\/(full|thumbs)\/([A-Za-z0-9_()\-]+\.jpg)(?:[?#].*)?$/.exec(url || '');
+    return m ? `/api/bodleian_image/${m[1]}/${m[2]}` : '';
+}
+
 async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
     const currentSrc = img.src || '';
-    const isOxfordApiUrl = currentSrc.includes('/api/oxford_image/');
+    const isOxfordApiUrl = currentSrc.includes('/api/oxford_image/') || currentSrc.includes('/api/bodleian_image/');
     console.log(`[handleImageError] src=${currentSrc}, sysId=${sysId}, pageIdx=${pageIdx}, isOxford=${isOxford}, viewer=${viewerName}`);
 
     const suffix = Number(img.dataset.volumeSuffix) || 1;
     // Browse knows the exact side. Retrying by ordinal in a whole-volume
     // image list can show a different leaf, especially after a change of IE.
+    // The exact side's image is retried through the website, never from the Bodleian itself.
     const exactOxford = img.dataset.oxfordDirect;
+    const exactOxfordSrc = exactOxford === undefined ? '' : bodleianProxyPath(exactOxford);
+    const currentPath = currentSrc.split('?')[0].replace(/^https?:\/\/[^/]+/, '');
     const canRetryOxford = exactOxford === undefined || (
-        /^https:\/\/hebrew\.bodleian\.ox\.ac\.uk\//.test(exactOxford) &&
-        currentSrc.split('?')[0] !== exactOxford
+        exactOxfordSrc !== '' && currentPath !== exactOxfordSrc
     );
     if (isOxford && sysId && canRetryOxford && !isOxfordApiUrl && !img.dataset.triedOxford) {
         img.dataset.triedOxford = 'true';
-        const oxfordUrl = exactOxford || `/api/oxford_image/${sysId}?page=${pageIdx || 0}`;
+        const oxfordUrl = exactOxfordSrc || `/api/oxford_image/${sysId}?page=${pageIdx || 0}`;
         console.log(`Trying Oxford API: ${oxfordUrl}`);
         img.src = oxfordUrl;
         img.onload = function() {

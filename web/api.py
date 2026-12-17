@@ -4,7 +4,6 @@ import json
 
 from nicegui import app
 from fastapi import Response
-from fastapi.responses import RedirectResponse
 from starlette.requests import Request
 from typing import Optional
 from web.state import state
@@ -84,12 +83,12 @@ IMAGE_CACHE_MAX_ENTRIES = max(0, int(os.environ.get('IMAGE_CACHE_MAX_ENTRIES', '
 # (web/framework_patches.py _is_public_image_route), so the answer is the same for everyone.
 IMAGE_HTTP_MAX_AGE = max(0, int(os.environ.get('IMAGE_HTTP_MAX_AGE', '604800')))
 NLI_MEMORY_CACHE_MAX_ENTRIES = max(0, int(os.environ.get('NLI_MEMORY_CACHE_MAX_ENTRIES', '50000')))
-# /api/oxford_image's fetch from the Bodleian (connect, read). It was 30 s; the host has
-# sat behind a bot-check page since 2026-09 (GS-255) that no server fetch passes, and the
-# website waited 31 s for this route before showing "Image not available" with its
-# Bodleian link (measured 2026-11-22). Short, so the link comes in seconds; a host that
-# answers at all answers well inside it.
-OXFORD_IMAGE_TIMEOUT = (3, 5)
+# The Bodleian's images are fetched by shared/bodleian_images.py alone (GS-255): one named,
+# rate-capped client with a copy on disk. Its (connect, read) timeout is short: the website
+# once waited 31 s for this route before showing "Image not available" with its Bodleian
+# link (measured 2026-11-22), and a host that answers at all answers well inside it.
+from shared import bodleian_images
+OXFORD_IMAGE_TIMEOUT = bodleian_images.BODLEIAN_TIMEOUT
 PUZZLE_RATE_LIMIT_BUCKET_TTL = max(60, int(os.environ.get('PUZZLE_RATE_LIMIT_BUCKET_TTL', '3600')))
 
 # Concurrency cap for NLI IIIF fetches (prevents burst-flooding the upstream)
@@ -270,6 +269,21 @@ def _make_image_cache(name: str) -> _TTLMemoryCache:
     )
     _register_runtime_cache_stats(name, cache.stats)
     return cache
+
+
+def _bodleian_response(answer) -> Response:
+    """A reader's answer for one Bodleian image (shared/bodleian_images.py::Answer).
+
+    The image; 404 when there is no such image; otherwise 503 with Retry-After, which the
+    viewers treat as "Image not available" with the Bodleian link. Only the image is kept by
+    browsers and Cloudflare (``_image_cache_headers``).
+    """
+    if answer.has_image:
+        return Response(content=answer.content, media_type=answer.content_type or 'image/jpeg')
+    if answer.status in ('missing', 'invalid'):
+        return Response(content="No such Bodleian image", status_code=404)
+    return Response(content="Bodleian image not available now", status_code=503,
+                    headers={'Retry-After': str(max(1, int(answer.retry_after or 0)))})
 
 
 def _image_cache_headers(route):
@@ -1516,6 +1530,9 @@ def init_api_routes(app_override=None):
         canvas_url = (canvas_entry or {}).get('url', '')
         if not canvas_url:
             return Response(content="No canvas URL for this page", status_code=404)
+        if bodleian_images.is_bodleian_host(canvas_url):
+            # An Oxford manuscript's image: only /api/bodleian_image asks the Bodleian (GS-255).
+            return Response(content="No canvas URL for this page", status_code=404)
 
         img_url = f"{canvas_url}/full/{width},/0/default.jpg"
         headers = {
@@ -1589,6 +1606,9 @@ def init_api_routes(app_override=None):
         canvas_url = canvas_entry.get('url', '')
         if not canvas_url:
             return Response(content="No canvas URL for this page", status_code=404)
+        if bodleian_images.is_bodleian_host(canvas_url):
+            # An Oxford manuscript's image: only /api/bodleian_image asks the Bodleian (GS-255).
+            return Response(content="No canvas URL for this page", status_code=404)
 
         # Build IIIF Image API URL from canvas base URL
         img_url = f"{canvas_url}/full/{width},/0/default.jpg"
@@ -1650,6 +1670,9 @@ def init_api_routes(app_override=None):
         canvas_entry = images_ext[page]
         canvas_url = canvas_entry.get('url', '')
         if not canvas_url:
+            return Response(content="No canvas URL for this page", status_code=404)
+        if bodleian_images.is_bodleian_host(canvas_url):
+            # An Oxford manuscript's image: only /api/bodleian_image asks the Bodleian (GS-255).
             return Response(content="No canvas URL for this page", status_code=404)
 
         # Build IIIF Image API URL from canvas base URL
@@ -1816,37 +1839,26 @@ def init_api_routes(app_override=None):
             else:
                 img_url = img_data.get('full_url', '')
 
-        if not img_url:
+        parsed = bodleian_images.parse_image_url(img_url)
+        if not parsed:
             return Response(content="No image URL available", status_code=404)
 
-        # Fetch the image from Oxford
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            'Referer': 'https://hebrew.bodleian.ox.ac.uk/',
-        }
+        # The one Bodleian client (shared/bodleian_images.py). A failure is answered here and
+        # never with a redirect to the Bodleian: a browser sent there meets the bot check,
+        # and the Bodleian would see the reader as one more unnamed client.
+        answer = bodleian_images.default_fetcher().get(*parsed)
+        if answer.has_image:
+            _oxford_image_cache.set(cache_key, (answer.content, answer.content_type))
+        return _bodleian_response(answer)
 
-        try:
-            # Each redirect hop is checked against the library image hosts.
-            from shared.puzzle_image_service import get_with_checked_redirects
-            resp = guarded_get(img_url, path='oxford_image', getter=get_with_checked_redirects,
-                               headers=headers, timeout=OXFORD_IMAGE_TIMEOUT, verify=True)
-            if resp.status_code == 200 and 'image' in resp.headers.get('Content-Type', ''):
-                content_type = resp.headers.get('Content-Type', 'image/jpeg')
-                # Cache the image
-                _oxford_image_cache.set(cache_key, (resp.content, content_type))
-                return Response(
-                    content=resp.content,
-                    media_type=content_type
-                )
-            else:
-                # Production fallback: if server-side fetch fails, let browser fetch directly.
-                logger.info(f"Oxford proxy fetch failed ({resp.status_code}) for {sys_id} page={page}; redirecting to direct URL")
-                return RedirectResponse(url=img_url, status_code=307)
-        except Exception as e:
-            # Production fallback: network/SSL differences can break server fetches while
-            # direct browser access still works.
-            logger.error(f"Oxford proxy exception for {sys_id} page={page}: {e}; redirecting to direct URL")
-            return RedirectResponse(url=img_url, status_code=307)
+    @target_app.get('/api/bodleian_image/{kind}/{name}')
+    @host_admitted(fixed_upstream('oxford'))
+    @_image_cache_headers
+    def bodleian_image(kind: str, name: str):
+        """One image of the Bodleian's Genizah Fragments site, by its folder (``full`` or
+        ``thumbs``) and file name: what readers' browsers and the desktop load instead of
+        the Bodleian's own address (shared/bodleian_images.py)."""
+        return _bodleian_response(bodleian_images.default_fetcher().get(kind, name))
 
     @target_app.get('/api/oxford_image_url/{sys_id}')
     def oxford_image_url(sys_id: str, page: int = 0):
@@ -2370,12 +2382,15 @@ def init_api_routes(app_override=None):
         )
 
     def _proxy_url_allowed(candidate: str) -> bool:
-        """An http(s) URL whose host is one of ALLOWED_IMAGE_DOMAINS."""
+        """An http(s) URL whose host is one of ALLOWED_IMAGE_DOMAINS, other than the
+        Bodleian's: a redirect there is never followed, its images come only through
+        shared/bodleian_images.py."""
         try:
             parsed = urlparse(candidate)
         except ValueError:
             return False
-        return parsed.scheme in ('http', 'https') and parsed.netloc in ALLOWED_IMAGE_DOMAINS
+        return (parsed.scheme in ('http', 'https') and parsed.netloc in ALLOWED_IMAGE_DOMAINS
+                and parsed.netloc != bodleian_images.BODLEIAN_IMAGE_HOST)
 
     @target_app.get('/api/proxy_image')
     @host_admitted(proxied_upstream)
@@ -2398,6 +2413,13 @@ def init_api_routes(app_override=None):
                 return Response(content="Domain not allowed", status_code=403)
         except Exception:
             return Response(content="Invalid URL format", status_code=400)  # Request processing failed; return error response
+
+        # The Bodleian: its images through the one Bodleian client, nothing else of its host.
+        if parsed.netloc == bodleian_images.BODLEIAN_IMAGE_HOST:
+            bodleian = bodleian_images.parse_image_url(url)
+            if not bodleian:
+                return Response(content="Domain not allowed", status_code=403)
+            return _bodleian_response(bodleian_images.default_fetcher().get(*bodleian))
 
         # Circuit check ONLY for NLI / Rosetta hosts. Cambridge,
         # Manchester, Oxford etc. do not share the NLI failure mode.

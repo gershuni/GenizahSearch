@@ -485,7 +485,8 @@ def test_the_image_proxy_does_not_follow_a_redirect_off_the_allowed_domains(tmp_
 # ── /browse: the real chains of every image host still work ────────────────
 # Live probe, 2026-09-29, one GET per host with allow_redirects=False: every
 # host answered the first request itself (no redirect), so the hop checks never
-# refuse a real image. The Bodleian answered 200 text/html (a bot-check page).
+# refuse a real image. The Bodleian answered 200 text/html (a bot-check page), and
+# still did on 2026-12-16 (Anubis); shared/bodleian_images.py never follows a redirect.
 
 @pytest.mark.parametrize('provider, real_url', [
     ('cambridge', REAL_CUDL_CANVAS + '/full/2000,/0/default.jpg'),
@@ -508,8 +509,10 @@ def test_the_browse_viewer_gets_each_real_provider_image(tmp_path, pis, monkeypa
     assert calls == [(real_url, False)]
 
 
-def test_the_browse_viewer_sends_the_real_bodleian_answer_to_the_browser(tmp_path, pis,
-                                                                        monkeypatch):
+def test_the_browse_viewer_answers_the_real_bodleian_check_page_with_503(tmp_path, pis,
+                                                                         monkeypatch):
+    # GS-255: the browser is no longer sent to the Bodleian, whose answer is a bot check
+    # page; the website asks once, pauses, and answers 503 with Retry-After.
     sys_id = '990000000000655'
     _provider_setup('oxford', sys_id, monkeypatch)
     calls = []
@@ -519,9 +522,11 @@ def test_the_browse_viewer_sends_the_real_bodleian_answer_to_the_browser(tmp_pat
     client = _api_app(tmp_path, pis, monkeypatch)
 
     got = client.get(f'/api/oxford_image/{sys_id}', params={'page': 0}, follow_redirects=False)
+    again = client.get(f'/api/oxford_image/{sys_id}', params={'page': 0}, follow_redirects=False)
 
-    assert got.status_code == 307
-    assert got.headers['location'] == REAL_OX_FULL
+    assert (got.status_code, again.status_code) == (503, 503)
+    assert 'location' not in got.headers
+    assert int(got.headers['retry-after']) > 0
     assert calls == [(REAL_OX_FULL, False)]
 
 
@@ -592,7 +597,7 @@ def test_the_desktop_still_fetches_an_image_url_on_any_host(tmp_path, pis, monke
 
     assert failed == []
     assert len(ready) == 1 and ready[0][0] == canvas
-    assert calls == [(canvas + '/full/800,/0/default.jpg', True)]
+    assert calls == [(canvas + '/full/800,/0/default.jpg', False)]      # hop by hop (GS-255)
 
 
 def test_the_desktop_still_caches_where_hard_links_are_not_available(tmp_path, pis,

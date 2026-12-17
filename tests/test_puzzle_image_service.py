@@ -190,7 +190,7 @@ class TestImageUrlParameter:
         class FakeResp:
             status_code = 200
             content = b'\x89PNG\r\n\x1a\n' + b'\x00' * 200
-        def mock_get(url, headers=None, timeout=None):
+        def mock_get(url, headers=None, timeout=None, **_kwargs):
             return FakeResp()
         monkeypatch.setattr('shared.puzzle_image_service.requests.get', mock_get)
 
@@ -211,7 +211,7 @@ class TestImageUrlParameter:
         class FakeResp:
             status_code = 200
             content = b'\xff\xd8\xff' + b'\x00' * 200
-        def mock_get(url, headers=None, timeout=None):
+        def mock_get(url, headers=None, timeout=None, **_kwargs):
             call_count[0] += 1
             return FakeResp()
         monkeypatch.setattr('shared.puzzle_image_service.requests.get', mock_get)
@@ -240,7 +240,7 @@ class TestImageUrlParameter:
         class FakeResp:
             status_code = 200
             content = b'\x89PNG\r\n\x1a\n' + b'\x00' * 200
-        def mock_get(url, headers=None, timeout=None):
+        def mock_get(url, headers=None, timeout=None, **_kwargs):
             fetched_urls.append(url)
             return FakeResp()
         monkeypatch.setattr('shared.puzzle_image_service.requests.get', mock_get)
@@ -260,11 +260,30 @@ class TestImageUrlParameter:
         class FakeResp:
             status_code = 200
             content = b'\x89PNG\r\n\x1a\n' + b'\x00' * 200
-        def mock_get(url, headers=None, timeout=None):
+        def mock_get(url, headers=None, timeout=None, **_kwargs):
             fetched_urls.append(url)
             return FakeResp()
         monkeypatch.setattr('shared.puzzle_image_service.requests.get', mock_get)
 
-        full_url = 'https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_f_21_21a.jpg'
+        full_url = 'https://iiif.example.ac.uk/iiif/MS-1/full/800,/0/default.jpg'
         svc._fetch_direct_url(full_url, 800)
         assert fetched_urls[0] == full_url  # Used as-is
+
+    def test_fetch_direct_url_asks_the_website_for_a_bodleian_image(self, tmp_path, monkeypatch):
+        """Off the website (the desktop) a Bodleian image is asked of genizahsearch.com, never of
+        the Bodleian (GS-255)."""
+        from shared.puzzle_image_service import PuzzleImageService, reset_puzzle_image_service
+        reset_puzzle_image_service()
+        svc = PuzzleImageService(cache_dir=tmp_path)
+
+        fetched_urls = []
+        class FakeResp:
+            status_code = 200
+            content = b'\xff\xd8\xff' + b'\x00' * 200
+        def mock_get(url, headers=None, timeout=None, **_kwargs):
+            fetched_urls.append(url)
+            return FakeResp()
+        monkeypatch.setattr('shared.puzzle_image_service.requests.get', mock_get)
+
+        svc._fetch_direct_url('https://hebrew.bodleian.ox.ac.uk/fragments/thumbs/MS_HEB_f_21_21a.jpg', 800)
+        assert fetched_urls == ['https://genizahsearch.com/api/bodleian_image/thumbs/MS_HEB_f_21_21a.jpg']

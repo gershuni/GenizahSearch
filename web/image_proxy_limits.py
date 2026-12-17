@@ -49,12 +49,16 @@ _ID_ROUTES = (
     'nli_image', 'nli_image_by_sysid', 'cambridge_image', 'manchester_image', 'jts_image',
     'katz_image', 'oxford_image', 'oxford_image_url', 'oxford_images', 'puzzle_folios',
 )
+# ... this one a folder and a file name (the Bodleian's images, shared/bodleian_images.py) ...
+_PAIR_ROUTES = ('bodleian_image',)
 # ... and these take everything in the query.
 _QUERY_ROUTES = ('proxy_image', 'puzzle_image', 'puzzle_ext_image')
-IMAGE_PROXY_ROUTES = _ID_ROUTES + _QUERY_ROUTES
+IMAGE_PROXY_ROUTES = _ID_ROUTES + _PAIR_ROUTES + _QUERY_ROUTES
 
 _IMAGE_PROXY_PATH_RE = re.compile(
-    r'/api/(?:(?:' + '|'.join(_ID_ROUTES) + r')/[^/]+|(?:' + '|'.join(_QUERY_ROUTES) + r'))'
+    r'/api/(?:(?:' + '|'.join(_ID_ROUTES) + r')/[^/]+'
+    r'|(?:' + '|'.join(_PAIR_ROUTES) + r')/[^/]+/[^/]+'
+    r'|(?:' + '|'.join(_QUERY_ROUTES) + r'))'
 )
 _CHARGED_METHODS = frozenset({'GET', 'HEAD'})
 

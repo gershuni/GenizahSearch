@@ -306,7 +306,12 @@ def get_with_checked_redirects(url: str, *, allowed=None, session=None,
     kwargs.pop('allow_redirects', None)
     headers = kwargs.pop('headers', None)
     current = str(url)
+    from shared.bodleian_images import is_bodleian_host
     for _hop in range(max_hops + 1):
+        # The Bodleian's image host, whatever ``allowed`` says: only its one client asks it
+        # (shared/bodleian_images.py, GS-255), never a library fetch or a redirect.
+        if is_bodleian_host(current):
+            raise RedirectNotFollowed(f"the Bodleian's image host is asked only by its client: {current[:80]}")
         if not allowed(current):
             raise RedirectNotFollowed(f"not an allowed image host: {current[:80]}")
         getter = session.get if session is not None else requests.get
@@ -324,13 +329,13 @@ def get_with_checked_redirects(url: str, *, allowed=None, session=None,
 
 
 def _image_get(url: str, **kwargs):
-    """The HTTP GET of the fetch helpers: checked hops for the web, plain otherwise (NLI's hop by hop
-    too, to any host: its ``Referer`` goes to its own hosts alone)."""
+    """The HTTP GET of the fetch helpers, hop by hop: for the web only to the library image hosts;
+    for the desktop to any host (NLI's ``Referer`` goes to its own hosts alone), never the Bodleian's."""
     if _web_rules.get():
         return get_with_checked_redirects(url, **kwargs)
-    if is_nli_host(url):
-        return get_with_checked_redirects(url, allowed=lambda _u: True, **kwargs)
-    return requests.get(url, **kwargs)
+    # The desktop: any host, hop by hop, so that no redirect reaches the Bodleian's image host
+    # (get_with_checked_redirects refuses it at every hop, GS-255).
+    return get_with_checked_redirects(url, allowed=lambda _u: True, **kwargs)
 
 
 def _browser_dir_name(browser_key: str) -> str:
@@ -643,7 +648,20 @@ class PuzzleImageService:
         each redirect hop is checked (``get_with_checked_redirects``); the
         desktop fetches as it always did.
         """
-        if '/full/' in image_url:
+        # A Bodleian image: never asked of the Bodleian here (shared/bodleian_images.py, GS-255).
+        # The website's server takes it from its one Bodleian client; the desktop asks the website.
+        from shared import bodleian_images
+        bodleian = bodleian_images.parse_image_url(image_url)
+        if bodleian and _web_rules.get():
+            answer = bodleian_images.default_fetcher().get(*bodleian)
+            return answer.content if answer.has_image else None
+        if bodleian:
+            url = bodleian_images.via_website(image_url)   # a file, not an IIIF base
+        elif bodleian_images.is_bodleian_host(image_url):
+            # On the Bodleian's host but not one of its images (http, another path): not asked.
+            logger.warning("Puzzle image: not one of the Bodleian's images, not asked: %s", image_url[:80])
+            return None
+        elif '/full/' in image_url:
             url = image_url  # Already a complete image URL
         else:
             url = f"{image_url}/full/{size},/0/default.jpg"

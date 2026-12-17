@@ -32,7 +32,7 @@ from typing import Any, Callable, Dict, List, Optional
 from nicegui import ui
 
 from shared.synthetic_sys_id import is_synthetic_sys_id
-from web.services import get_oxford_direct_image_url, is_oxford_manuscript
+from web.services import get_oxford_image_src, is_oxford_manuscript
 from web.translations import tr
 
 VIEW_ONE = 'one'
@@ -103,9 +103,9 @@ def desk_images(entries: List[Dict[str, Any]], library_for: Optional[Callable[[s
             fallback = f'/api/oxford_image/{sys_id}?page={pg_idx}'
             if oxford:
                 # PGP writes "Bodl. MS heb. f 56/59"; the Bodleian's image name is built
-                # from the shelfmark without that prefix.
-                url = (get_oxford_direct_image_url(shelfmark, pg_idx)
-                       or get_oxford_direct_image_url(_BODL_PREFIX.sub('', shelfmark), pg_idx) or fallback)
+                # from the shelfmark without that prefix. Through the website (GS-255).
+                url = (get_oxford_image_src(shelfmark, pg_idx)
+                       or get_oxford_image_src(_BODL_PREFIX.sub('', shelfmark), pg_idx) or fallback)
             elif is_synthetic_sys_id(sys_id):
                 url = ''  # a catalogue-only record has no NLI image
             else:
@@ -152,9 +152,12 @@ def shown_text_image(entries: List[Dict[str, Any]], selected: Dict[str, Any], *,
 
 def thumbnail_url(image: Dict[str, Any]) -> str:
     url = image['url']
+    if url.startswith('/api/bodleian_image/'):
+        # The Bodleian's own thumbnail of that side: its files take no width (GS-255).
+        return url.replace('/api/bodleian_image/full/', '/api/bodleian_image/thumbs/', 1)
     if url.startswith('/api/'):
         return f'{url}&width={_THUMB_WIDTH}'
-    return url  # an Oxford image served by its library, at the size it comes in
+    return url
 
 
 def _image_html(image: Dict[str, Any], max_height: str) -> str:

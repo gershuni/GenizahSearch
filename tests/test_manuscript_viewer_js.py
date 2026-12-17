@@ -47,12 +47,13 @@ def test_the_viewer_credit_checks_pass_under_node():
     under the NLI credit; a thumbnail that loaded from the cache
     before the viewer started is still upgraded; an image drawn at full size (browse's
     full screen) is not fetched a second time. A failed Penn
-    image falls back to the matching NLI scan even when its page number differs."""
+    image falls back to the matching NLI scan even when its page number differs. An Oxford
+    side is retried through the website's /api/bodleian_image, never at the Bodleian (GS-255)."""
     run = subprocess.run([_node(), str(CREDIT_CHECK)], capture_output=True, text=True, cwd=str(REPO), timeout=120)
     sys.stdout.write(run.stdout)
     sys.stderr.write(run.stderr)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert 'all 11 credit checks passed' in run.stdout
+    assert 'all 13 credit checks passed' in run.stdout
 
 
 PROGRESSIVE_CHECK = REPO / 'tests' / 'js' / 'manuscript_viewer_progressive_check.js'

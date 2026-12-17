@@ -607,6 +607,12 @@ def _isolate_nli_image_store(monkeypatch):
     monkeypatch.setenv("NLI_FL_ID_STORE_FILE", os.path.join(folder, "nli_fl_ids.db"))
     monkeypatch.setenv("NLI_THUMB_CACHE_DIR", os.path.join(folder, "nli_thumbs"))
     monkeypatch.setenv("NLI_METADATA_STORE_FILE", os.path.join(folder, "nli_metadata.db"))
+    # The Bodleian's images and request counts (shared/bodleian_images.py): each test its own
+    # folder and a fresh fetcher, never the checkout's cache/bodleian.
+    monkeypatch.setenv("BODLEIAN_IMAGE_CACHE_DIR", os.path.join(folder, "bodleian"))
+    bodleian = sys.modules.get("shared.bodleian_images")
+    if bodleian is not None:
+        monkeypatch.setattr(bodleian, "_default", None)
 
 
 # A saved puzzle's fragments are looked up in NLI's current image lists when their images are not

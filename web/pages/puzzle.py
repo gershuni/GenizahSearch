@@ -438,6 +438,26 @@ window.puzzleCanvas = {
     },
 
     /**
+     * The address an external library image is loaded from as it is (no BG removal), or ''.
+     * A Bodleian image only through the website (/api/bodleian_image/<kind>/<file>): a reader's
+     * browser never loads the Bodleian's own address, and any other address on its host is not
+     * loaded at all (GS-255, shared/bodleian_images.py).
+     */
+    _directImageUrl: function(imageUrl, size) {
+        var u;
+        try { u = new URL(String(imageUrl), 'https://base.invalid/'); } catch (e) { return ''; }
+        if (u.hostname.toLowerCase().replace(/[.]$/, '') === 'hebrew.bodleian.ox.ac.uk') {
+            var parts = u.pathname.split('/');
+            var isImage = u.protocol === 'https:' && u.port === '' && !u.username && !u.password
+                && parts.length === 4 && parts[0] === '' && parts[1] === 'fragments'
+                && (parts[2] === 'full' || parts[2] === 'thumbs')
+                && /^[A-Za-z0-9_()-]{1,120}[.]jpg$/.test(parts[3]);
+            return isImage ? '/api/bodleian_image/' + parts[2] + '/' + parts[3] : '';
+        }
+        return (imageUrl.indexOf('/full/') !== -1) ? imageUrl : imageUrl + '/full/' + size + ',/0/default.jpg';
+    },
+
+    /**
      * THE unified image loader. All image paths MUST call this.
      * Fallback chain: server cache -> extension -> localhost helper -> direct NLI (degraded)
      * Returns Promise<{url: string, degraded: boolean}>
@@ -468,11 +488,9 @@ window.puzzleCanvas = {
             } catch (e) {
                 console.warn('External puzzle image fetch failed:', e);
             }
-            // Fallback: try direct image_url without BG removal
-            if (meta.image_url) {
-                var directUrl = (meta.image_url.indexOf('/full/') !== -1)
-                    ? meta.image_url
-                    : meta.image_url + '/full/' + size + ',/0/default.jpg';
+            // Fallback: the image as it is, without BG removal (a Bodleian image through the website)
+            var directUrl = meta.image_url ? this._directImageUrl(meta.image_url, size) : '';
+            if (directUrl) {
                 return { url: directUrl, degraded: true, direct: true };
             }
             return { url: '', degraded: true, error: true };

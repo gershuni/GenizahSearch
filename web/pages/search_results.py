@@ -742,7 +742,9 @@ def _quick_view_image_inputs(result, page, p_num, fl_id=None):
 
 def _quick_view_thumb_url(img_url: str) -> str:
     """The 400-px image Quick View draws first (initProgressiveImages loads the full one after)."""
-    if img_url.startswith('/api/'):  # every library proxy takes width= (web/api.py)
+    # Every library proxy takes width= (web/api.py) but the Bodleian's: its files come as they
+    # are, so a second address for the same file would only load it twice.
+    if img_url.startswith('/api/') and not img_url.startswith('/api/bodleian_image/'):
         return f"{img_url}{'&' if '?' in img_url else '?'}width=400"
     return img_url
 
@@ -1744,8 +1746,8 @@ def create_result_card(search_state, refs, index, result):
                 pass  # NLI enrichment failed; continue without
             if is_oxford:
                 try:
-                    from web.pages.browse import get_oxford_direct_image_url
-                    _ox_url = get_oxford_direct_image_url(display.get('shelfmark', ''), page_idx)
+                    from web.services import get_oxford_image_src
+                    _ox_url = get_oxford_image_src(display.get('shelfmark', ''), page_idx, thumbnail=True)
                     if _ox_url:
                         _img_url = _ox_url
                     else:

@@ -2259,7 +2259,9 @@ def _load_image(url: str) -> tuple:
     from shared.nli_circuit_breaker import (
         NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT, is_open, record_failure, record_success,
     )
+    from shared.bodleian_images import via_website
     from shared.nli_fetch import is_nli_host, nli_image_get, nli_refused
+    url = via_website(url)                         # a Bodleian image: from the website (GS-255)
     nli = is_nli_host(url)
     if nli and is_open():                          # NLI down: no network call
         return None, False

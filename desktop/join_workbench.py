@@ -925,6 +925,7 @@ if _QT_AVAILABLE:
                 record_success as _nli_record_success,
             )
             from shared.nli_fetch import is_nli_host, nli_image_get, nli_refused
+            from shared.bodleian_images import via_website
 
             for i, sid in enumerate(self.sids):
                 if self._cancel:
@@ -935,6 +936,8 @@ if _QT_AVAILABLE:
                     if sid:
                         url = self.wb.meta_mgr.get_thumbnail(sid, size=320)
                         if url:
+                            # A Bodleian image: from the website (shared/bodleian_images.py, GS-255).
+                            url = via_website(url)
                             nli = is_nli_host(url)
                             # NLI down -> fail fast, no network. Non-NLI hosts
                             # never consult the NLI breaker.

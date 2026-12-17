@@ -124,15 +124,16 @@ class TestBuildThumbnailUrlSynthetic:
 class TestBuildThumbnailUrlOxford:
     """Oxford fork: Bodleian direct URL or /api/oxford_image proxy — NOT the NLI proxy."""
 
-    def test_derivable_oxford_shelfmark_returns_bodleian_url(self):
-        """MS Heb e.7/5, page_idx=0 -> bodleian.ox.ac.uk URL."""
+    def test_derivable_oxford_shelfmark_returns_the_websites_bodleian_thumbnail(self):
+        """MS Heb e.7/5, page_idx=0 -> the Bodleian's thumbnail through the website (GS-255):
+        a reader's browser never loads the Bodleian's own address."""
         url = build_thumbnail_url(
             _NLI_SYS_ID, page=1,
             shelfmark=_OX_SHELFMARK, library_code=_OX_LIBRARY
         )
         assert url is not None
-        # Must be a Bodleian URL (derivable shelfmark) or /api/oxford_image
-        assert urlsplit(url).hostname == "hebrew.bodleian.ox.ac.uk" or url.startswith("/api/oxford_image/")
+        assert urlsplit(url).hostname is None
+        assert url.startswith("/api/bodleian_image/thumbs/") or url.startswith("/api/oxford_image/")
 
     def test_oxford_url_not_nli_proxy(self):
         url = build_thumbnail_url(
@@ -161,21 +162,24 @@ class TestBuildThumbnailUrlOxford:
         assert "/api/nli_image_by_sysid/" not in url
 
     def test_oxford_monkeypatch_bodleian_url(self):
-        """Monkeypatch: is_oxford_manuscript True + get_oxford_direct_image_url known URL."""
+        """Monkeypatch: is_oxford_manuscript True + get_oxford_image_src known path; a grid
+        asks for the thumbnail."""
+        src = "/api/bodleian_image/thumbs/MS_HEB_e_7_5a.jpg"
         with (
             patch.object(cgrid, "is_oxford_manuscript", return_value=True),
-            patch.object(cgrid, "get_oxford_direct_image_url", return_value="https://bodleian.example/img.jpg"),
+            patch.object(cgrid, "get_oxford_image_src", return_value=src) as image_src,
         ):
             url = build_thumbnail_url("990099999990205171", page=1)
-        assert url == "https://bodleian.example/img.jpg"
+        assert url == src
+        assert image_src.call_args.kwargs.get("thumbnail") is True
         assert "/api/nli_image_by_sysid/" not in url
 
     def test_oxford_monkeypatch_no_bodleian_uses_api_proxy(self):
-        """When get_oxford_direct_image_url returns empty, fallback to /api/oxford_image."""
+        """When get_oxford_image_src returns empty, fallback to /api/oxford_image."""
         sys_id = "990099999990205171"
         with (
             patch.object(cgrid, "is_oxford_manuscript", return_value=True),
-            patch.object(cgrid, "get_oxford_direct_image_url", return_value=""),
+            patch.object(cgrid, "get_oxford_image_src", return_value=""),
         ):
             url = build_thumbnail_url(sys_id, page=3)
         # page=3 -> page_idx = max(0, 3-1) = 2

@@ -27,11 +27,9 @@ fetches. It does NOT construct any direct ``iiif.nli.org.il`` URL and does NOT
 carry the ``NLI_IIIF_BASE`` constant (that constant lives in browse.py's separate
 direct-img-tag handleImageError path and must NEVER migrate here).
 
-Oxford's direct Bodleian URL (``get_oxford_direct_image_url``) is the documented
-intentional exception: Bodleian is a STATIC, non-NLI, non-IIIF-breaker host and
-the existing /browse behaviour. The NLI
-circuit breaker does not cover Bodleian; only the NLI path is hard-required to
-stay on the server-side proxy.
+Oxford's images come through the website's ``/api/bodleian_image/...`` path, never the
+Bodleian's own address: only the website's server asks the Bodleian, as one named client
+(shared/bodleian_images.py, GS-255).
 """
 from __future__ import annotations
 
@@ -41,6 +39,7 @@ from typing import Any, Dict, List, Optional
 
 from shared.cudl_identity import RESOLVER_REVISION as CUDL_RESOLVER_REVISION
 
+from shared.bodleian_images import proxy_path as bodleian_proxy_path
 from web.services import get_oxford_direct_image_url
 from shared.synthetic_sys_id import is_synthetic_sys_id
 
@@ -267,13 +266,12 @@ def resolve_image_url(
         # (d.50/19 Vol 1 = folio 19, Vol 2 = folio 20). Oxford folios have 2 sides
         # (recto 'a' + verso 'b'), so offset by preceding volumes, not pages.
         _ox_folio_offset = max(0, (volume_suffix or 1) - 1)
-        # Documented exception: prefer the direct Bodleian URL in the
-        # browser to avoid production /api proxy failures. Bodleian is a STATIC,
-        # non-NLI host with no circuit breaker. The NLI-proxy restriction
-        # applies only to NLI/iiif.nli.org.il paths, NOT to Bodleian.
+        # The exact side's image, through the website (/api/bodleian_image): the reader's
+        # browser never asks the Bodleian itself (GS-255). A thumbnail is the Bodleian's own.
         oxford_direct = oxford_image_url or get_oxford_direct_image_url(shelfmark, page_idx, folio_offset=_ox_folio_offset)
-        if oxford_direct:
-            img_url = f"{oxford_direct}{cache_bust_direct}"
+        oxford_src = bodleian_proxy_path(oxford_direct, thumbnail=surface == 'thumbnail')
+        if oxford_src:
+            img_url = f"{oxford_src}{cache_bust_direct}"
         else:
             img_url = f"/api/oxford_image/{sys_id}?page={page_idx}{cache_bust_api}{_width_api}"
     elif active_source == 'cambridge' and _has_cambridge_images and not is_oxford:

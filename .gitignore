@@ -211,6 +211,10 @@ tmp/codex_*
 # checkout would overwrite if a copy were tracked.
 /joins_data/
 
+# The Bodleian's images kept by the website's server and its request counts
+# (shared/bodleian_images.py), when no LOCALAPPDATA or BODLEIAN_IMAGE_CACHE_DIR places them.
+/cache/bodleian/
+
 # PGP raw text dump (~317 MB), sibling of the already-ignored `pgp_data/*.db`
 # above.
 pgp_data/pgp-text/

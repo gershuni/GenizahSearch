@@ -88,6 +88,10 @@ Curated pointers, not a listing.
   twin is `desktop/widgets::scroll_to_first_match`, and
   [desktop/browse_hit.py](../../desktop/browse_hit.py) keeps Browse's: the folio a result opened on,
   its hit scrolled to and the transcription chosen to hold it.
+  [shared/bodleian_images.py](../../shared/bodleian_images.py) is the one client of the Bodleian's
+  image host (GS-255): only the web server asks it, named, rate-capped and with a copy on disk;
+  pages load `/api/bodleian_image/...` (`web/services.py::get_oxford_image_src`) and the desktop
+  asks the website (`via_website`). A Bodleian address is only ever a link a person clicks.
 - **Desktop (`desktop/` and `genizah_app.py`).** The PyQt6 main window is `genizah_app.py`;
   dialogs, widgets, the result viewer, the update UI and telemetry live in `desktop/`
   ([desktop/telemetry.py](../../desktop/telemetry.py) classifies crash frames by source-file

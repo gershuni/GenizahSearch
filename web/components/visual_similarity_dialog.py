@@ -28,7 +28,8 @@ from shared.joins_lab import (
 )
 from web.components.candidate_grid import build_thumbnail_url, nest_options
 from web.safe_storage import safe_user_get, safe_user_set
-from web.services import get_oxford_direct_image_url, is_oxford_manuscript
+from shared.bodleian_images import proxy_path as bodleian_proxy_path
+from web.services import get_oxford_image_src, is_oxford_manuscript
 from web.translations import tr, get_language
 
 logger = logging.getLogger(__name__)
@@ -173,10 +174,12 @@ def _pick_preview_image_url(
     width_param = f'&width={_PREVIEW_IMAGE_WIDTH}'
 
     if is_oxford_manuscript(shelfmark, library_code):
+        # Through the website, never the Bodleian's own address (GS-255).
         thumb_url = (images_ext[0] or {}).get('thumb_url') if images_ext else ''
-        if thumb_url:
-            return thumb_url
-        direct = get_oxford_direct_image_url(shelfmark, 0, folio_offset=0)
+        thumb_src = bodleian_proxy_path(thumb_url)
+        if thumb_src:
+            return thumb_src
+        direct = get_oxford_image_src(shelfmark, 0, folio_offset=0, thumbnail=True)
         return direct or f"/api/oxford_image/{sys_id}?page=0{width_param}"
 
     if ext_provider == 'jts' and images_ext:

@@ -228,7 +228,7 @@ def test_previous_and_next_walk_the_manuscript_s_images(tmp_path, monkeypatch):
     monkeypatch.setattr(picker, 'item_details', _details_of(JOINS))
     monkeypatch.setattr(picker, '_thumbnail_src', lambda sys_id, shelfmark, width=320: f'/img/{sys_id}/1')
     monkeypatch.setattr(picker, '_image_total', lambda sys_id: 3)
-    monkeypatch.setattr(picker, '_page_src', lambda sys_id, shelfmark, page, width: f'/img/{sys_id}/{page}')
+    monkeypatch.setattr(picker, '_page_src', lambda sys_id, shelfmark, page, width, **_kw: f'/img/{sys_id}/{page}')
     scripts = []
     # every script through the element's client: ui.run_javascript has no page in the background task
     # that draws the arrows (it raised there, in the console)
@@ -304,7 +304,7 @@ def test_the_picture_has_zoom_buttons_and_a_page_step_fits_it_again(tmp_path, mo
     monkeypatch.setattr(picker, 'item_details', _details_of(JOINS))
     monkeypatch.setattr(picker, '_thumbnail_src', lambda sys_id, shelfmark, width=320: f'/img/{sys_id}/1?width=300')
     monkeypatch.setattr(picker, '_image_total', lambda sys_id: 2)
-    monkeypatch.setattr(picker, '_page_src', lambda sys_id, shelfmark, page, width: f'/img/{sys_id}/{page}?width=300')
+    monkeypatch.setattr(picker, '_page_src', lambda sys_id, shelfmark, page, width, **_kw: f'/img/{sys_id}/{page}?width=300')
     scripts = []
     monkeypatch.setattr(picker, '_run_js', lambda _element, code: scripts.append(code))
     svc = _setup(tmp_path)

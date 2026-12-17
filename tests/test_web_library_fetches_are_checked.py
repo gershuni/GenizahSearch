@@ -39,12 +39,13 @@ HTTP_VERBS = {'get', 'post', 'head', 'put', 'patch', 'delete', 'request', 'optio
 CHECKERS = {
     ('shared/puzzle_image_service.py', 'get_with_checked_redirects'):
         'the checked-hop helper: each hop is requested with allow_redirects=False',
-    ('shared/puzzle_image_service.py', '_image_get'):
-        'web rules -> get_with_checked_redirects; the plain branch is the desktop call',
     ('shared/nli_fetch.py', '_get_once'):
         'one hop of nli_image_get; each redirect target goes through allowed_url when given',
     ('shared/metadata_manager.py', 'MetadataManager._library_get'):
         'checked_library_fetches -> get_with_checked_redirects; the plain branch is the desktop call',
+    ('shared/bodleian_images.py', 'BodleianImageFetcher._ask'):
+        'the Bodleian client: the URL is rebuilt from a checked kind and file name on the one '
+        'Bodleian host and requested with allow_redirects=False; a redirect is never followed',
 }
 
 # (file, function): direct calls to services that are not library image,

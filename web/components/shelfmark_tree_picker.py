@@ -582,7 +582,7 @@ def _look_pages(sys_id: str, shelfmark: str, next_id: str = '', next_shelfmark: 
     small (``low_width``: shown blurred while the large one comes; the tiles' address for a first image);
     and the image the next shelfmark opens on. BLOCKING (the image lists, the routes): off the loop."""
     def at(sid: str, name: str, page: int) -> str:
-        src = _page_src(sid, name, page, 400)
+        src = _page_src(sid, name, page, 400, full_size=True)
         return _WIDTH_PARAM.sub(r'\g<1>__W__', src) if src else ''
     total, start = _opening(sys_id)
     pages = [at(sys_id, shelfmark, p) for p in range(1, max(1, total) + 1)]
@@ -595,19 +595,22 @@ def _look_pages(sys_id: str, shelfmark: str, next_id: str = '', next_shelfmark: 
     return pages, start, low, nxt
 
 
-def _page_src(sys_id: str, shelfmark: str, page: int, width: int) -> str:
-    """The address of the manuscript's image ``page`` (from 1), by the site's own image routes."""
+def _page_src(sys_id: str, shelfmark: str, page: int, width: int, *, full_size: bool = False) -> str:
+    """The address of the manuscript's image ``page`` (from 1), by the site's own image routes.
+    ``full_size``: a large view's (the quick look's): an Oxford leaf's full image, not its thumbnail,
+    whose address has no width the browser could raise."""
     try:
         from web.components.candidate_grid import build_thumbnail_url
-        return build_thumbnail_url(sys_id, page, shelfmark or '', _code_of(sys_id), width=width) or ''
+        return build_thumbnail_url(sys_id, page, shelfmark or '', _code_of(sys_id), width=width,
+                                   full_size=full_size) or ''
     except Exception:   # noqa: BLE001 -- no image
         return ''
 
 
 #: The pane's picture, zoomed in the browser: the wheel over it (at the pointer), + / -, a drag once zoomed,
 #: a double click to fit it again; past 1 the picture is asked for again at 1,200 pixels when its address
-#: has a width (the site's image routes), once. ``__stpZoom.by(id, factor)`` / ``reset(id)``, ``id`` the
-#: box's element id. Defined once a page.
+#: has a width (the site's image routes), once, and an Oxford leaf's thumbnail as its full image.
+#: ``__stpZoom.by(id, factor)`` / ``reset(id)``, ``id`` the box's element id. Defined once a page.
 _ZOOM_JS = """
 window.__stpZoom = window.__stpZoom || {
   MAX: 8,
@@ -674,11 +677,18 @@ window.__stpZoom = window.__stpZoom || {
     if (!img || box.__z.z <= 1 || img.dataset.sharp === img.getAttribute('src')) return;
     const src = img.getAttribute('src') || '';
     const has = src.match(/[?&]width=(\\d+)/);
-    if (!has) return;
-    // 1,200 pixels (the pane's); the quick look's, already that wide, twice its width up to the routes' 2,000
-    const now = +has[1], want = Math.max(1200, Math.min(2000, Math.ceil(now * 2 / 200) * 200));
-    if (want <= now) return;
-    const sharp = src.replace(/([?&]width=)\\d+/, '$1' + want);
+    let sharp;
+    if (has) {
+      // 1,200 pixels (the pane's); the quick look's, already that wide, twice its width up to the routes' 2,000
+      const now = +has[1], want = Math.max(1200, Math.min(2000, Math.ceil(now * 2 / 200) * 200));
+      if (want <= now) return;
+      sharp = src.replace(/([?&]width=)\\d+/, '$1' + want);
+    } else if (src.indexOf('/api/bodleian_image/thumbs/') === 0) {
+      // an Oxford leaf's thumbnail has no width to raise: its full image, through the website (GS-255)
+      sharp = '/api/bodleian_image/full/' + src.slice('/api/bodleian_image/thumbs/'.length);
+    } else {
+      return;
+    }
     const pre = new Image();
     pre.onload = () => { if (img.getAttribute('src') === src) { img.src = sharp; img.dataset.sharp = sharp; } };
     pre.src = sharp;
@@ -715,7 +725,8 @@ window.__stpZoom = window.__stpZoom || {
 #: ahead)``: ``id`` the zoom box's element id, ``low`` a picture at hand shown at once ('' none), ``page``
 #: the image's address with ``__W__`` for its width, asked for at the width that fills the window
 #: (``shared.shelfmark_tree_details.look_width``: in steps, 400 to 1,600) and put in place when it has come;
-#: ``ahead`` addresses fetched at that width before they are asked for (the next image, the next shelfmark's).
+#: ``ahead`` addresses fetched at that width before they are asked for (the next image, the next shelfmark's),
+#: once ``page`` has come. A ``page`` that does not come never leaves another image's picture in its place.
 #: Its keys while it is open: the arrows the list's shelfmarks (mirrored in Hebrew), Shift or Ctrl + an arrow, Up /
 #: Down and PgUp / PgDn the images, Home / End, + / - / 0, R / Shift+R, Space, Enter, Q (Esc: the dialog's own)
 #: -- each the bar's button (by the key: a Hebrew layout types ק and ר).
@@ -759,33 +770,51 @@ window.__stpLook = window.__stpLook || (() => {
       const wait = (on) => stage.classList.toggle('stp-look-wait', !!on);
       wait(page ? true : (o.fresh && !o.none));
       const ratio = () => (img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0);
+      // img.dataset.of: the image whose picture is in place (``low`` is this one's, at hand)
+      if (low && img.getAttribute('src') === low) img.dataset.of = page || '';
       const sized = (aspect) => {
         if (!page || img.dataset.want !== page) return;
         const w = this.width(stage, aspect), url = page.split('__W__').join(String(w));
         box.dataset.width = String(w);
-        (ahead || []).forEach((t) => { if (t) (new Image()).src = t.split('__W__').join(String(w)); });
-        if (img.getAttribute('src') === url) { wait(false); return; }
+        // the images ahead only once this one has come: they never hold it back (the Bodleian's
+        // are asked two at a time, GS-255)
+        const prefetch = () => (ahead || []).forEach((t) => { if (t) (new Image()).src = t.split('__W__').join(String(w)); });
+        if (img.getAttribute('src') === url) { wait(false); prefetch(); return; }
         const pre = new Image();
         pre.onload = () => {
           if (img.dataset.want !== page) return;
           img.src = url;
+          img.dataset.of = page;
           delete img.dataset.sharp;
           wait(false);
           if (box.__z && window.__stpZoom) window.__stpZoom.apply(box);
+          prefetch();
         };
-        pre.onerror = () => { if (img.dataset.want === page) wait(false); };
+        // one that does not come: never another image's picture in its place (the page before's)
+        pre.onerror = () => {
+          if (img.dataset.want !== page) return;
+          if (img.dataset.of !== page) { img.removeAttribute('src'); img.dataset.of = ''; }
+          wait(false);
+        };
         pre.src = url;
       };
       if (low && img.getAttribute('src') !== low) {
         // never a broken picture: one that does not come leaves the place empty, the spinner on it
-        img.onload = () => { img.onload = null; img.onerror = null; sized(ratio()); };
-        img.onerror = () => { img.onload = null; img.onerror = null; img.removeAttribute('src'); sized(0); };
+        img.onload = () => { img.onload = null; img.onerror = null; img.dataset.of = page || ''; sized(ratio()); };
+        img.onerror = () => {
+          img.onload = null; img.onerror = null; img.removeAttribute('src'); img.dataset.of = ''; sized(0);
+        };
         img.src = low;
       } else if (!low && o.fresh) {
         img.removeAttribute('src');
+        img.dataset.of = '';
         sized(0);
       } else if (img.getAttribute('src') && !img.complete) {
-        img.onload = () => { img.onload = null; sized(ratio()); };
+        // the picture at hand still coming (asked by the call before): this call answers it, both ways
+        img.onload = () => { img.onload = null; img.onerror = null; sized(ratio()); };
+        img.onerror = () => {
+          img.onload = null; img.onerror = null; img.removeAttribute('src'); img.dataset.of = ''; sized(0);
+        };
       } else {
         sized(ratio());
       }

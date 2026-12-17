@@ -68,9 +68,15 @@ def _code_defaults():
         DEFAULT_BROWSE_CORE_TIMEOUT,
         DEFAULT_BROWSE_CORE_WARMUP_TIMEOUT,
     )
-    from shared import host_circuit_breaker, upstream_fetch
+    from shared import bodleian_images, host_circuit_breaker, upstream_fetch
     from web import framework_patches, upstream_admission
     return {
+        # What the Bodleian is promised (GS-255): a wrong number here breaks the promise.
+        "BODLEIAN_MIN_INTERVAL": bodleian_images.BODLEIAN_MIN_INTERVAL,
+        "BODLEIAN_MAX_CONCURRENT": bodleian_images.BODLEIAN_MAX_CONCURRENT,
+        "BODLEIAN_MAX_WAIT": bodleian_images.BODLEIAN_MAX_WAIT,
+        "BODLEIAN_PAUSE": bodleian_images.BODLEIAN_PAUSE,
+        "BODLEIAN_IMAGE_CACHE_MAX_BYTES": bodleian_images.BODLEIAN_IMAGE_CACHE_MAX_BYTES,
         "RECONNECT_PAGE_KEEP_SECONDS": framework_patches.DEFAULT_PAGE_KEEP_SECONDS,
         "RECONNECT_PAGE_KEEP_MAX": framework_patches.DEFAULT_PAGE_KEEP_MAX,
         "HOST_CIRCUIT_THRESHOLD": host_circuit_breaker.HOST_CIRCUIT_THRESHOLD,

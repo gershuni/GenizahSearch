@@ -101,13 +101,25 @@ def test_pick_preview_image_url_prefers_oxford_thumb_url_when_available():
         "990001234560205171",
         shelfmark="MS Heb. e. 93/58",
         library_code="Oxford",
+        cached={"images_ext": [{"thumb_url": "https://hebrew.bodleian.ox.ac.uk/fragments/thumbs/MS_HEB_e_93_58b.jpg"}]},
+    )
+
+    # Through the website, never the Bodleian's own address (GS-255).
+    assert out == "/api/bodleian_image/thumbs/MS_HEB_e_93_58b.jpg"
+
+
+def test_pick_preview_image_url_never_loads_a_thumb_url_off_the_bodleian_host():
+    out = _pick_preview_image_url(
+        "990001234560205171",
+        shelfmark="MS Heb. e. 93/58",
+        library_code="Oxford",
         cached={"images_ext": [{"thumb_url": "https://bodleian.example/thumb.jpg"}]},
     )
 
-    assert out == "https://bodleian.example/thumb.jpg"
+    assert out == "/api/bodleian_image/thumbs/MS_HEB_e_93_58a.jpg"
 
 
-def test_pick_preview_image_url_builds_direct_oxford_image_without_thumb():
+def test_pick_preview_image_url_builds_the_oxford_thumbnail_without_thumb():
     out = _pick_preview_image_url(
         "990001234560205171",
         shelfmark="MS Heb. e. 93/58",
@@ -115,7 +127,7 @@ def test_pick_preview_image_url_builds_direct_oxford_image_without_thumb():
         cached={},
     )
 
-    assert out == "https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_e_93_58a.jpg"
+    assert out == "/api/bodleian_image/thumbs/MS_HEB_e_93_58a.jpg"
 
 
 def test_domain_label_is_hebrew_only_in_the_hebrew_ui():

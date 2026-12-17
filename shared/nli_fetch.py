@@ -190,7 +190,12 @@ def nli_image_get(url, *, headers=None, timeout=None, stream=False,
     allow_redirects = kwargs.pop('allow_redirects', True)
     current_url = url
     redirects_left = _MAX_REDIRECTS
+    from shared.bodleian_images import is_bodleian_host
     while True:
+        # The Bodleian's image host: asked only by its one client (shared/bodleian_images.py,
+        # GS-255). The desktop asks the website for those images (``via_website``).
+        if is_bodleian_host(current_url):
+            raise RedirectNotAllowed(f"The Bodleian's image host is asked only by its client: {host_of(current_url)}")
         verify = nli_verify_for(current_url)
         resp = _get_once(
             current_url, verify=verify, headers=nli_headers_for(current_url, headers), timeout=timeout,

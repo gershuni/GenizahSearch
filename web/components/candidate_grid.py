@@ -44,7 +44,7 @@ from shared.joins_lab import (
     normalize_filter_mode, normalize_order, order_candidates, path_passes,
 )
 from shared.synthetic_sys_id import is_synthetic_sys_id
-from web.services import is_oxford_manuscript, get_oxford_direct_image_url
+from web.services import is_oxford_manuscript, get_oxford_image_src
 from web.translations import tr, get_language, is_rtl
 
 
@@ -521,6 +521,8 @@ def build_thumbnail_url(
     shelfmark: str = "",
     library_code: str = "",
     width: int = 300,
+    *,
+    full_size: bool = False,
 ) -> Optional[str]:
     """Derive a proxy thumbnail URL for a candidate.
 
@@ -531,8 +533,10 @@ def build_thumbnail_url(
 
     Rules:
         1. Synthetic sys_ids → None (placeholder path only).
-        2. Oxford manuscripts (is_oxford_manuscript) → Bodleian direct URL when
-           derivable, else /api/oxford_image/{sys_id}?page=...  NOT the NLI proxy.
+        2. Oxford manuscripts (is_oxford_manuscript) → the Bodleian's thumbnail through
+           /api/bodleian_image when derivable (its full image with ``full_size``: a large
+           view, whose address has no width to raise), else /api/oxford_image/{sys_id}?page=...
+           NOT the NLI proxy, and never the Bodleian's own address (GS-255).
         3. Everything else → /api/nli_image_by_sysid/{sys_id}?page=...&width=300 while
            NLI is UP; when the NLI breaker is OPEN (NLI down), route by
            library_code to the provider proxy (/api/cambridge_image, etc.) so CUDL/
@@ -545,7 +549,7 @@ def build_thumbnail_url(
     if is_synthetic_sys_id(sys_id):
         return None
 
-    # Oxford fork: direct Bodleian URL or /api/oxford_image proxy.
+    # Oxford fork: the Bodleian's thumbnail through /api/bodleian_image, or /api/oxford_image.
     try:
         is_oxford = is_oxford_manuscript(shelfmark, library_code)
     except Exception:
@@ -553,11 +557,11 @@ def build_thumbnail_url(
 
     if is_oxford:
         try:
-            ox_url = get_oxford_direct_image_url(shelfmark, page_idx)
+            ox_url = get_oxford_image_src(shelfmark, page_idx, thumbnail=not full_size)
         except Exception:
             ox_url = ""
         if ox_url:
-            return ox_url  # Direct Bodleian (documented exception)
+            return ox_url  # never the Bodleian's own address (GS-255)
         return f"/api/oxford_image/{sys_id}?page={page_idx}"
 
     # Non-Oxford providers (Cambridge/CUDL, Manchester, JTS):

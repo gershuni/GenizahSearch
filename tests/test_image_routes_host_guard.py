@@ -149,13 +149,30 @@ def test_proxy_image_guards_a_library_host_and_leaves_nli_alone(client, monkeypa
     assert calls[0][1]['timeout'] == (api.NLI_CONNECT_TIMEOUT, api.NLI_IMAGE_READ_TIMEOUT)
 
 
-def test_oxford_still_sends_the_browser_to_the_library_when_its_host_is_open(client, monkeypatch):
+@pytest.mark.parametrize('provider', ['cambridge', 'manchester', 'jts'])
+def test_a_library_route_never_asks_the_bodleian_for_an_oxford_manuscript(client, monkeypatch, entries,
+                                                                          provider):
+    """An Oxford manuscript's images are the Bodleian's: asked for at another library's route (as
+    /api/puzzle_ext_image?provider=... can), it is not found, and nothing is fetched (GS-255)."""
+    entries['entry'] = {'images_ext': [{'url': BODLEIAN, 'fl_id': 'f1'}]}
+    calls = []
+    monkeypatch.setattr(requests, 'get', lambda url, **kw: calls.append(url))
+    resp = client.get(f'/api/{provider}_image/{SYS}?page=0')
+    assert resp.status_code == 404
+    assert calls == []
+
+
+def test_an_open_bodleian_breaker_answers_503_and_never_sends_the_browser_there(client, monkeypatch):
+    """GS-255: the reader is never redirected to the Bodleian (its bot check, and one more
+    unnamed client); the viewer shows "Image not available" with the Bodleian link."""
     breaker = hcb.breaker_for(BODLEIAN)
     for _ in range(hcb.HOST_CIRCUIT_THRESHOLD):
         breaker.record_failure('timeout', 't')
     calls = _fetch(monkeypatch, IMAGE)
     resp = client.get(f'/api/oxford_image/{SYS}?page=0')
-    assert resp.status_code == 307 and resp.headers['location'] == BODLEIAN
+    assert resp.status_code == 503
+    assert 'location' not in resp.headers
+    assert resp.headers['cache-control'] == 'no-store'
     assert calls == []
 
 

@@ -512,13 +512,14 @@ def test_a_leaf_keeps_recto_and_verso_and_a_longer_fragment_is_numbered():
         assert di.thumbnail_url(four[2]) == f'/api/nli_image_by_sysid/{SID_A}?page=2&width=240'
     assert di.shown_image(four, {di.KEY_IMAGE_SHOWN: f'{SID_A}:3'})['page_index'] == 3
     assert di.shown_image(four, {di.KEY_IMAGE_SHOWN: 'gone:0'})['page_index'] == 0  # a removed fragment's image
-    # A Bodleian fragment named as PGP names it: told by its library, its image by the Bodleian's name.
+    # A Bodleian fragment named as PGP names it: told by its library, its image by the Bodleian's name,
+    # loaded through the website (GS-255), its thumbnail the Bodleian's own.
     bodleian = di.desk_images([{'sys_id': SID_A, 'shelfmark': 'Bodl. MS heb. f 56/59', 'pages': []}],
                               library_for=lambda sys_id: 'Oxford')
     assert [i['url'] for i in bodleian] == [
-        'https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_f_56_59a.jpg',
-        'https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_f_56_59b.jpg']
-    assert di.thumbnail_url(bodleian[0]) == bodleian[0]['url']
+        '/api/bodleian_image/full/MS_HEB_f_56_59a.jpg',
+        '/api/bodleian_image/full/MS_HEB_f_56_59b.jpg']
+    assert di.thumbnail_url(bodleian[0]) == '/api/bodleian_image/thumbs/MS_HEB_f_56_59a.jpg'
     entries = [{'sys_id': SID_A, 'shelfmark': 'Frag A', 'pages': []}, {'sys_id': SID_B, 'shelfmark': 'Frag B', 'pages': []}]
     shown = di.shown_text_image(entries, {di.KEY_IMAGE_SHOWN: f'{SID_B}:1'}, document_text=True)
     assert (shown['frag_idx'], shown['page_index']) == (1, 1)

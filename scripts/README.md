@@ -226,6 +226,8 @@ on the server before a file is served.
   checks)
 - `soak_search_api.py` -- live soak test against `/api/search`, observing the rate limit end to end; not
   part of CI
+- `bodleian_requests.py` -- prints, by month, how often the website asked the Bodleian for an image (the
+  counts of `shared/bodleian_images.py`)
 - `verify_privileged_column_guards.sql` -- checks the privileged-column-guards migration on a live Supabase
   project
 - `verify_profiles_no_email_username.sql` -- checks the profiles no-email-username migration (superseded by

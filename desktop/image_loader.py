@@ -42,6 +42,7 @@ from shared.nli_circuit_breaker import (
     record_failure as _nli_record_failure,
     record_success as _nli_record_success,
 )
+from shared.bodleian_images import via_website
 from shared.nli_fetch import is_nli_host, nli_image_get, nli_refused
 from shared.metadata_manager import ROSETTA_PLACEHOLDER_MAX_BYTES
 from shared.upstream_fetch import HostUnavailable, guarded_get
@@ -439,7 +440,11 @@ class ImageLoaderThread(QThread):
         during an outage instead of waiting the full read timeout on every
         image) and feed it on failure. Non-NLI libraries (Cambridge/Oxford/JTS)
         are never counted toward the NLI breaker and keep full TLS verification.
+
+        A Bodleian image is asked of genizahsearch.com (``via_website``): only the website's
+        server asks the Bodleian, as one named client (shared/bodleian_images.py, GS-255).
         """
+        target_url = via_website(target_url)
         nli = is_nli_host(target_url)
         # If NLI has been failing consistently, short-circuit without a network
         # call. A non-NLI failure must never trip the NLI breaker, so only NLI

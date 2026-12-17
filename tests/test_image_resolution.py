@@ -191,7 +191,8 @@ def test_resolve_image_url_synthetic_with_cambridge_images():
 # ─── Oxford direct-Bodleian exception ──────────────────────────────
 
 def test_resolve_image_url_oxford_bodleian_derivable():
-    """Oxford with a Bodleian-derivable shelfmark → direct Bodleian URL (exception)."""
+    """Oxford with a Bodleian-derivable shelfmark → that side's image through the website
+    (/api/bodleian_image), never the Bodleian's own address (GS-255)."""
     result = resolve_image_url(
         sys_id=REAL_SYS_ID,
         p_num=1,
@@ -201,10 +202,8 @@ def test_resolve_image_url_oxford_bodleian_derivable():
         source_user_override=True,
     )
     assert result['has_image'] is True
-    # Must be a Bodleian URL, NOT a proxy URL and NOT iiif.nli.org.il
-    assert urlsplit(result['img_url']).hostname == 'hebrew.bodleian.ox.ac.uk', (
-        f"Expected direct Bodleian URL (bodleian.ox.ac.uk); got: {result['img_url']!r}"
-    )
+    assert urlsplit(result['img_url']).hostname is None, result['img_url']
+    assert result['img_url'].startswith('/api/bodleian_image/full/MS_HEB_e_93_58a.jpg'), result['img_url']
     assert '/api/oxford_image/' not in result['img_url']
     assert 'iiif.nli.org.il' not in result['img_url']
 

@@ -3479,6 +3479,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
 *Triage 2026-10-25:* still open. desktop/image_loader.py:188 and tests/test_oxford_image_source_fallback.py:4,154 still handle the Anubis challenge page as a failure; viewers.py:1423-1450 only shows translated failure notices. _tmp/bodleian_allowlist_request_draft.md still exists. The block is external (allowlist or owner ruling); no code change since 2026-10-05 alters it.
 
+*2026-12-16:* the code side of an allowlist is done; the block itself is still external. GenizahSearch is now one client the Bodleian can allow by name: only the website's server asks `hebrew.bodleian.ox.ac.uk` (`shared/bodleian_images.py`), with User-Agent `GenizahSearch/<version> (+https://genizahsearch.com; <BODLEIAN_CONTACT>)` and no Referer, at most one request a second, a 15-minute stop after a refusal, a disk copy so each image is asked once, and daily counts (`scripts/bodleian_requests.py`). Readers' browsers and the desktop ask the website (`/api/bodleian_image/<full|thumbs>/<file>`). What remains: the Bodleian adds an Anubis allow rule for the server's address and that User-Agent on `/fragments/full/` and `/fragments/thumbs/`. The request letter is drafted outside this repository.
+
 ## GS-256
 
 **Browse/catalog raw HTML is mostly an app shell, with little indexable content before hydration** · ops · Website · ⏳ Needs a check · opened —

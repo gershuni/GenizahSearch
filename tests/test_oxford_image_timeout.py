@@ -40,33 +40,43 @@ def client(monkeypatch):
         yield test_client
 
 
-def test_the_bodleian_fetch_has_a_short_timeout(client, monkeypatch):
-    seen = {}
+def _fetcher(monkeypatch, tmp_path, fetch):
+    from shared import bodleian_images
+    fetcher = bodleian_images.BodleianImageFetcher(str(tmp_path), getter=fetch, sleep=lambda s: None)
+    monkeypatch.setattr(bodleian_images, '_default', fetcher)
+    return fetcher
+
+
+def test_the_bodleian_fetch_has_a_short_timeout(client, monkeypatch, tmp_path):
+    seen = []
 
     def fetch(url, **kwargs):
-        seen['url'] = url
-        seen['timeout'] = kwargs.get('timeout')
+        seen.append((url, kwargs.get('timeout')))
         return SimpleNamespace(status_code=200, headers={'Content-Type': 'text/html'}, content=b'<html>')
 
-    monkeypatch.setattr('shared.puzzle_image_service.get_with_checked_redirects', fetch)
+    _fetcher(monkeypatch, tmp_path, fetch)
     response = client.get(f'/api/oxford_image/{SYS}?page=0')
-    assert seen['url'] == BODLEIAN
-    assert seen['timeout'] == api.OXFORD_IMAGE_TIMEOUT
+    assert seen == [(BODLEIAN, api.OXFORD_IMAGE_TIMEOUT)]
     connect, read = api.OXFORD_IMAGE_TIMEOUT
     assert connect + read <= 10, 'the reader waits this long for the Bodleian link'
-    # The bot-check page is not an image: the browser is sent to the library itself.
-    assert response.status_code == 307
-    assert response.headers['location'] == BODLEIAN
+    # The bot-check page is not an image. The browser is NOT sent to the library (GS-255):
+    # it would meet the same check, as one more unnamed client. The viewer shows its link.
+    assert response.status_code == 503
+    assert 'location' not in response.headers
+    assert response.headers['cache-control'] == 'no-store'
+    # ... and the server stops asking for a while: the next reader's request is not sent.
+    assert client.get(f'/api/oxford_image/{SYS}?page=0').status_code == 503
+    assert len(seen) == 1
 
 
-def test_a_timeout_still_sends_the_browser_to_the_library(client, monkeypatch):
+def test_a_timeout_answers_503_without_a_redirect(client, monkeypatch, tmp_path):
     import requests
 
     def fetch(url, **kwargs):
         raise requests.exceptions.ReadTimeout('no answer')
 
-    monkeypatch.setattr('shared.puzzle_image_service.get_with_checked_redirects', fetch)
+    _fetcher(monkeypatch, tmp_path, fetch)
     response = client.get(f'/api/oxford_image/{SYS}?page=0')
-    assert response.status_code == 307
-    assert response.headers['location'] == BODLEIAN
+    assert response.status_code == 503
+    assert 'location' not in response.headers
     assert response.headers['cache-control'] == 'no-store'

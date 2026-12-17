@@ -235,7 +235,7 @@ NLI_METADATA_STORE_TTL=2592000        # seconds a row answers in NLI's place (30
 NLI_METADATA_STORE_MAX_ROWS=200000    # row cap (about 2 KB a row, so 400 MB at most); past it the oldest-fetched
                                        # rows go, at each write and at web startup. 0 = no cap
 
-# Library image routes (/api/nli_image, nli_image_by_sysid, cambridge/manchester/jts/oxford_image;
+# Library image routes (/api/nli_image, nli_image_by_sysid, cambridge/manchester/jts/oxford_image, bodleian_image;
 # web-only, web/api.py). Since 2026-10-19 they set no session cookie, so these lifetimes reach
 # Cloudflare as well as browsers -- Cloudflare keeps them only under a Cache Rule for those paths
 # (no file extension). Only 200 image bytes get the lifetime; a 404/error/redirect is no-store.
@@ -247,7 +247,7 @@ IMAGE_CACHE_TTL=600                   # in-memory image cache lifetime, seconds 
 
 # The image proxies' counters per address (2026-11-30; web-only, web/image_proxy_limits.py). Every
 # GET/HEAD to /api/nli_image, nli_image_by_sysid, cambridge/manchester/jts/katz_image, oxford_image,
-# oxford_image_url, oxford_images, proxy_image, puzzle_image, puzzle_ext_image and puzzle_folios is
+# oxford_image_url, oxford_images, bodleian_image, proxy_image, puzzle_image, puzzle_ext_image and puzzle_folios is
 # charged to the visitor's address (_resolve_rate_limit_key), the minute limit first, so a request
 # refused for its rate spends no daily budget. Over either -> 429 (rate_limited / daily_limit_reached)
 # with Retry-After and Cache-Control: no-store. An image Cloudflare or the browser keeps never reaches
@@ -260,6 +260,34 @@ IMAGE_PROXY_DAILY_LIMIT=6000          # per-address image requests in a trailing
                                        # search-result and shelf thumbnails count too
 IMAGE_PROXY_MINUTE_LIMIT=1000         # per-address image requests in a sliding minute; above any reader's minute
                                        # (thumbnails arrive faster than a bulk client's pulls), so it stops bursts only
+
+# The Bodleian's images (2026-12-16; web-only, shared/bodleian_images.py; GS-255). The website's
+# server is GenizahSearch's ONE client of hebrew.bodleian.ox.ac.uk: readers' browsers load
+# /api/bodleian_image/<full|thumbs>/<file> and the desktop asks the website for the same path.
+# It names itself (User-Agent "GenizahSearch/<version> (+https://genizahsearch.com; <contact>)",
+# no Referer), keeps every image on disk so it asks once, counts each day's requests
+# (requests_by_day.json beside the images; scripts/bodleian_requests.py prints them by month),
+# and stops asking after a refusal. Why: since 2026-09 the host sits behind an Anubis bot check;
+# these are what the Bodleian is promised in return for letting this one client through. The
+# rate settings are per server process. Raising them breaks that promise: ask the Bodleian first.
+BODLEIAN_CONTACT=                     # an e-mail address or https URL added to the User-Agent; set it on the
+                                       # server, never in the code. Anything else is left out
+BODLEIAN_MIN_INTERVAL=1.0             # seconds between two requests to the Bodleian (at most one a second)
+BODLEIAN_MAX_CONCURRENT=2             # requests to the Bodleian at once
+BODLEIAN_MAX_WAIT=3                   # a request that would wait longer in all (a place, its turn, the gap)
+                                       # is not made; 0 = never wait (the reader
+                                       # gets 503 + Retry-After and the viewer's Bodleian link). On the
+                                       # website the host queue (UPSTREAM_HOST_QUEUE_WAIT) comes first
+                                       # and is not counted here
+BODLEIAN_PAUSE=900                    # seconds with no request after a refusal: the bot check's page, 401, 403,
+                                       # 429, 5xx (a longer Retry-After, in seconds or as a date, wins, up to
+                                       # 7 days); a timeout pauses 60 s. Kept across a restart
+                                       # (paused_until.json beside the counts)
+BODLEIAN_IMAGE_CACHE_DIR=             # the images, their counts and the pause; unset = <root>/cache/bodleian
+                                       # (shared/data_location.py), else cache/bodleian beside the code
+BODLEIAN_IMAGE_CACHE_MAX_BYTES=21474836480  # 20 GB; the least recently read go first. Both folders hold
+                                       # 20,554 files each (oxford_full_db.json). 0 = keep no image (each view
+                                       # asks); the counts are still kept
 
 # Reconnect backoff (2026-10-21; web-only, web/reconnect_backoff.py)
 # A restart drops every open tab's socket; when the server is back, each tab's handshake carries

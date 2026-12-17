@@ -293,6 +293,21 @@ def get_oxford_direct_image_url(shelfmark: str = '', page_idx: int = 0, folio_of
     side = 'b' if int(page_idx or 0) % 2 == 1 else 'a'
     return f"https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_{letter}_{volume}_{folio_num}{side}.jpg"
 
+
+def get_oxford_image_src(shelfmark: str = '', page_idx: int = 0, folio_offset: int = 0, *,
+                         thumbnail: bool = False) -> str:
+    """The address an ``<img>`` loads a Bodleian leaf from: the website's
+    ``/api/bodleian_image/...`` path for ``get_oxford_direct_image_url``'s image, or '' when the
+    shelfmark names none.
+
+    A reader's browser never loads the Bodleian's own image address: only the website's server
+    asks the Bodleian, as one named client (shared/bodleian_images.py, GS-255). The direct URL
+    stays what a person's link opens. ``thumbnail``: the Bodleian's thumbnail of the same side,
+    for a list or a grid.
+    """
+    from shared.bodleian_images import proxy_path
+    return proxy_path(get_oxford_direct_image_url(shelfmark, page_idx, folio_offset), thumbnail=thumbnail)
+
 # ============================================================================
 # Shelfmark lookup that says how it matched
 # ============================================================================

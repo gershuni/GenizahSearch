@@ -164,6 +164,21 @@ const checks = {
         assert.equal(box.kids[0].textContent, 'תמונה לא זמינה');
         assert.equal(box.kids[1].kids[0].textContent, 'פתח בספריות הבודליאנה');
     },
+    async 'an Oxford side is retried through the website, never from the Bodleian itself'() {
+        // GS-255: only the website's server asks the Bodleian. A failed NLI image of an Oxford
+        // page is retried at /api/bodleian_image, not at hebrew.bodleian.ox.ac.uk.
+        const page = makePage({ oxfordDirect: 'https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_f_43_2b.jpg' },
+            { src: `/api/nli_image_by_sysid/${SYS}?page=1` });
+        await page.sandbox.handleImageError(page.img, SYS, 1, true, null);
+        assert.equal(page.img.src, '/api/bodleian_image/full/MS_HEB_f_43_2b.jpg');
+    },
+    async 'a failed website Bodleian image is not retried at the Bodleian'() {
+        const page = makePage({ oxfordDirect: 'https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_f_43_2b.jpg' },
+            { src: 'http://localhost:8081/api/bodleian_image/full/MS_HEB_f_43_2b.jpg' });
+        await page.sandbox.handleImageError(page.img, SYS, 1, true, null);
+        assert.doesNotMatch(page.img.src, /hebrew\.bodleian/);
+        assert.equal(page.img.dataset.triedOxford, 'true');
+    },
     async 'an NLI fallback that loaded before init is not upgraded'() {
         const page = makePage({ creditFallback: 'nli', triedManifest: 'true' },
             { complete: true, naturalWidth: 2000, src: 'https://iiif.nli.org.il/IIIFv21/FL167042239/full/max/0/default.jpg' });

@@ -92,7 +92,7 @@ from web.puzzle_add_link import puzzle_add_param
 from web.safe_storage import safe_user_get, safe_user_set
 from web.services import (
     get_service,
-    get_oxford_direct_image_url,
+    get_oxford_image_src,
     is_oxford_manuscript,
 )
 from shared.synthetic_sys_id import is_synthetic_sys_id
@@ -3850,7 +3850,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                     for pg_idx in range(2):  # 0=recto, 1=verso
                                                         pg_label = tr('Recto') if pg_idx == 0 else tr('Verso')
                                                         if frag_is_oxford:
-                                                            img_src = get_oxford_direct_image_url(frag_sm, pg_idx)
+                                                            img_src = get_oxford_image_src(frag_sm, pg_idx)
                                                             if not img_src:
                                                                 img_src = f'/api/oxford_image/{frag_sid}?page={pg_idx}'
                                                         elif is_synthetic_sys_id(frag_sid):

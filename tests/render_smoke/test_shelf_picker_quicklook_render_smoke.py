@@ -102,7 +102,7 @@ def _setup(tmp_path, monkeypatch, scripts):
     monkeypatch.setattr(picker, 'item_details', details)
     monkeypatch.setattr(picker, '_thumbnail_src', lambda sys_id, shelfmark, width=320: f'/img/{sys_id}/1?width={width}')
     monkeypatch.setattr(picker, '_image_total', lambda sys_id: 3)
-    monkeypatch.setattr(picker, '_page_src', lambda sys_id, shelfmark, page, width: f'/img/{sys_id}/{page}?width={width}')
+    monkeypatch.setattr(picker, '_page_src', lambda sys_id, shelfmark, page, width, **_kw: f'/img/{sys_id}/{page}?width={width}')
     monkeypatch.setattr(picker, '_run_js', lambda element, code: scripts.append(code))
     db, _libraries, _meta = build_fixture(tmp_path)
     svc = ShelfmarkTreeService(str(db), thread_safe=True)
