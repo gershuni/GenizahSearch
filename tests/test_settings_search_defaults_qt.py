@@ -283,7 +283,7 @@ def test_the_scopes_are_the_windows_own():
 
 
 def test_each_scope_row_says_where_it_searches():
-    """The owner's words (2026-12-17): the Genizah, My Library, or both, alike in both languages
+    """Each row names where it searches: the Genizah, My Library, or both, alike in both languages
     ("גניזה / מקומי / בגניזה ובספרייה שלי" did not read as one list)."""
     from desktop.search_scope import scope_rows
     assert scope_rows('he') == [('genizah', "בגניזה"), ('local', "בספרייה שלי"),

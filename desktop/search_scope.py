@@ -19,7 +19,7 @@ TABS = (SEARCH, COMPOSITION)
 
 # Which texts a search reads, as the scope boxes of both search tabs and Settings › Search ›
 # Defaults name them: (value, English, Hebrew), in their order. Each row says where the search
-# looks, in the same words in all three boxes (owner, 2026-12-17).
+# looks, in the same words in all three boxes.
 SCOPE_LABELS = (
     ('genizah', "Genizah", "בגניזה"),
     ('local', "My Library", "בספרייה שלי"),
