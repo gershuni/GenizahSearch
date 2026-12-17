@@ -171,6 +171,7 @@ from shared.index_swap import discard_staged_index, gib, plan_build
 from desktop import data_manager, index_download, index_install  # data on disk, the index's download and swap
 from desktop import passage_download, passage_build_end  # the letter-level index's download; what a build's end says
 from desktop import passage_offer  # the question when the letter-level index is missing
+from desktop import passage_local_question  # the same for My Library's index, with "the Genizah only"
 from desktop.filter_text_dialog import FilterTextDialog
 from desktop.column_filter_dialog import ColumnFilterDialog
 from desktop.list_filter_dialog import ListFilterDialog
@@ -6774,14 +6775,15 @@ class GenizahGUI(QMainWindow):
             # UX reorder: Genizah first (default), then Local, then ALL
             self.corpus_scope_combo.addItem("גניזה", "genizah")
             self.corpus_scope_combo.addItem("מקומי", "local")
-            self.corpus_scope_combo.addItem("הכול", "all")
+            self.corpus_scope_combo.addItem("בגניזה ובספרייה שלי", "all")
         else:
             # UX reorder: Genizah first (default), then Local, then ALL
             self.corpus_scope_combo.addItem("Genizah", "genizah")
             self.corpus_scope_combo.addItem("Local", "local")
-            self.corpus_scope_combo.addItem("ALL", "all")
+            self.corpus_scope_combo.addItem("Genizah and My Library", "all")
         self.corpus_scope_combo.setToolTip(tr("Select which corpus to search"))
-        self.corpus_scope_combo.setFixedWidth(90)
+        # As wide as its longest row ("Genizah and My Library"), not a fixed 90 px.
+        self.corpus_scope_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         # Restore persisted scope from session JSON (set by _restore_session or _on_corpus_scope_changed)
         _saved_scope = getattr(self, '_search_corpus_scope', 'genizah')
         _scope_idx = self.corpus_scope_combo.findData(_saved_scope)
@@ -7851,17 +7853,17 @@ class GenizahGUI(QMainWindow):
         if CURRENT_LANG == 'he':
             self.comp_corpus_scope_combo.addItem("גניזה", "genizah")
             self.comp_corpus_scope_combo.addItem("מקומי", "local")
-            self.comp_corpus_scope_combo.addItem("הכול", "all")
+            self.comp_corpus_scope_combo.addItem("בגניזה ובספרייה שלי", "all")
         else:
             self.comp_corpus_scope_combo.addItem("Genizah", "genizah")
             self.comp_corpus_scope_combo.addItem("Local", "local")
-            self.comp_corpus_scope_combo.addItem("ALL", "all")
+            self.comp_corpus_scope_combo.addItem("Genizah and My Library", "all")
         self.comp_corpus_scope_combo.setToolTip(
             tr("Which texts to search:") + "\n"
             + tr("Genizah: the Genizah transcriptions.") + "\n"
             + tr("Local: your My Library documents.") + "\n"
-            + tr("ALL: both, in one list."))
-        self.comp_corpus_scope_combo.setFixedWidth(90)
+            + tr("Genizah and My Library: both, in one list."))
+        self.comp_corpus_scope_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         _comp_saved_scope = getattr(self, '_comp_corpus_scope', 'genizah')
         _comp_scope_idx = self.comp_corpus_scope_combo.findData(_comp_saved_scope)
         if _comp_scope_idx >= 0:
@@ -19440,8 +19442,10 @@ class GenizahGUI(QMainWindow):
             # could not step in either, because a stored method had already
             # recorded a choice.
             #
-            # It is safe to keep: the only two callers are index-lifecycle
-            # events, and a newer method decision cancels it explicitly.
+            # It is safe to keep: the callers are index-lifecycle events and
+            # the My Library question's "Search the Genizah only" (whose
+            # intent a later load still honours), and a newer method decision
+            # cancels it explicitly.
             return
         idx = combo.findData('passage')
         if idx < 0:
@@ -19744,33 +19748,9 @@ class GenizahGUI(QMainWindow):
             return
         self._start_local_freshness_check()
 
-    def _maybe_offer_local_passage_build(self):
-        """Asked only on an explicit choice of letter-level search with the
-        My Library or All scope -- never at startup: a library build is long
-        and large, and the user may never want it."""
-        if getattr(self, '_close_pending', False):
-            return
-        if getattr(self, '_local_passage_build_in_flight', False):
-            return
-        box = QMessageBox(self)
-        box.setWindowTitle(tr("Build letter-level index for My Library?"))
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setText(tr(
-            "Letter-level search in My Library needs its own index, built "
-            "from the texts My Library has already extracted. The index does "
-            "not update by itself: when My Library changes, you will be told "
-            "to rebuild it.\n\n"
-            "For a large library this takes up to an hour or more and needs "
-            "a lot of free disk space while it runs; you will see the "
-            "figures before it starts. You can always build it later from "
-            "Settings."))
-        btn_build = box.addButton(tr("Build now"),
-                                  QMessageBox.ButtonRole.AcceptRole)
-        box.addButton(tr("Ask me later"), QMessageBox.ButtonRole.RejectRole)
-        box.setDefaultButton(btn_build)
-        box.exec()
-        if box.clickedButton() is btn_build:
-            self.run_local_passage_index_build()
+    def _maybe_offer_local_passage_build(self, scope='local'):
+        """The My Library index question (desktop/passage_local_question.py)."""
+        passage_local_question.ask(self, scope)
 
     def _local_passage_release_seam(self, expect_generation):
         """Worker-thread side of the release handoff; see
@@ -20321,8 +20301,9 @@ class GenizahGUI(QMainWindow):
         # still be performed for the scope it was run against. The scope
         # comes from the STAMP, not from the live combo: the user may well
         # have changed it since, and that says nothing about these rows.
+        # Judged as stamped: a run that fell back to the Genizah alone stamped 'genizah'.
         scope = comp.get('last_result_scope') or 'genizah'
-        return self._passage_disabled_reason_now(scope=scope) is None
+        return self._passage_disabled_reason_now(scope=scope, resolve_scope=False) is None
 
     def _passage_snapshot_must_wait(self, comp):
         """True when a saved letter-level result set cannot be judged YET.
@@ -22578,12 +22559,13 @@ class GenizahGUI(QMainWindow):
             return 'chunk'
         return combo.currentData() or 'chunk'
 
-    def _passage_disabled_reason_now(self, scope=None):
+    def _passage_disabled_reason_now(self, scope=None, resolve_scope=True):
         """The ONE choke point. Gathers the live state the pure
         reason function needs and returns its reason key, or None when
         letter-level search may be offered. Every caller -- the widget
         handler, the scope handler, dispatch, and all three restore paths --
-        goes through this; none re-implements the predicate."""
+        goes through this; none re-implements the predicate. `resolve_scope`
+        False: `scope` is the one a search searched (or will), judged as is."""
         engine = getattr(self, 'searcher', None)
         # NOT `engine is not None`: `SearchEngine.close_index` sets
         # `self.index = None; self.searcher = None` ON the engine while the
@@ -22600,6 +22582,10 @@ class GenizahGUI(QMainWindow):
             scope = (combo.currentData() if combo is not None else None)
             if not scope:
                 scope = getattr(self, '_comp_corpus_scope', 'genizah')
+        # Genizah and My Library, with nothing in My Library to search: the Genizah alone, as
+        # dispatch searches it (`passage_local.passage_scope`), and no My Library question.
+        if resolve_scope:
+            scope = passage_local.passage_scope(scope)
         lab_btn = getattr(self, 'btn_lab_mode_toggle_comp', None)
         lab_on = bool(lab_btn is not None and lab_btn.isChecked())
         genizah_build = bool(getattr(self, '_passage_build_in_flight', False))
@@ -22637,9 +22623,12 @@ class GenizahGUI(QMainWindow):
             and getattr(engine, 'local_searcher', None) is not None
             and bool(getattr(tab, 'is_searchable', True)
                      if tab is not None else True))
+        local_ready = passage_local.local_passage_available()
         return passage_local.local_disabled_reason(
-            local_ready=passage_local.local_passage_available(),
-            local_index_ready=local_index_ready)
+            local_ready=local_ready,
+            local_index_ready=local_index_ready,
+            # My Library alone only: 'all' read it once already, in `passage_scope` above.
+            library_empty=scope == 'local' and not local_ready and passage_local.library_empty())
 
     def _passage_reason_text(self, key):
         """Reason KEY -> translated sentence. The pure function returns keys
@@ -22671,6 +22660,9 @@ class GenizahGUI(QMainWindow):
             passage_local.REASON_LOCAL_INDEX_MISSING: tr(
                 "My Library is not loaded. Letter-level search for My "
                 "Library needs it to load the text of its results."),
+            passage_local.REASON_LOCAL_EMPTY: tr(
+                "My Library has no documents yet, so letter-level search has "
+                "nothing to search in it. Add folders in the My Library tab."),
         }
         return texts.get(key, "")
 
@@ -22895,7 +22887,10 @@ class GenizahGUI(QMainWindow):
             # and offer the build that would make the choice possible.
             self._comp_method_deferred = 'passage'
             self._revert_comp_method_to_chunk(reason)
-            self._maybe_offer_local_passage_build()
+            combo = getattr(self, 'comp_corpus_scope_combo', None)
+            self._maybe_offer_local_passage_build(
+                scope=(combo.currentData() if combo is not None else None)
+                or getattr(self, '_comp_corpus_scope', 'genizah'))
             return
         if reason is not None:
             if reason == passage_lifecycle.REASON_NOT_BUILT:
@@ -31094,6 +31089,29 @@ class GenizahGUI(QMainWindow):
         
         for b in self.comp_export_buttons: b.setEnabled(False)
 
+        # The corpus scope selector; Genizah for any caller without the combo.
+        _comp_scope = _comp_chosen_scope = (
+            (self.comp_corpus_scope_combo.currentData() or 'genizah')
+            if hasattr(self, 'comp_corpus_scope_combo') else 'genizah')
+        # The method is re-validated HERE, not merely read from the widget, and BEFORE any
+        # setting below is read: letter-level search forces the chunk controls
+        # (`_PASSAGE_FORCED_CONTROLS`) and the fall back to chunk gives them back. A restore path,
+        # a scope flip mid-edit, a re-index or a first file in My Library can all leave `passage`
+        # selected when it is no longer allowed; dispatch is the last place that can still fall
+        # back to chunk silently rather than raise from inside a worker thread.
+        _comp_dispatch_method = self._comp_method()
+        if _comp_dispatch_method == 'passage':
+            # My Library is read ONCE for the gate and the run (`passage_local.passage_scope`):
+            # Genizah and My Library with nothing in My Library is the Genizah alone.
+            _passage_scope = passage_local.passage_scope(_comp_scope)
+            _passage_reason = self._passage_disabled_reason_now(
+                scope=_passage_scope, resolve_scope=False)
+            if _passage_reason is not None:
+                self._revert_comp_method_to_chunk(_passage_reason)
+                _comp_dispatch_method = 'chunk'
+            else:
+                _comp_scope = _passage_scope
+
         chunk_size = self.spin_chunk.value()
         
         # מיפוי מצב חיפוש (simplified to single Variants mode with slider)
@@ -31133,16 +31151,6 @@ class GenizahGUI(QMainWindow):
         if boundary_mode == 'full' and hasattr(self, 'spin_min_chunks'):
             min_boundary_matches = self.spin_min_chunks.value()
 
-        # read the corpus scope selector. Genizah is the
-        # default for any caller without the combo (non-regression).
-        # Standard composition queries the
-        # REGULAR My-Library index (no weights-hash / no staleness), so there is no
-        # pre-run override refresh. Lab Mode keeps its own LAB-index freshness.
-        _comp_scope = (
-            (self.comp_corpus_scope_combo.currentData() or 'genizah')
-            if hasattr(self, 'comp_corpus_scope_combo') else 'genizah'
-        )
-
         # create composition per-run telemetry object.
         # _COMP_SEARCH_MODE_ENUM maps the 3 comp_mode_combo entries to hardcoded
         # enum strings (NEVER comp_mode_combo.currentText() which is translated).
@@ -31154,19 +31162,6 @@ class GenizahGUI(QMainWindow):
         )
         _comp_mode_enum = f'lab_{_comp_mode_key}' if _comp_is_lab else _comp_mode_key
         # corpus from currentData() (fixed code), NEVER currentText() (translated label)
-        # The method is re-validated HERE, not merely read from
-        # the widget. The widget handler already refuses an invalid choice,
-        # but a restore path, a scope flip mid-edit or a re-index that landed
-        # since can all leave `passage` selected when it is no longer
-        # allowed; dispatch is the last place that can still fall back to
-        # chunk silently rather than raise from inside a worker thread.
-        _comp_dispatch_method = self._comp_method()
-        if _comp_dispatch_method == 'passage':
-            _passage_reason = self._passage_disabled_reason_now(
-                scope=_comp_scope)
-            if _passage_reason is not None:
-                self._revert_comp_method_to_chunk(_passage_reason)
-                _comp_dispatch_method = 'chunk'
         _comp_passage_width = self._comp_passage_axis('width')
         _comp_passage_length = self._comp_passage_axis('length')
         _comp_passage_depth = self._comp_passage_axis('depth')
@@ -31175,8 +31170,9 @@ class GenizahGUI(QMainWindow):
         # re-validated and possibly demoted to chunk -- because only the
         # method that will actually run decides whether they can be honoured.
         # Any other method refuses to run rather than ignore a condition.
+        # The scope chosen, as the conditions strip judges it (`_refresh_comp_conditions_available`).
         _comp_gate = self._comp_compound_gate(
-            txt, _comp_dispatch_method, _comp_is_lab, _comp_scope,
+            txt, _comp_dispatch_method, _comp_is_lab, _comp_chosen_scope,
             _comp_passage_width, _comp_passage_length, _comp_passage_depth)
         if _comp_gate is None:
             self.reset_comp_ui()

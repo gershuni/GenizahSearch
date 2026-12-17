@@ -231,6 +231,130 @@ def test_signature_changes_with_the_library(local_db, tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# An empty My Library: Genizah and My Library is the Genizah alone.
+# ---------------------------------------------------------------------------
+
+def test_a_library_with_files_is_not_empty(local_db):
+    from desktop.passage_local import library_empty
+    from shared.passage_local_corpus import library_in_use
+    path, _fa, _fb = local_db
+    assert library_in_use(path) is True
+    assert library_empty(path) is False
+
+
+def test_a_folder_with_no_file_is_not_empty(local_db):
+    """A scan deletes a changed file's rows and commits before it inserts them
+    again (Re-index All does so for every file): a one-file library has no file
+    row for that moment, and its folder is still there."""
+    from desktop.passage_local import library_empty
+    path, _fa, _fb = local_db
+    conn = sqlite3.connect(path)
+    conn.execute("DELETE FROM local_pages")
+    conn.execute("DELETE FROM local_files")
+    conn.execute("DELETE FROM processed_files")
+    conn.commit()
+    conn.close()
+    assert library_empty(path) is False
+
+
+def test_a_library_being_re_indexed_is_not_empty(local_db):
+    """Re-index All marks every committed file pending while it extracts them
+    again (`LocalIndexer`'s re-index). The library is not empty meanwhile: an
+    'all' search must not leave it out unasked."""
+    from desktop.passage_local import library_empty
+    path, _fa, _fb = local_db
+    conn = sqlite3.connect(path)
+    conn.execute("UPDATE processed_files SET status='pending'")
+    conn.commit()
+    conn.close()
+    assert library_empty(path) is False
+
+
+def test_a_library_with_no_folder_and_no_file_is_empty(local_db):
+    """Every folder removed: nothing to search, nothing to build from."""
+    from desktop.passage_local import library_empty
+    path, _fa, _fb = local_db
+    conn = sqlite3.connect(path)
+    conn.execute("DELETE FROM local_files")
+    conn.execute("DELETE FROM folders")
+    conn.commit()
+    conn.close()
+    assert library_empty(path) is True
+
+
+def test_no_library_is_empty(tmp_path):
+    """My Library never used: no database, or one created with nothing in it,
+    or a file with no tables."""
+    from desktop.passage_local import library_empty
+    assert library_empty(str(tmp_path / 'missing.sqlite3')) is True
+    fresh = str(tmp_path / 'fresh.sqlite3')
+    init_sqlite(fresh).close()
+    assert library_empty(fresh) is True
+    bare = str(tmp_path / 'bare.sqlite3')
+    sqlite3.connect(bare).close()
+    assert library_empty(bare) is True
+
+
+def test_a_library_that_cannot_be_read_is_not_called_empty(tmp_path):
+    """Unknown is not empty: the window then asks for the index as before,
+    and never hides a library that is there."""
+    from desktop.passage_local import library_empty
+    broken = tmp_path / 'broken.sqlite3'
+    broken.write_bytes(b'not a database at all' * 100)
+    assert library_empty(str(broken)) is False
+
+
+def test_a_damaged_library_is_not_called_empty(local_db):
+    """Some of the library's tables but not `local_files`: damaged, not empty."""
+    from desktop.passage_local import library_empty
+    path, _fa, _fb = local_db
+    conn = sqlite3.connect(path)
+    conn.execute("DROP TABLE local_files")
+    conn.commit()
+    conn.close()
+    assert library_empty(path) is False
+
+
+def test_a_library_that_cannot_be_reached_is_not_called_empty(monkeypatch, tmp_path):
+    """Only a database known to be missing is missing: a stat that fails for
+    any other reason (access denied) is not taken as "never used"."""
+    from desktop import passage_local as pll
+    target = str(tmp_path / 'library.sqlite3')
+    real_stat = os.stat
+
+    def _stat(path, *args, **kwargs):
+        if os.fspath(path) == target:
+            raise PermissionError('access denied')
+        return real_stat(path, *args, **kwargs)
+    monkeypatch.setattr(pll.os, 'stat', _stat)
+    assert pll.library_empty(target) is False
+
+
+@pytest.mark.parametrize('scope, installed, empty, expected', [
+    ('all', False, True, 'genizah'),
+    ('all', False, False, 'all'),
+    ('all', True, True, 'all'),         # an installed index is searched, as before
+    ('local', False, True, 'local'),    # the gate tells this one it is empty
+    ('genizah', False, True, 'genizah'),
+])
+def test_passage_scope(monkeypatch, scope, installed, empty, expected):
+    from desktop import passage_local as pll
+    monkeypatch.setattr(pll, 'local_passage_available', lambda: installed)
+    monkeypatch.setattr(pll, 'library_empty', lambda: empty)
+    assert pll.passage_scope(scope) == expected
+
+
+def test_passage_scope_reads_the_library_only_without_an_index(monkeypatch):
+    from desktop import passage_local as pll
+
+    def _no_read():
+        raise AssertionError('the library was read with an index installed')
+    monkeypatch.setattr(pll, 'local_passage_available', lambda: True)
+    monkeypatch.setattr(pll, 'library_empty', _no_read)
+    assert pll.passage_scope('all') == 'all'
+
+
+# ---------------------------------------------------------------------------
 # End to end: build, search, render.
 # ---------------------------------------------------------------------------
 

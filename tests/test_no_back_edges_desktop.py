@@ -155,6 +155,8 @@ DESKTOP_MODULES = [
     "desktop/passage_download.py",
     # the question when the letter-level index is missing: download, build here, or later.
     "desktop/passage_offer.py",
+    # the same question for My Library's index, which can also search the Genizah alone.
+    "desktop/passage_local_question.py",
     # what a letter-level build's end says when it brings no new index.
     "desktop/passage_build_end.py",
     # the first run without research data: one question, then the Data Manager.

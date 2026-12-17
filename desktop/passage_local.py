@@ -36,6 +36,8 @@ logger = logging.getLogger("genizah." + __name__)
 
 REASON_LOCAL_NOT_BUILT = 'passage_disabled_local_not_built'
 REASON_LOCAL_INDEX_MISSING = 'passage_disabled_local_index_missing'
+# The My Library scope with nothing in My Library: nothing to search, nothing to build an index from.
+REASON_LOCAL_EMPTY = 'passage_disabled_local_empty'
 
 # Where a freshness check writes its fresh signature. NOT the build's own
 # signature file: a build hashes that file before it starts and again before
@@ -64,6 +66,40 @@ def local_passage_available() -> bool:
     passage_available()`) and this one separately, and they stay separate
     patch points: replacing the Genizah answer must not change this one."""
     return passage_lifecycle.installed_live_dir(SLOT_LOCAL) is not None
+
+
+def library_empty(db_path: Optional[str] = None) -> bool:
+    """Whether My Library holds no folder and no file: its database is not there (My Library was
+    never used), or it lists neither (`passage_local_corpus.library_in_use`). Only a database
+    known to be missing or known to be empty is empty: one that cannot be reached or read counts
+    as not empty, so the window then asks for the index as it did before this check, and never
+    leaves a library out of a search unasked. Fast enough for the UI thread: a file check, or one
+    query that stops at the first row."""
+    from shared.passage_local_corpus import library_in_use
+    path = db_path or local_db_path()
+    try:
+        os.stat(path)
+    except FileNotFoundError:
+        return True
+    except OSError as exc:
+        logger.warning('could not tell whether My Library is in use (%s): %s', path, exc)
+        return False
+    try:
+        return not library_in_use(path)
+    except Exception as exc:                                 # noqa: BLE001
+        logger.warning('could not tell whether My Library is in use (%s): %s', path, exc)
+        return False
+
+
+def passage_scope(scope: str) -> str:
+    """The scope a letter-level search of `scope` searches. 'all' (the Genizah and My Library) is
+    the Genizah alone while My Library has no letter-level index and no folder or file to build one
+    from: such a library adds nothing to the search, and the window used to stop the search and
+    offer to build an index of it, to someone who had no library at all. Every other case is
+    `scope`."""
+    if scope == 'all' and not local_passage_available() and library_empty():
+        return 'genizah'
+    return scope
 
 
 # A library can hold ten times the Genizah corpus's letters. Pass 2 sorts one
@@ -160,12 +196,14 @@ def local_freshness(live_dir: Optional[str],
                                                cancel_check=cancel_check)
 
 
-def local_disabled_reason(local_ready: bool, local_index_ready: bool
-                          ) -> Optional[str]:
+def local_disabled_reason(local_ready: bool, local_index_ready: bool,
+                          library_empty: bool = False) -> Optional[str]:
     """The My Library half of the gate, checked AFTER the Genizah one's
-    scope-independent reasons (Lab Mode, a build in flight)."""
+    scope-independent reasons (Lab Mode, a build in flight). `library_empty`
+    is read only when there is no index: an empty library is told so, not
+    offered a build that would find nothing to build from."""
     if not local_ready:
-        return REASON_LOCAL_NOT_BUILT
+        return REASON_LOCAL_EMPTY if library_empty else REASON_LOCAL_NOT_BUILT
     if not local_index_ready:
         return REASON_LOCAL_INDEX_MISSING
     return None

@@ -587,13 +587,15 @@ def _tr_literals(src):
 def _build_texts():
     """Every tr() string the My Library build shows: the offer, the
     preflight's dialogs, and the Settings button's tooltip."""
-    from desktop import settings_dialogs
+    from desktop import passage_local_question, settings_dialogs
     texts = []
-    for fn in (APP._maybe_offer_local_passage_build,
+    for fn in (passage_local_question.ask,
                APP._on_local_passage_preflight):
         texts += _tr_literals(inspect.getsource(fn))
     texts += [s for s in _tr_literals(inspect.getsource(settings_dialogs))
               if 'My Library' in s]
+    # Named by a constant, `tr(GENIZAH_ONLY)`, which the literal scan above cannot see.
+    texts.append(passage_local_question.GENIZAH_ONLY)
     return texts
 
 

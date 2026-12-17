@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import desktop.passage_lifecycle as pl        # noqa: E402
 import desktop.passage_local as pll  # noqa: E402
+import desktop.passage_local_question as plq  # noqa: E402
 import genizah_app                            # noqa: E402
 
 APP = genizah_app.GenizahGUI
@@ -269,11 +270,250 @@ def test_the_gate_truth_table_my_library(monkeypatch, g_ready, l_ready, scope,
                                          local_ok, expected):
     monkeypatch.setattr(pl, 'passage_available', lambda: g_ready)
     monkeypatch.setattr(pll, 'local_passage_available', lambda: l_ready)
+    # A library with pages: what every row above is about. An empty one is
+    # the next test's.
+    monkeypatch.setattr(pll, 'library_empty', lambda: False)
     w = _window(scope=scope, lab=lab, engine_ready=engine_ok,
                 building=g_build)
     w.searcher = _Engine(engine_ok, local_ok)
     w._local_passage_build_in_flight = l_build
     assert APP._passage_disabled_reason_now(w) == expected
+
+
+@pytest.mark.parametrize('g_ready,l_ready,scope,local_ok,expected', [
+    # Genizah and My Library with nothing in My Library: the Genizah alone.
+    # It asked to build an index of a library its user did not have.
+    (True,  False, 'all',   True,  None),
+    (True,  False, 'all',   False, None),     # no LOCAL side-index either
+    # ... so a missing Genizah index is the Genizah's question, not My Library's.
+    (False, False, 'all',   True,  pl.REASON_NOT_BUILT),
+    # My Library alone, with nothing in it: told so, no build offered.
+    (True,  False, 'local', True,  pll.REASON_LOCAL_EMPTY),
+    # An installed My Library index is searched as before, whatever the library holds now.
+    (True,  True,  'all',   True,  None),
+    (True,  True,  'local', True,  None),
+])
+def test_the_gate_with_an_empty_my_library(monkeypatch, g_ready, l_ready,
+                                           scope, local_ok, expected):
+    monkeypatch.setattr(pl, 'passage_available', lambda: g_ready)
+    monkeypatch.setattr(pll, 'local_passage_available', lambda: l_ready)
+    monkeypatch.setattr(pll, 'library_empty', lambda: True)
+    w = _window(scope=scope)
+    w.searcher = _Engine(True, local_ok)
+    w._local_passage_build_in_flight = False
+    assert APP._passage_disabled_reason_now(w) == expected
+
+
+def test_the_gate_reads_my_library_once_for_both(monkeypatch):
+    """Genizah and My Library reads My Library once, in `passage_scope`. A
+    second reading could find it emptied since and refuse the scope as empty,
+    the answer for My Library alone."""
+    monkeypatch.setattr(pl, 'passage_available', lambda: True)
+    monkeypatch.setattr(pll, 'local_passage_available', lambda: False)
+    reads = iter([False, True])
+    monkeypatch.setattr(pll, 'library_empty', lambda: next(reads))
+    w = _window(scope='all')
+    w.searcher = _Engine(True, True)
+    w._local_passage_build_in_flight = False
+    assert APP._passage_disabled_reason_now(w) == pll.REASON_LOCAL_NOT_BUILT
+
+
+def test_an_empty_my_library_never_offers_its_build(monkeypatch):
+    """Choosing letter-level with Genizah and My Library, and no My Library,
+    goes straight to letter-level search: no question about a My Library
+    index (the user who reported it had never used My Library)."""
+    monkeypatch.setattr(pl, 'passage_available', lambda: True)
+    monkeypatch.setattr(pll, 'local_passage_available', lambda: False)
+    monkeypatch.setattr(pll, 'library_empty', lambda: True)
+    monkeypatch.setattr(genizah_app, 'QMessageBox', _NoDialog)
+    w = _window(scope='all')
+    w._maybe_offer_local_passage_build = _NoDialog
+    w.comp_method_combo = _Combo([('chunk', 'C'), ('passage', 'P')], index=1)
+    w._apply_passage_mode_ui = lambda on: setattr(w, 'passage_ui', on)
+    w._show_passage_reason = lambda key: setattr(w, 'reason_shown', key)
+    w._save_session = lambda: None
+    APP._on_comp_method_changed(w, 1)
+    assert w.comp_method_combo.currentData() == 'passage'
+    assert w.passage_ui is True and w.reason_shown is None
+
+
+class _Box:
+    """QMessageBox as the My Library question uses it: its buttons by text;
+    `pick` is the text of the one clicked."""
+    pick = None
+    last = None
+
+    class Icon:
+        Question = 0
+
+    class ButtonRole:
+        AcceptRole, ActionRole, RejectRole = 0, 1, 2
+
+    def __init__(self, *_a):
+        self.buttons = {}
+        _Box.last = self
+
+    def addButton(self, text, _role):
+        self.buttons[text] = object()
+        return self.buttons[text]
+
+    def clickedButton(self):
+        return self.buttons.get(_Box.pick)
+
+    def setWindowTitle(self, _t):
+        pass
+
+    setIcon = setText = setDefaultButton = setWindowTitle
+
+    def exec(self):
+        pass
+
+
+GENIZAH_ONLY = plq.GENIZAH_ONLY
+
+
+@pytest.mark.parametrize('scope, offered', [('all', True), ('local', False)])
+def test_the_my_library_question_offers_the_genizah_alone_with_both(
+        monkeypatch, scope, offered):
+    """With Genizah and My Library, the question about My Library's index
+    also offers what the person most likely wants now: letter-level search
+    on the Genizah alone. With My Library alone, that would be another
+    search than the one asked for."""
+    monkeypatch.setattr(plq, 'QMessageBox', _Box)
+    _Box.pick = None
+    w = _window(scope=scope)
+    APP._maybe_offer_local_passage_build(w, scope=scope)
+    assert (genizah_app.tr(GENIZAH_ONLY) in _Box.last.buttons) is offered
+
+
+def test_the_genizah_alone_button_runs_the_switch(monkeypatch):
+    monkeypatch.setattr(plq, 'QMessageBox', _Box)
+    _Box.pick = genizah_app.tr(GENIZAH_ONLY)
+    w = _window(scope='all')
+    calls = []
+    monkeypatch.setattr(plq, 'search_genizah_only', lambda win: calls.append('genizah only'))
+    w.run_local_passage_index_build = lambda: calls.append('build')
+    APP._maybe_offer_local_passage_build(w, scope='all')
+    assert calls == ['genizah only']
+
+
+class _SignallingCombo(_Combo):
+    """A combo whose change reaches its handler, as a person's choice does."""
+
+    def __init__(self, pairs, index, on_change):
+        super().__init__(pairs, index)
+        self._on_change = on_change
+
+    def setCurrentIndex(self, i):
+        changed = i != self._index
+        super().setCurrentIndex(i)
+        if changed:
+            self._on_change(i)
+
+
+def test_search_the_genizah_only_switches_the_scope_and_the_method(
+        monkeypatch):
+    """The person chose letter-level with Genizah and My Library, My Library
+    has pages but no letter-level index, and they answered "Search the
+    Genizah only": the scope is the Genizah, letter-level search is on (the
+    intent the question held back), and both are saved."""
+    monkeypatch.setattr(pl, 'passage_available', lambda: True)
+    monkeypatch.setattr(pll, 'local_passage_available', lambda: False)
+    monkeypatch.setattr(pll, 'library_empty', lambda: False)
+    w = _window(scope='all')
+    w.comp_corpus_scope_combo = _SignallingCombo(
+        [('genizah', 'G'), ('local', 'L'), ('all', 'A')], 2,
+        lambda i: APP._on_comp_corpus_scope_changed(w, i))
+    w.comp_method_combo = _Combo([('chunk', 'C'), ('passage', 'P')], index=0)
+    w._comp_method_deferred = 'passage'      # set when the question was asked
+    w._revalidate_comp_method = lambda: APP._revalidate_comp_method(w)
+    w._refresh_comp_method_enabled = lambda: None
+    w._refresh_comp_conditions_available = lambda: None
+    w._apply_passage_mode_ui = lambda on: setattr(w, 'passage_ui', on)
+    w._show_passage_reason = lambda key: setattr(w, 'reason_shown', key)
+    saves = []
+    w._save_session = lambda: saves.append(w.comp_method_combo.currentData())
+    w._maybe_offer_passage_build = _NoDialog
+    assert APP._passage_disabled_reason_now(w) == pll.REASON_LOCAL_NOT_BUILT
+    plq.search_genizah_only(w)
+    assert w._comp_corpus_scope == 'genizah'
+    assert w.comp_method_combo.currentData() == 'passage'
+    assert w._comp_method_deferred is None
+    assert w.passage_ui is True and w.reason_shown is None
+    assert saves[-1] == 'passage', 'the letter-level choice is saved'
+
+
+def test_search_the_genizah_only_asks_for_a_missing_genizah_index(
+        monkeypatch):
+    monkeypatch.setattr(pl, 'passage_available', lambda: False)
+    monkeypatch.setattr(pll, 'local_passage_available', lambda: False)
+    monkeypatch.setattr(pll, 'library_empty', lambda: False)
+    w = _window(scope='all')
+    w.comp_corpus_scope_combo = _SignallingCombo(
+        [('genizah', 'G'), ('local', 'L'), ('all', 'A')], 2,
+        lambda i: APP._on_comp_corpus_scope_changed(w, i))
+    w.comp_method_combo = _Combo([('chunk', 'C'), ('passage', 'P')], index=0)
+    w._comp_method_deferred = 'passage'
+    w._revalidate_comp_method = lambda: APP._revalidate_comp_method(w)
+    w._refresh_comp_method_enabled = lambda: None
+    w._refresh_comp_conditions_available = lambda: None
+    w._save_session = lambda: None
+    asked = []
+    w._maybe_offer_passage_build = lambda explicit=False: asked.append(explicit)
+    plq.search_genizah_only(w)
+    assert w.comp_method_combo.currentData() == 'chunk'
+    assert w._comp_method_deferred == 'passage', 'kept for a build or a load'
+    assert asked == [True]
+    # While the Genizah index is still loading, its load applies the choice: no question.
+    asked.clear()
+    w._passage_load_in_flight = True
+    plq.search_genizah_only(w)
+    assert asked == []
+
+
+def _dispatch_src():
+    return textwrap.dedent(inspect.getsource(APP.run_composition))
+
+
+def test_dispatch_searches_the_scope_the_gate_judged():
+    """Genizah and My Library with nothing in My Library passes the gate as
+    the Genizah alone; the run must then search the Genizah alone too, not
+    ask for a My Library index the gate let it past. My Library is read ONCE:
+    a scan that commits its first file between two readings would have the
+    gate pass the Genizah and the run search both. Resolved before the pins
+    and the workers read the scope."""
+    src = _dispatch_src()
+    assert src.count('passage_local.passage_scope(') == 1
+    assert re.search(r'_passage_scope = passage_local\.passage_scope\(_comp_scope\)\s+'
+                     r'_passage_reason = self\._passage_disabled_reason_now\(\s*'
+                     r'scope=_passage_scope, resolve_scope=False\)', src)
+    at = src.index('_comp_scope = _passage_scope')
+    assert at < src.index('**passage_local.scope_pins(_comp_scope)')
+
+
+def test_dispatch_judges_the_method_before_reading_its_settings():
+    """Letter-level search forces the chunk controls (`_PASSAGE_FORCED_CONTROLS`), and falling
+    back to chunk at dispatch gives them back. Read before the fall back, a chunk search ran
+    with the forced five-word Exact settings while the controls showed the user's own (the
+    library gets its first file after letter-level was chosen with nothing in it)."""
+    src = _dispatch_src()
+    judged = src.index('self._revert_comp_method_to_chunk(_passage_reason)')
+    for name, _kind, _forced in APP._PASSAGE_FORCED_CONTROLS:
+        reads = [m.start() for m in re.finditer(r'self\.%s\.(value|currentIndex|currentData)\(\)'
+                                                % name, src)]
+        assert reads, name
+        assert all(judged < at for at in reads), name
+
+
+def test_conditions_are_judged_on_the_scope_chosen():
+    """The conditions strip freezes conditions for any scope but Genizah
+    (`_refresh_comp_conditions_available` reads the combo). The run must refuse
+    them the same way, not apply them because Genizah and My Library, with
+    nothing in My Library, searched the Genizah alone."""
+    src = _dispatch_src()
+    call = src[src.index('self._comp_compound_gate('):]
+    call = call[:call.index(')')]
+    assert '_comp_chosen_scope' in call and '_comp_scope,' not in call
 
 
 def test_the_gate_reads_the_engines_attributes_not_the_engine_object(
@@ -291,14 +531,24 @@ def test_the_gate_reads_the_engines_attributes_not_the_engine_object(
     assert APP._passage_disabled_reason_now(w) == pl.REASON_MAIN_INDEX_MISSING
 
 
-def test_every_reason_key_has_translated_text():
+def test_every_reason_key_has_translated_text(monkeypatch):
     """A reason with no text shows an empty label, which reads as a silent
-    refusal -- the selection snaps back and nothing says why."""
+    refusal -- the selection snaps back and nothing says why. And each has
+    its Hebrew."""
+    from shared.genizah_translations import TRANSLATIONS
     w = _Win()
     for key in (pl.REASON_SCOPE, pl.REASON_NOT_BUILT, pl.REASON_LAB_ACTIVE,
-                pl.REASON_BUILD_IN_FLIGHT, pl.REASON_MAIN_INDEX_MISSING):
+                pl.REASON_BUILD_IN_FLIGHT, pl.REASON_MAIN_INDEX_MISSING,
+                pll.REASON_LOCAL_NOT_BUILT, pll.REASON_LOCAL_INDEX_MISSING,
+                pll.REASON_LOCAL_EMPTY):
         text = APP._passage_reason_text(w, key)
         assert text and text.strip(), ('no text for reason key', key)
+    asked = []
+    monkeypatch.setattr(genizah_app, 'tr', lambda s: asked.append(s) or s)
+    APP._passage_reason_text(w, pll.REASON_LOCAL_EMPTY)
+    assert len(asked) == 8
+    for s in asked:
+        assert s in TRANSLATIONS, 'no Hebrew for %r' % s[:70]
 
 
 # ---------------------------------------------------------------------------
@@ -331,6 +581,24 @@ def test_a_passage_snapshot_stamped_local_is_discarded(monkeypatch):
         w, {'last_result_method': 'passage',
             'last_result_scope': 'local'}) is False, (
         'the stamped scope is what describes these rows, not the live combo')
+
+
+def test_a_passage_snapshot_stamped_all_is_judged_as_stamped(monkeypatch):
+    """A letter-level result stamped 'all' searched My Library through its index (a run that
+    fell back to the Genizah alone stamps 'genizah'). With that index gone and the library
+    emptied since, its My Library rows describe a search the app would refuse: discarded, not
+    passed as the Genizah alone."""
+    monkeypatch.setattr(pl, 'passage_available', lambda: True)
+    monkeypatch.setattr(pll, 'local_passage_available', lambda: False)
+    monkeypatch.setattr(pll, 'library_empty', lambda: True)
+    w = _window(scope='all')
+    w.searcher = _Engine(True, True)
+    w._local_passage_build_in_flight = False
+    assert APP._passage_disabled_reason_now(w) is None, 'a new search may run, on the Genizah'
+    assert APP._restored_provenance_is_valid(
+        w, {'last_result_method': 'passage', 'last_result_scope': 'all'}) is False
+    assert APP._restored_provenance_is_valid(
+        w, {'last_result_method': 'passage', 'last_result_scope': 'genizah'}) is True
 
 
 def test_a_passage_snapshot_is_kept_when_it_could_still_run(monkeypatch):
@@ -795,7 +1063,8 @@ def test_no_phase146_translation_is_dead():
     # "Already running" and its text sit in this block; the start gate shows them now.
     used = _tr_strings('genizah_app.py') | _tr_strings(
         os.path.join('desktop', 'settings_dialogs.py')) | _tr_strings(
-        os.path.join('desktop', 'data_location_gate.py'))
+        os.path.join('desktop', 'data_location_gate.py')) | _tr_strings(
+        os.path.join('desktop', 'passage_local_question.py'))   # the My Library question
     for en, _he in _phase146_translation_keys():
         assert en in used, (
             'nothing calls tr() with %r any more; if it was reworded, the '

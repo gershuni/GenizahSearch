@@ -23,25 +23,34 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # --- start_defaults ----------------------------------------------------------
 
-def test_nothing_set_is_no_default():
-    assert sst.start_defaults({}) == {}
-    assert sst.start_defaults({'default_comp_method': 'last', 'default_passage_width': 'last'}) == {}
+def test_nothing_set_is_no_default_but_the_genizah():
+    """The scope is the one default applied while it is not set: a session not restored opens on
+    the Genizah, not on the scope the last one was left on (\"As last used\" keeps that)."""
+    assert sst.start_defaults({}) == {'scope': 'genizah'}
+    assert sst.start_defaults({'default_comp_method': 'last', 'default_passage_width': 'last'}) == {
+        'scope': 'genizah'}
+    assert sst.start_defaults({'default_corpus_scope': 'last'}) == {}
+    assert sst.start_defaults({'default_corpus_scope': 'nonsense'}) == {'scope': 'genizah'}
+    assert sst.start_defaults({'default_corpus_scope': 'all'}) == {'scope': 'all'}
 
 
 def test_each_set_default_is_read():
-    cfg = {'default_search_mode': 'responsa', 'default_variant_level': 150,
+    cfg = {'default_corpus_scope': 'local', 'default_search_mode': 'responsa', 'default_variant_level': 150,
            'default_comp_method': 'chunk', 'default_comp_mode': 'fuzzy',
            'default_passage_width': 'wide-40', 'default_passage_length': 'short',
            'default_passage_depth': 'deep'}
-    assert sst.start_defaults(cfg) == {'search_mode': 2, 'variant_level': 150, 'comp_method': 'chunk',
+    assert sst.start_defaults(cfg) == {'scope': 'local', 'search_mode': 2, 'variant_level': 150,
+                                       'comp_method': 'chunk',
                                        'comp_mode': 2, 'width': 'wide-40', 'length': 'short',
                                        'depth': 'deep'}
 
 
 def test_catalog_only_when_installed_and_a_bad_value_is_ignored():
-    assert sst.start_defaults({'default_search_mode': 'catalog'}) == {}
-    assert sst.start_defaults({'default_search_mode': 'catalog'}, catalog=True) == {'search_mode': 8}
-    assert sst.start_defaults({'default_search_mode': 'nonsense', 'default_variant_level': 99}) == {}
+    genizah = {'scope': 'genizah'}
+    assert sst.start_defaults({'default_search_mode': 'catalog'}) == genizah
+    assert sst.start_defaults({'default_search_mode': 'catalog'}, catalog=True) == {
+        **genizah, 'search_mode': 8}
+    assert sst.start_defaults({'default_search_mode': 'nonsense', 'default_variant_level': 99}) == genizah
 
 
 def test_fuzzy_is_a_variant_default_and_a_mode_saved_before_still_reads():
@@ -50,9 +59,10 @@ def test_fuzzy_is_a_variant_default_and_a_mode_saved_before_still_reads():
     from desktop.catalog_search import MODE_INDEX_FUZZY
     assert 'fuzzy' not in [k for k, _ in sst.SEARCH_MODES]
     assert [k for k, _ in sst.VARIANT_DEFAULTS] == [30, 70, 150, 'fuzzy']
-    assert sst.start_defaults({'default_variant_level': 'fuzzy'}) == {'variant_level': 'fuzzy'}
+    assert sst.start_defaults({'default_variant_level': 'fuzzy'}) == {
+        'scope': 'genizah', 'variant_level': 'fuzzy'}
     assert sst.start_defaults({'default_search_mode': 'fuzzy', 'default_variant_level': 70}) == {
-        'search_mode': MODE_INDEX_FUZZY, 'variant_level': 70}
+        'scope': 'genizah', 'search_mode': MODE_INDEX_FUZZY, 'variant_level': 70}
 
 
 def test_basic_is_the_level_no_one_chose():
@@ -119,7 +129,7 @@ def boxes(dlg):
 def test_unset_defaults_show_todays_behaviour_and_ok_writes_none(dialog):
     dialog.refresh_search()
     shown = {name: box.currentData() for name, box in boxes(dialog).items()}
-    assert shown == {'search_mode': 'exact', 'variant_level': 30, 'comp_method': 'last',
+    assert shown == {'scope': 'genizah', 'search_mode': 'exact', 'variant_level': 30, 'comp_method': 'last',
                      'comp_mode': 'exact', 'width': 'last', 'length': 'last', 'depth': 'last'}
     assert boxes(dialog)['comp_method'].currentText() == "As last used"
     dialog.save_search()                                   # OK, nothing touched
@@ -155,7 +165,7 @@ def test_a_level_saved_before_is_kept_and_restore_gives_basic(dialog):
     assert level.currentData() == 70
     dialog.save_search()
     assert dialog.config['default_variant_level'] == 70
-    assert sst.start_defaults(dialog.config) == {'variant_level': 70}
+    assert sst.start_defaults(dialog.config) == {'scope': 'genizah', 'variant_level': 70}
     panel = dialog._search_panel
     panel.reset_to_defaults({})
     assert level.currentData() == 30 and not panel.chk_default_fuzzy.isChecked()
@@ -210,8 +220,18 @@ def window():
     host.comp_method_combo.setCurrentIndex(1)
     host.lab_engine = SimpleNamespace(settings=SimpleNamespace(variant_use_slider=False))
     host._comp_method_deferred = 'passage'
+    for name in ('corpus_scope_combo', 'comp_corpus_scope_combo'):
+        combo = QComboBox()
+        for value, label in sst.SCOPES:
+            combo.addItem(label, value)
+        combo.setCurrentIndex(combo.findData('all'))     # where the last session left it
+        setattr(host, name, combo)
     host._apply_start_defaults = genizah_app.GenizahGUI._apply_start_defaults.__get__(host)
     return host
+
+
+def scopes(host):
+    return host.corpus_scope_combo.currentData(), host.comp_corpus_scope_combo.currentData()
 
 
 def test_the_defaults_set_the_window():
@@ -226,14 +246,39 @@ def test_the_defaults_set_the_window():
     assert host._comp_method_deferred is None and host._comp_method_user_choice_seen is True
     assert host.comp_passage_depth_combo.currentData() == 'deepest'
     assert host.comp_passage_width_combo.currentIndex() == 0      # not set: untouched
+    assert scopes(host) == ('genizah', 'genizah')                 # not set: the Genizah
 
 
-def test_nothing_set_leaves_the_window_as_it_is():
+@pytest.mark.parametrize("value, expected", [(None, ('genizah', 'genizah')),
+                                             ('genizah', ('genizah', 'genizah')),
+                                             ('local', ('local', 'local')),
+                                             ('last', ('all', 'all')),
+                                             ('nonsense', ('genizah', 'genizah'))])
+def test_both_tabs_open_on_the_default_scope(value, expected):
+    """Both search tabs' scope, the Genizah until another is chosen; As last used leaves the one
+    the last session was left on."""
+    host = window()
+    host._apply_start_defaults({} if value is None else {'default_corpus_scope': value})
+    assert scopes(host) == expected
+
+
+def test_the_scopes_are_the_windows_own():
+    """The scope rows in the order and words of both search tabs' boxes, Hebrew as the boxes."""
+    from shared.genizah_translations import TRANSLATIONS
+    source = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
+    for name in ('corpus_scope_combo', 'comp_corpus_scope_combo'):
+        for value, label in sst.SCOPES:
+            assert f'self.{name}.addItem("{label}", "{value}")' in source, (name, value)
+            assert f'self.{name}.addItem("{TRANSLATIONS[label]}", "{value}")' in source, (name, value)
+
+
+def test_nothing_set_leaves_the_window_as_it_is_but_the_scope():
     host = window()
     host._apply_start_defaults({})
     assert host.mode_combo.currentIndex() == 0 and host.comp_method_combo.currentData() == 'passage'
     assert host._comp_method_deferred == 'passage'
     host._set_variant_preset.assert_not_called()
+    assert scopes(host) == ('genizah', 'genizah')
 
 
 def test_the_variant_level_waits_for_the_slider():

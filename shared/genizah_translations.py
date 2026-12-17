@@ -6151,7 +6151,7 @@ TRANSLATIONS.update({
     "Which texts to search:": "באילו טקסטים לחפש:",
     "Genizah: the Genizah transcriptions.": "גניזה: התעתיקים של הגניזה.",
     "Local: your My Library documents.": "מקומי: המסמכים שלך בספרייה שלי.",
-    "ALL: both, in one list.": "הכול: שניהם, ברשימה אחת.",
+    "Genizah and My Library: both, in one list.": "בגניזה ובספרייה שלי: בשניהם, ברשימה אחת.",
     "Put the text of a file in the box, instead of pasting it.":
         "הכנסת הטקסט של קובץ לתיבה, במקום להדביק אותו.",
     "Shelfmarks you already know: they are kept out of the results and listed under Excluded.": "מספרי מדף שכבר ידועים לך: הם מוצאים מהתוצאות ומופיעים תחת מוחרגים.",
@@ -6568,6 +6568,15 @@ TRANSLATIONS.update({
         'הוסף תיקיות לספרייה המקומית ובנה להן אינדקס תחילה.',
     'the My Library letter-level index is busy':
         'האינדקס לחיפוש ברמת האות בספרייה המקומית עסוק',
+    # The My Library scope with no indexed page (desktop/passage_local.py::REASON_LOCAL_EMPTY).
+    'My Library has no documents yet, so letter-level search has nothing to search in it. Add '
+    'folders in the My Library tab.':
+        'בספרייה שלי עדיין אין מסמכים, ולכן אין בה מה לחפש ברמת האות. הוסיפו תיקיות בלשונית '
+        'הספרייה שלי.',
+    # The My Library question with the Genizah and My Library scope: letter-level search on the
+    # Genizah alone instead (desktop/passage_local_question.py::search_genizah_only).
+    'Search the Genizah only':
+        'חפש רק בגניזה',
     # Conditions are Genizah-only.
     'Conditions work only when the corpus is Genizah. Switch the corpus to '
     'Genizah, or remove the conditions.':
@@ -7690,8 +7699,8 @@ TRANSLATIONS.update({
         "פתיחת התוצאה (חפש, חיפוש מקבילות, רשימות אישיות)",
     "🔍 **Parallels**, on the Browse tab and in the viewer, sends the page you are reading to Parallels Search to find other copies of it.":
         "הכפתור 🔍 **מקבילות**, בלשונית **עיון לפי מספר מדף** ובחלון הצפייה, שולח את העמוד שאתם קוראים ללשונית **חיפוש מקבילות** כדי למצוא עותקים נוספים שלו.",
-    "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **Local** or **ALL**.":
-        "תוכלו לחפש בקבצים שלכם! הלשונית **הספרייה שלי** מוסיפה לאינדקס את קובצי ה-Word, ה-PDF, הטקסט וה-Excel שלכם, כך שהלשוניות **חפש** ו-**חיפוש מקבילות** יחפשו גם בהם, אם בוחרים **מקומי** או **הכול**.",
+    "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **Local** or **Genizah and My Library**.":
+        "תוכלו לחפש בקבצים שלכם! הלשונית **הספרייה שלי** מוסיפה לאינדקס את קובצי ה-Word, ה-PDF, הטקסט וה-Excel שלכם, כך שהלשוניות **חפש** ו-**חיפוש מקבילות** יחפשו גם בהם, אם בוחרים **מקומי** או **בגניזה ובספרייה שלי**.",
     "In the viewer opened from Parallels Search, **Next Manuscript ▶▶** skips the remaining pages of the fragment you are reading.":
         "בחלון הצפייה שנפתח מהלשונית **חיפוש מקבילות**, הכפתור **לכתב היד הבא ◀◀** מדלג על שאר העמודים של הקטע שאתם קוראים.",
     "The text in the search, parallels, identification and list results. Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has its own A- / A+ buttons.":
@@ -8089,6 +8098,10 @@ TRANSLATIONS.update({
     'Match width:': 'רוחב התאמה:',
     'Passage length:': 'אורך הקטע:',
     'Search depth:': 'עומק החיפוש:',
+    # Which texts to search (2026-12-17): the rows as the search tabs' boxes show them.
+    'Genizah': 'גניזה',
+    'Local': 'מקומי',
+    'Genizah and My Library': 'בגניזה ובספרייה שלי',
 })
 
 # Settings: "Restore default settings..." (General), and the Parallels rows' explanations (Search).

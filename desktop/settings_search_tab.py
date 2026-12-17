@@ -10,6 +10,9 @@ as its own Search Settings window until then.
   one never set changes nothing, so the method and the options keep following the last session
   ("As last used"). :func:`start_defaults` reads them and :func:`apply_start_defaults` puts them
   on the main window.
+* **Which texts to search** (2026-12-17), both search tabs' scope: the one default applied while
+  never set (:data:`APPLIED_UNSET`). A session not restored opens on the Genizah, not on the
+  scope of the last one; "As last used" keeps that.
 * **Variants**: the level buttons or the slider, and the default of the one chosen: a level
   (``default_variant_level``, as above; Basic until one is set, the desktop's Extended until 12.0)
   or the slider's number of pairs (the Lab settings'), or Fuzzy (a choice beside the slider): a
@@ -73,11 +76,18 @@ LAST_TEXT = "As last used"
 LAST_TOOLTIP = "What was chosen the last time Parallels Search was used."
 # The explanation of each letter-level option (shared/option_help.py), as Parallels Search uses it.
 HELP_KEYS = {'width': 'match_width', 'length': 'passage_length', 'depth': 'search_depth'}
-FOLLOWS_LAST = ('comp_method', 'width', 'length', 'depth')
+FOLLOWS_LAST = ('scope', 'comp_method', 'width', 'length', 'depth')
+# The scope both search tabs open with, as their boxes list it (genizah_app ``corpus_scope_combo``
+# and ``comp_corpus_scope_combo``). The scope is kept even when the last session is not restored,
+# so one left on Genizah and My Library followed its user into every session, and letter-level
+# search then asked for a My Library index: while not set, the default is applied, the Genizah.
+SCOPES = (('genizah', "Genizah"), ('local', "Local"), ('all', "Genizah and My Library"))
+APPLIED_UNSET = ('scope',)
 
 # The config.pkl key of each default, and the value today's behaviour amounts to (what the boxes
 # show while it is not set).
 DEFAULT_KEYS = {
+    'scope': ('default_corpus_scope', 'genizah'),
     'search_mode': ('default_search_mode', 'exact'),
     'variant_level': ('default_variant_level', 30),   # Basic (Extended until 12.0)
     'comp_method': ('default_comp_method', LAST),
@@ -95,6 +105,8 @@ def _choices(name):
 
 
 def _own_choices(name):
+    if name == 'scope':
+        return [k for k, _ in SCOPES]
     if name == 'search_mode':
         return list(SEARCH_MODE_INDEX)
     if name == 'variant_level':
@@ -107,12 +119,14 @@ def _own_choices(name):
 
 
 def start_defaults(config: dict, *, catalog: bool = False) -> dict:
-    """The defaults set in Settings, by name, each only when it is set and valid: ``search_mode``
-    as the mode box's index (Catalog only when ``catalog``), ``comp_mode`` as its box's index,
-    the others as their values."""
+    """The defaults set in Settings, by name, each only when it is set and valid (the scope also
+    when it is not: :data:`APPLIED_UNSET`): ``search_mode`` as the mode box's index (Catalog only
+    when ``catalog``), ``comp_mode`` as its box's index, the others as their values."""
     out = {}
-    for name, (key, _today) in DEFAULT_KEYS.items():
+    for name, (key, today) in DEFAULT_KEYS.items():
         value = (config or {}).get(key)
+        if name in APPLIED_UNSET and (value is None or value not in _choices(name)):
+            value = today
         if value is None or value == LAST or value not in _choices(name):
             continue
         if name == 'search_mode':
@@ -131,8 +145,14 @@ def apply_start_defaults(win, config: dict) -> None:
     Search mode, the variant level, Parallels Search's method, chunk search's mode and the
     letter-level options. Each only when it is set: one never set leaves today's behaviour (Exact,
     Basic, and the method and options of the last session). A variant default of Fuzzy opens
-    Variants with Fuzzy chosen."""
+    Variants with Fuzzy chosen. The scope, in both tabs, first: Parallels Search's method is then
+    judged on it."""
     found = start_defaults(config, catalog=bool(getattr(win, '_catalog_offered', False)))
+    for name in ('corpus_scope_combo', 'comp_corpus_scope_combo'):
+        combo = getattr(win, name, None)
+        index = combo.findData(found['scope']) if 'scope' in found and combo is not None else -1
+        if index >= 0:
+            combo.setCurrentIndex(index)    # its handler keeps and saves it, as a person's choice
     if 'search_mode' in found and hasattr(win, 'mode_combo') \
             and found['search_mode'] < win.mode_combo.count():
         win.mode_combo.setCurrentIndex(found['search_mode'])
@@ -365,7 +385,9 @@ class SearchSettingsPanel(QWidget):
             self.default_boxes[name] = combo
             return combo
 
-        box('search_mode', "Search mode:", SEARCH_MODES, 0)
+        # Both search tabs' scope first: the one default applied while not set (APPLIED_UNSET).
+        box('scope', "Which texts to search:", SCOPES, 0)
+        box('search_mode', "Search mode:", SEARCH_MODES, 1)
 
         # Variants: the level buttons or the slider (the Lab settings' variant_use_slider).
         radios = QHBoxLayout()
@@ -380,8 +402,8 @@ class SearchSettingsPanel(QWidget):
         radios.addStretch()
         self.rb_levels.setChecked(True)
         self.chk_use_slider = self.rb_slider        # what the pair list and save() read
-        grid.addWidget(QLabel(tr("Variants:")), 1, 0)
-        grid.addLayout(radios, 1, 1)
+        grid.addWidget(QLabel(tr("Variants:")), 2, 0)
+        grid.addLayout(radios, 2, 1)
 
         # The default of the one chosen: a level, or the slider's number of pairs.
         level = QComboBox()
@@ -413,8 +435,8 @@ class SearchSettingsPanel(QWidget):
         cell = QHBoxLayout()
         cell.addWidget(level)
         cell.addWidget(self.slider_container, 1)
-        grid.addWidget(QLabel(tr("Variant default:")), 2, 0)
-        grid.addLayout(cell, 2, 1)
+        grid.addWidget(QLabel(tr("Variant default:")), 3, 0)
+        grid.addLayout(cell, 3, 1)
         self.slider_container.setVisible(False)
         self.rb_slider.toggled.connect(self._show_variant_default)
 
@@ -424,16 +446,16 @@ class SearchSettingsPanel(QWidget):
         advanced_row = QHBoxLayout()
         advanced_row.addWidget(self.btn_advanced)
         advanced_row.addStretch()
-        grid.addLayout(advanced_row, 3, 1)
+        grid.addLayout(advanced_row, 4, 1)
 
         rule = QFrame()
         rule.setFrameShape(QFrame.Shape.HLine)
         rule.setStyleSheet("color: #555;")
-        grid.addWidget(rule, 4, 0, 1, 3)
+        grid.addWidget(rule, 5, 0, 1, 3)
 
-        box('comp_method', "Parallels Search method:", COMP_METHODS, 5, 'search_method')
-        box('comp_mode', "Chunk search mode:", COMP_MODES, 6, 'search_mode')
-        for row, (axis, label, items) in enumerate(PASSAGE_AXES, 7):
+        box('comp_method', "Parallels Search method:", COMP_METHODS, 6, 'search_method')
+        box('comp_mode', "Chunk search mode:", COMP_MODES, 7, 'search_mode')
+        for row, (axis, label, items) in enumerate(PASSAGE_AXES, 8):
             box(axis, label + ":", items, row, HELP_KEYS[axis])
         grid.setColumnStretch(2, 1)
         layout.addLayout(grid)

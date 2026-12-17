@@ -63,7 +63,7 @@ class _Win:
     def _schedule_session_save(self):
         self.saves += 1
 
-    def _passage_disabled_reason_now(self, scope=None):
+    def _passage_disabled_reason_now(self, scope=None, resolve_scope=True):
         return None
 
     def _has_comp_results(self):

@@ -170,6 +170,30 @@ def count_local_pages(db_path: str) -> int:
         conn.close()
 
 
+_LIBRARY_TABLES = frozenset({'folders', 'processed_files', 'local_pages', 'local_files'})
+
+
+def library_in_use(db_path: str) -> bool:
+    """Whether My Library holds a folder or a file, read without counting: the first row ends the
+    query, so a large library answers as fast as a small one. A folder counts with no file in it:
+    a scan deletes a changed file's rows and commits before it inserts them again (Re-index All
+    does so for every file), and only "remove folder" removes a folder. A database with none of
+    the library's tables holds nothing (a probe made it, not the library); one with some of them
+    but not these two raises, like any damaged library. The desktop's letter-level gate asks it
+    on the UI thread (`desktop/passage_local.py::library_empty`)."""
+    conn = _connect_ro(db_path)
+    try:
+        tables = {row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if not tables & _LIBRARY_TABLES:
+            return False
+        return bool(conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM folders) OR EXISTS (SELECT 1 FROM local_files)"
+        ).fetchone()[0])
+    finally:
+        conn.close()
+
+
 def local_text_bytes(db_path: str) -> int:
     """Total UTF-8 bytes of the library's page text, uncompressed. Every
     Hebrew letter is 2 bytes and normalization only removes characters, so
