@@ -17,6 +17,21 @@ COMPOSITION = 'composition'
 TABS = (SEARCH, COMPOSITION)
 
 
+# Which texts a search reads, as the scope boxes of both search tabs and Settings › Search ›
+# Defaults name them: (value, English, Hebrew), in their order. Each row says where the search
+# looks, in the same words in all three boxes (owner, 2026-12-17).
+SCOPE_LABELS = (
+    ('genizah', "Genizah", "בגניזה"),
+    ('local', "My Library", "בספרייה שלי"),
+    ('all', "Genizah and My Library", "בגניזה ובספרייה שלי"),
+)
+
+
+def scope_rows(lang):
+    """The scope rows, (value, label), in ``lang`` ('he' or another: English)."""
+    return [(value, he if lang == 'he' else en) for value, en, he in SCOPE_LABELS]
+
+
 def tab_for_index(index):
     """The scope of the main window's tab at ``index`` (0 Search, 1 Composition)."""
     return COMPOSITION if index == 1 else SEARCH

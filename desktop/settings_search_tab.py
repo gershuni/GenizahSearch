@@ -39,6 +39,7 @@ from PyQt6.QtWidgets import (
 )
 
 from desktop.catalog_search import MODE_VALUES
+from desktop.search_scope import scope_rows
 from genizah_core import tr
 from shared.option_help import REGEX_CHOICE
 
@@ -81,7 +82,7 @@ FOLLOWS_LAST = ('scope', 'comp_method', 'width', 'length', 'depth')
 # and ``comp_corpus_scope_combo``). The scope is kept even when the last session is not restored,
 # so one left on Genizah and My Library followed its user into every session, and letter-level
 # search then asked for a My Library index: while not set, the default is applied, the Genizah.
-SCOPES = (('genizah', "Genizah"), ('local', "Local"), ('all', "Genizah and My Library"))
+SCOPES = tuple(scope_rows('en'))     # the box shows them in the interface language (_build_defaults)
 APPLIED_UNSET = ('scope',)
 
 # The config.pkl key of each default, and the value today's behaviour amounts to (what the boxes
@@ -386,7 +387,8 @@ class SearchSettingsPanel(QWidget):
             return combo
 
         # Both search tabs' scope first: the one default applied while not set (APPLIED_UNSET).
-        box('scope', "Which texts to search:", SCOPES, 0)
+        from genizah_core import CURRENT_LANG
+        box('scope', "Which texts to search:", scope_rows(CURRENT_LANG), 0)
         box('search_mode', "Search mode:", SEARCH_MODES, 1)
 
         # Variants: the level buttons or the slider (the Lab settings' variant_use_slider).

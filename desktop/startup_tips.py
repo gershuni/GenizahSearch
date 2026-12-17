@@ -177,7 +177,7 @@ TIPS = (
         "Ask the community: in the **Community** tab, + shares a discovery or a question about a manuscript, and other researchers can reply.",
         show='tab:community_tab', used=None, needs='account'),
     Tip('my_library',
-        "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **Local** or **Genizah and My Library**.",
+        "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **My Library** or **Genizah and My Library**.",
         show='tab:my_library_tab', used='my_library'),
     Tip('help_f1',
         "F1 opens Help at the section you are in; the orange **?** buttons do the same.",

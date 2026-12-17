@@ -38,7 +38,7 @@ in a new tab, and a reader can hide them.
 
 - A visitor's search on the website no longer waits behind requests made through the public API.
 - Desktop: letter-level search in Parallels Search no longer asks about an index for an empty My Library, or offers to download the index while it is still being opened.
-- Desktop: the scope "ALL" now reads "Genizah and My Library", a new session opens on the Genizah, and a new setting chooses otherwise.
+- Desktop: the choices of which texts to search now read "Genizah", "My Library" and "Genizah and My Library", a new session opens on the Genizah, and a new setting chooses otherwise.
 - A new desktop installer, 12.7.0.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).

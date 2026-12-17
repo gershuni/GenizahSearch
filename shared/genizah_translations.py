@@ -6149,8 +6149,8 @@ TRANSLATIONS.update({
     "Search the corpus for parallels to the text in the box.":
         "חיפוש מקבילות לטקסט שבתיבה.",
     "Which texts to search:": "באילו טקסטים לחפש:",
-    "Genizah: the Genizah transcriptions.": "גניזה: התעתיקים של הגניזה.",
-    "Local: your My Library documents.": "מקומי: המסמכים שלך בספרייה שלי.",
+    "Genizah: the Genizah transcriptions.": "בגניזה: התעתיקים של הגניזה.",
+    "My Library: your own documents.": "בספרייה שלי: המסמכים שלך.",
     "Genizah and My Library: both, in one list.": "בגניזה ובספרייה שלי: בשניהם, ברשימה אחת.",
     "Put the text of a file in the box, instead of pasting it.":
         "הכנסת הטקסט של קובץ לתיבה, במקום להדביק אותו.",
@@ -7699,8 +7699,8 @@ TRANSLATIONS.update({
         "פתיחת התוצאה (חפש, חיפוש מקבילות, רשימות אישיות)",
     "🔍 **Parallels**, on the Browse tab and in the viewer, sends the page you are reading to Parallels Search to find other copies of it.":
         "הכפתור 🔍 **מקבילות**, בלשונית **עיון לפי מספר מדף** ובחלון הצפייה, שולח את העמוד שאתם קוראים ללשונית **חיפוש מקבילות** כדי למצוא עותקים נוספים שלו.",
-    "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **Local** or **Genizah and My Library**.":
-        "תוכלו לחפש בקבצים שלכם! הלשונית **הספרייה שלי** מוסיפה לאינדקס את קובצי ה-Word, ה-PDF, הטקסט וה-Excel שלכם, כך שהלשוניות **חפש** ו-**חיפוש מקבילות** יחפשו גם בהם, אם בוחרים **מקומי** או **בגניזה ובספרייה שלי**.",
+    "You can search your own files! **My Library** indexes your Word, PDF, text and Excel files, so **Search** and **Parallels Search** search them too when you choose **My Library** or **Genizah and My Library**.":
+        "תוכלו לחפש בקבצים שלכם! הלשונית **הספרייה שלי** מוסיפה לאינדקס את קובצי ה-Word, ה-PDF, הטקסט וה-Excel שלכם, כך שהלשוניות **חפש** ו-**חיפוש מקבילות** יחפשו גם בהם, אם בוחרים **בספרייה שלי** או **בגניזה ובספרייה שלי**.",
     "In the viewer opened from Parallels Search, **Next Manuscript ▶▶** skips the remaining pages of the fragment you are reading.":
         "בחלון הצפייה שנפתח מהלשונית **חיפוש מקבילות**, הכפתור **לכתב היד הבא ◀◀** מדלג על שאר העמודים של הקטע שאתם קוראים.",
     "The text in the search, parallels, identification and list results. Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has its own A- / A+ buttons.":
@@ -8098,10 +8098,8 @@ TRANSLATIONS.update({
     'Match width:': 'רוחב התאמה:',
     'Passage length:': 'אורך הקטע:',
     'Search depth:': 'עומק החיפוש:',
-    # Which texts to search (2026-12-17): the rows as the search tabs' boxes show them.
-    'Genizah': 'גניזה',
-    'Local': 'מקומי',
-    'Genizah and My Library': 'בגניזה ובספרייה שלי',
+    # Which texts to search: its rows come from desktop/search_scope.py::SCOPE_LABELS, in both
+    # languages, as the search tabs' boxes show them.
 })
 
 # Settings: "Restore default settings..." (General), and the Parallels rows' explanations (Search).

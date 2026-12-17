@@ -53,8 +53,8 @@ HISTORY = [
                 "apps": [
                     "desktop"
                 ],
-                "en": "The scope \"ALL\" now reads \"Genizah and My Library\". A new session opens on the Genizah, and a new setting, \"Which texts to search\", chooses otherwise.",
-                "he": "האפשרות \"הכול\" בבחירת הטקסטים לחיפוש נקראת עכשיו \"בגניזה ובספרייה שלי\". הפעלה חדשה נפתחת על הגניזה, והגדרה חדשה, \"באילו טקסטים לחפש\", מאפשרת לבחור אחרת."
+                "en": "The choices of which texts to search now read \"Genizah\", \"My Library\" and \"Genizah and My Library\". A new session opens on the Genizah, and a new setting, \"Which texts to search\", chooses otherwise.",
+                "he": "האפשרויות בבחירת הטקסטים לחיפוש נקראות עכשיו \"בגניזה\", \"בספרייה שלי\" ו\"בגניזה ובספרייה שלי\". הפעלה חדשה נפתחת על הגניזה, והגדרה חדשה, \"באילו טקסטים לחפש\", מאפשרת לבחור אחרת."
             }
         ]
     },

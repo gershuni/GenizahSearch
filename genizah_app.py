@@ -58,7 +58,8 @@ from shared.responsa import _MAX_GAP_TOKEN
 from shared.search_engine import PHASE_LOCAL_SEARCH, MAX_WORD_GAP, _validate_word_gap, clean_query as clean_search_query
 from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
 from desktop.startup_work import StartupWork, shelfmark_completer_rows
-from desktop.search_scope import COMPOSITION, SEARCH, TABS, scope_of, scope_property, tab_for_index
+from desktop.search_scope import (COMPOSITION, SEARCH, TABS, scope_of, scope_property, scope_rows,
+                                  tab_for_index)
 from desktop.search_run import comp_run_of, search_run_of
 from desktop.search_row1 import (
     keep_mode_list_in_place, show_for_tags as show_row1_for_tags, show_mode_extras, tabular_search_button,
@@ -6769,18 +6770,11 @@ class GenizahGUI(QMainWindow):
         row1.addWidget(self.search_btn_box)
 
         # smoke-fix (item 2): pre-search corpus selector.
-        # Determines which index(es) are queried: Genizah-only / Local-only / ALL.
+        # Determines which index(es) are queried: the Genizah, My Library or both
+        # (desktop/search_scope.py::SCOPE_LABELS, the Genizah first: the default).
         self.corpus_scope_combo = QComboBox()
-        if CURRENT_LANG == 'he':
-            # UX reorder: Genizah first (default), then Local, then ALL
-            self.corpus_scope_combo.addItem("גניזה", "genizah")
-            self.corpus_scope_combo.addItem("מקומי", "local")
-            self.corpus_scope_combo.addItem("בגניזה ובספרייה שלי", "all")
-        else:
-            # UX reorder: Genizah first (default), then Local, then ALL
-            self.corpus_scope_combo.addItem("Genizah", "genizah")
-            self.corpus_scope_combo.addItem("Local", "local")
-            self.corpus_scope_combo.addItem("Genizah and My Library", "all")
+        for _value, _label in scope_rows(CURRENT_LANG):
+            self.corpus_scope_combo.addItem(_label, _value)
         self.corpus_scope_combo.setToolTip(tr("Select which corpus to search"))
         # As wide as its longest row ("Genizah and My Library"), not a fixed 90 px.
         self.corpus_scope_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
@@ -7850,18 +7844,12 @@ class GenizahGUI(QMainWindow):
         # with self.corpus_scope_combo (the Search-tab combo) — the two are independent
         # (only the Lab-Mode toggle cross-syncs, NOT the corpus selector).
         self.comp_corpus_scope_combo = QComboBox()
-        if CURRENT_LANG == 'he':
-            self.comp_corpus_scope_combo.addItem("גניזה", "genizah")
-            self.comp_corpus_scope_combo.addItem("מקומי", "local")
-            self.comp_corpus_scope_combo.addItem("בגניזה ובספרייה שלי", "all")
-        else:
-            self.comp_corpus_scope_combo.addItem("Genizah", "genizah")
-            self.comp_corpus_scope_combo.addItem("Local", "local")
-            self.comp_corpus_scope_combo.addItem("Genizah and My Library", "all")
+        for _value, _label in scope_rows(CURRENT_LANG):
+            self.comp_corpus_scope_combo.addItem(_label, _value)
         self.comp_corpus_scope_combo.setToolTip(
             tr("Which texts to search:") + "\n"
             + tr("Genizah: the Genizah transcriptions.") + "\n"
-            + tr("Local: your My Library documents.") + "\n"
+            + tr("My Library: your own documents.") + "\n"
             + tr("Genizah and My Library: both, in one list."))
         self.comp_corpus_scope_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         _comp_saved_scope = getattr(self, '_comp_corpus_scope', 'genizah')

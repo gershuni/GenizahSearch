@@ -18,9 +18,9 @@ Parallels Search's text box. A visitor's search no longer waits behind the publi
 Bodleian's images are asked for only by the website's server, as one named, slow, cached client;
 they stay unavailable until the Bodleian lets that client through (GS-255 stays open). In the
 desktop app, letter-level search in Parallels Search no longer asks about an index for an empty
-My Library or while its index is still being opened, and the scope "ALL" reads "Genizah and My
-Library". The research data is unchanged: the signed list stays at 3, and offline-3 gets the new
-installer. No New Features! line on the website and no new desktop What's New bar; the version
+My Library or while its index is still being opened, and the choices of which texts to search
+read "Genizah", "My Library" and "Genizah and My Library". The research data is unchanged: the
+signed list stays at 3, and offline-3 gets the new installer. No New Features! line on the website and no new desktop What's New bar; the version
 history has its entry.
 
 ### Links to MiDRASH's search of full manuscripts from Paris, the Vatican and Oxford (web)
@@ -145,7 +145,7 @@ server's address and the User-Agent).
 Tests: `tests/test_bodleian_images.py`, `tests/js/manuscript_viewer_credit_check.js`, and the
 Oxford image tests updated to the new addresses.
 
-### Letter-level search with no My Library searches the Genizah; the scope reads "Genizah and My Library" (desktop)
+### Letter-level search with no My Library searches the Genizah; the scopes read "Genizah", "My Library" and "Genizah and My Library" (desktop)
 
 - **No My Library, no question about its index.** With the scope "All" (the Genizah and My
   Library), choosing letter-level search in Parallels Search asked to build a letter-level index
@@ -171,15 +171,18 @@ Oxford image tests updated to the new addresses.
 - **"Search the Genizah only".** With a My Library that holds files but no letter-level index, the
   question about building it has a third answer for the "All" scope: the scope becomes the
   Genizah and letter-level search is on (`desktop/passage_local_question.py`).
-- **The scope says what it searches.** The scope's third row, in the Search tab and in Parallels
-  Search, reads "בגניזה ובספרייה שלי" / "Genizah and My Library" instead of "הכול" / "ALL",
-  and both boxes are as wide as that row (they were 90 px). Saved scopes keep the value `all`.
-  The startup tip about My Library names the new row too.
+- **The scopes say where they search.** The scope's rows, in the Search tab, in Parallels Search
+  and in Settings, read "בגניזה" / "Genizah", "בספרייה שלי" / "My Library" and
+  "בגניזה ובספרייה שלי" / "Genizah and My Library", instead of "גניזה" / "Genizah",
+  "מקומי" / "Local" and "הכול" / "ALL" (one list for all three boxes,
+  `desktop/search_scope.py::SCOPE_LABELS`), and both search boxes are as wide as their longest
+  row (they were 90 px). Saved scopes keep their values (`genizah`, `local`, `all`). The startup
+  tip about My Library, the Parallels Search box's tooltip and Help name the new rows too.
 - **The Genizah by default, and a setting for it.** A session that is not restored (Restore
   State "Never", "Ask" answered No, or nothing to restore) now opens both search tabs on the
   Genizah, instead of on the scope the last session was left on: one left on "Genizah and My
   Library" used to follow its user into every session. Settings, Search, Defaults has a new row,
-  "Which texts to search" / "באילו טקסטים לחפש": Genizah (until another is chosen), Local,
+  "Which texts to search" / "באילו טקסטים לחפש": Genizah (until another is chosen), My Library,
   Genizah and My Library, or "As last used", which keeps the old behaviour
   (`desktop/settings_search_tab.py`, `default_corpus_scope`). A restored session keeps its own
   scope, as before.

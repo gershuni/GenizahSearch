@@ -105,11 +105,15 @@ class Main(QMainWindow):
 
 @pytest.fixture
 def dialog(monkeypatch):
+    yield from _dialog(monkeypatch, 'en')
+
+
+def _dialog(monkeypatch, lang):
     import genizah_core
     from desktop import image_cache_settings
     cfg = {}
     for module in (genizah_core, settings_dialogs, image_cache_settings):
-        monkeypatch.setattr(module, 'CURRENT_LANG', 'en')
+        monkeypatch.setattr(module, 'CURRENT_LANG', lang)
     monkeypatch.setattr(settings_dialogs, 'load_app_config', lambda: dict(cfg))
     monkeypatch.setattr(settings_dialogs, 'save_app_config', cfg.update)
     main = Main()
@@ -263,13 +267,46 @@ def test_both_tabs_open_on_the_default_scope(value, expected):
 
 
 def test_the_scopes_are_the_windows_own():
-    """The scope rows in the order and words of both search tabs' boxes, Hebrew as the boxes."""
-    from shared.genizah_translations import TRANSLATIONS
+    """Both search tabs' boxes and Settings read the scope rows from one list
+    (desktop/search_scope.py::SCOPE_LABELS), so all three name each row alike; the window
+    spells none of them out."""
+    from desktop.search_scope import SCOPE_LABELS, scope_rows
+    assert sst.SCOPES == tuple(scope_rows('en'))
     source = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     for name in ('corpus_scope_combo', 'comp_corpus_scope_combo'):
-        for value, label in sst.SCOPES:
-            assert f'self.{name}.addItem("{label}", "{value}")' in source, (name, value)
-            assert f'self.{name}.addItem("{TRANSLATIONS[label]}", "{value}")' in source, (name, value)
+        assert (f"for _value, _label in scope_rows(CURRENT_LANG):\n"
+                f"            self.{name}.addItem(_label, _value)") in source, name
+    for _value, en, he in SCOPE_LABELS:
+        assert f'.addItem("{en}"' not in source and f'.addItem("{he}"' not in source
+    for old in ("Local", "מקומי", "גניזה", "ALL", "הכול"):
+        assert f'.addItem("{old}"' not in source, old
+
+
+def test_each_scope_row_says_where_it_searches():
+    """The owner's words (2026-12-17): the Genizah, My Library, or both, alike in both languages
+    ("גניזה / מקומי / בגניזה ובספרייה שלי" did not read as one list)."""
+    from desktop.search_scope import scope_rows
+    assert scope_rows('he') == [('genizah', "בגניזה"), ('local', "בספרייה שלי"),
+                                ('all', "בגניזה ובספרייה שלי")]
+    assert scope_rows('en') == [('genizah', "Genizah"), ('local', "My Library"),
+                                ('all', "Genizah and My Library")]
+
+
+@pytest.mark.parametrize("lang, rows", [
+    ('en', ["Genizah", "My Library", "Genizah and My Library", "As last used"]),
+    ('he', ["בגניזה", "בספרייה שלי", "בגניזה ובספרייה שלי", "כמו בחיפוש האחרון"]),
+])
+def test_the_settings_scope_box_reads_as_the_search_tabs(monkeypatch, lang, rows):
+    """Settings › Search › Defaults lists the scope rows in the interface language, as the
+    search tabs' boxes do, then "As last used"."""
+    dialogs = _dialog(monkeypatch, lang)
+    dlg = next(dialogs)
+    try:
+        box = boxes(dlg)['scope']
+        assert [box.itemText(i) for i in range(box.count())] == rows
+        assert [box.itemData(i) for i in range(box.count())] == ['genizah', 'local', 'all', 'last']
+    finally:
+        next(dialogs, None)                     # the fixture's own clean-up
 
 
 def test_nothing_set_leaves_the_window_as_it_is_but_the_scope():
