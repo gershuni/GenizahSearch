@@ -13,6 +13,52 @@ WITHOUT_ENTRY = (
 
 HISTORY = [
     {
+        "version": "12.7.0",
+        "date": "2026-12-17",
+        "apps": [
+            "web",
+            "desktop"
+        ],
+        "title": {
+            "en": "Search links and fixes",
+            "he": "קישורי חיפוש ותיקונים"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "Links to MiDRASH's search of full manuscripts from Paris, the Vatican and Oxford, which are not in this site's index: under the search box, after a search (the same words, in the nearest mode), and under Parallels Search's text box. They open MiDRASH's site in a new tab, and can be hidden.",
+                "he": "קישורים לחיפוש של MiDRASH בכתבי יד שלמים מפריז, מהוותיקן ומאוקספורד, שאינם באינדקס של האתר: מתחת לתיבת החיפוש, אחרי חיפוש (באותן מילים, במצב הקרוב ביותר), ומתחת לתיבת הטקסט של חיפוש מקבילות. הם פותחים את אתר MiDRASH בלשונית חדשה, ואפשר להסתיר אותם."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "A visitor's search on the website no longer waits behind requests made through the public API.",
+                "he": "חיפוש של מבקר באתר כבר אינו ממתין מאחורי בקשות שנשלחות דרך ה-API הציבורי."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "Letter-level search in Parallels Search no longer asks about an index for an empty My Library, and no longer offers to download its index while the program is still opening it.",
+                "he": "החיפוש ברמת האות בחיפוש מקבילות כבר אינו שואל על אינדקס לספרייה שלי כשהיא ריקה, וכבר אינו מציע להוריד את האינדקס שלו בזמן שהתוכנה עדיין פותחת אותו."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "desktop"
+                ],
+                "en": "The scope \"ALL\" now reads \"Genizah and My Library\". A new session opens on the Genizah, and a new setting, \"Which texts to search\", chooses otherwise.",
+                "he": "האפשרות \"הכול\" בבחירת הטקסטים לחיפוש נקראת עכשיו \"בגניזה ובספרייה שלי\". הפעלה חדשה נפתחת על הגניזה, והגדרה חדשה, \"באילו טקסטים לחפש\", מאפשרת לבחור אחרת."
+            }
+        ]
+    },
+    {
         "version": "12.6.0",
         "date": "2026-12-16",
         "apps": [

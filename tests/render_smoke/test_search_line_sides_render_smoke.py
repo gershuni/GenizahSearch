@@ -48,7 +48,12 @@ def test_the_first_line_is_the_query_the_list_and_search_and_the_rest_is_on_the_
                                  and 'search-go-btn' in b.classes for b in in_action)
             second = _side(user, 'search-options-line')
             column = line.parent_slot.parent.default_slot.children
-            seen['right_under'] = column.index(second) == column.index(line) + 1
+            # Right under it, but for MiDRASH's note, which sits between the two lines
+            # (web/components/midrash_link.py::note_under) and holds nothing else.
+            between = column[column.index(line) + 1:column.index(second)]
+            seen['right_under'] = column.index(second) > column.index(line) and all(
+                any(m.startswith('midrash-mss') for d in _descendants(e) for m in getattr(d, '_markers', []))
+                for e in between)
             in_second = _descendants(second)
             seen['gap_then_tabular'] = (in_second.index(_gap(user)) < in_second.index(_entry(user)))
             levels = [e for e in in_second if 'variant-levels' in getattr(e, '_markers', [])]

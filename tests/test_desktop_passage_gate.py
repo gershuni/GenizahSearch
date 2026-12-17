@@ -540,13 +540,14 @@ def test_every_reason_key_has_translated_text(monkeypatch):
     for key in (pl.REASON_SCOPE, pl.REASON_NOT_BUILT, pl.REASON_LAB_ACTIVE,
                 pl.REASON_BUILD_IN_FLIGHT, pl.REASON_MAIN_INDEX_MISSING,
                 pll.REASON_LOCAL_NOT_BUILT, pll.REASON_LOCAL_INDEX_MISSING,
-                pll.REASON_LOCAL_EMPTY):
+                pll.REASON_LOCAL_EMPTY, 'opening'):
         text = APP._passage_reason_text(w, key)
         assert text and text.strip(), ('no text for reason key', key)
     asked = []
     monkeypatch.setattr(genizah_app, 'tr', lambda s: asked.append(s) or s)
     APP._passage_reason_text(w, pll.REASON_LOCAL_EMPTY)
-    assert len(asked) == 8
+    # The eight gate reasons, and 'opening': what NOT_BUILT shows while the index loads.
+    assert len(asked) == 9
     for s in asked:
         assert s in TRANSLATIONS, 'no Hebrew for %r' % s[:70]
 

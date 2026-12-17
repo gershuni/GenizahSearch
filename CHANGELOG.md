@@ -8,6 +8,224 @@ which is not public.
 
 ---
 
+## [12.7.0] - 2026-12-17 — Search links and fixes
+
+**Website and desktop release.** Deploy: code only (no new data). Before it, set `BODLEIAN_CONTACT`
+on the server, and `BODLEIAN_IMAGE_CACHE_DIR` if the default folder is not on a disk with room.
+The website now links to MiDRASH's own search of full manuscripts from Paris, the Vatican and
+Oxford: under the search box, after a search (the same words, in the nearest mode) and under
+Parallels Search's text box. A visitor's search no longer waits behind the public API's jobs. The
+Bodleian's images are asked for only by the website's server, as one named, slow, cached client;
+they stay unavailable until the Bodleian lets that client through (GS-255 stays open). In the
+desktop app, letter-level search in Parallels Search no longer asks about an index for an empty
+My Library or while its index is still being opened, and the scope "ALL" reads "Genizah and My
+Library". The research data is unchanged: the signed list stays at 3, and offline-3 gets the new
+installer. No New Features! line on the website and no new desktop What's New bar; the version
+history has its entry.
+
+### Links to MiDRASH's search of full manuscripts from Paris, the Vatican and Oxford (web)
+
+MiDRASH, whose automatic transcriptions this site searches, runs its own Hebrew Manuscripts
+Search (mssearch.midrash.eu) over its next batch: full manuscripts, not Genizah fragments, from
+Paris, the Vatican and Oxford. They are not in this site's index. The website now sends a reader
+there, always to a new tab and always saying it is MiDRASH's site. Each link is a small note
+(small type, a small icon), never a card or a tip: the search is MiDRASH's, on MiDRASH's site.
+
+- **Home page:** a note under the search box.
+- **Search page:** one note right under the search line (above Gap and Tabular), which each
+  search rewrites. Before a search it names the site; after a search in Exact, Variants (any
+  level) or Fuzzy, whether it found results, found none or the filters hide them all, it reads
+  "Search these words in full manuscripts from Paris, the Vatican and Oxford" and opens the same
+  search there:
+  - the words, in the site's nearest mode: Exact as its Basic (`exact`), Variants as Tolerant
+    (`tolerant`), Extended and Maximum as Flexible (`broad`), Fuzzy as Fuzzy (`fuzzy`); with the
+    level slider, the level it was set to;
+  - the Gap, as the site's "Words between" (its count is for the whole phrase, up to 3), and the
+    excluded words, as its "Without the words" on the page;
+  - a query of 8 words or more goes to the site's Find parallels instead ("Find parallels in
+    full manuscripts..."), as this site offers Parallels Search for one.
+
+  After Advanced, Regex and the catalogue modes (their syntax is this site's), a query without
+  a Hebrew letter (the site searches Hebrew letters only), or once Search within has narrowed
+  the results (also when the filters then hide them all), the note goes back to naming the site. The empty results area now says "Ready to
+  search." when the page opens too, not only after a search was cleared. On a phone the note is
+  inside the search form, which folds away after a search like the rest of it.
+- **Parallels Search:** "Find parallels in full manuscripts from Paris, the Vatican and Oxford"
+  under the text box, which opens the site's Find parallels with the text in the box at the
+  click (built in the browser, so a long text is never sent back to the server first).
+
+How (`shared/midrash_mss.py`, the addresses and rules; `web/components/midrash_link.py`, the
+links):
+
+- **Links only.** The site's API asks not to be read by script or AI agent, so nothing calls it:
+  no result count, no preview, no check that it is up.
+- **The words stay out of server logs.** They travel in the address's fragment (`#q=...`), which
+  a browser does not send to a server, and every link has `rel="noopener noreferrer"`, so this
+  site's address, which holds the query, is not sent as the referrer.
+- **The reader's language:** from a Hebrew page, `?lang=he` opens the site in Hebrew. An
+  English page asks for nothing: English is the site's default, and it keeps a `?lang=` as the
+  reader's choice there, so asking for English would undo a reader's Hebrew.
+- **One switch:** `MIDRASH_MSS_LINKS_ENABLED` (default on) removes every link at once, for when
+  the site moves or this site indexes the same manuscripts.
+- **A reader can hide them:** each note ends with a small X ("Hide the links to MiDRASH's
+  site"). It removes that note at once, and no page draws one again for that reader (kept with
+  their other settings, `midrash_links_hidden`); a message says that Settings shows them again:
+  Display, "Show the links to MiDRASH's search of full manuscripts", and Restore default
+  settings too. The X is counted as PostHog `external_search_link_hidden` (`site`, `where`).
+- **Counted, never the words:** a left or middle click sends PostHog `external_search_link`
+  with `site`, `where` (home, search_idle, search_results, search_empty, parallels) and, for a
+  search, this site's mode and the site's (`parallels` for Find parallels). PostHog's own page
+  address on it and on `external_search_link_hidden`, which on /search holds the query, loses
+  its query and fragment (`web/static/js/posthog_scrub.js`, as for the Hebrew keyboard's events).
+
+Tests: `tests/test_midrash_mss.py` (the addresses as the site's page reads them, the browser's
+text rule against the server's and the click counting under node, the switch, the Hebrew, the
+real /, /search and /parallels pages, and the X: hidden on every page until Settings shows them
+again); `tests/test_web_settings_page.py` (Restore default settings shows them again).
+
+### The public API no longer makes website visitors wait for a search worker (web)
+
+- **A visitor's search goes first.** The website's text and Parallels searches and the public
+  API's share one queue of search workers (`web/research_jobs.py`, `GENIZAH_RESEARCH_WORKERS`).
+  The queue served them first come first served, and the API's own limits (two heavy and two
+  ordinary requests, up to four passage requests, and background and MCP jobs beside them) could
+  fill every worker. On 2026-12-15 an AI agent's API searches did, for two hours, and Exact
+  searches on the website took a median of about 20 s instead of 1 s. Now a free worker takes the
+  oldest visitor's search first, and API jobs run on at most one worker fewer than there are (one
+  of two in production). With a single worker the API still uses it, after any waiting visitor.
+- **A place to wait is kept too.** API jobs may fill all but one of the queue's waiting places
+  (`GENIZAH_RESEARCH_QUEUE_SIZE`), so the API alone can never get a visitor's search refused
+  with "The search queue is full".
+- **All of the API is covered.** Every API route builds its engine through
+  `web/research_jobs.py::api_engine`, which now marks its jobs as API jobs: synchronous search,
+  Parallels and passage requests, `/api/search/jobs` background jobs and the MCP server's jobs.
+  The API's own limits in `web/search_api.py` are unchanged.
+- **One log line a job.** Each job leaves `Research job: origin=... method=... outcome=...
+  waited=...s ran=...s warm=...` in the server log (never its query), so the time spent waiting
+  for a worker can be told from the time spent searching.
+- **Cost.** In a flood the API gets one worker instead of two, so API callers see more 503 and
+  504 answers; website visitors are no longer slowed by it.
+
+### The Bodleian's images come through one named client (web + desktop)
+
+The Bodleian's Genizah Fragments site (`hebrew.bodleian.ox.ac.uk`) has been behind an Anubis bot
+check since September (GS-255). GenizahSearch asked it for images in three ways the Bodleian could
+not tell from the scrapers the check keeps out: readers' browsers loaded its images directly, the
+website's server fetched them with a browser's User-Agent and the Bodleian's own address as
+Referer, and each desktop fetched them from its own computer. This change makes GenizahSearch one
+client the Bodleian can allow by name. The images stay unavailable until the Bodleian does.
+
+#### Changed
+- **One client.** Only the website's server asks the Bodleian (`shared/bodleian_images.py`).
+  Readers' browsers load `/api/bodleian_image/<full|thumbs>/<file>` (`web/services.py::get_oxford_image_src`;
+  Browse, Quick View, search results, the reading desk, the candidate grid, Visual Similarity, the
+  viewer script's retry), and the desktop asks genizahsearch.com for the same path
+  (`via_website`: the image loader, the shelf picker, the join workbench, the puzzle). A link a
+  person clicks still opens the Bodleian. `/api/oxford_image` and `/api/proxy_image` use the same
+  client and no longer redirect a browser to the Bodleian when it fails: 503 with Retry-After, and
+  the viewer shows "Image not available" with its Bodleian link.
+- **Named.** User-Agent `GenizahSearch/<version> (+https://genizahsearch.com; <BODLEIAN_CONTACT>)`;
+  no Referer.
+- **Slow and stops when told.** At most one request a second, two at a time
+  (`BODLEIAN_MIN_INTERVAL`, `BODLEIAN_MAX_CONCURRENT`, `BODLEIAN_MAX_WAIT`); the bot check's page, a
+  401, 403, 429 or 5xx stops every request for 15 minutes (`BODLEIAN_PAUSE`) or a longer
+  Retry-After; two readers asking for one image make one request.
+- **Asks once.** Each image is kept on disk (`BODLEIAN_IMAGE_CACHE_DIR`, 20 GB cap,
+  `BODLEIAN_IMAGE_CACHE_MAX_BYTES`). Lists and grids use the Bodleian's own thumbnails.
+- **Counted.** Each day's requests in `requests_by_day.json` beside the images;
+  `scripts/bodleian_requests.py` prints them by month.
+- `/api/bodleian_image` is session-free (cacheable by Cloudflare) and charged to the per-address
+  image budget (`web/image_proxy_limits.py`).
+
+#### Deploy
+Code only. Set `BODLEIAN_CONTACT` on the server, and `BODLEIAN_IMAGE_CACHE_DIR` if the default
+folder is not on a disk with room. Then ask the Bodleian to let this client through (by the
+server's address and the User-Agent).
+
+Tests: `tests/test_bodleian_images.py`, `tests/js/manuscript_viewer_credit_check.js`, and the
+Oxford image tests updated to the new addresses.
+
+### Letter-level search with no My Library searches the Genizah; the scope reads "Genizah and My Library" (desktop)
+
+- **No My Library, no question about its index.** With the scope "All" (the Genizah and My
+  Library), choosing letter-level search in Parallels Search asked to build a letter-level index
+  for My Library, and the line under the method said that index had not been built, even for a
+  user who had never used My Library. A user who had upgraded to v12 read it as "the letter-level
+  index is gone", though the Genizah's index was there and loaded. Now, while My Library has no
+  letter-level index and holds no folder and no file, the scope searches the Genizah alone at
+  letter level (`desktop/passage_local.py::passage_scope`), and nothing is asked. The run reads
+  My Library once and both the gate and the search use that answer, and a result saved from a
+  search of both is still judged as one. "Empty" is read from the My Library database: not
+  there, or no folder and no file in it (`library_empty`,
+  `shared/passage_local_corpus.py::library_in_use`: a look at its tables, then one query that
+  stops at the first row). A folder counts while a scan or Re-index All is extracting its files
+  again, and a database that cannot be reached or read counts as not empty: such a library gets
+  the question as before. An installed My Library index is searched as before. Conditions still
+  need the scope Genizah.
+- **Settings after a fall back.** When a search set to letter-level falls back to chunk search
+  at the moment it starts, it now runs with the chunk settings the controls show, not the ones
+  letter-level search had put in place (`run_composition` checks the method before it reads them).
+- **My Library alone, with nothing in it, is told so.** "My Library has no documents yet, so
+  letter-level search has nothing to search in it. Add folders in the My Library tab."
+  (`REASON_LOCAL_EMPTY`), instead of a build that then found nothing to build from.
+- **"Search the Genizah only".** With a My Library that holds files but no letter-level index, the
+  question about building it has a third answer for the "All" scope: the scope becomes the
+  Genizah and letter-level search is on (`desktop/passage_local_question.py`).
+- **The scope says what it searches.** The scope's third row, in the Search tab and in Parallels
+  Search, reads "בגניזה ובספרייה שלי" / "Genizah and My Library" instead of "הכול" / "ALL",
+  and both boxes are as wide as that row (they were 90 px). Saved scopes keep the value `all`.
+  The startup tip about My Library names the new row too.
+- **The Genizah by default, and a setting for it.** A session that is not restored (Restore
+  State "Never", "Ask" answered No, or nothing to restore) now opens both search tabs on the
+  Genizah, instead of on the scope the last session was left on: one left on "Genizah and My
+  Library" used to follow its user into every session. Settings, Search, Defaults has a new row,
+  "Which texts to search" / "באילו טקסטים לחפש": Genizah (until another is chosen), Local,
+  Genizah and My Library, or "As last used", which keeps the old behaviour
+  (`desktop/settings_search_tab.py`, `default_corpus_scope`). A restored session keeps its own
+  scope, as before.
+
+### Letter-level search picked while its index opens no longer offers to download it (desktop)
+
+- **No question about an index that is already there.** The letter-level index is opened on a
+  worker in the first seconds after the window appears. Picking letter-level search in Parallels
+  Search during those seconds read as "no index", and the app asked whether to download the index
+  or build it here, though it was already on the computer. Now nothing is asked while the index is
+  being opened. The pick is kept, and letter-level search comes on when the index is open.
+- **If the index is not found, the question still comes.** Once the index has been looked for and
+  is not there, the app asks, as before. A pick made while the index was being opened counts as
+  asked for on purpose, so "Do not ask again" does not hide the question.
+- **The line under the method says what is happening.** While the index is being opened, the line
+  reads "The letter-level index is being opened." The line goes once the index is open or found
+  missing.
+- **Where it lives.** The rules for when to ask moved from `GenizahGUI._maybe_offer_passage_build`
+  to `desktop/passage_offer.py::maybe_ask`, which now also checks `_passage_load_in_flight`.
+
+### The labelled test lanes run when the label is added, not on every push (ci)
+
+- **Only the label starts them.** The development repository's two labelled lanes
+  (`.github/workflows/dev-gui-tests.yml`, `dev-render-smoke.yml`) ran again on every push to a
+  labelled PR. By mid-December 2026 they had used 1,344 of the free plan's 2,000 monthly Actions
+  minutes (gui-tests 731 in 85 runs, render-smoke 613 in 79; `lint-and-docs` 538; 176 went to
+  runs a newer push cancelled), and the account's Actions stop at the allowance. Each lane now runs
+  once, when its label is put on: label after the PR's last push, and take the label off and put
+  it back to test a newer commit. A push leaves the new commit with no check under the lane's
+  name, never a skipped one.
+- **Run the lanes locally first**: `python scripts/run_gui_tests.py` and
+  `pytest tests/render_smoke -m render_smoke` (`tests/README.md`).
+- The workflows' comments no longer say most of the minutes go to `lint-and-docs`.
+- Tests: `tests/test_ci_workflows.py` (`test_only_a_label_starts_the_lane`).
+
+### The data-release scripts read gh's output as UTF-8 (ci)
+
+- **`scripts/data_release_client.py::GhClient._gh`** decoded `gh`'s output with the locale's code
+  page. On a Hebrew Windows (cp1255), `publish_data_release.py --offline` and
+  `verify_data_release.py --offline` crashed reading the offline release's Hebrew notes, before
+  changing anything; under cp1252 the notes would have come back garbled and been rewritten on
+  every publish. It now passes `encoding='utf-8'`, as does `scripts/build_arabic_sidecar.py::_gh`.
+- Tests: `tests/test_gh_output_is_utf8.py` reads the notes back through the real client in a child
+  Python that decodes as a cp1255 machine does (on any OS), and fails any script that decodes
+  `gh`'s output as text without `encoding='utf-8'`.
+
 ## [12.6.0] - 2026-12-16 — Results open at the hit
 
 **Website and desktop release.** Deploy: code only (no new data, nothing to set on the server).

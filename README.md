@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 12.6.0
+# Dicta Genizah Search Pro 12.7.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -12,7 +12,7 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 
 **You need** Windows 10 or 11 and 8 GB of memory.
 
-1. **Download** `GenizahSearchPro_V12.6.0_Setup.exe` from the [latest release](https://github.com/gershuni/GenizahSearch/releases/latest) and run it.
+1. **Download** `GenizahSearchPro_V12.7.0_Setup.exe` from the [latest release](https://github.com/gershuni/GenizahSearch/releases/latest) and run it.
 2. **First start:** choose where the data is kept (any drive) and which parts to download. Only the
    search index (about 8 GB) is needed to search; the letter-level index and the research databases
    are optional, up to about 15 GB in all. Settings → Data → **Manage data...** adds or removes
@@ -28,17 +28,18 @@ English and Hebrew.
 
 ---
 
-## What's New in Version 12.6.0?
+## What's New in Version 12.7.0?
 
-**Results open at the hit.** Open a search or Parallels Search result, in Quick View or Browse on
-the website or in the desktop app's Manuscript Viewer and Browse, and its text opens where the
-search found it: the first hit a third of the way down, marked, with no need to look for it on a
-long page.
+**Links to full manuscripts at MiDRASH.** MiDRASH, whose automatic transcriptions this site
+searches, has its own search of full manuscripts from Paris, the Vatican and Oxford, which are not
+in this site's index. The website now leads there: a small note under the search box, after a
+search (the same words, in the nearest mode), and under Parallels Search's text box. The links open
+in a new tab, and a reader can hide them.
 
-- Quick View marks a hit that runs over a line break, and its text box is taller.
-- Browse marks the phrase the search found, not each of its words wherever they stand.
-- Desktop: Browse opened from a result shows its marks again, and a hit that runs on to the next page is marked.
-- A new desktop installer, 12.6.0, with the settings in plain Hebrew and the two exclude filters named for the text they read.
+- A visitor's search on the website no longer waits behind requests made through the public API.
+- Desktop: letter-level search in Parallels Search no longer asks about an index for an empty My Library, or offers to download the index while it is still being opened.
+- Desktop: the scope "ALL" now reads "Genizah and My Library", a new session opens on the Genizah, and a new setting chooses otherwise.
+- A new desktop installer, 12.7.0.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).
 
