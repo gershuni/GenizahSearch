@@ -136,6 +136,53 @@ def test_my_library_has_a_question_mark_opening_the_section_f1_opens(english):
     assert host.open_help_center.anchors == [dict(GenizahGUI._SECTION_HELP)["my_library_tab"]]
 
 
+# -- its look --------------------------------------------------------------------------------------
+
+def test_the_question_mark_is_a_circle():
+    """A square with a radius of half its side. Qt drops a radius larger than half the height:
+    the five copies of the style (radius 15 on a button the style sheet left 30 x 16) drew a
+    flat orange rectangle. The host's style sheet is Lab Mode's panel's, which reaches its
+    children: its bottom margin left the "?" there 19 px high."""
+    from PyQt6.QtGui import QColor
+    host = QWidget()
+    _KEEP.append(host)
+    host.setStyleSheet("border-radius: 5px; margin-bottom: 5px;")      # genizah_app.LabPanel's
+    host.resize(80, 80)
+    button = hb.help_button(host, "search")
+    button.setParent(host)
+    button.move(20, 20)
+    host.show()
+    APP.processEvents()
+    assert button.width() == button.height() == hb.HELP_BUTTON_SIZE
+    # Through the window it is in: the button's own grab fills its whole square with its colour.
+    image = host.grab(button.geometry()).toImage()
+    w, h = image.width(), image.height()
+    orange = QColor("#f39c12")
+
+    def is_orange(x, y):
+        c = image.pixelColor(x, y)
+        return max(abs(c.red() - orange.red()), abs(c.green() - orange.green()), abs(c.blue() - orange.blue())) < 40
+    assert is_orange(w // 2, 2) and is_orange(2, h // 2)               # the edges' middles are the circle
+    assert not any(is_orange(x, y) for x, y in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)))   # corners are not
+
+
+def test_every_orange_question_mark_takes_the_one_shape():
+    """The tabs' and windows' "?" are made by desktop/help_button.py, not by a copy of its style
+    (there were five, with two radii)."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    copies = []
+    for path in [root / "genizah_app.py", *sorted((root / "desktop").rglob("*.py"))]:
+        if path.name == "help_button.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "#f39c12; color: white; font-weight: bold; border-radius" in text:
+            copies.append(path.name)
+        if 'QPushButton("?")' in text.replace("shape_help_button(QPushButton(\"?\"))", ""):
+            copies.append(path.name)
+    assert copies == []
+
+
 # -- the windows of their own ---------------------------------------------------------------------
 
 class SettingsMain(QMainWindow):

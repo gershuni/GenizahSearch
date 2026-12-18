@@ -18,9 +18,21 @@ from PyQt6.QtWidgets import QApplication, QPushButton
 
 from genizah_core import tr
 
-#: The orange round "?" the Search, Parallels Search and Browse tabs have had.
-HELP_BUTTON_STYLE = ("background-color: #f39c12; color: white; font-weight: bold; "
-                     "border-radius: 15px;")
+#: The orange round "?": a square of this side, with a radius of half of it. Qt drops a radius
+#: larger than half the button's height, so the old style (radius 15 on a 30-wide button that the
+#: style sheet left 16 high) drew a flat rectangle. ``margin: 0`` because a parent's style sheet
+#: reaches its children: Lab Mode's panel gives every child a 5 px bottom margin, which would leave
+#: the circle 19 px high.
+HELP_BUTTON_SIZE = 24
+HELP_BUTTON_STYLE = ("QPushButton { background-color: #f39c12; color: white; font-weight: bold; border: none; "
+                     f"border-radius: {HELP_BUTTON_SIZE // 2}px; padding: 0; margin: 0; }}")
+
+
+def shape_help_button(button: QPushButton) -> QPushButton:
+    """``button`` as the orange round "?", the one look every "?" opening Help has."""
+    button.setFixedSize(HELP_BUTTON_SIZE, HELP_BUTTON_SIZE)
+    button.setStyleSheet(HELP_BUTTON_STYLE)
+    return button
 
 
 def help_owner(widget):
@@ -47,9 +59,7 @@ def open_help(widget, section):
 def help_button(widget, section):
     """The orange "?" opening Help at ``section`` from ``widget``'s main window (``widget`` is
     the main window, or the tab or window the button is in)."""
-    button = QPushButton("?")
-    button.setFixedWidth(30)
-    button.setStyleSheet(HELP_BUTTON_STYLE)
+    button = shape_help_button(QPushButton("?"))
     button.setToolTip(f"{tr('Help')} (F1)")
     button.setAccessibleName(tr("Help"))
     button.setAutoDefault(False)     # Enter in the window's fields never opens Help

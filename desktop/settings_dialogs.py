@@ -58,7 +58,7 @@ from genizah_core import (
     tr, CURRENT_LANG,
     load_app_config, save_app_config, generate_tabular_syntax, get_logger,
 )
-from desktop.help_button import help_button, help_key
+from desktop.help_button import help_button, help_key, shape_help_button
 
 logger = get_logger(__name__)
 
@@ -334,9 +334,7 @@ class TabularQueryBuilderDialog(QDialog):
         # --- Buttons Row ---
         btn_row = QHBoxLayout()
         # Help at Tabular Search: the "?" and F1 (the main window's F1 does not reach a dialog).
-        btn_help = QPushButton("?")
-        btn_help.setFixedWidth(30)
-        btn_help.setStyleSheet("background-color: #f39c12; color: white; font-weight: bold; border-radius: 15px;")
+        btn_help = shape_help_button(QPushButton("?"))
         btn_help.setToolTip(f"{tr('Help')} (F1)")
         btn_help.setAccessibleName(tr("Help"))
         btn_help.setAutoDefault(False)       # Enter in a word box still searches

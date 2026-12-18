@@ -66,8 +66,13 @@ VERSION_UNKNOWN = 'installed (version unknown)'
 VERIFIED = 'verified'
 UNAVAILABLE = 'unavailable'        # nothing to read now: try later; installed data untouched
 RATE_LIMITED = 'rate_limited'
-FAILED = 'failed'                  # the lookup itself failed (network, HTTP status)
+FAILED = 'failed'                  # the lookup itself failed (network, HTTP status), or see below
 UNVERIFIED = 'unverified'          # signature, key, floor or format: the list is not trusted
+
+#: The start of a FAILED result's detail when the list was read and verified but this computer's
+#: floor could not be written (a read-only folder, a full disk): checking the connection cannot
+#: help there, so the reader is told something else (``desktop/data_manager.py::banner_text``).
+STATE_NOT_SAVED = "the update-list state could not be saved"
 
 
 # ── Versions ────────────────────────────────────────────────────────
@@ -409,7 +414,7 @@ def accept_envelope(envelope: bytes, seq: int, *, keys: Optional[Mapping[str, st
         except data_state.RollbackRefused as e:
             return ManifestResult(UNVERIFIED, sequence=seq, detail=str(e))
         except OSError as e:
-            return ManifestResult(FAILED, sequence=seq, detail=f"the update-list state could not be saved: {e}")
+            return ManifestResult(FAILED, sequence=seq, detail=f"{STATE_NOT_SAVED}: {e}")
     return ManifestResult(VERIFIED, manifest=manifest, sequence=seq, key_id=key_id)
 
 

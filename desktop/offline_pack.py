@@ -48,7 +48,7 @@ from desktop.data_wording import ltr, rtl, size_text
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
 from shared import data_catalog as dc
-from shared import data_state
+from shared import data_manifest, data_state
 from shared import offline_pack as op
 
 logger = logging.getLogger("genizah." + __name__)
@@ -518,6 +518,10 @@ class PackDialog(QDialog):
     def _refusal_text(result: op.Look) -> str:
         if result.error is not None:
             return message(result.error)
+        if result.status == data_manifest.FAILED:
+            # From files, not the network: no "check your connection"; the reason is a local
+            # file's error, which the reader can act on.
+            return tr("The update list could not be read; your installed data is unchanged.") + f" ({ltr(result.detail)})"
         if result.status:
             return data_manager.banner_text(data_manager.ListResult(result.status, detail=result.detail))
         return tr("These files could not be read.") + f" ({ltr(result.detail)})"

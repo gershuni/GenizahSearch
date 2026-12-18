@@ -137,6 +137,8 @@ def read_list(data_dir: str, get=None, release_url: Optional[str] = None, keys=N
                                          state_file=data_state.state_path(data_dir), keys=keys,
                                          revoked=revoked, shipped_floor=shipped_floor, fresh=fresh)
     if result.status != data_manifest.VERIFIED:
+        # The reason goes to the log: a read that failed shows the reader a plain sentence only.
+        logger.warning("Data manager: the update list was not read (%s): %s", result.status, result.detail)
         return ListResult(result.status, detail=result.detail, sequence=result.sequence)
     problems = {}
     offers = data_manifest.offers(result.manifest, app_version, lambda n: dc.spec(n) is not None, problems)
@@ -218,6 +220,10 @@ def action_label(action: str, spec: dc.ArtifactSpec) -> str:
 
 
 def banner_text(result: Optional[ListResult]) -> str:
+    """What the Data Manager and the first-run window say about the list. A read that failed says
+    so in a plain sentence: the HTTP library's exception, in ``result.detail``, is for the log
+    (``read_list``), not for the reader. A list read but not saved here (``STATE_NOT_SAVED``) is a
+    disk's fault, not the connection's, and its sentence says so."""
     if result is None:
         return tr("Reading the update list...")
     if result.status == data_manifest.VERIFIED:
@@ -232,7 +238,10 @@ def banner_text(result: Optional[ListResult]) -> str:
         return tr("The update list is unavailable right now; try later. Your installed data is unchanged.")
     if result.status == data_manifest.RATE_LIMITED:
         return tr("GitHub is limiting requests from this address; try again later.") + f" ({ltr(result.detail)})"
-    return tr("The update list could not be read; your installed data is unchanged.") + f" ({ltr(result.detail)})"
+    if (result.detail or '').startswith(data_manifest.STATE_NOT_SAVED):
+        return tr("The update list was read but could not be saved on this computer. Check that the data "
+                  "folder can be written to and that the disk has free space, then try again.")
+    return tr("The update list could not be read. Check your connection and try again.")
 
 
 def overlay(row: dc.Row, item, from_file: bool = False) -> dc.Row:

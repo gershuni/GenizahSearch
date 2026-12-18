@@ -111,7 +111,7 @@ from desktop.widgets.side_nav import (
 )
 from desktop.go_to_dialog import GoToDialog
 from desktop.shortcuts_dialog import ShortcutsDialog, arrow_keys, key_label
-from desktop.help_button import help_button
+from desktop.help_button import help_button, shape_help_button
 # Pick from the shelf, the place on the shelf, previous / next in shelf order.
 # The module, not its names: tests replace pick_from_shelf and shelf_tree_service on it.
 import desktop.widgets.shelfmark_tree_picker as shelf_picker
@@ -421,9 +421,7 @@ class LabPanel(QFrame):
         self.layout.addWidget(self.lbl_idx_status)
 
         # Help Button (Shared)
-        btn_help = QPushButton("?")
-        btn_help.setFixedWidth(24)
-        btn_help.setStyleSheet("background-color: #f39c12; color: white; font-weight: bold; border-radius: 12px;")
+        btn_help = shape_help_button(QPushButton("?"))
 
         def open_help_panel():
             main = self.parent()
@@ -7013,9 +7011,7 @@ class GenizahGUI(QMainWindow):
         params_layout.addWidget(self.chk_lab_deep)
 
         # Help Button
-        btn_help = QPushButton("?")
-        btn_help.setFixedWidth(30)
-        btn_help.setStyleSheet("background-color: #f39c12; color: white; font-weight: bold; border-radius: 15px;")
+        btn_help = shape_help_button(QPushButton("?"))
         btn_help.setToolTip(f"{tr('Help')} (F1)")
         # Help at the Search section, where F1 opens it from this tab (_SECTION_HELP).
         btn_help.clicked.connect(
@@ -7538,9 +7534,7 @@ class GenizahGUI(QMainWindow):
         _title_flow.addWidget(self.lbl_comp_status)
 
         # Help Button
-        btn_help = QPushButton("?")
-        btn_help.setFixedWidth(30)
-        btn_help.setStyleSheet("background-color: #f39c12; color: white; font-weight: bold; border-radius: 15px;")
+        btn_help = shape_help_button(QPushButton("?"))
         btn_help.setToolTip(f"{tr('Help')} (F1)")
         btn_help.clicked.connect(lambda: self.open_help_center(anchor="composition"))
         _title_flow.addWidget(btn_help)
@@ -8159,10 +8153,8 @@ class GenizahGUI(QMainWindow):
         row1.addStretch()
 
         # Help
-        btn_browse_help = QPushButton("?")
+        btn_browse_help = shape_help_button(QPushButton("?"))
         btn_browse_help.setToolTip(f"{tr('Help')} (F1)")
-        btn_browse_help.setFixedWidth(30)
-        btn_browse_help.setStyleSheet("background-color: #f39c12; color: white; font-weight: bold; border-radius: 15px;")
         btn_browse_help.clicked.connect(lambda: self.open_help_center(anchor="browse"))
         row1.addWidget(btn_browse_help)
 

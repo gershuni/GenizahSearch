@@ -399,6 +399,72 @@ def test_a_list_that_cannot_be_used_offers_no_download_and_says_why(disk, status
     assert shown(b.btn_from_file) and b.btn_from_file.text() == "No internet on this computer?"
 
 
+def test_a_lookup_without_a_network_shows_a_plain_sentence_and_logs_the_error(disk, monkeypatch, caplog):
+    """No network: the window says so in a sentence of its own, in either language. The HTTP
+    library's exception stays in the result's detail and goes to the log, never on screen (it was
+    appended in parentheses: "release lookup failed: HTTPSConnectionPool(...)")."""
+    import logging
+    import re
+
+    import requests
+
+    from tests.data_release_fakes import new_key
+    raw = ("HTTPSConnectionPool(host='api.github.com', port=443): Max retries exceeded with url: "
+           "/repos/gershuni/GenizahSearch/releases/tags/data-latest (Caused by ProxyError('Unable to "
+           "connect to proxy', NewConnectionError('[WinError 10061] No connection could be made')))")
+
+    def get(url, **kw):
+        raise requests.exceptions.ProxyError(raw)
+    _, _, keys = new_key()
+    monkeypatch.setattr(logging.getLogger("genizah"), "propagate", True)   # the app's logger reaches caplog
+    with caplog.at_level(logging.WARNING):
+        result = dmg.read_list(str(disk.data), get=get, release_url=du.RELEASE_URL, keys=keys, revoked=(),
+                               shipped_floor=0)
+    assert result.status == data_manifest.FAILED and raw in result.detail
+    assert raw in caplog.text
+    b = box_for(disk, result)
+    assert b.status.text() == "The update list could not be read. Check your connection and try again."
+    assert shown(b.btn_retry) and shown(b.btn_later)
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
+    text = box_for(disk, result).status.text()
+    assert text == "לא ניתן היה לקרוא את רשימת העדכונים. בדקו את החיבור ונסו שוב."
+    assert not re.search('[A-Za-z(]', text)
+
+
+def test_a_list_read_but_not_saved_here_points_at_the_disk_not_the_connection(disk, monkeypatch, caplog):
+    """The list was downloaded and verified, but this computer's floor could not be written (a full
+    disk, a read-only folder): also FAILED, and "check your connection" cannot help, so the window
+    says where to look. The file system's error goes to the log, as the network's does."""
+    import logging
+    import re
+
+    from shared import data_signing, data_state
+    from tests.data_release_fakes import FakeRelease, manifest_bytes, new_key
+    key_id, key, keys = new_key()
+    rel = FakeRelease()
+    rel.put(data_signing.envelope_name(4), data_signing.make_envelope(manifest_bytes(4), [(key_id, key)]))
+
+    def full_disk(*a, **kw):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(data_state, 'accept_sequence', full_disk)
+    monkeypatch.setattr(logging.getLogger("genizah"), "propagate", True)
+    with caplog.at_level(logging.WARNING):
+        result = dmg.read_list(str(disk.data), get=rel.get, release_url=du.RELEASE_URL, keys=keys, revoked=(),
+                               shipped_floor=0)
+    assert result.status == data_manifest.FAILED
+    assert result.detail.startswith(data_manifest.STATE_NOT_SAVED) and "No space left" in result.detail
+    assert "No space left" in caplog.text
+    b = box_for(disk, result)
+    assert b.status.text() == ("The update list was read but could not be saved on this computer. Check that "
+                               "the data folder can be written to and that the disk has free space, then try again.")
+    assert shown(b.btn_retry) and shown(b.btn_later)
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
+    text = box_for(disk, result).status.text()
+    assert text == ("רשימת העדכונים נקראה, אך לא ניתן היה לשמור אותה במחשב הזה. "
+                    "יש לוודא שאפשר לכתוב לתיקיית הנתונים ושיש מקום פנוי בכונן, ולנסות שוב.")
+    assert "החיבור" not in text and not re.search('[A-Za-z(]', text)
+
+
 def test_no_internet_opens_a_page_in_the_window_and_its_choice_goes_to_the_pack_window(disk, monkeypatch):
     """"No internet on this computer?" is there while the list is read (an offline computer need
     not wait): a page in the same window with the steps and the folder or zip to choose; Back

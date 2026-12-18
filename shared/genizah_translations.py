@@ -4032,6 +4032,10 @@ TRANSLATIONS.update({
         "שירות GitHub מגביל כרגע בקשות מכתובת זו; נסו שוב מאוחר יותר.",
     "The update list could not be read; your installed data is unchanged.":
         "לא ניתן היה לקרוא את רשימת העדכונים; הנתונים המותקנים לא השתנו.",
+    "The update list could not be read. Check your connection and try again.":
+        "לא ניתן היה לקרוא את רשימת העדכונים. בדקו את החיבור ונסו שוב.",
+    "The update list was read but could not be saved on this computer. Check that the data folder can be written to and that the disk has free space, then try again.":
+        "רשימת העדכונים נקראה, אך לא ניתן היה לשמור אותה במחשב הזה. יש לוודא שאפשר לכתוב לתיקיית הנתונים ושיש מקום פנוי בכונן, ולנסות שוב.",
     "An update is already running.": "עדכון כבר מתבצע.",
     "checking...": "בבדיקה...",
     "in progress: see the bar at the top of the main window": "בתהליך: ראו את הסרגל בראש החלון הראשי",
