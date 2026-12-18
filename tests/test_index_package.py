@@ -15,10 +15,12 @@ import shutil
 import tarfile
 
 import pytest
+import tantivy
 import zstandard
 
 from shared import index_package as ip
 from shared import index_provenance as prov
+from shared import indexer
 from shared import index_swap
 from tests.index_build_fixture import build_index
 
@@ -305,6 +307,53 @@ def test_a_segment_with_deletes_keeps_only_its_current_deletes_file(package, tmp
     (db / f'{sid}.11.del').write_bytes(b'')
     assert f'tantivy_db/{sid}.12.del' in {name for name, _p in ip.index_files(str(index_dir))}
     assert ip.stray_files(str(index_dir)) == [f'tantivy_db/{sid}.11.del']
+
+
+def _plant_unrecorded_merge(folder, sid='f' * 32):
+    """What a merge Tantivy could not record leaves (measured 2026-12-18, its ``meta.json``
+    refused with "Access is denied"): a segment's files, listed in ``.managed.json``, named by no
+    segment of ``meta.json``. Made here from a copy of the index's first segment."""
+    with open(os.path.join(folder, 'meta.json'), encoding='utf-8') as f:
+        first = json.load(f)['segments'][0]['segment_id'].replace('-', '')
+    managed_path = os.path.join(folder, '.managed.json')
+    with open(managed_path, encoding='utf-8') as f:
+        managed = json.load(f)
+    for part in ip.SEGMENT_PARTS:
+        shutil.copyfile(os.path.join(folder, f'{first}.{part}'), os.path.join(folder, f'{sid}.{part}'))
+        managed.append(f'{sid}.{part}')
+    with open(managed_path, 'w', encoding='utf-8') as f:
+        json.dump(managed, f)
+    return [f'{sid}.{part}' for part in sorted(ip.SEGMENT_PARTS)]
+
+
+def test_the_build_removes_the_files_of_a_merge_tantivy_could_not_record(tmp_path, monkeypatch):
+    """Such files stopped the packaging of a fresh build. The build collects them from the main
+    index and from its seams, once each writer is gone; the index keeps its documents."""
+    real = indexer.collect_merge_leftovers
+    planted = []
+
+    def plant_then_collect(path, **kw):
+        planted.append((path, _plant_unrecorded_merge(path)))
+        return real(path, **kw)
+    monkeypatch.setattr(indexer, 'collect_merge_leftovers', plant_then_collect)
+    index_dir, corpus, libs = build_index(tmp_path / 'built')
+    db = os.path.join(index_dir, 'tantivy_db')
+    assert [path for path, _files in planted] == [db, os.path.join(db, 'seams')]
+    assert all(files for _path, files in planted)
+    assert ip.stray_files(index_dir) == []
+    assert ip.packing_problems(index_dir, corpus, libs) == []
+    assert tantivy.Index.open(db).searcher().num_docs > 0
+
+
+def test_a_file_tantivy_does_not_manage_is_left_and_named(package, tmp_path):
+    """The collection deletes only what Tantivy manages: a segment-named file it never wrote
+    stays, and is returned (the packaging then refuses it, named)."""
+    db = _copy(package, tmp_path) / 'tantivy_db'
+    planted = _plant_unrecorded_merge(str(db))
+    (db / ('e' * 32 + '.idx')).write_bytes(b'not written by Tantivy')
+    assert ip.unused_segment_files(str(db)) == sorted(planted + ['e' * 32 + '.idx'])
+    assert indexer.collect_merge_leftovers(str(db), attempts=2, pause=0) == ['e' * 32 + '.idx']
+    assert indexer.collect_merge_leftovers(str(_copy(package, tmp_path / 'clean') / 'tantivy_db')) == []
 
 
 def test_without_a_readable_meta_json_every_segment_file_is_a_stray(package, tmp_path):

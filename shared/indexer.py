@@ -69,6 +69,50 @@ def _strip_brackets(text: str) -> str:
     return text.replace('[', '').replace(']', '')
 
 
+#: The garbage collection's writer: one thread and a small budget (it adds no document).
+_COLLECT_HEAP = 50_000_000
+
+
+def collect_merge_leftovers(path: str, *, attempts: int = 4, pause: float = 0.5) -> list:
+    """Remove from the finished index at ``path`` the files of a merge Tantivy could not record.
+    Returns the segment files no segment of its ``meta.json`` uses that are still there (empty:
+    none, the usual case, which costs one listing of the folder).
+
+    On Windows the replace of ``meta.json`` at the end of a merge is sometimes refused ("Access
+    is denied": something else has the file open at that moment). Tantivy then drops the merge
+    without a word: the index is whole, its segments unmerged, but the merged segment's files stay
+    in the folder, named by no segment, and the package refuses them
+    (``shared/index_package.py::stray_files``). Tantivy's garbage collection, on the index opened
+    afresh once the build's writer is gone, deletes every file Tantivy wrote there (its
+    ``.managed.json``) that no segment uses; nothing else is deleted. A collection refused in its
+    turn, or one that leaves a file, is run again after ``pause`` seconds, ``attempts`` times in
+    all; what is left after that is logged."""
+    from shared.index_package import unused_segment_files  # noqa: PLC0415 -- the build's last step only
+    left = unused_segment_files(path)
+    for attempt in range(attempts):
+        if not left:
+            return []
+        if attempt:
+            time.sleep(pause)
+        try:
+            index = tantivy.Index.open(path)
+            register_search_tokenizers(index)
+            writer = index.writer(heap_size=_COLLECT_HEAP, num_threads=1)
+            try:
+                writer.garbage_collect_files()
+            finally:
+                writer.wait_merging_threads()
+        except ValueError as exc:      # Tantivy's own errors, "Access is denied" among them
+            LOGGER.info("Index build: removing an unrecorded merge's files from %s failed (%s)", path, exc)
+        finally:
+            index = writer = None      # no open file of the index left behind (Windows)
+        left = unused_segment_files(path)
+    if left:
+        LOGGER.warning("Index build: %d file(s) of a merge Tantivy could not record are left in %s: %s",
+                       len(left), path, ", ".join(left[:6]))
+    return left
+
+
 def build_main_schema(reversed_words: bool = True, *, fold_case: bool = False,
                       relation: bool = False) -> tantivy.Schema:
     """The main (Genizah) index schema. Register the search tokenizers
@@ -394,7 +438,8 @@ class Indexer:
         index's commit and merges; no ticks), ``seams`` (chains), ``finish`` (the browse
         map and the marker). ``self.last_build`` holds the counts and timings. The build
         waits for Tantivy's merges before it returns (19 segments on the full corpus,
-        where an index left merging had about 150)."""
+        where an index left merging had about 150), then removes the files of a merge
+        Tantivy could not record (``collect_merge_leftovers``)."""
         # Validation (before anything is removed)
         if seams and (not isinstance(seam_words, int) or isinstance(seam_words, bool) or seam_words < 1):
             raise ValueError(f"seam_words must be a positive number of words, not {seam_words!r}")
@@ -468,12 +513,15 @@ class Indexer:
             # being removed (a failed build beside the live one) or renamed (the swap).
             writer = None
             index = None
+        # A merge Tantivy could not record leaves its files behind (collect_merge_leftovers)
+        collect_merge_leftovers(db_path)
 
         if seams:
             self._check_cancel(cancel)
-            build['seams'] = self._build_seam_index(os.path.join(db_path, SEAMS_SUBDIR),
-                                                    system_pages, seam_words,
+            seam_path = os.path.join(db_path, SEAMS_SUBDIR)
+            build['seams'] = self._build_seam_index(seam_path, system_pages, seam_words,
                                                     phase_callback=phase_callback, cancel=cancel)
+            collect_merge_leftovers(seam_path)
             build['seams_committed_s'] = round(time.perf_counter() - started, 1)
 
         self._check_cancel(cancel)

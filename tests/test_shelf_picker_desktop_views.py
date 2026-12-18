@@ -859,24 +859,38 @@ def test_the_gallery_skips_a_picture_the_pane_is_fetching(monkeypatch):
 # -- one loader for every thumbnail; a failed batch is not read again ------------
 
 def test_the_panes_request_goes_first_and_the_gallerys_own_requests_never_drop_it(monkeypatch):
-    release = threading.Event()
+    """The pane's picture takes the first slot that frees, ahead of the gallery's queue, and the
+    gallery replacing its queue keeps it. The loads are let go one at a time, so exactly one slot
+    is free when the pool picks the next, and ``running()`` (set on this thread as each load is
+    handed out) shows the pick. The order the worker threads begin in is not the pool's: under
+    load the gallery's thread began before the pane's (2026-12-18)."""
+    gates = {sid: threading.Event() for sid in 'abcdefx'}
     started = []
 
     def slow(sid, _meta, *_w):
         started.append(sid)
-        release.wait(5)
+        gates[sid].wait(5)
         return None
     monkeypatch.setattr(picker, '_thumbnail_image', slow)
     got = []
     pool = picker._ThumbPool(lambda sid, image, *_w: got.append(sid))
-    pool.want(['a', 'b', 'c', 'd', 'e'])
-    assert pool.running() == {'a', 'b', 'c'}
-    pool.fetch('x')                                           # the pane's, while every slot is busy
-    pool.want(['f'])                                          # the gallery scrolled: its queue replaced
-    pool.fetch('a')                                           # under way already: not asked twice
-    release.set()
+    try:
+        pool.want(['a', 'b', 'c', 'd', 'e'])
+        assert pool.running() == {'a', 'b', 'c'}
+        pool.fetch('x')                                       # the pane's, while every slot is busy
+        pool.want(['f'])                                      # the gallery scrolled: its queue replaced
+        pool.fetch('a')                                       # under way already: not asked twice
+        gates['a'].set()                                      # one slot frees: the pane's goes first
+        assert _wait(lambda: 'a' not in pool.running())
+        assert pool.running() == {'b', 'c', 'x'}
+        gates['b'].set()                                      # the next: the gallery's
+        assert _wait(lambda: 'b' not in pool.running())
+        assert pool.running() == {'c', 'x', 'f'}
+    finally:
+        for gate in gates.values():
+            gate.set()
     assert _wait(lambda: not pool.running() and len(started) == 5)
-    assert started[3] == 'x' and started.count('a') == 1 and set(started) == {'a', 'b', 'c', 'x', 'f'}
+    assert started.count('a') == 1 and set(started) == {'a', 'b', 'c', 'x', 'f'}
     pool.stop()
 
 

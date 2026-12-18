@@ -39,6 +39,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import tarfile
 from typing import Callable, Iterable, List, Optional, Tuple
@@ -140,6 +141,23 @@ def _segment_files(folder: str) -> set:
         if isinstance(deletes, dict) and deletes.get('opstamp') is not None:
             names.add(f"{sid}.{deletes['opstamp']}.del")
     return names
+
+
+_SEGMENT_FILE = re.compile(r'[0-9a-f]{32}\.')
+
+
+def unused_segment_files(folder: str) -> List[str]:
+    """The segment files in ``folder`` (``<segment id>.<part>``, not its subfolders) of no
+    segment its ``meta.json`` names, sorted: what a merge Tantivy could not record leaves behind
+    (``shared/indexer.py::collect_merge_leftovers``). Without a readable ``meta.json``, every
+    segment file."""
+    uses = _segment_files(folder)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    return sorted(n for n in names if _SEGMENT_FILE.match(n) and n not in uses
+                  and os.path.isfile(os.path.join(folder, n)))
 
 
 def _sorted_files(index_dir: str) -> Tuple[List[Tuple[str, str]], List[str]]:
