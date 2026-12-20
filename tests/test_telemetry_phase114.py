@@ -1296,11 +1296,11 @@ def test_live_vs_path_emits_visual_similarity(monkeypatch, _reset_telemetry_stat
         "open_joins_workbench must branch on source in ('visual', 'combined') for VS emit"
     )
 
-    # Negative: dead handler must NOT contain the VS emit
+    # Negative: the forwarding handler must NOT contain the VS emit (it would count twice)
     try:
         dead_src = inspect.getsource(app.GenizahGUI._browse_view_visual_similarity)
         assert "'visual_similarity'" not in dead_src, (
-            "_browse_view_visual_similarity is DEAD and must NOT contain a VS telemetry emit"
+            "_browse_view_visual_similarity only forwards and must NOT contain a VS telemetry emit"
         )
     except (AttributeError, OSError):
         pass  # If method doesn't exist, that's also fine

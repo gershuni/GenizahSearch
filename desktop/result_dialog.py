@@ -44,6 +44,7 @@ from desktop.title_helpers import (
 from desktop import theme
 from desktop.image_loader import ImageLoaderThread
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
+from desktop.visual_similarity_button import VisualSimilarityButton, shelfmark_of
 from desktop import startup_tips
 from desktop import passage_cues_view as _pcv  # marked words (*word*): their highlight
 from desktop.widgets.flow_layout import FlowWidget
@@ -680,6 +681,10 @@ class ResultDialog(QDialog):
         self.btn_rd_find_joins.setAccessibleName(tr("Find joins"))
         self.btn_rd_find_joins.clicked.connect(self._open_join_workbench)
 
+        # "Visual Similarity (N)", as on the website's Browse page: shown while the manuscript
+        # has look-alikes (_sync_lookalikes_button), it opens the Joins Lab with the toggle on.
+        self.btn_rd_lookalikes = VisualSimilarityButton(self._rd_search_visual_similarity)
+
         self.btn_ext_info = QPushButton(f"ℹ️ {tr('Info')}")
         self.btn_ext_info.setToolTip(tr("Show Extended Info"))
         self.btn_ext_info.setCheckable(True)
@@ -885,6 +890,7 @@ class ResultDialog(QDialog):
         self.actions_row.add(self.btn_search_parallels, 3)
         self.actions_row.add(self.btn_add_to_puzzle, 3)
         self.actions_row.add(self.btn_rd_find_joins, 3)
+        self.actions_row.add(self.btn_rd_lookalikes, 3)
 
         self.txt_extended_info = QTextBrowser()
         self.txt_extended_info.setVisible(False)
@@ -1391,14 +1397,7 @@ class ResultDialog(QDialog):
         sys_id = self.current_sys_id
         if not sys_id:
             return
-        # Get shelfmark from display metadata
-        shelfmark = str(sys_id)
-        if self.all_results and 0 <= self.current_result_idx < len(self.all_results):
-            result = self.all_results[self.current_result_idx]
-            shelfmark = (result.get('display', {}).get('shelfmark')
-                         or result.get('shelfmark')
-                         or result.get('call_number')
-                         or str(sys_id))
+        shelfmark = self._shown_shelfmark()
         # Get fl_id from the viewer's image list (same approach as _browse_add_to_puzzle).
         # Only use fl_id when on NLI images — external sources (Cambridge, Oxford, etc.)
         # need the async PuzzleMetaLoaderThread path which carries image_url.
@@ -1423,6 +1422,7 @@ class ResultDialog(QDialog):
         if sid:
             res["display"] = dict(res.get("display") or {})
             res["display"]["id"] = sid
+            res["display"]["shelfmark"] = self._shown_shelfmark()
             pnum = getattr(self, "current_p_num", None)   # REAL attr (result_dialog.py:68) - NOT p_num
             if pnum:
                 res["display"]["img"] = pnum
@@ -1438,21 +1438,32 @@ class ResultDialog(QDialog):
             app.open_joins_workbench(res)
         self.close()   # ResultDialog closes after launching the workbench
 
+    def _shown_shelfmark(self):
+        """The name of the manuscript on screen, for Find joins, Add to puzzle and Visual
+        Similarity: the search result's own while its manuscript is shown (a file of My Library
+        has no other), else the catalogue's. Paging runs on into the next manuscript while the
+        result stays the one opened, and its row then carries the new number (_rd_align_data_with_page)."""
+        sid = self.current_sys_id
+        on_result = sid and sid == getattr(self, '_rd_result_sid', None)
+        if on_result and 0 <= self.current_result_idx < len(self.all_results or []):
+            result = self.all_results[self.current_result_idx]
+            own = (result.get('display') or {}).get('shelfmark') or result.get('shelfmark') or result.get('call_number')
+            if own:
+                return own
+        return shelfmark_of(self.meta_mgr, sid)
+
+    def _sync_lookalikes_button(self):
+        """"Visual Similarity (N)" follows the manuscript: called wherever current_sys_id is set."""
+        self.btn_rd_lookalikes.show_for(self.current_sys_id)
+
     def _rd_search_visual_similarity(self):
-        """REROUTED: open the Join Workbench with the Visual source auto-loaded."""
-        # DEPRECATED — marked removable. The ResultDialog
-        # Visual-Similarity button that called this was removed; "Find Joins" is now the
-        # single ResultDialog entry into the Join Workbench. RETAINED one cycle as a safety net.
-        # No live caller remains. Do not add new callers. Removable once parity is confirmed.
+        """The "Visual Similarity (N)" button (btn_rd_lookalikes): open the Joins Lab on the
+        manuscript shown, with its Visual Similarity toggle on, and close the viewer as Find
+        joins does."""
         sys_id = self.current_sys_id
         if not sys_id:
             return
-        shelfmark = str(sys_id)
-        if self.all_results and 0 <= self.current_result_idx < len(self.all_results):
-            result = self.all_results[self.current_result_idx]
-            shelfmark = (result.get('display', {}).get('shelfmark')
-                         or result.get('shelfmark') or str(sys_id))
-        res = {"display": {"id": sys_id, "shelfmark": shelfmark, "library_code": "", "title": ""}}
+        res = {"display": {"id": sys_id, "shelfmark": self._shown_shelfmark(), "library_code": "", "title": ""}}
         pnum = getattr(self, "current_p_num", None)
         if pnum:
             res["display"]["img"] = pnum
@@ -3122,6 +3133,8 @@ class ResultDialog(QDialog):
         if not self.current_sys_id:
             # Fallback for tag search results: get sys_id from display dict
             self.current_sys_id = data.get('display', {}).get('id', '')
+        self._rd_result_sid = self.current_sys_id   # the result's own manuscript (_shown_shelfmark)
+        self._sync_lookalikes_button()
         self.current_fl_id = ids.get('fl_id')
         self.current_metadata_only = data.get('metadata_only', False)
         try: p = int(ids['p_num'])
@@ -3484,6 +3497,7 @@ class ResultDialog(QDialog):
         if new_sys and new_sys != self.current_sys_id:
             self.current_volume_ie = None  # Reset volume on cross-manuscript nav
             self.current_sys_id = new_sys
+            self._sync_lookalikes_button()
 
         self.current_p_num = page_data['p_num']
         self.current_total_pages = page_data['total_pages']

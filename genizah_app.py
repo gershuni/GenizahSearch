@@ -167,6 +167,7 @@ from desktop.version_history import VersionHistoryDialog  # What's New in every 
 from desktop import startup_tips
 from desktop.startup_tips import TipStrip
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
+from desktop.visual_similarity_button import VisualSimilarityButton, shelfmark_of
 from shared.index_build_progress import BuildClock
 from shared.index_swap import discard_staged_index, gib, plan_build
 from desktop import data_manager, index_download, index_install  # data on disk, the index's download and swap
@@ -5427,21 +5428,11 @@ class GenizahGUI(QMainWindow):
     # ── Visual Similarity ────────────────────────────────────────────
 
     def _browse_view_visual_similarity(self):
-        """REROUTED: open the Join Workbench with the Visual source auto-loaded."""
-        # DEPRECATED — marked removable (one-cycle soft-retire). The Browse-tab
-        # Visual-Similarity button that called this was removed in G-07; "Find Joins" is now the
-        # single Browse entry into the Join Workbench. This handler is RETAINED one cycle as a safety
-        # net (it still maps source="visual" -> toggle ON via open_joins_workbench). No live caller
-        # remains. Do not add new callers. Removable in the next cleanup.
+        """Browse's "Visual Similarity (N)" button: open the Joins Lab on this manuscript, its toggle on."""
         sid = getattr(self, "current_browse_sid", None)
         if not sid:
             return
-        shelf = ""
-        try:
-            shelf, _ = self.meta_mgr.get_meta_for_id(sid)
-        except Exception:
-            shelf = ""
-        shelf = shelf or sid
+        shelf = shelfmark_of(self.meta_mgr, sid)
         p = getattr(self, "current_browse_p", 1) or 1
         text = getattr(self, "browse_original_text", "") or ""
         res = {
@@ -7785,6 +7776,8 @@ class GenizahGUI(QMainWindow):
         self.joins_menu.aboutToShow.connect(self._on_joins_menu_show)
         self.btn_b_joins.setMenu(self.joins_menu)
         community_bar.addWidget(self.btn_b_joins)
+        self.btn_b_lookalikes = VisualSimilarityButton(self._browse_view_visual_similarity)
+        community_bar.addWidget(self.btn_b_lookalikes)   # "Visual Similarity (N)": see _sync_browse_cite_button
 
         community_bar.addStretch()
         text_layout.addWidget(_make_scrollable_row(community_bar))
@@ -17695,6 +17688,8 @@ class GenizahGUI(QMainWindow):
         if sync_shelf is not None:
             sync_shelf()
         sid = getattr(self, 'current_browse_sid', None)
+        if getattr(self, 'btn_b_lookalikes', None) is not None:   # and so does "Visual Similarity (N)"
+            self.btn_b_lookalikes.show_for(sid)
         for _web in (getattr(self, 'btn_b_open_web', None), getattr(self, 'btn_b_copy_web', None)):
             if _web is not None:
                 _web.setEnabled(self._browse_web_url() is not None)

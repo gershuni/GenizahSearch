@@ -631,6 +631,10 @@ def test_browse_resultdialog_vs_buttons_removed():
     btn_rd_visual_sim must be absent from desktop/result_dialog.py.
     btn_b_find_joins must still be present in genizah_app.py (untouched).
     btn_rd_find_joins must still be present in desktop/result_dialog.py (untouched).
+
+    Those two opened the retired Visual Similarity window. The "Visual Similarity (N)" buttons
+    added since (btn_b_lookalikes, btn_rd_lookalikes) open the Joins Lab with its toggle on:
+    tests/test_desktop_visual_similarity_button.py.
     """
     import pathlib
     root = pathlib.Path(__file__).parent.parent
