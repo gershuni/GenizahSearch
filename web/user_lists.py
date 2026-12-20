@@ -971,7 +971,7 @@ class UserListsManager:
         Color priority:
         1. System lists (Recently Viewed) -> gray
         2. Lists in projects -> project's color
-        3. Standalone lists -> gold
+        3. Standalone lists -> their own color (chosen when created), else gold
 
         Args:
             data: Optional pre-fetched data dict.
@@ -993,8 +993,9 @@ class UserListsManager:
             if project:
                 return project.get('color', '#FFD700')
 
-        # Standalone lists use gold
-        return '#FFD700'
+        # Standalone lists show the colour chosen for them (Create List offers one); gold
+        # for a list that has none.
+        return list_data.get('color') or '#FFD700'
 
     def get_lists_by_project(self, data: Optional[Dict] = None) -> Dict[Optional[str], List[Dict]]:
         """

@@ -233,6 +233,10 @@ def page(monkeypatch, signed_in, lang):
     # The page checks its client after each off-loop read; a MagicMock container has no
     # live client, so say the page is still there.
     monkeypatch.setattr(lists_page, 'client_gone', lambda element: False)
+    # What a click on a tile (opens a list) or a row (opens its preview) runs.
+    clicks = []
+    monkeypatch.setattr(lists_page, '_clickable',
+                        lambda element, handler, kind: clicks.append((kind, handler)) or element)
 
     cloud = _FakeSupabase()
     for name in ('get_user_lists', 'get_projects', 'get_list_items', 'get_recent_items',
@@ -249,7 +253,7 @@ def page(monkeypatch, signed_in, lang):
     _build_and_settle(lists_page.create_lists_page)
     assert selectors, 'the page did not build its list sidebar'
     # Choosing a list reads its items off the loop: run that read to the end.
-    return types.SimpleNamespace(ui=fake_ui, cloud=cloud, headings=headings,
+    return types.SimpleNamespace(ui=fake_ui, cloud=cloud, headings=headings, clicks=clicks,
                                  select=lambda list_id: _run(selectors[-1](list_id)))
 
 
@@ -264,8 +268,7 @@ def _build_and_settle(build):
 
 
 def _button_clicks(fake_ui, icon):
-    """on_click of every icon-only button with this icon (the card's buttons have no text;
-    the header's Trash button shares the 'delete' icon but has a label)."""
+    """on_click of every icon-only button with this icon (a row's buttons have no text)."""
     return [c.kwargs['on_click'] for c in fake_ui.button.call_args_list
             if c.kwargs.get('icon') == icon and not c.args]
 
@@ -286,20 +289,20 @@ def _toasts(fake_ui):
 def test_an_ordinary_list_item_carries_its_row_id_and_shows_its_page(page):
     page.select(ORDINARY_LIST)
 
-    (edit,) = _button_clicks(page.ui, 'edit')
-    (remove,) = _button_clicks(page.ui, 'delete')
+    (edit,) = _button_clicks(page.ui, lists_page.ICON_EDIT)
+    (remove,) = _button_clicks(page.ui, lists_page.ICON_REMOVE)
     assert edit.__defaults__[0] == '41', 'the edit button does not carry the row id'
     assert remove.__defaults__[0] == '41', 'the remove button does not carry the row id'
 
     assert 'T-S 12.123 - Page 3' in page.headings
-    (browse,) = _button_clicks(page.ui, 'menu_book')
+    (browse,) = _button_clicks(page.ui, lists_page.ICON_BROWSE)
     browse()
     page.ui.navigate.to.assert_called_with('/browse?sys_id=990001&page=3')
 
 
 def test_the_note_and_tag_edit_reach_the_row(page):
     page.select(ORDINARY_LIST)
-    (edit,) = _button_clicks(page.ui, 'edit')
+    (edit,) = _button_clicks(page.ui, lists_page.ICON_EDIT)
     edit()  # opens the edit dialog
 
     shown = [c.args[0] for c in page.ui.label.call_args_list if c.args]
@@ -322,7 +325,7 @@ def test_a_note_only_save_leaves_a_tag_with_a_comma_alone(page, monkeypatch, edi
     row = dict(ROW, tags=['Cairo, 12th c.'])
     monkeypatch.setattr(user_lists, 'get_list_items', lambda list_id, *, client=None: [dict(row)])
     page.select(ORDINARY_LIST)
-    (edit,) = _button_clicks(page.ui, 'edit')
+    (edit,) = _button_clicks(page.ui, lists_page.ICON_EDIT)
     edit()
     shown = page.ui.input.call_args.kwargs['value']
     assert shown == 'Cairo, 12th c.'
@@ -340,7 +343,7 @@ def test_a_note_only_save_leaves_a_tag_with_a_comma_alone(page, monkeypatch, edi
 
 def test_remove_reaches_the_row(page):
     page.select(ORDINARY_LIST)
-    (remove,) = _button_clicks(page.ui, 'delete')
+    (remove,) = _button_clicks(page.ui, lists_page.ICON_REMOVE)
     _run(remove())
 
     assert page.cloud.deletes == [41]
@@ -349,10 +352,10 @@ def test_remove_reaches_the_row(page):
 
 def test_the_recent_list_still_carries_its_item_id(page):
     page.select(RECENT_LIST)
-    (edit,) = _button_clicks(page.ui, 'edit')
+    (edit,) = _button_clicks(page.ui, lists_page.ICON_EDIT)
     assert edit.__defaults__[0] == '990002'
-    assert _button_clicks(page.ui, 'delete') == [], 'the recent list offers no Remove'
-    (browse,) = _button_clicks(page.ui, 'menu_book')
+    assert _button_clicks(page.ui, lists_page.ICON_REMOVE) == [], 'the recent list offers no Remove'
+    (browse,) = _button_clicks(page.ui, lists_page.ICON_BROWSE)
     browse()
     page.ui.navigate.to.assert_called_with('/browse?sys_id=990002')
 
@@ -378,14 +381,14 @@ def test_each_card_browses_to_and_edits_its_own_row(page, monkeypatch):
 
     assert 'T-S 12.123 - Page 3' in page.headings and 'ENA 1.2' in page.headings, page.headings
 
-    browse_first, browse_second = _button_clicks(page.ui, 'menu_book')
+    browse_first, browse_second = _button_clicks(page.ui, lists_page.ICON_BROWSE)
     browse_first()
     page.ui.navigate.to.assert_called_with('/browse?sys_id=990001&page=3')
     browse_second()
     page.ui.navigate.to.assert_called_with('/browse?sys_id=990002')
 
-    edits = _button_clicks(page.ui, 'edit')
-    removes = _button_clicks(page.ui, 'delete')
+    edits = _button_clicks(page.ui, lists_page.ICON_EDIT)
+    removes = _button_clicks(page.ui, lists_page.ICON_REMOVE)
     assert [e.__defaults__[0] for e in edits] == ['41', '42']
     assert [r.__defaults__[0] for r in removes] == ['41', '42']
 
@@ -425,11 +428,14 @@ def desktop_page_row(page, monkeypatch):
 
 def test_a_desktop_page_row_shows_the_catalogue_shelfmark_and_its_page(desktop_page_row):
     headings = desktop_page_row.headings
-    assert _cul('T-S 12.123 - Page 3') in headings, headings
+    assert 'T-S 12.123 - Page 3' in headings, headings
+    # the library on the line under it
+    library = lists_page.get_library_display('CUL', short=False, lang='en')
+    assert library in [c.args[0] for c in desktop_page_row.ui.label.call_args_list if c.args], library
 
 
 def test_the_edit_dialog_names_a_desktop_page_row_as_its_card_does(desktop_page_row):
-    (edit,) = _button_clicks(desktop_page_row.ui, 'edit')
+    (edit,) = _button_clicks(desktop_page_row.ui, lists_page.ICON_EDIT)
     edit()
     assert _item_labels(desktop_page_row.ui) == [f"Item: {_cul('T-S 12.123 - Page 3')}"]
 
@@ -442,7 +448,7 @@ def test_a_row_from_before_the_migration_shows_what_it_showed_before(page, monke
 
     assert 'T-S 12.123' in page.headings
     assert not any('Page' in h for h in page.headings if isinstance(h, str)), page.headings
-    (browse,) = _button_clicks(page.ui, 'menu_book')
+    (browse,) = _button_clicks(page.ui, lists_page.ICON_BROWSE)
     browse()
     page.ui.navigate.to.assert_called_with('/browse?sys_id=990001')
 
@@ -456,8 +462,9 @@ def test_the_preview_page_is_the_items_page_when_that_is_a_number():
         assert lists_page.list_item_preview_page(page) == 1, page
 
 
-def _preview_pages(fake_ui, monkeypatch):
-    """Click the card's "Show text preview" and return the p_num of every page it read."""
+def _preview_pages(page, monkeypatch):
+    """Choose the list's first row (its preview opens) and return the p_num of every page
+    it read."""
     import web.services as services
     asked = []
 
@@ -469,22 +476,19 @@ def _preview_pages(fake_ui, monkeypatch):
             return types.SimpleNamespace(text='text')
 
     monkeypatch.setattr(services, 'get_service', lambda: _Service())
-    show = _labelled_button_click(fake_ui, 'Show text preview')
-
-    async def click():
-        show()
-        await asyncio.sleep(0.3)   # the handler loads the preview in a task after 0.1 s
-    asyncio.run(click())
+    rows = [handler for kind, handler in page.clicks if kind == 'item']
+    assert rows, 'the list drew no row that opens a preview'
+    asyncio.run(rows[0]())
     return asked
 
 
 def test_the_text_preview_of_a_page_item_reads_that_page(page, monkeypatch):
     page.select(ORDINARY_LIST)
-    assert _preview_pages(page.ui, monkeypatch) == [('990001', 3)]
+    assert _preview_pages(page, monkeypatch) == [('990001', 3)]
 
 
 def test_the_text_preview_of_an_item_with_no_page_reads_the_first_page(page, monkeypatch):
     before = {k: v for k, v in ROW.items() if k != 'page'}
     monkeypatch.setattr(user_lists, 'get_list_items', lambda list_id, *, client=None: [dict(before)])
     page.select(ORDINARY_LIST)
-    assert _preview_pages(page.ui, monkeypatch) == [('990001', 1)]
+    assert _preview_pages(page, monkeypatch) == [('990001', 1)]

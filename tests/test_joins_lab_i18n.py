@@ -354,9 +354,9 @@ def test_entry_point_keys():
 # where a future duplicate is added.
 DRIFT_PINNED_VALUES = {
     'Add as Join': 'הוסף כצירוף',
-    'Open in Joins Lab': 'פתח במעבדת הצירופים',
+    'Open in Joins Lab': 'פתיחה במעבדת הצירופים',
     'Clear Joins Lab': 'נקה את מעבדת הצירופים',
-    'View in Browse': 'עיין בכתב יד',
+    'View in Browse': 'עיון בכתב יד',
 }
 
 

@@ -2194,10 +2194,10 @@ class TestListsOpenInJoinsLabD19:
 
     Source-level assertions against the live web/pages/lists.py:
 
-    1. A button with icon='science' is present.
+    1. The button shows the site's Joins Lab icon (ICON_JOINS).
     2. The navigation target is /joins-lab?sys_id=... (new tab).
     3. The tooltip is tr('Open in Joins Lab').
-    4. The button is positioned between Browse (menu_book) and Add-to-Puzzle (extension).
+    4. The button is positioned between Browse and Add-to-Puzzle.
     5. The button carries aria-label matching the tooltip.
     """
 
@@ -2209,16 +2209,17 @@ class TestListsOpenInJoinsLabD19:
             pytest.skip("web/pages/lists.py not found")
         return p.read_text(encoding="utf-8")
 
-    def test_open_in_joins_lab_icon_link(self):
-        """The Joins Lab entry button must use icon='link'.
-
-        Changed from 'science' to 'link' at the user's request — 'link' reads as
-        "open the joins/link workbench".
-        """
+    def test_open_in_joins_lab_icon_is_the_joins_lab_drawing(self):
+        """The Joins Lab entry button shows the site's own Joins Lab icon (two pieces of one
+        leaf, web/tool_icons.py), as the side menu does; it was Material's 'link' before the
+        page was rebuilt in the site's look (2026-12)."""
+        import web.pages.lists as lists_page
+        from web.tool_icons import tool_icon
         source = self._get_lists_source()
-        assert "icon='link'" in source or 'icon="link"' in source, (
-            "icon='link' not found in web/pages/lists.py. "
-            "The 'Open in Joins Lab' button must use the link icon."
+        assert lists_page.ICON_JOINS == tool_icon('joins')
+        assert "icon=ICON_JOINS" in source, (
+            "icon=ICON_JOINS not found in web/pages/lists.py. "
+            "The 'Open in Joins Lab' button must use the Joins Lab icon."
         )
 
     def test_open_in_joins_lab_deep_link_present(self):
@@ -2246,34 +2247,27 @@ class TestListsOpenInJoinsLabD19:
         )
 
     def test_open_in_joins_lab_aria_label(self):
-        """The button must carry aria-label='Open in Joins Lab' (icon-only accessibility)."""
+        """The button must carry the aria-label tr("Open in Joins Lab") (icon-only accessibility)."""
         source = self._get_lists_source()
-        assert 'aria-label="Open in Joins Lab"' in source or "aria-label='Open in Joins Lab'" in source, (
+        assert 'aria-label="{tr("Open in Joins Lab")}"' in source, (
             "aria-label not found for the Joins Lab button in web/pages/lists.py. "
             "Icon-only buttons MUST carry an aria-label for accessibility."
         )
 
     def test_open_in_joins_lab_between_browse_and_puzzle(self):
-        """The link button must appear between menu_book (Browse) and extension (Puzzle)."""
+        """In a row, the Joins Lab button comes between Browse and Add-to-Puzzle."""
         source = self._get_lists_source()
-        # Find the positions of each icon string in the source
-        browse_pos = source.find("icon='menu_book'")
-        if browse_pos == -1:
-            browse_pos = source.find('icon="menu_book"')
-        link_pos = source.find("icon='link'")
-        if link_pos == -1:
-            link_pos = source.find('icon="link"')
-        puzzle_pos = source.find("icon='extension'")
-        if puzzle_pos == -1:
-            puzzle_pos = source.find('icon="extension"')
+        row = source[source.index("_clickable(main, _preview, 'item')"):]
+        browse_pos = row.find("icon=ICON_BROWSE")
+        link_pos = row.find("icon=ICON_JOINS")
+        puzzle_pos = row.find("icon=ICON_PUZZLE")
 
-        assert browse_pos != -1, "menu_book (Browse) button not found in lists.py"
-        assert link_pos != -1, "link (Joins Lab) button not found in lists.py"
-        assert puzzle_pos != -1, "extension (Puzzle) button not found in lists.py"
+        assert browse_pos != -1, "ICON_BROWSE (Browse) button not found in a row of lists.py"
+        assert link_pos != -1, "ICON_JOINS (Joins Lab) button not found in a row of lists.py"
+        assert puzzle_pos != -1, "ICON_PUZZLE (Puzzle) button not found in a row of lists.py"
         assert browse_pos < link_pos < puzzle_pos, (
-            f"Button order wrong in lists.py — link button (pos={link_pos}) "
-            f"must be between menu_book (pos={browse_pos}) and extension (pos={puzzle_pos}). "
-            f"Insert it BETWEEN Browse and Add-to-Puzzle."
+            f"Button order wrong in lists.py — Joins Lab (pos={link_pos}) "
+            f"must be between Browse (pos={browse_pos}) and Puzzle (pos={puzzle_pos})."
         )
 
 

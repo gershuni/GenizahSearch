@@ -1592,7 +1592,7 @@ def create_result_card(search_state, refs, index, result):
                     if search_state.trail_token and index < search_state.trail_size:
                         _card_browse_url += trail_params(search_state.trail_token, index)
                     with ui.link(target=_card_browse_url).classes('no-underline'):
-                        ui.button(icon='menu_book').props(f'flat round dense size=sm color=green aria-label="{tr("Browse Full Manuscript")}"').tooltip(tr('Browse Full Manuscript'))
+                        ui.button(icon='menu_book').props(f'flat round dense size=sm color=green aria-label="{tr("Browse the shelfmark")}"').tooltip(tr('Browse the shelfmark'))
 
                 # Quick View (was Advanced View)
                 ui.button(
@@ -1794,7 +1794,7 @@ def create_result_card(search_state, refs, index, result):
                     # multi-IE manuscript is not the one that matched (see
                     # the comment at _card_browse_url).
                     with ui.link(target=_card_browse_url).classes('no-underline'):
-                        ui.button(tr('Browse Full Manuscript'), icon='menu_book').props(
+                        ui.button(tr('Browse the shelfmark'), icon='menu_book').props(
                             'outline dense no-caps size=sm color=primary'
                         )
                 ui.space()
@@ -2891,7 +2891,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         def _browse_button(url: str) -> None:
             """The header's Browse: a labelled button (its icon alone on a phone), the one Enter
             presses. A link, so that Browse is a page of its own (PGP data and all)."""
-            label = tr('Browse Full Manuscript')
+            label = tr('Browse the shelfmark')
             with ui.link(target=url).classes('no-underline').props(
                     f'{QUICK_VIEW_KEY_ATTR}=browse').tooltip(f'{label} (Enter)'):
                 with ui.button(icon='menu_book').props(
@@ -3713,7 +3713,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                         # Use ui.link for full page reload to ensure browse page recreates with PGP data
                         with ui.link(target=browse_url).classes('btn-primary no-underline'):
                             ui.icon('menu_book').classes('mr-2')
-                            ui.label(tr('Browse Full Manuscript'))
+                            ui.label(tr('Browse the shelfmark'))
 
                     # View mode: the version on screen -- a scholarly transcription the hit
                     # opened on or the reader chose, not the page's automatic text;

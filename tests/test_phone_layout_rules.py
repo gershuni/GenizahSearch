@@ -209,21 +209,20 @@ def test_joins_lab_stacks_its_anchor_pane_under_1024px():
     assert '.compare-panes > .nicegui-column { flex: 1 1 100% !important;' in rules
 
 
-def test_lists_stacks_its_sidebar_under_769px_and_scrolls_to_the_chosen_list():
-    """The My Lists tree is the splitter's 25% panel (97px on a 390px phone).
-    Under 769px the splitter stacks and the page scrolls; a tap on a list
-    then brings the list, rendered below the tree, into view."""
+def test_lists_stacks_its_panes_under_769px_and_scrolls_to_the_chosen_list():
+    """/lists is a grid of three panes (the lists, the open list, its preview). Under 769px
+    it is one column and the page scrolls; a tap on a list then brings the list, rendered
+    below the lists, into view, and the preview is a sheet at the foot of the screen."""
     src = _read('web/pages/lists.py')
-    assert "ui.splitter(value=25).classes('w-full flex-grow lists-splitter')" in src
+    assert "ui.element('div').classes('w-full lists-layout') as layout" in src
     rules = _phone_rules(_read('web/static/common.css'), max_width=768)
-    assert '.lists-shell { height: auto !important;' in rules
-    assert '.lists-splitter.q-splitter--vertical { flex-direction: column !important; }' in rules
-    assert '.lists-splitter > .q-splitter__separator { display: none !important; }' in rules
-    panel = rules[rules.index('.lists-splitter > .q-splitter__panel {'):]
-    panel = panel[:panel.index('}')]
-    for decl in ('width: 100% !important;', 'height: auto !important;', 'flex: none !important;'):
-        assert decl in panel, decl
-    handler = src[src.index('def select_list('):src.index('def render_list_content(')]
+    assert '.lists-layout { grid-template-columns: minmax(0, 1fr);' in rules
+    assert '.lists-sidebar { position: static; max-height: 45vh; }' in rules
+    sheet = rules[rules.index('.lists-layout.preview-open .lists-preview {'):]
+    sheet = sheet[:sheet.index('}')]
+    for decl in ('inset: auto 0 0 0;', 'width: 100%;', 'max-height: 85vh;'):
+        assert decl in sheet, decl
+    handler = src[src.index('async def select_list('):src.index('def render_overview(')]
     # The list's place is drawn (a spinner) at once; its items, read off the event loop,
     # replace the spinner in the same container after the scroll.
     render = handler.index('_render_loading(list_content_container)')
@@ -232,7 +231,7 @@ def test_lists_stacks_its_sidebar_under_769px_and_scrolls_to_the_chosen_list():
     assert 'render_list_content(' in handler[scroll:]
     assert 'window.innerWidth <= 768' in handler
     assert 'scroll-margin-top' in rules, 'the sticky header must not cover the list'
-    assert '.lists-item-actions { flex-direction: row !important;' in rules
+    assert '.lists-item-actions { flex: 1 1 100%;' in rules
 
 
 def test_dialog_cards_drop_their_minimum_width_on_a_small_phone():
@@ -276,8 +275,11 @@ SHARED_HOOKS = {
                                         'compare-pane-head',
                                         'compare-pane-title', 'compare-pane-details', 'compare-pane-info',
                                         'compare-text-toggle', 'compare-text-shown'],
-    'web/pages/lists.py': ['lists-shell', 'lists-splitter', 'lists-sidebar', 'lists-content',
-                           'lists-item-card', 'lists-item-actions'],
+    'web/pages/lists.py': ['lists-shell', 'lists-layout', 'lists-sidebar', 'lists-content', 'lists-preview',
+                           'lists-item-card', 'lists-item-main', 'lists-item-actions', 'lists-overview',
+                           'lists-tile', 'lists-head', 'lists-preview-close'],
+    'web/components/project_tree.py': ['lists-tree', 'lists-tree-row', 'lists-tree-list', 'lists-count',
+                                       'lists-tree-dot', 'lists-tree-nested', 'management-actions'],
     'web/pages/search.py': ['search-shell', 'search-main-row', 'search-mode-col', 'search-go-btn', 'search-row-btn', 'search-adv-panel',
                             'search-filters-panel', 'results-header', 'results-count-group',
                             'results-export-group', 'results-filter-btn', 'results-export-btn', 'tb-hidden',

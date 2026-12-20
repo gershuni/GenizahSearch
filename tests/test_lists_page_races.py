@@ -74,7 +74,7 @@ def _labels(fake_ui):
 
 def _refresh_button(fake_ui):
     (click,) = [c.kwargs['on_click'] for c in fake_ui.button.call_args_list
-                if c.kwargs.get('icon') == 'refresh' and not c.args]
+                if c.kwargs.get('icon') == lists_page.ICON_REFRESH and not c.args]
     return click
 
 

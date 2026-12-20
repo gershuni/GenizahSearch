@@ -28,11 +28,18 @@ from web.components.typography import h2, h3
 # Every lists write in this sidebar goes through this runner (sign-in re-checked, awaited,
 # failure toasted); tests/test_lists_page_write_callbacks.py pins it.
 from web.components.lists_write import run_lists_write
+from web.tool_icons import tool_icon
+from web.user_lists import PROJECT_COLORS
+from shared.lists_manager import ListsManager
 from typing import Optional, Callable, Dict, List
 import inspect
 import logging
 
 LOGGER = logging.getLogger(__name__)
+
+# A project's and a list's colour is the user's data, drawn as it is; everything else takes the
+# theme's colours (web/static/common.css, "Lists"). tests/test_lists_colour_ratchet.py keeps it so.
+DEFAULT_PROJECT_COLOUR = PROJECT_COLORS[0]
 
 
 def _resolve_list_item_count(list_id: str, counts: Optional[Dict[int, int]]) -> Optional[int]:
@@ -81,7 +88,7 @@ def create_project_tree(
 
     if not lists_mgr:
         with container:
-            ui.label(tr('Lists manager not available')).classes('text-red-500')
+            ui.label(tr('Lists manager not available')).classes('text-negative')
         return
 
     # When caller threads `data`, use it directly;
@@ -99,32 +106,28 @@ def create_project_tree(
     management_mode = {'enabled': False}
 
     with container:
-        # Add CSS for management mode toggle
-        ui.add_css('''
-            .management-actions { display: none !important; }
-            .management-mode .management-actions { display: flex !important; }
-        ''')
+        # Management mode: the rename / move / delete buttons of each row (common.css, "Lists")
 
         # Header with Create buttons (rendered first)
-        with ui.row().classes('w-full justify-between items-center mb-4 pb-2 border-b'):
-            h2(tr('My Lists'), classes='text-lg font-bold')
-            with ui.row().classes('gap-1'):
+        with ui.row().classes('w-full justify-between items-center no-wrap lists-tree-head'):
+            h2(tr('My Lists'), classes='text-base font-semibold')
+            with ui.row().classes('gap-0 no-wrap'):
                 # Management mode toggle (manage_btn defined here, toggle_management_mode defined after tree_container)
                 manage_btn = ui.button(
-                    icon='settings',
-                ).props('flat round dense size=sm').tooltip(tr('Manage lists'))
+                    icon='o_settings',
+                ).props(f'flat round dense size=sm aria-label="{tr("Manage lists")}"').tooltip(tr('Manage lists'))
 
                 ui.button(
-                    icon='create_new_folder',
+                    icon='o_create_new_folder',
                     on_click=lambda: show_create_project_dialog(lists_mgr, on_refresh, projects=projects)
-                ).props('flat round dense size=sm').tooltip(tr('Create project'))
+                ).props(f'flat round dense size=sm aria-label="{tr("Create project")}"').tooltip(tr('Create project'))
                 ui.button(
-                    icon='add',
+                    icon='o_playlist_add',
                     on_click=lambda: show_create_list_dialog(lists_mgr, projects, on_refresh)
-                ).props('flat round dense size=sm').tooltip(tr('Create list'))
+                ).props(f'flat round dense size=sm aria-label="{tr("Create list")}"').tooltip(tr('Create list'))
 
         # Main tree container that will have management-mode class toggled
-        tree_container = ui.element('div').classes('w-full')
+        tree_container = ui.element('div').classes('w-full lists-tree')
 
         def toggle_management_mode():
             management_mode['enabled'] = not management_mode['enabled']
@@ -140,14 +143,14 @@ def create_project_tree(
 
         with tree_container:
             # Render projects with their lists
-            with ui.column().classes('w-full gap-2'):
+            with ui.column().classes('w-full gap-1'):
                 # Recently Viewed section (rendered first for quick access)
                 standalone_lists = lists_by_project.get(None, [])
                 system_lists = [l for l in standalone_lists if l.get('is_system')]
                 recently_viewed = [l for l in system_lists if l.get('name') == 'Recently Viewed']
 
                 if recently_viewed:
-                    with ui.element('div').classes('mb-2'):
+                    with ui.element('div').classes('w-full mb-1'):
                         for list_data in recently_viewed:
                             _render_list_item(
                                 list_data=list_data,
@@ -185,10 +188,8 @@ def create_project_tree(
                     other_system_lists = [l for l in system_lists if l.get('name') != 'Recently Viewed']
 
                     if regular_lists:
-                        with ui.element('div').classes('mt-4'):
-                            ui.label(tr('Standalone Lists')).classes(
-                                'text-xs font-semibold uppercase mb-2'
-                            ).style('color: var(--text-muted);')
+                        with ui.element('div').classes('w-full mt-2'):
+                            ui.label(tr('Standalone Lists')).classes('lists-tree-section')
 
                             for list_data in regular_lists:
                                 _render_list_item(
@@ -204,10 +205,8 @@ def create_project_tree(
 
                     # System lists at bottom (excluding Recently Viewed which is at top)
                     if other_system_lists:
-                        with ui.element('div').classes('mt-4'):
-                            ui.label(tr('System')).classes(
-                                'text-xs font-semibold uppercase mb-2'
-                            ).style('color: var(--text-muted);')
+                        with ui.element('div').classes('w-full mt-2'):
+                            ui.label(tr('System')).classes('lists-tree-section')
 
                             for list_data in other_system_lists:
                                 _render_list_item(
@@ -224,7 +223,7 @@ def create_project_tree(
                 # Empty state
                 if not projects and not standalone_lists:
                     with ui.column().classes('w-full items-center py-8'):
-                        ui.icon('folder_open', size='3rem').style('color: var(--text-muted);')
+                        ui.icon(tool_icon('lists'), size='3rem').style('color: var(--text-muted);')
                         ui.label(tr('No lists yet')).classes('mt-2').style('color: var(--text-muted);')
                         ui.label(tr('Create a project or list to get started')).classes(
                             'text-sm'
@@ -245,28 +244,26 @@ def _render_project_group(
 ):
     """Render a project with its lists as a collapsible group."""
     project_name = project_data.get('name', 'Unnamed Project')
-    project_color = project_data.get('color', '#4CAF50')
+    project_color = project_data.get('color', DEFAULT_PROJECT_COLOUR)
     is_expanded = expanded_projects.get(project_id, True)  # Default expanded
 
     # Project header
-    with ui.card().classes('w-full p-0'):
+    with ui.element('div').classes('w-full lists-tree-project'):
         # Header row (clickable to expand/collapse)
         with ui.row().classes(
-            'w-full items-center justify-between p-3 cursor-pointer hover:bg-gray-50'
-        ).style(f'border-left: 4px solid {project_color};') as header:
-            with ui.row().classes('items-center gap-2 flex-grow'):
+            'w-full items-center justify-between no-wrap cursor-pointer lists-tree-row'
+        ).props(f'role=button tabindex=0 aria-expanded={"true" if is_expanded else "false"}') as header:
+            with ui.row().classes('items-center gap-1 no-wrap flex-grow min-w-0'):
                 # Expand/collapse icon
                 expand_icon = ui.icon(
-                    'expand_more' if is_expanded else 'chevron_right'
-                ).classes('text-gray-500')
+                    'o_expand_more' if is_expanded else 'o_chevron_right'
+                ).classes('lists-tree-chevron')
 
-                # Project color dot
-                ui.element('div').classes('rounded-full').style(
-                    f'width: 12px; height: 12px; background-color: {project_color};'
-                )
+                # The project's folder, in its colour (the user's data)
+                ui.icon('o_folder', size='1.1rem').style(f'color: {project_color};')
 
                 # Project name
-                ui.label(project_name).classes('font-semibold')
+                ui.label(project_name).classes('text-sm font-semibold lists-tree-name')
 
                 # List count
                 ui.label(f'({len(project_lists)})').classes('text-xs').style(
@@ -284,25 +281,26 @@ def _render_project_group(
                 show_delete_project_dialog(mgr, pid, pname, pcount, refresh)
 
             with ui.row().classes('gap-0 management-actions'):
-                ui.button(icon='add', on_click=on_add_list).props(
-                    'flat round dense size=sm'
-                ).classes('opacity-50 hover:opacity-100').tooltip(tr('Add list'))
-                ui.button(icon='edit', on_click=on_rename_proj).props(
-                    'flat round dense size=sm'
-                ).classes('opacity-50 hover:opacity-100').tooltip(tr('Rename'))
-                ui.button(icon='delete', on_click=on_delete_proj).props(
-                    'flat round dense size=sm color=negative'
-                ).classes('opacity-50 hover:opacity-100').tooltip(tr('Delete'))
+                ui.button(icon='o_playlist_add', on_click=on_add_list).props(
+                    f'flat round dense size=sm aria-label="{tr("Add list")}"'
+                ).tooltip(tr('Add list'))
+                ui.button(icon='o_edit', on_click=on_rename_proj).props(
+                    f'flat round dense size=sm aria-label="{tr("Rename")}"'
+                ).tooltip(tr('Rename'))
+                ui.button(icon='o_delete', on_click=on_delete_proj).props(
+                    f'flat round dense size=sm color=negative aria-label="{tr("Delete")}"'
+                ).tooltip(tr('Delete'))
 
         def toggle_expand(pid=project_id, icon=expand_icon):
             expanded_projects[pid] = not expanded_projects.get(pid, True)
-            icon.props(f'name={"expand_more" if expanded_projects[pid] else "chevron_right"}')
+            icon.props(f'name={"o_expand_more" if expanded_projects[pid] else "o_chevron_right"}')
             lists_container.set_visibility(expanded_projects[pid])
 
         header.on('click', toggle_expand)
+        header.on('keydown.enter', toggle_expand)
 
         # Lists container (collapsible)
-        with ui.column().classes('w-full pl-6 pb-2 gap-1') as lists_container:
+        with ui.column().classes('w-full gap-0 lists-tree-nested') as lists_container:
             lists_container.set_visibility(is_expanded)
 
             if project_lists:
@@ -320,7 +318,7 @@ def _render_project_group(
                     )
             else:
                 ui.label(tr('No lists in this project')).classes(
-                    'text-xs italic py-2'
+                    'text-xs italic py-1 px-2'
                 ).style('color: var(--text-muted);')
 
 
@@ -363,40 +361,35 @@ def _render_list_item(
         color = (
             lists_mgr.get_list_display_color(list_id, data=data)
             if hasattr(lists_mgr, 'get_list_display_color')
-            else list_data.get('color', '#FFD700')
+            else (list_data.get('color') or ListsManager.DEFAULT_COLORS[0])
         )
     else:
-        color = parent_color or '#999'
+        color = parent_color or 'var(--text-muted)'
 
     # The count read with the page; None when the counts could not be read
     count = _resolve_list_item_count(list_id, counts)
 
-    # Item container
-    item_classes = 'w-full p-2 rounded cursor-pointer transition-all'
+    # Item container: the chosen list is marked (common.css, "Lists")
+    item_classes = 'w-full items-center no-wrap gap-2 cursor-pointer lists-tree-row lists-tree-list'
     if is_selected:
-        item_classes += ' bg-green-100'
+        item_classes += ' is-selected'
 
-    with ui.row().classes(item_classes).style(
-        'hover: background: var(--bg-tertiary);'
+    with ui.row().classes(item_classes).props(
+        'role=button tabindex=0' + (' aria-current=true' if is_selected else '')
     ) as item_row:
-        # Color indicator (only if show_color is True)
-        if show_color:
-            ui.element('div').classes('rounded-full flex-shrink-0').style(
-                f'width: 10px; height: 10px; background-color: {color}; margin-top: 5px;'
-            )
+        # The list's colour (the user's data), or the recent list's clock
+        if is_system:
+            ui.icon('o_history', size='1rem').classes('lists-tree-dot-icon')
+        else:
+            ui.element('div').classes('lists-tree-dot').style(f'background-color: {color};')
 
         # List name
-        with ui.column().classes('flex-grow gap-0'):
-            name_style = 'font-weight: 600;' if is_selected else ''
-            ui.label(display_name).classes('text-sm').style(name_style)
-            if is_system:
-                ui.label(tr('System')).classes('text-xs').style('color: var(--text-muted);')
+        with ui.column().classes('flex-grow gap-0 min-w-0'):
+            ui.label(display_name).classes('text-sm lists-tree-name')
 
         # Item count badge (left out when the counts could not be read)
         if count is not None:
-            ui.label(str(count)).classes(
-                'text-xs px-2 py-0.5 rounded-full'
-            ).style('background: var(--bg-tertiary); color: var(--text-secondary);')
+            ui.label(str(count)).classes('lists-count')
 
         # Actions (only for non-system lists)
         if not is_system:
@@ -413,15 +406,15 @@ def _render_list_item(
 
             # Action buttons (hidden by default, shown in management mode)
             with ui.row().classes('gap-0 management-actions'):
-                ui.button(icon='edit', on_click=on_rename).props(
-                    'flat round dense size=sm'
-                ).classes('opacity-50 hover:opacity-100').tooltip(tr('Rename'))
-                ui.button(icon='folder', on_click=on_add_to_project).props(
-                    'flat round dense size=sm'
-                ).classes('opacity-50 hover:opacity-100').tooltip(tr('Add to project...'))
-                ui.button(icon='delete', on_click=on_delete).props(
-                    'flat round dense size=sm color=negative'
-                ).classes('opacity-50 hover:opacity-100').tooltip(tr('Delete'))
+                ui.button(icon='o_edit', on_click=on_rename).props(
+                    f'flat round dense size=sm aria-label="{tr("Rename")}"'
+                ).tooltip(tr('Rename'))
+                ui.button(icon='o_drive_file_move', on_click=on_add_to_project).props(
+                    f'flat round dense size=sm aria-label="{tr("Add to project...")}"'
+                ).tooltip(tr('Add to project...'))
+                ui.button(icon='o_delete', on_click=on_delete).props(
+                    f'flat round dense size=sm color=negative aria-label="{tr("Delete")}"'
+                ).tooltip(tr('Delete'))
 
     async def handle_click(lid=list_id):
         if on_select:
@@ -430,6 +423,7 @@ def _render_list_item(
                 await result
 
     item_row.on('click', handle_click)
+    item_row.on('keydown.enter', handle_click)
 
 
 # === Dialogs ===
@@ -451,7 +445,7 @@ def show_create_project_dialog(lists_mgr, on_refresh: Optional[Callable] = None,
         if projects is not None and hasattr(lists_mgr, '_next_project_color'):
             next_color = lists_mgr._next_project_color(list(projects.values()))
         else:
-            next_color = lists_mgr.get_next_project_color() if hasattr(lists_mgr, 'get_next_project_color') else '#4CAF50'
+            next_color = lists_mgr.get_next_project_color() if hasattr(lists_mgr, 'get_next_project_color') else DEFAULT_PROJECT_COLOUR
         with ui.row().classes('items-center gap-2 mb-4'):
             ui.label(tr('Color')).classes('text-sm').style('color: var(--text-secondary);')
             ui.element('div').classes('rounded-full').style(
@@ -473,8 +467,8 @@ def show_create_project_dialog(lists_mgr, on_refresh: Optional[Callable] = None,
                 on_refresh()
 
         with ui.row().classes('w-full justify-end gap-2 mt-4'):
-            ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
-            ui.button(tr('Create'), on_click=create_project).classes('bg-primary text-white')
+            ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
+            ui.button(tr('Create'), on_click=create_project).props('unelevated no-caps color=primary')
 
     dialog.open()
 
@@ -532,8 +526,8 @@ def show_create_list_dialog(
                 on_refresh()
 
         with ui.row().classes('w-full justify-end gap-2 mt-4'):
-            ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
-            ui.button(tr('Create'), on_click=create_list).classes('bg-primary text-white')
+            ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
+            ui.button(tr('Create'), on_click=create_list).props('unelevated no-caps color=primary')
 
     dialog.open()
 
@@ -569,8 +563,8 @@ def show_rename_project_dialog(
                 on_refresh()
 
         with ui.row().classes('w-full justify-end gap-2 mt-4'):
-            ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
-            ui.button(tr('Save'), on_click=rename_project).classes('bg-primary text-white')
+            ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
+            ui.button(tr('Save'), on_click=rename_project).props('unelevated no-caps color=primary')
 
     dialog.open()
 
@@ -606,8 +600,8 @@ def show_rename_list_dialog(
                 on_refresh()
 
         with ui.row().classes('w-full justify-end gap-2 mt-4'):
-            ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
-            ui.button(tr('Save'), on_click=rename_list).classes('bg-primary text-white')
+            ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
+            ui.button(tr('Save'), on_click=rename_list).props('unelevated no-caps color=primary')
 
     dialog.open()
 
@@ -658,8 +652,8 @@ def show_delete_project_dialog(
                 on_refresh()
 
         with ui.row().classes('w-full justify-end gap-2 mt-4'):
-            ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
-            ui.button(tr('Delete'), on_click=delete_project).classes('bg-red-500 text-white')
+            ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
+            ui.button(tr('Delete'), on_click=delete_project).props('unelevated no-caps color=negative')
 
     dialog.open()
 
@@ -677,7 +671,7 @@ def show_delete_list_dialog(
         ui.label(f"{tr('Are you sure you want to delete')}: {list_name}?").classes('mb-4').style(
             'color: var(--text-secondary);'
         )
-        ui.label(tr('All items in this list will be removed.')).classes('text-sm text-red-500 mb-4')
+        ui.label(tr('All items in this list will be removed.')).classes('text-sm text-negative mb-4')
 
         async def delete_list():
             success = await run_lists_write(lambda: lists_mgr.delete_list(list_id))
@@ -694,8 +688,8 @@ def show_delete_list_dialog(
                 on_refresh()
 
         with ui.row().classes('w-full justify-end gap-2 mt-4'):
-            ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
-            ui.button(tr('Delete'), on_click=delete_list).classes('bg-red-500 text-white')
+            ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
+            ui.button(tr('Delete'), on_click=delete_list).props('unelevated no-caps color=negative')
 
     dialog.open()
 
@@ -779,8 +773,8 @@ def show_move_to_project_dialog(lists_mgr, list_id: str, on_refresh: Optional[Ca
                 ui.notify(f"Error: {e}", type='negative')
 
         with ui.row().classes('w-full justify-end gap-2 mt-4'):
-            ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
-            ui.button(tr('Move'), on_click=do_move).classes('bg-primary text-white')
+            ui.button(tr('Cancel'), on_click=dialog.close).props('flat no-caps')
+            ui.button(tr('Move'), on_click=do_move).props('unelevated no-caps color=primary')
 
     dialog.open()
 

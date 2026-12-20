@@ -88,7 +88,7 @@ def test_the_quick_view_rows_match_its_key_script():
         rows = {text: keys for keys, text in rows.items()}
         assert rows == {'Next result': (next_key,), 'Previous result': (prev_key,),
                         'Next Page': ('Shift', next_key), 'Previous Page': ('Shift', prev_key),
-                        'Fullscreen': ('F',), 'Browse Full Manuscript': ('Enter',)}, rows
+                        'Fullscreen': ('F',), 'Browse the shelfmark': ('Enter',)}, rows
     # in Hebrew (rtl) the next one is to the left; Shift moves by page; F, by its key too
     assert "const forward = (e.key === 'ArrowLeft') === rtl;" in script
     assert "(forward ? 'next' : 'prev') + (e.shiftKey ? '-page' : '-result')" in script

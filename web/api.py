@@ -3,7 +3,7 @@ import functools
 import json
 
 from nicegui import app
-from fastapi import Response
+from fastapi import Body, Response
 from starlette.requests import Request
 from typing import Optional
 from web.state import state
@@ -3107,14 +3107,14 @@ def init_api_routes(app_override=None):
             logger.error(f"Export Browse Word error: {e}")
             return Response("Export failed", status_code=500)
 
-    @target_app.get('/api/export/list/{list_id}/excel')
-    def export_list_excel(list_id: str):
-        """Export a specific list to Excel using unified export service.
+    #: The most rows one export of chosen rows names (a list holds far fewer in practice).
+    LIST_EXPORT_MAX_CHOSEN = 5000
 
-        Signed-in only, checked before touching state.lists_mgr (sweep C2).
-        This is a sync route run in anyio's threadpool, which copies
-        contextvars, so the request-scoped session resolves here.
-        """
+    def _list_excel_response(list_id: str, wanted: Optional[set]):
+        """The Excel file of a list: every row, or only those named in ``wanted`` (item ids
+        as My Lists shows them). Signed-in only, checked before touching state.lists_mgr
+        (sweep C2). Called from sync routes, run in anyio's threadpool, which copies
+        contextvars, so the request-scoped session resolves here."""
         from web.auth_state import GlobalAuthState
         if not GlobalAuthState.is_logged_in():
             return Response("Login required", status_code=401)
@@ -3125,8 +3125,11 @@ def init_api_routes(app_override=None):
         if not list_data:
             return Response("List not found", status_code=404)
 
-        # Use get_items_in_list() - items are stored in data['items'] with list membership
         items = state.lists_mgr.get_items_in_list_sync(list_id)
+        if wanted is not None and items:
+            # An ordinary list's rows are named by 'id', the recent list's by 'item_id'.
+            items = [item for item in items
+                     if str(item.get('id')) in wanted or str(item.get('item_id')) in wanted]
         if not items:
             return Response("List is empty", status_code=400)
 
@@ -3145,4 +3148,21 @@ def init_api_routes(app_override=None):
         except Exception as e:
             logger.error(f"Export List Excel error: {e}")
             return Response("Export failed", status_code=500)
+
+    @target_app.get('/api/export/list/{list_id}/excel')
+    def export_list_excel(list_id: str):
+        """Export a whole list to Excel."""
+        return _list_excel_response(list_id, None)
+
+    @target_app.post('/api/export/list/{list_id}/excel')
+    def export_list_excel_chosen(list_id: str, payload: dict = Body(...)):
+        """Export only the rows chosen on My Lists: ``{"items": [item ids]}`` in the body, not
+        the address, which a long choice would take past the proxy's request-line limit."""
+        chosen = payload.get('items') if isinstance(payload, dict) else None
+        if not isinstance(chosen, list):
+            return Response("Bad items", status_code=400)
+        wanted = {str(part).strip() for part in chosen if str(part).strip()}
+        if not wanted or len(wanted) > LIST_EXPORT_MAX_CHOSEN:
+            return Response("Bad items", status_code=400)
+        return _list_excel_response(list_id, wanted)
 

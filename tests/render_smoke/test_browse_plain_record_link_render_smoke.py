@@ -164,7 +164,7 @@ def test_no_link_to_a_manuscript_the_whole_catalogue_does_not_have():
     assert [link.props.get('href') for link in seen['links']] == [f'/manuscript/{SID}']
 
 
-@pytest.mark.parametrize('lang, edit', [('en', 'Edit'), ('he', 'ערוך')])
+@pytest.mark.parametrize('lang, edit', [('en', 'Edit'), ('he', 'עריכה')])
 def test_the_words_are_english_in_both_interfaces(lang, edit):
     """English in the Hebrew interface too: the link, its tooltip and the phone's
     ⋮ entry, marked as English. The tooltip is set left to right; the link takes no direction, which

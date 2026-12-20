@@ -129,3 +129,17 @@ def test_anonymous_ignores_local_mgr_data(monkeypatch):
     assert [lst['id'] for lst in by_proj[None]] == ['default']
     assert '20' not in by_proj, "anonymous result carries the local store's project"
     assert local_mgr.reads == 0, "anonymous caller read local_mgr.data"
+
+
+def test_a_standalone_list_shows_the_colour_chosen_for_it(monkeypatch):
+    """Create List offers a colour: a standalone list is drawn in it (the sidebar, the tiles and
+    the open list's head all read this); one with none is gold, and a list in a project still takes
+    the project's colour."""
+    mgr = _make_mgr(monkeypatch, is_authenticated=True)
+    data = {'lists': {'11': {'name': 'List B', 'project_id': None, 'color': '#2196F3'},
+                      '13': {'name': 'List C', 'project_id': None},
+                      '10': {'name': 'List A', 'project_id': '20', 'color': '#2196F3'}},
+            'projects': {'20': {'name': 'Project Alpha', 'color': '#4CAF50'}}}
+    assert mgr.get_list_display_color('11', data=data) == '#2196F3'
+    assert mgr.get_list_display_color('13', data=data) == '#FFD700'
+    assert mgr.get_list_display_color('10', data=data) == '#4CAF50'

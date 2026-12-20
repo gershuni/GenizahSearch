@@ -112,14 +112,14 @@ def test_get_local_full_text_returns_aggregated_pages():
 # ---------------------------------------------------------------------------
 
 def test_result_dialog_has_view_in_browse_button():
-    """btn_rd_open_browse is REMOVED -- redundant with `עיין`.
+    """btn_rd_open_browse is REMOVED -- redundant with `עיון`.
 
     Stable regression guard: asserts the redundant button is absent.
     If a future PR re-adds btn_rd_open_browse, this test turns red.
     """
     src = _read_source("desktop/result_dialog.py")
     assert "btn_rd_open_browse" not in src, (
-        "btn_rd_open_browse must be removed (redundant with `עיין` Browse)"
+        "btn_rd_open_browse must be removed (redundant with `עיון` Browse)"
     )
 
 

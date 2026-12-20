@@ -278,7 +278,7 @@ TRANSLATIONS = {
     "Go": "עבור",
     "Enter ID to browse.": "הכנס מספר לדפדוף.",
     "Ktiv": "כתיב",
-    "View on Ktiv": "עיין בכתיב",
+    "View on Ktiv": "עיון בכתיב",
     "View image in Ktiv": "צפה בתמונה בכתיב",
     "Find parallels": "מצא מקבילות",
     "Open in Ktiv Website": "פתח באתר 'כתיב'",
@@ -290,7 +290,7 @@ TRANSLATIONS = {
     "Large file": "קובץ גדול",
     "This file has {n} pages. Viewing all at once may freeze the window.": "קובץ זה מכיל {n} עמודים. הצגתם יחד עלולה להקפיא את החלון.",
     "Show first {cap} pages": "הצג {cap} עמודים ראשונים",
-    "Browse by List": "עיין לפי רשימה",
+    "Browse by List": "עיון לפי רשימה",
     "Lists are not available.": "רשימות אינן זמינות.",
     "Items": "פריטים",
     "External Viewer": "מציג חיצוני",
@@ -629,7 +629,7 @@ TRANSLATIONS = {
     "Starting search...": "מתחיל חיפוש...",
     "More Sources...": "עוד מקורות...",
     "More Sources": "עוד מקורות",
-    "Browse all available Sefaria sources": "עיין בכל המקורות הזמינים מספריא",
+    "Browse all available Sefaria sources": "עיון בכל המקורות הזמינים מספריא",
     "Source Type:": "סוג מקור:",
     "Tosefta": "תוספתא",
     "Jerusalem Talmud": "תלמוד ירושלמי",
@@ -805,14 +805,14 @@ TRANSLATIONS = {
     " [System]": " [מערכת]",
     "Items from other lists will be merged into the selected one.": "פריטים מרשימות אחרות ימוזגו לרשימה שנבחרה.",
     "Delete List": "מחק רשימה",
-    "Edit List": "ערוך רשימה",
+    "Edit List": "עריכת רשימה",
     "Rename List": "שנה שם רשימה",
-    "Add to List": "הוסף לרשימה",
+    "Add to List": "הוספה לרשימה",
     "Previous Folio": "עמוד קודם",
     "Next Folio": "עמוד הבא",
     "Cycle Background": "החלף רקע",
     "Toggle BG": "החלף רקע",
-    "☆ Add to List": "☆ הוסף לרשימה",
+    "☆ Add to List": "☆ הוספה לרשימה",
     "List": "רשימה",
     "Imported List": "רשימה מיובאת",
     "Remove from List": "הסר מרשימה",
@@ -822,7 +822,7 @@ TRANSLATIONS = {
     "Enter tag:": "הכנס תגית:",
     "selected": "נבחרו",
     "No items in this list.": "אין פריטים ברשימה זו.",
-    "Edit Item": "ערוך פריט",
+    "Edit Item": "עריכת פריט",
     "Copy Info": "העתק מידע",
     "Copy Info...": "העתק מידע...",
     "Detailed": "מפורט",
@@ -844,7 +844,7 @@ TRANSLATIONS = {
     "Save Changes": "שמור שינויים",
     "Unidentified": "לא מזוהה",
     "(unidentified)": "(לא מזוהה)",
-    "Edit Shelfmark": "ערוך מספר מדף",
+    "Edit Shelfmark": "עריכת מספר מדף",
     "Enter shelfmark manually:": "הכנס מספר מדף ידנית:",
 
     # --- Sorting ---
@@ -956,7 +956,7 @@ TRANSLATIONS = {
     "Add a note...": "הוסף הערה...",
 
     # --- Edit Mode ---
-    "Edit": "ערוך",
+    "Edit": "עריכה",
     "Edit Mode": "מצב עריכה",
     "Make corrections directly in the text": "בצע תיקונים ישירות בטקסט",
     "Exit Edit": "צא מעריכה",
@@ -1013,7 +1013,7 @@ TRANSLATIONS = {
     "Your correction has been saved as a draft. You can continue editing later.": "התיקון שלך נשמר כטיוטה. תוכל להמשיך לערוך מאוחר יותר.",
     # Dialog icons
     "View in Result Dialog": "צפה בתיבת תוצאות",
-    "Browse Document": "עיין במסמך",
+    "Browse Document": "עיון במסמך",
     # Version selector
     "Version:": "גרסה:",
     "Edited": "מתוקן",
@@ -1029,7 +1029,7 @@ TRANSLATIONS = {
     "Type or select, e.g., T-S 13J1.1": "הקלד או בחר, לדוגמה: T-S 13J1.1",
     "Add shelfmark to list": "הוסף מספר מדף לרשימה",
     "View": "צפה",
-    "Browse": "עיין",
+    "Browse": "עיון",
     "Remove selected shelfmark": "הסר מספר מדף שנבחר",
     # Comments panel
     "My Comments": "ההערות שלי",
@@ -1151,7 +1151,7 @@ TRANSLATIONS = {
     "Document": "מסמך",
     "Created": "נוצר",
     "All Corrections": "כל התיקונים",
-    "Browse All User Corrections": "עיין בכל תיקוני המשתמשים",
+    "Browse All User Corrections": "עיון בכל תיקוני המשתמשים",
     "Search:": "חיפוש:",
     "Search corrections...": "חפש תיקונים...",
     "No corrections submitted yet": "לא נשלחו תיקונים עדיין",
@@ -1222,7 +1222,7 @@ TRANSLATIONS = {
     "Please login to view your comments.": "אנא התחבר כדי לצפות בהערות שלך.",
 
     # ==================== Edit Transcription ====================
-    "Edit Transcription": "ערוך העתקה",
+    "Edit Transcription": "עריכת העתקה",
     "Original Text": "טקסט מקורי",
     "Copy to Editor": "העתק לעורך",
     "Your Correction": "התיקון שלך",
@@ -1243,7 +1243,7 @@ TRANSLATIONS = {
     "Community Hub": "מרכז הקהילה",
     "Open Discoveries Center": "פתח את מרכז התגליות",
     "View community discoveries, questions, and share your own findings.": "צפה בחידושי הקהילה, שאלות, ושתף את הממצאים שלך.",
-    "Browse All Corrections": "עיין בכל התיקונים",
+    "Browse All Corrections": "עיון בכל התיקונים",
     "View corrections from all contributors.": "צפה בתיקונים מכל התורמים.",
     "View My Corrections": "צפה בתיקונים שלי",
     "View and manage your submitted corrections.": "צפה ונהל את התיקונים שהגשת.",
@@ -1251,11 +1251,11 @@ TRANSLATIONS = {
     "Please login to view your corrections": "אנא התחבר כדי לצפות בתיקונים שלך",
     "Please login to view your comments": "אנא התחבר כדי לצפות בהערות שלך",
     "Please login to view your corrections.": "אנא התחבר כדי לצפות בתיקונים שלך.",
-    "Browse Corrections...": "עיין בתיקונים...",
+    "Browse Corrections...": "עיון בתיקונים...",
     "Comments": "הערות",
     "Reputation": "מוניטין",
     "View Comments": "צפה בהערות",
-    "✏️ Edit": "✏️ ערוך",
+    "✏️ Edit": "✏️ עריכה",
     "✏️ Editing...": "✏️ עורך...",
     "✓ Saved": "✓ נשמר",
     "No Document": "אין מסמך",
@@ -1346,7 +1346,7 @@ TRANSLATIONS = {
     "Refresh joins": "רענן צירופים",
     "Login to see your joins": "התחבר כדי לצפות בצירופים שלך",
     "No joins yet": "אין צירופים עדיין",
-    "Browse Joins...": "עיין בצירופים...",
+    "Browse Joins...": "עיון בצירופים...",
     "Offline - no cached data available": "לא מקוון - אין נתונים במטמון",
     "List:": "רשימה:",
     "-- Select list --": "-- בחר רשימה --",
@@ -1572,7 +1572,7 @@ TRANSLATIONS = {
         "הערות קטנות בדף הבית, מתחת לתיבת החיפוש ומתחת לתיבת הטקסט של חיפוש מקבילות, המובילות לאתר של MiDRASH",
     "Select a result to view": "בחר תוצאה לצפייה",
     "Showing first 200 results. Refine search.": "מציג 200 תוצאות ראשונות. דייק את החיפוש.",
-    "Browse Full Manuscript": "עיין בכתב יד מלא",
+    "Browse the shelfmark": "עיון במספר המדף",
     "Done. Found {} results.": "סיים. נמצאו {} תוצאות.",
 
     # Collapsible Search Panel
@@ -1597,7 +1597,7 @@ TRANSLATIONS = {
     "Full text not available": "טקסט מלא לא זמין",
     "Quick View": "מבט מהיר",
     "Match Context": "הקשר התאמה",
-    "View in Browse": "עיין בכתב יד",
+    "View in Browse": "עיון בכתב יד",
     "Copy Text": "העתק טקסט",
     "Text copied to clipboard": "הטקסט הועתק ללוח",
     "No text to copy": "אין טקסט להעתקה",
@@ -1733,7 +1733,7 @@ TRANSLATIONS = {
     "Library:": "ספרייה:",
     "Cross-page match": "התאמה חוצת עמודים",
     "Showing match context only": "מציג הקשר התאמה בלבד",
-    "Click \"Browse Full Manuscript\" to view the complete page with navigation": "לחץ על \"עיין בכתב יד מלא\" לצפייה בעמוד המלא עם ניווט",
+    "Click \"Browse the shelfmark\" to view the complete page with navigation": "לחץ על \"עיון במספר המדף\" לצפייה בעמוד המלא עם ניווט",
     "View Complete Page": "צפה בעמוד המלא",
     "Manuscript Match": "התאמה בכתב יד",
     "View Result": "צפה בתוצאה",
@@ -1880,7 +1880,7 @@ TRANSLATIONS = {
     "Select a document": "בחר מסמך",
     "Select a document:": "בחר מסמך:",
     "Create new list": "צור רשימה חדשה",
-    "Create List": "צור רשימה",
+    "Create List": "יצירת רשימה",
     "Add from the shelf": "הוספה מהמדף",
     "Add them to this list": "הוסף אותם לרשימה זו",
     "{n} added to the list": "{n} נוספו לרשימה",
@@ -1906,7 +1906,7 @@ TRANSLATIONS = {
     "Color": "צבע",
     "Export": "יצא",
     "Export functionality coming soon": "פונקציית הייצוא תגיע בקרוב",
-    "Add to list": "הוסף לרשימה",
+    "Add to list": "הוספה לרשימה",
     "Item": "פריט",
     "Select List": "בחר רשימה",
     "Note (optional)": "הערה (אופציונלי)",
@@ -1936,12 +1936,12 @@ TRANSLATIONS = {
     "Manage your edits and comments": "נהל את העריכות וההערות שלך",
     "My Edits": "העריכות שלי",
     "Submit and review transcription corrections": "שלח ובדוק תיקוני תעתיק",
-    "Edit your version": "ערוך את הגרסה שלך",
+    "Edit your version": "עריכת הגרסה שלך",
     "You already have a version for this page": "כבר יש לך גרסה לעמוד זה",
     "No edits yet": "אין עריכות עדיין",
-    "Edit transcriptions to help improve the corpus": "ערוך תעתיקים כדי לעזור לשפר את המאגר",
+    "Edit transcriptions to help improve the corpus": "ערכו תעתיקים כדי לעזור לשפר את המאגר",
     "Share your insights and questions": "שתף את התובנות והשאלות שלך",
-    "Edit Comment": "ערוך הערה",
+    "Edit Comment": "עריכת הערה",
     "Delete Comment": "מחק הערה",
     "Delete Comment?": "למחוק את ההערה?",
     "Comment deleted": "ההערה נמחקה",
@@ -1996,7 +1996,7 @@ TRANSLATIONS = {
     "Please fill in all fields": "אנא מלא את כל השדות",
     "Please fill in required fields": "אנא מלא את השדות הנדרשים",
     "Session expired. Please login again.": "פג תוקף החיבור. אנא התחבר מחדש.",
-    "Edit Text": "ערוך טקסט",
+    "Edit Text": "עריכת טקסט",
     "Send Comment": "שלח הערה",
     "Save Locally": "שמור אצלך",
     "Comment Scope": "היקף ההערה",
@@ -2193,7 +2193,7 @@ TRANSLATIONS = {
     "Error loading feed": "שגיאה בטעינת הפיד",
     "Be the first to share a discovery or ask a question!": "היה הראשון לשתף חידוש או לשאול שאלה!",
     "Showing": "מציג",
-    "Edit Discovery": "ערוך חידוש",
+    "Edit Discovery": "עריכת חידוש",
     "Delete Discovery?": "למחוק את החידוש?",
     "Discovery updated": "החידוש עודכן",
     "Discovery deleted": "החידוש נמחק",
@@ -2291,7 +2291,7 @@ TRANSLATIONS = {
     "View in browser": "הצג בדפדפן",
     "By": "על ידי",
     "My Profile": "הפרופיל שלי",
-    "Edit your details and password": "ערוך את הפרטים והסיסמה שלך",
+    "Edit your details and password": "עריכת הפרטים והסיסמה שלך",
     "Profile Details": "פרטי פרופיל",
     "Please login to view your profile": "אנא התחבר כדי לצפות בפרופיל שלך",
     "Profile updated": "הפרופיל עודכן",
@@ -2588,7 +2588,7 @@ TRANSLATIONS = {
     "No fragments in this list.": "אין קטעים ברשימה זו.",
     "No matches.": "אין התאמות.",
     # Open in Joins Lab button on /lists
-    "Open in Joins Lab": "פתח במעבדת הצירופים",
+    "Open in Joins Lab": "פתיחה במעבדת הצירופים",
     # Validation / status / error toasts
     "Enter at least one search line to run": "יש להזין לפחות שורת חיפוש אחת",
     "Enter a search query to run": "יש להזין שאילתת חיפוש",
@@ -3198,7 +3198,7 @@ TRANSLATIONS = {
     "Flip all fragments — show other side of joined page": "הפוך את כל הקטעים — הצג את הצד השני של הדף המחובר",
     "Rotate left 90°": "סובב שמאלה 90°",
     "Rotate right 90°": "סובב ימינה 90°",
-    "Add to Puzzle": "הוסף לפאזל",
+    "Add to Puzzle": "הוספה לפאזל",
     "Add current manuscript to Fragment Puzzle": "הוסף כתב יד נוכחי לפאזל קטעים",
     "Resolving images...": "מאתר תמונות...",
     "Shelfmark not found": "מספר מדף לא נמצא",
@@ -3208,7 +3208,7 @@ TRANSLATIONS = {
     "Loading...": "טוען...",
     "Ready": "מוכן",
     "Puzzle": "פאזל",
-    "Add to Fragment Puzzle": "הוסף לפאזל קטעים",
+    "Add to Fragment Puzzle": "הוספה לפאזל קטעים",
     "Flip Horizontal": "הפוך אופקית",
     "Flip Vertical": "הפוך אנכית",
     "Delete Fragment": "מחק קטע",
@@ -3343,7 +3343,7 @@ TRANSLATIONS = {
         "בורר קטעים: תיבת בחירה עם כל קטעי הקנבס וכפתור עיון לפתיחה בתצוגת הגלישה.",
     "Select fragment": "בחר קטע",
     "Select a fragment first": "בחר קטע תחילה",
-    "Browse this fragment": "עיין בקטע זה",
+    "Browse this fragment": "עיון בקטע זה",
     "No puzzles yet": "אין פאזלים עדיין",
     "Login to see your puzzles": "יש להתחבר כדי לצפות בפאזלים שלך",
     "Puzzle join hidden": "צירוף הפאזל הוסתר",
@@ -3567,12 +3567,12 @@ TRANSLATIONS = {
     'Loading visual similarity suggestions...': 'טוען הצעות דמיון חזותי...',
     'Visual similarity suggestions from FJMS image analysis': 'הצעות דמיון חזותי מניתוח תמונות של פרידברג',
     'Search in visual suggestions': 'חפש בהצעות דמיון חזותי',
-    'Browse suggestions': 'עיין בהצעות',
+    'Browse suggestions': 'עיון בהצעות',
     'Search within suggestions': 'חפש בתוך ההצעות',
     'Union (any manuscript)': 'איחוד (כל כתב יד)',
     'Intersection (all manuscripts)': 'חיתוך (כל כתבי היד)',
-    'Browse manuscript': 'עיין בכתב יד',
-    'Add to puzzle': 'הוסף לפאזל',
+    'Browse manuscript': 'עיון בכתב יד',
+    'Add to puzzle': 'הוספה לפאזל',
     'Visual Similarity results for': 'תוצאות דמיון חזותי עבור',
     'Has visual suggestions': 'יש הצעות דמיון חזותי',
     'Visual similarity partners': 'שותפים לדמיון חזותי',
@@ -3679,6 +3679,17 @@ TRANSLATIONS.update({
     "Create project": "צור פרויקט",
     "Create Project": "צור פרויקט",
     "Standalone Lists": "רשימות עצמאיות",
+    "Choose a shelfmark in the list to preview it here.": "בחרו מספר מדף ברשימה כדי לראות כאן תצוגה מקדימה שלו.",
+    # My Lists: several items chosen at once (web/pages/lists.py)
+    "Choose": "בחירה",
+    "Choose all shelfmarks": "בחירת כל מספרי המדף",
+    "{n} chosen": "נבחרו {n}",
+    "Open in the Reading Desk": "פתיחה בשולחן העיון",
+    "Add to the Puzzle": "הוספה לפאזל",
+    "Remove from the list": "הסרה מהרשימה",
+    "Remove 1 item from this list?": "להסיר פריט אחד מהרשימה?",
+    "Remove {n} items from this list?": "להסיר {n} פריטים מהרשימה?",
+    "{n} items removed from the list": "{n} פריטים הוסרו מהרשימה",
     "No lists yet": "אין רשימות עדיין",
     "Create a project or list to get started": "צור פרויקט או רשימה כדי להתחיל",
     "No lists in this project": "אין רשימות בפרויקט זה",
@@ -4440,7 +4451,7 @@ TRANSLATIONS.update({
     "Affiliation": "שיוך מוסדי",
     "Any": "הכול",
     "Author:": "מחבר:",
-    "Create list": "צור רשימה",
+    "Create list": "יצירת רשימה",
     "Exit Fullscreen": "צא ממסך מלא",
     "From Year": "משנה",
     "To Year": "עד שנה",
@@ -4686,13 +4697,13 @@ TRANSLATIONS.update({
         "ייתכן שהגודל אינו תואם לעוגן",
 
     # --- CandidateCard action row ---
-    "Browse":                "עיין",             # עיין
+    "Browse":                "עיון",             # עיון
     "Puzzle":                "פאזל",             # פאזל
     "List":                  "רשימה",       # רשימה
     "Add as Join":           "הוסף כצירוף",  # הוסף כצירוף
     # Icon-only button tooltips
-    "Add to Puzzle (with anchor)":  "הוסף לפאזל (עם עוגן)",
-    "Add to list":                  "הוסף לרשימה",
+    "Add to Puzzle (with anchor)":  "הוספה לפאזל (עם עוגן)",
+    "Add to list":                  "הוספה לרשימה",
     "Select this candidate":        "בחר מועמד זה",
 
     # --- JoinCandidatePane section tag ---
@@ -4761,13 +4772,13 @@ TRANSLATIONS.update({
     "Page":                  "עמוד",
 
     # --- Anchor pane icon-only tooltips ---
-    "Browse this fragment":  "עיין בקטע זה",
+    "Browse this fragment":  "עיון בקטע זה",
     "Add anchor to a Puzzle": "הוסף עוגן לפאזל",
     "Add anchor to a list":  "הוסף עוגן לרשימה",
     "Start a join from this anchor": "התחל צירוף מעוגן זה",
 
     # --- Results toolbar + Filter dialog + bulk bar ---
-    "Browse results ▶":      "◀ עיין בתוצאות",
+    "Browse results ▶":      "◀ עיון בתוצאות",
     "Open Browse results compare window":
         "פתח חלון השוואה לעיון בתוצאות",
     "Filter ▾":              "סנן ▾",
@@ -4786,9 +4797,9 @@ TRANSLATIONS.update({
     # --- Bulk bar ---
     "selected":              "נבחרו",
     "Browse — select exactly one":
-        "עיין — בחר בדיוק אחד",
+        "עיון — בחרו בדיוק אחד",
     "Add all to Puzzle (with anchor)":
-        "הוסף הכל לפאזל (עם עוגן)",
+        "הוספת הכול לפאזל (עם עוגן)",
     "Add all to list":       "הוסף הכל לרשימה",
     "Add as join — select exactly one":
         "הוסף כצירוף — בחר בדיוק אחד",
@@ -4816,9 +4827,9 @@ TRANSLATIONS.update({
     "N no":                       "N לא",
 
     # --- Action row ---
-    "📖 Browse":                  "📖 עיין",
+    "📖 Browse":                  "📖 עיון",
     "🧩 Puzzle":                  "🧩 פאזל",
-    "📋 Add to List":             "📋 הוסף לרשימה",
+    "📋 Add to List":             "📋 הוספה לרשימה",
     "🔗 Add as Join":             "🔗 הוסף כצירוף",
     "⚓ Re-anchor":               "⚓ עגן מחדש",
 
@@ -5022,7 +5033,7 @@ TRANSLATIONS.update({
 # === Bulk Add-to-Puzzle (anchor + selected candidates) ===
 TRANSLATIONS.update({
     # --- Bulk Add-to-Puzzle button (bulk action bar) ---
-    "Add to Puzzle":                    "הוסף לפאזל",
+    "Add to Puzzle":                    "הוספה לפאזל",
     "Add anchor + selected candidates to the Fragment Puzzle":
                                         "הוסף עוגן ומועמדים נבחרים לפאזל הקטעים",
     "Only the first 20 selected candidates will be added to the Puzzle.":
@@ -5032,7 +5043,7 @@ TRANSLATIONS.update({
 # === Add-to-List (login-gated) + Export (CSV/XLSX) ===
 TRANSLATIONS.update({
     # --- Add-to-List bulk bar button (TABLE view only — selection-scoped) ---
-    "Add to List":                          "הוסף לרשימה",
+    "Add to List":                          "הוספה לרשימה",
     "Sign in to add candidates to a list":  "התחבר להוספת מועמדים לרשימה",
     "Add N candidates to list:":            "הוסף N מועמדים לרשימה:",
     "{N} candidates added to \"{list_name}\"":
@@ -6277,13 +6288,13 @@ TRANSLATIONS.update({
     "Many textual witnesses in one file? In the **Witnesses** window, tick **Split each file on blank lines** and press **Load from files** to add them all at once.":
         "יש לכם עדי נוסח רבים בקובץ אחד? בחלון **עדים**, סמנו **פצל כל קובץ לפי שורות ריקות** ולחצו על **טען מקבצים** כדי להוסיף את כולם בבת אחת.",
     "🌐 **View on Ktiv** opens the manuscript in the National Library of Israel's catalogue.":
-        "הכפתור 🌐 **עיין בכתיב** פותח את כתב היד בקטלוג של הספרייה הלאומית.",
+        "הכפתור 🌐 **עיון בכתיב** פותח את כתב היד בקטלוג של הספרייה הלאומית.",
     "Can't find a manuscript you saw yesterday? **Personal Lists** keeps a **Recently Viewed** list with the last 50 you opened.":
         "לא מוצאים כתב יד שראיתם אתמול? בלשונית **רשימות אישיות** שמורה הרשימה **נצפו לאחרונה**, ובה 50 כתבי היד האחרונים שפתחתם.",
     "You can edit the transcription or post comments with the matching buttons on the Browse tab or in the results viewer.":
         "תוכלו לערוך את התעתיק או לפרסם הערות, בכפתורים המתאימים בלשונית העיון או בחלונית תצוגת התוצאות.",
     "In the **Joins Lab** window, press **Browse results ▶** to show the results one after another beside the anchor fragment.":
-        "בחלון **מעבדת צירופים** תוכלו ללחוץ על הכפתור **◀ עיין בתוצאות** כדי להציג אותן בזה אחר זה לצד קטע העוגן.",
+        "בחלון **מעבדת צירופים** תוכלו ללחוץ על הכפתור **◀ עיון בתוצאות** כדי להציג אותן בזה אחר זה לצד קטע העוגן.",
     "If you have a fragment and a guess at what the fragment joining it says on both sides, try a tailored search: in the **Joins Lab**, tick **search also on the other side of the leaf (p ±1)**.":
         "אם יש לכם קרע והשערה מה כתוב בקרע המצורף לו משני הצדדים, נסו לערוך חיפוש מותאם: בחלון **מעבדת צירופים**, סמנו **חפש גם בצד השני של הדף (p ±1)**.",
     "📖 on a search result opens the whole manuscript on the Browse tab; a double-click opens the viewer at that page.":

@@ -9,7 +9,7 @@ RESULT_DIALOG_PY = Path(__file__).parent.parent / "desktop" / "result_dialog.py"
 
 def test_btn_rd_open_browse_removed():
     """btn_rd_open_browse widget + handler + tooltip text are removed
-    from desktop/result_dialog.py (redundant with `עיין` Browse button)."""
+    from desktop/result_dialog.py (redundant with `עיון` Browse button)."""
     src = RESULT_DIALOG_PY.read_text(encoding="utf-8")
     assert "btn_rd_open_browse" not in src, (
         "btn_rd_open_browse widget reference must be removed"
@@ -23,7 +23,7 @@ def test_btn_rd_open_browse_removed():
 
 
 def test_yiyun_browse_button_still_present():
-    """Sanity: the remaining `עיין` Browse button (btn_view_transcription)
+    """Sanity: the remaining `עיון` Browse button (btn_view_transcription)
     must STILL be present. Removing btn_rd_open_browse is redundancy
     elimination, not browse-button elimination.
 
@@ -42,5 +42,5 @@ def test_yiyun_browse_button_still_present():
             "remove if the Browse button no longer exists."
         )
     assert "btn_view_transcription" in src, (
-        "Sanity: the original `עיין` Browse button must NOT be removed"
+        "Sanity: the original `עיון` Browse button must NOT be removed"
     )

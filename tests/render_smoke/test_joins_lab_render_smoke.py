@@ -1508,7 +1508,7 @@ def test_anon_add_list_gate(joins_lab_smoke_runner):
                 b for b in ElementFilter(kind=ui.button)
                 if b.visible and any(
                     t in (b._props.get('label', '') + (b.text or ''))
-                    for t in ('Add to List', 'הוסף לרשימה', 'playlist_add')
+                    for t in ('Add to List', 'הוספה לרשימה', 'playlist_add')
                 )
             ]
 

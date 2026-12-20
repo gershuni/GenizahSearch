@@ -3172,27 +3172,176 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     }
 }
 
-/* Lists: under 769px the splitter stacks, the My Lists tree above the list,
-   each at the full width, the tree with a bounded scroll. The tree is the
-   splitter's 25% panel (web/pages/lists.py): 97px on a 390px phone, its
-   heading wrapped and its three buttons stacked. The shell's fixed height
-   goes so the page scrolls, and the panels lose the splitter's 100% height
-   and its own overflow. */
-@media (max-width: 768px) {
-    .lists-shell { height: auto !important; min-height: 0 !important; }
-    .lists-splitter.q-splitter--vertical { flex-direction: column !important; }
-    .lists-splitter > .q-splitter__panel {
-        width: 100% !important; height: auto !important; flex: none !important; overflow: visible;
+/* Lists (web/pages/lists.py, web/components/project_tree.py): three panes. The lists in a
+   column, the open list, and the preview of the manuscript chosen in it: the third column
+   from 1440px (the side menu takes ~230px of it); narrower, a panel over the page beside the list, and on a phone a sheet at
+   the foot of the screen, each with its own close button. With no list open the list pane
+   shows every list as a tile and there is no third column. Under 769px the panes stack,
+   the lists above the list, and the page scrolls. Colours are the theme's; a list's and a
+   project's own colour (--list-colour, inline) is the user's data. */
+.lists-shell { max-width: 1680px; margin-inline: auto; }
+.lists-title-icon { font-size: 2rem; color: var(--primary-700); }
+.lists-sync { color: var(--text-muted); }
+.lists-layout {
+    display: grid; gap: 16px; align-items: start;
+    grid-template-columns: 240px minmax(0, 1fr);
+}
+.lists-sidebar, .lists-content, .lists-preview {
+    background: var(--bg-card); border: 1px solid var(--border-light);
+    border-radius: 12px; box-shadow: var(--shadow-sm);
+}
+.lists-sidebar {
+    padding: 12px 8px; position: sticky; top: 76px;
+    max-height: calc(100vh - 96px); overflow-y: auto;
+}
+.lists-content { padding: 16px 20px; min-height: 50vh; }
+.lists-preview { display: none; padding: 12px 16px 16px; }
+@media (min-width: 1440px) {
+    .lists-layout.has-list { grid-template-columns: 240px minmax(0, 1fr) minmax(300px, 360px); }
+    .lists-layout.has-list .lists-preview {
+        display: block; position: sticky; top: 76px;
+        max-height: calc(100vh - 96px); overflow-y: auto;
     }
-    .lists-splitter > .q-splitter__before { max-height: 45vh; overflow-y: auto; }
-    .lists-splitter > .q-splitter__separator { display: none !important; }
-    .lists-sidebar { padding: 0 0 8px 0 !important; }
-    .lists-content { padding: 8px 0 !important; scroll-margin-top: 72px; }
-    /* An item card: the action icons are a row under the text. As a column
-       beside it they were one icon per line, and the card 700px tall. */
-    .lists-item-card { padding: 12px !important; }
-    .lists-item-card > .nicegui-row:first-child { flex-wrap: wrap !important; }
-    .lists-item-actions { flex-direction: row !important; flex: 1 1 100%; order: 10; gap: 0 !important; }
+    .lists-preview-close { display: none !important; }
+}
+@media (max-width: 1439px) {
+    .lists-layout.preview-open .lists-preview {
+        display: block; position: fixed; z-index: 1990;
+        inset-block: 76px 16px; inset-inline-end: 16px;
+        width: min(420px, calc(100vw - 32px)); overflow-y: auto; box-shadow: var(--shadow-xl);
+    }
+}
+
+/* The lists column */
+.lists-tree-head {
+    padding: 0 4px 8px; margin-bottom: 8px; color: var(--text-primary);
+    border-bottom: 1px solid var(--border-light);
+}
+.lists-tree-row {
+    padding: 6px 8px; border-radius: 8px; color: var(--text-primary);
+    border-inline-start: 3px solid transparent;
+}
+.lists-tree-row:hover { background: var(--bg-hover); }
+.lists-tree-row:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.lists-tree-list.is-selected { background: var(--bg-active); border-inline-start-color: var(--primary-700); }
+.lists-tree-list.is-selected .lists-tree-name { font-weight: 600; }
+.lists-tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lists-tree-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-inline: 3px; }
+.lists-tree-dot-icon, .lists-tree-chevron { color: var(--text-muted); flex: none; }
+.lists-tree-nested { padding-inline-start: 16px; }
+.lists-tree-section {
+    font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--text-muted); padding: 4px 8px;
+}
+.lists-count {
+    flex: none; font-size: 0.75rem; padding: 0 8px; border-radius: 999px;
+    background: var(--bg-tertiary); color: var(--text-secondary);
+}
+.lists-tree .management-actions { display: none !important; }
+.lists-tree.management-mode .management-actions { display: flex !important; color: var(--text-secondary); }
+
+/* The open list's head, its rows */
+.lists-head {
+    border-inline-start: 6px solid var(--list-colour);
+    padding-inline-start: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-light);
+}
+.lists-head-name { color: var(--text-primary); line-height: 1.25; }
+.lists-rename:hover { text-decoration: underline dotted; text-underline-offset: 4px; }
+.lists-head-meta { color: var(--text-secondary); }
+.lists-items { margin-top: 8px; }
+/* Several rows at once: the bar over the rows, sticky under the header while any is ticked. */
+.lists-bulk { margin-top: 8px; padding: 4px 8px; border-radius: 8px; }
+.lists-bulk.has-chosen {
+    position: sticky; top: 64px; z-index: 5;
+    background: var(--bg-active); border: 1px solid var(--border-light);
+}
+.lists-bulk-all { color: var(--text-secondary); white-space: nowrap; }
+/* The actions keep their labels on one line; when the pane is narrow they go under the count. */
+.lists-bulk-actions { flex-wrap: wrap; margin-inline-start: auto; }
+.lists-bulk-actions .q-btn, .lists-bulk-actions .q-btn__content { white-space: nowrap; flex-wrap: nowrap; }
+.lists-bulk.has-chosen .lists-bulk-all { color: var(--text-primary); font-weight: 600; }
+.lists-item-check { flex: none; margin-top: 2px; }
+.lists-item-card {
+    display: flex; align-items: flex-start; gap: 8px; padding: 10px 8px;
+    border-bottom: 1px solid var(--border-light); border-inline-start: 3px solid transparent;
+}
+.lists-item-card:last-child { border-bottom: none; }
+.lists-item-card:hover { background: var(--bg-hover); }
+.lists-item-card.is-selected { background: var(--bg-active); border-inline-start-color: var(--primary-700); }
+.lists-item-main { flex: 1 1 auto; min-width: 0; cursor: pointer; border-radius: 6px; outline: none; }
+.lists-item-main:focus-visible { box-shadow: 0 0 0 2px var(--border-focus); }
+.lists-item-shelfmark { color: var(--primary-700); margin: 0; }
+/* A shelfmark is Latin with a Hebrew "Page N" after it: each takes its own direction, and
+   the line keeps the page's alignment. */
+.lists-item-shelfmark, .lists-preview-title { unicode-bidi: plaintext; }
+[dir="rtl"] .lists-item-shelfmark, [dir="rtl"] .lists-preview-title { text-align: right; }
+.lists-item-line {
+    color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lists-item-actions { flex: none; color: var(--text-secondary); }
+.lists-note {
+    margin-top: 4px; padding: 4px 8px; border-radius: 6px;
+    background: var(--bg-tertiary); color: var(--text-secondary);
+}
+.lists-tag {
+    font-size: 0.75rem; padding: 1px 8px; margin-top: 4px; border-radius: 999px;
+    background: var(--bg-active); color: var(--primary-700); border: 1px solid var(--border-light);
+}
+
+/* The first state: every list as a tile */
+.lists-overview { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.lists-tile {
+    background: var(--bg-card); border: 1px solid var(--border-light);
+    border-top: 4px solid var(--list-colour); border-radius: 10px; padding: 12px 14px;
+    cursor: pointer; transition: box-shadow 0.15s;
+}
+.lists-tile:hover, .lists-tile:focus-visible {
+    box-shadow: var(--shadow-md); border-color: var(--border-medium);
+    border-top-color: var(--list-colour); outline: none;
+}
+.lists-tile-name { font-weight: 600; color: var(--text-primary); }
+.lists-tile-meta { color: var(--text-secondary); font-size: 0.8125rem; margin-top: 6px; }
+.lists-empty-icon { color: var(--primary-700); }
+
+/* The preview */
+.lists-preview-bar { margin-bottom: 8px; color: var(--text-secondary); }
+.lists-preview-image {
+    display: block; margin-bottom: 12px; border-radius: 8px; overflow: hidden;
+    background: var(--bg-tertiary);
+}
+.lists-preview-image img { display: block; width: 100%; max-height: 360px; object-fit: contain; }
+.lists-preview-image.no-image { display: none; }
+.lists-preview-title { font-size: 1.125rem; font-weight: 700; color: var(--primary-700); }
+.lists-preview-heading { color: var(--text-primary); }
+.lists-preview-actions { margin: 12px 0; }
+.lists-preview-actions > .q-btn { flex: 1 1 auto; }
+.lists-preview-text { border-top: 1px solid var(--border-light); padding-top: 12px; }
+.lists-preview-body { color: var(--text-primary); line-height: 1.9; font-size: 1rem; }
+[dir="rtl"] .lists-step .q-icon { transform: scaleX(-1); }
+
+/* The dialogs: the colour swatches, the trash's rows */
+.lists-swatch { width: 32px; height: 32px; min-width: 32px; border: 2px solid var(--bg-card); }
+.lists-swatch.is-chosen { box-shadow: 0 0 0 2px var(--text-primary); }
+.lists-trash { border: 1px solid var(--border-light); border-radius: 8px; padding: 4px; }
+.lists-trash-row:hover { background: var(--bg-hover); }
+.lists-trash-row.is-selected { background: var(--bg-active); }
+
+@media (max-width: 768px) {
+    .lists-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .lists-sidebar { position: static; max-height: 45vh; }
+    .lists-content { padding: 12px; scroll-margin-top: 72px; }
+    .lists-layout.preview-open .lists-preview {
+        inset: auto 0 0 0; width: 100%; max-height: 85vh; border-radius: 16px 16px 0 0;
+    }
+    .lists-preview-image img { max-height: 40vh; }
+    /* A row: the action icons are a row under the text, not a column beside it. */
+    .lists-item-card { flex-wrap: wrap; }
+    .lists-item-actions { flex: 1 1 100%; justify-content: flex-end; }
+    .lists-bulk.has-chosen { top: 56px; }
+    /* The first state on a phone is the lists column itself, whole: the tiles would list the
+       same lists again under it. A visitor with no lists still sees the empty state. */
+    .lists-layout:not(.has-list) .lists-sidebar { max-height: none; }
+    .lists-layout:not(.has-list) .lists-content:not(:has(.lists-empty)) { display: none; }
 }
 
 /* The Blau dictionary companion on /browse (

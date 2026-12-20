@@ -88,7 +88,7 @@ def sections(rtl: bool, dictionaries: bool) -> list[tuple[str, list[tuple[tuple[
                         (('Shift', next_key), 'Next Page'),
                         (('Shift', prev_key), 'Previous Page'),
                         (('F',), 'Fullscreen'),
-                        (('Enter',), 'Browse Full Manuscript')]),
+                        (('Enter',), 'Browse the shelfmark')]),
     ]
 
 
