@@ -112,6 +112,8 @@ Curated pointers, not a listing.
   size every spin box differently). A new button takes a role, not a style string of its own:
   [tests/test_desktop_stylesheet_ratchet.py](../../tests/test_desktop_stylesheet_ratchet.py) pins
   the number of `setStyleSheet` calls, which may fall and never rise.
+  The Search results table's look (the hits' ground, the selected row's tint, whole-word snippets,
+  widths from the contents) is [desktop/result_table.py](../../desktop/result_table.py).
 - **Discovery (computed identifications, live beta).**
   [shared/discovery_service.py](../../shared/discovery_service.py) is the async chokepoint for
   every read; [shared/discovery_relation_matrix.py](../../shared/discovery_relation_matrix.py) is

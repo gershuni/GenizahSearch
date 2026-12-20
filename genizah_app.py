@@ -81,6 +81,7 @@ from desktop.widgets import (
     ShelfmarkCompleter,
 )
 from desktop.column_chooser import ColumnChooser, ColumnFitter
+from desktop import result_table  # the results table's hits, selected row, snippet and widths
 from desktop.single_instance import (relaunch_if_requested, relaunch_looks_possible, request_restart,
                                      restart_requested, restarted_from)
 from desktop import data_location_gate
@@ -6554,17 +6555,8 @@ class GenizahGUI(QMainWindow):
         self.results_table.setHorizontalHeader(self.chk_search_header)
         self._update_results_filter_indicators()
 
-        self.results_table.setColumnWidth(self.COL_CHECKBOX, 30) # Checkbox column
-        self.results_table.setColumnWidth(self.COL_ACTIONS, 95)
-        self.results_table.setColumnWidth(self.COL_SYS_ID, 135)
-        self.results_table.setColumnWidth(self.COL_SHELF, 175)
-        self.results_table.setColumnWidth(self.COL_LIBRARY, 90)  # Library column
-        self.results_table.setColumnWidth(self.COL_PGP, 40)  # PGP badge column
-        self.results_table.setColumnWidth(self.COL_DOMAIN, 130)  # Domain column
-        self.results_table.setColumnWidth(self.COL_PRINTED, 50)  # Printed badge column
-        self.results_table.setColumnWidth(self.COL_TRANSCRIPTION, 70)  # scholarly-transcription badge
+        # The widths come from the contents and the window (result_table.install, below).
         self.results_table.horizontalHeader().setSectionResizeMode(self.COL_SNIPPET, QHeaderView.ResizeMode.Interactive)
-        self.results_table.setColumnWidth(self.COL_SNIPPET, 600)
         self.results_table.horizontalHeader().setSectionResizeMode(self.COL_PGP, QHeaderView.ResizeMode.Fixed)
         self.results_table.horizontalHeader().setSectionResizeMode(self.COL_PRINTED, QHeaderView.ResizeMode.Fixed)
         self.results_table.horizontalHeader().setSectionResizeMode(self.COL_TRANSCRIPTION, QHeaderView.ResizeMode.Fixed)
@@ -6594,7 +6586,9 @@ class GenizahGUI(QMainWindow):
         # what the others leave (no sideways scrolling to
         # reach the last columns).
         self.results_columns.fitter = ColumnFitter(
-            self.results_table, self.results_table.horizontalHeader(), [self.COL_SNIPPET])
+            self.results_table, self.results_table.horizontalHeader(), [self.COL_SNIPPET],
+            flex_share=result_table.SNIPPET_SHARE)
+        result_table.install(self)   # the selected row's tint; widths from contents and window
 
         self.results_table.setMouseTracking(True)
         self.results_table.cellEntered.connect(self.on_table_cell_entered)
@@ -22789,6 +22783,7 @@ class GenizahGUI(QMainWindow):
                 domain_item.setForeground(QColor("#8e44ad"))
             self.results_table.setItem(row, self.COL_DOMAIN, domain_item)
 
+        result_table.fit_columns(self)      # the Domain column has text now
         # Apply any remembered domain exclusions after enrichment
         if self._domain_exclusions and self._has_result_domains:
             self._apply_domain_exclusions()
@@ -23883,11 +23878,6 @@ class GenizahGUI(QMainWindow):
         self.search_progress.setMaximum(total)
         self.search_progress.setValue(current)
 
-    def render_asterisks_to_html(self, text):
-        if not text: return ""
-        t = SearchEngine.format_snippet(text, style='html_inline')
-        return f"<p dir='rtl' align='center'>{t}</p>"
-
     def check_scroll_load(self, value):
         bar = self.results_table.verticalScrollBar()
         if bar.maximum() > 0 and value >= bar.maximum() * 0.95:
@@ -24235,9 +24225,10 @@ class GenizahGUI(QMainWindow):
             _snip = res.get('snippet', '')
             if self.refinement_chain and _snip:
                 _snip = enrich_snippet_with_chain_terms(_snip, self.refinement_chain, self.query_input.text())
-            html_snippet = self.render_asterisks_to_html(_snip)
-            # The found words in the middle of the cell (MatchCentredSnippet).
-            lbl = MatchCentredSnippet(html_snippet)
+            # The found words marked and in the middle of the cell, whole words only
+            # (desktop/result_table.py::ResultSnippet).
+            lbl = result_table.ResultSnippet(
+                _snip, ends=partial(result_table.snippet_ends, _snip, res.get('full_text')))
             lbl.setProperty("filter_text", res.get('snippet', ''))
             self.results_table.setCellWidget(row_idx, self.COL_SNIPPET, lbl)
 
@@ -24626,9 +24617,8 @@ class GenizahGUI(QMainWindow):
         self.load_next_batch(batch_size=50 if restoring else min(FIRST_PAINT_ROWS, BATCH_SIZE))
         _pt.append(('first_batch', time.perf_counter()))
 
-        # Auto-fit columns to content (like double-clicking the column border)
-        for col in (self.COL_SYS_ID, self.COL_LIBRARY, self.COL_SHELF, self.COL_IMG):
-            self.results_table.resizeColumnToContents(col)
+        # The columns as wide as these rows ask, within the window (desktop/result_table.py)
+        result_table.fit_columns(self)
         _pt.append(('resize_cols', time.perf_counter()))
 
         # Launch enrichment workers (async -- results appear first, enrichment fills in later)
@@ -24794,8 +24784,7 @@ class GenizahGUI(QMainWindow):
         if missing <= 0:
             return
         self.load_next_batch(batch_size=missing)
-        for col in (self.COL_SYS_ID, self.COL_LIBRARY, self.COL_SHELF, self.COL_IMG):
-            self.results_table.resizeColumnToContents(col)
+        result_table.fit_columns(self)
         # The exclusions may have hidden every row of the first paint: the
         # first shown one may be here.
         self._focus_results_after_search()
@@ -26763,6 +26752,7 @@ class GenizahGUI(QMainWindow):
         if timer is not None:
             timer.stop()                         # the last arrivals' pass, before the line below
         self._apply_results_table_filters()
+        result_table.fit_columns(self)   # shelfmarks and titles in place of "Loading..."
         # These replace the results summary once metadata completes, so keep
         # it when rows are hidden.
         if cancelled:
@@ -26797,7 +26787,7 @@ class GenizahGUI(QMainWindow):
         btn.setToolTip(tooltip)
         btn.setAutoRaise(True)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setFixedSize(28, 24)
+        btn.setFixedSize(*result_table.ACTION_BUTTON_SIZE)
         if callback:
             btn.clicked.connect(callback)
         return btn

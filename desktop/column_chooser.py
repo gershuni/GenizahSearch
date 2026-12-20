@@ -102,17 +102,37 @@ class ColumnFitter(QObject):
     Widening any other column by hand makes it the new wish for that column; a
     reading column resized by hand switches fitting off until ``refit()`` (the
     header menu's "Fit columns to window").
+
+    Widths from the contents and the window (``fit_contents``, the Search results): a column
+    named there wishes for the width its header and the rows on screen ask, at most its share
+    of the view's width; the reading columns keep at least ``flex_share`` of it. When that does
+    not leave the others their wishes, they give way one at a time, the last named first, each
+    no further than its header's own width; a column sized by hand gives way last. When the
+    headers alone leave less than that share, the reading columns take what is left: a header
+    is not cut for them, down to ``min_flex``. Measured
+    again when the view's font changes (the text size), and when the host calls
+    ``fit_contents`` as new text arrives; a column sized by hand keeps its width until
+    ``refit()``.
     """
 
-    def __init__(self, view, header, flex, min_flex=160, min_other=48):
+    def __init__(self, view, header, flex, min_flex=160, min_other=48, flex_share=0.0):
         super().__init__(view)
         self.view = view
         self.header = header
         self.flex = [int(c) for c in flex]
         self.min_flex = min_flex
         self.min_other = min_other
+        self.flex_share = flex_share
         self.auto = True
         self._busy = False
+        #: Columns sized from their contents: column -> the share of the view's width it may
+        #: take (None: no limit).
+        self.shares = {}
+        #: The least a column of ``shares`` gives way to: its header's own width.
+        self.floors = {}
+        #: Columns the reader sized by hand.
+        self.by_hand = set()
+        self._measure_due = False
         self.base = {c: header.sectionSize(c) for c in range(header.count())}
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -123,6 +143,9 @@ class ColumnFitter(QObject):
 
     def eventFilter(self, obj, event):  # noqa: N802 - Qt API
         if event.type() == QEvent.Type.Resize:
+            self.schedule()
+        elif event.type() == QEvent.Type.FontChange and self.shares:
+            self._measure_due = True        # the text size changed: so did the contents' width
             self.schedule()
         return False
 
@@ -136,6 +159,7 @@ class ColumnFitter(QObject):
             self.auto = False             # the reader sized the reading column
             return
         self.base[col] = new
+        self.by_hand.add(col)
         self.schedule()
 
     def schedule(self):
@@ -170,9 +194,59 @@ class ColumnFitter(QObject):
 
     def refit(self):
         self.auto = True
+        self.by_hand.clear()
+        self._measure_due = bool(self.shares)
         self.fit()
 
+    def fit_contents(self, shares=None):
+        """Size the columns of *shares* (column -> the share of the view's width it may take,
+        None for no limit) from their header and the rows on screen, then fit. Called again with
+        no argument when new text has arrived in those columns."""
+        if shares is not None:
+            self.shares = dict(shares)
+        self._measure_due = bool(self.shares)
+        self.fit()
+
+    def _measure_contents(self):
+        self._measure_due = False
+        for c in self.shares:
+            if c in self.flex:
+                continue
+            self.floors[c] = self.header.sectionSizeHint(c)
+            if c not in self.by_hand:
+                self.base[c] = max(self.floors[c], self.view.sizeHintForColumn(c), 1)
+
+    def _wish(self, c, vw):
+        """What column *c* asks for in a view *vw* px wide: its contents, at most its share of
+        the view, and never less than its header."""
+        w = self.base.get(c) or self.header.sectionSize(c)
+        share = self.shares.get(c)
+        if share and c not in self.by_hand:
+            w = min(w, max(self.min_other, int(vw * share), self.floors.get(c, 0)))
+        return w
+
+    def _give_way_in_order(self, want, deficit):
+        """Take *deficit* px from the other columns one at a time: those not in ``shares`` first,
+        then ``shares``' columns from the last named to the first, then the ones sized by hand;
+        each no narrower than its header (``floors``)."""
+        h = self.header
+        least = max(self.min_other, h.minimumSectionSize())
+        order = [c for c in want if c not in self.shares and c not in self.by_hand]
+        order += [c for c in reversed(list(self.shares)) if c in want and c not in self.by_hand]
+        order += [c for c in want if c in self.by_hand]
+        for c in order:
+            if deficit <= 0:
+                break
+            if h.sectionResizeMode(c) == QHeaderView.ResizeMode.Fixed:
+                continue
+            floor = least if c in self.by_hand else max(least, self.floors.get(c, 0))
+            cut = min(max(want[c] - floor, 0), deficit)
+            want[c] -= cut
+            deficit -= cut
+
     def fit(self):
+        if self._measure_due:
+            self._measure_contents()
         if not self.auto:
             return
         h = self.header
@@ -184,9 +258,13 @@ class ColumnFitter(QObject):
         if not flex:
             return
         others = [c for c in visible if c not in flex]
-        want = {c: self.base.get(c) or h.sectionSize(c) for c in others}
-        need = self.min_flex * len(flex)
+        want = {c: self._wish(c, vw) for c in others}
+        need = max(self.min_flex * len(flex), int(vw * self.flex_share))
         avail = vw - sum(want.values())
+        if avail < need and self.shares:
+            self._give_way_in_order(want, need - avail)
+            avail = vw - sum(want.values())
+            need = max(min(need, avail), self.min_flex * len(flex))   # every header whole first
         if avail < need:
             floor = max(self.min_other, h.minimumSectionSize())
             give = {c: max(want[c] - floor, 0) for c in others

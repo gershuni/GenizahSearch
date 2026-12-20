@@ -139,6 +139,13 @@ class Shades:
     focus_ring: str
     #: The focus border of a quiet button.
     quiet_focus: str
+    #: A search hit in a results snippet: its ground and its text (the website's
+    #: ``.highlight-match``: yellow under dark text, a dark amber under white in a dark window).
+    #: The hit carries both, so it reads the same on a selected row.
+    hit_bg: str
+    hit_text: str
+    #: A selected row of the results table: a tint, under the window's own text colour.
+    row_selected: str
 
 
 LIGHT = Shades(
@@ -150,6 +157,7 @@ LIGHT = Shades(
     toggle_on_bg="#ecfdf5", toggle_on_text=PRIMARY, toggle_on_border=PRIMARY, toggle_on_hover="#d1fae5",
     disabled_bg="#e5e7eb", disabled_text="#9ca3af", disabled_border="#d1d5db",
     focus_ring="#111827", quiet_focus=PRIMARY,
+    hit_bg="#fde68a", hit_text="#1f2937", row_selected="#d1fae5",
 )
 DARK = Shades(
     primary_bg="#3a3d41", primary_text="#d1fae5", primary_border="#10b981",
@@ -160,7 +168,11 @@ DARK = Shades(
     toggle_on_bg="#064e3b", toggle_on_text="#d1fae5", toggle_on_border="#10b981", toggle_on_hover="#065f46",
     disabled_bg="#3a3d41", disabled_text="#7d838c", disabled_border="#4b5057",
     focus_ring="#ffffff", quiet_focus="#34d399",
+    hit_bg="#a16207", hit_text="#ffffff", row_selected="#064e3b",
 )
+
+#: The line-break mark (``‖``) inside a results snippet: a grey that reads on either ground.
+LINE_BREAK_MARK = "#888888"
 
 
 def shades(dark: bool) -> Shades:

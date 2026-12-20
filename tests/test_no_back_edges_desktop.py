@@ -168,6 +168,8 @@ DESKTOP_MODULES = [
     "desktop/list_export.py",
     # the Lists tab's colours: the icon in the list's colour, the name in a shade that reads.
     "desktop/lists_look.py",
+    # the results table: the hits' ground, the selected row's tint, whole words, the widths.
+    "desktop/result_table.py",
     # crash_log.txt: the data folder, or the base folder before the start gate.
     "desktop/crash_log.py",
     # the start gate: the data folder's state, its dialogs, and the three locks.

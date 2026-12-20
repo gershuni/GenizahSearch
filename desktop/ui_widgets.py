@@ -21,10 +21,12 @@ NO module-level ``import genizah_app`` — shared symbols come from the
 """
 from __future__ import annotations
 
+import math
 import re
+from dataclasses import dataclass
 from html import escape as html_escape
 
-from PyQt6.QtGui import QFontMetrics
+from PyQt6.QtGui import QFontMetrics, QPainter, QRegion
 from PyQt6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
@@ -36,7 +38,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QWidget,
 )
-from PyQt6.QtCore import Qt, QRect, QEvent, pyqtSignal
+from PyQt6.QtCore import Qt, QRect, QRectF, QEvent, pyqtSignal
 from PyQt6.QtGui import QColor, QPalette, QPen, QBrush, QPainterPath, QTextDocument
 
 from genizah_core import natural_sort_key, tr
@@ -115,9 +117,31 @@ class CheckBoxHeader(QHeaderView):
         self.star_states = {}
         self.desc_first_cols = set(desc_first_cols or [])
 
+    #: The first column's check box and the room either side of it.
+    CHECKBOX_SIZE = 20
+    CHECKBOX_PADDING = 4
+    #: The filter and star icons drawn beside a label: their size, the room before the first,
+    #: and between two.
+    ICON_SIZE = 12
+    ICON_PADDING = 6
+    ICON_SPACING = 4
+
+    def sectionSizeFromContents(self, logicalIndex):  # noqa: N802 - Qt API
+        """The label's size, with room for what this header draws beside it: the filter and the
+        star icons, and the first column's check box. A column fitted to its contents keeps its
+        label clear of them."""
+        size = super().sectionSizeFromContents(logicalIndex)
+        if logicalIndex == 0:       # no label: the check box alone
+            size.setWidth(self.CHECKBOX_SIZE + 2 * self.CHECKBOX_PADDING)
+            return size
+        icons = (logicalIndex in self.filter_columns) + (logicalIndex in self.star_columns)
+        if icons:
+            size.setWidth(size.width() + self.ICON_PADDING + icons * (self.ICON_SIZE + self.ICON_SPACING))
+        return size
+
     def get_checkbox_rect(self, rect):
-        box_size = 20
-        padding = 4
+        box_size = self.CHECKBOX_SIZE
+        padding = self.CHECKBOX_PADDING
         y = rect.top() + (rect.height() - box_size) // 2
 
         if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
@@ -228,9 +252,9 @@ class CheckBoxHeader(QHeaderView):
             self.viewport().update()
 
     def _get_icon_rect(self, rect, offset_index=0):
-        icon_size = 12
-        padding = 6
-        spacing = 4
+        icon_size = self.ICON_SIZE
+        padding = self.ICON_PADDING
+        spacing = self.ICON_SPACING
 
         total_offset = padding + (offset_index * (icon_size + spacing))
 
@@ -356,6 +380,19 @@ class CheckBoxHeader(QHeaderView):
 
         return super().event(event)
 
+@dataclass(frozen=True)
+class SnippetEnds:
+    """Where a snippet stands in its page. *before* / *after*: the page goes on past the
+    snippet's start / end. *first_partial* / *last_partial*: the snippet's first / last word is
+    cut, because the engine cuts a snippet at a count of characters, not at a word. Nothing known
+    is all False: no word is dropped and no ellipsis drawn at the snippet's own ends."""
+
+    before: bool = False
+    after: bool = False
+    first_partial: bool = False
+    last_partial: bool = False
+
+
 class MatchCentredSnippet(QWidget):
     """A one-line snippet cell with the found words in the middle of the cell:
     the Search tab's Snippet column, and (ContextSnippet) the Composition
@@ -380,21 +417,39 @@ class MatchCentredSnippet(QWidget):
     start at the cell's edge. The label is still a QLabel, so the text can be
     selected with the mouse as before. The contents margins are a gap the
     text is clipped to, between columns.
+
+    With *elide* (the Search cell), the cell shows whole words only and an ellipsis where text
+    is hidden: a word the cell's edge would cut is hidden, and so is the cut first or last word
+    of the snippet itself (*ends*, a ``SnippetEnds`` or a callable that gives one at the first
+    paint); an ellipsis is drawn beside the words shown on each side where text is hidden, or
+    where the page goes on. The label keeps its place; only what it shows is clipped (a mask),
+    so the marked words stay where they were centred. A marked word is never hidden for being
+    a snippet's cut end. *mark_background* finds the marks by their ground instead of their
+    text colour.
     """
+
+    #: Drawn where an elided cell hides text.
+    ELLIPSIS = "\u2026"
 
     #: The colour ``SearchEngine.format_snippet(style='html_inline')`` gives a
     #: ``*...*`` mark; the marks are found in the laid-out text by it.
     MATCH_COLOUR = QColor('#ff0000')
 
-    def __init__(self, html, parent=None, *, mark_colour=None, anchor_text=None):
+    def __init__(self, html, parent=None, *, mark_colour=None, anchor_text=None,
+                 mark_background=None, elide=False, ends=None):
         super().__init__(parent)
         self._html = html or ""
         self._mark_colour = QColor(mark_colour) if mark_colour is not None else self.MATCH_COLOUR
+        self._mark_background = QColor(mark_background) if mark_background is not None else None
         self._anchor_text = anchor_text or None
+        self._elide = bool(elide)
+        self._ends = ends
+        self._ellipses = []     # (x, width) of each ellipsis to draw, in this widget's coordinates
         self._clip = QWidget(self)      # the contents rect; clips the label to it
         self._label = QLabel(self._html, self._clip)
         self._label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        # (text width, x of the marks' centre) in the cell's font. Measured at
+        # (text width, x of the marks' centre, the words, the marks) in the cell's font.
+        # Measured at
         # the first paint, not on insertion: a batch is 500 rows, and laying
         # out every row's text costs about as much as the old label's layout
         # again, which that label only paid for the rows that came on screen.
@@ -435,12 +490,34 @@ class MatchCentredSnippet(QWidget):
         if self._metrics is None:
             self._place()      # the label, a child, is painted after this, where put
         super().paintEvent(event)
+        if self._ellipses:
+            area = self.contentsRect()
+            painter = QPainter(self)
+            painter.setFont(self._label.font())
+            painter.setPen(self._label.palette().color(QPalette.ColorRole.WindowText))
+            for x, width in self._ellipses:
+                painter.drawText(QRectF(x, area.top(), width, area.height()),
+                                 int(Qt.AlignmentFlag.AlignCenter), self.ELLIPSIS)
+            painter.end()
+
+    def ellipses(self):
+        """(x, width) of each ellipsis the cell draws, in its own coordinates."""
+        return list(self._ellipses)
+
+    def _is_mark(self, fmt):
+        if self._mark_background is not None:
+            ground = fmt.background()
+            return ground.style() != Qt.BrushStyle.NoBrush and ground.color() == self._mark_background
+        return fmt.foreground().color() == self._mark_colour
 
     def _measure(self):
-        """(width of the whole text, x of the centre of the marked span), in
-        the label's own coordinates: the label is given exactly its natural
-        width, so its one line starts at its left edge, as it does in a
-        document laid out at that width."""
+        """(width of the whole text, x of the centre of the marked span, the words, the
+        marks), in the label's own coordinates: the label is given exactly its natural width,
+        so its one line starts at its left edge, as it does in a document laid out at that
+        width. The words (an elided cell's only) are (left x, right x, start, end): the x
+        extent of each run of non-space characters and its place in the text; the marks are
+        each mark's (start, end) in the text. The span centred on runs from the first mark to
+        the last, but the words between two marks are not marked."""
         width = self._label.sizeHint().width()
         # No mark to centre on: the start of the text, which for a right-to-left
         # paragraph is its right end (a scroll area's home position).
@@ -456,23 +533,32 @@ class MatchCentredSnippet(QWidget):
         it = block.begin()
         while not it.atEnd():
             frag = it.fragment()
-            if frag.isValid() and frag.charFormat().foreground().color() == self._mark_colour:
+            if frag.isValid() and self._is_mark(frag.charFormat()):
                 pos = frag.position() - block.position()
                 marks.append((pos, pos + frag.length(), frag.text()))
             it += 1
         layout = block.layout()
-        if marks and layout is not None and layout.lineCount() > 0:
-            anchored = [m for m in marks if m[2] == self._anchor_text] if self._anchor_text else []
-            start, end = (anchored[0][0], anchored[0][1]) if anchored else (marks[0][0], marks[-1][1])
+        words = []
+        ranges = [(m[0], m[1]) for m in marks]
+        if layout is not None and layout.lineCount() > 0:
             line = layout.lineAt(0)
             x0 = layout.position().x()
-            centre = (line.cursorToX(start)[0] + line.cursorToX(end)[0]) / 2 + x0
-        return width, centre
+            if marks:
+                anchored = [m for m in marks if m[2] == self._anchor_text] if self._anchor_text else []
+                span = (anchored[0][0], anchored[0][1]) if anchored else (marks[0][0], marks[-1][1])
+                centre = (line.cursorToX(span[0])[0] + line.cursorToX(span[1])[0]) / 2 + x0
+            if self._elide:
+                # Every edge of every letter: a word that runs against the paragraph's
+                # direction is still one span on screen, between its extremes.
+                for m in re.finditer(r"\S+", block.text()):
+                    xs = [line.cursorToX(p)[0] + x0 for p in range(m.start(), m.end() + 1)]
+                    words.append((min(xs), max(xs), m.start(), m.end()))
+        return width, centre, words, ranges
 
     def _place(self):
         if self._metrics is None:
             self._metrics = self._measure()
-        text_w, centre = self._metrics
+        text_w, centre, words, marks = self._metrics
         area = self.contentsRect()
         self._clip.setGeometry(area)
         w = area.width()
@@ -486,6 +572,85 @@ class MatchCentredSnippet(QWidget):
             # not bank turns the other way has to pay off first.
             self._slid = x - centred
         self._label.setGeometry(x, 0, text_w, area.height())
+        if self._elide:
+            self._elide_at(x, area, words, marks)
+
+    def _snippet_ends(self):
+        if callable(self._ends):
+            self._ends = self._ends()
+        return self._ends if isinstance(self._ends, SnippetEnds) else SnippetEnds()
+
+    def _elide_at(self, x, area, words, marks):
+        """Show the words that fit whole, with room for an ellipsis on each side where text is
+        hidden; hide the rest of the text and note where the ellipses go."""
+        self._ellipses = []
+        if not words:
+            self._clip.clearMask()
+            return
+        ends = self._snippet_ends()
+        last = len(words) - 1
+
+        def marked(i):
+            return any(words[i][2] < end and words[i][3] > start for start, end in marks)
+
+        dropped = set()
+        if last > 0:
+            if ends.first_partial and not marked(0):
+                dropped.add(0)
+            if ends.last_partial and not marked(last):
+                dropped.add(last)
+        # Which side of the cell the text's start is on: the right for Hebrew.
+        start_left = last > 0 and words[0][0] < words[last][0]
+
+        lo, hi = -x, area.width() - x           # what the cell shows, in the label's coordinates
+        slack = 0.5                             # half a pixel of rounding either way
+
+        def hidden(kept):
+            """(left, right): whether text is hidden, or the page goes on, on that side."""
+            left = max(lo, min(words[i][0] for i in kept))
+            right = min(hi, max(words[i][1] for i in kept))
+            mid = [(i, (words[i][0] + words[i][1]) / 2) for i in range(len(words)) if i not in kept]
+            on_left = any(c < left for _, c in mid)
+            on_right = any(c > right for _, c in mid)
+            if ends.before:
+                on_left, on_right = on_left or start_left, on_right or not start_left
+            if ends.after:
+                on_left, on_right = on_left or not start_left, on_right or start_left
+            return on_left, on_right
+
+        def inside(i, left_room, right_room):
+            # A word holding part of the mark stays while any of it is in the cell: the mark is
+            # never hidden, only cut by the cell's edge as before.
+            if marked(i) and words[i][1] > lo and words[i][0] < hi:
+                return True
+            return (i not in dropped and words[i][0] >= lo + left_room - slack
+                    and words[i][1] <= hi - right_room + slack)
+
+        kept = [i for i in range(len(words)) if inside(i, 0, 0)]
+        if not kept:
+            self._clip.clearMask()      # not one whole word fits: clipped, as before
+            return
+        metrics = QFontMetrics(self._label.font())
+        ellipsis_w = metrics.horizontalAdvance(self.ELLIPSIS)
+        gap = metrics.horizontalAdvance(" ")
+        on_left, on_right = hidden(kept)
+        room = ellipsis_w + gap
+        kept = [i for i in kept if inside(i, room if on_left else 0, room if on_right else 0)]
+        if not kept:
+            self._clip.clearMask()
+            return
+        on_left, on_right = hidden(kept)
+        if not (on_left or on_right) and len(kept) == len(words):
+            self._clip.clearMask()      # the whole snippet, and the whole page
+            return
+        left = max(math.floor(lo), math.floor(min(words[i][0] for i in kept)))
+        right = min(math.ceil(hi), math.ceil(max(words[i][1] for i in kept)))
+        self._clip.setMask(QRegion(x + left - 1, 0, right - left + 2, area.height()))
+        # An ellipsis where it has room: not beside a marked word the cell's edge cuts.
+        if on_left and x + left - gap - ellipsis_w >= 0:
+            self._ellipses.append((area.left() + x + left - gap - ellipsis_w, ellipsis_w))
+        if on_right and x + right + gap + ellipsis_w <= area.width():
+            self._ellipses.append((area.left() + x + right + gap, ellipsis_w))
 
 
 class ContextSnippet(MatchCentredSnippet):

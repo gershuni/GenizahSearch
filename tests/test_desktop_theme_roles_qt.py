@@ -9,6 +9,7 @@ GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 """
 from __future__ import annotations
 
+import gc
 import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -35,15 +36,28 @@ pytestmark = pytest.mark.gui
 _APP = QApplication.instance() or QApplication([])
 
 
+def _set_style(name):
+    """``setStyle`` walks every live widget, and a test's window left for the cyclic GC (the
+    search tab's) could be freed in the middle of that walk: a segmentation fault in this fixture
+    (the GUI lane under WSL; every run with the GC made to run often, on master as well). Collect
+    first, and no collection during the walk."""
+    gc.collect()
+    gc.disable()
+    try:
+        _APP.setStyle(name)
+    finally:
+        gc.enable()
+
+
 @pytest.fixture(autouse=True)
 def themed():
     """Fusion and the theme, as `genizah_app.py` sets them at start. Yields the shades in use."""
     before_style, before_scheme = _APP.style().objectName(), dict(theme._scheme)
-    _APP.setStyle("Fusion")
+    _set_style("Fusion")
     theme.apply(_APP)
     yield theme.shades(theme._scheme["dark"])
     theme._scheme.update(before_scheme)
-    _APP.setStyle(before_style)
+    _set_style(before_style)
 
 
 def _settle():
