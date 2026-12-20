@@ -198,6 +198,16 @@ def badge_for_source(source: str, is_dark: bool) -> tuple:
     return _label_for_source(label_kind), (dark_bg if is_dark else light_bg)
 
 
+def query_preview_style(is_dark: bool) -> str:
+    """The query builder's Preview box in the window's theme (it was the dark box on every theme,
+    a near-black strip in a light window). Its text reads at 4.5:1 or more on either ground."""
+    background, border, text = (("#2d2d2d", "#555", "#94a3b8") if is_dark
+                                else ("#f1f5f9", "#cbd5e1", "#334155"))
+    return ("font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; "
+            f"padding: 4px 8px; background: {background}; border: 1px solid {border}; "
+            f"border-radius: 4px; min-height: 22px; color: {text};")
+
+
 # ---------------------------------------------------------------------------
 # dedup_join_rows — merge join dicts from multiple sources, dedup by
 # order-insensitive (a, b) pair.  Mirrors corrections_ui.py:3607
@@ -1196,11 +1206,8 @@ if _QT_AVAILABLE:
             self._preview_edit.setPlaceholderText(
                 tr("(query preview — fill in at least one word box)")
             )
-            self._preview_edit.setStyleSheet(
-                "font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; "
-                "padding: 4px 8px; background: #2d2d2d; border: 1px solid #555; "
-                "border-radius: 4px; min-height: 22px; color: #94a3b8;"
-            )
+            self._preview_edit.setStyleSheet(query_preview_style(
+                self.palette().color(QPalette.ColorRole.Window).lightness() < 128))
             preview_row.addWidget(self._preview_edit, 1)
             outer.addWidget(self._preview_widget)
 

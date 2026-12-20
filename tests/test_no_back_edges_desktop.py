@@ -166,6 +166,8 @@ DESKTOP_MODULES = [
     "desktop/offline_pack.py",
     # the Lists tab's export, every file through export_save.save_export.
     "desktop/list_export.py",
+    # the Lists tab's colours: the icon in the list's colour, the name in a shade that reads.
+    "desktop/lists_look.py",
     # crash_log.txt: the data folder, or the base folder before the start gate.
     "desktop/crash_log.py",
     # the start gate: the data folder's state, its dialogs, and the three locks.

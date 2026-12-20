@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PyQt6.QtCore import QRect, QSize, Qt
+from PyQt6.QtCore import QEvent, QRect, QSize, Qt
 from PyQt6.QtGui import QColor, QFont, QPainter, QTextCursor
 from PyQt6.QtWidgets import QAbstractScrollArea, QWidget
 
@@ -32,7 +32,10 @@ from genizah_core import load_app_config, save_app_config
 
 
 _CONFIG_KEY = "show_line_numbers"
-_GUTTER_PADDING_PX = 8
+# Space on each side of the numbers. The text area's own document margin (4 px) adds to it on the
+# text's side, so numbers and text stay 8 px apart. It was 8, a gutter of 30 px for two digits:
+# a tenth of the Joins Lab's narrow transcription pane.
+_GUTTER_PADDING_PX = 4
 _GUTTER_FONT_SIZE = 10
 _GUTTER_COLOR_HEX = "#9ca3af"
 _GUTTER_BG_HEX = "#f3f4f6"
@@ -83,6 +86,17 @@ class LineNumberArea(QWidget):
         # Mouse events fall through to the body widget — the gutter is
         # display-only (no click handlers).
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        # Follow the body's size and direction. An event filter, not a resizeEvent patched onto the
+        # body: sip never calls a method set on the instance once the widget has had a resize, so
+        # a gutter added after layout (the Joins Lab's) stayed where it was, and in right-to-left
+        # text a wider pane drew its text under it.
+        body_widget.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        if obj is self._body and event.type() in (
+                QEvent.Type.Resize, QEvent.Type.LayoutDirectionChange):
+            _reposition_gutter(obj)
+        return False
 
     def set_line_count(self, n: int) -> None:
         """Legacy single-page mode: continuous numbering 1..n across the whole document."""
@@ -101,7 +115,9 @@ class LineNumberArea(QWidget):
         """Width needed to fit the largest line number + padding."""
         digits = max(2, len(str(max(1, self._line_count))))
         metrics = self.fontMetrics()
-        return metrics.horizontalAdvance("9") * digits + _GUTTER_PADDING_PX * 2
+        # The digits measured as one string: a digit can be a fraction of a pixel wide (8.33 on
+        # Linux's default font), so one digit's rounded width times three is a pixel short of "150".
+        return metrics.horizontalAdvance("9" * digits) + _GUTTER_PADDING_PX * 2
 
     def sizeHint(self) -> QSize:
         return QSize(self.gutter_width(), 0)
@@ -206,9 +222,13 @@ class LineNumberArea(QWidget):
                 # gutter glyph to roughly the same baseline-area as the body
                 # text. AlignTop made numbers appear hugging the top of the
                 # line space, visually offset from the body text glyphs.
+                # Between the paddings, right-aligned in either direction: AlignAbsolute, or a
+                # right-to-left window (the Hebrew interface) mirrors it to the text's side and
+                # the numbers touched the text.
                 painter.drawText(
-                    QRect(0, y, gutter_w - _GUTTER_PADDING_PX, h),
-                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+                    QRect(_GUTTER_PADDING_PX, y, gutter_w - 2 * _GUTTER_PADDING_PX, h),
+                    int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignAbsolute
+                        | Qt.AlignmentFlag.AlignVCenter),
                     str(number),
                 )
 
@@ -220,7 +240,6 @@ def _ensure_gutter(widget) -> LineNumberArea:
         return existing
     area = LineNumberArea(widget)
     widget._line_number_area = area
-    _install_resize_hook(widget)
     return area
 
 
@@ -235,7 +254,9 @@ def _reposition_gutter(widget) -> None:
     if area is None:
         return
     gutter_w = area.gutter_width()
-    visible = area.isVisible()
+    # Shown or about to be: isVisible() is False until the window itself is shown, which left
+    # no margin for the text and the gutter over it.
+    visible = area.isVisibleTo(widget)
     margin = gutter_w if visible else 0
     is_rtl = widget.layoutDirection() == Qt.LayoutDirection.RightToLeft
 
@@ -252,22 +273,6 @@ def _reposition_gutter(widget) -> None:
     else:
         x = cr.left()
     area.setGeometry(QRect(x, cr.top(), gutter_w, cr.height()))
-
-
-def _install_resize_hook(widget) -> None:
-    """Reposition gutter on widget resize (idempotent)."""
-    if getattr(widget, "_line_number_resize_hooked", False):
-        return
-    original_resize = widget.resizeEvent
-
-    def resize_event(event, _orig=original_resize):
-        _orig(event)
-        if getattr(widget, "_line_number_area", None) is not None:
-            _reposition_gutter(widget)
-
-    widget.resizeEvent = resize_event
-    widget._line_number_resize_hooked = True
-
 
 
 _BIDI_CONTROLS = (

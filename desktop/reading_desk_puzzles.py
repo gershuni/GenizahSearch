@@ -446,7 +446,7 @@ class PuzzleImagesView(QWidget):
 
     def _draw_puzzle(self, layout: QVBoxLayout, join: Dict[str, Any], alone: bool) -> None:
         """One puzzle: its name, the image controls and "Open in Puzzle", then its picture."""
-        viewer = ZoomableScrollArea()
+        viewer = ZoomableScrollArea(always_dark=True)
         viewer.setObjectName(f"rd-puzzle-{join['id']}")
         if alone:
             viewer.setMinimumHeight(300)

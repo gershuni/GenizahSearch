@@ -579,7 +579,7 @@ class ReadingDeskImagePane(QWidget):
                 layout.addWidget(self._no_images())
                 continue
             for image in fragment_images:
-                viewer = ZoomableScrollArea()
+                viewer = ZoomableScrollArea(always_dark=True)
                 viewer.setObjectName(f"rd-viewer-{frag_idx}-{image['index']}")
                 viewer.setMinimumHeight(400)
                 viewer.setMaximumHeight(600)
@@ -629,7 +629,7 @@ class ReadingDeskImagePane(QWidget):
             _retire_worker(self._main_loader, 'image_loaded', 'load_failed')
             self._loaders = [w for w in self._loaders if w is not self._main_loader]
             self._main_loader = None
-        viewer = ZoomableScrollArea()
+        viewer = ZoomableScrollArea(always_dark=True)
         viewer.setObjectName('rd-viewer-shown')
         name = _name_label(image, self._current_sys_id, self.navigate_requested.emit)
         side = QLabel(_escape(image['label']))

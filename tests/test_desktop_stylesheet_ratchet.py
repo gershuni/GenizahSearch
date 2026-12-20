@@ -26,7 +26,7 @@ import os
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #: 598 before desktop/theme.py; 19 calls moved to roles and the module itself makes one.
-PINNED = 495
+PINNED = 494
 
 
 def _files():

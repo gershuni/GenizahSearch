@@ -88,7 +88,7 @@ from desktop import data_move_ask
 from desktop.qthread_exit import settle_running_threads
 from desktop.editions_index import EditionsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
-from desktop import crash_log, export_save, list_export
+from desktop import crash_log, export_save, list_export, lists_look
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
 from desktop import empty_search_offers, result_filters, search_sources
 from desktop import community_refresh  # the Community tab's requests, on a worker (GS-78)
@@ -13571,7 +13571,7 @@ class GenizahGUI(QMainWindow):
         self.lists_preview_image = QLabel()
         self.lists_preview_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lists_preview_image.setMinimumHeight(150)
-        self.lists_preview_image.setStyleSheet("background-color: #1a1a1a; border: 1px solid #333;")
+        self.lists_preview_image.setStyleSheet(lists_look.preview_image_style(self.lists_preview_image))
         self.lists_preview_image.setText(tr("No image"))
         preview_contents_layout.addWidget(self.lists_preview_image, 1)
 
@@ -13975,10 +13975,10 @@ class GenizahGUI(QMainWindow):
                 parent = project_items.get(project_id)
                 if not parent:
                     parent = QTreeWidgetItem()
-                    parent.setText(0, f"📁 {projects[project_id]['name']}")
+                    parent.setText(0, projects[project_id]['name'])
                     parent.setData(0, Qt.ItemDataRole.UserRole, None)
                     parent.setData(0, Qt.ItemDataRole.UserRole + 1, project_id)
-                    parent.setForeground(0, QColor(projects[project_id].get('color', '#FFD700')))
+                    lists_look.paint_item(parent, projects[project_id].get('color'), self.lists_tree, folder=True)
                     parent.setFlags(
                         Qt.ItemFlag.ItemIsEnabled
                         | Qt.ItemFlag.ItemIsSelectable
@@ -13990,7 +13990,7 @@ class GenizahGUI(QMainWindow):
 
             item = QTreeWidgetItem()
 
-            # Create colored dot
+            # The list's colour: its dot, and its name in a shade that reads (desktop/lists_look.py)
             color = self._get_list_display_color(lst, projects)
             name = self._get_list_display_name(lst)
             count = lst.get('count', 0)
@@ -13998,8 +13998,8 @@ class GenizahGUI(QMainWindow):
             if lst.get('is_system') and lst['id'] == 'recent':
                 display_text = f"🕐 {name} ({count})"
             else:
-                display_text = f"● {name} ({count})"
-                item.setForeground(0, QColor(color))
+                display_text = f"{name} ({count})"
+                lists_look.paint_item(item, color, self.lists_tree)
 
             item.setText(0, display_text)
             item.setData(0, Qt.ItemDataRole.UserRole, lst['id'])
@@ -14024,10 +14024,10 @@ class GenizahGUI(QMainWindow):
         for project in self.lists_mgr.get_projects():
             if project['id'] not in project_items:
                 parent = QTreeWidgetItem()
-                parent.setText(0, f"📁 {project['name']}")
+                parent.setText(0, project['name'])
                 parent.setData(0, Qt.ItemDataRole.UserRole, None)
                 parent.setData(0, Qt.ItemDataRole.UserRole + 1, project['id'])
-                parent.setForeground(0, QColor(project.get('color', '#FFD700')))
+                lists_look.paint_item(parent, project.get('color'), self.lists_tree, folder=True)
                 parent.setFlags(
                     Qt.ItemFlag.ItemIsEnabled
                     | Qt.ItemFlag.ItemIsSelectable

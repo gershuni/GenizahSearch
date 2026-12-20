@@ -9,9 +9,9 @@ from PyQt6.QtWidgets import (
     QGraphicsView, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox,
     QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget,
 )
-from PyQt6.QtCore import Qt, QRectF, QTimer, QUrl, pyqtSignal
+from PyQt6.QtCore import QEvent, Qt, QRectF, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import (
-    QColor, QDesktopServices, QFont, QImage, QPainter, QPixmap, QTransform,
+    QColor, QDesktopServices, QFont, QImage, QPainter, QPalette, QPixmap, QTransform,
 )
 from PyQt6 import sip
 
@@ -85,10 +85,30 @@ def image_save_path(path: str, chosen_filter: str = '') -> str:
     return path + ext
 
 
+# The ground around a picture and the colour of a message drawn on it, in either theme: dark as it
+# always was, and in a light window the pale slate of the Joins Lab's own picture boxes. It was
+# #222 on every theme, a near-black block in a light window.
+_IMAGE_GROUND_DARK = ("#222222", "#ffffff")
+_IMAGE_GROUND_LIGHT = ("#e2e8f0", "#334155")
+
+
+def image_ground_colors(widget, always_dark: bool = False) -> tuple:
+    """(ground, message) for a picture in ``widget``'s window: dark when the window is dark (the
+    app's own test, genizah_app.py), or when the surface is dark by design."""
+    if always_dark or widget.palette().color(QPalette.ColorRole.Window).lightness() < 128:
+        return _IMAGE_GROUND_DARK
+    return _IMAGE_GROUND_LIGHT
+
+
 class ZoomableScrollArea(QGraphicsView):
-    """A GraphicsView that supports hand-panning and wheel-zooming."""
-    def __init__(self, parent=None):
+    """A GraphicsView that supports hand-panning and wheel-zooming.
+
+    Its ground follows the window's theme. ``always_dark`` is for the two surfaces that are dark
+    by design, their own controls drawn for it: the fullscreen window and the Reading Desk.
+    """
+    def __init__(self, parent=None, always_dark=False):
         super().__init__(parent)
+        self._always_dark = always_dark
         self.scene = QGraphicsScene(self)
         self.setScene(self.scene)
 
@@ -97,7 +117,7 @@ class ZoomableScrollArea(QGraphicsView):
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
-        self.setStyleSheet("background: #222; border: none;")
+        self.setFrameShape(QFrame.Shape.NoFrame)
 
         # Hide scrollbars but keep functionality
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -108,10 +128,10 @@ class ZoomableScrollArea(QGraphicsView):
         self.scene.addItem(self._pixmap_item)
 
         self._msg_item = QGraphicsSimpleTextItem()
-        self._msg_item.setBrush(QColor("white"))
         font = QFont("Arial", 16)
         self._msg_item.setFont(font)
         self.scene.addItem(self._msg_item)
+        self._paint_ground()
 
         self._pixmap = None
         self._rotation = 0
@@ -127,6 +147,20 @@ class ZoomableScrollArea(QGraphicsView):
         # Right-click context menu for copy/save
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self._show_image_context_menu)
+
+    def _paint_ground(self):
+        """The ground and the message colour in the window's theme."""
+        ground, message = image_ground_colors(self, self._always_dark)
+        self.setBackgroundBrush(QColor(ground))
+        self._msg_item.setBrush(QColor(message))
+
+    def changeEvent(self, event):
+        """Again when Windows switches between light and dark while the app runs."""
+        super().changeEvent(event)
+        if (event.type() == QEvent.Type.PaletteChange
+                and getattr(self, "_msg_item", None) is not None
+                and not sip.isdeleted(self._msg_item)):
+            self._paint_ground()
 
     def _show_image_context_menu(self, pos):
         """Show context menu with Copy/Save options for the displayed image."""
@@ -568,7 +602,7 @@ class FullscreenImageWindow(QMainWindow):
         layout.addWidget(top_bar_widget)
 
         # === Image area ===
-        self._scroll_area = ZoomableScrollArea()
+        self._scroll_area = ZoomableScrollArea(always_dark=True)
         layout.addWidget(self._scroll_area, 1)
 
         if pixmap and not pixmap.isNull():
