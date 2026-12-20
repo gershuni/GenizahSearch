@@ -248,7 +248,7 @@ def test_a_list_name_reads_at_4_5_to_1_in_its_own_hue(colour, dark):
 
 
 def test_the_pale_colours_did_not_read_on_white():
-    """What the owner saw: the old foreground was the list's own colour."""
+    """The old foreground was the list's own colour, which does not read on white."""
     white = QColor("#ffffff")
     for colour in ("#FFD700", "#FFEB3B", "#FFB74D"):
         assert lists_look.contrast_ratio(QColor(colour), white) < 2.0
