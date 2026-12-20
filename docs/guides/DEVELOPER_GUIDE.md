@@ -250,6 +250,14 @@ the two together. `tests/test_theme_control_contrast.py` computes both for the t
 and fails for a palette name a page uses that a theme has not been given and for a rule for one
 of these classes written outside the layer.
 
+A page's own coloured card (Browse's manuscript card, its dialogs' heads) uses the masthead
+variables: `--bg-masthead` (a gradient), `--primary-ground` (the main colour as a solid ground
+under white), `--text-on-masthead` and `--text-on-masthead-soft`; the frame around an image,
+dark in every theme, uses `--image-frame` and its kin. Browse's `.browse-masthead` sets
+`--q-primary` to the white on the card, so a flat button inside it is white with no style of its
+own; a filled control inside it (a badge's `bg-primary`) then needs its own ground.
+`tests/test_browse_colour_ratchet.py` keeps Browse's fixed colours from growing back.
+
 ### Query Supabase
 
 ```python

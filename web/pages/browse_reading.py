@@ -152,8 +152,9 @@ def _each(selectors, tail: str = '') -> str:
 STYLES = f'''<style>
 .{BAR_CLASS} {{ display: none !important; }}
 /* the green card's button while new: amber, its label beside the icon (a phone: the dot below) */
+/* --q-primary too: Quasar's layered `.text-primary` (!important) reads it, and beats the colour here */
 .browse-header-tool.{NEW_CLASS}.q-btn {{ color: #92400e !important; background: #fef3c7 !important;
-  border: 1px solid #f59e0b; border-radius: 999px; padding: 0 10px 0 6px; }}
+  --q-primary: #92400e; border: 1px solid #f59e0b; border-radius: 999px; padding: 0 10px 0 6px; }}
 .{NEW_CLASS} .q-btn__content {{ flex-wrap: nowrap; gap: 4px; white-space: nowrap; font-size: 0.8rem;
   font-weight: 600; }}
 @media screen {{

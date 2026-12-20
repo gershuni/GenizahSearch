@@ -37,6 +37,16 @@ from tests.render_smoke.test_browse_button_icons_render_smoke import (
 )
 from tests.render_smoke.test_home_teaser_render_smoke import _run_home_smoke
 from web.pages import browse
+from web.tool_icons import tool_icon
+
+# The site's drawn icons by their tool's name (web/tool_icons.py); a Material icon by its own.
+_DRAWN = {tool_icon(name): name for name in ('parallels', 'puzzle', 'shelf')}
+
+
+def _icon(button) -> str:
+    icon = button.props.get('icon')
+    return _DRAWN.get(icon, icon)
+
 
 LONG_TITLE = 'A letter of the Gaon to the community of Fustat about the debts of the cantor'
 PAGE = replace(OPEN_PAGE, library_name='Cambridge University Library', title=LONG_TITLE)
@@ -92,9 +102,9 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
         taps = [ls.js_handler for ls in title._event_listeners.values() if ls.type == 'click']
         seen['title'] = (title.text, tips, taps)
         # the card's inline controls: a wide screen's only
-        inline = [b for b in card.descendants() if isinstance(b, ui.button) and b.props.get('icon') in
-                  ('search', 'info', 'star_border', 'star', 'share', 'extension')]
-        seen['inline'] = sorted((b.props.get('icon'), 'browse-wide-only' in b.classes) for b in inline)
+        inline = [b for b in card.descendants() if isinstance(b, ui.button) and _icon(b) in
+                  ('parallels', 'info', 'star_border', 'star', 'share', 'puzzle')]
+        seen['inline'] = sorted((_icon(b), 'browse-wide-only' in b.classes) for b in inline)
         links = [d for d in card.descendants() if isinstance(d, ui.link) and 'Ktiv' in
                  ' '.join(x.text for x in d.descendants() if isinstance(x, ui.label))]
         seen['ktiv_link_wide'] = all('browse-wide-only' in d.classes for d in links) and bool(links)
@@ -118,7 +128,7 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
     assert taps == [browse._TITLE_TAP_JS]
     # no puzzle button on the card; every other button there is a wide screen's
     # share in sight on a phone too, copying the shelfmark before it
-    assert seen['inline'] == [('info', True), ('search', True), ('share', False), ('star_border', True)]
+    assert seen['inline'] == [('info', True), ('parallels', True), ('share', False), ('star_border', True)]
     assert seen['ktiv_link_wide']
     assert seen['more'] == (True, 'More actions')                       # a phone's only (the puzzle is on the toolbar)
     entries = seen['entries']
@@ -222,9 +232,9 @@ def test_the_toolbar_menu_stands_in_for_the_buttons_a_phone_hides():
             if tool:
                 tools[tool] = 'browse-wide-only' in e.classes or 'browse-joins-slot' in e.classes
         seen['tools'] = tools
-        hidden = [b for b in _buttons(user) if b.props.get('icon') in ('print', 'library_add', 'star_border', 'extension')
+        hidden = [b for b in _buttons(user) if _icon(b) in ('print', 'library_add', 'star_border', 'puzzle')
                   and 'browse-controls-card' in {c for a in b.ancestors() for c in a.classes}]
-        seen['hidden'] = sorted((b.props.get('icon'), 'browse-wide-only' in b.classes) for b in hidden)
+        seen['hidden'] = sorted((_icon(b), 'browse-wide-only' in b.classes) for b in hidden)
         # by the text, on every width: copy, print, edit, send a comment
         [head] = [e for e in _all_elements(user) if 'browse-text-head' in e.classes]
         seen['by_text'] = sorted((b.props.get('icon'), 'browse-wide-only' in b.classes) for b in head.descendants()
@@ -246,7 +256,7 @@ def test_the_toolbar_menu_stands_in_for_the_buttons_a_phone_hides():
     assert all(seen['tools'].get(tool) for tool in clicked), seen['tools']
     # the print, Reading Desk and puzzle buttons are a wide screen's (the menu does their work itself);
     # Add to Puzzle is on the toolbar, beside Print
-    assert seen['hidden'] == [('extension', True), ('library_add', True), ('star_border', True)]
+    assert seen['hidden'] == [('library_add', True), ('puzzle', True), ('star_border', True)]
     assert [icon for icon, wide in seen['by_text'] if wide] == []
     assert {'content_copy', 'print', 'edit'} <= {icon for icon, _w in seen['by_text']}
 

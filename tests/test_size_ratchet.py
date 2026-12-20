@@ -35,7 +35,7 @@ CEILINGS = {
     ("genizah_app.py", "GenizahGUI"): 35398,  # -699: the same (and 32 lines of earlier slack)
     ("web/pages/search.py", "create_search_page"): 7118,  # +3: the catalogue count after a short text search's rows (InputNotice.offer_catalogue_also)
     ("web/pages/parallels.py", "create_parallels_page"): 6506,  # +1: marked words, four one-line calls into parallels_cues
-    ("web/pages/browse.py", "create_browse_page"): 5664,  # +1: the plain record link's wiring call (AI traffic PR 3a)
+    ("web/pages/browse.py", "create_browse_page"): 5559,  # -105: the light pass (theme colours, one class for the source chips)
     ("web/pages/joins_lab.py", "create_joins_lab_page"): 4377,
     ("web/pages/puzzle.py", "create_puzzle_page"): 2686,
 }

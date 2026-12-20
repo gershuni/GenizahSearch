@@ -25,6 +25,7 @@ from dataclasses import asdict
 from typing import Any, Callable, Dict, List, Optional
 
 from nicegui import run, ui
+from web.tool_icons import tool_icon
 
 from web.translations import tr
 
@@ -190,9 +191,9 @@ def render_join_view(entries: List[Dict[str, Any]], state: Any, *, toolbar: Call
                 'color: var(--text-primary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;')
             ui.element('div').classes('flex-grow')
             toolbar(viewer_id)
-            ui.button(tr('Open in Puzzle'), icon='extension',
+            ui.button(tr('Open in Puzzle'), icon=tool_icon('puzzle'),
                       on_click=lambda j=join: ui.navigate.to(f"/puzzle?doc={j['id']}")).props(
-                'flat dense no-caps size=sm color=green').classes('rd-join-open')
+                'flat dense no-caps size=sm color=primary').classes('rd-join-open')
         src = html_module.escape(join.get('image_url', ''), quote=True)
         waiting = '' if join['kind'] == 'published' else html_module.escape(tr('Preparing the puzzle image…'))
         with ui.element('div').classes('rd-image-box').style(
@@ -221,11 +222,11 @@ def render_join_view(entries: List[Dict[str, Any]], state: Any, *, toolbar: Call
         with box:
             if not joins:
                 with ui.column().classes('rd-join-none items-center w-full').style('gap: 8px; padding: 24px 8px;'):
-                    ui.icon('extension', size='lg').classes('text-green-600')
+                    ui.icon(tool_icon('puzzle'), size='lg').classes('text-primary')
                     ui.label(tr('No puzzle of these fragments yet.')).classes('text-sm').style(
                         'color: var(--text-secondary); text-align: center;')
-                    ui.button(tr('Arrange in Puzzle'), icon='extension', on_click=on_arrange).props(
-                        'unelevated no-caps color=green size=sm')
+                    ui.button(tr('Arrange in Puzzle'), icon=tool_icon('puzzle'), on_click=on_arrange).props(
+                        'unelevated no-caps color=primary size=sm')
                 return
             shown = shown_joins(joins, selected)
 
@@ -246,7 +247,7 @@ def render_join_view(entries: List[Dict[str, Any]], state: Any, *, toolbar: Call
                         'min-width: 0; flex: 1 1 200px;')
                 ui.element('div').classes('flex-grow')
                 ui.button(tr('New Puzzle'), icon='add', on_click=on_arrange).props(
-                    'flat dense no-caps size=sm color=green').classes('rd-join-new').tooltip(
+                    'flat dense no-caps size=sm color=primary').classes('rd-join-new').tooltip(
                     tr('Arrange the fragments on the desk in another puzzle: another page, or the other side'))
             if not shown:
                 ui.label(tr('Choose the puzzles to show.')).classes('rd-join-none-shown text-sm').style(

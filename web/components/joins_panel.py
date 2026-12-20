@@ -9,6 +9,7 @@ Uses the simplified pairwise joins model with connected components.
 import asyncio
 import logging
 from nicegui import run, ui
+from web.tool_icons import tool_icon
 from web.translations import tr, is_rtl
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.components.shelf_pick import shelf_pick_button
@@ -750,9 +751,9 @@ def create_joins_button(
 
     # Create the button
     btn = ui.button(
-        icon='link',
+        icon=tool_icon('joins'),
         on_click=open_joins_panel
-    ).props(f'flat dense size={size}').classes('text-green-700').tooltip(tr('Joined Fragments'))
+    ).props(f'flat dense size={size}').classes('text-primary').tooltip(tr('Joined Fragments'))
 
     button_ref['btn'] = btn
 
@@ -1117,7 +1118,7 @@ def create_joins_dialog(
                         ui.navigate.to('/puzzle')
 
                     ui.button(
-                        tr('Open in Puzzle'), icon='extension',
+                        tr('Open in Puzzle'), icon=tool_icon('puzzle'),
                         on_click=handle_open_in_puzzle
                     ).props('outline color=green').classes('w-full')
 
@@ -1154,7 +1155,7 @@ def create_joins_dialog(
                         pj_rows = community_rows
                         ui.separator().classes('my-3')
                         with ui.row().classes('items-center gap-2'):
-                            ui.icon('extension', size='sm').classes('text-cyan-600')
+                            ui.icon(tool_icon('puzzle'), size='sm').classes('text-cyan-600')
                             ui.label(tr('Community Puzzle Joins')).classes(
                                 'text-subtitle2 font-bold'
                             ).style('color: var(--text-primary);')
@@ -1181,7 +1182,7 @@ def create_joins_dialog(
                                             'border-radius: 4px;'
                                         )
                                     else:
-                                        ui.icon('extension', size='lg').classes('text-cyan-400')
+                                        ui.icon(tool_icon('puzzle'), size='lg').classes('text-cyan-400')
                                     with ui.column().classes('gap-0 flex-1'):
                                         ui.label(pj_title).classes('text-body2 font-medium')
                                         if pj_shelfmarks:

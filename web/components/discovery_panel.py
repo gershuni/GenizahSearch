@@ -46,6 +46,7 @@ import logging
 from typing import Any, Dict, Mapping, Optional
 
 from nicegui import ui
+from web.tool_icons import tool_icon
 
 import shared.discovery_display_strings as ds
 from shared.discovery_panel_model import (
@@ -174,7 +175,7 @@ def render_discovery_entry_control(model: PanelModel, *, on_toggle=None,
     if highlight_new:
         entry_classes = f'{entry_classes} {PANEL_ENTRY_NEW_CLASS}'
     with ui.element('span').classes(entry_classes):
-        button = ui.button(label, icon='hub', on_click=on_toggle).props(
+        button = ui.button(label, icon=tool_icon('computed'), on_click=on_toggle).props(
             'flat dense size=sm no-caps')
         # Its words also as its tooltip and its name: Browse shows the icon alone.
         button.props['aria-label'] = label

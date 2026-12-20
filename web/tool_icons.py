@@ -24,7 +24,8 @@ blue mount (``SITE_MARK``), in its own colours in every theme.
 
 They are given by tool, never by Material name: the same Material names stand for other things
 on buttons elsewhere. Used by the side menu (``web/main.py``), the home page's tool cards and its
-More tools card (``web/pages/home.py``), and the header's mark.
+More tools card (``web/pages/home.py``), the header's mark, and Browse (``web/pages/browse.py``:
+Parallels Search, Add to Puzzle, the shelf beside its lookup box).
 """
 from __future__ import annotations
 

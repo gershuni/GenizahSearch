@@ -49,6 +49,18 @@
     --bg-card: #ffffff;
     --bg-hover: #f1f5f9;
     --bg-active: #ecfdf5;
+    /* The masthead: a page's own coloured card (the manuscript's card on Browse, its dialogs'
+       heads), white text on it. A solid ground of the main colour under white (a chosen chip). */
+    --bg-masthead: linear-gradient(135deg, #047857 0%, #065f46 100%);
+    --primary-ground: #047857;
+    --text-on-masthead: #ffffff;
+    --text-on-masthead-soft: #d1fae5;
+    /* The frame around an image: dark in every theme, as the image viewers are. */
+    --image-frame: #1a1a1a;
+    --image-frame-raised: #2a2a2a;
+    --image-frame-line: #333333;
+    --text-on-image-frame: #ffffff;
+    --text-on-image-frame-muted: #aaaaaa;
 
     --text-primary: #1e293b;
     --text-secondary: #475569;
@@ -152,6 +164,9 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
     --bg-card: #fffef9;
     --bg-hover: #fef7ed;
     --bg-active: #fef3c7;
+    --bg-masthead: linear-gradient(135deg, #92400e 0%, #78350f 100%);
+    --primary-ground: #92400e;
+    --text-on-masthead-soft: #fef3c7;
 
     --text-primary: #422006;
     --text-secondary: #78350f;
@@ -176,6 +191,8 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
     --bg-card: #1e293b;
     --bg-hover: #334155;
     --bg-active: #064e3b;
+    --bg-masthead: linear-gradient(135deg, #065f46 0%, #064e3b 100%);
+    --primary-ground: #047857;
 
     --text-primary: #f1f5f9;
     --text-secondary: #cbd5e1;

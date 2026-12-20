@@ -208,7 +208,7 @@ def _toolbar(viewer_id: str) -> None:
                                 min=lo, max=hi, step=1, value=start,
                                 on_change=lambda e, call=call, scale=scale: ui.run_javascript(
                                     f"window.{call}('{viewer_id}', {e.value / scale})"),
-                            ).props('dense color=green').classes('flex-grow'), start))
+                            ).props('dense color=primary').classes('flex-grow'), start))
                     with ui.row().classes('items-center w-full').style('gap: 4px;'):
                         ui.button(tr('Invert Colors'), icon='exposure',
                                   on_click=js(f"window.rdToggleInvert('{viewer_id}')")).props('flat dense no-caps size=sm')
@@ -289,7 +289,7 @@ def _render_all(images: List[Dict[str, Any]], current: str, on_navigate, on_remo
                 with ui.element('div').props(f'id="rd-img-frag-{image["frag_idx"]}"').classes('reading-desk-fragment w-full'):
                     with ui.row().classes('items-center no-wrap w-full px-2 py-1').style(
                             'gap: 6px; background: var(--bg-tertiary, #f3f4f6); border-radius: 4px;'):
-                        ui.icon('description', size='xs').classes('text-green-600')
+                        ui.icon('description', size='xs').classes('text-primary')
                         _fragment_name(image, current, on_navigate)
                         ui.element('div').classes('flex-grow')
                         move_buttons(image['sys_id'], image['frag_idx'], count, on_move)
@@ -392,9 +392,9 @@ def render_image_pane(entries: List[Dict[str, Any]], state: Any, *, document_tex
         if join_offered:
             views[VIEW_JOIN] = tr('Puzzle images')
         ui.toggle(views, value=view, on_change=on_view).props(
-            'no-caps unelevated size=sm padding="4px 12px" color=white text-color=green-9 '
-            'toggle-color=green-7 toggle-text-color=white'
-        ).classes('rd-image-view rd-redraws').style('border: 1px solid #15803d; border-radius: 6px; overflow: hidden;')
+            'no-caps unelevated size=sm padding="4px 12px" color=transparent text-color=browse-ink '
+            'toggle-color=browse-ground toggle-text-color=white'
+        ).classes('rd-image-view rd-redraws browse-toggle')
         ui.element('div').classes('flex-grow')
         if view != VIEW_JOIN:  # the puzzles are not the desk's images
             ui.label(f'{len(images)} {tr("images")}').classes('text-xs').style('color: var(--text-secondary);')

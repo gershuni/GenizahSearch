@@ -315,7 +315,7 @@ def test_enrichment_chips_carry_an_icon_and_keep_their_text():
     expected = {
         'Bib. FJMS (2)': 'menu_book',
         'Bib. Ktiv (1)': 'menu_book',
-        'Catalog rec. (1)': 'info_outline',
+        'Catalog rec. (1)': 'info',
         'Measurements': 'straighten',
         'Visual Similarity (7)': 'compare',
     }
@@ -345,17 +345,24 @@ def test_the_phone_rules_ship_with_the_page():
 
 def test_the_image_source_chips_keep_their_own_colours():
     """The Cambridge chip shown read green on blue (light) and grey on blue (dark). Quasar's
-    `.text-primary` is `!important` and beat the chip's own `color`; the chips and their links carry none."""
+    `.text-primary` is `!important` and beat the chip's own `color`; the chips and their links carry none.
+    Their colour is the page's class (`.browse-source-chip`, `.browse-source-link`: the theme's main
+    colour, the source shown filled), not a colour of each library's in the element's style."""
     seen = {}
 
     async def driver(user):
         await _open_browse(user, lambda texts: {'NLI', 'Cambridge'} <= set(texts))
-        seen['chips'] = [(e.text, e.props.get('color'), e._style.get('color'))
+        seen['chips'] = [(e.text, e.props.get('color'), e._style.get('color'), set(e.classes))
                          for e in _all_elements(user) if isinstance(e, ui.button) and e.text in ('NLI', 'Cambridge')]
-        seen['links'] = [(e.props.get('color'), e._style.get('color')) for e in _all_elements(user)
+        seen['links'] = [(e.props.get('color'), e._style.get('color'), set(e.classes)) for e in _all_elements(user)
                          if isinstance(e, ui.button) and e.props.get('icon') == 'open_in_new' and not e.text]
 
     _run_browse(OPEN_PAGE, driver)
-    assert sorted(name for name, _c, _s in seen['chips']) == ['Cambridge', 'NLI']
-    assert all(color is None and own for _n, color, own in seen['chips']), seen['chips']
-    assert all(color is None and own for color, own in seen['links']), seen['links']
+    assert sorted(name for name, *_rest in seen['chips']) == ['Cambridge', 'NLI']
+    assert all(color is None and own is None and 'browse-source-chip' in classes
+               for _n, color, own, classes in seen['chips']), seen['chips']
+    assert [name for name, *_r, classes in seen['chips'] if 'is-active' in classes] == ['NLI'], seen['chips']
+    assert all(color is None and own is None and 'browse-source-link' in classes
+                                 for color, own, classes in seen['links']), seen['links']
+    styles = browse.VIEWER_STYLES
+    assert '.q-btn.browse-source-chip.is-active {' in styles and '.q-btn.browse-source-link {' in styles

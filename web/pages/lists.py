@@ -212,7 +212,7 @@ def create_inline_edit_label(
 def _render_anonymous_lists_page():
     """Sign-in empty state for anonymous visitors. Reads no lists at all."""
     with ui.column().classes('w-full items-center gap-4'):
-        h1(tr('Personal Lists'), classes='text-3xl font-bold text-green-800')
+        h1(tr('Personal Lists'), classes='text-3xl font-bold', style='color: var(--text-primary);')
         with ui.card().classes('p-6 items-center gap-3').mark('lists-anonymous-gate'):
             ui.icon('lock', size='lg').style('color: var(--text-muted);')
             ui.label(tr('Sign in to access your saved research lists.')).style(
@@ -1038,7 +1038,7 @@ def create_lists_page():
         # Page Title
         with ui.row().classes('w-full items-center justify-between mb-4'):
             # Changed to H1
-            h1(tr('Personal Lists'), classes='text-3xl font-bold text-green-800')
+            h1(tr('Personal Lists'), classes='text-3xl font-bold', style='color: var(--text-primary);')
             with ui.row().classes('items-center gap-2'):
                 # Show sync status
                 ui.icon('cloud_done', size='sm').classes('text-green-600').tooltip(tr('Lists auto-sync between this site and the desktop app'))

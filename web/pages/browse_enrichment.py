@@ -1189,7 +1189,7 @@ def populate_bib_catalog_buttons(container, state: BrowseState, page):
         if catalog_source_count > 0:
             ui.button(
                 f'{tr("Catalog rec.")} ({catalog_source_count})',
-                icon='info_outline',
+                icon='info',
                 on_click=lambda s=page.sys_id, sm=page.shelfmark or '': show_catalog_dialog(s, sm),
             ).props('flat dense size=sm no-caps').classes('text-xs px-2 py-0 browse-icon-wide').style(catalog_chip_style)
 

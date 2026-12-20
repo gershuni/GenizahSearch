@@ -14,6 +14,7 @@ import logging
 import re
 import asyncio
 from nicegui import run, ui
+from web.tool_icons import tool_icon
 from web.translations import tr
 from web.auth_state import GlobalAuthState
 from web.supabase_client import get_comments, get_user_client
@@ -451,7 +452,7 @@ def create_notes_button(
             dialog.open()
 
         btn = ui.button(
-            icon='forum',
+            icon=tool_icon('community'),
             on_click=show_notes_dialog
         ).props(f'flat dense size={size}').tooltip(tr('View Comments'))
 

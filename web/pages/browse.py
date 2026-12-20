@@ -102,6 +102,7 @@ from web.auth_state import GlobalAuthState
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.supabase_client import create_correction, update_correction, get_corrections, get_user_client
 from web.components.typography import SemanticHeading, h1, h2, h3
+from web.tool_icons import tool_icon  # the site's drawn icons: Parallels Search, Puzzle, the shelf
 from web.components.joins_panel import peek_connected_fragments, load_connected_fragments_into
 from web.components.shelfmark_picker import items_from_manuscripts, open_shelfmark_picker
 from web.components.shelfmark_tree_picker import open_shelf_picker
@@ -207,15 +208,6 @@ VIEWER_STYLES = '''
 <!-- progressiveLoad, initProgressiveImages, fetchFlIdsFromManifest, handleImageError,
      NLI_IIIF_BASE are all in /static/manuscript_viewer.js (shared with /search) -->
 <style>
-    /* Image viewer container */
-    .image-viewer-container {
-        position: relative;
-        background-color: #1a1a1a;
-        border-radius: 8px;
-        overflow: hidden;
-        min-height: 500px;
-    }
-
     .image-container {
         position: relative;
         width: 100%;
@@ -224,7 +216,7 @@ VIEWER_STYLES = '''
         align-items: center;
         justify-content: center;
         overflow: hidden; /* Hide scrollbars for custom drag */
-        background: linear-gradient(45deg, #1a1a1a 25%, #222 25%, #222 50%, #1a1a1a 50%, #1a1a1a 75%, #222 75%);
+        background: linear-gradient(45deg, var(--image-frame) 25%, var(--image-frame-raised) 25%, var(--image-frame-raised) 50%, var(--image-frame) 50%, var(--image-frame) 75%, var(--image-frame-raised) 75%);
         background-size: 20px 20px;
     }
 
@@ -259,33 +251,6 @@ VIEWER_STYLES = '''
         color: white !important;
     }
 
-    /* Loading placeholder */
-    .image-loading {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        color: #888;
-        text-align: center;
-    }
-
-    /* Transcription panel */
-    .transcription-panel {
-        background: linear-gradient(to bottom, #fffef5, #fff9e6);
-        border: 1px solid #e8e4d4;
-        border-radius: 8px;
-        height: 70vh;
-        display: flex;
-        flex-direction: column;
-    }
-
-    .transcription-header {
-        padding: 12px 16px;
-        background: #f5f0e0;
-        border-bottom: 1px solid #e8e4d4;
-        border-radius: 8px 8px 0 0;
-    }
-
     .transcription-content {
         flex: 1;
         overflow-y: auto;
@@ -315,96 +280,6 @@ VIEWER_STYLES = '''
         color: #ffffff;
     }
 
-    /* Metadata header */
-    .metadata-header {
-        background: linear-gradient(135deg, #15803d 0%, #166534 50%, #14532d 100%);
-        color: white;
-        padding: 28px 32px;
-        border-radius: 16px;
-        margin-bottom: 24px;
-        box-shadow: 0 6px 20px rgba(22, 101, 52, 0.3);
-        position: relative;
-        overflow: hidden;
-    }
-    .metadata-header::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: repeating-linear-gradient(
-            45deg,
-            transparent,
-            transparent 10px,
-            rgba(255,255,255,0.03) 10px,
-            rgba(255,255,255,0.03) 20px
-        );
-        pointer-events: none;
-    }
-
-    .shelfmark-title {
-        font-size: 2.2rem;
-        font-weight: 800;
-        margin-bottom: 12px;
-        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-        letter-spacing: 0.5px;
-        position: relative;
-    }
-
-    .metadata-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 20px;
-        align-items: center;
-        font-size: 1rem;
-        opacity: 0.95;
-    }
-
-    .metadata-item {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        background: rgba(255, 255, 255, 0.15);
-        padding: 6px 12px;
-        border-radius: 8px;
-    }
-
-    /* Navigation bar */
-    .navigation-bar {
-        background: linear-gradient(to bottom, #f8fafc, #f1f5f9);
-        border: 2px solid #c8e6c9;
-        border-radius: 12px;
-        padding: 18px 24px;
-        margin-bottom: 24px;
-        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
-        transition: all 0.3s ease;
-    }
-    .navigation-bar:hover {
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-        border-color: #4caf50;
-    }
-
-    /* Source badge styling */
-    .source-badge {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: 12px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-    }
-
-    .source-v08 {
-        background: #dcfce7;
-        color: #166534;
-    }
-
-    .source-v07 {
-        background: #dbeafe;
-        color: #1e40af;
-    }
-
     /* Collapsible panels for tablet */
     @media (max-width: 1024px) {
         .viewer-panels {
@@ -416,41 +291,13 @@ VIEWER_STYLES = '''
         .image-container {
             height: 50vh;
         }
-        .transcription-panel {
-            height: auto;
-            max-height: 50vh;
-        }
     }
 
     /* Mobile-specific styles */
     @media (max-width: 768px) {
-        .metadata-header {
-            padding: 16px 20px;
-            border-radius: 12px;
-            margin-bottom: 16px;
-        }
-        .shelfmark-title {
-            font-size: 1.5rem;
-            margin-bottom: 8px;
-        }
-        .metadata-row {
-            gap: 12px;
-            font-size: 0.875rem;
-        }
-        .metadata-item {
-            padding: 4px 8px;
-            font-size: 0.8rem;
-        }
-        .navigation-bar {
-            padding: 12px 16px;
-            margin-bottom: 16px;
-        }
         .image-container {
             height: 40vh;
             min-height: 250px;
-        }
-        .transcription-panel {
-            max-height: 45vh;
         }
         .transcription-content {
             padding: 16px;
@@ -596,8 +443,64 @@ VIEWER_STYLES = '''
        page to its length, ~12,800px (owner, 2026-11-23, at half the screen) */
     .browse-header-center { min-width: 0; }
     .browse-page-select { min-width: 64px; }
-    .browse-more-menu .browse-menu-icon { min-width: 36px; padding-inline-end: 8px; color: #15803d; }
-    [data-theme="dark"] .browse-more-menu .browse-menu-icon { color: #86efac; }
+    .browse-more-menu .browse-menu-icon { min-width: 36px; padding-inline-end: 8px; color: var(--primary-700); }
+    /* The theme's colours (web/static/common.css), for the page's cards, bars and buttons. */
+    /* The manuscript's card and the heads of the page's dialogs: the theme's masthead, its text,
+       links, icons and buttons white. Quasar's `.text-primary` reads --q-primary, so a button
+       takes the masthead's white through it. `.q-card` is named: the dark theme gives every card
+       its ground and text with !important. */
+    [data-theme] .browse-masthead, [data-theme] .q-card.browse-masthead {
+        background: var(--bg-masthead) !important; color: var(--text-on-masthead) !important; border: none;
+        --q-primary: var(--text-on-masthead);
+    }
+    /* not .q-icon: an icon takes its button's colour (the "New! Reading mode" pill is amber on cream) */
+    [data-theme] .browse-masthead :is(a, h2, h3, .q-btn) { color: var(--text-on-masthead); }
+    [data-theme] .browse-masthead .browse-on-masthead-soft { color: var(--text-on-masthead-soft) !important; }
+    .browse-masthead-link { text-decoration: none; background: rgba(255, 255, 255, 0.2); }
+    .browse-masthead-button { background: rgba(255, 255, 255, 0.15) !important; }
+    /* The image sources' chips: the main colour, the source shown filled. */
+    .q-btn.browse-source-chip {
+        border: 1.5px solid currentColor; border-radius: 12px; min-height: 22px; font-weight: 600;
+        color: var(--primary-700) !important;
+    }
+    .q-btn.browse-source-chip.is-active {
+        background: var(--primary-ground) !important; border-color: var(--primary-ground);
+        color: var(--text-on-masthead) !important;
+    }
+    .q-btn.browse-source-link { min-width: 20px; min-height: 20px; color: var(--primary-700) !important; opacity: 0.8; }
+    .browse-muted { color: var(--text-muted) !important; }
+    .browse-hover:hover { background: var(--bg-hover); }
+    .browse-frame { background: var(--image-frame); color: var(--text-on-image-frame); }
+    .browse-frame-raised { background: var(--image-frame-raised); border-top: 1px solid var(--image-frame-line); }
+    .browse-frame-muted { color: var(--text-on-image-frame-muted) !important; }
+    .browse-frame .q-separator { background: rgba(255, 255, 255, 0.25); }
+    .browse-edit-bar { background: var(--bg-tertiary); border-color: var(--border-light) !important; }
+    .browse-notes-box { background: var(--bg-secondary); border-color: var(--border-light) !important; }
+    .browse-error-note {
+        background: color-mix(in srgb, var(--q-negative) 10%, var(--bg-card));
+        border-bottom: 1px solid color-mix(in srgb, var(--q-negative) 35%, var(--bg-card));
+    }
+    [data-theme] .q-card.browse-service-warning {
+        background: color-mix(in srgb, var(--q-warning) 10%, var(--bg-card)) !important;
+        border: 1px solid color-mix(in srgb, var(--q-warning) 45%, var(--bg-card));
+    }
+    /* The site's icon set: tools are drawn (web/tool_icons.py), every other icon is the outlined
+       face, as in the side menu. The star keeps the filled face: filled says "in a list". */
+    :is(.browse-root, .browse-menu-item) .q-icon.material-icons { font-family: 'Material Icons Outlined'; }
+    :is(.browse-root, .browse-menu-item).browse-star-filled .q-icon.material-icons,
+    .browse-root .browse-star-filled .q-icon.material-icons { font-family: 'Material Icons'; }
+
+    /* Full Manuscript View: the head as the single page's text head; each page under a rule. */
+    .browse-fmv-head { border-bottom: 1px solid var(--border-light); background: var(--bg-card); }
+    .browse-fmv-page { margin: 20px 0 8px; padding-top: 12px; border-top: 1px solid var(--border-light); }
+    .browse-fmv-page.is-first { margin-top: 4px; padding-top: 0; border-top: none; }
+    .browse-fmv-page h3 { font-size: 1.05rem !important; line-height: 1.4; }
+    /* A two-way switch (the Reading Desk's): the theme's words, the chosen one white on its ground.
+       Named colours, not primary: on dark, white on the dark theme's primary is 1.9:1. */
+    .browse-toggle { border: 1px solid var(--primary-700); border-radius: 6px; overflow: hidden; }
+    .text-browse-ink { color: var(--primary-700) !important; }
+    .bg-browse-ground { background: var(--primary-ground) !important; }
+
     /* Transcription type by width (the owner's screen-size table). */
     /* ... times the reader's A- A+ (web/components/text_size.py; owner, 2026-11-23). */
     .viewer-panels .transcription-text { font-size: calc(17px * var(--gs-text-scale, 1)) !important; line-height: 1.8 !important; }
@@ -610,7 +513,6 @@ VIEWER_STYLES = '''
         .browse-header-center { gap: 4px 6px !important; }
         .browse-header-card .q-btn { min-height: 36px; }
         .browse-controls-card .q-btn { min-height: 36px; }
-        .shortcuts-hint { display: none !important; }
 
         /* Image panel: one row of 34px icon buttons. The zoom figure and the
            separators go. Behind `tune`, the rotation slider has the first line
@@ -652,29 +554,6 @@ VIEWER_STYLES = '''
     }
 
     @media (max-width: 480px) {
-        .metadata-header {
-            padding: 12px 16px;
-            border-radius: 10px;
-            margin-bottom: 12px;
-        }
-        .shelfmark-title {
-            font-size: 1.25rem;
-            margin-bottom: 6px;
-        }
-        .metadata-row {
-            gap: 8px;
-            font-size: 0.8rem;
-            flex-wrap: wrap;
-        }
-        .metadata-item {
-            padding: 3px 6px;
-            font-size: 0.75rem;
-        }
-        .navigation-bar {
-            padding: 10px 12px;
-            margin-bottom: 12px;
-            border-radius: 10px;
-        }
         .nav-controls-row {
             flex-wrap: wrap !important;
             gap: 8px !important;
@@ -686,17 +565,6 @@ VIEWER_STYLES = '''
         .image-container {
             height: 35vh;
             min-height: 200px;
-        }
-        .image-viewer-container {
-            min-height: 200px;
-            border-radius: 6px;
-        }
-        .transcription-panel {
-            max-height: 40vh;
-            border-radius: 6px;
-        }
-        .transcription-header {
-            padding: 10px 12px;
         }
         .transcription-content {
             padding: 12px;
@@ -712,9 +580,6 @@ VIEWER_STYLES = '''
             gap: 2px;
             border-radius: 20px;
         }
-        .shortcuts-hint {
-            display: none !important;
-        }
         /* Page input narrower */
         .page-input {
             width: 60px !important;
@@ -725,27 +590,6 @@ VIEWER_STYLES = '''
     .nav-btn {
         min-width: 44px;
         min-height: 44px;
-    }
-
-    /* Keyboard shortcuts hint */
-    .shortcuts-hint {
-        font-size: 0.75rem;
-        color: #6b7280;
-        padding: 8px 12px;
-        background: #f9fafb;
-        border-radius: 6px;
-        border: 1px solid #e5e7eb;
-    }
-
-    .kbd {
-        display: inline-block;
-        padding: 2px 6px;
-        background: #fff;
-        border: 1px solid #d1d5db;
-        border-radius: 4px;
-        font-family: monospace;
-        font-size: 0.7rem;
-        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
     }
 
     /* Fullscreen mode: the image card covers the window, its toolbar on top and
@@ -872,9 +716,9 @@ def _document_transcription_html(full_text: str) -> str:
         'font-size: 1.1rem; '
         'line-height: 1.8; '
         'padding: 12px; '
-        'background: var(--bg-secondary, #f9fafb); '
+        'background: var(--bg-secondary); '
         'border-radius: 8px; '
-        'border: 1px solid #e5e7eb; '
+        'border: 1px solid var(--border-light); '
         'color: var(--text-primary);'
         f'">{html_module.escape(full_text or "")}</div>'
     )
@@ -945,20 +789,22 @@ def _nli_viewer_open_js(sys_id: str, page_idx: int) -> _JsClick:
     )
 
 
-def _source_chip(label: str, on_click, style: str, tooltip: str, *, opens_external: bool):
+def _source_chip(label: str, on_click, active: bool, tooltip: str, *, opens_external: bool):
     """One viewer-source chip ("NLI", "Cambridge", ...) on the folio toolbar.
 
     A chip that opens the library's own viewer in a new tab carries
     ``open_in_new`` after its name, and so needs no separate icon button; its
     ``on_click`` is then the URL or the click JavaScript (:func:`_open_in_new_tab`).
     A chip that switches the images shown here carries ``image``, on wide screens
-    only: the library's name is what tells the chips apart.
+    only: the library's name is what tells the chips apart. *active*: the source shown, filled.
+    Every library's chip is in the main colour (``.browse-source-chip``); they were each in a
+    colour of their own, white on most of them under 4.5:1.
     """
     # No Quasar colour (color=None): its `.text-primary` is `!important` and beat the chip's own `color`, so the
     # chip shown (white on its library's colour) was the site's green on blue, unreadable.
     btn = ui.button(label, on_click=None if opens_external else on_click, color=None).props(
         'flat dense size=sm no-caps'
-    ).classes('text-xs px-2 py-0').style(style).tooltip(tooltip)
+    ).classes('text-xs px-2 py-0 browse-source-chip' + (' is-active' if active else '')).tooltip(tooltip)
     if opens_external:
         btn.props('icon-right=open_in_new')
         _open_in_new_tab(btn, on_click)
@@ -967,12 +813,12 @@ def _source_chip(label: str, on_click, style: str, tooltip: str, *, opens_extern
     return btn
 
 
-def _source_external_button(target: str, color: str, tooltip: str):
+def _source_external_button(target: str, tooltip: str):
     """The icon-only "open in the library's viewer" button beside a switching chip.
     ``target``: the URL, or the click JavaScript (:func:`_open_in_new_tab`)."""
     btn = ui.button(icon='open_in_new', color=None).props(  # no Quasar colour: the chip's own (_source_chip)
         'flat round dense size=xs'
-    ).style(f'min-width: 20px; min-height: 20px; color: {color}; opacity: 0.8;').tooltip(tooltip)
+    ).classes('browse-source-link').tooltip(tooltip)
     btn.props['aria-label'] = tooltip  # set directly: a translation may hold a quote
     return _open_in_new_tab(btn, target)
 
@@ -1026,8 +872,8 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
     A wider screen has them all on the card; Add to Puzzle is on the page's toolbar."""
     phone = 'browse-phone-only'
     with ui.button(icon='more_vert').props(
-            f'flat round dense aria-label="{tr("More actions")}" data-testid="browse-header-more"').style(
-            'color: #ffffff !important;').classes(f'browse-header-more {phone}').tooltip(
+            f'flat round dense aria-label="{tr("More actions")}" data-testid="browse-header-more"').classes(
+            f'browse-header-more {phone}').tooltip(
             tr('More actions')):
         with ui.menu().classes('browse-more-menu'):
             if ktiv_url:
@@ -1040,10 +886,10 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
                 _menu_entry(tr(lib.get('label') or 'Library'), 'open_in_new', href=lib['url'], classes=phone)
             if record_href(page.sys_id):  # the plain record, which a wider screen has in the card's corner; English
                 _menu_entry(PLAIN_RECORD_WORDS, 'description', href=record_href(page.sys_id), classes=phone).props('lang=en')
-            _menu_entry(tr('Search for Parallels'), 'search', on_click=on_parallels, classes=phone)
+            _menu_entry(tr('Search for Parallels'), tool_icon('parallels'), on_click=on_parallels, classes=phone)
             _menu_entry(meta_label, 'info', on_click=on_metadata, classes=phone)
             _menu_entry(tr('In List') if star_icon == 'star' else tr('Add to List'), star_icon, on_click=on_list,
-                        classes=phone)
+                        classes=f'{phone} browse-star-filled')
             if on_shelf is not None and on_shelf['crumbs']:
                 # the place on the shelf, the library first: what the card's own line shows on a wider screen
                 text = f"{tr('Place on the shelf')}: " + f' {CRUMB_SEP} '.join(name for _nid, name in on_shelf['crumbs'])
@@ -1051,7 +897,7 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
                 if pos is not None:
                     text += ' · ' + tr('{index} of {total}').format(index=f'{pos.index:,}', total=f'{pos.total:,}')
                 last = on_shelf['crumbs'][-1][0]
-                _menu_entry(text, 'shelves', on_click=lambda: on_place(last), classes=phone)
+                _menu_entry(text, tool_icon('shelf'), on_click=lambda: on_place(last), classes=phone)
 
 
 #: The library viewers' names as the green card's button shows them (short on the
@@ -1408,8 +1254,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             error_container.clear()
             if state.search_error:
                 with error_container:
-                    ui.icon('error_outline', size='sm').classes('text-red-500')
-                    ui.label(state.search_error).classes('text-red-500 text-sm ml-1')
+                    ui.icon('error_outline', size='sm').classes('text-negative')
+                    ui.label(state.search_error).classes('text-negative text-sm ml-1')
 
     async def search_shelfmark():
         """Search for manuscripts by shelfmark or sys_id."""
@@ -1530,9 +1376,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         library_short = get_library_display(result.library_code, short=True)
 
                     with ui.card().classes(
-                        'w-full p-3 cursor-pointer hover:bg-gray-100'
+                        'w-full p-3 cursor-pointer browse-hover'
                     ).style(
-                        'background: var(--bg-surface); border: 1px solid var(--border-subtle);'
+                        'background: var(--bg-card); border: 1px solid var(--border-light);'
                     ).on('click', select_result):
                         # Library and Shelfmark row
                         with ui.row().classes('items-center gap-2'):
@@ -2960,19 +2806,19 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     ui.button(
                         tr('Back to the Reading Desk ({n})').format(n=len(_desk_left['entries'])),
                         icon='auto_stories', on_click=_back_to_desk,
-                    ).props('outline no-caps dense color=green-8 padding="4px 12px" data-testid="desk-return"')
+                    ).props('outline no-caps dense color=primary padding="4px 12px" data-testid="desk-return"')
 
             if state.error and not state.current_page:
                 with ui.card().classes('w-full p-8 text-center'):
-                    ui.icon('error_outline', size='4rem').classes('text-red-400')
-                    ui.label(state.error).classes('text-red-600 mt-4 text-lg')
+                    ui.icon('error_outline', size='4rem').classes('text-negative')
+                    ui.label(state.error).classes('text-negative mt-4 text-lg')
                     ui.button(tr('Back'), icon='arrow_forward' if is_rtl() else 'arrow_back', on_click=lambda: load_page()).classes('mt-4')
                 return
 
             if not state.current_page and not state.view_joined:
                 # Show welcome/search prompt
                 with ui.column().classes('w-full items-center py-16'):
-                    ui.icon('auto_stories', size='6rem').classes('text-green-400')
+                    ui.icon(tool_icon('shelf'), size='6rem').classes('text-primary')
                     ui.label(tr('Enter a shelfmark to browse the manuscript')).classes(
                         'mt-6 text-xl rtl-text hebrew-text'
                     ).style('color: var(--text-secondary);')
@@ -2983,7 +2829,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 ui.button(
                                     example,
                                     on_click=lambda e=example: set_shelfmark_and_search(e)
-                                ).props('flat dense').classes('text-green-700')
+                                ).props('flat dense')
                 return
 
             page = state.current_page
@@ -2999,15 +2845,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
             # === Compact Metadata Header ===
             # `print-hide`: this card carries the library name, the shelfmark
-            # and the title, but its green gradient is an INLINE `!important`
-            # style that no stylesheet rule can override, and most printers
-            # drop background graphics — so on paper it would be white text on
-            # nothing. The print sheet rebuilds this masthead as plain text
+            # and the title, white on the theme's masthead (.browse-masthead),
+            # and most printers drop background graphics — so on paper it
+            # would be white text on nothing. The print sheet rebuilds this masthead as plain text
             # instead; see the `.print-only` block in the transcription panel.
-            with ui.card().classes('w-full p-3 mb-3 browse-header-card print-hide').style(
-                'background: linear-gradient(135deg, #15803d 0%, #166534 100%) !important; '
-                'border: none;'
-            ):
+            with ui.card().classes('w-full p-3 mb-3 browse-header-card browse-masthead print-hide'):
                 with ui.row().classes('w-full items-center justify-between'):
                     # Prev Shelfmark Button
                     _on_shelf = shelf_info.get('info') if shelf_info.get('sys_id') == page.sys_id else None
@@ -3018,7 +2860,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     ui.button(
                         icon='skip_next' if is_rtl() else 'skip_previous',
                         on_click=lambda: navigate_shelfmark(-1)
-                    ).props('flat round aria-label="Previous manuscript" data-action="prev-manuscript" data-ux="browse_page"').style('color: white !important;').tooltip(_prev_tip)
+                    ).props('flat round aria-label="Previous manuscript" data-action="prev-manuscript" data-ux="browse_page"').tooltip(_prev_tip)
 
                     # Shelfmark and Title
                     with ui.row().classes('flex-1 items-center justify-center gap-4 browse-header-center'):
@@ -3026,7 +2868,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         # is in the ⋮ menu's place on the shelf and the metadata)
                         _BrowseHeading(page.library_name, _record_heading(page) or f"ID: {page.sys_id}",
                                        classes='text-xl font-bold',
-                                       style='color: #ffffff !important; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);'
+                                       style='text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);'
                                        ).classes('browse-header-h2')
 
                         # Oxford Part badge (e.g. [part 6], or [fol. 27] when the Part is the
@@ -3034,11 +2876,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         # browse_enrichment -- never re-derived here by splitting on "part".
                         if page.oxford_part_label:
                             ui.label(f"[{page.oxford_part_label}]").classes(
-                                'text-lg font-bold browse-header-part'
-                            ).style(
-                                'color: #3b82f6 !important; '
-                                'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);'
-                            )
+                                'text-lg font-bold browse-header-part browse-on-masthead-soft'
+                            ).style('text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);')
 
                         # Title (truncated with tooltip, language-aware)
                         _overlay_title = page.title
@@ -3057,9 +2896,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             with ui.row().classes('items-center gap-0 no-wrap browse-header-titlebox'):
                                 _ol_lbl = ui.label(_overlay_title).classes(
                                     _ol_dir + ' browse-header-title'
-                                ).style(
-                                    'color: #ffffff !important; opacity: 0.95;'
-                                ).on('click', js_handler=_TITLE_TAP_JS)
+                                ).style('opacity: 0.95;').on('click', js_handler=_TITLE_TAP_JS)
                                 # The whole title on hover, in a box of bounded size (a long title's filled the
                                 # page); ONE tooltip, its text set by the toggle below (each
                                 # `.tooltip()` call adds another).
@@ -3083,7 +2920,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 tip.text = trans_title
                                         return handler
                                     ui.button(icon='swap_horiz').props('flat dense round size=xs').style(
-                                        'min-width: 18px; min-height: 18px; padding: 0; opacity: 0.5; color: white !important;'
+                                        'min-width: 18px; min-height: 18px; padding: 0; opacity: 0.5;'
                                     ).tooltip(tr('Show original title')).on(
                                         'click.stop', _make_ol_toggle(_ol_lbl, _ol_tip, page.title or '', _overlay_title,
                                                                       _ol_st, _ol_dir)
@@ -3093,14 +2930,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         if not is_synthetic_sys_id(page.sys_id):
                             ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{page.sys_id}"
                             with ui.link(target=ktiv_url, new_tab=True).classes(
-                                'flex items-center gap-1 px-2 py-1 rounded browse-wide-only'
-                            ).style(
-                                'text-decoration: none; '
-                                'color: #ffffff !important; '
-                                'background: rgba(255, 255, 255, 0.2);'
+                                'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
                             ):
-                                ui.icon('open_in_new', size='sm').style('color: #ffffff !important;')
-                                ui.label(tr('Ktiv')).classes('text-sm font-semibold').style('color: #ffffff !important;')
+                                ui.icon('open_in_new', size='sm')
+                                ui.label(tr('Ktiv')).classes('text-sm font-semibold')
 
                         # PGP link button placeholder (populated by enrichment Phase B)
                         pgp_link_el = ui.element('span').classes('browse-wide-only')
@@ -3108,14 +2941,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         if state.enrichment_loaded and state.pgp_metadata and state.pgp_metadata.get('pgp_url'):
                             with pgp_link_el:
                                 with ui.link(target=state.pgp_metadata['pgp_url'], new_tab=True).classes(
-                                    'flex items-center gap-1 px-2 py-1 rounded'
-                                ).style(
-                                    'text-decoration: none; '
-                                    'color: #ffffff !important; '
-                                    'background: rgba(255, 255, 255, 0.2);'
+                                    'flex items-center gap-1 px-2 py-1 rounded browse-masthead-link'
                                 ):
-                                    ui.icon('open_in_new', size='sm').style('color: #ffffff !important;')
-                                    ui.label('PGP').classes('text-sm font-semibold').style('color: #ffffff !important;')
+                                    ui.icon('open_in_new', size='sm')
+                                    ui.label('PGP').classes('text-sm font-semibold')
 
                         # Library digital collection link (header)
                         if page.library_viewer_url and page.library_viewer_url.get('url'):
@@ -3123,26 +2952,20 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             if not (page.is_oxford and page.external_url) and not (page.is_cambridge and page.external_url):
                                 _lib_name = tr(lib_info.get('label') or 'Library')
                                 with ui.link(target=lib_info['url'], new_tab=True).classes(
-                                    'flex items-center gap-1 px-2 py-1 rounded browse-wide-only'
-                                ).style(
-                                    'text-decoration: none; '
-                                    'color: #ffffff !important; '
-                                    'background: rgba(255, 255, 255, 0.2);'
+                                    'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
                                 ).tooltip(_lib_name):
-                                    ui.icon('open_in_new', size='sm').style('color: #ffffff !important;')
+                                    ui.icon('open_in_new', size='sm')
                                     ui.label(_SHORT_LIBRARY_LABELS.get(lib_info.get('label') or '', _lib_name)).classes(
-                                        'text-sm font-semibold').style('color: #ffffff !important;')
+                                        'text-sm font-semibold')
 
                         # Search for Parallels button: short on the card, the whole name
                         # in its tooltip; its name is its words
                         ui.button(
                             tr('Parallels Search'),
-                            icon='search',
+                            icon=tool_icon('parallels'),
                             on_click=search_for_parallels
-                        ).props(f'flat dense aria-label="{tr("Parallels Search")}"').style(
-                            'color: #ffffff !important; '
-                            'background: rgba(255, 255, 255, 0.15);'
-                        ).tooltip(tr('Search for Parallels')).classes('browse-icon-collapse browse-wide-only')
+                        ).props(f'flat dense aria-label="{tr("Parallels Search")}"').tooltip(
+                            tr('Search for Parallels')).classes('browse-icon-collapse browse-wide-only browse-masthead-button')
 
                         # Metadata button. One label for the text, the aria-label
                         # and the tooltip: the aria-label replaces the text for a
@@ -3154,10 +2977,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             tr('Metadata'),
                             icon='info',
                             on_click=toggle_metadata
-                        ).props(f'flat dense aria-label="{_meta_label}"').style(
-                            'color: #ffffff !important; '
-                            'background: rgba(255, 255, 255, 0.15);'
-                        ).tooltip(_meta_label).classes('browse-icon-collapse browse-wide-only')
+                        ).props(f'flat dense aria-label="{_meta_label}"').tooltip(_meta_label).classes(
+                            'browse-icon-collapse browse-wide-only browse-masthead-button')
 
                         # Add manuscript to list (star button)
                         from web.state import state as app_state
@@ -3166,8 +2987,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         ui.button(
                             icon=star_icon,
                             on_click=add_manuscript_to_list
-                        ).props(f'flat round dense aria-label="{tr("Add to List")}"').style('color: #ffffff !important;').tooltip(
-                            tr('In List') if star_icon == 'star' else tr('Add to List')).classes('browse-wide-only')
+                        ).props(f'flat round dense aria-label="{tr("Add to List")}"').tooltip(
+                            tr('In List') if star_icon == 'star' else tr('Add to List')).classes('browse-wide-only browse-star-filled')
 
                         # Share / Copy Link button
                         def _copy_share_link():
@@ -3176,7 +2997,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     // Brief visual feedback via a toast-like notification
                                     const t = document.createElement('div');
                                     t.textContent = ''' + repr(tr('Link copied!')) + ''';
-                                    t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#059669;color:#fff;padding:8px 16px;border-radius:6px;z-index:9999;font-size:14px;';
+                                    t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--primary-ground);color:var(--text-on-masthead);padding:8px 16px;border-radius:6px;z-index:9999;font-size:14px;';
                                     document.body.appendChild(t);
                                     setTimeout(() => t.remove(), 2000);
                                 });
@@ -3189,13 +3010,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # says so, and written in the click itself, which a phone's browser asks
                             copy_on_click(ui.button(icon='content_copy').props(
                                 f'flat round dense aria-label="{tr("Copy shelfmark")}" data-testid="browse-copy-shelfmark"'
-                            ).style('color: #ffffff !important;').tooltip(tr('Copy shelfmark')).classes(
+                            ).tooltip(tr('Copy shelfmark')).classes(
                                 'browse-header-tool'), _copy_sm, success_message=tr('Copied'))
                         ui.button(
                             icon='share',
                             on_click=_copy_share_link
-                        ).props(f'flat round dense aria-label="{tr("Copy Link")}"').style(
-                            'color: #ffffff !important;').tooltip(tr('Copy Link')).classes('browse-header-tool')
+                        ).props(f'flat round dense aria-label="{tr("Copy Link")}"').tooltip(
+                            tr('Copy Link')).classes('browse-header-tool')
                         reading.toggle_button()  # the reading mode (F)
 
                         # ⋮, a phone's: every control above, the green card being the
@@ -3214,7 +3035,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     ui.button(
                         icon='skip_previous' if is_rtl() else 'skip_next',
                         on_click=lambda: navigate_shelfmark(1)
-                    ).props('flat round aria-label="Next manuscript" data-action="next-manuscript" data-ux="browse_page"').style('color: white !important;').tooltip(_next_tip)
+                    ).props('flat round aria-label="Next manuscript" data-action="next-manuscript" data-ux="browse_page"').tooltip(_next_tip)
                 plain_record_link(page.sys_id)  # the manuscript's plain record, small in the card's corner
 
                 # The place on the shelf: each level opens the picker there.
@@ -3223,16 +3044,16 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             'w-full flex flex-wrap items-center justify-center gap-1 text-sm mt-1 browse-shelf-place'):
                         for _i, (_nid, _name) in enumerate(_on_shelf['crumbs']):
                             if _i:
-                                ui.label(CRUMB_SEP).style('color: #d1fae5 !important;')
+                                ui.label(CRUMB_SEP).classes('browse-on-masthead-soft')
                             _open_here = (lambda _e=None, n=_nid: open_shelf_picker_at(n))
                             ui.link(_name).on('click', _open_here).on('keydown.enter', _open_here).on(
                                 'keydown.space.prevent', _open_here).props(
                                 f'data-node="{_nid}" tabindex="0" role="button"').style(
-                                'color: #ffffff !important; text-decoration: underline; cursor: pointer;')
+                                'text-decoration: underline; cursor: pointer;')
                         _pos = _on_shelf['position']
                         if _pos is not None:
-                            ui.label('· ' + tr('{index} of {total}').format(index=f'{_pos.index:,}', total=f'{_pos.total:,}')).style(
-                                'color: #d1fae5 !important;')
+                            ui.label('· ' + tr('{index} of {total}').format(index=f'{_pos.index:,}', total=f'{_pos.total:,}')).classes(
+                                'browse-on-masthead-soft')
 
             # Opened from a catalogue search's result: where the search found this manuscript.
             if catalogue_found['lookup'] and page.sys_id == catalogue_found['sys_id']:
@@ -3273,7 +3094,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             with ui.row().classes('items-center gap-2'):
                                 verbatim(ui.label(_record_heading(page) or 'N/A')).classes('text-sm').style('color: var(--text-primary);')
                             if _catalog_entry_str:
-                                ui.label(_catalog_entry_str).classes('text-xs text-gray-500').style('color: var(--text-tertiary);')
+                                ui.label(_catalog_entry_str).classes('text-xs').style('color: var(--text-tertiary);')
 
                         # System ID
                         with ui.column().classes('gap-1'):
@@ -3524,7 +3345,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         _br_btn = ui.button(tr('Translated')).props(
                                             'flat dense no-caps size=xs'
                                         ).classes('text-xs px-1 py-0 rounded shrink-0 self-start mt-1').style(
-                                            'background: #e0f2fe !important; color: #0369a1 !important; font-style: italic; font-size: 0.65rem; min-height: 0; line-height: 1.2;'
+                                            'background: color-mix(in srgb, var(--q-info) 12%, transparent) !important; color: var(--q-info) !important; font-style: italic; font-size: 0.65rem; min-height: 0; line-height: 1.2;'
                                         )
                                         _br_btn.on('click.stop', _make_browse_toggle(_br_lbl, _br_badge_ref, description, _trans_desc_he, _br_st))
                                         _br_badge_ref[0] = _br_btn
@@ -3622,7 +3443,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             source = frame.get('source_name_heb') if lang == 'he' else frame.get('source_name')
                                             with ui.row().classes('gap-1 items-baseline'):
                                                 if category:
-                                                    ui.label(category).classes('text-xs font-bold').style('color: #9b59b6;')
+                                                    ui.label(category).classes('text-xs font-bold text-accent')
                                                     ui.label(content).classes('text-sm').style('color: var(--text-primary);')
                                                 else:
                                                     ui.label(text).classes('text-sm').style('color: var(--text-primary);')
@@ -3642,7 +3463,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                     source = frame.get('source_name_heb') if lang == 'he' else frame.get('source_name')
                                                     with ui.row().classes('gap-1 items-baseline'):
                                                         if category:
-                                                            ui.label(category).classes('text-xs font-bold').style('color: #9b59b6;')
+                                                            ui.label(category).classes('text-xs font-bold text-accent')
                                                             ui.label(content).classes('text-sm').style('color: var(--text-primary);')
                                                         else:
                                                             ui.label(text).classes('text-sm').style('color: var(--text-primary);')
@@ -3774,9 +3595,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     return nav
 
                                 with ui.row().classes(
-                                    'items-center gap-2 cursor-pointer hover:bg-gray-50 p-1 rounded w-full'
+                                    'items-center gap-2 cursor-pointer browse-hover p-1 rounded w-full'
                                 ).on('click', make_nav_to()):
-                                    ui.icon('description').classes('text-gray-500').style('font-size: 1.1rem;')
+                                    ui.icon('description').classes('browse-muted').style('font-size: 1.1rem;')
                                     verbatim(ui.label(frag_shelfmark)).classes('text-sm font-medium')
                                     for frag_src in frag_sources:
                                         if frag_src == 'FJMS':
@@ -3791,12 +3612,12 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             'content': tr('Same composition'),
                                             'uncertain': tr('Unknown'),
                                         }.get(frag_rel_type, frag_rel_type)
-                                        ui.label(rel_label).classes('text-xs text-gray-500')
+                                        ui.label(rel_label).classes('text-xs browse-muted')
                                     scholar = info.get('scholar_name', '')
                                     if scholar:
-                                        ui.label(f"({scholar})").classes('text-xs text-gray-400 italic')
+                                        ui.label(f"({scholar})").classes('text-xs browse-muted italic')
                                     ui.element('div').classes('flex-grow')
-                                    ui.icon('arrow_back' if is_rtl() else 'arrow_forward').classes('text-gray-400')
+                                    ui.icon('arrow_back' if is_rtl() else 'arrow_forward').classes('browse-muted')
 
                             # View whole document button + dialog
                             frag_details_for_dialog = joins_data.get('fragment_details', [])
@@ -3808,14 +3629,12 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 dialog = ui.dialog()
                                 with dialog, ui.card().classes('w-[90vw] max-w-[900px] max-h-[90vh] p-0'):
                                     # Header
-                                    with ui.row().classes('w-full items-center justify-between p-4 border-b').style(
-                                        'background: linear-gradient(135deg, #15803d 0%, #166534 100%);'
-                                    ):
+                                    with ui.row().classes('w-full items-center justify-between p-4 border-b browse-masthead'):
                                         with ui.row().classes('items-center gap-2'):
-                                            ui.icon('auto_stories').classes('text-xl').style('color: white !important;')
+                                            ui.icon('auto_stories').classes('text-xl')
                                             header_text = f'{tr("Document")} #{doc_pgpid}' if doc_pgpid else tr('Document')
-                                            ui.label(header_text).classes('text-lg font-bold').style('color: white !important;')
-                                            ui.badge(f'{total_frags} {tr("fragments")}', color='white').props('outline dense').classes('text-xs').style('color: white !important;')
+                                            ui.label(header_text).classes('text-lg font-bold')
+                                            ui.badge(f'{total_frags} {tr("fragments")}', color='white').props('outline dense').classes('text-xs')
                                         ui.button(icon='close', on_click=dialog.close).props('flat round size=sm text-color=white')
 
                                     # Scrollable content
@@ -3831,7 +3650,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 # Fragment header
                                                 is_current = frag_sm.upper() == current_shelfmark_upper
                                                 with ui.row().classes('items-center gap-2 mt-2'):
-                                                    ui.icon('description', size='xs').classes('text-green-600')
+                                                    ui.icon('description', size='xs').classes('text-primary')
                                                     ui.label(frag_sm).classes('text-sm font-bold').style('color: var(--text-primary);')
                                                     if is_current:
                                                         ui.badge(tr('Current'), color='green').props('dense').classes('text-xs')
@@ -3861,12 +3680,12 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                             img_src = f'/api/nli_image_by_sysid/{frag_sid}?page={pg_idx}'
 
                                                         with ui.column().classes('items-center'):
-                                                            ui.label(pg_label).classes('text-xs text-gray-500 mb-1')
+                                                            ui.label(pg_label).classes('text-xs browse-muted mb-1')
                                                             safe_sid = html_module.escape(json.dumps(frag_sid)[1:-1].replace("'", "\\'"), quote=True)
                                                             is_ox_js = 'true' if frag_is_oxford else 'false'
                                                             ui.html(f'''
                                                                 <img src="{html_module.escape(img_src, quote=True)}"
-                                                                     style="max-height: 350px; max-width: 400px; object-fit: contain; border: 1px solid #e5e7eb; border-radius: 4px;"
+                                                                     style="max-height: 350px; max-width: 400px; object-fit: contain; border: 1px solid var(--border-light); border-radius: 4px;"
                                                                      loading="lazy"
                                                                      onerror="
                                                                          if ({is_ox_js}) {{
@@ -3892,7 +3711,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 full_text = get_transcription_for_document(doc_pgpid)
                                                 if full_text:
                                                     with ui.row().classes('items-center gap-2 mb-2'):
-                                                        ui.icon('text_snippet', size='xs').classes('text-green-600')
+                                                        ui.icon('text_snippet', size='xs').classes('text-primary')
                                                         ui.label(tr('Full Transcription')).classes('text-sm font-bold').style('color: var(--text-primary);')
                                                         ui.badge('PGP', color='blue').props('outline dense').classes('text-xs')
                                                     # Escaped by the builder: notation such as
@@ -3904,7 +3723,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             ui.button(
                                 tr('View whole document'), icon='auto_stories',
                                 on_click=open_document_viewer
-                            ).props('dense outline color=green').classes('w-full mt-2')
+                            ).props('dense outline color=primary').classes('w-full mt-2')
 
                     related_slot = ui.column().classes('w-full gap-0')
                     _joins_kwargs = dict(shelfmark=page.shelfmark, document_id=page.sys_id, pgpid=pgpid_for_joins)
@@ -3952,7 +3771,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             tr('Export Word'),
                             icon='description',
                             on_click=export_browse_data
-                        ).props('flat dense color=green')
+                        ).props('flat dense color=primary')
                         # Print / Save as PDF.
                         #
                         # `window.print()`, not a server-side renderer: the
@@ -3972,7 +3791,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             tr('Print / Save as PDF'),
                             icon='print',
                             on_click=lambda: ui.run_javascript('window.print()')
-                        ).props('flat dense color=green')
+                        ).props('flat dense color=primary')
 
             # === Main Content ===
             if state.view_all:
@@ -3981,11 +3800,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     # Header -- `print-hide`: a view title and a "back" button
                     # are navigation, and the printed sheet gets its own
                     # masthead below instead.
-                    with ui.row().classes('w-full items-center justify-between p-4 border-b print-hide').style('background: var(--bg-tertiary);'):
+                    with ui.row().classes('w-full items-center justify-between px-4 py-2 print-hide browse-fmv-head'):
                         with ui.row().classes('items-center gap-2'):
-                            # Changed to H2
-                            h2(tr('Full Manuscript View'), classes='font-bold text-lg')
-                            ui.label(f"({len(state.full_manuscript)} {tr('pages')})").classes('ml-2').style('color: var(--text-secondary);')
+                            h2(tr('Full Manuscript View'), classes='font-bold text-lg',
+                               style='color: var(--text-primary);')
+                            ui.label(f"({len(state.full_manuscript)} {tr('pages')})").classes('browse-muted')
                             text_size_buttons()
 
                         # Back to single page button
@@ -3993,7 +3812,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             tr('Back to Page View'),
                             icon='arrow_forward' if is_rtl() else 'arrow_back',
                             on_click=toggle_view_all
-                        ).props('flat dense color=green')
+                        ).props('flat dense color=primary')
 
                     # Print-only masthead for the ALL-PAGES sheet.
                     #
@@ -4055,18 +3874,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         )
 
                     # All pages in scroll area
-                    with ui.scroll_area().classes('w-full').style('height: 70vh; padding: 24px;'):
+                    with ui.scroll_area().classes('w-full').style('height: 70vh; padding: 8px 24px 24px;'):
                         for idx, doc_page in enumerate(state.full_manuscript):
-                            # Page separator
-                            if idx > 0:
-                                ui.separator().classes('my-6')
-
-                            # Page header
-                            with ui.row().classes('w-full items-center gap-2 mb-2'):
-                                # Changed to H3
-                                h3(f"{tr('Page')} {doc_page.p_num}", classes='font-bold text-green-700')
+                            # Each page under a rule of its own: its number, then the photo's name
+                            with ui.row().classes('w-full items-baseline gap-3 browse-fmv-page' + (' is-first' if idx == 0 else '')):
+                                h3(f"{tr('Page')} {doc_page.p_num}", classes='font-bold text-base text-primary m-0')
                                 if doc_page.full_header:
-                                    ui.label(doc_page.full_header).classes('text-xs font-mono').style('color: var(--text-tertiary);')
+                                    ui.label(doc_page.full_header).classes('text-xs font-mono browse-muted')
 
                             # Page text — Full Manuscript View extension:
                             # Route Full Manuscript View through `_render_line_numbered_html`
@@ -4216,12 +4030,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                     with ui.dialog() as dlg, ui.card().classes('p-0 min-w-[400px] max-w-[500px]'):
                         # Header
-                        with ui.row().classes('w-full items-center justify-between p-4 border-b').style(
-                            'background: linear-gradient(135deg, #15803d 0%, #166534 100%);'
-                        ):
+                        with ui.row().classes('w-full items-center justify-between p-4 border-b browse-masthead'):
                             with ui.row().classes('items-center gap-2'):
-                                ui.icon('playlist_add').classes('text-xl').style('color: white !important;')
-                                ui.label(tr('Add from List')).classes('text-lg font-bold').style('color: white !important;')
+                                ui.icon('playlist_add').classes('text-xl')
+                                ui.label(tr('Add from List')).classes('text-lg font-bold')
                             ui.button(icon='close', on_click=dlg.close).props('flat round size=sm text-color=white')
 
                         # Content: list of user's lists with expandable manuscript details
@@ -4229,8 +4041,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             with ui.column().classes('w-full p-4 gap-2'):
                                 if not lists_with_items:
                                     with ui.column().classes('items-center py-6'):
-                                        ui.icon('list_alt', size='3rem').classes('text-gray-300')
-                                        ui.label(tr('No lists found')).classes('text-gray-500')
+                                        ui.icon('list_alt', size='3rem').classes('browse-muted')
+                                        ui.label(tr('No lists found')).classes('browse-muted')
                                 else:
                                     # Track per-list checkbox selections for "Add Selected" feature
                                     selections = {}  # list_id -> list of (sys_id, shelfmark, checkbox) tuples
@@ -4301,7 +4113,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         with ui.expansion(
                                             group='rd-lists'
                                         ).classes('w-full').style(
-                                            'border: 1px solid var(--border-subtle, #e5e7eb); border-radius: 8px; margin-bottom: 4px;'
+                                            'border: 1px solid var(--border-light); border-radius: 8px; margin-bottom: 4px;'
                                         ) as expansion:
                                             # Custom header slot
                                             with expansion.add_slot('header'):
@@ -4313,15 +4125,15 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             # Expansion content: list of manuscripts + Add All button
                                             with ui.column().classes('w-full gap-1 pb-2'):
                                                 if not resolved_items:
-                                                    ui.label(tr('No items')).classes('text-sm italic text-gray-400 px-2')
+                                                    ui.label(tr('No items')).classes('text-sm italic browse-muted px-2')
                                                 else:
                                                     for ri in resolved_items:
                                                         already_in = ri['sys_id'] in {e.get('sys_id') for e in state.reading_desk_entries}
                                                         with ui.row().classes('items-center gap-2 px-2 py-1').style(
-                                                            'border-bottom: 1px solid var(--border-subtle, #f0f0f0);'
+                                                            'border-bottom: 1px solid var(--border-light);'
                                                         ):
                                                             if already_in:
-                                                                ui.icon('check', size='xs').classes('text-green-500').tooltip(tr('Already in Reading Desk'))
+                                                                ui.icon('check', size='xs').classes('text-positive').tooltip(tr('Already in Reading Desk'))
                                                                 ui.label(ri['shelfmark']).classes('text-sm flex-1').style('color: var(--text-primary);')
                                                             else:
                                                                 cb = ui.checkbox(ri['shelfmark']).classes('text-sm flex-1')
@@ -4360,23 +4172,21 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                             tr('Add Selected'),
                                                             icon='check_circle',
                                                             on_click=make_add_selected_handler()
-                                                        ).props('dense outline color=green').classes('text-sm')
+                                                        ).props('dense outline color=primary').classes('text-sm')
 
                                                         ui.button(
                                                             f'{tr("Add All")} ({item_count})',
                                                             icon='playlist_add',
                                                             on_click=make_add_list_handler()
-                                                        ).props('dense color=green').classes('text-sm')
+                                                        ).props('dense color=primary').classes('text-sm')
 
                     dlg.open()
 
                 # Header bar
-                with ui.card().classes('w-full mb-2').style(
-                    'background: linear-gradient(135deg, #15803d 0%, #166534 100%) !important;'
-                ):
+                with ui.card().classes('w-full mb-2 browse-masthead'):
                     with ui.row().classes('w-full items-center justify-between p-3'):
                         with ui.row().classes('items-center gap-3'):
-                            ui.icon('auto_stories').classes('text-xl').style('color: white !important;')
+                            ui.icon('auto_stories').classes('text-xl')
                             # A desk that now holds a fragment from outside the document
                             # is a hand-built one: it no longer carries the document's name.
                             if state.joined_pgpid and not is_other_desk(rd_document):
@@ -4387,7 +4197,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             ui.badge(
                                 f'{len(state.reading_desk_entries)} {tr("fragments")}',
                             ).props('dense').classes('text-xs').style(
-                                'border: 1px solid white; color: white !important; background: transparent;'
+                                # !important: Quasar's layered `.bg-primary` reads the masthead's white --q-primary
+                                'border: 1px solid white; color: white !important; background: transparent !important;'
                             )
 
                         def open_desk_in_puzzle():
@@ -4404,7 +4215,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         with ui.row().classes('items-center gap-2'):
                             if WEB_PUZZLE_ENABLED and len(state.reading_desk_entries) > 1:
                                 ui.button(
-                                    tr('Open in Puzzle'), icon='extension',
+                                    tr('Open in Puzzle'), icon=tool_icon('puzzle'),
                                     on_click=open_desk_in_puzzle
                                 ).props(f'flat dense text-color=white aria-label="{tr("Open in Puzzle")}"').classes(
                                     'browse-icon-collapse')
@@ -4417,14 +4228,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                 # === Reading Desk Toolbar ===
                 with ui.card().classes('w-full mb-2 p-2').style(
-                    'background: var(--bg-tertiary, #f3f4f6); border: 1px solid var(--border-light, #e5e7eb);'
+                    'background: var(--bg-tertiary); border: 1px solid var(--border-light);'
                 ):
                     # a phone: the box on a line of its own, the buttons their icons under it
                     with ui.row().classes('w-full items-center gap-3 rd-toolbar-row'):
                         # Shelfmark input for adding manuscripts
                         rd_shelfmark_input = ui.input(
                             placeholder=tr('Add by shelfmark...'),
-                        ).props('dense outlined clearable color=green').classes('flex-1 rd-add-box').style('max-width: 300px;')
+                        ).props('dense outlined clearable color=primary').classes('flex-1 rd-add-box').style('max-width: 300px;')
 
                         async def rd_toolbar_add():
                             # Awaited: toolbar_add_by_shelfmark is async (Enter and Add both
@@ -4441,7 +4252,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         ui.button(
                             tr('Add'), icon='add',
                             on_click=rd_toolbar_add
-                        ).props(f'dense color=green aria-label="{tr("Add")}"').classes('browse-icon-collapse')
+                        ).props(f'dense color=primary aria-label="{tr("Add")}"').classes('browse-icon-collapse')
 
                         # Pick from the shelf (shelf tree picker and its multiple choice):
                         # several at once, each through the box's add, to the desk that was open
@@ -4450,7 +4261,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                           purpose='reading_desk',
                                           confirm_label=tr('Add them all to the Reading Desk'),
                                           lists_mgr=_lists_mgr_now, limit=_desk_limit,
-                                          props='flat dense no-caps color=green', testid='rd-shelf-pick')
+                                          props='flat dense no-caps color=primary', testid='rd-shelf-pick')
                         if rd_shelf_btn is not None:            # None: no shelf tree served
                             rd_shelf_btn.classes('browse-icon-collapse')
                         # Separator
@@ -4460,7 +4271,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         ui.button(
                             tr('Add from List'), icon='playlist_add',
                             on_click=show_add_from_list_dialog
-                        ).props(f'flat dense color=green aria-label="{tr("Add from List")}"').classes('browse-icon-collapse')
+                        ).props(f'flat dense color=primary aria-label="{tr("Add from List")}"').classes('browse-icon-collapse')
 
                         ui.element('div').classes('flex-grow')
 
@@ -4495,10 +4306,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 with ui.row().classes('w-full justify-center rd-phone-only rd-pane-switch'):
                     ui.toggle({'image': tr('Image'), 'text': tr('Text')}, value=rd_pane_now,
                               on_change=rd_on_phone_pane).props(
-                        'no-caps unelevated spread color=white text-color=green-9 toggle-color=green-7 '
+                        'no-caps unelevated spread color=transparent text-color=browse-ink toggle-color=browse-ground '
                         'toggle-text-color=white data-testid="rd-phone-pane"'
-                    ).classes('w-full').style('border: 1px solid #15803d; border-radius: 6px; overflow: hidden;'
-                    ).on('update:model-value', js_handler=_RD_PANE_SWITCH_JS)
+                    ).classes('w-full browse-toggle').on('update:model-value', js_handler=_RD_PANE_SWITCH_JS)
                 with ui.element('div').classes(
                     'reading-desk-panels' + (' rd-document-mode' if rd_view is not None else '')
                     + (' rd-show-text' if rd_pane_now == 'text' else '')
@@ -4573,9 +4383,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         # Fragment header (clickable link)
                                         with ui.element('div').props(f'id="rd-text-frag-{frag_idx}"').classes('reading-desk-fragment'):
                                             with ui.row().classes('items-center gap-2 p-2 w-full').style(
-                                                'background: var(--bg-tertiary, #f3f4f6); border-radius: 4px;'
+                                                'background: var(--bg-tertiary); border-radius: 4px;'
                                             ):
-                                                ui.icon('description').classes('text-green-600')
+                                                ui.icon('description').classes('text-primary')
 
                                                 def make_nav_handler_text(sm=frag_sm):
                                                     return lambda: rd_navigate_to_fragment(sm)
@@ -4594,7 +4404,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                                                 ui.button(
                                                     icon='close', on_click=make_remove_text()
-                                                ).props('flat round size=xs').classes('rd-redraws text-gray-400 hover:text-red-500').tooltip(tr('Remove'))
+                                                ).props('flat round size=xs').classes('rd-redraws').tooltip(tr('Remove'))
 
                                         # Per-fragment version selector
                                         # Build source options for dropdown
@@ -4668,7 +4478,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                                         if len(source_options) > 1:
                                             with ui.row().classes('items-center gap-2 px-2 py-1'):
-                                                ui.icon('history', size='xs').classes('text-green-600')
+                                                ui.icon('history', size='xs').classes('text-primary')
 
                                                 def make_version_handler(f_sid=frag_sid, f_pages=frag_pages, s_map=source_map, t_containers=text_containers):
                                                     def on_change(e):
@@ -4708,7 +4518,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                             f'color: var(--text-primary);'
                                                                         )
                                                                     else:
-                                                                        ui.label(tr('No text for this page')).classes('italic text-gray-400')
+                                                                        ui.label(tr('No text for this page')).classes('italic browse-muted')
                                                         else:
                                                             # V0.8 - use original page text
                                                             for pg_key, container in t_containers.items():
@@ -4728,7 +4538,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                             'color: var(--text-primary);'
                                                                         )
                                                                     else:
-                                                                        ui.label(tr('No text available')).classes('italic text-gray-400')
+                                                                        ui.label(tr('No text available')).classes('italic browse-muted')
                                                     return on_change
 
                                                 ui.select(
@@ -4765,7 +4575,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 continue
                                             pg_label = desk_page_label(pg_idx, len(frag_pages))
 
-                                            ui.label(f'{pg_label}').classes('text-xs font-medium text-gray-500 mt-2 ml-2')
+                                            ui.label(f'{pg_label}').classes('text-xs font-medium browse-muted mt-2 ml-2')
 
                                             # Text content container (replaceable by version selector)
                                             tc = ui.column().classes('w-full px-3 py-2').style('min-width: 0;')
@@ -4807,7 +4617,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                         f'color: var(--text-primary);'
                                                     )
                                                 else:
-                                                    ui.label(tr('No text available')).classes('italic text-gray-400')
+                                                    ui.label(tr('No text available')).classes('italic browse-muted')
 
                     rd_text['draw'] = rd_draw_text
                     rd_draw_text()
@@ -5120,20 +4930,15 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                             # Source chips with matching external link icon colors
                             if _has_nli:
-                                nli_style = (
-                                    'background: #4caf50; color: white; border: 1.5px solid #4caf50; border-radius: 12px; min-height: 22px; font-weight: 600;'
-                                    if _is_nli_active else
-                                    'border: 1.5px solid #4caf50; border-radius: 12px; min-height: 22px; color: #4caf50; font-weight: 600;'
-                                )
                                 if _both_sources:
                                     _source_chip(
-                                        'NLI', switch_to_nli, nli_style,
+                                        'NLI', switch_to_nli, _is_nli_active,
                                         tr('View NLI images') if not _is_nli_active else tr('Viewing NLI images'),
                                         opens_external=False,
                                     )
-                                    _source_external_button(open_nli_viewer, '#4caf50', tr('Open in NLI KTIV'))
+                                    _source_external_button(open_nli_viewer, tr('Open in NLI KTIV'))
                                 else:
-                                    _source_chip('NLI', open_nli_viewer, nli_style, tr('Open in NLI KTIV'), opens_external=True)
+                                    _source_chip('NLI', open_nli_viewer, _is_nli_active, tr('Open in NLI KTIV'), opens_external=True)
 
                             if _has_cambridge:
                                 # Only the item the record's Cambridge decision named
@@ -5141,32 +4946,21 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 # a guess, and CUDL answers most guesses "Page Not Found".
                                 cudl_url = page.external_url or ''
                                 if cudl_url:
-                                    cudl_style = (
-                                        'background: #2196f3; color: white; border: 1.5px solid #2196f3; border-radius: 12px; min-height: 22px; font-weight: 600;'
-                                        if _is_cambridge_active else
-                                        'border: 1.5px solid #2196f3; border-radius: 12px; min-height: 22px; color: #2196f3; font-weight: 600;'
-                                    )
                                     _open_cudl = cudl_url  # a link: opens in the browser (_open_in_new_tab)
                                     if _both_sources:
                                         _source_chip(
-                                            'Cambridge', switch_to_cambridge, cudl_style,
+                                            'Cambridge', switch_to_cambridge, _is_cambridge_active,
                                             tr('View Cambridge images') if not _is_cambridge_active else tr('Viewing Cambridge images'),
                                             opens_external=False,
                                         )
-                                        _source_external_button(_open_cudl, '#2196f3', tr('Open in Cambridge Digital Library'))
+                                        _source_external_button(_open_cudl, tr('Open in Cambridge Digital Library'))
                                     else:
-                                        _source_chip('Cambridge', _open_cudl, cudl_style, tr('Open in Cambridge Digital Library'), opens_external=True)
+                                        _source_chip('Cambridge', _open_cudl, _is_cambridge_active, tr('Open in Cambridge Digital Library'), opens_external=True)
 
                             if _has_manchester:
-                                manchester_color = '#e91e63'
-                                man_style = (
-                                    f'background: {manchester_color}; color: white; border: 1.5px solid {manchester_color}; border-radius: 12px; min-height: 22px; font-weight: 600;'
-                                    if _is_manchester_active else
-                                    f'border: 1.5px solid {manchester_color}; border-radius: 12px; min-height: 22px; color: {manchester_color}; font-weight: 600;'
-                                )
                                 if _has_nli and _has_manchester_images:
                                     _source_chip(
-                                        'Manchester', switch_to_manchester, man_style,
+                                        'Manchester', switch_to_manchester, _is_manchester_active,
                                         tr('View Manchester images') if not _is_manchester_active else tr('Viewing Manchester images'),
                                         opens_external=False,
                                     )
@@ -5176,20 +4970,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 if luna_url:
                                     _open_luna = luna_url  # a link: opens in the browser (_open_in_new_tab)
                                     if not (_has_nli and _has_manchester_images):
-                                        _source_chip('Manchester', _open_luna, man_style, tr('Open in Manchester LUNA'), opens_external=True)
+                                        _source_chip('Manchester', _open_luna, _is_manchester_active, tr('Open in Manchester LUNA'), opens_external=True)
                                     else:
-                                        _source_external_button(_open_luna, manchester_color, tr('Open in Manchester LUNA'))
+                                        _source_external_button(_open_luna, tr('Open in Manchester LUNA'))
 
                             if _has_jts:
-                                jts_color = '#ff9800'
-                                jts_style = (
-                                    f'background: {jts_color}; color: white; border: 1.5px solid {jts_color}; border-radius: 12px; min-height: 22px; font-weight: 600;'
-                                    if _is_jts_active else
-                                    f'border: 1.5px solid {jts_color}; border-radius: 12px; min-height: 22px; color: {jts_color}; font-weight: 600;'
-                                )
                                 if _has_nli and _has_jts_images:
                                     _source_chip(
-                                        'JTS', switch_to_jts, jts_style,
+                                        'JTS', switch_to_jts, _is_jts_active,
                                         tr('View JTS images') if not _is_jts_active else tr('Viewing JTS images'),
                                         opens_external=False,
                                     )
@@ -5199,9 +4987,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 if dpul_url:
                                     _open_dpul = dpul_url  # a link: opens in the browser (_open_in_new_tab)
                                     if not (_has_nli and _has_jts_images):
-                                        _source_chip('JTS', _open_dpul, jts_style, tr('Open in Princeton Digital Library'), opens_external=True)
+                                        _source_chip('JTS', _open_dpul, _is_jts_active, tr('Open in Princeton Digital Library'), opens_external=True)
                                     else:
-                                        _source_external_button(_open_dpul, jts_color, tr('Open in Princeton Digital Library'))
+                                        _source_external_button(_open_dpul, tr('Open in Princeton Digital Library'))
 
                             if page.katz_component_links:
                                 ui.label(tr('Katz Center')).classes('text-xs font-semibold')
@@ -5210,27 +4998,18 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                             if page.library_code == 'Katz' and (page.library_viewer_url or {}).get('label') == 'Katz Center':
                                 katz_url = page.library_viewer_url['url']
-                                katz_color = '#176b7b'
-                                katz_style = (f'border: 1.5px solid {katz_color}; border-radius: 12px; min-height: 22px; '
-                                              + (f'background: {katz_color}; color: white;' if _is_katz_active else f'color: {katz_color};'))
                                 if _has_katz_image and _has_nli:
-                                    _source_chip(tr('Katz Center'), switch_to_katz, katz_style,
+                                    _source_chip(tr('Katz Center'), switch_to_katz, _is_katz_active,
                                                  tr('Viewing Katz Center images') if _is_katz_active else tr('View Katz Center images'),
                                                  opens_external=False)
-                                    _source_external_button(katz_url, katz_color, tr('Open in Penn Libraries'))
+                                    _source_external_button(katz_url, tr('Open in Penn Libraries'))
                                 else:
-                                    _source_chip(tr('Katz Center'), katz_url, katz_style, tr('Open in Penn Libraries'), opens_external=True)
+                                    _source_chip(tr('Katz Center'), katz_url, _is_katz_active, tr('Open in Penn Libraries'), opens_external=True)
 
                             if page.is_oxford:
-                                oxford_color = '#8e44ad'
-                                ox_style = (
-                                    f'background: {oxford_color}; color: white; border: 1.5px solid {oxford_color}; border-radius: 12px; min-height: 22px; font-weight: 600;'
-                                    if _is_oxford_active else
-                                    f'border: 1.5px solid {oxford_color}; border-radius: 12px; min-height: 22px; color: {oxford_color}; font-weight: 600;'
-                                )
                                 if _has_nli and _has_oxford_images:
                                     _source_chip(
-                                        'Oxford', switch_to_oxford, ox_style,
+                                        'Oxford', switch_to_oxford, _is_oxford_active,
                                         tr('View Oxford images') if not _is_oxford_active else tr('Viewing Oxford images'),
                                         opens_external=False,
                                     )
@@ -5238,9 +5017,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 if page.external_url:
                                     _open_bodleian = page.external_url  # a link (_open_in_new_tab)
                                     if not (_has_nli and _has_oxford_images):
-                                        _source_chip('Oxford', _open_bodleian, ox_style, tr('Open in Bodleian Libraries'), opens_external=True)
+                                        _source_chip('Oxford', _open_bodleian, _is_oxford_active, tr('Open in Bodleian Libraries'), opens_external=True)
                                     else:
-                                        _source_external_button(_open_bodleian, oxford_color, tr('Open in Bodleian Libraries'))
+                                        _source_external_button(_open_bodleian, tr('Open in Bodleian Libraries'))
 
                             # === Bibliography & Catalog Buttons (inline, deferred) ===
                             bib_catalog_el = ui.element('span').classes('inline-flex items-center gap-1')
@@ -5281,7 +5060,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 icon='chevron_right' if is_rtl() else 'chevron_left',
                                 on_click=lambda: load_page(direction=-1)
                             ).props(f'flat round dense size=sm {"disabled" if prev_disabled else ""} data-action="prev" data-ux="browse_page" aria-label="{tr("Previous Page")}"').classes(
-                                'text-green-700' if not prev_disabled else 'text-gray-300'
+                                'text-primary'
                             ).tooltip(f'{tr("Previous Page")} ({"→" if is_rtl() else "←"})')
 
                             # Only use folio-label dropdown when crossref image count
@@ -5353,7 +5132,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 icon='chevron_left' if is_rtl() else 'chevron_right',
                                 on_click=lambda: load_page(direction=1)
                             ).props(f'flat round dense size=sm {"disabled" if next_disabled else ""} data-action="next" data-ux="browse_page" aria-label="{tr("Next Page")}"').classes(
-                                'text-green-700' if not next_disabled else 'text-gray-300'
+                                'text-primary'
                             ).tooltip(f'{tr("Next Page")} ({"←" if is_rtl() else "→"})')
 
                             # Its words at every width: its icon alone said nothing on
@@ -5366,7 +5145,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     _view_all_label,
                                     icon='view_agenda' if not state.view_all else 'view_day',
                                     on_click=toggle_view_all
-                                ).props(f'flat dense no-caps color=green size=sm aria-label="{_view_all_label}"').classes(
+                                ).props(f'flat dense no-caps color=primary size=sm aria-label="{_view_all_label}"').classes(
                                     'browse-icon-wide browse-view-all').tooltip(
                                     tr('Hide Full Manuscript') if state.view_all else tr('Show Full Manuscript'))
 
@@ -5460,7 +5239,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         _menu_entry(_all_label, 'print', on_click=_print_all_pages)
 
                             if _print_on_toolbar:
-                                _print_button('text-green-700 browse-wide-only')
+                                _print_button('text-primary browse-wide-only')
 
                             # Add page to list (star button)
                             from web.state import state as app_state
@@ -5470,7 +5249,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 icon=page_star_icon,
                                 on_click=add_page_to_list
                             ).props(f'flat round dense aria-label="{tr("Add to List")}"').classes(
-                                'text-green-700 browse-wide-only').tooltip(tr('In List') if page_star_icon == 'star' else tr('Add to List'))
+                                'text-primary browse-wide-only browse-star-filled').tooltip(tr('In List') if page_star_icon == 'star' else tr('Add to List'))
 
                             # Image toggle button - placeholder, will be connected later
                             image_toggle_btn = None
@@ -5478,7 +5257,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 image_toggle_btn = ui.button(
                                     icon='image'
                                 ).props(f'flat dense aria-label="{tr("Toggle Image")}" data-tool="image"').classes(
-                                    'text-green-700 browse-wide-only').tooltip(tr('Toggle Image'))
+                                    'text-primary browse-wide-only').tooltip(tr('Toggle Image'))
 
                             # Edit, Comment, Notes, and Joins buttons -- also on a page without an
                             # automatic transcription (its text is then empty)
@@ -5547,19 +5326,19 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 icon='library_add',
                                 on_click=add_to_reading_desk
                             ).props(f'flat dense aria-label="{tr("Add to Reading Desk")}"').classes(
-                                'text-green-700 browse-wide-only'
+                                'text-primary browse-wide-only'
                             ).tooltip(tr('Add to Reading Desk'))
 
                             # Add to Puzzle, beside Print and the others
                             if WEB_PUZZLE_ENABLED:
-                                ui.button(icon='extension', on_click=add_to_puzzle).props(
+                                ui.button(icon=tool_icon('puzzle'), on_click=add_to_puzzle).props(
                                     f'flat dense aria-label="{tr("Add to Puzzle")}"').classes(
-                                    'text-green-700 browse-wide-only').tooltip(tr('Add to Puzzle'))
+                                    'text-primary browse-wide-only').tooltip(tr('Add to Puzzle'))
 
                             # The phone's ⋮ for the buttons above, beside All pages.
                             with _tools_tail, ui.button(icon='more_vert').props(
                                 f'flat round dense aria-label="{tr("More actions")}" data-testid="browse-tools-more"'
-                            ).classes('text-green-700 print-hide browse-phone-only').tooltip(tr('More actions')):
+                            ).classes('text-primary print-hide browse-phone-only').tooltip(tr('More actions')):
                                 with ui.menu().classes('browse-more-menu'):
                                     if _print_on_toolbar:   # else by the text, with its edit and comment
                                         # the wide menu's entries that apply: image and text, the image alone
@@ -5575,16 +5354,16 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 _print_one.props('disable')
                                         _menu_entry(_all_label, 'print', on_click=_print_all_pages)
                                     _menu_entry(tr('In List') if page_star_icon == 'star' else tr('Add to List'),
-                                                page_star_icon, on_click=add_page_to_list)
+                                                page_star_icon, on_click=add_page_to_list, classes='browse-star-filled')
                                     if image_toggle_btn is not None:
                                         _menu_entry(tr('Toggle Image'), 'image', js=_click_tool_js('image'))
                                     if page_has_reading_view(page):
-                                        _menu_entry(tr("View Comments"), "forum", js=_click_tool_js("notes"))
+                                        _menu_entry(tr("View Comments"), tool_icon('community'), js=_click_tool_js("notes"))
                                         if page.shelfmark:
                                             _menu_entry(tr('Joined Fragments'), 'link', js=_click_tool_js('joins'))
                                     _menu_entry(tr('Add to Reading Desk'), 'library_add', on_click=add_to_reading_desk)
                                     if WEB_PUZZLE_ENABLED:
-                                        _menu_entry(tr('Add to Puzzle'), 'extension', on_click=add_to_puzzle)
+                                        _menu_entry(tr('Add to Puzzle'), tool_icon('puzzle'), on_click=add_to_puzzle)
 
                 # The reading mode's bar (shown while it is on): web/pages/browse_reading.py
                 reading.bar(page, single_page=_is_single_page, load_page=load_page, has_image=has_image)
@@ -5680,8 +5459,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         image_card['el'] = image_panel_ref['container']
                         with image_panel_ref['container']:
                             # Image header with zoom controls
-                            with ui.row().classes('w-full items-center justify-between p-3 print-hide browse-image-head').style(
-                                'background: #1a1a1a; border-radius: 8px 8px 0 0;'
+                            with ui.row().classes('w-full items-center justify-between p-3 print-hide browse-image-head browse-frame').style(
+                                'border-radius: 8px 8px 0 0;'
                             ):
                                 ui.label(tr('Manuscript Image')).classes('text-white font-semibold browse-image-title')
                                 _ox_direct_link = page.bodleian_links.get('current', '')
@@ -5691,17 +5470,17 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     ui.button(icon='remove').props(f'flat round size=sm text-color=white aria-label="{tr("Zoom out")}" data-action="zoom-out"').on('click', js_handler=ZOOM_OUT_JS).tooltip(f'{tr("Zoom out")} (−)')
                                     ui.label(f'{zoom_percent(state.zoom_level)}%').classes('zoom-level-label text-white text-sm px-2')
                                     ui.button(icon='add').props(f'flat round size=sm text-color=white aria-label="{tr("Zoom in")}" data-action="zoom-in"').on('click', js_handler=ZOOM_IN_JS).tooltip(f'{tr("Zoom in")} (+)')
-                                    ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
+                                    ui.separator().props('vertical').classes('mx-1 h-4')
                                     ui.button(icon='rotate_left', on_click=rotate_left).props(f'flat round size=sm text-color=white aria-label="{tr("Rotate Left")}"').tooltip(tr('Rotate Left'))
                                     ui.button(icon='rotate_right', on_click=rotate_right).props(f'flat round size=sm text-color=white aria-label="{tr("Rotate Right")}"').tooltip(tr('Rotate Right'))
-                                    ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
+                                    ui.separator().props('vertical').classes('mx-1 h-4')
                                     ui.button(icon='restart_alt').props(f'flat round size=sm text-color=white aria-label="{tr("Reset View")}" data-action="zoom-reset"').on('click', zoom_reset, [], js_handler=ZOOM_RESET_JS).tooltip(f'{tr("Reset View")} (0)')
-                                    ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
+                                    ui.separator().props('vertical').classes('mx-1 h-4')
                                     ui.button(icon='fullscreen', on_click=toggle_image_fullscreen).props(f'flat round size=sm text-color=white aria-label="{tr("Fullscreen Image")}" data-action="fullscreen"').tooltip(tr('Fullscreen Image'))
 
                             # Image adjustment controls row (web/pages/browse_image_tools.py)
-                            with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust').style(
-                                'background: #1a1a1a; border-top: 1px solid #333;'
+                            with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust browse-frame').style(
+                                'border-top: 1px solid var(--image-frame-line);'
                             ) as _image_adjust_row:
                                 image_adjust.controls(editor=False)
                             if state.adjust_open:
@@ -5718,7 +5497,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                             # Image display area - using div instead of scroll_area for drag support
                             with ui.element('div').classes('image-container w-full').style(
-                                'background: #1a1a1a; height: calc(60vh - 100px); overflow: hidden; position: relative;'
+                                'background: var(--image-frame); height: calc(60vh - 100px); overflow: hidden; position: relative;'
                             ):
                                 with ui.element('div').classes('img-loading-container').style(
                                     'display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;'
@@ -5774,10 +5553,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 # showed, then the library's). From memory, the library's image and its credit.
                                 _credit_pending = not state.enrichment_loaded and not _any_ext_images
                                 with ui.row().classes('w-full items-center justify-center gap-2 py-2 browse-image-credit'
-                                                      + (' is-pending' if _credit_pending else '')).style(
-                                    'background: #2a2a2a; border-radius: 0 0 8px 8px; border-top: 1px solid #333;'
+                                                      + (' is-pending' if _credit_pending else '') + ' browse-frame-raised').style(
+                                    'border-radius: 0 0 8px 8px;'
                                 ):
-                                    ui.icon('photo_library', size='xs').style('color: #888; font-size: 14px;')
+                                    ui.icon('photo_library', size='xs').classes('browse-frame-muted').style('font-size: 14px;')
                                     # Oxford licence form: "[object], Image provided by [owner]" with a
                                     # link to the Genizah Fragments site. When the NLI image is what is
                                     # on screen (manual switch, or the JS fallback chain after the
@@ -5838,8 +5617,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         f'data-role="image-credit-link" data-link-oxford="{html_module.escape(_credit_ox_link, quote=True)}" '
                                         f'data-link-nli="{html_module.escape(_nli_credit_url, quote=True)}"'
                                     ):
-                                        _credit_label = ui.label(credit_text).classes('text-xs').style(
-                                            'color: #aaa; font-style: italic;'
+                                        _credit_label = ui.label(credit_text).classes('text-xs browse-frame-muted').style(
+                                            'font-style: italic;'
                                         ).props('data-role="image-credit"')
                                         # Set directly, not escaped into a props string, which keeps `&quot;` as
                                         # text: the catalogue's credits quote "Ktiv" (shown by the fallback script).
@@ -5852,7 +5631,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 _stale_date = time.strftime('%Y-%m-%d', time.localtime(page.nli_stale_from))
                                 ui.label(tr('Catalogue details from {date}').format(date=_stale_date)).classes(
                                     'text-xs w-full text-center py-1'
-                                ).style('color: #999; font-style: italic;').props('data-role="nli-stale-note"')
+                                ).style('color: var(--text-muted); font-style: italic;').props('data-role="nli-stale-note"')
 
                     # === RIGHT PANEL: Transcription ===
                     text_panel_flex = 'flex: 1 1 auto; min-width: 0;' if has_image else 'flex: 1 1 100%; min-width: 0;'
@@ -5861,34 +5640,34 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     panel_style = f'{text_panel_flex} min-height: 60vh; display: flex; flex-direction: column;'
                     if state.edit_mode:
                         if state.draft_saved:
-                            panel_style += ' border: 3px solid #27ae60;'  # Green for Saved
+                            panel_style += ' border: 3px solid var(--q-positive);'  # Green for Saved
                         else:
                              # Orange for Unsaved/Edit Mode
-                            panel_style += ' border: 3px solid #f39c12;'
+                            panel_style += ' border: 3px solid var(--q-warning);'
 
                     with ui.card().classes('browse-text-card').style(panel_style):
                         if state.edit_mode:
                             # === EDIT MODE ===
                             # Edit Bar
-                            with ui.row().classes('w-full items-center justify-between p-2 bg-gray-100 border-b'):
+                            with ui.row().classes('w-full items-center justify-between p-2 border-b browse-edit-bar'):
                                 with ui.row().classes('items-center gap-2'):
                                     ui.label(tr('Edit Mode')).classes('font-bold').style('color: var(--text-primary);')
                                     if state.draft_saved:
-                                        ui.label(tr('Saved')).classes('text-green-600 text-sm font-bold')
+                                        ui.label(tr('Saved')).classes('text-positive text-sm font-bold')
                                     else:
-                                        ui.label(tr('Unsaved changes')).classes('text-orange-600 text-sm')
+                                        ui.label(tr('Unsaved changes')).classes('text-warning text-sm')
                                 
                                 with ui.row().classes('gap-2'):
                                     ui.button(icon='fullscreen', on_click=toggle_fullscreen_edit).props('flat round dense').tooltip(tr('Fullscreen Edit'))
                                     ui.button(tr('Cancel'), icon='close', on_click=cancel_edit).props('flat dense color=grey')
                                     ui.button(tr('Save Draft'), icon='save', on_click=handle_save_draft).props('flat dense color=primary')
                                     ui.button(tr('Submit'), icon='send', on_click=handle_submit_correction).props(
-                                        f'unelevated dense color=green aria-label="{tr("Submit")}"'
+                                        f'unelevated dense color=primary aria-label="{tr("Submit")}"'
                                     ).classes('browse-icon-collapse browse-icon-flip-rtl')
 
                             # Error Message Display
                             if state.error_message:
-                                ui.markdown(f"**Error:** {state.error_message}").classes('w-full p-2 text-red-600 bg-red-100 border-b border-red-200 text-sm')
+                                ui.markdown(f"**Error:** {state.error_message}").classes('w-full p-2 text-negative browse-error-note text-sm')
 
                             # Text Area - use readable Hebrew font
                             textarea = ui.textarea(value=state.edit_text).classes('w-full h-full text-lg').props(
@@ -5909,7 +5688,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             textarea.on('input', on_edit_input)
                             
                             # Notes field (Expanded by default if notes exist)
-                            with ui.expansion(tr('Add Notes'), icon='note_add', value=bool(state.edit_notes)).classes('w-full border-t bg-gray-50'):
+                            with ui.expansion(tr('Add Notes'), icon='note_add', value=bool(state.edit_notes)).classes('w-full border-t browse-notes-box'):
                                 ui.textarea(label=tr('Notes'), value=state.edit_notes).bind_value(state, 'edit_notes').classes('w-full p-2').props('outlined dense')
                         elif state.edit_loading:
                             # === LOADING EDIT MODE ===
@@ -5935,11 +5714,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # it is and WHAT to cite.
                             #
                             # Rebuilding the header rather than restyling it is
-                            # deliberate. That card's green gradient is an INLINE
-                            # `!important` style, and an inline `!important`
-                            # cannot be overridden from a stylesheet at any
-                            # specificity — verified in the browser, where the
-                            # print rule lost. Most printers drop background
+                            # deliberate: the card is white text on the theme's
+                            # masthead (.browse-masthead). Most printers drop background
                             # graphics by default, so leaving it in place prints
                             # white text on nothing. The card is `print-hide`;
                             # this is what replaces it.
@@ -6286,15 +6062,15 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 if page.shelfmark:
                                     verbatim(ui.label(f"• {_record_heading(page)}")).classes('text-sm').style('color: var(--text-secondary);')
                                 if state.draft_saved:
-                                    ui.label(tr('Saved')).classes('text-green-600 text-sm font-bold')
+                                    ui.label(tr('Saved')).classes('text-positive text-sm font-bold')
                                 else:
-                                    ui.label(tr('Unsaved changes')).classes('text-orange-600 text-sm')
+                                    ui.label(tr('Unsaved changes')).classes('text-warning text-sm')
 
                             with ui.row().classes('items-center gap-2'):
                                 # Save/Submit/Exit controls only
                                 ui.button(tr('Save Draft'), icon='save', on_click=handle_save_draft).props('flat dense color=primary')
                                 ui.button(tr('Submit'), icon='send', on_click=handle_submit_correction).props(
-                                    f'unelevated dense color=green aria-label="{tr("Submit")}"'
+                                    f'unelevated dense color=primary aria-label="{tr("Submit")}"'
                                 ).classes('browse-icon-collapse browse-icon-flip-rtl')
                                 ui.button(icon='fullscreen_exit', on_click=toggle_fullscreen_edit).props('flat round dense data-action="exit-fullscreen-edit"').tooltip(tr('Exit Fullscreen'))
 
@@ -6305,7 +6081,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 # Image controls toolbar
                                 with ui.element('div').classes('fullscreen-image-toolbar'):
                                     ui.button(icon='remove').props(f'flat round dense size=sm aria-label="{tr("Zoom out")}"').on('click', js_handler=ZOOM_OUT_JS).tooltip(tr('Zoom out'))
-                                    ui.label(f'{zoom_percent(state.zoom_level)}%').classes('text-xs zoom-level-label').style('color: #ccc; min-width: 40px; text-align: center;')
+                                    ui.label(f'{zoom_percent(state.zoom_level)}%').classes('text-xs zoom-level-label browse-frame-muted').style('min-width: 40px; text-align: center;')
                                     ui.button(icon='add').props(f'flat round dense size=sm aria-label="{tr("Zoom in")}"').on('click', js_handler=ZOOM_IN_JS).tooltip(tr('Zoom in'))
                                     ui.separator().props('vertical').classes('mx-1 h-4')
                                     ui.button(icon='rotate_left', on_click=rotate_left).props('flat round dense size=sm').tooltip(tr('Rotate left'))
@@ -6314,7 +6090,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                                 # Fullscreen image adjustment controls
                                 with ui.element('div').classes('fullscreen-image-toolbar').style(
-                                    'border-top: 1px solid #444; padding: 2px 8px;'
+                                    'border-top: 1px solid var(--image-frame-line); padding: 2px 8px;'
                                 ):
                                     image_adjust.controls(editor=True)  # the panel's, on both viewers
 
@@ -6335,8 +6111,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         ui.run_javascript('initProgressiveImages();')
                                     else:
                                         with ui.column().classes('items-center justify-center h-full'):
-                                            ui.icon('image_not_supported', size='4rem').style('color: #666;')
-                                            ui.label(tr('No image available')).style('color: #888;')
+                                            ui.icon('image_not_supported', size='4rem').classes('browse-frame-muted')
+                                            ui.label(tr('No image available')).classes('browse-frame-muted')
 
                             # Draggable splitter
                             ui.element('div').classes('fullscreen-edit-splitter').props('id="fs-splitter"')
@@ -6477,21 +6253,21 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         # Page title
         # Changed to H1
         if not embedded:
-            h1(tr('Browse Manuscripts'), classes='text-3xl font-bold mb-6 text-center text-green-800 print-hide browse-page-title'
-               ).classes('browse-title-wrap')
+            h1(tr('Browse Manuscripts'), classes='text-3xl font-bold mb-6 text-center print-hide browse-page-title',
+               style='color: var(--text-primary);').classes('browse-title-wrap')
 
         # Shelfmark Search Box - Simple and Working
         # `print-hide`: a lookup form is furniture, not part of the sheet.
         with ui.card().classes('w-full p-4 mb-6 print-hide browse-lookup-card').style('background: var(--bg-tertiary); border: 1px solid var(--border-light);') as _search_card:
             with ui.row().classes('w-full gap-4 items-center browse-lookup-row'):
                 # Search icon
-                ui.icon('search', size='md').classes('text-green-600 browse-lookup-icon')
+                ui.icon(tool_icon('shelf'), size='md').classes('text-primary browse-lookup-icon')
 
                 # Simple input that works
                 search_input = ui.input(
                     placeholder=tr('e.g. T-S 8J6.1'),
                     label=tr('Enter shelfmark or NLI system ID')
-                ).classes('flex-1').props('outlined dense clearable color=green')
+                ).classes('flex-1').props('outlined dense clearable color=primary')
 
                 # Store reference for updates from other functions (e.g. suggestion dialog)
                 slider_refs['search_input'] = search_input
@@ -6513,15 +6289,15 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     tr('Go'),
                     icon='search',
                     on_click=do_search
-                ).props(f'color=green aria-label="{tr("Go")}"').classes('px-6 browse-icon-collapse')
+                ).props(f'color=primary aria-label="{tr("Go")}"').classes('px-6 browse-icon-collapse')
 
                 # Pick from the shelf: only when the shelf tree is served.
                 if shelf_tree_service() is not None:
                     ui.button(
                         tr('Pick from the shelf'),
-                        icon='shelves',
+                        icon=tool_icon('shelf'),
                         on_click=lambda: open_shelf_picker_at(_shelf_start()),
-                    ).props(f'outline color=green no-caps aria-label="{tr("Pick from the shelf")}" data-testid="shelf-picker-open"').classes('browse-icon-collapse')
+                    ).props(f'outline color=primary no-caps aria-label="{tr("Pick from the shelf")}" data-testid="shelf-picker-open"').classes('browse-icon-collapse')
                     # Several at once for the Reading Desk: the picker's own switch "Open more than
                     # one", not a second button.
 
@@ -6534,10 +6310,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
         # Service status warning (never on paper)
         if not service.is_ready:
-            with ui.card().classes('w-full p-4 bg-yellow-50 border border-yellow-300 mb-4 print-hide browse-service-warning'):
+            with ui.card().classes('w-full p-4 mb-4 print-hide browse-service-warning'):
                 with ui.row().classes('items-center gap-2'):
-                    ui.icon('warning', color='orange')
-                    ui.label(tr('Service not available')).classes('text-yellow-800')
+                    ui.icon('warning', color='warning')
+                    ui.label(tr('Service not available')).classes('text-warning')
 
         # The loading spinner, built once and toggled by update_content(). A
         # zero-height sticky row (.browse-loading-row): it floats over the top

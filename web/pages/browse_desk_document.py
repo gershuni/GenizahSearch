@@ -148,7 +148,7 @@ def render_document_text_panel(desk: Dict[str, Any], state: Any, view: str,
             else:
                 # One source: its attribution alone (the selector above says it otherwise).
                 with ui.row().classes('rd-document-attribution items-start gap-2 w-full no-wrap'):
-                    ui.icon('menu_book', size='xs').classes('text-green-600').style('margin-top: 3px;')
+                    ui.icon('menu_book', size='xs').classes('text-primary').style('margin-top: 3px;')
                     ui.label(source_label(source, current)).classes('text-sm').style(
                         'color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere; '
                         'unicode-bidi: plaintext; text-align: start;')
@@ -174,9 +174,9 @@ def render_document_text_panel(desk: Dict[str, Any], state: Any, view: str,
 
     with ui.row().classes('items-center gap-2 px-3 pt-2 pb-1 w-full'):
         ui.toggle(views, value=view, on_change=on_view).props(
-            'no-caps unelevated size=sm padding="4px 12px" color=white text-color=green-9 '
-            'toggle-color=green-7 toggle-text-color=white'
-        ).classes('rd-document-view rd-redraws').style('border: 1px solid #15803d; border-radius: 6px; overflow: hidden;')
+            'no-caps unelevated size=sm padding="4px 12px" color=transparent text-color=browse-ink '
+            'toggle-color=browse-ground toggle-text-color=white'
+        ).classes('rd-document-view rd-redraws browse-toggle')
         ui.element('div').classes('flex-grow')
         if desk.get('pgp_url'):
             ui.link(tr('View on PGP'), desk['pgp_url'], new_tab=True).classes('text-sm')

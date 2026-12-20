@@ -30,6 +30,7 @@ from typing import Any, Callable, Optional, Union
 from urllib.parse import quote
 
 from nicegui import ui
+from web.tool_icons import tool_icon
 
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.client_guard import client_gone
@@ -74,7 +75,7 @@ def browse_url_for_pick(selection: dict) -> str:
 def shelf_pick_button(on_pick: Optional[Handler] = None, *, on_open: Optional[Callable[[], Optional[Handler]]] = None,
                       start: Union[None, str, Callable[[], Optional[str]]] = None, host=None,
                       memory: Optional[dict] = None, title: Optional[str] = None, label: Optional[str] = None,
-                      icon: str = 'shelves', props: str = 'flat dense no-caps', testid: str = 'shelf-pick',
+                      icon: Optional[str] = None, props: str = 'flat dense no-caps', testid: str = 'shelf-pick',
                       multi: bool = False, purpose: str = '', confirm_label: Optional[str] = None,
                       lists_mgr=None, hint: Optional[str] = None, limit=None, add_to: bool = False,
                       switch_label: Optional[str] = None, on_several: Optional[ConfirmHandler] = None,
@@ -161,7 +162,7 @@ def shelf_pick_button(on_pick: Optional[Handler] = None, *, on_open: Optional[Ca
                           lists_mgr=lists_mgr() if callable(lists_mgr) else lists_mgr)
 
     said = hint or tr('Pick from the shelf')
-    button = ui.button(label or '', icon=icon, on_click=_open).props(
+    button = ui.button(label or '', icon=icon or tool_icon('shelf'), on_click=_open).props(
         f'{props} aria-label="{said}" data-testid="{testid}"')
     if not label or hint:
         button.tooltip(said)
