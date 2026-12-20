@@ -168,7 +168,7 @@ def test_without_localappdata_each_service_keeps_its_own_fallback(name, localapp
 
 
 @pytest.mark.parametrize('localappdata', ['set', None, ''])
-def test_the_data_managers_folder_and_the_vs_cache_fallback_to_home(localappdata, env, monkeypatch):
+def test_the_data_managers_folder_falls_back_to_home(localappdata, env, monkeypatch):
     from shared import data_catalog
     if localappdata == 'set':
         monkeypatch.setenv('LOCALAPPDATA', str(env['local']))
@@ -179,7 +179,7 @@ def test_the_data_managers_folder_and_the_vs_cache_fallback_to_home(localappdata
         monkeypatch.setenv('LOCALAPPDATA', '')
         expected = os.path.join(APP, 'data')
     assert data_catalog.user_data_dir() == expected
-    # desktop/vs_cache.py keeps its cache in this folder too
+    # shared/data_state.py keeps its state file in this folder too
     assert dl.data_dir() == expected
 
 

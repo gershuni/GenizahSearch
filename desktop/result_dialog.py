@@ -41,6 +41,7 @@ from desktop.title_helpers import (
     _get_title_svc, _is_hebrew_text, _translate_hebrew_date,
     _resolve_display_title, _set_label_with_tooltip,
 )
+from desktop import theme
 from desktop.image_loader import ImageLoaderThread
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
 from desktop import startup_tips
@@ -516,7 +517,7 @@ class ResultDialog(QDialog):
         self.btn_compact_joins.setText("🔗")
         self.btn_compact_joins.setToolTip(tr("View joined fragments"))
         self.btn_compact_joins.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
-        self.btn_compact_joins.setStyleSheet("background-color: #95a5a6; color: white; border-radius: 4px;")
+        theme.set_marked(self.btn_compact_joins, False)
         self.btn_compact_joins.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.btn_compact_joins.clicked.connect(self._rd_view_joins)
         self.compact_actions.add(self.btn_compact_joins, 1)
@@ -526,7 +527,6 @@ class ResultDialog(QDialog):
         self.btn_compact_cite.setText("\u201c\u201d")
         self.btn_compact_cite.setToolTip(tr("Cite this page"))
         self.btn_compact_cite.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
-        self.btn_compact_cite.setStyleSheet("background-color: #6b7280; color: white; border-radius: 4px;")
         self.btn_compact_cite.clicked.connect(self._rd_copy_page_citation)
         self.compact_actions.add(self.btn_compact_cite, 0)
 
@@ -555,10 +555,7 @@ class ResultDialog(QDialog):
         _trans_on_c = load_app_config().get('show_translations', False)
         self.btn_compact_translations.setChecked(_trans_on_c)
         self.btn_compact_translations.setText(f"🌐 {tr('Trans ON')}" if _trans_on_c else f"🌐 {tr('Trans OFF')}")
-        self.btn_compact_translations.setStyleSheet(
-            "QPushButton { background-color: #0369a1; color: white; border-radius: 4px; padding: 2px 8px; font-size: 11px; }"
-            "QPushButton:checked { background-color: #059669; }"
-        )
+        theme.set_role(self.btn_compact_translations, theme.TOGGLE_ROLE)
         self.btn_compact_translations.toggled.connect(self._rd_toggle_translations)
         self.compact_actions.add(self.btn_compact_translations, 1)
 
@@ -620,7 +617,6 @@ class ResultDialog(QDialog):
         self.btn_rd_copy_web.setToolTip(tr("Copy a link to this page on genizahsearch.com"))
         self.btn_rd_copy_web.setAccessibleName(tr("Copy link"))
         self.btn_rd_copy_web.setMinimumWidth(32)
-        self.btn_rd_copy_web.setStyleSheet("background-color: #6b7280; color: white; border-radius: 4px;")
         self.btn_rd_copy_web.clicked.connect(self._rd_copy_web_link)
 
         # Composition Search conditions: what each text established on the
@@ -746,10 +742,7 @@ class ResultDialog(QDialog):
         self.btn_rd_translations.setChecked(_trans_on)
         self.btn_rd_translations.setText(f"🌐 {tr('Trans ON')}" if _trans_on else f"🌐 {tr('Trans OFF')}")
         self.btn_rd_translations.setToolTip(tr("Toggle translations"))
-        self.btn_rd_translations.setStyleSheet(
-            "QPushButton { background-color: #0369a1; color: white; border-radius: 4px; padding: 2px 8px; }"
-            "QPushButton:checked { background-color: #059669; }"
-        )
+        theme.set_role(self.btn_rd_translations, theme.TOGGLE_ROLE)
         self.btn_rd_translations.toggled.connect(self._rd_toggle_translations)
 
 
@@ -757,9 +750,6 @@ class ResultDialog(QDialog):
         # Visible only when current result is a LOCAL file. Calls os.startfile().
         self.btn_rd_open_file = QPushButton(tr("Open file"))
         self.btn_rd_open_file.setToolTip(tr("Open the source file in the default OS application"))
-        self.btn_rd_open_file.setStyleSheet(
-            "QPushButton { background-color: #2980b9; color: white; border-radius: 4px; padding: 2px 8px; }"
-        )
         self.btn_rd_open_file.setVisible(False)  # Hidden until a LOCAL result is shown
         self.btn_rd_open_file.clicked.connect(self._rd_open_local_file)
         self._rd_local_filepath = None  # filepath for the current LOCAL result
@@ -767,9 +757,6 @@ class ResultDialog(QDialog):
         # v7.16: "Open file location" — reveal the file in the OS file manager.
         self.btn_rd_open_file_location = QPushButton(tr("Open file location"))
         self.btn_rd_open_file_location.setToolTip(tr("Open the containing folder and select this file"))
-        self.btn_rd_open_file_location.setStyleSheet(
-            "QPushButton { background-color: #2980b9; color: white; border-radius: 4px; padding: 2px 8px; }"
-        )
         self.btn_rd_open_file_location.setVisible(False)  # Hidden until a LOCAL result is shown
         self.btn_rd_open_file_location.clicked.connect(self._rd_open_file_location)
 
@@ -850,7 +837,7 @@ class ResultDialog(QDialog):
         self.btn_joins.setText("🔗")
         self.btn_joins.setToolTip(tr("View joined fragments"))
         self.btn_joins.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
-        self.btn_joins.setStyleSheet("background-color: #95a5a6; color: white; border-radius: 4px;")
+        theme.set_marked(self.btn_joins, False)
         self.btn_joins.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.btn_joins.clicked.connect(self._rd_view_joins)
         self.rd_joins_menu = QMenu(self)
@@ -871,7 +858,6 @@ class ResultDialog(QDialog):
         self.btn_cite.setText("\u201c\u201d")
         self.btn_cite.setToolTip(tr("Cite this page"))
         self.btn_cite.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
-        self.btn_cite.setStyleSheet("background-color: #6b7280; color: white; border-radius: 4px;")
         self.btn_cite.clicked.connect(self._rd_copy_page_citation)
 
 
@@ -1618,9 +1604,9 @@ class ResultDialog(QDialog):
                 if pgp_doc:
                     pgp_frags = get_fragments_for_document(pgp_doc.get('pgpid'))
                     if pgp_frags and len(pgp_frags) > 1:
-                        self.btn_joins.setStyleSheet("background-color: #27ae60; color: white; border-radius: 4px;")
+                        theme.set_marked(self.btn_joins, True)
                         if hasattr(self, 'btn_compact_joins'):
-                            self.btn_compact_joins.setStyleSheet("background-color: #27ae60; color: white; border-radius: 4px;")
+                            theme.set_marked(self.btn_compact_joins, True)
                         header_action = self.rd_joins_menu.addAction(
                             tr("{} connected fragments").format(len(pgp_frags)) + " [PGP]"
                         )
@@ -1639,15 +1625,15 @@ class ResultDialog(QDialog):
 
             action = self.rd_joins_menu.addAction(tr("No joined fragments"))
             action.setEnabled(False)
-            self.btn_joins.setStyleSheet("background-color: #95a5a6; color: white; border-radius: 4px;")
+            theme.set_marked(self.btn_joins, False)
             if hasattr(self, 'btn_compact_joins'):
-                self.btn_compact_joins.setStyleSheet("background-color: #95a5a6; color: white; border-radius: 4px;")
+                theme.set_marked(self.btn_compact_joins, False)
             return
 
         # Has joins - update button style
-        self.btn_joins.setStyleSheet("background-color: #27ae60; color: white; border-radius: 4px;")
+        theme.set_marked(self.btn_joins, True)
         if hasattr(self, 'btn_compact_joins'):
-            self.btn_compact_joins.setStyleSheet("background-color: #27ae60; color: white; border-radius: 4px;")
+            theme.set_marked(self.btn_compact_joins, True)
 
         header_action = self.rd_joins_menu.addAction(
             tr("{} connected fragments").format(connected.get('total_fragments', 0))
@@ -3957,7 +3943,6 @@ class ResultDialog(QDialog):
         try:
             save_app_config({'show_translations': checked})
             _rd_label = f"🌐 {tr('Trans ON')}" if checked else f"🌐 {tr('Trans OFF')}"
-            _label = tr('Translations ON') if checked else tr('Translations OFF')
             self.btn_rd_translations.setChecked(checked)
             self.btn_rd_translations.setText(_rd_label)
             if hasattr(self, 'btn_compact_translations'):
@@ -3968,14 +3953,9 @@ class ResultDialog(QDialog):
             if parent:
                 if hasattr(parent, 'chk_show_translations'):
                     parent.chk_show_translations.setChecked(checked)
-                # Sync browse tab button if it exists
+                # Sync browse tab button if it exists: its handler refreshes the search results' titles
                 if hasattr(parent, 'btn_b_translations'):
-                    parent.btn_b_translations.setChecked(checked)
-                    parent.btn_b_translations.setText(_label)
-                # Sync search tab button
-                if hasattr(parent, 'btn_search_translations'):
-                    parent.btn_search_translations.setChecked(checked)
-                    parent.btn_search_translations.setText(_label)
+                    parent.btn_b_translations.setChecked(checked)    # its label is the globe
                 parent._trans_toggle_state = {}
         finally:
             self._rd_trans_syncing = False

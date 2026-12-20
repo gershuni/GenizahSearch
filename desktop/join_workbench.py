@@ -15,6 +15,7 @@ from shared.joins_lab import (
 )
 from shared.responsa_match import ResponsaQueryRefused
 from shared.web_links import web_browse_url
+from desktop import theme
 from desktop.variant_run_settings import basic_changes_searcher
 from desktop.widgets.tab_order import chain_layouts
 
@@ -2841,11 +2842,9 @@ if _QT_AVAILABLE:
             # Find Candidates button (always visible; with toggle ON + term, user presses Find
             # to run the text search; toggle ON + empty box auto-assembles on toggle)
             self.btn_find = QPushButton(tr("Find Candidates"))
-            # Green like the main-search button; toggles to a red
-            # "Stop" while a search is running (parity with the main desktop search).
-            self.btn_find.setStyleSheet(
-                "background-color: #27ae60; color: white; font-weight: bold;"
-            )
+            # The main action, like the main Search button; it is the danger role's
+            # "Stop" while a search is running (desktop/theme.py).
+            theme.set_role(self.btn_find, theme.PRIMARY_ROLE)
             self.btn_find.clicked.connect(self._on_find_clicked)
             src_row.addWidget(self.btn_find)
 
@@ -3080,18 +3079,14 @@ if _QT_AVAILABLE:
         # --- Search flow ---
 
         def _set_find_button_searching(self, searching: bool):
-            """Toggle the Find/Stop button label + colour."""
+            """Toggle the Find/Stop button label and role."""
             try:
                 if searching:
                     self.btn_find.setText(tr("Stop"))
-                    self.btn_find.setStyleSheet(
-                        "background-color: #c0392b; color: white; font-weight: bold;"
-                    )
+                    theme.set_role(self.btn_find, theme.DANGER_ROLE)
                 else:
                     self.btn_find.setText(tr("Find Candidates"))
-                    self.btn_find.setStyleSheet(
-                        "background-color: #27ae60; color: white; font-weight: bold;"
-                    )
+                    theme.set_role(self.btn_find, theme.PRIMARY_ROLE)
             except RuntimeError:
                 pass
 

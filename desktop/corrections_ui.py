@@ -29,6 +29,7 @@ from desktop.corrections_client import (
     Correction, Comment, FeedItem, account_display_name,
 )
 from desktop.supabase_corrections_client import CHECK_EMAIL_MESSAGE
+from desktop import theme
 from shared.shelfmark_tree_limits import JOIN_MAX_ITEMS, limit_for
 
 
@@ -122,17 +123,19 @@ class LoginDialog(QDialog):
         btn_layout = QHBoxLayout()
 
         self.btn_register = QPushButton(tr("Register"))
+        theme.set_role(self.btn_register, theme.QUIET_ROLE)
         self.btn_register.clicked.connect(self.open_register)
         btn_layout.addWidget(self.btn_register)
 
         btn_layout.addStretch()
 
         self.btn_cancel = QPushButton(tr("Cancel"))
+        theme.set_role(self.btn_cancel, theme.QUIET_ROLE)
         self.btn_cancel.clicked.connect(self.reject)
         btn_layout.addWidget(self.btn_cancel)
 
         self.btn_login = QPushButton(tr("Login"))
-        self.btn_login.setStyleSheet("background-color: #27ae60; color: white;")
+        theme.set_role(self.btn_login, theme.PRIMARY_ROLE)
         self.btn_login.clicked.connect(self.do_login)
         self.btn_login.setDefault(True)
         btn_layout.addWidget(self.btn_login)
@@ -265,11 +268,12 @@ class RegisterDialog(QDialog):
         btn_layout.addStretch()
 
         self.btn_cancel = QPushButton(tr("Cancel"))
+        theme.set_role(self.btn_cancel, theme.QUIET_ROLE)
         self.btn_cancel.clicked.connect(self.reject)
         btn_layout.addWidget(self.btn_cancel)
 
         self.btn_register = QPushButton(tr("Register"))
-        self.btn_register.setStyleSheet("background-color: #3498db; color: white;")
+        theme.set_role(self.btn_register, theme.PRIMARY_ROLE)
         self.btn_register.clicked.connect(self.do_register)
         btn_layout.addWidget(self.btn_register)
 
@@ -436,7 +440,7 @@ class CorrectionSubmitDialog(QDialog):
         btn_layout.addWidget(self.btn_cancel)
 
         self.btn_submit = QPushButton(tr("Submit for Review"))
-        self.btn_submit.setStyleSheet("background-color: #27ae60; color: white;")
+        theme.set_role(self.btn_submit, theme.PRIMARY_ROLE)
         self.btn_submit.clicked.connect(self.submit_correction)
         btn_layout.addWidget(self.btn_submit)
 
@@ -1155,7 +1159,7 @@ class DiscoveriesDialog(QDialog):
 
         # Create discovery button
         self.btn_create = QPushButton(tr("Share Discovery"))
-        self.btn_create.setStyleSheet("background-color: #27ae60; color: white;")
+        theme.set_role(self.btn_create, theme.PRIMARY_ROLE)
         self.btn_create.clicked.connect(self.open_create_dialog)
         header_layout.addWidget(self.btn_create)
 
@@ -1451,7 +1455,7 @@ class DiscoveriesDialog(QDialog):
             pj_layout.addStretch()
 
             btn_fork = QPushButton(tr("Open in Puzzle"))
-            btn_fork.setStyleSheet("background-color: #00bcd4; color: white; border-radius: 3px; padding: 4px 8px;")
+            theme.set_role(btn_fork, theme.QUIET_ROLE)
             join_id = item.id.replace('puzzle_join_', '')
             btn_fork.clicked.connect(lambda _, jid=join_id: self._fork_and_open(jid))
             pj_layout.addWidget(btn_fork)
@@ -1609,12 +1613,12 @@ class DiscoveryDetailDialog(QDialog):
 
             if is_author or is_admin:
                 self.btn_edit = QPushButton("✏️ " + tr("Edit"))
-                self.btn_edit.setStyleSheet("background: #3498db; color: white; padding: 5px 10px;")
+                theme.set_role(self.btn_edit, theme.QUIET_ROLE)
                 self.btn_edit.clicked.connect(self.edit_discovery)
                 header_layout.addWidget(self.btn_edit)
 
                 self.btn_delete = QPushButton("🗑️ " + tr("Delete"))
-                self.btn_delete.setStyleSheet("background: #e74c3c; color: white; padding: 5px 10px;")
+                theme.set_role(self.btn_delete, theme.DANGER_ROLE)
                 self.btn_delete.clicked.connect(self.confirm_delete_discovery)
                 header_layout.addWidget(self.btn_delete)
 
@@ -1623,14 +1627,14 @@ class DiscoveryDetailDialog(QDialog):
                 # Pin/Unpin button
                 pin_text = "📌 " + (tr("Unpin") if d.is_pinned else tr("Pin"))
                 self.btn_pin = QPushButton(pin_text)
-                self.btn_pin.setStyleSheet("background: #9b59b6; color: white; padding: 5px 10px;")
+                theme.set_role(self.btn_pin, theme.QUIET_ROLE)
                 self.btn_pin.clicked.connect(self.toggle_pin)
                 header_layout.addWidget(self.btn_pin)
 
                 # Hide/Unhide button
                 hide_text = "👁 " + (tr("Unhide") if d.is_hidden else tr("Hide"))
                 self.btn_hide = QPushButton(hide_text)
-                self.btn_hide.setStyleSheet("background: #95a5a6; color: white; padding: 5px 10px;")
+                theme.set_role(self.btn_hide, theme.QUIET_ROLE)
                 self.btn_hide.clicked.connect(self.toggle_hide)
                 header_layout.addWidget(self.btn_hide)
 
@@ -1778,7 +1782,7 @@ class DiscoveryDetailDialog(QDialog):
             response_btn_layout.addWidget(self.anonymous_check)
             response_btn_layout.addStretch()
             self.btn_submit_response = QPushButton(tr("Submit Response"))
-            self.btn_submit_response.setStyleSheet("background-color: #27ae60; color: white;")
+            theme.set_role(self.btn_submit_response, theme.PRIMARY_ROLE)
             self.btn_submit_response.clicked.connect(self.submit_response)
             response_btn_layout.addWidget(self.btn_submit_response)
             responses_layout.addLayout(response_btn_layout)
@@ -1987,7 +1991,7 @@ class DiscoveryDetailDialog(QDialog):
         btn_layout.addWidget(btn_cancel)
 
         btn_save = QPushButton(tr("Save"))
-        btn_save.setStyleSheet("background-color: #27ae60; color: white;")
+        theme.set_role(btn_save, theme.PRIMARY_ROLE)
 
         def save_changes():
             new_title = title_edit.text().strip()
@@ -2253,7 +2257,7 @@ class CreateDiscoveryDialog(QDialog):
         btn_layout.addWidget(self.btn_cancel)
 
         self.btn_submit = QPushButton(tr("Share"))
-        self.btn_submit.setStyleSheet("background-color: #27ae60; color: white;")
+        theme.set_role(self.btn_submit, theme.PRIMARY_ROLE)
         self.btn_submit.clicked.connect(self.submit)
         btn_layout.addWidget(self.btn_submit)
 
@@ -2564,7 +2568,7 @@ class CommentDialog(QDialog):
         btn_layout.addWidget(self.btn_cancel)
 
         self.btn_submit = QPushButton(tr("Submit Comment"))
-        self.btn_submit.setStyleSheet("background-color: #27ae60; color: white;")
+        theme.set_role(self.btn_submit, theme.PRIMARY_ROLE)
         self.btn_submit.clicked.connect(self.submit_comment)
         btn_layout.addWidget(self.btn_submit)
 
@@ -2625,7 +2629,7 @@ class CommentsViewerDialog(QDialog):
         add_btn_layout = QHBoxLayout()
         add_btn_layout.addStretch()
         self.btn_add_comment = QPushButton(tr("Add Comment"))
-        self.btn_add_comment.setStyleSheet("background-color: #3498db; color: white;")
+        theme.set_role(self.btn_add_comment, theme.PRIMARY_ROLE)
         self.btn_add_comment.clicked.connect(self.open_add_comment)
         add_btn_layout.addWidget(self.btn_add_comment)
         layout.addLayout(add_btn_layout)
@@ -3070,7 +3074,7 @@ class TextEditorDialog(QDialog):
         btn_layout.addWidget(self.btn_save_draft)
 
         self.btn_submit = QPushButton(tr("Submit Correction"))
-        self.btn_submit.setStyleSheet("background-color: #27ae60; color: white;")
+        theme.set_role(self.btn_submit, theme.PRIMARY_ROLE)
         self.btn_submit.clicked.connect(self.submit_correction)
         btn_layout.addWidget(self.btn_submit)
 
@@ -3500,7 +3504,7 @@ class JoinsDialog(QDialog):
 
         # Create button
         self.btn_create = QPushButton(tr("Create Join"))
-        self.btn_create.setStyleSheet("background-color: #27ae60; color: white;")
+        theme.set_role(self.btn_create, theme.PRIMARY_ROLE)
         self.btn_create.clicked.connect(self.create_new_join)
         create_layout.addWidget(self.btn_create, 0, 4, 2, 1)
 
@@ -3996,7 +4000,7 @@ class JoinsDialog(QDialog):
                     cj_layout.addWidget(sm_label)
                 cj_layout.addStretch()
                 btn_open = QPushButton(tr("Open in Puzzle"))
-                btn_open.setStyleSheet("background-color: #00bcd4; color: white; border-radius: 3px; padding: 4px 8px;")
+                theme.set_role(btn_open, theme.QUIET_ROLE)
                 btn_open.clicked.connect(lambda _, jid=cj['id']: self._fork_and_open_puzzle(jid))
                 cj_layout.addWidget(btn_open)
                 self.community_layout.addWidget(cj_frame)
@@ -4950,11 +4954,6 @@ class JoinsDialog(QDialog):
         }
         parent_app.open_joins_workbench(res)   # plain open, toggle OFF, no pick-back
         self.close()                            # abandon the in-progress JoinsDialog; user works in the Lab
-
-    def _on_vs_pick(self, partner_sys_id, partner_shelfmark):
-        # The caller was removed (no pick-back); this callback is unused and removable.
-        """Callback when user picks a suggestion from VS dialog."""
-        self._set_fragment_b(partner_shelfmark, partner_sys_id)
 
     def _set_fragment_b(self, shelfmark, sys_id):
         """Fragment B chosen as a record (a list, the shelf): the text first, then the id, since

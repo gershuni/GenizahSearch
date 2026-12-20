@@ -96,8 +96,9 @@ def test_the_run_button_never_reads_analyze():
     src = _read('genizah_app.py')
     assert 'tr("Analyze")' not in src and 'tr("Analyze Composition")' not in src
     assert src.count('self.btn_comp_run.setText(tr("Search"))') == 2   # both resets after a run
-    assert src.count('self.btn_comp_run.setStyleSheet(parallels_tab.RUN_STYLE)') == 3   # built, and both resets
-    assert 'font-weight: bold' in _read('desktop/parallels_tab.py')
+    # The main action's look, from the one stylesheet: built, and both resets.
+    assert src.count('theme.set_role(self.btn_comp_run, theme.PRIMARY_ROLE)') == 3
+    assert 'self.btn_comp_run.setStyleSheet(' not in src
 
 
 def test_every_new_string_has_its_hebrew():

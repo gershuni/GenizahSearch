@@ -80,6 +80,9 @@ class _Bar:
     def setVisible(self, on):
         self.visible = on
 
+    def style(self):
+        return self     # theme.set_role polishes the run button again: unpolish / polish land below
+
     def __getattr__(self, name):
         return lambda *a, **k: None
 

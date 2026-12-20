@@ -143,7 +143,6 @@ from desktop.dialogs_scholarly import FjmsBibliographyDialog, FjmsCatalogDialog,
 from desktop.dialogs_filter import ExcludeDialog, DomainFilterDialog, PreSearchFilterDialog, LibraryFilterDialog, library_apply_selection  # noqa: F401
 from desktop.viewers import ZoomableScrollArea, FullscreenImageWindow, ManuscriptViewerWidget, _make_scrollable_row, _generate_oxford_dynamic_url  # noqa: F401
 from desktop.puzzle import PuzzleFragmentItem, PuzzleCanvasView, PuzzleExportThread, PuzzlePublishThread, PuzzleCanvasWindow  # noqa: F401
-from desktop.vs_cache import DesktopVSCache, VSFetchThread  # noqa: F401
 from desktop.my_library_tab import MyLibraryTab  # 7th tab
 from desktop.pdf_page_renderer import PdfRenderWorker
 from desktop.pdf_image_controller import PdfImageController
@@ -154,7 +153,8 @@ from desktop.help_window import show_help
 from desktop import passage_lifecycle  # letter-level (passage) search
 from desktop import passage_local  # letter-level search for My Library
 from desktop import passage_staged  # "Also very short passages": the second search
-from desktop import parallels_tab  # former name, run button look, Search again with the results
+from desktop import parallels_tab  # former name, Search again with the results
+from desktop import theme  # the one stylesheet and the button roles
 from desktop import passage_cues_view as _pcv  # marked words (*word*) in letter-level results
 from desktop import option_help as _oh  # the "?" beside a search option, and its popup
 from desktop import passage_witnesses  # multi-witness state machine (pure)
@@ -220,12 +220,13 @@ logger = get_logger(__name__)
 # ---------------------------------------------------------------------------
 
 # Search/Stop and Pause share ONE fixed-width slot (see search_btn_box), which
-# leaves Pause 34 px of the Search button's 96. Measured text widths: "Pause"
+# leaves Pause 34 px of the Search button's 94. Measured text widths: "Pause"
 # needs 45 px and "Pausing..." more, a glyph needs 17. So the face is a glyph and
 # the translated word moves to setAccessibleName plus the tooltip -- still
 # reachable by a screen reader and on hover, and the tr() keys stay live.
 # Module-level, not attributes: _apply_pause_state is exercised against a plain
 # SimpleNamespace in tests/test_pause_resume_ui.py.
+SEARCH_SLOT_W = 94   # the slot's least width: the Search button as wide as it has always been
 PAUSE_BTN_W = 34
 PAUSE_GLYPH = "⏸"      # pause bars
 PAUSING_GLYPH = "⏳"    # hourglass -- honest about "asked, not parked yet"
@@ -413,7 +414,7 @@ class LabPanel(QFrame):
 
         # Shared: Rebuild
         self.btn_rebuild = QPushButton(tr("Rebuild Lab Index"))
-        self.btn_rebuild.setStyleSheet("background-color: #d35400; color: white; font-weight: bold; border-radius: 4px; padding: 4px;")
+        theme.set_role(self.btn_rebuild, theme.QUIET_ROLE)
         self.btn_rebuild.clicked.connect(self.run_rebuild)
         self.layout.addWidget(self.btn_rebuild)
 
@@ -475,7 +476,7 @@ class LabPanel(QFrame):
 
             # Advanced Scoring
             self.btn_scoring = QPushButton(tr("Advanced Scoring..."))
-            self.btn_scoring.setStyleSheet("background-color: #7f8c8d; color: white; font-weight: bold; border-radius: 4px; padding: 4px;")
+            theme.set_role(self.btn_scoring, theme.QUIET_ROLE)
             self.btn_scoring.clicked.connect(self.open_scoring)
             self.layout.addWidget(self.btn_scoring)
 
@@ -510,7 +511,7 @@ class LabPanel(QFrame):
 
             # Advanced Scoring
             self.btn_scoring = QPushButton(tr("Advanced Scoring..."))
-            self.btn_scoring.setStyleSheet("background-color: #7f8c8d; color: white; font-weight: bold; border-radius: 4px; padding: 4px;")
+            theme.set_role(self.btn_scoring, theme.QUIET_ROLE)
             self.btn_scoring.clicked.connect(self.open_scoring)
             self.layout.addWidget(self.btn_scoring)
 
@@ -2235,9 +2236,6 @@ class GenizahGUI(QMainWindow):
         # kept in the session file until applied or cleared.
         self._shelf_selections = shelf_picker.SelectionStore(on_change=self._schedule_session_save)
         # Pre-search filter state: one scope per tab, made by _scope on first use.
-        # Visual Similarity restriction state
-        self._vs_restrict_sys_ids = None
-        self._vs_restrict_label = ''
         # Refinement chain state (search within results)
         self.refinement_chain: list = []               # list[RefinementStep]
         self.refinement_restrict_sys_ids: set = None   # sys_ids from last chain step (RAW results)
@@ -2624,13 +2622,6 @@ class GenizahGUI(QMainWindow):
 
             # Automatic Update Check
             self.check_updates_auto()
-
-            # Check VS cache version against server (non-blocking)
-            def _check_vs_cache_version():
-                if not hasattr(self, '_vs_cache'):
-                    self._vs_cache = DesktopVSCache()
-                self._vs_cache.check_and_update_version(self._VS_SERVER_URL)
-            threading.Thread(target=_check_vs_cache_version, daemon=True).start()
 
             # The shelf tree (Pick from the shelf, the place on the shelf, previous / next in shelf
             # order): opened and checked off the UI thread; its button shows once it is served.
@@ -3129,7 +3120,11 @@ class GenizahGUI(QMainWindow):
         corner_widget.add(self.lang_btn, -1)
 
         # Website
-        self.corner_website_btn = QPushButton("\U0001F310 GenizahSearch.com")
+        # The program's own icon and the site's name, as "Open on the website": a globe alone,
+        # beside the language switch, read as a language switch. A label of one word has no
+        # short form, so a tight row moves it into More whole.
+        self.corner_website_btn = QPushButton("GenizahSearch.com")
+        self.corner_website_btn.setIcon(QApplication.windowIcon())
         self.corner_website_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_website_btn.setToolTip(tr("Visit our website"))
         self.corner_website_btn.clicked.connect(self._open_website)
@@ -3280,7 +3275,8 @@ class GenizahGUI(QMainWindow):
         self.nav_lang_btn = self.side_nav.add_button("\U0001F524", "", footer=True)
         self.lang_btn.link(self.nav_lang_btn)
         self.nav_lang_btn.clicked.connect(lambda: self.toggle_language())
-        self.nav_website_btn = self.side_nav.add_button("\U0001F310", "GenizahSearch.com", footer=True)
+        self.nav_website_btn = self.side_nav.add_button("\U0001F3E0", "GenizahSearch.com", footer=True)
+        self.nav_website_btn.set_image(QApplication.windowIcon())   # the house only with no icon
         self.nav_website_btn.setToolTip(tr("Visit our website"))
         self.nav_website_btn.clicked.connect(self._open_website)
         self.nav_version_btn = QPushButton(f"v{APP_VERSION}")
@@ -4020,7 +4016,6 @@ class GenizahGUI(QMainWindow):
         if cloud_lists:
             download_btn = QPushButton(tr("Download from Cloud"))
             download_btn.setToolTip(tr("Add cloud lists to this device (keeps both)"))
-            download_btn.setStyleSheet("background-color: #4CAF50; color: white; padding: 8px 16px;")
             download_btn.clicked.connect(lambda: self._do_sync_action(dialog, 'download'))
             btn_layout.addWidget(download_btn)
 
@@ -4028,7 +4023,6 @@ class GenizahGUI(QMainWindow):
         if local_lists:
             upload_btn = QPushButton(tr("Upload to Cloud"))
             upload_btn.setToolTip(tr("Push local lists to your account"))
-            upload_btn.setStyleSheet("background-color: #2196F3; color: white; padding: 8px 16px;")
             upload_btn.clicked.connect(lambda: self._do_sync_action(dialog, 'upload'))
             btn_layout.addWidget(upload_btn)
 
@@ -4036,7 +4030,6 @@ class GenizahGUI(QMainWindow):
         if cloud_lists and local_lists:
             merge_btn = QPushButton(tr("Merge Both"))
             merge_btn.setToolTip(tr("Download cloud AND upload local (combine everything)"))
-            merge_btn.setStyleSheet("background-color: #9C27B0; color: white; padding: 8px 16px;")
             merge_btn.clicked.connect(lambda: self._do_sync_action(dialog, 'merge'))
             btn_layout.addWidget(merge_btn)
 
@@ -4409,7 +4402,7 @@ class GenizahGUI(QMainWindow):
             self.btn_b_save_draft.setEnabled(False)
             self.btn_b_save_correction.setEnabled(False)
             self.btn_b_edit.setText(tr("❌ Exit Edit"))
-            self.btn_b_edit.setStyleSheet("background-color: #e74c3c; color: white;")
+            theme.set_role(self.btn_b_edit, theme.DANGER_ROLE)
 
     def _browse_on_text_changed(self):
         """Handle text changes in edit mode."""
@@ -4462,7 +4455,7 @@ class GenizahGUI(QMainWindow):
         self.browse_edit_bar.hide()
         self.browse_edit_status.setText("")
         self.btn_b_edit.setText(tr("✏️ Edit"))
-        self.btn_b_edit.setStyleSheet("")
+        theme.clear_role(self.btn_b_edit)
 
     def _browse_exit_edit_mode(self):
         """Exit edit mode without restoring text (after successful submit)."""
@@ -4477,7 +4470,7 @@ class GenizahGUI(QMainWindow):
         self.browse_edit_bar.hide()
         self.browse_edit_status.setText("")
         self.btn_b_edit.setText(tr("✏️ Edit"))
-        self.btn_b_edit.setStyleSheet("")
+        theme.clear_role(self.btn_b_edit)
 
     def _browse_save_correction(self, submit=False):
         """Save the inline correction.
@@ -5433,10 +5426,6 @@ class GenizahGUI(QMainWindow):
 
     # ── Visual Similarity ────────────────────────────────────────────
 
-    _VS_SERVER_URL = "https://genizahsearch.com"
-    # Network timeout (seconds) for the synchronous Visual Similarity server fallback.
-    _VS_SERVER_HTTP_TIMEOUT = 15
-
     def _browse_view_visual_similarity(self):
         """REROUTED: open the Join Workbench with the Visual source auto-loaded."""
         # DEPRECATED — marked removable (one-cycle soft-retire). The Browse-tab
@@ -5462,539 +5451,6 @@ class GenizahGUI(QMainWindow):
         }
         self.open_joins_workbench(res, source="visual")   # auto-load
 
-    def _enrich_vs_suggestions(self, data):
-        # MARKED REMOVABLE (one-cycle soft-retire): orphaned VS-dialog-fetch
-        # helper — no live caller since the reroute bypassed it. The only thing it still
-        # references is the now-dead VS dialog method below (also retained). Retained one cycle;
-        # removable in the next cleanup. Do not wire new callers.
-        """Enrich raw VS suggestions with shelfmark, library_code, domain from csv_bank/fjms."""
-        csv_bank = self.meta_mgr.csv_bank if self.meta_mgr else {}
-        try:
-            from shared.fjms_service import get_fjms_service
-            fjms = get_fjms_service(thread_safe=False)
-        except Exception:
-            fjms = None  # Initialization failed; feature degrades gracefully
-        for s in data:
-            meta = csv_bank.get(s.get('alma_id', ''))
-            s['shelfmark'] = meta.get('shelfmark', s.get('alma_id', '')) if meta else s.get('alma_id', '')
-            s['library_code'] = meta.get('library_code', '') if meta else ''
-            try:
-                if fjms and fjms.is_available():
-                    domains = fjms.get_domains(s.get('alma_id', ''))
-                    s['domain'] = domains[0]['domain'] if domains else '--'
-                else:
-                    s['domain'] = '--'
-            except Exception:
-                s['domain'] = '--'  # Domain enrichment failed; use placeholder
-
-    def _on_vs_fetch_complete(self, sys_id, shelfmark, data):
-        # MARKED REMOVABLE (one-cycle soft-retire): orphaned VS-dialog-fetch
-        # helper — no live caller since the reroute bypassed it. The only thing it still
-        # references is the now-dead VS dialog method below (also retained). Retained one cycle;
-        # removable in the next cleanup. Do not wire new callers.
-        if not hasattr(self, '_vs_cache'):
-            self._vs_cache = DesktopVSCache()
-        self._vs_cache.store(sys_id, data)
-        self._show_vs_dialog(sys_id, shelfmark, data)
-
-    def _show_vs_dialog(self, sys_id, shelfmark, data, parent_dialog=None, on_pick=None):
-        # DEPRECATED — REMOVABLE. This method has NO live caller —
-        # both the normal-mode entry points (Browse + ResultDialog VS buttons, removed in G-07)
-        # AND the pick-mode caller (JoinsDialog partner-picker, rerouted to a plain Join-Lab open
-        # in G-08) are gone; its only reference is the orphaned _on_vs_fetch_complete helper above,
-        # which is itself dead. Remove the whole cluster together — _show_vs_dialog,
-        # _on_vs_fetch_complete, and _enrich_vs_suggestions — in the next cleanup phase. Retained
-        # here only to keep that cleanup atomic; do not add new callers.
-        """Create and show the enriched Visual Similarity workbench dialog."""
-        dlg = QDialog(self)
-        dlg.setWindowTitle(f'{tr("Visual Similarity")} -- {shelfmark}')
-        dlg.resize(1000, 700)
-        dlg.setMinimumSize(800, 500)
-        main_layout = QVBoxLayout(dlg)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
-
-        # Orange header
-        header = QLabel(f'  {tr("Visual Similarity")} -- {shelfmark}  ')
-        header.setStyleSheet("background-color: #e65100; color: white; font-size: 18px; font-weight: bold; padding: 12px;")
-        main_layout.addWidget(header)
-
-        # ── Splitter: Left (original MS) | Right (suggestions) ──
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setHandleWidth(4)
-
-        # ════════════════════════════════════════════════════════════
-        # LEFT PANE — Original manuscript
-        # ════════════════════════════════════════════════════════════
-        left_pane = QWidget()
-        left_layout = QVBoxLayout(left_pane)
-        left_layout.setContentsMargins(8, 8, 4, 8)
-        left_layout.setSpacing(6)
-
-        # Shelfmark header
-        lbl_orig_shelf = QLabel(shelfmark)
-        lbl_orig_shelf.setStyleSheet("color: #e65100; font-size: 16px; font-weight: bold;")
-        lbl_orig_shelf.setWordWrap(True)
-        lbl_orig_shelf.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        left_layout.addWidget(lbl_orig_shelf)
-
-        lbl_orig_subtitle = QLabel(tr("Original manuscript"))
-        lbl_orig_subtitle.setStyleSheet("color: #888; font-size: 11px;")
-        left_layout.addWidget(lbl_orig_subtitle)
-
-        # Image placeholder
-        lbl_orig_image = QLabel(tr("Loading..."))
-        lbl_orig_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl_orig_image.setMinimumHeight(200)
-        lbl_orig_image.setStyleSheet("background-color: palette(base); border: 1px solid palette(mid); border-radius: 4px;")
-        left_layout.addWidget(lbl_orig_image, stretch=3)
-
-        # Text snippet
-        txt_orig_text = QLabel(tr("Loading..."))
-        txt_orig_text.setWordWrap(True)
-        txt_orig_text.setStyleSheet("font-size: 12px; padding: 6px; background-color: palette(base); border: 1px solid palette(mid); border-radius: 4px;")
-        txt_orig_text.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        txt_orig_text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        txt_orig_text.setMaximumHeight(120)
-        left_layout.addWidget(txt_orig_text, stretch=1)
-
-        splitter.addWidget(left_pane)
-
-        # ════════════════════════════════════════════════════════════
-        # RIGHT PANE — Suggestion list
-        # ════════════════════════════════════════════════════════════
-        right_pane = QWidget()
-        right_layout = QVBoxLayout(right_pane)
-        right_layout.setContentsMargins(4, 8, 8, 8)
-        right_layout.setSpacing(4)
-
-        # Sort combo + count
-        ctrl_bar = QHBoxLayout()
-        ctrl_bar.setContentsMargins(0, 0, 0, 4)
-        ctrl_bar.addWidget(QLabel(tr("Sort by:")))
-        sort_combo = QComboBox()
-        sort_combo.addItems([tr("Rank"), tr("Library"), tr("Domain")])
-        ctrl_bar.addWidget(sort_combo)
-        ctrl_bar.addStretch()
-        count_lbl = QLabel(f'{len(data)} {tr("suggestions")}')
-        count_lbl.setStyleSheet("color: #666; font-size: 12px;")
-        ctrl_bar.addWidget(count_lbl)
-        right_layout.addLayout(ctrl_bar)
-
-        # Scrollable suggestion list
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll_content = QWidget()
-        scroll_vbox = QVBoxLayout(scroll_content)
-        scroll_vbox.setContentsMargins(0, 0, 0, 0)
-        scroll_vbox.setSpacing(2)
-        scroll_area.setWidget(scroll_content)
-        right_layout.addWidget(scroll_area)
-
-        splitter.addWidget(right_pane)
-        splitter.setStretchFactor(0, 35)
-        splitter.setStretchFactor(1, 65)
-
-        main_layout.addWidget(splitter, stretch=1)
-
-        # ── State for lazy loading and thread management ──
-        _vs_state = {
-            'sorted_data': sorted(data, key=lambda x: x.get('rank', 0)),
-            'shown_count': 0,
-            'batch_size': 20,
-            'item_widgets': [],  # list of (widget, detail_container, partner_id, loaded)
-            'threads': [],  # keep references to prevent GC
-        }
-
-        def _get_thumb_url_for_sys_id(target_sys_id):
-            """Get the NLI thumbnail URL for a sys_id via meta_mgr (uses real IIIF FL IDs)."""
-            try:
-                if self.meta_mgr:
-                    return self.meta_mgr.get_thumbnail(target_sys_id)
-            except Exception:
-                pass  # Thumbnail load failed; full image will replace it
-            return None
-
-        def _load_image_for_label(lbl, target_sys_id, max_width=350, max_height=300):
-            """Load a thumbnail image into a QLabel via background thread."""
-            class _ImageFetchWorker(QThread):
-                url_ready = pyqtSignal(str)
-                def __init__(self, app_ref, sid):
-                    super().__init__()
-                    self._app = app_ref
-                    self._sid = sid
-                def run(self):
-                    try:
-                        url = _get_thumb_url_for_sys_id(self._sid) or ''
-                        self.url_ready.emit(url)
-                    except Exception:
-                        self.url_ready.emit('')  # URL fetch failed; emit empty string so caller handles gracefully
-
-            fetch_worker = _ImageFetchWorker(self, target_sys_id)
-
-            def _on_url_ready(thumb_url, _lbl=lbl, _mw=max_width, _mh=max_height):
-                if _lbl.parent() is None:
-                    return
-                if not thumb_url:
-                    _lbl.setText(tr("No image available"))
-                    return
-                thread = ImageLoaderThread(thumb_url)
-
-                def _on_loaded(img, _lbl2=_lbl, _mw2=_mw, _mh2=_mh):
-                    if _lbl2.parent() is None:
-                        return
-                    pix = QPixmap.fromImage(img)
-                    scaled = pix.scaled(_mw2, _mh2, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-                    _lbl2.setPixmap(scaled)
-                    _lbl2.setStyleSheet("background-color: palette(base); border: 1px solid palette(mid); border-radius: 4px; padding: 2px;")
-
-                def _on_failed(_lbl2=_lbl):
-                    if _lbl2.parent() is None:
-                        return
-                    _lbl2.setText(tr("No image available"))
-
-                thread.image_loaded.connect(_on_loaded)
-                thread.load_failed.connect(_on_failed)
-                thread.start()
-                _vs_state['threads'].append(thread)
-
-            fetch_worker.url_ready.connect(_on_url_ready)
-            fetch_worker.start()
-            _vs_state['threads'].append(fetch_worker)
-
-        def _load_text_for_label(lbl, target_sys_id, max_chars=200):
-            """Load text snippet for a sys_id in background."""
-            class _TextWorker(QThread):
-                text_ready = pyqtSignal(str)
-                def __init__(self, app_ref, sid, mc):
-                    super().__init__()
-                    self._app = app_ref
-                    self._sid = sid
-                    self._mc = mc
-                def run(self):
-                    try:
-                        searcher = getattr(self._app, 'searcher', None)
-                        if not searcher:
-                            self.text_ready.emit('')
-                            return
-                        text, head, src, uid = searcher._get_best_text_for_id(self._sid)
-                        snippet = text[:self._mc].strip() if text else ''
-                        if text and len(text) > self._mc:
-                            snippet += '...'
-                        self.text_ready.emit(snippet)
-                    except Exception:
-                        self.text_ready.emit('')  # Text fetch failed; emit empty string so caller handles gracefully
-
-            worker = _TextWorker(self, target_sys_id, max_chars)
-
-            def _on_text(snippet, _lbl=lbl):
-                if _lbl.parent() is None:
-                    return
-                if snippet:
-                    # Manuscript text, not markup: a QLabel guesses rich text
-                    # and would swallow a `<...>` in it (GS-275).
-                    _lbl.setTextFormat(Qt.TextFormat.PlainText)
-                    _lbl.setText(snippet)
-                else:
-                    _lbl.setText(tr("No text available"))
-                    _lbl.setStyleSheet(_lbl.styleSheet() + " color: #999;")
-
-            worker.text_ready.connect(_on_text)
-            worker.start()
-            _vs_state['threads'].append(worker)
-
-        # Load original manuscript image and text
-        _load_image_for_label(lbl_orig_image, sys_id)
-        _load_text_for_label(txt_orig_text, sys_id)
-
-        def _create_suggestion_item(item, index):
-            """Create a suggestion item widget with expandable detail."""
-            partner_id = item.get('alma_id', '')
-            shelf = item.get('shelfmark', '')
-            if not shelf and self.meta_mgr:
-                try:
-                    shelf, _ = self.meta_mgr.get_meta_for_id(partner_id)
-                except Exception:
-                    shelf = partner_id  # Shelfmark lookup failed; use raw identifier
-            shelf = shelf or partner_id
-            domain = item.get('domain', '--')
-            lib_code = item.get('library_code', '')
-            lib_name = get_library_display(lib_code, short=False) if lib_code else lib_code
-            rank = item.get('rank', index + 1)
-
-            # Container widget
-            container = QWidget()
-            container.setStyleSheet("""
-                QWidget { background-color: palette(base); border: 1px solid palette(mid); border-radius: 4px; }
-                QWidget:hover { border-color: #ff9800; }
-            """)
-            container_layout = QVBoxLayout(container)
-            container_layout.setContentsMargins(8, 6, 8, 6)
-            container_layout.setSpacing(4)
-
-            # ── Header row (always visible) ──
-            header_row = QHBoxLayout()
-            header_row.setSpacing(8)
-
-            # Rank badge
-            rank_badge = QLabel(f"#{rank}")
-            rank_badge.setFixedWidth(40)
-            rank_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            rank_badge.setStyleSheet("background-color: #ff9800; color: white; font-weight: bold; font-size: 12px; border-radius: 12px; padding: 2px 6px; border: none;")
-            header_row.addWidget(rank_badge)
-
-            # Shelfmark (clickable-style)
-            shelf_lbl = QLabel(shelf)
-            shelf_lbl.setStyleSheet("font-weight: bold; font-size: 13px; color: #e65100; border: none;")
-            shelf_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            header_row.addWidget(shelf_lbl)
-
-            # Domain + Library
-            meta_lbl = QLabel(f"{domain}  |  {lib_name or lib_code}")
-            meta_lbl.setStyleSheet("color: #666; font-size: 11px; border: none;")
-            header_row.addWidget(meta_lbl)
-
-            header_row.addStretch()
-
-            # Expand/collapse chevron
-            btn_expand = QPushButton("▶")
-            btn_expand.setFixedSize(24, 24)
-            btn_expand.setStyleSheet("border: none; font-size: 14px; color: #888;")
-            btn_expand.setToolTip(tr("Show details"))
-            header_row.addWidget(btn_expand)
-
-            container_layout.addLayout(header_row)
-
-            # ── Text snippet row (always visible, loaded lazily) ──
-            text_snippet_lbl = QLabel("")
-            text_snippet_lbl.setWordWrap(True)
-            text_snippet_lbl.setStyleSheet("font-size: 11px; color: #444; border: none; padding: 0 4px;")
-            text_snippet_lbl.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-            text_snippet_lbl.setMaximumHeight(40)
-            text_snippet_lbl.setVisible(False)
-            container_layout.addWidget(text_snippet_lbl)
-
-            # ── Detail area (hidden by default, expanded on click) ──
-            detail_container = QWidget()
-            detail_container.setVisible(False)
-            detail_layout = QVBoxLayout(detail_container)
-            detail_layout.setContentsMargins(4, 4, 4, 4)
-            detail_layout.setSpacing(4)
-
-            # Image placeholder in detail
-            detail_image_lbl = QLabel(tr("Loading..."))
-            detail_image_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            detail_image_lbl.setMinimumHeight(150)
-            detail_image_lbl.setStyleSheet("background-color: palette(base); border: 1px solid palette(mid); border-radius: 4px;")
-            detail_layout.addWidget(detail_image_lbl)
-
-            # Longer text in detail
-            detail_text_lbl = QLabel("")
-            detail_text_lbl.setWordWrap(True)
-            detail_text_lbl.setStyleSheet("font-size: 12px; padding: 4px; background-color: palette(base); border: 1px solid palette(mid); border-radius: 4px;")
-            detail_text_lbl.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-            detail_text_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            detail_text_lbl.setMaximumHeight(100)
-            detail_layout.addWidget(detail_text_lbl)
-
-            # Action buttons row
-            actions_row = QHBoxLayout()
-            actions_row.setSpacing(6)
-            btn_browse = QPushButton(f"📖 {tr('Browse')}")
-            btn_browse.setFixedHeight(26)
-            btn_browse.setStyleSheet("background-color: #e65100; color: white; border-radius: 3px; padding: 2px 8px; border: none;")
-            btn_browse.clicked.connect(partial(self._vs_navigate_to, partner_id, dlg))
-            actions_row.addWidget(btn_browse)
-
-            btn_puzzle = QPushButton(f"\U0001f9e9 {tr('Puzzle')}")
-            btn_puzzle.setFixedHeight(26)
-            btn_puzzle.setStyleSheet("background-color: #f57c00; color: white; border-radius: 3px; padding: 2px 8px; border: none;")
-            btn_puzzle.clicked.connect(partial(self._vs_add_to_puzzle, partner_id))
-            actions_row.addWidget(btn_puzzle)
-
-            btn_add_list = QPushButton(f"📋 {tr('Add to List')}")
-            btn_add_list.setFixedHeight(26)
-            btn_add_list.setStyleSheet("background-color: #1976d2; color: white; border-radius: 3px; padding: 2px 8px; border: none;")
-            def _add_to_list(_pid=partner_id, _shelf=shelf, _btn=btn_add_list):
-                if hasattr(self, 'lists_mgr') and self.lists_mgr:
-                    items = [{'sys_id': _pid, 'fl_id': '', 'img': ''}]
-                    self.show_add_to_list_menu(items, source=tr("from visual similarity"), anchor_widget=_btn)
-            btn_add_list.clicked.connect(_add_to_list)
-            actions_row.addWidget(btn_add_list)
-
-            btn_add_join = QPushButton(f"🔗 {tr('Add as Join')}")
-            btn_add_join.setFixedHeight(26)
-            btn_add_join.setStyleSheet("background-color: #388e3c; color: white; border-radius: 3px; padding: 2px 8px; border: none;")
-            def _add_as_join(_pid=partner_id, _shelf=shelf, _dlg=dlg):
-                if on_pick:
-                    # Pick mode: fill fragment B in the calling JoinsDialog
-                    on_pick(_pid, _shelf)
-                    _dlg.accept()
-                else:
-                    # Normal mode: open JoinsDialog with partner pre-filled
-                    _dlg.accept()
-                    if parent_dialog:
-                        parent_dialog.close()
-                    self._vs_open_joins_with_partner(sys_id, shelfmark, _pid, _shelf)
-            btn_add_join.clicked.connect(_add_as_join)
-            actions_row.addWidget(btn_add_join)
-
-            actions_row.addStretch()
-            detail_layout.addLayout(actions_row)
-            container_layout.addWidget(detail_container)
-
-            # ── Expand/collapse logic with lazy loading ──
-            _item_state = {'expanded': False, 'detail_loaded': False, 'text_loaded': False}
-
-            def _toggle_expand():
-                _item_state['expanded'] = not _item_state['expanded']
-                detail_container.setVisible(_item_state['expanded'])
-                btn_expand.setText("▼" if _item_state['expanded'] else "▶")
-                # Lazy load text snippet on first reveal
-                if not _item_state['text_loaded']:
-                    _item_state['text_loaded'] = True
-                    _load_text_for_label(text_snippet_lbl, partner_id, max_chars=150)
-                    text_snippet_lbl.setVisible(True)
-                # Lazy load detail image + text on first expand
-                if _item_state['expanded'] and not _item_state['detail_loaded']:
-                    _item_state['detail_loaded'] = True
-                    _load_image_for_label(detail_image_lbl, partner_id, max_width=500, max_height=250)
-                    _load_text_for_label(detail_text_lbl, partner_id, max_chars=500)
-
-            btn_expand.clicked.connect(_toggle_expand)
-            # Also toggle on click anywhere in header row (except buttons)
-            shelf_lbl.mousePressEvent = lambda e: _toggle_expand()
-            meta_lbl.mousePressEvent = lambda e: _toggle_expand()
-            rank_badge.mousePressEvent = lambda e: _toggle_expand()
-
-            return container, partner_id, _item_state
-
-        def _load_batch():
-            """Load next batch of suggestion items."""
-            sd = _vs_state['sorted_data']
-            start = _vs_state['shown_count']
-            end = min(start + _vs_state['batch_size'], len(sd))
-            if start >= len(sd):
-                return
-
-            for i in range(start, end):
-                widget, pid, state = _create_suggestion_item(sd[i], i)
-                scroll_vbox.addWidget(widget)
-                _vs_state['item_widgets'].append((widget, pid, state))
-
-            _vs_state['shown_count'] = end
-
-            # Remove old "Show more" button if exists
-            if hasattr(_load_batch, '_show_more_btn') and _load_batch._show_more_btn:
-                _load_batch._show_more_btn.setParent(None)
-                _load_batch._show_more_btn.deleteLater()
-                _load_batch._show_more_btn = None
-
-            # Add "Show more" button if more items remain
-            if end < len(sd):
-                btn_more = QPushButton(f"▼ {tr('Show more')} ({len(sd) - end} {tr('remaining')})")
-                btn_more.setStyleSheet("background-color: rgba(230, 81, 0, 0.08); color: #e65100; font-weight: bold; padding: 8px; border: 1px solid #ff9800; border-radius: 4px;")
-                btn_more.clicked.connect(_load_batch)
-                scroll_vbox.addWidget(btn_more)
-                _load_batch._show_more_btn = btn_more
-            else:
-                _load_batch._show_more_btn = None
-
-            # Add stretch at the bottom
-            scroll_vbox.addStretch()
-
-        _load_batch._show_more_btn = None
-
-        def _rebuild_list():
-            """Clear and rebuild the suggestion list after sorting."""
-            # Remove all current items
-            while scroll_vbox.count():
-                item = scroll_vbox.takeAt(0)
-                if item.widget():
-                    item.widget().setParent(None)
-                    item.widget().deleteLater()
-            _vs_state['shown_count'] = 0
-            _vs_state['item_widgets'] = []
-            _load_batch._show_more_btn = None
-            _load_batch()
-
-        def _sort_changed(idx):
-            if idx == 0:
-                _vs_state['sorted_data'] = sorted(data, key=lambda x: x.get('rank', 0))
-            elif idx == 1:
-                _vs_state['sorted_data'] = sorted(data, key=lambda x: x.get('library_code', ''))
-            else:
-                _vs_state['sorted_data'] = sorted(data, key=lambda x: x.get('domain', ''))
-            _rebuild_list()
-
-        sort_combo.currentIndexChanged.connect(_sort_changed)
-
-        # Initial batch load
-        _load_batch()
-
-        # ── Bottom action bar ──
-        bottom_bar = QHBoxLayout()
-        bottom_bar.setContentsMargins(8, 4, 8, 8)
-        btn_search_vs = QPushButton(f"🔍 {tr('Search in visual suggestions')}")
-        btn_search_vs.setStyleSheet("background-color: #e65100; color: white; padding: 6px 12px; border-radius: 4px;")
-        def _close_and_search():
-            dlg.accept()
-            if parent_dialog:
-                parent_dialog.close()
-            self._search_in_visual_suggestions(sys_id, shelfmark)
-        btn_search_vs.clicked.connect(_close_and_search)
-        bottom_bar.addWidget(btn_search_vs)
-        bottom_bar.addStretch()
-        btn_close = QPushButton(tr("Close"))
-        btn_close.clicked.connect(dlg.reject)
-        bottom_bar.addWidget(btn_close)
-        main_layout.addLayout(bottom_bar)
-
-        dlg.exec()
-
-    def _vs_navigate_to(self, partner_sys_id, dlg=None):
-        """Navigate browse to a VS partner manuscript."""
-        if dlg:
-            dlg.accept()
-        shelf = None
-        if self.meta_mgr:
-            try:
-                shelf, _ = self.meta_mgr.get_meta_for_id(partner_sys_id)
-            except Exception:
-                pass  # UI element update optional; continue rendering
-        if shelf:
-            self.browse_shelf_input.setText(shelf)
-            self._set_last_browse_field("shelf")
-            self.browse_load()
-        else:
-            # Fall back to direct sys_id browse
-            self.browse_sys_input.setText(partner_sys_id)
-            self._set_last_browse_field("sys")
-            self.browse_load()
-
-    def _vs_open_joins_with_partner(self, orig_sys_id, orig_shelfmark, partner_sys_id, partner_shelfmark):
-        """Open JoinsDialog with fragment A (original) and fragment B (partner) pre-filled."""
-        def browse_shelfmark(target_shelfmark):
-            self.browse_shelf_input.setText(target_shelfmark)
-            self._set_last_browse_field("shelf")
-            self.browse_load()
-
-        dialog = JoinsDialog(
-            self, self.corrections_client,
-            document_id=orig_sys_id,
-            shelfmark=orig_shelfmark,
-            on_browse=browse_shelfmark,
-            shelf_model=getattr(self, 'shelf_model', None),
-            joins_mgr=getattr(self, 'joins_mgr', None),
-            shelf_completer=getattr(self, 'shelf_completer', None),
-            lists_mgr=getattr(self, 'lists_mgr', None),
-            meta_mgr=self.meta_mgr,
-        )
-        # Pre-fill fragment B with the partner shelfmark
-        dialog.frag_b_input.setText(partner_shelfmark)
-        dialog.exec()
-
     def _vs_add_to_puzzle(self, partner_sys_id):
         """Add a VS partner to the Fragment Puzzle."""
         try:
@@ -6007,135 +5463,6 @@ class GenizahGUI(QMainWindow):
             self.add_to_puzzle(partner_sys_id, shelf or partner_sys_id)
         except Exception as e:
             logger.debug(f"VS add to puzzle error: {e}")
-
-    def _vs_get_partners(self, sys_id):
-        """Get VS partner sys_ids from local DB, cache, or server (synchronous)."""
-        # Try local DB
-        try:
-            from shared.visual_similarity_service import get_vs_service
-            vs_svc = get_vs_service(thread_safe=False)
-            if vs_svc.is_available() and vs_svc.has_suggestions(sys_id):
-                return {s['alma_id'] for s in vs_svc.get_suggestions(sys_id, 200)}
-        except Exception:
-            pass  # Cache operation failed; continue without cached data
-        # Try cache
-        if not hasattr(self, '_vs_cache'):
-            self._vs_cache = DesktopVSCache()
-        cached = self._vs_cache.get_cached(sys_id)
-        if cached is not None:
-            return {s['alma_id'] for s in cached}
-        # Try server (synchronous fallback)
-        try:
-            import urllib.request
-            url = f'{self._VS_SERVER_URL}/api/visual_suggestions/{sys_id}?limit=200'
-            with urllib.request.urlopen(url, timeout=self._VS_SERVER_HTTP_TIMEOUT) as resp:
-                data = json.loads(resp.read().decode())
-            self._vs_cache.store(sys_id, data)
-            return {s['alma_id'] for s in data}
-        except Exception:
-            return set()  # Visual similarity lookup failed; continue
-
-    def _search_in_visual_suggestions(self, sys_id=None, shelfmark=None):
-        """Restrict search to visual similarity partner pool ('Search in VS' action)."""
-        if sys_id is None:
-            sys_id = self.current_browse_sid
-        if not sys_id:
-            return
-        if shelfmark is None and self.meta_mgr:
-            try:
-                shelfmark, _ = self.meta_mgr.get_meta_for_id(sys_id)
-            except Exception:
-                pass  # Cache operation failed; continue without cached data
-        shelfmark = shelfmark or sys_id
-
-        partners = self._vs_get_partners(sys_id)
-        if not partners:
-            QMessageBox.information(self, tr("Visual Similarity"), tr("No visual suggestions found for this manuscript."))
-            return
-
-        # Set VS restriction on pre-search restrict
-        self._vs_restrict_sys_ids = partners
-        self._vs_restrict_label = f'{tr("Visual suggestions for")} {shelfmark}'
-
-        # Merge into pre_search_restrict_sys_ids
-        if self.pre_search_restrict_sys_ids is not None:
-            self.pre_search_restrict_sys_ids = self.pre_search_restrict_sys_ids & partners
-        else:
-            self.pre_search_restrict_sys_ids = partners
-
-        # Switch to search tab
-        self._set_active_tab(0)
-
-        # Show VS breadcrumb
-        self._update_vs_breadcrumb()
-
-    def _browse_visual_suggestions(self, sys_id=None, shelfmark=None):
-        """Show VS partner pool as a result set by running a wildcard search restricted to partners."""
-        if sys_id is None:
-            sys_id = self.current_browse_sid
-        if not sys_id:
-            return
-        if shelfmark is None and self.meta_mgr:
-            try:
-                shelfmark, _ = self.meta_mgr.get_meta_for_id(sys_id)
-            except Exception:
-                pass  # Shelfmark lookup failed; use fallback identifier
-        shelfmark = shelfmark or sys_id
-
-        partners = self._vs_get_partners(sys_id)
-        if not partners:
-            QMessageBox.information(self, tr("Visual Similarity"), tr("No visual suggestions found for this manuscript."))
-            return
-
-        # Set VS restriction and search with * in Shelfmark mode to show all partners
-        self._vs_restrict_sys_ids = partners
-        self._vs_restrict_label = f'{tr("Visual suggestions for")} {shelfmark}'
-        self.pre_search_restrict_sys_ids = partners
-
-        # Switch to search tab, set Shelfmark mode with * query
-        self._set_active_tab(0)
-        self.mode_combo.setCurrentIndex(6)  # Shelfmark (#)
-        self.query_input.setText('*')
-        self._update_vs_breadcrumb()
-        self.start_search()
-
-    def _clear_vs_restriction(self):
-        """Clear the visual similarity search restriction."""
-        self._vs_restrict_sys_ids = None
-        self._vs_restrict_label = ''
-        # Recalculate pre_search_restrict_sys_ids without VS component
-        # For simplicity, clear the VS portion; keep other filters if present
-        self.pre_search_restrict_sys_ids = None
-        self._update_vs_breadcrumb()
-
-    def _update_vs_breadcrumb(self):
-        """Show or hide the VS restriction breadcrumb in the search area."""
-        if not hasattr(self, '_vs_breadcrumb_widget'):
-            # Create the breadcrumb widget (once, lazily)
-            self._vs_breadcrumb_widget = QWidget()
-            bc_layout = QHBoxLayout(self._vs_breadcrumb_widget)
-            bc_layout.setContentsMargins(4, 2, 4, 2)
-            self._vs_breadcrumb_label = QLabel()
-            self._vs_breadcrumb_label.setStyleSheet("color: #e65100; font-weight: bold; font-size: 12px;")
-            bc_layout.addWidget(self._vs_breadcrumb_label)
-            self._vs_breadcrumb_clear = QPushButton("✕")
-            self._vs_breadcrumb_clear.setFixedSize(20, 20)
-            self._vs_breadcrumb_clear.setToolTip(tr("Clear VS restriction"))
-            self._vs_breadcrumb_clear.setStyleSheet("background-color: #e65100; color: white; border-radius: 10px; font-size: 11px;")
-            self._vs_breadcrumb_clear.clicked.connect(self._clear_vs_restriction)
-            bc_layout.addWidget(self._vs_breadcrumb_clear)
-            bc_layout.addStretch()
-            # Insert into the search area layout (above results)
-            search_layout = self.results_table.parent().layout()
-            if search_layout:
-                search_layout.insertWidget(0, self._vs_breadcrumb_widget)
-
-        label = getattr(self, '_vs_restrict_label', '')
-        if label:
-            self._vs_breadcrumb_label.setText(f"🔍 {label}")
-            self._vs_breadcrumb_widget.setVisible(True)
-        else:
-            self._vs_breadcrumb_widget.setVisible(False)
 
     def _update_joins_dropdown(self):
         """Update the joins dropdown menu with connected fragments."""
@@ -6175,7 +5502,7 @@ class GenizahGUI(QMainWindow):
                     pgp_frags = get_fragments_for_document(pgp_doc.get('pgpid'))
                     # Filter to multi-fragment documents (>1 fragment)
                     if pgp_frags and len(pgp_frags) > 1:
-                        self.btn_b_joins.setStyleSheet("background-color: #27ae60; color: white; border-radius: 4px;")
+                        theme.set_marked(self.btn_b_joins, True)
                         header_action = self.joins_menu.addAction(
                             tr("{} connected fragments").format(len(pgp_frags)) + " [PGP]"
                         )
@@ -6218,7 +5545,7 @@ class GenizahGUI(QMainWindow):
                                 continue
                             valid_members.append((shelf, member))
                         if valid_members:
-                            self.btn_b_joins.setStyleSheet("background-color: #27ae60; color: white; border-radius: 4px;")
+                            theme.set_marked(self.btn_b_joins, True)
                             header_action = self.joins_menu.addAction(
                                 tr("{} connected fragments").format(len(valid_members) + 1) + " [FJMS]"
                             )
@@ -6241,11 +5568,11 @@ class GenizahGUI(QMainWindow):
             # No user, PGP, or FJMS joins
             action = self.joins_menu.addAction(tr("No joined fragments"))
             action.setEnabled(False)
-            self.btn_b_joins.setStyleSheet("background-color: #95a5a6; color: white; border-radius: 4px;")
+            theme.set_marked(self.btn_b_joins, False)
             return
 
         # Has joins - update button style and add fragment actions
-        self.btn_b_joins.setStyleSheet("background-color: #27ae60; color: white; border-radius: 4px;")
+        theme.set_marked(self.btn_b_joins, True)
 
         # Add header
         header_action = self.joins_menu.addAction(
@@ -6676,7 +6003,8 @@ class GenizahGUI(QMainWindow):
         self.query_input.installEventFilter(self)
 
         self.btn_search = QPushButton(tr("Search")); self.btn_search.clicked.connect(self.toggle_search)
-        self.btn_search.setStyleSheet("background-color: #27ae60; color: white; font-weight: bold; min-width: 80px;")
+        # Narrow: as Stop it gives part of its slot to Pause (search_btn_box below).
+        theme.set_role(self.btn_search, theme.PRIMARY_ROLE, narrow=True)
         self.btn_search.setEnabled(False)
 
         self.query_label = QLabel(tr("Query:"))
@@ -6736,31 +6064,24 @@ class GenizahGUI(QMainWindow):
         self._pause_search.button = self.btn_search_pause
         self._apply_pause_state(self._pause_search, 'hidden')
 
-        # Search/Stop and Pause share ONE fixed-width slot, measured from the Search
-        # button's own natural width (96 px here). Idle: Pause hidden, Stop fills all
-        # 96. Running: Stop 60 + spacing 2 + Pause 34 = 96. The box's width is the
+        # Search/Stop and Pause share ONE fixed-width slot, SEARCH_SLOT_W wide (wider
+        # for a label that needs more). Idle: Pause hidden, Search fills all 94.
+        # Running: Stop 58 + spacing 2 + Pause 34 = 94. The box's width is the
         # same in both states, so nothing in row 1 moves when a search starts AND no
         # empty slot is reserved -- the two problems the earlier revisions traded
         # against each other. RetainSizeWhenHidden is deliberately NOT set: the box,
         # not the button, is what holds the width.
-        # Measured WHILE the stylesheet's min-width still applies -- that is what makes
-        # this button 96 px instead of Qt's 81 px floor, and 96 is the width the pair
-        # has to add up to. Read it before stripping the rule below or the box comes
-        # out 15 px narrower than the button it is meant to match.
-        _search_w = self.btn_search.sizeHint().width()
+        _search_w = max(self.btn_search.sizeHint().width(), SEARCH_SLOT_W)
         self.search_btn_box = QWidget()
         self.search_btn_box.setFixedWidth(_search_w)
         _btn_box = QHBoxLayout(self.search_btn_box)
         _btn_box.setContentsMargins(0, 0, 0, 0)
         _btn_box.setSpacing(2)
-        # Both floors have to come off now that the width is banked: the stylesheet's
-        # min-width (which QStyleSheetStyle feeds into minimumSizeHint, where an
-        # explicit setMinimumWidth(0) cannot outvote it) and Qt's own ~80 px button
-        # floor. Otherwise btn_search refuses to yield the glyph's 34 px and the two
-        # buttons are drawn on top of each other. reset_ui/start_search restyle this
-        # button without min-width anyway, so this is also what they already assume.
-        self.btn_search.setStyleSheet("background-color: #27ae60; color: white; font-weight: bold;")
-        self.btn_search.setMinimumWidth(0)
+        # The button's role is narrow (desktop/theme.py): a role's usual 80 px floor is
+        # a hard minimum, under which btn_search would refuse to yield the glyph's 34 px
+        # and the two buttons would be drawn on top of each other. Its floor is set
+        # here: a narrow button gets no width from the stylesheet.
+        self.btn_search.setMinimumWidth(theme.NARROW_FLOOR)
         self.btn_search.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.btn_search_pause.setMinimumWidth(PAUSE_BTN_W)
         _btn_box.addWidget(self.btn_search)
@@ -7010,8 +6331,8 @@ class GenizahGUI(QMainWindow):
         params_layout.addWidget(self.btn_lab_mode_toggle)
         params_layout.addWidget(self.chk_lab_deep)
 
-        # Help Button
-        btn_help = shape_help_button(QPushButton("?"))
+        # Help Button: in the tab's corner, beside row 1, as on the other tabs (placed below).
+        self.search_help_btn = btn_help = shape_help_button(QPushButton("?"))
         btn_help.setToolTip(f"{tr('Help')} (F1)")
         # Help at the Search section, where F1 opens it from this tab (_SECTION_HELP).
         btn_help.clicked.connect(
@@ -7069,17 +6390,8 @@ class GenizahGUI(QMainWindow):
         # quietly append this button to the far end of row 1.
         row1.insertWidget(row1.indexOf(self.search_btn_box), self.btn_pre_search_filters)
 
-        # Translation toggle button (search tab)
-        self.btn_search_translations = QPushButton()
-        self.btn_search_translations.setCheckable(True)
-        _trans_on_s = load_app_config().get('show_translations', False)
-        self.btn_search_translations.setChecked(_trans_on_s)
-        self.btn_search_translations.setText(tr('Translations ON') if _trans_on_s else tr('Translations OFF'))
-        self.btn_search_translations.setStyleSheet(
-            "QPushButton { background-color: #0369a1; color: white; border-radius: 4px; padding: 2px 8px; font-size: 11px; }"
-            "QPushButton:checked { background-color: #059669; }"
-        )
-        self.btn_search_translations.toggled.connect(self._search_toggle_translations)
+        # Translations: Settings' "Show translations", Browse's globe and the Viewer's button. The
+        # Search tab has none: it stood out in row 2 more than anything a search needs.
 
         row2.addWidget(self.tag_search_combo)
         row2.addWidget(self.variant_controls_container)
@@ -7089,7 +6401,6 @@ class GenizahGUI(QMainWindow):
         row2.addWidget(self.btn_main_exclude)
         row2.addWidget(self.lbl_main_exclude_status)
         row2.addWidget(self.btn_measurement_filter)
-        row2.addWidget(self.btn_search_translations)
 
         # "Search within the results" button in toolbar
         self.search_within_btn = QPushButton()
@@ -7119,7 +6430,6 @@ class GenizahGUI(QMainWindow):
         # The "Matched in" result filter, hidden until the results offer it.
         result_filters.add_matched_in_filter(self, row2)
 
-        row2.addWidget(btn_help)
 
         # --- Responsa Sub-Options Row (visible only when Responsa mode is selected) ---
         self.responsa_sub_row = QWidget()
@@ -7178,14 +6488,20 @@ class GenizahGUI(QMainWindow):
                                 [self.refine_badge, self.refine_cancel_btn, self.gap_input,
                                  self.btn_query_builder, self.sources_label, self.sources_combo])
         # A mode's own options right under the mode list, above the options of every mode.
-        top_layout.addWidget(self.search_row1_container)
+        # Row 1 and the tab's "?" in the corner (the left end in Hebrew), outside the row's box,
+        # so PGP Tags, which empties the row but for the mode list, keeps it.
+        row1_line = QHBoxLayout()
+        row1_line.setContentsMargins(0, 0, 0, 0)
+        row1_line.addWidget(self.search_row1_container, 1)
+        row1_line.addWidget(btn_help)
+        top_layout.addLayout(row1_line)
         top_layout.addWidget(self.responsa_sub_row)
         top_layout.addWidget(self.catalog_sub_row)
         top_layout.addWidget(self.search_row2)
         # Tab in the order the rows show (right to left in Hebrew), not the order the
         # widgets were parented: Gap and Focus Search are inserted into row 1 late, and
         # Tab skipped them (desktop/widgets/tab_order.py).
-        chain_layouts(row1, responsa_sub_layout, catalog_sub_layout, row2)
+        chain_layouts(row1_line, responsa_sub_layout, catalog_sub_layout, row2)
 
         # Pre-search filter chip bar
         self.filter_chip_bar = QWidget()
@@ -7820,7 +7136,7 @@ class GenizahGUI(QMainWindow):
             "Search the corpus for parallels to the text in the box."))
         # Restored by _set_search_available when a build or download gives the index back.
         self.btn_comp_run.setProperty('own_tooltip', self.btn_comp_run.toolTip())
-        self.btn_comp_run.setStyleSheet(parallels_tab.RUN_STYLE)
+        theme.set_role(self.btn_comp_run, theme.PRIMARY_ROLE)
         self.btn_comp_run.setEnabled(False)
         self.btn_comp_recursive = parallels_tab.make_search_again_link(self.run_recursive_composition)
 
@@ -8208,10 +7524,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_translations.setFixedWidth(32)
         _trans_on_b = load_app_config().get('show_translations', False)
         self.btn_b_translations.setChecked(_trans_on_b)
-        self.btn_b_translations.setStyleSheet(
-            "QPushButton { background-color: #94a3b8; color: white; border-radius: 4px; padding: 2px 6px; }"
-            "QPushButton:checked { background-color: #059669; }"
-        )
+        theme.set_role(self.btn_b_translations, theme.TOGGLE_ROLE, narrow=True)    # a 32 px globe
         self.btn_b_translations.toggled.connect(self._browse_toggle_translations)
 
         # Bibliography and catalog buttons (defined here, added to ext_info_row below)
@@ -8454,7 +7767,9 @@ class GenizahGUI(QMainWindow):
         self.btn_b_view_comments.setEnabled(False)
         self.btn_b_view_comments.setVisible(False)  # Hidden by default, show when comments exist
         self.btn_b_view_comments.setFixedSize(32, 32)
-        self.btn_b_view_comments.setStyleSheet("background-color: #f39c12; color: white; border-radius: 4px;")
+        self.btn_b_view_comments.setStyleSheet(
+            "QPushButton { background-color: rgba(243, 156, 18, 40); border: 1px solid #f39c12; border-radius: 4px; }"
+            "QPushButton:hover { background-color: rgba(243, 156, 18, 90); }")
         community_bar.addWidget(self.btn_b_view_comments)
 
         # Joins button with dropdown - show connected fragments
@@ -8463,7 +7778,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_joins.setToolTip(tr("View joined fragments"))
         self.btn_b_joins.setEnabled(False)
         self.btn_b_joins.setFixedSize(40, 32)
-        self.btn_b_joins.setStyleSheet("background-color: #3498db; color: white; border-radius: 4px;")
+        theme.set_marked(self.btn_b_joins, False)
         self.btn_b_joins.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.btn_b_joins.clicked.connect(self._browse_view_joins)
         self.joins_menu = QMenu(self)
@@ -8497,7 +7812,7 @@ class GenizahGUI(QMainWindow):
 
         # Save button (draft)
         self.btn_b_save_draft = QPushButton(f"💾 {tr('Save')}")
-        self.btn_b_save_draft.setStyleSheet("background-color: #3498db; color: white; padding: 5px 15px; border-radius: 3px;")
+        theme.set_role(self.btn_b_save_draft, theme.QUIET_ROLE)
         self.btn_b_save_draft.setToolTip(tr("Save as draft for later editing"))
         self.btn_b_save_draft.clicked.connect(lambda: self._browse_save_correction(submit=False))
         self.btn_b_save_draft.setEnabled(False)
@@ -8505,14 +7820,14 @@ class GenizahGUI(QMainWindow):
 
         # Save and Submit button
         self.btn_b_save_correction = QPushButton(f"📤 {tr('Submit')}")
-        self.btn_b_save_correction.setStyleSheet("background-color: #27ae60; color: white; padding: 5px 15px; border-radius: 3px;")
+        theme.set_role(self.btn_b_save_correction, theme.PRIMARY_ROLE)
         self.btn_b_save_correction.setToolTip(tr("Submit correction for review"))
         self.btn_b_save_correction.clicked.connect(lambda: self._browse_save_correction(submit=True))
         self.btn_b_save_correction.setEnabled(False)
         edit_bar_layout.addWidget(self.btn_b_save_correction)
 
         self.btn_b_cancel_edit = QPushButton(tr("Cancel"))
-        self.btn_b_cancel_edit.setStyleSheet("background-color: #95a5a6; color: white; padding: 5px 15px; border-radius: 3px;")
+        theme.set_role(self.btn_b_cancel_edit, theme.QUIET_ROLE)
         self.btn_b_cancel_edit.clicked.connect(self._browse_cancel_edit)
         edit_bar_layout.addWidget(self.btn_b_cancel_edit)
 
@@ -10604,26 +9919,6 @@ class GenizahGUI(QMainWindow):
         elif url_str.startswith('http'):
             QDesktopServices.openUrl(url)
 
-    def _search_toggle_translations(self, checked):
-        """Toggle show_translations from search tab toolbar button."""
-        if getattr(self, '_s_trans_syncing', False):
-            return
-        self._s_trans_syncing = True
-        try:
-            save_app_config({'show_translations': checked})
-            _label = tr('Translations ON') if checked else tr('Translations OFF')
-            self.btn_search_translations.setText(_label)
-            # Sync all other translation buttons
-            if hasattr(self, 'chk_show_translations'):
-                self.chk_show_translations.setChecked(checked)
-            if hasattr(self, 'btn_b_translations'):
-                self.btn_b_translations.setChecked(checked)
-                self.btn_b_translations.setText(_label)
-        finally:
-            self._s_trans_syncing = False
-        # Refresh search results to show/hide translated titles
-        self._refresh_search_titles()
-
     def _refresh_search_titles(self):
         """Refresh title column in search results to reflect translation state."""
         if not hasattr(self, 'results_table'):
@@ -10652,17 +9947,14 @@ class GenizahGUI(QMainWindow):
             # Sync Settings checkbox
             if hasattr(self, 'chk_show_translations'):
                 self.chk_show_translations.setChecked(checked)
-            # Sync search tab button
-            _label = tr('Translations ON') if checked else tr('Translations OFF')
-            if hasattr(self, 'btn_search_translations'):
-                self.btn_search_translations.setChecked(checked)
-                self.btn_search_translations.setText(_label)
             self._trans_toggle_state = {}
         finally:
             self._b_trans_syncing = False
         self._refresh_browse_extended_info(reset_toggles=True)
         # Also refresh browse title with english_title complement
         self._refresh_browse_title()
+        # And the search results' titles: Settings and the Viewer reach them through the globe.
+        self._refresh_search_titles()
 
     def _refresh_browse_title(self):
         """Refresh the browse info label to reflect current show_translations state."""
@@ -12979,10 +12271,7 @@ class GenizahGUI(QMainWindow):
 
         self._catalog_clear_all_btn = QPushButton(tr("Clear All"))
         self._catalog_clear_all_btn.setFixedHeight(26)
-        self._catalog_clear_all_btn.setStyleSheet(
-            "QPushButton { background: #e74c3c; color: white; border-radius: 3px; padding: 2px 8px; font-size: 11px; }"
-            "QPushButton:hover { background: #c0392b; }"
-        )
+        theme.set_role(self._catalog_clear_all_btn, theme.DANGER_ROLE)
         self._catalog_clear_all_btn.clicked.connect(lambda: self._catalog_remove_filter("all"))
         self._catalog_clear_all_btn.setVisible(False)
         top_row.addWidget(self._catalog_clear_all_btn)
@@ -13714,16 +13003,16 @@ class GenizahGUI(QMainWindow):
                            else 'Showing {shown}/{total} libraries').format(shown=shown, total=total))
             btn.setStyleSheet(
                 "QPushButton { text-align: left; padding: 2px 8px; font-size: 11px; "
-                "background-color: #d32f2f; color: white; border: none; border-radius: 3px; }"
-                "QPushButton:hover { background-color: #b71c1c; }"
+                "background-color: rgba(220, 38, 38, 36); border: 1px solid #dc2626; border-radius: 3px; }"
+                "QPushButton:hover { background-color: rgba(220, 38, 38, 72); }"
             )
         else:  # hide mode, non-empty set
             n = len(flt)
             btn.setText(tr('Hiding {n} library' if n == 1 else 'Hiding {n} libraries').format(n=n))
             btn.setStyleSheet(
                 "QPushButton { text-align: left; padding: 2px 8px; font-size: 11px; "
-                "background-color: #e65100; color: white; border: none; border-radius: 3px; }"
-                "QPushButton:hover { background-color: #bf360c; }"
+                "background-color: rgba(234, 88, 12, 36); border: 1px solid #ea580c; border-radius: 3px; }"
+                "QPushButton:hover { background-color: rgba(234, 88, 12, 72); }"
             )
 
     def _catalog_remove_filter(self, filter_type, library_code=None):
@@ -24002,7 +23291,7 @@ class GenizahGUI(QMainWindow):
                 and mode in ('literal', 'variants', 'fuzzy') and _corpus != 'local'):
             self._layout_offer = (_run_id, query, MODE_VALUES[mode_idx])
 
-        self.is_searching = True; self.btn_search.setText(tr("Stop")); self.btn_search.setStyleSheet("background-color: #c0392b; color: white;")
+        self.is_searching = True; self.btn_search.setText(tr("Stop")); theme.set_role(self.btn_search, theme.DANGER_ROLE)
         # The last run's "Search completed in ..." stays until cleared (timeout 0): it
         # described results this run has just replaced.
         self.statusBar().clearMessage()
@@ -24267,10 +23556,11 @@ class GenizahGUI(QMainWindow):
             btn.setText(PAUSE_GLYPH)
             btn.setAccessibleName(tr("Pause"))
             btn.setToolTip(tr("Pause — the search stops at the next checkpoint and keeps what it found"))
-            # The :disabled rule is NOT optional. Every button in this file sets a
-            # literal background-color, which overrides the disabled palette — without
-            # it the 'pausing' state renders as a full-strength, apparently-clickable
-            # orange button that ignores clicks.
+            # The :disabled rule is NOT optional. A literal background-color
+            # overrides the disabled palette — without it the 'pausing' state renders
+            # as a full-strength, apparently-clickable orange button that ignores
+            # clicks. The orange is this face's own: the Resume face's role goes first.
+            theme.clear_role(btn)
             btn.setStyleSheet(
                 "QPushButton { background-color: #e67e22; color: white; font-weight: bold; }"
                 "QPushButton:disabled { background-color: #9e9e9e; color: #e8e8e8; }"
@@ -24285,10 +23575,7 @@ class GenizahGUI(QMainWindow):
             btn.setText(RESUME_GLYPH)
             btn.setAccessibleName(tr("Resume"))
             btn.setToolTip(tr("Resume the search from where it paused"))
-            btn.setStyleSheet(
-                "QPushButton { background-color: #27ae60; color: white; font-weight: bold; }"
-                "QPushButton:disabled { background-color: #9e9e9e; color: #e8e8e8; }"
-            )
+            theme.set_role(btn, theme.PRIMARY_ROLE, narrow=True)   # the main action again
             btn.setEnabled(True)
         btn.setVisible(True)
 
@@ -24418,7 +23705,7 @@ class GenizahGUI(QMainWindow):
         # next state. The zero-result branch of on_search_finished decides
         # afresh right after this call.
         self._set_local_scope_strip_visible(False)
-        self.is_searching = False; self.btn_search.setText(tr("Search")); self.btn_search.setStyleSheet("background-color: #27ae60; color: white;")
+        self.is_searching = False; self.btn_search.setText(tr("Search")); theme.set_role(self.btn_search, theme.PRIMARY_ROLE)
         self._completing_chain = False
         # reset_ui is the single funnel every search exit path reaches, so hiding
         # here guarantees no orphaned visible Pause button on any of them.
@@ -25913,7 +25200,7 @@ class GenizahGUI(QMainWindow):
         # The shown results were not stopped: Stop here must not mark them partial.
         was_cancelled = getattr(self, '_search_was_cancelled', False)
         self._search_was_cancelled = False
-        self.is_searching = True; self.btn_search.setText(tr("Stop")); self.btn_search.setStyleSheet("background-color: #c0392b; color: white;")
+        self.is_searching = True; self.btn_search.setText(tr("Stop")); theme.set_role(self.btn_search, theme.DANGER_ROLE)
         self._completing_chain = True
         self.search_within_btn.setVisible(False)
         self.search_progress.setRange(0, 100); self.search_progress.setValue(0); self.search_progress.setFormat("%p%"); self.search_progress.setVisible(True)
@@ -30834,7 +30121,7 @@ class GenizahGUI(QMainWindow):
     def reset_comp_ui(self):
         self._comp_grouping_active = False
         self.is_comp_running = False; self.btn_comp_run.setText(tr("Search"))
-        self.btn_comp_run.setStyleSheet(parallels_tab.RUN_STYLE)
+        theme.set_role(self.btn_comp_run, theme.PRIMARY_ROLE)
         self._apply_pause_state(self._pause_comp, 'hidden')
         self._pause_comp.state = 'idle'
         self.comp_progress.setVisible(False)
@@ -31049,7 +30336,7 @@ class GenizahGUI(QMainWindow):
         self.comp_last_eta_update = 0.0
         self.comp_last_eta_text = ""
         self.btn_comp_run.setText(tr("Stop"))
-        self.btn_comp_run.setStyleSheet("background-color: #c0392b; color: white;")
+        theme.set_role(self.btn_comp_run, theme.DANGER_ROLE)
 
         if hasattr(self, 'btn_comp_recursive'):
             self.btn_comp_recursive.setEnabled(False)
@@ -31800,7 +31087,7 @@ class GenizahGUI(QMainWindow):
         self._comp_grouping_active = True
         self.comp_has_grouped_results = False
         self.btn_comp_run.setText(tr("Stop"))
-        self.btn_comp_run.setStyleSheet("background-color: #c0392b; color: white;")
+        theme.set_role(self.btn_comp_run, theme.DANGER_ROLE)
         self.comp_progress.setVisible(True)
         total_items = (len(items) if items else 0) + (len(filtered_items) if filtered_items else 0)
         self.comp_progress.setRange(0, total_items)
@@ -32237,7 +31524,7 @@ class GenizahGUI(QMainWindow):
         # mutation happens to refresh them.
         self._refresh_witness_panel()
         self.btn_comp_run.setText(tr("Search"))
-        self.btn_comp_run.setStyleSheet(parallels_tab.RUN_STYLE)
+        theme.set_role(self.btn_comp_run, theme.PRIMARY_ROLE)
         # THE auto-expand trigger. Here because this is the one point every
         # completion path passes through with composition processing idle:
         # flat rendering, grouped rendering, and the grouping-error fallback
@@ -38332,6 +37619,7 @@ if __name__ == "__main__":
 
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    theme.apply(app)   # light or dark, for the button roles (desktop/theme.py)
     # Qt's own buttons (the Yes / No of every QMessageBox.question) in
     # Hebrew; before any dialog, including the "already open" one below.
     _qt_translator = install_qt_translations(app, CURRENT_LANG)

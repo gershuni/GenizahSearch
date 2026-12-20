@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy
 
+from desktop import theme
 from genizah_core import load_app_config, save_app_config, tr
 
 TIPS_OFF_KEY = 'tips_off'
@@ -396,10 +397,9 @@ class TipStrip(QFrame):
         self.label.setWordWrap(True)
         self.label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.btn_show = QPushButton(tr("Show me"))
-        self.btn_show.setStyleSheet(
-            "QPushButton { background-color: #f39c12; color: white; font-weight: bold;"
-            " border-radius: 4px; padding: 4px 10px; }")
+        theme.set_role(self.btn_show, theme.PRIMARY_ROLE)
         self.btn_next = QPushButton(tr("Next tip"))
+        theme.set_role(self.btn_next, theme.QUIET_ROLE)
         self.btn_off = QPushButton(tr("Don't show tips"))
         self.btn_off.setFlat(True)
         self.btn_off.setStyleSheet("QPushButton { color: #7a5b00; text-decoration: underline; border: none; }")

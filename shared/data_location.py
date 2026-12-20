@@ -7,8 +7,8 @@ Until this module, about twenty places wrote that folder out by hand, each readi
 Windows. They disagree when it is not (a Linux developer machine, the web server), and each
 keeps its own behaviour there, named by ``without_localappdata``:
 
-* ``HOME``: ``~/GenizahSearchPro/data``. The Data Manager (``shared/data_catalog.py``),
-  ``Config.DOWNLOADED_CORPUS`` and the visual-similarity cache.
+* ``HOME``: ``~/GenizahSearchPro/data``. The Data Manager (``shared/data_catalog.py``) and
+  ``Config.DOWNLOADED_CORPUS``.
 * ``RELATIVE``: ``GenizahSearchPro/data``, relative to the working folder. The PGP, FJMS,
   NLI cross-reference, FGP, visual-similarity and translation services.
 * ``NONE``: no downloaded copy is looked for; the service reads the copy beside the code.

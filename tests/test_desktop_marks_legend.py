@@ -1,7 +1,6 @@
 """The desktop's "?" beside a Genuzot transcription (GS-274 option A)."""
 
 import ast
-import inspect
 import os
 import sys
 from pathlib import Path
@@ -171,13 +170,6 @@ def test_the_pane_guard_can_fail(tmp_path, monkeypatch):
         encoding="utf-8")
     monkeypatch.setattr(sys.modules[__name__], "REPO", tmp_path)
     assert _pane_writers_without_sync("probe.py", "browse_text") == ["probe.py:1 shows"]
-
-
-def test_the_similarity_preview_shows_its_text_as_plain_text():
-    """The preview's QLabel guessed rich text, so `<...>` in a page vanished."""
-    src = inspect.getsource(GenizahGUI._show_vs_dialog)
-    plain = src.index("_lbl.setTextFormat(Qt.TextFormat.PlainText)")
-    assert plain < src.index("_lbl.setText(snippet)")
 
 
 @pytest.mark.parametrize("lang", ["en", "he"])

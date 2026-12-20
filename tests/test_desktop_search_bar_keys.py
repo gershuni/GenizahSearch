@@ -73,7 +73,8 @@ def _row1_stops(w):
     return [w.query_input, w.gap_input, w.btn_query_builder, w.sources_combo,
             w.mode_combo, w.mode_combo.parentWidget().help_button,
             w.btn_pre_search_filters,
-            w.btn_search, w.btn_search_pause, w.corpus_scope_combo, w.btn_reset_search]
+            w.btn_search, w.btn_search_pause, w.corpus_scope_combo, w.btn_reset_search,
+            w.search_help_btn]                  # the tab's "?", in the corner beside row 1
 
 
 def test_tab_walks_row_one_in_visual_order(bar):
@@ -90,7 +91,7 @@ def test_tab_walks_row_one_in_visual_order(bar):
 
 def test_tab_continues_from_row_one_into_row_two(bar):
     w, panel, _, _ = bar
-    seen = _tab_through(panel, w.btn_reset_search, 1)
+    seen = _tab_through(panel, w.search_help_btn, 1)
     first_row2 = [x for x in widgets_in_layout_order(w.search_row2.flow) if x.isVisible() and x.isEnabled()][0]
     assert seen[1] is first_row2
 

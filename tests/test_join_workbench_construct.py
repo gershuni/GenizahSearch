@@ -152,18 +152,21 @@ def test_join_query_builder_mode_and_single_text_round_trip():
     assert b2._single_widget.isVisibleTo(b2) is True
 
 
-def test_find_button_green_toggles_to_red_stop():
-    """Find Candidates is green and toggles to a red Stop."""
+def test_find_button_is_the_main_action_and_toggles_to_the_danger_stop():
+    """Find Candidates is the main action, like the main Search button, and Stop the danger
+    role while a search runs (desktop/theme.py)."""
     from unittest.mock import MagicMock
 
+    from desktop import theme
     from desktop.join_workbench import JoinCandidatePane
 
     pane = JoinCandidatePane(wb=MagicMock(), executor=None)
-    assert "#27ae60" in pane.btn_find.styleSheet()    # green idle (main-search parity)
+    assert theme.role_of(pane.btn_find) == theme.PRIMARY_ROLE     # main-search parity
     pane._set_find_button_searching(True)
-    assert "#c0392b" in pane.btn_find.styleSheet()     # red Stop while searching
+    assert theme.role_of(pane.btn_find) == theme.DANGER_ROLE      # Stop while searching
     pane._set_find_button_searching(False)
-    assert "#27ae60" in pane.btn_find.styleSheet()     # back to green
+    assert theme.role_of(pane.btn_find) == theme.PRIMARY_ROLE     # and back
+    assert pane.btn_find.styleSheet() == theme.build_stylesheet(theme._scheme["dark"])
 
 
 def test_join_workbench_window_opens():

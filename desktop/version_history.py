@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (
 )
 
 import genizah_core
+from desktop import theme
 from genizah_core import tr
 from shared.whats_new_history import CATEGORY_LABELS, app_note, from_public, localize
 
@@ -188,10 +189,10 @@ class VersionHistoryDialog(QDialog):
         buttons.addStretch()
         if self.update_mode:
             self.update_btn = QPushButton(tr('Update Now'))
-            self.update_btn.setStyleSheet('background-color: #17a2b8; color: white; font-weight: bold; '
-                                          'border-radius: 4px; padding: 6px 16px;')
+            theme.set_role(self.update_btn, theme.PRIMARY_ROLE)
             self.update_btn.clicked.connect(self.accept)
             later = QPushButton(tr('Later'))
+            theme.set_role(later, theme.QUIET_ROLE)
             later.clicked.connect(self.reject)
             buttons.addWidget(self.update_btn)
             buttons.addWidget(later)

@@ -2,7 +2,7 @@
 """The "?" on every tab, and F1 in the windows of their own (desktop/help_button.py).
 
 Browse by Identification, Personal Lists, Community and My Library had F1 alone, which nothing on
-screen showed: each now has the orange "?" Search, Parallels Search and Browse have, opening Help
+screen showed: each now has the round "?" Search, Parallels Search and Browse have, opening Help
 at the section F1 opens. In Settings, the Joins Lab, the Fragment Puzzle, Pick from the shelf and
 Lab Mode's Advanced Scoring, F1 did nothing (the main window's key does not reach another
 window): it now opens Help at the window's section, and so does a "?" there.
@@ -22,7 +22,7 @@ import pytest  # noqa: E402
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
 
 from PyQt6.QtCore import Qt  # noqa: E402
-from PyQt6.QtGui import QKeySequence, QShortcut  # noqa: E402
+from PyQt6.QtGui import QFont, QKeySequence, QShortcut  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QMainWindow, QPushButton, QWidget  # noqa: E402
 
@@ -141,9 +141,8 @@ def test_my_library_has_a_question_mark_opening_the_section_f1_opens(english):
 def test_the_question_mark_is_a_circle():
     """A square with a radius of half its side. Qt drops a radius larger than half the height:
     the five copies of the style (radius 15 on a button the style sheet left 30 x 16) drew a
-    flat orange rectangle. The host's style sheet is Lab Mode's panel's, which reaches its
-    children: its bottom margin left the "?" there 19 px high."""
-    from PyQt6.QtGui import QColor
+    flat rectangle. The host's style sheet is Lab Mode's panel's, which reaches its children: its
+    bottom margin would leave the "?" there 15 px high."""
     host = QWidget()
     _KEEP.append(host)
     host.setStyleSheet("border-radius: 5px; margin-bottom: 5px;")      # genizah_app.LabPanel's
@@ -154,16 +153,29 @@ def test_the_question_mark_is_a_circle():
     host.show()
     APP.processEvents()
     assert button.width() == button.height() == hb.HELP_BUTTON_SIZE
-    # Through the window it is in: the button's own grab fills its whole square with its colour.
+    # Through the window it is in: the button's own grab fills its whole square.
     image = host.grab(button.geometry()).toImage()
     w, h = image.width(), image.height()
-    orange = QColor("#f39c12")
+    ground = host.grab().toImage().pixelColor(2, 2).lightness()          # the window behind it
 
-    def is_orange(x, y):
-        c = image.pixelColor(x, y)
-        return max(abs(c.red() - orange.red()), abs(c.green() - orange.green()), abs(c.blue() - orange.blue())) < 40
-    assert is_orange(w // 2, 2) and is_orange(2, h // 2)               # the edges' middles are the circle
-    assert not any(is_orange(x, y) for x, y in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)))   # corners are not
+    def is_ring(x, y):
+        return ground - image.pixelColor(x, y).lightness() > 30
+    assert any(is_ring(w // 2, y) for y in range(3)) and any(is_ring(x, h // 2) for x in range(3))
+    assert not any(is_ring(x, y) for x, y in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)))   # corners are not
+
+
+def test_the_question_mark_is_an_orange_ring():
+    """An orange ring and a deeper orange "?", semibold, on the window's own colour: it was a
+    filled orange circle with a bold white "?", which stood out more than the buttons beside it."""
+    button = hb.help_button(QWidget(), "search")
+    _KEEP.append(button)
+    button.ensurePolished()
+    assert hb.HELP_BUTTON_SIZE == 20
+    assert "background-color: transparent" in hb.HELP_BUTTON_STYLE
+    assert f"border: 1px solid {hb.HELP_RING}" in hb.HELP_BUTTON_STYLE
+    assert "color: white" not in hb.HELP_BUTTON_STYLE
+    assert button.font().weight() == QFont.Weight.DemiBold
+    assert button.palette().buttonText().color().name() == hb.HELP_MARK
 
 
 def test_every_orange_question_mark_takes_the_one_shape():

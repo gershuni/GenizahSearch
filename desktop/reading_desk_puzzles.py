@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6 import sip
 
+from desktop import theme
 from desktop.gui_threads import _retire_worker
 from desktop.reading_desk_images import SIDE_WIDTH, _escape, bounded_image, image_controls
 from desktop.viewers import ZoomableScrollArea
@@ -414,7 +415,7 @@ class PuzzleImagesView(QWidget):
             layout.addWidget(self._message(tr('No puzzle of these fragments yet.')))
             arrange = QPushButton(tr('Arrange in Puzzle'))
             arrange.setObjectName('rd-puzzle-arrange')
-            arrange.setStyleSheet("background-color: #40916c; color: white; padding: 3px 10px; border-radius: 3px;")
+            theme.set_role(arrange, theme.PRIMARY_ROLE)
             arrange.clicked.connect(lambda _checked=False: self.arrange_requested.emit())
             layout.addWidget(arrange, 0, Qt.AlignmentFlag.AlignHCenter)
             layout.addStretch()

@@ -1283,8 +1283,7 @@ def test_live_vs_path_emits_visual_similarity(monkeypatch, _reset_telemetry_stat
     """open_joins_workbench with source='visual' must emit dialog_name='visual_similarity'
     in source (static check — live path in open_joins_workbench, not dead handler).
 
-    BLOCKER: VS event must NOT come from _browse_view_visual_similarity (dead) or
-    _show_vs_dialog (dead, leaks shelfmark).
+    BLOCKER: VS event must NOT come from _browse_view_visual_similarity (dead).
     """
     import genizah_app as app
     import inspect

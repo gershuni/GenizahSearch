@@ -58,6 +58,7 @@ from genizah_core import (
     tr, CURRENT_LANG,
     load_app_config, save_app_config, generate_tabular_syntax, get_logger,
 )
+from desktop import theme
 from desktop.help_button import help_button, help_key, shape_help_button
 
 logger = get_logger(__name__)
@@ -350,7 +351,7 @@ class TabularQueryBuilderDialog(QDialog):
         btn_cancel.clicked.connect(self.reject)
         btn_row.addWidget(btn_cancel)
         btn_search = QPushButton(tr("Search"))
-        btn_search.setStyleSheet("background-color: #27ae60; color: white; font-weight: bold; padding: 6px 20px;")
+        theme.set_role(btn_search, theme.PRIMARY_ROLE)
         btn_search.clicked.connect(self._apply)
         # Enter in a word box searches. Without a default, a QDialog pressed the first button
         # it found, + Add Component.
@@ -1419,13 +1420,9 @@ class SettingsDialog(QDialog):
         def _on_settings_trans_changed(state):
             checked = state == 2
             save_app_config({'show_translations': checked})
-            _label = tr('Translations ON') if checked else tr('Translations OFF')
             if hasattr(self.main_win, 'btn_b_translations'):
-                self.main_win.btn_b_translations.setChecked(checked)
-                self.main_win.btn_b_translations.setText(_label)
-            if hasattr(self.main_win, 'btn_search_translations'):
-                self.main_win.btn_search_translations.setChecked(checked)
-                self.main_win.btn_search_translations.setText(_label)
+                # Its handler refreshes Browse and the search results' titles.
+                self.main_win.btn_b_translations.setChecked(checked)    # its label is the globe
         self.main_win.chk_show_translations.stateChanged.connect(_on_settings_trans_changed)
         trans_row = QHBoxLayout()
         trans_row.addWidget(self.main_win.chk_show_translations)

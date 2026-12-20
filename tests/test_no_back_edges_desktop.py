@@ -57,7 +57,6 @@ DESKTOP_MODULES = [
     "desktop/update_ui.py",   # pre-registered; skip-until-exists guard
     "desktop/index_rebuild_bar.py",   # Index rebuild beside the live one: the main-window line
     "desktop/viewers.py",
-    "desktop/vs_cache.py",
     # Registered (repo-structure): these five had no guard before the
     # registry-completeness test below existed.
     "desktop/passage_lifecycle.py",
@@ -65,7 +64,8 @@ DESKTOP_MODULES = [
     "desktop/passage_local.py",
     # "Also very short passages": the staged second search.
     "desktop/passage_staged.py",
-    "desktop/parallels_tab.py",          # the Parallels tab: former name, run look, Search again
+    "desktop/parallels_tab.py",          # the Parallels tab: former name, Search again
+    "desktop/theme.py",                  # the application stylesheet and the button roles
     # Marked words (*word*) in letter-level results.
     "desktop/passage_cues_view.py",
     # The "?" beside a search option, and its popup.

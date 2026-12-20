@@ -208,9 +208,10 @@ def test_stop_search_wiring_present():
     assert "_set_find_button_searching" in _SRC
 
 
-def test_find_button_green_with_red_stop():
-    assert "#27ae60" in _SRC   # green idle (matches main-search button)
-    assert "#c0392b" in _SRC   # red Stop
+def test_find_button_is_the_main_action_with_the_danger_stop():
+    assert "theme.set_role(self.btn_find, theme.PRIMARY_ROLE)" in _SRC   # as the main Search button
+    assert "theme.set_role(self.btn_find, theme.DANGER_ROLE)" in _SRC    # Stop
+    assert "self.btn_find.setStyleSheet(" not in _SRC
 
 
 def test_cancel_renders_partial_results_and_guards_generation():

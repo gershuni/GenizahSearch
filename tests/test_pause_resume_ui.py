@@ -37,14 +37,22 @@ class _FakeButton:
         self.text = None
         self.visible = None
         self.enabled = None
-        self.style = ''
+        self.sheet = ''
+        self.props = {}
         self.tooltip = ''
         self.accessible_name = None
 
     def setText(self, t): self.text = t
     def setVisible(self, v): self.visible = v
     def setEnabled(self, e): self.enabled = e
-    def setStyleSheet(self, s): self.style = s
+    def setStyleSheet(self, s): self.sheet = s
+    def styleSheet(self): return self.sheet
+    def style(self): return self                # set_role polishes the button again
+    def unpolish(self, widget): pass
+    def polish(self, widget): pass
+    def update(self): pass
+    def setProperty(self, name, value): self.props[name] = value
+    def property(self, name): return self.props.get(name)
     def setToolTip(self, t): self.tooltip = t
     def setAccessibleName(self, t): self.accessible_name = t
 
@@ -314,15 +322,26 @@ def test_a_glyph_face_still_carries_a_readable_label(running_search):
         assert s._pause_search.button.tooltip, state
 
 
-def test_both_stylesheets_carry_a_disabled_rule(running_search):
-    """Every button in genizah_app sets a literal background-color, which
-    overrides the disabled palette. Without an explicit :disabled rule the
-    "Pausing..." state renders as a full-strength, clickable-looking button."""
+def test_both_faces_carry_a_disabled_rule(running_search):
+    """A literal background-color overrides the disabled palette. Without an
+    explicit :disabled rule the "Pausing..." state renders as a full-strength,
+    clickable-looking button. Pause's orange is its own style string; Resume is
+    the main action's role (desktop/theme.py), whose sheet has the rule."""
+    from desktop import theme
+
     s = running_search
+    button = s._pause_search.button
     s._apply_pause_state(s._pause_search, 'pause')
-    assert 'QPushButton:disabled' in s._pause_search.button.style
-    s._apply_pause_state(s._pause_search, 'resume')
-    assert 'QPushButton:disabled' in s._pause_search.button.style
+    assert 'QPushButton:disabled' in button.sheet and '#e67e22' in button.sheet
+    assert theme.role_of(button) is None
+    for _ in range(2):                                             # a repeated Resume is harmless
+        s._apply_pause_state(s._pause_search, 'resume')
+        assert theme.role_of(button) == theme.PRIMARY_ROLE
+        assert button.property(theme.NARROW_PROPERTY) is True
+        assert 'QPushButton[role="primary"]:disabled' in button.sheet and '#e67e22' not in button.sheet
+    s._apply_pause_state(s._pause_search, 'pause')                 # Resume, then Pause again
+    assert theme.role_of(button) is None
+    assert 'QPushButton:disabled' in button.sheet and '#e67e22' in button.sheet
 
 
 def test_apply_pause_state_tolerates_a_missing_button():

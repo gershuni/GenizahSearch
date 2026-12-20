@@ -187,6 +187,7 @@ class NavButton(QPushButton):
     def __init__(self, glyph: str, label: str, parent=None, *, checkable: bool = False):
         super().__init__(parent)
         self._glyph = glyph
+        self._image = None              # a picture in place of the glyph: ``set_image``
         self._label = label or ""
         self._hint = ""
         self._compact = False
@@ -246,8 +247,14 @@ class NavButton(QPushButton):
             font.setBold(True)
         return QFontMetrics(font).horizontalAdvance(self._label)
 
+    def set_image(self, icon):
+        """Show *icon*, a picture, in place of the glyph (the website: the program's own icon);
+        a null icon keeps the glyph."""
+        self._image = None if icon is None or icon.isNull() else icon
+        self.repaint_icon()
+
     def repaint_icon(self):
-        self.setIcon(glyph_icon(self._glyph, _text_color()))
+        self.setIcon(self._image if self._image is not None else glyph_icon(self._glyph, _text_color()))
 
     def _render(self):
         shown = ""

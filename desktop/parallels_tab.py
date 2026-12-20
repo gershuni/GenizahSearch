@@ -1,12 +1,9 @@
-"""The desktop Parallels Search tab: its former name, its run button's look, and
-"Search again with the results".
+"""The desktop Parallels Search tab: its former name and "Search again with the results".
 
 Kept out of `genizah_app.py`, which only wires these in (`tests/test_size_ratchet.py`):
 
 * `note_former_name` -- the tab was called Composition Search until it took the
   website's name; the side menu's and the tab's hover say so.
-* `RUN_STYLE` -- the run button (Search) at rest, set when the tab is built and
-  whenever a run ends, so it reads the same before and after a run.
 * `make_search_again_link` / `update_search_again_link` -- a chunk search can be
   run again with the full text of the pages it found added to the user's text,
   to reach copies the text alone does not find
@@ -29,8 +26,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QMenu, QPushButton
 
 from genizah_core import tr
-
-RUN_STYLE = "background-color: #2980b9; color: white; font-weight: bold;"
 
 LINK_STYLE = ("QPushButton { color: #2e86c1; text-decoration: underline; border: none;"
               " padding: 2px 6px; }"

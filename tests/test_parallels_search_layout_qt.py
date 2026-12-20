@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (  # noqa: E402
     QApplication, QMainWindow, QPushButton, QTabWidget, QTreeWidgetItem, QWidget)
 
 import genizah_app  # noqa: E402
-from desktop import parallels_tab  # noqa: E402
+from desktop import parallels_tab, theme  # noqa: E402
 from genizah_app import GenizahGUI  # noqa: E402
 from genizah_core import tr  # noqa: E402
 
@@ -73,8 +73,11 @@ def win():
 
 
 def test_the_run_button_reads_search_and_keeps_its_bold(win):
+    """Its look, bold included, is the main action's (desktop/theme.py)."""
     assert win.btn_comp_run.text() == tr("Search")
-    assert 'font-weight: bold' in win.btn_comp_run.styleSheet()
+    assert theme.role_of(win.btn_comp_run) == theme.PRIMARY_ROLE
+    win.btn_comp_run.ensurePolished()
+    assert win.btn_comp_run.font().bold()
 
 
 def test_search_new_and_the_corpus_choice_sit_at_the_end_of_the_method_row(win):

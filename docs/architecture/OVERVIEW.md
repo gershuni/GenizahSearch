@@ -96,7 +96,12 @@ Curated pointers, not a listing.
   dialogs, widgets, the result viewer, the update UI and telemetry live in `desktop/`
   ([desktop/telemetry.py](../../desktop/telemetry.py) classifies crash frames by source-file
   basename). Several desktop-only modules still sit at the repository root (see the root-file
-  table below).
+  table below). The look is decided in [desktop/theme.py](../../desktop/theme.py): one
+  stylesheet built from named colours and sizes, and the button roles (`set_role`: primary, danger,
+  quiet), set on each role button and not on the application (an application stylesheet makes Qt
+  size every spin box differently). A new button takes a role, not a style string of its own:
+  [tests/test_desktop_stylesheet_ratchet.py](../../tests/test_desktop_stylesheet_ratchet.py) pins
+  the number of `setStyleSheet` calls, which may fall and never rise.
 - **Discovery (computed identifications, live beta).**
   [shared/discovery_service.py](../../shared/discovery_service.py) is the async chokepoint for
   every read; [shared/discovery_relation_matrix.py](../../shared/discovery_relation_matrix.py) is

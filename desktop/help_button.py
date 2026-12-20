@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The "?" that opens Help at a section, and F1 in a window of its own.
 
-Search, Parallels Search and Browse by Shelfmark had the orange "?" (Help at their section); the
+Search, Parallels Search and Browse by Shelfmark had a "?" (Help at their section); the
 other tabs had only F1, which nothing on screen showed. And F1 is the main window's key: in a
 window of its own (Settings, the Joins Lab, the Fragment Puzzle, Pick from the shelf) it did
 nothing. ``help_button`` makes the "?", ``help_key`` the F1 of such a window; both open Help
@@ -18,18 +18,26 @@ from PyQt6.QtWidgets import QApplication, QPushButton
 
 from genizah_core import tr
 
-#: The orange round "?": a square of this side, with a radius of half of it. Qt drops a radius
-#: larger than half the button's height, so the old style (radius 15 on a 30-wide button that the
-#: style sheet left 16 high) drew a flat rectangle. ``margin: 0`` because a parent's style sheet
-#: reaches its children: Lab Mode's panel gives every child a 5 px bottom margin, which would leave
-#: the circle 19 px high.
-HELP_BUTTON_SIZE = 24
-HELP_BUTTON_STYLE = ("QPushButton { background-color: #f39c12; color: white; font-weight: bold; border: none; "
-                     f"border-radius: {HELP_BUTTON_SIZE // 2}px; padding: 0; margin: 0; }}")
+#: The round "?": a square of this side, with a radius of half of it. Qt drops a radius larger
+#: than half the button's height, so the old style (radius 15 on a 30-wide button that the style
+#: sheet left 16 high) drew a flat rectangle. ``margin: 0`` because a parent's style sheet reaches
+#: its children: Lab Mode's panel gives every child a 5 px bottom margin, which would leave the
+#: circle 15 px high.
+HELP_BUTTON_SIZE = 20
+#: An orange ring with a deeper orange "?", semibold, which read on a light and a dark window
+#: alike; a pale orange inside under the mouse and with the keyboard focus. It was a filled orange
+#: circle with a bold white "?", which stood out more than the buttons beside it.
+HELP_RING = "#f39c12"
+HELP_MARK = "#d97706"
+HELP_BUTTON_STYLE = (
+    f"QPushButton {{ background-color: transparent; color: {HELP_MARK}; font-weight: 600; "
+    f"border: 1px solid {HELP_RING}; border-radius: {HELP_BUTTON_SIZE // 2}px; padding: 0; margin: 0; }}"
+    f"QPushButton:hover, QPushButton:focus {{ background-color: rgba(243, 156, 18, 40); border-color: {HELP_MARK}; }}"
+    "QPushButton:pressed { background-color: rgba(243, 156, 18, 90); }")
 
 
 def shape_help_button(button: QPushButton) -> QPushButton:
-    """``button`` as the orange round "?", the one look every "?" opening Help has."""
+    """``button`` as the round "?", the one look every "?" opening Help has."""
     button.setFixedSize(HELP_BUTTON_SIZE, HELP_BUTTON_SIZE)
     button.setStyleSheet(HELP_BUTTON_STYLE)
     return button
@@ -57,7 +65,7 @@ def open_help(widget, section):
 
 
 def help_button(widget, section):
-    """The orange "?" opening Help at ``section`` from ``widget``'s main window (``widget`` is
+    """The round "?" opening Help at ``section`` from ``widget``'s main window (``widget`` is
     the main window, or the tab or window the button is in)."""
     button = shape_help_button(QPushButton("?"))
     button.setToolTip(f"{tr('Help')} (F1)")

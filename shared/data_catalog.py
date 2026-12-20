@@ -28,7 +28,7 @@ when one is missing. Visual similarity and the corpus are one click in the Data 
 The corpus (``Transcriptions.txt``, CC BY) is listed as a download for the local index build: a
 copy beside the program wins over a downloaded one (``shared/config.py``). The dictionaries
 (Blau, Lane, Friedman) and the discovery data are not listed: the desktop does
-not read them. User data (saved joins, the visual-similarity cache, My Library) is never listed.
+not read them. User data (saved joins, My Library) is never listed.
 """
 from __future__ import annotations
 

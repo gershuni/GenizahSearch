@@ -9,10 +9,10 @@
   disk, a folder that cannot be written to) says that instead, and where to look
   (`shared/data_manifest.py::STATE_NOT_SAVED`). The offline data pack window keeps its own
   wording: its failure is a local file's, not the connection's.
-- **The orange "?" that opens Help is round, and made in one place.** Five copies of its style
+- **The "?" that opens Help is round, and made in one place.** Five copies of its style
   (Search, Parallels Search, Browse by Shelfmark, Lab Mode, the Tabular Search window), with two
   radii, beside the shared one in `desktop/help_button.py`, drew a flat 30 x 16 rectangle: Qt
   drops a corner radius larger than half the button's height. `shape_help_button` now makes every
-  "?" a 24 x 24 square with a radius of 12 and no margin (Lab Mode's panel gives its children a
+  "?" a square with a radius of half its side and no margin (Lab Mode's panel gives its children a
   5 px bottom margin), a circle. The small grey "?" beside an option
   (`desktop/option_help.py`) is unchanged.

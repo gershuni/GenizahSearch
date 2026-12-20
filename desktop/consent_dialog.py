@@ -23,7 +23,7 @@ Design invariants:
 from __future__ import annotations
 
 import genizah_core
-from desktop import telemetry
+from desktop import telemetry, theme
 from desktop.telemetry import FIRST_RUN_SHOWN_KEY
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPalette
@@ -98,16 +98,14 @@ class ConsentDialog(QDialog):
         self.btn_enable = QPushButton("Enable / הפעל")
         self.btn_enable.setDefault(False)
         self.btn_enable.setAutoDefault(False)
-        self.btn_enable.setStyleSheet(
-            "background-color: #10b981; color: white; font-weight: bold; "
-            "border-radius: 4px; padding: 8px 20px;"
-        )
+        theme.set_role(self.btn_enable, theme.PRIMARY_ROLE)
         self.btn_enable.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_enable.clicked.connect(self._on_enable)
 
         self.btn_decline = QPushButton("Not now / לא עכשיו")
         self.btn_decline.setDefault(False)
         self.btn_decline.setAutoDefault(False)
+        theme.set_role(self.btn_decline, theme.QUIET_ROLE)   # the same size and shape as Enable
         self.btn_decline.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_decline.clicked.connect(self._on_decline)
 

@@ -37,7 +37,7 @@ TARGET_FILES = [
 FORBIDDEN_ACCESSORS = frozenset({
     'currentText',   # QComboBox — translated EN/HE
     'tabText',       # QTabWidget — translated EN/HE
-    'windowTitle',   # may embed shelfmark (genizah_app.py VS dialog note)
+    'windowTitle',   # may embed shelfmark
     'text',          # QLabel/QLineEdit — may carry user content
     'selectedFiles', # QFileDialog — file paths
     'toPlainText',   # QTextEdit — query content

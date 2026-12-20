@@ -339,7 +339,7 @@ class _Window:
         self.nav_settings_btn = self.side_nav.add_button("\u2699", "Settings", footer=True)
         self.nav_login_btn = self.side_nav.add_button("\U0001F464", "", footer=True)
         self.nav_lang_btn = self.side_nav.add_button("\U0001F524", "", footer=True)
-        self.nav_website_btn = self.side_nav.add_button("\U0001F310", "GenizahSearch.com", footer=True)
+        self.nav_website_btn = self.side_nav.add_button("\U0001F3E0", "GenizahSearch.com", footer=True)
         self.nav_to_tabs_btn = self.side_nav.add_button("\u2B06", "Move the menu to tabs", footer=True)
         self.nav_to_tabs_btn.clicked.connect(lambda: self.set_nav_layout('tabs'))
         self.corner_login_btn = LinkedButton("Login")

@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QUrl
 from PyQt6.QtGui import QDesktopServices
 
+from desktop import theme
 from genizah_core import tr, CURRENT_LANG
 
 
@@ -60,7 +61,7 @@ class UpdateNotificationBar(QFrame):
         self.lbl_msg.setStyleSheet("font-weight: bold; font-size: 13px; border: none; background: transparent;")
 
         self.btn_download = QPushButton(tr("Update Now"))
-        self.btn_download.setStyleSheet("background-color: #17a2b8; color: white; font-weight: bold; border-radius: 4px; padding: 4px 8px;")
+        theme.set_role(self.btn_download, theme.PRIMARY_ROLE)
         self.btn_download.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_download.clicked.connect(self.on_download)
 
@@ -140,7 +141,7 @@ class WhatsNewBar(QFrame):
         self.lbl_msg.setMinimumWidth(1)
 
         self.btn_learn_more = QPushButton(tr("Learn More"))
-        self.btn_learn_more.setStyleSheet("background-color: #10b981; color: white; font-weight: bold; border-radius: 4px; padding: 4px 8px;")
+        theme.set_role(self.btn_learn_more, theme.PRIMARY_ROLE)
         self.btn_learn_more.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_learn_more.clicked.connect(self.on_learn_more)
 
@@ -257,7 +258,7 @@ class TelemetryConsentBar(QFrame):
         self.lbl_msg.setStyleSheet("font-weight: bold; font-size: 13px; border: none; background: transparent;")
 
         self.btn_enable = QPushButton(tr("Enable"))
-        self.btn_enable.setStyleSheet("background-color: #10b981; color: white; font-weight: bold; border-radius: 4px; padding: 4px 8px;")
+        theme.set_role(self.btn_enable, theme.PRIMARY_ROLE)
         self.btn_enable.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_enable.clicked.connect(self.on_enable)
 
@@ -419,7 +420,7 @@ class WhatsNewDialog(QDialog):
         layout.addWidget(scroll, 1)
 
         btn_ok = QPushButton(tr("Got it!"))
-        btn_ok.setStyleSheet("background-color: #10b981; color: white; font-weight: bold; border-radius: 4px; padding: 8px 24px; font-size: 14px;")
+        theme.set_role(btn_ok, theme.PRIMARY_ROLE)
         btn_ok.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_ok.clicked.connect(self.accept)
         # Every version's news.
