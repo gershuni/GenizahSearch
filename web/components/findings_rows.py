@@ -129,13 +129,11 @@ LAUNCH_POOL_LABEL_CLASS = "gs-findings-launch-pool-label"
 #: THE STAT-CARD BAND: the top figures sit in neat
 #: cards. The band and one card inside it.
 #:
-#: The card treatment is `web/pages/home.py`'s corpus-stats band, VERBATIM -- the
-#: same border, radius, tint, min-width and flex basis -- because this site
-#: already has a stat card and a second one would be a second visual language for
-#: the same kind of fact. Copied inline rather than promoted to a shared class:
-#: this module ships no stylesheet rule, and the two bands are near enough that
-#: the duplication is honest while a shared abstraction over two call sites is
-#: premature.
+#: The card treatment began as a copy of the home page's corpus-stats band (the
+#: same border, radius, tint, min-width and flex basis). The home page has since
+#: put its five figures in one line (`web/pages/home.py`, marked `home-stats`), so
+#: this band is now the site's only stat card and owns the treatment. Inline
+#: rather than a shared class: this module ships no stylesheet rule.
 LAUNCH_STATS_BAND_CLASS = "gs-findings-launch-stats"
 LAUNCH_STAT_CARD_CLASS = "gs-findings-launch-stat"
 #: A card's decorative glyph. Its own
@@ -916,7 +914,7 @@ def render_launch_headline(
         _render_launch_v3(items, meta, total, main_pool_name, lang)
 
 
-#: The stat card's own geometry and chrome, from `web/pages/home.py`'s band.
+#: The stat card's own geometry and chrome (once the home page band's; see above).
 #:
 #: MOBILE-FRIENDLY BY FLEX, not by a media query, and the
 #: numbers here are the whole mechanism. `flex: 1 1 140px` with `min-width:
@@ -925,8 +923,8 @@ def render_launch_headline(
 #: no breakpoint to get wrong. `max-width` is deliberately ABSENT -- it was
 #: capping the cards at 260px and leaving a ragged gap at the end of a wide row.
 #:
-#: 140px rather than the homepage band's 150px: this band holds FIVE cards where
-#: that one holds five *shorter* labels, and 140 is what fits two per line at
+#: 140px rather than the 150px the home page's band had: this band holds FIVE cards
+#: with longer labels than that one's, and 140 is what fits two per line at
 #: 360px (the narrowest phone worth targeting) once the page padding and the
 #: block's own inline rule are subtracted.
 _STAT_CARD_STYLE = (
@@ -1105,15 +1103,15 @@ def _stat_card(figure: Any, label: str, *, figure_marker: str = "",
                label_marker: str = "", pair_marker: str = "",
                figure_classes: str = "", icon: Optional[str] = None,
                note: Optional[str] = None, note_marker: str = "") -> None:
-    """ONE stat card in `web/pages/home.py`'s shape: icon, BIG FIGURE, small noun
-    under it (the homepage's style, with icons).
+    """ONE stat card: icon, BIG FIGURE, small noun under it (the shape the home
+    page's stat cards had; that page now gives its figures in one line).
 
     That shape is the whole reason every figure here can be big. The ratified
     strings are SENTENCES with the figure inside them ("matched to {count} known
     works", "{count} matches in all", "{count} under '{bucket}'"), and a sentence
     cannot carry a 3xl number in its middle without wrecking its own line
-    breaking. Split at the placeholder, the same string becomes exactly the
-    homepage's figure-plus-label card -- and no ratified wording is edited,
+    breaking. Split at the placeholder, the same string becomes a
+    figure-plus-label card -- and no ratified wording is edited,
     because the words are unchanged and only their layout differs.
 
     THE FIGURE AND THE LABEL ARE SEPARATE ELEMENTS, which is also what the RTL
@@ -1125,7 +1123,7 @@ def _stat_card(figure: Any, label: str, *, figure_marker: str = "",
     `aria-hidden=true`: it adds no information the figure and its noun do not
     already carry, so a screen reader announcing a glyph name would be noise
     between the number and what it counts. Material names only -- the same set
-    `web/pages/home.py` draws from, so the two bands cannot diverge in style.
+    the rest of the site draws from.
 
     `note` is the card's optional third line, for the fragment span the three
     contribution shades carry ("across N fragments"). It is quieter than the
@@ -1198,10 +1196,9 @@ def _render_launch_v3(items, meta: Mapping[str, Any], total: Any,
     """THE APPROVED BLOCK, as TWO CARD BANDS.
 
     LAYOUT: the top figures in neat cards, every number
-    big, the style of the homepage corpus-stats band, icons, the same for the
+    big, icons, the same for the
     rest of the text, and a layout that works on a phone. Every figure below is now a card with a decorative glyph, a
-    big number and its noun beneath -- the homepage's own shape, so the two
-    surfaces read as one product.
+    big number and its noun beneath (the shape the home page's stat cards had).
 
     NOTHING ABOUT THE CLAIMS MOVED. Every figure still comes from its own
     envelope key through a placeholder (the sentinel fixture proves it), every

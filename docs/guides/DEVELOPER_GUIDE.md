@@ -229,6 +229,27 @@ def my_component(text: str):
         ui.label(text)
 ```
 
+### Change a Quasar Colour in a Theme
+
+`color=primary`, `color=green` and the like come out as Quasar's classes (`bg-primary text-white`,
+`text-green`). NiceGUI loads Quasar's `!important` rules in a cascade layer, `quasar_importants`,
+and a layered `!important` beats an unlayered one whatever its selector. A rule in
+`web/static/common.css` such as `[data-theme="dark"] .text-green { color: ... !important; }`
+therefore does nothing, with no error. Two ways work:
+
+- **The seven named colours** (`primary`, `secondary`, `accent`, `positive`, `negative`, `info`,
+  `warning`) are read from variables: set `--q-primary` and the rest, with `!important` on the
+  theme (Quasar writes its defaults into the body's inline style), or without it on one element
+  to change that element and what is inside it.
+- **A palette name** (`green`, `red-9`) is written into the class: change it inside
+  `@layer overrides { ... }`, with `!important`. That layer comes before `quasar_importants`,
+  and between layers the earlier `!important` wins.
+
+A colour is used both as a ground under white text and as text on the theme's surfaces; choose
+the two together. `tests/test_theme_control_contrast.py` computes both for the three themes,
+and fails for a palette name a page uses that a theme has not been given and for a rule for one
+of these classes written outside the layer.
+
 ### Query Supabase
 
 ```python

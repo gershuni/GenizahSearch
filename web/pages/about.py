@@ -2,37 +2,42 @@
 """
 About Page - What is the Cairo Genizah?
 
-A visually engaging introduction for general audiences:
-- Hero banner with synagogue image
-- The story in flowing text (not cards)
-- Key numbers
-- What you can do on this site
-- Disclaimer about transcription quality
-- Credits and further reading
+An introduction for general readers, in the site's information-page look
+(``web/components/info_page.py``: the Start page's top block, the home page's headings, notes,
+figures and tool cards):
+
+- the top block: the page's title, the story in one sentence, and the way to the Start page
+- the story: the storeroom, the discovery, the scattering, the digital age
+- two notes: cite MiDRASH (the citation chip links here), the transcriptions are a machine's
+- what you can do here: the site's tools by what a reader wants to do, each on the gate the side
+  menu draws it on, as the home page's cards
+- credits and further reading
+
+The page loads no image from another site: the photograph of a fragment under a dark banner that
+once opened it came from Wikimedia Commons, and went with the banner (2026-12).
 """
 
 import hashlib
 from pathlib import Path
 
 from nicegui import ui
-from web.translations import get_language
-from web.components.typography import h2
+from web.translations import get_language, tr
 from web.random_fragment import navigate_random_fragment
 from web.discovery_assets import discovery_available
 from web.atlas_assets import atlas_preview_available
+from web.catalog_assets import catalog_available
+from web.feature_flags import WEB_PUZZLE_ENABLED
+from web.home_query import catalogue_search_target
+from web.tool_icons import tool_icon
+from web.components.info_page import info_hero, info_page, info_stats
+from web.components.tool_card import tool_card
+from web.components.typography import h2
 
 
 def _html(content: str):
     """Helper to emit raw HTML without sanitization."""
     return ui.html(content, sanitize=False)
 
-
-# Wikimedia Commons images, both public domain: Commons marks each "Public domain", attribution
-# not required (checked 2026-12-13). The captions below are the page's own wording.
-# Hero: T-S K5.13 manuscript fragment - a real Genizah page, much more evocative than the renovated synagogue.
-# Loaded from Commons: the original is 438 KB at 1894x1293, about twice the 900x320 banner, and the
-# home page shows the same file.
-HERO_IMAGE = 'https://upload.wikimedia.org/wikipedia/commons/f/f7/Education_%28T-S_K5.13%29_%28cropped%29.jpg'
 
 # Schechter: the Commons original is 3.6 MB at 5665x5000, for a figure at most 728 CSS px wide
 # (.about-figure). The page serves copies resized from that file, whole and uncropped (the library's
@@ -65,64 +70,172 @@ def _schechter_img(alt: str) -> str:
             f'loading="lazy" decoding="async" alt="{alt}">')
 
 
-def _new_research_tool_cards(*, is_hebrew: bool) -> str:
-    """Optional About-page cards, gated by the same readiness checks as routes."""
-    cards = []
+# The page's own rules; the rest is the information pages' look (web/components/info_page.py).
+ABOUT_STYLES = '''
+<style>
+.about-figure {
+    max-width: 728px;
+    margin: 28px 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border-light);
+    box-shadow: var(--shadow-md);
+}
+.about-figure img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+.about-figure figcaption {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    padding: 10px 16px;
+    text-align: center;
+    background: var(--bg-secondary);
+}
+.about-random { margin-top: 14px; }
+</style>
+'''
+
+
+def _t(is_hebrew: bool, en: str, he: str) -> str:
+    return he if is_hebrew else en
+
+
+def about_tool_groups(*, is_hebrew: bool):
+    """What you can do here: ``[(heading, [(href, icon, name, line), ...]), ...]``.
+
+    Every tool of the side menu, by what a reader wants to do, with the menu's names and icons,
+    each on the gate the menu draws it on (``web/main.py``'s nav_items): Computed Identifications
+    and the Atlas on the predicates of their routes (the flag AND the loaded asset), the Puzzle on
+    its switch, Catalogue Search where the catalogue search is served. Then the ways in from
+    outside this site: an AI assistant, the desktop app and the public API.
+    ``tests/test_info_pages.py`` checks the list against the menu."""
+    t = lambda en, he: _t(is_hebrew, en, he)  # noqa: E731
+    find = [
+        ('/search', tool_icon('search'), tr('Text Search'), t(
+            "Words and phrases in the transcriptions of the whole corpus. Exact finds what you typed; "
+            "Variants allows for the machine's misreadings; Advanced builds a query word by word, "
+            "or in a table.",
+            'מילים וביטויים בתעתיקים של הקורפוס כולו. מדויק מוצא את מה שהקלדתם; וריאנטים מביא בחשבון '
+            'את שגיאות הקריאה הממוחשבת; מתקדם בונה שאילתה מילה אחר מילה, או בטבלה.')),
+    ]
+    if catalog_available():
+        find.append((catalogue_search_target(''), tool_icon('catalogue'), tr('Catalogue Search'), t(
+            'Titles and descriptions in the catalogue records: for a work, an author or a subject '
+            'rather than a phrase of the text.',
+            'כותרות ותיאורים ברשומות הקטלוג: לחיפוש חיבור, מחבר או נושא, ולא ביטוי מתוך הטקסט.')))
+    find.append(('/parallels', tool_icon('parallels'), tr('Parallels Search'), t(
+        'Paste a long passage (a piyyut, a midrash, a page of Talmud) and find the fragments that '
+        'hold it, among them witnesses not yet identified.',
+        'הדביקו קטע ארוך (פיוט, מדרש, סוגיה מן התלמוד) ומצאו את הקטעים שמכילים אותו, וביניהם '
+        'עדי נוסח שטרם זוהו.')))
+
+    read = [
+        ('/browse', tool_icon('shelf'), tr('Browse by Shelfmark'), t(
+            'A manuscript by its shelfmark: its images beside the transcription, and a scholarly '
+            'transcription from the Princeton Geniza Project or the Friedberg Genizah Project where '
+            'there is one. Correct the text, add notes, share a link.',
+            'כתב יד לפי מספר המדף שלו: התמונות לצד התעתיק, ותעתיק מדעי מפרויקט הגניזה של פרינסטון '
+            'או מפרויקט הגניזה של פרידברג כשיש כזה. תקנו את הטקסט, הוסיפו הערות, שתפו קישור.')),
+        ('/catalog-browse', tool_icon('identification'), tr('Browse by Identification'), t(
+            'The scholarly catalogue by domain, author or work, and the manuscripts filed under each.',
+            'הקטלוג המדעי לפי תחום, מחבר או יצירה, וכתבי היד המסווגים תחת כל אחד מהם.')),
+    ]
+
+    join = [
+        ('/joins-lab', tool_icon('joins'), tr('Joins Lab'), t(
+            'Pin a fragment as the anchor, search for pieces that may join it, and compare them '
+            'side by side.',
+            'קבעו קטע כעוגן, חפשו קטעים שעשויים להצטרף אליו, והשוו ביניהם זה לצד זה.')),
+    ]
+    if WEB_PUZZLE_ENABLED:
+        join.append(('/puzzle', tool_icon('puzzle'), tr('Fragment Puzzle'), t(
+            'Lay fragment images on a canvas (move, turn, flip and crop them) to test a physical '
+            'join, and publish it to the community.',
+            'הניחו תמונות של קטעים על משטח (הזיזו, סובבו, הפכו וחתכו אותן) כדי לבחון צירוף פיזי, '
+            'ופרסמו אותו לקהילה.')))
     if discovery_available():
-        cards.append(
-            '''
-            <a href="/computed-identifications" class="about-tool">
-                <div class="about-tool-icon">🧭</div>
-                <h3>זיהויים מחושבים (בטא)</h3>
-                <p>בחנו התאמות טקסטואליות בין דפי גניזה לחיבורים מוכרים. כל תוצאה היא הצעה אוטומטית לבדיקה מחקרית, ולא זיהוי שנבדק.</p>
-            </a>
-            '''
-            if is_hebrew
-            else '''
-            <a href="/computed-identifications" class="about-tool">
-                <div class="about-tool-icon">🧭</div>
-                <h3>Computed Identifications (Beta)</h3>
-                <p>Examine textual matches between Genizah pages and known works. Every result is an automatic suggestion for scholarly review.</p>
-            </a>
-            '''
-        )
+        join.append(('/computed-identifications', tool_icon('computed'), tr('Computed Identifications'), t(
+            'Textual matches between Genizah pages and known works, found by software. Every match '
+            'is an automatic suggestion for scholarly review, not a reviewed identification.',
+            'התאמות טקסטואליות בין דפי גניזה לחיבורים מוכרים, שמצאה תוכנה. כל התאמה היא הצעה '
+            'אוטומטית לבדיקה מחקרית, לא זיהוי שנבדק.')))
     if atlas_preview_available():
-        cards.append(
-            '''
-            <a href="/atlas" class="about-tool">
-                <div class="about-tool-icon">✨</div>
-                <h3>אטלס הגניזה החזותי</h3>
-                <p>גלו מקבצים וקשרים טקסטואליים בין כתבי־יד בכל הקורפוס. הקרבה במפה משקפת דמיון טקסטואלי, לא מוצא פיזי.</p>
-            </a>
-            '''
-            if is_hebrew
-            else '''
-            <a href="/atlas" class="about-tool">
-                <div class="about-tool-icon">✨</div>
-                <h3>The Visual Genizah Atlas</h3>
-                <p>Discover clusters and textual connections across the corpus. Proximity reflects textual similarity, not physical provenance.</p>
-            </a>
-            '''
-        )
-    return ''.join(cards)
+        join.append(('/atlas', tool_icon('atlas'), tr('The Genizah Atlas'), t(
+            'Clusters and textual connections across the corpus, on one map. Nearness on the map '
+            'reflects textual similarity, not a shared physical origin.',
+            'מקבצים וקשרים טקסטואליים בקורפוס כולו, על מפה אחת. קִרבה במפה משקפת דמיון טקסטואלי, '
+            'לא מקור פיזי משותף.')))
+
+    keep = [
+        ('/lists', tool_icon('lists'), tr('My Lists'), t(
+            'Save manuscripts to lists of your own, with notes, and export them to Excel; signed '
+            'in, they follow you from one device to another.',
+            'שמרו כתבי יד ברשימות משלכם, עם הערות, וייצאו אותן לאקסל; כשאתם מחוברים, הן עוברות '
+            'איתכם ממכשיר למכשיר.')),
+        ('/discoveries', tool_icon('community'), tr('Community'), t(
+            'Discoveries, questions and corrections from the scholars who use the site, and the '
+            'joins they have published.',
+            'תגליות, שאלות ותיקונים של החוקרים שמשתמשים באתר, והצירופים שפרסמו.')),
+    ]
+
+    beyond = [
+        ('/ai', tool_icon('ai'), 'כלי AI' if is_hebrew else 'AI tools', t(
+            'Ask an AI assistant in your own words: it searches the manuscripts, finds parallels, '
+            'reads pages and cites them.',
+            'שאלו עוזר בינה מלאכותית במילים שלכם: הוא מחפש בכתבי היד, מוצא מקבילות, קורא דפים '
+            'ומצטט אותם.')),
+        ('/download', 'o_desktop_windows', t('The desktop app', 'התוכנה למחשב'), t(
+            'For Windows: fast search on your own computer, without the internet, and in your own '
+            'files (My Library).',
+            'חיפוש מהיר במחשב שלכם (Windows), גם בלי אינטרנט, וגם בקבצים שלכם (הספרייה שלי).')),
+        ('/help#help-api', 'o_code', t('Public API', 'ממשק API'), t(
+            'Search the corpus from your own programs and scripts.',
+            'חיפוש בקורפוס מתוך תוכנות וסקריפטים משלכם.')),
+    ]
+
+    return [
+        (t('Find a text', 'למצוא טקסט'), find),
+        (t('Read a manuscript', 'לקרוא כתב יד'), read),
+        (t('Join and identify', 'לצרף ולזהות'), join),
+        (t('Keep and share', 'לשמור ולשתף'), keep),
+        (t('Beyond this website', 'מעבר לאתר'), beyond),
+    ]
 
 
-def _render_start_bridge(*, is_hebrew: bool) -> None:
-    """Connect the narrative About page to the guided, task-oriented Start page."""
-    title = 'רוצים להתחיל לחקור?' if is_hebrew else 'Ready to explore?'
-    description = (
-        'עברו לעמוד ההתחלה המודרך: כתבי יד נבחרים, חיפושים מוכנים וכלי מחקר.'
-        if is_hebrew
-        else 'Open the guided Start page for selected manuscripts, prepared searches, and research tools.'
-    )
-    with ui.link(target='/start').classes('about-start-bridge no-underline').mark('about-start-bridge'):
-        ui.icon('explore').classes('about-start-bridge-icon').props('aria-hidden=true')
-        with ui.column().classes('gap-1'):
-            ui.label(title).classes('about-start-bridge-title')
-            ui.label(description).classes('about-start-bridge-description')
-        ui.icon('arrow_back' if is_hebrew else 'arrow_forward').classes(
-            'about-start-bridge-arrow'
-        ).props('aria-hidden=true')
+def _render_tools(*, is_hebrew: bool) -> None:
+    """What you can do here: a heading per group, and the group's tools as the home page's cards."""
+    h2(_t(is_hebrew, 'What you can do here', 'מה אפשר לעשות כאן'), classes='gs-info-h2')
+    ui.label(_t(is_hebrew,
+                'The site\'s tools, by what you want to do. All of them are free to use.',
+                'כלי האתר, לפי מה שתרצו לעשות. כולם פתוחים לשימוש חופשי.')).classes('gs-info-intro')
+    with ui.element('div').classes('w-full').mark('about-tools'):
+        for heading, tools in about_tool_groups(is_hebrew=is_hebrew):
+            ui.label(heading).classes('gs-info-h3')
+            with ui.element('div').classes('gs-info-tools'):
+                for href, icon, name, line in tools:
+                    tool_card(href, icon, name, line)
+    ui.button(_t(is_hebrew, 'Open a random fragment', 'פתחו קטע גניזה אקראי'), icon='casino',
+              on_click=navigate_random_fragment).props('flat no-caps color=primary').classes('about-random')
+
+
+def _render_hero(*, is_hebrew: bool) -> None:
+    """The top block: the title, the story in a sentence, and the way to the Start page."""
+    hero = info_hero(
+        _t(is_hebrew, 'The Cairo Genizah', 'הגניזה הקהירית'),
+        _t(is_hebrew,
+           'When they opened the attic of the Ben Ezra Synagogue in Cairo, they found the largest '
+           'archive of medieval Jewish life ever discovered — over 350,000 pages spanning a thousand '
+           'years.',
+           'כשפתחו את עליית הגג של בית הכנסת בן עזרא בקהיר, מצאו שם את הארכיון הגדול ביותר של ימי '
+           'הביניים היהודיים — למעלה מ-350,000 דפים שמספרים על אלף שנים של חיים.'))
+    with hero:
+        # The Start page links back here ("New to the Cairo Genizah? Read its story").
+        with ui.link(target='/start').classes('gs-info-go').mark('about-start-bridge'):
+            ui.label(_t(is_hebrew, 'Ready to explore?', 'רוצים להתחיל לחקור?'))
+            ui.label(_t(is_hebrew, 'Open the guided Start page', 'לעמוד ההתחלה המודרך')).style('font-weight: 500;')
+            ui.icon('arrow_back' if is_hebrew else 'arrow_forward').props('aria-hidden=true')
 
 
 # The AboutPage data's words in each language: its address is that version's (web/language_address.py).
@@ -159,228 +272,14 @@ def _about_json_ld(block: str, is_hebrew: bool) -> str:
     return block.replace('@URL@', SITE_URL + language_url('/about', lang))
 
 
+
 def create_about_page():
     """Create the About page with bilingual content about the Cairo Genizah."""
 
     lang = get_language()
     is_hebrew = lang == 'he'
 
-    # Page-level styles
-    ui.add_head_html('''
-    <style>
-    .about-hero {
-        width: 100%;
-        max-width: 900px;
-        height: 320px;
-        border-radius: 16px;
-        overflow: hidden;
-        position: relative;
-        margin: 0 auto;
-    }
-    .about-hero img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        object-position: center center;
-    }
-    .about-hero-overlay {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(to top, rgba(20,15,5,0.9) 0%, rgba(20,15,5,0.35) 50%, rgba(20,15,5,0.1) 100%);
-        display: flex;
-        align-items: flex-end;
-        padding: 30px 36px;
-    }
-    .about-hero-overlay h1 {
-        font-size: 2.4rem;
-        font-weight: 800;
-        color: #f5e6c8;
-        line-height: 1.3;
-        margin: 0;
-        text-shadow: 0 2px 12px rgba(0,0,0,0.5);
-    }
-
-    .about-body {
-        max-width: 720px;
-        margin: 0 auto;
-        padding: 0 16px;
-    }
-    .about-body p, .about-body .about-paragraph {
-        font-size: 1.06rem;
-        line-height: 2.1;
-        color: var(--text-secondary);
-        margin-bottom: 20px;
-    }
-    .about-lead {
-        font-size: 1.2rem !important;
-        font-weight: 300;
-        border-right: 3px solid var(--primary-600, #8b6914);
-        padding-right: 20px;
-        margin-bottom: 32px !important;
-    }
-    .about-start-bridge {
-        width: 100%; min-height: 76px; display: flex; align-items: center; gap: 14px;
-        margin: 4px 0 30px; padding: 14px 16px;
-        border: 1px solid var(--border-light); border-radius: 14px;
-        background: color-mix(in srgb, var(--primary-600) 7%, var(--bg-card));
-        color: var(--text-primary); box-shadow: var(--shadow-sm);
-        transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
-    }
-    .about-start-bridge:hover {
-        transform: translateY(-2px); border-color: var(--primary-600);
-        box-shadow: var(--shadow-md); text-decoration: none;
-    }
-    .about-start-bridge-icon {
-        flex: none; width: 42px; height: 42px; display: inline-flex;
-        align-items: center; justify-content: center; border-radius: 999px;
-        color: var(--primary-700); background: color-mix(in srgb, var(--primary-600) 13%, transparent);
-    }
-    .about-start-bridge-title { color: var(--text-primary); font-weight: 750; }
-    .about-start-bridge-description { color: var(--text-secondary); font-size: .88rem; line-height: 1.55; }
-    .about-start-bridge-arrow { flex: none; color: var(--primary-700); margin-inline-start: auto; }
-    [dir="ltr"] .about-lead {
-        border-right: none;
-        border-left: 3px solid var(--primary-600, #8b6914);
-        padding-right: 0;
-        padding-left: 20px;
-    }
-
-    .about-figure {
-        margin: 32px -20px;
-        border-radius: 10px;
-        overflow: hidden;
-        box-shadow: 0 8px 40px rgba(0,0,0,0.10);
-    }
-    .about-figure img {
-        width: 100%;
-        height: auto;
-        display: block;
-    }
-    .about-figure figcaption {
-        font-size: 0.8rem;
-        color: var(--text-tertiary);
-        padding: 10px 16px;
-        text-align: center;
-        background: var(--bg-secondary);
-    }
-
-    .about-stats {
-        display: flex;
-        gap: 28px;
-        justify-content: center;
-        flex-wrap: wrap;
-        margin: 32px 0;
-        padding: 24px 0;
-        border-top: 1px solid var(--border-light, #e8dcc8);
-        border-bottom: 1px solid var(--border-light, #e8dcc8);
-    }
-    .about-stat { text-align: center; }
-    .about-stat-num {
-        font-size: 1.9rem;
-        font-weight: 800;
-        color: var(--primary-700, #8b6914);
-        display: block;
-    }
-    .about-stat-label {
-        font-size: 0.8rem;
-        color: var(--text-tertiary);
-        margin-top: 2px;
-    }
-
-    .about-disclaimer {
-        background: var(--bg-tertiary, #2d1f0e);
-        border: 1px solid var(--border-medium);
-        padding: 22px 26px;
-        border-radius: 12px;
-        margin: 32px 0;
-    }
-    .about-disclaimer p {
-        font-size: 0.92rem !important;
-        line-height: 2 !important;
-        color: var(--text-secondary) !important;
-    }
-    .about-disclaimer strong {
-        color: var(--primary-600, #c89b3c);
-    }
-
-    .about-section-break {
-        width: 40px;
-        height: 2px;
-        background: var(--primary-600, #c89b3c);
-        margin: 36px auto;
-    }
-
-    .about-tools {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin: 24px 0 32px;
-    }
-    .about-tool {
-        border: 1px solid var(--border-light, #e8dcc8);
-        border-radius: 12px;
-        padding: 22px 16px;
-        text-align: center;
-        text-decoration: none;
-        color: inherit;
-        transition: all 0.2s;
-        cursor: pointer;
-        display: block;
-    }
-    .about-tool:hover {
-        border-color: var(--primary-600, #c89b3c);
-        box-shadow: 0 4px 16px rgba(0,0,0,0.06);
-        transform: translateY(-2px);
-    }
-    .about-tool-icon { font-size: 1.6rem; margin-bottom: 8px; }
-    .about-tool h3 {
-        font-size: 0.95rem;
-        font-weight: 600;
-        color: var(--text-primary);
-        margin: 0 0 6px;
-    }
-    .about-tool p {
-        font-size: 0.82rem !important;
-        color: var(--text-tertiary) !important;
-        line-height: 1.6 !important;
-        margin: 0 !important;
-    }
-
-    .about-credits {
-        border-top: 1px solid var(--border-light, #e8dcc8);
-        padding-top: 24px;
-        margin-top: 40px;
-    }
-    .about-credits p {
-        font-size: 0.85rem !important;
-        color: var(--text-tertiary) !important;
-        line-height: 2 !important;
-    }
-    .about-credits a {
-        color: var(--primary-600, #8b6914);
-        text-decoration: none;
-    }
-    .about-credits a:hover { text-decoration: underline; }
-
-    .about-body h2 {
-        font-size: 1.1rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        margin: 28px 0 12px;
-        letter-spacing: -0.01em;
-    }
-    .about-body h2:first-of-type {
-        margin-top: 0;
-    }
-
-    @media (max-width: 640px) {
-        .about-hero { height: 220px; }
-        .about-hero-overlay h1 { font-size: 1.7rem; }
-        .about-tools { grid-template-columns: 1fr; }
-        .about-figure { margin: 24px 0; }
-    }
-    </style>
-    ''')
+    ui.add_head_html(ABOUT_STYLES)
 
     # JSON-LD structured data: the address and the words of the language the page is written in
     ui.add_head_html(_about_json_ld('''
@@ -434,8 +333,7 @@ def create_about_page():
     </script>
     '''.replace('@LANG@', 'he' if is_hebrew else 'en'), is_hebrew))
 
-    with ui.column().classes('w-full gap-0 fade-in'):
-
+    with info_page('about-page'):
         if is_hebrew:
             _create_hebrew_content()
         else:
@@ -443,35 +341,15 @@ def create_about_page():
 
 
 def _create_hebrew_content():
-    """Create the Hebrew about content."""
+    """The Hebrew page: the top block, the story, its two notes, the tools and the credits."""
+    _render_hero(is_hebrew=True)
 
-    # === Hero Banner ===
-    _html(f'''
-    <div class="about-hero">
-        <img src="{HERO_IMAGE}" alt="קטע מגניזת קהיר — כתב יד עברי מימי הביניים (T-S K5.13)">
-        <div class="about-hero-overlay">
-            <h1>הגניזה הקהירית</h1>
-        </div>
-    </div>
-    ''')
+    with ui.element('div').classes('gs-info-text w-full'):
 
-    # === Body ===
-    with ui.column().classes('about-body w-full gap-0 mt-8').style('direction: rtl; text-align: right;'):
+        _html('<h2 class="gs-info-h2">מקום שמירה שהפך לארכיון</h2>')
 
         _html('''
-        <p class="about-paragraph about-lead">
-            כשפתחו את עליית הגג של בית הכנסת בן עזרא בקהיר, מצאו שם
-            את הארכיון הגדול ביותר של ימי הביניים היהודיים —
-            למעלה מ-350,000 דפים שמספרים על אלף שנים של חיים.
-        </p>
-        ''')
-
-        _render_start_bridge(is_hebrew=True)
-
-        _html('<h2>מקום שמירה שהפך לארכיון</h2>')
-
-        _html('''
-        <p class="about-paragraph">
+        <p>
             במסורת היהודית אסור לזרוק נייר שכתוב עליו שם ה', ולכן נהגו לאסוף דפים ישנים
             בחדר מיוחד — "גניזה" — עד שיובאו לקבורה. אבל בקהיר הפכו את הגניזה למין פח אשפה
             מכובד: דחפו לשם הכל. מכתבים, חוזים, שטרי גירושין, שירי אהבה, מרשמים רפואיים,
@@ -488,10 +366,10 @@ def _create_hebrew_content():
         </figure>
         ''')
 
-        _html('<h2>הגילוי: שכטר והאחיות מסקוטלנד</h2>')
+        _html('<h2 class="gs-info-h2">הגילוי: שכטר והאחיות מסקוטלנד</h2>')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             ב-1896 הגיעו לקהיר שתי אחיות סקוטיות, אגנס סמית לואיס ומרגרט גיבסון, חוקרות
             שפות שמיות. הן חזרו לקמברידג' עם כמה דפים שנראו להן מעניינים, והראו אותם לחברן
             שלמה שכטר. שכטר זיהה ביניהם את הנוסח העברי האבוד של ספר בן סירא. הוא מיהר
@@ -500,35 +378,19 @@ def _create_hebrew_content():
         ''')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             אבל שכטר לא היה הראשון ולא היחיד. סוחרי עתיקות מכרו קטעים לספריות באירופה ובאמריקה
             עוד לפניו, ואחריו המשיכו לזרום דפים לכל עבר. היום הם מפוזרים ביותר מ-75 אוספים
             בקמברידג', ניו יורק, סנקט פטרבורג, אוקספורד, מנצ'סטר, לונדון, פריז, ירושלים ועוד.
         </p>
         ''')
 
-        # Stats
-        _html('''
-        <div class="about-stats">
-            <div class="about-stat">
-                <span class="about-stat-num">~350,000</span>
-                <span class="about-stat-label">קטעי כתבי יד</span>
-            </div>
-            <div class="about-stat">
-                <span class="about-stat-num">75+</span>
-                <span class="about-stat-label">ספריות בעולם</span>
-            </div>
-            <div class="about-stat">
-                <span class="about-stat-num">~1,000</span>
-                <span class="about-stat-label">שנות היסטוריה</span>
-            </div>
-        </div>
-        ''')
+        info_stats([('~350,000', 'קטעי כתבי יד'), ('75+', 'ספריות בעולם'), ('~1,000', 'שנות היסטוריה')])
 
-        _html('<h2>יותר מדי חומר, מעט מדי זמן</h2>')
+        _html('<h2 class="gs-info-h2">יותר מדי חומר, מעט מדי זמן</h2>')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             החוקרים שחקרו את הגניזה גילו עולם שלם: דמויות היסטוריות חדשות, גרסאות לא ידועות
             של ספרים מוכרים, ותיעוד מפורט של חיי יומיום. אבל הם גם הבינו את הבעיה:
             <strong>יש פשוט יותר מדי חומר</strong>. יותר ממאה שנה חוקרים עובדים על הגניזה,
@@ -536,13 +398,10 @@ def _create_hebrew_content():
         </p>
         ''')
 
-        # Section break
-        _html('<div class="about-section-break"></div>')
-
-        _html('<h2>מהגניזה לעידן הדיגיטלי</h2>')
+        _html('<h2 class="gs-info-h2">מהגניזה לעידן הדיגיטלי</h2>')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             ואז הגיעו המחשבים.
             <strong><a href="https://fjms.genizah.org/" target="_blank">פרויקט הגניזה של פרידברג</a></strong>
             אסף מאות אלפי תמונות של כל הקטעים מכל הספריות, והמידע שלו הועבר ל<strong><a href="https://web.nli.org.il/sites/nlis/he/manuscript" target="_blank">פרויקט "כתיב"</a></strong>
@@ -556,7 +415,7 @@ def _create_hebrew_content():
         ''')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             האתר פותח בתמיכת <strong><a href="https://dicta.org.il/" target="_blank">עמותת דיקטה</a></strong>,
             כדי לאפשר חיפוש ועיון בתעתוקי MiDRASH.
         </p>
@@ -572,10 +431,10 @@ def _create_hebrew_content():
         # lives here, and the chip's panel links to this anchor. Nothing was
         # lost — only the interruption.
         _html('''
-        <div class="about-disclaimer" id="citing-midrash">
-            <p>
-                <strong>בקשה חשובה: ציטוט מדרש</strong>
-            </p>
+        <aside class="gs-info-note" id="citing-midrash">
+            <i class="q-icon notranslate material-icons gs-info-note-icon" aria-hidden="true">format_quote</i>
+            <div>
+            <p class="gs-info-note-title">בקשה חשובה: ציטוט מדרש</p>
             <p>
                 אתר זה מבוסס על תמלולים אוטומטיים שנוצרו על ידי צוות פרויקט מדרש.
                 על פי חוק זכויות יוצרים, יש לצטט את המקור בעת פרסום חומר מאתר זה.
@@ -583,71 +442,33 @@ def _create_hebrew_content():
             <p>
                 מעבר לדרישה החוקית &mdash; ככל שיהיו יותר ציטוטים, כך יוכל צוות מדרש
                 להשתמש בהם כדי לקבל מענקים נוספים, לשפר את התמלולים ולהרחיב את העבודה
-                לכתבי יד עבריים נוספים. הציטוט המלא מופיע בתחתית המסך.
+                לכתבי יד עבריים נוספים. הכפתור "כיצד לצטט" שבכל עמוד נותן את הציטוט המלא, מוכן להעתקה.
             </p>
-        </div>
+            </div>
+        </aside>
         ''')
 
         # Disclaimer
         _html('''
-        <div class="about-disclaimer">
+        <aside class="gs-info-note">
+            <i class="q-icon notranslate material-icons gs-info-note-icon" aria-hidden="true">info</i>
+            <div>
+            <p class="gs-info-note-title">הערה על דיוק התעתוקים</p>
             <p>
-                <strong>הערה על דיוק התעתוקים:</strong>
                 התעתוקים נוצרו באמצעות זיהוי אוטומטי (OCR) ואינם מדויקים. שונות בכתבי היד,
                 דהיית דיו ובלאי החומר מקשים על הזיהוי. עם זאת, גם תעתוק חלקי מאפשר לראשונה
                 חיפוש רוחבי על פני כמעט כל קורפוס הגניזה. כלי החיפוש באתר תוכננו להתמודד עם אי-דיוקים אלה.
             </p>
-        </div>
+            </div>
+        </aside>
         ''')
 
-        # Tools
-        h2('מה אפשר לעשות כאן', classes='text-xl font-bold mb-2', style='color: var(--text-primary);')
+    _render_tools(is_hebrew=True)
 
-        _html(f'''
-        <div class="about-tools">
-            <a href="/search" class="about-tool">
-                <div class="about-tool-icon">🔍</div>
-                <h3>חיפוש טקסט</h3>
-                <p>חפשו מילה או ביטוי בכל קטעי הגניזה. חיפוש וריאנטים ומקורב מתמודד עם שגיאות הקריאה; סננו את התוצאות לפי תעתיק מדעי או רשומת PGP.</p>
-            </a>
-            <a href="/parallels" class="about-tool">
-                <div class="about-tool-icon">📜</div>
-                <h3>מקבילות</h3>
-                <p>הדביקו טקסט מוכר — פיוט, מדרש, קטע תלמודי — ומצאו עדי נוסח חדשים.</p>
-            </a>
-            <a href="/browse" class="about-tool">
-                <div class="about-tool-icon">📖</div>
-                <h3>עיון בכתבי יד</h3>
-                <p>דפדפו בתמונות כתבי היד לצד התעתוק — כולל תעתיקים מדעיים מ-PGP ומפרויקט פרידברג (FGP). תקנו, הוסיפו הערות, שתפו.</p>
-            </a>
-            <a href="/catalog-browse" class="about-tool">
-                <div class="about-tool-icon">🗂️</div>
-                <h3>עיון לפי זיהוי</h3>
-                <p>עיינו בקטלוג לפי מחבר, חיבור, תחום או תאריך — וסננו רק לקטעים שיש להם תעתיק מדעי או רשומת PGP.</p>
-            </a>
-            <a href="/joins-lab" class="about-tool">
-                <div class="about-tool-icon">🧩</div>
-                <h3>מעבדת הצירופים</h3>
-                <p>שחזרו כתבי יד מפוזרים: עגנו קטע, חפשו את הקטע המצטרף, והשוו ביניהם זה לצד זה.</p>
-            </a>
-            {_new_research_tool_cards(is_hebrew=True)}
-            <a href="/help#help-api" class="about-tool">
-                <div class="about-tool-icon">🤖</div>
-                <h3>ממשק API וכלי AI</h3>
-                <p>גשו לקורפוס באופן תכנותי, או חקרו את הגניזה בעזרת עוזר AI דרך הכלי cairo-genizah-research.</p>
-            </a>
-        </div>
-        ''')
-
-        # CTA buttons
-        with ui.row().classes('w-full justify-center gap-3 mb-8 flex-wrap'):
-            ui.button('התחילו לחפש', icon='search', on_click=lambda: ui.navigate.to('/search')).props('color=primary')
-            ui.button('דפדפו בכתבי יד', icon='menu_book', on_click=lambda: ui.navigate.to('/browse')).props('outline')
-            ui.button('קטע גניזה אקראי', icon='casino', on_click=navigate_random_fragment).props('outline')
-
+    with ui.element('div').classes('gs-info-text w-full'):
         # Credits
         _html('''
-        <div class="about-credits">
+        <div class="gs-info-small">
             <p>
                 האתר מבוסס על תעתוקי
                 <a href="https://www.midrashproject.org/" target="_blank">פרויקט MiDRASH</a>
@@ -663,7 +484,7 @@ def _create_hebrew_content():
                 <a href="https://web.nli.org.il/sites/nlis/he/manuscript" target="_blank">כתיב</a> ·
                 <a href="https://www.lib.cam.ac.uk/collections/departments/taylor-schechter-genizah-research-unit" target="_blank">גניזת קמברידג'</a>
             </p>
-            <p style="font-style: italic; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-light, #ece4d6);">
+            <p style="font-style: italic; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-light);">
                 לזכרו של מורנו ורבנו, פרופ' מנחם כהנא ז"ל.
             </p>
             <p>יוצר האתר: הלל גרשוני · <a href="mailto:gershuni@gmail.com">gershuni@gmail.com</a></p>
@@ -672,35 +493,15 @@ def _create_hebrew_content():
 
 
 def _create_english_content():
-    """Create the English about content."""
+    """The English page: the top block, the story, its two notes, the tools and the credits."""
+    _render_hero(is_hebrew=False)
 
-    # === Hero Banner ===
-    _html(f'''
-    <div class="about-hero">
-        <img src="{HERO_IMAGE}" alt="Cairo Genizah fragment — medieval Hebrew manuscript (T-S K5.13)">
-        <div class="about-hero-overlay">
-            <h1>The Cairo Genizah</h1>
-        </div>
-    </div>
-    ''')
+    with ui.element('div').classes('gs-info-text w-full'):
 
-    # === Body ===
-    with ui.column().classes('about-body w-full gap-0 mt-8'):
+        _html('<h2 class="gs-info-h2">A storeroom that became an archive</h2>')
 
         _html('''
-        <p class="about-paragraph about-lead">
-            When they opened the attic of the Ben Ezra Synagogue in Cairo, they found
-            the largest archive of medieval Jewish life ever discovered —
-            over 350,000 pages spanning a thousand years.
-        </p>
-        ''')
-
-        _render_start_bridge(is_hebrew=False)
-
-        _html('<h2>A storeroom that became an archive</h2>')
-
-        _html('''
-        <p class="about-paragraph">
+        <p>
             In Jewish tradition, it's forbidden to discard paper bearing God's name, so worn pages
             were stored in a special room — a "genizah" — until they could be buried. But in Cairo,
             the genizah became a dignified wastebasket: everything went in. Letters, contracts, divorce
@@ -718,10 +519,10 @@ def _create_english_content():
         </figure>
         ''')
 
-        _html('<h2>The discovery: Schechter and the Scottish sisters</h2>')
+        _html('<h2 class="gs-info-h2">The discovery: Schechter and the Scottish sisters</h2>')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             In 1896, two Scottish sisters — Agnes Smith Lewis and Margaret Gibson, accomplished scholars
             of Semitic languages — visited Cairo and returned to Cambridge with some intriguing pages.
             They showed them to their friend Solomon Schechter, who recognized among them the lost Hebrew
@@ -731,7 +532,7 @@ def _create_english_content():
         ''')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             But Schechter was neither the first nor the only one. Antiquities dealers had sold fragments
             to European and American libraries before him, and more continued flowing in every direction
             afterward. Today they're scattered across more than 75 collections in Cambridge, New York,
@@ -739,28 +540,12 @@ def _create_english_content():
         </p>
         ''')
 
-        # Stats
-        _html('''
-        <div class="about-stats">
-            <div class="about-stat">
-                <span class="about-stat-num">~350,000</span>
-                <span class="about-stat-label">manuscript fragments</span>
-            </div>
-            <div class="about-stat">
-                <span class="about-stat-num">75+</span>
-                <span class="about-stat-label">libraries worldwide</span>
-            </div>
-            <div class="about-stat">
-                <span class="about-stat-num">~1,000</span>
-                <span class="about-stat-label">years of history</span>
-            </div>
-        </div>
-        ''')
+        info_stats([('~350,000', 'manuscript fragments'), ('75+', 'libraries worldwide'), ('~1,000', 'years of history')])
 
-        _html('<h2>Too much material, too little time</h2>')
+        _html('<h2 class="gs-info-h2">Too much material, too little time</h2>')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             Scholars who studied the Genizah discovered an entire world: new historical figures,
             unknown versions of familiar books, and detailed documentation of daily life. But they
             also understood the problem: <strong>there's simply too much material</strong>. For over
@@ -768,13 +553,10 @@ def _create_english_content():
         </p>
         ''')
 
-        # Section break
-        _html('<div class="about-section-break"></div>')
-
-        _html('<h2>From the Genizah to the digital age</h2>')
+        _html('<h2 class="gs-info-h2">From the Genizah to the digital age</h2>')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             Then came the computers.
             <strong><a href="https://fjms.genizah.org/" target="_blank">The Friedberg Genizah Project</a></strong>
             collected hundreds of thousands of images of all fragments from all libraries, and its data was transferred to
@@ -789,7 +571,7 @@ def _create_english_content():
         ''')
 
         _html('''
-        <p class="about-paragraph">
+        <p>
             This site was developed with the support of <strong><a href="https://dicta.org.il/" target="_blank">Dicta</a></strong>,
             to enable searching and browsing within the MiDRASH transcriptions.
         </p>
@@ -798,10 +580,10 @@ def _create_english_content():
         # Citing MiDRASH — see the Hebrew branch above for why this text lives
         # here rather than in a modal over every page.
         _html('''
-        <div class="about-disclaimer" id="citing-midrash">
-            <p>
-                <strong>Important: Please cite MiDRASH</strong>
-            </p>
+        <aside class="gs-info-note" id="citing-midrash">
+            <i class="q-icon notranslate material-icons gs-info-note-icon" aria-hidden="true">format_quote</i>
+            <div>
+            <p class="gs-info-note-title">Important: Please cite MiDRASH</p>
             <p>
                 This website is built on automatic transcriptions produced by the MiDRASH
                 Project. Copyright law requires citing the source when publishing material
@@ -811,72 +593,34 @@ def _create_english_content():
                 Beyond the legal requirement &mdash; the more citations the project receives,
                 the more the MiDRASH team can use them to secure grants and funding to improve
                 the Genizah transcriptions and expand their work to other Hebrew manuscripts.
-                The full citation appears at the bottom of the screen.
+                The "How to cite" button on every page gives the full citation, ready to copy.
             </p>
-        </div>
+            </div>
+        </aside>
         ''')
 
         # Disclaimer
         _html('''
-        <div class="about-disclaimer">
+        <aside class="gs-info-note">
+            <i class="q-icon notranslate material-icons gs-info-note-icon" aria-hidden="true">info</i>
+            <div>
+            <p class="gs-info-note-title">A note on transcription accuracy</p>
             <p>
-                <strong>A note on transcription accuracy:</strong>
                 The transcriptions were generated by automatic text recognition (OCR) and are not fully accurate.
                 Variation in scribal hands, faded ink, and worn writing surfaces all affect recognition quality.
                 Nonetheless, even partial transcriptions enable, for the first time, broad search across nearly
                 the entire Genizah corpus. The search tools on this site were designed to handle these inaccuracies.
             </p>
-        </div>
+            </div>
+        </aside>
         ''')
 
-        # Tools
-        h2('What you can do here', classes='text-xl font-bold mb-2', style='color: var(--text-primary);')
+    _render_tools(is_hebrew=False)
 
-        _html(f'''
-        <div class="about-tools">
-            <a href="/search" class="about-tool">
-                <div class="about-tool-icon">🔍</div>
-                <h3>Text Search</h3>
-                <p>Search for a word or phrase across all Genizah fragments. Variant and fuzzy search handle reading errors; filter results by scholarly transcription or PGP record.</p>
-            </a>
-            <a href="/parallels" class="about-tool">
-                <div class="about-tool-icon">📜</div>
-                <h3>Parallels</h3>
-                <p>Paste a known text — a piyyut, midrash, Talmudic passage — and find new witnesses.</p>
-            </a>
-            <a href="/browse" class="about-tool">
-                <div class="about-tool-icon">📖</div>
-                <h3>Browse Manuscripts</h3>
-                <p>Browse manuscript images alongside the transcription — including scholarly transcriptions from PGP and the Friedberg Genizah Project. Correct, annotate, share.</p>
-            </a>
-            <a href="/catalog-browse" class="about-tool">
-                <div class="about-tool-icon">🗂️</div>
-                <h3>Browse by Identification</h3>
-                <p>Explore the catalogue by author, work, domain, or date — and narrow to only fragments that have a scholarly transcription or a PGP record.</p>
-            </a>
-            <a href="/joins-lab" class="about-tool">
-                <div class="about-tool-icon">🧩</div>
-                <h3>Joins Lab</h3>
-                <p>Reconstruct dispersed manuscripts: pin an anchor fragment, search for the joining piece, and compare them side by side.</p>
-            </a>
-            {_new_research_tool_cards(is_hebrew=False)}
-            <a href="/help#help-api" class="about-tool">
-                <div class="about-tool-icon">🤖</div>
-                <h3>Public API &amp; AI Tools</h3>
-                <p>Query the corpus programmatically, or research the Genizah with an AI assistant via the cairo-genizah-research skill.</p>
-            </a>
-        </div>
-        ''')
-
-        # CTA buttons
-        with ui.row().classes('w-full justify-center gap-3 mb-8 flex-wrap'):
-            ui.button('Start Searching', icon='search', on_click=lambda: ui.navigate.to('/search')).props('color=primary')
-            ui.button('Browse Manuscripts', icon='menu_book', on_click=lambda: ui.navigate.to('/browse')).props('outline')
-            ui.button('Random Fragment', icon='casino', on_click=navigate_random_fragment).props('outline')
-
+    with ui.element('div').classes('gs-info-text w-full'):
         # Credits
         _html('''
-        <div class="about-credits">
+        <div class="gs-info-small">
             <p>
                 This site is based on transcriptions from the
                 <a href="https://www.midrashproject.org/" target="_blank">MiDRASH Project</a>
@@ -892,7 +636,7 @@ def _create_english_content():
                 <a href="https://web.nli.org.il/sites/nlis/en/manuscript" target="_blank">Ktiv (NLI)</a> ·
                 <a href="https://www.lib.cam.ac.uk/collections/departments/taylor-schechter-genizah-research-unit" target="_blank">Cambridge Genizah Unit</a>
             </p>
-            <p style="font-style: italic; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-light, #ece4d6);">
+            <p style="font-style: italic; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-light);">
                 Dedicated to the memory of our beloved teacher, Prof. Menachem Kahana z"l.
             </p>
             <p>Site creator: Hillel Gershuni · <a href="mailto:gershuni@gmail.com">gershuni@gmail.com</a></p>

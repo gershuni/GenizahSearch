@@ -43,6 +43,9 @@ page's own lookup (``search_shelfmark`` in ``web/pages/browse.py``) decides what
 it matches. The text branch hands it to /search, which runs it in its default
 text mode (and, if its own recogniser disagrees, as a shelfmark there).
 
+The home page's "Search the catalogue" button sends the same box's text to /search in its
+Catalog mode instead (``catalogue_search_target``).
+
 Pure (no NiceGUI import) so it is unit-tested directly:
 ``tests/test_home_query_routing.py``.
 """
@@ -54,7 +57,7 @@ from urllib.parse import quote
 
 # Re-exported: tests/test_home_query_routing.py and older callers import it from here.
 from shared.search_box_input import go_to_kind, has_hebrew_or_arabic_letter  # noqa: F401
-from shared.search_mode_signs import split_mode_sign
+from shared.search_mode_signs import CATALOG_MODE, split_mode_sign
 
 #: The shape of every libraries.csv shelfmark that begins with ``R `` -- the Responsa sign --
 #: (``R 1`` .. ``R 34`` Mosseri, ``R II 5`` Turin; 33 of them): an optional Roman
@@ -107,6 +110,21 @@ def mode_sign_target(text: Optional[str], *, catalog_served: bool = False) -> Op
     if not query:
         return f'/search?mode={mode}'
     return f'/search?q={quote(query, safe="")}&mode={mode}'
+
+
+def catalogue_search_target(text: Optional[str]) -> str:
+    """Where the home page's "Search the catalogue" sends what is in its box: /search in its
+    Catalog mode with the text as the query, or with an empty box when there is none. The
+    button, not the text, says what is searched, so a shelfmark or a system number goes to the
+    catalogue search as typed. The mode's own sign before the text (``% ``) is dropped; any
+    other sign stays part of the query."""
+    mode, query = split_mode_sign((text or '').lstrip(), catalog_served=True)
+    if mode != CATALOG_MODE:
+        query = text or ''
+    query = query.strip()
+    if not query:
+        return f'/search?mode={CATALOG_MODE}'
+    return f'/search?q={quote(query, safe="")}&mode={CATALOG_MODE}'
 
 
 def catalogue_has_shelfmark(query: str) -> bool:

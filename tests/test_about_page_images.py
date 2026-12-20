@@ -5,7 +5,8 @@ The page showed the Schechter photo as Wikimedia's 3.6 MB, 5665x5000 original in
 one with srcset. These tests render both language versions with a stand-in for NiceGUI's ``ui``,
 collect every <img> the page writes, and check each one: a /static file must exist, be small, carry
 its own content hash and the width its srcset descriptor claims; a remote image must be one whose
-size was measured and recorded here.
+size was measured and recorded here. Since 2026-12 there is none: the banner's photograph from
+Wikimedia Commons went with the banner, and the Schechter figure is the page's one image.
 """
 
 import hashlib
@@ -26,10 +27,7 @@ MAX_IMAGE_BYTES = 500_000
 
 # Remote images the page may load, with their size in bytes as measured (HTTP Content-Length,
 # 2026-12-13). A new remote image fails test_every_image_is_small until its size is measured here.
-REMOTE_IMAGE_BYTES = {
-    # Education (T-S K5.13) (cropped).jpg, 1894x1293: the hero banner, also on the home page.
-    'https://upload.wikimedia.org/wikipedia/commons/f/f7/Education_%28T-S_K5.13%29_%28cropped%29.jpg': 438_084,
-}
+REMOTE_IMAGE_BYTES: dict[str, int] = {}
 
 # The figure is at most 728 CSS px wide (.about-figure: the 720 px body less its padding, plus the
 # figure's -20 px margins); a copy for 2x screens is twice that.
@@ -69,9 +67,17 @@ class _FakeUI:
 
 
 def _render(monkeypatch, lang):
+    import web.components.info_page as info_page
+    import web.components.tool_card as tool_card
     fake = _FakeUI()
     monkeypatch.setattr(about, 'ui', fake)
     monkeypatch.setattr(about, 'h2', lambda *args, **kwargs: None)
+    # The information pages' look and the tool cards draw through their own modules' ``ui``.
+    for module in (info_page, tool_card):
+        monkeypatch.setattr(module, 'ui', fake)
+    for name in ('h1', 'h2'):
+        monkeypatch.setattr(info_page, name, lambda *args, **kwargs: _Element())
+    monkeypatch.setattr(tool_card, 'h3', lambda *args, **kwargs: _Element())
     monkeypatch.setattr(about, 'get_language', lambda: lang)
     monkeypatch.setattr(about, 'discovery_available', lambda: False)
     monkeypatch.setattr(about, 'atlas_preview_available', lambda: False)
@@ -110,12 +116,13 @@ def page(request, monkeypatch):
     return _render(monkeypatch, request.param)
 
 
-def test_the_page_writes_its_two_images(page):
+def test_the_page_writes_one_image_and_loads_none_from_another_site(page):
     _head, body = page
     tags = [tag for tag, _urls in _images(body)]
-    assert len(tags) == 2, tags
-    assert any(about.HERO_IMAGE in tag for tag in tags)
-    assert any('srcset=' in tag for tag in tags)
+    assert len(tags) == 1 and 'srcset=' in tags[0], tags
+    assert not hasattr(about, 'HERO_IMAGE')
+    assert not REMOTE_IMAGE_BYTES
+    assert 'upload.wikimedia.org' not in (ROOT / 'web' / 'pages' / 'about.py').read_text(encoding='utf-8')
 
 
 def test_every_image_is_small(page):

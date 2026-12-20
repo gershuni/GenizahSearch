@@ -3,8 +3,9 @@
 the Vatican and Oxford, which this site does not search). The addresses and the rules are
 ``shared/midrash_mss.py``'s; this module draws them:
 
-- ``home_line``: the home page, a note under its search box (not a card among this site's
-  tools: the search is MiDRASH's, on MiDRASH's site);
+- ``home_line``: the home page, a line of its own under the cards of this site's tools, which
+  says whose site it is before the link (not under this site's search box, where it was until
+  2026-12, and not a card among this site's tools: the search is MiDRASH's, on MiDRASH's site);
 - ``search_note``: the search page, a note under its search box, drawn anew after each search:
   before a search (and after one with no counterpart there) the site's own page
   (``idle_line``); after a search in Exact, Variants or Fuzzy with Hebrew letters, the same
@@ -56,8 +57,8 @@ HIDE = "Hide the links to MiDRASH's site"
 HIDDEN = "The links to MiDRASH's site are hidden. You can show them again in Settings."
 #: Settings' switch, and the line under it.
 SETTING = "Show the links to MiDRASH's search of full manuscripts"
-SETTING_HINT = ("Small notes under the search box and under Parallels Search's text box, leading to "
-                "MiDRASH's own site")
+SETTING_HINT = ("Small notes on the home page, under the search box and under Parallels Search's text "
+                "box, leading to MiDRASH's own site")
 
 #: Every string these links show, for tests/test_midrash_mss.py's check that each has Hebrew.
 STRINGS = (
@@ -66,6 +67,7 @@ STRINGS = (
     'Search {manuscripts}',
     'Find parallels in {manuscripts}',
     "on MiDRASH's site",
+    "On MiDRASH's site",
     HIDE, HIDDEN, SETTING, SETTING_HINT,
 )
 
@@ -248,8 +250,28 @@ def note_under(line):
 
 
 def home_line():
-    """The home page: the same note, centred under its search box."""
-    return _site_line('home', 'midrash-mss-home', 'center')
+    """The home page: one quiet line under the cards of this site's tools
+    (``web/pages/home.py::HOME_STYLES``, ``.gs-home-elsewhere``). It says whose site it is first
+    -- "On MiDRASH's site:" -- and then the link to the site's own page, with the new-tab sign
+    and the X that hides the notes. The place under the search box is this site's own; there
+    the note read as the box's second action. Returns the link, or None (the switch off, or the
+    notes hidden)."""
+    from nicegui import ui
+    if not midrash_mss.links_enabled() or hidden():
+        return None
+    text = tr('Search {manuscripts}').format(manuscripts=manuscripts())
+    with ui.element('div').classes('gs-home-elsewhere w-full').mark('midrash-mss-home-line') as row:
+        ui.label(tr("On MiDRASH's site") + ':').classes('gs-home-elsewhere-label')
+        # The link and the X are one piece: where the line wraps (a phone), the link's words
+        # wrap inside it and the X stays at their end, never on a line of its own.
+        with ui.element('span').classes('gs-home-elsewhere-link'):
+            with ui.link(target=midrash_mss.home_address(get_language())).classes(
+                    'gs-home-elsewhere-go').mark('midrash-mss-home') as link:
+                ui.label(text)
+                ui.icon('open_in_new', size='14px').props('aria-hidden=true')
+            _external(link, text, 'home')
+            _close(row, 'home')
+    return link
 
 
 def parallels_link(text_box):

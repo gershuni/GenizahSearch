@@ -811,6 +811,7 @@ from web.passage_assets import load_passage_state, passage_available  # passage-
 from web.ai_listings import (current as ai_listings_current, page_description as ai_page_description,  # the live AI listings
                              whats_new_suffix as ai_whats_new_suffix)
 from web.video_tour import TOUR_PATH as VIDEO_TOUR_PATH  # where the 12.2.0 line leads
+from web.tool_icons import SITE_MARK, tool_icon  # the site's own icons: its tools in the menu, its mark
 from web.release_announcement import (shown as release_lines_shown,  # 12.0.0's What's New lines
                                       bar_shown as parallels_bar_line_shown,  # 12.1.0's line
                                       tour_shown as video_tour_line_shown,  # 12.2.0's line
@@ -1983,7 +1984,8 @@ def create_layout():
 
             # Logo - compact 2-line layout. A link: the browser goes home itself (web/client_nav.py).
             with make_link(ui.element('a').classes('row no-wrap items-center gap-3 cursor-pointer header-logo-link'), '/'):
-                ui.icon('auto_stories').classes('text-2xl text-white opacity-90')
+                # The mark: the app icon's fragment, the height of the two lines beside it (28px).
+                ui.icon(SITE_MARK).props('aria-hidden=true').classes('header-mark')
                 # Hide text on xs screens to prevent crowding; show on sm+
                 with ui.column().classes('header-logo-text justify-center').style('gap: 2px;'):
                     ui.label('Dicta Genizah Search').classes('font-bold text-white tracking-wide').style('font-size: 15px; line-height: 1;')
@@ -2421,13 +2423,15 @@ def create_layout():
 
                 nav_rail_btn.on_click(toggle_rail)
 
+                # A tool's row has the tool's own icon (web/tool_icons.py); the other rows have
+                # Material's outlined ones (o_), drawn at the same weight.
                 nav_items = [
-                    ('/', 'home', tr('Home'), None),
-                    ('/search', 'search', tr('Search'), None),
-                    ('/browse', 'menu_book', tr('Browse by Shelfmark'), None),
-                    ('/parallels', 'compare_arrows', tr('Parallels Search'), None),
-                    ('/catalog-browse', 'category', tr('Browse by Identification'), None),
-                    ('/joins-lab', 'join_inner', tr('Joins Lab'), None),
+                    ('/', 'o_home', tr('Home'), None),
+                    ('/search', tool_icon('search'), tr('Search'), None),
+                    ('/browse', tool_icon('shelf'), tr('Browse by Shelfmark'), None),
+                    ('/parallels', tool_icon('parallels'), tr('Parallels Search'), None),
+                    ('/catalog-browse', tool_icon('identification'), tr('Browse by Identification'), None),
+                    ('/joins-lab', tool_icon('joins'), tr('Joins Lab'), None),
                 ]
                 # The corpus-wide
                 # "Computed Identifications" findings page. Gated on the SAME
@@ -2443,7 +2447,7 @@ def create_layout():
                 if discovery_available():
                     nav_items.append((
                         '/computed-identifications',
-                        'travel_explore',
+                        tool_icon('computed'),
                         tr('Computed Identifications'),
                         tr('Beta'),
                     ))
@@ -2453,12 +2457,12 @@ def create_layout():
                 # link. "The Genizah Atlas" / "Beta" — never "Discoveries"
                 # (Pitfall #8: the /discoveries nav item is unrelated).
                 if atlas_preview_available():
-                    nav_items.append(('/atlas', 'hub', tr('The Genizah Atlas'), tr('Beta')))
+                    nav_items.append(('/atlas', tool_icon('atlas'), tr('The Genizah Atlas'), tr('Beta')))
                 if WEB_PUZZLE_ENABLED:
-                    nav_items.append(('/puzzle', 'extension', tr('Fragment Puzzle'), None))
+                    nav_items.append(('/puzzle', tool_icon('puzzle'), tr('Fragment Puzzle'), None))
                 nav_items += [
-                    ('/discoveries', 'lightbulb', tr('Community'), None),
-                    ('/lists', 'star', tr('My Lists'), None),
+                    ('/discoveries', tool_icon('community'), tr('Community'), None),
+                    ('/lists', tool_icon('lists'), tr('My Lists'), None),
                 ]
 
                 for path, icon, label, badge in nav_items:
@@ -2467,18 +2471,18 @@ def create_layout():
                 ui.separator().classes('nav-separator')
 
                 tool_items = [
-                    ('/start', 'explore', tr('Start Here'), None),
-                    ('/about', 'info', tr('About the Genizah'), None),
-                    ('/ai', 'smart_toy', 'כלי AI' if get_language() == 'he' else 'AI tools', None),
-                    ('/help', 'help_center', tr('Help Center'), None),
-                    ('/download', 'download', tr('Download App'), None),
-                    ('/settings', 'settings', tr('Settings'), None),
+                    ('/start', 'o_explore', tr('Start Here'), None),
+                    ('/about', 'o_info', tr('About the Genizah'), None),
+                    ('/ai', tool_icon('ai'), 'כלי AI' if get_language() == 'he' else 'AI tools', None),
+                    ('/help', 'o_help_center', tr('Help Center'), None),
+                    ('/download', 'o_download', tr('Download App'), None),
+                    ('/settings', 'o_settings', tr('Settings'), None),
                 ]
 
                 for path, icon, label, badge in tool_items:
                     _nav_row(icon, label, badge, active=current_page == path, href=path)
                 # Not a page: the card of keyboard shortcuts ("?" opens it too).
-                _nav_row('keyboard', tr('Keyboard shortcuts'), on_click=lambda: open_shortcuts_card(),
+                _nav_row('o_keyboard', tr('Keyboard shortcuts'), on_click=lambda: open_shortcuts_card(),
                          mark='nav-shortcuts')
 
             # Footer Section

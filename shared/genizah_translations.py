@@ -1399,14 +1399,10 @@ TRANSLATIONS = {
     "Spelling Variants": "וריאנטים",
     "Parallel Detection": "מקבילות",
     "Advanced Search": "חיפוש מתקדם",
-    # The home page's chips for the Responsa and Regex modes (web/pages/home.py::_chips).
-    "Advanced Search (Responsa style)": "חיפוש מתקדם (בסגנון השו״ת)",
-    "Regex Search": "חיפוש בביטוי רגולרי",
     "Images + Text": "תמונות וטקסט",
     "Downloadable App": "תוכנה להורדה",
     "Community Discoveries": "תגליות הקהילה",
     "Transcriptions: MiDRASH. Manuscript images: NLI, Cambridge, Oxford, and others. Scholarly descriptions, bibliography, and catalog data: NLI, FGP, PGP, Oxford, Cambridge, and others.": "תעתוקים: MiDRASH. תמונות כתבי יד: הספרייה הלאומית, קיימברידג', אוקספורד ועוד. תיאורים מדעיים, ביבליוגרפיה ונתוני קטלוג: הספרייה הלאומית, פרויקט פרידברג, PGP, אוקספורד, קיימברידג' ועוד.",
-    "A downloadable Windows application for power users: fast local search, offline access, and advanced workflows.": "תוכנה להורדה לחוקרים מתקדמים: חיפוש מקומי מהיר, גישה ללא אינטרנט וכלים מתקדמים.",
     "Researchers are already finding new joins and parallels. Share your own discoveries, suggest corrections, and contribute to the research community.": "חוקרים כבר מוצאים צירופים ומקבילות חדשות. שתפו את התגליות שלכם, הציעו תיקונים ותרמו לקהילת המחקר.",
     "Research Tools": "כלי מחקר",
     "Pages": "עמודים",
@@ -1463,7 +1459,12 @@ TRANSLATIONS = {
     "Documents": "מסמכים",
     "Text Search": "חיפוש טקסט",
     "Search in manuscripts": "חיפוש בכתבי יד",
-    "Search for words and phrases in the Genizah corpus": "חפש מילים וביטויים בגניזה",
+    # The home page's cards (web/pages/home.py): the text, and beside it the catalogue.
+    "Words and phrases in the manuscripts' transcriptions": "מילים וביטויים בתעתיקי כתבי היד",
+    "Catalogue Search": "חיפוש בקטלוג",
+    "Titles and descriptions in the catalogue records": "כותרות ותיאורים ברשומות הקטלוג",
+    "Manuscripts by domain, author or work": "כתבי יד לפי תחום, מחבר או יצירה",
+    "More tools": "כלים נוספים",
     "Enter search terms and find matching manuscripts": "הזן מילות חיפוש ומצא כתבי יד תואמים",
     "Find Parallels": "מציאת מקבילות",
     "Find similar texts": "מצא טקסטים דומים",
@@ -1561,13 +1562,14 @@ TRANSLATIONS = {
     "Search {manuscripts}": "חפשו ב{manuscripts}",
     "Find parallels in {manuscripts}": "חפשו מקבילות ב{manuscripts}",
     "on MiDRASH's site": "באתר MiDRASH",
+    "On MiDRASH's site": "באתר MiDRASH",
     "opens MiDRASH's site in a new tab": "נפתח באתר MiDRASH בלשונית חדשה",
     "Hide the links to MiDRASH's site": "הסתרת הקישורים לאתר MiDRASH",
     "The links to MiDRASH's site are hidden. You can show them again in Settings.":
         "הקישורים לאתר MiDRASH הוסתרו. אפשר להציג אותם שוב בהגדרות.",
     "Show the links to MiDRASH's search of full manuscripts": "הצגת הקישורים לחיפוש כתבי היד השלמים של MiDRASH",
-    "Small notes under the search box and under Parallels Search's text box, leading to MiDRASH's own site":
-        "הערות קטנות מתחת לתיבת החיפוש ומתחת לתיבת הטקסט של חיפוש מקבילות, המובילות לאתר של MiDRASH",
+    "Small notes on the home page, under the search box and under Parallels Search's text box, leading to MiDRASH's own site":
+        "הערות קטנות בדף הבית, מתחת לתיבת החיפוש ומתחת לתיבת הטקסט של חיפוש מקבילות, המובילות לאתר של MiDRASH",
     "Select a result to view": "בחר תוצאה לצפייה",
     "Showing first 200 results. Refine search.": "מציג 200 תוצאות ראשונות. דייק את החיפוש.",
     "Browse Full Manuscript": "עיין בכתב יד מלא",
@@ -2358,6 +2360,10 @@ TRANSLATIONS = {
     "Works offline": "עובד ללא אינטרנט",
     "Full search capabilities": "יכולות חיפוש מלאות",
     "Why use the desktop app?": "למה להשתמש באפליקציה?",
+    # The Download page's top block (web/pages/download.py), and the app's own files.
+    "The desktop app for Windows: the same Genizah, searched on your own computer.":
+        "האפליקציה למחשבי Windows: אותה גניזה, בחיפוש במחשב שלכם.",
+    "Search your own files too (My Library)": "חיפוש גם בקבצים שלכם (הספרייה שלי)",
     "Installation Steps": "שלבי התקנה",
     "Step": "שלב",
     "Download the installer": "הורד את קובץ ההתקנה",
@@ -5386,7 +5392,7 @@ TRANSLATIONS.update({
 # === Connections Atlas / Visual Atlas Preview ===
 # English is the source/key; every new string gets a real
 # Hebrew value here so web/pages/atlas.py chrome, the renderer
-# interactions, and the homepage teaser can tr() them without
+# interactions can tr() them without
 # English leaking under HE. Reuses existing keys where present (Title,
 # Shelfmark, Domain, Library, Home). No claim-bearing source strings — this is our own
 # claim-free UI copy.
@@ -5409,32 +5415,11 @@ TRANSLATIONS.update({
     "Continuation (same-work evidence)": "המשך (עדות לאותו חיבור)",
     "Citation / quotation": "ציטוט / מובאה",
     "Skip intro": "דלג על ההקדמה",
-    # homepage teaser (133-05)
-    "A preview map of textual connections across the Cairo Genizah — "
-    "a claim-free, algorithmically laid-out overview.":
-        "מפת תצוגה מקדימה של חיבורים טקסטואליים בגניזת קהיר — "
-        "סקירה אלגוריתמית, ללא טענות זיהוי.",
     # === Post-launch corrections ===
     # Rename: sidebar uses the short name, the page title/announcement the full.
     "The Genizah Atlas": "אטלס הגניזה",
     "The Visual Genizah Atlas": "אטלס הגניזה החזותי",
     "Explore the Genizah Atlas": "סיור באטלס הגניזה",
-    # === Computed Identifications: the homepage's blurb ===
-    # (web/pages/home.py::_DISCOVERY_BLURB_PLAIN: the carousel slide and the Research Tools card.)
-    # MATCH-framing, never assertion-framing: "may be the same work as", not
-    # "is". No precision figure, no interval, no count — the surface shows
-    # candidates for a reader to judge, and the wording must not promise more.
-    # The point of the surface, many computed
-    # identifications OF KNOWN WORKS, so a reader can go looking for NEW
-    # TEXTUAL WITNESSES ("עדי נוסח") of a work they study. Still match-framed
-    # ("matched", "judge each match").
-    #
-    # "אלגוריתם ממוחשב" over the dictated "ממחושב" -- the standard form
-    # of the word; the dictated form is a typo for the same term, not a variant.
-    "Software has matched Genizah fragments to works we already know. Use it to "
-    "look for new witnesses to a text you study — and judge each match yourself.":
-        "אלגוריתם ממוחשב התאים קטעי גניזה לחיבורים מוכרים. השתמשו בו כדי לחפש עדי "
-        "נוסח חדשים לחיבור שאתם חוקרים — ושפטו כל התאמה בעצמכם.",
     # elaborated intro / how-to — two paragraphs; replaces the old one-liner.
     "A graphical view of textual connections between manuscripts across the Genizah. Manuscripts containing similar text are grouped together into clusters, and connections between manuscripts are marked with a thin line. Alongside the clusters and manuscripts, catalogue information from the National Library and the Friedberg Genizah Project is shown. You can zoom in and out, focus on a particular cluster, and open a preview of a specific manuscript to read it. For the best experience on a phone, tap Full screen — there you can pan and zoom the map freely; a larger screen simply shows more of it at once.": "תצוגה גרפית של קשרים טקסטואליים בין כתבי יד ברחבי הגניזה. כתבי יד המכילים טקסט דומה מקובצים יחד לאשכולות. קשרים בין כתבי יד מסומנים בקו דק. לצד הקבוצות וכתבי היד מובא המידע הקטלוגי מהספרייה הלאומית ומפרויקט הגניזה של פרידברג. ניתן להתמקד או להתרחק, לעיין בקבוצה מסוימת, לפתוח בתצוגה מקדימה כתב יד מסוים ולעיין בו. לחוויה הטובה ביותר בטלפון, לחצו על 'מסך מלא' — שם ניתן להזיז את המפה ולהתמקד בה בחופשיות; מסך גדול יותר פשוט מציג יותר ממנה בבת אחת.",
     "Use the atlas to get an overall sense of the structure of the Genizah corpus and the connections within it, and to discover new, previously unknown connections. For example, if within a cluster of linguistics manuscripts you find a manuscript identified as 'Biblical fragments,' this manuscript too may be a work of linguistics.": 'השתמשו באטלס כדי להתרשם כללית ממבנה קורפוס הגניזה ומן הקשרים בתוכו, וכן למציאת קשרים חדשים ולא ידועים. לדוגמה, אם מצאתם בקבוצה המכילה כתבי יד של בלשנות כתב יד המזוהה כ"קטעי מקרא", ייתכן שגם כתב יד זה הוא חיבור בבלשנות.',
@@ -5584,12 +5569,16 @@ TRANSLATIONS.update({
 TRANSLATIONS.update({
     "Start Here": "התחילו כאן",
     "Not sure what to search? Start here": "לא יודעים מה לחפש? התחילו כאן",
-    "What's on this website? Start here to explore the Cairo Genizah":
-        "מה יש באתר? התחילו כאן כדי להכיר את גניזת קהיר",
+    # The home page's two boxes: a question, then where to go for the answer.
+    "What's on this website?": "מה יש באתר?",
+    "Start here to explore the Cairo Genizah": "התחילו כאן כדי להכיר את גניזת קהיר",
+    "Frequently Asked Questions": "שאלות נפוצות",
+    # The home page's search button and the quiet one beside it: what each searches.
+    "Search the text": "חיפוש בטקסט",
+    "Search the catalogue": "חיפוש בקטלוג",
     "Start Here | Dicta Genizah Search": "התחילו כאן | אתר הגניזה של דיקטה",
     "A guided introduction to the Cairo Genizah, prepared searches, selected manuscripts, and research tools.":
         "מבוא מודרך לגניזת קהיר, חיפושים מוכנים, כתבי יד נבחרים וכלי מחקר.",
-    "Find and compare joining fragments": "מצאו והשוו קטעים מצטרפים",
     "Pin an anchor fragment, build a line-by-line query, and compare possible physical joins.":
         "קבעו קטע עוגן, בנו שאילתה שורה־אחר־שורה והשוו בין צירופים פיזיים אפשריים.",
     "Review algorithmic text matches": "בחנו התאמות טקסטואליות אלגוריתמיות",

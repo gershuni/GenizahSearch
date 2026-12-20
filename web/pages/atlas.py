@@ -300,7 +300,10 @@ def create_atlas_page() -> None:
     ):
         # --- Header: title + Beta badge -----------------------------------
         with ui.row().classes('w-full items-center gap-3 flex-wrap'):
-            h1(tr('The Visual Genizah Atlas'))
+            # The size and weight of every other page's title: an <h1> with no classes
+            # takes Quasar's own h1 (6rem, weight 300).
+            h1(tr('The Visual Genizah Atlas'), classes='text-3xl font-bold',
+               style='color: var(--text-primary);')
             ui.label(tr('Beta')).classes('px-2 py-0.5 rounded-full text-xs font-bold').style(
                 'background: var(--primary-600); color: white; letter-spacing: 0.05em;'
             )

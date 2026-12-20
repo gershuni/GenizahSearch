@@ -600,9 +600,11 @@ def test_the_parallels_page_links_to_the_sites_find_parallels_with_the_text_box(
 
 
 @pytest.mark.usefixtures('server')
-def test_the_home_page_has_a_plain_line_under_its_search_box_not_a_card(server, monkeypatch):  # noqa: F811
-    """MiDRASH's search is MiDRASH's, on its own site: a line like the search page's, never a
-    card among this site's Research Tools."""
+def test_the_home_page_has_a_line_under_its_tools_not_under_the_search_box_and_not_a_card(server, monkeypatch):  # noqa: F811
+    """MiDRASH's search is MiDRASH's, on its own site. On the home page it is a line that says so
+    before the link, right after the cards of this site's tools: never a card among them, and
+    not in the hero, whose search box is this site's own (the line was under that box until
+    2026-12, where it read as the box's second action)."""
     from nicegui import ui
     seen = {}
 
@@ -613,16 +615,20 @@ def test_the_home_page_has_a_plain_line_under_its_search_box_not_a_card(server, 
         with a._client:
             parents = _ancestors(a, links[0]) if links else []
             seen['in_a_card'] = any(isinstance(e, ui.card) for e in parents)
-            # Under the search box: the line's row comes after the box's own row, in the box's
-            # column (the hero), not elsewhere on the page.
-            box = _element(a, ui.input, lambda e: 'home-hero-search' in e._markers)
-            row = parents[0] if parents else None
-            column = parents[1] if len(parents) > 1 else None
-            boxes = [e for e in _ancestors(a, box) if column is not None and e.parent_slot
-                     and e.parent_slot.parent is column] or [None]
-            order = list(column.default_slot.children) if column is not None else []
-            seen['under_the_box'] = (boxes[0] in order and row in order
-                                     and order.index(row) > order.index(boxes[0]))
+            markers = {m for e in parents for m in e._markers}
+            seen['in_the_hero'] = 'home-hero' in markers
+            seen['among_the_tools'] = 'home-tools' in markers
+            # Right after the cards, in the page's own column.
+            row = next((e for e in parents if 'midrash-mss-home-line' in e._markers), None)
+            tools = _element(a, ui.element, lambda e: 'home-tools' in e._markers)
+            order = list(row.parent_slot.parent.default_slot.children) if row is not None else []
+            seen['after_the_tools'] = (tools in order and row in order
+                                       and order.index(row) == order.index(tools) + 1)
+            seen['says_whose'] = [e.text for e in (row.default_slot.children if row is not None else [])
+                                  if isinstance(e, ui.label)]
+            # The X is beside the link, in one piece with it (a phone keeps them on one line).
+            seen['hides'] = [e for e in (parents[0].default_slot.children if parents else [])
+                             if 'midrash-mss-hide' in e._markers] != []
 
     run(driver, count=1)
     (href, target, rel, aria), = seen['line']
@@ -630,7 +636,9 @@ def test_the_home_page_has_a_plain_line_under_its_search_box_not_a_card(server, 
     assert aria == ("Search full manuscripts from Paris, the Vatican and Oxford "
                     "(opens MiDRASH's site in a new tab)")
     assert seen['counted']['click'] == {'site': 'midrash_mss', 'where': 'home'}, seen
-    assert seen['in_a_card'] is False and seen['under_the_box'] is True, seen
+    assert seen['in_a_card'] is False and seen['in_the_hero'] is False, seen
+    assert seen['among_the_tools'] is False and seen['after_the_tools'] is True, seen
+    assert seen['says_whose'] == ["On MiDRASH's site:"] and seen['hides'] is True, seen
 
 
 def _ancestors(user, element):

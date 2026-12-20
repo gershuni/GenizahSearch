@@ -149,9 +149,9 @@ def test_the_website_calls_the_page_by_the_same_name():
     """The website's menu, page heading, home card and Help say Parallels Search too; only its run
     button keeps "Find Parallels", which names the action. (The menu, rendered:
     tests/render_smoke/test_sidebar_render_smoke.py.)"""
-    assert "('/parallels', 'compare_arrows', tr('Parallels Search'), None)" in _read('web/main.py')
+    assert "('/parallels', tool_icon('parallels'), tr('Parallels Search'), None)" in _read('web/main.py')
     assert "h1(tr('Parallels Search')" in _read('web/pages/parallels.py')
-    assert "h3(tr('Parallels Search')" in _read('web/pages/home.py')
+    assert "_tool_card('/parallels', tool_icon('parallels'), tr('Parallels Search')," in _read('web/pages/home.py')
     for rel in ('web/pages/home.py', 'web/pages/parallels.py'):
         assert 'Composition Search' not in _read(rel), rel
     help_src = _read('web/pages/help.py')

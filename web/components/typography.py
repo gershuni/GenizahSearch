@@ -166,7 +166,7 @@ def render_line_numbered_html(
         "color: var(--text-muted, #9ca3af); "
         "font-size: 0.75em; "
         "text-align: left; "
-        "font-family: 'Inter', system-ui, sans-serif; "
+        "font-family: 'Heebo', system-ui, sans-serif; "
         "user-select: none; -webkit-user-select: none; "
         "direction: ltr; "
         + ("padding-left: 0.4em; border-left: 1px solid var(--border-light, #e5e7eb); " if rtl

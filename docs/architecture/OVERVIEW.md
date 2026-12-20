@@ -81,6 +81,16 @@ Curated pointers, not a listing.
   the addresses, the mode mapping and the switch are
   [shared/midrash_mss.py](../../shared/midrash_mss.py). Links only: nothing reads that site. Each
   note's X hides them all for that reader; Settings (Display) shows them again.
+  [web/tool_icons.py](../../web/tool_icons.py) draws the site's own icons: one for each tool in
+  the side menu and on the home page's cards, and the home page's Catalogue Search card and More
+  tools row (inline SVG through Quasar's icon component, in the text's colour). It also names the header's mark, a picture: the app icon's fragment cut from its
+  mount (`web/static/genizah-fragment-mark.png`). Every other icon is Material's font; the menu's
+  other rows use its outlined style, the drawings' weight.
+  [web/components/tool_card.py](../../web/components/tool_card.py) is a tool's card (its drawing
+  beside its name and line), the home page's and the About page's.
+  [web/components/info_page.py](../../web/components/info_page.py) is the information pages' one
+  look (About, Download, Accessibility): the Start page's top block, the home page's headings,
+  notes and figures, theme variables only (`tests/test_info_pages.py`).
   [web/hit_marks.py](../../web/hit_marks.py) marks a search hit in a page's text for Quick View
   and Browse (the search's pattern, else its matched text across line breaks), and
   [web/first_hit.py](../../web/first_hit.py) scrolls the text pane to the hit, which

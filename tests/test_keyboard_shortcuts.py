@@ -144,7 +144,7 @@ def test_slash_finds_the_page_s_own_search_box():
     assert "(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el" in SHORTCUTS_JS
     assert re.search(r"'outlined dense clearable data-ux-enter=search_results data-no-loading-bar'\s*"
                      r"' data-gs-primary-search'", SEARCH)
-    assert "'outlined rounded dense data-gs-primary-search'" in HOME
+    assert "'outlined rounded data-gs-primary-search'" in HOME
     # In PGP Tags mode the query box is hidden and the tag selector shows: "/" goes to the first
     # VISIBLE marked box, and the selector is marked too.
     assert re.search(r"'outlined dense clearable use-input input-debounce=\"200\"'\s*"

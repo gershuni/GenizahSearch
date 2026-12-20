@@ -5,7 +5,7 @@ Seven assertion groups:
 
 1. three-surface single-predicate references (AST scan of web/main.py): the
    /atlas page route, the nav append, and BOTH data routes reference
-   ``atlas_preview_available()`` (the teaser and the 4-surface behavioral
+   ``atlas_preview_available()`` (the home page and the 4-surface behavioral
    integration test have their own tests).
 2. flag-OFF clean-hide: with the flag OFF the /atlas route body takes the
    clean-hide branch and does NOT call ``create_atlas_page``.

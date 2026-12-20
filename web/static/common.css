@@ -107,30 +107,18 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
    ======================================================================== */
 /* !important needed — body has inline style="--q-primary: #5898d4" from Quasar's
    default theme which otherwise beats a plain [data-theme="light"] rule. Per CSS
-   spec, author !important declarations beat author inline-style normal decls. */
+   spec, author !important declarations beat author inline-style normal decls.
+   Quasar's own classes (.text-primary, .bg-primary) read these variables, so no
+   rule for a class is needed -- and none written here would apply: see "Quasar's
+   colours in the three themes" below, which also holds the palette names. */
 [data-theme="light"], body[data-theme="light"] {
-    --q-primary: #047857 !important;    /* emerald-700, ~5.4:1 on white */
-    --q-secondary: #0f766e !important;  /* teal-700,   ~6.4:1 */
-    --q-accent: #7e22ce !important;     /* purple-700, ~7.2:1 */
-    --q-warning: #a16207 !important;    /* amber-700,  ~4.8:1 (was #f2c037, ~1.6:1) */
-    --q-negative: #be185d !important;   /* pink-700,   ~5.5:1 */
-    --q-info: #1d4ed8 !important;       /* blue-700,   ~7.0:1 (Quasar default #31ccec fails) */
-}
-/* Outlined badges get color from Quasar's text-* utility classes (which use var(--q-*)).
-   Force AA-compliant colors when those utilities appear on light-theme badges/buttons. */
-[data-theme="light"] .text-primary   { color: #047857 !important; }
-[data-theme="light"] .text-secondary { color: #0f766e !important; }
-[data-theme="light"] .text-accent    { color: #7e22ce !important; }
-[data-theme="light"] .text-warning   { color: #a16207 !important; }
-[data-theme="light"] .text-negative  { color: #be185d !important; }
-[data-theme="light"] .text-info      { color: #1d4ed8 !important; }
-[data-theme="light"] .q-badge--outline.text-primary,
-[data-theme="light"] .q-badge--outline.text-secondary,
-[data-theme="light"] .q-badge--outline.text-accent,
-[data-theme="light"] .q-badge--outline.text-warning,
-[data-theme="light"] .q-badge--outline.text-negative,
-[data-theme="light"] .q-badge--outline.text-info {
-    border-color: currentColor !important;
+    --q-primary: #047857 !important;    /* emerald-700, the theme's --primary-700: 5.5:1 on white */
+    --q-secondary: #0f766e !important;  /* teal-700 */
+    --q-accent: #7e22ce !important;     /* purple-700 */
+    --q-positive: #15803d !important;   /* green-700 (Quasar's #21ba45 is 2.57:1) */
+    --q-negative: #be185d !important;   /* pink-700 */
+    --q-info: #1d4ed8 !important;       /* blue-700 (Quasar's #31ccec fails) */
+    --q-warning: #854d0e !important;    /* yellow-800 (amber-700 is 4.49:1 on --bg-tertiary) */
 }
 /* Override outlined badge inline colors (Quasar bakes RGB into style=""). */
 [data-theme="light"] .q-badge[style*="88, 152, 212"],
@@ -152,48 +140,6 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
 [data-theme="light"] .q-badge[style*="156, 39, 176"],
 [data-theme="light"] .q-badge[style*="#9c27b0"] {
     color: #7e22ce !important; border-color: #7e22ce !important;
-}
-/* Quasar named-color utility classes (from props color=blue/amber/pink/etc.)
-   These fail AA on white. Remap to darker shades. */
-[data-theme="light"] .text-blue,
-[data-theme="light"] .q-badge.text-blue { color: #1d4ed8 !important; }
-[data-theme="light"] .text-amber,
-[data-theme="light"] .q-badge.text-amber { color: #a16207 !important; }
-[data-theme="light"] .text-pink,
-[data-theme="light"] .q-badge.text-pink { color: #be185d !important; }
-[data-theme="light"] .text-purple,
-[data-theme="light"] .q-badge.text-purple { color: #7e22ce !important; }
-[data-theme="light"] .text-yellow,
-[data-theme="light"] .q-badge.text-yellow { color: #a16207 !important; }
-[data-theme="light"] .text-cyan,
-[data-theme="light"] .q-badge.text-cyan { color: #0e7490 !important; }
-[data-theme="light"] .text-light-blue,
-[data-theme="light"] .q-badge.text-light-blue { color: #0369a1 !important; }
-[data-theme="light"] .text-red,
-[data-theme="light"] .q-badge.text-red { color: #b91c1c !important; }
-[data-theme="light"] .text-orange,
-[data-theme="light"] .q-badge.text-orange { color: #c2410c !important; }
-[data-theme="light"] .text-teal,
-[data-theme="light"] .q-badge.text-teal { color: #0f766e !important; }
-[data-theme="light"] .text-green,
-[data-theme="light"] .q-badge.text-green { color: #15803d !important; }
-[data-theme="light"] .q-badge--outline.text-blue,
-[data-theme="light"] .q-badge--outline.text-amber,
-[data-theme="light"] .q-badge--outline.text-pink,
-[data-theme="light"] .q-badge--outline.text-purple,
-[data-theme="light"] .q-badge--outline.text-yellow,
-[data-theme="light"] .q-badge--outline.text-cyan,
-[data-theme="light"] .q-badge--outline.text-light-blue,
-[data-theme="light"] .q-badge--outline.text-red,
-[data-theme="light"] .q-badge--outline.text-orange,
-[data-theme="light"] .q-badge--outline.text-teal,
-[data-theme="light"] .q-badge--outline.text-green {
-    border-color: currentColor !important;
-}
-/* Button text with text-primary variant also inherits --q-primary on white */
-[data-theme="light"] .q-btn--flat .text-primary,
-[data-theme="light"] .text-primary {
-    color: #047857 !important;
 }
 
 /* Parchment Theme - Academic & Warm */
@@ -252,19 +198,148 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5);
 }
 
-/* Quasar uses --q-primary/secondary/accent for badges, buttons, etc.
-   In dark mode the defaults (#5898d4 blue, #26a69a teal, #9c27b0 purple) fail
-   AA contrast on dark cards. Override with brighter equivalents (~5:1+). */
-[data-theme="dark"] {
-    --q-primary: #60a5fa;       /* blue-400, ~6.3:1 on #1e293b */
-    --q-secondary: #5eead4;     /* teal-300, ~9.4:1 */
-    --q-accent: #d8b4fe;        /* purple-300, ~7.5:1 */
+/* ========================================================================
+   Quasar's colours in the three themes
+   ------------------------------------------------------------------------
+   Quasar writes its default colours into the body's inline style, so a rule
+   without !important has no effect (the light theme's note above). Until
+   2026-12-18 the dark theme's rule had none and parchment had no rule: in
+   both, a filled button was white on Quasar's #5898d4 (3.06:1), and on
+   parchment a flat button or an icon was that blue on cream (2.8-3.0:1).
+
+   Each colour has two jobs: a ground under white text (.bg-*) and a text
+   colour on the theme's own surfaces (.text-*, outlines, the focused field).
+   On the light theme and on parchment one dark shade does both. On the dark
+   theme no shade can (4.5:1 under white needs a luminance below 0.18; 4.5:1
+   on --bg-tertiary needs one above 0.40), so there the variable holds a
+   light shade, for text, and an element that is a ground is given the dark
+   shade as its own value of the variable. Every ground keeps white text.
+
+   The primary colour is the theme's own: --primary-700 on the light theme
+   and on parchment, --primary-400 on dark (what its tabs and checkboxes
+   already used) over the light theme's emerald-700 as the ground.
+
+   HOW these rules win. NiceGUI loads Quasar's !important rules in a cascade
+   layer (quasar_importants), and a layered !important beats any unlayered
+   one whatever its selector. So:
+     - a colour Quasar reads from a variable is changed through the
+       variable, on the theme or on the element (no rule of Quasar's sets it);
+     - a colour written into Quasar's class (.bg-green, .text-red) can only
+       be changed from a layer that comes before quasar_importants: the
+       `@layer overrides` block below.
+   The light theme's palette rules were written before that layer existed,
+   outside any layer, and had stopped applying; they are in the block now.
+   tests/test_theme_control_contrast.py computes every pair and pins the
+   layer order NiceGUI declares.
+   ======================================================================== */
+[data-theme="parchment"], body[data-theme="parchment"] {
+    --q-primary: #92400e !important;    /* amber-800, the theme's --primary-700 */
+    --q-secondary: #0f766e !important;  /* teal-700 */
+    --q-accent: #7e22ce !important;     /* purple-700 */
+    --q-positive: #15803d !important;   /* green-700 */
+    --q-negative: #b91c1c !important;   /* red-700 */
+    --q-info: #1d4ed8 !important;       /* blue-700 */
+    --q-warning: #854d0e !important;    /* yellow-800 (amber-700 is 4.49:1 on --bg-tertiary) */
 }
-[data-theme="dark"] body {
-    --q-primary: #60a5fa;
-    --q-secondary: #5eead4;
-    --q-accent: #d8b4fe;
+[data-theme="dark"], body[data-theme="dark"] {
+    --q-primary: #34d399 !important;    /* emerald-400, the theme's --primary-400 */
+    --q-secondary: #5eead4 !important;  /* teal-300 */
+    --q-accent: #d8b4fe !important;     /* purple-300 */
+    --q-positive: #4ade80 !important;   /* green-400 */
+    --q-negative: #fca5a5 !important;   /* red-300 */
+    --q-info: #7dd3fc !important;       /* sky-300 */
+    --q-warning: #fbbf24 !important;    /* amber-400 */
 }
+/* The grounds of the dark theme: the light theme's shades, under white. A filled badge and
+   the upload box's header are painted with the primary variable itself, with no class. */
+[data-theme="dark"] .bg-primary,
+[data-theme="dark"] .q-badge:not(.q-badge--outline):not(.q-badge--transparent),
+[data-theme="dark"] .q-uploader__header { --q-primary: #047857; }
+[data-theme="dark"] .bg-secondary { --q-secondary: #0f766e; }
+[data-theme="dark"] .bg-accent    { --q-accent: #7e22ce; }
+[data-theme="dark"] .bg-positive  { --q-positive: #15803d; }
+[data-theme="dark"] .bg-negative  { --q-negative: #b91c1c; }
+[data-theme="dark"] .bg-info      { --q-info: #1d4ed8; }
+/* The warning ground is amber-700 in every theme, and a warning notice -- Quasar's text-dark
+   (its --q-dark) on that ground, 3.4:1 -- is white on it. */
+[data-theme] .bg-warning { --q-warning: #a16207; }
+[data-theme] .bg-warning.text-dark { --q-dark: #ffffff; }
+/* A control Quasar is told is `dark` (the buttons of the puzzle's dialogs, the sliders under
+   an image) sits on a ground that is dark in every theme, so in every theme it takes the dark
+   theme's shades. On #2d2d2d the light theme's emerald is 2.5:1 and parchment's brown 1.9:1.
+   (The puzzle's toolbar paints its own icons and labels, #e0e0e0: web/pages/puzzle.py.) */
+[data-theme] .q-btn[dark]:not([class*="bg-"]),
+[data-theme] .q-slider--dark,
+[data-theme] .q-checkbox--dark,
+[data-theme] .q-toggle--dark,
+[data-theme] .q-radio--dark,
+[data-theme] .q-field--dark {
+    --q-primary: #34d399; --q-secondary: #5eead4; --q-accent: #d8b4fe; --q-positive: #4ade80;
+    --q-negative: #fca5a5; --q-info: #7dd3fc; --q-warning: #fbbf24;
+}
+/* Parts whose ground is the text colour (currentColor), so light on the dark theme: the
+   mark drawn on them is the theme's dark, not white. */
+[data-theme="dark"] .q-checkbox__svg { color: var(--text-inverse); }
+[data-theme="dark"] .q-slider__text { color: var(--text-inverse); }
+
+/* Quasar's palette names (color=green and the like) are written into its classes, so they
+   are changed from the layer. As a ground under white the plain shades fail (green
+   2.78:1, orange 2.2:1): every theme gives the ground a 700 shade. As text (a flat or
+   outlined button, an icon) the light theme and parchment take dark shades and the dark
+   theme light ones. purple, deep-purple, brown and indigo pass as grounds as they are;
+   green-7 is the ground of the Browse page's chosen toggle. */
+@layer overrides {
+    [data-theme] .bg-green,
+    [data-theme] .bg-green-7     { background: #15803d !important; }
+    [data-theme] .bg-red         { background: #b91c1c !important; }
+    [data-theme] .bg-blue        { background: #1d4ed8 !important; }
+    [data-theme] .bg-light-blue  { background: #0369a1 !important; }
+    [data-theme] .bg-cyan        { background: #0e7490 !important; }
+    [data-theme] .bg-teal        { background: #0f766e !important; }
+    [data-theme] .bg-orange      { background: #c2410c !important; }
+    [data-theme] .bg-deep-orange { background: #c2410c !important; }
+    [data-theme] .bg-amber       { background: #a16207 !important; }
+    [data-theme] .bg-grey        { background: #616161 !important; }
+
+    [data-theme="light"] .text-green,       [data-theme="parchment"] .text-green       { color: #15803d !important; }
+    [data-theme="light"] .text-red,         [data-theme="parchment"] .text-red         { color: #b91c1c !important; }
+    [data-theme="light"] .text-blue,        [data-theme="parchment"] .text-blue        { color: #1d4ed8 !important; }
+    [data-theme="light"] .text-light-blue,  [data-theme="parchment"] .text-light-blue  { color: #0369a1 !important; }
+    [data-theme="light"] .text-cyan,        [data-theme="parchment"] .text-cyan        { color: #0e7490 !important; }
+    [data-theme="light"] .text-teal,        [data-theme="parchment"] .text-teal        { color: #0f766e !important; }
+    [data-theme="light"] .text-orange,      [data-theme="parchment"] .text-orange      { color: #c2410c !important; }
+    [data-theme="light"] .text-deep-orange, [data-theme="parchment"] .text-deep-orange { color: #c2410c !important; }
+    [data-theme="light"] .text-amber,       [data-theme="parchment"] .text-amber       { color: #854d0e !important; }
+    [data-theme="light"] .text-yellow,      [data-theme="parchment"] .text-yellow      { color: #854d0e !important; }
+    [data-theme="light"] .text-pink,        [data-theme="parchment"] .text-pink        { color: #be185d !important; }
+    [data-theme="light"] .text-purple,      [data-theme="parchment"] .text-purple      { color: #7e22ce !important; }
+    [data-theme="light"] .text-grey,        [data-theme="parchment"] .text-grey        { color: #616161 !important; }
+
+    [data-theme="dark"] .text-green         { color: #4ade80 !important; }
+    [data-theme="dark"] .text-red           { color: #fca5a5 !important; }
+    [data-theme="dark"] .text-blue          { color: #93c5fd !important; }
+    [data-theme="dark"] .text-light-blue    { color: #7dd3fc !important; }
+    [data-theme="dark"] .text-cyan          { color: #67e8f9 !important; }
+    [data-theme="dark"] .text-teal          { color: #5eead4 !important; }
+    [data-theme="dark"] .text-deep-orange   { color: #fdba74 !important; }
+    [data-theme="dark"] .text-pink          { color: #f9a8d4 !important; }
+    [data-theme="dark"] .text-purple,
+    [data-theme="dark"] .text-deep-purple   { color: #d8b4fe !important; }
+    [data-theme="dark"] .text-grey          { color: #cbd5e1 !important; }
+
+    /* A numbered shade (green-9, red-10) is chosen with its ground (a white button, a tinted
+       badge), so it is left alone -- except on a flat or outlined button, whose ground is the
+       theme's surface. */
+    [data-theme="light"] .q-btn--flat.text-green-8,
+    [data-theme="light"] .q-btn--outline.text-green-8,
+    [data-theme="parchment"] .q-btn--flat.text-green-8,
+    [data-theme="parchment"] .q-btn--outline.text-green-8 { color: #15803d !important; }
+    [data-theme="dark"] .q-btn--flat.text-green-8,
+    [data-theme="dark"] .q-btn--outline.text-green-8      { color: #4ade80 !important; }
+    [data-theme="dark"] .q-btn--flat.text-red-9,
+    [data-theme="dark"] .q-btn--outline.text-red-9        { color: #fca5a5 !important; }
+}
+
 /* Quasar badges set color via inline style="color: rgb(...)" matching --q-* tokens.
    Force-brighten the specific badge variants flagged by Lighthouse on dark theme. */
 [data-theme="dark"] .q-badge[style*="156, 39, 176"],
@@ -560,10 +635,52 @@ body .nicegui-error-popup > span:first-child {
     box-sizing: border-box;
 }
 
+/* ========================================================================
+   The interface font: Heebo, served from this site
+   ========================================================================
+   The stack below once began with Inter, which the site never served, so the
+   interface took whatever each reader's system had: Segoe UI on Windows, the
+   system Hebrew on a Mac, Noto on Android. Heebo has Hebrew and Latin drawn
+   together and an open licence (SIL OFL 1.1: fonts/heebo/OFL.txt).
+
+   The files are the variable-weight subsets of @fontsource-variable/heebo
+   5.3.1; the browser fetches a subset only when a page has a letter in its
+   range. Each address carries its file's hash (?v=), so it may be kept for a
+   year (web/framework_patches.py::versioned_static_cache_control);
+   tests/test_interface_font.py fails when a file changes and its stamp does
+   not. `swap`: the text shows at once in the next font of the stack.
+
+   This is the interface only. Transcriptions and other Hebrew set in an
+   element of its own direction keep the reading stack below (.hebrew-text). */
+@font-face {
+    font-family: 'Heebo';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('fonts/heebo/heebo-hebrew-wght-normal.woff2?v=de80852899') format('woff2');
+    unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;
+}
+@font-face {
+    font-family: 'Heebo';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('fonts/heebo/heebo-latin-ext-wght-normal.woff2?v=e1465e20c5') format('woff2');
+    unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+    font-family: 'Heebo';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('fonts/heebo/heebo-latin-wght-normal.woff2?v=480b1d24f2') format('woff2');
+    unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 body {
     background-color: var(--bg-secondary);
     color: var(--text-primary);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Heebo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     line-height: 1.6;
     margin: 0;
     padding: 0;
@@ -1228,16 +1345,19 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     body { overflow-x: hidden; }
 }
 
-/* Mobile */
+/* Mobile. 56px at the foot of the page, as under the sidebar's footer: room for the
+   "How to cite" chip, which floats over the page's bottom corner (web/citation_chip.py:
+   14px up, 32px high). With 12px or 8px there, the chip sat on the last line of a page
+   scrolled to its end (/ai, /settings, /whats-new, /start). */
 @media (max-width: 640px) {
     .app-header { padding: 0 12px; }
-    .main-content { padding: 12px; }
+    .main-content { padding: 12px 12px 56px; }
     .page-title { font-size: 1.5rem; }
 }
 
 /* Small mobile */
 @media (max-width: 480px) {
-    .main-content { padding: 8px; }
+    .main-content { padding: 8px 8px 56px; }
     .page-title { font-size: 1.25rem; }
 
     /* Dialogs fullscreen. The minimum goes too: lists.py and project_tree.py
@@ -1514,6 +1634,9 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 
 /* The logo is a link home (web/client_nav.py): no link colour or underline. */
 .header-logo-link { color: inherit; text-decoration: none; }
+/* Its mark, the app icon's fragment (web/tool_icons.py::SITE_MARK): the two lines' height, so the
+   28px cap above never cuts it; a shadow lifts its brown off the parchment theme's bar. */
+.header-mark { font-size: 28px; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 
 /* Ensure logo text doesn't shrink */
 .header-logo-text {

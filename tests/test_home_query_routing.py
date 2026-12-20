@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 
-from web.home_query import has_hebrew_or_arabic_letter, home_query_target
+from web.home_query import catalogue_search_target, has_hebrew_or_arabic_letter, home_query_target
 
 
 def _route(text):
@@ -285,3 +285,31 @@ def test_no_sign_asks_the_catalogue():
     assert _search('# 15', catalogue) == ('/search', {'q': '15', 'mode': 'Shelfmark'})
     assert _search('R שלום', catalogue) == ('/search', {'q': 'שלום', 'mode': 'responsa'})
     assert catalogue.asked == []
+
+
+# ---------------------------------------------------------------------------
+# The home page's "Search the catalogue": the same box, sent to the catalogue search.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize('text', [None, '', '   '])
+def test_search_the_catalogue_with_an_empty_box_opens_the_mode(text):
+    assert catalogue_search_target(text) == '/search?mode=Catalog'
+
+
+@pytest.mark.parametrize('text', ['Maimonides letter', 'רמב"ם אגרת', 'a&b=c #1'])
+def test_search_the_catalogue_carries_the_text_intact(text):
+    url = urlsplit(catalogue_search_target(f'  {text} '))
+    assert url.path == '/search' and parse_qs(url.query) == {'q': [text], 'mode': ['Catalog']}
+
+
+@pytest.mark.parametrize('text', ['T-S 12.123', '990053835020205171', 'ts 20.57'])
+def test_search_the_catalogue_does_not_reroute_a_shelfmark_or_a_number(text):
+    """The button, not the text, says what is searched: nothing here opens Browse."""
+    assert catalogue_search_target(text) == f'/search?q={quote(text, safe="")}&mode=Catalog'
+
+
+def test_search_the_catalogue_drops_its_own_sign_and_keeps_any_other():
+    assert catalogue_search_target('% שלום') == catalogue_search_target('שלום')
+    assert catalogue_search_target('% ') == '/search?mode=Catalog'
+    # Another mode's sign is not this button's to read: it stays in the query.
+    assert parse_qs(urlsplit(catalogue_search_target('$ שלום')).query) == {'q': ['$ שלום'], 'mode': ['Catalog']}

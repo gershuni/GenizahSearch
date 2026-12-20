@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Four-surface availability integration test for the Connections Atlas.
 
-The FOUR availability
+The availability
 surfaces the atlas exposes must ALL gate on the single
 ``web.atlas_assets.atlas_preview_available()`` predicate (flag ON *and* the
 baked asset loaded), so a flag-ON/asset-missing window never advertises a
@@ -12,8 +12,10 @@ broken beta from any surface. The surfaces are:
                routes (200 when ready, 404 otherwise).
   3. NAV    -- the "The Genizah Atlas" nav item (badge "Beta") appended in
                ``create_layout()`` (present or absent).
-  4. TEASER -- the homepage teaser card on ``/`` (present + links to /atlas, or
-               absent).
+  4. HOME   -- the home page ``/``. It had a teaser for the atlas (a card, then
+               a name in a line of other tools); since 2026-12 the atlas is a
+               link in the More tools card, drawn on the predicate as the nav
+               item is (present when ready, absent otherwise).
 
 Each surface is parametrized across THREE availability states:
 
@@ -23,7 +25,7 @@ Each surface is parametrized across THREE availability states:
   * ``ready``         -- flag ON AND the asset loaded.
 
 Every assertion is BEHAVIORAL (renders / 200 / present vs clean-hidden / 404 /
-absent) -- the nav and teaser are proven by driving the live render tree, NOT
+absent) -- the nav and the home page are proven by driving the live render tree, NOT
 by a source-string reference. The states are driven through the REAL predicate by monkeypatching the
 underlying ``web.atlas_assets`` module state (``ATLAS_PREVIEW_ENABLED`` +
 ``_state``), not a ``return_value`` mock of the predicate -- so the test proves
@@ -62,7 +64,7 @@ from nicegui.ui_run import set_storage_secret
 from tests.render_smoke._bounded_run import run_bounded
 
 
-_TEASER_MARKER = "atlas-teaser-card"
+_TEASER_MARKER = "atlas-teaser-card"   # the former home page entry's marker
 _NAV_BADGE_CLASS = "nav-item-badge"
 #: The atlas nav item's OWN label. The badge class alone no longer identifies it
 #: -- see `_nav_badge_present`.
@@ -361,33 +363,34 @@ def test_nav_surface(state, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Surface 4: homepage teaser card on /
+# Surface 4: the home page /
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("state", _STATES)
-def test_teaser_surface(state, monkeypatch):
-    """The homepage teaser card is present (and links to /atlas) only when
-    ready; absent while unavailable (the fourth surface)."""
+def test_home_page_surface(state, monkeypatch):
+    """The home page links to the atlas in its More tools card when ready, and nowhere in the
+    two other states: the card lists the side menu's other tools on the menu's gates
+    (web/pages/home.py::_more_tools). Its entry was once a teaser card, then a name in a line
+    of tools; the teaser's marker stays absent."""
     _apply_state(monkeypatch, state)
 
     async def driver(user, client):
         await user.open("/")
-        card = _marked_element(user, _TEASER_MARKER)
+        from tests.render_smoke.test_home_teaser_render_smoke import _link_targets_under
+        page = _marked_element(user, "home-page")
+        assert page is not None, f"HOME/{state} FAIL: '/' did not render its page column."
+        offered = _link_targets_under(page).count("/atlas")
+        in_more = _link_targets_under(_marked_element(user, "home-more-card")).count("/atlas")
+        assert _marked_element(user, _TEASER_MARKER) is None
         if state == "ready":
-            assert card is not None, (
-                "TEASER/ready FAIL: no element marked 'atlas-teaser-card' on '/' "
-                "even though the atlas is ready."
-            )
-            # Links to /atlas: clicking the card goes to '/atlas', in the browser
-            # (web/client_nav.py; no server round trip first).
-            from tests.render_smoke.test_home_teaser_render_smoke import _client_nav_targets
-            assert _client_nav_targets(card).get("click") == "/atlas", (
-                f"TEASER/ready FAIL: the teaser does not go to '/atlas': {_client_nav_targets(card)!r}"
+            assert offered == in_more == 1, (
+                f"HOME/ready FAIL: the atlas is offered {offered} times on the home page, "
+                f"{in_more} in More tools; it should be once, in More tools."
             )
         else:
-            assert card is None, (
-                f"TEASER/{state} FAIL: the teaser card is present while "
-                f"unavailable -- it must gate on atlas_preview_available()."
+            assert offered == 0, (
+                f"HOME/{state} FAIL: the home page links to /atlas while it is "
+                f"unavailable -- an entry there must gate on atlas_preview_available()."
             )
 
     _run(driver, lang="en")

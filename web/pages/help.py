@@ -871,7 +871,7 @@ _SHELF_HELP = {
 Find a manuscript where it stands on its library's shelf, the way a reader walks along the shelves.
 
 **Opening it:** the shelf button (**Pick from the shelf**) is beside **Go** on Browse by Shelfmark,
-beside the go-to box in the header, under the search box on the home page, and wherever a page asks
+beside the go-to box in the header, by the search box on the home page, and wherever a page asks
 for a manuscript: the Fragment Puzzle, the Reading Desk, the Joins Lab, a new join, Share a
 Discovery and a comment's shelfmark reference. It opens at the manuscript you are on.
 
@@ -949,7 +949,7 @@ manuscript** follow the shelf, across volumes and collections.
 מצאו כתב יד במקומו על מדף הספרייה, כמו קורא שעובר בין המדפים.
 
 **פתיחה:** כפתור המדף (**בחירה מהמדף**) נמצא ליד **עבור** בעיון לפי מספר מדף, ליד תיבת המעבר שבכותרת,
-מתחת לתיבת החיפוש בדף הבית, ובכל מקום שבו בוחרים כתב יד: פאזל הקטעים, שולחן העיון, מעבדת הצירופים,
+ליד תיבת החיפוש בדף הבית, ובכל מקום שבו בוחרים כתב יד: פאזל הקטעים, שולחן העיון, מעבדת הצירופים,
 צירוף חדש, שיתוף תגלית והפניה למספר מדף בתגובה. הוא נפתח בכתב היד שבו אתם נמצאים.
 
 **העמודות:** ספריות, ואחריהן אוספים, כרכים ומספרי מדף, ובכל עמודה מספר ותיבת סינון. הסינון של

@@ -139,8 +139,10 @@ def test_the_storage_retention_figure_follows_the_setting(words, monkeypatch):
      'it sends usage statistics only if you agree'),
     # Files the browser loads straight from other hosts.
     ('web/pages/puzzle.py', 'https://cdn.jsdelivr.net/', 'a drawing library from the jsDelivr network'),
-    ('web/pages/home.py', "'img': 'https://upload.wikimedia.org/", 'illustrations on the home and About pages from Wikimedia Commons'),
-    ('web/pages/about.py', "HERO_IMAGE = 'https://upload.wikimedia.org/", 'illustrations on the home and About pages from Wikimedia Commons'),
+    # The About page loads nothing from another host either (its banner's photograph went with it).
+    ('web/pages/about.py', 'https://upload.wikimedia.org/', 'on the About page from Wikimedia Commons'),
+    # The home page loads nothing from another host (its carousel's illustration went with it).
+    ('web/pages/home.py', 'https://upload.wikimedia.org/', 'illustrations on the home and About pages'),
     ('web/auth_state.py', "icon='img:https://www.google.com/favicon.ico'",
      'the Google logo on the buttons for signing in with Google, from Google'),
 ])

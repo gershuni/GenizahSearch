@@ -1,9 +1,10 @@
 """Welcoming, bilingual entry points for AI-assisted manuscript research.
 
 What is offered follows ``web.ai_listings``: with no
-listing live and the GPT still running, the page and the homepage strip are exactly what they
-were before the listings existed; each live listing (the ChatGPT plugin, the Claude connector)
-gets its own button, and from the GPT's retirement it is never offered.
+listing live and the GPT still running, the page and the home page's card offer the GPT as they
+did before the listings existed; each live listing (the ChatGPT plugin, the Claude connector)
+gets its own button on the page and its own link on the card, and from the GPT's retirement it
+is never offered.
 """
 from nicegui import ui
 
@@ -16,16 +17,13 @@ API_URL = 'https://github.com/gershuni/GenizahSearch/blob/master-main/docs/SEARC
 
 AI_STYLES = '''
 .gs-ai {color:var(--text-primary);}
-.gs-ai-strip {display:flex;align-items:center;gap:12px;padding:8px 14px;
- border:1px solid var(--border-light);border-radius:10px;background:var(--bg-tertiary);width:100%;}
-.gs-ai-strip.gs-ai-new {border-color:#17634d;border-width:2px;}
-.gs-ai-strip-title {font-size:14px;font-weight:600;flex:1;}
+/* Interface text: its dir attribute would otherwise take the reading font of common.css. */
+.gs-ai[dir] {font-family:inherit;}
 .gs-ai a.gs-ai-launch, .gs-ai a.gs-ai-launch:visited {
  background:#17634d!important;color:#fff!important;text-decoration:none!important;
  display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:8px 16px;font-weight:600;}
 .gs-ai a.gs-ai-launch:hover {background:#114c3b!important;}
 .gs-ai a:focus-visible {outline:3px solid var(--text-primary);outline-offset:3px;}
-.gs-ai-strip a {white-space:nowrap;font-size:14px;}
 .gs-ai-hero {background:var(--bg-tertiary);border:1px solid var(--border-light);
  border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:16px;width:100%;}
 .gs-ai-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%;}
@@ -41,8 +39,6 @@ AI_STYLES = '''
  background:var(--bg-tertiary);border:1px solid var(--border-light);border-radius:8px;
  padding:8px 10px;overflow-wrap:anywhere;user-select:all;}
 @media(max-width:640px) {
- .gs-ai-strip {flex-wrap:wrap;gap:8px;}
- .gs-ai-strip-title {flex-basis:100%;}
  .gs-ai-grid {grid-template-columns:1fr;}
  .gs-ai-hero {padding:20px;}
 }
@@ -76,23 +72,21 @@ def announcement(names):
                 'חדש: GenizahSearch ב־' + ' וב־'.join(names))
 
 
-def create_ai_card():
-    """One desktop row; wrap naturally on small screens."""
-    ui.add_css(AI_STYLES)
+def home_card():
+    """What the home page's AI tools card says (``web/pages/home.py::_ai_tool_card`` draws it,
+    among the Research Tools; until 2026-12 it was a strip of its own over them):
+    ``(name, line, announcing, listings)``. *line* is the launch announcement while one runs
+    (*announcing*), else what the page is for. *listings* are the direct ways in, as
+    ``(label, address)``: the GPT, which stays until the ChatGPT plugin replaces it (or it
+    retires), even beside a live Claude connector, so ChatGPT readers always have a way in;
+    then each live listing."""
     listings = current()
     live = listings.live
-    classes = 'gs-ai gs-ai-strip' + (' gs-ai-new' if listings.announcing else '')
-    with ui.element('aside').classes(classes).props(_direction()):
-        title = (announcement([name for name, _ in live]) if listings.announcing
-                 else text('Explore the Genizah with AI', 'חקרו את הגניזה בעזרת בינה מלאכותית (AI)'))
-        ui.label(title).classes('gs-ai-strip-title')
-        # The GPT stays until the ChatGPT plugin replaces it (or it retires), even
-        # beside a live Claude connector, so ChatGPT readers always have a way in.
-        if listings.gpt_available:
-            launch_link()
-        for name, url in live:
-            listing_link(name, url)
-        ui.link(text('More AI options', 'עוד כלי AI'), '/ai')
+    line = (announcement([name for name, _ in live]) if listings.announcing
+            else text('Explore the Genizah with AI', 'חקרו את הגניזה בעזרת בינה מלאכותית (AI)'))
+    ways = [(text('Open in ChatGPT', 'פתיחה ב־ChatGPT'), '/chatgpt')] if listings.gpt_available else []
+    ways += [(text(f'Add to {name}', f'הוספה ל־{name}'), url) for name, url in live]
+    return text('AI tools', 'כלי AI'), line, listings.announcing, ways
 
 
 def mcp_enabled():

@@ -227,3 +227,43 @@ def test_the_rail_arrows_point_the_same_way_in_hebrew():
         assert toggle.props.get('icon') == 'chevron_left'
 
     _run_home_smoke(driver, lang='he')
+
+
+TOOL_ROWS = {'Search': 'search', 'Browse by Shelfmark': 'shelf', 'Parallels Search': 'parallels',
+             'Browse by Identification': 'identification', 'Joins Lab': 'joins',
+             'Fragment Puzzle': 'puzzle', 'Community': 'community', 'My Lists': 'lists', 'AI tools': 'ai'}
+
+
+def test_a_tool_has_its_own_icon_and_every_other_row_an_outlined_one(monkeypatch):
+    """The site's tools are drawn for it (web/tool_icons.py): in the sidebar and on the home page's
+    cards; the mark beside the name in the header is the app icon's fragment. The other rows keep
+    Material's icons, outlined (o_), the weight of the drawings."""
+    import web.pages.home as home
+    from web.tool_icons import SITE_MARK, tool_icon
+    monkeypatch.setattr(home, 'catalog_available', lambda: True)
+
+    async def driver(user):
+        await user.open('/')
+        icons = [el for el in _all_elements(user)
+                 if isinstance(el, ui.icon) and 'nav-item-icon' in _classes(el)]
+        labels = [el for el in _all_elements(user)
+                  if isinstance(el, ui.label) and 'nav-item-label' in _classes(el)]
+        assert len(icons) == len(labels), (len(icons), len(labels))
+        by_row = {label.text: icon.props.get('name') for icon, label in zip(icons, labels)}
+        for row in WORK_ORDER + EXPLAIN_ORDER:
+            assert row in by_row, row
+            if row in TOOL_ROWS:
+                assert by_row[row] == tool_icon(TOOL_ROWS[row]), row
+            else:
+                assert by_row[row].startswith('o_'), (row, by_row[row])
+        if 'Fragment Puzzle' in by_row:
+            assert by_row['Fragment Puzzle'] == tool_icon('puzzle')
+
+        cards = [el.props.get('name') for el in _all_elements(user)
+                 if isinstance(el, ui.icon) and 'gs-home-tool-icon' in _classes(el)]
+        assert cards == [tool_icon('search'), tool_icon('catalogue'), tool_icon('shelf'), tool_icon('identification'),
+                         tool_icon('parallels'), tool_icon('ai'), tool_icon('more')], cards
+        names = {el.props.get('name') for el in _all_elements(user) if isinstance(el, ui.icon)}
+        assert SITE_MARK in names and not {'auto_stories', 'o_smart_toy', 'smart_toy'} & names
+
+    _run_home_smoke(driver, lang='en')

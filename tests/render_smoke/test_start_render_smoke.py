@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import os
 from contextlib import asynccontextmanager
 from unittest.mock import patch
@@ -98,6 +100,7 @@ def _set_gates(monkeypatch, *, enabled: bool):
     monkeypatch.setattr(start_page, 'WEB_PUZZLE_ENABLED', enabled)
     monkeypatch.setattr(about_page, 'atlas_preview_available', lambda: enabled)
     monkeypatch.setattr(about_page, 'discovery_available', lambda: enabled)
+    monkeypatch.setattr(about_page, 'WEB_PUZZLE_ENABLED', enabled)
     monkeypatch.setattr(web_main, 'atlas_preview_available', lambda: enabled)
     monkeypatch.setattr(web_main, 'discovery_available', lambda: enabled)
     monkeypatch.setattr(web_main, 'WEB_PUZZLE_ENABLED', enabled)
@@ -347,30 +350,30 @@ def test_start_lists_the_video_tour_chapters_as_youtube_links(monkeypatch):
     _run('he', hebrew_driver)
 
 
-def test_about_tools_include_atlas_and_computed_when_ready(monkeypatch):
-    _set_gates(monkeypatch, enabled=True)
+@pytest.mark.parametrize('enabled', [True, False], ids=['ready', 'off'])
+def test_about_tools_include_atlas_and_computed_only_when_ready(monkeypatch, enabled):
+    """The About page's tools are the home page's cards (web/components/tool_card.py), each a
+    link: Computed Identifications, the Atlas and the Puzzle are among them while their gates
+    hold, under the side menu's names, and absent otherwise, in both languages."""
+    _set_gates(monkeypatch, enabled=enabled)
+    gated = {'/computed-identifications', '/atlas', '/puzzle'}
+    seen = {}
 
-    async def english_driver(user):
+    async def driver(user):
         await user.open('/about')
         elements = _elements(user)
-        # The About cards are one safe static HTML block, so inspect its
-        # rendered content rather than expecting one NiceGUI link per card.
-        html_content = '\n'.join(
-            str(getattr(element, 'content', '') or '') for element in elements
-        )
-        assert 'href="/computed-identifications"' in html_content
-        assert 'Computed Identifications (Beta)' in html_content
-        assert 'href="/atlas"' in html_content
-        assert 'The Visual Genizah Atlas' in html_content
+        (tools,) = _marked(elements, 'about-tools')
+        cards = [element for element in elements
+                 if 'gs-home-tool' in (getattr(element, '_classes', None) or [])]
+        seen['cards'] = {str(card._props.get('href')) for card in cards}
+        seen['names'] = '\n'.join(str(getattr(element, 'content', '') or '') for element in elements)
+        seen['tools'] = tools
 
-    _run('en', english_driver)
-
-    async def hebrew_driver(user):
-        await user.open('/about')
-        html_content = '\n'.join(
-            str(getattr(element, 'content', '') or '') for element in _elements(user)
-        )
-        assert 'זיהויים מחושבים (בטא)' in html_content
-        assert 'אטלס הגניזה החזותי' in html_content
-
-    _run('he', hebrew_driver)
+    for lang, names in (('en', ('Computed Identifications', 'The Genizah Atlas', 'Fragment Puzzle')),
+                        ('he', ('זיהויים מחושבים', 'אטלס הגניזה', 'פאזל קטעים'))):
+        _run(lang, driver)
+        assert {'/search', '/parallels', '/browse', '/catalog-browse', '/joins-lab', '/lists',
+                '/discoveries', '/ai', '/download'} <= seen['cards'], seen['cards']
+        assert (gated & seen['cards']) == (gated if enabled else set()), seen['cards']
+        for name in names:
+            assert (name in seen['names']) is enabled, (lang, name)

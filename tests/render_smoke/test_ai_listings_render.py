@@ -1,13 +1,14 @@
 """Server-render coverage for the AI listings launch.
 
-The /ai page, the homepage AI strip, the header's What's New entry and /chatgpt follow production
-settings (web/ai_listings.py). Pinned here, by rendering the real pages:
+The /ai page, the home page's AI tools card (a strip of its own until 2026-12), the header's
+What's New entry and /chatgpt follow production settings (web/ai_listings.py). Pinned here, by
+rendering the real pages:
 
 1. With no setting the site is unchanged: the GPT is offered, with the "MCP · Planned" badge.
-2. Each live listing gets its own "Add to ..." button; the ChatGPT plugin replaces the GPT
-   everywhere, including /chatgpt.
-3. During the announcement the homepage strip says "New: GenizahSearch in ...", naming only what
-   is live, and the What's New entry names the live listings, in Hebrew too.
+2. Each live listing gets its own "Add to ..." button on the page and its own link on the card;
+   the ChatGPT plugin replaces the GPT everywhere, including /chatgpt.
+3. During the announcement the card says "New: GenizahSearch in ...", naming only what is live,
+   and the What's New entry names the live listings, in Hebrew too.
 4. From the GPT's retirement it is never offered, listings or not.
 """
 from __future__ import annotations
@@ -101,12 +102,13 @@ def _render(path, lang='en'):
 
 
 def _strip_title(path='/', lang='en'):
-    """The homepage AI strip's own title (not the header's What's New, which also says "New")."""
+    """The line of the home page's AI tools card (not the header's What's New, which also says
+    "New"). The card was a strip over the tools, and this line its title."""
     async def driver(user, client):
         await user.open(path)
         with user._client:
             titles = [e.text for e in user._client.elements.values()
-                      if 'gs-ai-strip-title' in (getattr(e, '_classes', None) or [])]
+                      if 'gs-home-ai-desc' in (getattr(e, '_classes', None) or [])]
         assert len(titles) == 1, titles
         return titles[0]
     return _run(driver, lang)
