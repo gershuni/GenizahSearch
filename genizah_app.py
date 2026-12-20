@@ -13571,7 +13571,6 @@ class GenizahGUI(QMainWindow):
         self.lists_preview_image = QLabel()
         self.lists_preview_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lists_preview_image.setMinimumHeight(150)
-        self.lists_preview_image.setStyleSheet(lists_look.preview_image_style(self.lists_preview_image))
         self.lists_preview_image.setText(tr("No image"))
         preview_contents_layout.addWidget(self.lists_preview_image, 1)
 
@@ -13781,6 +13780,7 @@ class GenizahGUI(QMainWindow):
         self.lists_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.lists_tree.customContextMenuRequested.connect(self.lists_show_list_context_menu)
         sidebar_layout.addWidget(self.lists_tree, 1)
+        lists_look.follow_theme(self.lists_tree, self.lists_preview_image)  # its colours in either theme
 
         # Sidebar action buttons
         sidebar_actions = QVBoxLayout()

@@ -6,17 +6,25 @@ white tree gold, yellow or light orange read at 1.2-1.7:1. Now the colour is the
 a dot for a list, a folder for a project. The name is the same hue at the lightness that reads
 at 4.5:1 or more on the tree's background, darker on a light tree and lighter on a dark one. A
 colour that already reads is drawn as it is.
+
+The shade is worked out for one background, so the rows and the picture box are drawn again when
+Windows switches between light and dark while the program is open (``follow_theme``).
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, Qt
+from PyQt6 import sip
+from PyQt6.QtCore import QEvent, QObject, QPointF, Qt
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
+from PyQt6.QtWidgets import QTreeWidgetItemIterator
 
 #: WCAG's ratio for body text.
 MIN_CONTRAST = 4.5
 #: The colour a list without a valid one is drawn in: the lists' own default (shared/lists_manager.py).
 _FALLBACK = "#FFD700"
 _ICON_SIZE = 16
+#: Where a row keeps the colour it was given, to draw it again after a theme switch. The tree's
+#: rows use UserRole (a list's id) and UserRole + 1 (a project's id).
+_COLOR_ROLE = Qt.ItemDataRole.UserRole + 20
 
 
 def _channel(value: float) -> float:
@@ -105,6 +113,48 @@ def paint_item(item, color, tree, folder: bool = False) -> None:
     make = folder_icon if folder else dot_icon
     item.setIcon(0, make(color, text, tree.devicePixelRatioF()))
     item.setForeground(0, text)
+    item.setData(0, _COLOR_ROLE, [color or "", folder])
+
+
+def repaint_tree(tree) -> None:
+    """Every row ``paint_item`` drew, drawn again for the tree's background as it is now."""
+    rows = QTreeWidgetItemIterator(tree)
+    while rows.value() is not None:
+        item = rows.value()
+        kept = item.data(0, _COLOR_ROLE)
+        if kept:
+            paint_item(item, kept[0] or None, tree, folder=bool(kept[1]))
+        rows += 1
+
+
+class _ThemeFollower(QObject):
+    """Draws the tree's rows and the preview's picture box again when the tree's palette changes,
+    which is when Windows has switched theme: Qt changes the palette after it says so."""
+
+    def __init__(self, tree, preview_image):
+        super().__init__(tree)
+        self._tree, self._preview = tree, preview_image
+        tree.installEventFilter(self)
+        self._paint_preview()
+
+    def eventFilter(self, obj, event):
+        if obj is self._tree and event.type() == QEvent.Type.PaletteChange:
+            repaint_tree(self._tree)
+            if not sip.isdeleted(self._preview):
+                self._paint_preview()
+        return False
+
+    def _paint_preview(self):
+        # Probed on the tree: the picture box's own palette is the stylesheet's once it has one.
+        style = preview_image_style(self._tree)
+        if self._preview.styleSheet() != style:
+            self._preview.setStyleSheet(style)
+
+
+def follow_theme(tree, preview_image) -> QObject:
+    """Give the picture box its style now and keep both it and the tree's rows in the window's
+    theme. The returned object belongs to the tree."""
+    return _ThemeFollower(tree, preview_image)
 
 
 def preview_image_style(widget) -> str:

@@ -98,6 +98,24 @@ def test_the_query_preview_box_follows_the_window(app_theme, dark):
         builder.deleteLater()
 
 
+def test_the_query_preview_box_follows_a_theme_switch_while_open(app_theme):
+    """Windows can switch between light and dark while the Joins Lab is open."""
+    from desktop.join_workbench import JoinQueryBuilder
+    app_theme(False)
+    builder = JoinQueryBuilder(on_search=lambda: None, first_hint="hint",
+                               allow_page_position=True, allow_modes=True)
+    try:
+        assert _style_colours(builder._preview_edit.styleSheet())[0] == "#f1f5f9"
+        app_theme(True)
+        QApplication.processEvents()
+        assert _style_colours(builder._preview_edit.styleSheet()) == ("#2d2d2d", "#94a3b8")
+        app_theme(False)
+        QApplication.processEvents()
+        assert _style_colours(builder._preview_edit.styleSheet())[0] == "#f1f5f9"
+    finally:
+        builder.deleteLater()
+
+
 # ---------- 2. The line-number gutter -----------------------------------------------------------
 
 _LINES = "\n".join(
@@ -253,6 +271,16 @@ class _Lists:
                 {"id": "p2", "name": "Poetry", "color": "#FFB74D"}]   # p2 has no list: the second path
 
 
+def _refreshed_tree(tree):
+    """The real GenizahGUI.lists_refresh_sidebar run on a stand-in window holding *tree*."""
+    import genizah_app
+    host = types.SimpleNamespace(lists_tree=tree, lists_mgr=_Lists(), lists_current_list_id=None)
+    host._get_list_display_color = types.MethodType(genizah_app.GenizahGUI._get_list_display_color, host)
+    host._get_list_display_name = types.MethodType(genizah_app.GenizahGUI._get_list_display_name, host)
+    genizah_app.GenizahGUI.lists_refresh_sidebar(host)
+    return tree
+
+
 def _tree_rows(tree):
     rows = []
     for i in range(tree.topLevelItemCount()):
@@ -265,13 +293,9 @@ def _tree_rows(tree):
 @pytest.mark.parametrize("dark", [False, True])
 def test_the_lists_tree_draws_each_colour_on_its_icon_and_a_name_that_reads(qapp, dark):
     """The real GenizahGUI.lists_refresh_sidebar on a stand-in window."""
-    import genizah_app
     tree = QTreeWidget()
     tree.setPalette(_palette(DARK if dark else "#ffffff"))
-    host = types.SimpleNamespace(lists_tree=tree, lists_mgr=_Lists(), lists_current_list_id=None)
-    host._get_list_display_color = types.MethodType(genizah_app.GenizahGUI._get_list_display_color, host)
-    host._get_list_display_name = types.MethodType(genizah_app.GenizahGUI._get_list_display_name, host)
-    genizah_app.GenizahGUI.lists_refresh_sidebar(host)
+    _refreshed_tree(tree)
     try:
         base = tree.palette().color(QPalette.ColorRole.Base)
         rows = {}
@@ -307,15 +331,40 @@ def test_the_lists_preview_picture_box_follows_the_window(qapp, app_theme, dark)
         label.deleteLater()
 
 
-def test_the_lists_preview_picture_box_takes_that_style():
+def test_the_lists_rows_and_picture_box_follow_a_theme_switch_while_open(app_theme):
+    """A name's shade is worked out for one background: after a switch it is worked out again
+    (gold darkened for white would read at 3.6:1 on the dark tree), and so is the picture box."""
+    app_theme(False)
+    tree, label = _refreshed_tree(QTreeWidget()), QLabel()
+    lists_look.follow_theme(tree, label)
+    try:
+        for dark in (True, False, True):
+            app_theme(dark)
+            QApplication.processEvents()
+            base = tree.palette().color(QPalette.ColorRole.Base)
+            assert (base.lightness() < 128) is dark
+            for row in _tree_rows(tree):
+                if row.data(0, Qt.ItemDataRole.UserRole) == "recent":
+                    continue
+                assert lists_look.contrast_ratio(row.foreground(0).color(), base) >= 4.5, (dark, row.text(0))
+            assert ("#222222" in label.styleSheet()) is dark, label.styleSheet()
+    finally:
+        tree.deleteLater()
+        label.deleteLater()
+
+
+def test_the_lists_tab_follows_the_theme_with_its_tree_and_picture_box():
+    """genizah_app gives the picture box no style of its own: follow_theme gives it, on the tab's tree."""
     tree = ast.parse((REPO / "genizah_app.py").read_text(encoding="utf-8-sig"))
-    calls = [node for node in ast.walk(tree)
-             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-             and node.func.attr == "setStyleSheet"
-             and isinstance(node.func.value, ast.Attribute)
-             and node.func.value.attr == "lists_preview_image"]
-    assert len(calls) == 1
-    assert ast.unparse(calls[0].args[0]).startswith("lists_look.preview_image_style(")
+    styled = [node for node in ast.walk(tree)
+              if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+              and node.func.attr == "setStyleSheet"
+              and isinstance(node.func.value, ast.Attribute)
+              and node.func.value.attr == "lists_preview_image"]
+    assert styled == []
+    follows = [ast.unparse(node) for node in ast.walk(tree)
+               if isinstance(node, ast.Call) and ast.unparse(node.func) == "lists_look.follow_theme"]
+    assert follows == ["lists_look.follow_theme(self.lists_tree, self.lists_preview_image)"]
 
 
 # ---------- 4. The image viewers ----------------------------------------------------------------

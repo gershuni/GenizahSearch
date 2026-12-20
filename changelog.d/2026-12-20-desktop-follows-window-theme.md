@@ -28,5 +28,9 @@ lightness, the test the app already uses.
   the dark theme is unchanged; a viewer that is open when Windows switches theme follows it
   (`desktop/viewers.py::image_ground_colors`). The fullscreen image window and the Reading Desk's
   pictures stay dark: both are dark by design, their own controls drawn for a dark ground.
+- **A theme switch while the program is open**: the Preview box, the lists' names and icons and
+  the Lists picture box are drawn again when Windows switches between light and dark
+  (`desktop/lists_look.py::follow_theme`, `JoinQueryBuilder.changeEvent`); a name's shade worked
+  out for white would otherwise stay on the dark tree (gold at 3.2:1).
 
 No new `setStyleSheet(` call: the viewers' one is replaced by a background brush (one fewer).

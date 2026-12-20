@@ -669,7 +669,7 @@ try:
         QCheckBox, QMenu, QComboBox, QListWidget, QListWidgetItem, QTreeWidget,
         QTreeWidgetItem,
     )
-    from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer
+    from PyQt6.QtCore import QEvent, Qt, QThread, pyqtSignal, QTimer
     from PyQt6.QtGui import QPalette, QPixmap, QImage
     from desktop.image_loader import ImageLoaderThread
     from desktop.widgets.line_number_text_edit import apply_line_numbered_text
@@ -1206,8 +1206,7 @@ if _QT_AVAILABLE:
             self._preview_edit.setPlaceholderText(
                 tr("(query preview — fill in at least one word box)")
             )
-            self._preview_edit.setStyleSheet(query_preview_style(
-                self.palette().color(QPalette.ColorRole.Window).lightness() < 128))
+            self._paint_preview()
             preview_row.addWidget(self._preview_edit, 1)
             outer.addWidget(self._preview_widget)
 
@@ -1228,6 +1227,18 @@ if _QT_AVAILABLE:
             if self.mode_combo is not None:
                 self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
             self._apply_mode_visibility()
+
+        def _paint_preview(self):
+            """The Preview box in the window's theme now: when it is built, and again when Windows
+            switches between light and dark while the Joins Lab is open."""
+            style = query_preview_style(self.palette().color(QPalette.ColorRole.Window).lightness() < 128)
+            if self._preview_edit.styleSheet() != style:
+                self._preview_edit.setStyleSheet(style)
+
+        def changeEvent(self, event):
+            super().changeEvent(event)
+            if event.type() == QEvent.Type.PaletteChange and getattr(self, "_preview_edit", None) is not None:
+                self._paint_preview()
 
         def _on_add_line(self):
             self.add_row()
