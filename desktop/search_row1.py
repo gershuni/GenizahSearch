@@ -1,13 +1,18 @@
-"""The Search tab's first row in PGP Tags mode.
+"""The Search tab's first line, and its controls' rules in each mode.
+
+The first line holds the query box, the mode list, Search, where to search, New and the tab's
+"?"; the second (a wrapping row) holds Transcriptions, Gap, Tabular Search and Focus Search, then
+the mode's own controls and the rest, as on the website's two-line form. On the first line they
+left the query box a few letters in a window 1000 px wide.
 
 PGP Tags searches by its tag list, so row 1's text controls hide and the mode list stays: it is
 the way back to a text search. (The whole row used to hide, the list with it, and PGP Tags could
 not be left.) The list sits in the row inside its "?" box (`desktop/option_help.py::wrap`), so the
 widget kept is the one that is the list or holds it, and the "?" stays beside it. Leaving shows
 again exactly what was hidden: the rest keep the visibility their own rules gave them (the refine
-badge, the sources list).
+badge).
 
-Beside the list, in every mode, two more rules: the Gap field shows only where the search reads
+On the second line, in every mode, two more rules: the Gap field shows only where the search reads
 the gap (`shared/search_engine.py::MODES_WITHOUT_GAP`), and the Tabular Search button (the only
 one: the Responsa options row has none) opens the builder from any mode that searches the text
 (`MODES_WITHOUT_TABULAR`: not Title, Shelfmark, Catalog or PGP Tags, nor Regex, the Advanced
@@ -78,8 +83,8 @@ def _list_index(row, mode_list) -> int:
 
 def keep_mode_list_in_place(row, mode_list, query, widgets) -> None:
     """Keep the mode list where it is in every mode, as on the website (common.css,
-    `.search-action-side`). *widgets* -- what a mode shows or hides: the refine badge, the Gap,
-    Tabular Search, the Transcriptions -- move, in their order, to just before the list, so only
+    `.search-action-side`). *widgets* -- what shows or hides on the first line: the refine badge
+    and its Cancel -- move, in their order, to just before the list, so only
     the *query* box, the one that grows, takes up the difference; the list takes the width of its
     longest name, hidden ones too (Advanced (&) · Regex), in every mode; and a stretch before the
     query takes the room when PGP Tags hides it (`show_for_tags`)."""
@@ -104,7 +109,7 @@ def keep_mode_list_in_place(row, mode_list, query, widgets) -> None:
 
 
 def tabular_search_button(tr, choose_responsa, open_builder):
-    """The Tabular Search button beside the mode list: it switches to Responsa
+    """The Tabular Search button (on the second line): it switches to Responsa
     (*choose_responsa*), then opens the builder (*open_builder*)."""
     from PyQt6.QtWidgets import QPushButton
 

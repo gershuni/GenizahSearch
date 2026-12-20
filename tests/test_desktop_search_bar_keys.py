@@ -67,12 +67,11 @@ def _tab_through(panel, start, presses):
 
 def _row1_stops(w):
     """Row 1's controls in the order they are read."""
-    # What a mode shows or hides (the Gap, Tabular Search, the Transcriptions) sits between the
-    # query and the mode list, so the list keeps its place (desktop/search_row1.py); the list's
-    # "?" (desktop/option_help.py::wrap) takes the keyboard focus like every "?".
-    return [w.query_input, w.gap_input, w.btn_query_builder, w.sources_combo,
+    # The Gap, Tabular Search, the Transcriptions and Focus Search are on line 2 (as on the
+    # website); the list's "?" (desktop/option_help.py::wrap) takes the keyboard focus like
+    # every "?".
+    return [w.query_input,
             w.mode_combo, w.mode_combo.parentWidget().help_button,
-            w.btn_pre_search_filters,
             w.btn_search, w.btn_search_pause, w.corpus_scope_combo, w.btn_reset_search,
             w.search_help_btn]                  # the tab's "?", in the corner beside row 1
 
@@ -80,7 +79,7 @@ def _row1_stops(w):
 def test_tab_walks_row_one_in_visual_order(bar):
     w, panel, rtl, _ = bar
     stops = [s for s in _row1_stops(w) if s.isVisible() and s.isEnabled()]
-    assert w.gap_input in stops and w.btn_search in stops
+    assert w.btn_search in stops and w.search_help_btn in stops
     seen = _tab_through(panel, w.query_input, len(stops) - 1)
     names = [getattr(x, "objectName", lambda: "")() or type(x).__name__ for x in seen]
     assert seen == stops, f"Tab went {names}"
@@ -96,11 +95,21 @@ def test_tab_continues_from_row_one_into_row_two(bar):
     assert seen[1] is first_row2
 
 
-def test_shift_tab_goes_back_from_mode_to_gap(bar):
+def test_tab_walks_line_two_from_what_the_search_reads(bar):
+    """After row 1's "?": the Transcriptions, the Gap, Tabular Search and Focus Search."""
+    w, panel, _, _ = bar
+    stops = [s for s in (w.sources_combo, w.gap_input, w.btn_query_builder, w.btn_pre_search_filters)
+             if s.isVisible() and s.isEnabled()]
+    assert w.gap_input in stops and w.btn_pre_search_filters in stops
+    seen = _tab_through(panel, w.search_help_btn, len(stops))
+    assert seen[1:] == stops, [type(x).__name__ for x in seen]
+
+
+def test_shift_tab_goes_back_from_mode_to_the_query(bar):
     w, panel, _, _ = bar
     w.mode_combo.setFocus(Qt.FocusReason.OtherFocusReason)
     QApplication.processEvents()
-    back = [s for s in (w.sources_combo, w.btn_query_builder, w.gap_input, w.query_input) if s.isVisible()]
+    back = [w.query_input]
     for expected in back:
         QTest.keyClick(panel.focusWidget(), Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
         QApplication.processEvents()

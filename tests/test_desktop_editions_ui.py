@@ -678,7 +678,10 @@ def _function_source(name):
 
 def test_the_choice_is_laid_out_saved_and_restored():
     tab = _function_source("create_search_tab")
-    assert tab.index("row1.addWidget(self.corpus_scope_combo)") < tab.index("row1.addWidget(self.sources_combo)")
+    # Line 2 (as on the website): the label and the list in one box, first on the line.
+    assert "row1.addWidget(self.corpus_scope_combo)" in tab
+    assert "_sources_layout.addWidget(self.sources_label)" in tab and "_sources_layout.addWidget(self.sources_combo)" in tab
+    assert tab.index("row2.addWidget(self.sources_box)") < tab.index("row2.addWidget(self.tag_search_combo)")
     assert "self.sources_label = QLabel(tr('Transcriptions') + ':')" in tab
     start = _function_source("start_search")
     assert "_run_sources = self._search_sources()" in start

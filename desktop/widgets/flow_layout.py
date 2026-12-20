@@ -245,3 +245,17 @@ class FlowWidget(QWidget):
 
     def heightForWidth(self, width):
         return self.flow.heightForWidth(width)
+
+
+def flow_group(*widgets, spacing=4):
+    """*widgets* side by side in one box, which a FlowWidget wraps as one: a label with its
+    field, or a field with the buttons that act on it, never split across two lines."""
+    from PyQt6.QtWidgets import QHBoxLayout
+
+    box = QWidget()
+    row = QHBoxLayout(box)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(spacing)
+    for widget in widgets:
+        row.addWidget(widget)
+    return box

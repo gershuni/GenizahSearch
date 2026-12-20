@@ -194,7 +194,7 @@ def update_sources_visibility(window):
     (refresh_sources_combo)."""
     window._refresh_sources_combo()
     shown = window._sources_apply()
-    for name in ('sources_label', 'sources_combo'):
+    for name in ('sources_box', 'sources_label', 'sources_combo'):   # the box holds the two
         widget = getattr(window, name, None)
         if widget is not None:
             widget.setVisible(shown)

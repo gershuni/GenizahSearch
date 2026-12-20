@@ -103,7 +103,7 @@ from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_I
                                     show_mode_examples, signs_tooltip, source_text as _catalog_source_text,
                                     step_mode as _combo_step_mode, telemetry_mode as _combo_telemetry_mode)
 from desktop.qt_translations import install_qt_translations
-from desktop.widgets.flow_layout import FlowWidget
+from desktop.widgets.flow_layout import FlowWidget, flow_group
 from desktop.widgets.overflow_row import OverflowRow
 from desktop.widgets.tab_order import chain_layouts
 from desktop.widgets.side_nav import (
@@ -6023,7 +6023,6 @@ class GenizahGUI(QMainWindow):
         row1.addWidget(_oh.wrap(self.mode_combo, 'search_tab_mode', self.open_help_center))
         self.btn_query_builder = tabular_search_button(   # desktop/search_row1.py
             tr, lambda: self.mode_combo.setCurrentIndex(self.MODE_RESPONSA), self._open_query_builder)
-        row1.addWidget(self.btn_query_builder)
 
         # Refine mode badge + cancel
         self.refine_badge = QLabel()
@@ -6103,8 +6102,14 @@ class GenizahGUI(QMainWindow):
         self.sources_combo = QComboBox()
         self.sources_combo.currentIndexChanged.connect(self._on_sources_changed)
         self._refresh_sources_combo()
-        row1.addWidget(self.sources_label)
-        row1.addWidget(self.sources_combo)
+        # Label and list in one box, so line 2 never wraps between them; the box is what
+        # update_sources_visibility shows and hides (desktop/search_sources.py).
+        self.sources_box = QWidget()
+        _sources_layout = QHBoxLayout(self.sources_box)
+        _sources_layout.setContentsMargins(0, 0, 0, 0)
+        _sources_layout.setSpacing(4)
+        _sources_layout.addWidget(self.sources_label)
+        _sources_layout.addWidget(self.sources_combo)
 
         # "New" button to reset/clear search state
         self.btn_reset_search = QPushButton(tr("New"))
@@ -6250,20 +6255,11 @@ class GenizahGUI(QMainWindow):
         self.gap_input.setToolTip(tr("Maximum word distance (0 = Exact phrase)"))
         # Enter here searches, as in the query box.
         self.gap_input.returnPressed.connect(self.toggle_search)
-        # Gap lives on row 1. Measured: row 2 needed 1423 px minimum on
-        # a 1440 px logical screen, so its fixed-width children were compressed below
-        # their minimum and overlapped. Row 1's minimum is 795 px with Gap added and
-        # its query field expands, so row 1 has the 50 px to spare and row 2 does not.
-        # No label: the field's own "Gap" placeholder says it, and a label here cost
-        # width twice over -- QBoxLayout shares slack with Preferred siblings, so a
-        # label+field container grew from a 78 px hint to 208 px and left a 134 px hole
-        # between the two. gap_input's setFixedWidth(50) cannot absorb slack, so it
-        # goes into row 1 bare.
-        # Inserted before refine_badge to keep Gap next to the mode selector, using the
-        # same indexOf() idiom as the btn_pre_search_filters insertion further down.
-        # Shown in the modes that read the gap (desktop/search_row1.py::show_mode_extras); PGP
-        # Tags also hides it with row 1's other controls but the mode list (_show_row1_for_tags).
-        row1.insertWidget(row1.indexOf(self.refine_badge), self.gap_input)
+        # Gap goes on line 2 (row2 below) with Transcriptions, Tabular Search and Focus Search,
+        # as on the website: on line 1 they left the query box a few letters in a window
+        # 1000 px wide. Line 2 wraps (FlowWidget), so nothing there is squeezed or overlaps. No
+        # label: the field's own "Gap" placeholder says it. Shown in the modes that read the gap
+        # (desktop/search_row1.py::show_mode_extras), PGP Tags not among them.
 
         # Exclude Words Filter (New)
         self.exclude_input = QLineEdit(); self.exclude_input.setPlaceholderText(tr("Exclude words in the text"))
@@ -6375,11 +6371,14 @@ class GenizahGUI(QMainWindow):
         self.lbl_main_exclude_status = QLabel("")
         self.lbl_main_exclude_status.setStyleSheet("color: #8e44ad; font-weight: bold; font-size: 11px;")
 
-        # Insert pre-search filter button in row1, right before the Search button
-        # search_btn_box, NOT btn_search: btn_search now lives inside that box, so
-        # row1.indexOf(self.btn_search) would be -1 and insertWidget(-1, ...) would
-        # quietly append this button to the far end of row 1.
-        row1.insertWidget(row1.indexOf(self.search_btn_box), self.btn_pre_search_filters)
+        # Line 2, in the order they are read: what the search reads (Transcriptions, Gap,
+        # Tabular Search, Focus Search), the mode's own controls (tags, variants), the options
+        # of every mode, then the filters of the results. Line 1 keeps the query box, the
+        # mode list, Search, where to search, New and the tab's "?".
+        row2.addWidget(self.sources_box)
+        row2.addWidget(self.gap_input)
+        row2.addWidget(self.btn_query_builder)
+        row2.addWidget(self.btn_pre_search_filters)
 
         # Translations: Settings' "Show translations", Browse's globe and the Viewer's button. The
         # Search tab has none: it stood out in row 2 more than anything a search needs.
@@ -6476,8 +6475,7 @@ class GenizahGUI(QMainWindow):
         # What a mode shows or hides goes before the mode list, so the list, Search and the
         # buttons after them keep their place in every mode (desktop/search_row1.py).
         keep_mode_list_in_place(row1, self.mode_combo, self.query_input,
-                                [self.refine_badge, self.refine_cancel_btn, self.gap_input,
-                                 self.btn_query_builder, self.sources_label, self.sources_combo])
+                                [self.refine_badge, self.refine_cancel_btn])
         # A mode's own options right under the mode list, above the options of every mode.
         # Row 1 and the tab's "?" in the corner (the left end in Hebrew), outside the row's box,
         # so PGP Tags, which empties the row but for the mode list, keeps it.
@@ -7321,11 +7319,13 @@ class GenizahGUI(QMainWindow):
         top_layout = QVBoxLayout(top_container)
         top_layout.setContentsMargins(10, 5, 10, 5)
 
-        # Row 1: Search Inputs
-        row1 = QHBoxLayout()
+        # Row 1: Search Inputs. It wraps (FlowWidget): in a window 1000 px wide with the side menu
+        # its fields were squeezed to a few letters. ◀, the two fields and ▶ wrap as one, and so do
+        # FL and Go (flow_group).
+        self.browse_row1 = row1 = FlowWidget(margin=0)
         self.btn_browse_by_list = QPushButton(tr("Browse by List"))
         self.btn_browse_by_list.clicked.connect(self.browse_toggle_lists_panel)
-        row1.addWidget(self.btn_browse_by_list)
+        row1.add_widget(self.btn_browse_by_list)
 
         self.btn_prev_ms = QPushButton(tr("◀"))
         self.btn_prev_ms.setToolTip(tr("Previous Manuscript (File Order)"))
@@ -7419,22 +7419,17 @@ class GenizahGUI(QMainWindow):
         self.btn_b_all.clicked.connect(self.toggle_browse_view_all)
         self.btn_b_all.setEnabled(False)
         
-        row1.addWidget(self.btn_prev_ms)
-        row1.addWidget(QLabel(tr("System ID:")))
-        row1.addWidget(self.browse_sys_input)
-        row1.addWidget(QLabel(tr("Shelfmark:"))); row1.addWidget(self.browse_shelf_input)
-        row1.addWidget(self.btn_next_ms)
-        row1.addSpacing(10)
-        row1.addWidget(QLabel(tr("FL:"))); row1.addWidget(self.browse_fl_input)
-        row1.addWidget(self.btn_browse_go)
-        row1.addWidget(self.btn_browse_shelf)
+        row1.add_widget(flow_group(self.btn_prev_ms, QLabel(tr("System ID:")), self.browse_sys_input,
+                                   QLabel(tr("Shelfmark:")), self.browse_shelf_input, self.btn_next_ms))
+        row1.add_widget(flow_group(QLabel(tr("FL:")), self.browse_fl_input, self.btn_browse_go))
+        row1.add_widget(self.btn_browse_shelf)
 
         # Add to View button for reading desk (immediately after Go for discoverability)
         self.btn_b_add_to_view = QPushButton(f"👁️ {tr('Add to View')}")
         self.btn_b_add_to_view.setToolTip(tr("Add current manuscript to Reading Desk"))
         self.btn_b_add_to_view.setEnabled(False)
         self.btn_b_add_to_view.clicked.connect(self._browse_add_to_view)
-        row1.addWidget(self.btn_b_add_to_view)
+        row1.add_widget(self.btn_b_add_to_view)
         # (Several to the Reading Desk is the switch in the header of Browse's own shelf picker,
         # open_shelf_picker: one shelf button.)
 
@@ -7457,15 +7452,14 @@ class GenizahGUI(QMainWindow):
         self.btn_browse_add_to_list.clicked.connect(self.browse_add_to_list)
         self.btn_browse_add_to_list.setEnabled(False)
 
-        row1.addStretch()
-
-        # Help
-        btn_browse_help = shape_help_button(QPushButton("?"))
+        # Help, in the corner (the left end in Hebrew) however the row wraps.
+        self.browse_help_btn = btn_browse_help = shape_help_button(QPushButton("?"))
         btn_browse_help.setToolTip(f"{tr('Help')} (F1)")
         btn_browse_help.clicked.connect(lambda: self.open_help_center(anchor="browse"))
-        row1.addWidget(btn_browse_help)
-
-        top_layout.addLayout(row1)
+        row1_line = QHBoxLayout(); row1_line.setContentsMargins(0, 0, 0, 0)
+        row1_line.addWidget(row1, 1); row1_line.addWidget(btn_browse_help, 0, Qt.AlignmentFlag.AlignTop)
+        top_layout.addLayout(row1_line)
+        chain_layouts(row1_line)   # Tab in the order the row is read
 
         # Row 2: Metadata Display (Compact)
         self.browse_info_lbl = QLabel(tr("Enter ID to browse."))
@@ -18197,6 +18191,9 @@ class GenizahGUI(QMainWindow):
             self._show_row1_for_tags(is_pgp_tags)
             self.tag_search_combo.setVisible(is_pgp_tags)
             self.search_params_container.setVisible(not is_pgp_tags)
+            # Focus Search narrows a text search; on line 2 now, it hides itself, as it did
+            # with row 1's other controls.
+            self.btn_pre_search_filters.setVisible(not is_pgp_tags)
         show_mode_extras(index, getattr(self, 'gap_input', None), getattr(self, 'btn_query_builder', None))
         # The transcriptions choice: no text is read in Title / Shelfmark.
         self._update_sources_visibility()
