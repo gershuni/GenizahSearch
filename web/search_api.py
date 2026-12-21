@@ -128,19 +128,20 @@ _criteria_rate_limiter = RateLimiter(default_limit=120)
 _daily_budget = DailyBudget(default_limit=2000)
 
 
-def charge_browse(client_ip: str, *, daily: bool = True) -> None:
+def charge_browse(client_ip: str, *, daily: bool = True, minute: bool = True) -> None:
     """Spend one /api/browse request of *client_ip*'s counters: the browse limiter, then the
     trailing-24 h budget shared with search and parallels; raises APIError 429. The browse
     handler and the plain transcription page (web/transcription_page.py) both call it, so the
-    page is never a cheaper way to the same text. *daily* False spends the browse limiter
-    only: the whole-text page passes it for verified Googlebot (web/verified_googlebot.py);
-    the API never does."""
-    _browse_rate_limiter.check(client_ip)
+    page is never a cheaper way to the same text. *daily* False skips the daily budget and
+    *minute* False the browse limiter: the whole-text page passes both for verified Googlebot
+    (web/verified_googlebot.py); the API never does."""
+    if minute:
+        _browse_rate_limiter.check(client_ip)
     if daily:
         _daily_budget.check(client_ip)
 
 
-def charge_browse_texts(client_ip: str, texts: int, *, daily: bool = True) -> tuple:
+def charge_browse_texts(client_ip: str, texts: int, *, daily: bool = True, minute: bool = True) -> tuple:
     """Spend the rest of a plain page's cost, and say how much of it was paid: a page with
     *texts* texts costs that many /api/browse requests, one for each, as the API gives one
     text a request. The request itself already spent the first (``charge_browse``, which
@@ -150,12 +151,12 @@ def charge_browse_texts(client_ip: str, texts: int, *, daily: bool = True) -> tu
     Returns ``(paid, refusal)``: how many of the texts the caller has paid for, the first
     included, and the APIError that refused the next one (None when all are paid). The page
     shows *paid* texts and no more, so it never gives a text that sequential API requests
-    would have refused. *daily* as for ``charge_browse``."""
+    would have refused. *daily* and *minute* as for ``charge_browse``."""
     wanted = max(0, int(texts))
     paid = min(1, wanted)
     while paid < wanted:
         try:
-            charge_browse(client_ip, daily=daily)
+            charge_browse(client_ip, daily=daily, minute=minute)
         except APIError as exc:
             return paid, exc
         paid += 1

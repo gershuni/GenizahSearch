@@ -22,7 +22,9 @@ pages one by one.
   page is never a cheaper way to the same texts than the API. Where the caller's requests
   run out, the page stops after the last text paid for (``paid_window``), says so, and its
   "next" address begins at the first text not shown. Each text is cut as its page's page
-  cuts it (``transcription_page.page_text_cap``).
+  cuts it (``transcription_page.page_text_cap``). Verified Googlebot spends neither counter
+  here (web/verified_googlebot.py): on 2026-12-19..21 the per-minute limiter alone refused it
+  381-620 whole texts a day, and a search engine refused a page reads it as a server error.
 - English only, every value escaped, each text inside ``<bdi>`` as its source gives it;
   not cached, not indexed, no session, as everything under /manuscript. Indexed only where
   web/manuscript_indexing.py finds every source shown credited (off by default).
@@ -210,12 +212,13 @@ async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool,
                        daily: bool = True):
     """(response, outcome, every part read). *user_agent*: a search engine is asked to come
     back (429) for a page that would be indexed but for the texts its limits held back.
-    *daily* False: verified Googlebot, which spends no daily budget (web/verified_googlebot.py)."""
+    *daily* False: verified Googlebot, which spends neither the daily budget nor the browse
+    limiter on this page (web/verified_googlebot.py)."""
     if not rp._catalogue_ready():
         return rp._loading(), 'loading', None
     from web.search_api import charge_browse, charge_browse_texts
     try:
-        charge_browse(caller, daily=daily)
+        charge_browse(caller, daily=daily, minute=daily)
     except APIError as exc:
         return rp._refused(exc), exc.code, None
     row = rp.catalogue_row(sys_id)
@@ -247,7 +250,8 @@ async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool,
             return _try_again(sys_id, shelfmark), 'text_unread', False
         texts = read['texts'].value or {}
     # One request for each text, before any is shown: the page ends where the requests do.
-    paid, refusal = charge_browse_texts(caller, window_cost(versions, pages, texts, start), daily=daily)
+    paid, refusal = charge_browse_texts(caller, window_cost(versions, pages, texts, start), daily=daily,
+                                        minute=daily)
     body, shown = render_text(sys_id, shelfmark, versions, pages, texts, start=start,
                               text_cap=tp.page_text_cap(),
                               library=(row.get('library_code') or '').strip(),

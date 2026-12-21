@@ -2,8 +2,9 @@
 """Verified Googlebot spends no daily budget on the plain record and whole-text pages.
 
 Verified is a Googlebot user agent AND an address in Google's published Googlebot ranges,
-with GOOGLEBOT_DAILY_EXEMPT_ENABLED on (web/verified_googlebot.py). The per-minute limiters
-still apply, and the details API (which MCP reaches) is never exempt.
+with GOOGLEBOT_DAILY_EXEMPT_ENABLED on (web/verified_googlebot.py). On the whole-text page it
+also spends none of the per-minute browse limiter; the record page's minute limiter still
+applies, and the details API (which MCP reaches) is never exempt.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import shared.shelfmark_bridge as bridge
+from shared.api_errors import APIError
 from tests import record_page_fixture as fx
 from tests.test_record_page_text import _texts
 from web import api_hardening, manuscript_limits, search_api
@@ -235,12 +237,17 @@ def pool(monkeypatch, tmp_path):
     p.shutdown()
 
 
-def _whole_text(pool, address, user_agent):
+def _whole_texts(pool, address, user_agent, times):
     from web.record_page import register_record_routes
     app = FastAPI()
     register_record_routes(app, pool=pool)
     with TestClient(app, base_url='http://127.0.0.1:8081', client=(address, 50000)) as client:
-        return client.get(f'/manuscript/{fx.SYS_DATED}/text', headers={'user-agent': user_agent})
+        return [client.get(f'/manuscript/{fx.SYS_DATED}/text', headers={'user-agent': user_agent})
+                for _ in range(times)]
+
+
+def _whole_text(pool, address, user_agent):
+    return _whole_texts(pool, address, user_agent, 1)[0]
 
 
 def test_verified_googlebot_gets_every_text_with_one_request_left_of_the_day(monkeypatch, pool):
@@ -258,8 +265,46 @@ def test_a_googlebot_name_from_elsewhere_gets_what_its_day_pays_for(monkeypatch,
     assert len(_texts(page.text)) == 1 and 'id="withheld"' in page.text
 
 
-def test_verified_googlebot_still_spends_the_browse_minute_limiter_for_each_text(monkeypatch, pool):
+def test_verified_googlebot_gets_every_text_past_the_browse_minute_limiter(monkeypatch, pool):
+    """2026-12-19..21 Google was refused 381-620 whole texts a day by this limiter alone (a page
+    costs one request a text): verified, it spends none of it on this page."""
     _install(monkeypatch)
     monkeypatch.setenv('SEARCH_API_RATE_LIMIT', '3')
     page = _whole_text(pool, GOOGLE, GOOGLEBOT)
+    assert page.status_code == 200
+    assert len(_texts(page.text)) == 5 and 'id="withheld"' not in page.text
+
+
+def test_verified_googlebot_is_not_refused_a_whole_text_for_its_rate(monkeypatch, pool):
+    """The request's own charge, before anything is read, refused it too (outcome rate_limited)."""
+    _install(monkeypatch)
+    monkeypatch.setenv('SEARCH_API_RATE_LIMIT', '1')
+    pages = _whole_texts(pool, GOOGLE, GOOGLEBOT, 3)
+    assert [p.status_code for p in pages] == [200, 200, 200]
+    assert all(len(_texts(p.text)) == 5 for p in pages)
+
+
+@pytest.mark.parametrize('address,user_agent,switch', [
+    (ELSEWHERE, GOOGLEBOT, '1'),     # Googlebot's name from an address not Google's
+    (GOOGLE, BROWSER, '1'),          # Google's address, another user agent
+    (GOOGLE, GOOGLEBOT, '0'),        # the switch off
+])
+def test_anyone_else_spends_the_browse_minute_limiter_for_each_text(monkeypatch, pool, address, user_agent,
+                                                                     switch):
+    _install(monkeypatch)
+    monkeypatch.setenv(vg.EXEMPT_ENV, switch)
+    monkeypatch.setenv('SEARCH_API_RATE_LIMIT', '3')
+    page = _whole_text(pool, address, user_agent)
     assert len(_texts(page.text)) == 3 and 'id="withheld"' in page.text
+    assert [p.status_code for p in _whole_texts(pool, address, user_agent, 1)] == [429]
+
+
+def test_the_browse_api_and_the_transcription_page_still_spend_the_minute_limiter():
+    """Only the whole-text page passes minute=False: charge_browse's default keeps the limiter
+    for /api/browse and each transcribed page's own page (web/transcription_page.py)."""
+    limiter = search_api._browse_rate_limiter
+    for _ in range(limiter._current_limit()):
+        search_api.charge_browse(GOOGLE, daily=False)
+    with pytest.raises(APIError) as refused:
+        search_api.charge_browse(GOOGLE, daily=False)
+    assert refused.value.code == 'rate_limited'

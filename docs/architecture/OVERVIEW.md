@@ -277,7 +277,8 @@ them (`WEB_PUZZLE_ENABLED`, `IDENTIFICATION_REVIEWS_ENABLED`, `MIDRASH_MSS_LINKS
 manuscript page is indexed only when every source it shows is credited on it, and none is
 excluded (`web/manuscript_indexing.py`). `GOOGLEBOT_DAILY_EXEMPT_ENABLED` is ANDed with Google's
 published Googlebot ranges, fetched by a thread and never by a request: without a current list
-nobody is exempt from the plain pages' daily budgets (`web/verified_googlebot.py`). One deliberate
+nobody is exempt from the plain pages' daily budgets, nor from the whole-text page's per-minute
+browse limiter (`web/verified_googlebot.py`). One deliberate
 exception: the browse connections panel's *existence* follows the flag alone so that a
 flag-ON/sidecar-missing window shows a "temporarily unavailable" panel instead of none
 (`web/pages/browse_enrichment.py`, pinned by `tests/test_discovery_panel_browse_wiring.py`). The flag table

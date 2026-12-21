@@ -6,8 +6,12 @@ The sitemap sends search engines to the plain record and whole-text pages
 bulk copying (web/manuscript_limits.py, web/search_api.py). Google crawls from few addresses:
 on 2026-12-13 three of its addresses each fetched up to 15,900 Browse pages a day, so a crawl
 moved to the plain pages would be refused at 2,000 a day. With ``GOOGLEBOT_DAILY_EXEMPT_ENABLED``
-on, a request from verified Googlebot spends no daily budget on those two pages. It still
-spends the per-minute limiters, and no other page, API or MCP door is changed.
+on, a request from verified Googlebot spends no daily budget on those two pages, and on the
+whole-text page none of the per-minute browse limiter either: that page costs one request a
+text, and once Cloudflare stopped refusing Google (2026-12-17) the limiter alone refused it
+381-620 whole texts a day (2026-12-19..21), which Google reads as server errors. The record
+page keeps its 30-a-minute limiter (it never refused Google), and no other page, API or MCP
+door is changed.
 
 - **Verified** means both: the user agent says Googlebot, and the caller's address
   (``web.api_hardening._resolve_rate_limit_key``, the visitor as nginx gives it) is in the
@@ -125,7 +129,8 @@ def is_verified(user_agent, address) -> bool:
 
 
 def spends_daily_budget(request, caller: str) -> bool:
-    """For the plain record and whole-text pages: False for verified Googlebot, else True."""
+    """For the plain record and whole-text pages: False for verified Googlebot, else True.
+    The whole-text page also lets it skip the browse limiter (web/manuscript_text_page.py)."""
     return not is_verified(request.headers.get('user-agent', ''), caller)
 
 
