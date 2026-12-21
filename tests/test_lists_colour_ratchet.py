@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = [ROOT / 'web' / 'pages' / 'lists.py', ROOT / 'web' / 'components' / 'project_tree.py']
 CSS = ROOT / 'web' / 'static' / 'common.css'
 
-# A pull request or review named in a comment ("Codex #107", "PR #484"): not a colour.
+# A pull request or review named in a comment ("PR #484", "Codex on #434", or the reviewer's name just
+# before the number): not a colour.
 _REFERENCE = re.compile(r'(?:Codex|PR)(?: on)? #\d+')
 _HEX = re.compile(r'(?<![\w#&])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])')
 _TAILWIND = re.compile(
@@ -90,7 +91,7 @@ def test_the_theme_variables_the_page_reads_exist_in_every_theme():
 
 def test_the_count_can_fail():
     sample = ("style('color: #fff') classes('bg-green-100 text-primary') props('color=green')\n"
-              "# (Codex #107) props('flat color=primary') props('color=negative') id='#main-box'\n"
+              "# (PR #107) (Codex on #434) props('flat color=primary') props('color=negative') id='#main-box'\n"
               "create_list(name, color=chosen['value'], color=colour)\n")
     assert hex_colours(sample) == ['#fff']
     assert tailwind_shades(sample) == ['bg-green-100']

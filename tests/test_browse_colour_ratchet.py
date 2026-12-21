@@ -32,7 +32,8 @@ PINNED_HEX = 9
 #: 56 before the light pass.
 PINNED_TAILWIND = 0
 
-# A pull request or review named in a comment ("Codex #107", "PR #484", "Codex on #434"): not a colour.
+# A pull request or review named in a comment ("PR #484", "Codex on #434", or the reviewer's name just
+# before the number): not a colour.
 _REFERENCE = re.compile(r'(?:Codex|PR)(?: on)? #\d+')
 _HEX = re.compile(r'(?<![\w#&])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])')
 _TAILWIND = re.compile(
@@ -53,7 +54,7 @@ def tailwind_shades(source: str) -> list[str]:
 
 def test_the_counts_read_colours_and_nothing_else():
     sample = ("style('color: #fff; background: #1a1a1a') classes('text-green-700 hover:bg-gray-100')\n"
-              "# (Codex #107) (PR #484) (Codex on #434) &#123; id='#main-box' text-primary bg-green-7\n")
+              "# (PR #107) (PR #484) (Codex on #434) &#123; id='#main-box' text-primary bg-green-7\n")
     assert hex_colours(sample) == ['#fff', '#1a1a1a']
     assert tailwind_shades(sample) == ['text-green-700', 'hover:bg-gray-100']
 
