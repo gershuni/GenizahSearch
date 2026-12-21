@@ -91,7 +91,7 @@ from desktop.editions_index import EditionsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
 from desktop import crash_log, export_save, list_export, lists_look
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
-from desktop import empty_search_offers, result_filters, search_sources
+from desktop import empty_search_offers, result_filters, search_results_line, search_sources
 from desktop import community_refresh  # the Community tab's requests, on a worker (GS-78)
 from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, matched_in_status_note,
                                     restore_matched_in_choice as _restore_matched_in_choice)
@@ -6243,7 +6243,7 @@ class GenizahGUI(QMainWindow):
         self.tag_search_combo.activated.connect(lambda idx: self._execute_tag_search() if idx > 0 else None)
         self.tag_search_combo.setVisible(False)
 
-        # Search params container (Gap, Exclude, settings, Lab, Deep) — hidden in PGP Tags mode
+        # Search params container (Exclude words, the text position) — hidden in PGP Tags mode
         self.search_params_container = QWidget()
         # Minimum, not Fixed: Fixed pins the box at its sizeHint, so when row 2 is
         # over-subscribed the shortfall is taken out of the children below and Qt
@@ -6315,9 +6315,6 @@ class GenizahGUI(QMainWindow):
         # tr("Gap:") is still live on row 1.
         params_layout.addWidget(self.exclude_input)
         params_layout.addWidget(self.text_position_combo)
-        params_layout.addWidget(self.btn_search_settings)
-        params_layout.addWidget(self.btn_lab_mode_toggle)
-        params_layout.addWidget(self.chk_lab_deep)
 
         # Help Button: in the tab's corner, beside row 1, as on the other tabs (placed below).
         self.search_help_btn = btn_help = shape_help_button(QPushButton("?"))
@@ -6374,8 +6371,10 @@ class GenizahGUI(QMainWindow):
 
         # Line 2, in the order they are read: what the search reads (Transcriptions, Gap,
         # Tabular Search, Focus Search), the mode's own controls (tags, variants), the options
-        # of every mode, then the filters of the results. Line 1 keeps the query box, the
-        # mode list, Search, where to search, New and the tab's "?".
+        # of every mode and Exclude Shelfmarks; at its far end, what is set once and left (the
+        # variant settings, Lab Mode). Line 1 keeps the query box, the mode list,
+        # Search, where to search, New and the tab's "?". The filters of the results are on
+        # the results line above the table (desktop/search_results_line.py).
         row2.addWidget(self.sources_box)
         row2.addWidget(self.gap_input)
         row2.addWidget(self.btn_query_builder)
@@ -6387,13 +6386,13 @@ class GenizahGUI(QMainWindow):
         row2.addWidget(self.tag_search_combo)
         row2.addWidget(self.variant_controls_container)
         row2.addWidget(self.search_params_container)
-        row2.addWidget(self.btn_domain_filter)
-        row2.addWidget(self.lbl_domain_filter)
         row2.addWidget(self.btn_main_exclude)
         row2.addWidget(self.lbl_main_exclude_status)
-        row2.addWidget(self.btn_measurement_filter)
+        self.search_row2_end = flow_group(  # one pair; Deep Scan shows in Lab Mode
+            self.btn_search_settings, self.btn_lab_mode_toggle, self.chk_lab_deep)
+        self.search_row2.add_at_end(self.search_row2_end)
 
-        # "Search within the results" button in toolbar
+        # "Search within the results": on the results line (search_results_line.build, below)
         self.search_within_btn = QPushButton()
         self.search_within_btn.setStyleSheet(
             "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
@@ -6402,24 +6401,22 @@ class GenizahGUI(QMainWindow):
         )
         self.search_within_btn.setVisible(False)
         self.search_within_btn.clicked.connect(self._enter_refine_mode)
-        row2.addWidget(self.search_within_btn)
 
         # three-state LOCAL filter button (search surface).
         self.local_filter_btn_search = QPushButton(self)
         self.local_filter_btn_search.setStyleSheet("QPushButton { padding: 2px 6px; }")
         self.local_filter_btn_search.clicked.connect(self._toggle_local_filter_search)
         self.local_filter_btn_search.setVisible(False)  # hidden until LOCAL hits exist
-        row2.addWidget(self.local_filter_btn_search)
 
         # Inline chip for the no-op message
         self.local_filter_inactive_lbl_search = QLabel("")
         self.local_filter_inactive_lbl_search.setStyleSheet("color: #e67e22; font-size: 11px;")
         self.local_filter_inactive_lbl_search.setVisible(False)
-        row2.addWidget(self.local_filter_inactive_lbl_search)
         self._update_local_filter_btn_search()
 
-        # The "Matched in" result filter, hidden until the results offer it.
-        result_filters.add_matched_in_filter(self, row2)
+        # The results line: the count, the filters above and "Matched in", hidden until
+        # there are results. Placed above the table, with it (search_results_line.attach).
+        search_results_line.build(self)
 
 
         # --- Responsa Sub-Options Row (visible only when Responsa mode is selected) ---
@@ -6616,6 +6613,7 @@ class GenizahGUI(QMainWindow):
         self.table_container = QWidget()
         table_layout = QVBoxLayout(self.table_container)
         table_layout.setContentsMargins(0, 0, 0, 0)
+        table_layout.addWidget(search_results_line.attach(self))
 
         # Refinement breadcrumb strip -- dedicated strip above results table
         self.refinement_strip = QFrame()
@@ -6723,6 +6721,7 @@ class GenizahGUI(QMainWindow):
         
         layout.addLayout(bot)
         panel.setLayout(layout)
+        search_results_line.chain_tab(self)    # now line 2 and the results line share a window
         # Esc stops a running search, as on Composition Search:
         # while the cursor is anywhere on this tab.
         stop_key = QShortcut(QKeySequence("Escape"), panel)
@@ -18184,7 +18183,8 @@ class GenizahGUI(QMainWindow):
         if hasattr(self, 'tag_search_combo'):
             self._show_row1_for_tags(is_pgp_tags)
             self.tag_search_combo.setVisible(is_pgp_tags)
-            self.search_params_container.setVisible(not is_pgp_tags)
+            for box in (self.search_params_container, self.search_row2_end):
+                box.setVisible(not is_pgp_tags)
             # Focus Search narrows a text search; on line 2 now, it hides itself, as it did
             # with row 1's other controls.
             self.btn_pre_search_filters.setVisible(not is_pgp_tags)
@@ -22259,11 +22259,10 @@ class GenizahGUI(QMainWindow):
         if not self._result_domain_counts:
             return
 
-        # Count results with no domain data
-        uncategorized_count = sum(
-            1 for sid in self.result_row_by_sys_id.keys()
-            if sid not in self._result_domain_map or not self._result_domain_map[sid]
-        )
+        # Results with no domain data, over the whole list (the loaded rows alone left
+        # the rest out of Uncategorized, so "Select None" kept them)
+        uncategorized_count = sum(1 for sid in {(r.get('display') or {}).get('id') for r in (
+            self.last_results or [])} - {None} if not self._result_domain_map.get(sid))
 
         dlg = DomainFilterDialog(
             self, result_domains=self._result_domain_counts,
@@ -22284,7 +22283,7 @@ class GenizahGUI(QMainWindow):
                 name = self._domain_display_name(next(iter(self._domain_exclusions)))
                 self.lbl_domain_filter.setText(f"[-{name}]")
             else:
-                self.lbl_domain_filter.setText(f"[{count} excluded]")
+                self.lbl_domain_filter.setText(f"[{count} {tr('excluded')}]")
             self.lbl_domain_filter.setStyleSheet("color: #e74c3c; font-size: 11px;")  # Red for exclusion
             self.lbl_domain_filter.setVisible(True)
         else:
@@ -25257,6 +25256,7 @@ class GenizahGUI(QMainWindow):
         self.search_within_btn.setVisible(
             not is_searching and any(map(row_sys_ids, results)))
         self.search_within_btn.setText(f"🔍 {tr('Search within the results')}")
+        search_results_line.update_count(self)    # also when no status line is composed
 
     def _undo_zero_result_refine(self):
         """Recover from zero-result refinement -- replay chain to restore previous results."""
@@ -25688,6 +25688,8 @@ class GenizahGUI(QMainWindow):
         visible = self._current_result_view().count     # over the whole list (GS-9)
         total = self._count_text(len(self.last_results) if self.last_results else 0,
                                  self._shown_results_capped())
+        search_results_line.show_count(self, visible, len(self.last_results or []),
+                                       self._shown_results_capped())
         expanded = getattr(self, '_responsa_expanded_count', 0)
         patterns = getattr(self, '_responsa_pattern_count', 0)
         # "Showing 12 of 133 results, in 113 shelfmarks": the shelfmarks go with the

@@ -145,6 +145,8 @@ DESKTOP_MODULES = [
     "desktop/search_sources.py",
     "desktop/empty_search_offers.py",
     "desktop/result_filters.py",
+    # the Search tab's results line above the table: the count and the result filters.
+    "desktop/search_results_line.py",
     # the research-data update: verified downloads, progress, Cancel and a summary.
     "desktop/data_update.py",
     "desktop/data_manager.py",

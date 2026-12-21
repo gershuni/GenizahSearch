@@ -34,6 +34,7 @@ class FlowLayout(QLayout):
         self._h_space = h_spacing
         self._v_space = v_spacing
         self._items = []
+        self._at_end = None     # add_at_end's widget
         if margin >= 0:
             self.setContentsMargins(margin, margin, margin, margin)
 
@@ -43,6 +44,15 @@ class FlowLayout(QLayout):
 
     def addItem(self, item):
         self._items.append(item)
+
+    def add_at_end(self, widget):
+        """Add *widget* as the last item, placed at the far end of the line it ends (the left
+        edge in a right-to-left window) when it fits there after that line's other items, so
+        what is set once and left (a settings button, a mode switch) sits apart from what is
+        set for each search. Where it does not fit it wraps, as one item, to the start of the
+        next line: never a line's lone control pushed to the far side."""
+        self.addWidget(widget)
+        self._at_end = widget
 
     def horizontalSpacing(self):
         if self._h_space >= 0:
@@ -214,6 +224,11 @@ class FlowLayout(QLayout):
                 next_x = x + item_size.width() + h_space
                 line_height = 0
 
+            if self._at_end is not None and item.widget() is self._at_end and line_height > 0:
+                # After other items on this line, and it fits: to the line's far end
+                x = effective_rect.right() - item_size.width() + 1
+                next_x = x + item_size.width() + h_space
+
             row_items.append((item, item_size, x))
             x = next_x
             line_height = max(line_height, item_size.height())
@@ -239,6 +254,9 @@ class FlowWidget(QWidget):
 
     def add_widget(self, widget):
         self.flow.addWidget(widget)
+
+    def add_at_end(self, widget):
+        self.flow.add_at_end(widget)
 
     def hasHeightForWidth(self):
         return True

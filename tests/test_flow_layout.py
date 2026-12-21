@@ -211,3 +211,70 @@ def test_an_exactly_full_row_does_not_wrap_its_last_item():
     one_row = lay.sizeHint().width()
     assert lay.heightForWidth(one_row) == 30
     assert lay.heightForWidth(one_row - 1) > 30
+
+
+# -- add_at_end: what is set once and left, at the far end of its line ----------------------
+
+def _end_flow(rtl=False, count=3, end_width=90):
+    """*count* 60-px buttons, then one *end_width* end item; 5 px spacing, no margin."""
+    from PyQt6.QtCore import QRect  # noqa: F401  (callers build rects)
+    parent = QWidget()
+    if rtl:
+        parent.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    flow, buttons = _make_flow(parent, count=count, width=60, height=24, h_spacing=5, v_spacing=5)
+    end = _button(parent, end_width, 24, text="end")
+    flow.add_at_end(end)
+    flow._test_parent = parent      # keeps the widgets alive with the layout
+    return flow, buttons, end
+
+
+def _lay(flow, width):
+    from PyQt6.QtCore import QRect
+    height = flow.heightForWidth(width)
+    flow.setGeometry(QRect(0, 0, width, height))
+    return height
+
+
+@pytest.mark.parametrize("rtl", [False, True], ids=["ltr", "rtl"])
+def test_the_end_item_sits_at_the_far_end_of_a_line_with_room(rtl):
+    flow, buttons, end = _end_flow(rtl)
+    height = _lay(flow, 600)               # 3 x 60 + 2 x 5 = 190 px, then 90: one line
+    assert {b.geometry().y() for b in (*buttons, end)} == {0} and height == 24
+    if rtl:     # the far end is the left edge; the others start at the right
+        assert end.geometry().x() == 0
+        assert buttons[0].geometry().right() == 599
+    else:
+        assert end.geometry().right() == 599
+        assert buttons[0].geometry().x() == 0
+
+
+@pytest.mark.parametrize("rtl", [False, True], ids=["ltr", "rtl"])
+def test_without_room_it_wraps_to_the_start_of_the_next_line_not_its_far_end(rtl):
+    flow, buttons, end = _end_flow(rtl)
+    height = _lay(flow, 250)               # 190 + 5 + 90 = 285 > 250
+    assert end.geometry().y() == 24 + 5 and height == 24 + 5 + 24
+    if rtl:
+        assert end.geometry().right() == 249
+    else:
+        assert end.geometry().x() == 0
+
+
+def test_on_a_wrapped_list_it_goes_to_the_far_end_of_the_last_line():
+    flow, buttons, end = _end_flow(count=5)
+    height = _lay(flow, 300)    # 4 buttons fit (255); the 5th starts line 2, then the end item
+    second = [b for b in buttons if b.geometry().y() > 0]
+    assert len(second) == 1 and second[0].geometry().x() == 0
+    assert end.geometry().y() == second[0].geometry().y() and end.geometry().right() == 299
+    assert height == 24 + 5 + 24       # heightForWidth agrees with the placement
+
+
+def test_an_exactly_full_line_keeps_the_end_item_on_it():
+    flow, buttons, end = _end_flow()
+    assert _lay(flow, 285) == 24           # 190 + 5 + 90: exactly full
+    assert end.geometry().y() == 0 and end.geometry().x() == 195
+
+
+def test_a_hidden_end_item_takes_no_space():
+    flow, buttons, end = _end_flow()
+    end.hide()
+    assert _lay(flow, 250) == 24           # the three buttons alone fit

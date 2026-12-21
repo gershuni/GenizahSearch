@@ -3034,6 +3034,9 @@ TRANSLATIONS = {
     "Min. chunk matches": "מינ' התאמות מקטע",
     # Desktop search status strings
     "Showing {} of {} results": "מציג {} מתוך {} תוצאות",
+    # The Search tab's results line, above the table (desktop/search_results_line.py).
+    "{} results": "{} תוצאות",
+    "1 result": "תוצאה אחת",
     "(searching {} expanded terms)": "(מחפש {} ביטויים מורחבים)",
     "(filtering {} domains)": "(מסנן {} תחומים)",
     "Nothing to export: every result in the table is hidden by a filter or an exclusion.":

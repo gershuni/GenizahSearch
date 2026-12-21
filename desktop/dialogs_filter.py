@@ -858,72 +858,88 @@ class DomainFilterDialog(QDialog):
         hierarchy = fjms.get_domain_hierarchy()
         self.tree.blockSignals(True)
 
+        def key_in_results(domain, parent):
+            """The results' key for *domain* under *parent*: qualified or bare, or None."""
+            qname = qualify_domain_name(domain, parent)
+            if qname in self.result_domains:
+                return qname
+            if domain in self.result_domains and domain not in AMBIGUOUS_CHILD_DOMAINS:
+                return domain
+            return None
+
+        placed = set()      # the result keys the tree lists: each must have a box to uncheck
         # Only show domains that appear in result_domains
         for parent_name, info in hierarchy.items():
             # Show parent if it or any of its children are in result_domains
             parent_in_results = parent_name in self.result_domains
-            # Check both qualified and bare names for ambiguous domains
+            # A child shows if it, or one of its own children, is in the results: a result
+            # tagged only with a third-level domain ("Talmud Bavli", under "Talmud Bavli:
+            # Texts and Anthologies") had no box, so neither it nor "Select None" could
+            # exclude it.
             children_in_results = []
             for child in info.get('children', []):
-                qname = qualify_domain_name(child['domain'], parent_name)
-                if qname in self.result_domains:
-                    children_in_results.append((child, qname))
-                elif child['domain'] in self.result_domains and child['domain'] not in AMBIGUOUS_CHILD_DOMAINS:
-                    children_in_results.append((child, child['domain']))
+                key = key_in_results(child['domain'], parent_name)
+                subs = [(sc, sc_key) for sc in child.get('children', [])
+                        if (sc_key := key_in_results(sc['domain'], child['domain']))]
+                if key or subs:
+                    children_in_results.append(
+                        (child, key or qualify_domain_name(child['domain'], parent_name), subs))
 
             if not parent_in_results and not children_in_results:
                 continue  # Skip this parent entirely
 
             # Add parent item (display Hebrew name when available, store English as UserRole key)
             parent_count = self.result_domains.get(parent_name, 0)
-            # If parent count is 0 but has children in results, sum their counts
-            if children_in_results and parent_count == 0:
-                parent_count = sum(self.result_domains.get(domain_key, 0) for _, domain_key in children_in_results)
-            parent_display = info.get('parent_domain_heb', parent_name) if CURRENT_LANG == 'he' else parent_name
-            parent_item = QTreeWidgetItem([parent_display, f"{parent_count:,}"])
-            parent_item.setFlags(parent_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            parent_item.setCheckState(0, Qt.CheckState.Checked)  # All checked by default
-            parent_item.setData(0, Qt.ItemDataRole.UserRole, parent_name)
-            self.tree.addTopLevelItem(parent_item)
+            # If a count is 0 but its children are in results, sum theirs (an approximation:
+            # a manuscript under two of them is counted twice, as before)
+            def own_or_sum(key, subs):
+                return self.result_domains.get(key, 0) or sum(
+                    self.result_domains.get(sub_key, 0) for _, sub_key in subs)
 
-            # Add children that are in results (each entry is (child_dict, domain_key))
-            for child, domain_key in children_in_results:
-                child_count = self.result_domains.get(domain_key, 0)
+            if children_in_results and parent_count == 0:
+                parent_count = sum(own_or_sum(key, subs) for _, key, subs in children_in_results)
+            parent_display = info.get('parent_domain_heb', parent_name) if CURRENT_LANG == 'he' else parent_name
+            parent_item = self._checkable_item([parent_display, f"{parent_count:,}"], parent_name)
+            self.tree.addTopLevelItem(parent_item)
+            placed.add(parent_name)
+
+            # Add children in results, or with children in results (child_dict, key, subs)
+            for child, domain_key, subs in children_in_results:
+                child_count = own_or_sum(domain_key, subs)
                 child_display = child.get('domain_heb', child['domain']) if CURRENT_LANG == 'he' else domain_key
-                child_item = QTreeWidgetItem([child_display, f"{child_count:,}"])
-                child_item.setFlags(child_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                child_item.setCheckState(0, Qt.CheckState.Checked)  # All checked by default
-                child_item.setData(0, Qt.ItemDataRole.UserRole, domain_key)
+                child_item = self._checkable_item([child_display, f"{child_count:,}"], domain_key)
                 parent_item.addChild(child_item)
+                placed.add(domain_key)
 
                 # Third level: sub-sub-domains in results
-                for subchild in child.get('children', []):
-                    sc_qname = qualify_domain_name(subchild['domain'], child['domain'])
-                    sc_key = None
-                    if sc_qname in self.result_domains:
-                        sc_key = sc_qname
-                    elif subchild['domain'] in self.result_domains and subchild['domain'] not in AMBIGUOUS_CHILD_DOMAINS:
-                        sc_key = subchild['domain']
-                    if sc_key:
-                        sc_count = self.result_domains.get(sc_key, 0)
-                        sc_display = subchild.get('domain_heb', subchild['domain']) if CURRENT_LANG == 'he' else sc_key
-                        sc_item = QTreeWidgetItem([sc_display, f"{sc_count:,}"])
-                        sc_item.setFlags(sc_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                        sc_item.setCheckState(0, Qt.CheckState.Checked)
-                        sc_item.setData(0, Qt.ItemDataRole.UserRole, sc_key)
-                        child_item.addChild(sc_item)
+                for subchild, sc_key in subs:
+                    sc_count = self.result_domains.get(sc_key, 0)
+                    sc_display = subchild.get('domain_heb', subchild['domain']) if CURRENT_LANG == 'he' else sc_key
+                    child_item.addChild(self._checkable_item([sc_display, f"{sc_count:,}"], sc_key))
+                    placed.add(sc_key)
+
+        # A result key the hierarchy does not place (catalogue data newer than its levels)
+        # still gets a box of its own, so every domain the results carry can be excluded.
+        for key in sorted(k for k in self.result_domains if k not in placed and k != "Uncategorized"):
+            self.tree.addTopLevelItem(
+                self._checkable_item([tr(key), f"{self.result_domains[key]:,}"], key))
 
         # Add "Uncategorized" node for results without domain data
         if self.uncategorized_count > 0:
-            uncat_display = tr("Uncategorized")
-            uncat_item = QTreeWidgetItem([uncat_display, f"{self.uncategorized_count:,}"])
-            uncat_item.setFlags(uncat_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            uncat_item.setCheckState(0, Qt.CheckState.Checked)
-            uncat_item.setData(0, Qt.ItemDataRole.UserRole, "Uncategorized")
-            self.tree.addTopLevelItem(uncat_item)
+            self.tree.addTopLevelItem(self._checkable_item(
+                [tr("Uncategorized"), f"{self.uncategorized_count:,}"], "Uncategorized"))
 
         self.tree.blockSignals(False)
         self.tree.expandAll()
+
+    @staticmethod
+    def _checkable_item(texts, key):
+        """A checked tree row whose UserRole holds the domain key it excludes when unchecked."""
+        item = QTreeWidgetItem(texts)
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        item.setCheckState(0, Qt.CheckState.Checked)  # All checked by default
+        item.setData(0, Qt.ItemDataRole.UserRole, key)
+        return item
 
     def _filter_tree(self):
         """Filter tree items by search text."""
