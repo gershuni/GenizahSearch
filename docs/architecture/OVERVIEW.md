@@ -113,7 +113,10 @@ Curated pointers, not a listing.
   [tests/test_desktop_stylesheet_ratchet.py](../../tests/test_desktop_stylesheet_ratchet.py) pins
   the number of `setStyleSheet` calls, which may fall and never rise.
   The Search results table's look (the hits' ground, the selected row's tint, whole-word snippets,
-  widths from the contents) is [desktop/result_table.py](../../desktop/result_table.py).
+  widths from the contents) is [desktop/result_table.py](../../desktop/result_table.py). The bars
+  over the tabs (update, What's New, the usage-statistics question, the tip, the index line) are
+  one widget, [desktop/widgets/info_bar.py](../../desktop/widgets/info_bar.py), with one look per
+  kind (info, action needed, success) named in `theme.py`.
 - **Discovery (computed identifications, live beta).**
   [shared/discovery_service.py](../../shared/discovery_service.py) is the async chokepoint for
   every read; [shared/discovery_relation_matrix.py](../../shared/discovery_relation_matrix.py) is

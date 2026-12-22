@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """Update-notification and progress UI classes (extracted from genizah_app.py).
 
-Provides four PyQt6 widget / dialog subclasses moved verbatim out of the
+Provides PyQt6 widget / dialog subclasses moved out of the
 28K-line ``genizah_app.py`` god file:
 
-  - UpdateNotificationBar(QFrame)   — narrow top-of-screen update banner
-  - WhatsNewBar(QFrame)             — "what's new" feature announcement bar
+  - UpdateNotificationBar(InfoBar)  — narrow top-of-screen update banner
+  - WhatsNewBar(InfoBar)            — "what's new" feature announcement bar
+  - TelemetryConsentBar(InfoBar)    — the usage-statistics question, asked again
   - WhatsNewDialog(QDialog)         — detailed "What's New" scrollable dialog
   - UpdateProgressDialog(QDialog)   — download progress + installer launch dialog
 
@@ -33,11 +34,12 @@ from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QUrl
 from PyQt6.QtGui import QDesktopServices
 
 from desktop import theme
+from desktop.widgets.info_bar import InfoBar
 from genizah_core import tr, CURRENT_LANG
 
 
-class UpdateNotificationBar(QFrame):
-    """A narrow notification bar at the top of the screen."""
+class UpdateNotificationBar(InfoBar):
+    """The bar that says a new version is out (desktop/widgets/info_bar.py: info)."""
 
     dismissed = pyqtSignal(str) # Emits version string on dismiss
     update_requested = pyqtSignal(str, str, str)  # version, html_url, installer_url
@@ -45,51 +47,21 @@ class UpdateNotificationBar(QFrame):
     notes_requested = pyqtSignal(str, str, str)  # version, html_url, installer_url
 
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(theme.INFO_KIND, parent)
         self.html_url = ""
         self.installer_url = ""
         self.version_tag = ""
 
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet("background-color: #d1ecf1; color: #0c5460; border-bottom: 1px solid #bee5eb;")
-        self.setFixedHeight(40)
-
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 0, 10, 0)
-
-        self.lbl_msg = QLabel()
-        self.lbl_msg.setStyleSheet("font-weight: bold; font-size: 13px; border: none; background: transparent;")
+        self.btn_notes = self.add_link(tr("What's new?"))
+        self.btn_notes.clicked.connect(self.on_notes)
 
         self.btn_download = QPushButton(tr("Update Now"))
         theme.set_role(self.btn_download, theme.PRIMARY_ROLE)
-        self.btn_download.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_button(self.btn_download)
         self.btn_download.clicked.connect(self.on_download)
 
-        self.btn_notes = QPushButton(tr("What's new?"))
-        self.btn_notes.setFlat(True)
-        self.btn_notes.setStyleSheet("color: #0c5460; text-decoration: underline; border: none; "
-                                     "background: transparent; font-weight: bold;")
-        self.btn_notes.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_notes.clicked.connect(self.on_notes)
-
-        self.btn_dismiss = QPushButton("✕")
-        self.btn_dismiss.setToolTip(tr("Dismiss until next version"))
-        self.btn_dismiss.setStyleSheet("""
-            QPushButton { background: transparent; color: #0c5460; font-weight: bold; border: none; font-size: 16px; }
-            QPushButton:hover { color: #dc3545; }
-        """)
-        self.btn_dismiss.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_dismiss = self.add_close(tr("Dismiss until next version"))
         self.btn_dismiss.clicked.connect(self.on_dismiss)
-
-        layout.addWidget(self.lbl_msg)
-        layout.addStretch()
-        layout.addWidget(self.btn_notes)
-        layout.addSpacing(6)
-        layout.addWidget(self.btn_download)
-        layout.addSpacing(10)
-        layout.addWidget(self.btn_dismiss)
-
-        self.hide()
 
     def on_notes(self):
         self.notes_requested.emit(self.version_tag, self.html_url, self.installer_url)
@@ -117,50 +89,26 @@ class UpdateNotificationBar(QFrame):
 WHATS_NEW_CONTENT_VERSION = "12.6.0"
 
 
-class WhatsNewBar(QFrame):
-    """A notification bar showing new features after a version update."""
+class WhatsNewBar(InfoBar):
+    """The bar that names the news after an update (desktop/widgets/info_bar.py: success).
+
+    Its message, like every one-line bar's, may be cut short rather than hold the main window
+    wide: 11.0.0's line (about 1,000 px) would have held the window that wide while the bar
+    showed. "Learn More" has the rest."""
 
     dismissed = pyqtSignal()
     learn_more = pyqtSignal()
 
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet("background-color: #d1fae5; color: #065f46; border-bottom: 1px solid #a7f3d0;")
-        self.setFixedHeight(40)
-
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 0, 10, 0)
-
-        self.lbl_msg = QLabel()
-        self.lbl_msg.setStyleSheet("font-weight: bold; font-size: 13px; border: none; background: transparent;")
-        # A label that does not wrap asks for its whole line as its minimum width, and the
-        # bar passes that on to the main window: 11.0.0's line (about 1,000 px) would hold the
-        # window that wide while the bar shows. It may be cut short instead; "Learn More" has
-        # the rest.
-        self.lbl_msg.setMinimumWidth(1)
+        super().__init__(theme.SUCCESS_KIND, parent)
 
         self.btn_learn_more = QPushButton(tr("Learn More"))
         theme.set_role(self.btn_learn_more, theme.PRIMARY_ROLE)
-        self.btn_learn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_button(self.btn_learn_more)
         self.btn_learn_more.clicked.connect(self.on_learn_more)
 
-        self.btn_dismiss = QPushButton("\u2715")
-        self.btn_dismiss.setToolTip(tr("Dismiss"))
-        self.btn_dismiss.setStyleSheet("""
-            QPushButton { background: transparent; color: #065f46; font-weight: bold; border: none; font-size: 16px; }
-            QPushButton:hover { color: #dc3545; }
-        """)
-        self.btn_dismiss.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_dismiss = self.add_close(tr("Dismiss"))
         self.btn_dismiss.clicked.connect(self.on_dismiss)
-
-        layout.addWidget(self.lbl_msg)
-        layout.addStretch()
-        layout.addWidget(self.btn_learn_more)
-        layout.addSpacing(10)
-        layout.addWidget(self.btn_dismiss)
-
-        self.hide()
 
     def show_whats_new(self, version: str):
         # Its OWN string, not the method selector's marker. They shared
@@ -220,11 +168,11 @@ class WhatsNewBar(QFrame):
         self.dismissed.emit()
 
 
-class TelemetryConsentBar(QFrame):
+class TelemetryConsentBar(InfoBar):
     """Non-modal re-invite bar for telemetry consent.
 
-    Mirrors WhatsNewBar (QFrame, 40px, tr() strings, pyqtSignal slots,
-    self.hide() in __init__) rather than adding a new blocking modal. Shown at
+    An InfoBar like WhatsNewBar (desktop/widgets/info_bar.py: info; tr() strings,
+    pyqtSignal slots, hidden until shown) rather than a new blocking modal. Shown at
     most ~3 times, throttled by desktop.telemetry.should_reask_consent — this
     class is purely the surface; the gate + bookkeeping live in telemetry.
 
@@ -246,54 +194,23 @@ class TelemetryConsentBar(QFrame):
     dismissed = pyqtSignal()
 
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet("background-color: #e0e7ff; color: #3730a3; border-bottom: 1px solid #c7d2fe;")
-        self.setFixedHeight(40)
-
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 0, 10, 0)
-
-        self.lbl_msg = QLabel()
-        self.lbl_msg.setStyleSheet("font-weight: bold; font-size: 13px; border: none; background: transparent;")
+        # Wrapped, as the tip is: a question someone answers with Enable is shown whole. A
+        # one-line bar may cut its message short in a narrow window, and Enable would still opt in.
+        super().__init__(theme.INFO_KIND, parent, wrap=True)
 
         self.btn_enable = QPushButton(tr("Enable"))
         theme.set_role(self.btn_enable, theme.PRIMARY_ROLE)
-        self.btn_enable.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_button(self.btn_enable)
         self.btn_enable.clicked.connect(self.on_enable)
 
-        self.btn_learn_more = QPushButton(tr("Learn more"))
-        self.btn_learn_more.setFlat(True)
-        self.btn_learn_more.setStyleSheet("color: #3730a3; text-decoration: underline; border: none; background: transparent;")
-        self.btn_learn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_learn_more = self.add_link(tr("Learn more"))
         self.btn_learn_more.clicked.connect(self.on_learn_more)
 
-        self.btn_never = QPushButton(tr("Don't ask again"))
-        self.btn_never.setFlat(True)
-        self.btn_never.setStyleSheet("color: #6b7280; border: none; background: transparent;")
-        self.btn_never.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_never = self.add_link(tr("Don't ask again"))
         self.btn_never.clicked.connect(self.on_never_ask)
 
-        self.btn_dismiss = QPushButton("✕")
-        self.btn_dismiss.setToolTip(tr("Dismiss"))
-        self.btn_dismiss.setStyleSheet("""
-            QPushButton { background: transparent; color: #3730a3; font-weight: bold; border: none; font-size: 16px; }
-            QPushButton:hover { color: #dc3545; }
-        """)
-        self.btn_dismiss.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_dismiss = self.add_close(tr("Dismiss"))
         self.btn_dismiss.clicked.connect(self.on_dismiss)
-
-        layout.addWidget(self.lbl_msg)
-        layout.addStretch()
-        layout.addWidget(self.btn_enable)
-        layout.addSpacing(6)
-        layout.addWidget(self.btn_learn_more)
-        layout.addSpacing(6)
-        layout.addWidget(self.btn_never)
-        layout.addSpacing(10)
-        layout.addWidget(self.btn_dismiss)
-
-        self.hide()
 
     def show_reask(self):
         self.lbl_msg.setText(tr(

@@ -17,6 +17,9 @@ How it is used:
 * ``apply(app)`` is called once by ``genizah_app.py``, right after ``app.setStyle("Fusion")``: it
   notes whether the windows are light or dark, and restyles the role buttons when Windows switches
   its app theme while the program is open.
+* The notification bars over the tabs (``desktop/widgets/info_bar.py``) take their look from
+  ``info_bar_sheet`` and ``bar_tones``, by kind: info, action needed, success. ``set_bar_kind``
+  gives a bar its sheet; ``apply`` draws the bars again on a switch between light and dark.
 * A button with a role must not be given another style string: it would replace the role's.
   One that is a role on one face and has a look of its own on another (Resume, Pause) gives the
   role back first, with ``clear_role``.
@@ -179,6 +182,120 @@ def shades(dark: bool) -> Shades:
     return DARK if dark else LIGHT
 
 
+# -- the notification bars ------------------------------------------------------------------------
+#
+# The bars over the tabs (a new version, What's New, the usage-statistics question, the tip, the
+# index) are one widget, ``desktop/widgets/info_bar.py``, with one height, one row of spacing and
+# one look per kind. They had five colour schemes and three heights.
+
+#: Something to know: a new version, the news, a tip, a build's progress, a question with no
+#: pressure.
+INFO_KIND = "info"
+#: Something the program cannot do until the reader acts: no search index.
+ACTION_KIND = "action"
+#: Something that went well: the program was updated (What's New).
+SUCCESS_KIND = "success"
+BAR_KINDS = (INFO_KIND, ACTION_KIND, SUCCESS_KIND)
+
+#: The object name every bar carries: its stylesheet's rules are scoped to it, so they reach the
+#: bar's own label, links and progress bar and never a role button inside it.
+BAR_OBJECT_NAME = "info_bar"
+#: The property a bar carries its kind in: a switch between light and dark draws it again.
+BAR_KIND_PROPERTY = "infoBarKind"
+#: The property that names a part of a bar for its rules: a link or the close button.
+BAR_PART_PROPERTY = "infoBarPart"
+BAR_LINK = "link"
+BAR_CLOSE = "close"
+#: A bar's least height, and the room around its row: with a role button (24 px at 9 pt
+#: Segoe UI) a bar is 36 px. A larger text size makes the row, and the bar, taller.
+BAR_HEIGHT = 36
+BAR_PADDING_V = 6
+BAR_PADDING_H = 12
+#: The room between the parts of a row, and the extra room before the close button.
+BAR_SPACING = 8
+BAR_CLOSE_GAP = 8
+#: The progress bar of the index bar.
+BAR_PROGRESS_WIDTH = 160
+BAR_PROGRESS_HEIGHT = 14
+#: The close button's glyph, larger than the text by this factor.
+BAR_CLOSE_SCALE = 1.25
+
+
+@dataclass(frozen=True)
+class BarTones:
+    """One kind of bar, in a light or a dark window."""
+
+    #: The bar's ground and its text (the message, the links, the close button).
+    bg: str
+    text: str
+    #: The line under the bar, and the progress bar's frame.
+    border: str
+    #: The kind's mark (a round sign before the message) and the progress bar's fill. The mark's
+    #: sign is white on it.
+    accent: str
+    #: The progress bar's empty part.
+    ground: str
+    #: The close button under the pointer.
+    close_hover: str
+
+
+_BAR_TONES = {
+    (INFO_KIND, False): BarTones(bg="#eff6ff", text="#1e3a8a", border="#bfdbfe", accent="#1d4ed8",
+                                 ground="#ffffff", close_hover=DANGER),
+    (ACTION_KIND, False): BarTones(bg="#fffbeb", text="#78350f", border="#fcd34d", accent="#b45309",
+                                   ground="#ffffff", close_hover=DANGER),
+    (SUCCESS_KIND, False): BarTones(bg="#ecfdf5", text="#064e3b", border="#a7f3d0", accent=PRIMARY,
+                                    ground="#ffffff", close_hover=DANGER),
+    (INFO_KIND, True): BarTones(bg="#172a46", text="#dbeafe", border="#1e40af", accent="#2563eb",
+                                ground="#1f2937", close_hover="#f87171"),
+    (ACTION_KIND, True): BarTones(bg="#3b2a0c", text="#fef3c7", border="#92400e", accent="#b45309",
+                                  ground="#1f2937", close_hover="#f87171"),
+    (SUCCESS_KIND, True): BarTones(bg="#0b2f25", text="#d1fae5", border="#065f46", accent=PRIMARY,
+                                   ground="#1f2937", close_hover="#f87171"),
+}
+
+#: The sign on a bar's mark.
+BAR_MARK_SIGN = "#ffffff"
+
+
+def bar_tones(kind: str, dark: bool = False) -> BarTones:
+    if kind not in BAR_KINDS:
+        raise ValueError(f"kind must be one of {BAR_KINDS}, not {kind!r}")
+    return _BAR_TONES[(kind, bool(dark))]
+
+
+def info_bar_sheet(kind: str, dark: bool = False) -> str:
+    """The stylesheet of a bar of *kind*: its ground and the line under it, its label, its links,
+    its close button and its progress bar. Every rule is scoped to the bar's object name, and the
+    links and the close button by a property no role button carries, so a role button inside the
+    bar keeps the role's look (its own sheet wins where both name a property).
+
+    The links and the close button have a border the colour of the ground at rest and the text's
+    colour with the keyboard focus, so taking the focus shows and changes no size.
+
+    The line under the bar is not a border of this sheet: Qt counts a frame's stylesheet border
+    in its height in some layouts and not in others (the tip was 37 px beside 36), so the bar
+    draws it (``InfoBar.paintEvent``) in ``BarTones.border``."""
+    t = bar_tones(kind, dark)
+    bar = f"QFrame#{BAR_OBJECT_NAME}"
+    part = f"{bar} QPushButton[{BAR_PART_PROPERTY}="
+    link, close = f'{part}"{BAR_LINK}"]', f'{part}"{BAR_CLOSE}"]'
+    return "\n".join([
+        f"{bar} {{ background-color: {t.bg}; border: none; }}",
+        f"{bar} QLabel {{ color: {t.text}; background: transparent; border: none; }}",
+        f"{link} {{ color: {t.text}; background: transparent; border: {BORDER}px solid transparent; "
+        f"border-radius: {RADIUS}px; padding: {PADDING_V}px 4px; text-decoration: underline; }}",
+        f"{link}:focus {{ border-color: {t.text}; }}",
+        f"{close} {{ color: {t.text}; background: transparent; border: {BORDER}px solid transparent; "
+        f"border-radius: {RADIUS}px; padding: 0px 6px; }}",
+        f"{close}:hover {{ color: {t.close_hover}; }}",
+        f"{close}:focus {{ border-color: {t.text}; }}",
+        f"{bar} QProgressBar {{ background-color: {t.ground}; border: {BORDER}px solid {t.border}; "
+        f"border-radius: 3px; }}",
+        f"{bar} QProgressBar::chunk {{ background-color: {t.accent}; border-radius: 2px; }}",
+    ]) + "\n"
+
+
 def _selector(role: str, state: str = "") -> str:
     return f'QPushButton[{ROLE_PROPERTY}="{role}"]{state}'
 
@@ -281,6 +398,22 @@ def _use(app, dark: bool) -> None:
             _attach(widget)
         elif widget.property(MARKED_PROPERTY) is not None:
             set_marked(widget, widget.property(MARKED_PROPERTY))
+        elif widget.property(BAR_KIND_PROPERTY) is not None:
+            set_bar_kind(widget, widget.property(BAR_KIND_PROPERTY))
+
+
+def dark_now() -> bool:
+    """Whether the windows are drawn dark (``apply`` decides it)."""
+    return _scheme["dark"]
+
+
+def set_bar_kind(bar, kind: str) -> None:
+    """Give a notification bar the look of *kind*, now; a switch between light and dark draws it
+    again. The bar repaints its mark itself (``desktop/widgets/info_bar.py``)."""
+    bar_tones(kind)                                  # refuses an unknown kind
+    bar.setProperty(BAR_KIND_PROPERTY, kind)
+    _give_sheet(bar, info_bar_sheet(kind, _scheme["dark"]))
+    bar.update()
 
 
 def _attach(button) -> None:

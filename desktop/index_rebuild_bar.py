@@ -9,8 +9,10 @@ live index (``shared/index_swap.py``), and it does not when the build had to run
 place. Hidden when no build runs.
 """
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton
+from PyQt6.QtWidgets import QProgressBar, QPushButton
 
+from desktop import theme
+from desktop.widgets.info_bar import InfoBar
 from genizah_core import tr
 
 
@@ -43,52 +45,46 @@ def progress_line(percent, minutes, mode, phase=None):
     return "{}, {}. {}".format(head, remaining_phrase(minutes), searching_phrase(mode))
 
 
-class IndexRebuildBar(QFrame):
-    """A narrow bar: the sentence and a small progress bar. ``begin(mode)`` shows it,
-    ``set_progress(percent, minutes)`` updates it, ``finish()`` hides it. ``set_action(text,
-    slot)`` puts a button in place of the progress bar (no index: "Set up the research data...");
-    any later sentence or progress takes it away."""
+class IndexRebuildBar(InfoBar):
+    """A notification bar (desktop/widgets/info_bar.py): the sentence and a small progress bar.
+    ``begin(mode)`` shows it, ``set_progress(percent, minutes)`` updates it, ``finish()`` hides it.
+    ``set_action(text, slot)`` puts a button in place of the progress bar (no index: "Set up the
+    research data..."), and the bar says an action is needed; any later sentence or progress
+    takes it away, and the bar is information again."""
 
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(theme.INFO_KIND, parent)
         self.mode = None
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet("background-color: #fff3cd; color: #664d03; border-bottom: 1px solid #ffe69c;")
-        self.setFixedHeight(36)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 0, 10, 0)
-        self.lbl_msg = QLabel()
-        self.lbl_msg.setStyleSheet("font-size: 13px; border: none; background: transparent;")
         self.lbl_msg.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         self.bar = QProgressBar()
         self.bar.setRange(0, 100)
         self.bar.setValue(0)
         self.bar.setTextVisible(False)
-        self.bar.setFixedWidth(160)
-        self.bar.setFixedHeight(14)
+        self.bar.setFixedWidth(theme.BAR_PROGRESS_WIDTH)
+        self.bar.setFixedHeight(theme.BAR_PROGRESS_HEIGHT)
+        self.add_widget(self.bar)
         self.btn_action = QPushButton()
         self.btn_action.setObjectName('index bar action')
-        self.btn_action.setStyleSheet("QPushButton { background: #ffffff; color: #664d03; border: 1px solid #c9a227; "
-                                      "border-radius: 5px; padding: 2px 12px; font-weight: 600; }")
+        theme.set_role(self.btn_action, theme.PRIMARY_ROLE)
+        self.add_button(self.btn_action)
         self.btn_action.clicked.connect(self._on_action)
         self.btn_action.setVisible(False)
         self._action = None
-        layout.addWidget(self.lbl_msg, 1)
-        layout.addWidget(self.bar)
-        layout.addWidget(self.btn_action)
-        self.setVisible(False)
 
     def set_action(self, text, slot):
         """A button at the bar's end in place of the progress bar; ``slot()`` runs on a click."""
         self._action = slot
         self.btn_action.setText(text)
+        theme.set_role(self.btn_action, theme.PRIMARY_ROLE)    # its least width, for the new label
         self.btn_action.setVisible(True)
         self.bar.setVisible(False)
+        self.set_kind(theme.ACTION_KIND)
 
     def clear_action(self):
         self._action = None
         self.btn_action.setVisible(False)
         self.bar.setVisible(True)
+        self.set_kind(theme.INFO_KIND)
 
     def _on_action(self):
         if self._action is not None:

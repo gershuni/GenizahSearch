@@ -713,3 +713,93 @@ def test_the_website_is_the_programs_icon_and_name_not_a_globe():
     assert "self.corner_website_btn.setIcon(QApplication.windowIcon())" in app_src
     assert 'self.side_nav.add_button("\\U0001F310"' not in app_src
     assert "self.nav_website_btn.set_image(QApplication.windowIcon())" in app_src
+
+
+# -- the notification bars (desktop/widgets/info_bar.py) ------------------------------------------
+
+def _luminance(colour: str) -> float:
+    channels = [int(colour.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast(a: str, b: str) -> float:
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+@pytest.mark.parametrize("kind", theme.BAR_KINDS)
+def test_every_bar_rule_is_scoped_to_the_bar_and_never_to_a_role_button(kind, dark):
+    rules = _rules(theme.info_bar_sheet(kind, dark))
+    assert rules
+    for selector, props in rules:
+        assert selector.startswith(f"QFrame#{theme.BAR_OBJECT_NAME}"), selector
+        if "QPushButton" in selector:
+            assert f"[{theme.BAR_PART_PROPERTY}=" in selector, selector
+        assert not any("width" in name for name in props), (selector, props)    # no size from the sheet
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+@pytest.mark.parametrize("kind", theme.BAR_KINDS)
+def test_a_bars_text_and_its_marks_sign_read_on_their_ground(kind, dark):
+    tones = theme.bar_tones(kind, dark)
+    assert _contrast(tones.text, tones.bg) >= 7, (kind, dark)          # the message and the links
+    assert _contrast(theme.BAR_MARK_SIGN, tones.accent) >= 4.5, (kind, dark)
+    assert _contrast(tones.close_hover, tones.bg) >= 4.5, (kind, dark)
+
+
+def test_each_kind_has_a_ground_of_its_own_in_light_and_in_dark():
+    grounds = {theme.bar_tones(kind, dark).bg for kind in theme.BAR_KINDS for dark in (False, True)}
+    assert len(grounds) == 2 * len(theme.BAR_KINDS)
+    assert theme.bar_tones(theme.SUCCESS_KIND).accent == theme.PRIMARY
+
+
+def test_the_line_under_a_bar_is_drawn_not_a_border_of_its_sheet():
+    """A frame's stylesheet border counted in its height in one layout and not in another."""
+    for kind in theme.BAR_KINDS:
+        ground = dict(_rules(theme.info_bar_sheet(kind)))[f"QFrame#{theme.BAR_OBJECT_NAME}"]
+        assert ground == {"background-color": theme.bar_tones(kind).bg, "border": "none"}
+
+
+def test_focus_on_a_link_or_the_close_button_changes_only_a_colour():
+    rules = dict(_rules(theme.info_bar_sheet(theme.INFO_KIND)))
+    for part in (theme.BAR_LINK, theme.BAR_CLOSE):
+        rest = rules[f'QFrame#{theme.BAR_OBJECT_NAME} QPushButton[{theme.BAR_PART_PROPERTY}="{part}"]']
+        focus = rules[f'QFrame#{theme.BAR_OBJECT_NAME} QPushButton[{theme.BAR_PART_PROPERTY}="{part}"]:focus']
+        assert rest["border"] == f"{theme.BORDER}px solid transparent"
+        assert focus == {"border-color": theme.bar_tones(theme.INFO_KIND).text}
+
+
+def test_an_unknown_bar_kind_is_refused():
+    with pytest.raises(ValueError):
+        theme.bar_tones("warning")
+    with pytest.raises(ValueError):
+        theme.set_bar_kind(_Button(), "warning")
+
+
+def test_a_theme_switch_redraws_a_bar_too():
+    bar, plain = _Button(), _Button()
+    theme.set_bar_kind(bar, theme.ACTION_KIND)
+    assert bar.sheet == theme.info_bar_sheet(theme.ACTION_KIND, False) and bar.log[-1] == "update"
+    app = _App(lightness=240, widgets=[bar, plain])
+    theme.apply(app)
+    app.hints.colorSchemeChanged.emit(SimpleNamespace(name="Dark"))
+    assert bar.sheet == theme.info_bar_sheet(theme.ACTION_KIND, True)
+    assert plain.sheet == "" and plain.log == [] and app.sheets == []
+
+
+def test_no_bar_names_a_colour_of_its_own():
+    """The five bars' colours are the theme's: none of their files carries a hex colour."""
+    for rel in ("desktop/widgets/info_bar.py", "desktop/index_rebuild_bar.py"):
+        assert not re.search(r"#[0-9a-fA-F]{6}\b", (ROOT / rel).read_text(encoding="utf-8")), rel
+    for rel, classes in (("desktop/update_ui.py", ("UpdateNotificationBar", "WhatsNewBar",
+                                                    "TelemetryConsentBar")),
+                         ("desktop/startup_tips.py", ("TipStrip",))):
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef) and node.name in classes:
+                source = ast.get_source_segment((ROOT / rel).read_text(encoding="utf-8"), node)
+                assert not re.search(r"#[0-9a-fA-F]{6}\b", source), node.name
+                assert "setStyleSheet(" not in source, node.name
+                assert [ast.unparse(b) for b in node.bases] == ["InfoBar"], node.name

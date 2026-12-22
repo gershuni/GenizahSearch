@@ -28,9 +28,10 @@ import re
 from dataclasses import dataclass
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy
+from PyQt6.QtWidgets import QPushButton
 
 from desktop import theme
+from desktop.widgets.info_bar import InfoBar
 from genizah_core import load_app_config, save_app_config, tr
 
 TIPS_OFF_KEY = 'tips_off'
@@ -372,9 +373,10 @@ def note_engaged() -> None:
         save_app_config({TIPS_CLOSED_KEY: 0})
 
 
-class TipStrip(QFrame):
-    """The strip: the tip, Show me (or the invitation), Next tip, Don't show
-    tips and x. It holds the tip; the window decides what the buttons do."""
+class TipStrip(InfoBar):
+    """The strip (desktop/widgets/info_bar.py: info, its message wrapped): the tip, Show me (or
+    the invitation), Next tip, Don't show tips and x. It holds the tip; the window decides what
+    the buttons do."""
 
     show_me = pyqtSignal(object)
     next_requested = pyqtSignal()
@@ -382,44 +384,22 @@ class TipStrip(QFrame):
     turned_off = pyqtSignal()
 
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(theme.INFO_KIND, parent, wrap=True)
         self.tip = None
-        self.setObjectName("tip_strip")
-        self.setStyleSheet(
-            "#tip_strip { background-color: #fff7e0; border-bottom: 1px solid #f3d27a; }"
-            "#tip_strip QLabel { color: #5c4300; background: transparent; }")
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 4, 10, 4)
-        icon = QLabel("\U0001F4A1")
-        icon.setStyleSheet("font-size: 15px;")
-        self.label = QLabel()
+        self.label = self.lbl_msg
         self.label.setTextFormat(Qt.TextFormat.RichText)
-        self.label.setWordWrap(True)
-        self.label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.btn_show = QPushButton(tr("Show me"))
         theme.set_role(self.btn_show, theme.PRIMARY_ROLE)
+        self.add_button(self.btn_show)
         self.btn_next = QPushButton(tr("Next tip"))
         theme.set_role(self.btn_next, theme.QUIET_ROLE)
-        self.btn_off = QPushButton(tr("Don't show tips"))
-        self.btn_off.setFlat(True)
-        self.btn_off.setStyleSheet("QPushButton { color: #7a5b00; text-decoration: underline; border: none; }")
-        self.btn_close = QPushButton("\u2715")
-        self.btn_close.setToolTip(tr("Close"))
-        self.btn_close.setFlat(True)
-        self.btn_close.setStyleSheet(
-            "QPushButton { color: #7a5b00; font-weight: bold; border: none; font-size: 15px; }"
-            "QPushButton:hover { color: #dc3545; }")
-        for b in (self.btn_show, self.btn_next, self.btn_off, self.btn_close):
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_button(self.btn_next)
+        self.btn_off = self.add_link(tr("Don't show tips"))
+        self.btn_close = self.add_close(tr("Close"))
         self.btn_show.clicked.connect(lambda: self.show_me.emit(self.tip))
         self.btn_next.clicked.connect(self.next_requested.emit)
         self.btn_off.clicked.connect(self.turned_off.emit)
         self.btn_close.clicked.connect(self.closed.emit)
-        layout.addWidget(icon, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addWidget(self.label, 1)
-        for b in (self.btn_show, self.btn_next, self.btn_off, self.btn_close):
-            layout.addWidget(b, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.hide()
 
     def set_tip(self, tip: Tip, action_label: str | None = None, has_next: bool = True):
         """Show *tip*. *action_label* names the main button (an invitation's

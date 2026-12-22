@@ -92,6 +92,7 @@ DESKTOP_MODULES = [
     "desktop/widgets/overflow_row.py",
     "desktop/widgets/tab_order.py",      # Tab in layout order
     "desktop/widgets/filter_chip.py",   # removable filter chips
+    "desktop/widgets/info_bar.py",      # the one notification bar over the tabs
     # the side menu, the optional second menu layout.
     "desktop/widgets/side_nav.py",
     "desktop/widgets/shelfmark_tree_picker.py",  # Pick from the shelf (shelf tree picker)
