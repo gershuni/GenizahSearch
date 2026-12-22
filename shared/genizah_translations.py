@@ -1671,6 +1671,8 @@ TRANSLATIONS = {
     "Export coming soon": "ייצוא בקרוב",
     "Enter shelfmark": "הזן מספר מדף",
     "Enter shelfmark or NLI system ID": "הזן מספר מדף או מספר מערכת של הספרייה הלאומית",
+    "Go to shelfmark": "מעבר למספר מדף",
+    "Print": "הדפסה",
     "e.g. T-S 8J6.1": "לדוגמה: T-S 8J6.1",
     "First page": "עמוד ראשון",
     "Last page": "עמוד אחרון",
@@ -7142,7 +7144,6 @@ TRANSLATIONS.update({
 # The switch's label, from 640px, with the maqaf. "New!" until
 # the visitor first turns the dictionaries on (web/components/blau_panel.py::NEW_LABEL).
 TRANSLATIONS.update({
-    "New! Judeo-Arabic dictionaries!": "חדש! מילונים לערבית־יהודית!",
     "Judeo-Arabic dictionaries": "מילונים לערבית־יהודית",
 })
 # Lane's Lexicon in its tab (web/components/lane_panel.py), both source lines included. The Perseus credit

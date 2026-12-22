@@ -16,7 +16,9 @@ from web import keyboard_shortcuts as ks
 REPO = Path(ks.__file__).resolve().parents[1]
 SHORTCUTS_JS = (REPO / 'web' / 'static' / 'js' / 'shortcuts.js').read_text(encoding='utf-8')
 BLAU_JS = (REPO / 'web' / 'static' / 'js' / 'blau_lookup.js').read_text(encoding='utf-8')
-BROWSE = (REPO / 'web' / 'pages' / 'browse.py').read_text(encoding='utf-8')
+# browse.py and the bars it draws through browse_toolbars.py (the image's tools, design review 2026-12)
+BROWSE = ((REPO / 'web' / 'pages' / 'browse.py').read_text(encoding='utf-8')
+          + (REPO / 'web' / 'pages' / 'browse_toolbars.py').read_text(encoding='utf-8'))
 SEARCH = (REPO / 'web' / 'pages' / 'search.py').read_text(encoding='utf-8')
 HOME = (REPO / 'web' / 'pages' / 'home.py').read_text(encoding='utf-8')
 SEARCH_RESULTS = (REPO / 'web' / 'pages' / 'search_results.py').read_text(encoding='utf-8')

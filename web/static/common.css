@@ -3679,36 +3679,18 @@ html.blau-armed [data-blau-pane] { cursor: help; }
 .gs-blau .blau-expression .place .form-text { font-size: 0.85rem; }
 .gs-blau .blau-expression .place .under { font-size: 0.78rem; color: var(--text-secondary, #475569); }
 .gs-blau .blau-expression .place .locator { font-size: 0.72rem; color: var(--text-muted, #64748b); }
-/* The reader's switch in the version row: the letters עع (blau_panel.GLYPH_SVG)
-   and, from 640px, its label; on a phone the letters alone, in a round button. Highlighted until
-   this visitor first turns it on (.new: "New!" in the label, a dot on a phone), tinted while the
-   lookup is on (.active). Amber for new, so a new switch never looks switched on. */
+/* The reader's switch in the text's head: the letters עع (blau_panel.GLYPH_SVG) alone, a round
+   button as the head's other icons (copy, print, line numbers): flat, in their colour (the theme's
+   primary), the letters at their icons' size; tinted while the lookup is on (.active). Its grey
+   outlined pill, its label and its amber "New!" ended on 2026-12-22. */
 .blau-switch.q-btn {
-    color: var(--text-muted, #64748b);
-    min-height: 32px; min-width: 32px; padding: 0 6px;
-    border-radius: 999px; border: 1px solid transparent;
+    color: var(--q-primary);
+    width: 34px; min-width: 34px; min-height: 34px; padding: 0;
+    border-radius: 50%; border: 0;
 }
-.blau-switch .q-btn__content { flex-wrap: nowrap; gap: 6px; }
 .blau-switch .blau-switch-glyph { display: inline-flex; line-height: 0; }
-.blau-switch .blau-switch-glyph svg { width: 24px; height: auto; display: block; }
-.blau-switch .blau-switch-label { font-size: 0.8rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
-.blau-switch.active { color: var(--primary-600, #059669); background: rgba(5, 150, 105, 0.12); }
-.blau-switch.new { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
-[data-theme="dark"] .blau-switch.new { color: #fcd34d; background: rgba(245, 158, 11, 0.16); }
-@media (max-width: 639px) {
-    .blau-switch.q-btn { width: 32px; padding: 0; }
-    .blau-switch .blau-switch-label { display: none; }
-    .blau-switch.new::after {
-        content: ''; position: absolute; top: -2px; inset-inline-end: -2px;
-        width: 9px; height: 9px; border-radius: 50%;
-        background: #f59e0b; box-shadow: 0 0 0 2px var(--bg-primary, #ffffff);
-    }
-}
-@media (min-width: 640px) {
-    .blau-switch.q-btn { padding-block: 0; padding-inline: 8px 12px; border-color: var(--border-light, #e2e8f0); }
-    .blau-switch.active { border-color: transparent; }
-    .blau-switch.new { border-color: #f59e0b; }
-}
+.blau-switch .blau-switch-glyph svg { width: 26px; height: auto; display: block; }
+.blau-switch.active { background: rgba(5, 150, 105, 0.14); }
 
 /* The Help page: code (a sign, a query) in a box, as in the desktop Help; a shade of grey
    that suits the light and the dark theme. web/pages/help.py::_md */

@@ -134,17 +134,18 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
     entries = seen['entries']
     # the plain record: a wider screen has it in the card's corner
     assert [t for t, _phone, _h in entries] == ['Ktiv', 'Plain record', 'Search for Parallels', 'Show Metadata',
-                                                'Add to List']
+                                                'Add to List', 'Add to Reading Desk', 'Joined Fragments']
     assert [t for t, phone, _h in entries if not phone] == []
     assert entries[0][2].startswith('https://www.nli.org.il/')          # a link: it opens in the browser
 
 
 def test_every_piece_of_the_card_has_its_place_on_a_phone():
-    """A phone orders the card's line: the shelfmark (an Oxford part's badge beside it), ⋮, then the title.
+    """A phone puts the card on two lines (design review 2026-12: ⋮ was alone on a middle line): the
+    shelfmark (an Oxford part's badge beside it), its tools and ⋮; then previous, the title and next.
     A piece the phone rules do not place takes order 0 and goes first (the Oxford badge did)."""
     seen = {}
     placed = {'browse-header-h2': 1, 'browse-header-part': 1, 'browse-header-more': 2, 'browse-header-tool': 2,
-              'browse-header-titlebox': 3}
+              'browse-header-titlebox': 5}
 
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)
@@ -152,14 +153,28 @@ def test_every_piece_of_the_card_has_its_place_on_a_phone():
         # what shows in the row: tooltips open out of it
         seen['pieces'] = [(next((c for c in placed if c in el.classes), None), 'browse-wide-only' in el.classes)
                           for el in center.default_slot.children if not isinstance(el, ui.tooltip)]
+        # the card's row: previous, the middle, next; the middle's pieces are the row's own on a phone
+        row = center.parent_slot.parent
+        seen['row'] = ('browse-card-row' in row.classes,
+                       [el.props.get('data-action', 'center' if el is center else None)
+                        for el in row.default_slot.children if not isinstance(el, ui.tooltip)])
 
     _run(replace(PAGE, oxford_part_label='part 6'), driver)
     pieces = seen['pieces']
     assert ('browse-header-part', False) in pieces
     assert [p for p in pieces if p[0] is None and not p[1]] == [], pieces
+    assert seen['row'] == (True, ['prev-manuscript', 'center', 'next-manuscript'])
     phone = browse.VIEWER_STYLES.split('@media (max-width: 640px) {')[1]
     for cls, order in placed.items():
         assert re.search(rf'\.browse-header-center > \.{cls} \{{ order: {order};', phone), cls
+    # the middle's pieces flow in the card's row; a line ends before previous when there is a title
+    for rule in ('.browse-card-row > .browse-header-center { display: contents; }',
+                 ".browse-card-row:has(.browse-header-titlebox)::before { content: ''; order: 3; flex: 0 0 100%;",
+                 '.browse-card-row:has(.browse-header-titlebox) > [data-action="prev-manuscript"] { order: 4; }',
+                 '.browse-card-row > [data-action="next-manuscript"] { order: 6; }',
+                 # a long shelfmark is cut, its tools kept on its line
+                 '.browse-header-center > .browse-header-h2 { order: 1; flex: 1 1 0%; max-width: max-content;'):
+        assert rule in phone, rule
 
 
 def test_the_cards_words_are_short_and_its_names_whole():
@@ -210,55 +225,63 @@ def test_view_all_keeps_its_words():
         [button] = _button(user, 'All pages')
         tips = [t.text for t in _all_elements(user) if isinstance(t, ui.tooltip)
                 and t.props.get('target') == f'#{button.html_id}']
-        seen['all'] = (button.props.get('icon'), set(button.classes), button.props.get('aria-label'), tips)
+        seen['all'] = (button.props.get('icon'), set(button.classes), button.text, tips)
 
     _run(PAGE, driver)
     icon, classes, label, tips = seen['all']
-    assert icon == 'view_agenda' and label == 'All pages' and tips == ['Show Full Manuscript']
-    assert 'browse-icon-wide' in classes and 'browse-icon-collapse' not in classes   # a phone drops the icon
+    # one of the page bar's view switch (One page, All pages, Reading mode), its words its name
+    assert icon is None and label == 'All pages' and tips == ['Show Full Manuscript']
+    assert {'browse-view-opt', 'browse-view-all'} <= classes and 'browse-wide-only' not in classes
 
 
-def test_the_toolbar_menu_stands_in_for_the_buttons_a_phone_hides():
+def test_the_pages_tools_are_in_sight_on_a_phone_and_the_card_menu_has_the_rest():
+    """Design review 2026-12: the page's bar had a ⋮ of its own, alone on a line beside the view switch,
+    the bar three lines on a phone. Its tools are now in sight there (the bar two lines), each beside
+    what it acts on: the page's comments, list and Puzzle on the bar, Hide image in the image's head;
+    the manuscript's Reading Desk and joins in the card's ⋮."""
     seen = {}
 
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)
-        [more] = _testid(user, 'browse-tools-more')
-        seen['more'] = ('browse-phone-only' in more.classes, more.props.get('aria-label'))
-        seen['entries'] = [(text, js) for text, _cls, js, _props in _entries(more)]
+        seen['bar_more'] = _testid(user, 'browse-tools-more')
         tools = {}
         for e in _all_elements(user):
             tool = e.props.get('data-tool')
             if tool:
-                tools[tool] = 'browse-wide-only' in e.classes or 'browse-joins-slot' in e.classes
+                tools[tool] = ('browse-wide-only' in e.classes, 'browse-joins-slot' in e.classes)
         seen['tools'] = tools
-        hidden = [b for b in _buttons(user) if _icon(b) in ('print', 'library_add', 'star_border', 'puzzle')
-                  and 'browse-controls-card' in {c for a in b.ancestors() for c in a.classes}]
-        seen['hidden'] = sorted((_icon(b), 'browse-wide-only' in b.classes) for b in hidden)
+        bar = [b for b in _buttons(user) if _icon(b) in ('library_add', 'star_border', 'puzzle')
+               and 'browse-controls-card' in {c for a in b.ancestors() for c in a.classes}]
+        seen['bar'] = sorted((_icon(b), 'browse-wide-only' in b.classes) for b in bar)
         # by the text, on every width: copy, print, edit, send a comment
         [head] = [e for e in _all_elements(user) if 'browse-text-head' in e.classes]
         seen['by_text'] = sorted((b.props.get('icon'), 'browse-wide-only' in b.classes) for b in head.descendants()
                                  if isinstance(b, ui.button) and b.props.get('icon') in
                                  ('content_copy', 'print', 'edit', 'comment', 'add_comment', 'chat'))
+        [more] = _testid(user, 'browse-header-more')
+        seen['card'] = [(text, js) for text, _cls, js, _props in _entries(more)]
 
     _run(PAGE, driver)
-    assert seen['more'] == (True, 'More actions')
-    texts = [t for t, _js in seen['entries']]
-    # print, edit and send a comment are by the text, in sight on a phone too
-    assert texts == ['Add to List', 'Toggle Image', 'View Comments', 'Joined Fragments', 'Add to Reading Desk',
-                     'Add to Puzzle']
-    # each entry that clicks a hidden button names one that is there, and hidden on a phone
-    clicked = []
-    for _text, js in seen['entries']:
-        for handler in js:
-            clicked += re.findall(r'data-tool=\\"(\w+)\\"', handler)
-    assert sorted(set(clicked)) == ['image', 'joins', 'notes']
-    assert all(seen['tools'].get(tool) for tool in clicked), seen['tools']
-    # the print, Reading Desk and puzzle buttons are a wide screen's (the menu does their work itself);
-    # Add to Puzzle is on the toolbar, beside Print
-    assert seen['hidden'] == [('library_add', True), ('puzzle', True), ('star_border', True)]
+    assert seen['bar_more'] == []                                       # no ⋮ of the page's own
+    # the page's comments, Hide image: in sight at every width; the joins button a phone shows once
+    # its count says there are joins (CSS), the card's ⋮ opening it always
+    assert seen['tools'] == {'notes': (False, False), 'image': (False, False), 'joins': (False, True)}
+    # the page's list and Puzzle on the bar at every width; the Reading Desk is the card's
+    assert seen['bar'] == [('puzzle', False), ('star_border', False)]
     assert [icon for icon, wide in seen['by_text'] if wide] == []
     assert {'content_copy', 'print', 'edit'} <= {icon for icon, _w in seen['by_text']}
+    card = dict(seen['card'])
+    assert card['Add to Reading Desk'] == []                            # a server handler, no click on another
+    [joins] = card['Joined Fragments']
+    assert re.findall(r'data-tool=\\"(\w+)\\"', joins) == ['joins', 'joins']
+    # the phone's two lines: the page's name out of sight (its box shows it), still read out; what is
+    # known follows the tools on their line
+    styles = browse.VIEWER_STYLES
+    phone = styles[styles.index('@media (max-width: 640px) {\n        .browse-wide-only'):]
+    assert '.browse-page-name { position: absolute; width: 1px;' in phone
+    assert ('.browse-page-facts, .browse-page-facts > span:not(.browse-discovery-slot) { display: contents; }'
+            in phone)
+    assert '.browse-page-bar-grow { display: none; }' in phone
 
 
 def test_the_phone_rules_ship_with_the_page_and_the_header():

@@ -197,8 +197,9 @@ def _hint_shown(user):
 
 
 def _switch_label(user):
-    [label] = _with_class(user, blau_panel.LABEL_CLASS)
-    return label.text
+    """The switch's name: its aria-label, the letters alone on screen (2026-12-22)."""
+    assert not _with_class(user, 'blau-switch-label'), 'no label beside the letters'
+    return _switch(user).props.get('aria-label')
 
 
 def _has_letters(switch):
@@ -232,9 +233,9 @@ def test_the_switch_is_off_by_default_and_turns_the_lookup_on_and_off():
         assert switch is not None and not switch.props.get('icon') and _has_letters(switch)
         assert 'color' not in switch.props, "Quasar's !important text-primary would beat the state colours"
         assert switch.props.get('aria-pressed') == 'false' and 'active' not in switch.classes
-        assert blau_panel.NEW_CLASS in switch.classes, 'new to this visitor: highlighted'
-        assert _switch_label(user) == 'New! Judeo-Arabic dictionaries!'
-        assert switch.props.get('aria-label') == 'New! Judeo-Arabic dictionaries!', 'named on a phone too'
+        assert 'new' not in switch.classes, 'never highlighted as new: the promotion has ended'
+        assert _switch_label(user) == 'Judeo-Arabic dictionaries'
+        assert switch.props.get('aria-label') == 'Judeo-Arabic dictionaries', 'named on a phone too'
         assert not _marked_panes(user), 'off by default: a click on a word looks nothing up'
         assert not _hint_shown(user) and not _opener_shown(user)
         assert _popover(user)._style.get('display') == 'none'
@@ -242,7 +243,6 @@ def test_the_switch_is_off_by_default_and_turns_the_lookup_on_and_off():
         await _turn_on(user)
         assert len(_marked_panes(user)) == 1
         assert switch.props.get('aria-pressed') == 'true' and 'active' in switch.classes
-        assert blau_panel.NEW_CLASS not in switch.classes, 'turned on once: no longer new'
         assert _switch_label(user) == 'Judeo-Arabic dictionaries'
         assert switch.props.get('aria-label') == 'Judeo-Arabic dictionaries'
         assert _hint_shown(user) and _opener_shown(user)
@@ -258,8 +258,27 @@ def test_the_switch_is_off_by_default_and_turns_the_lookup_on_and_off():
         await _wait_until(lambda: not _marked_panes(user))
         assert not _marked_panes(user) and popover._style.get('display') == 'none'
         assert not _hint_shown(user) and switch.props.get('aria-pressed') == 'false'
-        assert blau_panel.NEW_CLASS not in switch.classes, 'off again, but not new again'
         assert _switch_tip(user) == ['Turn on the dictionaries (Judeo-Arabic)', blau_panel.KEY_HINT]
+
+    _run(driver, _dictionary(), lang='en')
+
+
+def test_the_hint_and_type_a_word_sit_in_a_row_under_the_text_s_head():
+    """2026-12-22: the switch is its letters alone in the head; while the lookup is on, what a click
+    does and "type a word" are a small row under the head's line, above the text."""
+    async def driver(user):
+        await _open(user)
+        [row] = _with_class(user, blau_panel.HINT_ROW_CLASS)
+        [head] = _with_class(user, 'browse-text-head')
+        siblings = head.parent_slot.children
+        assert siblings.index(row) == siblings.index(head) + 1, 'right under the head'
+        [hint] = _with_class(user, blau_panel.HINT_CLASS)
+        [opener] = _with_class(user, blau_panel.OPEN_CLASS)
+        assert hint.parent_slot.parent is row and opener.parent_slot.parent is row
+        assert _switch(user) not in row.descendants(), 'the switch stays in the head'
+        assert not row.visible, 'off: no row'
+        await _turn_on(user)
+        assert row.visible and hint.visible and opener.visible
 
     _run(driver, _dictionary(), lang='en')
 
@@ -271,35 +290,33 @@ def test_the_reader_s_choice_holds_on_the_next_page():
         await _open(user)
         assert len(_marked_panes(user)) == 1 and _hint_shown(user)
         assert _switch(user).props.get('aria-pressed') == 'true'
-        assert blau_panel.NEW_CLASS not in _switch(user).classes
 
     _run(driver, _dictionary(), lang='en')
 
 
-def test_the_switch_says_new_in_hebrew_until_it_is_first_turned_on():
-    """The feature was too hidden. Until the visitor first turns the dictionaries
-    on, the switch is highlighted and its label says "חדש! מילונים לערבית־יהודית!" (with the maqaf),
-    on every page; once turned on, it is the plain label for good, turned off or not."""
+def test_the_switch_reads_its_plain_label_in_hebrew_from_the_first_visit():
+    """The "New!" promotion has ended (2026-12-22): from the first visit the switch's label is
+    "מילונים לערבית־יהודית" (with the maqaf), on every page, turned on, off or never."""
     async def driver(user):
         await _open(user)
-        assert blau_panel.NEW_CLASS in _switch(user).classes
-        assert _switch_label(user) == 'חדש! מילונים לערבית־יהודית!'
+        assert 'new' not in _switch(user).classes
+        assert _switch_label(user) == 'מילונים לערבית־יהודית'
         await _open(user)
-        assert blau_panel.NEW_CLASS in _switch(user).classes, 'not turned on yet: still new on the next page'
+        assert 'new' not in _switch(user).classes
         await _turn_on(user)
         assert _switch_label(user) == 'מילונים לערבית־יהודית'
         assert _switch(user).props.get('aria-label') == 'מילונים לערבית־יהודית'
         _click(user, _switch(user))
         await _wait_until(lambda: not _marked_panes(user))
         await _open(user)
-        assert blau_panel.NEW_CLASS not in _switch(user).classes and not _marked_panes(user)
+        assert 'new' not in _switch(user).classes and not _marked_panes(user)
         assert _switch_label(user) == 'מילונים לערבית־יהודית'
 
     _run(driver, _dictionary(), lang='he')
 
 
 def test_the_switch_the_lookups_and_the_tabs_are_counted_without_the_word():
-    """PostHog: is the switch found, and used? The switch says whether it was new;
+    """PostHog: is the switch found, and used? The switch says whether it was turned on;
     a lookup says how it was asked and which dictionary had something; a tab says which the reader
     chose. The word itself is never sent."""
     dictionary, lane = _dictionary(), _lane()
@@ -311,7 +328,7 @@ def test_the_switch_the_lookups_and_the_tabs_are_counted_without_the_word():
         async def driver(user):
             await _open(user)
             await _turn_on(user)
-            assert sent(captured, blau_panel.POSTHOG_SWITCH) == [{'on': True, 'was_new': True}]
+            assert sent(captured, blau_panel.POSTHOG_SWITCH) == [{'on': True}]
             await _look_up(user, 'דלך', lane, 1)
             await _wait_until(lambda: sent(captured, blau_panel.POSTHOG_LOOKUP))
             assert sent(captured, blau_panel.POSTHOG_LOOKUP) == [{'how': 'word', 'blau': True, 'lane': True}]
@@ -320,7 +337,7 @@ def test_the_switch_the_lookups_and_the_tabs_are_counted_without_the_word():
             assert sent(captured, blau_panel.POSTHOG_TAB) == [{'tab': 'lane'}]
             _click(user, _switch(user))
             await _wait_until(lambda: len(sent(captured, blau_panel.POSTHOG_SWITCH)) == 2)
-            assert sent(captured, blau_panel.POSTHOG_SWITCH)[1] == {'on': False, 'was_new': False}
+            assert sent(captured, blau_panel.POSTHOG_SWITCH)[1] == {'on': False}
             assert all('דלך' not in json.dumps(c.args, ensure_ascii=False) for c in captured.call_args_list)
             assert all(c.kwargs.get('client') is not None for c in captured.call_args_list), \
                 "through the page's client: a lookup answers from a background task"

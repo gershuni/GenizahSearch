@@ -1,0 +1,186 @@
+# -*- coding: utf-8 -*-
+"""The manuscript page's bars on Browse (design review 2026-12, web item 7).
+
+Four bars became three, each control beside what it acts on, nothing removed and nothing behind a
+menu on a wider screen:
+
+* the green card: the go-to box and Pick from the shelf end the shelfmark's line (``card_goto``);
+  the manuscript's actions after its labelled links (``card_actions``); its last line the place on
+  the shelf, then the plain record (``card_foot``);
+* the page's bar: the pager, then one switch for the view (``view_switch``);
+* the image's head: its sources, then its tools in three groups (``image_tools``);
+* the text's head: the version, what is done with the text, how it reads, the line numbers above
+  the numbers (``text_head_groups``).
+
+A row too narrow wraps whole groups, never a lone icon (the CSS in ``web/pages/browse.py``,
+``VIEWER_STYLES``). A phone keeps its own layout: the card's links and actions carry
+``browse-wide-only`` and the card's ⋮ menu stands in for them; the page's bar is two lines there,
+the pager and the view, then the page's tools and what is known, and the image's head and the
+text's head keep every tool in sight.
+
+Everything the page knows comes in as arguments: these only draw.
+"""
+from __future__ import annotations
+
+from typing import Any, Awaitable, Callable, Optional
+
+from nicegui import ui
+
+from shared.shelfmark_tree_view import CRUMB_SEP
+from web.clipboard import copy_on_click
+from web.components.plain_record_link import plain_record_link
+from web.pages.browse_image_tools import ADJUST_TOGGLE_JS
+from web.tool_icons import tool_icon
+from web.translations import tr
+
+
+def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], Any]]) -> None:
+    """The green card's go-to box and Pick from the shelf (``pick``; None without the shelf's file),
+    at the end of the shelfmark's line on a wider screen (``browse-wide-only``). While it is drawn the
+    lookup's own card above is hidden (``.browse-root:has(.browse-card-goto)``); with no manuscript
+    shown, an error among them, that card is back, its box holding what was typed here (``go``)."""
+    with ui.element('div').classes('browse-card-goto browse-wide-only print-hide'):
+        with ui.element('div').classes('browse-card-goto-field'):
+            box = ui.input(placeholder=tr('Go to shelfmark')).props(
+                f'dense borderless input-class="browse-card-goto-input" '
+                f'aria-label="{tr("Enter shelfmark or NLI system ID")}" data-testid="browse-card-goto"'
+            ).classes('flex-1')
+
+            async def _go():
+                query = (box.value or '').strip()
+                if query:
+                    await go(query)
+
+            box.on('keydown.enter', _go)
+            ui.button(icon='search', on_click=_go).props(
+                f'flat round dense size=sm aria-label="{tr("Go")}"').classes('browse-card-goto-go').tooltip(tr('Go'))
+        if pick is not None:
+            ui.button(tr('Pick from the shelf'), icon=tool_icon('shelf'), on_click=pick).props(
+                f'flat dense no-caps aria-label="{tr("Pick from the shelf")}" data-testid="browse-card-shelf"'
+            ).classes('browse-masthead-button browse-card-shelf').tooltip(tr('Pick from the shelf'))
+
+
+def card_actions(star_icon: str, add_to_list: Callable, add_to_desk: Callable, shelfmark: str) -> None:
+    """The manuscript's own actions, after a rule, one group that wraps whole: a list, the Reading
+    Desk, copy the shelfmark, copy the link. A phone shows the last two beside ⋮ (the group is placed
+    by the phone's rule for ``.browse-header-tool``); the list and the desk are in its ⋮ menu."""
+    with ui.element('span').classes('inline-flex items-center no-wrap browse-header-tool browse-card-acts'):
+        ui.button(icon=star_icon, on_click=add_to_list).props(
+            f'flat round dense aria-label="{tr("Add to List")}"').tooltip(
+            tr('In List') if star_icon == 'star' else tr('Add to List')).classes('browse-wide-only browse-star-filled')
+        # the Reading Desk: this manuscript beside others (it was on the page's bar)
+        ui.button(icon='library_add', on_click=add_to_desk).props(
+            f'flat round dense aria-label="{tr("Add to Reading Desk")}" data-testid="browse-card-desk"'
+        ).classes('browse-wide-only').tooltip(tr('Add to Reading Desk'))
+
+        def _copy_share_link():
+            ui.run_javascript('''
+                navigator.clipboard.writeText(window.location.href).then(() => {
+                    // Brief visual feedback via a toast-like notification
+                    const t = document.createElement('div');
+                    t.textContent = ''' + repr(tr('Link copied!')) + ''';
+                    t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--primary-ground);color:var(--text-on-masthead);padding:8px 16px;border-radius:6px;z-index:9999;font-size:14px;';
+                    document.body.appendChild(t);
+                    setTimeout(() => t.remove(), 2000);
+                });
+            ''')
+        # Copy the shelfmark, then share (handy on a phone above all): both in sight on every width.
+        if shelfmark:
+            # through the site's copy (web/clipboard.py): exact, "copied" only when the browser
+            # says so, and written in the click itself, which a phone's browser asks
+            copy_on_click(ui.button(icon='content_copy').props(
+                f'flat round dense aria-label="{tr("Copy shelfmark")}" data-testid="browse-copy-shelfmark"'
+            ).tooltip(tr('Copy shelfmark')).classes('browse-header-tool'), shelfmark, success_message=tr('Copied'))
+        ui.button(icon='share', on_click=_copy_share_link).props(
+            f'flat round dense aria-label="{tr("Copy Link")}"').tooltip(tr('Copy Link')).classes('browse-header-tool')
+
+
+def card_foot(on_shelf: Optional[dict], record_sys_id: Optional[str], open_at: Callable[[Any], Any]) -> None:
+    """The card's last line, a wider screen's: the place on the shelf (``on_shelf``: its crumbs,
+    each opening the shelf there, and the position), then the plain record of ``record_sys_id``. A
+    phone has both in the card's ⋮ menu."""
+    with ui.element('div').classes(
+            'w-full flex flex-wrap items-center justify-center gap-1 text-sm mt-1 browse-card-foot browse-wide-only'):
+        if on_shelf:
+            with ui.element('nav').props(
+                    f'aria-label="{tr("Place on the shelf")}" data-testid="shelf-place"').classes(
+                    'inline-flex flex-wrap items-center justify-center gap-1 browse-shelf-place'):
+                for i, (nid, name) in enumerate(on_shelf['crumbs']):
+                    if i:
+                        ui.label(CRUMB_SEP).classes('browse-on-masthead-soft')
+                    open_here = (lambda _e=None, n=nid: open_at(n))
+                    ui.link(name).on('click', open_here).on('keydown.enter', open_here).on(
+                        'keydown.space.prevent', open_here).props(
+                        f'data-node="{nid}" tabindex="0" role="button"').style(
+                        'text-decoration: underline; cursor: pointer;')
+                position = on_shelf['position']
+                if position is not None:
+                    ui.label('· ' + tr('{index} of {total}').format(
+                        index=f'{position.index:,}', total=f'{position.total:,}')).classes('browse-on-masthead-soft')
+        if record_sys_id:
+            if on_shelf:
+                ui.label('·').classes('browse-on-masthead-soft')
+            plain_record_link(record_sys_id)
+
+
+def view_switch(view_all: bool, toggle_view_all: Callable, reading: Any) -> None:
+    """One page | All pages | Reading mode: one switch, the view shown marked (``aria-pressed``). A
+    phone has the reading mode on the green card (``reading.toggle_button``)."""
+    with ui.element('div').classes('browse-view-switch').props('role="group"'):
+        for label, all_pages, tip in ((tr('One page'), False, tr('Hide Full Manuscript')),
+                                      (tr('All pages'), True, tr('Show Full Manuscript'))):
+            on = view_all == all_pages
+            option = ui.button(label, on_click=None if on else toggle_view_all).props(
+                f'flat dense no-caps aria-pressed="{"true" if on else "false"}"'
+            ).classes('browse-view-opt' + (' is-on' if on else '') + (' browse-view-all' if all_pages else ''))
+            if not on:
+                option.tooltip(tip)
+        reading.toggle_button('bar')  # the reading mode (F), a wider screen's
+
+
+def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, adjust: Callable,
+                fullscreen: Callable, hide: Callable) -> None:
+    """The image's tools in three groups, each wrapping whole when the pane is narrow (never a lone
+    icon on a line): zoom (``zoom`` the level shown; ``zoom_js`` out, in, reset, run in the browser);
+    the view (rotate, reset, the image adjustments' sliders, ``adjust``); the screen (full screen,
+    hide: the text then has the page's width, Show image at the start of the text's head brings it
+    back, the page's bar's for a page without one)."""
+    zoom_out_js, zoom_in_js, zoom_reset_js = zoom_js
+    rotate_left, rotate_right = rotate
+    on_frame = 'flat round size=sm text-color=white'
+    with ui.row().classes('items-center no-wrap browse-image-group'):
+        ui.button(icon='remove').props(f'{on_frame} aria-label="{tr("Zoom out")}" data-action="zoom-out"').on('click', js_handler=zoom_out_js).tooltip(f'{tr("Zoom out")} (−)')
+        ui.label(zoom).classes('zoom-level-label text-white text-sm px-2')
+        ui.button(icon='add').props(f'{on_frame} aria-label="{tr("Zoom in")}" data-action="zoom-in"').on('click', js_handler=zoom_in_js).tooltip(f'{tr("Zoom in")} (+)')
+    with ui.row().classes('items-center no-wrap browse-image-group'):
+        ui.button(icon='rotate_left', on_click=rotate_left).props(
+            f'{on_frame} aria-label="{tr("Rotate Left")}"').tooltip(tr('Rotate Left'))
+        ui.button(icon='rotate_right', on_click=rotate_right).props(
+            f'{on_frame} aria-label="{tr("Rotate Right")}"').tooltip(tr('Rotate Right'))
+        ui.button(icon='restart_alt').props(f'{on_frame} aria-label="{tr("Reset View")}" data-action="zoom-reset"').on(
+            'click', reset, [], js_handler=zoom_reset_js).tooltip(f'{tr("Reset View")} (0)')
+        # The slider row below the image is folded behind this one button at every width; it opens in
+        # the browser. Beside rotate and reset: it changes the view too.
+        ui.button(icon='tune').props(f'{on_frame} aria-label="{tr("Image adjustments")}"').classes(
+            'browse-adjust-toggle').on('click', adjust, js_handler=ADJUST_TOGGLE_JS).tooltip(tr('Image adjustments'))
+    with ui.row().classes('items-center no-wrap browse-image-group'):
+        ui.button(icon='fullscreen', on_click=fullscreen).props(
+            f'{on_frame} aria-label="{tr("Fullscreen Image")}" data-action="fullscreen"').tooltip(tr('Fullscreen Image'))
+        # at every width: a phone's Hide image too (it was in the page's ⋮, design review 2026-12)
+        ui.button(icon='hide_image', on_click=hide).props(
+            f'{on_frame} aria-label="{tr("Hide image")}" data-tool="image"'
+        ).classes('browse-image-hide').tooltip(tr('Hide image'))
+
+
+def text_head_groups() -> tuple:
+    """The text's head's groups, drawn in it: the version (its chooser and help, which the
+    enrichment's later pass refills), a spacer, what is done with the text (copy, print, Edit, Send
+    comment), how it reads (A- A+, the dictionaries), and the line numbers' button, which the CSS
+    places above the numbers, on the text's own start (``.browse-text-lines``). Returns the four to
+    fill: version, lines, acts, display."""
+    version = ui.row().classes('items-center no-wrap gap-1 browse-text-version')
+    ui.element('div').classes('flex-grow browse-text-head-grow')
+    acts = ui.row().classes('items-center no-wrap gap-1 browse-text-acts')
+    display = ui.row().classes('items-center no-wrap gap-1 browse-text-display')
+    lines = ui.row().classes('items-center no-wrap browse-text-lines')
+    return version, lines, acts, display

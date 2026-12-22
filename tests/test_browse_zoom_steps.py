@@ -113,24 +113,30 @@ def test_the_viewer_steps_multiply_and_anchor_at_the_pointer():
 
 def test_the_browse_buttons_zoom_in_the_browser_and_keep_their_hooks():
     browse = _read('web/pages/browse.py')
+    # the image's head draws its tools there (design review 2026-12), with the page's handlers
+    toolbars = _read('web/pages/browse_toolbars.py')
     js = _read('web/static/manuscript_viewer.js')
     # Client-side clicks, on the buttons the keyboard handler finds by data-action.
-    zoom_in = [line for line in browse.splitlines() if 'data-action="zoom-in"' in line]
-    zoom_out = [line for line in browse.splitlines() if 'data-action="zoom-out"' in line]
+    zoom_in = [line for line in (browse + toolbars).splitlines() if 'data-action="zoom-in"' in line]
+    zoom_out = [line for line in (browse + toolbars).splitlines() if 'data-action="zoom-out"' in line]
     assert len(zoom_in) == 1 and len(zoom_out) == 1, 'one button each, which the keys click'
     [button_in] = [line for line in zoom_in if 'ui.button' in line]
     [button_out] = [line for line in zoom_out if 'ui.button' in line]
-    assert ".on('click', js_handler=ZOOM_IN_JS)" in button_in and 'on_click=' not in button_in
-    assert ".on('click', js_handler=ZOOM_OUT_JS)" in button_out and 'on_click=' not in button_out
+    assert ".on('click', js_handler=zoom_in_js)" in button_in and 'on_click=' not in button_in
+    assert ".on('click', js_handler=zoom_out_js)" in button_out and 'on_click=' not in button_out
+    assert "zoom_js=(ZOOM_OUT_JS, ZOOM_IN_JS, ZOOM_RESET_JS)" in browse
+    assert "zoom_out_js, zoom_in_js, zoom_reset_js = zoom_js" in toolbars
+    assert "js_handler=zoom_reset_js" in toolbars
     # The keys click those buttons (the key script's action table).
     assert "else if (e.key === '+' || e.key === '=') action = 'zoom-in';" in browse
     assert "else if (e.key === '-') action = 'zoom-out';" in browse
     assert "if (action) document.querySelector('[data-action=\"' + action + '\"]')?.click();" in browse
     assert 'on_click=zoom_in' not in browse and 'on_click=zoom_out' not in browse
-    # Both toolbars (the main one and the fullscreen editor's) use the same handlers.
-    assert browse.count("js_handler=ZOOM_IN_JS") == 2
-    assert browse.count("js_handler=ZOOM_OUT_JS") == 2
-    assert browse.count("js_handler=ZOOM_RESET_JS") == 2
+    # Both toolbars (the main one, through browse_toolbars, and the fullscreen editor's) use the
+    # same handlers.
+    assert browse.count("js_handler=ZOOM_IN_JS") == 1
+    assert browse.count("js_handler=ZOOM_OUT_JS") == 1
+    assert browse.count("js_handler=ZOOM_RESET_JS") == 1
     # The page hears the level through one event, and a rotation never pushes a scale.
     assert "ui.on('browse_zoom', _zoom_changed)" in browse
     assert "emitEvent('browse_zoom', { scale: viewer.state.scale, seq: viewer.reportSeq || 0 })" in browse

@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Browse's reading mode: the page's image and its text on the whole screen, under one bar.
 
-F, or the button on the green card, turns it on and off. The browser's own full screen is asked
+F, or its button, turns it on and off: on a wider screen the page bar's view switch (One page, All
+pages, Reading mode), on a phone the green card. The browser's own full screen is asked
 for in that click (a browser grants it only within one); where it is refused (an iPhone), the
 layout alone. Esc, or leaving the browser's full screen, leaves the mode; so does the bar's Exit.
 Quick View's full screen (web/pages/search_results.py, ``_QUICK_VIEW_FULLSCREEN_JS``) is the model.
@@ -59,9 +60,11 @@ _WINDOW = 'gsBrowseReading'
 NEW_UNTIL = date(2027, 1, 15)
 #: This reader has turned the mode on: the button is plain for good.
 SEEN_KEY = 'ui.reading_mode_seen'
-#: The label while new (the house form, as in "New! Judeo-Arabic dictionaries!").
+#: The label while new (the house form: "New!" before the name).
 NEW_LABEL = 'New! Reading mode'
 NEW_CLASS = 'browse-reading-new'
+#: An option of the page bar's view switch (browse.py): One page, All pages, Reading mode.
+VIEW_OPTION_CLASS = 'browse-view-opt'
 
 
 def _today() -> date:
@@ -153,8 +156,9 @@ STYLES = f'''<style>
 .{BAR_CLASS} {{ display: none !important; }}
 /* the green card's button while new: amber, its label beside the icon (a phone: the dot below) */
 /* --q-primary too: Quasar's layered `.text-primary` (!important) reads it, and beats the colour here */
-.browse-header-tool.{NEW_CLASS}.q-btn {{ color: #92400e !important; background: #fef3c7 !important;
-  --q-primary: #92400e; border: 1px solid #f59e0b; border-radius: 999px; padding: 0 10px 0 6px; }}
+.browse-header-tool.{NEW_CLASS}.q-btn, .{VIEW_OPTION_CLASS}.{NEW_CLASS}.q-btn {{ color: #92400e !important;
+  background: #fef3c7 !important; --q-primary: #92400e; border: 1px solid #f59e0b; border-radius: 999px;
+  padding: 0 10px 0 6px; }}
 .{NEW_CLASS} .q-btn__content {{ flex-wrap: nowrap; gap: 4px; white-space: nowrap; font-size: 0.8rem;
   font-weight: 600; }}
 @media screen {{
@@ -188,13 +192,9 @@ STYLES = f'''<style>
   .browse-reading-count {{ font-size: 0.8rem; color: var(--text-secondary); direction: ltr; unicode-bidi: isolate;
     white-space: nowrap; }}
   .browse-reading-version {{ flex: none; min-width: 0; }}
-  /* the dictionaries' switch: its letters alone; while new, a dot (common.css, .blau-switch) */
+  /* the dictionaries' switch: its letters alone, a round button (common.css, .blau-switch) */
   .browse-reading-dictionary {{ flex: none; gap: 0 2px; }}
-  .{BAR_CLASS} .blau-switch.q-btn {{ width: 32px; min-width: 32px; padding: 0; }}
-  .{BAR_CLASS} .blau-switch .blau-switch-label {{ display: none; }}
-  .{BAR_CLASS} .blau-switch.new::after {{ content: ''; position: absolute; top: -2px; inset-inline-end: -2px;
-    width: 9px; height: 9px; border-radius: 50%; background: #f59e0b;
-    box-shadow: 0 0 0 2px var(--bg-primary, #ffffff); }}
+  .{BAR_CLASS} .blau-switch.q-btn {{ width: 32px; min-width: 32px; min-height: 32px; padding: 0; border-radius: 50%; }}
   {ON} .viewer-panels {{
     flex: 1 1 0 !important; min-height: 0 !important; height: auto !important;
     flex-direction: row !important; gap: 0 !important;
@@ -209,8 +209,12 @@ STYLES = f'''<style>
   }}
   {ON} .browse-image-card .image-container img.zoomable-image {{ max-height: 100% !important; }}
   {ON} .browse-image-card > .browse-image-head {{ border-radius: 0 !important; }}
+  /* the mode shows the image whatever its state, and Show image is in the text's head, hidden here:
+     Hide image, in the image's own head, goes too (it hid nothing until the mode was left) */
+  {ON} .browse-image-head .browse-image-hide {{ display: none !important; }}
   /* the text's head goes (its chooser is in the bar); the text scrolls in the rest */
   {ON} .browse-text-card .browse-text-head {{ display: none !important; }}
+  {ON} .browse-text-card .blau-hint-row {{ display: none !important; }}
   {ON} .browse-text-card .browse-print-text-body {{ flex: 1 1 0; min-height: 0; }}
   {ON} .browse-text-card .q-scrollarea {{ height: 100% !important; }}
 }}
@@ -260,7 +264,7 @@ class ReadingMode:
         self._slots = {}       # the bar's places: 'version', 'dictionary'
         self._moved = []       # what moves there: (element, its place in the text's head, index, slot)
         self._switch = None    # a phone's switch between the panes
-        self._button = None    # the green card's button, while it is new
+        self._buttons = []     # the buttons drawn while new: (button, where, its plain label)
 
     # --- the state ---------------------------------------------------------------------------
 
@@ -318,12 +322,14 @@ class ReadingMode:
         mode is on."""
         self._place(chooser, home, 'version')
 
-    def place_dictionary(self, controls, home) -> None:
-        """The dictionaries' switch and its "type a word" button (``DictionaryLookup.switch``, drawn in
-        the text's head, ``home``): in the bar while the mode is on, the same controls and the same
-        preference; the hint stays behind."""
+    def place_dictionary(self, controls) -> None:
+        """The dictionaries' switch and its "type a word" button (``DictionaryLookup.switch``: the
+        switch in the text's head, the button in the hint's row under it): in the bar while the mode is
+        on, the same controls and the same preference, each back where it was drawn after; the hint
+        stays behind, its row hidden in the mode."""
         for element in controls or ():
-            self._place(element, home, 'dictionary')
+            if element is not None and not element.is_deleted:
+                self._place(element, element.parent_slot.parent, 'dictionary')
 
     def _place(self, element, home, slot: str) -> None:
         if element is None or element.is_deleted:
@@ -352,34 +358,46 @@ class ReadingMode:
 
     # --- what is drawn -------------------------------------------------------------------------
 
-    def toggle_button(self) -> None:
-        """The green card's button (F presses it)."""
+    def toggle_button(self, where: str = 'card') -> None:
+        """The mode's button (F presses it). ``where='bar'``: a wider screen's, in the page bar's view
+        switch beside One page and All pages, its name in words; ``'card'``: a phone's, on the green
+        card, an icon (the page bar has no room for it there)."""
         if not self.available():
             return
         if self.state.reading_mode:
             mark_seen()  # opened in the mode (its address): used
         new = not self.state.reading_mode and button_is_new()
-        button = ui.button(tr(NEW_LABEL) if new else '', icon='chrome_reader_mode', on_click=self.toggle).props(
-            f'flat dense aria-label="{tr("Reading mode")}" data-action="{ACTION}"'
-            + (' no-caps' if new else ' round')
-        ).on('click', js_handler=TOGGLE_JS).classes('browse-header-tool')
+        if where == 'bar':
+            plain = tr('Reading mode')
+            button = ui.button(tr(NEW_LABEL) if new else plain, icon='chrome_reader_mode', on_click=self.toggle).props(
+                f'flat dense no-caps aria-label="{plain}" data-action="{ACTION}"'
+            ).on('click', js_handler=TOGGLE_JS).classes(f'{VIEW_OPTION_CLASS} browse-wide-only')
+        else:
+            plain = ''
+            button = ui.button(tr(NEW_LABEL) if new else '', icon='chrome_reader_mode', on_click=self.toggle).props(
+                f'flat dense aria-label="{tr("Reading mode")}" data-action="{ACTION}"'
+                + (' no-caps' if new else ' round')
+            ).on('click', js_handler=TOGGLE_JS).classes('browse-header-tool browse-phone-only')
         with button:  # the tooltip itself carries the class (.tooltip() returns the button)
             ui.tooltip(f'{tr("Reading mode")} (F)').classes(TOGGLE_TIP_CLASS)
         if new:
             button.classes(NEW_CLASS)
-            self._button = button
-        else:
+            self._buttons.append((button, where, plain))
+        elif where != 'bar':
             button.style('color: #ffffff !important;')
 
     def _spend_new(self) -> None:
         """The mode turned on: the button is not new any more, here and on every later page."""
         mark_seen()
-        button, self._button = self._button, None
-        if button is not None and not button.is_deleted:
-            button.text = ''
+        buttons, self._buttons = self._buttons, []
+        for button, where, plain in buttons:
+            if button.is_deleted:
+                continue
+            button.text = plain
             button.classes(remove=NEW_CLASS)
-            button.props('round', remove='no-caps')
-            button.style('color: #ffffff !important;')
+            if where != 'bar':
+                button.props('round', remove='no-caps')
+                button.style('color: #ffffff !important;')
 
     def bar(self, page, *, single_page: bool, load_page, has_image: bool) -> None:
         """The bar, where the page is being drawn: shown while the mode is on (``STYLES``)."""

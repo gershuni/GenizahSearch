@@ -686,6 +686,7 @@ def create_joins_button(
     on_view_all: Optional[Callable[[List[Dict], Optional[int]], None]] = None,
     size: str = "sm",
     find_joins_url: Optional[str] = None,
+    label: str = "",
 ):
     """
     Create a joins button that shows count and opens the joins panel.
@@ -701,6 +702,7 @@ def create_joins_button(
             When provided and joins exist: the dialog gains a "Find more joins" button.
             When provided and NO joins: the button's tooltip points to the Lab, and
             its dialog offers "Find Joins in the Joins Lab".
+        label: The button's words beside its icon (none: the icon alone)
 
     Returns:
         The button element
@@ -750,9 +752,10 @@ def create_joins_button(
 
     # Create the button
     btn = ui.button(
+        label,
         icon=tool_icon('joins'),
         on_click=open_joins_panel
-    ).props(f'flat dense size={size}').classes('text-primary').tooltip(tr('Joined Fragments'))
+    ).props(f'flat dense size={size}{" no-caps" if label else ""}').classes('text-primary').tooltip(tr('Joined Fragments'))
 
     button_ref['btn'] = btn
 

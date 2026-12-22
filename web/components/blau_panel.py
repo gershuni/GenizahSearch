@@ -18,11 +18,10 @@ The reader decides where the dictionary applies (the page
 does not guess the text's language). A switch in the version row turns the
 word lookup on or off, remembered per visitor (``PREF_KEY``, default OFF);
 while it is off the pane is not marked, so a click on a word does nothing.
-The switch is the letters עع (``GLYPH_SVG``) and, from 640px, a label
-(the feature was too hidden behind a grey icon). Until the
-visitor first turns it on it is highlighted and says it is new (``NEW_LABEL``;
-``SEEN_KEY``); on a phone it is the highlighted letters alone.
-While it is on, a button beside the hint opens the panel with an empty box
+The switch is the letters עع (``GLYPH_SVG``) alone, named in its aria-label and
+tooltip (until 2026-12-22 it had a label from 640px). While it is on, a small
+row under the text's head says what a click does (``HINT_CLASS``), and a
+button beside the hint opens the panel with an empty box
 (``OPEN_CLASS``: the script handles that click, ``OPEN_EVENT``), and every
 panel has the box at its top, holding the word it shows, so a misread word
 can be corrected and looked up again.
@@ -74,17 +73,14 @@ SWITCH_CLASS = 'blau-switch'
 #: The button that opens the panel with an empty box (the script handles it).
 OPEN_CLASS = 'blau-open'
 OPEN_EVENT = 'blau-open'
-#: The hint beside the switch (shown only while the lookup is on).
+#: The hint (shown only while the lookup is on), in its row under the text's head (``HINT_ROW_CLASS``)
+#: with the "type a word" button.
 HINT_CLASS = 'blau-hint'
-#: Has this visitor ever turned the lookup on? Until then the switch is highlighted (``new``)
-#: and its label says it is new. Remembered per visitor, like ``PREF_KEY``.
-SEEN_KEY = 'ui.dictionaries_seen'
-NEW_CLASS = 'new'
-#: The switch's label, shown from 640px: on a phone the
-#: switch is the letters alone (common.css).
-NEW_LABEL = 'New! Judeo-Arabic dictionaries!'
+HINT_ROW_CLASS = 'blau-hint-row'
+#: The switch's name: its aria-label (the switch is its letters alone). Until 2026-12-22 it was also
+#: a label beside them, from 640px, and said "New!", highlighted, until the visitor first turned the
+#: lookup on.
 LABEL = 'Judeo-Arabic dictionaries'
-LABEL_CLASS = 'blau-switch-label'
 #: The switch's letters: Hebrew ʿayin beside Arabic ʿayn, "Arabic in Hebrew letters".
 #: Drawn as outlines from Noto Sans Hebrew Bold (ע) and Noto Naskh Arabic
 #: Bold (ع), both SIL Open Font License, so the switch looks the same on every device and needs
@@ -168,7 +164,7 @@ HIT_CLASS = 'blau-word-hit'
 LOOKUP_EVENT = 'blau-lookup'
 CLOSE_EVENT = 'blau-close'
 #: PostHog events (do readers find the switch, and use it?), beside
-#: browse_manuscript. The switch: {on, was_new}; a lookup: {how: 'word' (clicked in the text),
+#: browse_manuscript. The switch: {on} (with was_new until 2026-12-22); a lookup: {how: 'word' (clicked in the text),
 #: 'key' (clicked with D or M armed), 'alt' (clicked with Alt), 'selection' (selected words and
 #: the key), 'chip' (the phone's chip) or 'box' (typed, or a reading chip), blau / lane: found
 #: something, or None when not served};
@@ -247,27 +243,13 @@ def lookup_on() -> bool:
 
 
 def set_lookup_on(value: bool) -> None:
-    """The reader's choice; turning it on also marks the switch as no longer new."""
+    """The reader's choice."""
     safe_user_set(PREF_KEY, bool(value))
-    if value:
-        safe_user_set(SEEN_KEY, True)
 
 
-def switch_is_new(on: bool) -> bool:
-    """Is the switch still new to this visitor (highlighted, its label saying so)? Yes until
-    they first turn it on. A visitor whose lookup is already on has used it, and is marked so
-    here: they may have turned it on before the switch could say it was new."""
-    if safe_user_get(SEEN_KEY, False):
-        return False
-    if on:
-        safe_user_set(SEEN_KEY, True)
-        return False
-    return True
-
-
-def switch_label(new: bool) -> str:
-    """The switch's label (shown from 640px)."""
-    return tr(NEW_LABEL) if new else tr(LABEL)
+def switch_label() -> str:
+    """The switch's name (its aria-label)."""
+    return tr(LABEL)
 
 
 def switch_tooltip(on: bool) -> str:

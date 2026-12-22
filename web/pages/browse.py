@@ -78,7 +78,7 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
 # Re-export the old private name so existing call sites and tests keep working unchanged.
 from web.components.typography import render_line_numbered_html as _render_line_numbered_html
 from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
-from web.clipboard import copy_on_click, copy_text_to_clipboard
+from web.clipboard import copy_text_to_clipboard
 from web.first_hit import first_hit_offset, place_hit_anchor, reveal_first_hit_js
 from web.hit_marks import phrase_marked_html
 from web.components.text_size import current as text_size_now, head_style as text_size_head
@@ -116,7 +116,7 @@ from web.components.shelfmark_picker import items_from_manuscripts, open_shelfma
 from web.components.shelfmark_tree_picker import open_shelf_picker
 from web.client_guard import client_gone
 from web.components.results_trail import browse_results_bar
-from web.components.plain_record_link import WORDS as PLAIN_RECORD_WORDS, plain_record_link, record_href  # the green card's link to the plain record
+from web.components.plain_record_link import WORDS as PLAIN_RECORD_WORDS, record_href  # the green card's link to the plain record
 from web.components.shelf_pick import corpus_selection, is_placement_id, shelf_pick_button
 from web.lists_reads import load_lists_with_items  # the "Add from List" dialog's reads, off the loop
 from web.reading_desk_handoff import take_reading_desk_handoff  # several from the header's or home's picker
@@ -132,8 +132,9 @@ from web.pages.browse_state import (
     clamp_zoom, zoom_percent, normalize_rotation, clamp_rotation, ROTATION_MIN, ROTATION_MAX,
     reset_view, image_key,
 )
-from web.pages.browse_image_tools import ADJUST_TOGGLE_JS, VIEW_AFRESH_JS, ImageAdjustments, fullscreen_page_nav
+from web.pages.browse_image_tools import VIEW_AFRESH_JS, ImageAdjustments, fullscreen_page_nav
 from web.pages import browse_reading
+from web.pages import browse_toolbars as toolbars  # the manuscript page's bars (design review 2026-12)
 from web.browse_bootstrap import resolve_browse_bootstrap
 from web.pages.browse_editions import (link_target as _edition_link_target, mark_html,
                                       note_stale_edition as _note_stale_edition,
@@ -361,6 +362,24 @@ VIEWER_STYLES = '''
     /* The card's own 16px padding and gap go; its row carries the padding. */
     .browse-controls-card { margin-bottom: 8px !important; padding: 0 !important; gap: 0 !important; }
     .browse-controls-card > .nicegui-row { gap: 4px 8px !important; padding: 6px 10px !important; }
+    /* The page's tools by name, like the facts beside them (design review 2026-12: the joins button was
+       an icon alone among named chips); their words go only where the bar's first line, the pager, the
+       view and the tools, has no room for them (measured 2026-12-22: 678px in Hebrew, 718px in English,
+       with the reading mode's "New!"); the joins' and the Puzzle's, among the facts, only on a phone. The
+       icon keeps the name (aria-label, tooltip). */
+    .browse-controls-card { container-type: inline-size; }
+    @container (max-width: 696px) {
+        html[dir="rtl"] .browse-bar-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+        html[dir="rtl"] .browse-bar-label .q-btn__content > .q-icon { margin: 0; }
+    }
+    @container (max-width: 737px) {
+        html:not([dir="rtl"]) .browse-bar-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+        html:not([dir="rtl"]) .browse-bar-label .q-btn__content > .q-icon { margin: 0; }
+    }
+    @container (max-width: 640px) {
+        .browse-bar-fact-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+        .browse-bar-fact-label .q-btn__content > .q-icon { margin: 0; }
+    }
     .browse-image-head { padding: 4px 8px !important; }
     .browse-image-title { display: none; }
     .browse-image-adjust { display: none !important; padding: 4px 8px !important; }
@@ -383,9 +402,108 @@ VIEWER_STYLES = '''
         .browse-header-center > *:has(> .browse-header-title) { flex: 1 1 0%; min-width: 160px; }
         .browse-header-center .q-btn { white-space: nowrap; }
     }
+    /* The manuscript page's bars (design review, 2026-12): each serves one thing, and every control
+       is in sight beside what it acts on; a bar too narrow wraps whole groups, never into a menu.
+       The green card (the manuscript): the shelfmark, and at the end of its line the go-to box and Pick
+       from the shelf; then the title and the manuscript's actions; then the place on the shelf and the
+       plain record. A phone keeps its own card (below). */
+    .browse-card-goto { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+    .browse-card-goto-field {
+        display: inline-flex; align-items: center; width: 236px; height: 34px; gap: 2px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.42); padding-inline: 10px 2px;
+    }
+    .browse-card-goto-field .q-field { flex: 1 1 auto; min-width: 0; }
+    .browse-card-goto-field :is(.q-field__control, .q-field__marginal, .q-field__native) { height: 32px; min-height: 32px; }
+    .browse-card-goto-field .q-field__native { color: var(--text-on-masthead); padding: 0; font-size: 13.5px; }
+    .browse-card-goto-field .q-field__native::placeholder { color: var(--text-on-masthead-soft); opacity: 1; }
+    .browse-card-goto-field .q-field__control::before, .browse-card-goto-field .q-field__control::after { display: none; }
+    .browse-card-goto-field .q-btn { color: var(--text-on-masthead) !important; }
+    .browse-h2-sm { white-space: nowrap; }  /* a shelfmark never breaks across lines */
+    @media not all and (max-width: 640px) {
+        /* at the line's end, and at the end of a line of its own when it wraps */
+        .browse-card-acts { border-inline-start: 1px solid rgba(255, 255, 255, 0.3); padding-inline-start: 6px; gap: 2px;
+                            margin-inline-start: auto; }
+    }
+    /* a narrow card (a laptop beside the side menu): a shorter box, Pick from the shelf its icon (its name
+       in its tooltip and for a screen reader) */
+    .browse-header-card { container-type: inline-size; }
+    @container (max-width: 820px) {
+        .browse-card-goto-field { width: 160px; }
+        .browse-card-shelf .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+        .browse-card-shelf .q-btn__content > .q-icon { margin: 0; }
+    }
+    @media not all and (max-width: 640px) {
+        .browse-header-center { justify-content: flex-start !important; row-gap: 6px !important; column-gap: 8px !important; }
+        .browse-header-center > :is(.browse-header-h2, .browse-header-part) { order: -3; }
+        /* the shelfmark shares its line with the go-to box, which drops below it when less is left */
+        /* the title shares its line with the go-to box, wrapping between the library and the shelfmark */
+        .browse-header-center > .browse-header-h2 { width: auto !important; flex: 1 1 0%; min-width: 240px; }
+        .browse-header-center > .browse-card-goto { order: -2; margin-inline-start: auto; }
+        .browse-header-center > .browse-card-break { order: -1; flex: 0 0 100%; height: 0; }
+        /* a manuscript shown: its card has the go-to box, and the lookup's own card goes */
+        .browse-root:has(.browse-card-goto) .browse-lookup-card { display: none !important; }
+    }
+    /* The page's bar (this page): its name, the pager and the view; its tools; what is known of the
+       manuscript. One page | All pages | Reading mode is one switch, the view shown marked. */
+    .browse-view-switch { display: inline-flex; border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden; flex: none; }
+    .browse-view-switch .q-btn.browse-view-opt {
+        border-radius: 0; min-height: 30px; padding: 0 10px; font-size: 13px; font-weight: 500;
+        color: var(--text-secondary) !important;
+    }
+    .browse-view-switch .q-btn.browse-view-opt + .q-btn.browse-view-opt { border-inline-start: 1px solid var(--border-light); }
+    .browse-view-switch .q-btn.browse-view-opt.is-on {
+        background: color-mix(in srgb, var(--primary-600) 14%, var(--bg-card)); color: var(--primary-700) !important;
+        font-weight: 600; cursor: default;
+    }
+    .browse-view-switch .q-btn.browse-view-opt .q-icon { font-size: 17px; margin-inline-end: 4px; }
+    .browse-view-switch .q-btn.browse-view-opt.browse-reading-new { border-radius: 0; border: 0; }
+    /* The image's head (the image): its sources, the view (zoom, rotate, reset, adjust), full screen,
+       hide. Its sources on the image's dark frame, the one shown filled. */
+    .browse-image-head .q-btn.browse-source-chip { color: var(--text-on-image-frame) !important; border-color: rgba(255, 255, 255, 0.45); }
+    .browse-image-head .q-btn.browse-source-chip.is-active {
+        background: var(--text-on-image-frame) !important; border-color: var(--text-on-image-frame);
+        color: var(--image-frame) !important;
+    }
+    .browse-image-head .q-btn.browse-source-link { color: var(--text-on-image-frame) !important; }
+    .fullscreen-mode .browse-image-hide, .fullscreen-mode .browse-image-sources { display: none !important; }
+    /* on the image, a source's name is enough: no image icon before it (its link out stays) */
+    .browse-image-sources .q-btn.browse-source-chip .q-icon.on-left { display: none; }
+    .browse-image-group { gap: 2px !important; flex: none; }
+    @media not all and (max-width: 640px) {
+        .viewer-panels .browse-image-head { column-gap: 6px !important; min-height: 44px; }
+        .browse-image-tools { column-gap: 10px !important; row-gap: 2px !important; justify-content: flex-end; }
+        .browse-image-tools .zoom-level-label { padding-inline: 2px !important; min-width: 40px; text-align: center; }
+    }
+    /* The text's head (the text), its own height always: the text's card has a fixed one, and the
+       head, shrunk to 44px, ran its second line across its own border (design review 2026-12). */
+    .browse-text-head { flex: none; }
+    /* One line wherever it fits (design review 2026-12: a pane under 440px had two, room or not): how
+       the text reads first, the version, A- A+ and the dictionaries; then what is done with it at the end,
+       a group that goes whole to the second line when the pane is too narrow for one. */
+    .browse-text-display { order: 1; }
+    .browse-text-head-grow { order: 2; }
+    .browse-text-acts { order: 3; margin-inline-end: auto; }
+    /* the image hidden, the way back at the start of this head, on the image's side */
+    .browse-text-show-image { order: -2; }
+    /* the line numbers' button above the numbers: they are at the text's start, the right of a Hebrew
+       text, the left of an English translation's (its style says direction: ltr); there, before Show image */
+    .browse-text-lines { order: 4; }
+    html[dir="rtl"] .browse-text-lines { order: -3; }
+    html[dir="rtl"] .browse-text-card:has(:is(.line-numbered-text, .transcription-text)[style*="direction: ltr"]) .browse-text-lines { order: 4; }
+    html:not([dir="rtl"]) .browse-text-card:has(:is(.line-numbered-text, .transcription-text)[style*="direction: ltr"]) .browse-text-lines { order: -3; }
+    /* ... and the text fills its pane, in either language: the English site set a Hebrew text against
+       the pane's left, its numbers in the middle of the pane */
+    .browse-print-text-body .q-scrollarea__content > * { align-self: stretch; }
+    /* While the dictionaries are on: what a click does and "type a word", a small row under the head's
+       line, above the text (dictionary_lookup.switch's hint_row) */
+    .browse-text-card > .blau-hint-row { flex: none; gap: 2px 4px; padding: 2px 12px 0; min-height: 0; }
+    @media not all and (max-width: 640px) {
+        .viewer-panels .browse-text-head { padding: 4px 8px !important; min-height: 44px; gap: 4px 6px !important; }
+    }
     /* A phone (owner, 2026-11-23): at 375x812 the image began 897px down, under a 310px green card and
-       a 254px toolbar of unnamed icons. On a phone the page's controls are in two ⋮ menus (the card's,
-       the toolbar's); a wider screen has room for them all. Exact complements: no 640.5px gap. */
+       a 254px toolbar of unnamed icons. On a phone the card's links and actions are in its ⋮ menu; the
+       page's bar is two lines, the pager and the view, then the page's tools and what is known (design
+       review 2026-12: no ⋮ alone). A wider screen has room for them all. Exact complements: no 640.5px gap. */
     @media not all and (max-width: 640px) {
         .browse-phone-only { display: none !important; }
     }
@@ -394,11 +512,17 @@ VIEWER_STYLES = '''
         /* the page: 8px each side and above (it was 40: the page's 16, the shell's 8 and NiceGUI's 16) */
         .nicegui-content:has(.browse-root) { padding: 0 !important; }
         .browse-root { padding: 0 !important; gap: 8px !important; }
-        /* the green card: the shelfmark, ⋮ beside it, then the title on a line cut with "..." (a tap
-           shows it all); the library and the place on the shelf are in the ⋮ menu */
+        /* the green card on two lines (design review 2026-12: ⋮ was alone between previous and next, on
+           a line of its own): the shelfmark, its tools and ⋮; then previous, the title cut with "..." (a
+           tap shows it all) and next. The library and the place on the shelf are in the ⋮ menu. */
         .browse-header-card { padding: 6px 4px !important; }
-        .browse-header-center { flex-wrap: wrap !important; gap: 0 4px !important; min-width: 0; }
-        .browse-header-center > .browse-header-h2 { order: 1; flex: 0 1 auto; width: auto; min-width: 0; }
+        .browse-card-row { flex-wrap: wrap !important; justify-content: center !important; gap: 0 4px !important; }
+        .browse-card-row > .browse-header-center { display: contents; }
+        .browse-card-row:has(.browse-header-titlebox)::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+        .browse-card-row:has(.browse-header-titlebox) > [data-action="prev-manuscript"] { order: 4; }
+        .browse-card-row > [data-action="next-manuscript"] { order: 6; }
+        /* a long shelfmark is cut with "...", never its tools pushed to a line of their own */
+        .browse-header-center > .browse-header-h2 { order: 1; flex: 1 1 0%; max-width: max-content; width: auto; min-width: 0; }
         .browse-header-h2 h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* out of sight, not out of the heading: a screen reader still says "library, shelfmark" (Codex #107) */
         .browse-h2-lib { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
@@ -407,16 +531,23 @@ VIEWER_STYLES = '''
         .browse-header-center > .browse-header-part { order: 1; flex: none; white-space: nowrap; }
         .browse-header-center > .browse-header-more { order: 2; }
         .browse-header-center > .browse-header-tool { order: 2; flex: none; }
-        .browse-header-center > .browse-header-titlebox { order: 3; flex: 1 1 100%; min-width: 0; justify-content: center; }
+        .browse-header-center > .browse-header-titlebox { order: 5; flex: 1 1 0%; min-width: 0; justify-content: center; }
         .browse-header-title.is-open { white-space: normal; overflow: visible; }
         .browse-shelf-place { display: none !important; }
         /* the text's line: its tools and the version's name on one line at 375px (16px gaps put the name on a
            second line; owner, 2026-11-23) */
         .browse-text-head { gap: 2px 4px !important; }
-        /* the toolbar: the joins button once its count says there are joins (it is then ringed); ⋮ on
-           the page line, the computed identifications' wide entry after it */
+        /* the page's bar: the joins button once its count says there are joins (it is then ringed; the
+           card's ⋮ opens it always), the computed identifications' wide entry last */
         .browse-joins-slot:not(:has(.ring-2)) { display: none !important; }
         .browse-discovery-slot { order: 10; }
+        /* ... on two lines, the pager and the view, then the page's tools and what is known: the page's
+           name is the pager's own box there, so out of sight, still read out (design review 2026-12) */
+        .browse-page-name { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+            clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+        /* what is known follows the page's tools on their line, chip by chip, not as one block under them */
+        .browse-page-facts, .browse-page-facts > span:not(.browse-discovery-slot) { display: contents; }
+        .browse-page-bar-grow { display: none; }
     }
     /* The top of the page (owner, 2026-11-23: too much room above the lookup): the shell's 8px, then the
        lookup; the screen-reader title takes no place in the column (it was a 16px gap of its own). */
@@ -544,6 +675,8 @@ VIEWER_STYLES = '''
         }
         /* Reset Image is words, not an icon: as wide as they are */
         .browse-image-adjust .q-btn.browse-reset-image { width: auto; padding: 0 8px !important; }
+        /* so are the image's sources, above its tools (design review 2026-12: they left the page's bar) */
+        .browse-image-head .q-btn.browse-source-chip { width: auto; padding: 0 8px !important; }
         /* full screen's page figure goes; its two arrows stay */
         .browse-fs-page { display: none !important; }
 
@@ -884,10 +1017,11 @@ def _menu_entry(text: str, icon: str, *, on_click=None, href: str = '', js: str 
 
 
 def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *, ktiv_url, on_parallels, on_metadata,
-                      on_list, on_place):
-    """The green card's ⋮, a phone's only: the card's links and buttons and the place
-    on the shelf, which the phone does not show (the card is the shelfmark and the title alone there).
-    A wider screen has them all on the card; Add to Puzzle is on the page's toolbar."""
+                      on_list, on_desk, on_place, joins: bool):
+    """The green card's ⋮, a phone's only menu: the card's links and buttons, the manuscript's
+    joins and the place on the shelf, which the phone does not show (the card is the shelfmark and the
+    title alone there). A wider screen has them all on the card and the page's bar; the page's own
+    tools are in sight on a phone too, on the page's bar (design review 2026-12)."""
     phone = 'browse-phone-only'
     with ui.button(icon='more_vert').props(
             f'flat round dense aria-label="{tr("More actions")}" data-testid="browse-header-more"').classes(
@@ -908,6 +1042,9 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
             _menu_entry(meta_label, 'info', on_click=on_metadata, classes=phone)
             _menu_entry(tr('In List') if star_icon == 'star' else tr('Add to List'), star_icon, on_click=on_list,
                         classes=f'{phone} browse-star-filled')
+            _menu_entry(tr('Add to Reading Desk'), 'library_add', on_click=on_desk, classes=phone)
+            if joins:   # the joins button, on the page's bar once its count says there are some
+                _menu_entry(tr('Joined Fragments'), 'link', js=_click_tool_js('joins'), classes=phone)
             if on_shelf is not None and on_shelf['crumbs']:
                 # the place on the shelf, the library first: what the card's own line shows on a wider screen
                 text = f"{tr('Place on the shelf')}: " + f' {CRUMB_SEP} '.join(name for _nid, name in on_shelf['crumbs'])
@@ -939,8 +1076,8 @@ def _print_js(part: str = '') -> str:
 
 
 def _click_tool_js(tool: str) -> str:
-    """Clicks the toolbar control marked ``data-tool=<tool>`` (hidden on a phone, where its ⋮ menu
-    entry stands in for it): the control's own handler runs, nothing is done twice."""
+    """Clicks the control marked ``data-tool=<tool>`` (the joins button, hidden on a phone until its count
+    says there are joins; the card's ⋮ entry stands in for it): its own handler runs, nothing is done twice."""
     sel = json.dumps(f'.q-btn[data-tool="{tool}"], [data-tool="{tool}"] .q-btn')
     return f'() => {{ const b = document.querySelector({sel}); if (b) b.click(); }}'
 
@@ -1881,6 +2018,15 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                           confirm_label=tr('Open'), lists_mgr=_lists_mgr_now(),
                           switch_label=tr('Open more than one'), limit=_choice_limit(),
                           pick_label=tr('Open'), add_to=True)
+
+    async def _card_go(query):
+        """The card's go-to box (``browse_toolbars.card_goto``): the lookup's own box gets what was
+        typed, shown again with the error when nothing is found."""
+        if slider_refs.get('search_input'):
+            slider_refs['search_input'].value = query
+        state.shelfmark_query = query
+        state.search_error = None
+        await search_shelfmark()
 
     def _desk_base_ids():
         """What a Reading Desk confirm adds to: the desk's manuscripts, or the one shown, which a new
@@ -2888,7 +3034,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             # would be white text on nothing. The print sheet rebuilds this masthead as plain text
             # instead; see the `.print-only` block in the transcription panel.
             with ui.card().classes('w-full p-3 mb-3 browse-header-card browse-masthead print-hide'):
-                with ui.row().classes('w-full items-center justify-between'):
+                with ui.row().classes('w-full items-center justify-between browse-card-row'):
                     # Prev Shelfmark Button
                     _on_shelf = shelf_info.get('info') if shelf_info.get('sys_id') == page.sys_id else None
                     _prev_tip = tr('Previous manuscript')
@@ -2916,6 +3062,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             ui.label(f"[{page.oxford_part_label}]").classes(
                                 'text-lg font-bold browse-header-part browse-on-masthead-soft'
                             ).style('text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);')
+
+                        # Another manuscript, at the end of the shelfmark's line: the go-to box and Pick
+                        # from the shelf, which were a bar of their own above the card (design review,
+                        # 2026-12). A wider screen's: a phone has them in the site's header.
+                        if not embedded:
+                            toolbars.card_goto(_card_go, (lambda: open_shelf_picker_at(_shelf_start()))
+                                               if shelf_tree_service() is not None else None)
+                            ui.element('div').classes('browse-card-break browse-wide-only')
 
                         # Title (truncated with tooltip, language-aware)
                         _overlay_title = page.title
@@ -2964,98 +3118,72 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                       _ol_st, _ol_dir)
                                     )
 
-                        # Ktiv link — hidden for synthetic sys_ids (no NLI Alma record)
-                        if not is_synthetic_sys_id(page.sys_id):
-                            ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{page.sys_id}"
-                            with ui.link(target=ktiv_url, new_tab=True).classes(
-                                'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
-                            ):
-                                ui.icon('open_in_new', size='sm')
-                                ui.label(tr('Ktiv')).classes('text-sm font-semibold')
+                        # The manuscript's labelled links, one group that wraps whole: Metadata, Parallels
+                        # Search, Ktiv and the library's own pages. A wider screen's (a phone: the ⋮ menu).
+                        with ui.element('span').classes('inline-flex flex-wrap items-center gap-2 browse-card-links browse-wide-only'):
+                            # Metadata button. One label for the text, the aria-label
+                            # and the tooltip: the aria-label replaces the text for a
+                            # screen reader, so a fixed "Show Metadata" named the
+                            # opposite action while the panel was open.
+                            # The card says "Metadata"; the name says the action.
+                            _meta_label = tr('Hide Metadata') if show_metadata['value'] else tr('Show Metadata')
+                            ui.button(
+                                tr('Metadata'),
+                                icon='info',
+                                on_click=toggle_metadata
+                            ).props(f'flat dense aria-label="{_meta_label}"').tooltip(_meta_label).classes(
+                                'browse-icon-collapse browse-wide-only browse-masthead-button')
 
-                        # PGP link button placeholder (populated by enrichment Phase B)
-                        pgp_link_el = ui.element('span').classes('browse-wide-only')
-                        enrichment_refs['pgp_link_container'] = pgp_link_el
-                        if state.enrichment_loaded and state.pgp_metadata and state.pgp_metadata.get('pgp_url'):
-                            with pgp_link_el:
-                                with ui.link(target=state.pgp_metadata['pgp_url'], new_tab=True).classes(
-                                    'flex items-center gap-1 px-2 py-1 rounded browse-masthead-link'
+                            # Search for Parallels button: short on the card, the whole name
+                            # in its tooltip; its name is its words
+                            ui.button(
+                                tr('Parallels Search'),
+                                icon=tool_icon('parallels'),
+                                on_click=search_for_parallels
+                            ).props(f'flat dense aria-label="{tr("Parallels Search")}"').tooltip(
+                                tr('Search for Parallels')).classes('browse-icon-collapse browse-wide-only browse-masthead-button')
+
+                            # Ktiv link — hidden for synthetic sys_ids (no NLI Alma record)
+                            if not is_synthetic_sys_id(page.sys_id):
+                                ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{page.sys_id}"
+                                with ui.link(target=ktiv_url, new_tab=True).classes(
+                                    'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
                                 ):
                                     ui.icon('open_in_new', size='sm')
-                                    ui.label('PGP').classes('text-sm font-semibold')
+                                    ui.label(tr('Ktiv')).classes('text-sm font-semibold')
 
-                        # Library digital collection link (header)
-                        if page.library_viewer_url and page.library_viewer_url.get('url'):
-                            lib_info = page.library_viewer_url
-                            if not (page.is_oxford and page.external_url) and not (page.is_cambridge and page.external_url):
-                                _lib_name = tr(lib_info.get('label') or 'Library')
-                                with ui.link(target=lib_info['url'], new_tab=True).classes(
-                                    'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
-                                ).tooltip(_lib_name):
-                                    ui.icon('open_in_new', size='sm')
-                                    ui.label(_SHORT_LIBRARY_LABELS.get(lib_info.get('label') or '', _lib_name)).classes(
-                                        'text-sm font-semibold')
+                            # PGP link button placeholder (populated by enrichment Phase B)
+                            pgp_link_el = ui.element('span').classes('browse-wide-only')
+                            enrichment_refs['pgp_link_container'] = pgp_link_el
+                            if state.enrichment_loaded and state.pgp_metadata and state.pgp_metadata.get('pgp_url'):
+                                with pgp_link_el:
+                                    with ui.link(target=state.pgp_metadata['pgp_url'], new_tab=True).classes(
+                                        'flex items-center gap-1 px-2 py-1 rounded browse-masthead-link'
+                                    ):
+                                        ui.icon('open_in_new', size='sm')
+                                        ui.label('PGP').classes('text-sm font-semibold')
 
-                        # Search for Parallels button: short on the card, the whole name
-                        # in its tooltip; its name is its words
-                        ui.button(
-                            tr('Parallels Search'),
-                            icon=tool_icon('parallels'),
-                            on_click=search_for_parallels
-                        ).props(f'flat dense aria-label="{tr("Parallels Search")}"').tooltip(
-                            tr('Search for Parallels')).classes('browse-icon-collapse browse-wide-only browse-masthead-button')
+                            # Library digital collection link (header)
+                            if page.library_viewer_url and page.library_viewer_url.get('url'):
+                                lib_info = page.library_viewer_url
+                                if not (page.is_oxford and page.external_url) and not (page.is_cambridge and page.external_url):
+                                    _lib_name = tr(lib_info.get('label') or 'Library')
+                                    with ui.link(target=lib_info['url'], new_tab=True).classes(
+                                        'flex items-center gap-1 px-2 py-1 rounded browse-wide-only browse-masthead-link'
+                                    ).tooltip(_lib_name):
+                                        ui.icon('open_in_new', size='sm')
+                                        ui.label(_SHORT_LIBRARY_LABELS.get(lib_info.get('label') or '', _lib_name)).classes(
+                                            'text-sm font-semibold')
 
-                        # Metadata button. One label for the text, the aria-label
-                        # and the tooltip: the aria-label replaces the text for a
-                        # screen reader, so a fixed "Show Metadata" named the
-                        # opposite action while the panel was open.
-                        # The card says "Metadata"; the name says the action.
-                        _meta_label = tr('Hide Metadata') if show_metadata['value'] else tr('Show Metadata')
-                        ui.button(
-                            tr('Metadata'),
-                            icon='info',
-                            on_click=toggle_metadata
-                        ).props(f'flat dense aria-label="{_meta_label}"').tooltip(_meta_label).classes(
-                            'browse-icon-collapse browse-wide-only browse-masthead-button')
-
-                        # Add manuscript to list (star button)
+                        # The manuscript's own actions, after a rule, one group that wraps whole: a list, the
+                        # Reading Desk, copy the shelfmark, copy the link. A phone shows the last two beside
+                        # ⋮ (the group is placed by the phone's rule for .browse-header-tool).
                         from web.state import state as app_state
                         from web.components import get_star_icon
                         star_icon = get_star_icon(app_state.lists_mgr, page.sys_id) if page else 'star_border'
-                        ui.button(
-                            icon=star_icon,
-                            on_click=add_manuscript_to_list
-                        ).props(f'flat round dense aria-label="{tr("Add to List")}"').tooltip(
-                            tr('In List') if star_icon == 'star' else tr('Add to List')).classes('browse-wide-only browse-star-filled')
-
-                        # Share / Copy Link button
-                        def _copy_share_link():
-                            ui.run_javascript('''
-                                navigator.clipboard.writeText(window.location.href).then(() => {
-                                    // Brief visual feedback via a toast-like notification
-                                    const t = document.createElement('div');
-                                    t.textContent = ''' + repr(tr('Link copied!')) + ''';
-                                    t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--primary-ground);color:var(--text-on-masthead);padding:8px 16px;border-radius:6px;z-index:9999;font-size:14px;';
-                                    document.body.appendChild(t);
-                                    setTimeout(() => t.remove(), 2000);
-                                });
-                            ''')
-                        # Copy the shelfmark, then share (handy on a phone above all): both in
-                        # sight on every width, beside ⋮ on a phone.
-                        _copy_sm = _record_heading(page) or page.sys_id or ''
-                        if _copy_sm:
-                            # through the site's copy (web/clipboard.py): exact, "copied" only when the browser
-                            # says so, and written in the click itself, which a phone's browser asks
-                            copy_on_click(ui.button(icon='content_copy').props(
-                                f'flat round dense aria-label="{tr("Copy shelfmark")}" data-testid="browse-copy-shelfmark"'
-                            ).tooltip(tr('Copy shelfmark')).classes(
-                                'browse-header-tool'), _copy_sm, success_message=tr('Copied'))
-                        ui.button(
-                            icon='share',
-                            on_click=_copy_share_link
-                        ).props(f'flat round dense aria-label="{tr("Copy Link")}"').tooltip(
-                            tr('Copy Link')).classes('browse-header-tool')
-                        reading.toggle_button()  # the reading mode (F)
+                        toolbars.card_actions(star_icon, add_manuscript_to_list, add_to_reading_desk,
+                                              _record_heading(page) or page.sys_id or '')
+                        reading.toggle_button('card')  # a phone's reading mode (F); wider, the page bar's
 
                         # ⋮, a phone's: every control above, the green card being the
                         # shelfmark and the title alone there.
@@ -3063,7 +3191,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             page, state, _on_shelf, _meta_label, star_icon,
                             ktiv_url=None if is_synthetic_sys_id(page.sys_id) else ktiv_url,
                             on_parallels=search_for_parallels, on_metadata=toggle_metadata,
-                            on_list=add_manuscript_to_list, on_place=open_shelf_picker_at)
+                            on_list=add_manuscript_to_list, on_desk=add_to_reading_desk,
+                            on_place=open_shelf_picker_at,
+                            joins=bool(page_has_reading_view(page) and page.shelfmark))
 
                     # Next Shelfmark Button
                     _next_tip = tr('Next manuscript')
@@ -3074,24 +3204,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         icon='skip_previous' if is_rtl() else 'skip_next',
                         on_click=lambda: navigate_shelfmark(1)
                     ).props('flat round aria-label="Next manuscript" data-action="next-manuscript" data-ux="browse_page"').tooltip(_next_tip)
-                plain_record_link(page.sys_id)  # the manuscript's plain record, small in the card's corner
-
-                # The place on the shelf: each level opens the picker there.
-                if _on_shelf is not None and _on_shelf['crumbs']:
-                    with ui.element('nav').props(f'aria-label="{tr("Place on the shelf")}" data-testid="shelf-place"').classes(
-                            'w-full flex flex-wrap items-center justify-center gap-1 text-sm mt-1 browse-shelf-place'):
-                        for _i, (_nid, _name) in enumerate(_on_shelf['crumbs']):
-                            if _i:
-                                ui.label(CRUMB_SEP).classes('browse-on-masthead-soft')
-                            _open_here = (lambda _e=None, n=_nid: open_shelf_picker_at(n))
-                            ui.link(_name).on('click', _open_here).on('keydown.enter', _open_here).on(
-                                'keydown.space.prevent', _open_here).props(
-                                f'data-node="{_nid}" tabindex="0" role="button"').style(
-                                'text-decoration: underline; cursor: pointer;')
-                        _pos = _on_shelf['position']
-                        if _pos is not None:
-                            ui.label('· ' + tr('{index} of {total}').format(index=f'{_pos.index:,}', total=f'{_pos.total:,}')).classes(
-                                'browse-on-masthead-soft')
+                # The card's last line: the place on the shelf, each level opening the picker there, then
+                # the manuscript's plain record (in the card's top corner until the go-to box ended the
+                # shelfmark's line). A phone has both in the card's ⋮ menu.
+                _has_place = _on_shelf is not None and bool(_on_shelf['crumbs'])
+                _has_record = bool(record_href(page.sys_id))
+                if _has_place or _has_record:
+                    toolbars.card_foot(_on_shelf if _has_place else None, page.sys_id if _has_record else None,
+                                       open_shelf_picker_at)
 
             # Opened from a catalogue search's result: where the search found this manuscript.
             if catalogue_found['lookup'] and page.sys_id == catalogue_found['sys_id']:
@@ -4828,151 +4948,125 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 # `print-hide`: source chips, external links and page controls
                 # are navigation, not content. The folio label they sit beside
                 # is reproduced by the print-only masthead instead.
+                #
+                # The page's bar serves this page (design review, 2026-12): its name and the pager, the
+                # view (one page, all pages, the reading mode), the page's own tools, then what is known
+                # of the manuscript (catalogues, measurements, visual similarity, joins). The image's
+                # sources are on the image's own head; a phone keeps them here, its image head being one
+                # row of icons. A bar too narrow wraps whole groups, never into a menu.
+                def _draw_sources():
+                    # Source chips with matching external link icon colors
+                    if _has_nli:
+                        if _both_sources:
+                            _source_chip(
+                                'NLI', switch_to_nli, _is_nli_active,
+                                tr('View NLI images') if not _is_nli_active else tr('Viewing NLI images'),
+                                opens_external=False,
+                            )
+                            _source_external_button(open_nli_viewer, tr('Open in NLI KTIV'))
+                        else:
+                            _source_chip('NLI', open_nli_viewer, _is_nli_active, tr('Open in NLI KTIV'), opens_external=True)
+
+                    if _has_cambridge:
+                        # Only the item the record's Cambridge decision named
+                        # (browse_enrichment): a URL built from the shelfmark is
+                        # a guess, and CUDL answers most guesses "Page Not Found".
+                        cudl_url = page.external_url or ''
+                        if cudl_url:
+                            _open_cudl = cudl_url  # a link: opens in the browser (_open_in_new_tab)
+                            if _both_sources:
+                                _source_chip(
+                                    'Cambridge', switch_to_cambridge, _is_cambridge_active,
+                                    tr('View Cambridge images') if not _is_cambridge_active else tr('Viewing Cambridge images'),
+                                    opens_external=False,
+                                )
+                                _source_external_button(_open_cudl, tr('Open in Cambridge Digital Library'))
+                            else:
+                                _source_chip('Cambridge', _open_cudl, _is_cambridge_active, tr('Open in Cambridge Digital Library'), opens_external=True)
+
+                    if _has_manchester:
+                        if _has_nli and _has_manchester_images:
+                            _source_chip(
+                                'Manchester', switch_to_manchester, _is_manchester_active,
+                                tr('View Manchester images') if not _is_manchester_active else tr('Viewing Manchester images'),
+                                opens_external=False,
+                            )
+                        # External link to LUNA detail page
+                        lib_viewer = page.library_viewer_url or {}
+                        luna_url = lib_viewer.get('url', '')
+                        if luna_url:
+                            _open_luna = luna_url  # a link: opens in the browser (_open_in_new_tab)
+                            if not (_has_nli and _has_manchester_images):
+                                _source_chip('Manchester', _open_luna, _is_manchester_active, tr('Open in Manchester LUNA'), opens_external=True)
+                            else:
+                                _source_external_button(_open_luna, tr('Open in Manchester LUNA'))
+
+                    if _has_jts:
+                        if _has_nli and _has_jts_images:
+                            _source_chip(
+                                'JTS', switch_to_jts, _is_jts_active,
+                                tr('View JTS images') if not _is_jts_active else tr('Viewing JTS images'),
+                                opens_external=False,
+                            )
+                        # External link to DPUL catalog page
+                        lib_viewer_jts = page.library_viewer_url or {}
+                        dpul_url = lib_viewer_jts.get('url', '')
+                        if dpul_url:
+                            _open_dpul = dpul_url  # a link: opens in the browser (_open_in_new_tab)
+                            if not (_has_nli and _has_jts_images):
+                                _source_chip('JTS', _open_dpul, _is_jts_active, tr('Open in Princeton Digital Library'), opens_external=True)
+                            else:
+                                _source_external_button(_open_dpul, tr('Open in Princeton Digital Library'))
+
+                    if page.katz_component_links:
+                        ui.label(tr('Katz Center')).classes('text-xs font-semibold')
+                        for component in page.katz_component_links:
+                            _external_link(component['label'], component['url'])
+
+                    if page.library_code == 'Katz' and (page.library_viewer_url or {}).get('label') == 'Katz Center':
+                        katz_url = page.library_viewer_url['url']
+                        if _has_katz_image and _has_nli:
+                            _source_chip(tr('Katz Center'), switch_to_katz, _is_katz_active,
+                                         tr('Viewing Katz Center images') if _is_katz_active else tr('View Katz Center images'),
+                                         opens_external=False)
+                            _source_external_button(katz_url, tr('Open in Penn Libraries'))
+                        else:
+                            _source_chip(tr('Katz Center'), katz_url, _is_katz_active, tr('Open in Penn Libraries'), opens_external=True)
+
+                    if page.is_oxford:
+                        if _has_nli and _has_oxford_images:
+                            _source_chip(
+                                'Oxford', switch_to_oxford, _is_oxford_active,
+                                tr('View Oxford images') if not _is_oxford_active else tr('Viewing Oxford images'),
+                                opens_external=False,
+                            )
+                        # External link to Bodleian detail page
+                        if page.external_url:
+                            _open_bodleian = page.external_url  # a link (_open_in_new_tab)
+                            if not (_has_nli and _has_oxford_images):
+                                _source_chip('Oxford', _open_bodleian, _is_oxford_active, tr('Open in Bodleian Libraries'), opens_external=True)
+                            else:
+                                _source_external_button(_open_bodleian, tr('Open in Bodleian Libraries'))
+
+
                 with ui.card().classes('w-full mb-2 print-hide browse-controls-card').style('background: var(--bg-tertiary);'):
                     with ui.row().classes('w-full items-center flex-wrap gap-2 px-3 py-2'):
-                        # -- Left group: folio label, page count, version badge, source chips --
-                        with ui.row().classes('items-center gap-2'):
+                        # -- the page: its name, the pager and the view --
+                        with ui.row().classes('items-center gap-1 browse-page-pager'):
                             # Folio/Page label
                             if page.folio_label:
-                                ui.label(f"{tr('Folio')} {page.folio_label}").classes('text-sm font-bold')
+                                ui.label(f"{tr('Folio')} {page.folio_label}").classes('text-sm font-bold browse-page-name')
                             else:
                                 folio = extract_folio_number(page.full_header)
                                 if folio:
-                                    ui.label(f"{tr('Folio')} {folio}").classes('text-sm font-bold')
+                                    ui.label(f"{tr('Folio')} {folio}").classes('text-sm font-bold browse-page-name')
                                 else:
-                                    ui.label(f"{tr('Page')} {page.p_num}").classes('text-sm font-bold')
+                                    ui.label(f"{tr('Page')} {page.p_num}").classes('text-sm font-bold browse-page-name')
 
                             # (The "V0.8" badge that stood here is gone: it named the
                             # automatic transcription's model even while an edition was on screen; the
                             # version chooser at the head of the text names what is shown.)
 
-                            # Source chips with matching external link icon colors
-                            if _has_nli:
-                                if _both_sources:
-                                    _source_chip(
-                                        'NLI', switch_to_nli, _is_nli_active,
-                                        tr('View NLI images') if not _is_nli_active else tr('Viewing NLI images'),
-                                        opens_external=False,
-                                    )
-                                    _source_external_button(open_nli_viewer, tr('Open in NLI KTIV'))
-                                else:
-                                    _source_chip('NLI', open_nli_viewer, _is_nli_active, tr('Open in NLI KTIV'), opens_external=True)
-
-                            if _has_cambridge:
-                                # Only the item the record's Cambridge decision named
-                                # (browse_enrichment): a URL built from the shelfmark is
-                                # a guess, and CUDL answers most guesses "Page Not Found".
-                                cudl_url = page.external_url or ''
-                                if cudl_url:
-                                    _open_cudl = cudl_url  # a link: opens in the browser (_open_in_new_tab)
-                                    if _both_sources:
-                                        _source_chip(
-                                            'Cambridge', switch_to_cambridge, _is_cambridge_active,
-                                            tr('View Cambridge images') if not _is_cambridge_active else tr('Viewing Cambridge images'),
-                                            opens_external=False,
-                                        )
-                                        _source_external_button(_open_cudl, tr('Open in Cambridge Digital Library'))
-                                    else:
-                                        _source_chip('Cambridge', _open_cudl, _is_cambridge_active, tr('Open in Cambridge Digital Library'), opens_external=True)
-
-                            if _has_manchester:
-                                if _has_nli and _has_manchester_images:
-                                    _source_chip(
-                                        'Manchester', switch_to_manchester, _is_manchester_active,
-                                        tr('View Manchester images') if not _is_manchester_active else tr('Viewing Manchester images'),
-                                        opens_external=False,
-                                    )
-                                # External link to LUNA detail page
-                                lib_viewer = page.library_viewer_url or {}
-                                luna_url = lib_viewer.get('url', '')
-                                if luna_url:
-                                    _open_luna = luna_url  # a link: opens in the browser (_open_in_new_tab)
-                                    if not (_has_nli and _has_manchester_images):
-                                        _source_chip('Manchester', _open_luna, _is_manchester_active, tr('Open in Manchester LUNA'), opens_external=True)
-                                    else:
-                                        _source_external_button(_open_luna, tr('Open in Manchester LUNA'))
-
-                            if _has_jts:
-                                if _has_nli and _has_jts_images:
-                                    _source_chip(
-                                        'JTS', switch_to_jts, _is_jts_active,
-                                        tr('View JTS images') if not _is_jts_active else tr('Viewing JTS images'),
-                                        opens_external=False,
-                                    )
-                                # External link to DPUL catalog page
-                                lib_viewer_jts = page.library_viewer_url or {}
-                                dpul_url = lib_viewer_jts.get('url', '')
-                                if dpul_url:
-                                    _open_dpul = dpul_url  # a link: opens in the browser (_open_in_new_tab)
-                                    if not (_has_nli and _has_jts_images):
-                                        _source_chip('JTS', _open_dpul, _is_jts_active, tr('Open in Princeton Digital Library'), opens_external=True)
-                                    else:
-                                        _source_external_button(_open_dpul, tr('Open in Princeton Digital Library'))
-
-                            if page.katz_component_links:
-                                ui.label(tr('Katz Center')).classes('text-xs font-semibold')
-                                for component in page.katz_component_links:
-                                    _external_link(component['label'], component['url'])
-
-                            if page.library_code == 'Katz' and (page.library_viewer_url or {}).get('label') == 'Katz Center':
-                                katz_url = page.library_viewer_url['url']
-                                if _has_katz_image and _has_nli:
-                                    _source_chip(tr('Katz Center'), switch_to_katz, _is_katz_active,
-                                                 tr('Viewing Katz Center images') if _is_katz_active else tr('View Katz Center images'),
-                                                 opens_external=False)
-                                    _source_external_button(katz_url, tr('Open in Penn Libraries'))
-                                else:
-                                    _source_chip(tr('Katz Center'), katz_url, _is_katz_active, tr('Open in Penn Libraries'), opens_external=True)
-
-                            if page.is_oxford:
-                                if _has_nli and _has_oxford_images:
-                                    _source_chip(
-                                        'Oxford', switch_to_oxford, _is_oxford_active,
-                                        tr('View Oxford images') if not _is_oxford_active else tr('Viewing Oxford images'),
-                                        opens_external=False,
-                                    )
-                                # External link to Bodleian detail page
-                                if page.external_url:
-                                    _open_bodleian = page.external_url  # a link (_open_in_new_tab)
-                                    if not (_has_nli and _has_oxford_images):
-                                        _source_chip('Oxford', _open_bodleian, _is_oxford_active, tr('Open in Bodleian Libraries'), opens_external=True)
-                                    else:
-                                        _source_external_button(_open_bodleian, tr('Open in Bodleian Libraries'))
-
-                            # === Bibliography & Catalog Buttons (inline, deferred) ===
-                            bib_catalog_el = ui.element('span').classes('inline-flex items-center gap-1')
-                            enrichment_refs['bib_catalog_container'] = bib_catalog_el
-                            if state.enrichment_loaded:
-                                populate_bib_catalog_buttons(bib_catalog_el, state, page)
-
-                        # Spacer
-                        ui.element('div').classes('flex-grow')
-
-                        # -- Volume selector for multi-IE manuscripts --
-                        if page.volume_count > 1 and page.volumes:
-                            _vol_options = {}
-                            for _v in page.volumes:
-                                _vp = _v.get('transcription_pages') or _v['page_count']
-                                _label = f"{tr('Volume')} {_v['suffix']} ({_vp} {tr('Pages').lower()})"
-                                _vol_options[_v['ie_id']] = _label
-                            _vol_current = page.volume_ie or page.volumes[0]['ie_id']
-
-                            async def _handle_volume_change(e):
-                                new_ie = e.value
-                                if new_ie and new_ie != state.volume_ie:
-                                    state.volume_ie = new_ie
-                                    await load_page(p_num=1)
-
-                            ui.select(
-                                options=_vol_options,
-                                value=_vol_current,
-                                on_change=_handle_volume_change,
-                            ).classes('w-48').props('dense outlined color=orange').tooltip(
-                                tr('This manuscript has multiple volumes (IEs)')
-                            )
-
-                        # -- Right group: navigation, full manuscript, star --
-                        with ui.row().classes('items-center gap-1'):
                             prev_disabled = _is_single_page or page.current_idx <= 1
                             ui.button(
                                 icon='chevron_right' if is_rtl() else 'chevron_left',
@@ -5053,20 +5147,37 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 'text-primary'
                             ).tooltip(f'{tr("Next Page")} ({"←" if is_rtl() else "→"})')
 
-                            # Its words at every width: its icon alone said nothing on
-                            # a phone. A phone drops the icon instead (browse-icon-wide).
-                            _view_all_label = tr('One page') if state.view_all else tr('All pages')
-                            # with the phone's ⋮ (put in below): it never takes a line alone
-                            _tools_tail = ui.row().classes('items-center no-wrap browse-tools-tail').style('gap: 4px;')
-                            with _tools_tail:
-                                ui.button(
-                                    _view_all_label,
-                                    icon='view_agenda' if not state.view_all else 'view_day',
-                                    on_click=toggle_view_all
-                                ).props(f'flat dense no-caps color=primary size=sm aria-label="{_view_all_label}"').classes(
-                                    'browse-icon-wide browse-view-all').tooltip(
-                                    tr('Hide Full Manuscript') if state.view_all else tr('Show Full Manuscript'))
+                            # One page | All pages | Reading mode: one switch, the view shown marked. A
+                            # phone has the reading mode on the green card, and the pager and the switch on
+                            # the bar's first line, the page's tools and what is known on its second.
+                            with ui.row().classes('items-center no-wrap browse-tools-tail').style('gap: 4px;'):
+                                toolbars.view_switch(state.view_all, toggle_view_all, reading)
 
+                        # -- Volume selector for multi-IE manuscripts --
+                        if page.volume_count > 1 and page.volumes:
+                            _vol_options = {}
+                            for _v in page.volumes:
+                                _vp = _v.get('transcription_pages') or _v['page_count']
+                                _label = f"{tr('Volume')} {_v['suffix']} ({_vp} {tr('Pages').lower()})"
+                                _vol_options[_v['ie_id']] = _label
+                            _vol_current = page.volume_ie or page.volumes[0]['ie_id']
+
+                            async def _handle_volume_change(e):
+                                new_ie = e.value
+                                if new_ie and new_ie != state.volume_ie:
+                                    state.volume_ie = new_ie
+                                    await load_page(p_num=1)
+
+                            ui.select(
+                                options=_vol_options,
+                                value=_vol_current,
+                                on_change=_handle_volume_change,
+                            ).classes('w-48').props('dense outlined color=orange').tooltip(
+                                tr('This manuscript has multiple volumes (IEs)')
+                            )
+
+                        # -- the page's own tools: print, notes, a list, the Puzzle --
+                        with ui.row().classes('items-center gap-1 browse-page-tools'):
                             # Print / Save as PDF -- ON THE ALWAYS-VISIBLE TOOLBAR.
                             #
                             # It was first put beside "Export Word" in the
@@ -5114,10 +5225,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 if not state.view_all:
                                     print_pending['value'] = False
 
-                            # A phone: this toolbar's buttons from here on are in its ⋮,
-                            # each entry clicking the hidden button (data-tool) or doing
-                            # the same itself; on a wider screen there is room for them all.
-                            # The page's print, its edit and its comment are on the text's version line when the
+                            # In sight at every width, a phone's too (design review 2026-12: its ⋮ for them
+                            # stood alone on a line of its own). The page's print, its edit and its comment are on the text's version line when the
                             # page has one; here, the print alone, for a page without.
                             _tools_by_text = page_has_reading_view(page)
                             # The text's line is drawn in view mode only: while the page is edited its print
@@ -5127,12 +5236,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             if page.total_pages and page.total_pages > 1:
                                 _all_label = f'{_all_label} ({page.total_pages})'
 
-                            def _print_button(classes: str = '') -> None:
+                            def _print_button(classes: str = '', named: bool = False) -> None:
                                 """Print, a menu on the button itself: this page's image
                                 and text, its image, its text ("this page" printed both, and
-                                "all pages" their text alone); every page's text."""
-                                with ui.button(icon='print').props(
-                                    f'flat round dense aria-label="{tr("Print / Save as PDF")}" data-testid="browse-print"'
+                                "all pages" their text alone); every page's text. ``named``: the
+                                page's bar's, "Print" beside the icon like the tools beside it."""
+                                _shape = 'no-caps' if named else 'round'
+                                with ui.button(tr('Print') if named else '', icon='print').props(
+                                    f'flat {_shape} dense aria-label="{tr("Print / Save as PDF")}" data-testid="browse-print"'
                                 ).classes(f'print-hide {classes}'.strip()).tooltip(tr('Print / Save as PDF')):
                                     with ui.menu().props('auto-close'):
                                         # DISABLED in Full Manuscript View and in edit mode, for two different
@@ -5157,25 +5268,18 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         _menu_entry(_all_label, 'print', on_click=_print_all_pages)
 
                             if _print_on_toolbar:
-                                _print_button('text-primary browse-wide-only')
+                                _print_button('text-primary browse-bar-label', named=True)
 
-                            # Add page to list (star button)
-                            from web.state import state as app_state
-                            from web.components import get_star_icon
-                            page_star_icon = get_star_icon(app_state.lists_mgr, state.sys_id)
-                            ui.button(
-                                icon=page_star_icon,
-                                on_click=add_page_to_list
-                            ).props(f'flat round dense aria-label="{tr("Add to List")}"').classes(
-                                'text-primary browse-wide-only browse-star-filled').tooltip(tr('In List') if page_star_icon == 'star' else tr('Add to List'))
-
-                            # Image toggle button - placeholder, will be connected later
-                            image_toggle_btn = None
-                            if has_image:
-                                image_toggle_btn = ui.button(
-                                    icon='image'
-                                ).props(f'flat dense aria-label="{tr("Toggle Image")}" data-tool="image"').classes(
-                                    'text-primary browse-wide-only').tooltip(tr('Toggle Image'))
+                            # The image hidden (its head's Hide image), the way back: at the start of the
+                            # text's head, the image's side (design review 2026-12: here, on the bar above,
+                            # it was hard to find); here for a page without that head (no text, or edited).
+                            image_show_btns = []
+                            if has_image and _print_on_toolbar:
+                                _bar_show = ui.button(tr('Show image'), icon='image').props(
+                                    f'flat dense no-caps aria-label="{tr("Show image")}" data-testid="browse-show-image"'
+                                ).classes('text-primary browse-bar-label').tooltip(tr('Show image'))
+                                _bar_show.set_visibility(False)
+                                image_show_btns.append(_bar_show)
 
                             # Edit, Comment, Notes, and Joins buttons -- also on a page without an
                             # automatic transcription (its text is then empty)
@@ -5197,18 +5301,53 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 # image-less FJMS-only inventories). UI hide is
                                 # defense-in-depth; backend reject at corrections_client.py
                                 # + supabase_corrections_client.py is the load-bearing gate.
-                                with ui.element('span').classes('inline-flex browse-wide-only').props('data-tool="notes"'):
+                                with ui.element('span').classes('inline-flex browse-bar-label').props('data-tool="notes"'):
                                     create_notes_button(
                                         document_id=page.sys_id,
                                         page_number=page.p_num,
                                         shelfmark=page.shelfmark or page.sys_id,
-                                        ie_id=state.volume_ie
+                                        ie_id=state.volume_ie,
+                                        label=tr('Comments'),
+                                        size='md',  # as List beside it
                                     )
 
+                            # Add page to list (star button)
+                            from web.state import state as app_state
+                            from web.components import get_star_icon
+                            page_star_icon = get_star_icon(app_state.lists_mgr, state.sys_id)
+                            # named "List" whether or not the page is in one: the star says which
+                            ui.button(
+                                tr('List'),
+                                icon=page_star_icon,
+                                on_click=add_page_to_list
+                            ).props(f'flat dense no-caps aria-label="{tr("Add to List")}"').classes(
+                                'text-primary browse-star-filled browse-bar-label').tooltip(
+                                tr('In List') if page_star_icon == 'star' else tr('Add to List'))
+
+
+
+                        # Spacer (a wider screen's: a phone's facts follow the tools on their line)
+                        ui.element('div').classes('flex-grow browse-page-bar-grow')
+
+                        # -- what is known of the manuscript: catalogues, measurements, visual similarity,
+                        # joins, computed identifications. The image's sources are drawn once, in the
+                        # image's head at every width (with no image here, they are links to the
+                        # library's own, and stay on this bar) --
+                        with ui.row().classes('items-center gap-2 browse-page-facts'):
+                            if not has_image:
+                                _draw_sources()
+                            # Bibliography & Catalog Buttons (inline, deferred)
+                            bib_catalog_el = ui.element('span').classes('inline-flex items-center gap-1')
+                            enrichment_refs['bib_catalog_container'] = bib_catalog_el
+                            if state.enrichment_loaded:
+                                populate_bib_catalog_buttons(bib_catalog_el, state, page)
+
+                            if page_has_reading_view(page):
                                 # Joins button placeholder (populated by enrichment Phase B). A phone shows
                                 # it only once its count says the manuscript has joins (it is then ringed).
                                 if page.shelfmark:
-                                    joins_el = ui.element('span').classes('browse-joins-slot').props('data-tool="joins"')
+                                    joins_el = ui.element('span').classes('browse-joins-slot browse-bar-fact-label').props(
+                                        'data-tool="joins"')
                                     enrichment_refs['joins_container'] = joins_el
                                     enrichment_refs['navigate_to_shelfmark'] = navigate_to_shelfmark
                                     if state.enrichment_loaded:
@@ -5225,7 +5364,15 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 on_navigate=navigate_to_shelfmark,
                                                 on_view_all=enter_joined_view,
                                                 find_joins_url=_joins_lab_url,
+                                                label=tr('Joins'),
                                             )
+
+                            # Add to Puzzle, beside the joins (design review 2026-12): the page's place
+                            # among its fragments
+                            if WEB_PUZZLE_ENABLED:
+                                ui.button(tr('Puzzle'), icon=tool_icon('puzzle'), on_click=add_to_puzzle).props(
+                                    f'flat dense no-caps size=sm aria-label="{tr("Add to Puzzle")}"').classes(
+                                    'text-primary browse-bar-fact-label').tooltip(tr('Add to Puzzle'))
 
                             # Computed-identifications entry control placeholder
                             # The FIFTH
@@ -5239,49 +5386,6 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 discovery_entry_el = ui.element('span').classes('browse-discovery-slot')
                                 enrichment_refs['discovery_entry_container'] = discovery_entry_el
 
-                            # "Add to View" button -- start or extend reading desk with current manuscript
-                            ui.button(
-                                icon='library_add',
-                                on_click=add_to_reading_desk
-                            ).props(f'flat dense aria-label="{tr("Add to Reading Desk")}"').classes(
-                                'text-primary browse-wide-only'
-                            ).tooltip(tr('Add to Reading Desk'))
-
-                            # Add to Puzzle, beside Print and the others
-                            if WEB_PUZZLE_ENABLED:
-                                ui.button(icon=tool_icon('puzzle'), on_click=add_to_puzzle).props(
-                                    f'flat dense aria-label="{tr("Add to Puzzle")}"').classes(
-                                    'text-primary browse-wide-only').tooltip(tr('Add to Puzzle'))
-
-                            # The phone's ⋮ for the buttons above, beside All pages.
-                            with _tools_tail, ui.button(icon='more_vert').props(
-                                f'flat round dense aria-label="{tr("More actions")}" data-testid="browse-tools-more"'
-                            ).classes('text-primary print-hide browse-phone-only').tooltip(tr('More actions')):
-                                with ui.menu().classes('browse-more-menu'):
-                                    if _print_on_toolbar:   # else by the text, with its edit and comment
-                                        # the wide menu's entries that apply: image and text, the image alone
-                                        # where there is one, the text alone where there is one
-                                        _phone_prints = [(tr('Print this page image and text'), '')]
-                                        if has_image:
-                                            _phone_prints.append((tr('Print this page image'), 'image'))
-                                        if _tools_by_text:
-                                            _phone_prints.append((tr('Print this page text'), 'text'))
-                                        for _label, _part in _phone_prints:
-                                            _print_one = _menu_entry(_label, 'print', js=_print_js(_part))
-                                            if state.view_all or state.edit_mode or state.edit_loading:
-                                                _print_one.props('disable')
-                                        _menu_entry(_all_label, 'print', on_click=_print_all_pages)
-                                    _menu_entry(tr('In List') if page_star_icon == 'star' else tr('Add to List'),
-                                                page_star_icon, on_click=add_page_to_list, classes='browse-star-filled')
-                                    if image_toggle_btn is not None:
-                                        _menu_entry(tr('Toggle Image'), 'image', js=_click_tool_js('image'))
-                                    if page_has_reading_view(page):
-                                        _menu_entry(tr("View Comments"), tool_icon('community'), js=_click_tool_js("notes"))
-                                        if page.shelfmark:
-                                            _menu_entry(tr('Joined Fragments'), 'link', js=_click_tool_js('joins'))
-                                    _menu_entry(tr('Add to Reading Desk'), 'library_add', on_click=add_to_reading_desk)
-                                    if WEB_PUZZLE_ENABLED:
-                                        _menu_entry(tr('Add to Puzzle'), tool_icon('puzzle'), on_click=add_to_puzzle)
 
                 # The reading mode's bar (shown while it is on): web/pages/browse_reading.py
                 reading.bar(page, single_page=_is_single_page, load_page=load_page, has_image=has_image)
@@ -5291,17 +5395,23 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 show_image_panel = {'value': has_image}  # Start visible if image available
                 image_panel_ref = {'container': None}
 
+                _image_adjust_ref = {'row': None}  # the image's slider row, which its head's tune opens
+
                 def toggle_image_panel():
+                    """The image's head hides it (Hide image), the text's head shows it again (Show image;
+                    the page's bar's, for a page without that head)."""
                     show_image_panel['value'] = not show_image_panel['value']
                     if image_panel_ref['container']:
                         if show_image_panel['value']:
                             image_panel_ref['container'].style('display: block;')
                         else:
                             image_panel_ref['container'].style('display: none;')
+                    for _show in image_show_btns:
+                        if not _show.is_deleted:
+                            _show.set_visibility(not show_image_panel['value'])
 
-                # Connect toggle button click handler
-                if image_toggle_btn:
-                    image_toggle_btn.on('click', toggle_image_panel)
+                for _show in image_show_btns:
+                    _show.on('click', toggle_image_panel)
 
                 # Discovery connections panel body.
                 #
@@ -5381,37 +5491,31 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 'border-radius: 8px 8px 0 0;'
                             ):
                                 ui.label(tr('Manuscript Image')).classes('text-white font-semibold browse-image-title')
+                                # The image's sources, each with its link to the library's own viewer (they
+                                # were on the page's bar). A wider screen's: a phone keeps them on that bar.
+                                with ui.row().classes('items-center gap-1 browse-image-sources'):
+                                    _draw_sources()
                                 _ox_direct_link = page.bodleian_links.get('current', '')
                                 render_bodleian_links(page.bodleian_links)
+                                # The image's tools in three groups, each wrapping whole when the pane is
+                                # narrow (never a lone icon on a line): zoom; the view (rotate, reset,
+                                # adjust); the screen (full screen, hide).
                                 with ui.row().classes('gap-1 browse-image-tools') as _image_tools_row:
                                     fullscreen_page_nav(page, _is_single_page, load_page)  # full screen only
-                                    ui.button(icon='remove').props(f'flat round size=sm text-color=white aria-label="{tr("Zoom out")}" data-action="zoom-out"').on('click', js_handler=ZOOM_OUT_JS).tooltip(f'{tr("Zoom out")} (−)')
-                                    ui.label(f'{zoom_percent(state.zoom_level)}%').classes('zoom-level-label text-white text-sm px-2')
-                                    ui.button(icon='add').props(f'flat round size=sm text-color=white aria-label="{tr("Zoom in")}" data-action="zoom-in"').on('click', js_handler=ZOOM_IN_JS).tooltip(f'{tr("Zoom in")} (+)')
-                                    ui.separator().props('vertical').classes('mx-1 h-4')
-                                    ui.button(icon='rotate_left', on_click=rotate_left).props(f'flat round size=sm text-color=white aria-label="{tr("Rotate Left")}"').tooltip(tr('Rotate Left'))
-                                    ui.button(icon='rotate_right', on_click=rotate_right).props(f'flat round size=sm text-color=white aria-label="{tr("Rotate Right")}"').tooltip(tr('Rotate Right'))
-                                    ui.separator().props('vertical').classes('mx-1 h-4')
-                                    ui.button(icon='restart_alt').props(f'flat round size=sm text-color=white aria-label="{tr("Reset View")}" data-action="zoom-reset"').on('click', zoom_reset, [], js_handler=ZOOM_RESET_JS).tooltip(f'{tr("Reset View")} (0)')
-                                    ui.separator().props('vertical').classes('mx-1 h-4')
-                                    ui.button(icon='fullscreen', on_click=toggle_image_fullscreen).props(f'flat round size=sm text-color=white aria-label="{tr("Fullscreen Image")}" data-action="fullscreen"').tooltip(tr('Fullscreen Image'))
+                                    toolbars.image_tools(
+                                        zoom=f'{zoom_percent(state.zoom_level)}%', zoom_js=(ZOOM_OUT_JS, ZOOM_IN_JS, ZOOM_RESET_JS),
+                                        rotate=(rotate_left, rotate_right), reset=zoom_reset,
+                                        adjust=lambda e: image_adjust.heard_toggle(e, _image_adjust_ref['row']),
+                                        fullscreen=toggle_image_fullscreen, hide=toggle_image_panel)
 
                             # Image adjustment controls row (web/pages/browse_image_tools.py)
                             with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust browse-frame').style(
                                 'border-top: 1px solid var(--image-frame-line);'
                             ) as _image_adjust_row:
                                 image_adjust.controls(editor=False)
+                            _image_adjust_ref['row'] = _image_adjust_row
                             if state.adjust_open:
                                 _image_adjust_row.classes(add='is-open')
-
-                            # The slider row above is folded behind this one button in the
-                            # tools row at every width; it opens in the browser.
-                            with _image_tools_row:
-                                ui.button(icon='tune').props(
-                                    f'flat round size=sm text-color=white aria-label="{tr("Image adjustments")}"'
-                                ).classes('browse-adjust-toggle').on(
-                                    'click', lambda e, row=_image_adjust_row: image_adjust.heard_toggle(e, row),
-                                    js_handler=ADJUST_TOGGLE_JS).tooltip(tr('Image adjustments'))
 
                             # Image display area - using div instead of scroll_area for drag support
                             with ui.element('div').classes('image-container w-full').style(
@@ -5748,8 +5852,16 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # numbers, A- A+ and the dictionary switch, above the text. The row sat under
                             # it: below the fold at 1280x800, after the whole text on a phone. Filled below.
                             version_row = None
+                            dict_hint_row = None
                             if page_has_reading_view(page):
                                 version_row = ui.row().classes('w-full items-center p-2 border-b print-hide browse-text-head')
+                                # While the dictionaries are on, what a click on a word does and the "type
+                                # a word" button: a small row under the head's line, above the text
+                                # (2026-12-22: in the head they took a line of their own).
+                                if dict_on:
+                                    from web.components.blau_panel import HINT_ROW_CLASS
+                                    dict_hint_row = ui.row().classes(
+                                        f'w-full items-center no-wrap print-hide {HINT_ROW_CLASS}')
 
                             # Text content container
                             text_container = ui.column().classes('w-full h-full browse-print-text-body')
@@ -5888,23 +6000,27 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # an automatic transcription gets it too, with empty text, so an edition of the
                             # page shows by the usual rule.
                             if version_row is not None:
-                                enrichment_refs['version_container'] = version_row
+                                # The text's head (design review, 2026-12): the version shown first, its
+                                # chooser and help; then what is done with the text (copy, print, Edit, Send
+                                # comment); then how it reads (line numbers, A- A+, the dictionaries). The
+                                # chooser has a place of its own, which the enrichment's later pass refills.
+                                with version_row:
+                                    # The image hidden, the way back where it was: first in this head, on the
+                                    # image's side (.browse-text-show-image), its name in words
+                                    if has_image:
+                                        _head_show = ui.button(tr('Show image'), icon='image',
+                                                               on_click=toggle_image_panel).props(
+                                            f'flat dense no-caps aria-label="{tr("Show image")}" '
+                                            f'data-testid="browse-text-show-image"'
+                                        ).classes('text-primary browse-text-show-image').tooltip(tr('Show image'))
+                                        _head_show.set_visibility(not show_image_panel['value'])
+                                        image_show_btns.append(_head_show)
+                                    version_slot, text_lines_row, text_acts_row, text_display_row = \
+                                        toolbars.text_head_groups()
+                                enrichment_refs['version_container'] = version_slot
                                 enrichment_refs['version_change_handler'] = handle_version_change
 
-                                # Line-number toggle.
-                                # Always visible when text is present, regardless of enrichment state.
-                                with version_row:
-                                    ui.button(
-                                        icon='format_list_numbered',
-                                        on_click=_toggle_line_numbers,
-                                    ).props('flat round dense').tooltip(tr('Toggle line numbers'))
-                                    text_size_buttons()
-                                    if dict_on:
-                                        # The switch, the hint and the "type a word" button
-                                        # (web/components/dictionary_lookup.py).
-                                        reading.place_dictionary(dictionaries.switch(
-                                            text_container, blau_popover, blau_lookup_on), version_row)
-
+                                with text_acts_row:
                                     # The text's tools by the text: copy it, with the citation
                                     # "How to cite" gives this page; print; edit; send a comment.
                                     async def _copy_text():
@@ -5933,8 +6049,23 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         ie_id=state.volume_ie
                                     ).classes('browse-icon-collapse').props(f'aria-label="{tr("Send Comment")}"')
 
+                                # Line-number toggle, above the numbers (design review 2026-12).
+                                # Always visible when text is present, regardless of enrichment state.
+                                with text_lines_row:
+                                    ui.button(
+                                        icon='format_list_numbered',
+                                        on_click=_toggle_line_numbers,
+                                    ).props(f'flat round dense aria-label="{tr("Toggle line numbers")}"').tooltip(tr('Toggle line numbers'))
+                                with text_display_row:
+                                    text_size_buttons()
+                                    if dict_on:
+                                        # The switch, the hint and the "type a word" button
+                                        # (web/components/dictionary_lookup.py).
+                                        reading.place_dictionary(dictionaries.switch(
+                                            text_container, blau_popover, blau_lookup_on, hint_row=dict_hint_row))
+
                                 if state.enrichment_loaded:
-                                    with version_row:
+                                    with version_slot:
                                         _chooser = create_version_selector(
                                             document_id=page.sys_id,
                                             page_number=page.p_num,
@@ -5952,8 +6083,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             prefer_version=target_version_for(state, page),
                                         )
                                         _note_stale_edition(state)
-                                    reading.place_chooser(_chooser, version_row)  # in the reading mode's bar
-
+                                    reading.place_chooser(_chooser, version_slot)  # in the reading mode's bar
                             # Initial render
                             render_text_content(page.text if page.text else None, reveal=True)
 

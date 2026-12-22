@@ -872,6 +872,7 @@ def update_enrichment_sections(state: BrowseState, refs: BrowsePageRefs):
                     on_navigate=navigate_fn,
                     on_view_all=refs.enter_joined_view,
                     find_joins_url=_joins_lab_url,
+                    label=tr('Joins'),  # named on the page's bar, like the facts beside it
                 )
 
     # Bibliography & Catalog buttons

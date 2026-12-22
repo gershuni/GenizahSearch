@@ -410,7 +410,8 @@ def create_notes_button(
     page_number: Optional[int] = None,
     shelfmark: str = "",
     size: str = "sm",
-    ie_id: str = None
+    ie_id: str = None,
+    label: str = "",
 ):
     """
     Create a button that opens a dialog showing notes.
@@ -422,6 +423,7 @@ def create_notes_button(
         shelfmark: Display name
         size: Button size
         ie_id: Optional IE identifier for volume filtering
+        label: The button's words beside its icon (none: the icon alone)
 
     Returns:
         The button container element
@@ -452,9 +454,10 @@ def create_notes_button(
             dialog.open()
 
         btn = ui.button(
+            label,
             icon=tool_icon('community'),
             on_click=show_notes_dialog
-        ).props(f'flat dense size={size}').tooltip(tr('View Comments'))
+        ).props(f'flat dense size={size}{" no-caps" if label else ""}').tooltip(tr('View Comments'))
 
         # Yellow indicator dot (hidden by default)
         indicator = ui.element('div').classes('absolute').style(

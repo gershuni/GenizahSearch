@@ -88,6 +88,7 @@ def _seen(user, link):
         'language': (link.props.get('lang'), link.props.get('dir')),
         'tip_language': [(t.props.get('lang'), t.props.get('dir'), t.style.get('direction')) for t in tips],
         'parent_is_the_card': link.parent_slot.parent is _card(user),
+        'parent_classes': set(link.parent_slot.parent.classes),
         'in_a_row_of_the_card': any(link in row.descendants() for row in rows),
         'position': link.style.get('position'),
         'font_size': link.style.get('font-size'),
@@ -131,7 +132,9 @@ def test_the_link_names_the_manuscript_shown_and_follows_it_to_the_next():
     assert seen['second_menu'] == [(LINK_TEXT, True, f'/manuscript/{SID2}', '_blank', 'en')]
 
 
-def test_the_link_is_small_in_the_cards_corner_and_takes_no_place_in_its_rows():
+def test_the_link_ends_the_cards_last_line_after_the_place_on_the_shelf():
+    """Design review 2026-12: the go-to box now ends the shelfmark's line, where the link had the
+    card's corner; the link ends the card's last line, after the place on the shelf."""
     seen = {}
 
     async def driver(user):
@@ -141,9 +144,9 @@ def test_the_link_is_small_in_the_cards_corner_and_takes_no_place_in_its_rows():
 
     _run({SID: FIRST}, driver)
     [link] = seen['links']
-    assert link['parent_is_the_card'] and not link['in_a_row_of_the_card']
-    assert link['position'] == 'absolute'           # out of the flow: the title keeps its room
-    assert link['font_size'] == '11px'
+    assert 'browse-card-foot' in link['parent_classes'] and not link['parent_is_the_card']
+    assert link['position'] is None                 # in the line's flow, no longer laid over the card
+    assert link['font_size'] == '12px'
     assert link['hidden_anywhere'] == ['browse-wide-only']   # a phone has it in the card's ⋮ menu
     assert link['tips'] == [TIP]
 

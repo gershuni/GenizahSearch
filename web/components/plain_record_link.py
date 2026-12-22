@@ -6,17 +6,17 @@ ordinary HTML: what an agent acting for a person, a reader who prints, or a fetc
 scripts can read in one request. The served HTML of ``/browse`` names it too (``web/browse_head.py``);
 this is the one link a reader sees.
 
-A small ordinary text link in the green card, much smaller than the card's text
-and taking the place of nothing: it is placed in the card's top corner, out
-of the card's rows, so the title and the controls keep all their room. A phone's card has no free
-corner: there it is an entry of the card's ⋮ menu, with the card's other links. The card is rebuilt
+A small ordinary text link in the green card, at the end of its last line, after the place on the
+shelf (design review, 2026-12: it was in the card's top corner, where the go-to box now ends the
+shelfmark's line). A phone's card has no room for it: there it is an entry of the card's ⋮ menu,
+with the card's other links. The card is rebuilt
 on every navigation (``update_content`` in ``web/pages/browse.py``), and the link with it: it
 always names the manuscript shown.
 
 Its words are English in both interfaces: those it serves most are AI
 assistants, and the record itself is in English. They carry ``lang="en"``. Two English words keep
-their order in the Hebrew page by themselves, and the link takes no ``dir``: its own direction would
-turn its corner (``inset-inline-end``) to the Hebrew title's side. The tooltip, a sentence of its
+their order in the Hebrew page by themselves, and the link takes no ``dir``: it keeps the place the
+line gives it. The tooltip, a sentence of its
 own, is set left to right.
 
 No link when the catalogue has been read to the end and has no such manuscript: Browse can show
@@ -36,8 +36,8 @@ TESTID = 'browse-plain-record'
 WORDS = 'Plain record'
 TIP = "The manuscript's details on one plain page in English, made for AI assistants and easy for people to read"
 ENGLISH = 'lang="en" dir="ltr"'
-STYLE = ('position: absolute; top: 2px; inset-inline-end: 10px; z-index: 1; font-size: 11px; line-height: 1.3; '
-         'color: #ffffff !important; opacity: 0.85; text-decoration: underline; white-space: nowrap;')
+STYLE = ('font-size: 12px; line-height: 1.3; color: var(--text-on-masthead) !important; opacity: 0.9; '
+         'text-decoration: underline; text-underline-offset: 2px; white-space: nowrap;')
 
 
 def record_href(sys_id: object) -> Optional[str]:
@@ -50,9 +50,9 @@ def record_href(sys_id: object) -> Optional[str]:
 
 
 def plain_record_link(sys_id: object) -> Optional[ui.link]:
-    """The link to ``sys_id``'s plain record, in the corner of the card being built. A wider screen's:
-    a phone's card has no free corner, and has the link in its ⋮ menu (``record_href``), where the
-    phone keeps the card's other links."""
+    """The link to ``sys_id``'s plain record, at the end of the card's last line being built. A wider
+    screen's: a phone's card has the link in its ⋮ menu (``record_href``), where the phone keeps the
+    card's other links."""
     href = record_href(sys_id)
     if not href:
         return None

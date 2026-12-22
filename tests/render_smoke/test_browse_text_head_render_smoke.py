@@ -79,7 +79,7 @@ def test_the_version_row_heads_the_text_and_the_badge_is_gone():
     _run_browse(OPEN_PAGE, driver)
     row_at, text_at = seen['order']
     assert text_at and row_at < text_at[0], seen['order']             # the row first, then the text
-    assert seen['in_row'] == ['Larger text', 'Smaller text', 'format_list_numbered']
+    assert seen['in_row'] == ['Larger text', 'Smaller text', 'Toggle line numbers']
     assert seen['badge'] == []
 
 
@@ -316,21 +316,21 @@ def test_a_catalogue_only_record_offers_no_text_alone_to_print():
         seen['entries'] = [(' '.join(d.text for d in m.descendants() if isinstance(d, ui.item_section) and d.text),
                             'disable' in m.props)
                            for m in prt.descendants() if isinstance(m, ui.menu_item)]
-        [more] = [e for e in _all_elements(user) if e.props.get('data-testid') == 'browse-tools-more']
-        seen['phone'] = [' '.join(d.text for d in m.descendants() if isinstance(d, ui.item_section) and d.text)
-                         for m in more.descendants() if isinstance(m, ui.menu_item)]
+        seen['wide_only'] = 'browse-wide-only' in prt.classes
+        seen['bar_more'] = [e for e in _all_elements(user) if e.props.get('data-testid') == 'browse-tools-more']
 
     _run_browse(page, driver)
     entries = dict(seen['entries'])
     assert entries['Print this page text'] is True, seen['entries']
     assert entries['Print this page image and text'] is False
-    # the phone's ⋮, its only print menu: the entries that apply -- this page has no image to print alone
-    prints = [label for label in seen['phone'] if label.startswith('Print')]
-    assert prints == ['Print this page image and text', 'Print all manuscript pages (3)'], prints
+    # the same button on a phone, in sight on the page's bar (design review 2026-12: the page's ⋮,
+    # which held a phone's print menu, is gone)
+    assert seen['wide_only'] is False and seen['bar_more'] == []
 
 
-def test_a_catalogue_only_record_with_an_image_prints_it_alone_from_the_phones_menu():
-    """On a phone the ⋮ is a catalogue-only record's only print menu; it lacked the image alone."""
+def test_a_catalogue_only_record_with_an_image_prints_it_alone():
+    """A catalogue-only record's print menu is on the page's bar at every width, a phone's too; the
+    phone's own menu for it (a ⋮, until design review 2026-12) once lacked the image alone."""
     from dataclasses import replace
     from tests.render_smoke.test_browse_button_icons_render_smoke import SWITCH_PAGE
     page = replace(SWITCH_PAGE, sys_id='990001234560000000', text='')   # Cambridge's images, no text
@@ -338,17 +338,27 @@ def test_a_catalogue_only_record_with_an_image_prints_it_alone_from_the_phones_m
 
     async def driver(user):
         await _open_browse(user, lambda texts: True)
-        await _wait_until(lambda: any(e.props.get('data-testid') == 'browse-tools-more' for e in _all_elements(user)))
-        [more] = [e for e in _all_elements(user) if e.props.get('data-testid') == 'browse-tools-more']
-        seen['phone'] = [(' '.join(d.text for d in m.descendants() if isinstance(d, ui.item_section) and d.text),
-                          [ls.js_handler for ls in m._event_listeners.values() if ls.type == 'click' and ls.js_handler])
-                         for m in more.descendants() if isinstance(m, ui.menu_item)]
+        await _wait_until(lambda: any(e.props.get('data-testid') == 'browse-print' for e in _all_elements(user)))
+        [prt] = [e for e in _all_elements(user) if e.props.get('data-testid') == 'browse-print']
+        seen['wide_only'] = 'browse-wide-only' in prt.classes
+        seen['named'] = (prt.text, 'browse-bar-label' in prt.classes)
+        # no text's head here: Show image, in words, is the page's bar's
+        seen['show'] = [(e.text, 'browse-bar-label' in e.classes) for e in _all_elements(user)
+                        if e.props.get('data-testid') in ('browse-show-image', 'browse-text-show-image')]
+        seen['menu'] = [(' '.join(d.text for d in m.descendants() if isinstance(d, ui.item_section) and d.text),
+                         'disable' in m.props,
+                         [ls.js_handler for ls in m._event_listeners.values() if ls.type == 'click' and ls.js_handler])
+                        for m in prt.descendants() if isinstance(m, ui.menu_item)]
 
     _run_browse(page, driver)
-    prints = {label: js for label, js in seen['phone'] if label.startswith('Print')}
-    assert list(prints) == ['Print this page image and text', 'Print this page image',
+    assert seen['wide_only'] is False
+    assert seen['named'] == ('Print', True)                              # named, like the bar's other tools
+    assert seen['show'] == [('Show image', True)]
+    prints = {label: (off, js) for label, off, js in seen['menu']}
+    assert list(prints) == ['Print this page image and text', 'Print this page image', 'Print this page text',
                             'Print all manuscript pages (3)'], list(prints)
-    assert prints['Print this page image'] == [browse._print_js('image')]
+    assert prints['Print this page image'] == (False, [browse._print_js('image')])
+    assert prints['Print this page text'][0] is True                    # no text to print alone
 
 
 def test_while_the_page_is_edited_its_print_stays_on_the_toolbar():

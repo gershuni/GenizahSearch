@@ -344,8 +344,9 @@ _CLIPBOARD_TOKENS = ("writeText", "execCommand", "navigator.clipboard")
 #: (file, enclosing def). None of them embeds Python text in a way that can
 #: alter it, and none shows a success toast before the browser answers.
 _ALLOWED_SITES = {
-    # writes window.location.href; the toast is created inside .then()
-    ("web/pages/browse.py", "_copy_share_link"),
+    # writes window.location.href; the toast is created inside .then() (the card's actions, drawn
+    # by browse_toolbars since the design review of 2026-12; it was in browse.py)
+    ("web/pages/browse_toolbars.py", "_copy_share_link"),
     # a fixed '/puzzle?doc=<id>' path; awaits the call before the toast
     ("web/pages/puzzle.py", "_copy_share_link"),
     # the payload is json.dumps(text); it shows no toast at all
@@ -397,7 +398,7 @@ def test_no_clipboard_write_outside_web_clipboard():
 def test_clipboard_guard_can_fail():
     seeded = {"web/pages/fake.py": "def f(t):\n    ui.run_javascript('navigator.clipboard.writeText(`%s`)' % t)\n"}
     assert _clipboard_violations(seeded)
-    allowed = {"web/pages/browse.py": "def _copy_share_link():\n    js = 'navigator.clipboard.writeText(x)'\n"}
+    allowed = {"web/pages/browse_toolbars.py": "def _copy_share_link():\n    js = 'navigator.clipboard.writeText(x)'\n"}
     assert not _clipboard_violations(allowed)
 
 

@@ -80,27 +80,18 @@ def test_the_switch_is_off_until_the_reader_turns_it_on(monkeypatch):
     monkeypatch.setattr(blau_panel, "safe_user_set", lambda key, value: store.__setitem__(key, value) or True)
     assert blau_panel.lookup_on() is False
     blau_panel.set_lookup_on(True)
-    assert store == {blau_panel.PREF_KEY: True, blau_panel.SEEN_KEY: True} and blau_panel.lookup_on() is True
+    assert store == {blau_panel.PREF_KEY: True} and blau_panel.lookup_on() is True, "the choice alone"
     blau_panel.set_lookup_on(0)
     assert blau_panel.lookup_on() is False
-    assert store[blau_panel.SEEN_KEY] is True, 'turned off again, the switch is not new again'
 
 
-def test_the_switch_is_new_until_the_reader_first_turns_it_on(monkeypatch):
-    """Highlighted, its label saying so, until
-    the visitor first turns the dictionaries on; a visitor whose lookup is already on has used it."""
-    store = {}
-    monkeypatch.setattr(blau_panel, "safe_user_get", lambda key, default=None: store.get(key, default))
-    monkeypatch.setattr(blau_panel, "safe_user_set", lambda key, value: store.__setitem__(key, value) or True)
-    assert blau_panel.switch_is_new(False) is True and store == {}, "asking does not mark it seen"
-    assert blau_panel.switch_is_new(False) is True
-    assert blau_panel.switch_is_new(True) is False and store == {blau_panel.SEEN_KEY: True}
-    assert blau_panel.switch_is_new(False) is False
-    store.clear()
-    blau_panel.set_lookup_on(False)
-    assert blau_panel.switch_is_new(False) is True, "turning it off is not using it"
-    blau_panel.set_lookup_on(True)
-    assert blau_panel.switch_is_new(False) is False
+def test_the_switch_no_longer_says_it_is_new():
+    """Its "New!" promotion ended for good (2026-12-22): no highlight, no "seen" mark, no label."""
+    from shared.genizah_translations import TRANSLATIONS
+
+    for name in ("NEW_LABEL", "NEW_CLASS", "SEEN_KEY", "switch_is_new"):
+        assert not hasattr(blau_panel, name), name
+    assert "New! Judeo-Arabic dictionaries!" not in TRANSLATIONS
 
 
 def test_the_switch_s_label_is_the_owner_s_wording_with_the_maqaf():
@@ -108,13 +99,11 @@ def test_the_switch_s_label_is_the_owner_s_wording_with_the_maqaf():
     from web.translations import using_language
 
     with using_language("en"):
-        assert blau_panel.switch_label(True) == "New! Judeo-Arabic dictionaries!"
-        assert blau_panel.switch_label(False) == "Judeo-Arabic dictionaries"
+        assert blau_panel.switch_label() == "Judeo-Arabic dictionaries"
     with using_language("he"):
-        assert blau_panel.switch_label(True) == "חדש! מילונים לערבית־יהודית!"
-        assert blau_panel.switch_label(False) == "מילונים לערבית־יהודית"
-    for text in (blau_panel.NEW_LABEL, blau_panel.LABEL):
-        assert "־" in TRANSLATIONS[text] and "-" not in TRANSLATIONS[text], "the maqaf, not a hyphen"
+        assert blau_panel.switch_label() == "מילונים לערבית־יהודית"
+    text = TRANSLATIONS[blau_panel.LABEL]
+    assert "־" in text and "-" not in text, "the maqaf, not a hyphen"
 
 
 def test_the_switch_s_letters_are_drawn_not_typed():
@@ -133,15 +122,14 @@ def test_a_lookup_is_counted_without_the_word():
         "dictionary_switch", "dictionary_lookup", "dictionary_tab"}
 
 
-def test_reset_hints_makes_the_switch_new_again():
+def test_reset_hints_has_no_dictionaries_mark_to_forget():
+    """The switch is never new again, so the hidden route that forgets the one-time marks has
+    nothing of the dictionaries' to pop."""
     main = (REPO / "web" / "main.py").read_text(encoding="utf-8")
     route = main[main.index("def reset_hints_route"):main.index("@ui.page('/settings'")]
-    # The dictionaries' key is among the keys the route pops (with the one-time "New"
-    # marks' keys since 10.1.0), whatever follows it in that tuple.
     popped = re.search(r"for key in \((.*?)\):", route, re.S)
-    assert "SEEN_KEY as dictionaries_seen" in route and popped
-    assert re.search(r"\bdictionaries_seen\b", popped.group(1)), popped.group(1)
-    assert "safe_user_pop(key, None)" in route
+    assert popped and "safe_user_pop(key, None)" in route
+    assert "dictionaries" not in route and "blau_panel" not in route
 
 
 def test_the_switch_says_what_pressing_it_will_do():
@@ -260,9 +248,7 @@ def test_the_stylesheet_styles_what_the_renderer_and_the_script_make():
                      "[data-blau-place=\"above\"]",
                      "--blau-left", "--blau-top", "--blau-bottom",
                      f".{blau_panel.SWITCH_CLASS}.active {{", f".{blau_panel.HINT_CLASS} {{",
-                     f".{blau_panel.SWITCH_CLASS}.{blau_panel.NEW_CLASS} {{",
                      f".{blau_panel.SWITCH_CLASS} .{blau_panel.GLYPH_CLASS} svg {{",
-                     f".{blau_panel.SWITCH_CLASS} .{blau_panel.LABEL_CLASS} {{",
                      f".{blau_panel.PANEL_CLASS} .panel-head .word-input input {{",
                      f".{blau_panel.PANEL_CLASS} .type-note {{",
                      f".{blau_panel.PANEL_CLASS} .{blau_panel.TABS_CLASS} {{",
@@ -270,15 +256,14 @@ def test_the_stylesheet_styles_what_the_renderer_and_the_script_make():
                      f".{blau_panel.PANEL_CLASS} .{blau_panel.TAB_CLASS}.not-found {{",
                      f".{blau_panel.PANEL_CLASS} .{blau_panel.TAB_PANELS_CLASS} {{"):
         assert selector in CSS, selector
-    # On a phone the switch is the letters alone, with a dot while new; from 640px, its label.
-    phone = CSS[CSS.index("@media (max-width: 639px) {\n    .blau-switch"):]
-    phone = phone[:phone.index("\n}\n")]
-    assert f".{blau_panel.SWITCH_CLASS} .{blau_panel.LABEL_CLASS} {{ display: none; }}" in phone
-    assert f".{blau_panel.SWITCH_CLASS}.{blau_panel.NEW_CLASS}::after {{" in phone
-    # The chip's padding mirrors in Hebrew: logical sides only (the letters at the start).
+    # The letters alone at every width, a round button as the text head's other icons: their colour,
+    # no outlined pill, no label, never amber (2026-12-22).
     switch_rules = CSS[CSS.index(f".{blau_panel.SWITCH_CLASS}.q-btn {{"):]
-    switch_rules = switch_rules[:switch_rules.index("@media (min-width: 640px)") + 300]
-    assert "padding-inline: 8px 12px" in switch_rules
+    switch_rules = switch_rules[:switch_rules.index(f".{blau_panel.SWITCH_CLASS}.active {{")]
+    assert "color: var(--q-primary);" in switch_rules and "border: 0;" in switch_rules
+    assert "border-radius: 50%;" in switch_rules and "width: 34px;" in switch_rules
+    assert "999px" not in switch_rules and "border-color" not in switch_rules
+    assert "blau-switch-label" not in CSS and f".{blau_panel.SWITCH_CLASS}.new" not in CSS
     paddings = re.findall(r"padding:\s*([^;]+);", switch_rules)
     assert paddings and all(len(p.split()) < 4 for p in paddings), f"a 4-value padding is not mirrored: {paddings}"
     # The script places the popover with the size the stylesheet gives it.

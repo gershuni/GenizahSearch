@@ -11,6 +11,7 @@ tests patch them where they always did.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Callable
 
 from nicegui import background_tasks, run, ui
@@ -257,11 +258,12 @@ class DictionaryLookup:
             container.props[blau_panel.CHIP_LABEL_ATTR] = tr(blau_panel.CHIP_LABEL)
         return lookup_on
 
-    def switch(self, container, popover: Popover, lookup_on: bool) -> tuple:
+    def switch(self, container, popover: Popover, lookup_on: bool, hint_row=None) -> tuple:
         """The switch, then (while it is on) the hint and the "type a word" button -- whose click the
-        script handles: a server handler would race its close. The switch is the letters עع and, from
-        640px, its label; highlighted and saying "New!" until this visitor first turns it on.
-        ``container``: the pane it marks; ``lookup_on``: what ``mark_pane`` said. Returns the switch and
+        script handles: a server handler would race its close. The switch is the letters עع alone.
+        ``container``: the pane it marks; ``lookup_on``: what ``mark_pane`` said; ``hint_row``: where
+        the hint and the "type a word" button go, shown only while the lookup is on (Browse: a row
+        under the text's head), else beside the switch. Returns the switch and
         the "type a word" button (Browse's reading mode moves them into its bar), or () with no
         dictionary served."""
         if not self.on:
@@ -270,23 +272,19 @@ class DictionaryLookup:
         _blau_lang = get_language()
         _blau_client = ui.context.client
         blau_lookup_on = lookup_on
-        blau_new = blau_panel.switch_is_new(blau_lookup_on)
         # color=None: Quasar's `text-primary` is
         # !important and would beat the state's
         # colour (common.css, .blau-switch).
         blau_switch = ui.button(color=None).props(
             'flat dense no-caps').classes(
             f'{blau_panel.SWITCH_CLASS} print-hide'
-            + (' active' if blau_lookup_on else '')
-            + (f' {blau_panel.NEW_CLASS}' if blau_new else ''))
+            + (' active' if blau_lookup_on else ''))
         blau_switch.props(
             f'aria-pressed={"true" if blau_lookup_on else "false"} '
-            f'aria-label="{blau_panel.switch_label(blau_new)}"')
+            f'aria-label="{blau_panel.switch_label()}"')
         with blau_switch:
             ui.html(blau_panel.GLYPH_SVG, sanitize=False).classes(
                 blau_panel.GLYPH_CLASS)
-            blau_label = ui.label(blau_panel.switch_label(blau_new)).classes(
-                blau_panel.LABEL_CLASS)
             # What pressing it does, and under it the look-up
             # key, which works either way.
             with ui.tooltip().classes(blau_panel.TIP_CLASS):
@@ -294,23 +292,28 @@ class DictionaryLookup:
                     blau_panel.switch_tooltip(blau_lookup_on))
                 ui.label(tr(blau_panel.KEY_HINT)).classes(
                     blau_panel.KEY_HINT_CLASS)
-        blau_hint = ui.label(tr('Click a word to look it up in the dictionaries')).classes(
-            f'text-xs {blau_panel.HINT_CLASS} print-hide')
-        blau_type = ui.button(icon='keyboard').props(
-            'flat round dense size=sm').classes(
-            f'{blau_panel.OPEN_CLASS} print-hide')
+        with (hint_row if hint_row is not None else nullcontext()):
+            blau_hint = ui.label(tr('Click a word to look it up in the dictionaries')).classes(
+                f'text-xs {blau_panel.HINT_CLASS} print-hide')
+            blau_type = ui.button(icon='keyboard').props(
+                'flat round dense size=sm').classes(
+                f'{blau_panel.OPEN_CLASS} print-hide')
         blau_type.props(f'aria-label="{tr("Type a word to look up")}"')
         blau_type.tooltip(tr('Type a word to look up'))
-        blau_hint.set_visibility(blau_lookup_on)
-        blau_type.set_visibility(blau_lookup_on)
+
+        def _show_hint(on: bool) -> None:
+            for element in (blau_hint, blau_type, hint_row):
+                if element is not None:
+                    element.set_visibility(on)
+
+        _show_hint(blau_lookup_on)
 
         def _toggle_blau():
             on = not blau_panel.lookup_on()
-            was_new = blau_panel.NEW_CLASS in blau_switch.classes
             blau_panel.set_lookup_on(on)
             if on:
                 container.props(blau_panel.PANE_ATTR)
-                blau_switch.classes(add='active', remove=blau_panel.NEW_CLASS)
+                blau_switch.classes(add='active')
             else:
                 container.props(remove=blau_panel.PANE_ATTR)
                 blau_switch.classes(remove='active')
@@ -318,13 +321,9 @@ class DictionaryLookup:
             blau_switch.props(f'aria-pressed={"true" if on else "false"}')
             with using_language(_blau_lang):
                 blau_switch_tip.text = blau_panel.switch_tooltip(on)
-                if was_new and on:
-                    blau_label.text = blau_panel.switch_label(False)
-                    blau_switch.props(f'aria-label="{blau_label.text}"')
-            blau_hint.set_visibility(on)
-            blau_type.set_visibility(on)
+            _show_hint(on)
             capture(blau_panel.POSTHOG_SWITCH,
-                    {'on': on, 'was_new': was_new}, client=_blau_client)
+                    {'on': on}, client=_blau_client)
 
         blau_switch.on_click(_toggle_blau)
         return blau_switch, blau_type

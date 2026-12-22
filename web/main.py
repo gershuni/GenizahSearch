@@ -3457,11 +3457,8 @@ def privacy_extension_route():
 def reset_hints_route():
     """Hidden utility route to reset all feature discovery hints."""
     ensure_session_uuid()  # mint UUID before storage pops
-    # The dictionaries switch is new again only while the lookup is off (blau_panel.switch_is_new).
-    from web.components.blau_panel import SEEN_KEY as dictionaries_seen
     from web.pages.browse_reading import SEEN_KEY as reading_mode_seen
-    for key in ('whats_new_dismissed', 'hint_responsa_seen', 'hint_tabular_seen', dictionaries_seen,
-                reading_mode_seen):
+    for key in ('whats_new_dismissed', 'hint_responsa_seen', 'hint_tabular_seen', reading_mode_seen):
         safe_user_pop(key, None)
     ui.navigate.to('/')
 

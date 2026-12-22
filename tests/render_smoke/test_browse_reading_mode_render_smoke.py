@@ -49,9 +49,9 @@ def _chooser_place(user):
     """Where the version chooser is: 'bar', 'text head', or None while it is not drawn."""
     if _slot(user).default_slot.children:
         return 'bar'
-    heads = _with_class(user, 'browse-text-head')
-    if heads and any('items-center' in c.classes and 'gap-2' in c.classes
-                     for c in heads[0].default_slot.children):
+    # the text head's first group, the version's (design review 2026-12: the head is in three groups)
+    homes = _with_class(user, 'browse-text-version')
+    if homes and homes[0].default_slot.children:
         return 'text head'
     return None
 
@@ -279,10 +279,20 @@ def test_reset_hints_forgets_it_and_hebrew_names_it():
     assert f'.{reading.NEW_CLASS}::after' in css, 'a phone shows the icon with an amber dot'
 
 
+def test_the_image_is_not_hidden_from_inside_the_mode():
+    """The mode shows the image whatever its state (display: flex !important), and Show image is in
+    the text's head, which the mode hides: Hide image, in the image's own head since the three bars,
+    is hidden in the mode too, or it would hide nothing until the mode was left."""
+    css = reading.STYLES
+    assert '.browse-image-head .browse-image-hide { display: none !important; }' in css
+    assert '.viewer-panels > .browse-image-card { display: flex !important;' in css
+
+
 # --- the dictionaries in the mode: the text's head is hidden, so its switch moves to the bar ------
 
 def _head(user):
-    [head] = _with_class(user, 'browse-text-head')
+    """The text head's reading group (line numbers, text size, the dictionaries), the switch's home."""
+    [head] = _with_class(user, 'browse-text-display')
     return head
 
 
@@ -308,18 +318,25 @@ def test_the_dictionaries_switch_and_type_a_word_move_into_the_bar_and_back():
         [slot] = _with_class(user, f'browse-reading-{name}')
         return slot.default_slot.children
 
+    def _hint_row(user):
+        """The row under the text's head with the hint and "type a word" (2026-12-22)."""
+        [row] = _with_class(user, blau_panel.HINT_ROW_CLASS)
+        return row
+
     async def driver(user):
         await _open_enriched(user)
         switch = _dictionary_switch(user)
         [opener] = _with_class(user, blau_panel.OPEN_CLASS)
         before = list(_head(user).default_slot.children)
-        assert switch in before and opener in before and not _slot_of(user, 'dictionary')
+        row_before = list(_hint_row(user).default_slot.children)
+        assert switch in before and opener in row_before and not _slot_of(user, 'dictionary')
         ordinary = [_signature(e) for e in before]
+        ordinary_row = [_signature(e) for e in row_before]
 
         _click(user, _toggle(user))
         assert _slot_of(user, 'dictionary') == [switch, opener], 'the same controls, not new ones'
         assert switch not in _head(user).default_slot.children
-        assert [e for e in _head(user).default_slot.children if blau_panel.HINT_CLASS in e.classes], \
+        assert [e for e in _hint_row(user).default_slot.children if blau_panel.HINT_CLASS in e.classes], \
             'the hint stays behind'
         assert not _opener_shown(user), 'with the lookup off, no "type a word", in the bar too'
 
@@ -329,6 +346,7 @@ def test_the_dictionaries_switch_and_type_a_word_move_into_the_bar_and_back():
 
         _click(user, _exit(user))
         assert list(_head(user).default_slot.children) == before, 'back where they were, in their order'
+        assert list(_hint_row(user).default_slot.children) == row_before, '"type a word" back in its row'
 
         # Opened in the mode, everything is in the bar from the start; Exit gives the ordinary order.
         await user.open(f'/browse?sys_id={SID}&{reading.PARAM}=1')
@@ -338,5 +356,6 @@ def test_the_dictionaries_switch_and_type_a_word_move_into_the_bar_and_back():
         _click(user, _exit(user))
         after = [_signature(e) for e in _head(user).default_slot.children]
         assert after == ordinary, 'the same order as an ordinary page'
+        assert [_signature(e) for e in _hint_row(user).default_slot.children] == ordinary_row
 
     _run_with_dictionary(driver, _dictionary(), lang='en')
