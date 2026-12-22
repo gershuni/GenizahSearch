@@ -267,7 +267,11 @@ def test_the_phone_rules_ship_with_the_page_and_the_header():
     # lookup
     assert ('.browse-discovery-slot .gs-discovery .q-btn__content > .block { font-size: 0; width: 0; '
             'overflow: hidden; }') in styles
-    assert '.browse-title-wrap { position: absolute !important; }' in styles
+    # the screen-reader title's wrapper is visually hidden too: at its w-full it widened the page in English
+    _wrap = styles.split('.browse-title-wrap {')[1].split('}')[0]
+    for _prop in ('position: absolute !important;', 'width: 1px !important;', 'height: 1px !important;',
+                  'overflow: hidden !important;'):
+        assert _prop in _wrap, _prop
     # no credit under an image that could not be shown (manuscript_viewer.js hides it)
     assert '.browse-image-credit[hidden] { display: none !important; }' in styles
     assert '.main-content:has(> .browse-root) { padding-top: 8px !important; }' in styles

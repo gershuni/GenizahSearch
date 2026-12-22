@@ -423,7 +423,14 @@ VIEWER_STYLES = '''
     .nicegui-content:has(.browse-root) { padding-top: 0 !important; }
     .main-content:has(> .browse-root) { padding-top: 8px !important; }
     .browse-root { padding-top: 0 !important; }
-    .browse-title-wrap { position: absolute !important; }
+    /* The heading's wrapper (web/components/typography.py gives it w-full) is visually hidden as well
+       as the heading: taken out of the column at 100% of the page's width from where the column starts,
+       it ran past the window's right edge in English and the page scrolled sideways (48-56px at 1440). */
+    .browse-title-wrap {
+        position: absolute !important; width: 1px !important; height: 1px !important;
+        margin: -1px !important; padding: 0 !important; overflow: hidden !important;
+        clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
     /* A page's image alone, or its text alone, on paper (owner, 2026-11-23; _print_js): the masthead and the
        citation print with either */
     @media print {
