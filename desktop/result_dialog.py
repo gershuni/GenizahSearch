@@ -831,11 +831,6 @@ class ResultDialog(QDialog):
         self.btn_rd_submit.setVisible(False)
         community_row.add(self.btn_rd_submit, 0)
 
-        self.btn_rd_cancel_edit = QPushButton(tr("Cancel"))
-        self.btn_rd_cancel_edit.clicked.connect(self._rd_cancel_edit)
-        self.btn_rd_cancel_edit.setVisible(False)
-        community_row.add(self.btn_rd_cancel_edit, 0)
-
         # Edit status label (hidden by default)
         self.rd_edit_status = QLabel("")
         self.rd_edit_status.setVisible(False)
@@ -2605,6 +2600,12 @@ class ResultDialog(QDialog):
 
     def _rd_toggle_edit_mode(self):
         """Toggle edit mode in ResultDialog."""
+        if getattr(self, '_rd_edit_mode', False):
+            # Exit Edit gives back the text as it was (it left the edited text on screen,
+            # unsaved, while a separate Cancel gave it back). First, as in Browse: leaving asks
+            # for no account, or a sign-out while editing left the window stuck in edit mode.
+            self._rd_cancel_edit()
+            return
         parent = self._app
         if not parent or not hasattr(parent, 'corrections_client'):
             return
@@ -2612,36 +2613,30 @@ class ResultDialog(QDialog):
             QMessageBox.warning(self, tr("Login Required"), tr("Please login to edit."))
             return
 
-        if not hasattr(self, '_rd_edit_mode'):
-            self._rd_edit_mode = False
-
-        self._rd_edit_mode = not self._rd_edit_mode
-
-        if self._rd_edit_mode:
-            # Enter edit mode - reset draft tracking
-            self._rd_draft_correction_id = None
-            self._rd_original_edit_text = self.text_ms.toPlainText()
-            self.text_ms.setReadOnly(False)
-            # Use palette-aware colors for dark mode support
-            palette = self.palette()
-            is_dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
-            if is_dark:
-                edit_bg = "#3d3522"  # Dark yellowish for dark mode
-            else:
-                edit_bg = "#fffacd"  # Light lemon for light mode
-            self.text_ms.setStyleSheet(f"background-color: {edit_bg}; border: 2px solid #f39c12;")
-            # Show edit action buttons
-            self.btn_rd_save_draft.setVisible(True)
-            self.btn_rd_submit.setVisible(True)
-            self.btn_rd_cancel_edit.setVisible(True)
-            self.rd_edit_status.setVisible(True)
-            self.btn_rd_edit.setText(without_icon(tr("✏️ Editing...")))
-            # What a click does now (shortened to its icon, the tooltip is its name too)
-            self.btn_rd_edit.setToolTip(without_icon(tr("❌ Exit Edit")))
-            self.btn_rd_edit.setStyleSheet("background-color: #f39c12; color: white;")
-            self.text_ms.textChanged.connect(self._rd_on_text_changed)
+        # Enter edit mode - reset draft tracking
+        self._rd_edit_mode = True
+        self._rd_draft_correction_id = None
+        self._rd_original_edit_text = self.text_ms.toPlainText()
+        self.text_ms.setReadOnly(False)
+        # Use palette-aware colors for dark mode support
+        palette = self.palette()
+        is_dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
+        if is_dark:
+            edit_bg = "#3d3522"  # Dark yellowish for dark mode
         else:
-            self._rd_exit_edit_mode()
+            edit_bg = "#fffacd"  # Light lemon for light mode
+        self.text_ms.setStyleSheet(f"background-color: {edit_bg}; border: 2px solid #f39c12;")
+        # Show edit action buttons
+        self.btn_rd_save_draft.setVisible(True)
+        self.btn_rd_submit.setVisible(True)
+        self.rd_edit_status.setVisible(True)
+        # As in Browse: the way out, in red, since leaving drops what was not saved.
+        self.btn_rd_edit.setText(without_icon(tr("❌ Exit Edit")))
+        # What a click does now (shortened to its icon, the tooltip is its name too)
+        self.btn_rd_edit.setToolTip(without_icon(tr("❌ Exit Edit")))
+        set_icon(self.btn_rd_edit, "close", emoji="\u274C")
+        theme.set_role(self.btn_rd_edit, theme.DANGER_ROLE)
+        self.text_ms.textChanged.connect(self._rd_on_text_changed)
 
     def _rd_exit_edit_mode(self):
         """Exit edit mode."""
@@ -2656,12 +2651,20 @@ class ResultDialog(QDialog):
         # Hide edit action buttons
         self.btn_rd_save_draft.setVisible(False)
         self.btn_rd_submit.setVisible(False)
-        self.btn_rd_cancel_edit.setVisible(False)
         self.rd_edit_status.setVisible(False)
         self.rd_edit_status.setText("")
         self.btn_rd_edit.setText(without_icon(tr("✏️ Edit")))
         self.btn_rd_edit.setToolTip(tr("Enable edit mode to make corrections"))
-        self.btn_rd_edit.setStyleSheet("")
+        set_icon(self.btn_rd_edit, "edit")
+        theme.clear_role(self.btn_rd_edit)
+        self._rd_offer_edit(getattr(self, '_rd_edit_offered', True))   # off again on a My Library result
+
+    def _rd_offer_edit(self, offered):
+        """Edit only where a correction can be made (not on a My Library result). While editing,
+        Exit Edit stays enabled whatever the result: with no Cancel beside it, it is the one way
+        out."""
+        self._rd_edit_offered = offered
+        self.btn_rd_edit.setEnabled(offered or getattr(self, '_rd_edit_mode', False))
 
     def _rd_on_text_changed(self):
         """Handle text changes in edit mode."""
@@ -3131,7 +3134,6 @@ class ResultDialog(QDialog):
             _genizah_only_btns = [
                 'btn_img',           # "Go to Ktiv"
                 'btn_add_to_puzzle', # Fragment Puzzle
-                'btn_rd_edit',       # Edit (corrections)
                 'btn_comment',       # Comment
                 'btn_view_corrections',  # View Corrections
                 'btn_joins',         # Joins
@@ -3149,6 +3151,7 @@ class ResultDialog(QDialog):
                     if _btn is not None:
                         _btn.setEnabled(True)
                 # rd_version_combo re-enable is handled by enrichment callback
+            self._rd_offer_edit(not _is_local_hit)   # btn_rd_edit, Edit (corrections); Exit Edit stays
         except Exception:
             pass
 

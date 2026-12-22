@@ -1124,6 +1124,7 @@ def test_the_edit_button_says_what_a_click_does_while_editing(monkeypatch):
         btn_b_save_draft=QPushButton(), btn_b_save_correction=QPushButton(), btn_b_edit=button,
         _browse_on_text_changed=lambda: None)
     w._browse_cancel_edit = lambda: G._browse_cancel_edit(w)
+    w._browse_offer_edit = lambda *a, **k: G._browse_offer_edit(w, *a, **k)   # both ways out call it
     for way_out in (G._browse_exit_edit_mode, G._browse_toggle_edit_mode):  # sent, or the button
         G._browse_toggle_edit_mode(w)
         assert w.browse_edit_mode and button.toolTip() == leave

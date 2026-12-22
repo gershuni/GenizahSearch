@@ -2840,15 +2840,9 @@ if _QT_AVAILABLE:
             # Eye glyph prefix makes the toggle share the same visual vocabulary as the badge
             self.btn_vs_toggle = QPushButton("👁 " + tr("Visual Similarity"))
             self.btn_vs_toggle.setCheckable(True)
-            # Explicit :checked style so ON is unmistakable vs OFF (heavier border, faint shade,
-            # no full accent fill — a deliberate choice; bare native sunken state is NOT sufficient)
-            self.btn_vs_toggle.setStyleSheet(
-                "QPushButton:checked {"
-                "  border: 2px solid #475569;"
-                "  background-color: #e2e8f0;"
-                "  font-weight: bold;"
-                "}"
-            )
+            # The program's toggle: on, a pale green ground and a green border (a bare native
+            # sunken state was not plain enough)
+            theme.set_role(self.btn_vs_toggle, theme.TOGGLE_ROLE)
             self.btn_vs_toggle.setToolTip(
                 tr("Show only visual look-alikes; with a search term, only look-alikes that also match")
             )

@@ -321,12 +321,14 @@ def test_result_dialog_disables_buttons_for_local_hits():
                 "button enabling — Issue 3 fix missing"
             )
             # Verify specific buttons are covered
-            for btn_name in ('btn_img', 'btn_add_to_puzzle', 'btn_rd_edit',
+            for btn_name in ('btn_img', 'btn_add_to_puzzle',
                              'btn_comment', 'btn_view_corrections', 'btn_joins'):
                 assert btn_name in body_src, (
                     f"load_result_by_index does not reference {btn_name} — "
                     f"Genizah button disabling may be incomplete"
                 )
+            # Edit goes through its own helper: off for a LOCAL hit, kept as Exit Edit while editing
+            assert 'self._rd_offer_edit(not _is_local_hit)' in body_src
             return
     pytest.fail("load_result_by_index not found in result_dialog.py")
 
@@ -352,10 +354,12 @@ def test_browse_panel_disables_buttons_for_local_hits():
         "_open_local_browse_page does not call setEnabled(False) — "
         "Genizah-only button disabling for LOCAL Browse missing"
     )
-    for btn_name in ('btn_b_catalog', 'btn_b_add_to_puzzle', 'btn_b_edit',
+    for btn_name in ('btn_b_catalog', 'btn_b_add_to_puzzle',
                      'btn_b_comment', 'btn_b_view_corrections', 'btn_b_joins',
                      'browse_version_combo'):
         assert btn_name in body_src, (
             f"_open_local_browse_page does not reference {btn_name} — "
             f"Browse-panel Genizah button disabling incomplete"
         )
+    # Edit (btn_b_edit) goes through its own helper: off here, kept as Exit Edit while editing
+    assert 'self._browse_offer_edit(False)' in body_src

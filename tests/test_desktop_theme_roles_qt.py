@@ -455,6 +455,7 @@ def _edit_host():
         btn_b_save_correction=QPushButton("Submit"), btn_b_edit=_edit_button(),
         _browse_on_text_changed=lambda: None)
     w._browse_cancel_edit = lambda: app.GenizahGUI._browse_cancel_edit(w)
+    w._browse_offer_edit = lambda *a, **k: app.GenizahGUI._browse_offer_edit(w, *a, **k)
     for widget in (w.btn_b_edit, w.browse_edit_bar, w.browse_edit_status, w.browse_text):
         row.addWidget(widget)
     return w
@@ -473,15 +474,45 @@ def test_exit_edit_is_the_danger_role_and_edit_is_a_plain_button_again(themed):
             _settle()
             assert w.browse_edit_mode and edit.text() == without_icon(tr("❌ Exit Edit"))
             assert edit.icon().name() == "close"
+            # the way out says so, not "Enable edit mode"
+            assert edit.toolTip() == without_icon(tr("❌ Exit Edit"))
             assert theme.role_of(edit) == theme.DANGER_ROLE and _fill(edit) == theme.DANGER
             assert edit.font().bold() and edit.width() >= edit.sizeHint().width()
             leave(w)
             _settle()
             assert not w.browse_edit_mode and edit.text() == without_icon(tr("✏️ Edit"))
             assert edit.icon().name() == "edit"
+            assert edit.toolTip() == tr("Enable edit mode to make corrections")
             assert theme.role_of(edit) is None and edit.styleSheet() == ""
             assert edit.minimumWidth() == 0 and edit.sizeHint() == at_rest
             assert _fill(edit) == plain and not edit.font().bold()
+    finally:
+        w.host.close()
+        w.host.deleteLater()
+
+
+def test_browses_exit_edit_leaves_edit_mode_after_a_sign_out(themed):
+    """Exit Edit is the one way out: signed out while editing (the account menu), it still leaves
+    edit mode and gives the text back. Entering still asks for an account."""
+    w = _edit_host()
+    signed_in = {"yes": True}
+    w.corrections_client = SimpleNamespace(is_logged_in=lambda: signed_in["yes"])
+    w.browse_text.setPlainText("the page as it is")
+    _shown(w.host, 700, 200)
+    try:
+        app.GenizahGUI._browse_toggle_edit_mode(w)
+        assert w.browse_edit_mode
+        w.browse_text.setPlainText("an edit that was not saved")
+        signed_in["yes"] = False
+        from unittest.mock import patch
+        with patch.object(app.QMessageBox, "warning") as warned:
+            app.GenizahGUI._browse_toggle_edit_mode(w)            # Exit Edit, signed out
+            assert not warned.called
+            assert not w.browse_edit_mode and w.btn_b_edit.text() == without_icon(tr("✏️ Edit"))
+            assert w.browse_text.toPlainText().strip().endswith("the page as it is")
+            assert w.browse_text.isReadOnly() and theme.role_of(w.btn_b_edit) is None
+            app.GenizahGUI._browse_toggle_edit_mode(w)            # Edit, signed out: refused
+            assert warned.called and not w.browse_edit_mode
     finally:
         w.host.close()
         w.host.deleteLater()
@@ -799,3 +830,245 @@ def test_the_viewers_joins_start_off_and_cite_and_copy_link_are_plain(monkeypatc
     finally:
         dlg.close()
         dlg.deleteLater()
+
+
+# ── The Manuscript Viewer's Exit Edit, as Browse's ───────────────────────────────────────────────
+
+def _viewer_in_edit_mode(monkeypatch):
+    monkeypatch.setattr(result_dialog.ResultDialog, "load_result_by_index", lambda self, i: None)
+    dlg = result_dialog.ResultDialog(MagicMock(), [{}], 0, MagicMock(), MagicMock())
+    _shown(dlg, 1280, 800)
+    dlg.text_ms.setPlainText("the page as it is")
+    return dlg
+
+
+def test_the_viewers_edit_reads_exit_edit_in_red_and_gives_the_text_back(monkeypatch, themed):
+    dlg = _viewer_in_edit_mode(monkeypatch)
+    edit = dlg.btn_rd_edit
+    try:
+        assert not hasattr(dlg, "btn_rd_cancel_edit")           # Exit Edit is the way out
+        at_rest = _fill(edit)
+        edit.click()
+        _settle()
+        assert dlg._rd_edit_mode and edit.text() == without_icon(tr("❌ Exit Edit"))
+        assert edit.icon().name() == "close"
+        # shortened to its icon, the tooltip names the way out
+        assert edit.toolTip() == without_icon(tr("❌ Exit Edit"))
+        assert theme.role_of(edit) == theme.DANGER_ROLE and _fill(edit) == theme.DANGER
+        assert not dlg.text_ms.isReadOnly()
+        dlg.text_ms.setPlainText("an edit that was not saved")
+        edit.click()
+        _settle()
+        assert not dlg._rd_edit_mode and edit.text() == without_icon(tr("✏️ Edit"))
+        assert edit.icon().name() == "edit"
+        assert edit.toolTip() == tr("Enable edit mode to make corrections")
+        assert dlg.text_ms.toPlainText().strip().endswith("the page as it is")
+        assert "not saved" not in dlg.text_ms.toPlainText()
+        assert dlg.text_ms.isReadOnly()
+        assert theme.role_of(edit) is None and edit.styleSheet() == "" and _fill(edit) == at_rest
+    finally:
+        dlg.close()
+        dlg.deleteLater()
+
+
+def test_the_viewers_exit_edit_leaves_edit_mode_after_a_sign_out(monkeypatch, themed):
+    """As in Browse: signed out while editing, Exit Edit still leaves edit mode and gives the text
+    back; Edit, signed out, is refused."""
+    dlg = _viewer_in_edit_mode(monkeypatch)
+    edit = dlg.btn_rd_edit
+    try:
+        dlg._app.corrections_client.is_logged_in.return_value = True
+        edit.click()
+        _settle()
+        assert dlg._rd_edit_mode
+        dlg.text_ms.setPlainText("an edit that was not saved")
+        dlg._app.corrections_client.is_logged_in.return_value = False
+        warned = MagicMock()
+        monkeypatch.setattr(result_dialog.QMessageBox, "warning", warned)
+        edit.click()                                            # Exit Edit, signed out
+        _settle()
+        assert not warned.called
+        assert not dlg._rd_edit_mode and edit.text() == without_icon(tr("✏️ Edit"))
+        assert dlg.text_ms.toPlainText().strip().endswith("the page as it is")
+        assert dlg.text_ms.isReadOnly() and theme.role_of(edit) is None
+        edit.click()                                            # Edit, signed out: refused
+        _settle()
+        assert warned.called and not dlg._rd_edit_mode
+    finally:
+        dlg.close()
+        dlg.deleteLater()
+
+
+def test_browses_edit_bar_has_save_and_submit_and_no_cancel(themed):
+    """Exit Edit is the one way out in both windows: Browse's edit bar, built for real, has no
+    Cancel beside Save and Submit."""
+    from PyQt6.QtWidgets import QMainWindow
+    w = app.GenizahGUI.__new__(app.GenizahGUI)
+    QMainWindow.__init__(w)
+    w._local_filter_state_parallels = "all"   # the one thing __init__ gives the tab first
+    w.setCentralWidget(w.create_browse_tab())
+    try:
+        labels = {b.text() for b in w.browse_edit_bar.findChildren(QPushButton)}
+        assert tr("Save") in labels and tr("Submit") in labels     # their icons drawn, apart
+        assert tr("Cancel") not in labels
+        assert not hasattr(w, "btn_b_cancel_edit")
+    finally:
+        w.close()
+        w.deleteLater()
+
+
+def test_browses_edit_bar_is_one_row_and_the_text_takes_the_height(themed):
+    """In edit mode the bar is as tall as its row of buttons; the free height goes to the text."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QMainWindow
+    w = app.GenizahGUI.__new__(app.GenizahGUI)
+    QMainWindow.__init__(w)
+    w._local_filter_state_parallels = "all"
+    w.setCentralWidget(w.create_browse_tab())
+    w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    w.resize(1280, 800)
+    w.show()
+    try:
+        w.browse_edit_bar.show()
+        for _ in range(5):
+            QApplication.processEvents()
+        bar = w.browse_edit_bar
+        assert bar.height() == bar.sizeHint().height()
+        assert w.browse_text.height() > 4 * bar.height()
+    finally:
+        w.close()
+        w.deleteLater()
+
+
+def test_after_a_correction_is_sent_the_viewers_edit_is_plain_again(monkeypatch, themed):
+    """Submit, with an edit and a client that takes the correction: _rd_save_correction itself
+    leaves edit mode, and Edit is a plain button again."""
+    dlg = _viewer_in_edit_mode(monkeypatch)
+    edit = dlg.btn_rd_edit
+    monkeypatch.setattr(result_dialog.QInputDialog, "getMultiLineText", lambda *a, **k: ("", True))
+    monkeypatch.setattr(result_dialog.QMessageBox, "information", lambda *a, **k: None)
+    monkeypatch.setattr(dlg, "_rd_refresh_versions", lambda *a, **k: None)
+    client = dlg._app.corrections_client
+    client.create_correction.return_value = (SimpleNamespace(id=7), "ok")
+    try:
+        edit.click()
+        _settle()
+        assert theme.role_of(edit) == theme.DANGER_ROLE
+        dlg.text_ms.setPlainText("the page, corrected")
+        dlg._rd_save_correction(submit=True)                     # Submit, as its button calls it
+        _settle()
+        assert client.create_correction.call_args.kwargs["status"] == "pending"
+        assert not dlg._rd_edit_mode and dlg.text_ms.isReadOnly()
+        assert edit.text() == without_icon(tr("✏️ Edit")) and theme.role_of(edit) is None
+        assert edit.styleSheet() == ""
+    finally:
+        dlg.close()
+        dlg.deleteLater()
+
+
+# ── Exit Edit is the one way out: usable while editing, whatever the page or result ────────────
+
+_LOAD_RESULT = result_dialog.ResultDialog.load_result_by_index     # before any test stubs it
+
+
+class _Past(Exception):
+    """Raised by the first call after the code under test: what follows it does not run."""
+
+
+def _past(*_a, **_k):
+    raise _Past
+
+
+def _show_result(monkeypatch, dlg, sys_id):
+    """load_result_by_index for a result of ``sys_id`` (a My Library one starts 97), run for real
+    as far as the Genizah-only buttons; the next call stops it."""
+    monkeypatch.setattr(dlg, "_update_results_context", _past)
+    dlg.all_results = [{"full_text": "x", "display": {"id": sys_id, "shelfmark": "C:/docs/notes/a.txt"}}]
+    with pytest.raises(_Past):
+        _LOAD_RESULT(dlg, 0)
+
+
+def test_the_viewers_exit_edit_stays_usable_on_a_my_library_result(monkeypatch, themed):
+    """A My Library result has no Edit, and there is no Cancel: while editing, Exit Edit stays
+    enabled and leaves edit mode (giving back the text, as Cancel did); once out, Edit is off for
+    that result, and a Genizah result offers it again."""
+    dlg = _viewer_in_edit_mode(monkeypatch)
+    edit = dlg.btn_rd_edit
+    try:
+        _show_result(monkeypatch, dlg, "970012345601234567")
+        assert not edit.isEnabled()                              # not editing: no Edit here
+        _show_result(monkeypatch, dlg, "990000000000001")
+        assert edit.isEnabled()
+        edit.click()
+        _settle()
+        assert dlg._rd_edit_mode
+        dlg.text_ms.setPlainText("an edit that was not saved")
+        _show_result(monkeypatch, dlg, "970012345601234567")
+        assert not dlg.btn_img.isEnabled()                       # the result's Genizah-only actions
+        assert edit.isEnabled() and edit.text() == without_icon(tr("❌ Exit Edit"))
+        edit.click()
+        _settle()
+        assert not dlg._rd_edit_mode and dlg.text_ms.isReadOnly()
+        assert "not saved" not in dlg.text_ms.toPlainText()
+        assert not edit.isEnabled() and edit.text() == without_icon(tr("✏️ Edit"))
+        _show_result(monkeypatch, dlg, "990000000000001")
+        assert edit.isEnabled()
+    finally:
+        dlg.close()
+        dlg.deleteLater()
+
+
+@pytest.mark.parametrize("enabled, visible", [(False, True), (False, False)],
+                         ids=["my_library", "synthetic"])
+@pytest.mark.parametrize("leave", ["exit_edit", "sent"])
+def test_browses_exit_edit_stays_usable_where_edit_is_not_offered(themed, enabled, visible, leave):
+    """A My Library page turns Edit off, a synthetic record hides it; there is no Cancel. While
+    editing, Exit Edit stays enabled and shown; once out (Exit Edit, or a sent correction), the
+    page's own offer is back."""
+    w = _edit_host()
+    edit = w.btn_b_edit
+    w.browse_text.setPlainText("the page as it is")
+    _shown(w.host, 700, 200)
+    try:
+        w._browse_offer_edit(enabled, visible=visible)
+        assert edit.isEnabled() == enabled and edit.isVisible() == visible
+        w._browse_offer_edit(True)                               # a Genizah page: Edit
+        app.GenizahGUI._browse_toggle_edit_mode(w)
+        assert w.browse_edit_mode
+        w.browse_text.setPlainText("an edit that was not saved")
+        w._browse_offer_edit(enabled, visible=visible)           # then the other page, still editing
+        assert edit.isEnabled() and edit.isVisible() and edit.text() == without_icon(tr("❌ Exit Edit"))
+        if leave == "exit_edit":
+            app.GenizahGUI._browse_toggle_edit_mode(w)              # Exit Edit: Cancel's way out
+            assert w.browse_text.toPlainText().strip().endswith("the page as it is")
+        else:
+            app.GenizahGUI._browse_exit_edit_mode(w)                # what a sent correction calls
+        assert not w.browse_edit_mode and w.browse_text.isReadOnly()
+        assert edit.isEnabled() == enabled and edit.isVisible() == visible
+    finally:
+        w.host.close()
+        w.host.deleteLater()
+
+
+def test_browses_my_library_page_and_synthetic_record_offer_edit_through_the_one_helper():
+    """The two places that take Edit away from Browse call _browse_offer_edit (which keeps Exit
+    Edit while editing): a My Library page, run for real until it, and a synthetic record's
+    enrichment; nothing else in the program switches Edit on or off or shows or hides it."""
+    import pathlib
+    import re
+    offered = []
+
+    def offer(*a, **k):
+        offered.append((a, k))
+        raise _Past
+    page = {"p_num": 1, "text": "x", "current_idx": 1, "total_pages": 1}
+    h = MagicMock(_browse_offer_edit=offer)
+    h.searcher.get_local_browse_page.return_value = page
+    with pytest.raises(_Past):
+        app.GenizahGUI._open_local_browse_page(h, "970012345601234567")
+    assert offered == [((False,), {})]
+    src = (pathlib.Path(__file__).resolve().parent.parent / "genizah_app.py").read_text(encoding="utf-8")
+    assert "self._browse_offer_edit(not _is_synth_row, visible=not _is_synth_row)" in src
+    switched = re.findall(r"btn_b_edit\.set(?:Enabled|Visible)\((.*)\)", src)
+    assert sorted(switched) == ["False",                         # built: no page yet
+                                "enabled or self.browse_edit_mode", "visible or self.browse_edit_mode"], switched

@@ -597,7 +597,7 @@ def test_eye_badge_precedence_after_self_otherside():
 
 
 def test_toggle_eye_and_checked_style():
-    """Static scan - toggle label has eye 👁 prefix + QPushButton:checked border rule."""
+    """Static scan - toggle label has eye 👁 prefix and is the program's toggle (the toggle role)."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
 
@@ -609,14 +609,11 @@ def test_toggle_eye_and_checked_style():
         "tr('Visual Similarity') call must still be present in the toggle label"
     )
 
-    # QPushButton:checked stylesheet rule with a border declaration must exist
-    assert "QPushButton:checked" in src, (
-        "QPushButton:checked stylesheet rule not found — ON state not explicitly styled"
+    # The program's toggle, with its on look (desktop/theme.py), not a stylesheet of its own
+    assert "theme.set_role(self.btn_vs_toggle, theme.TOGGLE_ROLE)" in src, (
+        "the VS toggle must have the toggle role"
     )
-    assert "border" in src[src.find("QPushButton:checked"):src.find("QPushButton:checked") + 200], (
-        "No 'border' declaration found in the QPushButton:checked rule — "
-        "ON state must have an explicit heavier/darker border"
-    )
+    assert "QPushButton:checked" not in src, "the VS toggle's own :checked stylesheet is back"
 
 
 # ---------------------------------------------------------------------------

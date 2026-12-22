@@ -532,8 +532,9 @@ def test_the_other_search_and_submit_buttons_are_the_main_action():
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     assert "theme.set_role(btn, theme.PRIMARY_ROLE, narrow=True)" in app_src          # Resume
     assert "theme.set_role(self.btn_b_save_correction, theme.PRIMARY_ROLE)" in app_src
-    for quiet in ("self.btn_b_save_draft", "self.btn_b_cancel_edit"):
-        assert f"theme.set_role({quiet}, theme.QUIET_ROLE)" in app_src
+    assert "theme.set_role(self.btn_b_save_draft, theme.QUIET_ROLE)" in app_src
+    # Browse's edit bar has no Cancel: Exit Edit is the way out, as in the Viewer.
+    assert "btn_b_cancel_edit" not in app_src
 
 
 def test_the_red_and_the_grey_buttons_are_the_danger_and_the_quiet_role():

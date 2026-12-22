@@ -4372,6 +4372,11 @@ class GenizahGUI(QMainWindow):
 
     def _browse_toggle_edit_mode(self):
         """Toggle edit mode for inline corrections."""
+        if self.browse_edit_mode:
+            # Exit Edit first: leaving asks for no account. It is the one way out, and behind the
+            # check a sign-out while editing left the page stuck in edit mode.
+            self._browse_cancel_edit()
+            return
         if not self.corrections_client.is_logged_in():
             QMessageBox.warning(self, tr("Login Required"), tr("Please login to make corrections."))
             return
@@ -4379,29 +4384,25 @@ class GenizahGUI(QMainWindow):
             QMessageBox.warning(self, tr("No Document"), tr("Please load a document first."))
             return
 
-        if self.browse_edit_mode:
-            # Exit edit mode
-            self._browse_cancel_edit()
-        else:
-            # Enter edit mode - reset draft tracking
-            self.browse_edit_mode = True
-            self._browse_draft_correction_id = None
-            self.browse_original_edit_text = self.browse_text.toPlainText()
-            self.browse_text.setReadOnly(False)
-            # Set initial orange border (no changes yet)
-            palette = self.palette()
-            is_dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
-            edit_bg = "#3d3522" if is_dark else "#fffacd"
-            self.browse_text.setStyleSheet(f"background-color: {edit_bg}; border: 2px solid #f39c12;")
-            self.browse_text.textChanged.connect(self._browse_on_text_changed)
-            self.browse_edit_bar.show()
-            self.browse_edit_status.setText("")
-            self.btn_b_save_draft.setEnabled(False)
-            self.btn_b_save_correction.setEnabled(False)
-            self.btn_b_edit.setText(without_icon(tr("❌ Exit Edit")))
-            self.btn_b_edit.setToolTip(without_icon(tr("❌ Exit Edit")))     # not "Enable edit mode"
-            set_icon(self.btn_b_edit, "close", emoji="\u274C")
-            theme.set_role(self.btn_b_edit, theme.DANGER_ROLE)
+        # Enter edit mode - reset draft tracking
+        self.browse_edit_mode = True
+        self._browse_draft_correction_id = None
+        self.browse_original_edit_text = self.browse_text.toPlainText()
+        self.browse_text.setReadOnly(False)
+        # Set initial orange border (no changes yet)
+        palette = self.palette()
+        is_dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
+        edit_bg = "#3d3522" if is_dark else "#fffacd"
+        self.browse_text.setStyleSheet(f"background-color: {edit_bg}; border: 2px solid #f39c12;")
+        self.browse_text.textChanged.connect(self._browse_on_text_changed)
+        self.browse_edit_bar.show()
+        self.browse_edit_status.setText("")
+        self.btn_b_save_draft.setEnabled(False)
+        self.btn_b_save_correction.setEnabled(False)
+        self.btn_b_edit.setText(without_icon(tr("❌ Exit Edit")))
+        self.btn_b_edit.setToolTip(without_icon(tr("❌ Exit Edit")))     # not "Enable edit mode"
+        set_icon(self.btn_b_edit, "close", emoji="\u274C")
+        theme.set_role(self.btn_b_edit, theme.DANGER_ROLE)
 
     def _browse_on_text_changed(self):
         """Handle text changes in edit mode."""
@@ -4457,6 +4458,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_edit.setToolTip(tr("Enable edit mode to make corrections"))
         set_icon(self.btn_b_edit, "edit")
         theme.clear_role(self.btn_b_edit)
+        self._browse_offer_edit(*getattr(self, '_browse_edit_offer', (True, True)))   # the page's again
 
     def _browse_exit_edit_mode(self):
         """Exit edit mode without restoring text (after successful submit)."""
@@ -4474,6 +4476,15 @@ class GenizahGUI(QMainWindow):
         self.btn_b_edit.setToolTip(tr("Enable edit mode to make corrections"))
         set_icon(self.btn_b_edit, "edit")
         theme.clear_role(self.btn_b_edit)
+        self._browse_offer_edit(*getattr(self, '_browse_edit_offer', (True, True)))   # sent: as Exit Edit
+
+    def _browse_offer_edit(self, enabled, visible=True):
+        """Edit only where a correction can be made: off on a My Library page, hidden on a synthetic
+        record. While editing, Exit Edit stays, enabled and shown, whatever the page: with no Cancel
+        in the edit bar, it is the one way out."""
+        self._browse_edit_offer = (enabled, visible)
+        self.btn_b_edit.setEnabled(enabled or self.browse_edit_mode)
+        self.btn_b_edit.setVisible(visible or self.browse_edit_mode)
 
     def _browse_save_correction(self, submit=False):
         """Save the inline correction.
@@ -7831,14 +7842,15 @@ class GenizahGUI(QMainWindow):
         self.btn_b_save_correction.setEnabled(False)
         edit_bar_layout.addWidget(self.btn_b_save_correction)
 
-        self.btn_b_cancel_edit = QPushButton(tr("Cancel"))
-        theme.set_role(self.btn_b_cancel_edit, theme.QUIET_ROLE)
-        self.btn_b_cancel_edit.clicked.connect(self._browse_cancel_edit)
-        edit_bar_layout.addWidget(self.btn_b_cancel_edit)
+        # No Cancel here: Exit Edit, in red, is the way out (gives the text back), as in the
+        # Manuscript Viewer.
 
         edit_scroll = _make_scrollable_row(edit_bar_layout)
         edit_scroll.setStyleSheet("QScrollArea { background: transparent; } QScrollBar:horizontal { height: 6px; }")
         edit_outer.addWidget(edit_scroll)
+        # One row high. The scroll area inside is Expanding, so without this the bar took half
+        # the free height and pushed the text down.
+        self.browse_edit_bar.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
         self.browse_edit_bar.hide()
         text_layout.addWidget(self.browse_edit_bar)
@@ -9040,8 +9052,7 @@ class GenizahGUI(QMainWindow):
         # inventories). Hide AND disable the Edit button on synthetic;
         # backend reject in corrections_client.py is the load-bearing gate.
         _is_synth_row = is_synthetic_sys_id(sid)
-        self.btn_b_edit.setEnabled(not _is_synth_row)
-        self.btn_b_edit.setVisible(not _is_synth_row)
+        self._browse_offer_edit(not _is_synth_row, visible=not _is_synth_row)   # btn_b_edit
         self.btn_b_comment.setEnabled(True)
         self.btn_b_view_corrections.setEnabled(True)
         self.btn_b_joins.setEnabled(True)
@@ -28142,7 +28153,7 @@ class GenizahGUI(QMainWindow):
         # Genizah enrichment callback (_start_browse_enrichment → on_meta_loaded)
         # when the user navigates to a Genizah manuscript.
         _local_only_btns = [
-            'btn_b_catalog', 'btn_b_add_to_puzzle', 'btn_b_edit',
+            'btn_b_catalog', 'btn_b_add_to_puzzle',
             'btn_b_comment', 'btn_b_view_corrections', 'btn_b_joins',
             'btn_b_view_comments',
         ]
@@ -28151,6 +28162,7 @@ class GenizahGUI(QMainWindow):
                 getattr(self, _btn_name).setEnabled(False)
             except Exception:
                 pass
+        self._browse_offer_edit(False)   # btn_b_edit: Exit Edit stays while editing
         try:
             self.browse_version_combo.setEnabled(False)
         except Exception:
