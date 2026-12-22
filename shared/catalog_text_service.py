@@ -11,7 +11,8 @@ the normalizer this process runs (``meta.normalizer_version`` ==
 holds every table it reads, and holds as many records as its ``meta`` says. Any of those failing
 leaves ``is_ready()`` False with the reason in ``unavailable_reason``, and ``search`` answers an
 empty result. ``is_available()`` is readiness AND the ``CATALOG_TEXT_SEARCH_ENABLED`` flag
-(default OFF until the file is on the server, decision 0004). Nothing here raises into a page.
+(on unless turned off on purpose; without the file nothing is offered, decision 0004). Nothing here
+raises into a page.
 ``PRAGMA quick_check`` is the gate's job, not startup's: on a 700 MB file it costs seconds.
 
 A search answers one hit per manuscript, ranked:
@@ -86,14 +87,24 @@ DRIFT_KEYS = (
 )
 
 
-def catalog_text_enabled(default: bool = False) -> bool:
-    """The ``CATALOG_TEXT_SEARCH_ENABLED`` flag, read on every call. Unset, it is *default*:
-    OFF for the website (decision 0004: the file goes up before the flag), ON for the desktop
-    app, whose installer carries the file (desktop/catalog_search.py)."""
-    value = os.environ.get("CATALOG_TEXT_SEARCH_ENABLED")
-    if value is None:
-        return default
-    return value.strip().lower() in {"1", "true", "yes", "on"}
+#: The only values of ``CATALOG_TEXT_SEARCH_ENABLED`` that turn the catalogue text search off.
+CATALOG_TEXT_OFF_VALUES = frozenset({"0", "false", "no", "off"})
+#: The values that turn it on. Anything else, an empty value included, leaves *default*.
+CATALOG_TEXT_ON_VALUES = frozenset({"1", "true", "yes", "on"})
+
+
+def catalog_text_enabled(default: bool = True) -> bool:
+    """The ``CATALOG_TEXT_SEARCH_ENABLED`` flag, read on every call. ON in both apps unless it is
+    turned off on purpose (0, false, no or off): the owner, 2026-12-21, the catalogue search
+    "should never be turned off". Unset, empty or not understood, it is *default*. Still only
+    half the gate: without the sidecar, opened and checked, nothing is offered (decision 0004),
+    so the code can go up before the file as before."""
+    value = (os.environ.get("CATALOG_TEXT_SEARCH_ENABLED") or "").strip().lower()
+    if value in CATALOG_TEXT_OFF_VALUES:
+        return False
+    if value in CATALOG_TEXT_ON_VALUES:
+        return True
+    return default
 
 
 def default_sidecar_path() -> Optional[str]:

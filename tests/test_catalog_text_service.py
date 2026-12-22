@@ -72,13 +72,24 @@ def test_no_file_or_not_a_database_is_not_served(tmp_path):
     assert not service.is_ready() and "cannot open" in service.unavailable_reason
 
 
-def test_available_needs_the_flag_which_is_off_by_default(service, monkeypatch):
+def test_available_needs_the_flag_which_is_on_unless_turned_off(service, monkeypatch):
+    """The owner, 2026-12-21: the catalogue search "should never be turned off". Unset, empty or
+    mistyped leaves it on; only an explicit off value hides it."""
     monkeypatch.delenv("CATALOG_TEXT_SEARCH_ENABLED", raising=False)
-    assert service.is_ready() and not service.is_available()
-    monkeypatch.setenv("CATALOG_TEXT_SEARCH_ENABLED", "1")
-    assert service.is_available()
-    monkeypatch.setenv("CATALOG_TEXT_SEARCH_ENABLED", "off")
-    assert not service.is_available()
+    assert service.is_ready() and service.is_available()
+    for value in ("", "  ", "1", "true", "Yes", "ON", "ture", "enabled"):
+        monkeypatch.setenv("CATALOG_TEXT_SEARCH_ENABLED", value)
+        assert service.is_available(), repr(value)
+    for value in ("0", "false", "No", " off "):
+        monkeypatch.setenv("CATALOG_TEXT_SEARCH_ENABLED", value)
+        assert not service.is_available(), repr(value)
+
+
+def test_the_flag_alone_offers_nothing_without_the_file(tmp_path, monkeypatch):
+    """Decision 0004 still holds with the default on: no file, nothing served."""
+    monkeypatch.delenv("CATALOG_TEXT_SEARCH_ENABLED", raising=False)
+    absent = CatalogTextService(db_path=str(tmp_path / "absent.db"))
+    assert not absent.is_ready() and not absent.is_available()
 
 
 def test_a_title_outranks_a_full_text_and_prefixes_come_last(service):

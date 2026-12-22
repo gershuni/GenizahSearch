@@ -1719,7 +1719,7 @@ necessary but not sufficient: the feature is served only when its data is presen
 | `PASSAGE_PARALLELS_ENABLED` | `false` | Serves `method='passage'` (with a loaded passage index). Read once at startup: a change needs a restart. |
 | `PASSAGE_MULTI_WITNESS_ENABLED` | `false` | Serves multi-witness search (with `method='passage'` available). Read once at startup: a change needs a restart. |
 | `EDITIONS_SEARCH_ENABLED` | `false` | The scholarly editions in the text search: the API reads them only when this is on for everyone and the editions index is ready. Turning it off applies at once; turning it on needs a restart, because the index is opened at startup only while the switch is not off. |
-| `CATALOG_TEXT_SEARCH_ENABLED` | `false` | Serves `search_mode="catalog"` (with the catalogue text data present). Turning it off applies at once; turning it on needs a restart, because the data is opened at startup only while the switch is on. |
+| `CATALOG_TEXT_SEARCH_ENABLED` | `true` | Serves `search_mode="catalog"` (with the catalogue text data present). Only `0`, `false`, `no` or `off` turn it off. Turning it off applies at once; turning it back on needs a restart, because the data is opened at startup only while the switch is on. |
 | `MCP_ENABLED` | `false` | Serves the MCP server at `POST /mcp`. Read once at startup: a change needs a restart. |
 
 The research skill reads two variables of its own: `GENIZAH_API_BASE` (default

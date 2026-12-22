@@ -66,6 +66,7 @@ GENIZAH_PORT=8081
 GENIZAH_FJMS_DB_PATH=  # optional absolute fjms_enrichment.db path; from a git worktree point it at the main checkout's file, never a junction (docs/guides/ENV_VARS.md)
 WEB_PUZZLE_ENABLED=true   # enables web puzzle page (set false to hide)
 ATLAS_PREVIEW_ENABLED=false  # Visual Atlas Preview beta (/atlas); default OFF, ANDed with baked-asset readiness
+CATALOG_TEXT_SEARCH_ENABLED=true  # the catalogue text search (Catalog mode, API/MCP search_mode='catalog'); default ON, only 0/false/no/off turn it off; ANDed with catalog_data/catalog_text.db present and checked (web/catalog_assets.py)
 MANUSCRIPT_INDEXING_ENABLED=false  # search engines may index the plain manuscript pages; default OFF, ANDed with each source's credit on the page (web/manuscript_indexing.py); withdraw is the only way back from true
 MANUSCRIPT_SITEMAP_CHUNKS=0  # 40,000-address sitemap files of the plain pages listed once a page can be indexed; each records file takes its manuscripts' Browse files out of sitemap.xml; default 0
 GOOGLEBOT_DAILY_EXEMPT_ENABLED=false  # verified Googlebot (user agent + Google's published ranges) spends no daily budget on the plain record and whole-text pages, and no per-minute browse limiter on the whole-text page; the record page's minute limit stays (web/verified_googlebot.py); default OFF

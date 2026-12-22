@@ -63,10 +63,11 @@ def test_offered_when_the_file_is_where_the_service_looks(tmp_path, monkeypatch)
     assert not cs.catalog_offered()                 # turned off on purpose
 
 
-def test_the_websites_default_stays_off(monkeypatch):
+def test_the_website_has_the_same_default_since_2026_12_21(monkeypatch):
+    """The website's default was OFF until 2026-12-21; both apps are now on unless it is turned off."""
     from shared.catalog_text_service import catalog_text_enabled
     monkeypatch.delenv("CATALOG_TEXT_SEARCH_ENABLED", raising=False)
-    assert catalog_text_enabled() is False and catalog_text_enabled(default=True) is True
+    assert catalog_text_enabled() is True and catalog_text_enabled(default=True) is True
 
 
 # --- genizah_app on small hosts -------------------------------------------------------------

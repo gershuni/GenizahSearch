@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Whether the website serves the catalogue text search, and its startup hook.
 
-Fail-closed, per decision 0004: the ``CATALOG_TEXT_SEARCH_ENABLED`` flag AND a sidecar that
-``shared/catalog_text_service.py`` opened and checked. The file is opened once, at startup, off
-the event loop (``open_catalog_text_on_startup``); until then, and whenever the flag is off or
-the file was refused, ``catalog_available()`` is False and no page offers the search: no
+Fail-closed, per decision 0004: the ``CATALOG_TEXT_SEARCH_ENABLED`` flag (on unless set to 0,
+false, no or off) AND a sidecar that ``shared/catalog_text_service.py`` opened and checked. The
+file is opened once, at startup, off the event loop (``open_catalog_text_on_startup``); until
+then, and whenever the flag is turned off or the file is missing or was refused,
+``catalog_available()`` is False and no page offers the search: no
 Catalogue mode, no ``%`` shortcut, no offer under an empty text search, and the public API
 refuses ``search_mode='catalog'``.
 """
