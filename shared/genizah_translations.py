@@ -1787,6 +1787,10 @@ TRANSLATIONS = {
     "Filter Results": "סנן תוצאות",
     "Filter by shelfmark": "סנן לפי מספר מדף",
     "Filter by title": "סנן לפי כותרת",
+    "Exact phrase": "ביטוי מדויק",
+    "Any of the words": "אחת המילים",
+    "Words are separated by spaces; for terms of several words, separate them with commas":
+        "מילים מופרדות ברווח; לביטוי של כמה מילים הפרידו בפסיקים",
     "Filter by text": "סנן לפי טקסט",
     "Apply Filters": "החל מסננים",
     "Clear Filters": "נקה מסננים",

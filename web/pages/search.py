@@ -73,6 +73,8 @@ from shared.refinement import (RefinementStep, chain_needs_completion, complete_
                                steps_that_cannot_complete)
 from shared.search_engine import MODES_WITHOUT_GAP, MODES_WITHOUT_TABULAR, _consume_last_responsa_downgrade, consume_last_search_cutoff
 from shared.search_mode_signs import split_mode_sign
+from shared.title_filter import title_matches
+from web.components.title_filter_box import TitleFilterBox
 from shared.option_help import advanced_caption, variants_caption
 from web.pages.search_advanced_row import AdvancedRow
 from web.pages.search_variant_choice import (
@@ -2672,18 +2674,19 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # Changed to H4 semantic heading
                     h4(tr('Filter Results'), classes='text-sm font-medium', style='color: var(--text-secondary);')
 
-                with ui.grid(columns=3).classes('w-full gap-2'):
+                with ui.grid(columns='1fr 1.6fr 1fr').classes('w-full gap-2'):  # title: room for its mode
                     filter_shelfmark = ui.input(
                         placeholder=tr('Filter by shelfmark')
                     ).classes('w-full').props('outlined dense clearable')
 
-                    filter_title = ui.input(
-                        placeholder=tr('Filter by title')
-                    ).classes('w-full').props('outlined dense clearable').style('direction: rtl;')
+                    filter_title = (title_box := TitleFilterBox(tr, tr('Filter by title'))).input  # phrase/all/any
 
                     filter_snippet = ui.input(
                         placeholder=tr('Filter by text')
                     ).classes('w-full').props('outlined dense clearable').style('direction: rtl;')
+
+                for _box in (filter_shelfmark, filter_title, filter_snippet):  # Enter applies, as the button
+                    _box.on('keydown.enter', lambda: apply_filters())
 
                 # Post-search measurement filters, with the
                 # panel's meaning: width, height and lines from the catalogue
@@ -3355,7 +3358,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # All filters must match
             if shelfmark_filter and shelfmark_filter not in shelfmark:
                 continue
-            if title_filter and title_filter not in title:
+            if title_filter and not title_matches(title, title_filter, title_box.mode):  # shared/title_filter.py
                 continue
             if snippet_filter and snippet_filter not in snippet:
                 continue

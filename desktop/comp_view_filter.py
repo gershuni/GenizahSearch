@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, FrozenSet, List, Optional
 
 from shared.passage_cues import has_cue_hit
+from shared.title_filter import title_matches
 
 # Column keys. The host maps its comp_col_* indices to these.
 MS_LEVEL_COLUMNS = ("library", "shelfmark", "title", "printed")
@@ -60,13 +61,18 @@ def page_key(page: dict) -> tuple:
     return (page.get("uid") or "", page.get("raw_header") or "")
 
 
-def text_matches(text: str, rule: dict) -> bool:
+def text_matches(text: str, rule: dict, title: bool = False) -> bool:
     """Same semantics as ``GenizahGUI._text_matches_filter``: case-insensitive
-    substring, optionally negated; an empty needle matches everything."""
+    substring, optionally negated; an empty needle matches everything.
+    *title* (the Title column): the rule's ``mode`` reads the text as an exact
+    phrase, all the words or any of them (shared/title_filter.py)."""
     needle = (rule.get("text") or "").strip()
     if not needle:
         return True
-    contains = needle.lower() in (text or "").lower()
+    if title:
+        contains = title_matches(text, needle, rule.get("mode"))
+    else:
+        contains = needle.lower() in (text or "").lower()
     return (not contains) if rule.get("exclude") else contains
 
 
@@ -129,7 +135,7 @@ def manuscript_passes(ms_item: dict, state: FilterState, host: FilterHost) -> bo
     if ms_rules:
         fields = host.ms_fields(ms_item) or {}
         for key, rule in ms_rules.items():
-            if not text_matches(fields.get(key, ""), rule):
+            if not text_matches(fields.get(key, ""), rule, title=key == "title"):
                 return False
     sid = None
     if state.printed_state != "all":

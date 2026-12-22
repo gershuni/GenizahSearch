@@ -25364,11 +25364,15 @@ class GenizahGUI(QMainWindow):
             column_label,
             current_text=current.get("text", ""),
             exclude=current.get("exclude", False),
+            title_modes=column == self.COL_TITLE,
+            mode=current.get("mode"),
         )
         if dlg.exec():
             text = dlg.get_text().strip()
             if text:
                 self.results_filters[column] = {"text": text, "exclude": dlg.is_exclude()}
+                if column == self.COL_TITLE:
+                    self.results_filters[column]["mode"] = dlg.get_mode()
             else:
                 self.results_filters.pop(column, None)
             self._update_results_filter_indicators()
@@ -26241,11 +26245,15 @@ class GenizahGUI(QMainWindow):
             column_label,
             current_text=current.get("text", ""),
             exclude=current.get("exclude", False),
+            title_modes=column == self.comp_col_title,
+            mode=current.get("mode"),
         )
         if dlg.exec():
             text = dlg.get_text().strip()
             if text:
                 self.comp_filters[column] = {"text": text, "exclude": dlg.is_exclude()}
+                if column == self.comp_col_title:
+                    self.comp_filters[column]["mode"] = dlg.get_mode()
             else:
                 self.comp_filters.pop(column, None)
             self._update_comp_filter_indicators()
@@ -26592,7 +26600,7 @@ class GenizahGUI(QMainWindow):
                 text = node.text(self.comp_col_printed)
             else:
                 continue
-            if not self._text_matches_filter(text, rule):
+            if not _cvf.text_matches(text, rule, title=column == self.comp_col_title):
                 return False
         # 3-state printed filter (like regular search results)
         if self._comp_printed_filter_state != 'all':
@@ -26609,15 +26617,8 @@ class GenizahGUI(QMainWindow):
                 return False
         return True
 
-    def _text_matches_filter(self, text, rule):
-        needle = (rule.get("text") or "").strip()
-        if not needle:
-            return True
-        haystack = (text or "").lower()
-        contains = needle.lower() in haystack
-        if rule.get("exclude"):
-            return not contains
-        return contains
+    def _text_matches_filter(self, text, rule, title=False):
+        return _cvf.text_matches(text, rule, title=title)
 
     def start_metadata_loading(self, ids):
         if not ids:
