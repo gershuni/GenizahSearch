@@ -45,7 +45,7 @@ def test_the_atlas_title_is_the_size_of_every_other_page_title():
 def test_a_phone_page_can_scroll_clear_of_the_cite_chip():
     css = _read('web/static/common.css')
     chip = _read('web/citation_chip.py')
-    up = int(re.search(r'bottom:\s*(\d+)px', chip).group(1))
+    up = int(re.search(r'^CHIP_BOTTOM_PX = (\d+)$', chip, re.M).group(1))
     high = int(re.search(r'\.citation-chip-btn\.q-btn \{[^}]*min-height:\s*(\d+)px', css).group(1))
     for width in (640, 480):
         blocks = re.findall(r'@media \(max-width: %dpx\) \{(.*?)\n\}' % width, css, re.S)

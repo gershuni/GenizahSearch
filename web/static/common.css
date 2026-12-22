@@ -897,17 +897,17 @@ body {
 .q-drawer--mini .nav-separator { margin: 6px 12px !important; }
 body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 
-/* Sidebar Footer. Room under it for the "How to cite" chip, which floats over the
-   sidebar's foot (web/citation_chip.py): the footer can scroll clear of it. */
+/* Sidebar Footer. The "How to cite" chip floats at the bottom right, away from the menu
+   (web/citation_chip.py), so the footer needs no room for it. */
 .sidebar-footer {
-    padding: 10px 16px 56px;
+    padding: 10px 16px;
     border-top: 1px solid var(--border-light);
     margin-top: auto;
 }
 
 /* The "How to cite" chip -- replaces the global citation FOOTER.
-   Small, floating, always visible, bottom-start where the footer
-   band used to be. z-index is set inline at 2000, matching the footer it
+   Small, floating, always visible, at the bottom right, away from the side menu
+   in both languages. z-index is set inline at 2000, matching the footer it
    replaces: above page content, and below Quasar's dialogs at 6000 so a dialog
    is never covered by a citation chip. */
 .citation-chip-btn.q-btn {
@@ -1368,7 +1368,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     body { overflow-x: hidden; }
 }
 
-/* Mobile. 56px at the foot of the page, as under the sidebar's footer: room for the
+/* Mobile. 56px at the foot of the page: room for the
    "How to cite" chip, which floats over the page's bottom corner (web/citation_chip.py:
    14px up, 32px high). With 12px or 8px there, the chip sat on the last line of a page
    scrolled to its end (/ai, /settings, /whats-new, /start). */
@@ -3220,7 +3220,10 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     max-height: calc(100vh - 96px); overflow-y: auto;
 }
 .lists-content { padding: 16px 20px; min-height: 50vh; }
-.lists-preview { display: none; padding: 12px 16px 16px; }
+/* 56px at its foot: in English the preview is on the right, its foot 16-20px from the window's
+   bottom, under the "How to cite" chip (14px up, 32px high, web/citation_chip.py); its end
+   scrolls clear of it. */
+.lists-preview { display: none; padding: 12px 16px 56px; }
 @media (min-width: 1440px) {
     .lists-layout.has-list { grid-template-columns: 240px minmax(0, 1fr) minmax(300px, 360px); }
     .lists-layout.has-list .lists-preview {

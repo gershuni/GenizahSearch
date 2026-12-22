@@ -62,6 +62,10 @@ from web.translations import tr
 
 logger = logging.getLogger(__name__)
 
+#: The chip's place: this far up from the bottom and in from the right edge of the window.
+CHIP_BOTTOM_PX = 14
+CHIP_SIDE_PX = 14
+
 #: client id -> the chip's repaint function. One entry per live connection.
 #: Entries are dropped when the client is gone (see `_forget`), so a long-lived
 #: process does not accumulate one per page view.
@@ -129,12 +133,15 @@ def render_citation_chip(*, lang: str = 'en') -> None:
 
     state: Dict[str, Any] = {'page': None}
 
-    # Fixed, bottom-start, where the footer used to sit. z-index 2000 matches
+    # Fixed at the bottom RIGHT in both languages: the side away from the side menu, which is on
+    # the left in Hebrew and in English (`web/main.py` asks Quasar for 'right' in RTL, which it
+    # draws on the left). Bottom-start, as before, put it over the menu's foot in English (the
+    # theme buttons, the accessibility and privacy links). z-index 2000 matches
     # the footer it replaces -- ABOVE page content, and deliberately BELOW
     # Quasar's dialogs (6000), so a dialog is never obscured by a citation chip.
     # `print-hide`: the printed sheet carries its own masthead and citation.
     chip = ui.element('div').classes('citation-chip print-hide').style(
-        'position: fixed; bottom: 14px; inset-inline-start: 14px; z-index: 2000;'
+        f'position: fixed; bottom: {CHIP_BOTTOM_PX}px; right: {CHIP_SIDE_PX}px; z-index: 2000;'
     )
 
     with chip:
