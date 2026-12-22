@@ -32,6 +32,9 @@ from shared.genizah_translations import TRANSLATIONS
 
 from shared.config import Config
 from shared.search_tokenizer import register_search_tokenizers
+from shared.tantivy_commit import (
+    CountingWriter, CountOutOfMemory, IncompleteCommit, commit as commit_index, discard_incomplete,
+    is_access_denied, remove_folder)
 from shared.text_normalize import strip_search_diacritics
 from shared.browse_map_utils import dedupe_browse_map
 from shared.index_format import write_index_format
@@ -430,7 +433,9 @@ class Indexer:
 
         *cancel*: a callable; when it answers True at a check (every few hundred pages,
         between the phases) the build stops with :class:`IndexBuildCancelled`. A build
-        beside the live index that stops or fails removes what it wrote.
+        beside the live index that stops or fails removes what it wrote; one built in place
+        removes its folder when a retried commit came out short of documents
+        (shared/tantivy_commit.py: ``IncompleteCommit``), since the program would open it.
 
         *progress_callback(lines_read, total_lines)* ticks through the corpus files;
         *phase_callback(phase, done, total)* reports the phases after them:
@@ -467,12 +472,21 @@ class Indexer:
         try:
             return self._build(db_path, browse_map_path, progress_callback, phase_callback, cancel,
                                seams=seams, reversed_field=reversed_field, seam_words=seam_words)
-        except BaseException:
+        except BaseException as exc:
             if beside:
                 # The failed build's writer and index are gone (_build drops them before
                 # raising); its folder follows. The live index was never touched.
                 gc.collect()
                 discard_staged_index(Config.INDEX_DIR, Config.BROWSE_MAP)
+            elif isinstance(exc, (IncompleteCommit, CountOutOfMemory)):
+                # Built in place of the live index (removed above): the retried commit saved an
+                # index short of documents (or one whose count ran out of memory, unchecked), and
+                # the program would open it at its next start.
+                discard_incomplete(db_path)
+            if isinstance(exc, IncompleteCommit) and cancel is not None and cancel():
+                # Cancel was pressed while the retried commit ran: its short index is gone (above),
+                # and the build ends as cancelled, not with an indexing error.
+                raise IndexBuildCancelled() from exc
             raise
 
     @staticmethod
@@ -498,13 +512,18 @@ class Indexer:
         # Register hebword (+ builtins) before the writer tokenizes content.
         register_search_tokenizers(index)
         writer = index.writer(heap_size=500_000_000)
+        # Counts every document written (pages, manuscripts, parts): a commit tried again must find
+        # them all (shared/tantivy_commit.py).
+        counted = CountingWriter(writer)
         try:
             total_docs, system_pages, browse_map = self._write_documents(
-                writer, progress_callback, phase_callback, cancel, build, started)
+                counted, progress_callback, phase_callback, cancel, build, started)
             self._check_cancel(cancel)
             self._report_phase(phase_callback, 'commit', 0, 0)
             LOGGER.info("Committing index (this may take a moment)...")
-            writer.commit()
+            # Windows may refuse it for a moment: tried again, and checked complete
+            commit_index(writer, db_path, index=index, written=counted.added,
+                         check_cancel=lambda: self._check_cancel(cancel))   # Cancel while it waits
             writer.wait_merging_threads()
             build['main_committed_s'] = round(time.perf_counter() - started, 1)
         finally:
@@ -512,6 +531,7 @@ class Indexer:
             # writer or index: on Windows their open files would keep the folder from
             # being removed (a failed build beside the live one) or renamed (the swap).
             writer = None
+            counted = None
             index = None
         # A merge Tantivy could not record leaves its files behind (collect_merge_leftovers)
         collect_merge_leftovers(db_path)
@@ -519,8 +539,8 @@ class Indexer:
         if seams:
             self._check_cancel(cancel)
             seam_path = os.path.join(db_path, SEAMS_SUBDIR)
-            build['seams'] = self._build_seam_index(seam_path, system_pages, seam_words,
-                                                    phase_callback=phase_callback, cancel=cancel)
+            build['seams'] = self._build_seams_retried(seam_path, system_pages, seam_words,
+                                                       phase_callback=phase_callback, cancel=cancel)
             collect_merge_leftovers(seam_path)
             build['seams_committed_s'] = round(time.perf_counter() - started, 1)
 
@@ -653,6 +673,47 @@ class Indexer:
         self._report_phase(phase_callback, 'aggregates', aggregates_total, aggregates_total)
         build['pages_and_aggregates_s'] = round(time.perf_counter() - started, 1)
         return total_docs, system_pages, browse_map
+
+    #: Pauses before the seam index is built again after Windows refused its commit.
+    SEAM_BUILD_PAUSES = (0.5, 2.0)
+
+    def _build_seams_retried(self, seam_path, system_pages, seam_words, *, phase_callback=None,
+                             cancel=None):
+        """``_build_seam_index``, built again from the start when Windows refused its commit
+        (shared/tantivy_commit.py: this refusal ends the build).
+
+        Not by routing its commit through ``commit_index``: ``_build_seam_index`` writes the seam
+        documents, so its source is pinned to INDEX_BUILDER_VERSION (tests/test_index_provenance.py),
+        and a new version would make this build refuse every prebuilt index made before it. The
+        folder of the refused attempt is removed first, so nothing of it is kept, not even the
+        documents a refused writer thread may have lost: each attempt writes every seam into an
+        empty folder and commits once. Its documents are the same at every attempt: the seam build
+        reads only what the main build left. Cancel is honoured between attempts, before the pause
+        and again before the next build, and before the last attempt's refusal is raised: Cancel
+        pressed while it ran ends the build as cancelled, not with the refusal."""
+        for attempt, pause in enumerate((*self.SEAM_BUILD_PAUSES, None), 1):
+            try:
+                return self._build_seam_index(seam_path, system_pages, seam_words,
+                                              phase_callback=phase_callback, cancel=cancel)
+            except ValueError as exc:
+                if not is_access_denied(exc):
+                    raise
+                if pause is None:
+                    self._check_cancel(cancel)    # pressed during the last attempt: a cancellation
+                    raise
+                LOGGER.warning("Seam index commit refused by Windows (attempt %d), building it again: %s",
+                               attempt, exc)
+                refused = exc
+            self._check_cancel(cancel)    # Cancel was pressed: no pause, no second build
+            gc.collect()           # the refused attempt's writer: no file of it left open
+            time.sleep(pause)
+            # Cancel is asked between the removal's tries too: a folder held open could keep it
+            # trying for about ten seconds.
+            if not remove_folder(seam_path, stop=cancel):
+                self._check_cancel(cancel)    # pressed while the folder was held: a cancellation
+                raise refused       # its folder could not be removed: report the refusal
+            self._check_cancel(cancel)    # pressed during the pause or the removal
+        raise AssertionError("unreachable")
 
     def _build_seam_index(self, seam_path, system_pages, seam_words, *, phase_callback=None, cancel=None):
         """The seam index (§6.1) from the pages the main build read: one document per

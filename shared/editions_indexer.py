@@ -79,6 +79,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 from shared.edition_search_text import CLEANER_VERSION, SOURCE_FGP, SOURCE_PGP, SearchText, search_text
+from shared.tantivy_commit import commit as commit_index
 from shared.thread_local_db import sqlite_file_uri
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -897,7 +898,9 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
         if doc.language:
             entry["language"] = doc.language
         edition_map[doc.sys_id].append(entry)
-    writer.commit()
+    # Windows may refuse it for a moment: tried again, and checked complete
+    commit_index(writer, db_path, index=index, written=len(docs),
+                 check_cancel=lambda: _check_stop(should_stop))   # Stop while it waits
     writer.wait_merging_threads()
     _check_stop(should_stop)
 

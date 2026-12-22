@@ -102,6 +102,7 @@ EXTRACTED_MODULES = [
     "shared/fuzzy_profiles.py",       # the recall harness's candidate Fuzzy variants (off by default)
     "shared/edition_search_text.py",     # editions search: an edition's search text
     "shared/editions_indexer.py",        # editions search: the editions index builder
+    "shared/tantivy_commit.py",          # an index commit Windows refused, tried again
     "shared/editions_search.py",         # editions search: switch, source choice, grouping
     "shared/editions_preview.py",        # editions search: the first grouped rows while it runs
     "shared/gc_pause.py",                # the collector paused while many rows are made

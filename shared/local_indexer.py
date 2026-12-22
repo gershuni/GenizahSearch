@@ -3536,12 +3536,8 @@ class LocalIndexer:
         on the message rather than the exception type because the binding
         normalizes platform errors into ValueError.
         """
-        msg = str(exc) or ""
-        return (
-            "os error 5" in msg
-            or "Access is denied" in msg
-            or "access is denied" in msg
-        )
+        from shared.tantivy_commit import is_access_denied  # noqa: PLC0415 -- the commit path only
+        return is_access_denied(exc)
 
     def _commit_writer_with_retry(self) -> None:
         """Commit the Tantivy writer with retry/backoff on Windows os error 5.

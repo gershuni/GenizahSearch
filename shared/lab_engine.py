@@ -22,6 +22,8 @@ except ImportError:
 
 from shared.config import Config
 from shared.lab_settings import LabSettings
+from shared.tantivy_commit import (
+    CountOutOfMemory, IncompleteCommit, commit as commit_index, discard_incomplete)
 from shared.text_normalize import strip_nikud_joining_words, strip_search_diacritics
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from shared.composition_windows import (
@@ -266,7 +268,10 @@ class LabEngine:
         builder.add_text_field("content", stored=True, tokenizer_name="simple")
 
         schema = builder.build()
-        index = tantivy.Index(schema, path=Config.LAB_INDEX_DIR)
+        # A new, empty index even where the earlier one could not be removed (a file of it held
+        # open): a retried commit is checked by the documents the index holds
+        # (shared/tantivy_commit.py), and the earlier index's would be counted with the new ones.
+        index = tantivy.Index(schema, path=Config.LAB_INDEX_DIR, reuse=False)
         self._ensure_lab_tokenizers(index)
         writer = index.writer(heap_size=50_000_000)
 
@@ -352,7 +357,18 @@ class LabEngine:
         process_file(Config.FILE_V8, "V0.8")
         process_file(Config.FILE_V7, "V0.7")
 
-        writer.commit()
+        # Windows may refuse it for a moment: tried again, and checked complete
+        try:
+            commit_index(writer, "the lab index", index=index, written=total_docs)
+        except (IncompleteCommit, CountOutOfMemory):
+            # The Lab index is written where it is opened (_reload_lab_index takes any index that
+            # opens): the short index the retried commit saved (or one whose count ran out of
+            # memory, so unchecked) goes with its folder. The writer
+            # and index are let go first, as _build does: a file still open can keep a folder
+            # from being removed (not on the Windows 11 these tests ran on).
+            writer = index = None
+            discard_incomplete(Config.LAB_INDEX_DIR)
+            raise
         LAB_LOGGER.info(f"Rebuild done. {total_docs} docs committed.")
         self._reload_lab_index()
         return total_docs

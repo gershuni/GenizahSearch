@@ -16,6 +16,7 @@ paths: the fast and the deep (batched) scan, and the My Library (LOCAL) loop.
 from __future__ import annotations
 
 import gc
+import logging
 import re
 
 import pytest
@@ -56,21 +57,40 @@ def lab(tmp_path_factory):
             f.write(f'==> 99{n:016d}_IE{n}_P{n}_FL{n} <==\n{COMPOSITION}\n{FILLER} {n}\n')
     patches = {'LAB_INDEX_DIR': str(root / 'lab_index'), 'FILE_V8': str(corpus),
                'FILE_V7': str(root / 'none.txt'), 'LAB_WEIGHTS_FILE': str(root / 'none.json'),
-               'LOCAL_LAB_INDEX_DIR': str(root / 'no_local_lab')}
+               'LOCAL_LAB_INDEX_DIR': str(root / 'no_local_lab'),
+               # The rebuild writes a letter-frequency report (calculate_smart_weights): here, not
+               # over the user's own in Documents.
+               'REPORTS_DIR': str(root / 'reports'),
+               # And it imports genizah_core, which opens the program's two logs: here too.
+               'LOG_FILE': str(root / 'genizah.log'), 'LAB_DIR': str(root / 'lab'),
+               'LAB_LOG_FILE': str(root / 'lab' / 'lab_genizah.log')}
     saved = {name: getattr(Config, name) for name in patches}
     saved_load = LabSettings.load
     LabSettings.load = lambda self: None
+    # The program's loggers keep their own handlers out of these tests (test_tantivy_commit:
+    # quiet_program_logs, by hand here: the fixture is the module's).
+    loggers = [logging.getLogger(name) for name in ('genizah', 'GenizahLab')]
+    saved_logs = [(log.handlers, log.propagate) for log in loggers]
+    for log in loggers:
+        stderr = logging.StreamHandler()
+        stderr.setLevel(logging.WARNING)
+        log.handlers, log.propagate = [stderr], False
     try:
         for name, value in patches.items():
             setattr(Config, name, value)
         engine = LabEngine(_Meta(), None, settings=LabSettings())
         assert engine.rebuild_lab_index() == N_DOCS
         assert engine.lab_searcher is not None
+        for log in loggers:
+            for handler in log.handlers:
+                assert not getattr(handler, 'baseFilename', None), handler   # no file of the program
         yield engine
     finally:
         LabSettings.load = saved_load
         for name, value in saved.items():
             setattr(Config, name, value)
+        for log, (handlers, propagate) in zip(loggers, saved_logs):
+            log.handlers, log.propagate = handlers, propagate
     engine = None
     gc.collect()
 

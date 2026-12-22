@@ -22,7 +22,15 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from shared import tantivy_commit
 from shared.local_indexer import LocalIndexer
+
+
+@pytest.fixture(autouse=True)
+def windows(monkeypatch):
+    """Error 5 is a refusal on Windows only (shared/tantivy_commit.py::is_access_denied): these
+    tests of what follows it run as on Windows everywhere, the Linux CI too."""
+    monkeypatch.setattr(tantivy_commit, "_on_windows", lambda: True)
 
 
 def _bare_indexer(tmp_path) -> LocalIndexer:

@@ -168,6 +168,67 @@ def generation(inputs, tmp_path_factory):
     return {"dir": out, "meta": meta, "index": index, "docs": docs}
 
 
+def test_the_build_counts_every_document_it_writes(inputs, tmp_path, monkeypatch):
+    """A commit Windows refused is tried again, then checked against the documents written
+    (shared/tantivy_commit.py): the build gives its true count, so the retried commit goes
+    through, every edition recorded."""
+    from shared import editions_indexer, tantivy_commit
+    from tests.test_tantivy_commit import _refused_once, quiet_program_logs
+    monkeypatch.setattr(tantivy_commit, "_on_windows", lambda: True)
+    quiet_program_logs(monkeypatch)
+    seen = []
+    monkeypatch.setattr(editions_indexer, "commit_index", _refused_once(seen))
+    meta = build_generation(str(tmp_path / "Editions.new"), fgp_db=inputs["fgp_db"], pgp_db=inputs["pgp_db"],
+                            browse_map_path=inputs["browse_map"], nli_db=inputs["nli_db"],
+                            folio_images_for=lambda sid: [dict(i) for i in IMAGES.get(sid, [])],
+                            progress=lambda m: None)
+    assert seen == [sum(meta["counts"]["documents_by_source"].values())] == [16]
+
+
+def test_a_build_short_of_documents_is_never_used(inputs, tmp_path, monkeypatch):
+    """A retried commit that came out short (a writer thread's documents lost) has saved the
+    generation's index, but the build stops before its meta and format marker: the generation
+    check refuses the folder, so it is never installed or searched."""
+    from shared import editions_indexer, tantivy_commit
+    from shared.editions_search import check_generation
+    from shared.tantivy_commit import IncompleteCommit
+    from tests.test_tantivy_commit import _short_after_a_retry, quiet_program_logs
+    monkeypatch.setattr(tantivy_commit, "_on_windows", lambda: True)
+    quiet_program_logs(monkeypatch)
+    short, opened = _short_after_a_retry()
+    monkeypatch.setattr(editions_indexer, "commit_index", short)
+    out = str(tmp_path / "Editions.new")
+    with pytest.raises(IncompleteCommit):
+        build_generation(out, fgp_db=inputs["fgp_db"], pgp_db=inputs["pgp_db"],
+                         browse_map_path=inputs["browse_map"], nli_db=inputs["nli_db"],
+                         folio_images_for=lambda sid: [dict(i) for i in IMAGES.get(sid, [])],
+                         progress=lambda m: None)
+    assert opened == [True]                  # the short index was saved, and opened
+    ready, reason, _meta, _payload = check_generation(out)
+    assert (ready, reason) == (False, "no editions meta")
+    assert read_index_format(os.path.join(out, DB_DIRNAME)) is None
+
+
+def test_stop_pressed_while_the_commit_is_refused_stops_the_build(inputs, tmp_path, monkeypatch):
+    """The commit waits out a held ``meta.json``; the desktop's Stop (at exit) pressed meanwhile
+    ends the build as stopped, not with the refusal."""
+    import threading
+
+    from shared import editions_indexer, tantivy_commit
+    from shared.editions_indexer import BuildCancelled
+    from tests.test_tantivy_commit import _refused_throughout, quiet_program_logs
+    monkeypatch.setattr(tantivy_commit, "_on_windows", lambda: True)
+    quiet_program_logs(monkeypatch)
+    pressed = threading.Event()
+    monkeypatch.setattr(editions_indexer, "commit_index", _refused_throughout(pressed))
+    with pytest.raises(BuildCancelled):
+        build_generation(str(tmp_path / "Editions.new"), fgp_db=inputs["fgp_db"], pgp_db=inputs["pgp_db"],
+                         browse_map_path=inputs["browse_map"], nli_db=inputs["nli_db"],
+                         folio_images_for=lambda sid: [dict(i) for i in IMAGES.get(sid, [])],
+                         progress=lambda m: None, should_stop=pressed.is_set)
+    assert pressed.is_set()
+
+
 def test_canonical_set(generation):
     assert set(generation["docs"]) == {
         "ED:fgp:1", "ED:fgp:2", "ED:fgp:7",               # 3: shorter scan; 4: whole-doc; 5: twin of 1
