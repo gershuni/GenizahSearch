@@ -18,7 +18,7 @@ Exports
 -------
 render_known_joins_group(data, current_shelfmark, current_sys_id, on_reanchor,
                          on_remove_join=None, current_user_id=None)
-badge_for_source(source) -> (label, css_color)
+badge_for_source(source) -> (label, css_colour)
 member_browse_url(shelfmark) -> str
 """
 
@@ -36,19 +36,20 @@ from web.translations import is_rtl, tr
 # Source badge helper
 # ---------------------------------------------------------------------------
 
-# Color map — parity with desktop/join_workbench.py:166-179 and 118-UI-SPEC
-# §"Source badge color map".  WCAG-compliant contrast ratios per UI-SPEC.
+# The badge's ground, white text on it: the colours of desktop/join_workbench.py, named in
+# web/static/common.css (--source-*), the same in every theme; a reader's own join is in the
+# theme's main colour. White on each is 4.5:1 or more (tests/test_joins_colour_ratchet.py).
 _SOURCE_COLORS: dict[str, tuple[str, str]] = {
-    'PGP':       ('PGP',       '#1d4ed8'),  # blue-700   (7.0:1 contrast)
-    'FJMS':      ('FJMS',      '#7e22ce'),  # purple-700 (7.2:1 contrast)
-    'user':      ('User',      '#047857'),  # emerald-700 (5.4:1 contrast)
-    'community': ('Community', '#525252'),  # neutral-600 (sufficient contrast)
+    'PGP':       ('PGP',       'var(--source-pgp)'),
+    'FJMS':      ('FJMS',      'var(--source-fjms)'),
+    'user':      ('User',      'var(--primary-ground)'),
+    'community': ('Community', 'var(--source-community)'),
 }
-_SOURCE_DEFAULT = ('?', '#71717a')  # neutral-500 fallback
+_SOURCE_DEFAULT = ('?', 'var(--source-other)')
 
 
 def badge_for_source(source: str) -> tuple[str, str]:
-    """Return (label, css_hex_color) for a source identifier.
+    """Return (label, css_colour) for a source identifier: the badge's ground.
 
     Covers 'PGP', 'FJMS', 'user', 'community'.  Unknown sources fall back
     to a neutral grey so the UI never crashes on unexpected source strings.
@@ -203,10 +204,8 @@ def _render_member_row(
         # Source attribution badges
         for src in sources:
             label, color = badge_for_source(src)
-            ui.badge(label).style(
-                f'background: {color}; color: #ffffff; font-size: 10px; '
-                f'padding: 1px 4px; border-radius: 3px; font-weight: 600;'
-            )
+            # color=None: no Quasar bg-primary, whose !important would cover the ground
+            ui.badge(label, color=None).classes('gs-joins-source').style(f'background: {color};')
 
         # Shelfmark label (13px, weight 700, RTL-aware)
         text_align = 'right' if is_rtl() else 'left'
@@ -231,7 +230,7 @@ def _render_member_row(
             ui.button(
                 icon='push_pin',
                 on_click=_make_reanchor(),
-            ).props('flat dense').classes('text-gray-500').tooltip(
+            ).props('flat dense').tooltip(
                 tr('Re-anchor to this fragment')
             )
         # Open in Browse: a real link to a new tab, so the Lab is never replaced
@@ -241,7 +240,7 @@ def _render_member_row(
         ):
             ui.button(icon='open_in_new').props(
                 f'flat dense aria-label="{tr("View in Browse")}"'
-            ).classes('text-gray-500').tooltip(tr('View in Browse'))
+            ).tooltip(tr('View in Browse'))
 
         # Remove affordance — only on the user's OWN joins
         if is_mine and on_remove_join is not None and join_id is not None:

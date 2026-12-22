@@ -13,6 +13,7 @@ from web.tool_icons import tool_icon
 from web.translations import tr, is_rtl
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.components.shelf_pick import shelf_pick_button
+from web.components.known_joins_group import badge_for_source
 from shared.shelfmark_tree_limits import limit_for
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.auth_state import GlobalAuthState
@@ -698,8 +699,8 @@ def create_joins_button(
         size: Button size (sm, md, lg)
         find_joins_url: Optional deep link to /joins-lab.
             When provided and joins exist: the dialog gains a "Find more joins" button.
-            When provided and NO joins: the button recolors to neutral and clicking
-            goes straight to the Lab in a new tab.
+            When provided and NO joins: the button's tooltip points to the Lab, and
+            its dialog offers "Find Joins in the Joins Lab".
 
     Returns:
         The button element
@@ -726,16 +727,14 @@ def create_joins_button(
         total = join_count['value']
         if button_ref['btn']:
             if total > 1:
-                # Joins exist — prominent green recolor; keep dialog-opening click
-                button_ref['btn'].props('color=green').classes('bg-green-100 ring-2 ring-green-500', remove='text-green-700')
+                # Joins exist — prominent recolor (the theme's ground and ring); keep dialog-opening click
+                button_ref['btn'].classes('gs-joins-has')
             elif find_joins_url:
-                # No joins, but find_joins_url provided — recolor + tooltip.
-                # The click stays bound to open_joins_panel (single handler — a
-                # second .on('click') would double-fire); the dialog's no-joins
-                # branch now carries the visible "Find Joins in the Joins Lab"
-                # button, so the entry point is never lost.
-                button_ref['btn'].props(remove='color=green')
-                button_ref['btn'].classes('text-neutral-500', remove='text-green-700 bg-green-100 ring-2 ring-green-500')
+                # No joins, but find_joins_url provided — the tooltip leads to the Lab
+                # (the button keeps the theme's colour). The click stays bound to
+                # open_joins_panel (single handler — a second .on('click') would
+                # double-fire); the dialog's no-joins branch carries the visible
+                # "Find Joins in the Joins Lab" button, so the entry point is never lost.
                 button_ref['btn'].tooltip(tr('Find Joins in the Joins Lab'))
 
     def open_joins_panel():
@@ -805,15 +804,13 @@ def create_joins_dialog(
     """
     dialog = ui.dialog()
 
-    with dialog, ui.card().classes('w-[500px] max-h-[80vh] p-0'):
-        # Header
-        with ui.row().classes('w-full items-center justify-between p-4 border-b').style(
-            'background: linear-gradient(135deg, #15803d 0%, #166534 100%);'
-        ):
+    with dialog, ui.card().classes('w-[500px] max-h-[80vh] p-0 gs-joins'):
+        # Header: the theme's masthead
+        with ui.row().classes('w-full items-center justify-between p-4 border-b gs-joins-head'):
             with ui.row().classes('items-center gap-2'):
-                ui.icon('link').classes('text-white text-xl')
-                ui.label(tr('Joined Fragments')).classes('text-lg font-bold text-white')
-            ui.button(icon='close', on_click=dialog.close).props('flat round size=sm text-color=white')
+                ui.icon(tool_icon('joins')).classes('text-xl')
+                ui.label(tr('Joined Fragments')).classes('text-lg font-bold')
+            ui.button(icon='close', on_click=dialog.close).props('flat round size=sm')
 
         # Content area
         content = ui.column().classes('w-full p-4 gap-3')
@@ -863,9 +860,9 @@ def create_joins_dialog(
                 if total <= 1:
                     # No joins yet
                     with ui.column().classes('w-full items-center py-6'):
-                        ui.icon('link_off', size='3rem').classes('text-gray-300')
-                        ui.label(tr('No joins yet')).classes('text-gray-500 mt-2')
-                        ui.label(f"{shelfmark}").classes('font-medium text-gray-700 mt-1')
+                        ui.icon('link_off', size='3rem').classes('gs-joins-quiet')
+                        ui.label(tr('No joins yet')).classes('gs-joins-muted mt-2')
+                        ui.label(f"{shelfmark}").classes('font-medium gs-joins-label mt-1')
                         # Never a dead-end — offer a visible Lab
                         # entry point even with zero known joins.
                         if find_joins_url:
@@ -873,7 +870,7 @@ def create_joins_dialog(
                             # window.open sent back from the server after a round trip
                             # is stopped by popup blockers.
                             lab_btn = ui.button(
-                                tr('Find Joins in the Joins Lab'), icon='science',
+                                tr('Find Joins in the Joins Lab'), icon=tool_icon('joins'),
                                 on_click=dialog.close,
                             ).props('flat color=primary').classes('mt-4').tooltip(
                                 tr('Go to Joins Lab to find more joins')
@@ -883,7 +880,7 @@ def create_joins_dialog(
                 else:
                     # Show cluster info
                     ui.label(f"{tr('This fragment is part of a group of')} {total}:").classes(
-                        'text-sm text-gray-600 mb-2'
+                        'text-sm gs-joins-muted mb-2'
                     )
 
                     # Build relationship map for display
@@ -980,25 +977,25 @@ def create_joins_dialog(
                                 return lambda: handle_navigate(f)
 
                             with ui.card().classes(
-                                'w-full p-3 mb-2 cursor-pointer hover:bg-gray-50'
-                                + (' bg-green-50 border-green-300' if is_current else '')
+                                'w-full p-3 mb-2 cursor-pointer gs-joins-row'
+                                + (' gs-joins-current' if is_current else '')
                             ).on('click', make_click_handler(frag, is_current)):
                                 with ui.row().classes('w-full items-center justify-between'):
                                     with ui.row().classes('items-center gap-2'):
                                         ui.icon('description').classes(
-                                            'text-green-600' if is_current else 'text-gray-500'
+                                            'text-primary' if is_current else 'gs-joins-muted'
                                         )
                                         with ui.column().classes('gap-0'):
                                             ui.label(frag).classes(
-                                                'font-medium' + (' text-green-700' if is_current else '')
+                                                'font-medium' + (' text-primary' if is_current else '')
                                             )
                                             if title_preview:
-                                                ui.label(title_preview).classes('text-xs text-gray-500')
+                                                ui.label(title_preview).classes('text-xs gs-joins-muted')
                                         if is_current:
-                                            ui.badge(tr('Current')).props('color=green outline')
+                                            ui.badge(tr('Current')).props('color=primary outline')
 
                                     if not is_current:
-                                        ui.icon('arrow_back' if is_rtl() else 'arrow_forward').classes('text-gray-400')
+                                        ui.icon('arrow_back' if is_rtl() else 'arrow_forward').classes('gs-joins-quiet')
 
                                 # Show relationship type if known
                                 rel_info = relationship_map.get(frag, {})
@@ -1016,26 +1013,27 @@ def create_joins_dialog(
                                             'content': tr('Same composition'),
                                             'uncertain': tr('Unknown'),
                                         }.get(rel_type, rel_type)
-                                        ui.label(rel_label).classes('text-xs text-gray-500')
+                                        ui.label(rel_label).classes('text-xs gs-joins-muted')
 
                                     sources = rel_info.get('sources', [rel_info.get('source', 'user')])
                                     for src in sources:
-                                        if src == 'FJMS':
-                                            ui.badge('FJMS').props('color=purple outline dense').classes('text-xs')
-                                        elif src and src != 'user':
-                                            ui.badge(src).props('color=blue outline dense').classes('text-xs')
+                                        # who recorded it, in the Lab's colours (known_joins_group)
+                                        if src and src != 'user':
+                                            _src_label, _src_ground = badge_for_source(src)
+                                            ui.badge(src, color=None).props('dense').classes(
+                                                'gs-joins-source').style(f'background: {_src_ground};')
 
                                     scholar = rel_info.get('scholar_name', '')
                                     if scholar:
-                                        ui.label(f"({scholar})").classes('text-xs text-gray-400 italic')
+                                        ui.label(f"({scholar})").classes('text-xs gs-joins-quiet italic')
 
                                     notes = rel_info.get('notes', '')
                                     if notes:
-                                        ui.label(notes).classes('text-xs text-gray-400')
+                                        ui.label(notes).classes('text-xs gs-joins-quiet')
 
                                     # Show "direct" badge for directly joined fragments
                                     if direct_join_id:
-                                        ui.badge(tr('direct')).props('color=green outline dense').classes('text-xs')
+                                        ui.badge(tr('direct')).props('color=primary outline dense').classes('text-xs')
 
                                     # Admin delete button - ONLY for direct joins
                                     if GlobalAuthState.is_admin() and direct_join_id and not is_current:
@@ -1045,7 +1043,7 @@ def create_joins_dialog(
                                                 confirm_dlg = ui.dialog()
                                                 with confirm_dlg, ui.card().classes('p-4'):
                                                     ui.label(tr('Delete this join?')).classes('text-lg font-bold')
-                                                    ui.label(tr('This action cannot be undone.')).classes('text-gray-500')
+                                                    ui.label(tr('This action cannot be undone.')).classes('gs-joins-muted')
                                                     with ui.row().classes('w-full justify-end gap-2 mt-4'):
                                                         ui.button(tr('Cancel'), on_click=confirm_dlg.close).props('flat')
 
@@ -1060,13 +1058,13 @@ def create_joins_dialog(
                                                             else:
                                                                 ui.notify(tr('Failed to delete join'), type='negative')
 
-                                                        ui.button(tr('Delete'), on_click=confirm_delete).props('color=red')
+                                                        ui.button(tr('Delete'), on_click=confirm_delete).props('color=negative')
                                                 confirm_dlg.open()
                                             return do_delete
                                         frag_doc_id = shelfmark_to_docid.get(frag.upper())
                                         # Use click.stop to prevent event bubbling to parent card
                                         ui.button(icon='delete').props(
-                                            'flat dense size=xs color=red'
+                                            'flat dense size=xs color=negative'
                                         ).on('click.stop', make_delete_handler(direct_join_id, dialog, frag, frag_doc_id)
                                         ).tooltip(tr('Delete join (admin)'))
 
@@ -1096,7 +1094,7 @@ def create_joins_dialog(
                     ui.button(
                         tr('View All Fragments'), icon='auto_stories',
                         on_click=handle_view_all
-                    ).props('outline color=green').classes('w-full')
+                    ).props('outline color=primary').classes('w-full')
 
                 # The whole join on one canvas: the fragments side by side, to
                 # be moved into place, where the view above shows one after another.
@@ -1120,13 +1118,13 @@ def create_joins_dialog(
                     ui.button(
                         tr('Open in Puzzle'), icon=tool_icon('puzzle'),
                         on_click=handle_open_in_puzzle
-                    ).props('outline color=green').classes('w-full')
+                    ).props('outline color=primary').classes('w-full')
 
                 # Find more joins button — only when Lab URL provided and joins exist
                 if find_joins_url and total > 1:
                     # A link, as "Find Joins in the Joins Lab" above.
                     lab_btn = ui.button(
-                        tr('Find more joins'), icon='science',
+                        tr('Find more joins'), icon=tool_icon('joins'),
                         on_click=dialog.close,
                     ).props('flat color=primary').classes('w-full').tooltip(
                         tr('Go to Joins Lab to find more joins')
@@ -1142,9 +1140,9 @@ def create_joins_dialog(
                         tr('Join Another Fragment'),
                         icon='add_link',
                         on_click=lambda: show_add_join_form(shelfmark, document_id, on_refresh=load_content)
-                    ).props('flat color=green').classes('w-full')
+                    ).props('flat color=primary').classes('w-full')
                 else:
-                    with ui.row().classes('w-full items-center justify-center gap-2 text-gray-500'):
+                    with ui.row().classes('w-full items-center justify-center gap-2 gs-joins-muted'):
                         ui.icon('info', size='sm')
                         ui.label(tr('Login to create joins')).classes('text-sm')
 
@@ -1155,7 +1153,7 @@ def create_joins_dialog(
                         pj_rows = community_rows
                         ui.separator().classes('my-3')
                         with ui.row().classes('items-center gap-2'):
-                            ui.icon(tool_icon('puzzle'), size='sm').classes('text-cyan-600')
+                            ui.icon(tool_icon('puzzle'), size='sm').classes('text-primary')
                             ui.label(tr('Community Puzzle Joins')).classes(
                                 'text-subtitle2 font-bold'
                             ).style('color: var(--text-primary);')
@@ -1173,7 +1171,7 @@ def create_joins_dialog(
                                 return go_to_puzzle
 
                             with ui.card().classes(
-                                'w-full p-2 cursor-pointer hover:bg-cyan-50'
+                                'w-full p-2 cursor-pointer gs-joins-row'
                             ).on('click', make_pj_click()):
                                 with ui.row().classes('items-center gap-2 w-full'):
                                     if pj_thumb_url:
@@ -1182,7 +1180,7 @@ def create_joins_dialog(
                                             'border-radius: 4px;'
                                         )
                                     else:
-                                        ui.icon(tool_icon('puzzle'), size='lg').classes('text-cyan-400')
+                                        ui.icon(tool_icon('puzzle'), size='lg').classes('gs-joins-quiet')
                                     with ui.column().classes('gap-0 flex-1'):
                                         ui.label(pj_title).classes('text-body2 font-medium')
                                         if pj_shelfmarks:
@@ -1252,15 +1250,13 @@ def show_add_join_form(
     form_values = {'relationship': '', 'notes': ''}
     submitting = {'on': False}
 
-    with dialog, ui.card().classes('w-[500px] p-0'):
-        # Header
-        with ui.row().classes('w-full items-center justify-between p-4 border-b').style(
-            'background: linear-gradient(135deg, #15803d 0%, #166534 100%);'
-        ):
+    with dialog, ui.card().classes('w-[500px] p-0 gs-joins'):
+        # Header: the theme's masthead
+        with ui.row().classes('w-full items-center justify-between p-4 border-b gs-joins-head'):
             with ui.column().classes('gap-0'):
-                ui.label(tr('Join Fragment')).classes('text-lg font-bold text-white')
-                ui.label(f"{current_shelfmark}").classes('text-sm text-white/80')
-            ui.button(icon='close', on_click=dialog.close).props('flat round size=sm text-color=white')
+                ui.label(tr('Join Fragment')).classes('text-lg font-bold')
+                ui.label(f"{current_shelfmark}").classes('text-sm gs-joins-head-soft')
+            ui.button(icon='close', on_click=dialog.close).props('flat round size=sm')
 
         # Content area
         with ui.column().classes('w-full p-4 gap-4'):
@@ -1316,12 +1312,12 @@ def show_add_join_form(
                 """Show the fragment picker."""
                 selection_container.clear()
                 with selection_container:
-                    ui.label(tr('Select fragment to join:')).classes('text-sm font-medium text-gray-700 mb-2')
+                    ui.label(tr('Select fragment to join:')).classes('text-sm font-medium gs-joins-label mb-2')
                     # Pick from the shelf, one or several: opens at this fragment's own place, where
                     # its neighbours are.
                     shelf_pick_button(shelf_confirmed, start=document_id or None, multi=True, purpose='join',
                                       confirm_label=tr('Add them to the join'), limit=lambda: limit_for('join'),
-                                      props='flat dense no-caps color=green', testid='join-shelf-pick')
+                                      props='flat dense no-caps color=primary', testid='join-shelf-pick')
 
                     # Tabs for Recent Activity, Lists, and Visual Suggestions
                     with ui.tabs().classes('w-full') as tabs:
@@ -1369,14 +1365,14 @@ def show_add_join_form(
                                                             choose_fragment(sm, sid)
                                                         return select
 
-                                                    with ui.card().classes('w-full p-2 cursor-pointer hover:bg-green-50 border').on('click', make_select()):
+                                                    with ui.card().classes('w-full p-2 cursor-pointer gs-joins-row border').on('click', make_select()):
                                                         with ui.row().classes('items-center gap-2'):
-                                                            ui.icon('description').classes('text-gray-500')
+                                                            ui.icon('description').classes('gs-joins-muted')
                                                             ui.label(item_shelfmark).classes('font-medium text-sm')
                                         else:
-                                            ui.label(tr('No recent activity')).classes('text-gray-500 text-sm')
+                                            ui.label(tr('No recent activity')).classes('gs-joins-muted text-sm')
                                     else:
-                                        ui.label(tr('Recent items not available')).classes('text-gray-500 text-sm')
+                                        ui.label(tr('Recent items not available')).classes('gs-joins-muted text-sm')
 
                             load_recent()
 
@@ -1391,7 +1387,7 @@ def show_add_join_form(
                                         if lists:
                                             for list_id, list_data in lists.items():
                                                 list_name = list_data.get('name', list_id)
-                                                color = list_data.get('color', '#999')
+                                                color = list_data.get('color', 'var(--text-muted)')
 
                                                 def make_show_list(lid=list_id, lname=list_name):
                                                     def show_list():
@@ -1432,22 +1428,22 @@ def show_add_join_form(
                                                                                 choose_fragment(sm, sid)
                                                                             return select
 
-                                                                        with ui.card().classes('w-full p-2 cursor-pointer hover:bg-green-50 border').on('click', make_select()):
+                                                                        with ui.card().classes('w-full p-2 cursor-pointer gs-joins-row border').on('click', make_select()):
                                                                             with ui.row().classes('items-center gap-2'):
-                                                                                ui.icon('description').classes('text-gray-500')
+                                                                                ui.icon('description').classes('gs-joins-muted')
                                                                                 ui.label(item_shelfmark).classes('font-medium text-sm')
                                                             else:
-                                                                ui.label(tr('No items in this list')).classes('text-gray-500 text-sm')
+                                                                ui.label(tr('No items in this list')).classes('gs-joins-muted text-sm')
                                                     return show_list
 
-                                                with ui.card().classes('w-full p-2 cursor-pointer hover:bg-gray-100 border').on('click', make_show_list()):
+                                                with ui.card().classes('w-full p-2 cursor-pointer gs-joins-row border').on('click', make_show_list()):
                                                     with ui.row().classes('items-center gap-2'):
                                                         ui.icon('circle').style(f'color: {color}; font-size: 0.8rem;')
                                                         ui.label(list_name).classes('font-medium text-sm')
                                         else:
-                                            ui.label(tr('No lists found')).classes('text-gray-500 text-sm')
+                                            ui.label(tr('No lists found')).classes('gs-joins-muted text-sm')
                                     else:
-                                        ui.label(tr('Lists not available')).classes('text-gray-500 text-sm')
+                                        ui.label(tr('Lists not available')).classes('gs-joins-muted text-sm')
 
                             load_lists()
 
@@ -1486,9 +1482,9 @@ def show_add_join_form(
                                                         choose_fragment(sm, sid)
                                                     return select
 
-                                                with ui.card().classes('w-full p-2 cursor-pointer hover:bg-orange-50 border').on('click', make_vs_select()):
+                                                with ui.card().classes('w-full p-2 cursor-pointer gs-joins-row border').on('click', make_vs_select()):
                                                     with ui.row().classes('items-center gap-2'):
-                                                        ui.badge(f'#{s_rank}').props('color=deep-orange-1 text-color=deep-orange-9').classes('text-xs')
+                                                        ui.badge(f'#{s_rank}').props('outline color=primary').classes('text-xs')
                                                         ui.label(s_shelf).classes('font-medium text-sm')
                                     except Exception as e:
                                         ui.label(tr('Could not load visual similarity data. Try again later.')).classes('text-sm').style('color: var(--text-muted);')
@@ -1511,8 +1507,8 @@ def show_add_join_form(
                 with selection_container:
                     if several:
                         # Several, each to be joined to this fragment
-                        ui.label(tr('Selected fragments:')).classes('text-sm font-medium text-gray-700')
-                        with ui.card().classes('w-full p-3 bg-green-50 border-green-300 border mb-4').props(
+                        ui.label(tr('Selected fragments:')).classes('text-sm font-medium gs-joins-label')
+                        with ui.card().classes('w-full p-3 gs-joins-current border mb-4').props(
                                 'data-testid="join-several"'):
                             # a plain scrolling column: a scroll area sized by max-height alone may
                             # draw at no height
@@ -1521,23 +1517,23 @@ def show_add_join_form(
                                 for shelfmark, sys_id in several:
                                     with ui.row().classes('items-center justify-between w-full no-wrap'):
                                         with ui.row().classes('items-center gap-2 no-wrap'):
-                                            ui.icon('link').classes('text-green-600')
-                                            ui.label(shelfmark).classes('font-bold text-green-700')
+                                            ui.icon('link').classes('text-primary')
+                                            ui.label(shelfmark).classes('font-bold text-primary')
                                         ui.button(icon='close', on_click=lambda s=sys_id: drop_one(s)).props(
                                             'flat round size=xs').tooltip(tr('Remove'))
                             ui.button(tr('Change selection'), on_click=show_picker).props('flat dense no-caps size=sm')
                     else:
                         # Selected fragment display
-                        ui.label(tr('Selected fragment:')).classes('text-sm font-medium text-gray-700')
-                        with ui.card().classes('w-full p-3 bg-green-50 border-green-300 border mb-4'):
+                        ui.label(tr('Selected fragment:')).classes('text-sm font-medium gs-joins-label')
+                        with ui.card().classes('w-full p-3 gs-joins-current border mb-4'):
                             with ui.row().classes('items-center justify-between w-full'):
                                 with ui.row().classes('items-center gap-2'):
-                                    ui.icon('link').classes('text-green-600')
-                                    ui.label(selected_fragment['shelfmark']).classes('font-bold text-green-700')
+                                    ui.icon('link').classes('text-primary')
+                                    ui.label(selected_fragment['shelfmark']).classes('font-bold text-primary')
                                 ui.button(icon='close', on_click=show_picker).props('flat round size=xs').tooltip(tr('Change selection'))
 
                     # Relationship type
-                    ui.label(tr('Relationship (optional)')).classes('text-sm font-medium text-gray-700 mb-1')
+                    ui.label(tr('Relationship (optional)')).classes('text-sm font-medium gs-joins-label mb-1')
                     relationship_options = {
                         '': tr('Not sure / just related'),
                         'physical_join': tr('Physical join'),
@@ -1558,7 +1554,7 @@ def show_add_join_form(
                     ).classes('w-full mt-2').props('outlined rows=2')
 
                     # Error message
-                    error_label = ui.label('').classes('text-red-500 text-sm hidden mt-2')
+                    error_label = ui.label('').classes('text-negative text-sm hidden mt-2')
 
                     # Action buttons
                     with ui.row().classes('w-full justify-end gap-2 mt-4'):
@@ -1625,7 +1621,7 @@ def show_add_join_form(
                             tr('Create Join'),
                             icon='add_link',
                             on_click=submit_join
-                        ).props('color=green')
+                        ).props('color=primary')
 
             # If prefill provided, go straight to selected state
             if prefill_shelfmark:
@@ -1667,14 +1663,14 @@ def create_joins_indicator(
                 # Has joins - show clickable indicator
                 with ui.button(on_click=lambda: create_joins_dialog(shelfmark, document_id, pgpid, on_navigate)).props(
                     'flat dense round'
-                ).classes('text-green-700'):
+                ).classes('text-primary'):
                     ui.icon('link', size='sm')
-                    ui.badge(str(total)).props('color=green floating')
+                    ui.badge(str(total)).props('color=primary floating')
 
                 ui.tooltip(f"{total} {tr('joined fragments')}")
             else:
                 # No joins - show grayed out
-                ui.icon('link_off', size='sm').classes('text-gray-400')
+                ui.icon('link_off', size='sm').classes('gs-joins-quiet')
                 ui.tooltip(tr('No joins'))
 
     async def _deferred_load_display():

@@ -108,6 +108,7 @@ from web.joins_lab_storage import (
 from web.safe_storage import safe_user_get, safe_user_pop, safe_user_set
 from web.pages.search_state import engine_mode
 from web.services import get_service
+from web.tool_icons import tool_icon
 from web.state import state
 from web.supabase_client import (
     add_list_item, create_fragment_join, delete_fragment_join,
@@ -1461,7 +1462,7 @@ def create_joins_lab_page(
         # pane above the work column, each at the full width, the pane no
         # longer sticky. The inline styles below are the desktop layout.
         with ui.element('div').classes(
-            f'flex {direction_class} w-full min-h-0 flex-grow joins-lab-layout'
+            f'flex {direction_class} w-full min-h-0 flex-grow joins-lab-layout gs-joins'
         ).style('align-items: flex-start;') as two_col:
             # -- Anchor pane (sticky, 380 px wide) --
             anchor_pane = ui.column().classes('gap-2 joins-lab-anchor').style(
@@ -1512,7 +1513,7 @@ def create_joins_lab_page(
     with work_column:
         empty_state = ui.column().classes('items-center justify-center gap-4 py-12 w-full')
         with empty_state:
-            ui.icon('join_inner').classes('text-4xl').style(
+            ui.icon(tool_icon('joins')).classes('text-4xl').style(
                 'color: var(--primary-400);'
             )
             ui.label(tr('Pin an Anchor Fragment')).classes('text-xl font-semibold').style(
@@ -1530,7 +1531,7 @@ def create_joins_lab_page(
             ).classes('w-full').style('max-width: 400px;')
 
             error_label = ui.label('').classes('text-sm').style(
-                'color: var(--error, #c62828); display: none;'
+                'color: var(--q-negative); display: none;'
             )
 
             with ui.row().classes('gap-2'):
@@ -1654,9 +1655,7 @@ def create_joins_lab_page(
 
             ui.button(
                 tr('Reset'), icon='clear_all'
-            ).props('flat dense size=sm').style(
-                'color: var(--negative);'
-            ).tooltip(
+            ).props('flat dense size=sm color=negative').tooltip(
                 tr('Clear all Joins Lab state: anchor, builder, triage, filters')
             ).on('click', _on_reset_click)
 
@@ -1959,7 +1958,7 @@ def create_joins_lab_page(
                     tr('Sign in to add candidates to a list')
                 )
                 ui.button(
-                    tr('Add to Puzzle'), icon='extension',
+                    tr('Add to Puzzle'), icon=tool_icon('puzzle'),
                     on_click=lambda: _on_add_to_puzzle_click(),
                 ).props('flat dense').mark('bulk_add_to_puzzle').tooltip(
                     tr('Add anchor + selected candidates to the Fragment Puzzle')
@@ -2968,14 +2967,14 @@ def create_joins_lab_page(
             n = len([c for c in _filtered_candidates if c.via_vs])
             if n > 0:
                 label_el.set_text(tr('Visual Similarity') + f' ({n})')
-                label_el.style('display: inline; color: #f59e0b;')
+                label_el.style('display: inline; color: var(--q-warning);')
             elif _vs_candidates:
                 # VS returned results but none survived the intersection
                 label_el.set_text(
                     tr('No candidates match both text and visual similarity. '
                        'Try clearing the builder for VS-only browse.')
                 )
-                label_el.style('display: inline; color: #f59e0b; font-size:0.8rem;')
+                label_el.style('display: inline; color: var(--q-warning); font-size:0.8rem;')
             else:
                 # VS service returned empty (no data for this anchor)
                 label_el.set_text(tr('No visual similarity data for this fragment'))
@@ -3278,7 +3277,7 @@ def create_joins_lab_page(
                     with ui.card().classes('p-4 gap-2').style(
                         'min-width:360px; max-width:540px; '
                         'max-height:calc(100vh - 128px); overflow-y:auto; '
-                        'background:var(--bg-card,#fff); color:var(--text-primary,#111);'
+                        'background:var(--bg-card); color:var(--text-primary);'
                     ):
                         # Dynamic heading label (updated on drill-down / back)
                         heading_label = ui.label(tr('Choose a List')).classes(
@@ -3320,7 +3319,7 @@ def create_joins_lab_page(
                         if not visible:
                             with list_container:
                                 ui.label(tr('No lists found.')).classes('text-sm').style(
-                                    'color:var(--text-muted,#475569);'
+                                    'color:var(--text-muted);'
                                 )
                             return
 
@@ -3347,9 +3346,9 @@ def create_joins_lab_page(
                             with list_container:
                                 with ui.row().classes(
                                     'w-full items-center justify-between gap-2 cursor-pointer '
-                                    'px-4 py-2 rounded hover:bg-gray-100'
+                                    'px-4 py-2 rounded gs-joins-row'
                                 ).style(
-                                    'border-bottom:1px solid var(--border-light,#e2e8f0);'
+                                    'border-bottom:1px solid var(--border-light);'
                                 ).on('click', _make_list_click()):
                                     ui.label(list_name).classes('text-sm font-semibold flex-1')
                                     with ui.row().classes('items-center gap-1'):
@@ -3365,9 +3364,9 @@ def create_joins_lab_page(
                                         ):
                                             ui.label(f'({item_count})').classes(
                                                 'text-xs'
-                                            ).style('color:var(--text-muted,#475569);')
+                                            ).style('color:var(--text-muted);')
                                         ui.icon('chevron_right').classes('text-base').style(
-                                            'color:var(--text-muted,#475569);'
+                                            'color:var(--text-muted);'
                                         )
 
                     def _enrich_list_items(raw_items: list) -> list:
@@ -3413,7 +3412,7 @@ def create_joins_lab_page(
                         try:
                             list_container.clear()
                             with list_container:
-                                ui.spinner(size='sm').style('color:var(--primary-700,#047857);')
+                                ui.spinner(size='sm').style('color:var(--primary-700);')
 
                             # authed read: on-loop, not run.io_bound
                             items = (
@@ -3449,7 +3448,7 @@ def create_joins_lab_page(
                             with list_container:
                                 ui.label(tr('No fragments in this list.')).classes(
                                     'text-sm'
-                                ).style('color:var(--text-muted,#475569);')
+                                ).style('color:var(--text-muted);')
                             return
 
                         visible = [
@@ -3461,7 +3460,7 @@ def create_joins_lab_page(
                         if not visible:
                             with list_container:
                                 ui.label(tr('No matches.')).classes('text-sm').style(
-                                    'color:var(--text-muted,#475569);'
+                                    'color:var(--text-muted);'
                                 )
                             return
 
@@ -3483,9 +3482,9 @@ def create_joins_lab_page(
                             with list_container:
                                 with ui.row().classes(
                                     'w-full items-center gap-2 cursor-pointer '
-                                    'px-4 py-2 rounded hover:bg-gray-100'
+                                    'px-4 py-2 rounded gs-joins-row'
                                 ).style(
-                                    'border-bottom:1px solid var(--border-light,#e2e8f0); '
+                                    'border-bottom:1px solid var(--border-light); '
                                     'min-height:44px;'
                                 ).on('click', lambda fn=_make_frag_click(): fn()):  # the coroutine: NiceGUI runs it in this page
                                     if library:
@@ -3496,7 +3495,7 @@ def create_joins_lab_page(
                                         ui.label(shelfmark).classes('text-sm font-semibold')
                                         if title:
                                             ui.label(title).classes('text-xs').style(
-                                                'color:var(--text-muted,#475569); '
+                                                'color:var(--text-muted); '
                                                 'direction:rtl; text-align:right;'
                                             )
 
@@ -3537,7 +3536,7 @@ def create_joins_lab_page(
                     # Initial loading spinner — replaced once _on_show populates
                     # pdata and calls _render_level1() (avoids a "No lists" flash).
                     with list_container:
-                        ui.spinner(size='sm').style('color:var(--primary-700,#047857);')
+                        ui.spinner(size='sm').style('color:var(--primary-700);')
 
                 # Fetch lists+counts off-loop when the dialog mounts in
                 # the LIVE client context (via on('show')) — never before the
@@ -3548,7 +3547,7 @@ def create_joins_lab_page(
                         list_container.clear()
                         with list_container:
                             ui.spinner(size='sm').style(
-                                'color:var(--primary-700,#047857);'
+                                'color:var(--primary-700);'
                             )
                         # Authenticated reads run ON THE EVENT LOOP here (this
                         # on('show') handler runs in the live client context).
@@ -3570,7 +3569,7 @@ def create_joins_lab_page(
                                 ui.label(
                                     tr('Could not load your lists. Please try again.')
                                 ).classes('text-sm').style(
-                                    'color:var(--text-muted,#475569);'
+                                    'color:var(--text-muted);'
                                 )
                             return
                         # counts are best-effort (the get_list_item_counts_for_user

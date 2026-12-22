@@ -61,6 +61,12 @@
     --image-frame-line: #333333;
     --text-on-image-frame: #ffffff;
     --text-on-image-frame-muted: #aaaaaa;
+    /* Who recorded a join (a badge, white on it): the same in every theme, as on the desktop
+       (desktop/join_workbench.py); a reader's own join is in the main colour. */
+    --source-pgp: #1d4ed8;
+    --source-fjms: #7e22ce;
+    --source-community: #525252;
+    --source-other: #71717a;
 
     --text-primary: #1e293b;
     --text-secondary: #475569;
@@ -3088,6 +3094,25 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     .compare-panes > .nicegui-column { flex: 1 1 100% !important; padding: 8px !important; }
     .compare-panes > .nicegui-column:first-child { border-width: 0 !important; }
 }
+
+/* Joins Lab and the Joined Fragments dialogs (web/pages/joins_lab.py,
+   web/components/joins_panel.py, known_joins_group.py): their colours from the theme.
+   The icons are the outlined face, as in the side menu and on Browse. */
+.gs-joins .q-icon.material-icons { font-family: 'Material Icons Outlined'; }
+/* A dialog's head: the masthead, white on it; its close button takes the white through
+   Quasar's primary colour. */
+.gs-joins-head { background: var(--bg-masthead); color: var(--text-on-masthead); --q-primary: var(--text-on-masthead); }
+.gs-joins-head .q-btn { color: var(--text-on-masthead); }
+.gs-joins-head-soft { color: var(--text-on-masthead-soft); }
+.gs-joins-row:hover { background: var(--bg-hover) !important; }
+/* the fragment on screen, and the fragment chosen to join */
+.gs-joins-current { background: var(--bg-active) !important; border-color: var(--border-focus) !important; }
+/* Joined Fragments, when the fragment has joins */
+.gs-joins-has { background: var(--bg-active) !important; box-shadow: 0 0 0 2px var(--border-focus); }
+.gs-joins-label { color: var(--text-secondary); }
+.gs-joins-muted { color: var(--text-muted); }
+.gs-joins-quiet { color: var(--text-tertiary); }
+.gs-joins-source { color: var(--text-on-masthead); font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; }
 
 /* Compare on a phone. The window's job is "anchor vs
    candidate", and once its panes stack each pane is a head, an image capped

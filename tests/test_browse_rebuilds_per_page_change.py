@@ -261,13 +261,16 @@ def test_a_joins_count_landing_after_a_page_turn_leaves_the_dead_button_alone(mo
         assert btn.is_deleted
         release.set()
         await asyncio.sleep(0.3)  # room for the count to land
-        return btn
+        return btn, client
 
     try:
-        btn = asyncio.run(_run())
+        btn, client = asyncio.run(_run())
     finally:
         release.set()
-    assert 'text-neutral-500' not in btn.classes, 'the joins count was applied to a deleted button'
+    # a count of one with a Lab link sets the button's tooltip, aimed at it by id
+    tips = [e.text for e in client.elements.values()
+            if isinstance(e, ui.tooltip) and e.props.get('target') == f'#{btn.html_id}']
+    assert tips == [], f'the joins count was applied to a deleted button: {tips}'
 
 
 def test_the_keyboard_listener_ignores_keys_while_a_page_loads():
