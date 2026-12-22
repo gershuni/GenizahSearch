@@ -142,6 +142,17 @@ def unavailable_response(exc) -> Response:
                     headers={'Retry-After': str(retry), 'Cache-Control': 'no-store'})
 
 
+def not_answering_response(url: str) -> Response:
+    """The answer when a library host timed out or did not connect: 503, as for an open
+    breaker, with Retry-After the host's breaker time left, or its whole window while it is
+    still closed. A 500 read as the website's own fault, and the viewer as no image."""
+    from shared.host_circuit_breaker import breaker_for
+    breaker = breaker_for(url)
+    retry = breaker.retry_after() or breaker.window
+    return Response(content='Image temporarily unavailable', status_code=503,
+                    headers={'Retry-After': str(max(1, int(retry))), 'Cache-Control': 'no-store'})
+
+
 async def _admit(entry: _Upstream, receive) -> str:
     """'admitted' (a slot is held), 'full', 'timeout' or 'gone'."""
     try:

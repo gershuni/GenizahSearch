@@ -480,8 +480,10 @@ class TestProxyRouteCacheHeaders:
         assert own.status_code == 200
         assert own.headers['cache-control'] == f'public, max-age={api.IMAGE_HTTP_MAX_AGE}'
         assert stand_in.status_code == 200 and stand_in.headers['cache-control'] == 'no-store'
-        # Page 2 has its own FL id and NLI did not deliver it: not page 0's image.
-        assert missing.status_code == 404 and missing.headers['cache-control'] == 'no-store'
+        # Page 2 has its own FL id and NLI did not deliver it: not page 0's image. The fake's
+        # IIIF answers a bare 500, an outage: 503 with Retry-After, never kept.
+        assert missing.status_code == 503 and missing.headers['cache-control'] == 'no-store'
+        assert int(missing.headers['retry-after']) > 0
 
     def test_the_middle_image_is_worked_out_from_the_list_and_kept(self, client):
         import web.api as api
@@ -493,7 +495,8 @@ class TestProxyRouteCacheHeaders:
             first = http.get(f'/api/nli_image_by_sysid/{SID}?page=0&width=300')
         assert middle.status_code == 200 and middle.content == JPEG       # 963 alone is given: the middle
         assert middle.headers['cache-control'] == f'public, max-age={api.IMAGE_HTTP_MAX_AGE}'
-        assert first.status_code == 404 and nli.manifest_calls == 1       # the list is read once
+        # 961's IIIF answers a bare 500 (an outage: 503); the list is read once
+        assert first.status_code == 503 and nli.manifest_calls == 1
 
     def test_the_middle_of_a_list_that_is_not_the_whole_one_is_not_kept(self, client):
         http, _seam = client

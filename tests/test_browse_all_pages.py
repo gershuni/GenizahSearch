@@ -199,6 +199,8 @@ def test_the_image_tag_loads_lazily_and_takes_the_single_pages_fallbacks():
     assert f'data-zoom-src="{images[1]["full"].replace("&", "&amp;")}"' in tag
     assert f"handleImageError(this, '{NLI_SYS}', 1, false, '')" in tag
     assert 'data-unavailable-label=' in tag
+    assert 'data-outage-label=' in tag, "a library not answering is said, as on the single page"
+    assert 'data-retry-label=' in tag
 
 
 def test_an_odd_sys_id_cannot_leave_the_handlers_string():

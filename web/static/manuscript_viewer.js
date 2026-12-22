@@ -130,10 +130,54 @@ function bodleianProxyPath(url) {
     return m ? `/api/bodleian_image/${m[1]}/${m[2]}` : '';
 }
 
+// How many times a page whose library is not answering is tried again by itself, a minute
+// apart (the image routes' Retry-After); "Try again now" is there after that too.
+const OUTAGE_AUTO_RETRIES = 5;
+
+// The website's own image route this src names (a path under /api/), or ''. Only the
+// website's routes are asked again: a library's address is never fetched from here.
+function ownImageRoute(src) {
+    try {
+        const loc = (typeof window !== 'undefined' && window.location) || null;
+        const url = new URL(src, loc ? loc.href : 'http://localhost/');
+        if (loc && url.origin !== loc.origin) return '';
+        return url.pathname.startsWith('/api/') ? url.pathname + url.search : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+// What became of a failed image: an <img> error carries no status, so the route that failed
+// is asked once more. A 5xx or a 429 is an outage (the routes answer 503 with Retry-After:
+// NLI's breaker, a timeout): {wait} is its seconds. A 200 with an image means the library
+// answered meanwhile: {available}. Anything else (404: no such image) is {}.
+async function probeFailedImage(src) {
+    const route = ownImageRoute(src);
+    if (!route || typeof fetch !== 'function') return {};
+    try {
+        const resp = await fetch(route, { cache: 'no-store', credentials: 'same-origin' });
+        const header = (name) => (resp.headers && resp.headers.get && resp.headers.get(name)) || '';
+        if (resp.status === 200) {
+            return /^image\//i.test(header('Content-Type')) ? { available: true } : {};
+        }
+        if (!(resp.status >= 500 || resp.status === 429)) return {};
+        const said = parseInt(header('Retry-After'), 10);
+        return { wait: said > 0 ? Math.min(said, 600) : 60 };
+    } catch (e) {
+        return {};
+    }
+}
+
 async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
     const currentSrc = img.src || '';
     const isOxfordApiUrl = currentSrc.includes('/api/oxford_image/') || currentSrc.includes('/api/bodleian_image/');
     console.log(`[handleImageError] src=${currentSrc}, sysId=${sysId}, pageIdx=${pageIdx}, isOxford=${isOxford}, viewer=${viewerName}`);
+    // The address to start from again when the library answers once more: the full image
+    // (a thumbnail's upgrade stops once the fallbacks take the image over), else the first.
+    if (!img.dataset.retrySrc) {
+        const full = img.getAttribute && img.getAttribute('data-full-src');
+        img.dataset.retrySrc = full || currentSrc;
+    }
 
     const suffix = Number(img.dataset.volumeSuffix) || 1;
     // Browse knows the exact side. Retrying by ordinal in a whole-volume
@@ -209,15 +253,54 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
 
     // All fallbacks exhausted
     console.log('All image sources failed for:', currentSrc);
+    // Not answering, there after all, or no such image? Asked of the route that failed last
+    // (an NLI outage used to read as "Image not available" for good, 2026-12-12).
+    // A synthetic record skips NLI's fallbacks, not this question: its library image (a
+    // Cambridge one) comes through the website's own route, which is all that is asked.
+    let probe = await probeFailedImage(currentSrc);
+    let restoreSrc = currentSrc;
+    let loaded = img.onload;
+    // The fallbacks may have moved off a library that is not answering onto one without the
+    // image (a Cambridge 503, then NLI's 404): the image's first route is asked too.
+    const firstSrc = img.dataset.retrySrc || '';
+    const firstRoute = ownImageRoute(firstSrc);
+    if (!probe.wait && !probe.available && firstRoute && firstRoute !== ownImageRoute(currentSrc)) {
+        const first = await probeFailedImage(firstSrc);
+        if (first.wait) probe = first;
+        else if (first.available) {
+            probe = first;
+            restoreSrc = firstSrc;
+            loaded = null;                            // the last fallback's handler is not this image's
+        }
+    }
+    if (probe.available && !img.dataset.probeRestored) {
+        // The library answered between the failure and the question: the image is loaded
+        // again, once, with the handler of the fallback that set this address.
+        img.dataset.probeRestored = 'true';
+        img.onload = function(event) {
+            delete img.dataset.probeRestored;
+            if (typeof loaded === 'function') loaded.call(this, event);
+            else if (viewerName && window[viewerName] && typeof window[viewerName].init === 'function') window[viewerName].init();
+        };
+        if (img.removeAttribute) img.removeAttribute('src');
+        img.src = restoreSrc;
+        return;
+    }
+    const outageWait = probe.wait || 0;
     // No image on screen, so no credit for one. The `hidden` attribute, not a style
     // or a class: the server's redraw of the strip replaces those, and leaves an attribute it never set.
+    let credit = null;
     try {
         const card = img.closest && img.closest('.q-card');
-        const credit = card && card.querySelector && card.querySelector('.browse-image-credit');
+        credit = card && card.querySelector && card.querySelector('.browse-image-credit');
         if (credit) credit.setAttribute('hidden', '');
     } catch (e) { /* cosmetic */ }
     img.style.display = 'none';
     const parent = img.parentElement;
+    if (parent && outageWait > 0) {
+        showLibraryNotAnswering(img, parent, credit, outageWait, viewerName);
+        return;
+    }
     if (parent) {
         // 260902: when the manuscript is at the Bodleian, offer the reader a direct
         // link to the folio image on the Genizah Fragments site. Their own browser
@@ -248,6 +331,74 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
         parent.innerHTML = '';
         parent.appendChild(box);
     }
+}
+
+// The library's server did not answer: say so where the image would be, try again after
+// `wait` seconds (OUTAGE_AUTO_RETRIES times), and give "Try again now". The page's own
+// contents are put back as they were, the image starting again from its first address.
+function showLibraryNotAnswering(img, parent, credit, wait, viewerName) {
+    const tries = Number(img.dataset.outageTries || 0);
+    const kept = Array.from(parent.childNodes || []);
+    const box = document.createElement('div');
+    box.className = 'image-library-not-answering';
+    box.setAttribute('role', 'status');
+    box.style.cssText = 'text-align: center; color: var(--text-on-image-frame-muted, #aaa); padding: 0 1rem;';
+    box.innerHTML = '<i class="material-icons" aria-hidden="true" style="font-size: 4rem;">cloud_off</i>';
+    const said = document.createElement('p');
+    said.textContent = img.dataset.outageLabel || "The library's image server is not answering.";
+    box.appendChild(said);
+    let timer = null;
+    function again(event) {
+        if (event && event.preventDefault) event.preventDefault();
+        if (timer) clearTimeout(timer);
+        if (parent.isConnected === false) return;     // the page drew this image anew meanwhile
+        img.dataset.outageTries = String(tries + 1);
+        delete img.dataset.probeRestored;
+        delete img.dataset.triedOxford;
+        delete img.dataset.triedManifest;
+        delete img.dataset.triedServerProxy;
+        parent.innerHTML = '';
+        kept.forEach((node) => parent.appendChild(node));
+        img.style.display = '';
+        if (credit) credit.removeAttribute('hidden');
+        img.onload = function() {
+            if (viewerName && window[viewerName] && typeof window[viewerName].init === 'function') window[viewerName].init();
+        };
+        const first = img.dataset.retrySrc;
+        if (img.removeAttribute) img.removeAttribute('src');
+        img.src = first;
+    }
+    if (tries < OUTAGE_AUTO_RETRIES) {
+        const soon = document.createElement('p');
+        soon.textContent = img.dataset.outageRetryLabel || 'Trying again within a minute.';
+        box.appendChild(soon);
+        timer = setTimeout(again, wait * 1000);
+    }
+    const p = document.createElement('p');
+    const a = document.createElement('a');
+    a.setAttribute('href', '#');
+    a.setAttribute('role', 'button');
+    a.style.cssText = 'color: #9ecbff; text-decoration: underline;';
+    a.textContent = img.dataset.retryLabel || 'Try again now';
+    a.addEventListener('click', again);
+    p.appendChild(a);
+    box.appendChild(p);
+    // The Bodleian's own page of the folio, as under "Image not available" (an outage there
+    // is answered 503 too): the reader's browser can open it.
+    const direct = img.dataset.oxfordDirect || '';
+    if (direct && /^https:\/\/hebrew\.bodleian\.ox\.ac\.uk\//.test(direct)) {
+        const q = document.createElement('p');
+        const b = document.createElement('a');
+        b.setAttribute('href', direct);
+        b.setAttribute('target', '_blank');
+        b.setAttribute('rel', 'noopener noreferrer');
+        b.style.cssText = 'color: #9ecbff;';
+        b.textContent = img.dataset.oxfordDirectLabel || 'Open in Bodleian Libraries';
+        q.appendChild(b);
+        box.appendChild(q);
+    }
+    parent.innerHTML = '';
+    parent.appendChild(box);
 }
 
 // The full-size downloads progressiveLoad has started, so one whose image left the page

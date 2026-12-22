@@ -164,7 +164,7 @@ def test_a_library_route_never_asks_the_bodleian_for_an_oxford_manuscript(client
 
 def test_an_open_bodleian_breaker_answers_503_and_never_sends_the_browser_there(client, monkeypatch):
     """GS-255: the reader is never redirected to the Bodleian (its bot check, and one more
-    unnamed client); the viewer shows "Image not available" with the Bodleian link."""
+    unnamed client); the viewer says the library is not answering, with the Bodleian link."""
     breaker = hcb.breaker_for(BODLEIAN)
     for _ in range(hcb.HOST_CIRCUIT_THRESHOLD):
         breaker.record_failure('timeout', 't')

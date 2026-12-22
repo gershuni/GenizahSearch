@@ -37,7 +37,7 @@ from nicegui import ui
 
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from web.clipboard import copy_text_to_clipboard
-from web.components.image_resolution import katz_place, resolve_image_url
+from web.components.image_resolution import failure_label_attrs, katz_place, resolve_image_url
 from web.pages.browse_desk_images import image_toolbar
 from web.safe_storage import safe_user_get, safe_user_set
 from web.services import bodleian_links_for_page
@@ -262,8 +262,7 @@ def image_html(image: Dict[str, Any], sys_id: str) -> str:
         'draggable="false"',
         f'data-volume-suffix="{int(image["volume_suffix"] or 1)}"',
         f'data-oxford-direct="{esc(image["oxford_direct"])}"',
-        f'data-oxford-direct-label="{esc(tr("Open in Bodleian Libraries"))}"',
-        f'data-unavailable-label="{esc(tr("Image not available"))}"',
+        failure_label_attrs(),  # its texts for an image that did not load, in the reader's language
     ]
     if image['full'] and image['full'] != image['src']:
         attrs.append(f'data-zoom-src="{esc(image["full"])}"')

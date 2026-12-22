@@ -444,5 +444,13 @@ def test_the_full_screen_image_says_unavailable_in_the_readers_language():
     src = (pathlib.Path(__file__).resolve().parents[1] / 'web/pages/browse.py').read_text(encoding='utf-8')
     tag = src[src.index('id="fs-zoomable-image"') - 400:src.index('id="fs-zoomable-image"')]
     assert '{_fs_said}' in tag
-    said = src[src.index('_fs_said = ('):src.index('_fs_said = (') + 300]
-    assert 'data-oxford-direct-label=' in said and 'data-unavailable-label=' in said
+    assert '_fs_said = failure_label_attrs()' in src
+    from web.components.image_resolution import failure_label_attrs
+    from web.translations import using_language
+    with using_language('he'):
+        said = failure_label_attrs()
+    for name in ('oxford-direct-label', 'unavailable-label', 'outage-label', 'outage-retry-label',
+                 'retry-label'):
+        assert f'data-{name}="' in said, name
+    assert 'data-unavailable-label="תמונה לא זמינה"' in said
+    assert 'data-retry-label="ניסיון חוזר עכשיו"' in said

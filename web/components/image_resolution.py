@@ -365,6 +365,25 @@ def preview_url(img_url: str, width: int = PREVIEW_WIDTH) -> Optional[str]:
     return f"{img_url}{sep}width={int(width)}"
 
 
+# What handleImageError (manuscript_viewer.js) says when no source's image loads, by the
+# data attribute it reads each from: no such image, the library not answering, Try again now.
+_FAILURE_LABELS = (
+    ('unavailable-label', 'Image not available'),
+    ('outage-label', "The library's image server is not answering."),
+    ('outage-retry-label', 'Trying again within a minute.'),
+    ('retry-label', 'Try again now'),
+    ('oxford-direct-label', 'Open in Bodleian Libraries'),
+)
+
+
+def failure_label_attrs() -> str:
+    """The data attributes of an <img> handled by handleImageError: its texts for an image
+    that did not load, in the reader's language (the script's own are English)."""
+    import html
+    from web.translations import tr
+    return ' '.join(f'data-{name}="{html.escape(tr(text), quote=True)}"' for name, text in _FAILURE_LABELS)
+
+
 def _external_images_of(cached: Dict[str, Any]) -> Dict[str, Any]:
     return {
         'cambridge_images': cached.get('images_ext', []),

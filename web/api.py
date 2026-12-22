@@ -41,8 +41,12 @@ from web.sitemap_cache import (  # the manuscript sitemaps built once, and the c
 # Shared NLI circuit breaker + env-driven timeouts.
 from shared.nli_circuit_breaker import (
     is_open as _nli_circuit_is_open,
+    note_trouble as _nli_note_trouble,
     record_failure as _nli_record_failure,
     record_success as _nli_record_success,
+    retry_after as _nli_retry_after,
+    watch_trouble as _nli_watch_trouble,
+    NLI_CIRCUIT_WINDOW,
     NLI_CONNECT_TIMEOUT,
     NLI_IIIF_READ_TIMEOUT,
     NLI_MARC_READ_TIMEOUT,
@@ -52,8 +56,8 @@ from shared.nli_circuit_breaker import (
 # Library hosts other than NLI: a breaker per host, admission per upstream (GS-111).
 from shared.upstream_fetch import IMAGE_TIMEOUT, HostUnavailable, guarded, guarded_get
 from web.upstream_admission import (
-    fixed_upstream, host_admitted, upstream_stats, provider_upstream, proxied_upstream,
-    unavailable_response,
+    fixed_upstream, host_admitted, not_answering_response, upstream_stats, provider_upstream,
+    proxied_upstream, unavailable_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -275,8 +279,8 @@ def _bodleian_response(answer) -> Response:
     """A reader's answer for one Bodleian image (shared/bodleian_images.py::Answer).
 
     The image; 404 when there is no such image; otherwise 503 with Retry-After, which the
-    viewers treat as "Image not available" with the Bodleian link. Only the image is kept by
-    browsers and Cloudflare (``_image_cache_headers``).
+    viewer (manuscript_viewer.js) shows as the library not answering, with "Try again" and the
+    Bodleian link. Only the image is kept by browsers and Cloudflare (``_image_cache_headers``).
     """
     if answer.has_image:
         return Response(content=answer.content, media_type=answer.content_type or 'image/jpeg')
@@ -284,6 +288,26 @@ def _bodleian_response(answer) -> Response:
         return Response(content="No such Bodleian image", status_code=404)
     return Response(content="Bodleian image not available now", status_code=503,
                     headers={'Retry-After': str(max(1, int(answer.retry_after or 0)))})
+
+
+def _nli_not_answering() -> Response:
+    """503 for an NLI image NLI did not deliver because it did not answer: the breaker is
+    open, or the request timed out, failed to connect, or met a 5xx or a 429.
+
+    ``Retry-After`` is the breaker's time left, or its whole window while it is still closed
+    (a failed manuscript is remembered that long). The viewer (manuscript_viewer.js) says the
+    library's server is not answering and tries again then; a 404 would read as no image."""
+    retry = _nli_retry_after() or NLI_CIRCUIT_WINDOW
+    return Response(content="NLI's image server is not answering", status_code=503,
+                    headers={'Retry-After': str(max(1, int(retry))), 'Cache-Control': 'no-store'})
+
+
+def _nli_image_missing(trouble) -> Response:
+    """The answer when no NLI image came: 503 if NLI was in trouble (``trouble.seen``, from
+    ``watch_trouble``, or the breaker open now), else 404 -- NLI answered, and has no image."""
+    if trouble.seen or _nli_circuit_is_open():
+        return _nli_not_answering()
+    return Response(content="Image not found", status_code=404)
 
 
 def _image_cache_headers(route):
@@ -638,6 +662,13 @@ def init_api_routes(app_override=None):
 
     # Sentinel for negative cache entries (distinguishes "cached empty" from "not cached")
     _NLI_FAIL_SENTINEL = object()
+    # The same, for a manuscript whose ids did not come because NLI did not answer (a
+    # timeout, a 5xx, a 429): a hit on it is NLI trouble (note_trouble), so the image
+    # routes answer 503, not 404, for as long as it is remembered.
+    _NLI_OUTAGE_SENTINEL = object()
+
+    def _is_negative(value) -> bool:
+        return value is _NLI_FAIL_SENTINEL or value is _NLI_OUTAGE_SENTINEL
     # The memory cache starts empty: a miss reads the 30-day FL-id store
     # (web/nli_image_store.py). The old nli_fl_ids_cache.json is not read.
     nli_image_store.fl_id_store_prepare(NLI_DISK_CACHE_TTL)
@@ -659,7 +690,7 @@ def init_api_routes(app_override=None):
         stale_keys = []
         for key, cached_at in list(_nli_cache_time.items()):
             cached_val = _nli_cache.get(key)
-            ttl = NLI_FAIL_CACHE_TTL if cached_val is _NLI_FAIL_SENTINEL else NLI_CACHE_TTL
+            ttl = NLI_FAIL_CACHE_TTL if _is_negative(cached_val) else NLI_CACHE_TTL
             if now - cached_at >= ttl:
                 stale_keys.append(key)
         for key in stale_keys:
@@ -676,7 +707,7 @@ def init_api_routes(app_override=None):
         now = _time.time()
         with _nli_cache_lock:
             _prune_nli_memory_cache_locked(now)
-            negative_count = sum(1 for value in _nli_cache.values() if value is _NLI_FAIL_SENTINEL)
+            negative_count = sum(1 for value in _nli_cache.values() if _is_negative(value))
             positive_count = len(_nli_cache) - negative_count
             return {
                 'entries': len(_nli_cache),
@@ -738,9 +769,11 @@ def init_api_routes(app_override=None):
             cached_val = _nli_cache.get(cache_key)
             cache_age = _time.time() - _nli_cache_time.get(cache_key, 0)
         if cached_present:
-            if cached_val is _NLI_FAIL_SENTINEL:
+            if _is_negative(cached_val):
                 # Negative cache: return empty if still within cooldown
                 if cache_age < NLI_FAIL_CACHE_TTL:
+                    if cached_val is _NLI_OUTAGE_SENTINEL:
+                        _nli_note_trouble()
                     return []
                 # Cooldown expired — fall through to retry
             elif cache_age < NLI_CACHE_TTL:
@@ -771,6 +804,7 @@ def init_api_routes(app_override=None):
             acquired = _nli_semaphore.acquire(timeout=NLI_SEMAPHORE_TIMEOUT)
             if not acquired:
                 logger.warning(f"NLI semaphore timeout for {cache_key} — too many concurrent fetches")
+                _nli_note_trouble()   # busy, not "no such manuscript": try again
                 return []
             try:
                 # Defensive re-check AFTER semaphore acquire. Another
@@ -784,7 +818,12 @@ def init_api_routes(app_override=None):
                 _nli_semaphore.release()
 
     def _fetch_fl_ids_network(system_id: str, suffix: int = 1) -> list:
-        """Network fetch for FL IDs (called under semaphore)."""
+        """Network fetch for FL IDs (called under semaphore). A failure is remembered
+        NLI_FAIL_CACHE_TTL seconds: as an outage when NLI did not answer, else as none."""
+        with _nli_watch_trouble() as trouble:
+            return _fetch_fl_ids_network_watched(system_id, suffix, trouble)
+
+    def _fetch_fl_ids_network_watched(system_id: str, suffix: int, trouble) -> list:
         import time as _time
 
         cache_key = f"{system_id}:{suffix}" if suffix != 1 else system_id
@@ -797,8 +836,10 @@ def init_api_routes(app_override=None):
             cached_val = _nli_cache.get(cache_key)
             cache_age = _time.time() - _nli_cache_time.get(cache_key, 0)
         if cached_present:
-            if cached_val is _NLI_FAIL_SENTINEL:
+            if _is_negative(cached_val):
                 if cache_age < NLI_FAIL_CACHE_TTL:
+                    if cached_val is _NLI_OUTAGE_SENTINEL:
+                        _nli_note_trouble()
                     return []
             elif cache_age < NLI_CACHE_TTL:
                 return cached_val
@@ -902,8 +943,9 @@ def init_api_routes(app_override=None):
                 _nli_record_failure(failure_type=failure_type, path='fetch_fl_ids_from_nli')
 
         # Both attempts failed — negative-cache to avoid immediate retry
+        # (as an outage when NLI did not answer: the image routes then say 503, not 404).
         with _nli_cache_lock:
-            _nli_cache[cache_key] = _NLI_FAIL_SENTINEL
+            _nli_cache[cache_key] = _NLI_OUTAGE_SENTINEL if trouble.seen else _NLI_FAIL_SENTINEL
             _nli_cache_time[cache_key] = _time.time()
             _prune_nli_memory_cache_locked(_time.time())
         return []
@@ -957,15 +999,24 @@ def init_api_routes(app_override=None):
     def nli_image(fl_id: str):
         """
         Fetch NLI image by FL ID. Tries IIIF first (for valid IDs), then Rosetta.
+
+        No image: 503 with Retry-After when NLI did not answer, 404 when it has none
+        (``_nli_image_missing``).
         """
+        with _nli_watch_trouble() as trouble:
+            answer = _nli_image_by_fl(fl_id)
+        return answer if answer is not None else _nli_image_missing(trouble)
+
+    def _nli_image_by_fl(fl_id: str):
+        """nli_image's body: the image's Response, a 400, or None when no image came."""
         # Clean the FL ID
         digits = re.sub(r"\D", "", str(fl_id))
         if not digits:
             return Response(content="Invalid FL ID", status_code=400)
 
-        # Circuit check first. If NLI is down, return 404 immediately.
+        # Circuit check first. If NLI is down, no image now (503 from nli_image).
         if _nli_circuit_is_open():
-            return Response(content="Image not found", status_code=404)
+            return None
 
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -1020,7 +1071,7 @@ def init_api_routes(app_override=None):
         # immediately burn another image-read timeout against Rosetta even
         # though both must be guarded. Cheap (lock-protected int read).
         if _nli_circuit_is_open():
-            return Response(content="Image not found", status_code=404)
+            return None
         rosetta_url = f"https://rosetta.nli.org.il/delivery/DeliveryManagerServlet?dps_func=thumbnail&dps_pid=FL{digits}"
         try:
             # Bounded image timeout; every redirect hop checked.
@@ -1059,7 +1110,7 @@ def init_api_routes(app_override=None):
             logger.error(f"Rosetta connection error for FL{digits}: {e}")
             _nli_record_failure(failure_type='connection_error', path='nli_image')
 
-        return Response(content="Image not found", status_code=404)
+        return None
 
     # Image cache: (sys_id, page, width, suffix) -> (content, content_type, fl_id, kept).
     # Only this page's own image is put here (``kept``: see _fetch_nli_image_bytes).
@@ -1302,13 +1353,14 @@ def init_api_routes(app_override=None):
         if is_synthetic_sys_id(sys_id):
             return Response(content="", status_code=204)
         whole = True
-        if middle:
-            from shared.shelfmark_tree_details import middle_image
-            page = middle_image(len(fetch_fl_ids_from_nli(sys_id, suffix=suffix) or []))
-            whole = _fl_ids_complete(sys_id, suffix)
-        got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=suffix, with_kept=True)
+        with _nli_watch_trouble() as trouble:
+            if middle:
+                from shared.shelfmark_tree_details import middle_image
+                page = middle_image(len(fetch_fl_ids_from_nli(sys_id, suffix=suffix) or []))
+                whole = _fl_ids_complete(sys_id, suffix)
+            got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=suffix, with_kept=True)
         if got is None:
-            return Response(content="Image not found", status_code=404)
+            return _nli_image_missing(trouble)   # 503 when NLI did not answer, else 404
         content, content_type, _fl_id, kept = got
         kept = kept and whole         # the middle of a list that is not the whole one: not kept
         # A stand-in (Rosetta, or another page's image) is not kept: a week in the
@@ -1438,9 +1490,12 @@ def init_api_routes(app_override=None):
             # No CUDL canvases for this manuscript — fall back to the NLI image
             # (a hard 404 here broke CUL grid thumbnails when
             # the cache was cold). _fetch_nli_image_bytes is breaker-guarded and
-            # returns None when NLI itself is down → 404 → placeholder.
-            got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=1, with_kept=True)
+            # returns None when NLI itself is down → 503 (not a 404: there may be one).
+            with _nli_watch_trouble() as trouble:
+                got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=1, with_kept=True)
             if got is None:
+                if trouble.seen or _nli_circuit_is_open():
+                    return _nli_not_answering()
                 return Response(content="No Cambridge images available", status_code=404)
             content, ct, _resolved_fl_id, nli_kept = got
             cacheable = cacheable and nli_kept  # an NLI stand-in is not kept (_fetch_nli_image_bytes)
@@ -1508,9 +1563,10 @@ def init_api_routes(app_override=None):
             # scope). Multi-IE CUL shelfmarks (rare) may
             # therefore receive the wrong volume's NLI image on the web
             # fallback path. Desktop does NOT have this limitation.
-            got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=1, with_kept=True)
+            with _nli_watch_trouble() as trouble:
+                got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=1, with_kept=True)
             if got is None:
-                return Response(content="Image not found", status_code=404)
+                return _nli_image_missing(trouble)
             content, ct, resolved_fl_id, nli_kept = got
             cacheable = cacheable and nli_kept  # an NLI stand-in is not kept (_fetch_nli_image_bytes)
             logger.info(
@@ -1566,6 +1622,9 @@ def init_api_routes(app_override=None):
                 )
         except HostUnavailable as exc:
             return unavailable_response(exc)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            logger.warning("Cambridge image server not answering for %s", sys_id)
+            return not_answering_response(img_url)
         except Exception:
             logger.exception("Error fetching Cambridge image")
             return Response(content="Error fetching Cambridge image", status_code=500)
@@ -1631,6 +1690,9 @@ def init_api_routes(app_override=None):
                 return Response(content=f"Failed to fetch Manchester image: {resp.status_code}", status_code=resp.status_code)
         except HostUnavailable as exc:
             return unavailable_response(exc)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            logger.warning("Manchester image server not answering for %s", sys_id)
+            return not_answering_response(img_url)
         except Exception:
             logger.exception("Error fetching Manchester image")
             return Response(content="Error fetching Manchester image", status_code=500)
@@ -1696,6 +1758,9 @@ def init_api_routes(app_override=None):
                 return Response(content=f"Failed to fetch JTS image: {resp.status_code}", status_code=resp.status_code)
         except HostUnavailable as exc:
             return unavailable_response(exc)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            logger.warning("JTS image server not answering for %s", sys_id)
+            return not_answering_response(img_url)
         except Exception:
             logger.exception("Error fetching JTS image")
             return Response(content="Error fetching JTS image", status_code=500)
@@ -1737,6 +1802,9 @@ def init_api_routes(app_override=None):
             return Response(content=response.content, media_type='image/jpeg')
         except HostUnavailable as exc:
             return unavailable_response(exc)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            logger.warning("Katz Center image server not answering for %s", sys_id)
+            return not_answering_response(url)
         except requests.RequestException as exc:
             logger.warning("Katz Center image request failed for %s: %s", sys_id, exc)
             return Response(status_code=502)
@@ -2426,7 +2494,7 @@ def init_api_routes(app_override=None):
         nli_hosts = ('iiif.nli.org.il', 'rosetta.nli.org.il')
         is_nli_host = parsed.netloc in nli_hosts
         if is_nli_host and _nli_circuit_is_open():
-            return Response(content="Image not found", status_code=503)
+            return _nli_not_answering()
 
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

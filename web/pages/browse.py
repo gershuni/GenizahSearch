@@ -85,7 +85,9 @@ from web.components.text_size import current as text_size_now, head_style as tex
 from web.components.text_size import scaled as scaled_text, text_size_buttons
 
 # Per-provider image-URL resolution extracted to web/components/image_resolution.py.
-from web.components.image_resolution import apply_cached_external_images, katz_place, preview_url, resolve_image_url
+from web.components.image_resolution import (
+    apply_cached_external_images, failure_label_attrs, katz_place, preview_url, resolve_image_url,
+)
 from web.pages.browse_all_pages import (  # All pages: each page's image beside its text
     CSS as _ALL_PAGES_CSS, LINE_NUMBERS_CLASS as ALL_PAGES_NO_LINE_NUMBERS,
     TEXT_PREFIX as TEXT_PAGE_PREFIX, page_images as all_pages_images,
@@ -5427,7 +5429,6 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     if not state.image_fullscreen:
                                         _thumb_url = preview_url(safe_img_url) or safe_img_url
                                     _ox_direct_attr = html_module.escape(_ox_direct_link, quote=True)
-                                    _ox_direct_label = html_module.escape(tr('Open in Bodleian Libraries'), quote=True)
                                     img_html = f'''
                                     <img
                                         src="{_thumb_url}"
@@ -5439,8 +5440,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         data-oxford-direct="{_ox_direct_attr}"
                                         data-volume-suffix="{int(page.volume_suffix or 1)}"
                                         {_fallback_attrs}
-                                        data-oxford-direct-label="{_ox_direct_label}"
-                                        data-unavailable-label="{html_module.escape(tr('Image not available'), quote=True)}"
+                                        {failure_label_attrs()}
                                         onload="if(window.manuscriptViewer) window.manuscriptViewer.init()"
                                         onerror="handleImageError(this, '{safe_sys_id}', {_fallback_page_idx}, {is_oxford_js}, 'manuscriptViewer')"
                                     />
@@ -6013,8 +6013,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         _fs_full = safe_img_url
                                         _fs_thumb = preview_url(safe_img_url) or safe_img_url
                                         # what handleImageError says if no source's image loads, in the reader's language
-                                        _fs_said = (f'data-oxford-direct-label="{html_module.escape(tr("Open in Bodleian Libraries"), quote=True)}" '
-                                                    f'data-unavailable-label="{html_module.escape(tr("Image not available"), quote=True)}"')
+                                        _fs_said = failure_label_attrs()
                                         img_html = f'<img src="{_fs_thumb}" data-full-src="{_fs_full}" data-oxford-direct="{_fs_oxford}" data-volume-suffix="{int(page.volume_suffix or 1)}" {_fallback_attrs} {_fs_said} class="zoomable-image" id="fs-zoomable-image" style="transform: translate(0px, 0px) rotate({state.rotation}deg) scale({state.zoom_level}); cursor: grab;" data-zoom-seq="{int(state.zoom_seq)}" draggable="false" onerror="handleImageError(this, \'{safe_sys_id}\', {_fallback_page_idx}, {is_oxford_js}, \'fsEditViewer\')" />'
                                         ui.html(img_html, sanitize=False)
                                         ui.run_javascript('initProgressiveImages();')

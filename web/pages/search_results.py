@@ -30,7 +30,7 @@ from shared.editions_search import is_translation as _is_translation
 from web.ux_timing import ux_done
 from web.feature_flags import WEB_PUZZLE_ENABLED, web_fgp_enabled
 from web.puzzle_add_link import puzzle_add_param
-from web.components.image_resolution import katz_place
+from web.components.image_resolution import failure_label_attrs, katz_place
 from web.components.filter_panel import persist_value
 from web.components.bodleian_links import render_bodleian_links
 from web.components.results_trail import (MAX_ITEMS as TRAIL_MAX_ITEMS, SEARCH_PAGE_JS as TRAIL_SEARCH_PAGE_JS,
@@ -779,8 +779,7 @@ def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: 
     if nli_fl:
         fallback += f' data-nli-fl="{html.escape(str(nli_fl).removeprefix("FL"), quote=True)}"'
     # what handleImageError says when no source's image loads, in the reader's language
-    fallback += (f' data-unavailable-label="{html.escape(tr("Image not available"), quote=True)}"'
-                 f' data-oxford-direct-label="{html.escape(tr("Open in Bodleian Libraries"), quote=True)}"')
+    fallback += ' ' + failure_label_attrs()
     return (
         f'<img src="{thumb}" data-full-src="{safe_img_url}" class="adv-zoomable-image"{fallback}'
         f' style="transform: translate(0px, 0px) rotate({clamp_rotation(rotation)}deg) scale(1); cursor: grab; max-height: 100%;"'

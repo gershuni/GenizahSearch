@@ -264,6 +264,7 @@ class TestStaticGuards:
         """The __all__ exports match the documented contract."""
         expected = {
             'is_open', 'record_failure', 'record_success',
+            'retry_after', 'watch_trouble', 'note_trouble', 'Trouble',
             'NLI_CIRCUIT_THRESHOLD', 'NLI_CIRCUIT_WINDOW',
             'NLI_CONNECT_TIMEOUT', 'NLI_IIIF_READ_TIMEOUT',
             'NLI_MARC_READ_TIMEOUT', 'NLI_IMAGE_READ_TIMEOUT',

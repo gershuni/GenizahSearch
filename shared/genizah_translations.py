@@ -1727,6 +1727,10 @@ TRANSLATIONS = {
     "Fullscreen": "מסך מלא",
     "Exit fullscreen": "צא ממסך מלא",
     "Image not available": "תמונה לא זמינה",
+    # the image viewer when the library's server does not answer (manuscript_viewer.js)
+    "The library's image server is not answering.": "שרת התמונות של הספרייה אינו עונה.",
+    "Trying again within a minute.": "ננסה שוב בתוך דקה.",
+    "Try again now": "ניסיון חוזר עכשיו",
     "Full Text": "טקסט מלא",
     "Metadata": "מטא-דאטא",
     "Library": "ספרייה",
