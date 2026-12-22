@@ -119,13 +119,13 @@ class _Host:
 
 
 def _rows(menu):
-    """(heading or query label, star text) per menu row, in order."""
+    """(heading or query label, the star's icon) per menu row, in order."""
     out = []
     for a in menu.actions():
         if isinstance(a, QWidgetAction):
             w = a.defaultWidget()
             out.append((w.findChild(QPushButton, "history_label").text(),
-                        w.findChild(QPushButton, "history_star").text(), a._history_index))
+                        w.findChild(QPushButton, "history_star").icon().name(), a._history_index))
         elif not a.isSeparator():
             out.append((a.text(), None, None))
     return out
@@ -139,29 +139,64 @@ def test_the_menu_lists_saved_searches_first_with_their_own_indexes(sp):
     host._fill_history_menu(host.menu, "regular", "empty")
     rows = _rows(host.menu)
     assert rows[0][0] == genizah_app.tr("Saved searches")
-    assert "older" in rows[1][0] and rows[1][1] == "★" and rows[1][2] == 1
+    assert "older" in rows[1][0] and rows[1][1] == "star" and rows[1][2] == 1
     assert rows[2][0] == genizah_app.tr("Recent searches")
-    assert "newer" in rows[3][0] and rows[3][1] == "☆" and rows[3][2] == 0
+    assert "newer" in rows[3][0] and rows[3][1] == "star_border" and rows[3][2] == 0
     assert rows[-1][0] == genizah_app.tr("Clear history (saved searches stay)")
 
 
-def test_the_star_saves_and_the_hover_keeps_its_colour(sp):
+def _painted(star):
+    """The colour the star's drawn icon is painted in: its most common opaque pixel."""
+    from collections import Counter
+    from PyQt6.QtCore import QSize
+    star.ensurePolished()                     # as when shown: its style sheet reaches its palette
+    image = star.icon().pixmap(QSize(48, 48)).toImage()
+    counts = Counter(image.pixelColor(x, y).name() for x in range(image.width())
+                     for y in range(image.height()) if image.pixelColor(x, y).alpha() == 255)
+    return counts.most_common(1)[0][0]
+
+
+@pytest.mark.parametrize("style", ["modern", "classic"])
+def test_the_star_saves_and_the_hover_keeps_its_colour(sp, style, monkeypatch):
+    """The row's style sheet colours the star (grey, gold when saved, white on the highlighted
+    row), as it coloured the ☆ / ★ the drawn star replaced; the list star's amber stayed amber on
+    the blue row. In the Classic style it is that ☆ / ★ again: text, which takes the row's colour,
+    where the list star's ⭐ is an emoji in its own. It says saved by its tooltip, never "In List".
+    (Offscreen Qt paints ⭐ in the pen's colour too, so which glyph the star is given is read where
+    the icon is made.)"""
+    from desktop.widgets import icons
+    monkeypatch.setattr(icons, "_style", style)
+    asked = []
+    real_icon = icons.icon
+
+    def icon(name, owner=None, colour=None, emoji=None):
+        asked.append((name, emoji))
+        return real_icon(name, owner, colour, emoji)
+
+    monkeypatch.setattr(icons, "icon", icon)
     _add(sp, "q", "2026-01-01T00:00:00")
     host = _Host()
     host._fill_history_menu(host.menu, "regular", "empty")
     action = next(a for a in host.menu.actions() if isinstance(a, QWidgetAction))
     star = action.defaultWidget().findChild(QPushButton, "history_star")
     assert _rows(host.menu)[-1][0] == genizah_app.tr("Clear all history")   # nothing saved yet
+    assert ("star_border", "\u2606") in asked                    # ☆, as before: text, not emoji
+    assert _painted(star) == "#8a8a8a"
     star.click()
     assert sp.get_history("regular")[0]["pinned"] is True
     assert host.reshown == [("regular", True)]
+    asked.clear()
     host._fill_history_menu(host.menu, "regular", "empty")
     action = next(a for a in host.menu.actions() if isinstance(a, QWidgetAction))
     star = action.defaultWidget().findChild(QPushButton, "history_star")
+    assert ("star", "\u2605") in asked and ("star", None) not in asked   # ★, never the list's ⭐
+    assert _painted(star) == "#e0a800" and star.accessibleDescription() == ""
     host._on_history_menu_hovered(action, menu=host.menu)
     assert star.styleSheet() == GenizahGUI._HISTORY_STAR_HIGHLIGHT
+    assert _painted(star) == "#ffffff"
     host._on_history_menu_hovered(None, menu=host.menu)
     assert star.styleSheet() == GenizahGUI._HISTORY_STAR_SAVED
+    assert _painted(star) == "#e0a800"
 
 
 def test_an_empty_history(sp):

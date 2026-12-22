@@ -81,7 +81,8 @@ Curated pointers, not a listing.
   the addresses, the mode mapping and the switch are
   [shared/midrash_mss.py](../../shared/midrash_mss.py). Links only: nothing reads that site. Each
   note's X hides them all for that reader; Settings (Display) shows them again.
-  [web/tool_icons.py](../../web/tool_icons.py) draws the site's own icons: one for each tool in
+  [web/tool_icons.py](../../web/tool_icons.py) draws the site's own icons (the drawings are
+  [shared/tool_drawings.py](../../shared/tool_drawings.py), which the desktop draws too): one for each tool in
   the side menu and on the home page's cards, and the home page's Catalogue Search card and More
   tools row (inline SVG through Quasar's icon component, in the text's colour). It also names the header's mark, a picture: the app icon's fragment cut from its
   mount (`web/static/genizah-fragment-mark.png`). Every other icon is Material's font; the menu's
@@ -112,6 +113,13 @@ Curated pointers, not a listing.
   size every spin box differently). A new button takes a role, not a style string of its own:
   [tests/test_desktop_stylesheet_ratchet.py](../../tests/test_desktop_stylesheet_ratchet.py) pins
   the number of `setStyleSheet` calls, which may fall and never rise.
+  Icons are the website's, drawn by [desktop/widgets/icons.py](../../desktop/widgets/icons.py) in
+  the colour of the button's label: the tool drawings, and Material's outlined icons, whose
+  outlines [scripts/extract_material_icons.py](../../scripts/extract_material_icons.py) copies
+  from the font NiceGUI ships into [shared/material_icons.py](../../shared/material_icons.py).
+  A new button takes one of those, not an emoji, and an entry in `EMOJI_OF`: Settings > Display >
+  Icons picks these (Modern) or the emoji the buttons had before (Classic), painted by the same
+  engine in the same place.
   The Search results table's look (the hits' ground, the selected row's tint, whole-word snippets,
   widths from the contents) is [desktop/result_table.py](../../desktop/result_table.py). The bars
   over the tabs (update, What's New, the usage-statistics question, the tip, the index line) are

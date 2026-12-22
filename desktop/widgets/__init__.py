@@ -20,9 +20,14 @@ logger = logging.getLogger("genizah." + __name__)
 class LibraryLinkButton(QToolButton):
     """Open the holding library's item, or choose a Bodleian folio side or volume."""
 
-    def __init__(self, icon_text=''):
+    def __init__(self, icon_text='', *, icon=None):
+        """*icon*: a drawn icon's name (``desktop/widgets/icons.py``) shown before the label."""
         super().__init__()
         self._icon_text = icon_text
+        if icon:
+            from desktop.widgets.icons import set_icon
+            self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            set_icon(self, icon, label=True)
         self._item_url = ''
         self._library_menu = QMenu(self)
         self._library_menu.aboutToShow.connect(self._fill_library_menu)
@@ -118,9 +123,11 @@ class ActionsHoverWidget(QWidget):
                 b.setVisible(visible)
 
 
-def _format_add_to_list_label(in_list=False):
-    star = "\u2b50" if in_list else "\u2606"
-    return f"{star} {tr('List')}"
+def show_list_state(button, in_list=False):
+    """An Add to List button: "List" and a star, hollow, or full once the page is in a list."""
+    from desktop.widgets.icons import show_star
+    button.setText(tr('List'))
+    show_star(button, in_list)
 
 
 #: Search-hit markers. A `*...*` pair is placed around every regex match by the

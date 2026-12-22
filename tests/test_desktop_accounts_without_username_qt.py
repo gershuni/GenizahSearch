@@ -184,6 +184,160 @@ def test_a_reviewer_still_sees_everyones(show):
     assert sorted(shown) == [1, 2, 3, 4]
 
 
+@pytest.mark.parametrize("build", sorted(LISTS))
+def test_each_version_shows_its_statuss_icon_and_words_alone(build):
+    """The website's status icons in the version chooser; the label lost its emoji."""
+    host = LISTS[build](_user(username=None, role="reviewer"), [
+        _corr(1, OTHER, None, "draft"), _corr(2, THIRD, None, "pending"),
+        _corr(3, ME, None, "approved"), _corr(4, "6f1c1e2a-0000-4000-8000-000000000004", None, "rejected")])
+    combo = host.rd_version_combo if build == "result-dialog" else host.browse_version_combo
+    seen = {}
+    for i in range(combo.count()):
+        data = combo.itemData(i) or {}
+        if data.get("source") == "correction":
+            seen[data["status"]] = (combo.itemIcon(i).name(), combo.itemText(i))
+    assert {s: n for s, (n, _t) in seen.items()} == {
+        "draft": "edit_note", "pending": "schedule", "approved": "check_circle", "rejected": "cancel"}
+    for _name, text in seen.values():
+        assert text[:1].isalpha(), text
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+@pytest.mark.parametrize("style", ["modern", "classic"])
+@pytest.mark.parametrize("build", sorted(LISTS))
+def test_a_closed_chooser_says_each_status_in_its_text(build, style, lang, monkeypatch):
+    """A closed version chooser is read by its text (Qt's accessible combo box gives its
+    currentText), not by an item's icon or its roles: each correction's label says its status in
+    words, Approved too (its ✅ was all that said it), in either style and language."""
+    from desktop.widgets import icons
+    monkeypatch.setattr(icons, "_style", style)
+    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
+    host = LISTS[build](_user(username=None, role="reviewer"), [
+        _corr(1, OTHER, None, "draft"), _corr(2, THIRD, None, "pending"),
+        _corr(3, ME, None, "approved"), _corr(4, "6f1c1e2a-0000-4000-8000-000000000004", None, "rejected")])
+    combo = host.rd_version_combo if build == "result-dialog" else host.browse_version_combo
+    said = {}
+    for i in range(combo.count()):
+        data = combo.itemData(i) or {}
+        if data.get("source") == "correction":
+            combo.setCurrentIndex(i)                       # chosen, the list closed
+            said[data["status"]] = combo.currentText()
+    assert set(said) == {"draft", "pending", "approved", "rejected"}
+    for status, text in said.items():
+        assert text.startswith(icons.status_word(status)), (status, text)
+    if lang == "he":
+        assert said["approved"].startswith("אושר")
+
+
+def _rebuild_with_an_edition(combo, sources, pgp_doc, **kw):
+    """GenizahGUI._populate_pgp_combo as it rebuilds the chooser: V0.8 and the edition."""
+    combo.clear()
+    combo.addItem("V0.8", {"source": "original"})
+    combo.addItem("PGP edition", {"source": "pgp_edition", "source_id": 3, "content": "text"})
+    return True
+
+
+class _RDWithSources(_RD):
+    """The Viewer when the PGP / FGP sources arrive (ResultDialog._on_rd_pgp_loaded)."""
+    _on_rd_pgp_loaded = ResultDialog._on_rd_pgp_loaded
+
+    def __init__(self, client):
+        super().__init__(client)
+        from PyQt6.QtWidgets import QTextBrowser
+        self.text_ms = QTextBrowser()
+        self._app._populate_pgp_combo = _rebuild_with_an_edition
+        self._app._auto_select_pgp_edition = lambda combo, **kw: None
+
+    def _update_rd_pgp_button(self, doc):
+        pass
+
+    def _rd_show_edition_notice(self, target):
+        pass
+
+    def sources_arrive(self):
+        self._on_rd_pgp_loaded(SYS_ID, [{"id": 3}], {})
+
+
+class _BrowseWithSources(_Browse):
+    """Browse when the PGP / FGP sources arrive (GenizahGUI._on_browse_pgp_loaded)."""
+    _on_browse_pgp_loaded = GenizahGUI._on_browse_pgp_loaded
+
+    def __init__(self, client):
+        super().__init__(client)
+        from PyQt6.QtWidgets import QPushButton, QTextBrowser
+        self.txt_b_extended_info = QTextBrowser()
+        self.btn_b_ext_info = QPushButton()
+        self._browse_enriched_html = ""
+        self.browse_original_page_text = ""
+
+    def _update_browse_pgp_button(self, doc):
+        pass
+
+    def _build_pgp_extended_info_html(self, doc, **kw):
+        return ""
+
+    def _update_joins_dropdown(self):
+        pass
+
+    def _populate_pgp_combo(self, combo, sources, pgp_doc, **kw):
+        return _rebuild_with_an_edition(combo, sources, pgp_doc)
+
+    def _auto_select_pgp_edition(self, combo, **kw):
+        return None
+
+    def sources_arrive(self):
+        self._on_browse_pgp_loaded(SYS_ID, [{"id": 3}], {})
+
+
+def _with_sources(build, user, corrections):
+    if build == "result-dialog":
+        host = _RDWithSources(_Client(user, corrections))
+        host._rd_refresh_versions(select_latest=False)
+        return host, host.rd_version_combo
+    host = _BrowseWithSources(_Client(user, corrections))
+    host._check_document_community_status()
+    return host, host.browse_version_combo
+
+
+@pytest.mark.parametrize("style", ["modern", "classic"])
+@pytest.mark.parametrize("build", sorted(LISTS))
+def test_the_status_icons_stay_when_the_sources_rebuild_the_chooser(build, style, monkeypatch):
+    """The PGP / FGP sources arrive after the corrections: the chooser is rebuilt and the
+    corrections are put back after V0.8, each with its status icon, in either style (the
+    label no longer carries the status as an emoji)."""
+    from desktop.widgets import icons
+    monkeypatch.setattr(icons, "_style", style)
+    from PyQt6.QtCore import Qt
+    host, combo = _with_sources(build, _user(username=None, role="reviewer"), [
+        _corr(2, THIRD, None, "pending"), _corr(3, ME, None, "approved")])
+
+    def says_the_status():
+        """Each correction's status in words, for the tooltip and assistive technology."""
+        got = {}
+        for i in range(combo.count()):
+            data = combo.itemData(i) or {}
+            if data.get("source") == "correction":
+                got[data["status"]] = (combo.itemData(i, Qt.ItemDataRole.ToolTipRole),
+                                       combo.itemData(i, Qt.ItemDataRole.AccessibleTextRole), combo.itemText(i))
+        assert set(got) == {"pending", "approved"}
+        for status, word in (("approved", "Approved"), ("pending", "Pending")):
+            tip, spoken, text = got[status]
+            assert text.startswith(word) and (tip, spoken) == (word, text)   # its label says it
+
+    says_the_status()                                                # as they are added
+    host.sources_arrive()
+    sources = [(combo.itemData(i) or {}).get("source") for i in range(combo.count())]
+    assert "pgp_edition" in sources                                  # the chooser was rebuilt
+    seen = {}
+    for i in range(combo.count()):
+        data = combo.itemData(i) or {}
+        if data.get("source") == "correction":
+            assert not combo.itemIcon(i).isNull(), combo.itemText(i)
+            seen[data["status"]] = combo.itemIcon(i).name()
+    assert seen == {"pending": "schedule", "approved": "check_circle"}
+    says_the_status()                                                # and after the rebuild
+
+
 def test_no_one_else_sees_another_authors_unpublished_corrections(show):
     """Neither account has a username: the shared 'User' label must not make
     them one author."""

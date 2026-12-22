@@ -236,6 +236,9 @@ EXTRACTED_MODULES = [
     "shared/passage_package.py",
     # The addresses of MiDRASH's search of full manuscripts (links only).
     "shared/midrash_mss.py",
+    # The website's drawings of its tools, and Material's outlined icons: both apps draw them.
+    "shared/tool_drawings.py",
+    "shared/material_icons.py",
 ]
 
 # Compound statement types whose bodies run at import time

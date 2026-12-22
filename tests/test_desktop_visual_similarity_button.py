@@ -30,7 +30,7 @@ import genizah_app  # noqa: E402
 import genizah_core  # noqa: E402
 import shared.visual_similarity_service as vs_service  # noqa: E402
 from desktop.visual_similarity_button import (  # noqa: E402
-    EYE, VisualSimilarityButton, label, lookalike_count, shelfmark_of)
+    ICON, VisualSimilarityButton, label, lookalike_count, shelfmark_of)
 from desktop.widgets.overflow_row import explicitly_hidden  # noqa: E402
 from genizah_app import GenizahGUI  # noqa: E402
 
@@ -136,12 +136,12 @@ def test_the_button_alone_shows_hides_and_calls(database):
         assert explicitly_hidden(button) and button.styleSheet() == ""
         assert button.show_for(WITH) == 3
         assert not button.isHidden()
-        assert button.text() == f"{EYE} Visual Similarity (3)"
+        assert button.text() == "Visual Similarity (3)" and button.icon().name() == ICON == "compare"
         assert button.toolTip() == button.accessibleName() == "Visual Similarity (3)"
         button.click()
         assert opened == [1]
         assert button.show_for(WITHOUT) == 0 and explicitly_hidden(button)
-        assert button.show_for(OTHER) == 1 and button.text() == f"{EYE} Visual Similarity (1)"
+        assert button.show_for(OTHER) == 1 and button.text() == "Visual Similarity (1)"
         assert button.show_for(None) == 0 and explicitly_hidden(button)
     finally:
         button.deleteLater()
@@ -152,7 +152,7 @@ def test_the_button_reads_hebrew_in_hebrew(database, monkeypatch):
     button = VisualSimilarityButton(lambda: None)
     try:
         button.show_for(WITH)
-        assert button.text() == f"{EYE} \u05d3\u05de\u05d9\u05d5\u05df \u05d7\u05d6\u05d5\u05ea\u05d9 (3)"
+        assert button.text() == "\u05d3\u05de\u05d9\u05d5\u05df \u05d7\u05d6\u05d5\u05ea\u05d9 (3)"
     finally:
         button.deleteLater()
 
@@ -203,11 +203,11 @@ def test_browse_has_a_plain_button_beside_the_joins_button(browse):
 def test_browse_shows_the_count_and_follows_the_manuscript(browse, database):
     button = browse.btn_b_lookalikes
     _show(browse, WITH)
-    assert not button.isHidden() and button.text() == f"{EYE} Visual Similarity (3)"
+    assert not button.isHidden() and button.text() == "Visual Similarity (3)"
     _show(browse, WITHOUT)
     assert explicitly_hidden(button)
     _show(browse, OTHER)
-    assert not button.isHidden() and button.text() == f"{EYE} Visual Similarity (1)"
+    assert not button.isHidden() and button.text() == "Visual Similarity (1)"
     _show(browse, LOCAL)
     assert explicitly_hidden(button)
     _show(browse, WITH)
@@ -332,11 +332,11 @@ def test_the_viewer_shows_the_count_and_follows_the_result(viewer, database):
     button = viewer.btn_rd_lookalikes
     _load(viewer, 0)
     assert viewer.current_sys_id == WITH
-    assert not button.isHidden() and button.text() == f"{EYE} Visual Similarity (3)"
+    assert not button.isHidden() and button.text() == "Visual Similarity (3)"
     _load(viewer, 1)
     assert viewer.current_sys_id == WITHOUT and explicitly_hidden(button)
     _load(viewer, 2)
-    assert not button.isHidden() and button.text() == f"{EYE} Visual Similarity (1)"
+    assert not button.isHidden() and button.text() == "Visual Similarity (1)"
 
 
 def test_the_viewer_hides_the_button_without_the_database(viewer, no_database):
@@ -375,7 +375,7 @@ def test_viewer_click_after_the_pages_ran_into_the_next_manuscript_names_that_ma
     viewer.current_sys_id = OTHER                    # the pages ran on into the next manuscript
     viewer._sync_lookalikes_button()
     viewer.current_p_num, viewer.current_page_text, viewer.current_page_uid = 1, "its text", f"{OTHER}_P001"
-    assert viewer.btn_rd_lookalikes.text() == f"{EYE} Visual Similarity (1)"
+    assert viewer.btn_rd_lookalikes.text() == "Visual Similarity (1)"
     viewer.btn_rd_lookalikes.click()
     res, source = viewer.opened[0]
     assert source == "visual" and res["display"]["id"] == OTHER

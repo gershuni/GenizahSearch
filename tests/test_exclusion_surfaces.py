@@ -2350,7 +2350,7 @@ def test_the_line_counts_the_shelfmarks_with_a_plus_and_the_button_names_the_act
     _search(w, _rows(A, 2) + _rows(B, 2))
     assert w.status_label.text() == _showing(4, "4+", "2+")
     GenizahGUI._update_search_within_btn(w)
-    assert w.search_within_btn.text() == f"🔍 {tr('Search within the results')}"
+    assert w.search_within_btn.text() == tr('Search within the results')     # the icon is drawn beside it
 
 
 def test_a_step_built_on_a_cut_off_step_is_marked_too(window):

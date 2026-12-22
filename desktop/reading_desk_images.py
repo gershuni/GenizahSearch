@@ -35,6 +35,7 @@ from PyQt6 import sip
 from desktop.gui_threads import _retire_worker
 from desktop.image_loader import ImageLoaderThread
 from desktop.viewers import ZoomableScrollArea
+from desktop.widgets.icons import set_icon
 from genizah_core import Config, get_logger, tr
 from shared.reading_desk_views import (
     VIEW_ALL, VIEW_JOIN, VIEW_ONE, image_fl_id, image_key, image_view, join_is_offered, page_label, shown_image,
@@ -158,7 +159,7 @@ class ImageAdjustButton(QToolButton):
     def __init__(self, viewer: ZoomableScrollArea, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self._viewer = viewer
-        self.setText("⚙")
+        set_icon(self, "tune", label=False)
         self.setToolTip(tr("Image Adjustments"))
         self.setAccessibleName(tr("Image Adjustments"))
         self.setStyleSheet(_BUTTON_STYLE)

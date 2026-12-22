@@ -78,14 +78,15 @@ class TestBrowseTabPendingCorrections:
             "Source should pass include_drafts=True to include pending/draft corrections"
 
     def test_browse_tab_shows_pending_labels(self, genizah_app_source):
-        """Browse tab shows emoji-labeled status indicators for pending corrections."""
-        # Pencil emoji for drafts, hourglass for pending
-        assert "\U0001f4dd" in genizah_app_source, \
-            "Source should contain pencil emoji for Draft label"
+        """Browse tab shows each status's icon beside its words for pending corrections."""
+        from desktop.widgets import icons
+        # The website's status icons (draft, pending) in place of the emoji they had
+        assert "icons.status_icon(status, fallback=False)" in genizah_app_source, \
+            "Source should give each version its status icon"
+        assert {"draft", "pending"} <= set(icons.STATUS_ICONS), \
+            "Draft and pending should each have an icon"
         assert "Draft" in genizah_app_source, \
             "Source should contain 'Draft' status text"
-        assert "\u231b" in genizah_app_source or "\u23f3" in genizah_app_source, \
-            "Source should contain hourglass emoji for Pending label"
         assert "Pending" in genizah_app_source, \
             "Source should contain 'Pending' status text"
 
@@ -145,11 +146,9 @@ class TestReadingDeskPendingCorrections:
         method_source = _extract_method(desktop_rd_source, '_rd_refresh_versions')
         assert method_source, "_rd_refresh_versions method should exist in desktop/result_dialog.py"
 
-        # Same emoji labels as Browse tab
-        assert "\U0001f4dd" in method_source, \
-            "RD should contain pencil emoji for Draft label"
-        assert "\u231b" in method_source or "\u23f3" in method_source, \
-            "RD should contain hourglass emoji for Pending label"
+        # The same status icons as the Browse tab
+        assert "status_icon(status, fallback=False)" in method_source, \
+            "RD should give each version its status icon"
         assert "Pending" in method_source, \
             "RD should contain 'Pending' status text"
 

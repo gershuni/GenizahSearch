@@ -26,7 +26,10 @@ from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
 logger = logging.getLogger("genizah." + __name__)
 
-ICON = "\U0001F4DA"
+#: The website's drawing of Pick from the shelf; EMOJI is what the button showed before
+#: (Settings > Icons: Classic).
+ICON = "tool:shelf"
+EMOJI = "\U0001F4DA"
 
 
 class _TreeState(QObject):
@@ -66,7 +69,9 @@ class ShelfPickButton(QPushButton):
     def __init__(self, parent, on_pick: Optional[Callable[[dict], object]] = None,
                  start: Callable[[], Optional[str]] = lambda: None, text: Optional[str] = None,
                  on_several: Optional[Callable[[object], object]] = None, act_label: Optional[str] = None):
-        super().__init__(text or ICON, parent)
+        super().__init__(text or "", parent)
+        from desktop.widgets.icons import set_icon
+        set_icon(self, ICON, label=bool(text), emoji=EMOJI)
         self._on_pick = on_pick
         self._act_label = act_label                # the picker's button that takes the shelfmark
         self._on_several = on_several

@@ -18,6 +18,7 @@ from PyQt6 import sip
 from genizah_core import Config, get_logger, tr
 from desktop.image_loader import ImageLoaderThread, is_on_disk, memory_image
 from desktop.widgets import LibraryLinkButton, map_matching_image_index
+from desktop.widgets.icons import set_icon
 from shared.codicological import bodleian_image_link_items, get_bodleian_links
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from shared.url_hosts import (CAMBRIDGE_HOSTS, MANCHESTER_HOSTS, OXFORD_HOSTS, PRINCETON_HOSTS,
@@ -841,25 +842,29 @@ class ManuscriptViewerWidget(QWidget):
         self.slider_rotation.setToolTip(tr("Rotate image (0-360\u00b0)"))
         self.slider_rotation.valueChanged.connect(lambda val: self.scroll_area.set_rotation(val))
 
-        btn_rot_left = QPushButton("\u21ba")
+        btn_rot_left = QPushButton()
+        set_icon(btn_rot_left, "rotate_left", label=False)
         btn_rot_left.setToolTip(tr("Rotate Left 90\u00b0"))
         btn_rot_left.setFixedWidth(30)
         btn_rot_left.clicked.connect(lambda: self.adjust_rotation(-90))
 
-        btn_rot_right = QPushButton("\u21bb")
+        btn_rot_right = QPushButton()
+        set_icon(btn_rot_right, "rotate_right", label=False)
         btn_rot_right.setToolTip(tr("Rotate Right 90\u00b0"))
         btn_rot_right.setFixedWidth(30)
         btn_rot_right.clicked.connect(lambda: self.adjust_rotation(90))
 
-        btn_rot_reset = QPushButton(f"\u21a9\ufe0f {tr('Reset')}")
+        btn_rot_reset = QPushButton(tr('Reset'))
+        set_icon(btn_rot_reset, "restart_alt", emoji="\u21a9\ufe0f")
         btn_rot_reset.setToolTip(tr("Reset rotation"))
         btn_rot_reset.setMaximumWidth(60)
         btn_rot_reset.clicked.connect(lambda: self.slider_rotation.setValue(0))
 
-        self.btn_external = LibraryLinkButton("🔗 ")
+        self.btn_external = LibraryLinkButton(icon="link")
 
         # KTIV / NLI Viewer button
-        self.btn_ktiv = QPushButton(f"\U0001f517 {tr('Ktiv')}")
+        self.btn_ktiv = QPushButton(tr('Ktiv'))
+        set_icon(self.btn_ktiv, "open_in_new", emoji="\U0001f517")
         self.btn_ktiv.setToolTip(tr("View on Ktiv"))
         self.btn_ktiv.setVisible(False)
         self.btn_ktiv.clicked.connect(self._open_ktiv_viewer)
@@ -887,7 +892,8 @@ class ManuscriptViewerWidget(QWidget):
         self.image_toolbar.add(btn_zoom_in, PINNED)
 
         # Fullscreen button
-        btn_fullscreen = QPushButton("\u26f6")
+        btn_fullscreen = QPushButton()
+        set_icon(btn_fullscreen, "fullscreen", label=False)
         btn_fullscreen.setToolTip(tr("Fullscreen"))
         btn_fullscreen.setFixedWidth(30)
         btn_fullscreen.clicked.connect(self._open_fullscreen)
@@ -896,7 +902,8 @@ class ManuscriptViewerWidget(QWidget):
         # Shows or hides the brightness / contrast / gamma row below. On a short
         # screen that row costs image height the reader needs more
         # (set_adjustments_visible; seen at 300%).
-        self.btn_adjust = QPushButton("⚙")
+        self.btn_adjust = QPushButton()
+        set_icon(self.btn_adjust, "tune", label=False)
         self.btn_adjust.setToolTip(tr("Image adjustments"))
         self.btn_adjust.setAccessibleName(tr("Image adjustments"))
         self.btn_adjust.setCheckable(True)
@@ -961,13 +968,15 @@ class ManuscriptViewerWidget(QWidget):
         self.slider_gamma.setToolTip(tr("Gamma"))
         adj_bar.addWidget(self.slider_gamma)
 
-        self.btn_invert = QPushButton("\u25d1")  # Circle with right half black -- invert
+        self.btn_invert = QPushButton()
+        set_icon(self.btn_invert, "invert_colors", label=False)
         self.btn_invert.setCheckable(True)
         self.btn_invert.setFixedWidth(30)
         self.btn_invert.setToolTip(tr("Invert Colors"))
         adj_bar.addWidget(self.btn_invert)
 
-        btn_reset_adj = QPushButton("\u21ba")  # Circular arrow -- reset
+        btn_reset_adj = QPushButton()
+        set_icon(btn_reset_adj, "restart_alt", label=False)
         btn_reset_adj.setFixedWidth(30)
         btn_reset_adj.setToolTip(tr("Reset Image"))
         adj_bar.addWidget(btn_reset_adj)

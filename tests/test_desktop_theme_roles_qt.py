@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (  # noqa: E402
 import genizah_app as app  # noqa: E402
 from desktop import (  # noqa: E402
     corrections_ui, reading_desk_puzzles, result_dialog, theme, update_ui)
+from desktop.widgets.icons import without_icon  # noqa: E402
 from genizah_core import tr  # noqa: E402
 from shared.reading_desk_model import ReadingDeskState  # noqa: E402
 from tests.test_exclusion_surfaces import (  # noqa: E402,F401  (fixtures)
@@ -434,6 +435,14 @@ def test_advanced_scoring_is_the_quiet_role_and_keeps_its_label_in_a_crowded_pan
         host.deleteLater()
 
 
+def _edit_button():
+    """Browse's Edit as create_browse_tab builds it: the words, and the drawn icon."""
+    from desktop.widgets.icons import set_icon
+    button = QPushButton(without_icon(tr("✏️ Edit")))
+    set_icon(button, "edit")
+    return button
+
+
 def _edit_host():
     """What Browse's edit-mode methods read of the window, with real widgets."""
     host = QWidget()
@@ -443,7 +452,7 @@ def _edit_host():
         current_browse_sid="990000000000000", browse_edit_mode=False, browse_original_text="",
         browse_text=QTextEdit(), palette=host.palette, browse_edit_bar=QWidget(),
         browse_edit_status=QLabel(), btn_b_save_draft=QPushButton("Save"),
-        btn_b_save_correction=QPushButton("Submit"), btn_b_edit=QPushButton(tr("✏️ Edit")),
+        btn_b_save_correction=QPushButton("Submit"), btn_b_edit=_edit_button(),
         _browse_on_text_changed=lambda: None)
     w._browse_cancel_edit = lambda: app.GenizahGUI._browse_cancel_edit(w)
     for widget in (w.btn_b_edit, w.browse_edit_bar, w.browse_edit_status, w.browse_text):
@@ -462,12 +471,14 @@ def test_exit_edit_is_the_danger_role_and_edit_is_a_plain_button_again(themed):
                       app.GenizahGUI._browse_toggle_edit_mode):    # the button again: cancel
             app.GenizahGUI._browse_toggle_edit_mode(w)
             _settle()
-            assert w.browse_edit_mode and edit.text() == tr("❌ Exit Edit")
+            assert w.browse_edit_mode and edit.text() == without_icon(tr("❌ Exit Edit"))
+            assert edit.icon().name() == "close"
             assert theme.role_of(edit) == theme.DANGER_ROLE and _fill(edit) == theme.DANGER
             assert edit.font().bold() and edit.width() >= edit.sizeHint().width()
             leave(w)
             _settle()
-            assert not w.browse_edit_mode and edit.text() == tr("✏️ Edit")
+            assert not w.browse_edit_mode and edit.text() == without_icon(tr("✏️ Edit"))
+            assert edit.icon().name() == "edit"
             assert theme.role_of(edit) is None and edit.styleSheet() == ""
             assert edit.minimumWidth() == 0 and edit.sizeHint() == at_rest
             assert _fill(edit) == plain and not edit.font().bold()

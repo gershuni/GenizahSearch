@@ -95,6 +95,7 @@ DESKTOP_MODULES = [
     "desktop/widgets/info_bar.py",      # the one notification bar over the tabs
     # the side menu, the optional second menu layout.
     "desktop/widgets/side_nav.py",
+    "desktop/widgets/icons.py",
     "desktop/widgets/shelfmark_tree_picker.py",  # Pick from the shelf (shelf tree picker)
     "desktop/widgets/shelf_pick_button.py",  # the hosts' "Pick from the shelf" button
     "desktop/go_to_dialog.py",           # the Go to box (Ctrl+G)

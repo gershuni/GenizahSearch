@@ -72,7 +72,7 @@ from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread,
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
     text_has_pattern_markers,
-    ActionsHoverWidget, LibraryLinkButton, _format_add_to_list_label,
+    ActionsHoverWidget, LibraryLinkButton, show_list_state,
     FindNavigator, apply_find_highlight, markers_to_bold_html, mark_pattern_hits, text_lines_to_html,
     exact_hit_at, mark_hits, page_text_shown, result_hit,
     _get_folio_number_from_shelfmark,
@@ -105,7 +105,7 @@ from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_I
                                     step_mode as _combo_step_mode, telemetry_mode as _combo_telemetry_mode)
 from desktop.qt_translations import install_qt_translations
 from desktop.widgets.flow_layout import FlowWidget, flow_group
-from desktop.widgets.overflow_row import OverflowRow
+from desktop.widgets.overflow_row import ICON_ONLY, OverflowRow
 from desktop.widgets.tab_order import chain_layouts
 from desktop.widgets.side_nav import (
     LayoutProofShortcuts, LinkedButton, SideNav, ltr, popup_point, windows_virtual_key,
@@ -156,6 +156,9 @@ from desktop import passage_local  # letter-level search for My Library
 from desktop import passage_staged  # "Also very short passages": the second search
 from desktop import parallels_tab  # former name, Search again with the results
 from desktop import theme  # the one stylesheet and the button roles
+from desktop.widgets import icons  # noqa: E402
+from desktop.widgets.icons import (  # the website's icons, in place of emoji
+    known as is_drawn_icon, set_icon, set_row_icon, show_star, without_icon)
 from desktop import passage_cues_view as _pcv  # marked words (*word*) in letter-level results
 from desktop import option_help as _oh  # the "?" beside a search option, and its popup
 from desktop import passage_witnesses  # multi-witness state machine (pure)
@@ -958,9 +961,6 @@ class _FjmsWarmupThread(QThread):
         if CURRENT_LANG == 'he':
             _warm_criteria_labels(self._fjms)
 
-
-def _format_list_star(in_list=False):
-    return "⭐" if in_list else "☆"
 
 
 # ---------------------------------------------------------------------------
@@ -3072,7 +3072,7 @@ class GenizahGUI(QMainWindow):
         # switch to the side menu: it still has every section when the tab bar
         # is too narrow and scrolls.
         self.corner_sections_btn = QToolButton()
-        self.corner_sections_btn.setText("\u2630")
+        set_icon(self.corner_sections_btn, "menu", label=False, side=18)
         self.corner_sections_btn.setToolTip(tr("Menu"))
         self.corner_sections_btn.setAccessibleName(tr("Menu"))
         self.corner_sections_btn.setAutoRaise(True)
@@ -3087,12 +3087,11 @@ class GenizahGUI(QMainWindow):
         # Qt mirrors corner positions in RTL: the "left" corner is the start edge.
         self.tabs.setCornerWidget(self.corner_menu_holder, Qt.Corner.TopLeftCorner)
 
-        # Corner widget, at the other end — order: Login | v6.x | Language |
-        # Website | Puzzle | Joins | Settings(⚙). An overflow row: on a narrow
-        # window the extras move into "More" instead of taking half the tab row
-        # (at 300% zoom). The language switch and
-        # Settings always stay; the version leaves first (Settings and About
-        # both show it and offer the update check).
+        # Corner widget, at the other end — order: Login | Language | Website |
+        # Puzzle | Joins | Settings. An overflow row: on a narrow window the extras
+        # move into "More" instead of taking half the tab row (at 300% zoom). The
+        # language switch and Settings always stay. No version: the window's title,
+        # About and Settings show it, and Settings offers the update check.
         corner_widget = self.corner_row = OverflowRow(tr("More"), spacing=4)
         corner_widget.setContentsMargins(5, 0, 5, 0)
 
@@ -3105,15 +3104,6 @@ class GenizahGUI(QMainWindow):
         # Never shortened to the "▾" its label ends with: the name is the point.
         corner_widget.add(self.corner_login_btn, 2, short_text=None)
 
-        # Version
-        self.corner_version_btn = QPushButton(f"v{APP_VERSION}")
-        self.corner_version_btn.setFlat(True)
-        self.corner_version_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.corner_version_btn.setToolTip(tr("Check for updates"))
-        self.corner_version_btn.clicked.connect(self.check_updates_manual)
-        self.corner_version_btn.setStyleSheet("color: #7f8c8d; font-size: 11px;")
-        corner_widget.add(self.corner_version_btn, 5)
-
         # Language toggle (names the language it switches to; linked like Login)
         self.lang_btn = LinkedButton("English" if CURRENT_LANG == 'he' else "עברית")
         self.lang_btn.setFlat(True)
@@ -3123,8 +3113,8 @@ class GenizahGUI(QMainWindow):
 
         # Website
         # The program's own icon and the site's name, as "Open on the website": a globe alone,
-        # beside the language switch, read as a language switch. A label of one word has no
-        # short form, so a tight row moves it into More whole.
+        # beside the language switch, read as a language switch. A tight row shows the icon
+        # alone (the tooltip names the site) before it moves anything into More.
         self.corner_website_btn = QPushButton("GenizahSearch.com")
         self.corner_website_btn.setIcon(QApplication.windowIcon())
         self.corner_website_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -3138,11 +3128,12 @@ class GenizahGUI(QMainWindow):
             }
             QPushButton:hover { background-color: #1a73e8; color: white; }
         """)
-        corner_widget.add(self.corner_website_btn, 4)
+        corner_widget.add(self.corner_website_btn, 4, short_text=ICON_ONLY)
 
         # Keyboard shortcuts, beside A-: the side menu has
         # its own entry.
-        self.corner_shortcuts_btn = QPushButton("⌨️")
+        self.corner_shortcuts_btn = QPushButton()
+        set_icon(self.corner_shortcuts_btn, "keyboard", label=False, side=18)
         self.corner_shortcuts_btn.setFlat(True)
         self.corner_shortcuts_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_shortcuts_btn.setToolTip(f"{tr('Keyboard shortcuts')} ({ltr('Ctrl+/')})")
@@ -3167,7 +3158,8 @@ class GenizahGUI(QMainWindow):
             corner_widget.add(btn, 3)
 
         # Puzzle canvas button
-        self.corner_puzzle_btn = QPushButton("\U0001F9E9")  # puzzle piece emoji
+        self.corner_puzzle_btn = QPushButton()
+        set_icon(self.corner_puzzle_btn, "tool:puzzle", label=False, side=18)
         self.corner_puzzle_btn.setFlat(True)
         self.corner_puzzle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_puzzle_btn.setToolTip(f"{tr('Fragment Puzzle')} ({ltr('Ctrl+8')})")
@@ -3177,7 +3169,8 @@ class GenizahGUI(QMainWindow):
         corner_widget.add(self.corner_puzzle_btn, 3)
 
         # Joins Lab button (Feature 6)
-        self.corner_joins_btn = QPushButton("\U0001F517")  # 🔗 link emoji
+        self.corner_joins_btn = QPushButton()
+        set_icon(self.corner_joins_btn, "tool:joins", label=False, side=18)
         self.corner_joins_btn.setFlat(True)
         self.corner_joins_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_joins_btn.setToolTip(f"{tr('Joins Lab')} ({ltr('Ctrl+9')})")
@@ -3187,7 +3180,8 @@ class GenizahGUI(QMainWindow):
         corner_widget.add(self.corner_joins_btn, 3)
 
         # Settings gear
-        self.corner_settings_btn = QPushButton("\u2699")
+        self.corner_settings_btn = QPushButton()
+        set_icon(self.corner_settings_btn, "settings", label=False, side=18)
         self.corner_settings_btn.setFlat(True)
         self.corner_settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_settings_btn.setToolTip(f"{tr('Settings')} ({ltr('Ctrl+,')})")
@@ -3212,14 +3206,15 @@ class GenizahGUI(QMainWindow):
         # config.pkl too.
         self.side_nav = SideNav(expanded=bool(load_app_config().get('side_nav_expanded', True)))
         self.side_nav.toggled.connect(lambda on: save_app_config({'side_nav_expanded': on}))
+        # The website's icons (desktop/widgets/icons.py): its drawings for its tools.
         section_icons = {
-            self.search_tab: "\U0001F50D",          # magnifying glass
-            self.composition_tab: "\U0001F4DC",     # scroll
-            self.browse_tab: "\U0001F4D6",          # open book
-            self.catalog_browse_tab: "\U0001F5C2\uFE0F",  # card index dividers
-            self.lists_tab: "\U0001F4CB",           # clipboard
-            self.community_tab: "\U0001F465",       # people
-            self.my_library_tab: "\U0001F4DA",      # books
+            self.search_tab: "tool:search",
+            self.composition_tab: "tool:parallels",
+            self.browse_tab: "tool:shelf",
+            self.catalog_browse_tab: "tool:identification",
+            self.lists_tab: "tool:lists",
+            self.community_tab: "tool:community",
+            self.my_library_tab: "folder",
         }
         for i in range(self.tabs.count()):
             btn = self.side_nav.add_section(
@@ -3240,25 +3235,25 @@ class GenizahGUI(QMainWindow):
             else QTimer.singleShot(0, self._land_after_click))
 
         self.side_nav.add_separator()
-        self.nav_puzzle_btn = self.side_nav.add_button("\U0001F9E9", tr("Fragment Puzzle"), shortcut="Ctrl+8")
+        self.nav_puzzle_btn = self.side_nav.add_button("tool:puzzle", tr("Fragment Puzzle"), shortcut="Ctrl+8")
         self.nav_puzzle_btn.clicked.connect(self._open_puzzle_window)
-        self.nav_joins_btn = self.side_nav.add_button("\U0001F517", tr("Joins Lab"), shortcut="Ctrl+9")
+        self.nav_joins_btn = self.side_nav.add_button("tool:joins", tr("Joins Lab"), shortcut="Ctrl+9")
         self.nav_joins_btn.clicked.connect(self.open_join_workbench)
-        self.nav_go_to_btn = self.side_nav.add_button("\U0001F9ED", tr("Go to..."), shortcut="Ctrl+G")
+        self.nav_go_to_btn = self.side_nav.add_button("explore", tr("Go to..."), shortcut="Ctrl+G")
         self.nav_go_to_btn.clicked.connect(self.open_go_to)
 
         self.side_nav.add_separator(footer=True)
-        self.nav_help_btn = self.side_nav.add_button("\u2753", tr("Help"), footer=True, shortcut="F1")
+        self.nav_help_btn = self.side_nav.add_button("help_center", tr("Help"), footer=True, shortcut="F1")
         self.nav_help_btn.clicked.connect(self.open_help_for_current_section)
         self.nav_shortcuts_btn = self.side_nav.add_button(
-            "⌨️", tr("Keyboard shortcuts"), footer=True, shortcut="Ctrl+/")
+            "keyboard", tr("Keyboard shortcuts"), footer=True, shortcut="Ctrl+/")
         self.nav_shortcuts_btn.clicked.connect(self.open_shortcuts)
         # Every version's news; the ☰ menu lists it too (built from these).
         self.nav_history_btn = self.side_nav.add_button(
-            "\U0001F195", tr("What's New in every version"), footer=True)
+            "new_releases", tr("What's New in every version"), footer=True)
         self.nav_history_btn.clicked.connect(self.show_version_history)
         self.nav_settings_btn = self.side_nav.add_button(
-            "\u2699\uFE0F", tr("Settings"), footer=True, shortcut="Ctrl+,")
+            "settings", tr("Settings"), footer=True, shortcut="Ctrl+,")
         self.nav_settings_btn.clicked.connect(self._open_settings_dialog)
         self.nav_text_larger_btn = self.side_nav.add_button(
             "A+", tr("Larger text"), footer=True, shortcut="Ctrl+=")
@@ -3269,15 +3264,15 @@ class GenizahGUI(QMainWindow):
         # The way back to tabs, in view: the tab layout's
         # ☰ menu has "Move the menu to the side", and this is its opposite.
         self.nav_to_tabs_btn = self.side_nav.add_button(
-            "\u2B06\uFE0F", tr("Move the menu to tabs"), footer=True)
+            "arrow_upward", tr("Move the menu to tabs"), footer=True)
         self.nav_to_tabs_btn.clicked.connect(lambda: self.set_nav_layout('tabs'))
-        self.nav_login_btn = self.side_nav.add_button("\U0001F464", "", footer=True)
+        self.nav_login_btn = self.side_nav.add_button("account_circle", "", footer=True)
         self.corner_login_btn.link(self.nav_login_btn)
         self.nav_login_btn.clicked.connect(lambda: self._corner_login_clicked(self.nav_login_btn))
-        self.nav_lang_btn = self.side_nav.add_button("\U0001F524", "", footer=True)
+        self.nav_lang_btn = self.side_nav.add_button("language", "", footer=True)
         self.lang_btn.link(self.nav_lang_btn)
         self.nav_lang_btn.clicked.connect(lambda: self.toggle_language())
-        self.nav_website_btn = self.side_nav.add_button("\U0001F3E0", "GenizahSearch.com", footer=True)
+        self.nav_website_btn = self.side_nav.add_button("home", "GenizahSearch.com", footer=True)
         self.nav_website_btn.set_image(QApplication.windowIcon())   # the house only with no icon
         self.nav_website_btn.setToolTip(tr("Visit our website"))
         self.nav_website_btn.clicked.connect(self._open_website)
@@ -4403,7 +4398,9 @@ class GenizahGUI(QMainWindow):
             self.browse_edit_status.setText("")
             self.btn_b_save_draft.setEnabled(False)
             self.btn_b_save_correction.setEnabled(False)
-            self.btn_b_edit.setText(tr("❌ Exit Edit"))
+            self.btn_b_edit.setText(without_icon(tr("❌ Exit Edit")))
+            self.btn_b_edit.setToolTip(without_icon(tr("❌ Exit Edit")))     # not "Enable edit mode"
+            set_icon(self.btn_b_edit, "close", emoji="\u274C")
             theme.set_role(self.btn_b_edit, theme.DANGER_ROLE)
 
     def _browse_on_text_changed(self):
@@ -4456,7 +4453,9 @@ class GenizahGUI(QMainWindow):
         self.browse_text.setStyleSheet("")
         self.browse_edit_bar.hide()
         self.browse_edit_status.setText("")
-        self.btn_b_edit.setText(tr("✏️ Edit"))
+        self.btn_b_edit.setText(without_icon(tr("✏️ Edit")))
+        self.btn_b_edit.setToolTip(tr("Enable edit mode to make corrections"))
+        set_icon(self.btn_b_edit, "edit")
         theme.clear_role(self.btn_b_edit)
 
     def _browse_exit_edit_mode(self):
@@ -4471,7 +4470,9 @@ class GenizahGUI(QMainWindow):
         self.browse_text.setStyleSheet("")
         self.browse_edit_bar.hide()
         self.browse_edit_status.setText("")
-        self.btn_b_edit.setText(tr("✏️ Edit"))
+        self.btn_b_edit.setText(without_icon(tr("✏️ Edit")))
+        self.btn_b_edit.setToolTip(tr("Enable edit mode to make corrections"))
+        set_icon(self.btn_b_edit, "edit")
         theme.clear_role(self.btn_b_edit)
 
     def _browse_save_correction(self, submit=False):
@@ -5273,27 +5274,28 @@ class GenizahGUI(QMainWindow):
 
                     # Status indicators and label
                     if status == 'draft':
-                        label = f"📝 {tr('Draft')}"
+                        label = tr('Draft')
                     elif status == 'pending':
-                        label = f"⏳ {tr('Pending')} - {user_name}"
-                    elif status == 'approved':
-                        label = f"✅ {tr('by')} {user_name}"
+                        label = f"{tr('Pending')} - {user_name}"
+                    elif status == 'approved':      # its word, as the others: a closed chooser reads its text
+                        label = f"{tr('Approved')} - {user_name}"
                         if created_at:
                             label += f" ({created_at})"
                     elif status == 'rejected':
-                        label = f"❌ {tr('Rejected')} - {user_name}"
+                        label = f"{tr('Rejected')} - {user_name}"
                     else:
                         label = f"{tr('by')} {user_name}"
                         if created_at:
                             label += f" ({created_at})"
 
-                    self.browse_version_combo.addItem(label, {
+                    self.browse_version_combo.addItem(icons.status_icon(status, fallback=False), label, {
                         "source": "correction",
                         "correction_id": corr.id,
                         "user_name": user_name,
                         "status": status,
                         "corrected_text": corr.corrected_text
                     })
+                    icons.describe_version(self.browse_version_combo, self.browse_version_combo.count() - 1)
             except Exception as e:
                 logger.debug("Error fetching corrections for browse: %s", e)
 
@@ -6289,7 +6291,8 @@ class GenizahGUI(QMainWindow):
         _highlight_text_position(self.text_position_combo.currentIndex())
 
         # Gear button for search settings
-        self.btn_search_settings = QPushButton("⚙")
+        self.btn_search_settings = QPushButton()
+        set_icon(self.btn_search_settings, "settings", label=False, side=18)
         self.btn_search_settings.setFixedWidth(30)
         self.btn_search_settings.setToolTip(tr("Variant search settings"))
         self.btn_search_settings.setStyleSheet("font-size: 14px;")
@@ -6394,6 +6397,7 @@ class GenizahGUI(QMainWindow):
 
         # "Search within the results": on the results line (search_results_line.build, below)
         self.search_within_btn = QPushButton()
+        set_icon(self.search_within_btn, "tool:search", label=True)
         self.search_within_btn.setStyleSheet(
             "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
             "padding: 3px 10px; font-size: 12px; }"
@@ -6703,7 +6707,8 @@ class GenizahGUI(QMainWindow):
         bot.addWidget(self._zero_result_back_btn)
 
         # Add to List button
-        self.btn_add_to_list = QPushButton(_format_add_to_list_label(False))
+        self.btn_add_to_list = QPushButton()
+        show_list_state(self.btn_add_to_list)
         self.btn_add_to_list.setToolTip(tr("Add to List"))
         self.btn_add_to_list.clicked.connect(self.search_add_selected_to_list)
         self.btn_add_to_list.setEnabled(False)
@@ -6959,7 +6964,8 @@ class GenizahGUI(QMainWindow):
         self.boundary_stats_label.setStyleSheet("color: #5dade2; font-size: 11px;")
 
         # Advanced Settings Button
-        self.btn_boundary_advanced = QPushButton("⚙")
+        self.btn_boundary_advanced = QPushButton()
+        set_icon(self.btn_boundary_advanced, "settings", label=False, side=18)
         self.btn_boundary_advanced.setFixedWidth(30)
         self.btn_boundary_advanced.setToolTip(tr("Advanced cross-paragraph settings"))
         self.btn_boundary_advanced.clicked.connect(self._open_boundary_advanced_dialog)
@@ -7250,7 +7256,8 @@ class GenizahGUI(QMainWindow):
         rl.addWidget(self.comp_tree)
         
         exp_layout = QHBoxLayout()
-        self.btn_comp_add_to_list = QPushButton(_format_add_to_list_label(False))
+        self.btn_comp_add_to_list = QPushButton()
+        show_list_state(self.btn_comp_add_to_list)
         self.btn_comp_add_to_list.setToolTip(tr("Add to List"))
         self.btn_comp_add_to_list.clicked.connect(self.comp_add_selected_to_list)
         self.btn_comp_add_to_list.setEnabled(False)
@@ -7341,7 +7348,8 @@ class GenizahGUI(QMainWindow):
 
         # Pick from the shelf: beside Go. Shown only once the
         # shelf tree is open and checked (_on_shelf_tree_opened); absent without the file.
-        self.btn_browse_shelf = QPushButton(f"\U0001F4DA {tr('Pick from the shelf')}")
+        self.btn_browse_shelf = QPushButton(tr('Pick from the shelf'))
+        set_icon(self.btn_browse_shelf, "tool:shelf", emoji="\U0001F4DA")
         self.btn_browse_shelf.setToolTip(f"{tr('Pick from the shelf')} ({key_label('Ctrl+W', CURRENT_LANG == 'he')})")
         self.btn_browse_shelf.setAccessibleName(tr("Pick from the shelf"))
         self.btn_browse_shelf.setVisible(False)
@@ -7358,12 +7366,14 @@ class GenizahGUI(QMainWindow):
         self.browse_fl_input.textEdited.connect(lambda _t: self._set_last_browse_field("fl"))
         
         # Find Parallels (Top Row)
-        self.btn_find_parallels = QPushButton(f"🔍 {tr('Parallels')}")
+        self.btn_find_parallels = QPushButton(tr('Parallels'))
+        set_icon(self.btn_find_parallels, "tool:parallels", emoji="\U0001F50D")
         self.btn_find_parallels.setToolTip(tr("Search for parallels"))
         self.btn_find_parallels.clicked.connect(self.browse_search_parallels)
         self.btn_find_parallels.setEnabled(False)
 
-        self.btn_b_catalog = QPushButton(f"🌐 {tr('View on Ktiv')}"); self.btn_b_catalog.setToolTip(tr("Open in Ktiv Website"))
+        self.btn_b_catalog = QPushButton(tr('View on Ktiv')); self.btn_b_catalog.setToolTip(tr("Open in Ktiv Website"))
+        set_icon(self.btn_b_catalog, "open_in_new")
         self.btn_b_catalog.clicked.connect(self.browse_open_catalog); self.btn_b_catalog.setEnabled(False)
 
         # Princeton Geniza Project. Unlike Ktiv (which exists for every
@@ -7371,7 +7381,8 @@ class GenizahGUI(QMainWindow):
         # manuscripts have no PGP document at all -- so this one is HIDDEN
         # until _on_browse_pgp_loaded reports a url, following the
         # btn_b_external_link idiom rather than the Ktiv one.
-        self.btn_b_pgp = QPushButton(f"🌐 {tr('View on PGP')}")
+        self.btn_b_pgp = QPushButton(tr('View on PGP'))
+        set_icon(self.btn_b_pgp, "open_in_new")
         self.btn_b_pgp.setToolTip(tr("Open on the Princeton Geniza Project website"))
         self.btn_b_pgp.setVisible(False)
         self.btn_b_pgp.clicked.connect(self.browse_open_pgp)
@@ -7401,7 +7412,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_open_web.clicked.connect(self._browse_open_on_web)
         self.btn_b_open_web.setEnabled(False)
         self.btn_b_copy_web = QToolButton()
-        self.btn_b_copy_web.setText("\U0001f4cb")
+        set_icon(self.btn_b_copy_web, "content_copy")
         self.btn_b_copy_web.setAccessibleName(tr("Copy link"))
         self.btn_b_copy_web.setToolTip(tr("Copy a link to this page on genizahsearch.com"))
         self.btn_b_copy_web.clicked.connect(self._browse_copy_web_link)
@@ -7418,7 +7429,8 @@ class GenizahGUI(QMainWindow):
         row1.add_widget(self.btn_browse_shelf)
 
         # Add to View button for reading desk (immediately after Go for discoverability)
-        self.btn_b_add_to_view = QPushButton(f"👁️ {tr('Add to View')}")
+        self.btn_b_add_to_view = QPushButton(tr('Add to View'))
+        set_icon(self.btn_b_add_to_view, "library_add")
         self.btn_b_add_to_view.setToolTip(tr("Add current manuscript to Reading Desk"))
         self.btn_b_add_to_view.setEnabled(False)
         self.btn_b_add_to_view.clicked.connect(self._browse_add_to_view)
@@ -7427,20 +7439,23 @@ class GenizahGUI(QMainWindow):
         # open_shelf_picker: one shelf button.)
 
         # Add to Puzzle button (Fragment Puzzle canvas) - defined here, added to ext_info_row below
-        self.btn_b_add_to_puzzle = QPushButton(f"\U0001f9e9 {tr('Puzzle')}")
+        self.btn_b_add_to_puzzle = QPushButton(tr('Puzzle'))
+        set_icon(self.btn_b_add_to_puzzle, "tool:puzzle")
         self.btn_b_add_to_puzzle.setToolTip(tr("Add current manuscript to Fragment Puzzle"))
         self.btn_b_add_to_puzzle.setEnabled(False)
         self.btn_b_add_to_puzzle.clicked.connect(self._browse_add_to_puzzle)
 
         # Find joins button - defined here, added to ext_info_row below
-        self.btn_b_find_joins = QPushButton(f"\U0001F517 {tr('Find joins')}")
+        self.btn_b_find_joins = QPushButton(tr('Find joins'))
+        set_icon(self.btn_b_find_joins, "tool:joins")
         self.btn_b_find_joins.setToolTip(tr("Find joins"))
         self.btn_b_find_joins.setAccessibleName(tr("Find joins"))
         self.btn_b_find_joins.setEnabled(False)   # enabled when a manuscript is loaded
         self.btn_b_find_joins.clicked.connect(self._browse_open_join_workbench)
 
         # Add to List button for browse tab - defined here, added to ext_info_row below
-        self.btn_browse_add_to_list = QPushButton(_format_add_to_list_label(False))
+        self.btn_browse_add_to_list = QPushButton()
+        show_list_state(self.btn_browse_add_to_list)
         self.btn_browse_add_to_list.setToolTip(tr("Add to List"))
         self.btn_browse_add_to_list.clicked.connect(self.browse_add_to_list)
         self.btn_browse_add_to_list.setEnabled(False)
@@ -7489,20 +7504,22 @@ class GenizahGUI(QMainWindow):
         # to icons first; then the sources fold into "Sources" and the rest
         # into "More".
         ext_info_row = self.browse_ext_info_row = OverflowRow(tr("More"))
-        self.btn_b_ext_info = QPushButton(f"ℹ️ {tr('Info')}")
+        self.btn_b_ext_info = QPushButton(tr('Info'))
+        set_icon(self.btn_b_ext_info, "info")
         self.btn_b_ext_info.setToolTip(tr("Show Extended Info"))
         self.btn_b_ext_info.setCheckable(True)
         self.btn_b_ext_info.toggled.connect(self._browse_toggle_extended_info)
         self.btn_b_ext_info.setVisible(False)
 
         # Translation toggle button (browse tab) - compact icon
-        self.btn_b_translations = QPushButton("🌐")
+        self.btn_b_translations = QPushButton()
+        set_icon(self.btn_b_translations, "translate")
         self.btn_b_translations.setCheckable(True)
         self.btn_b_translations.setToolTip(tr("Toggle translations"))
         self.btn_b_translations.setFixedWidth(32)
         _trans_on_b = load_app_config().get('show_translations', False)
         self.btn_b_translations.setChecked(_trans_on_b)
-        theme.set_role(self.btn_b_translations, theme.TOGGLE_ROLE, narrow=True)    # a 32 px globe
+        theme.set_role(self.btn_b_translations, theme.TOGGLE_ROLE, narrow=True)    # a 32 px icon
         self.btn_b_translations.toggled.connect(self._browse_toggle_translations)
 
         # Bibliography and catalog buttons (defined here, added to ext_info_row below)
@@ -7517,7 +7534,8 @@ class GenizahGUI(QMainWindow):
         self.btn_b_catalog_records.setVisible(False)
         self.btn_b_catalog_records.clicked.connect(self._show_fjms_catalog_dialog)
 
-        self.btn_b_measurements = QPushButton(f"\U0001f4cf {tr('Measurements')}")
+        self.btn_b_measurements = QPushButton(tr('Measurements'))
+        set_icon(self.btn_b_measurements, "straighten")
         self.btn_b_measurements.setToolTip(tr("Physical Measurements"))
         self.btn_b_measurements.setEnabled(False)
         self.btn_b_measurements.setVisible(False)
@@ -7525,7 +7543,7 @@ class GenizahGUI(QMainWindow):
         self._browse_measurements_data = None
 
         # External link button (browse tab) - populated dynamically per manuscript
-        self.btn_b_external_link = LibraryLinkButton("🌐 ")
+        self.btn_b_external_link = LibraryLinkButton(icon="open_in_new")
 
         # three-state LOCAL filter button (parallels surface).
         self.local_filter_btn_parallels = QPushButton(self)
@@ -7583,7 +7601,8 @@ class GenizahGUI(QMainWindow):
         browse_lists_title.setStyleSheet("font-weight: bold;")
         browse_lists_header.addWidget(browse_lists_title)
         browse_lists_header.addStretch()
-        self.btn_close_browse_lists = QPushButton("✕")
+        self.btn_close_browse_lists = QPushButton()
+        set_icon(self.btn_close_browse_lists, "close")
         self.btn_close_browse_lists.setFixedWidth(28)
         self.btn_close_browse_lists.setToolTip(tr("Close"))
         self.btn_close_browse_lists.clicked.connect(lambda: self.browse_set_lists_panel_visible(False))
@@ -7643,7 +7662,7 @@ class GenizahGUI(QMainWindow):
 
         # Image Toggle
         self.btn_b_toggle_img = QPushButton()
-        self.btn_b_toggle_img.setText("🖼️")
+        set_icon(self.btn_b_toggle_img, "image")
         self.btn_b_toggle_img.setToolTip(tr("Show/Hide Image"))
         self.btn_b_toggle_img.setCheckable(True)
         self.btn_b_toggle_img.setChecked(True)
@@ -7714,7 +7733,8 @@ class GenizahGUI(QMainWindow):
         community_bar.addWidget(QLabel(" | "))
 
         # Edit Mode button (for inline corrections)
-        self.btn_b_edit = QPushButton(tr("✏️ Edit"))
+        self.btn_b_edit = QPushButton(without_icon(tr("✏️ Edit")))
+        set_icon(self.btn_b_edit, "edit")
         self.btn_b_edit.setToolTip(tr("Enable edit mode to make corrections"))
         self.btn_b_edit.clicked.connect(self._browse_toggle_edit_mode)
         self.btn_b_edit.setEnabled(False)
@@ -7725,21 +7745,24 @@ class GenizahGUI(QMainWindow):
         # which the user identified as the correct UX location.
 
         # Add Comment button
-        self.btn_b_comment = QPushButton(tr("💬 Comment"))
+        self.btn_b_comment = QPushButton(without_icon(tr("💬 Comment")))
+        set_icon(self.btn_b_comment, "comment")
         self.btn_b_comment.setToolTip(tr("Add a comment on this document"))
         self.btn_b_comment.clicked.connect(self._browse_add_comment)
         self.btn_b_comment.setEnabled(False)
         community_bar.addWidget(self.btn_b_comment)
 
         # View Corrections button
-        self.btn_b_view_corrections = QPushButton(f"📝 {tr('View Corrections')}")
+        self.btn_b_view_corrections = QPushButton(tr('View Corrections'))
+        set_icon(self.btn_b_view_corrections, "fact_check")
         self.btn_b_view_corrections.setToolTip(tr("View community corrections for this document"))
         self.btn_b_view_corrections.clicked.connect(self._browse_view_corrections)
         self.btn_b_view_corrections.setEnabled(False)
         community_bar.addWidget(self.btn_b_view_corrections)
 
         # View Comments indicator (icon that appears when comments exist)
-        self.btn_b_view_comments = QPushButton("💬")
+        self.btn_b_view_comments = QPushButton()
+        set_icon(self.btn_b_view_comments, "tool:community", emoji="\U0001F4AC")
         self.btn_b_view_comments.setToolTip(tr("View comments on this document"))
         self.btn_b_view_comments.clicked.connect(self._browse_view_comments)
         self.btn_b_view_comments.setEnabled(False)
@@ -7752,7 +7775,7 @@ class GenizahGUI(QMainWindow):
 
         # Joins button with dropdown - show connected fragments
         self.btn_b_joins = QToolButton()
-        self.btn_b_joins.setText("🔗")
+        set_icon(self.btn_b_joins, "link")
         self.btn_b_joins.setToolTip(tr("View joined fragments"))
         self.btn_b_joins.setEnabled(False)
         self.btn_b_joins.setFixedSize(40, 32)
@@ -7791,7 +7814,8 @@ class GenizahGUI(QMainWindow):
         edit_bar_layout.addStretch()
 
         # Save button (draft)
-        self.btn_b_save_draft = QPushButton(f"💾 {tr('Save')}")
+        self.btn_b_save_draft = QPushButton(tr('Save'))
+        set_icon(self.btn_b_save_draft, "save")
         theme.set_role(self.btn_b_save_draft, theme.QUIET_ROLE)
         self.btn_b_save_draft.setToolTip(tr("Save as draft for later editing"))
         self.btn_b_save_draft.clicked.connect(lambda: self._browse_save_correction(submit=False))
@@ -7799,7 +7823,8 @@ class GenizahGUI(QMainWindow):
         edit_bar_layout.addWidget(self.btn_b_save_draft)
 
         # Save and Submit button
-        self.btn_b_save_correction = QPushButton(f"📤 {tr('Submit')}")
+        self.btn_b_save_correction = QPushButton(tr('Submit'))
+        set_icon(self.btn_b_save_correction, "send")
         theme.set_role(self.btn_b_save_correction, theme.PRIMARY_ROLE)
         self.btn_b_save_correction.setToolTip(tr("Submit correction for review"))
         self.btn_b_save_correction.clicked.connect(lambda: self._browse_save_correction(submit=True))
@@ -9213,12 +9238,14 @@ class GenizahGUI(QMainWindow):
             return
 
         # Save existing corrections/versions from the combo before rebuilding.
-        # Only save non-PGP, non-original, non-header items (corrections, V0.7, user versions).
+        # Only save non-PGP, non-original, non-header items (corrections, V0.7, user versions),
+        # each with its icon: a correction's status is its icon, no longer its label's emoji.
         saved_corrections = []
         for i in range(self.browse_version_combo.count()):
             data = self.browse_version_combo.itemData(i)
             if data and data.get('source') not in ('original', 'header', 'pgp_edition', 'pgp_translation', 'fgp_edition', 'fgp_translation', None):
-                saved_corrections.append((self.browse_version_combo.itemText(i), data))
+                saved_corrections.append((self.browse_version_combo.itemIcon(i),
+                                          self.browse_version_combo.itemText(i), data))
 
         # Populate combo with PGP items (clears and rebuilds: PGP Editions > Translations > V0.8)
         has_pgp = self._populate_pgp_combo(
@@ -9231,8 +9258,9 @@ class GenizahGUI(QMainWindow):
             if saved_corrections:
                 self.browse_version_combo.blockSignals(True)
                 self.browse_version_combo.insertSeparator(self.browse_version_combo.count())
-                for label, data in saved_corrections:
-                    self.browse_version_combo.addItem(label, data)
+                for item_icon, label, data in saved_corrections:
+                    self.browse_version_combo.addItem(item_icon, label, data)
+                    icons.describe_version(self.browse_version_combo, self.browse_version_combo.count() - 1)
                 self.browse_version_combo.blockSignals(False)
 
             # NOTE: browse_original_page_text is now captured synchronously in
@@ -9788,7 +9816,7 @@ class GenizahGUI(QMainWindow):
         """Toggle browse tab extended info panel visibility."""
         self.txt_b_extended_info.setVisible(checked)
         self.btn_b_ext_info.setText(
-            f"ℹ️ {tr('Hide Info')}" if checked else f"ℹ️ {tr('Info')}"
+            tr('Hide Info') if checked else tr('Info')
         )
 
     def _show_fjms_bibliography_dialog(self):
@@ -12737,12 +12765,12 @@ class GenizahGUI(QMainWindow):
             actions_widget = ActionsHoverWidget(alignment=align)
             actions_widget.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
             view_btn = self._create_action_button(
-                "👁", tr("View result"),
+                "visibility", tr("View result"),
                 lambda _, ri=row_idx: self._catalog_view_result_by_row(ri),
                 parent=self.catalog_results_table,
             )
             browse_btn = self._create_action_button(
-                "📖", tr("Browse manuscript"),
+                "auto_stories", tr("Browse manuscript"),
                 lambda _, ri=row_idx: self._catalog_browse_manuscript_by_row(ri),
                 parent=self.catalog_results_table,
             )
@@ -13645,13 +13673,15 @@ class GenizahGUI(QMainWindow):
         list_header.addStretch()
 
         # Edit/Delete buttons for current list
-        self.btn_edit_list = QPushButton("✏️")
+        self.btn_edit_list = QPushButton()
+        set_icon(self.btn_edit_list, "edit")
         self.btn_edit_list.setFixedSize(28, 28)
         self.btn_edit_list.setToolTip(tr("Edit List"))
         self.btn_edit_list.clicked.connect(self.lists_edit_current_list)
         list_header.addWidget(self.btn_edit_list)
 
-        self.btn_delete_list = QPushButton("🗑️")
+        self.btn_delete_list = QPushButton()
+        set_icon(self.btn_delete_list, "delete")
         self.btn_delete_list.setFixedSize(28, 28)
         self.btn_delete_list.setToolTip(tr("Delete List"))
         self.btn_delete_list.clicked.connect(self.lists_delete_current_list)
@@ -13729,7 +13759,7 @@ class GenizahGUI(QMainWindow):
         # Add from the shelf (several at once): into the list shown, not into
         # the recent list; absent without the shelf tree.
         from desktop.widgets.shelf_pick_button import ShelfPickButton
-        self.btn_lists_shelf = ShelfPickButton(None, text=f"\U0001F4DA {tr('Add from the shelf')}",
+        self.btn_lists_shelf = ShelfPickButton(None, text=tr('Add from the shelf'),
                                                on_several=self._lists_pick_from_shelf)
         action_bar.addWidget(self.btn_lists_shelf)
 
@@ -13989,7 +14019,8 @@ class GenizahGUI(QMainWindow):
             count = lst.get('count', 0)
 
             if lst.get('is_system') and lst['id'] == 'recent':
-                display_text = f"🕐 {name} ({count})"
+                display_text = f"{name} ({count})"
+                item.setIcon(0, icons.icon("history"))
             else:
                 display_text = f"{name} ({count})"
                 lists_look.paint_item(item, color, self.lists_tree)
@@ -14175,19 +14206,19 @@ class GenizahGUI(QMainWindow):
             # Action buttons
             actions_widget = ActionsHoverWidget()
 
-            btn_view = self._create_action_button("👁️", f"{tr('Quick View')} ({ltr('Enter')})", lambda _, iid=item_id: self.lists_quick_view_by_id(iid), parent=self.lists_items_table)
+            btn_view = self._create_action_button("visibility", f"{tr('Quick View')} ({ltr('Enter')})", lambda _, iid=item_id: self.lists_quick_view_by_id(iid), parent=self.lists_items_table)
             actions_widget.add_btn(btn_view)
 
-            btn_browse = self._create_action_button("📖", f"{tr('Browse')} ({key_label('Ctrl+Enter / Ctrl+B', CURRENT_LANG == 'he')})", lambda _, iid=item_id: self.lists_browse_by_id(iid), parent=self.lists_items_table)
+            btn_browse = self._create_action_button("auto_stories", f"{tr('Browse')} ({key_label('Ctrl+Enter / Ctrl+B', CURRENT_LANG == 'he')})", lambda _, iid=item_id: self.lists_browse_by_id(iid), parent=self.lists_items_table)
             actions_widget.add_btn(btn_browse)
 
-            btn_copy = self._create_action_button("📋", tr("Copy Info"), lambda _, iid=item_id: self.lists_copy_info_by_id(iid), parent=self.lists_items_table)
+            btn_copy = self._create_action_button("content_copy", tr("Copy Info"), lambda _, iid=item_id: self.lists_copy_info_by_id(iid), parent=self.lists_items_table)
             actions_widget.add_btn(btn_copy)
 
-            btn_puzzle = self._create_action_button("\U0001f9e9", tr("Add to Puzzle"), lambda _, iid=item_id: self._lists_add_to_puzzle(iid), parent=self.lists_items_table)
+            btn_puzzle = self._create_action_button("tool:puzzle", tr("Add to Puzzle"), lambda _, iid=item_id: self._lists_add_to_puzzle(iid), parent=self.lists_items_table)
             actions_widget.add_btn(btn_puzzle)
 
-            btn_remove = self._create_action_button("🗑️", tr("Remove from List"), lambda _, iid=item_id: self.lists_remove_item_by_id(iid), parent=self.lists_items_table)
+            btn_remove = self._create_action_button("delete", tr("Remove from List"), lambda _, iid=item_id: self.lists_remove_item_by_id(iid), parent=self.lists_items_table)
             actions_widget.add_btn(btn_remove)
 
             self.lists_items_table.setCellWidget(row, 6, actions_widget)
@@ -15514,10 +15545,9 @@ class GenizahGUI(QMainWindow):
         self.discoveries_filter = QComboBox()
         self.discoveries_filter.blockSignals(True)  # Block during setup
         self.discoveries_filter.addItem(tr("All Types"), "all")
-        self.discoveries_filter.addItem(f"📜 {tr('Discovery')}", "discovery")
-        self.discoveries_filter.addItem(f"❓ {tr('Question')}", "question")
-        self.discoveries_filter.addItem(f"🔍 {tr('Identification')}", "identification")
-        self.discoveries_filter.addItem(f"📝 {tr('Note')}", "note")
+        for kind, kind_label in (("discovery", tr('Discovery')), ("question", tr('Question')),
+                                 ("identification", tr('Identification')), ("note", tr('Note'))):
+            self.discoveries_filter.addItem(icons.kind_icon(kind), kind_label, kind)
         self.discoveries_filter.setFixedWidth(140)
         self.discoveries_filter.blockSignals(False)  # Unblock after setup
         self.discoveries_filter.currentIndexChanged.connect(self._filter_discoveries)
@@ -15710,11 +15740,11 @@ class GenizahGUI(QMainWindow):
         if signed_in and user:
             name = account_display_name(user) or tr('User')
             self.community_user_label.setText(
-                f"👤 {tr('Logged in as')} <b>{name}</b> | ⭐ {tr('Reputation')}: {user.reputation_score}"
+                f"{tr('Logged in as')} <b>{name}</b> | {tr('Reputation')}: {user.reputation_score}"
             )
             self.community_register_btn.hide()
         else:
-            self.community_user_label.setText(f"👤 {tr('Not logged in')} - {tr('Login to participate in the community')}")
+            self.community_user_label.setText(f"{tr('Not logged in')} - {tr('Login to participate in the community')}")
             self.community_register_btn.show()
 
     _refresh_discoveries_panel = community_refresh.refresh_discoveries_panel
@@ -15748,17 +15778,9 @@ class GenizahGUI(QMainWindow):
     def _populate_discoveries_list(self, discoveries_data):
         """Populate discoveries list from data."""
         if not discoveries_data:
-            item = QListWidgetItem(f"ℹ️ {tr('No discoveries yet')}")
+            item = icons.list_item(tr('No discoveries yet'), "info")
             self.discoveries_list.addItem(item)
             return
-
-        # Type icons and colors
-        type_config = {
-            'discovery': ('📜', '#f39c12'),   # Orange
-            'question': ('❓', '#3498db'),    # Blue
-            'identification': ('🔍', '#9b59b6'),  # Purple
-            'note': ('📝', '#27ae60')         # Green
-        }
 
         for disc in discoveries_data:
             title = disc.get('title') or tr('Untitled')
@@ -15772,25 +15794,17 @@ class GenizahGUI(QMainWindow):
             disc_type = disc.get('discovery_type') or 'discovery'
             is_pinned = disc.get('is_pinned', False)
             is_hidden = disc.get('is_hidden', False)
-            icon, color = type_config.get(disc_type, ('📜', '#f39c12'))
-
-            # Add pin icon for pinned items
-            prefix = "📌 " if is_pinned else ""
-            # Add hidden indicator for admin view
-            suffix = " [hidden]" if is_hidden else ""
-
-            item = QListWidgetItem(f"{prefix}{icon} {title}{suffix}\n   {tr('by')} {author}")
+            # The kind's icon (as the website's) and its word; pinned, and hidden for admins, in words
+            marks = ([tr('Pinned')] if is_pinned else []) + (["hidden"] if is_hidden else [])
+            item = icons.kind_item(disc_type, f"{title}\n   {tr('by')} {author}", marks=marks)
             item.setData(Qt.ItemDataRole.UserRole, {
                 'id': disc.get('id'),
                 'title': disc.get('title'),
                 'shelfmark': disc.get('shelfmark'),
                 'document_id': disc.get('document_id')
             })
-            # Set foreground color based on type (gray for hidden)
-            if is_hidden:
+            if is_hidden:                   # the kind's colour is its icon's; grey for hidden
                 item.setForeground(QColor('#888888'))
-            else:
-                item.setForeground(QColor(color))
             self.discoveries_list.addItem(item)
 
     _refresh_corrections_panel = community_refresh.refresh_corrections_panel
@@ -15798,7 +15812,7 @@ class GenizahGUI(QMainWindow):
     def _populate_my_corrections_list(self, corrections_data):
         """Populate my corrections list from data (only latest per document)."""
         if not corrections_data:
-            item = QListWidgetItem(f"ℹ️ {tr('No corrections submitted yet')}")
+            item = icons.list_item(tr('No corrections submitted yet'), "info")
             self.my_corrections_list.addItem(item)
             return
 
@@ -15818,10 +15832,10 @@ class GenizahGUI(QMainWindow):
             if page_number:
                 display_shelfmark = f"{shelfmark}:{page_number}"
             status = corr.get('status') or 'pending'
-            status_icon = {'pending': '🔵', 'approved': '✅', 'rejected': '❌', 'draft': '📝'}.get(status, '⚪')
             corrected_text = corr.get('corrected_text') or ''
             preview = (corrected_text[:30] + '...') if len(corrected_text) > 30 else corrected_text
-            item = QListWidgetItem(f"{status_icon} {display_shelfmark}\n   {preview}")
+            item = icons.status_item(status, f"{display_shelfmark}\n   {preview}",
+                                     emoji="\U0001F535" if status == 'pending' else None)
             item.setData(Qt.ItemDataRole.UserRole, {
                 'id': corr.get('id'),
                 'shelfmark': shelfmark,
@@ -15833,7 +15847,7 @@ class GenizahGUI(QMainWindow):
     def _populate_all_corrections_list(self, corrections_data):
         """Populate all corrections list from data (only latest per user per document)."""
         if not corrections_data:
-            item = QListWidgetItem(f"ℹ️ {tr('No corrections yet')}")
+            item = icons.list_item(tr('No corrections yet'), "info")
             self.all_corrections_list.addItem(item)
             return
 
@@ -15856,8 +15870,8 @@ class GenizahGUI(QMainWindow):
                 display_shelfmark = f"{shelfmark}:{page_number}"
             author = corr.get('author_username') or tr('Anonymous')
             status = corr.get('status') or 'pending'
-            status_icon = {'pending': '🔵', 'approved': '✅', 'rejected': '❌', 'draft': '📝'}.get(status, '⚪')
-            item = QListWidgetItem(f"{status_icon} {display_shelfmark}\n   {tr('by')} {author}")
+            item = icons.status_item(status, f"{display_shelfmark}\n   {tr('by')} {author}",
+                                     emoji="\U0001F535" if status == 'pending' else None)
             item.setData(Qt.ItemDataRole.UserRole, {
                 'id': corr.get('id'),
                 'shelfmark': shelfmark,
@@ -15871,7 +15885,7 @@ class GenizahGUI(QMainWindow):
     def _populate_comments_list(self, comments_data, target_list, show_author=False):
         """Populate comments list from data."""
         if not comments_data:
-            item = QListWidgetItem(f"ℹ️ {tr('No comments yet')}")
+            item = icons.list_item(tr('No comments yet'), "info")
             target_list.addItem(item)
             return
         for comment in comments_data:
@@ -15901,14 +15915,14 @@ class GenizahGUI(QMainWindow):
             if page_number:
                 display_shelfmark = f"{shelfmark}:{page_number}"
 
-            display_text = f"💬 {display_shelfmark}"
+            display_text = display_shelfmark
             if title_preview:
                 display_text += f" - {title_preview}"
             if show_author and author:
                 display_text += f"\n   {tr('by {}').format(author)}"
             display_text += f"\n   {text}"
 
-            item = QListWidgetItem(display_text)
+            item = icons.list_item(display_text, "comment")
             item.setData(Qt.ItemDataRole.UserRole, {'id': comment.get('id'), 'document_id': sys_id, 'page_number': page_number})
             target_list.addItem(item)
 
@@ -15926,7 +15940,7 @@ class GenizahGUI(QMainWindow):
         discovery_id = disc_data.get('id')
 
         # View action
-        view_action = menu.addAction("👁 " + tr("View Details"))
+        view_action = menu.addAction(icons.icon("visibility"), tr("View Details"))
         view_action.triggered.connect(lambda: self._on_discovery_clicked(item))
 
         # Get full discovery data for author check
@@ -15943,21 +15957,22 @@ class GenizahGUI(QMainWindow):
 
         # Edit action (author or admin)
         if is_author or is_admin:
-            edit_action = menu.addAction("✏️ " + tr("Edit"))
+            edit_action = menu.addAction(icons.icon("edit"), tr("Edit"))
             edit_action.triggered.connect(lambda: self._edit_discovery_from_list(discovery_id))
 
-            delete_action = menu.addAction("🗑️ " + tr("Delete"))
+            delete_action = menu.addAction(icons.icon("delete"), tr("Delete"))
             delete_action.triggered.connect(lambda: self._delete_discovery_from_list(discovery_id))
 
         # Admin actions
         if is_admin:
             menu.addSeparator()
             pin_text = tr("Unpin") if discovery.is_pinned else tr("Pin")
-            pin_action = menu.addAction("📌 " + pin_text)
+            pin_action = menu.addAction(icons.icon("push_pin"), pin_text)
             pin_action.triggered.connect(lambda: self._toggle_pin_discovery(discovery_id, not discovery.is_pinned))
 
             hide_text = tr("Unhide") if discovery.is_hidden else tr("Hide")
-            hide_action = menu.addAction("👁 " + hide_text)
+            hide_action = menu.addAction(icons.icon("visibility" if discovery.is_hidden else "visibility_off"),
+                                         hide_text)
             hide_action.triggered.connect(lambda: self._toggle_hide_discovery(discovery_id, discovery.is_hidden))
 
         menu.exec(self.discoveries_list.mapToGlobal(pos))
@@ -16016,12 +16031,12 @@ class GenizahGUI(QMainWindow):
         menu = QMenu(self)
 
         # View Document action
-        view_doc_action = menu.addAction("📄 " + tr("View Document"))
+        view_doc_action = menu.addAction(icons.icon("description"), tr("View Document"))
         view_doc_action.triggered.connect(lambda: self._on_correction_clicked(item))
 
         # View Correction Details
         if corr_data.get('id'):
-            view_details_action = menu.addAction("🔍 " + tr("View Correction Details"))
+            view_details_action = menu.addAction(icons.icon("search"), tr("View Correction Details"))
             view_details_action.triggered.connect(lambda: self._show_correction_details(corr_data.get('id')))
 
         menu.exec(list_widget.mapToGlobal(pos))
@@ -16062,7 +16077,7 @@ class GenizahGUI(QMainWindow):
         menu = QMenu(self)
 
         # View Document action
-        view_doc_action = menu.addAction("📄 " + tr("View Document"))
+        view_doc_action = menu.addAction(icons.icon("description"), tr("View Document"))
         view_doc_action.triggered.connect(lambda: self._on_comment_clicked(item))
 
         menu.exec(list_widget.mapToGlobal(pos))
@@ -16106,7 +16121,7 @@ class GenizahGUI(QMainWindow):
     def _populate_joins_list(self, joins_data, target_list, show_author=False):
         """Populate joins list from data."""
         if not joins_data:
-            item = QListWidgetItem(f"ℹ️ {tr('No joins yet')}")
+            item = icons.list_item(tr('No joins yet'), "info")
             target_list.addItem(item)
             return
 
@@ -16126,20 +16141,20 @@ class GenizahGUI(QMainWindow):
 
             rel_display = rel_labels.get(rel_type, '')
 
-            display_text = f"🔗 {frag_a} ↔ {frag_b}"
+            display_text = f"{frag_a} ↔ {frag_b}"
             if rel_display:
                 display_text += f"\n   {rel_display}"
             if show_author and author:
                 display_text += f"\n   {tr('by {}').format(author)}"
 
-            item = QListWidgetItem(display_text)
+            item = QListWidgetItem(icons.icon("tool:joins"), display_text)
             item.setData(Qt.ItemDataRole.UserRole, join)
             target_list.addItem(item)
 
     def _populate_puzzles_list(self, puzzles_data, target_list):
         """Populate puzzle list from published joins data."""
         if not puzzles_data:
-            item = QListWidgetItem(f"ℹ️ {tr('No puzzles yet')}")
+            item = icons.list_item(tr('No puzzles yet'), "info")
             target_list.addItem(item)
             return
 
@@ -16150,12 +16165,12 @@ class GenizahGUI(QMainWindow):
             sm_text = ', '.join(shelfmarks[:3])
             if len(shelfmarks) > 3:
                 sm_text += f' +{len(shelfmarks) - 3}'
-            display_text = f"🧩 {title}"
+            display_text = title
             if sm_text:
                 display_text += f"\n   {sm_text}"
             if author:
                 display_text += f"\n   {tr('by {}').format(author)}"
-            item = QListWidgetItem(display_text)
+            item = QListWidgetItem(icons.icon("tool:puzzle"), display_text)
             item.setData(Qt.ItemDataRole.UserRole, pz)
             target_list.addItem(item)
 
@@ -16189,20 +16204,20 @@ class GenizahGUI(QMainWindow):
         frag_a = join_data.get('fragment_a', '')
         doc_id_a = join_data.get('document_id_a')
         if frag_a:
-            action_a = menu.addAction(f"📄 {tr('Open {name}').format(name=frag_a)}")
+            action_a = menu.addAction(icons.icon("description"), tr('Open {name}').format(name=frag_a))
             action_a.triggered.connect(lambda: self._open_join_fragment(frag_a, doc_id_a))
 
         # Open Fragment B
         frag_b = join_data.get('fragment_b', '')
         doc_id_b = join_data.get('document_id_b')
         if frag_b:
-            action_b = menu.addAction(f"📄 {tr('Open {name}').format(name=frag_b)}")
+            action_b = menu.addAction(icons.icon("description"), tr('Open {name}').format(name=frag_b))
             action_b.triggered.connect(lambda: self._open_join_fragment(frag_b, doc_id_b))
 
         menu.addSeparator()
 
         # Copy shelfmarks
-        copy_action = menu.addAction("📋 " + tr("Copy shelfmarks"))
+        copy_action = menu.addAction(icons.icon("content_copy"), tr("Copy shelfmarks"))
         copy_action.triggered.connect(lambda: self._copy_join_shelfmarks(frag_a, frag_b))
 
         # Delete (for own joins only or admin)
@@ -16213,7 +16228,7 @@ class GenizahGUI(QMainWindow):
 
         if is_my_list or is_admin:
             menu.addSeparator()
-            delete_action = menu.addAction("🗑️ " + tr("Delete join"))
+            delete_action = menu.addAction(icons.icon("delete"), tr("Delete join"))
             delete_action.triggered.connect(lambda: self._delete_join_from_list(join_data.get('id'), is_my_list))
 
         menu.exec(list_widget.mapToGlobal(pos))
@@ -17401,7 +17416,8 @@ class GenizahGUI(QMainWindow):
         # The menu layout may have been switched from ☰, and the text size with
         # Ctrl+= / Ctrl+-, since the last opening.
         for name, index in (('combo_nav_layout', 1 if self.nav_layout == 'side' else 0),
-                            ('combo_results_text', self.results_text_level)):
+                            ('combo_results_text', self.results_text_level),
+                            ('combo_icon_style', icons.STYLES.index(icons.style()))):
             combo = getattr(self.settings_dialog, name, None)
             if combo is not None:
                 combo.blockSignals(True)
@@ -24150,16 +24166,17 @@ class GenizahGUI(QMainWindow):
             actions_widget = ActionsHoverWidget(alignment=align)
             actions_widget.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
 
-            list_btn = self._create_action_button("☆", tr("Add to List"), parent=self.results_table)
+            list_btn = self._create_action_button("star_border", tr("Add to List"), parent=self.results_table)
+            show_star(list_btn, False, row=True)
             list_btn.clicked.connect(lambda _, r=res, b=list_btn: self.search_add_row_to_list(r, b))
             list_btn.setProperty("action_role", "list_star")
 
             # The tooltips name the keys that do the same on the current row.
             browse_btn = self._create_action_button(
-                "📖", f"{tr('Browse manuscript')} ({key_label('Ctrl+Enter / Ctrl+B', CURRENT_LANG == 'he')})",
+                "auto_stories", f"{tr('Browse manuscript')} ({key_label('Ctrl+Enter / Ctrl+B', CURRENT_LANG == 'he')})",
                 lambda _, r=res: self.open_result_in_browse_from_table(r))
             view_btn = self._create_action_button(
-                "👁", f"{tr('View result')} ({ltr('Enter')})",
+                "visibility", f"{tr('View result')} ({ltr('Enter')})",
                 lambda _, r=res: self.show_full_text_for_result(r))
 
             if is_hebrew:
@@ -25255,7 +25272,7 @@ class GenizahGUI(QMainWindow):
         results = getattr(self, 'last_results', None) or []
         self.search_within_btn.setVisible(
             not is_searching and any(map(row_sys_ids, results)))
-        self.search_within_btn.setText(f"🔍 {tr('Search within the results')}")
+        self.search_within_btn.setText(tr('Search within the results'))
         search_results_line.update_count(self)    # also when no status line is composed
 
     def _undo_zero_result_refine(self):
@@ -26779,8 +26796,13 @@ class GenizahGUI(QMainWindow):
         return tr("Metadata loaded: {}/{}").format(total_loaded, total_expected) + progress_part
 
     def _create_action_button(self, content, tooltip, callback=None, parent=None):
+        """An icon-only button in a results table's row. *content*: a drawn icon's name
+        (``desktop/widgets/icons.py``), a QIcon, or a character."""
         btn = QToolButton(parent or self.results_table)
-        if isinstance(content, str):
+        if isinstance(content, str) and is_drawn_icon(content):
+            set_row_icon(btn, content)
+            btn.setAccessibleName(tooltip)
+        elif isinstance(content, str):
             btn.setText(content)
             f = btn.font()
             f.setPointSize(12)
@@ -26805,7 +26827,7 @@ class GenizahGUI(QMainWindow):
     def _set_add_to_list_button_label(self, button, in_list):
         if not button:
             return
-        button.setText(_format_add_to_list_label(in_list))
+        show_list_state(button, in_list)
 
     def _update_browse_add_to_list_button(self):
         if not hasattr(self, 'btn_browse_add_to_list'):
@@ -26836,7 +26858,7 @@ class GenizahGUI(QMainWindow):
 
         for btn in actions_widget.buttons:
             if btn.property("action_role") == "list_star":
-                btn.setText(_format_list_star(in_list))
+                show_star(btn, in_list, row=True)
                 break
 
     def _update_search_action_stars(self):
@@ -35195,7 +35217,8 @@ class GenizahGUI(QMainWindow):
             labels_col.addWidget(filter_lbl)
 
         saved = bool(entry.get('pinned'))
-        star = QPushButton("\u2605" if saved else "\u2606")
+        star = QPushButton()
+        show_star(star, saved, row=True, describe=False, amber=False)    # saved, not listed: as its row
         star.setObjectName("history_star")
         star.setProperty("saved", saved)
         star.setFixedSize(20, 20)

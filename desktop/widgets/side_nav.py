@@ -11,6 +11,8 @@ column's entries too (``build_menu``), so the two always list the same things.
   mirrors the layout. Sections first, the current one highlighted (never
   ticked); then the tools that open their own windows; at the foot Settings, the
   account, the language switch, the website and the version.
+* An entry's icon is one of the website's (``desktop/widgets/icons.py``), named as there
+  (``"tool:search"``, ``"settings"``); any other glyph is drawn as a character.
 * Expanded, an entry shows its icon and label; compact, only the icon, with the
   label as tooltip. The ☰ at the top switches between the two, and ``toggled``
   reports the choice so the caller can remember it.
@@ -35,6 +37,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from desktop.widgets import icons
 from desktop.widgets.overflow_row import explicitly_hidden
 from genizah_core import tr
 
@@ -254,7 +257,12 @@ class NavButton(QPushButton):
         self.repaint_icon()
 
     def repaint_icon(self):
-        self.setIcon(self._image if self._image is not None else glyph_icon(self._glyph, _text_color()))
+        if self._image is not None:
+            self.setIcon(self._image)
+        elif icons.known(self._glyph):
+            self.setIcon(icons.icon(self._glyph, self))     # painted in the label's colour
+        else:
+            self.setIcon(glyph_icon(self._glyph, _text_color()))
 
     def _render(self):
         shown = ""
@@ -308,13 +316,13 @@ class SideNav(QFrame):
         self._sections = QButtonGroup(self)
         self._sections.setExclusive(True)
         # Never shown: measured to learn what an entry adds to its label.
-        self._probe = NavButton("\u2630", _PROBE_TEXT, self)
+        self._probe = NavButton("menu", _PROBE_TEXT, self)
         self._probe.hide()
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(6, 6, 6, 6)
         outer.setSpacing(2)
-        self.toggle_button = NavButton("\u2630", "", self)
+        self.toggle_button = NavButton("menu", "", self)
         self.toggle_button.clicked.connect(self._on_toggle)
         outer.addWidget(self.toggle_button)
 

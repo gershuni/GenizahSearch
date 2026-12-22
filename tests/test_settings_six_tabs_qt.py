@@ -48,9 +48,9 @@ def config(monkeypatch):
     cfg = Config()
     for module in (genizah_core, settings_dialogs, image_cache_settings):
         monkeypatch.setattr(module, 'CURRENT_LANG', 'en')
-    from desktop import result_dialog
+    from desktop import result_dialog, startup_tips
     from desktop.widgets import line_number_text_edit
-    for module in (settings_dialogs, genizah_core, result_dialog, line_number_text_edit):
+    for module in (settings_dialogs, genizah_core, result_dialog, line_number_text_edit, startup_tips):
         monkeypatch.setattr(module, 'load_app_config', cfg.load)
         monkeypatch.setattr(module, 'save_app_config', cfg.save)
     return cfg
@@ -247,6 +247,139 @@ def test_cancel_puts_back_the_defaults_of_settings_never_saved_before(dialog, co
     assert dialog._image_cache_limit.spin.value() == DEFAULT_MAX_MB
 
 
+# --- Display: the icons ----------------------------------------------------
+
+@pytest.fixture
+def drawn(monkeypatch):
+    """The icons start as Modern (the default), and the style is put back after the test."""
+    from desktop.widgets import icons
+    monkeypatch.setattr(icons, '_style', icons.MODERN)
+    return icons
+
+
+def test_the_icons_switch_at_once_and_cancel_puts_them_back(dialog, config, drawn):
+    icons = drawn
+    combo = dialog.combo_icon_style
+    assert [combo.itemText(i) for i in range(combo.count())] == ["Modern", "Classic"]
+    assert combo.currentIndex() == 0
+    dialog.refresh_config_snapshot()
+    combo.setCurrentIndex(1)
+    assert icons.style() == icons.CLASSIC and config['icon_style'] == 'classic'
+    dialog._on_cancel()
+    assert config['icon_style'] == 'modern'                      # never saved before: the default
+    win = SimpleNamespace(_apply_nav_layout=lambda v: None, _apply_results_text_level=lambda v: None,
+                          RESULTS_TEXT_KEY='results_text_level')
+    settings_dialogs.restore_display(win, config.load())         # GenizahGUI.cancel_settings
+    assert icons.style() == icons.MODERN
+
+
+@pytest.mark.parametrize("leave", ["escape", "close button", "cancel"])
+def test_esc_and_the_close_button_put_the_icons_back_as_cancel_does(dialog, config, drawn, leave):
+    """Every way out but OK goes the Cancel way: the icons chosen, then Esc or the window's
+    close button, are put back on screen and in the settings (they stayed, saved). Cancel
+    itself (GenizahGUI.cancel_settings, which its button calls) runs once."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    icons = drawn
+    win = SimpleNamespace(_apply_nav_layout=lambda v: None, _apply_results_text_level=lambda v: None,
+                          RESULTS_TEXT_KEY='results_text_level')
+    cancelled = []
+
+    def cancel_settings():                                       # GenizahGUI.cancel_settings
+        cancelled.append(True)
+        dialog._on_cancel()
+        settings_dialogs.restore_display(win, config.load())
+
+    dialog.main_win.cancel_settings = cancel_settings
+    dialog.refresh_config_snapshot()
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    dialog.combo_icon_style.setCurrentIndex(1)
+    assert icons.style() == icons.CLASSIC and config['icon_style'] == 'classic'
+    if leave == "escape":
+        QTest.keyClick(dialog, Qt.Key.Key_Escape)
+    elif leave == "close button":
+        dialog.close()
+    else:
+        dialog.main_win.cancel_settings()
+    assert not dialog.isVisible() and cancelled == [True]          # once, no loop
+    assert icons.style() == icons.MODERN and config['icon_style'] == 'modern'
+
+
+def test_after_esc_the_general_tab_shows_the_saved_settings_and_ok_keeps_them(dialog, config, drawn):
+    """General's controls save as they change; Esc puts the saved settings back, and the dialog,
+    built once, shows them when it opens again -- not the values Esc discarded."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    win = SimpleNamespace(_apply_nav_layout=lambda v: None, _apply_results_text_level=lambda v: None,
+                          RESULTS_TEXT_KEY='results_text_level')
+
+    def cancel_settings():                                       # GenizahGUI.cancel_settings
+        dialog._on_cancel()
+        settings_dialogs.restore_display(win, config.load())
+
+    main = dialog.main_win
+    main.cancel_settings = cancel_settings
+    config.update({'history_limit': 30, 'restore_mode': 'always', 'notifications_enabled': True,
+                   'tips_off': False})
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.refresh_config_snapshot()
+    dialog.show()
+    assert main.spin_history_limit.value() == 30 and main.combo_restore_mode.currentIndex() == 1
+    main.spin_history_limit.setValue(60)
+    main.combo_restore_mode.setCurrentIndex(2)
+    main.chk_notifications.setChecked(False)
+    dialog.chk_startup_tips.setChecked(False)
+    assert (config['history_limit'], config['restore_mode'], config['tips_off']) == (60, 'never', True)
+    QTest.keyClick(dialog, Qt.Key.Key_Escape)
+    assert not dialog.isVisible()
+    assert (config['history_limit'], config['restore_mode'], config['notifications_enabled'],
+            config['tips_off']) == (30, 'always', True, False)
+    dialog.refresh_config_snapshot()                             # Settings opened again
+    dialog.show()
+    assert main.spin_history_limit.value() == 30
+    assert main.combo_restore_mode.currentIndex() == 1
+    assert main.chk_notifications.isChecked() and dialog.chk_startup_tips.isChecked()
+    assert config['history_limit'] == 30                         # showing them saved nothing
+    main.spin_history_limit.setValue(40)
+    dialog.accept()                                              # OK
+    assert config['history_limit'] == 40
+    dialog.refresh_config_snapshot()
+    dialog.show()
+    assert main.spin_history_limit.value() == 40 and config['history_limit'] == 40
+
+
+def test_restoring_defaults_puts_the_drawn_icons_back(dialog, config, drawn):
+    icons = drawn
+    dialog.combo_icon_style.setCurrentIndex(1)
+    assert dialog.reset_to_defaults(confirm=lambda: True) is True
+    assert icons.style() == icons.MODERN and config['icon_style'] == 'modern'
+    assert dialog.combo_icon_style.currentIndex() == 0
+
+
+def test_settings_opens_on_the_icons_in_use(dialog, config, drawn, monkeypatch):
+    """Cancel may have put the icons back since the dialog last showed its choice."""
+    import genizah_app
+    icons = drawn
+    dialog.combo_icon_style.setCurrentIndex(1)                   # chosen, then put back by Cancel
+    icons.set_style(icons.MODERN, save=False)
+    monkeypatch.setattr(dialog, 'exec', lambda: None)
+    host = SimpleNamespace(settings_dialog=dialog, nav_layout='tabs', results_text_level=0)
+    genizah_app.GenizahGUI._open_settings_dialog(host)
+    assert dialog.combo_icon_style.currentIndex() == 0
+    icons.set_style(icons.CLASSIC, save=False)
+    genizah_app.GenizahGUI._open_settings_dialog(host)
+    assert dialog.combo_icon_style.currentIndex() == 1
+
+
+def test_the_hebrew_for_the_icons_choice():
+    from shared.genizah_translations import TRANSLATIONS
+    assert TRANSLATIONS["Icons:"] == "סמלים:"
+    assert [TRANSLATIONS[k] for k in ("Modern", "Classic")] == ["מודרני", "קלאסי"]
+    from desktop.widgets import icons
+    assert all(label in TRANSLATIONS for label in icons.STYLE_LABELS.values())
+
+
 # --- General: ask again ----------------------------------------------------
 
 def test_ask_again_clears_both_answers(dialog, config):
@@ -358,7 +491,7 @@ def changed_config(config):
     from desktop.telemetry import TELEMETRY_ENABLED_KEY
     config.update({'nav_layout': 'side', 'results_text_level': 2, 'side_nav_expanded': False,
                    'show_line_numbers': False, 'restore_mode': 'never', 'history_limit': 50,
-                   'notifications_enabled': False, 'image_cache_max_mb': 4096,
+                   'notifications_enabled': False, 'image_cache_max_mb': 4096, 'tips_off': True,
                    'default_search_mode': 'responsa', 'default_comp_method': 'chunk',
                    first_run_data.DECLINED_KEY: True, passage_offer.NEVER_KEY: 'never',
                    TELEMETRY_ENABLED_KEY: True, 'some_other_key': 'kept'})
@@ -372,6 +505,14 @@ def test_restore_default_settings_resets_all_but_what_is_yours(dialog, config):
     dialog.main_win.lab_engine = SimpleNamespace(settings=settings)
     dialog.refresh_search()
     changed_config(config)
+    main = dialog.main_win                                             # General's controls show it
+    for widget, setter, value in ((main.combo_restore_mode, 'setCurrentIndex', 2),
+                                  (main.spin_history_limit, 'setValue', 50),
+                                  (main.chk_notifications, 'setChecked', False),
+                                  (dialog.chk_startup_tips, 'setChecked', False)):
+        widget.blockSignals(True)
+        getattr(widget, setter)(value)
+        widget.blockSignals(False)
     assert dialog.reset_to_defaults(confirm=lambda: False) is False    # No: nothing
     assert config['nav_layout'] == 'side'
     assert dialog.reset_to_defaults(confirm=lambda: True) is True
@@ -386,6 +527,9 @@ def test_restore_default_settings_resets_all_but_what_is_yours(dialog, config):
     assert panel.default_boxes['search_mode'].currentData() == 'exact'
     assert panel.rb_levels.isChecked() and panel.spin_variant_min_len.value() == 2
     assert dialog._image_cache_limit.spin.value() == 1024
+    assert config['tips_off'] is False
+    assert (main.combo_restore_mode.currentIndex(), main.spin_history_limit.value()) == (0, 20)
+    assert main.chk_notifications.isChecked() and dialog.chk_startup_tips.isChecked()
     assert saved == []                                                 # the Lab settings on OK
     dialog.save_search()
     from shared.lab_settings import LabSettings

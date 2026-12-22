@@ -6,7 +6,7 @@ import threading
 
 from PyQt6.QtWidgets import (
     QApplication, QComboBox, QDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-    QMenu, QMessageBox, QPushButton, QSpinBox, QSplitter, QStyle,
+    QMenu, QMessageBox, QPushButton, QSpinBox, QSplitter,
     QTextBrowser, QToolButton, QToolTip, QVBoxLayout, QWidget,
 )
 from PyQt6.QtCore import QMargins, QObject, QPoint, QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
@@ -25,7 +25,7 @@ from desktop.corrections_ui import (
 )
 from desktop.widgets import (
     text_has_pattern_markers,
-    _format_add_to_list_label,
+    show_list_state,
     FindNavigator, LibraryLinkButton, apply_find_highlight, mark_pattern_hits, markers_to_bold_html, text_lines_to_html,
     exact_hit_at, mark_hits, result_hit_snippet, result_page_hit, scroll_to_first_match,
     _get_folio_number_from_shelfmark,
@@ -42,6 +42,7 @@ from desktop.title_helpers import (
     _resolve_display_title, _set_label_with_tooltip,
 )
 from desktop import theme
+from desktop.widgets.icons import describe_version, set_icon, status_icon, without_icon
 from desktop.image_loader import ImageLoaderThread
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
 from desktop.visual_similarity_button import VisualSimilarityButton, shelfmark_of
@@ -467,13 +468,15 @@ class ResultDialog(QDialog):
         self.compact_actions = OverflowRow(tr("More"))
 
         # Add to List (compact)
-        self.btn_compact_add_list = QPushButton(_format_add_to_list_label(False))
+        self.btn_compact_add_list = QPushButton()
+        show_list_state(self.btn_compact_add_list)
         self.btn_compact_add_list.setToolTip(tr("Add to List"))
         self.btn_compact_add_list.clicked.connect(self.add_current_to_list)
         self.compact_actions.add(self.btn_compact_add_list, 0)
 
         # Extended Info (compact)
-        self.btn_compact_ext_info = QPushButton(f"ℹ️ {tr('Info')}")
+        self.btn_compact_ext_info = QPushButton(tr('Info'))
+        set_icon(self.btn_compact_ext_info, "info")
         self.btn_compact_ext_info.setToolTip(tr("Show Extended Info"))
         self.btn_compact_ext_info.setCheckable(True)
         self.btn_compact_ext_info.setVisible(False)  # shown when extended info available
@@ -484,16 +487,19 @@ class ResultDialog(QDialog):
 
         # Bib buttons (compact)
         self.btn_compact_bib_fjms = QPushButton()
+        set_icon(self.btn_compact_bib_fjms, "menu_book", label=True)
         self.btn_compact_bib_fjms.setVisible(False)
         self.btn_compact_bib_fjms.clicked.connect(self._show_rd_fjms_bib)
         self.compact_actions.add(self.btn_compact_bib_fjms, 2)
         self.btn_compact_bib_nli = QPushButton()
+        set_icon(self.btn_compact_bib_nli, "menu_book", label=True)
         self.btn_compact_bib_nli.setVisible(False)
         self.btn_compact_bib_nli.clicked.connect(self._show_rd_nli_bib)
         self.compact_actions.add(self.btn_compact_bib_nli, 2)
 
         # Catalog Records (compact)
         self.btn_compact_catalog = QPushButton()
+        set_icon(self.btn_compact_catalog, "tool:catalogue", label=True)
         self.btn_compact_catalog.setVisible(False)
         self.btn_compact_catalog.clicked.connect(self._show_rd_catalog)
         self.compact_actions.add(self.btn_compact_catalog, 2)
@@ -509,13 +515,14 @@ class ResultDialog(QDialog):
 
         # Measurements (compact)
         self.btn_compact_measurements = QPushButton()
+        set_icon(self.btn_compact_measurements, "straighten", label=True)
         self.btn_compact_measurements.setVisible(False)
         self.btn_compact_measurements.clicked.connect(self._show_rd_measurements)
         self.compact_actions.add(self.btn_compact_measurements, 2)
 
         # Joins (compact) - chain icon like normal mode
         self.btn_compact_joins = QToolButton()
-        self.btn_compact_joins.setText("🔗")
+        set_icon(self.btn_compact_joins, "link")
         self.btn_compact_joins.setToolTip(tr("View joined fragments"))
         self.btn_compact_joins.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
         theme.set_marked(self.btn_compact_joins, False)
@@ -525,7 +532,7 @@ class ResultDialog(QDialog):
 
         # Cite (compact) - twin of btn_cite; menu attached once rd_cite_menu exists
         self.btn_compact_cite = QToolButton()
-        self.btn_compact_cite.setText("\u201c\u201d")
+        set_icon(self.btn_compact_cite, "format_quote")
         self.btn_compact_cite.setToolTip(tr("Cite this page"))
         self.btn_compact_cite.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
         self.btn_compact_cite.clicked.connect(self._rd_copy_page_citation)
@@ -538,13 +545,13 @@ class ResultDialog(QDialog):
         self.btn_compact_open_web = QToolButton()
         self.btn_compact_open_web.setIcon(QApplication.windowIcon())
         if QApplication.windowIcon().isNull():
-            self.btn_compact_open_web.setText("\u2197")
+            set_icon(self.btn_compact_open_web, "open_in_new", emoji="\u2197")
         self.btn_compact_open_web.setToolTip(tr("Open this page on genizahsearch.com"))
         self.btn_compact_open_web.setAccessibleName(tr("Open on the website"))
         self.btn_compact_open_web.clicked.connect(self._rd_open_on_web)
         self.compact_actions.add(self.btn_compact_open_web, 1)
         self.btn_compact_copy_web = QToolButton()
-        self.btn_compact_copy_web.setText("\U0001f4cb")
+        set_icon(self.btn_compact_copy_web, "content_copy")
         self.btn_compact_copy_web.setToolTip(tr("Copy a link to this page on genizahsearch.com"))
         self.btn_compact_copy_web.setAccessibleName(tr("Copy link"))
         self.btn_compact_copy_web.clicked.connect(self._rd_copy_web_link)
@@ -555,7 +562,8 @@ class ResultDialog(QDialog):
         self.btn_compact_translations.setCheckable(True)
         _trans_on_c = load_app_config().get('show_translations', False)
         self.btn_compact_translations.setChecked(_trans_on_c)
-        self.btn_compact_translations.setText(f"🌐 {tr('Trans ON')}" if _trans_on_c else f"🌐 {tr('Trans OFF')}")
+        self.btn_compact_translations.setText(tr('Trans ON') if _trans_on_c else tr('Trans OFF'))
+        set_icon(self.btn_compact_translations, "translate")
         theme.set_role(self.btn_compact_translations, theme.TOGGLE_ROLE)
         self.btn_compact_translations.toggled.connect(self._rd_toggle_translations)
         self.compact_actions.add(self.btn_compact_translations, 1)
@@ -579,7 +587,7 @@ class ResultDialog(QDialog):
         self.lbl_title.setWordWrap(True)
 
         # Controls Row
-        self.btn_img = QPushButton(tr("Go to Ktiv")); self.btn_img.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DialogHelpButton)); self.btn_img.clicked.connect(self.open_catalog); self.btn_img.setFixedWidth(100)
+        self.btn_img = QPushButton(tr("Go to Ktiv")); set_icon(self.btn_img, "open_in_new"); self.btn_img.clicked.connect(self.open_catalog); self.btn_img.setFixedWidth(100)
         self.btn_external_link = LibraryLinkButton()
         # Princeton Geniza Project. Hidden until _on_rd_pgp_loaded reports a
         # url for this manuscript -- most manuscripts have no PGP document,
@@ -614,7 +622,7 @@ class ResultDialog(QDialog):
         self.btn_rd_open_web.setToolTip(tr("Open this page on genizahsearch.com"))
         self.btn_rd_open_web.clicked.connect(self._rd_open_on_web)
         self.btn_rd_copy_web = QToolButton()
-        self.btn_rd_copy_web.setText("\U0001f4cb")
+        set_icon(self.btn_rd_copy_web, "content_copy")
         self.btn_rd_copy_web.setToolTip(tr("Copy a link to this page on genizahsearch.com"))
         self.btn_rd_copy_web.setAccessibleName(tr("Copy link"))
         self.btn_rd_copy_web.setMinimumWidth(32)
@@ -658,25 +666,30 @@ class ResultDialog(QDialog):
         nav_row.addWidget(QLabel(tr("Image:"))); nav_row.addWidget(self.btn_pg_prev); nav_row.addWidget(self.spin_page);
         nav_row.addWidget(self.lbl_total); nav_row.addWidget(self.btn_pg_next); nav_row.addWidget(self.lbl_img_label); nav_row.addStretch()
 
-        self.btn_view_transcription = QPushButton(f"📖 {tr('Browse')}")
+        self.btn_view_transcription = QPushButton(tr('Browse'))
+        set_icon(self.btn_view_transcription, "auto_stories")
         self.btn_view_transcription.setToolTip(tr("Browse manuscript"))
         self.btn_view_transcription.clicked.connect(self.open_full_transcription)
-        self.btn_search_parallels = QPushButton(f"🔍 {tr('Parallels')}")
+        self.btn_search_parallels = QPushButton(tr('Parallels'))
+        set_icon(self.btn_search_parallels, "tool:parallels", emoji="\U0001F50D")
         self.btn_search_parallels.setToolTip(tr("Search for parallels"))
         self.btn_search_parallels.clicked.connect(self.search_for_parallels)
 
         # Add to List button
-        self.btn_add_to_list = QPushButton(_format_add_to_list_label(False))
+        self.btn_add_to_list = QPushButton()
+        show_list_state(self.btn_add_to_list)
         self.btn_add_to_list.setToolTip(tr("Add to List"))
         self.btn_add_to_list.clicked.connect(self.add_current_to_list)
 
         # Add to Puzzle button
-        self.btn_add_to_puzzle = QPushButton(f"\U0001f9e9 {tr('Puzzle')}")
+        self.btn_add_to_puzzle = QPushButton(tr('Puzzle'))
+        set_icon(self.btn_add_to_puzzle, "tool:puzzle")
         self.btn_add_to_puzzle.setToolTip(tr("Add to Fragment Puzzle"))
         self.btn_add_to_puzzle.clicked.connect(self._add_to_puzzle)
 
         # Find joins button
-        self.btn_rd_find_joins = QPushButton(f"\U0001F517 {tr('Find joins')}")
+        self.btn_rd_find_joins = QPushButton(tr('Find joins'))
+        set_icon(self.btn_rd_find_joins, "tool:joins")
         self.btn_rd_find_joins.setToolTip(tr("Find joins"))
         self.btn_rd_find_joins.setAccessibleName(tr("Find joins"))
         self.btn_rd_find_joins.clicked.connect(self._open_join_workbench)
@@ -685,14 +698,16 @@ class ResultDialog(QDialog):
         # has look-alikes (_sync_lookalikes_button), it opens the Joins Lab with the toggle on.
         self.btn_rd_lookalikes = VisualSimilarityButton(self._rd_search_visual_similarity)
 
-        self.btn_ext_info = QPushButton(f"ℹ️ {tr('Info')}")
+        self.btn_ext_info = QPushButton(tr('Info'))
+        set_icon(self.btn_ext_info, "info")
         self.btn_ext_info.setToolTip(tr("Show Extended Info"))
         self.btn_ext_info.setCheckable(True)
         self.btn_ext_info.toggled.connect(self.toggle_extended_info)
         self.btn_ext_info.setVisible(False)
 
         # Toggle Image Button
-        self.btn_toggle_image = QPushButton("🖼️")
+        self.btn_toggle_image = QPushButton()
+        set_icon(self.btn_toggle_image, "image")
         self.btn_toggle_image.setToolTip(tr("Show the image"))
         self.btn_toggle_image.setAccessibleName(tr("Show the image"))
         self.btn_toggle_image.setCheckable(True)
@@ -710,7 +725,8 @@ class ResultDialog(QDialog):
         # few lines of text and a thumbnail. Offered only while the image pane
         # is shown, and the text comes back whenever the image goes away, so the
         # window is never left empty.
-        self.btn_toggle_text = QPushButton("\U0001f4c4")
+        self.btn_toggle_text = QPushButton()
+        set_icon(self.btn_toggle_text, "description")
         self.btn_toggle_text.setToolTip(tr("Show the text"))
         self.btn_toggle_text.setAccessibleName(tr("Show the text"))
         self.btn_toggle_text.setCheckable(True)
@@ -720,17 +736,21 @@ class ResultDialog(QDialog):
         self.btn_toggle_text.toggled.connect(self._set_text_shown)
 
         self.btn_rd_bib_fjms = QPushButton()
+        set_icon(self.btn_rd_bib_fjms, "menu_book", label=True)
         self.btn_rd_bib_fjms.setVisible(False)
         self.btn_rd_bib_fjms.clicked.connect(self._show_rd_fjms_bib)
         self.btn_rd_bib_nli = QPushButton()
+        set_icon(self.btn_rd_bib_nli, "menu_book", label=True)
         self.btn_rd_bib_nli.setVisible(False)
         self.btn_rd_bib_nli.clicked.connect(self._show_rd_nli_bib)
-        self.btn_rd_catalog = QPushButton(f"📋 {tr('Catalog')} (0)")
+        self.btn_rd_catalog = QPushButton(f"{tr('Catalog')} (0)")
+        set_icon(self.btn_rd_catalog, "tool:catalogue")
         self.btn_rd_catalog.setToolTip(tr("Catalog Records"))
         self.btn_rd_catalog.setEnabled(False)
         self.btn_rd_catalog.setVisible(False)
         self.btn_rd_catalog.clicked.connect(self._show_rd_catalog)
-        self.btn_rd_measurements = QPushButton(f"\U0001f4cf {tr('Measurements')}")
+        self.btn_rd_measurements = QPushButton(tr('Measurements'))
+        set_icon(self.btn_rd_measurements, "straighten")
         self.btn_rd_measurements.setToolTip(tr("Physical Measurements"))
         self.btn_rd_measurements.setEnabled(False)
         self.btn_rd_measurements.setVisible(False)
@@ -745,8 +765,9 @@ class ResultDialog(QDialog):
         self.btn_rd_translations.setCheckable(True)
         _trans_on = load_app_config().get('show_translations', False)
         self.btn_rd_translations.setChecked(_trans_on)
-        self.btn_rd_translations.setText(f"🌐 {tr('Trans ON')}" if _trans_on else f"🌐 {tr('Trans OFF')}")
+        self.btn_rd_translations.setText(tr('Trans ON') if _trans_on else tr('Trans OFF'))
         self.btn_rd_translations.setToolTip(tr("Toggle translations"))
+        set_icon(self.btn_rd_translations, "translate")
         theme.set_role(self.btn_rd_translations, theme.TOGGLE_ROLE)
         self.btn_rd_translations.toggled.connect(self._rd_toggle_translations)
 
@@ -789,19 +810,22 @@ class ResultDialog(QDialog):
 
 
         # Edit button
-        self.btn_rd_edit = QPushButton(tr("✏️ Edit"))
+        self.btn_rd_edit = QPushButton(without_icon(tr("✏️ Edit")))
+        set_icon(self.btn_rd_edit, "edit")
         self.btn_rd_edit.setToolTip(tr("Enable edit mode to make corrections"))
         self.btn_rd_edit.clicked.connect(self._rd_toggle_edit_mode)
         community_row.add(self.btn_rd_edit, 0)
 
         # Edit action buttons (hidden by default, shown in edit mode)
-        self.btn_rd_save_draft = QPushButton(f"💾 {tr('Save')}")
+        self.btn_rd_save_draft = QPushButton(tr('Save'))
+        set_icon(self.btn_rd_save_draft, "save")
         self.btn_rd_save_draft.clicked.connect(lambda: self._rd_save_correction(submit=False))
         self.btn_rd_save_draft.setEnabled(False)
         self.btn_rd_save_draft.setVisible(False)
         community_row.add(self.btn_rd_save_draft, 0)
 
-        self.btn_rd_submit = QPushButton(f"📤 {tr('Submit')}")
+        self.btn_rd_submit = QPushButton(tr('Submit'))
+        set_icon(self.btn_rd_submit, "send")
         self.btn_rd_submit.clicked.connect(lambda: self._rd_save_correction(submit=True))
         self.btn_rd_submit.setEnabled(False)
         self.btn_rd_submit.setVisible(False)
@@ -819,18 +843,21 @@ class ResultDialog(QDialog):
 
 
         # Comment button
-        self.btn_comment = QPushButton(tr("💬 Comment"))
+        self.btn_comment = QPushButton(without_icon(tr("💬 Comment")))
+        set_icon(self.btn_comment, "comment")
         self.btn_comment.clicked.connect(self.add_comment)
         community_row.add(self.btn_comment, 2)
 
         # View Corrections button
-        self.btn_view_corrections = QPushButton(f"📝 {tr('Corrections')}")
+        self.btn_view_corrections = QPushButton(tr('Corrections'))
+        set_icon(self.btn_view_corrections, "fact_check")
         self.btn_view_corrections.setToolTip(tr("View Corrections"))
         self.btn_view_corrections.clicked.connect(self.view_corrections)
         community_row.add(self.btn_view_corrections, 2)
 
         # View Comments button (icon, visible when comments exist)
-        self.btn_view_comments = QPushButton("💬")
+        self.btn_view_comments = QPushButton()
+        set_icon(self.btn_view_comments, "tool:community", emoji="\U0001F4AC")
         self.btn_view_comments.setToolTip(tr("View Comments"))
         self.btn_view_comments.setMinimumWidth(32)
         self.btn_view_comments.setVisible(False)
@@ -839,7 +866,7 @@ class ResultDialog(QDialog):
 
         # Joins button with dropdown
         self.btn_joins = QToolButton()
-        self.btn_joins.setText("🔗")
+        set_icon(self.btn_joins, "link")
         self.btn_joins.setToolTip(tr("View joined fragments"))
         self.btn_joins.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
         theme.set_marked(self.btn_joins, False)
@@ -860,7 +887,7 @@ class ResultDialog(QDialog):
         # and a deliberate choice; the alternative was the only cite control in
         # the app that behaved differently from its twin.
         self.btn_cite = QToolButton()
-        self.btn_cite.setText("\u201c\u201d")
+        set_icon(self.btn_cite, "format_quote")
         self.btn_cite.setToolTip(tr("Cite this page"))
         self.btn_cite.setMinimumWidth(32)  # no fixed 40x32: it stood taller than its row at 300%
         self.btn_cite.clicked.connect(self._rd_copy_page_citation)
@@ -1104,7 +1131,8 @@ class ResultDialog(QDialog):
             self.btn_compact_ext_info.blockSignals(True)
             self.btn_compact_ext_info.setChecked(self.btn_ext_info.isChecked())
             self.btn_compact_ext_info.blockSignals(False)
-            self.btn_compact_ext_info.setText(self.btn_ext_info.text())
+            # Its label, not its text: shortened to its icon, the full Info button shows none
+            self.btn_compact_ext_info.setText(self.actions_row.label_of(self.btn_ext_info))
 
     def _change_text_size(self, delta):
         """Enlarge or shrink the manuscript and source text; remember the size
@@ -1489,10 +1517,9 @@ class ResultDialog(QDialog):
             img=self.current_p_num,
             fl_id=parent._normalize_fl_id(self.current_fl_id),
         )
-        label = _format_add_to_list_label(in_list)
-        self.btn_add_to_list.setText(label)
+        show_list_state(self.btn_add_to_list, in_list)
         if hasattr(self, 'btn_compact_add_list'):
-            self.btn_compact_add_list.setText(label)
+            show_list_state(self.btn_compact_add_list, in_list)
 
     def add_comment(self):
         """Open comment dialog for current document."""
@@ -1950,16 +1977,16 @@ class ResultDialog(QDialog):
 
                 # Status indicators and label
                 if status == 'draft':
-                    # For drafts, just show "📝 Draft" without username
-                    label = f"📝 {tr('Draft')}"
+                    # For drafts, just show "Draft" without username
+                    label = tr('Draft')
                 elif status == 'pending':
-                    label = f"⏳ {tr('Pending')} - {user_name}"
-                elif status == 'approved':
-                    label = f"✅ {tr('by')} {user_name}"
+                    label = f"{tr('Pending')} - {user_name}"
+                elif status == 'approved':      # its word, as the others: a closed chooser reads its text
+                    label = f"{tr('Approved')} - {user_name}"
                     if created_at:
                         label += f" ({created_at})"
                 elif status == 'rejected':
-                    label = f"❌ {tr('Rejected')} - {user_name}"
+                    label = f"{tr('Rejected')} - {user_name}"
                 else:
                     label = f"{tr('by')} {user_name}"
                     if created_at:
@@ -1967,13 +1994,14 @@ class ResultDialog(QDialog):
 
                 logger.debug("correction: user=%s, status=%s, id=%s", user_name, status, corr.id)
 
-                self.rd_version_combo.addItem(label, {
+                self.rd_version_combo.addItem(status_icon(status, fallback=False), label, {
                     "source": "correction",
                     "correction_id": corr.id,
                     "user_name": user_name,
                     "status": status,
                     "corrected_text": corr.corrected_text
                 })
+                describe_version(self.rd_version_combo, self.rd_version_combo.count() - 1)
 
                 # Check if this is the current user's correction
                 if own:
@@ -1982,13 +2010,14 @@ class ResultDialog(QDialog):
         except Exception as e:
             logger.debug("Error fetching corrections: %s", e)
 
-        # Cache corrections/versions for re-appending after PGP combo rebuild
+        # Cache corrections/versions for re-appending after PGP combo rebuild, each with its
+        # icon: a correction's status is its icon, no longer its label's emoji.
         self._rd_cached_corrections = []
         for i in range(self.rd_version_combo.count()):
             item_data = self.rd_version_combo.itemData(i)
             if item_data and item_data.get('source') not in ('original', 'header', None):
                 self._rd_cached_corrections.append(
-                    (self.rd_version_combo.itemText(i), item_data))
+                    (self.rd_version_combo.itemIcon(i), self.rd_version_combo.itemText(i), item_data))
 
         # Enable combo if we have versions/corrections
         if self.rd_version_combo.count() > 1:
@@ -2290,8 +2319,9 @@ class ResultDialog(QDialog):
             if cached:
                 self.rd_version_combo.blockSignals(True)
                 self.rd_version_combo.insertSeparator(self.rd_version_combo.count())
-                for label, data in cached:
-                    self.rd_version_combo.addItem(label, data)
+                for item_icon, label, data in cached:
+                    self.rd_version_combo.addItem(item_icon, label, data)
+                    describe_version(self.rd_version_combo, self.rd_version_combo.count() - 1)
                 self.rd_version_combo.blockSignals(False)
 
             # Store original V0.8 text (always refresh from current display)
@@ -2605,7 +2635,9 @@ class ResultDialog(QDialog):
             self.btn_rd_submit.setVisible(True)
             self.btn_rd_cancel_edit.setVisible(True)
             self.rd_edit_status.setVisible(True)
-            self.btn_rd_edit.setText(tr("✏️ Editing..."))
+            self.btn_rd_edit.setText(without_icon(tr("✏️ Editing...")))
+            # What a click does now (shortened to its icon, the tooltip is its name too)
+            self.btn_rd_edit.setToolTip(without_icon(tr("❌ Exit Edit")))
             self.btn_rd_edit.setStyleSheet("background-color: #f39c12; color: white;")
             self.text_ms.textChanged.connect(self._rd_on_text_changed)
         else:
@@ -2627,7 +2659,8 @@ class ResultDialog(QDialog):
         self.btn_rd_cancel_edit.setVisible(False)
         self.rd_edit_status.setVisible(False)
         self.rd_edit_status.setText("")
-        self.btn_rd_edit.setText(tr("✏️ Edit"))
+        self.btn_rd_edit.setText(without_icon(tr("✏️ Edit")))
+        self.btn_rd_edit.setToolTip(tr("Enable edit mode to make corrections"))
         self.btn_rd_edit.setStyleSheet("")
 
     def _rd_on_text_changed(self):
@@ -3905,7 +3938,7 @@ class ResultDialog(QDialog):
     def toggle_extended_info(self, checked):
         self.extended_info_visible = checked
         self.txt_extended_info.setVisible(checked)
-        label = f"ℹ️ {tr('Hide Info')}" if checked else f"ℹ️ {tr('Info')}"
+        label = tr('Hide Info') if checked else tr('Info')
         self.btn_ext_info.setText(label)
         if hasattr(self, 'btn_compact_ext_info'):
             self.btn_compact_ext_info.blockSignals(True)
@@ -3956,7 +3989,7 @@ class ResultDialog(QDialog):
         self._rd_trans_syncing = True
         try:
             save_app_config({'show_translations': checked})
-            _rd_label = f"🌐 {tr('Trans ON')}" if checked else f"🌐 {tr('Trans OFF')}"
+            _rd_label = tr('Trans ON') if checked else tr('Trans OFF')
             self.btn_rd_translations.setChecked(checked)
             self.btn_rd_translations.setText(_rd_label)
             if hasattr(self, 'btn_compact_translations'):
@@ -4220,7 +4253,7 @@ class ResultDialog(QDialog):
         marc_bib = marc.get('bibliography', [])
         if fjms_bib:
             self._rd_fjms_bib = fjms_bib
-            lbl = f"📚 {tr('Bib FJMS')} ({len(fjms_bib)})"
+            lbl = f"{tr('Bib FJMS')} ({len(fjms_bib)})"
             self.btn_rd_bib_fjms.setText(lbl)
             self.btn_rd_bib_fjms.setToolTip(tr("Bibliography FJMS"))
             self.btn_rd_bib_fjms.setVisible(True)
@@ -4230,7 +4263,7 @@ class ResultDialog(QDialog):
                 self.btn_compact_bib_fjms.setVisible(True)
         if marc_bib:
             self._rd_marc_bib = marc_bib
-            lbl = f"📚 {tr('Bib Ktiv')} ({len(marc_bib)})"
+            lbl = f"{tr('Bib Ktiv')} ({len(marc_bib)})"
             self.btn_rd_bib_nli.setText(lbl)
             self.btn_rd_bib_nli.setToolTip(tr("Bibliography Ktiv"))
             self.btn_rd_bib_nli.setVisible(True)
@@ -4248,11 +4281,11 @@ class ResultDialog(QDialog):
             if fjms_svc.is_available():
                 source_names = fjms_svc.get_source_names(self.current_sys_id)
                 catalog_count = len(source_names)
-                self.btn_rd_catalog.setText(f"📋 {tr('Catalog')} ({catalog_count})")
+                self.btn_rd_catalog.setText(f"{tr('Catalog')} ({catalog_count})")
                 self.btn_rd_catalog.setEnabled(catalog_count > 0)
                 self.btn_rd_catalog.setVisible(True)
                 if hasattr(self, 'btn_compact_catalog'):
-                    self.btn_compact_catalog.setText(f"📋 {tr('Catalog')} ({catalog_count})")
+                    self.btn_compact_catalog.setText(f"{tr('Catalog')} ({catalog_count})")
                     self.btn_compact_catalog.setToolTip(tr("Catalog Records"))
                     self.btn_compact_catalog.setEnabled(catalog_count > 0)
                     self.btn_compact_catalog.setVisible(True)
@@ -4270,10 +4303,10 @@ class ResultDialog(QDialog):
             if has_m:
                 self.btn_rd_measurements.setVisible(True)
                 self.btn_rd_measurements.setEnabled(True)
-                self.btn_rd_measurements.setText(f"\U0001f4cf {tr('Measurements')}")
+                self.btn_rd_measurements.setText(tr('Measurements'))
                 if hasattr(self, 'btn_compact_measurements'):
                     self.btn_compact_measurements.setVisible(True)
-                    self.btn_compact_measurements.setText(f"\U0001f4cf {tr('Meas.')}")
+                    self.btn_compact_measurements.setText(tr('Meas.'))
             else:
                 self.btn_rd_measurements.setVisible(False)
                 if hasattr(self, 'btn_compact_measurements'):

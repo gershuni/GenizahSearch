@@ -8162,3 +8162,14 @@ TRANSLATIONS.update({
     "Exit reading mode": "צא ממצב קריאה",
     "New! Reading mode": "חדש! מצב קריאה",
 })
+
+# The desktop's icons (Settings > Display > Icons; desktop/widgets/icons.py)
+TRANSLATIONS.update({
+    "Icons:": "סמלים:",
+    "Modern": "מודרני",
+    "Classic": "קלאסי",
+    "Modern: drawn icons in the window's colours, as on the website. "
+    "Classic: the colour emoji the buttons had before.":
+        "מודרני: סמלים מצוירים בצבעי החלון, כמו באתר. "
+        "קלאסי: האימוג'י הצבעוניים שהיו על הכפתורים קודם.",
+})

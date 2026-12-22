@@ -212,7 +212,8 @@ def test_switching_to_the_community_tab_returns_while_the_server_is_held(window,
     assert any("a fresh comment" in t for t in texts(window.all_comments_list))
     assert any("my fresh comment" in t for t in texts(window.my_comments_list))
     assert any("T-S 3" in t for t in texts(window.all_joins_list))
-    assert [t.split("\n")[0] for t in texts(window.my_puzzles_list)] == ["🧩 My puzzle"]
+    assert [t.split("\n")[0] for t in texts(window.my_puzzles_list)] == ["My puzzle"]
+    assert window.my_puzzles_list.item(0).icon().name() == "tool:puzzle"     # drawn, not an emoji
     # The answer is cached (on the UI thread), and every request was made off it.
     assert client.get_cached_data("discoveries")[0]["title"] == "Fresh find"
     assert client.get_cached_data("my_comments")[0]["content"] == "my fresh comment"

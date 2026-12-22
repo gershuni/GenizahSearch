@@ -27,8 +27,11 @@ from genizah_core import tr
 
 logger = logging.getLogger("genizah." + __name__)
 
-#: The eye the Joins Lab's Visual Similarity toggle carries: the button leads to that toggle.
+#: The website's look-alike icon (``compare``: its Browse chip and the button on a search result),
+#: not the eye: the eye is View on the results' rows. EYE is the emoji the button showed before,
+#: for Settings > Icons: Classic.
 EYE = "\U0001F441"
+ICON = "compare"
 
 
 def lookalike_count(sys_id) -> int:
@@ -70,6 +73,8 @@ class VisualSimilarityButton(QPushButton):
 
     def __init__(self, on_open, parent=None):
         super().__init__(parent)
+        from desktop.widgets.icons import set_icon
+        set_icon(self, ICON, label=True, emoji=EYE)
         self.count = 0
         self.setVisible(False)
         self.clicked.connect(lambda _checked=False: on_open())
@@ -79,7 +84,7 @@ class VisualSimilarityButton(QPushButton):
         self.count = lookalike_count(sys_id)
         if self.count > 0:
             text = label(self.count)
-            self.setText(f"{EYE} {text}")
+            self.setText(text)
             self.setToolTip(text)
             self.setAccessibleName(text)
         self.setVisible(self.count > 0)

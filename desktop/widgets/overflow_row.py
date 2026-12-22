@@ -22,7 +22,8 @@ How it works, and why not the obvious alternatives:
   pinned widgets plus the More button, so the row never forces a window wider.
 * Icons before menus: when the row is tight, buttons whose
   label has an icon ("\U0001f4d6 Browse", "Next Result \u25b6") first shrink to
-  that icon, with the label as tooltip; only then do the least important
+  that icon, with the label as tooltip, and so does a button with a drawn icon
+  (``desktop/widgets/icons.py``), to the icon alone; only then do the least important
   widgets move into More. Anything still too wide is squeezed toward its own
   minimum before it is cut.
 * A droppable widget that is not a button (a label) simply leaves the row when
@@ -32,15 +33,103 @@ How it works, and why not the obvious alternatives:
 from __future__ import annotations
 
 from PyQt6.QtCore import QRect, QSize, Qt
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtGui import QAction, QFont, QFontMetrics, QGuiApplication
 from PyQt6.QtWidgets import (
-    QAbstractButton, QLayout, QMenu, QSizePolicy, QToolButton, QWidget,
+    QAbstractButton, QLayout, QMenu, QPushButton, QSizePolicy, QStyle, QStyleOptionButton,
+    QStyleOptionToolButton, QToolButton, QWidget,
 )
+
+from desktop.widgets.icons import known as is_drawn_icon, name_from_tooltip
 
 PINNED = -1
 
 # ``short_text`` sentinel: derive the icon from the label ("\U0001f4d6 Browse" -> the book).
 AUTO = object()
+
+# What a button with a drawn icon shrinks to: no label, the icon alone. Given as a button's
+# ``short_text``, a button with any icon (the corner's website link, the program's own) shrinks so.
+ICON_ONLY = ""
+
+# Pixels more than its reckoned width before a shortened button of a kind not measured as Qt sizes
+# it gets its label back: more than Qt's rounding of a label can be out (a pixel or two).
+RESTORE_SLACK = 4
+
+
+def _push_button_width(w: QPushButton, text: str) -> int:
+    """``QPushButton::sizeHint`` with ``text`` for its label."""
+    opt = QStyleOptionButton()
+    w.initStyleOption(opt)    # protected: PyQt reaches it on a button Python made
+    opt.text = text
+    cw = ch = 0
+    if not w.icon().isNull():
+        cw += opt.iconSize.width() + 4
+        ch = max(ch, opt.iconSize.height())
+    size = w.fontMetrics().size(Qt.TextFlag.TextShowMnemonic, text or "XXXX")
+    if text or not cw:
+        cw += size.width()
+    if text or not ch:
+        ch = max(ch, size.height())
+    opt.rect.setSize(QSize(cw, ch))      # the menu indicator depends on the height
+    if w.menu() is not None:
+        cw += w.style().pixelMetric(QStyle.PixelMetric.PM_MenuButtonIndicator, opt, w)
+    return w.style().sizeFromContents(QStyle.ContentsType.CT_PushButton, opt,
+                                      QSize(cw, ch), w).width()
+
+
+def _space_advance(w: QWidget) -> int:
+    """``fontMetrics().horizontalAdvance(QChar(' '))``: one space's glyph, without the letter and
+    word spacing a string's advance adds (PyQt reaches only the string's)."""
+    font = QFont(w.font())
+    font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 100)
+    font.setWordSpacing(0)
+    return QFontMetrics(font).horizontalAdvance(" ")
+
+
+def _tool_button_width(w: QToolButton, text: str) -> int:
+    """``QToolButton::sizeHint`` with ``text`` for its label: the icon and the label (its rectangle,
+    and a space each side) as the button arranges them, a split menu's arrow, then the style."""
+    styles = Qt.ToolButtonStyle
+    opt = QStyleOptionToolButton()
+    w.initStyleOption(opt)    # protected: PyQt reaches it on a button Python made
+    opt.text = text
+    shown = w.toolButtonStyle()
+    if shown == styles.ToolButtonFollowStyle:
+        shown = styles(w.style().styleHint(QStyle.StyleHint.SH_ToolButtonStyle, opt, w))
+    action = w.defaultAction()
+    if (shown == styles.ToolButtonTextBesideIcon and action is not None
+            and action.priority().value < QAction.Priority.NormalPriority.value):
+        shown = styles.ToolButtonIconOnly          # an action of low priority: its icon alone
+    if w.icon().isNull() and w.arrowType() == Qt.ArrowType.NoArrow:
+        # As Qt decides it from the label shown, here the one measured.
+        if text:
+            shown = styles.ToolButtonTextOnly
+        elif shown != styles.ToolButtonTextOnly:
+            shown = styles.ToolButtonIconOnly
+    opt.toolButtonStyle = shown
+    cw = ch = 0
+    if shown != styles.ToolButtonTextOnly:
+        cw, ch = opt.iconSize.width(), opt.iconSize.height()
+    if shown != styles.ToolButtonIconOnly:
+        size = w.fontMetrics().size(Qt.TextFlag.TextShowMnemonic, text)
+        tw, th = size.width() + 2 * _space_advance(w), size.height()
+        if shown == styles.ToolButtonTextUnderIcon:
+            ch += 4 + th
+            cw = max(cw, tw)
+        elif shown == styles.ToolButtonTextBesideIcon:
+            cw += 4 + tw
+            ch = max(ch, th)
+        else:
+            cw, ch = tw, th
+    opt.rect.setSize(QSize(cw, ch))      # the menu indicator depends on the height
+    if w.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup:
+        cw += w.style().pixelMetric(QStyle.PixelMetric.PM_MenuButtonIndicator, opt, w)
+    return w.style().sizeFromContents(QStyle.ContentsType.CT_ToolButton, opt,
+                                      QSize(cw, ch), w).width()
+
+
+def has_drawn_icon(widget) -> bool:
+    """Whether *widget* shows one of the website's drawn icons (``desktop/widgets/icons.py``)."""
+    return isinstance(widget, QAbstractButton) and is_drawn_icon(widget.icon().name())
 
 
 def icon_part(text: str):
@@ -91,7 +180,7 @@ class _Entry:
         self.short_text = short_text   # str, AUTO (the label's icon) or None (never shorten)
         self.full_text = None          # the label to restore when there is room again
         self.applied = None            # the short label we set, to notice the code changing it
-        self.set_tip = False           # we supplied the tooltip while shortened
+        self.set_tip = ""              # the tooltip we supplied while shortened ("" none)
 
 
 class OverflowLayout(QLayout):
@@ -169,7 +258,14 @@ class OverflowLayout(QLayout):
         w = e.item.widget()
         fm = w.fontMetrics()
         pad = max(fm.height(), 12)
-        return min(max(w.minimumWidth(), fm.horizontalAdvance(text) + pad), w.maximumWidth())
+        if text == ICON_ONLY and has_drawn_icon(w):
+            need = w.iconSize().height() + pad
+        elif text == ICON_ONLY and not w.icon().isNull():
+            # An icon this module did not draw, often inside a style sheet's padding: room twice.
+            need = w.iconSize().height() + 2 * pad
+        else:
+            need = fm.horizontalAdvance(text) + pad
+        return min(max(w.minimumWidth(), need), w.maximumWidth())
 
     def _sync_full_text(self, e: _Entry):
         """If the widget's own code relabelled it while shortened (Trans ON ->
@@ -186,7 +282,13 @@ class OverflowLayout(QLayout):
         if e.short_text is None or not isinstance(e.item.widget(), QAbstractButton):
             return None
         if e.short_text is AUTO:
-            return icon_part(self._full_text(e))
+            full = self._full_text(e)
+            part = icon_part(full)
+            if part is None and full and has_drawn_icon(e.item.widget()):
+                return ICON_ONLY
+            return part
+        if e.short_text == ICON_ONLY and e.item.widget().icon().isNull():
+            return None                # no icon after all (a file not found): keep the label
         return e.short_text
 
     def _entry_width(self, e: _Entry, compact: bool) -> int:
@@ -198,10 +300,41 @@ class OverflowLayout(QLayout):
         w = e.item.widget()
         if e.full_text is None:
             return self._width_of(w)           # showing its label now: measure it
-        # Shortened now: its size hint describes the icon, so estimate the label.
+        # Shortened now: its size hint describes the icon, so the label is measured as Qt will
+        # size it. The same number as when it shows its label, or a row between the two widths
+        # would give the label back and take it again at every layout.
+        labelled = self._labelled_width(w, e.full_text)
+        if labelled is not None:
+            return max(max(w.minimumWidth(), min(labelled, w.maximumWidth())),
+                       self._text_width(e, short))
+        # Another kind of button (a check box): reckoned from the label's advance, which Qt's
+        # rounding can leave a pixel short of what the button takes, so the label comes back only
+        # with RESTORE_SLACK more: never at a width it does not fit, to be taken at the next layout.
         fm = w.fontMetrics()
         extra = fm.horizontalAdvance(e.full_text) - fm.horizontalAdvance(w.text())
-        return max(self._width_of(w) + extra, self._text_width(e, short))
+        return max(self._width_of(w) + extra + RESTORE_SLACK, self._text_width(e, short))
+
+    @staticmethod
+    def _labelled_width(w, text: str):
+        """The width a push or tool button asks for showing ``text``: its own size hint with that
+        label, through the style, so what the style adds (Fusion gives a push button with a label
+        at least 80 px; a style sheet its padding) is in it, and the label is measured as Qt
+        measures it, its rectangle rounded out (its advance, rounded to the nearest pixel, can be a
+        pixel less). None for another kind of button, a subclass with a size hint of its own, or
+        a button C++ made (PyQt cannot reach its protected style option)."""
+        if isinstance(w, QPushButton):
+            base, measure = QPushButton, _push_button_width
+        elif isinstance(w, QToolButton):
+            base, measure = QToolButton, _tool_button_width
+        else:
+            return None
+        if next(c for c in type(w).__mro__ if "sizeHint" in c.__dict__) is not base:
+            return None                      # its own size hint (QCommandLinkButton's, say)
+        w.ensurePolished()                   # as sizeHint() does: a style sheet's style
+        try:
+            return measure(w, text)
+        except RuntimeError:                 # initStyleOption: protected
+            return None
 
     def _entry_min(self, e: _Entry) -> int:
         short = self._short_of(e)
@@ -320,12 +453,18 @@ class OverflowLayout(QLayout):
             if want_short:
                 if e.full_text is None:
                     e.full_text = w.text()
-                if w.text() != short:
+                shrunk = w.text() != short
+                if shrunk:
                     w.setText(short)
                 e.applied = short
-                if not w.toolTip():
+                if e.set_tip and w.toolTip() != e.set_tip:
+                    e.set_tip = ""           # its own code gave it a tooltip since: its own
+                if not w.toolTip() or (e.set_tip and e.set_tip != e.full_text):
+                    # Ours follows the label (Trans OFF -> ON while shortened), and so its name
                     w.setToolTip(e.full_text)
-                    e.set_tip = True
+                    e.set_tip = e.full_text
+                if shrunk:
+                    name_from_tooltip(w)     # the icon alone: its tooltip names it
             elif e.full_text is not None:
                 full = e.full_text
                 e.full_text = None
@@ -333,8 +472,10 @@ class OverflowLayout(QLayout):
                 if w.text() != full:
                     w.setText(full)
                 if e.set_tip:
-                    w.setToolTip("")
-                    e.set_tip = False
+                    if w.toolTip() == e.set_tip:
+                        w.setToolTip("")
+                    e.set_tip = ""
+                name_from_tooltip(w)         # its label names it again
 
     def setGeometry(self, rect: QRect):  # noqa: N802
         super().setGeometry(rect)
@@ -438,6 +579,14 @@ class OverflowLayout(QLayout):
         """Applicable widgets that did not fit at the last layout pass, in row order."""
         return [w for w in self._overflowed if not w.isHidden()]
 
+    def label_of(self, widget) -> str:
+        """*widget*'s own label: the one it shows, or, while it is shortened to its icon, the one
+        it gets back (what another widget copying its label wants)."""
+        for e in self._entries:
+            if e.item.widget() is widget:
+                return self._full_text(e)
+        return widget.text()
+
     def overflowed_in(self, group) -> list:
         """The overflowed widgets that belong in ``group``'s menu (None: More)."""
         out = []
@@ -455,7 +604,8 @@ def populate_menu_from_buttons(menu: QMenu, widgets) -> int:
     """Fill ``menu`` with one entry per applicable button, mirroring its state.
 
     Text, icon, tooltip, enabled and checked state are copied at the moment the
-    menu opens; choosing an entry clicks the real button, so every handler and
+    menu opens, and a state the button gives only as its accessible description
+    goes into the text; choosing an entry clicks the real button, so every handler and
     toggle stays in one place. A tool button with its own menu becomes a submenu.
     Returns the number of entries added.
     """
@@ -468,6 +618,11 @@ def populate_menu_from_buttons(menu: QMenu, widgets) -> int:
         if w.toolTip() and len(w.text()) <= 2:
             # Symbol-only tool buttons ("“”", "🔗"): the tooltip is the name.
             text = f"{w.text()}  {w.toolTip()}".strip()
+        state = w.accessibleDescription()
+        if state and state != w.toolTip() and state not in text:
+            # A state the button says only to assistive technology, its look showing it ("In
+            # List" beside the full star): a menu item is read by its text alone.
+            text = f"{text} ({state})"
         sub = w.menu() if isinstance(w, QToolButton) else None
         # A split button (MenuButtonPopup: its own action plus a dropdown) keeps
         # both. The menu is attached even when it is empty now: many are filled
@@ -545,6 +700,9 @@ class OverflowRow(QWidget):
 
     def overflowed(self):
         return self.row.overflowed()
+
+    def label_of(self, widget) -> str:
+        return self.row.label_of(widget)
 
     _width_cap = None
 

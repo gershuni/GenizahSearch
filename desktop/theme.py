@@ -43,7 +43,8 @@ The roles:
   does not change width when it is pressed.
 
 A button whose state is something found, not a choice (Joins: the page has joined fragments or
-has none), is drawn like a toggle, on or off, with ``set_marked``, whatever its class.
+has none), is drawn like a toggle, on or off, with ``set_marked``, whatever its class. On, its
+border is twice as wide, as the website rings its Joins button: a pale green alone was missed.
 
 Each has a look at rest, under the pointer, pressed, with the keyboard focus, and disabled. The
 disabled look is one grey for every role, in a light and a dark variant.
@@ -70,6 +71,9 @@ MARKED_PROPERTY = "marked"
 #: The padding of a button ``set_marked`` draws: with the border, a tool button is as tall as
 #: Fusion draws one (23 px at 9 pt Segoe UI).
 MARKED_PADDING = 1
+#: The border of a button ``set_marked`` draws on: the website's ``ring-2`` on its Joins button.
+#: The padding gives up what the border gains, so the button keeps its size.
+MARKED_ON_BORDER = 2
 #: The width of a marked tool button's menu arrow.
 MENU_ARROW_WIDTH = 14
 #: On a button whose least width ``_fit_width`` raised to the floor: the one its code had set.
@@ -506,14 +510,17 @@ def marked_sheet(tool_button: bool = False, dark: bool = False, on: bool = True)
     if on:
         bg, text, border, hover = (tones.toggle_on_bg, tones.toggle_on_text, tones.toggle_on_border,
                                    tones.toggle_on_hover)
+        width = MARKED_ON_BORDER
     else:
         bg, text, border, hover = tones.quiet_bg, tones.quiet_text, tones.quiet_border, tones.quiet_hover
+        width = BORDER
+    padding = MARKED_PADDING + BORDER - width
     # A tool button's menu arrow, drawn inside the border: with a box of its own it stood
     # outside the outline.
     arrow = (f"{kind}::menu-button {{ border: none; background: transparent; width: {MENU_ARROW_WIDTH}px; }}\n"
              if tool_button else "")
-    return (f"{kind} {{ background-color: {bg}; color: {text}; border: {BORDER}px solid {border}; "
-            f"border-radius: {RADIUS}px; padding: {MARKED_PADDING}px; }}\n"
+    return (f"{kind} {{ background-color: {bg}; color: {text}; border: {width}px solid {border}; "
+            f"border-radius: {RADIUS}px; padding: {padding}px; }}\n"
             f"{kind}:hover {{ background-color: {hover}; }}\n" + arrow +
             f"{kind}:disabled {{ background-color: {tones.disabled_bg}; color: {tones.disabled_text}; "
             f"border-color: {tones.disabled_border}; }}\n")
@@ -523,3 +530,29 @@ def role_of(button) -> str | None:
     """The role *button* carries, or None."""
     role = button.property(ROLE_PROPERTY)
     return role if role in ROLES else None
+
+#: The list star, hollow or full: the website's ``--accent-amber``, in both schemes, as there.
+LIST_STAR = "#f59e0b"
+#: Status and kind icons' own colours, as the website's (Tailwind's 600s), in both schemes:
+#: approved / an identification, rejected, pending, a question.
+ICON_GREEN, ICON_RED, ICON_AMBER, ICON_PURPLE = "#16a34a", "#dc2626", "#d97706", "#9333ea"
+
+
+def icon_ink(button, *, disabled: bool = False, on: bool = False) -> str | None:
+    """The colour of a drawn icon on *button* (``desktop/widgets/icons.py``): its label's, as its
+    role or marked look gives it, grey when disabled; *on* for a toggle that is on. None for a
+    button with neither, whose label takes the palette's colour."""
+    role = role_of(button)
+    marked = button.property(MARKED_PROPERTY)
+    if role is None and marked is None:
+        return None
+    tones = shades(_scheme["dark"])
+    if disabled:
+        return tones.disabled_text
+    if role == DANGER_ROLE:
+        return ON_FILLED
+    if role == PRIMARY_ROLE:
+        return tones.primary_text
+    if (role == TOGGLE_ROLE and on) or (role is None and marked):
+        return tones.toggle_on_text
+    return tones.quiet_text

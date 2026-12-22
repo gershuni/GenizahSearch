@@ -628,7 +628,9 @@ def test_a_marked_button_has_the_toggles_on_look_and_off_its_off_look_in_the_sam
     rules = dict(_rules(joins.sheet))
     tones = theme.shades(False)
     assert rules["QToolButton"]["background-color"] == tones.toggle_on_bg
-    assert rules["QToolButton"]["border"] == f"{theme.BORDER}px solid {tones.toggle_on_border}"
+    # On, the website's ring: twice the border, and the padding gives it back.
+    assert rules["QToolButton"]["border"] == f"{theme.MARKED_ON_BORDER}px solid {tones.toggle_on_border}"
+    assert theme.MARKED_ON_BORDER == 2 * theme.BORDER
     assert rules["QToolButton:disabled"]["background-color"] == tones.disabled_bg
     theme.set_marked(joins, False)
     assert joins.sheet == theme.marked_sheet(True, False, False) and joins.props[theme.MARKED_PROPERTY] is False
@@ -636,7 +638,8 @@ def test_a_marked_button_has_the_toggles_on_look_and_off_its_off_look_in_the_sam
     assert off["background-color"] == tones.quiet_bg
     assert off["border"] == f"{theme.BORDER}px solid {tones.quiet_border}"
     on = rules["QToolButton"]
-    assert on["padding"] == off["padding"] == f"{theme.MARKED_PADDING}px"
+    assert off["padding"] == f"{theme.MARKED_PADDING}px"
+    assert on["padding"] == f"{theme.MARKED_PADDING + theme.BORDER - theme.MARKED_ON_BORDER}px"
     assert on["border-radius"] == off["border-radius"]
     assert "QPushButton {" in theme.marked_sheet(False, True)
     # A tool button's menu arrow is drawn inside the outline, not in a box of its own.

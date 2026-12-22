@@ -27,7 +27,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #: 598 before desktop/theme.py; 19 calls moved to roles and the module itself makes one. 494 ->
 #: 475: the five notification bars' 19 style strings became one InfoBar (desktop/widgets/info_bar.py).
-PINNED = 475
+#: 474: the version in the main window's corner went, and its style with it.
+PINNED = 474
 
 
 def _files():

@@ -54,6 +54,7 @@ from PyQt6.QtGui import QCursor, QKeySequence, QPalette, QShortcut
 
 from version import APP_VERSION
 
+from desktop.widgets import icons
 from genizah_core import (
     tr, CURRENT_LANG,
     load_app_config, save_app_config, generate_tabular_syntax, get_logger,
@@ -885,7 +886,7 @@ class SettingsDialog(QDialog):
         outer.addLayout(btn_layout)
 
     # The settings the dialog writes at once, with their defaults (refresh_config_snapshot).
-    _CANCEL_DEFAULTS = (('nav_layout', 'tabs'), ('results_text_level', 0),
+    _CANCEL_DEFAULTS = (('nav_layout', 'tabs'), ('results_text_level', 0), ('icon_style', 'modern'),
                         ('side_nav_expanded', True), ('show_line_numbers', True),
                         ('viewer_text_pt', 16), ('show_translations', False),
                         ('notifications_enabled', True), ('restore_mode', 'ask'),
@@ -935,6 +936,7 @@ class SettingsDialog(QDialog):
         if not event.spontaneous():
             self._fit_to_screen()
             self.refresh_data_summary()   # what is installed now, not when the dialog was built
+            self.refresh_general()        # Cancel (Esc, ✕) last time put the saved ones back
             self.refresh_display()        # changed outside Settings since (☰, A- / A+, # Lines)
             self.refresh_search()         # the Lab settings now; Cancel last time saved nothing
             ask_again = getattr(self, '_ask_again', None)
@@ -1012,10 +1014,33 @@ class SettingsDialog(QDialog):
                                                      (startup_tips.TIPS_ALL_KEY, False)):
             self._config_snapshot.setdefault(key, default)
 
+    #: True while the dialog closes from the Cancel path itself (``_on_cancel``).
+    _closing = False
+
     def _on_cancel(self):
         """Restore config snapshot and close."""
         save_app_config(self._config_snapshot)
-        self.reject()
+        self._closing = True
+        try:
+            self.reject()
+        finally:
+            self._closing = False
+
+    def reject(self):
+        """Every way out but OK goes the Cancel way: Esc and the window's close button too.
+        The Display settings apply as they change, so Cancel puts them back on disk and on the
+        window (``GenizahGUI.cancel_settings``); Esc and the close button closed the dialog and
+        kept them, saved for the next start."""
+        if self._closing:
+            super().reject()
+            return
+        self._closing = True
+        try:
+            self.main_win.cancel_settings()      # its _on_cancel closes the dialog
+        finally:
+            self._closing = False
+        if self.isVisible():                     # a main window without the Cancel path
+            super().reject()
 
     # ── General Tab ──────────────────────────────────────────────
     def _pref_row(self, label_text, widget):
@@ -1282,6 +1307,29 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return page
 
+    def refresh_general(self):
+        """The General tab's controls as the settings are now. Each saves as it changes, and Cancel
+        (Esc and the window's close button too) puts the saved settings back, not the controls:
+        the dialog is built once, so without this they showed what was discarded."""
+        from desktop import startup_tips  # noqa: PLC0415
+        cfg = load_app_config()
+        try:
+            limit = int(cfg.get('history_limit', 20))
+        except (TypeError, ValueError):
+            limit = 20
+        main = self.main_win
+        for widget, setter, value in (
+                (getattr(main, 'combo_restore_mode', None), 'setCurrentIndex',
+                 {'ask': 0, 'always': 1, 'never': 2}.get(cfg.get('restore_mode', 'ask'), 0)),
+                (getattr(main, 'spin_history_limit', None), 'setValue', limit),
+                (getattr(main, 'chk_notifications', None), 'setChecked',
+                 bool(cfg.get('notifications_enabled', True))),
+                (getattr(self, 'chk_startup_tips', None), 'setChecked', not startup_tips.tips_off())):
+            if widget is not None and hasattr(widget, 'blockSignals'):
+                widget.blockSignals(True)
+                getattr(widget, setter)(value)
+                widget.blockSignals(False)
+
     def reset_to_defaults(self, confirm=None) -> bool:
         """"Restore default settings...": after a question (``confirm``: tests answer it), every
         setting of this window back to its default -- General, Display, Search (its defaults and
@@ -1308,6 +1356,7 @@ class SettingsDialog(QDialog):
             if callable(fn):
                 fn(arg)
         self._set_side_names(values['side_nav_expanded'])
+        icons.set_style(values['icon_style'], save=False)
         self._set_line_numbers(values['show_line_numbers'])
         try:
             from desktop.result_dialog import reading_text_size  # noqa: PLC0415
@@ -1319,21 +1368,14 @@ class SettingsDialog(QDialog):
             trans.setChecked(False)               # its handler syncs the Translations buttons
         # The controls show it.
         for name, setter, value in (
-                ('combo_nav_layout', 'setCurrentIndex', 0), ('combo_results_text', 'setCurrentIndex', 0)):
+                ('combo_nav_layout', 'setCurrentIndex', 0), ('combo_results_text', 'setCurrentIndex', 0),
+                ('combo_icon_style', 'setCurrentIndex', 0)):
             widget = getattr(self, name, None)
             if widget is not None:
                 widget.blockSignals(True)
                 getattr(widget, setter)(value)
                 widget.blockSignals(False)
-        for widget, setter, value in (
-                (getattr(main, 'combo_restore_mode', None), 'setCurrentIndex', 0),
-                (getattr(main, 'spin_history_limit', None), 'setValue', values['history_limit']),
-                (getattr(main, 'chk_notifications', None), 'setChecked', values['notifications_enabled']),
-                (getattr(self, 'chk_startup_tips', None), 'setChecked', True)):
-            if widget is not None and hasattr(widget, 'blockSignals'):
-                widget.blockSignals(True)
-                getattr(widget, setter)(value)
-                widget.blockSignals(False)
+        self.refresh_general()
         self.refresh_display()
         ask_again = getattr(self, '_ask_again', None)
         if ask_again is not None:
@@ -1376,6 +1418,19 @@ class SettingsDialog(QDialog):
         self.combo_nav_layout.currentIndexChanged.connect(
             lambda idx: self.main_win.set_nav_layout(('tabs', 'side')[idx]))
         layout.addLayout(self._pref_row(tr("Menu:"), self.combo_nav_layout))
+        layout.addSpacing(4)
+
+        # Icons: the website's drawings, or the emoji the buttons showed before. Applied at once.
+        self.combo_icon_style = QComboBox()
+        self.combo_icon_style.addItems([tr(icons.STYLE_LABELS[s]) for s in icons.STYLES])
+        self.combo_icon_style.setCurrentIndex(icons.STYLES.index(icons.style()))
+        self.combo_icon_style.setFixedWidth(self._combo_w)
+        self.combo_icon_style.setToolTip(tr(
+            "Modern: drawn icons in the window's colours, as on the website. "
+            "Classic: the colour emoji the buttons had before."))
+        self.combo_icon_style.currentIndexChanged.connect(
+            lambda idx: icons.set_style(icons.STYLES[idx]))
+        layout.addLayout(self._pref_row(tr("Icons:"), self.combo_icon_style))
         layout.addSpacing(4)
 
         # The side menu: names beside the icons, or icons only (its ☰ switches it too).
@@ -1894,6 +1949,7 @@ def restore_display(win, cfg: dict) -> None:
         is_line_numbers_enabled, refresh_visibility,
     )
     win._apply_nav_layout(cfg.get('nav_layout', 'tabs'))
+    icons.set_style(cfg.get(icons.STYLE_KEY, icons.MODERN), save=False)
     win._apply_results_text_level(cfg.get(win.RESULTS_TEXT_KEY, 0))
     nav = getattr(win, 'side_nav', None)
     if nav is not None:
