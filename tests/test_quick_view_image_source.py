@@ -113,7 +113,7 @@ def test_the_img_escapes_its_url_and_marks_a_library_image_for_the_credit_fallba
 def test_the_viewer_switches_the_credit_for_a_marked_image_on_both_nli_fallbacks():
     from pathlib import Path
     js = (Path(__file__).resolve().parent.parent / 'web' / 'static' / 'manuscript_viewer.js').read_text(encoding='utf-8')
-    assert js.count("if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli');") == 2
+    assert js.count("if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli', img);") == 2
 
 
 def test_the_image_says_unavailable_in_the_readers_language():

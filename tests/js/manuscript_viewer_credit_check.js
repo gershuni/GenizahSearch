@@ -31,7 +31,8 @@ function makePage(attrs, props) {
         parentElement: null,
         onload: null,
         getAttribute(name) { return name === 'data-full-src' ? FULL : null; },
-        closest() { return container; },
+        // A page of one image: no [data-credit-scope] around it (All pages has one per page).
+        closest(sel) { return sel === '[data-credit-scope]' ? null : container; },
         addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
         removeEventListener(type, fn) { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); },
         fire(type) {

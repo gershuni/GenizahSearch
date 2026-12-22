@@ -107,10 +107,13 @@ async function fetchFlIdsFromManifest(sysId, suffix = 1) {
  */
 // Called with 'nli' when the viewer falls back to NLI for an Oxford image, or for any
 // <img data-credit-fallback="nli"> (a Cambridge or other library image in Quick View).
-function switchImageCredit(source) {
+// `img`: the image that fell back. All pages gives each page its own credit, inside the
+// page's [data-credit-scope]; elsewhere the page has one.
+function switchImageCredit(source, img) {
     try {
-        const lbl = document.querySelector('[data-role="image-credit"]');
-        const lnk = document.querySelector('[data-role="image-credit-link"]');
+        const scope = (img && img.closest && img.closest('[data-credit-scope]')) || document;
+        const lbl = scope.querySelector('[data-role="image-credit"]');
+        const lnk = scope.querySelector('[data-role="image-credit-link"]');
         if (!lbl) return;
         const text = source === 'nli' ? lbl.dataset.creditNli : lbl.dataset.creditOxford;
         const href = source === 'nli' ? (lnk && lnk.dataset.linkNli) : (lnk && lnk.dataset.linkOxford);
@@ -152,7 +155,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
             // The reverse fallback: the page was explicitly showing NLI, that image
             // failed, and Oxford answered. The footer would otherwise keep crediting
             // and linking NLI under a Bodleian image.
-            switchImageCredit('oxford');
+            switchImageCredit('oxford', img);
             if (viewerName && window[viewerName] && typeof window[viewerName].init === 'function') window[viewerName].init();
         };
         return;
@@ -177,7 +180,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
             img.src = newUrl;
             img.onload = function() {
                 console.log('Manifest-based image loaded, initializing viewer');
-                if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli');
+                if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli', img);
                 if (viewerName && window[viewerName] && typeof window[viewerName].init === 'function') window[viewerName].init();
             };
             return;
@@ -198,7 +201,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
         img.src = proxyUrl;
         img.onload = function() {
             console.log('Server proxy image loaded');
-            if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli');
+            if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli', img);
             if (viewerName && window[viewerName] && typeof window[viewerName].init === 'function') window[viewerName].init();
         };
         return;

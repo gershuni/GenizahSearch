@@ -684,17 +684,20 @@ def test_find_joins_ranks_and_keeps_each_visitor_to_their_own():
 def test_the_viewer_script_listens_on_the_window_once_not_once_per_image():
     """The filmstrip view redraws its image on every thumbnail and initialises dragging on the
     new one. A window listener added per image and never removed piled up (and kept each
-    replaced <img> alive): the script's two window listeners sit behind a once-per-page guard."""
-    import inspect
-    source = inspect.getsource(browse)
-    script = source[source.index('window.rdViewers = {};'):source.index('// Init drag for all existing')]
-    guard, init = script.index('if (!window.rdDragBound)'), script.index('window.rdInitDrag = function')
+    replaced <img> alive): the script's two window listeners sit behind a once-per-page guard.
+    The script is a static file since 2026-12-21 (All pages uses it too);
+    tests/js/reading_desk_viewer_check.js runs it."""
+    from pathlib import Path
+    script = (Path(browse.__file__).resolve().parents[1] / 'static' / 'reading_desk_viewer.js').read_text(encoding='utf-8')
+    guard, init = script.index('if (window.__rdViewerInstalled) return;'), script.index('window.rdInitDrag = function')
     for event in ("addEventListener('mousemove'", "addEventListener('mouseup'"):
         assert script.count(event) == 1 and guard < script.index(event) < init, event
     assert 'addEventListener' not in script[init:]
     # A redraw of the desk makes its images anew under the same ids: the views kept for the
     # old ones are dropped, not carried over (they made a new image jump on its first zoom).
-    assert 'window.rdViewers = window.rdViewers ||' not in source
+    drawn = script[script.index('window.rdViewerDrawn = function'):]
+    assert 'window.rdViewers = {};' in drawn
+    assert 'window.rdViewers = window.rdViewers ||' not in script
 
 
 def _reopen_saved_desk(tmp_path, address):

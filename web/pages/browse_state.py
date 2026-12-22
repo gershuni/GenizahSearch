@@ -181,6 +181,8 @@ class BrowseState:
         self.page_input_value: int = 1
         self.view_all: bool = False
         self.full_manuscript: List[DocumentPage] = []
+        # each page's image in All pages, beside its text (web/pages/browse_all_pages.py::page_images)
+        self.full_manuscript_images: List[dict] = []
         # Edit state
         self.edit_mode: bool = False
         self.edit_text: str = ""

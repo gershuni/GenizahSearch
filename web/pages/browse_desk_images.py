@@ -20,8 +20,10 @@ The fragments are in the desk's order, which the reader changes with the up / do
 beside each fragment's name (``move_buttons``; ``move_entry`` is the change itself).
 
 Each image keeps the id ``rd-viewer-<fragment>-<page>`` and the ``rd-zoomable`` class the
-desk's viewer script (zoom, rotate, drag, brightness) works on; the fragment headers of the
-stack keep ``rd-img-frag-<n>``, which the per-fragment text scrolls in step with.
+desk's viewer script (``web/static/reading_desk_viewer.js``: zoom, rotate, drag, brightness)
+works on; the fragment headers of the stack keep ``rd-img-frag-<n>``, which the per-fragment
+text scrolls in step with. Browse's All pages (``web/pages/browse_all_pages.py``) uses the same
+script and ``image_toolbar``.
 """
 from __future__ import annotations
 
@@ -179,7 +181,7 @@ def _image_html(image: Dict[str, Any], max_height: str) -> str:
             f'loading="lazy" draggable="false" onerror="{onerror}" />')
 
 
-def _toolbar(viewer_id: str) -> None:
+def image_toolbar(viewer_id: str) -> None:
     """Zoom, rotate, reset and (behind one button) the image adjustments, in one row."""
     def js(call: str):
         return lambda: ui.run_javascript(call)
@@ -297,7 +299,7 @@ def _render_all(images: List[Dict[str, Any]], current: str, on_navigate, on_remo
             with ui.row().classes('items-center no-wrap w-full').style('gap: 6px;'):
                 ui.label(image['label']).classes('text-xs font-medium text-gray-500')
                 ui.element('div').classes('flex-grow')
-                _toolbar(image['viewer_id'])
+                image_toolbar(image['viewer_id'])
                 _links(entries, image)
             _image_box(image, '300px', '500px')
 
@@ -319,7 +321,7 @@ def _render_one(images: List[Dict[str, Any]], state: Any, current: str, on_navig
                 _fragment_name(image, current, on_navigate)
                 ui.label(image['label']).classes('text-xs font-medium text-gray-500')
                 ui.element('div').classes('flex-grow')
-                _toolbar(image['viewer_id'])
+                image_toolbar(image['viewer_id'])
                 _links(entries, image)
                 move_buttons(image['sys_id'], image['frag_idx'], count, on_move)
                 _remove_button(image, on_remove)
@@ -400,7 +402,7 @@ def render_image_pane(entries: List[Dict[str, Any]], state: Any, *, document_tex
             ui.label(f'{len(images)} {tr("images")}').classes('text-xs').style('color: var(--text-secondary);')
     if view == VIEW_JOIN:
         from web.pages.browse_desk_puzzle import render_join_view
-        render_join_view(entries, state, toolbar=_toolbar, on_arrange=on_arrange, on_choice=on_choice)
+        render_join_view(entries, state, toolbar=image_toolbar, on_arrange=on_arrange, on_choice=on_choice)
         return
     if not images:
         return

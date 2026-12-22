@@ -86,6 +86,12 @@ from web.components.text_size import scaled as scaled_text, text_size_buttons
 
 # Per-provider image-URL resolution extracted to web/components/image_resolution.py.
 from web.components.image_resolution import apply_cached_external_images, katz_place, preview_url, resolve_image_url
+from web.pages.browse_all_pages import (  # All pages: each page's image beside its text
+    CSS as _ALL_PAGES_CSS, LINE_NUMBERS_CLASS as ALL_PAGES_NO_LINE_NUMBERS,
+    TEXT_PREFIX as TEXT_PAGE_PREFIX, page_images as all_pages_images,
+    render_image_pane as render_all_pages_images, render_tools as render_all_pages_tools,
+    sync_js as all_pages_sync_js,
+)
 from web.puzzle_add_link import puzzle_add_param
 
 
@@ -205,6 +211,8 @@ VIEWER_STYLES = '''
 <script src="/static/manuscript_viewer.js?v=__VIEWER_JS_VERSION__"></script>
 <!-- the Reading Desk keeps the reader's place when it is redrawn -->
 <script src="/static/reading_desk_place.js?v=__DESK_PLACE_JS_VERSION__"></script>
+<!-- the Reading Desk's image viewer (zoom, rotate, drag, brightness), also All pages' -->
+<script src="/static/reading_desk_viewer.js?v=__DESK_VIEWER_JS_VERSION__"></script>
 <!-- progressiveLoad, initProgressiveImages, fetchFlIdsFromManifest, handleImageError,
      NLI_IIIF_BASE are all in /static/manuscript_viewer.js (shared with /search) -->
 <style>
@@ -693,7 +701,8 @@ VIEWER_STYLES = '''
 <svg style="position:absolute;width:0;height:0"><filter id="gamma-main"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="1.0"/><feFuncG type="gamma" amplitude="1" exponent="1.0"/><feFuncB type="gamma" amplitude="1" exponent="1.0"/></feComponentTransfer></filter></svg>
 <svg style="position:absolute;width:0;height:0"><filter id="gamma-fs"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="1.0"/><feFuncG type="gamma" amplitude="1" exponent="1.0"/><feFuncB type="gamma" amplitude="1" exponent="1.0"/></feComponentTransfer></filter></svg>
 '''.replace('__VIEWER_JS_VERSION__', _viewer_js_version()).replace(
-    '__DESK_PLACE_JS_VERSION__', _viewer_js_version('reading_desk_place.js'))
+    '__DESK_PLACE_JS_VERSION__', _viewer_js_version('reading_desk_place.js')).replace(
+    '__DESK_VIEWER_JS_VERSION__', _viewer_js_version('reading_desk_viewer.js'))
 
 
 # BrowseState and _crossref_cache imported from web.pages.browse_state
@@ -1724,6 +1733,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         state.view_all = False  # Reset to single page view
         state.view_joined = False  # Exit reading desk if active
         state.full_manuscript = []
+        state.full_manuscript_images = []
         state.reading_desk_entries = []
         state.active_source = 'nli'  # Reset image source for new manuscript
         state.volume_ie = None  # Reset volume for new manuscript
@@ -1909,6 +1919,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             # Switch back to single page
             state.view_all = False
             state.full_manuscript = []
+            state.full_manuscript_images = []
             update_content()
         else:
             # Load full manuscript
@@ -1917,9 +1928,27 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
             try:
                 _sys_id = state.sys_id
-                pages = await run.io_bound(lambda: service.get_full_manuscript(_sys_id))
+                # Each page's image, beside its text: resolved from the page the reader is on
+                # (its library and the library chosen), once, off the event loop
+                # (web/pages/browse_all_pages.py).
+                _current = state.current_page if getattr(state.current_page, 'sys_id', None) == _sys_id else None
+                _source, _override, _lang = state.active_source, state.source_user_override, get_language()
+
+                def _load_all_pages():
+                    _pages = service.get_full_manuscript(_sys_id)
+                    _images = []
+                    if _pages and _current is not None:
+                        try:
+                            _images = all_pages_images(_pages, _current, active_source=_source,
+                                                       source_user_override=_override, lang=_lang)
+                        except Exception:
+                            logger.exception('All pages: the images of %s were not resolved', _sys_id)
+                    return _pages, _images
+
+                pages, images = await run.io_bound(_load_all_pages)
                 if pages:
                     state.full_manuscript = pages
+                    state.full_manuscript_images = images
                     state.view_all = True
                     state.error = None
                 else:
@@ -3800,12 +3829,22 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     # Header -- `print-hide`: a view title and a "back" button
                     # are navigation, and the printed sheet gets its own
                     # masthead below instead.
+                    _fmv_images = state.full_manuscript_images
+                    _show_ln = bool(safe_user_get('ui.show_line_numbers', True))
+
                     with ui.row().classes('w-full items-center justify-between px-4 py-2 print-hide browse-fmv-head'):
                         with ui.row().classes('items-center gap-2'):
                             h2(tr('Full Manuscript View'), classes='font-bold text-lg',
                                style='color: var(--text-primary);')
                             ui.label(f"({len(state.full_manuscript)} {tr('pages')})").classes('browse-muted')
-                            text_size_buttons()
+                            # The view's tools, as the single page has them by its text
+                            render_all_pages_tools(
+                                state.full_manuscript, text_size=text_size_buttons,
+                                on_parallels=search_for_parallels, has_images=bool(_fmv_images),
+                                citation=lambda: browse_page_citation(  # the manuscript's: no folio
+                                    None, lang=get_language(), library=page.library_name,
+                                    shelfmark=_record_heading(page) or f'ID: {page.sys_id}',
+                                    page_url=_citation_page_url()).as_text())
 
                         # Back to single page button
                         ui.button(
@@ -3873,42 +3912,58 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             sanitize=False,
                         )
 
-                    # All pages in scroll area
-                    with ui.scroll_area().classes('w-full').style('height: 70vh; padding: 8px 24px 24px;'):
-                        for idx, doc_page in enumerate(state.full_manuscript):
-                            # Each page under a rule of its own: its number, then the photo's name
-                            with ui.row().classes('w-full items-baseline gap-3 browse-fmv-page' + (' is-first' if idx == 0 else '')):
-                                h3(f"{tr('Page')} {doc_page.p_num}", classes='font-bold text-base text-primary m-0')
-                                if doc_page.full_header:
-                                    ui.label(doc_page.full_header).classes('text-xs font-mono browse-muted')
+                    # Every page's image beside its text, the two panes scrolling in step page by
+                    # page (web/pages/browse_all_pages.py). The images are not printed: the sheet
+                    # is the text, under the masthead and credit above, as before.
+                    ui.html(f'<style>{_ALL_PAGES_CSS}</style>', sanitize=False)
+                    with ui.element('div').classes('rd-pages-panels' + ('' if _show_ln else f' {ALL_PAGES_NO_LINE_NUMBERS}')):
+                        if _fmv_images:
+                            with ui.element('div').classes('rd-pages-image-col print-hide'):
+                                render_all_pages_images(_fmv_images, page.sys_id)
+                        with ui.element('div').classes('rd-pages-text-col'):
+                            with ui.scroll_area().classes('w-full rd-pages-text-pane').style('padding: 8px 24px 24px;'):
+                                for idx, doc_page in enumerate(state.full_manuscript):
+                                    # Each page under a rule of its own: its number, then the photo's name;
+                                    # its id is the place the image pane follows, and goes to
+                                    with ui.row().classes('w-full items-baseline gap-3 browse-fmv-page' + (' is-first' if idx == 0 else '')).props(
+                                            f'id="{TEXT_PAGE_PREFIX}{idx}"'):
+                                        h3(f"{tr('Page')} {doc_page.p_num}", classes='font-bold text-base text-primary m-0')
+                                        if doc_page.full_header:
+                                            ui.label(doc_page.full_header).classes('text-xs font-mono browse-muted')
 
-                            # Page text — Full Manuscript View extension:
-                            # Route Full Manuscript View through `_render_line_numbered_html`
-                            # so each page gets its own gutter restarting at 1. The toggle
-                            # state is the same `ui.show_line_numbers` storage key the
-                            # single-page Browse + Quick View toggles read.
-                            if doc_page.text:
-                                _show_ln = bool(safe_user_get('ui.show_line_numbers', True))
-                                if state.highlight_terms:
-                                    _hl_html = highlight_text(doc_page.text)
-                                    _fmv_html = _render_line_numbered_html(
-                                        text=doc_page.text,
-                                        highlight_html=_hl_html,
-                                        line_height='2.0',
-                                        font_size=scaled_text('1.3rem'),
-                                        show_line_numbers=_show_ln,
-                                    )
-                                else:
-                                    _fmv_html = _render_line_numbered_html(
-                                        text=doc_page.text,
-                                        highlight_html=None,
-                                        line_height='2.0',
-                                        font_size=scaled_text('1.3rem'),
-                                        show_line_numbers=_show_ln,
-                                    )
-                                ui.html(_fmv_html, sanitize=False)
-                            else:
-                                ui.label(tr('No text available')).classes('italic').style('color: var(--text-muted);')
+                                    # Page text — Full Manuscript View extension:
+                                    # Route Full Manuscript View through `_render_line_numbered_html`
+                                    # so each page gets its own gutter restarting at 1. The gutters
+                                    # are always drawn: the same `ui.show_line_numbers` setting the
+                                    # single-page Browse + Quick View toggles read hides them
+                                    # (ALL_PAGES_NO_LINE_NUMBERS on the panes), the view's own
+                                    # toggle without redrawing it.
+                                    if doc_page.text:
+                                        if state.highlight_terms:
+                                            _hl_html = highlight_text(doc_page.text)
+                                            _fmv_html = _render_line_numbered_html(
+                                                text=doc_page.text,
+                                                highlight_html=_hl_html,
+                                                line_height='2.0',
+                                                font_size=scaled_text('1.3rem'),
+                                                show_line_numbers=True,
+                                            )
+                                        else:
+                                            _fmv_html = _render_line_numbered_html(
+                                                text=doc_page.text,
+                                                highlight_html=None,
+                                                line_height='2.0',
+                                                font_size=scaled_text('1.3rem'),
+                                                show_line_numbers=True,
+                                            )
+                                        ui.html(_fmv_html, sanitize=False)
+                                    else:
+                                        ui.label(tr('No text available')).classes('italic').style('color: var(--text-muted);')
+
+                    if _fmv_images:
+                        # the desk's image viewer on these images, and the panes in step
+                        ui.run_javascript('window.rdViewerDrawn && window.rdViewerDrawn();')
+                        ui.run_javascript(all_pages_sync_js(len(_fmv_images)))
 
                     # Fire the deferred print, if we got here from the print
                     # menu's "all manuscript pages".
@@ -4622,156 +4677,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     rd_text['draw'] = rd_draw_text
                     rd_draw_text()
 
-                # Inject per-image viewer JS (zoom/rotate/drag)
-                ui.run_javascript('''
-                    // This script runs with every redraw of the desk, which makes every image
-                    // anew, unzoomed, under ids that are used again (rd-viewer-<fragment>-<page>):
-                    // the views kept for the old ones go, or the first zoom or drag on a new
-                    // image would jump to where an old one had been left.
-                    window.rdViewers = {};
-
-                    function rdInitState(viewerId) {
-                        if (!window.rdViewers[viewerId]) window.rdViewers[viewerId] = {scale: 1, rotation: 0, x: 0, y: 0, isDragging: false, brightness: 0, contrast: 0, gamma: 1.0, invert: false};
-                        return window.rdViewers[viewerId];
-                    }
-
-                    function rdApplyFilters(viewerId) {
-                        const s = window.rdViewers[viewerId];
-                        if (!s) return;
-                        const img = document.getElementById(viewerId);
-                        if (!img) return;
-                        const b = 1 + s.brightness / 100;
-                        const c = 1 + s.contrast / 100;
-                        const inv = s.invert ? 1 : 0;
-                        let f = 'brightness(' + b + ') contrast(' + c + ') invert(' + inv + ')';
-                        if (s.gamma !== 1.0) {
-                            const filterId = 'gamma-' + viewerId;
-                            let svgFilter = document.getElementById(filterId);
-                            if (!svgFilter) {
-                                const svgNS = 'http://www.w3.org/2000/svg';
-                                const svg = document.createElementNS(svgNS, 'svg');
-                                svg.style.cssText = 'position:absolute;width:0;height:0';
-                                const filter = document.createElementNS(svgNS, 'filter');
-                                filter.setAttribute('id', filterId);
-                                const ct = document.createElementNS(svgNS, 'feComponentTransfer');
-                                ['R','G','B'].forEach(ch => {
-                                    const fn = document.createElementNS(svgNS, 'feFunc' + ch);
-                                    fn.setAttribute('type', 'gamma');
-                                    fn.setAttribute('amplitude', '1');
-                                    fn.setAttribute('exponent', '1.0');
-                                    ct.appendChild(fn);
-                                });
-                                filter.appendChild(ct);
-                                svg.appendChild(filter);
-                                document.body.appendChild(svg);
-                                svgFilter = filter;
-                            }
-                            const exp = 1.0 / s.gamma;
-                            svgFilter.querySelectorAll('feFuncR, feFuncG, feFuncB').forEach(fn => fn.setAttribute('exponent', exp));
-                            f += ' url(#' + filterId + ')';
-                        }
-                        img.style.filter = f;
-                    }
-
-                    window.rdZoom = function(viewerId, delta) {
-                        const state = rdInitState(viewerId);
-                        state.scale = Math.max(0.25, Math.min(4, state.scale + delta));
-                        const img = document.getElementById(viewerId);
-                        if (img) img.style.transform = `translate(${state.x}px, ${state.y}px) rotate(${state.rotation}deg) scale(${state.scale})`;
-                        const label = document.getElementById(viewerId + '-zoom-label');
-                        if (label) label.textContent = Math.round(state.scale * 100) + '%';
-                    };
-
-                    window.rdRotate = function(viewerId, degrees) {
-                        const state = rdInitState(viewerId);
-                        state.rotation = (state.rotation + degrees + 360) % 360;
-                        const img = document.getElementById(viewerId);
-                        if (img) img.style.transform = `translate(${state.x}px, ${state.y}px) rotate(${state.rotation}deg) scale(${state.scale})`;
-                    };
-
-                    window.rdResetView = function(viewerId) {
-                        if (!window.rdViewers[viewerId]) return;
-                        const state = window.rdViewers[viewerId];
-                        state.scale = 1; state.rotation = 0; state.x = 0; state.y = 0;
-                        state.brightness = 0; state.contrast = 0; state.gamma = 1.0; state.invert = false;
-                        const img = document.getElementById(viewerId);
-                        if (img) { img.style.transform = 'translate(0px, 0px) rotate(0deg) scale(1)'; img.style.filter = ''; }
-                        const label = document.getElementById(viewerId + '-zoom-label');
-                        if (label) label.textContent = '100%';
-                    };
-
-                    window.rdSetBrightness = function(viewerId, val) { rdInitState(viewerId).brightness = val; rdApplyFilters(viewerId); };
-                    window.rdSetContrast = function(viewerId, val) { rdInitState(viewerId).contrast = val; rdApplyFilters(viewerId); };
-                    window.rdSetGamma = function(viewerId, val) { rdInitState(viewerId).gamma = val; rdApplyFilters(viewerId); };
-                    window.rdToggleInvert = function(viewerId) { const s = rdInitState(viewerId); s.invert = !s.invert; rdApplyFilters(viewerId); };
-                    window.rdResetAdjustments = function(viewerId) {
-                        const s = rdInitState(viewerId);
-                        s.brightness = 0; s.contrast = 0; s.gamma = 1.0; s.invert = false;
-                        rdApplyFilters(viewerId);
-                    };
-
-                    // Initialize drag support for all rd-zoomable images
-                    // One pair of window listeners for every image, installed once per page:
-                    // the image being dragged is found by its id. (A pair per image, added at
-                    // each init and never removed, piled up as the filmstrip view redraws its
-                    // image on every thumbnail -- with the replaced <img> kept alive by them.)
-                    if (!window.rdDragBound) {
-                        window.rdDragBound = true;
-                        window.rdDragging = null;
-                        window.addEventListener('mousemove', function(e) {
-                            const id = window.rdDragging;
-                            if (!id) return;
-                            const state = window.rdViewers[id];
-                            const img = document.getElementById(id);
-                            if (!state || !img) { window.rdDragging = null; return; }
-                            state.x = e.clientX - state.startX;
-                            state.y = e.clientY - state.startY;
-                            img.style.transform = `translate(${state.x}px, ${state.y}px) rotate(${state.rotation}deg) scale(${state.scale})`;
-                        });
-                        window.addEventListener('mouseup', function() {
-                            const id = window.rdDragging;
-                            if (!id) return;
-                            window.rdDragging = null;
-                            const state = window.rdViewers[id];
-                            if (state) state.isDragging = false;
-                            const img = document.getElementById(id);
-                            if (img) img.style.cursor = 'grab';
-                        });
-                    }
-
-                    window.rdInitDrag = function(viewerId) {
-                        const img = document.getElementById(viewerId);
-                        if (!img || img.dataset.rdDragInit) return;
-                        img.dataset.rdDragInit = 'true';
-                        rdInitState(viewerId);
-                        img.style.cursor = 'grab';
-                        img.ondragstart = (e) => e.preventDefault();
-
-                        img.onmousedown = function(e) {
-                            if (e.button !== 0) return;
-                            e.preventDefault();
-                            const state = rdInitState(viewerId);
-                            state.isDragging = true;
-                            state.startX = e.clientX - state.x;
-                            state.startY = e.clientY - state.y;
-                            window.rdDragging = viewerId;
-                            img.style.cursor = 'grabbing';
-                        };
-
-                        img.onwheel = function(e) {
-                            e.preventDefault();
-                            const delta = e.deltaY > 0 ? -0.25 : 0.25;
-                            window.rdZoom(viewerId, delta);
-                        };
-                    };
-
-                    // Init drag for all existing rd-zoomable images
-                    setTimeout(function() {
-                        document.querySelectorAll('.rd-zoomable').forEach(function(img) {
-                            if (img.id) window.rdInitDrag(img.id);
-                        });
-                    }, 300);
-                ''')
+                # The images' viewer (zoom, rotate, drag, brightness): its views of the images this
+                # drawing replaced go, and dragging is set up on the new ones
+                # (web/static/reading_desk_viewer.js, loaded with the page).
+                ui.run_javascript('window.rdViewerDrawn && window.rdViewerDrawn();')
 
                 # The image and text panes scroll in step, each on its own -- never the page
                 # (web/static/reading_desk_place.js).

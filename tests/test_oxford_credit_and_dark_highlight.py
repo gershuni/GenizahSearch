@@ -61,9 +61,9 @@ class TestCreditFollowsDisplayedSource:
 
     def test_js_fallback_switches_the_credit_to_nli(self):
         js = _read("web/static/manuscript_viewer.js")
-        assert "function switchImageCredit(source)" in js
+        assert "function switchImageCredit(source, img)" in js
         # manifest + proxy fallbacks; a library image marked data-credit-fallback="nli" too
-        assert js.count("if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli');") == 2
+        assert js.count("if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli', img);") == 2
 
 
 class TestDarkModeHighlight:

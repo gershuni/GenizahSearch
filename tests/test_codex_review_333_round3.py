@@ -31,14 +31,14 @@ class TestReverseFallbackCredit:
         js = _read("web/static/manuscript_viewer.js")
         i = js.index("const oxfordUrl = ")
         window = js[i:i + 700]
-        assert "switchImageCredit('oxford')" in window, (
+        assert "switchImageCredit('oxford', img)" in window, (
             "the Oxford retry's onload must restore the credit it is displaying"
         )
 
     def test_both_directions_are_covered(self):
         js = _read("web/static/manuscript_viewer.js")
-        assert js.count("switchImageCredit('nli')") == 2      # manifest + server proxy
-        assert js.count("switchImageCredit('oxford')") == 1   # oxford retry
+        assert js.count("switchImageCredit('nli', img)") == 2      # manifest + server proxy
+        assert js.count("switchImageCredit('oxford', img)") == 1   # oxford retry
 
     def test_helper_reads_both_credit_variants(self):
         js = _read("web/static/manuscript_viewer.js")
