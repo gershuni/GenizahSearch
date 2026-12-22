@@ -209,12 +209,12 @@ def _show_puzzle_join_detail_dialog(join_id: str, on_refresh=None):
     with ui.dialog() as dlg, ui.card().classes('w-[500px] max-h-[80vh] p-0'):
         # Header
         with ui.row().classes('w-full items-center justify-between p-4 border-b').style(
-            'background: linear-gradient(135deg, #00bcd4 0%, #0097a7 100%);'
+            'background: var(--bg-masthead); color: var(--text-on-masthead);'
         ):
             with ui.row().classes('items-center gap-2'):
-                ui.icon('extension').classes('text-white text-xl')
-                ui.label(tr('Puzzle Join')).classes('text-lg font-bold text-white')
-            ui.button(icon='close', on_click=dlg.close).props('flat round size=sm text-color=white')
+                ui.icon('extension').classes('text-xl')
+                ui.label(tr('Puzzle Join')).classes('text-lg font-bold')
+            ui.button(icon='close', on_click=dlg.close, color=None).props('flat round size=sm').style('color: var(--text-on-masthead);')
 
         detail_container = ui.column().classes('w-full p-4 gap-3')
         with detail_container:
@@ -265,7 +265,7 @@ def _show_puzzle_join_detail_dialog(join_id: str, on_refresh=None):
                                 dlg.close()
                                 ui.navigate.to(f'/browse?shelfmark={s}')
                             with ui.element('span').on('click', _browse_detail_sm).style('cursor: pointer;'):
-                                ui.badge(sm).props('color=cyan outline').classes('text-xs font-mono')
+                                ui.badge(sm).props('color=secondary outline').classes('text-xs font-mono')
 
                 # Action buttons
                 with ui.row().classes('w-full items-center gap-2 mt-3'):
@@ -279,7 +279,7 @@ def _show_puzzle_join_detail_dialog(join_id: str, on_refresh=None):
                             dlg.close()
                             _open_published_join_in_puzzle(jid)
 
-                        ui.button(tr('Open in Puzzle'), icon='extension', on_click=do_open_in_puzzle).props('outlined dense color=cyan')
+                        ui.button(tr('Open in Puzzle'), icon='extension', on_click=do_open_in_puzzle).props('outlined dense color=secondary')
 
         async def _deferred_load_detail():
             await asyncio.sleep(0.1)
@@ -481,7 +481,7 @@ def _render_stat_cards(stats: dict):
     for card in stat_cards:
         with ui.card().classes('p-3 min-w-28').style('flex: 1 1 calc(14.28% - 12px);'):
             with ui.column().classes('items-center gap-1'):
-                ui.icon(card['icon']).classes(f'text-2xl text-{card["color"]}-500')
+                ui.icon(card['icon']).classes(f'text-2xl text-{card["color"]}')
                 h3(str(card['value']), classes='text-xl font-bold')
                 ui.label(card['label']).classes('text-xs text-center').style('color: var(--text-secondary);')
 
@@ -490,7 +490,7 @@ def _render_feed_result(result: dict, on_refresh=None):
     """Render feed items from pre-fetched result dict (pure UI, no I/O)."""
     if "error" in result:
         with ui.column().classes('w-full items-center py-8'):
-            ui.icon('error_outline').classes('text-4xl text-red-400')
+            ui.icon('error_outline').classes('text-4xl text-negative')
             ui.label(tr('Error loading feed')).style('color: var(--text-secondary);')
         return
 
@@ -590,7 +590,7 @@ def load_stats(container):
         for card in stat_cards:
             with ui.card().classes('p-3 min-w-28').style('flex: 1 1 calc(14.28% - 12px);'):
                 with ui.column().classes('items-center gap-1'):
-                    ui.icon(card['icon']).classes(f'text-2xl text-{card["color"]}-500')
+                    ui.icon(card['icon']).classes(f'text-2xl text-{card["color"]}')
                     h3(str(card['value']), classes='text-xl font-bold')
                     ui.label(card['label']).classes('text-xs text-center').style('color: var(--text-secondary);')
 
@@ -611,7 +611,7 @@ def load_feed(item_type: Optional[str], period: Optional[str], on_refresh=None):
 
     if "error" in result:
         with ui.column().classes('w-full items-center py-8'):
-            ui.icon('error_outline').classes('text-4xl text-red-400')
+            ui.icon('error_outline').classes('text-4xl text-negative')
             ui.label(tr('Error loading feed')).style('color: var(--text-secondary);')
         return
 
@@ -664,25 +664,24 @@ def create_feed_item(item: dict, on_refresh=None):
     card_classes = 'w-full p-4 hover:shadow-md transition-shadow'
     card_style = ''
     if is_hidden:
-        card_classes += ' opacity-60'
-        card_style = 'border-left: 4px solid #ef4444; background: #fef2f2;'
+        card_classes += ' opacity-60 gs-stripe-negative gs-soft-negative'
 
     with ui.card().classes(card_classes).style(card_style):
         # Hidden badge for admin
         if is_hidden:
             with ui.row().classes('w-full mb-2'):
-                ui.badge(tr('Hidden')).props('color=red').classes('text-xs')
+                ui.badge(tr('Hidden')).props('color=negative').classes('text-xs')
 
         with ui.row().classes('w-full items-start gap-4'):
             # Type icon and badges
             with ui.column().classes('items-center gap-1'):
-                ui.icon(style['icon']).classes(f'text-2xl text-{style["color"]}-500')
+                ui.icon(style['icon']).classes(f'text-2xl text-{style["color"]}')
                 if item.get('is_pinned'):
-                    ui.icon('push_pin').classes('text-sm text-red-500').tooltip(tr('Pinned'))
+                    ui.icon('push_pin').classes('text-sm text-negative').tooltip(tr('Pinned'))
                 if item.get('is_featured'):
-                    ui.icon('star').classes('text-sm text-amber-400')
+                    ui.icon('star').classes('text-sm text-warning')
                 if item.get('is_answered') and item_type == 'question':
-                    ui.icon('check_circle').classes('text-sm text-green-500').tooltip(tr('Answered'))
+                    ui.icon('check_circle').classes('text-sm text-positive').tooltip(tr('Answered'))
 
             # Content
             with ui.column().classes('flex-1 gap-2'):
@@ -693,7 +692,7 @@ def create_feed_item(item: dict, on_refresh=None):
 
                         # Answered badge for questions
                         if item.get('is_answered') and item_type == 'question':
-                            ui.badge(tr('Answered')).props('color=green').classes('text-xs')
+                            ui.badge(tr('Answered')).props('color=positive').classes('text-xs')
 
                         # Shelfmark + page link (always show if available)
                         shelfmark = item.get('shelfmark')
@@ -781,7 +780,7 @@ def create_feed_item(item: dict, on_refresh=None):
                                         on_refresh()
 
                             pin_icon = 'push_pin' if is_pinned else 'push_pin'
-                            pin_color = 'color=red' if is_pinned else ''
+                            pin_color = 'color=negative' if is_pinned else ''
                             ui.button(icon=pin_icon, on_click=do_toggle_pin).props(f'flat round dense size=sm {pin_color}').tooltip(tr('Pin') if not is_pinned else tr('Unpin'))
 
                             # Admin hide/unhide button for discoveries
@@ -798,7 +797,7 @@ def create_feed_item(item: dict, on_refresh=None):
                                     ui.notify(result.get("error", tr('Error')), type='negative')
 
                             if is_item_hidden:
-                                ui.button(icon='visibility', on_click=do_toggle_hide).props('flat round dense size=sm color=green').tooltip(tr('Unhide'))
+                                ui.button(icon='visibility', on_click=do_toggle_hide).props('flat round dense size=sm color=positive').tooltip(tr('Unhide'))
                             else:
                                 ui.button(icon='visibility_off', on_click=do_toggle_hide).props('flat round dense size=sm').tooltip(tr('Hide'))
 
@@ -907,9 +906,9 @@ def create_feed_item(item: dict, on_refresh=None):
 
                         # Show count badges
                         if num_joins > 1:
-                            ui.badge(f"{num_joins} {tr('joins')}").props('color=teal').classes('text-xs ml-2')
+                            ui.badge(f"{num_joins} {tr('joins')}").props('color=secondary').classes('text-xs ml-2')
                         if cluster_fragments and len(cluster_fragments) > 2:
-                            ui.badge(f"{len(cluster_fragments)} {tr('fragments')}").props('color=blue outline').classes('text-xs')
+                            ui.badge(f"{len(cluster_fragments)} {tr('fragments')}").props('color=info outline').classes('text-xs')
                 elif item_type == 'puzzle_join':
                     # Puzzle join: show title with thumbnail
                     with ui.row().classes('items-center gap-3'):
@@ -947,25 +946,23 @@ def create_feed_item(item: dict, on_refresh=None):
 
                             with ui.row().classes('w-full gap-4'):
                                 with ui.column().classes('flex-1'):
-                                    ui.label(tr('Original (V0.8)')).classes('font-medium text-xs text-gray-500')
+                                    ui.label(tr('Original (V0.8)')).classes('font-medium text-xs gs-muted')
                                     if original_text:
-                                        with ui.element('div').classes('p-3 rounded text-sm').style(
-                                            'background: #fef2f2; border-left: 4px solid #ef5350; '
+                                        with ui.element('div').classes('p-3 rounded text-sm gs-soft-negative gs-stripe-negative').style(
                                             'direction: rtl; text-align: right; white-space: pre-wrap;'
                                         ):
-                                            ui.label(original_text).style('color: #1f2937; line-height: 1.8;')
+                                            ui.label(original_text).style('color: var(--text-primary); line-height: 1.8;')
                                     else:
-                                        ui.label(tr('(no original text)')).classes('text-sm p-2 italic text-gray-400')
+                                        ui.label(tr('(no original text)')).classes('text-sm p-2 italic gs-faint')
                                 with ui.column().classes('flex-1'):
-                                    ui.label(tr('Corrected')).classes('font-medium text-xs text-gray-500')
+                                    ui.label(tr('Corrected')).classes('font-medium text-xs gs-muted')
                                     if corrected_text:
-                                        with ui.element('div').classes('p-3 rounded text-sm').style(
-                                            'background: #f0fdf4; border-left: 4px solid #66bb6a; '
+                                        with ui.element('div').classes('p-3 rounded text-sm gs-soft-positive gs-stripe-positive').style(
                                             'direction: rtl; text-align: right; white-space: pre-wrap;'
                                         ):
-                                            ui.label(corrected_text).style('color: #1f2937; line-height: 1.8;')
+                                            ui.label(corrected_text).style('color: var(--text-primary); line-height: 1.8;')
                                     else:
-                                        ui.label(tr('(no corrected text)')).classes('text-sm p-2 italic text-gray-400')
+                                        ui.label(tr('(no corrected text)')).classes('text-sm p-2 italic gs-faint')
                         elif item_type == 'join':
                             # For joins: show cluster details with individual joins
                             cluster_fragments = item.get('cluster_fragments', [])
@@ -1024,7 +1021,7 @@ def create_feed_item(item: dict, on_refresh=None):
                                                 ui.label(cj_frag_b).classes('font-mono text-sm font-medium')
 
                                                 if cj_rel_type:
-                                                    ui.badge(join_rel_labels.get(cj_rel_type, cj_rel_type)).props('color=teal outline').classes('text-xs ml-2')
+                                                    ui.badge(join_rel_labels.get(cj_rel_type, cj_rel_type)).props('color=secondary outline').classes('text-xs ml-2')
 
                                             # Admin delete button for individual join
                                             if is_admin and cj_id:
@@ -1087,7 +1084,7 @@ def create_feed_item(item: dict, on_refresh=None):
                                         def _browse_sm(s=sm):
                                             ui.navigate.to(f'/browse?shelfmark={s}')
                                         with ui.element('span').on('click', _browse_sm).style('cursor: pointer;'):
-                                            ui.badge(sm).props('color=cyan outline').classes('text-xs font-mono')
+                                            ui.badge(sm).props('color=secondary outline').classes('text-xs font-mono')
 
                             # Action buttons: View Details / Open in Puzzle
                             with ui.row().classes('w-full items-center gap-2 mt-3'):
@@ -1104,7 +1101,7 @@ def create_feed_item(item: dict, on_refresh=None):
                                         """Open the published join on the puzzle page (unsaved)."""
                                         _open_published_join_in_puzzle(jid)
 
-                                    ui.button(tr('Open in Puzzle'), icon='extension', on_click=open_in_puzzle).props('outlined dense color=cyan')
+                                    ui.button(tr('Open in Puzzle'), icon='extension', on_click=open_in_puzzle).props('outlined dense color=secondary')
 
                                 # Admin hide button for puzzle joins
                                 if is_admin:
@@ -1160,7 +1157,7 @@ def create_feed_item(item: dict, on_refresh=None):
 
                                         with ui.column().classes('gap-1'):
                                             with ui.row().classes('items-center gap-1'):
-                                                ui.badge(relationship_labels.get(rel_type, rel_type)).props('color=grey').classes('text-xs')
+                                                ui.badge(relationship_labels.get(rel_type, rel_type), color=None).classes('text-xs gs-badge-neutral')
                                                 with ui.element('a').classes('cursor-pointer hover:underline text-sm font-mono').style('color: var(--primary-600);').on('click', go_to_rel_doc):
                                                     ui.label(rel_display_shelfmark)
                                             if rel_notes:
@@ -1276,7 +1273,7 @@ def create_feed_item(item: dict, on_refresh=None):
                                     if is_answered:
                                         ui.button(tr('Mark as unanswered'), icon='help_outline', on_click=do_toggle_answered).props('flat dense size=sm')
                                     else:
-                                        ui.button(tr('Mark as answered'), icon='check_circle', on_click=do_toggle_answered).props('flat dense size=sm color=green')
+                                        ui.button(tr('Mark as answered'), icon='check_circle', on_click=do_toggle_answered).props('flat dense size=sm color=positive')
 
                             # Responses section
                             ui.separator().classes('my-2')
@@ -1564,7 +1561,7 @@ def open_edit_discovery_dialog(discovery_id: str, item: dict, on_refresh=None):
                     with doc_info_container:
                         with ui.card().classes('w-full p-2').style('background: var(--surface-secondary);'):
                             with ui.row().classes('items-center gap-2'):
-                                ui.icon('check_circle', size='sm').classes('text-green-500')
+                                ui.icon('check_circle', size='sm').classes('text-positive')
                                 ui.label(selected_doc['shelfmark'] or selected_doc['sys_id']).classes('font-medium')
                                 ui.button(icon='close', on_click=clear_document_selection).props('flat round dense size=xs')
                 else:
@@ -1897,7 +1894,7 @@ def create_new_discovery_dialog(on_success=None):
                             with doc_info_container:
                                 with ui.card().classes('w-full p-2').style('background: var(--surface-secondary);'):
                                     with ui.row().classes('items-center gap-2'):
-                                        ui.icon('check_circle', size='sm').classes('text-green-500')
+                                        ui.icon('check_circle', size='sm').classes('text-positive')
                                         ui.label(selected_doc['shelfmark'] or '').classes('font-medium')
                                         ui.button(icon='close', on_click=clear_document_selection).props('flat round dense size=xs')
                                     if selected_doc['title']:

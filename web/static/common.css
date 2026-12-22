@@ -3715,3 +3715,55 @@ html.blau-armed [data-blau-pane] { cursor: help; }
 .help-md code {
     background: rgba(128, 128, 128, .2); padding: 0 .3em; border-radius: 4px;
 }
+
+/* Theme colours for pages and dialogs that coloured their own text and grounds (design review
+   2026-12, web item 6: Community, Parallels Search, the correction editor, the anchor viewer, the
+   catalogue, Visual Similarity and comment dialogs). Each names a theme variable, so it follows the
+   light, parchment and dark themes; status colours use Quasar's theme classes (text-positive,
+   text-negative, text-warning, text-info), which the themes above tune for contrast. */
+.gs-text { color: var(--text-primary) !important; }
+.gs-secondary { color: var(--text-secondary) !important; }
+.gs-muted { color: var(--text-muted) !important; }
+.gs-faint { color: var(--text-tertiary) !important; }
+.gs-ground { background: var(--bg-secondary) !important; }
+.gs-ground-raised { background: var(--bg-tertiary) !important; }
+.gs-surface { background: var(--bg-card) !important; }
+.gs-active { background: var(--bg-active) !important; }
+.gs-hover:hover { background: var(--bg-hover) !important; }
+.gs-rule { border-color: var(--border-light) !important; }
+/* Text and controls on an image's frame, which is dark in every theme. */
+.gs-on-frame { color: var(--text-on-image-frame) !important; }
+.gs-on-frame-muted { color: var(--text-on-image-frame-muted) !important; }
+/* A soft ground under a status colour's text: the colour at a seventh of its strength. */
+.gs-soft-warning { background: color-mix(in srgb, var(--q-warning) 14%, transparent) !important; }
+.gs-soft-positive { background: color-mix(in srgb, var(--q-positive) 14%, transparent) !important; }
+.gs-soft-negative { background: color-mix(in srgb, var(--q-negative) 14%, transparent) !important; }
+.gs-soft-info { background: color-mix(in srgb, var(--q-info) 14%, transparent) !important; }
+/* The catalogue and Visual Similarity dialogs keep their own colours in every theme (purple and
+   orange, as the bibliography and measurements dialogs keep theirs): the head's gradient with white
+   on it, and the same colour for headings and marks in the dialog. On the dark theme the colour as
+   text is lightened to read on the dark ground. */
+:root {
+    --dialog-catalog: #6c3483;
+    --dialog-catalog-light: #9b59b6;
+    --dialog-catalog-text: #6c3483;
+    --dialog-vs: #e65100;
+    --dialog-vs-light: #ff9800;
+    --dialog-vs-text: #e65100;
+}
+[data-theme="dark"] {
+    --dialog-catalog-text: #d7bde2;
+    --dialog-vs-text: #ffb74d;
+}
+.gs-vs-rank {
+    background: color-mix(in srgb, var(--dialog-vs-light) 18%, var(--bg-card)) !important;
+    color: var(--dialog-vs-text) !important;
+}
+/* A badge in no colour of its own (a relation's name): the theme's raised ground and its text. */
+.gs-badge-neutral { background: var(--bg-tertiary) !important; color: var(--text-secondary) !important; }
+/* A hidden item, an original and a corrected text: the status colour as a stripe and a soft ground. */
+.gs-stripe-negative { border-left: 4px solid var(--q-negative) !important; }
+.gs-stripe-positive { border-left: 4px solid var(--q-positive) !important; }
+/* A library code's chip: the theme's green, tinted onto its card. --primary-100 stays pale in the
+   dark and parchment themes, where --primary-700 turns light or brown. */
+.gs-chip-primary { background: color-mix(in srgb, var(--primary-600) 16%, var(--bg-card)) !important; color: var(--primary-700) !important; }

@@ -1028,13 +1028,13 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         with ui.card().classes('w-full p-6'):
             with ui.row().classes('w-full gap-6'):
 
-                # Left: Text Input.
-                #
-                # `min-w-0` is load-bearing, not decoration: a flex item's
-                # default `min-width: auto` lets a wide child set the column's
-                # minimum width, which pushed the `w-80` options pane below
-                # the text instead of beside it.
-                with ui.column().classes('flex-grow min-w-0 gap-4'):
+                # Left: Text Input. Its width starts from 0, not from its contents
+                # (`flex: 1 1 0%`): the row wraps on its items' starting widths, and the
+                # separator row's one-line width (~700 px) put the `w-80` Options pane,
+                # and Find Parallels, under the text on a laptop screen. The panes now
+                # stack only when the text would get narrower than 24rem (a phone).
+                with ui.column().classes('gap-4 parallels-text-pane').style(
+                        'flex: 1 1 0%; min-width: min(100%, 24rem);'):
                     # Changed to H2
                     h2(tr('Source text'), classes='text-xl font-bold', style='color: var(--text-primary);')
 
@@ -1857,12 +1857,12 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                             tr('Stop'),
                             icon='stop',
                             on_click=lambda: cancel_search()
-                        ).classes('w-full').props('outline color=red')
+                        ).classes('w-full').props('outline color=negative')
                         ui.label(tr('and show partial results')).classes('text-xs').style('color: var(--text-muted);')
 
                     # Progress - visible spinner + status in the control panel
                     with ui.linear_progress(0, show_value=False).classes('w-full my-2').style('height: 12px; opacity: 0;') as progress_bar:
-                        ui.label().classes('absolute-center text-xs text-white').bind_text_from(
+                        ui.label().classes('absolute-center text-xs').style('color: var(--text-on-masthead);').bind_text_from(
                             progress_bar, 'value', backward=lambda v: f'{round(v * 100)}%' if v > 0 else ''
                         )
                     with ui.row().classes('w-full items-center justify-center gap-2').style('display: none;') as search_indicator:
@@ -2147,7 +2147,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                 elif status == 'error':
                     _p_filter_status_spinner.set_visibility(False)
                     _p_filter_status_label.text = tr('Could not update filter count')
-                    _p_filter_status_label.style('color: var(--accent-red, #ef4444);')
+                    _p_filter_status_label.style('color: var(--q-negative);')
                     _p_filter_status_row.set_visibility(True)
                 else:  # 'done'
                     _p_filter_status_row.set_visibility(False)
@@ -2358,7 +2358,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         with ui.row().classes('w-full items-center'):
             filter_expansion = ui.expansion(tr('Filter text (exclude known sources)'), icon='filter_alt').classes('flex-1')
             filter_expansion.tooltip(tr('Choose known sources to exclude from results (e.g., Bible verses, Mishnah). Matches found in these sources will be moved to a separate list.'))
-            filter_badge = ui.badge('0').props('color=grey transparent').classes('ml-2').style('display: none;')
+            filter_badge = ui.badge('0', color=None).props('transparent').classes('ml-2').style('display: none;')
 
         def update_filter_badge():
             """Update badge with number of loaded sources."""
@@ -2399,7 +2399,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                     with ui.row().classes('gap-2 mb-2'):
                         btn_select_all = ui.button(tr('Select All'), icon='check_box').props('flat dense size=sm')
                         btn_deselect_all = ui.button(tr('Deselect All'), icon='check_box_outline_blank').props('flat dense size=sm')
-                        btn_remove_unchecked = ui.button(tr('Remove Unchecked'), icon='delete').props('flat dense size=sm color=red')
+                        btn_remove_unchecked = ui.button(tr('Remove Unchecked'), icon='delete').props('flat dense size=sm color=negative')
 
                     loaded_sources_container = ui.column().classes('w-full max-h-48 overflow-y-auto gap-1 p-2 rounded').style('background: var(--bg-secondary);')
 
@@ -2424,7 +2424,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                         p_domain_filter_btn.set_visibility(True)
                         n_excl = len(p_state.domain_exclusions)
                         p_domain_filter_btn.text = f"{tr('Filter by domains')} ({n_excl} {tr('excluded')})"
-                        p_domain_filter_btn.props('outline dense no-caps color=red')
+                        p_domain_filter_btn.props('outline dense no-caps color=negative')
 
                     # Library filter button
                     # 3-state: neutral / Show-only (showing N/total) / Hide (hiding N)
@@ -2724,7 +2724,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
             for entry in p_state.witnesses:
                 with ui.row().classes(
                         'w-full items-center gap-2 p-1 rounded').style(
-                        'background: var(--bg-subtle, rgba(0,0,0,0.03));'):
+                        'background: var(--bg-secondary);'):
                     ui.icon('menu_book' if entry['kind'] == 'manuscript'
                             else 'notes').classes('text-sm').style(
                         'color: var(--text-muted);')
@@ -3674,7 +3674,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
             _lib_btn_key = ('Hiding {n} library' if _n == 1 else 'Hiding {n} libraries')
             parallels_library_filter_btn.text = tr(_lib_btn_key).format(n=_n)
             parallels_library_filter_btn.props(remove='color outline')
-            parallels_library_filter_btn.props('dense no-caps color=deep-orange')
+            parallels_library_filter_btn.props('dense no-caps color=warning')
 
     def _open_parallels_library_filter_dialog():
         """Open dual-mode library filter dialog for /parallels.
@@ -3749,7 +3749,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                 f'padding:4px 0;cursor:pointer;font-size:0.9rem">'
                 f'<input type="checkbox" class="par-lib-cb" data-code="{code_attr}" '
                 f'{checked_attr} '
-                f'style="width:16px;height:16px;accent-color:#1976d2;cursor:pointer" '
+                f'style="width:16px;height:16px;accent-color:var(--q-primary);cursor:pointer" '
                 f'onchange="parLibFilterUpdateApply(\'{container_id}\')">'
                 f'<span>{label_esc}</span></label>'
             )
@@ -3780,7 +3780,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
             expand_label = _html.escape(tr('All libraries'))
             full_html += (
                 f'<details style="margin-top:8px">'
-                f'<summary style="cursor:pointer;font-size:0.85rem;color:#666;'
+                f'<summary style="cursor:pointer;font-size:0.85rem;color:var(--text-muted);'
                 f'padding:4px 0">{expand_label}</summary>'
                 + '\n'.join(expand_rows)
                 + '</details>'
@@ -3992,7 +3992,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
 
         with loaded_sources_container:
             if not filter_sources['loaded']:
-                ui.label(tr('No sources loaded yet')).classes('text-sm text-gray-500')
+                ui.label(tr('No sources loaded yet')).classes('text-sm gs-muted')
             else:
                 for ref in sorted(filter_sources['loaded'].keys()):
                     cb = ui.checkbox(get_source_display_name(ref), value=ref in filter_sources['enabled']).classes('text-sm')
@@ -5642,7 +5642,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         if p_state.domain_exclusions:
             n = len(p_state.domain_exclusions)
             p_domain_filter_btn.text = f"{tr('Filter by domains')} ({n} {tr('excluded')})"
-            p_domain_filter_btn.props('outline dense no-caps color=red')
+            p_domain_filter_btn.props('outline dense no-caps color=negative')
         else:
             p_domain_filter_btn.text = tr('Filter by domains')
             p_domain_filter_btn.props('outline dense no-caps color=primary')
@@ -5790,7 +5790,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                 f'<input type="checkbox" data-domain="{parent_domain_attr}" '
                 f'data-children="{children_json_attr}" '
                 f'{parent_checked} onchange="domainFilterParentChanged(this)" '
-                f'style="width:18px;height:18px;accent-color:#1976d2">'
+                f'style="width:18px;height:18px;accent-color:var(--q-primary)">'
                 f'<span>{parent_label_html}</span></label>'
             )
             for child in sorted(children, key=lambda c: -c['count']):
@@ -5803,7 +5803,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                     f'padding:2px 0;padding-inline-start:2rem;cursor:pointer">'
                     f'<input type="checkbox" data-domain="{child_domain_attr}" '
                     f'{child_checked} '
-                    f'style="width:16px;height:16px;accent-color:#1976d2">'
+                    f'style="width:16px;height:16px;accent-color:var(--q-primary)">'
                     f'<span>{child_label_html}</span></label>'
                 )
 
@@ -5815,7 +5815,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                 ui.label(tr('Filter by Domain')).classes('text-lg font-bold')
                 ui.label(
                     f"{tr('Showing')} {total_results} {tr('of')} {total_results} {tr('results')}"
-                ).classes('text-sm text-gray-500')
+                ).classes('text-sm gs-muted')
 
                 # Single HTML container with all checkboxes (JS helpers loaded at page level)
                 with ui.scroll_area().classes('w-full').style('max-height: 50vh;'):
@@ -5899,8 +5899,8 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         # Show partial results warning banner at top
         if is_partial:
             with results_container:
-                with ui.element('div').classes('w-full px-4 py-3 rounded-lg mb-4').style(
-                    'background: #fff3cd; border: 1px solid #ffc107; color: #856404;'
+                with ui.element('div').classes('w-full px-4 py-3 rounded-lg mb-4 gs-soft-warning text-warning').style(
+                    'border: 1px solid var(--q-warning);'
                 ):
                     with ui.row().classes('items-center gap-2'):
                         ui.icon('warning').classes('text-xl')
@@ -6086,7 +6086,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                             f"{tr('Load more')} ({remaining} {tr('remaining')})",
                             icon='expand_more',
                             on_click=load_more_filtered_inner
-                        ).props('flat color=amber')
+                        ).props('flat color=warning')
 
             load_more_filtered_inner()
 
@@ -6217,8 +6217,8 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                                 elif it.get('is_filtered'):
                                     reasons.add(tr('Filtered'))
                             reason_text = ', '.join(reasons) if reasons else tr('Filtered')
-                            ui.label(reason_text).classes('text-xs px-2 py-0.5 rounded').style(
-                                'background: #fff3cd; color: #856404; white-space: nowrap;'
+                            ui.label(reason_text).classes('text-xs px-2 py-0.5 rounded gs-soft-warning text-warning').style(
+                                'white-space: nowrap;'
                             )
 
                     # Resolve translated title — always language-aware (not gated behind toggle)
@@ -6276,8 +6276,8 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                         excl_tooltip = tr('Source manuscript') if is_auto_excluded else tr('Exclude this manuscript')
                         ui.button(
                             icon='remove_circle_outline',
-                            on_click=_exclude_manuscript
-                        ).props('flat round dense size=sm color=grey').tooltip(excl_tooltip)
+                            on_click=_exclude_manuscript, color=None,
+                        ).props('flat round dense size=sm').classes('gs-muted').tooltip(excl_tooltip)
 
             # All matches (initially visible in compact form)
             with ui.column().classes('w-full').style('background: var(--bg-secondary);'):
@@ -6308,7 +6308,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         src_raw = src_raw.replace('\n', ' ')
         src_text = html.escape(src_raw)
         # Replace placeholder with red pipe HTML (marker survives html.escape since it has no special chars)
-        src_text = src_text.replace(BOUNDARY_MARKER, ' <span style="color: #ef4444; font-weight: bold;">|</span> ')
+        src_text = src_text.replace(BOUNDARY_MARKER, ' <span class="text-negative" style="font-weight: bold;">|</span> ')
         src_text_html = re.sub(r'\*(.*?)\*', r'<span class="highlight-match">\1</span>', src_text)
 
         # Create short preview (first 80 chars)
@@ -6318,7 +6318,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
         # Determine item styling based on boundary matches
         expansion_style = 'border-bottom: 1px solid var(--border-light);'
         if has_boundary_matches:
-            expansion_style += ' background: rgba(255, 193, 7, 0.05);'  # Subtle amber highlight
+            expansion_style += ' background: color-mix(in srgb, var(--q-warning) 5%, transparent);'  # Subtle amber highlight
 
         with ui.expansion().classes('w-full').style(expansion_style) as expansion:
             # Compact header (always visible)
@@ -6592,8 +6592,8 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
             src_raw = src_raw.replace(delim, BOUNDARY_MARKER)
         src_raw = src_raw.replace('\n', ' ')
         src_text = html.escape(src_raw)
-        src_text = src_text.replace(BOUNDARY_MARKER, ' <span style="color: #ef4444; font-weight: bold;">|</span> ')
-        src_text_html = re.sub(r'\*(.*?)\*', r'<span style="background: #bbf7d0; padding: 2px 4px; border-radius: 3px;">\1</span>', src_text)
+        src_text = src_text.replace(BOUNDARY_MARKER, ' <span class="text-negative" style="font-weight: bold;">|</span> ')
+        src_text_html = re.sub(r'\*(.*?)\*', r'<span class="highlight-match">\1</span>', src_text)
 
         with ui.card().classes('w-full p-5 hover:shadow-lg transition-all'):
             # Header row

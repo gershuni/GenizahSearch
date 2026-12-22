@@ -87,15 +87,15 @@ def show_catalog_dialog(sys_id: str, shelfmark: str, fjms_service=None, catalog_
     ):
         # Header with purple gradient
         with ui.row().classes('w-full items-center justify-between p-3 rounded-t').style(
-            'background: linear-gradient(135deg, #6c3483, #9b59b6); color: white;'
+            'background: linear-gradient(135deg, var(--dialog-catalog), var(--dialog-catalog-light)); color: var(--text-on-masthead);'
         ):
             with ui.row().classes('items-center gap-2'):
                 ui.icon('description').classes('text-xl')
                 title_text = f'{tr("Catalog Records")} \u2014 {shelfmark}'
                 ui.label(title_text).classes('text-lg font-bold')
-            ui.button(icon='close', on_click=dialog.close).props(
+            ui.button(icon='close', on_click=dialog.close, color=None).props(
                 'flat dense round'
-            ).classes('text-white')
+            ).style('color: var(--text-on-masthead);')
 
         # Scrollable content area (plain div with overflow — QScrollArea needs explicit
         # height which doesn't work well in flex dialogs)
@@ -129,9 +129,9 @@ def show_catalog_dialog(sys_id: str, shelfmark: str, fjms_service=None, catalog_
 def _section_header(text: str, num_cols: int):
     """Render a section header row spanning all columns."""
     with ui.row().classes('w-full items-center gap-2 py-2 px-3 mt-3 mb-1 rounded').style(
-        'background: linear-gradient(135deg, #f3e8ff, #ede9fe);'
+        'background: color-mix(in srgb, var(--dialog-catalog-light) 14%, var(--bg-card));'
     ):
-        ui.label(text).classes('text-sm font-bold').style('color: #6c3483;')
+        ui.label(text).classes('text-sm font-bold').style('color: var(--dialog-catalog-text);')
 
 
 def _field_row(label: str, values: list, is_heb: bool):
@@ -150,7 +150,7 @@ def _field_row(label: str, values: list, is_heb: bool):
     dir_style = 'direction: rtl; text-align: right;' if is_heb else ''
 
     with ui.row().classes('w-full items-start py-1 px-3').style(
-        'border-bottom: 1px solid var(--border-light, #e5e7eb); min-height: 2em;'
+        'border-bottom: 1px solid var(--border-light); min-height: 2em;'
     ):
         # Label column (fixed width)
         ui.label(label).classes('text-xs font-semibold shrink-0').style(
@@ -162,7 +162,7 @@ def _field_row(label: str, values: list, is_heb: bool):
             is_empty = not val
             style = f'flex: 1; min-width: 130px; {dir_style}'
             if is_empty:
-                style += ' color: var(--text-muted, #9ca3af);'
+                style += ' color: var(--text-muted);'
             ui.label(display_val).classes('text-sm break-words').style(style)
 
 
@@ -187,7 +187,7 @@ def _render_catalog_table(teams, running_titles, sizes, fields,
 
     # === Team header row ===
     with ui.row().classes('w-full items-start py-2 px-3 mb-1 rounded').style(
-        'background: var(--bg-tertiary, #f9fafb); border-bottom: 2px solid var(--border-light, #e5e7eb);'
+        'background: var(--bg-tertiary); border-bottom: 2px solid var(--border-light);'
     ):
         # Label column placeholder
         ui.label('').classes('shrink-0').style('width: 120px;')
@@ -315,7 +315,7 @@ def _render_catalog_table(teams, running_titles, sizes, fields,
     if _any_rt:
         # Inline layout (not _field_row) to support interactive toggle badges
         with ui.row().classes('w-full items-start py-1 px-3').style(
-            'border-bottom: 1px solid var(--border-light, #e5e7eb); min-height: 2em;'
+            'border-bottom: 1px solid var(--border-light); min-height: 2em;'
         ):
             # Label column (matches _field_row style)
             ui.label(tr('Running Title')).classes('text-xs font-semibold shrink-0').style(
@@ -335,7 +335,7 @@ def _render_catalog_table(teams, running_titles, sizes, fields,
                 if not titles_orig:
                     # Empty cell
                     ui.label('\u2014').classes('text-sm').style(
-                        f'flex: 1; min-width: 130px; color: var(--text-muted, #9ca3af); {dir_style}'
+                        f'flex: 1; min-width: 130px; color: var(--text-muted); {dir_style}'
                     )
                 else:
                     with ui.column().classes('gap-1').style(f'flex: 1; min-width: 130px; {dir_style}'):
@@ -605,15 +605,15 @@ def _render_full_texts(full_texts, is_heb):
     # Sub-header for full texts
     with ui.row().classes('w-full items-center gap-1 py-1 px-3 mt-2'):
         ui.label(tr('Scholarly Description')).classes('text-xs font-semibold').style(
-            'color: #6c3483;'
+            'color: var(--dialog-catalog-text);'
         )
 
     for ft in full_texts:
         text = ft.get("text", "")
         if text and str(text).strip():
             with ui.row().classes('w-full py-2 px-3').style(
-                f'border-bottom: 1px solid var(--border-light, #e5e7eb); '
-                f'background: var(--bg-secondary, #fafafa); {dir_style}'
+                f'border-bottom: 1px solid var(--border-light); '
+                f'background: var(--bg-secondary); {dir_style}'
             ):
                 ui.label(str(text).strip()).classes('text-sm whitespace-pre-wrap break-words').style(
                     f'flex: 1; line-height: 1.6; {dir_style}'
@@ -669,7 +669,7 @@ def _render_free_descriptions(free_descriptions, is_heb, fjms_trans=None, alma_i
                 _is_translated = True
 
             with ui.row().classes('w-full py-2 px-3').style(
-                f'border-bottom: 1px solid var(--border-light, #e5e7eb); {display_dir}'
+                f'border-bottom: 1px solid var(--border-light); {display_dir}'
             ):
                 with ui.column().classes('gap-0').style(f'flex: 1; {display_dir}'):
                     # Source attribution label — always use English key for lookup

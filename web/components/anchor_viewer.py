@@ -103,7 +103,7 @@ _VIEWER_HEAD = '''
         align-items: center;
         justify-content: center;
         overflow: hidden;
-        background: linear-gradient(45deg, #1a1a1a 25%, #222 25%, #222 50%, #1a1a1a 50%, #1a1a1a 75%, #222 75%);
+        background: linear-gradient(45deg, var(--image-frame) 25%, var(--image-frame-raised) 25%, var(--image-frame-raised) 50%, var(--image-frame) 50%, var(--image-frame) 75%, var(--image-frame-raised) 75%);
         background-size: 20px 20px;
         border-radius: 8px 8px 0 0;
     }
@@ -124,7 +124,7 @@ _VIEWER_HEAD = '''
     .anchor-viewer-skeleton {
         width: 100%;
         height: 52vh;
-        background: linear-gradient(90deg, #2a2a2a 25%, #333 37%, #2a2a2a 63%);
+        background: linear-gradient(90deg, var(--image-frame-raised) 25%, var(--image-frame-line) 37%, var(--image-frame-raised) 63%);
         background-size: 400% 100%;
         animation: anchor-skeleton-shine 1.6s ease infinite;
         border-radius: 8px 8px 0 0;
@@ -142,8 +142,8 @@ _VIEWER_HEAD = '''
         align-items: center;
         justify-content: center;
         height: 65vh;
-        color: #888;
-        background: #1a1a1a;
+        color: var(--text-on-image-frame-muted);
+        background: var(--image-frame);
         border-radius: 8px 8px 0 0;
     }
 
@@ -153,7 +153,7 @@ _VIEWER_HEAD = '''
         align-items: center;
         gap: 4px;
         padding: 6px 12px;
-        background: rgba(30, 30, 30, 0.92);
+        background: color-mix(in srgb, var(--image-frame) 92%, transparent);
         backdrop-filter: blur(6px);
         border-radius: 0 0 8px 8px;
     }
@@ -207,22 +207,22 @@ _VIEWER_HEAD = '''
         flex-shrink: 0;
     }
 
-    /* Transcription panel — light cream background, so force DARK text.
-       Without this the body inherited the dark-theme's light text colour
-       and rendered white-on-cream (illegible). */
+    /* Transcription panel: the theme's card and text, as Browse's text pane (design review
+       2026-12, web item 6). It was a cream ground with dark text forced in every theme, a light box
+       on the dark theme; ground and text now change together, so they stay legible. */
     .anchor-transcription-panel {
-        background: linear-gradient(to bottom, #fffef5, #fff9e6);
-        border: 1px solid #e8e4d4;
+        background: var(--bg-card);
+        border: 1px solid var(--border-light);
         border-radius: 8px;
         max-height: 65vh;
         overflow-y: auto;
         padding: 20px 24px;
         margin-top: 8px;
-        color: #2d2d2d;
+        color: var(--text-primary);
     }
     .anchor-transcription-panel .line-numbered-body-row,
     .anchor-transcription-panel .transcription-text {
-        color: #2d2d2d;
+        color: var(--text-primary);
     }
 </style>
 <svg style="position:absolute;width:0;height:0">
@@ -739,21 +739,23 @@ class AnchorViewer:
                             ui.button(
                                 icon="chevron_right" if _rtl else "chevron_left",
                                 on_click=self._on_prev_folio,
+                                color=None,
                             )
                             .props(f'flat round dense aria-label="{tr("Previous folio")}"')
-                            .classes("text-white min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Previous folio")).bind_visibility_from(self._prev_btn)
 
-                        self._page_label = ui.label("…").classes("text-white text-sm px-2")
+                        self._page_label = ui.label("…").classes("gs-on-frame text-sm px-2")
 
                         self._next_btn = (
                             ui.button(
                                 icon="chevron_left" if _rtl else "chevron_right",
                                 on_click=self._on_next_folio,
+                                color=None,
                             )
                             .props(f'flat round dense aria-label="{tr("Next folio")}"')
-                            .classes("text-white min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Next folio")).bind_visibility_from(self._next_btn)
 
@@ -761,43 +763,43 @@ class AnchorViewer:
                     # bring the Lab/Compare viewer to parity with /browse + desktop).
                     with ui.row().classes("gap-1 items-center"):
                         _zoom_out_btn = (
-                            ui.button(icon="remove", on_click=self.zoom_out)
+                            ui.button(icon="remove", on_click=self.zoom_out, color=None)
                             .props(f'flat round dense aria-label="{tr("Zoom out")}"')
-                            .classes("text-white min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Zoom out")).bind_visibility_from(_zoom_out_btn)
 
                         self._zoom_label = ui.label("100%").classes(
-                            "zoom-level-label text-white text-sm px-1"
+                            "zoom-level-label gs-on-frame text-sm px-1"
                         )
 
                         _zoom_in_btn = (
-                            ui.button(icon="add", on_click=self.zoom_in)
+                            ui.button(icon="add", on_click=self.zoom_in, color=None)
                             .props(f'flat round dense aria-label="{tr("Zoom in")}"')
-                            .classes("text-white min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Zoom in")).bind_visibility_from(_zoom_in_btn)
 
                         _rotate_left_btn = (
-                            ui.button(icon="rotate_left", on_click=self.rotate_left)
+                            ui.button(icon="rotate_left", on_click=self.rotate_left, color=None)
                             .props(f'flat round dense aria-label="{tr("Rotate left")}"')
-                            .classes("text-white min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Rotate left")).bind_visibility_from(_rotate_left_btn)
 
                         _rotate_right_btn = (
-                            ui.button(icon="rotate_right", on_click=self.rotate_right)
+                            ui.button(icon="rotate_right", on_click=self.rotate_right, color=None)
                             .props(f'flat round dense aria-label="{tr("Rotate right")}"')
-                            .classes("text-white min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Rotate right")).bind_visibility_from(_rotate_right_btn)
 
                         # Reset icon matches the /browse viewer (restart_alt "Reset View")
                         # and resets zoom + rotation + pan.
                         _zoom_reset_btn = (
-                            ui.button(icon="restart_alt", on_click=self.zoom_reset)
+                            ui.button(icon="restart_alt", on_click=self.zoom_reset, color=None)
                             .props(f'flat round dense aria-label="{tr("Reset View")}"')
-                            .classes("text-white min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Reset View")).bind_visibility_from(_zoom_reset_btn)
 
@@ -805,9 +807,9 @@ class AnchorViewer:
                         # Fullscreen API call stays inside the browser's user-activation
                         # window — a server round-trip would have it rejected.
                         _fullscreen_btn = (
-                            ui.button(icon="fullscreen")
+                            ui.button(icon="fullscreen", color=None)
                             .props(f'flat round dense aria-label="{tr("Fullscreen")}"')
-                            .classes("text-white min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         _fullscreen_btn.on("click", js_handler=self._fullscreen_js_handler())
                         ui.tooltip(tr("Fullscreen")).bind_visibility_from(_fullscreen_btn)
@@ -1032,7 +1034,7 @@ class AnchorViewer:
         self._image_container.clear()
         with self._image_container:
             with ui.column().classes("anchor-image-error w-full").style("height:65vh"):
-                ui.icon("image_not_supported", size="4rem").style("color:#666")
+                ui.icon("image_not_supported", size="4rem").classes("gs-on-frame-muted")
                 ui.label(tr("Image not available")).classes("text-sm mt-2")
 
     def _show_boundary(self) -> None:
@@ -1040,7 +1042,7 @@ class AnchorViewer:
         self._image_container.clear()
         with self._image_container:
             with ui.column().classes("anchor-image-error w-full").style("height:65vh"):
-                ui.icon("find_in_page", size="4rem").style("color:#666")
+                ui.icon("find_in_page", size="4rem").classes("gs-on-frame-muted")
                 ui.label(tr("Fragment not found")).classes("text-sm mt-2")
 
     # ──────────────────────────────────────────────────────────────────────────

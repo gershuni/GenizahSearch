@@ -12,7 +12,8 @@ Right pane: Ranked suggestions, filterable by library and domain (each shows
             thumbnails (the visitor's choice is remembered), with action
             buttons (Browse, Puzzle, Add to List, Add as Join).
 
-Orange color scheme (#e65100 / #ff9800) distinct from other enrichment dialogs.
+Its own orange (--dialog-vs and --dialog-vs-light in web/static/common.css), distinct from the
+other enrichment dialogs, in every theme.
 
 Data sourced from visual_similarity.db sidecar via VisualSimilarityService.
 """
@@ -357,12 +358,12 @@ async def show_visual_similarity_dialog(sys_id: str, shelfmark: str, vs_service=
     ):
         # Header with orange gradient
         with ui.row().classes('w-full items-center justify-between p-3 rounded-t').style(
-            'background: linear-gradient(135deg, #e65100, #ff9800); color: white;'
+            'background: linear-gradient(135deg, var(--dialog-vs), var(--dialog-vs-light)); color: var(--text-on-masthead);'
         ):
             with ui.row().classes('items-center gap-2'):
                 ui.icon('compare').classes('text-xl')
                 ui.label(f'{tr("Visual Similarity")} \u2014 {shelfmark}').classes('text-lg font-bold')
-            ui.button(icon='close', on_click=dialog.close).props('flat dense round').classes('text-white')
+            ui.button(icon='close', on_click=dialog.close, color=None).props('flat dense round').style('color: var(--text-on-masthead);')
 
         if not data:
             # Empty state
@@ -453,12 +454,12 @@ async def show_visual_similarity_dialog(sys_id: str, shelfmark: str, vs_service=
                 orig_pane_width, orig_image_height = _ORIGINAL_PANE[filter_state['orig_large']]
                 orig_pane = ui.scroll_area().classes('shrink-0').mark('vs-original-pane').style(
                     f'width: {orig_pane_width}; '
-                    'border-right: 2px solid var(--border-light, #e5e7eb);'
+                    'border-right: 2px solid var(--border-light);'
                 )
                 orig_image_ref: dict = {'el': None}
                 with orig_pane, ui.column().classes('gap-2 p-3'):
                     ui.label(tr('Original')).classes('text-xs font-bold uppercase').style(
-                        'color: #e65100; letter-spacing: 0.05em;'
+                        'color: var(--dialog-vs-text); letter-spacing: 0.05em;'
                     )
                     ui.label(shelfmark).classes('text-sm font-bold').style(
                         'color: var(--primary-700); word-break: break-word;'
@@ -467,7 +468,7 @@ async def show_visual_similarity_dialog(sys_id: str, shelfmark: str, vs_service=
                     # Image placeholder — filled async
                     orig_img_container = ui.column().classes('w-full items-center')
                     with orig_img_container:
-                        ui.spinner('dots', size='lg').style('color: #ff9800;')
+                        ui.spinner('dots', size='lg').style('color: var(--dialog-vs-light);')
 
                     # Text placeholder — filled async
                     orig_text_container = ui.column().classes('w-full')
@@ -577,7 +578,7 @@ async def show_visual_similarity_dialog(sys_id: str, shelfmark: str, vs_service=
                                 f'{tr("Show more")} ({remaining} {tr("remaining")})',
                                 on_click=_show_more,
                             ).props('flat dense no-caps').style(
-                                'color: #e65100;'
+                                'color: var(--dialog-vs-text);'
                             )
 
             # Wire up sort/filter changes. on_value_change, not a raw
@@ -651,7 +652,7 @@ async def show_visual_similarity_dialog(sys_id: str, shelfmark: str, vs_service=
                         ui.navigate.to(f'/search?vs_src={sys_id}'),
                         dialog.close(),
                     ),
-                ).props('flat dense no-caps').style('color: #e65100;')
+                ).props('flat dense no-caps')
             ui.element('div').classes('flex-grow')
             ui.button(tr('Close'), on_click=dialog.close).props('flat dense')
 
@@ -675,7 +676,7 @@ def _render_suggestion_row(
 
     # Row container
     row_el = ui.column().classes('w-full gap-0').style(
-        'border-bottom: 1px solid var(--border-light, #e5e7eb);'
+        'border-bottom: 1px solid var(--border-light);'
     )
 
     # Mutable ref for the detail container (created after the main row)
@@ -700,13 +701,13 @@ def _render_suggestion_row(
         dc.clear()
         with dc:
             with ui.row().classes('w-full gap-4 items-start').style(
-                'background: rgba(230, 81, 0, 0.08); border-radius: 6px; padding: 8px;'
+                'background: color-mix(in srgb, var(--dialog-vs) 8%, transparent); border-radius: 6px; padding: 8px;'
             ):
                 # Image thumbnail
                 with ui.column().classes('shrink-0 items-center').style('width: 180px;'):
                     img_container = ui.column().classes('w-full items-center')
                     with img_container:
-                        ui.spinner('dots', size='sm').style('color: #ff9800;')
+                        ui.spinner('dots', size='sm').style('color: var(--dialog-vs-light);')
 
                 # Text snippet (lazy loaded)
                 with ui.column().classes('flex-1 gap-1'):
@@ -720,7 +721,7 @@ def _render_suggestion_row(
                             f'color: var(--text-secondary); line-height: 1.5; {dir_style}'
                         )
                     else:
-                        spinner = ui.spinner('dots', size='sm').style('color: #ff9800;')
+                        spinner = ui.spinner('dots', size='sm').style('color: var(--dialog-vs-light);')
                         text_label_container = ui.column().classes('w-full')
 
                     if has_cached_image:
@@ -785,9 +786,7 @@ def _render_suggestion_row(
             ).classes('text-sm').style('color: var(--text-muted); transition: transform 0.2s;')
 
             # Rank badge (orange)
-            ui.badge(f'#{s["rank"]}').props(
-                'color=deep-orange-1 text-color=deep-orange-9'
-            ).classes('text-xs')
+            ui.badge(f'#{s["rank"]}', color=None).classes('text-xs gs-vs-rank')
 
             # Real anchor: selectable text + browser-native Ctrl/Cmd-click and middle-click.
             # Propagation must be stopped CLIENT-side (the row's _on_row_click would
@@ -806,9 +805,7 @@ def _render_suggestion_row(
 
             # Library code badge
             if s.get('library_code'):
-                ui.label(s['library_code']).classes('text-xs px-2 py-0.5 rounded shrink-0').style(
-                    'background: var(--primary-100); color: var(--primary-700);'
-                )
+                ui.label(s['library_code']).classes('text-xs px-2 py-0.5 rounded shrink-0 gs-chip-primary')
 
             # Text snippet preview (first ~80 chars inline)
             cached_text = text_cache.get(alma_id, '')
@@ -901,7 +898,7 @@ def _render_suggestion_actions(
 
         ui.button(
             icon='add_link',
-        ).props('flat dense round size=sm').style('color: #388e3c;').on(
+        ).props('flat dense round size=sm').classes('text-positive').on(
             'click.stop', _add_as_join
         ).tooltip(tr('Add as Join'))
 
@@ -925,11 +922,11 @@ def _render_suggestion_card(
     thumb_url = _suggestion_thumbnail_url(s)
     thumb_style = (
         f'width: 100%; height: {thumb_px}px; '
-        'background: var(--bg-tertiary, #f3f4f6);'
+        'background: var(--bg-tertiary);'
     )
 
     with ui.card().classes('w-full p-0 gap-0').style(
-        'border: 1px solid var(--border-light, #e5e7eb); border-radius: 8px; overflow: hidden;'
+        'border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden;'
     ):
         with ui.link(target=browse_url, new_tab=True).classes('block w-full no-underline').tooltip(
             tr('Browse manuscript')
@@ -946,9 +943,7 @@ def _render_suggestion_card(
 
         with ui.column().classes('w-full gap-1 p-2'):
             with ui.row().classes('w-full items-center gap-1 no-wrap'):
-                ui.badge(f'#{s["rank"]}').props(
-                    'color=deep-orange-1 text-color=deep-orange-9'
-                ).classes('text-xs')
+                ui.badge(f'#{s["rank"]}', color=None).classes('text-xs gs-vs-rank')
                 ui.link(s['shelfmark'], browse_url).classes('text-sm font-semibold ellipsis').style(
                     'color: var(--primary-700); text-decoration: none; user-select: text; min-width: 0;'
                 ).tooltip(s['shelfmark'])
@@ -958,9 +953,7 @@ def _render_suggestion_card(
                     'color: var(--text-secondary); min-width: 0;'
                 )
                 if s.get('library_code'):
-                    ui.label(s['library_code']).classes('text-xs px-2 py-0.5 rounded shrink-0').style(
-                        'background: var(--primary-100); color: var(--primary-700);'
-                    )
+                    ui.label(s['library_code']).classes('text-xs px-2 py-0.5 rounded shrink-0 gs-chip-primary')
 
             with ui.row().classes('w-full items-center gap-0 no-wrap justify-end'):
                 _render_suggestion_actions(

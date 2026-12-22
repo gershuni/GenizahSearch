@@ -59,7 +59,7 @@ def create_comment_dialog(
 
         with ui.column().classes('w-full gap-4'):
             # Document info
-            ui.label(f"{shelfmark}").classes('text-sm text-gray-500')
+            ui.label(f"{shelfmark}").classes('text-sm gs-muted')
 
             # Scope selection
             ui.label(tr('Comment Scope')).classes('font-medium text-sm')
@@ -105,7 +105,7 @@ def create_comment_dialog(
                                 if not GlobalAuthState.is_logged_in():
                                     # Sweep C2: anonymous visitors have no recents.
                                     with recent_container:
-                                        ui.label(tr('Log in to use saved lists')).classes('text-gray-500 text-sm')
+                                        ui.label(tr('Log in to use saved lists')).classes('gs-muted text-sm')
                                     return
                                 if state.lists_mgr:
                                     # Use get_items_in_list to get proper item dicts
@@ -122,14 +122,14 @@ def create_comment_dialog(
                                                         picker_dialog.close()
                                                     return add
 
-                                                with ui.card().classes('w-full p-2 cursor-pointer hover:bg-gray-100').on('click', make_add()):
+                                                with ui.card().classes('w-full p-2 cursor-pointer gs-hover').on('click', make_add()):
                                                     ui.label(item_shelfmark).classes('font-medium text-sm')
                                     else:
                                         with recent_container:
-                                            ui.label(tr('No recent activity')).classes('text-gray-500 text-sm')
+                                            ui.label(tr('No recent activity')).classes('gs-muted text-sm')
                                 else:
                                     with recent_container:
-                                        ui.label(tr('Lists not available')).classes('text-gray-500 text-sm')
+                                        ui.label(tr('Lists not available')).classes('gs-muted text-sm')
 
                             load_recent()
 
@@ -141,7 +141,7 @@ def create_comment_dialog(
                                 if not GlobalAuthState.is_logged_in():
                                     # Sweep C2: anonymous visitors have no lists.
                                     with lists_container:
-                                        ui.label(tr('Log in to use saved lists')).classes('text-gray-500 text-sm')
+                                        ui.label(tr('Log in to use saved lists')).classes('gs-muted text-sm')
                                     return
                                 if state.lists_mgr:
                                     lists = state.lists_mgr.data.get('lists', {})
@@ -171,22 +171,22 @@ def create_comment_dialog(
                                                                             picker_dialog.close()
                                                                         return add
 
-                                                                    with ui.card().classes('w-full p-2 cursor-pointer hover:bg-gray-100').on('click', make_add()):
+                                                                    with ui.card().classes('w-full p-2 cursor-pointer gs-hover').on('click', make_add()):
                                                                         ui.label(item_shelfmark).classes('font-medium text-sm')
                                                             else:
-                                                                ui.label(tr('No items in this list')).classes('text-gray-500 text-sm')
+                                                                ui.label(tr('No items in this list')).classes('gs-muted text-sm')
                                                     return show_list
 
-                                                with ui.card().classes('w-full p-2 cursor-pointer hover:bg-gray-100').on('click', make_show_list()):
+                                                with ui.card().classes('w-full p-2 cursor-pointer gs-hover').on('click', make_show_list()):
                                                     with ui.row().classes('items-center gap-2'):
                                                         ui.icon('circle').style(f'color: {color}; font-size: 0.8rem;')
                                                         ui.label(list_name).classes('font-medium text-sm')
                                     else:
                                         with lists_container:
-                                            ui.label(tr('No lists found')).classes('text-gray-500 text-sm')
+                                            ui.label(tr('No lists found')).classes('gs-muted text-sm')
                                 else:
                                     with lists_container:
-                                        ui.label(tr('Lists not available')).classes('text-gray-500 text-sm')
+                                        ui.label(tr('Lists not available')).classes('gs-muted text-sm')
 
                             load_lists()
 
@@ -207,7 +207,7 @@ def create_comment_dialog(
             private_check = ui.checkbox(tr('Private comment (only visible to me)'), value=False).classes('text-sm')
 
             # Error message
-            error_label = ui.label('').classes('text-red-500 text-sm hidden')
+            error_label = ui.label('').classes('text-negative text-sm hidden')
 
             # Actions
             with ui.row().classes('w-full justify-end gap-2 mt-4'):
@@ -284,7 +284,7 @@ def create_comment_dialog(
 
                 if not GlobalAuthState.is_logged_in():
                     submit_btn.props('disable')
-                    ui.label(tr('Login to submit comments')).classes('text-xs text-orange-500')
+                    ui.label(tr('Login to submit comments')).classes('text-xs text-warning')
 
     return dialog
 

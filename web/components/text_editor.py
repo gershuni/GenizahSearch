@@ -125,23 +125,23 @@ def create_edit_text_dialog(
             # ============================================
             # HEADER
             # ============================================
-            with ui.row().classes('w-full items-center justify-between p-4 border-b bg-gray-50'):
+            with ui.row().classes('w-full items-center justify-between p-4 border-b gs-rule gs-ground'):
                 with ui.column().classes('gap-1'):
                     with ui.row().classes('items-center gap-2'):
                         ui.icon('edit_note').classes('text-2xl text-primary')
                         ui.label(tr('Edit Transcription')).classes('text-xl font-bold')
                     with ui.row().classes('items-center gap-2'):
-                        ui.icon('description', size='xs').classes('text-gray-400')
-                        ui.label(f"{shelfmark}").classes('text-sm text-gray-600')
-                        ui.label('•').classes('text-gray-400')
-                        ui.label(f"{tr('Page')} {page_number}").classes('text-sm text-gray-600')
+                        ui.icon('description', size='xs').classes('gs-faint')
+                        ui.label(f"{shelfmark}").classes('text-sm gs-secondary')
+                        ui.label('•').classes('gs-faint')
+                        ui.label(f"{tr('Page')} {page_number}").classes('text-sm gs-secondary')
 
                 with ui.row().classes('items-center gap-2'):
                     # Status indicators
                     if local_edit:
-                        with ui.row().classes('items-center gap-1 px-2 py-1 bg-orange-100 rounded'):
-                            ui.icon('drafts', size='xs').classes('text-orange-600')
-                            ui.label(tr('Draft saved')).classes('text-xs text-orange-600')
+                        with ui.row().classes('items-center gap-1 px-2 py-1 gs-soft-warning rounded'):
+                            ui.icon('drafts', size='xs').classes('text-warning')
+                            ui.label(tr('Draft saved')).classes('text-xs text-warning')
 
                     # Close button with confirmation
                     async def close_with_confirm():
@@ -164,12 +164,12 @@ def create_edit_text_dialog(
             # ============================================
             # TOOLBAR
             # ============================================
-            with ui.row().classes('w-full items-center justify-between px-4 py-2 border-b bg-white'):
+            with ui.row().classes('w-full items-center justify-between px-4 py-2 border-b gs-rule gs-surface'):
                 with ui.row().classes('items-center gap-4'):
                     # Character count displays
-                    char_count_label = ui.label(f"{len(initial_text)} {tr('characters')}").classes('text-xs text-gray-500')
-                    word_count_label = ui.label(f"{count_words(initial_text)} {tr('words')}").classes('text-xs text-gray-500')
-                    changes_label = ui.label('').classes('text-xs text-blue-600')
+                    char_count_label = ui.label(f"{len(initial_text)} {tr('characters')}").classes('text-xs gs-muted')
+                    word_count_label = ui.label(f"{count_words(initial_text)} {tr('words')}").classes('text-xs gs-muted')
+                    changes_label = ui.label('').classes('text-xs text-info')
 
                 with ui.row().classes('items-center gap-2'):
                     # Copy from original button
@@ -195,10 +195,10 @@ def create_edit_text_dialog(
                 # LEFT SIDE - Manuscript Image (or Original Text if no image)
                 with ui.column().style('flex: 1; min-width: 0; height: 100%;'):
                     if image_url:
-                        ui.label(tr('Manuscript Image')).classes('font-bold text-sm text-gray-700 mb-2')
+                        ui.label(tr('Manuscript Image')).classes('font-bold text-sm gs-secondary mb-2')
 
                         with ui.card().classes('w-full').style(
-                            'height: calc(65vh - 40px); background: #1a1a1a; border-radius: 8px; overflow: auto;'
+                            'height: calc(65vh - 40px); background: var(--image-frame); border-radius: 8px; overflow: auto;'
                         ):
                             with ui.element('div').style(
                                 'display: flex; align-items: center; justify-content: center; min-height: 100%; padding: 16px;'
@@ -226,7 +226,7 @@ def create_edit_text_dialog(
                                     window.editorImageFallback = async function(img, sysId, pageIdx) {
                                         if (!sysId || img.dataset.triedManifest) {
                                             img.style.display='none';
-                                            img.parentElement.innerHTML='<div style="text-align:center;color:#888;padding:20px;">Image not available</div>';
+                                            img.parentElement.innerHTML='<div style="text-align:center;color:var(--text-on-image-frame-muted);padding:20px;">Image not available</div>';
                                             return;
                                         }
                                         img.dataset.triedManifest = 'true';
@@ -249,7 +249,7 @@ def create_edit_text_dialog(
                                             }
                                         } catch(e) { console.error('Manifest fetch failed:', e); }
                                         img.style.display='none';
-                                        img.parentElement.innerHTML='<div style="text-align:center;color:#888;padding:20px;">Image not available</div>';
+                                        img.parentElement.innerHTML='<div style="text-align:center;color:var(--text-on-image-frame-muted);padding:20px;">Image not available</div>';
                                     };
                                 }
                                 </script>
@@ -265,29 +265,29 @@ def create_edit_text_dialog(
                     else:
                         # Fallback to original text if no image
                         with ui.row().classes('items-center gap-2 mb-2'):
-                            ui.icon('lock', size='xs').classes('text-gray-400')
-                            ui.label(tr('Original Text')).classes('font-bold text-sm text-gray-700')
-                            ui.label(f"({tr('read-only')})").classes('text-xs text-gray-400')
+                            ui.icon('lock', size='xs').classes('gs-faint')
+                            ui.label(tr('Original Text')).classes('font-bold text-sm gs-secondary')
+                            ui.label(f"({tr('read-only')})").classes('text-xs gs-faint')
 
                         with ui.card().classes('w-full').style(
-                            'height: calc(65vh - 40px); background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; overflow: auto;'
+                            'height: calc(65vh - 40px); background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 8px; overflow: auto;'
                         ):
                             ui.textarea(value=original_text).classes(
                                 'w-full font-mono text-sm'
                             ).props('readonly borderless').style(
                                 'direction: rtl; text-align: right; resize: none; '
-                                'background: transparent; color: #495057; min-height: 100%;'
+                                'background: transparent; color: var(--text-secondary); min-height: 100%;'
                             )
 
                 # Divider
-                ui.element('div').style('width: 1px; background: #e0e0e0;')
+                ui.element('div').style('width: 1px; background: var(--border-light);')
 
                 # RIGHT SIDE - Editable text
                 with ui.column().style('flex: 1; min-width: 0; height: 100%;'):
                     with ui.row().classes('items-center gap-2 mb-2'):
                         ui.icon('edit', size='xs').classes('text-primary')
                         ui.label(tr('Your Correction')).classes('font-bold text-sm text-primary')
-                        unsaved_indicator = ui.label('').classes('text-xs text-orange-500')
+                        unsaved_indicator = ui.label('').classes('text-xs text-warning')
 
                     with ui.card().classes('w-full').style(
                         'height: calc(65vh - 40px); border: 2px solid var(--q-primary); border-radius: 8px; overflow: hidden;'
@@ -312,19 +312,19 @@ def create_edit_text_dialog(
             # ============================================
             # FOOTER
             # ============================================
-            with ui.row().classes('w-full items-center justify-between p-4 border-t bg-gray-50'):
+            with ui.row().classes('w-full items-center justify-between p-4 border-t gs-rule gs-ground'):
                 # Left: Info about permissions
                 with ui.row().classes('items-center gap-2'):
                     if not GlobalAuthState.is_logged_in():
-                        ui.icon('info').classes('text-orange-500')
-                        ui.label(tr('Login to submit corrections to the system')).classes('text-sm text-orange-500')
+                        ui.icon('info').classes('text-warning')
+                        ui.label(tr('Login to submit corrections to the system')).classes('text-sm text-warning')
                     elif GlobalAuthState.is_admin() or GlobalAuthState.is_editor():
-                        ui.icon('check_circle').classes('text-green-500')
+                        ui.icon('check_circle').classes('text-positive')
                         role_name = 'Admin' if GlobalAuthState.is_admin() else 'Editor'
-                        ui.label(f'{role_name} - {tr("Changes apply immediately")}').classes('text-sm text-green-500')
+                        ui.label(f'{role_name} - {tr("Changes apply immediately")}').classes('text-sm text-positive')
                     else:
-                        ui.icon('info').classes('text-blue-500')
-                        ui.label(tr('Your corrections will be reviewed before publishing')).classes('text-sm text-blue-500')
+                        ui.icon('info').classes('text-info')
+                        ui.label(tr('Your corrections will be reviewed before publishing')).classes('text-sm text-info')
 
                 # Right: Action buttons
                 with ui.row().classes('gap-2'):
@@ -483,7 +483,7 @@ def create_edit_text_dialog(
             ]
             for key, desc in shortcuts:
                 with ui.row().classes('items-center gap-4 py-1'):
-                    ui.label(key).classes('font-mono bg-gray-100 px-2 py-1 rounded text-sm')
+                    ui.label(key).classes('font-mono gs-ground-raised px-2 py-1 rounded text-sm')
                     ui.label(desc).classes('text-sm')
             ui.button(tr('Close'), on_click=shortcuts_dialog.close).props('flat').classes('mt-4')
 

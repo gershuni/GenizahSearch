@@ -104,7 +104,7 @@ def dialog(monkeypatch):
                     with client:
                         await handler()
                 await asyncio.gather(*(click() for _ in range(clicks)))
-            return next(e for e in elements if isinstance(e, ui.label) and 'text-red-500' in e._classes)
+            return next(e for e in elements if isinstance(e, ui.label) and 'text-negative' in e._classes)
 
     h['submit'] = submit
     return h

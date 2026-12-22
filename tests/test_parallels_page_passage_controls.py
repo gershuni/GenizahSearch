@@ -1185,31 +1185,40 @@ def test_a_result_row_draws_exactly_one_expand_chevron():
 # The options pane must sit BESIDE the text, not below it.
 # ---------------------------------------------------------------------------
 
-def _left_column_classes() -> str:
-    """The class string of the flex column that holds the text input."""
+def _left_column_style() -> str:
+    """The inline style of the flex column that holds the text input: the
+    `.style(...)` chained on its `.classes('... parallels-text-pane')`."""
     src = _read_source()
     for node in ast.walk(ast.parse(src)):
         if not (isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Attribute)
-                and node.func.attr == 'classes'
+                and node.func.attr == 'style'
                 and node.args
                 and isinstance(node.args[0], ast.Constant)):
             continue
-        value = node.args[0].value
-        if isinstance(value, str) and 'flex-grow' in value and 'gap-4' in value:
-            return value
+        inner = node.func.value
+        if (isinstance(inner, ast.Call) and isinstance(inner.func, ast.Attribute)
+                and inner.func.attr == 'classes' and inner.args
+                and isinstance(inner.args[0], ast.Constant)
+                and 'parallels-text-pane' in str(inner.args[0].value)):
+            return node.args[0].value
     raise AssertionError('the text-input column was not found')
 
 
 def test_the_text_column_cannot_push_the_options_pane_off_its_side():
-    """A flex item's default `min-width: auto` lets a wide child set the
-    column's minimum width. An 88-character help sentence in the method row
-    did exactly that, and the row holding both columns wrapped -- the options
-    pane landed under the text instead of beside it.
+    """The row holding both columns wraps on its items' starting widths.
+    A column that starts from its contents (`flex-grow`, basis auto) or whose
+    minimum is `auto` lets a wide child -- an 88-character help sentence in
+    the method row, then the ~700 px paragraph separator row -- drop the
+    options pane, and Find Parallels, under the text. The column starts from 0
+    and its minimum is a fixed 24rem, or the whole row on a phone.
+    (Rendered: tests/render_smoke/test_parallels_panes_side_by_side_render_smoke.py.)
     """
-    assert 'min-w-0' in _left_column_classes(), (
-        'without min-w-0 any long child can push the options pane below'
-    )
+    style = _left_column_style()
+    assert 'flex: 1 1 0%' in style, (
+        'the text column must start from 0, not from its contents')
+    assert 'min-width: min(100%, 24rem)' in style, (
+        'the text column needs a fixed minimum, not auto')
 
 
 # ---------------------------------------------------------------------------
