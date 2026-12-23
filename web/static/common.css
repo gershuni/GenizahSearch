@@ -2826,19 +2826,6 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 
 /* Search page */
 @media (max-width: 640px) {
-    /* The page scrolls; the results pane does not. The shell loses its fixed
-       height and the Quasar scroll area is un-scrolled the way this file's
-       print rules do it (all of these are load-bearing, see there). */
-    .search-shell { height: auto !important; min-height: 0 !important; }
-    .results-scroll-area,
-    .results-scroll-area .q-scrollarea__container,
-    .results-scroll-area .q-scrollarea__content {
-        height: auto !important; max-height: none !important; min-height: 0 !important;
-        overflow: visible !important; position: static !important; transform: none !important;
-        contain: none !important;
-    }
-    .results-scroll-area .q-scrollarea__thumb, .results-scroll-area .q-scrollarea__bar { display: none !important; }
-
     /* The form: the collapse chevron sits in the corner instead of on a row
        of its own; padding and the Advanced Options gap come down. */
     .search-panel-expanded { padding: 12px !important; position: relative; }
@@ -2897,6 +2884,15 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     .results-count-group .q-btn { white-space: nowrap; }
     .results-count { flex: 1 1 auto; min-width: 0; }
     .results-export-group { flex: 0 0 auto; align-self: flex-start; }
+}
+/* From 1024px too the corner group keeps the end of the first line and the count with the chips
+   wrap beside it: the bar stays under the header while the list scrolls (`results-sticky`), so
+   every line it takes is a line less of results. A third line of its own for the corner group
+   made the bar 165px tall at 1100px in English. */
+@media (min-width: 1024px) {
+    .results-header { flex-wrap: nowrap !important; }
+    .results-count-group { flex: 1 1 auto; min-width: 0; flex-wrap: wrap !important; row-gap: 6px !important; }
+    .results-export-group { flex: 0 0 auto; flex-wrap: nowrap !important; align-self: flex-start; }
 }
 @media (max-width: 640px) {
     .results-chip-break { display: block !important; flex-basis: 100%; height: 0; }
@@ -3152,6 +3148,38 @@ html:not([dir="rtl"]) .qv-text-card:has(:is(.line-numbered-text, .transcription-
    Search at every width
    ======================================================================== */
 
+/* The page scrolls as one, at every width (web/pages/search.py `search-shell`): the form scrolls
+   away with it and the results bar with the page numbers (`results-sticky`) stays under the
+   header, which on a phone and a tablet hides as the page scrolls down (Quasar's `reveal`, kept
+   in place from 1024px). On a phone, where room is shortest, the bar scrolls with the list. The
+   results had a box of their own, with a scrollbar beside the page's. */
+.main-content:has(.search-shell) { padding-top: 12px; }
+.nicegui-content:has(.search-shell) { padding-top: 0; }
+.results-sticky { position: sticky; top: 64px; z-index: 5; transition: top 0.12s; }
+@media (max-width: 1023px) {
+    .q-layout:has(.q-header--hidden) .results-sticky { top: 0; }
+}
+@media (max-width: 640px) {
+    .results-sticky { position: static; }
+}
+.results-top-pager {
+    background: var(--bg-tertiary); border-bottom: 1px solid var(--border-light); min-height: 40px;
+}
+/* What a scroll brings into view (keyboard paging, a result opened by key, the progress row)
+   clears the header and the bar. */
+html:has(.search-shell) { scroll-padding-top: 150px; }
+@media (max-width: 640px) {
+    html:has(.search-shell) { scroll-padding-top: 72px; }
+}
+/* The progress row keeps no room while no search runs (its bar is `opacity-0` then). */
+.search-progress > .q-linear-progress.opacity-0 { height: 0 !important; margin: 0 !important; }
+/* Before a search: no results bar over the idle state (web/pages/search_empty_state.py), which
+   says what to type, offers the mode's example searches and other ways to start. */
+.search-shell:has(.search-idle-state) .results-sticky { display: none; }
+.search-idle-state { padding: 40px 16px 48px; }
+.search-idle-examples { flex-wrap: wrap; max-width: 720px; }
+.search-idle-more { flex-wrap: wrap; }
+
 /* The form is one row: the field headings stay in the tree for screen
    readers, Quasar's own field labels show instead; the two option panels
    open from buttons in the row, so their expansion headers are hidden. */
@@ -3159,7 +3187,8 @@ html:not([dir="rtl"]) .qv-text-card:has(:is(.line-numbered-text, .transcription-
     position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-.search-panel-expanded { padding: 12px 16px !important; }
+.search-panel-expanded { padding: 12px 20px 10px !important; }
+.search-panel-expanded.nicegui-card { gap: 6px; }
 .search-adv-panel > .q-expansion-item__container > .q-item,
 .search-filters-panel > .q-expansion-item__container > .q-item { display: none; }
 /* Advanced Options and Search only in...: square icon buttons, named by their tooltips. */

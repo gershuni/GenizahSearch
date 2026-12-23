@@ -35,7 +35,7 @@ from web.components.toggle_button import set_btn_on
 from web.components import mode_list
 from web.components import option_help
 from web.search_bootstrap import resolve_search_bootstrap, VALID_SEARCH_MODES, withhold_unserved_catalog
-from web.pages.search_empty_state import render_idle_state
+from web.pages.search_empty_state import IdleStarts, refill_idle_state, render_idle_state
 from web.components import midrash_link
 from web.pages.search_state import (
     MATCHED_IN_FILTER_STATES, SCHOLARLY_FILTER_STATES, SearchUIState, SearchPageRefs,
@@ -89,6 +89,8 @@ from shared.exclusion_service import (
     serialize_sources, deserialize_sources, shelf_exclusion_source,
 )
 from web.components.shelfmark_tree_picker import open_shelf_picker
+from web.components.shelf_pick import browse_url_for_pick, shelf_pick_button
+from web.reading_desk_handoff import choice_limit as desk_choice_limit, open_in_reading_desk
 from web.shelfmark_tree_assets import shelf_tree_service
 from shared.document_service import (
     get_sys_ids_with_transcriptions, get_sys_ids_with_pgp_text,
@@ -682,10 +684,36 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     }
     </script>''')
 
-    # `search-shell`: a fixed-height shell on wide screens (the results scroll
-    # inside it); on a phone common.css lets the page scroll instead, so the
-    # header and the browser's address bar hide on scroll.
-    with ui.column().classes('w-full h-[calc(100vh-88px)] gap-0 search-shell'):
+    def _tabular_from_idle():
+        """Tabular Search from the results area before a search. Its mode's change draws that area
+        again, the button's own row among it, so the builder is made from the search box's place:
+        made in the freed row, the dialog's keep-alive element (NiceGUI's) stays behind on no page."""
+        with query_input.parent_slot:
+            mode_select.set_value('responsa')
+            on_mode_change()
+            open_query_builder()
+
+    # What the results area offers before a search (web/pages/search_empty_state.py): the
+    # mode's example searches, run from the box as Enter there, and other ways to start. Built
+    # here, its actions found when they are taken.
+    idle_starts = IdleStarts(
+        mode=lambda: mode_select.value,
+        run_example=lambda query: _notice.run_example(query),
+        tabular=_tabular_from_idle,
+        catalogue=lambda: ((lambda: _notice.choose_catalogue())
+                           if (_catalog_served and catalog_available()) else None),
+        shelf_button=lambda: shelf_pick_button(
+            lambda selection: ui.navigate.to(browse_url_for_pick(selection)),
+            props='flat dense no-caps color=primary', confirm_label=tr('Open'), add_to=True,
+            lists_mgr=lambda: state.lists_mgr, switch_label=tr('Open more than one'),
+            purpose='reading_desk', on_several=open_in_reading_desk, several_label=tr('Open'),
+            limit=desk_choice_limit, testid='search-idle-shelf-pick'),
+    )
+
+    # `search-shell`: the page scrolls, at every width: the form scrolls away and the results bar
+    # (`results-sticky`, the count, the filters and the page numbers) stays under the header
+    # (common.css). The results had a box of their own, with a scrollbar beside the page's.
+    with ui.column().classes('w-full gap-0 search-shell'):
 
         # === Search Header Panel (Collapsible) ===
         search_panel_container = ui.column().classes('w-full gap-0 search-panel-container')
@@ -1291,6 +1319,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 # Save mode to storage (don't persist pgp_tags)
                 if not is_tags:
                     _safe_set('search_mode', mode)
+                # Before a search: the examples of the mode now chosen.
+                refill_idle_state(idle_starts)
 
             mode_select.on('update:model-value', lambda: variant_choice.list_picked(on_mode_change))   # Variants: the visitor's level
 
@@ -1834,7 +1864,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _update_chip_bar()
 
         # === Progress Bar ===
-        progress_container = ui.column().classes('w-full mt-2')
+        progress_container = ui.column().classes('w-full gap-0 search-progress')
         with progress_container:
             with ui.linear_progress(0, show_value=False).props('stripe animate').classes('w-full opacity-0 my-2').style('height: 12px;') as progress_bar:
                 ui.label().classes('absolute-center text-xs text-white').bind_text_from(
@@ -1946,14 +1976,22 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         search_state.expanded_index = None
         search_state.expansion_refs = {}
 
-        with ui.column().classes('w-full flex-grow'):
+        with ui.column().classes('w-full gap-0 search-results-column'):
 
+            # `results-sticky`: the results bar and the page numbers, kept under the header while
+            # the list scrolls (common.css); hidden before a search (`search-idle-state`).
+            results_sticky = ui.column().classes('w-full gap-0 results-sticky')
             # `results-header` / `results-count-group` / `results-export-group`:
             # one line on a phone, the count and filter buttons scrolling
             # sideways, the export icons folded into a menu (common.css).
-            results_header = ui.row().classes('w-full px-3 py-2 items-center justify-between results-header').style(
-                'background: var(--bg-tertiary); border-bottom: 1px solid var(--border-light);'
-            )
+            with results_sticky:
+                results_header = ui.row().classes('w-full px-3 py-2 items-center justify-between results-header').style(
+                    'background: var(--bg-tertiary); border-bottom: 1px solid var(--border-light);'
+                )
+                # The page numbers over the list (web/pages/search_results.py::render_results);
+                # empty while there is one page.
+                top_pager = ui.row().classes('w-full justify-between items-center px-4 results-top-pager')
+                top_pager.set_visibility(False)
             with results_header:
                 with ui.row().classes('items-center gap-3 results-count-group'):
                     # Select all checkbox
@@ -2764,12 +2802,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             )
             input_notice_row.set_visibility(False)
 
-            results_container = ui.scroll_area().classes('w-full flex-grow results-scroll-area').style(
+            # The list itself: part of the page, which scrolls (`search-shell`).
+            results_container = ui.column().classes('w-full gap-0 results-area').style(
                 'background: var(--bg-secondary); min-height: 300px;'
             )
-            if not initial_query:  # no search from the address: "Ready to search." (search_empty_state.py)
+            if not initial_query:  # no search from the address: the idle state (search_empty_state.py)
                 with results_container:
-                    render_idle_state()
+                    render_idle_state(idle_starts)
 
     # === Refinement UI helper functions ===
 
@@ -3186,86 +3225,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     expanded_panel.style('background: var(--bg-card); border-color: var(--border-light) !important; display: block !important;')
                 query_input.run_method('focus')
 
-    # === Auto-collapse on Scroll ===
-    # The page's script only asks (`search_panel_fold`); collapse_panel folds. A
-    # `display` the script wrote lasted until the next redraw put the server's styles
-    # back: the strip hidden again, the form still hidden, neither shown (2026-12-13).
-    ui.on('search_panel_fold', lambda: None if search_state.is_panel_collapsed else collapse_panel())
-
-    async def setup_scroll_collapse():
-        """Ask for the fold when the results pane is scrolled down."""
-        expanded_id = f'expanded-{id(expanded_panel)}'
-        expanded_panel.props(f'id="{expanded_id}"')
-
-        js_code = f'''
-        (function() {{
-            // Find the scroll area - look for the results scroll area's inner container
-            const findScrollArea = () => {{
-                // First try the direct class we added
-                const scrollAreaEl = document.querySelector('.results-scroll-area');
-                if (scrollAreaEl) {{
-                    // Quasar scroll-area has an inner container that actually scrolls
-                    const inner = scrollAreaEl.querySelector('.q-scrollarea__container');
-                    if (inner) return inner;
-                    // Fallback: the element itself might be scrollable
-                    return scrollAreaEl;
-                }}
-                return null;
-            }};
-
-            let attempts = 0;
-            const setupScroll = () => {{
-                const scrollArea = findScrollArea();
-                if (!scrollArea && attempts < 20) {{
-                    attempts++;
-                    setTimeout(setupScroll, 300);
-                    return;
-                }}
-                if (!scrollArea) {{
-                    console.warn('Could not find scroll area for auto-collapse');
-                    return;
-                }}
-
-                let lastScrollTop = 0;
-                let scrollThreshold = 50;  // Lower threshold for easier triggering
-                let collapseTimeout = null;
-
-                scrollArea.addEventListener('scroll', function() {{
-                    const currentScrollTop = scrollArea.scrollTop;
-                    const scrollDelta = currentScrollTop - lastScrollTop;
-
-                    // Clear any pending collapse
-                    if (collapseTimeout) {{
-                        clearTimeout(collapseTimeout);
-                        collapseTimeout = null;
-                    }}
-
-                    // Only collapse when scrolling down past threshold. The server
-                    // folds (search_panel_fold); nothing here writes a style.
-                    if (scrollDelta > scrollThreshold && currentScrollTop > 100) {{
-                        collapseTimeout = setTimeout(() => {{
-                            const expandedEl = document.getElementById('{expanded_id}');
-                            if (expandedEl && getComputedStyle(expandedEl).display !== 'none') {{
-                                emitEvent('search_panel_fold');
-                            }}
-                        }}, 100);
-                    }}
-
-                    lastScrollTop = currentScrollTop;
-                }});
-
-                console.log('Scroll auto-collapse setup complete');
-            }};
-
-            // Start looking for scroll area
-            setTimeout(setupScroll, 300);
-        }})();
-        '''
-        try:
-            await ui.run_javascript(js_code, timeout=5.0)
-        except TimeoutError:
-            pass  # JS still executes, timeout is just about awaiting response
-
     async def setup_space_scroll():
         """Install client-side Space key scroll handler for the results pane.
 
@@ -3274,8 +3233,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         - Intercepts document keydown for the Space key only.
         - Returns without action when an actionable control has focus (suppression set)
           or a Quasar dialog is open — a11y intact.
-        - Scrolls .results-scroll-area > .q-scrollarea__container by ±clientHeight.
-        - Uses scrollTop += delta (universal / Safari < 15.4-safe, Open Question 1 RESOLVED).
+        - Scrolls the page by its height under the results bar (`results-sticky`, which stays
+          under the header), so no line is passed unseen.
         """
         js_code = '''
         (function() {
@@ -3297,12 +3256,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 if (ae.getAttribute('role') === 'button') return;
                 if (ae.isContentEditable) return;
 
-                // Scroll the results pane (D-03 / Finding W-3)
-                var outer = document.querySelector('.results-scroll-area');
-                if (!outer) return;
-                var inner = outer.querySelector('.q-scrollarea__container') || outer;
-                var delta = e.shiftKey ? -inner.clientHeight : inner.clientHeight;
-                inner.scrollTop += delta;
+                // Scroll the page by what shows under the results bar (D-03 / Finding W-3)
+                var list = document.querySelector('.results-area');
+                if (!list) return;
+                var bar = document.querySelector('.results-sticky');
+                var top = bar ? Math.max(bar.getBoundingClientRect().bottom, 0) : 0;
+                var page = Math.max(window.innerHeight - top - 40, 100);
+                window.scrollBy(0, e.shiftKey ? -page : page);
                 e.preventDefault();
             });
         })();
@@ -3315,7 +3275,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # Set up scroll handlers after a short delay
     # Cat-2: _after_delay pattern for JS DOM readiness - scroll handlers bind to
     # dynamically rendered elements that must exist before JS runs.
-    asyncio.ensure_future(_after_delay(1.0, setup_scroll_collapse))
     asyncio.ensure_future(_after_delay(1.0, setup_space_scroll))
 
     # === Helper Functions ===
@@ -3495,12 +3454,12 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _clear_all_adv_filters()
         # Clear post-search filters
         clear_filters()
-        # Clear results container
+        # Clear results container: the idle state, as before any search
         results_container.clear()
+        top_pager.clear()
+        top_pager.set_visibility(False)
         with results_container:
-            with ui.column().classes('w-full h-64 items-center justify-center'):
-                ui.icon('search').classes('text-6xl').style('color: var(--text-muted);')
-                ui.label(tr('Enter a search query')).classes('mt-4').style('color: var(--text-muted);')
+            render_idle_state(idle_starts)
         # Reset results count label
         results_count.text = tr('Results')
         _notice.clear()  # the shelfmark note or layout suggestion of the last search
@@ -5632,7 +5591,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # === SearchPageRefs construction ===
     # Wired after all callbacks are defined; passed to extracted rendering functions.
     refs = SearchPageRefs(
-        results_container=results_container,
+        results_container=results_container, top_pager=top_pager, idle_starts=idle_starts,
         query_input=query_input, midrash_note=midrash_note,
         page_client=_page_client,
         page_size=PAGE_SIZE,
@@ -5997,9 +5956,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         progress_bar.value = 0
         # Collapse filter panel — chips summarize active filters
         adv_filters_panel.value = False
-        # Scroll progress into view (may fail if called from background task — non-essential)
+        # Scroll progress into view where it is out of it (may fail if called from background
+        # task — non-essential); a search run from the form leaves the form where it is.
         try:
-            ui.run_javascript(f'document.getElementById("c{progress_container.id}").scrollIntoView({{behavior: "smooth", block: "start"}})')
+            ui.run_javascript(f'document.getElementById("c{progress_container.id}").scrollIntoView({{behavior: "smooth", block: "nearest"}})')
         except RuntimeError:
             pass
 

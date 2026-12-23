@@ -270,9 +270,13 @@ class SearchPageRefs:
 
     Populated in create_search_page() after all UI elements and callbacks are defined.
     """
-    results_container: Any           # ui.scroll_area
+    results_container: Any           # ui.column: the list, part of the page's one scroll
     query_input: Any                 # ui.input
     page_client: Any                 # ui.context.client
+    # The page numbers over the list, in the results bar that stays under the header.
+    top_pager: Any = None
+    # What the results area offers before a search (web/pages/search_empty_state.py::IdleStarts).
+    idle_starts: Any = None
 
     page_size: int = 50              # PAGE_SIZE constant
     # The note under the search box (web/components/midrash_link.py::search_note).

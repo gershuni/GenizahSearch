@@ -185,7 +185,8 @@ def test_an_interrupted_filter_lookup_leaves_no_searching_spinner(page, monkeypa
     assert queue.payloads == []
     assert 'Searching...' not in shown['texts'], shown['texts']
     assert not shown['spinner']
-    assert 'Ready to search.' in shown['texts'], shown['texts']
+    from web.pages.search_empty_state import IDLE_TEXT_LEAD
+    assert IDLE_TEXT_LEAD in shown['texts'], shown['texts']   # the state before a search
 
 
 def test_a_gathered_enrichment_lookup_with_no_answer_never_reaches_the_page(page, monkeypatch):  # noqa: F811

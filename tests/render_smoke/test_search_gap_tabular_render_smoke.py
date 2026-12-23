@@ -63,8 +63,11 @@ def _responsa_row(user):
 
 
 def _entry(user):
-    """The Tabular Search button on the form's second line, the page's only one."""
-    entries = [b for b in _elements(user, ui.button) if b.props.get('label') == 'Tabular Search']
+    """The Tabular Search button on the form's second line: the form's only one (before a search
+    the results area offers it too, among the ways to start: web/pages/search_empty_state.py)."""
+    idle = [d for e in _elements(user, ui.column) if 'search-idle-state' in e.classes for d in _descendants(e)]
+    entries = [b for b in _elements(user, ui.button) if b.props.get('label') == 'Tabular Search'
+               and b not in idle]
     assert len(entries) == 1, entries
     assert entries[0] not in _descendants(_responsa_row(user))
     return entries[0]

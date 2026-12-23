@@ -296,10 +296,12 @@ def _links(user, marker):
 
 
 def _ready(user):
-    """Whether the results area shows "Ready to search."."""
+    """Whether the results area shows its state before a search (what to type, the examples:
+    web/pages/search_empty_state.py::render_idle_state)."""
     from nicegui import ui
+    from web.pages.search_empty_state import IDLE_TEXT_LEAD
     with user._client:
-        return any(isinstance(e, ui.label) and e.text == 'Ready to search.'
+        return any(isinstance(e, ui.label) and e.text == IDLE_TEXT_LEAD
                    for e in user._client.elements.values())
 
 

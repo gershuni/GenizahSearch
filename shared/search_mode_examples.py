@@ -105,6 +105,12 @@ def _reads_right_to_left(text: str) -> bool:
     return False
 
 
+def mode_examples(mode: str, count: int = 4) -> tuple:
+    """The first *count* examples of *mode*, in their order here: the example searches the
+    website offers before a search (web/pages/search_empty_state.py)."""
+    return tuple(_entry(mode)[1][:count])
+
+
 def mode_lead(mode: str, tr: Callable[[str], str]) -> str:
     """What to type in *mode*, in the language *tr* translates into."""
     return tr(_entry(mode)[0])

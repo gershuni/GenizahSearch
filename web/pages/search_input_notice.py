@@ -441,6 +441,23 @@ class InputNotice:
         with self._box_slot():
             await self._run_search(as_text=True)
 
+    async def run_example(self, query):
+        """An example search taken from the results area before a search
+        (web/pages/search_empty_state.py::render_idle_state): typed into the box and run as Enter
+        there, in the mode chosen. Counted (PostHog search_suggestion, kind=example)."""
+        from web.analytics import posthog_capture
+        posthog_capture('search_suggestion', {'kind': 'example', 'mode': self._mode_select.value,
+                                              'taken': True}, client=self._client)
+        self._query_input.value = query
+        with self._box_slot():
+            await self._run_search()
+
+    def choose_catalogue(self):
+        """The catalogue's mode chosen, from the results area before a search; the box takes the
+        typing."""
+        self._set_target('Catalog')
+        self._query_input.run_method('focus')
+
     def _show_layout_suggestion(self, hebrew, mode):
         """"Did you mean <Hebrew>?": the Hebrew as a link to the same search in the
         page's mode. The click runs it here (the address is for a new tab); shown

@@ -994,6 +994,7 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
     """``settled``: the search's own list, drawn once it has ended (or restored with the page),
     which a way back to Quick View still waiting ends on (reopen_quick_view); never a redraw."""
     refs.results_container.clear()
+    _clear_top_pager(refs)
     # Apply "all terms" post-filter if active
     if search_state._all_terms_filter and search_state.refinement_chain:
         common_uids = compute_all_terms_filter(search_state.refinement_chain)
@@ -1049,21 +1050,22 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
     # The bar Browse shows to this list's other results (web/components/results_trail.py).
     keep_results_trail(search_state, results)
 
+    # The page numbers over the list: in the results bar, which stays under the header while the
+    # list scrolls (web/pages/search.py `results-sticky`); nothing there while there is one page.
+    top_pager = getattr(refs, 'top_pager', None)
+    if total_pages > 1 and top_pager is not None:
+        with top_pager:
+            ui.label(f"{start + 1}-{end} {tr('of')} {total}{'+' if search_state.result_count_capped else ''}"
+                     ).classes('text-sm').style('color: var(--text-muted);')
+            def on_page_change_top(e, _ss=search_state, _r=refs):
+                _ss.current_page = e.value - 1  # ui.pagination is 1-indexed
+                render_results(_ss, _r, results, page=_ss.current_page, scroll_to_top=True)
+            ui.pagination(1, total_pages, value=page_idx + 1,
+                on_change=on_page_change_top).props('max-pages=7 boundary-numbers')
+        top_pager.set_visibility(True)
+
     with refs.results_container:
         ui.run_javascript(TRAIL_SEARCH_PAGE_JS)
-        # Pagination controls at top (always reserve space to prevent CLS)
-        if total_pages > 1:
-            with ui.row().classes('w-full justify-between items-center px-4 pt-2'):
-                ui.label(f"{start + 1}-{end} {tr('of')} {total}{'+' if search_state.result_count_capped else ''}"
-                         ).classes('text-sm').style('color: var(--text-muted);')
-                def on_page_change_top(e, _ss=search_state, _r=refs):
-                    _ss.current_page = e.value - 1  # ui.pagination is 1-indexed
-                    render_results(_ss, _r, results, page=_ss.current_page, scroll_to_top=True)
-                ui.pagination(1, total_pages, value=page_idx + 1,
-                    on_change=on_page_change_top).props('max-pages=7 boundary-numbers')
-        else:
-            # Invisible placeholder reserving same height as pagination row
-            ui.element('div').classes('pagination-placeholder').style('height: 40px; visibility: hidden;')
 
         # Render only this page of results. `density-compact` / `density-comfortable`
         # (common.css) is this visitor's row density, toggled live from the toolbar.
@@ -1224,14 +1226,33 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
     refs.update_search_within_btn()
     refs.update_refinement_strip()
 
-    # Scroll to top of results after page change. On a phone the results pane
-    # does not scroll (the page does; common.css `.search-shell`), so the
-    # document is scrolled instead.
+    # After a change of page: the page scrolled back to the list's first result, the results bar
+    # where it stays (under the header), if it was scrolled past it.
     if scroll_to_top:
-        refs.results_container.run_method('setScrollPosition', 'vertical', 0)
         with refs.results_container:
-            ui.run_javascript('if (window.innerWidth <= 640) window.scrollTo({top: 0});')
+            ui.run_javascript(SCROLL_TO_LIST_JS)
 
+
+
+#: Scrolls the page back to where the results bar meets the header, if it is scrolled past there:
+#: the list's first result shows under the bar. The bar heads its column, so the column's top is
+#: where the bar stands unscrolled; the header's own bottom (0 while a phone hides it).
+SCROLL_TO_LIST_JS = """(function () {
+  var bar = document.querySelector('.results-sticky');
+  if (!bar || !bar.parentElement) return;
+  var head = document.querySelector('.q-header');
+  var under = head ? Math.max(head.getBoundingClientRect().bottom, 0) : 0;
+  var y = bar.parentElement.getBoundingClientRect().top + window.scrollY - under;
+  if (window.scrollY > y) window.scrollTo({top: Math.max(y, 0)});
+})();"""
+
+
+def _clear_top_pager(refs):
+    """Empty the page numbers over the list (a new search, its waiting, its empty state)."""
+    top_pager = getattr(refs, 'top_pager', None)
+    if top_pager is not None:
+        top_pager.clear()
+        top_pager.set_visibility(False)
 
 
 def render_preview_results(search_state, refs, rows):
@@ -1244,6 +1265,7 @@ def render_preview_results(search_state, refs, rows):
     to that render.
     """
     refs.results_container.clear()
+    _clear_top_pager(refs)
     search_state.displayed_results = rows
     search_state.expanded_index = None
     search_state.expansion_refs = {}

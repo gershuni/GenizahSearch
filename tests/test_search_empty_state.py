@@ -264,7 +264,8 @@ def test_an_empty_search_names_its_query_and_mode_and_offers_the_others(server, 
         seen['second'] = server.queue.payloads[1]['arguments']
 
     run(driver, count=1)
-    assert 'Ready to search.' not in seen['all']
+    from web.pages.search_empty_state import IDLE_TEXT_LEAD
+    assert IDLE_TEXT_LEAD not in seen['all'] and 'Ready to search.' not in seen['all']
     assert seen['html'] and 'No results for <bdi dir="auto"' in seen['html'][0]
     assert '>שלום</bdi> in Exact.' in seen['html'][0]
     assert seen['texts'] == ['Search again in:', 'Fuzzy', 'Variants', 'Advanced: \u200f#שלום',

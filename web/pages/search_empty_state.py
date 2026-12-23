@@ -6,8 +6,12 @@ while the count above it said "0 Results". Four states are told apart now
 (``empty_state_kind``, pure):
 
 * ``IDLE`` -- no search has finished on this page (or it was cleared, or the last one was
-  refused or never ran): the magnifier and "Ready to search.", as before; the same when the
-  page opens with no search to run (``render_idle_state``, called by ``web/pages/search.py``).
+  refused or never ran), and when the page opens with no search to run (``render_idle_state``,
+  called by ``web/pages/search.py``): what to type in the mode chosen, four example searches of
+  that mode a click runs (``shared/search_mode_examples.py::mode_examples``, the box's own
+  examples), and other ways to start: Tabular Search, the catalogue, Pick from the shelf
+  (``IdleStarts``). It changes with the mode (``refill_idle_state``). The results bar above it
+  is hidden while it shows (common.css, ``search-idle-state``).
 * ``ZERO_IN_SCOPE`` -- a search within results found nothing: "0 results within current
   scope" and "Back to previous step", as before; only while a refinement chain exists, so a
   flag left over from an earlier chain never comes back on a plain search.
@@ -33,11 +37,14 @@ once Search within has narrowed it), under the others the site's own page.
 from __future__ import annotations
 
 import html
-from typing import Optional, Tuple
+from dataclasses import dataclass
+from typing import Any, Awaitable, Callable, Optional, Tuple
 
 from shared.empty_search_offers import offer_order
 from shared.search_box_input import split_placeholder
+from shared.search_mode_examples import mode_examples, mode_lead
 from web.verbatim import ATTR as VERBATIM_ATTR
+from web.verbatim import PROPS as VERBATIM_PROPS
 
 IDLE = 'idle'
 ZERO_IN_SCOPE = 'zero_in_scope'
@@ -106,17 +113,99 @@ def bidi_query_html(sentence: str, query: str) -> str:
             f'{safe(query)}</bdi>{safe(after)}')
 
 
-def render_idle_state() -> None:
-    """Before a search, in the results area (the caller's container): the magnifier and "Ready to
-    search."."""
+#: The modes that search the transcriptions: their idle state says so in one sentence of its own.
+TEXT_MODES = frozenset({'exact', 'variants', 'variants_extended', 'variants_maximum', 'fuzzy',
+                        'responsa', 'Regex'})
+IDLE_TEXT_LEAD = 'Type words or a phrase to search the transcriptions'
+IDLE_EXAMPLES_LEAD = 'Or try an example search ({mode}):'
+IDLE_MORE_WAYS = 'More ways to start:'
+
+
+@dataclass
+class IdleStarts:
+    """What the results area offers before a search, from the page (web/pages/search.py).
+
+    *mode*: the mode chosen. *run_example(query)*: the query typed into the box and run as Enter
+    there (``InputNotice.run_example``). *tabular*: opens Tabular Search, as the form's button.
+    *catalogue*: the catalogue's mode chosen, or None where the catalogue is not served or not
+    ready (asked at each drawing). *shelf_button*: builds Pick from the shelf where it is called,
+    None where the shelf tree is not served. *box*: the idle state shown, which a change of mode
+    draws again (``refill_idle_state``)."""
+    mode: Callable[[], str]
+    run_example: Callable[[str], Awaitable[Any]]
+    tabular: Optional[Callable[[], Any]] = None
+    catalogue: Optional[Callable[[], Optional[Callable[[], Any]]]] = None
+    shelf_button: Optional[Callable[[], Any]] = None
+    box: Any = None
+
+
+def idle_lead(mode: Optional[str], tr) -> str:
+    """The idle state's first line in *mode*: what to type."""
+    if mode in TEXT_MODES or not mode:
+        return tr(IDLE_TEXT_LEAD)
+    if mode == 'pgp_tags':
+        return tr("Ready to search.")
+    return mode_lead(mode, tr)
+
+
+def render_idle_state(starts: Optional[IdleStarts] = None) -> None:
+    """Before a search, in the results area (the caller's container): what to type in the mode
+    chosen, its example searches and the other ways to start (``starts``); without ``starts``,
+    the first line alone."""
+    from nicegui import ui
+
+    box = ui.column().classes('w-full items-center gap-3 search-idle-state').mark('search-idle-state')
+    _fill_idle_state(box, starts)
+    if starts is not None:
+        starts.box = box
+
+
+def refill_idle_state(starts: Optional[IdleStarts]) -> None:
+    """Draw the idle state again where it is shown (the mode changed); nothing where it is not."""
+    box = getattr(starts, 'box', None)
+    if box is None or box.is_deleted:
+        return
+    box.clear()
+    _fill_idle_state(box, starts)
+
+
+def _fill_idle_state(box, starts: Optional[IdleStarts]) -> None:
     from nicegui import ui
 
     from web.translations import tr
 
     muted = 'color: var(--text-muted);'
-    with ui.column().classes('w-full h-64 items-center justify-center').mark('search-idle-state'):
+    mode = starts.mode() if starts is not None else None
+    with box:
         ui.icon('search').classes('text-5xl').style(muted)
-        ui.label(tr("Ready to search.")).classes('mt-4').style(muted)
+        ui.label(idle_lead(mode, tr)).classes('text-center search-idle-lead').style('color: var(--text-secondary);')
+        if starts is None:
+            return
+        examples = mode_examples(mode) if mode != 'pgp_tags' else ()
+        if examples:
+            mode_name = tr(MODE_NAMES.get(mode, mode or ''))
+            ui.label(tr(IDLE_EXAMPLES_LEAD).replace('{mode}', mode_name)).classes(
+                'text-sm text-center').style(muted)
+            with ui.row().classes('items-center justify-center gap-2 search-idle-examples'):
+                for example in examples:
+                    async def _run(query=example):
+                        await starts.run_example(query)
+                    ui.button(example, icon='search', on_click=_run).props(
+                        f'outline rounded no-caps dense color=primary {VERBATIM_PROPS}').classes(
+                        'search-idle-example')
+        take_catalogue = starts.catalogue() if (starts.catalogue is not None and mode != 'Catalog') else None
+        if starts.tabular is None and take_catalogue is None and starts.shelf_button is None:
+            return
+        with ui.row().classes('items-center justify-center gap-1 search-idle-more'):
+            ui.label(tr(IDLE_MORE_WAYS)).classes('text-sm').style(muted)
+            if starts.tabular is not None:
+                ui.button(tr('Tabular Search'), icon='grid_view', on_click=starts.tabular).props(
+                    'flat dense no-caps color=primary').classes('text-sm')
+            if take_catalogue is not None:
+                ui.button(tr('Search the catalogue'), icon='library_books', on_click=take_catalogue).props(
+                    'flat dense no-caps color=primary').classes('text-sm')
+            if starts.shelf_button is not None:
+                starts.shelf_button()
 
 
 def render_empty_state(search_state, refs) -> None:
@@ -148,7 +237,7 @@ def render_empty_state(search_state, refs) -> None:
                           on_click=lambda: refs.undo_zero_result_refine()).classes('mx-auto')
             return
         if kind == IDLE:
-            render_idle_state()
+            render_idle_state(getattr(refs, 'idle_starts', None))
             return
         if kind == HIDDEN:
             with ui.column().classes('w-full h-64 items-center justify-center'):
