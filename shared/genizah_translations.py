@@ -6149,6 +6149,8 @@ TRANSLATIONS.update({
     "This page is not on genizahsearch.com.": "עמוד זה אינו נמצא באתר genizahsearch.com.",
     "Smaller text": "הקטנת הטקסט",
     "Larger text": "הגדלת הטקסט",
+    "Smaller transcription": "הקטנת התעתיק",
+    "Larger transcription": "הגדלת התעתיק",
 })
 
 # Composition Search tooltips in plain words.
@@ -6281,8 +6283,8 @@ TRANSLATIONS.update({
         "F1 פותח את העזרה בפרק של הלשונית שבה אתם נמצאים; גם הכפתורים הכתומים **?** עושים זאת.",
     "Ctrl+1 to Ctrl+7 jump between the sections, and Ctrl+F puts the cursor in the section's own search box.":
         "הקישו Ctrl+1 עד Ctrl+7 כדי לעבור בין הלשוניות, ו-Ctrl+F כדי להעביר את הסמן לתיבת החיפוש של הלשונית.",
-    "Ctrl+= and Ctrl+- make the text in the result lists larger or smaller, and Ctrl+0 returns to normal; **A−** and **A+** size the transcription.":
-        "Ctrl+= ו-Ctrl+- מגדילים ומקטינים את הכתב ברשימות התוצאות, ו-Ctrl+0 מחזיר לגודל הרגיל; **A−** ו-**A+** משנים את גודל התעתיק.",
+    "Ctrl+= and Ctrl+- make the program's text larger or smaller, and Ctrl+0 returns to normal; the **A−** and **A+** beside **Find** size the transcription.":
+        "Ctrl+= ו-Ctrl+- מגדילים ומקטינים את הטקסט בתוכנה, ו-Ctrl+0 מחזיר לגודל הרגיל; **A−** ו-**A+** שליד **מצא** משנים את גודל התעתיק.",
     "Prefer a menu down the side of the window? ☰ > **Move the menu to the side**.":
         "מעדיפים תפריט לאורך צד החלון? ☰ > **העברת התפריט לצד**.",
     "In the search results, Space ticks a result, Enter opens it, and Ctrl+Enter or Ctrl+B opens it in **Browse by Shelfmark**.":

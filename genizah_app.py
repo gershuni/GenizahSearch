@@ -3019,8 +3019,7 @@ class GenizahGUI(QMainWindow):
             key = seq.toString(QKeySequence.SequenceFormat.NativeText)
             section_keys.append(key)
             self.tabs.setTabToolTip(i, f"{self.tabs.tabText(i)} ({ltr(key)})")
-        # Ctrl+= (or Ctrl++) / Ctrl+- / Ctrl+0: larger, smaller, normal text --
-        # the transcription on the Browse tab, the result lists everywhere else.
+        # Ctrl+= (or Ctrl++) / Ctrl+- / Ctrl+0: larger, smaller, normal text, on every tab.
         for keys, step in (("Ctrl+=", 1), ("Ctrl++", 1), ("Ctrl+-", -1), ("Ctrl+0", 0)):
             shortcut = QShortcut(QKeySequence(keys), self)
             shortcut.activated.connect(lambda s=step: self._step_text_size(s))
@@ -3149,8 +3148,7 @@ class GenizahGUI(QMainWindow):
         self.corner_shortcuts_btn.clicked.connect(self.open_shortcuts)
         corner_widget.add(self.corner_shortcuts_btn, 3)
 
-        # Text size, the buttons beside the keys: the
-        # transcription on the Browse tab, the result lists elsewhere.
+        # Text size, the buttons beside the keys: the program's, on every tab.
         for name, label, tip, keys, step in (
                 ('corner_text_smaller_btn', "\u200eA\u2212\u200e", tr("Smaller text"), "Ctrl+-", -1),
                 ('corner_text_larger_btn', "\u200eA+\u200e", tr("Larger text"), "Ctrl+=", 1)):
@@ -7849,18 +7847,18 @@ class GenizahGUI(QMainWindow):
         self.browse_find_nav = FindNavigator(self.browse_find_input)
         browse_find_row.addWidget(self.browse_find_nav)
 
-        # Text size, as in the Manuscript Viewer's find row and shared with it
-        #. Ctrl+= / Ctrl+- / Ctrl+0 too, on this tab.
+        # The transcription's text size, as in the Manuscript Viewer's find row and
+        # shared with it. The keys are the program's text size, as on every tab.
         self.btn_b_text_smaller = QToolButton()
         # Left-to-right marks: in the Hebrew UI a bare "A-" displays as "-A".
         self.btn_b_text_smaller.setText("\u200eA\u2212\u200e")
-        self.btn_b_text_smaller.setToolTip(f"{tr('Smaller text')} ({key_label('Ctrl+-', CURRENT_LANG == 'he')})")
-        self.btn_b_text_smaller.setAccessibleName(tr("Smaller text"))
+        self.btn_b_text_smaller.setToolTip(tr("Smaller transcription"))
+        self.btn_b_text_smaller.setAccessibleName(tr("Smaller transcription"))
         self.btn_b_text_smaller.clicked.connect(lambda: self._browse_step_text_size(-TEXT_PT_STEP))
         self.btn_b_text_larger = QToolButton()
         self.btn_b_text_larger.setText("\u200eA+\u200e")
-        self.btn_b_text_larger.setToolTip(f"{tr('Larger text')} ({key_label('Ctrl+=', CURRENT_LANG == 'he')})")
-        self.btn_b_text_larger.setAccessibleName(tr("Larger text"))
+        self.btn_b_text_larger.setToolTip(tr("Larger transcription"))
+        self.btn_b_text_larger.setAccessibleName(tr("Larger transcription"))
         self.btn_b_text_larger.clicked.connect(lambda: self._browse_step_text_size(TEXT_PT_STEP))
         for _b in (self.btn_b_text_smaller, self.btn_b_text_larger):
             browse_find_row.addWidget(_b)
@@ -17363,13 +17361,8 @@ class GenizahGUI(QMainWindow):
             reading_text_size().set(new)
 
     def _step_text_size(self, step):
-        """Ctrl+= (1), Ctrl+- (-1), Ctrl+0 (0, back to normal)."""
-        if self.tabs.currentWidget() is getattr(self, 'browse_tab', None):
-            if step == 0:
-                reading_text_size().set(TEXT_PT_DEFAULT)
-            else:
-                self._browse_step_text_size(step * TEXT_PT_STEP)
-            return
+        """Ctrl+= (1), Ctrl+- (-1), Ctrl+0 (0, back to normal), and A- / A+ beside the
+        tabs: the program's text and the result lists, whatever tab is in front."""
         level = 0 if step == 0 else self.results_text_level + step
         level = max(0, min(len(self.RESULTS_TEXT_STEPS) - 1, level))
         if level != self.results_text_level or step == 0:

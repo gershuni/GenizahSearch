@@ -136,8 +136,7 @@
   to 5.75; A+ stopped at 39.75).
 - **Wording:** the setting is "Text size:" / "גודל הטקסט:" (was "Text size in result lists:"), its
   tooltip and Help's Text size section say what it sizes now (the program's text, some small
-  labels keeping their size, rather than the whole program), including that on the Browse by
-  Shelfmark tab the A- / A+ beside the tabs size the transcription, as the keys do.
+  labels keeping their size, rather than the whole program).
 - Tests (`tests/test_chrome_text_size_qt.py`, `tests/test_help_window_qt.py`,
   `tests/test_text_size.py`): the tab names, shown, stay whole after the window's own handler
   raises the size; the mode list, the side menu and a role button's floor follow a new size both

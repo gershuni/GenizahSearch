@@ -6,9 +6,9 @@ Ctrl+= / Ctrl+- / Ctrl+0), their headers take the window's size at that level
 (desktop/theme.py: TEXT_STEPS, smaller steps than the lists'), table rows
 grow when the text needs it, and snippet cells follow -- the ones already showing
 and the ones still to come, also under the Composition tree's style sheet, which
-keeps Qt from passing a font on; on the Browse tab the same keys size the
-transcription, which shares one saved size with the Manuscript Viewer (A- / A+ in
-either changes both).
+keeps Qt from passing a font on. The keys, and A- / A+ beside the tabs, do so on every
+tab, Browse too: the transcription has a size of its own, set by the A- / A+ beside
+Find and shared with the Manuscript Viewer (either changes both).
 """
 
 import os
@@ -179,7 +179,29 @@ def test_keys_step_the_lists_and_clamp(window):
     assert w.results_text_level == 0
 
 
-def test_on_the_browse_tab_the_keys_size_the_transcription_shared_with_the_viewer(window):
+def test_on_the_browse_tab_the_keys_size_the_program_and_leave_the_transcription(window):
+    """Browse has a pair of A- / A+ for its transcription beside Find; the pair beside the tabs
+    did the same there, and nothing on that tab changed the program's text."""
+    w = window
+    seen = []
+    rd.reading_text_size().changed.connect(seen.append)
+    rd.reading_text_size().changed.connect(w._browse_apply_text_size)
+    try:
+        w._browse_apply_text_size(16)
+        w.tabs.setCurrentWidget(w.browse_tab)
+        base = GenizahGUI._base_point_size()
+        w._step_text_size(1)
+        assert w.results_text_level == 1 and w.cfg == {"results_text_level": 1}
+        assert QApplication.font().pointSizeF() == base + theme.TEXT_STEPS[1]
+        w._step_text_size(0)
+        assert w.results_text_level == 0 and QApplication.font().pointSizeF() == base
+        assert w.browse_text.font().pointSize() == 16 and seen == []
+    finally:
+        rd.reading_text_size().changed.disconnect(seen.append)
+        rd.reading_text_size().changed.disconnect(w._browse_apply_text_size)
+
+
+def test_browses_own_buttons_size_the_transcription_shared_with_the_viewer(window):
     w = window
     seen = []
     rd.reading_text_size().changed.connect(seen.append)   # an open Manuscript Viewer
@@ -187,13 +209,11 @@ def test_on_the_browse_tab_the_keys_size_the_transcription_shared_with_the_viewe
     try:
         w._browse_apply_text_size(16)
         w.tabs.setCurrentWidget(w.browse_tab)
-        w._step_text_size(1)
+        w._browse_step_text_size(rd.TEXT_PT_STEP)
         assert w.browse_text.font().pointSize() == 16 + rd.TEXT_PT_STEP
         assert w.cfg == {rd.VIEWER_TEXT_PT_KEY: 16 + rd.TEXT_PT_STEP}   # the viewer's key
         assert seen == [16 + rd.TEXT_PT_STEP]
         assert w.results_text_level == 0          # the lists are untouched
-        w._step_text_size(0)
-        assert w.browse_text.font().pointSize() == rd.TEXT_PT_DEFAULT
         for _ in range(30):
             w._browse_step_text_size(rd.TEXT_PT_STEP)
         assert w.browse_text.font().pointSize() == rd.TEXT_PT_MAX

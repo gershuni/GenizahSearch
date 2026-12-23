@@ -188,7 +188,7 @@ TIPS = (
         "Ctrl+1 to Ctrl+7 jump between the sections, and Ctrl+F puts the cursor in the section's own search box.",
         show=None, used='section_key'),
     Tip('text_size',
-        "Ctrl+= and Ctrl+- make the text in the result lists larger or smaller, and Ctrl+0 returns to normal; **A−** and **A+** size the transcription.",
+        "Ctrl+= and Ctrl+- make the program's text larger or smaller, and Ctrl+0 returns to normal; the **A−** and **A+** beside **Find** size the transcription.",
         show='settings', used='text_size'),
     Tip('side_menu',
         "Prefer a menu down the side of the window? ☰ > **Move the menu to the side**.",

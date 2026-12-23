@@ -366,7 +366,7 @@ def build_stylesheet(dark: bool = False) -> str:
 
 # -- Text size ------------------------------------------------------------------------------------
 #: What the window's text gains, in points, at each level of Settings > Text size (Ctrl+= /
-#: Ctrl+- / Ctrl+0, A+ / A- away from Browse): a pixel a level at 96 dpi, 12 px text becoming
+#: Ctrl+- / Ctrl+0, A+ / A- beside the tabs): a pixel a level at 96 dpi, 12 px text becoming
 #: 13, 14 and 15. The result lists gain more, 0, 2, 4, 6 (``GenizahGUI.RESULTS_TEXT_STEPS``):
 #: they are what is read, and the tabs, toolbars and corner buttons around them have to fit in
 #: a window 1280 px wide at the largest level. With 3 points a level there the tab names were
