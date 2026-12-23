@@ -366,7 +366,7 @@ class ResultDialog(QDialog):
         self.btn_compact_toggle.setToolTip(tr("Compact"))
         self.btn_compact_toggle.setCheckable(True)
         self.btn_compact_toggle.setChecked(False)
-        self.btn_compact_toggle.setFixedWidth(36)
+        theme.follow_text_size(self.btn_compact_toggle, 0, width=36)
         self.btn_compact_toggle.clicked.connect(lambda checked: self._toggle_compact_mode(checked))
         self.btn_res_next = QPushButton(tr("Next Result ▶")); self.btn_res_next.clicked.connect(lambda: self.navigate_results(1))
         self.btn_res_next.setAutoDefault(False)
@@ -446,7 +446,7 @@ class ResultDialog(QDialog):
         # Image navigation (compact)
         compact_layout.addWidget(QLabel(tr("Image:")))
         self.btn_compact_pg_prev = QPushButton("<")
-        self.btn_compact_pg_prev.setFixedWidth(25)
+        theme.follow_text_size(self.btn_compact_pg_prev, 0, width=25)
         self.btn_compact_pg_prev.setAutoDefault(False)  # prevent Enter interception
         self.btn_compact_pg_prev.clicked.connect(lambda: self.load_page(offset=-1))
         compact_layout.addWidget(self.btn_compact_pg_prev)
@@ -457,7 +457,7 @@ class ResultDialog(QDialog):
         compact_layout.addWidget(self.lbl_compact_page)
 
         self.btn_compact_pg_next = QPushButton(">")
-        self.btn_compact_pg_next.setFixedWidth(25)
+        theme.follow_text_size(self.btn_compact_pg_next, 0, width=25)
         self.btn_compact_pg_next.setAutoDefault(False)  # prevent Enter interception
         self.btn_compact_pg_next.clicked.connect(lambda: self.load_page(offset=1))
         compact_layout.addWidget(self.btn_compact_pg_next)
@@ -587,7 +587,7 @@ class ResultDialog(QDialog):
         self.lbl_title.setWordWrap(True)
 
         # Controls Row
-        self.btn_img = QPushButton(tr("Go to Ktiv")); set_icon(self.btn_img, "open_in_new"); self.btn_img.clicked.connect(self.open_catalog); self.btn_img.setFixedWidth(100)
+        self.btn_img = QPushButton(tr("Go to Ktiv")); set_icon(self.btn_img, "open_in_new"); self.btn_img.clicked.connect(self.open_catalog); theme.follow_text_size(self.btn_img, 0, width=100)
         self.btn_external_link = LibraryLinkButton()
         # Princeton Geniza Project. Hidden until _on_rd_pgp_loaded reports a
         # url for this manuscript -- most manuscripts have no PGP document,
@@ -651,13 +651,13 @@ class ResultDialog(QDialog):
 
         # Item 6: full-size nav buttons are instance attributes so load_local_page
         # can enable/disable them (previously only compact buttons were updated).
-        self.btn_pg_prev = QPushButton(prev_arrow); self.btn_pg_prev.setFixedWidth(30); self.btn_pg_prev.setAutoDefault(False); self.btn_pg_prev.clicked.connect(lambda: self.load_page(offset=-1))
+        self.btn_pg_prev = QPushButton(prev_arrow); theme.follow_text_size(self.btn_pg_prev, 0, width=30); self.btn_pg_prev.setAutoDefault(False); self.btn_pg_prev.clicked.connect(lambda: self.load_page(offset=-1))
         # Item 1: replace editingFinished (fires on focus-loss too) with Enter-only
         # commit via returnPressed. setKeyboardTracking(False) prevents mid-edit
         # intermediate signals from valueChanged; returnPressed fires only on Enter.
-        self.spin_page = QSpinBox(); self.spin_page.setRange(1, 9999); self.spin_page.setFixedWidth(80); self.spin_page.setKeyboardTracking(False)
+        self.spin_page = QSpinBox(); self.spin_page.setRange(1, 9999); theme.follow_text_size(self.spin_page, 0, width=80); self.spin_page.setKeyboardTracking(False)
         self.spin_page.lineEdit().returnPressed.connect(self._commit_spin_page_jump)
-        self.btn_pg_next = QPushButton(next_arrow); self.btn_pg_next.setFixedWidth(30); self.btn_pg_next.setAutoDefault(False); self.btn_pg_next.clicked.connect(lambda: self.load_page(offset=1))
+        self.btn_pg_next = QPushButton(next_arrow); theme.follow_text_size(self.btn_pg_next, 0, width=30); self.btn_pg_next.setAutoDefault(False); self.btn_pg_next.clicked.connect(lambda: self.load_page(offset=1))
         self.lbl_total = QLabel("/ ?")
 
         self.lbl_img_label = QLabel("")

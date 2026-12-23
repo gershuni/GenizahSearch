@@ -12,16 +12,25 @@ instead, growing the container's height rather than its width.
 
 This is a corrected reimplementation, not a straight port: it skips hidden
 widgets (so toggling a control's visibility does not leave a gap or reserve
-space for it), and it is RTL-aware, because large parts of this app's UI are
-Hebrew and read right-to-left -- a flow layout that always fills left-to-right
-would misorder rows for those screens.
+space for it) unless a widget keeps its room when hidden (its size policy's
+retainSizeWhenHidden, as Qt's own layouts honour it), and it is RTL-aware,
+because large parts of this app's UI are Hebrew and read right-to-left -- a
+flow layout that always fills left-to-right would misorder rows for those
+screens.
+
+A row that was a QHBoxLayout keeps its look where it fits on one line: an item
+given a stretch (``addWidget(w, 1)``, ``insertWidget``, ``setStretchFactor``)
+takes the room its line has left, at least its own least width, and a stretch
+(``addStretch``, ``insertStretch``) pushes what follows it on its line to the
+far end, as in a box layout; where the line is too short, what does not fit
+goes to the next line, last item first.
 """
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt
+from PyQt6.QtCore import QEvent, QPoint, QRect, QSize, Qt
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QLayout, QSizePolicy, QStyle, QWidget
+from PyQt6.QtWidgets import QFrame, QLayout, QScrollArea, QSizePolicy, QSpacerItem, QStyle, QWidget
 
 
 class FlowLayout(QLayout):
@@ -34,6 +43,7 @@ class FlowLayout(QLayout):
         self._h_space = h_spacing
         self._v_space = v_spacing
         self._items = []
+        self._stretch = {}      # item -> its stretch factor, as a box layout's
         self._at_end = None     # add_at_end's widget
         if margin >= 0:
             self.setContentsMargins(margin, margin, margin, margin)
@@ -44,6 +54,41 @@ class FlowLayout(QLayout):
 
     def addItem(self, item):
         self._items.append(item)
+
+    def addWidget(self, widget, stretch=0):  # noqa: N802 - Qt API
+        super().addWidget(widget)
+        if stretch:
+            self._stretch[self._items[-1]] = stretch
+
+    def insertWidget(self, index, widget, stretch=0):  # noqa: N802 - QBoxLayout's
+        self.addWidget(widget, stretch)
+        self._move_last_to(index)
+
+    def addStretch(self, stretch=0):  # noqa: N802 - QBoxLayout's
+        self.insertStretch(-1, stretch)
+
+    def insertStretch(self, index, stretch=0):  # noqa: N802 - QBoxLayout's
+        """A stretch, held here (no widget owns it): on its line it takes the room the line has
+        left where no item there has a stretch, as a box layout's does."""
+        self._items.append(QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum))
+        if stretch:
+            self._stretch[self._items[-1]] = stretch
+        self._move_last_to(index)
+
+    def setStretchFactor(self, widget, stretch):  # noqa: N802 - QBoxLayout's
+        for item in self._items:
+            if item.widget() is widget:
+                self._stretch.pop(item, None)
+                if stretch:
+                    self._stretch[item] = stretch
+                self.invalidate()
+                return True
+        return False
+
+    def _move_last_to(self, index):
+        if 0 <= index < len(self._items) - 1:
+            self._items.insert(index, self._items.pop())
+        self.invalidate()
 
     def add_at_end(self, widget):
         """Add *widget* as the last item, placed at the far end of the line it ends (the left
@@ -74,10 +119,14 @@ class FlowLayout(QLayout):
 
     def takeAt(self, index):
         if 0 <= index < len(self._items):
-            return self._items.pop(index)
+            item = self._items.pop(index)
+            self._stretch.pop(item, None)
+            return item
         return None
 
     def expandingDirections(self):
+        if self._stretch or any(item.widget() is None for item in self._items):
+            return Qt.Orientation.Horizontal     # it has room to give out, as a box layout with a stretch
         return Qt.Orientation(0)
 
     def hasHeightForWidth(self):
@@ -95,10 +144,7 @@ class FlowLayout(QLayout):
 
     def minimumSize(self):
         size = QSize()
-        for item in self._items:
-            widget = item.widget()
-            if widget is not None and widget.isHidden():
-                continue
+        for item in self._visible_items():
             size = size.expandedTo(item.minimumSize())
         margins = self.contentsMargins()
         size += QSize(
@@ -109,9 +155,10 @@ class FlowLayout(QLayout):
     # -- internals ---------------------------------------------------
 
     def _visible_items(self):
+        """The items laid out: every one but a hidden widget, unless it keeps its room hidden."""
         for item in self._items:
             widget = item.widget()
-            if widget is not None and widget.isHidden():
+            if widget is not None and widget.isHidden() and not widget.sizePolicy().retainSizeWhenHidden():
                 continue
             yield item
 
@@ -129,6 +176,8 @@ class FlowLayout(QLayout):
         max_height = 0
         first = True
         for item in self._visible_items():
+            if item.widget() is None:
+                continue                    # a stretch: no room of its own, no spacing beside it
             item_size = item.sizeHint().expandedTo(item.minimumSize())
             if not first:
                 total_width += h_space
@@ -174,9 +223,6 @@ class FlowLayout(QLayout):
         )
         rtl = self._is_rtl()
 
-        x = effective_rect.x()
-        y = effective_rect.y()
-        line_height = 0
         h_space = self.horizontalSpacing()
         v_space = self.verticalSpacing()
         if h_space < 0:
@@ -184,58 +230,75 @@ class FlowLayout(QLayout):
         if v_space < 0:
             v_space = self._fallback_spacing()
 
-        row_items = []
-
-        def flush_row(row_y, row_height):
-            """Place the buffered row items.
-
-            Items are laid out left-to-right first (``left`` is that
-            position). For RTL, each item's x is then mirrored around the
-            layout's own rect -- not per-row -- so every row's leading edge
-            (first inserted item) lands on the same right edge, exactly like
-            QStyle.visualRect would, without calling it per item.
-            """
-            if not row_items or test_only:
-                return
-            for it, size, left in row_items:
-                if rtl:
-                    right_ltr = left + size.width() - 1
-                    x0 = effective_rect.left() + effective_rect.right() - right_ltr
-                else:
-                    x0 = left
-                it.setGeometry(
-                    QRect(
-                        QPoint(x0, row_y + (row_height - size.height()) // 2),
-                        size,
-                    )
-                )
-
+        # The lines: each item in turn on the current line while it fits, a stretch (no widget) on
+        # the line it falls on. An item with a stretch counts its least width here; what its line
+        # has left is its own when the line is placed.
+        lines, line, used = [], [], 0
         for item in self._visible_items():
-            item_size = item.sizeHint().expandedTo(item.minimumSize())
-            next_x = x + item_size.width() + h_space
+            if item.widget() is None:
+                line.append((item, QSize(0, 0)))
+                continue
+            least = item.minimumSize()
+            item_size = item.sizeHint().expandedTo(least)
+            if item in self._stretch:
+                item_size.setWidth(least.width())
+            if item_size.width() > effective_rect.width() > 0:
+                # Wider than a whole line: as wide as the line where the item can be narrower (a
+                # chip that shortens its label, desktop/widgets: ElidingChip). Laid out at its own
+                # width it ran past the line's edge, cut, or pushed the window wider.
+                item_size.setWidth(max(least.width(), effective_rect.width()))
+            started = any(it.widget() is not None for it, _size in line)
+            need = used + (h_space if started else 0) + item_size.width()
+            # An exactly-full line keeps its last item.
+            if need > effective_rect.width() and started:
+                lines.append(line)
+                line, need = [], item_size.width()
+            line.append((item, item_size))
+            used = need
+        lines.append(line)
 
-            # The item's right edge is next_x - h_space - 1 (QRect.right() is
-            # inclusive): an exactly-full row must not wrap its last item.
-            if next_x - h_space - 1 > effective_rect.right() and line_height > 0:
-                flush_row(y, line_height)
-                row_items = []
-                x = effective_rect.x()
-                y = y + line_height + v_space
-                next_x = x + item_size.width() + h_space
-                line_height = 0
-
-            if self._at_end is not None and item.widget() is self._at_end and line_height > 0:
-                # After other items on this line, and it fits: to the line's far end
-                x = effective_rect.right() - item_size.width() + 1
-                next_x = x + item_size.width() + h_space
-
-            row_items.append((item, item_size, x))
-            x = next_x
-            line_height = max(line_height, item_size.height())
-
-        flush_row(y, line_height)
-
+        y = effective_rect.y()
+        for n, line in enumerate(lines):
+            line_height = max((size.height() for _item, size in line), default=0)
+            if not test_only:
+                self._place(line, effective_rect, y, line_height, h_space, rtl)
+            if n < len(lines) - 1:
+                y += line_height + v_space
         return y + line_height - rect.y() + margins.bottom()
+
+    def _place(self, line, effective_rect, y, line_height, h_space, rtl):
+        """Place one line's items: the room the line has left goes to its items with a stretch
+        (by their factors, each up to its greatest width), else to its stretches; with neither,
+        ``add_at_end``'s widget goes to the line's far end. Items are laid out left-to-right first;
+        for RTL each item's x is then mirrored around the layout's own rect -- not per line -- so
+        every line's leading edge (first inserted item) lands on the same right edge, exactly like
+        QStyle.visualRect would, without calling it per item."""
+        widths = [size.width() for _item, size in line]
+        shown = [k for k, (item, _size) in enumerate(line) if item.widget() is not None]
+        spare = effective_rect.width() - sum(widths) - h_space * max(0, len(shown) - 1)
+        fill = [(k, self._stretch[item]) for k, (item, _size) in enumerate(line) if self._stretch.get(item, 0) > 0]
+        if not fill:
+            fill = [(k, 1) for k, (item, _size) in enumerate(line) if item.widget() is None]
+        if spare > 0 and fill:
+            total, given = sum(factor for _k, factor in fill), 0
+            for n, (k, factor) in enumerate(fill):
+                share = spare - given if n == len(fill) - 1 else spare * factor // total
+                given += share
+                widths[k] = min(widths[k] + share, line[k][0].maximumSize().width())
+        lefts, x = [], effective_rect.x()
+        for k, (item, _size) in enumerate(line):
+            if item.widget() is not None and k != shown[0]:
+                x += h_space
+            lefts.append(x)
+            x += widths[k]
+        if not fill and self._at_end is not None and len(shown) > 1 and line[shown[-1]][0].widget() is self._at_end:
+            # After other items on this line, and it fits: to the line's far end
+            lefts[shown[-1]] = effective_rect.right() - widths[shown[-1]] + 1
+        for k in shown:
+            item, size = line[k]
+            left, width = lefts[k], widths[k]
+            x0 = effective_rect.left() + effective_rect.right() - (left + width - 1) if rtl else left
+            item.setGeometry(QRect(QPoint(x0, y + (line_height - size.height()) // 2), QSize(width, size.height())))
 
 
 class FlowWidget(QWidget):
@@ -263,6 +326,137 @@ class FlowWidget(QWidget):
 
     def heightForWidth(self, width):
         return self.flow.heightForWidth(width)
+
+
+class CappedScroll(QScrollArea):
+    """*inner*, a widget whose height follows its width (a FlowWidget, a column holding one),
+    shown at its own height up to *share* of its parent's height, scrolling beyond: rows whose
+    items have no limit (a filter's chips, a sentence of its words) take no more of the window
+    than that at any text size, every item stays reachable, and what is below keeps the rest. It
+    never scrolls sideways: its least width is *inner*'s and room for the scroll bar."""
+
+    def __init__(self, inner: QWidget, share: float = 0.45, parent=None):
+        super().__init__(parent)
+        self._share = share
+        self._watched = None
+        self.setWidget(inner)
+        inner.setAutoFillBackground(False)               # setWidget paints it; the window shows
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.viewport().setAutoFillBackground(False)     # the window's own background shows
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+        inner.installEventFilter(self)
+        self._watch_parent()
+
+    def most(self) -> int:
+        """*share* of the parent's height; no limit before it has one."""
+        parent = self.parentWidget()
+        return int(parent.height() * self._share) if parent is not None and parent.height() > 0 else 1 << 24
+
+    def _watch_parent(self):
+        parent = self.parentWidget()
+        if parent is not self._watched:
+            if self._watched is not None:
+                self._watched.removeEventFilter(self)
+            if parent is not None:
+                parent.installEventFilter(self)
+            self._watched = parent
+
+    def event(self, event):
+        if event.type() == QEvent.Type.ParentChange and hasattr(self, "_watched"):   # not while made
+            self._watch_parent()
+        return super().event(event)
+
+    def eventFilter(self, watched, event):  # noqa: N802 - Qt API
+        if ((watched is self.widget() and event.type() == QEvent.Type.LayoutRequest)
+                or (watched is getattr(self, "_watched", None) and event.type() == QEvent.Type.Resize)):
+            self.updateGeometry()          # what it holds, or the room it may take, changed
+        return super().eventFilter(watched, event)
+
+    def _content(self, width: int) -> int:
+        inner = self.widget()
+        height = inner.heightForWidth(width)
+        return height if height >= 0 else inner.sizeHint().height()
+
+    def hasHeightForWidth(self):  # noqa: N802 - Qt API
+        return True
+
+    def heightForWidth(self, width):  # noqa: N802 - Qt API
+        return min(self._content(width), self.most())
+
+    def sizeHint(self):  # noqa: N802 - Qt API
+        hint = self.widget().sizeHint()
+        return QSize(hint.width(), self.heightForWidth(self.width() if self.width() > 0 else hint.width()))
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        width = self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width()
+        return QSize(width, self.sizeHint().height())
+
+
+class ScrollPane(QScrollArea):
+    """*inner*, a pane whose rows wrap (a column holding FlowWidgets), scrolling down where its place
+    is shorter than its rows need: a splitter, and a window, take a widget's least height from its
+    layout's least size, which counts one line of each wrapping row, so a pane given that ran its
+    lines over what follows it, and a pane held at its rows' height (some 850 px for Parallels
+    Search's at 800 px wide and the largest text) made the window taller than the screen allows.
+
+    Its content is as wide as it and as tall as its place, never shorter than its layout needs at
+    that width (each row as tall as its lines), and never scrolls sideways: the pane's least width is
+    *inner*'s and room for the scroll bar. Its least height is *lines* lines of text, or the whole
+    pane where that is less. Its size hint is *inner*'s at its width, so where its place has room
+    (the usual sizes) it is shown whole and as tall as before, with no scroll bar."""
+
+    def __init__(self, inner: QWidget, lines: int = 4, parent=None):
+        super().__init__(parent)
+        self._lines, self._hint = lines, None
+        self.setWidget(inner)                            # not resizable: _fit gives it its size
+        inner.setAutoFillBackground(False)               # setWidget paints it; the window shows
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.viewport().setAutoFillBackground(False)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)   # not a scroll area's Expanding
+        inner.installEventFilter(self)
+
+    def need(self, width: int) -> int:
+        """*inner*'s least height at *width*: each wrapping row as tall as its lines, the rest at its least."""
+        inner = self.widget()
+        layout, m = inner.layout(), inner.contentsMargins()
+        width = max(width, inner.minimumSizeHint().width()) - m.left() - m.right()
+        height = layout.minimumHeightForWidth(width) if layout.hasHeightForWidth() else -1
+        return (height if height >= 0 else layout.totalMinimumSize().height()) + m.top() + m.bottom()
+
+    def _width(self) -> int:
+        return self.viewport().width() if self.isVisible() else self.widget().sizeHint().width()
+
+    def _fit(self):
+        port, width = self.viewport(), self.viewport().width()
+        size = QSize(width, max(port.height(), self.need(width)))
+        if self.widget().size() != size:
+            self.widget().resize(size)
+        hint = self.sizeHint()
+        if hint != self._hint:                          # its rows took more or fewer lines
+            self._hint = hint
+            self.updateGeometry()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt API (also the viewport's, as a scroll bar comes or goes)
+        super().resizeEvent(event)
+        self._fit()
+
+    def eventFilter(self, watched, event):  # noqa: N802 - Qt API
+        if watched is self.widget() and event.type() == QEvent.Type.LayoutRequest:
+            self._fit()                                  # what it holds changed
+        return super().eventFilter(watched, event)
+
+    def sizeHint(self):  # noqa: N802 - Qt API
+        hint = self.widget().sizeHint()
+        return QSize(hint.width(), max(hint.height(), self.need(self._width())))
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        width = self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width()
+        return QSize(width, min(self._lines * self.fontMetrics().lineSpacing(), self.need(self._width())))
 
 
 def flow_group(*widgets, spacing=4):

@@ -59,10 +59,10 @@ def _state(w):
     }
 
 
-# The rest: the divider, the four switches and their "?".
-ADVANCED = {'row': True, 'regex': False, 'standard': True, 'choice_shown': True, 'rest': [True] * 6,
+# The rest: the divider, three switches, and the fourth with the row's "?" (they wrap as one).
+ADVANCED = {'row': True, 'regex': False, 'standard': True, 'choice_shown': True, 'rest': [True] * 5,
             'gap': True, 'tabular': True}
-REGEX = {'row': True, 'regex': True, 'standard': False, 'choice_shown': True, 'rest': [False] * 6,
+REGEX = {'row': True, 'regex': True, 'standard': False, 'choice_shown': True, 'rest': [False] * 5,
          'gap': False, 'tabular': False}
 
 
@@ -149,11 +149,15 @@ def test_standard_and_regex_open_the_advanced_row(search_tab):  # noqa: F811
     choice of the two. No legend of the signs: Standard's "?" lists them."""
     from PyQt6.QtWidgets import QFrame, QLabel
 
+    from desktop.option_help import HelpButton
+
     w, _panel = search_tab
     ch = w.syntax_choice
     row = w.responsa_sub_row.layout()
     widgets = [row.itemAt(i).widget() for i in range(row.count())]
     assert widgets[:4] == [ch.standard_box, ch.regex_box, ch.divider, w.chk_responsa_variants]
+    pair = w.chk_bidirectional.parentWidget()      # the row's "?" wraps with the last switch
+    assert pair in widgets and len(pair.findChildren(HelpButton)) == 1
     assert isinstance(ch.divider, QFrame) and ch.divider.frameShape() == QFrame.Shape.VLine
     for button, box, key in ((ch.standard, ch.standard_box, 'standard_syntax'),
                              (ch.regex, ch.regex_box, 'regex')):

@@ -1562,8 +1562,8 @@ def test_the_method_row_leads_the_panel():
     in the action row beside scope, Lab Mode, Deep Scan, Pause and Analyze,
     with its own help line under the PARAGRAPH controls two rows away."""
     seg = _function_source('create_composition_tab')
-    method = seg.index('in_l.addLayout(method_row)')
-    boundary = seg.index('in_l.addLayout(boundary_row)')
+    method = seg.index('in_l.addWidget(method_box)')        # each row wraps (a FlowWidget)
+    boundary = seg.index('in_l.addWidget(boundary_box)')
     passage = seg.index('in_l.addWidget(self.comp_passage_row)')  # wraps
     assert method < boundary, (
         'the paragraph controls come before the method that selects them')

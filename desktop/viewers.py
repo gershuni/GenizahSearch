@@ -16,8 +16,9 @@ from PyQt6.QtGui import (
 from PyQt6 import sip
 
 from genizah_core import Config, get_logger, tr
+from desktop import theme
 from desktop.image_loader import ImageLoaderThread, is_on_disk, memory_image
-from desktop.widgets import LibraryLinkButton, map_matching_image_index
+from desktop.widgets import LabelWideButton, LibraryLinkButton, map_matching_image_index
 from desktop.widgets.icons import set_icon
 from shared.codicological import bodleian_image_link_items, get_bodleian_links
 from shared.synthetic_sys_id import is_synthetic_sys_id
@@ -826,11 +827,11 @@ class ManuscriptViewerWidget(QWidget):
         self.combo_source.currentIndexChanged.connect(self._on_source_changed)
 
         btn_zoom_out = QPushButton("-")
-        btn_zoom_out.setFixedWidth(30)
+        theme.follow_text_size(btn_zoom_out, 0, width=30)   # grows with the text
         btn_zoom_out.clicked.connect(lambda: self.scroll_area.zoom_out())
 
         btn_zoom_in = QPushButton("+")
-        btn_zoom_in.setFixedWidth(30)
+        theme.follow_text_size(btn_zoom_in, 0, width=30)
         btn_zoom_in.clicked.connect(lambda: self.scroll_area.zoom_in())
 
         # Rotation controls
@@ -845,19 +846,18 @@ class ManuscriptViewerWidget(QWidget):
         btn_rot_left = QPushButton()
         set_icon(btn_rot_left, "rotate_left", label=False)
         btn_rot_left.setToolTip(tr("Rotate Left 90\u00b0"))
-        btn_rot_left.setFixedWidth(30)
+        theme.follow_text_size(btn_rot_left, 0, width=30)
         btn_rot_left.clicked.connect(lambda: self.adjust_rotation(-90))
 
         btn_rot_right = QPushButton()
         set_icon(btn_rot_right, "rotate_right", label=False)
         btn_rot_right.setToolTip(tr("Rotate Right 90\u00b0"))
-        btn_rot_right.setFixedWidth(30)
+        theme.follow_text_size(btn_rot_right, 0, width=30)
         btn_rot_right.clicked.connect(lambda: self.adjust_rotation(90))
 
-        btn_rot_reset = QPushButton(tr('Reset'))
+        btn_rot_reset = LabelWideButton(tr('Reset'))   # as wide as its label and icon
         set_icon(btn_rot_reset, "restart_alt", emoji="\u21a9\ufe0f")
         btn_rot_reset.setToolTip(tr("Reset rotation"))
-        btn_rot_reset.setMaximumWidth(60)
         btn_rot_reset.clicked.connect(lambda: self.slider_rotation.setValue(0))
 
         self.btn_external = LibraryLinkButton(icon="link")
@@ -895,7 +895,7 @@ class ManuscriptViewerWidget(QWidget):
         btn_fullscreen = QPushButton()
         set_icon(btn_fullscreen, "fullscreen", label=False)
         btn_fullscreen.setToolTip(tr("Fullscreen"))
-        btn_fullscreen.setFixedWidth(30)
+        theme.follow_text_size(btn_fullscreen, 0, width=30)
         btn_fullscreen.clicked.connect(self._open_fullscreen)
         self.image_toolbar.add(btn_fullscreen, PINNED)
 
@@ -908,7 +908,7 @@ class ManuscriptViewerWidget(QWidget):
         self.btn_adjust.setAccessibleName(tr("Image adjustments"))
         self.btn_adjust.setCheckable(True)
         self.btn_adjust.setChecked(True)
-        self.btn_adjust.setFixedWidth(30)
+        theme.follow_text_size(self.btn_adjust, 0, width=30)
         self.btn_adjust.toggled.connect(self.set_adjustments_visible)
         self.image_toolbar.add(self.btn_adjust, PINNED)
         self._fullscreen_window = None
@@ -971,13 +971,13 @@ class ManuscriptViewerWidget(QWidget):
         self.btn_invert = QPushButton()
         set_icon(self.btn_invert, "invert_colors", label=False)
         self.btn_invert.setCheckable(True)
-        self.btn_invert.setFixedWidth(30)
+        theme.follow_text_size(self.btn_invert, 0, width=30)
         self.btn_invert.setToolTip(tr("Invert Colors"))
         adj_bar.addWidget(self.btn_invert)
 
         btn_reset_adj = QPushButton()
         set_icon(btn_reset_adj, "restart_alt", label=False)
-        btn_reset_adj.setFixedWidth(30)
+        theme.follow_text_size(btn_reset_adj, 0, width=30)
         btn_reset_adj.setToolTip(tr("Reset Image"))
         adj_bar.addWidget(btn_reset_adj)
 

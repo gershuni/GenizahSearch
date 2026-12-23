@@ -364,6 +364,213 @@ def build_stylesheet(dark: bool = False) -> str:
     return "\n".join(rules) + "\n"
 
 
+# -- Text size ------------------------------------------------------------------------------------
+#: What the window's text gains, in points, at each level of Settings > Text size (Ctrl+= /
+#: Ctrl+- / Ctrl+0, A+ / A- away from Browse): a pixel a level at 96 dpi, 12 px text becoming
+#: 13, 14 and 15. The result lists gain more, 0, 2, 4, 6 (``GenizahGUI.RESULTS_TEXT_STEPS``):
+#: they are what is read, and the tabs, toolbars and corner buttons around them have to fit in
+#: a window 1280 px wide at the largest level. With 3 points a level there the tab names were
+#: cut down to a word or two.
+TEXT_STEPS = (0.0, 0.75, 1.5, 2.25)
+#: On a widget whose text follows the level: its size, in points from the window's base size.
+TEXT_OFFSET_PROPERTY = "textOffset"
+#: On a widget whose fixed width or height follows the level: that size at the first level of the
+#: 9 pt base (``DEFAULT_BASE_PT``), in pixels.
+TEXT_WIDTH_PROPERTY = "textWidth"
+TEXT_HEIGHT_PROPERTY = "textHeight"
+
+#: The program's own text size in points before any level (the system's, 9 pt Segoe UI on
+#: Windows; None until ``set_text_level`` is told it) and the level.
+_text = {"base": None, "level": 0}
+#: The base size when none has been given.
+DEFAULT_BASE_PT = 9.0
+
+
+def base_pt() -> float | None:
+    """The program's text size at the first level, in points, once ``set_text_level`` was told
+    it: the application's font is that size plus the level's step after that."""
+    return _text["base"]
+
+
+def text_pt(offset: float = 0.0, level: int | None = None) -> float:
+    """The size, in points, of text *offset* points from the window's base size, at *level*
+    (the level now when left out)."""
+    if level is None:
+        level = _text["level"]
+    return (_text["base"] or DEFAULT_BASE_PT) + TEXT_STEPS[level] + offset
+
+
+def follow_text_size(widget, offset: float = 0.0, *, width: int | None = None,
+                     height: int | None = None) -> None:
+    """Size *widget*'s text *offset* points from the window's base size, now and at every level.
+
+    The offset says how the text stands to the window's: 0 is the window's size, -0.75 is the
+    11 px a quiet label had beside 9 pt (12 px) text, 3 is the 16 px of an icon drawn with a
+    symbol. *width* and *height* are a fixed width and height at the first level of the 9 pt base
+    (``DEFAULT_BASE_PT``), in pixels; they grow with the text, from that size, so also where the
+    system's own text is larger, and are never less than the label needs (``label_room``): give
+    them after the widget's text, icon and stylesheet. The widgets inside *widget* do not take its size where *widget*
+    or they have a stylesheet (``set_text_level`` says why): give each its own offset.
+
+    The size is the widget's font, not a ``font-size`` in its stylesheet: a stylesheet's size
+    would be the widget's whatever its font said, and would have to be written again at every
+    level. A stylesheet that names a size must not be given to the widget as well."""
+    widget.setProperty(TEXT_OFFSET_PROPERTY, float(offset))
+    widget.setProperty(TEXT_WIDTH_PROPERTY, width)
+    widget.setProperty(TEXT_HEIGHT_PROPERTY, height)
+    _size(widget)
+
+
+def _size(widget) -> None:
+    offset = widget.property(TEXT_OFFSET_PROPERTY)
+    font = widget.font()
+    size = text_pt(offset)
+    if font.pointSizeF() != size:
+        font.setPointSizeF(size)
+        widget.setFont(font)
+        _forget_list_sizes(widget)
+    grown = text_grown(offset)
+    width = widget.property(TEXT_WIDTH_PROPERTY)
+    height = widget.property(TEXT_HEIGHT_PROPERTY)
+    if width or height:
+        room = label_room(widget)
+        if width:
+            widget.setFixedWidth(max(round(width * grown), room[0]))
+        if height:
+            widget.setFixedHeight(max(round(height * grown), room[1]))
+
+
+def refit(widget) -> None:
+    """Size *widget* again where ``follow_text_size`` gave it a fixed size, after a change to what
+    it shows: an icon given after its size (desktop/widgets/icons.py: ``set_icon``)."""
+    if widget.property(TEXT_OFFSET_PROPERTY) is not None:
+        _size(widget)
+
+
+def text_grown(offset: float = 0.0) -> float:
+    """How much larger text *offset* points from the window's size is now than at the first level
+    of the 9 pt base, which the program's pixel sizes were drawn for (never less than 1): a system
+    whose own text is larger (Windows' Text size) has larger text at every level, and a height of
+    26 px held 15 pt text cut at the first level."""
+    return max(1.0, text_pt(offset) / (DEFAULT_BASE_PT + offset))
+
+
+def label_room(widget, text: str | None = None) -> tuple[int, int]:
+    """The least width and height that show *widget*'s whole label (*text*, given, in its place),
+    (0, 0) for one that shortens its own (``shown_label``, ``shown_text``: desktop/widgets) or
+    wraps it: a fixed size never cuts it, also where the label is longer than the size was drawn
+    for (another language, a font whose letters are wider than Segoe UI's). A push button's room
+    is its label's (and icon's, and its menu's arrow) with its style's margins around it, without
+    the least width Fusion gives any button with a label; a list's (combo box) is its longest
+    row's, as Qt reckons a list's size from its rows; a spin box's is its size hint, which holds
+    its longest value."""
+    from PyQt6.QtCore import QRect, QSize, Qt
+    from PyQt6.QtWidgets import (
+        QAbstractButton, QAbstractSpinBox, QComboBox, QLabel, QPushButton, QStyle, QStyleOptionButton,
+        QStyleOptionComboBox,
+    )
+    if hasattr(widget, "shown_label") or hasattr(widget, "shown_text"):
+        return 0, 0
+    if isinstance(widget, QPushButton):
+        text, icon = widget.text() if text is None else text, not widget.icon().isNull()
+        if not text and not icon:
+            return 0, 0
+        opt = QStyleOptionButton()
+        try:
+            widget.initStyleOption(opt)        # protected: PyQt reaches it on a button Python made
+        except RuntimeError:
+            return 0, 0
+        opt.rect = QRect(0, 0, 1000, 1000)
+        inner = widget.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, opt, widget)
+        need = widget.fontMetrics().size(Qt.TextFlag.TextShowMnemonic, text) if text else QSize(0, 0)
+        w, h = need.width(), need.height()
+        if icon:                               # as QPushButton.sizeHint counts it (overflow_row)
+            w += widget.iconSize().width() + 4
+            h = max(h, widget.iconSize().height())
+        if widget.menu() is not None:
+            w += widget.style().pixelMetric(QStyle.PixelMetric.PM_MenuButtonIndicator, opt, widget)
+        return w + 1000 - inner.width(), h + 1000 - inner.height()
+    if isinstance(widget, QComboBox):
+        fm, widest = widget.fontMetrics(), 0
+        for i in range(widget.count()):
+            icon = widget.iconSize().width() + 4 if not widget.itemIcon(i).isNull() else 0
+            widest = max(widest, fm.boundingRect(widget.itemText(i)).width() + icon)
+        opt = QStyleOptionComboBox()
+        widget.initStyleOption(opt)
+        size = widget.style().sizeFromContents(QStyle.ContentsType.CT_ComboBox, opt,
+                                               QSize(widest, max(fm.height(), 14) + 2), widget)
+        return size.width(), size.height()
+    if isinstance(widget, QAbstractSpinBox):
+        hint = widget.sizeHint()
+        return hint.width(), hint.height()
+    if isinstance(widget, QLabel) and widget.wordWrap():
+        return 0, 0
+    if isinstance(widget, (QAbstractButton, QLabel)):
+        hint = widget.sizeHint()
+        return hint.width(), hint.height()
+    return 0, 0
+
+
+def set_text_level(app, level: int, base: float | None = None) -> int:
+    """Make *level* the program's text size: the application's font, and the widgets
+    ``follow_text_size`` was given, now and those made later. *base* is the size at the first
+    level, in points, when it is known. The level is held to the steps there are; the one used
+    is returned.
+
+    The size is the application's font, not the main window's: Qt sizes a widget that has a
+    stylesheet, and every widget inside one, from the application's font, and only when the
+    widget is polished (measured with PyQt 6.10: a window's new font reached none of them, and
+    neither did the application's until they were polished again). So the font is set on the
+    application and those widgets are polished again; windows and widgets made later start at
+    the size."""
+    try:
+        level = max(0, min(len(TEXT_STEPS) - 1, int(level)))
+    except (TypeError, ValueError):
+        level = 0
+    if base is not None and base > 0:
+        _text["base"] = float(base)
+    _text["level"] = level
+    font = app.font()
+    if font.pointSizeF() != text_pt():
+        font.setPointSizeF(text_pt())
+        app.setFont(font)
+        for widget in app.allWidgets():
+            if _under_a_stylesheet(widget):
+                style = widget.style()
+                style.unpolish(widget)
+                style.polish(widget)
+                widget.updateGeometry()
+        # A role button's floor was decided in the old font: a label that needed less than
+        # BUTTON_MIN_WIDTH may need more now, and the floor would let a crowded row cut it.
+        for widget in app.allWidgets():
+            if role_of(widget) is not None:
+                _fit_width(widget)
+            _forget_list_sizes(widget)
+    for widget in app.allWidgets():
+        if widget.property(TEXT_OFFSET_PROPERTY) is not None:
+            _size(widget)
+    return level
+
+
+def _forget_list_sizes(widget) -> None:
+    """A list (combo box) whose font changed keeps the least width it measured in its old font
+    (Qt 6 drops only its size hint on a font change), and a crowded row squeezes it to that width,
+    under its rows: a style change drops both."""
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtWidgets import QApplication, QComboBox
+    if isinstance(widget, QComboBox):
+        QApplication.sendEvent(widget, QEvent(QEvent.Type.StyleChange))
+
+
+def _under_a_stylesheet(widget) -> bool:
+    """Whether *widget* or a widget it is inside has a stylesheet of its own."""
+    while widget is not None:
+        if widget.styleSheet():
+            return True
+        widget = widget.parentWidget()
+    return False
+
+
 def is_dark(palette) -> bool:
     """The probe the rest of the desktop code uses: a window darker than mid grey."""
     return palette.window().color().lightness() < 128

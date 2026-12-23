@@ -30,7 +30,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 474: the version in the main window's corner went, and its style with it.
 #: 471: the Viewer's Edit is Exit Edit in the danger role (desktop/result_dialog.py, two), and Visual
 #: Similarity the toggle role (desktop/join_workbench.py).
-PINNED = 471
+#: 460 with the text size's eleven fewer: styles that held only a font size went (theme.follow_text_size).
+PINNED = 460
 
 
 def _files():

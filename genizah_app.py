@@ -62,7 +62,8 @@ from desktop.search_scope import (COMPOSITION, SEARCH, TABS, scope_of, scope_pro
                                   tab_for_index)
 from desktop.search_run import comp_run_of, search_run_of
 from desktop.search_row1 import (
-    keep_mode_list_in_place, show_for_tags as show_row1_for_tags, show_mode_extras, tabular_search_button,
+    fit_search_slot, keep_mode_list_in_place, show_for_tags as show_row1_for_tags, show_mode_extras,
+    tabular_search_button,
 )
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
@@ -72,13 +73,13 @@ from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread,
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
     text_has_pattern_markers,
-    ActionsHoverWidget, LibraryLinkButton, show_list_state,
+    ActionsHoverWidget, ElidingButton, ElidingChip, FittedLabel, LibraryLinkButton, show_list_state,
     FindNavigator, apply_find_highlight, markers_to_bold_html, mark_pattern_hits, text_lines_to_html,
-    exact_hit_at, mark_hits, page_text_shown, result_hit,
+    exact_hit_at, mark_hits, page_text_shown, result_hit, WrappedValue,
     _get_folio_number_from_shelfmark,
     _get_folio_image_index, _get_folio_side_image_index,
     _get_initial_image_index,
-    ShelfmarkCompleter,
+    ShelfmarkCompleter, grow_with_text, on_font_change,
 )
 from desktop.column_chooser import ColumnChooser, ColumnFitter
 from desktop import result_table  # the results table's hits, selected row, snippet and widths
@@ -104,7 +105,7 @@ from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_I
                                     show_mode_examples, signs_tooltip, source_text as _catalog_source_text,
                                     step_mode as _combo_step_mode, telemetry_mode as _combo_telemetry_mode)
 from desktop.qt_translations import install_qt_translations
-from desktop.widgets.flow_layout import FlowWidget, flow_group
+from desktop.widgets.flow_layout import CappedScroll, FlowWidget, ScrollPane, flow_group
 from desktop.widgets.overflow_row import ICON_ONLY, OverflowRow
 from desktop.widgets.tab_order import chain_layouts
 from desktop.widgets.side_nav import (
@@ -2164,6 +2165,10 @@ class GenizahGUI(QMainWindow):
         # menus; Qt still keeps the window at least as large as
         # its layouts need.
         self.setMinimumSize(*self._main_window_floor())
+        # The program's text follows Settings > Text size (desktop/theme.py: TEXT_STEPS), from
+        # the first widget made; the result lists by larger steps (_apply_results_text_level).
+        theme.set_text_level(QApplication.instance(), load_app_config().get(self.RESULTS_TEXT_KEY, 0),
+                             self._base_point_size())
         log_tls_relaxation_notice()
 
         self.meta_mgr = None
@@ -3124,10 +3129,11 @@ class GenizahGUI(QMainWindow):
             QPushButton {
                 background-color: #e8f4fc; color: #1a73e8;
                 border: 1px solid #1a73e8; border-radius: 4px;
-                padding: 3px 8px; font-weight: bold; font-size: 11px;
+                padding: 3px 8px; font-weight: bold;
             }
             QPushButton:hover { background-color: #1a73e8; color: white; }
         """)
+        theme.follow_text_size(self.corner_website_btn, -0.75)
         corner_widget.add(self.corner_website_btn, 4, short_text=ICON_ONLY)
 
         # Keyboard shortcuts, beside A-: the side menu has
@@ -3137,8 +3143,9 @@ class GenizahGUI(QMainWindow):
         self.corner_shortcuts_btn.setFlat(True)
         self.corner_shortcuts_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_shortcuts_btn.setToolTip(f"{tr('Keyboard shortcuts')} ({ltr('Ctrl+/')})")
-        self.corner_shortcuts_btn.setStyleSheet("font-size: 16px; padding: 1px 2px;")
-        self.corner_shortcuts_btn.setFixedWidth(30)
+        self.corner_shortcuts_btn.setStyleSheet("padding: 1px 2px;")
+        # The symbols are drawn at 16 px beside 9 pt (12 px) text, in a button 30 px wide.
+        theme.follow_text_size(self.corner_shortcuts_btn, 3, width=30)
         self.corner_shortcuts_btn.clicked.connect(self.open_shortcuts)
         corner_widget.add(self.corner_shortcuts_btn, 3)
 
@@ -3151,8 +3158,8 @@ class GenizahGUI(QMainWindow):
             btn.setFlat(True)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setToolTip(f"{tip} ({ltr(keys)})")
-            btn.setStyleSheet("font-size: 13px; font-weight: bold; padding: 1px 2px;")
-            btn.setFixedWidth(30)
+            btn.setStyleSheet("font-weight: bold; padding: 1px 2px;")
+            theme.follow_text_size(btn, 0.75, width=30)   # 13 px beside 9 pt
             btn.clicked.connect(lambda _c=False, s=step: self._step_text_size(s))
             setattr(self, name, btn)
             corner_widget.add(btn, 3)
@@ -3163,8 +3170,8 @@ class GenizahGUI(QMainWindow):
         self.corner_puzzle_btn.setFlat(True)
         self.corner_puzzle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_puzzle_btn.setToolTip(f"{tr('Fragment Puzzle')} ({ltr('Ctrl+8')})")
-        self.corner_puzzle_btn.setStyleSheet("font-size: 16px; padding: 1px 2px;")
-        self.corner_puzzle_btn.setFixedWidth(30)
+        self.corner_puzzle_btn.setStyleSheet("padding: 1px 2px;")
+        theme.follow_text_size(self.corner_puzzle_btn, 3, width=30)
         self.corner_puzzle_btn.clicked.connect(self._open_puzzle_window)
         corner_widget.add(self.corner_puzzle_btn, 3)
 
@@ -3174,8 +3181,8 @@ class GenizahGUI(QMainWindow):
         self.corner_joins_btn.setFlat(True)
         self.corner_joins_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_joins_btn.setToolTip(f"{tr('Joins Lab')} ({ltr('Ctrl+9')})")
-        self.corner_joins_btn.setStyleSheet("font-size: 16px; padding: 1px 2px;")
-        self.corner_joins_btn.setFixedWidth(30)
+        self.corner_joins_btn.setStyleSheet("padding: 1px 2px;")
+        theme.follow_text_size(self.corner_joins_btn, 3, width=30)
         self.corner_joins_btn.clicked.connect(self.open_join_workbench)
         corner_widget.add(self.corner_joins_btn, 3)
 
@@ -3185,8 +3192,8 @@ class GenizahGUI(QMainWindow):
         self.corner_settings_btn.setFlat(True)
         self.corner_settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_settings_btn.setToolTip(f"{tr('Settings')} ({ltr('Ctrl+,')})")
-        self.corner_settings_btn.setStyleSheet("font-size: 16px; padding: 1px 2px;")
-        self.corner_settings_btn.setFixedWidth(30)
+        self.corner_settings_btn.setStyleSheet("padding: 1px 2px;")
+        theme.follow_text_size(self.corner_settings_btn, 3, width=30)
         self.corner_settings_btn.clicked.connect(self._open_settings_dialog)
         corner_widget.add(self.corner_settings_btn, -1)
 
@@ -3282,8 +3289,9 @@ class GenizahGUI(QMainWindow):
         self.nav_version_btn.setToolTip(tr("Check for updates"))
         self.nav_version_btn.clicked.connect(self.check_updates_manual)
         self.nav_version_btn.setStyleSheet(
-            "QPushButton { color: #7f8c8d; font-size: 10px; border: none; padding: 2px; }"
+            "QPushButton { color: #7f8c8d; border: none; padding: 2px; }"
             "QPushButton:hover { text-decoration: underline; }")
+        theme.follow_text_size(self.nav_version_btn, -1.5)   # 10 px beside 9 pt
         self.side_nav.add_widget(self.nav_version_btn)
         # Its right-click menu offers the way back too (the narrow-window menu
         # lists the entry itself).
@@ -5977,10 +5985,8 @@ class GenizahGUI(QMainWindow):
         top_layout = QVBoxLayout(top_container)
         top_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Row 1: Query & Search Buttons (wrapped in container for PGP Tags mode hide)
-        self.search_row1_container = QWidget()
-        row1 = QHBoxLayout(self.search_row1_container)
-        row1.setContentsMargins(0, 0, 0, 0)
+        # Row 1: Query & Search Buttons; wraps at the largest sizes (desktop/search_row1.py)
+        self.search_row1_container = FlowWidget(margin=0); row1 = self.search_row1_container.flow
         self.query_input = QLineEdit()   # its lead text: the mode's example (show_mode_examples below)
         self.query_input.returnPressed.connect(self.toggle_search)
         self.query_input.textChanged.connect(self._on_query_text_changed)
@@ -6064,7 +6070,6 @@ class GenizahGUI(QMainWindow):
         self.btn_search_pause = QPushButton(tr("Pause"))
         self.btn_search_pause.clicked.connect(
             lambda: self._on_pause_clicked(self._pause_search))
-        self.btn_search_pause.setFixedWidth(PAUSE_BTN_W)
         self._pause_search.button = self.btn_search_pause
         self._apply_pause_state(self._pause_search, 'hidden')
 
@@ -6075,9 +6080,7 @@ class GenizahGUI(QMainWindow):
         # empty slot is reserved -- the two problems the earlier revisions traded
         # against each other. RetainSizeWhenHidden is deliberately NOT set: the box,
         # not the button, is what holds the width.
-        _search_w = max(self.btn_search.sizeHint().width(), SEARCH_SLOT_W)
         self.search_btn_box = QWidget()
-        self.search_btn_box.setFixedWidth(_search_w)
         _btn_box = QHBoxLayout(self.search_btn_box)
         _btn_box.setContentsMargins(0, 0, 0, 0)
         _btn_box.setSpacing(2)
@@ -6087,9 +6090,9 @@ class GenizahGUI(QMainWindow):
         # here: a narrow button gets no width from the stylesheet.
         self.btn_search.setMinimumWidth(theme.NARROW_FLOOR)
         self.btn_search.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.btn_search_pause.setMinimumWidth(PAUSE_BTN_W)
         _btn_box.addWidget(self.btn_search)
         _btn_box.addWidget(self.btn_search_pause)
+        fit_search_slot(self.search_btn_box, self.btn_search, self.btn_search_pause, SEARCH_SLOT_W, PAUSE_BTN_W)
         row1.addWidget(self.search_btn_box)
 
         # smoke-fix (item 2): pre-search corpus selector.
@@ -6223,9 +6226,9 @@ class GenizahGUI(QMainWindow):
         self.spin_max_changes = QSpinBox()
         self.spin_max_changes.setRange(1, 3)
         self.spin_max_changes.setValue(self._level_max_changes())
-        self.spin_max_changes.setFixedWidth(40)
         self.spin_max_changes.setToolTip(_oh.line('variant_options', 'The × box'))
         self.spin_max_changes.setPrefix("×")
+        theme.follow_text_size(self.spin_max_changes, 0, width=40)   # after its prefix
         self.spin_max_changes.valueChanged.connect(self._on_max_changes_spin)
 
         # Add widgets to main container
@@ -6286,8 +6289,7 @@ class GenizahGUI(QMainWindow):
         self.text_position_combo = QComboBox()
         self.text_position_combo.addItems([tr("Anywhere"), tr("Start of text"), tr("End of text"), tr("Line starts"), tr("Line ends")])
         self.text_position_combo.setToolTip(tr("Constrain matches to text boundaries (for join detection)"))
-        self.text_position_combo.setMaximumWidth(120)
-        self.text_position_combo.setMinimumWidth(60)   # shrinkable: see exclude_input
+        theme.follow_text_size(self.text_position_combo, 0, width=120)   # its longest row, at every size
         # Highlight when set to a non-default position so the user always sees
         # the sticky state in the crowded toolbar row. The rule itself is
         # `_text_position_accent`, on the window: it has to read the live
@@ -6304,9 +6306,8 @@ class GenizahGUI(QMainWindow):
         # Gear button for search settings
         self.btn_search_settings = QPushButton()
         set_icon(self.btn_search_settings, "settings", label=False, side=18)
-        self.btn_search_settings.setFixedWidth(30)
+        theme.follow_text_size(self.btn_search_settings, 0, width=30)   # grows with its icon
         self.btn_search_settings.setToolTip(tr("Variant search settings"))
-        self.btn_search_settings.setStyleSheet("font-size: 14px;")
         self.btn_search_settings.clicked.connect(self.open_search_settings)
 
         self.btn_lab_mode_toggle = QPushButton(tr("Lab Mode"))
@@ -6435,10 +6436,8 @@ class GenizahGUI(QMainWindow):
 
 
         # --- Responsa Sub-Options Row (visible only when Responsa mode is selected) ---
-        self.responsa_sub_row = QWidget()
-        responsa_sub_layout = QHBoxLayout(self.responsa_sub_row)
-        responsa_sub_layout.setContentsMargins(0, 2, 0, 2)
-        responsa_sub_layout.setSpacing(12)
+        self.responsa_sub_row = FlowWidget(margin=0, h_spacing=12)   # wraps where the window is narrow
+        responsa_sub_layout = self.responsa_sub_row.flow; responsa_sub_layout.setContentsMargins(0, 2, 0, 2)
 
         self.chk_responsa_variants = QCheckBox(tr("Variants"))
         self.chk_responsa_variants.setToolTip(_oh.line('responsa_options', 'Variants'))
@@ -6454,8 +6453,8 @@ class GenizahGUI(QMainWindow):
 
         self.chk_bidirectional = QCheckBox(tr("Bidirectional"))
         self.chk_bidirectional.setToolTip(_oh.line('responsa_options', 'Bidirectional'))
-        responsa_sub_layout.addWidget(self.chk_bidirectional)
-        responsa_sub_layout.addWidget(_oh.help_button('responsa_options', self.open_help_center))
+        # The row's "?" wraps with the last of its options, never alone at the start of a line.
+        responsa_sub_layout.addWidget(flow_group(self.chk_bidirectional, _oh.help_button('responsa_options', self.open_help_center), spacing=12))
         # Standard / Regex, each with its "?" (Standard's lists the signs), open the row.
         self.syntax_choice = SyntaxChoice(responsa_sub_layout, self.mode_combo, self.open_help_center)
         self.fuzzy_choice = FuzzyChoice(self)   # ~ Fuzzy after the levels (desktop/variant_choice.py)
@@ -6495,7 +6494,7 @@ class GenizahGUI(QMainWindow):
         row1_line = QHBoxLayout()
         row1_line.setContentsMargins(0, 0, 0, 0)
         row1_line.addWidget(self.search_row1_container, 1)
-        row1_line.addWidget(btn_help)
+        row1_line.addWidget(btn_help, 0, Qt.AlignmentFlag.AlignTop)
         top_layout.addLayout(row1_line)
         top_layout.addWidget(self.responsa_sub_row)
         top_layout.addWidget(self.catalog_sub_row)
@@ -6517,7 +6516,7 @@ class GenizahGUI(QMainWindow):
         self.filter_chip_bar.setVisible(False)
         top_layout.addWidget(self.filter_chip_bar)
 
-        layout.addWidget(top_container)
+        layout.addWidget(ScrollPane(top_container))   # its rows wrap; in a short window it scrolls
 
         self.lab_panel_search = LabPanel(self, 'search')
         layout.addWidget(self.lab_panel_search)
@@ -6685,19 +6684,19 @@ class GenizahGUI(QMainWindow):
         # Separate export buttons
         self.btn_exp_xlsx = QPushButton("XLSX")
         self.btn_exp_xlsx.clicked.connect(lambda: self.export_results('xlsx'))
-        self.btn_exp_xlsx.setFixedWidth(50)
+        theme.follow_text_size(self.btn_exp_xlsx, 0, width=50)   # grows with the text
         
         self.btn_exp_csv = QPushButton("CSV")
         self.btn_exp_csv.clicked.connect(lambda: self.export_results('csv'))
-        self.btn_exp_csv.setFixedWidth(50)
+        theme.follow_text_size(self.btn_exp_csv, 0, width=50)
         
         self.btn_exp_txt = QPushButton("TXT")
         self.btn_exp_txt.clicked.connect(lambda: self.export_results('txt'))
-        self.btn_exp_txt.setFixedWidth(50)
+        theme.follow_text_size(self.btn_exp_txt, 0, width=50)
 
         self.btn_exp_docx = QPushButton("DOCX")
         self.btn_exp_docx.clicked.connect(lambda: self.export_results('docx'))
-        self.btn_exp_docx.setFixedWidth(60)
+        theme.follow_text_size(self.btn_exp_docx, 0, width=60)
         
         # Track export buttons for bulk enable/disable
         self.export_buttons = [self.btn_exp_xlsx, self.btn_exp_csv, self.btn_exp_txt, self.btn_exp_docx]
@@ -6914,7 +6913,7 @@ class GenizahGUI(QMainWindow):
             "more spellings, more slowly and with more noise. The slider in the Search "
             "tab moves with it."))
         self.comp_variant_slider_label = QLabel("50")
-        self.comp_variant_slider_label.setFixedWidth(25)
+        theme.follow_text_size(self.comp_variant_slider_label, 0, width=25)
         self.comp_variant_slider.valueChanged.connect(lambda v: (
             self.comp_variant_slider_label.setText(str(v)),
             self._sync_variant_sliders(v, 'comp') if hasattr(self, '_sync_variant_sliders') else None
@@ -6951,8 +6950,7 @@ class GenizahGUI(QMainWindow):
         cr.addWidget(self.spin_filter); cr.addWidget(self.chk_comp_flat)
 
         # Boundary Search Controls Row
-        boundary_row = QHBoxLayout()
-        boundary_row.setContentsMargins(0, 0, 0, 0)
+        boundary_box = FlowWidget(margin=0); boundary_row = boundary_box.flow   # wraps, as the method row
 
         # Boundary Mode ComboBox
         self.boundary_mode_combo = QComboBox()
@@ -6977,15 +6975,14 @@ class GenizahGUI(QMainWindow):
         # Advanced Settings Button
         self.btn_boundary_advanced = QPushButton()
         set_icon(self.btn_boundary_advanced, "settings", label=False, side=18)
-        self.btn_boundary_advanced.setFixedWidth(30)
+        theme.follow_text_size(self.btn_boundary_advanced, 0, width=30)
         self.btn_boundary_advanced.setToolTip(tr("Advanced cross-paragraph settings"))
         self.btn_boundary_advanced.clicked.connect(self._open_boundary_advanced_dialog)
         self.btn_boundary_advanced.setVisible(False)  # Only show in non-full modes
 
-        boundary_row.addWidget(QLabel(tr("Paragraph search") + ":"))
-        boundary_row.addWidget(_oh.wrap(self.boundary_mode_combo, 'paragraph_search', self.open_help_center))
-        boundary_row.addWidget(QLabel(tr("Paragraph separator") + ":"))
-        boundary_row.addWidget(self.boundary_delimiter_combo)
+        paragraph_help = _oh.wrap(self.boundary_mode_combo, 'paragraph_search', self.open_help_center)
+        boundary_row.addWidget(flow_group(QLabel(tr("Paragraph search") + ":"), paragraph_help))
+        boundary_row.addWidget(flow_group(QLabel(tr("Paragraph separator") + ":"), self.boundary_delimiter_combo))
         boundary_row.addWidget(self.btn_boundary_advanced)
         boundary_row.addWidget(self.boundary_stats_label)
         boundary_row.addStretch()
@@ -6999,7 +6996,8 @@ class GenizahGUI(QMainWindow):
         # action row between the corpus scope, Lab Mode, Deep Scan, Pause and
         # Analyze -- while its own help line sat under the PARAGRAPH controls,
         # describing something two rows away.
-        method_row = QHBoxLayout()
+        # Wraps where the window is too narrow for it (the largest text sizes): a box held it on one line.
+        method_box = FlowWidget(margin=0); method_row = method_box.flow
         # Starts on chunk because nothing here KNOWS yet: the index loads
         # off the UI thread and has not answered at construction time.
         # `_apply_default_comp_method` flips it to letter-level once the
@@ -7012,7 +7010,7 @@ class GenizahGUI(QMainWindow):
         self.comp_method_combo.addItem(tr("Chunk search (slower)"), "chunk")
         self.comp_method_combo.addItem(tr("Letter-level search"), "passage")
         self.comp_method_combo.setAccessibleName(tr("Search method"))
-        self.comp_method_combo.setMinimumWidth(190)
+        theme.follow_text_size(self.comp_method_combo, 0, width=190)   # never squeezed under its rows
         self.comp_method_combo.setCurrentIndex(0)
         self.comp_method_combo.currentIndexChanged.connect(
             self._on_comp_method_changed)
@@ -7020,12 +7018,11 @@ class GenizahGUI(QMainWindow):
         # The caption names the control; its "?" says what each method does,
         # with the selected one ticked (shared/option_help.py, as on the web).
         self.lbl_comp_method_caption = QLabel(tr("Search method") + ":")
-        method_row.addWidget(self.lbl_comp_method_caption)
-        method_row.addWidget(_oh.wrap(self.comp_method_combo, 'search_method',
-                                      self.open_help_center))
+        method_help = _oh.wrap(self.comp_method_combo, 'search_method', self.open_help_center)
+        method_row.addWidget(flow_group(self.lbl_comp_method_caption, method_help))
         method_row.addStretch()
         self._comp_method_row = method_row  # the corpus scope, Search, Pause and New join its end (below)
-        in_l.addLayout(method_row)
+        in_l.addWidget(method_box)
 
         # The three policy axes, ported from the web surface with
         # the same keys, order, defaults and tooltip wording. Shown only in
@@ -7103,7 +7100,7 @@ class GenizahGUI(QMainWindow):
         # The paragraph controls belong to CHUNK search (letter-level has no
         # paragraph boundaries), so they come after the method that selects
         # them rather than above it.
-        in_l.addLayout(boundary_row)
+        in_l.addWidget(boundary_box)
 
         # Chunk is the default, so the letter-level row starts hidden.
         self._set_passage_options_visible(False)
@@ -7174,10 +7171,7 @@ class GenizahGUI(QMainWindow):
         self.btn_comp_pause = QPushButton(tr("Pause"))
         self.btn_comp_pause.clicked.connect(
             lambda: self._on_pause_clicked(self._pause_comp))
-        self.btn_comp_pause.setFixedWidth(PAUSE_BTN_W)   # same glyph face as the search tab
-        _cp = self.btn_comp_pause.sizePolicy()
-        _cp.setRetainSizeWhenHidden(True)
-        self.btn_comp_pause.setSizePolicy(_cp)
+        grow_with_text(self.btn_comp_pause, PAUSE_BTN_W)   # same glyph face as the search tab; hidden, no room
         self._pause_comp.button = self.btn_comp_pause
         self._apply_pause_state(self._pause_comp, 'hidden')
 
@@ -7207,7 +7201,7 @@ class GenizahGUI(QMainWindow):
         self.comp_last_eta_text = ""
         self.comp_summary_text = ""  # Persistent summary for progress bar after completion
 
-        inp_w.setLayout(in_l); splitter.addWidget(inp_w)
+        inp_w.setLayout(in_l); splitter.addWidget(ScrollPane(inp_w))   # its rows wrap; short, it scrolls
         
         res_w = QWidget(); rl = QVBoxLayout()
         self.comp_tree = QTreeWidget(); self.comp_tree.setHeaderLabels([tr("Score"), tr("Library"), tr("Shelfmark"), tr("Title"), tr("System ID"), tr("Context"), tr("MS Context"), tr("Printed"), tr("Src"), tr("Witnesses")])
@@ -7340,12 +7334,12 @@ class GenizahGUI(QMainWindow):
 
         self.btn_prev_ms = QPushButton(tr("◀"))
         self.btn_prev_ms.setToolTip(tr("Previous Manuscript (File Order)"))
-        self.btn_prev_ms.setFixedWidth(25)
+        theme.follow_text_size(self.btn_prev_ms, 0, width=25)
         self.btn_prev_ms.clicked.connect(lambda: self.navigate_manuscript(-1))
 
         self.btn_next_ms = QPushButton(tr("▶"))
         self.btn_next_ms.setToolTip(tr("Next Manuscript (File Order)"))
-        self.btn_next_ms.setFixedWidth(25)
+        theme.follow_text_size(self.btn_next_ms, 0, width=25)
         self.btn_next_ms.clicked.connect(lambda: self.navigate_manuscript(1))
 
         self.browse_sys_input = QLineEdit(); self.browse_sys_input.setPlaceholderText(tr("Enter System ID..."))
@@ -7353,7 +7347,7 @@ class GenizahGUI(QMainWindow):
         self.browse_fl_input = QLineEdit(); self.browse_fl_input.setPlaceholderText(tr("Enter FL ID..."))
         self.browse_fl_input.setFixedWidth(140)
 
-        self.btn_browse_go = QPushButton(tr("Go")); self.btn_browse_go.setFixedWidth(50)
+        self.btn_browse_go = QPushButton(tr("Go")); theme.follow_text_size(self.btn_browse_go, 0, width=50)
         self.btn_browse_go.clicked.connect(self.browse_load)
         self.btn_browse_go.setEnabled(False)
 
@@ -7527,10 +7521,10 @@ class GenizahGUI(QMainWindow):
         set_icon(self.btn_b_translations, "translate")
         self.btn_b_translations.setCheckable(True)
         self.btn_b_translations.setToolTip(tr("Toggle translations"))
-        self.btn_b_translations.setFixedWidth(32)
         _trans_on_b = load_app_config().get('show_translations', False)
         self.btn_b_translations.setChecked(_trans_on_b)
         theme.set_role(self.btn_b_translations, theme.TOGGLE_ROLE, narrow=True)    # a 32 px icon
+        theme.follow_text_size(self.btn_b_translations, 0, width=32)
         self.btn_b_translations.toggled.connect(self._browse_toggle_translations)
 
         # Bibliography and catalog buttons (defined here, added to ext_info_row below)
@@ -7614,7 +7608,7 @@ class GenizahGUI(QMainWindow):
         browse_lists_header.addStretch()
         self.btn_close_browse_lists = QPushButton()
         set_icon(self.btn_close_browse_lists, "close")
-        self.btn_close_browse_lists.setFixedWidth(28)
+        theme.follow_text_size(self.btn_close_browse_lists, 0, width=28)
         self.btn_close_browse_lists.setToolTip(tr("Close"))
         self.btn_close_browse_lists.clicked.connect(lambda: self.browse_set_lists_panel_visible(False))
         browse_lists_header.addWidget(self.btn_close_browse_lists)
@@ -7724,8 +7718,8 @@ class GenizahGUI(QMainWindow):
         self.browse_version_combo = QComboBox()
         self.browse_version_combo.blockSignals(True)
         self.browse_version_combo.addItem("V0.8", {"source": "original"})
-        self.browse_version_combo.setMinimumWidth(100)
-        self.browse_version_combo.setMaximumWidth(240)
+        self.browse_version_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.browse_version_combo.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         self.browse_version_combo.setEnabled(False)
         self.browse_version_combo.blockSignals(False)
         self.browse_version_combo.currentIndexChanged.connect(self._browse_change_version)
@@ -7778,10 +7772,10 @@ class GenizahGUI(QMainWindow):
         self.btn_b_view_comments.clicked.connect(self._browse_view_comments)
         self.btn_b_view_comments.setEnabled(False)
         self.btn_b_view_comments.setVisible(False)  # Hidden by default, show when comments exist
-        self.btn_b_view_comments.setFixedSize(32, 32)
         self.btn_b_view_comments.setStyleSheet(
             "QPushButton { background-color: rgba(243, 156, 18, 40); border: 1px solid #f39c12; border-radius: 4px; }"
             "QPushButton:hover { background-color: rgba(243, 156, 18, 90); }")
+        theme.follow_text_size(self.btn_b_view_comments, 0, width=32, height=32)
         community_bar.addWidget(self.btn_b_view_comments)
 
         # Joins button with dropdown - show connected fragments
@@ -7789,9 +7783,9 @@ class GenizahGUI(QMainWindow):
         set_icon(self.btn_b_joins, "link")
         self.btn_b_joins.setToolTip(tr("View joined fragments"))
         self.btn_b_joins.setEnabled(False)
-        self.btn_b_joins.setFixedSize(40, 32)
         theme.set_marked(self.btn_b_joins, False)
         self.btn_b_joins.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        theme.follow_text_size(self.btn_b_joins, 0, width=40, height=32)
         self.btn_b_joins.clicked.connect(self._browse_view_joins)
         self.joins_menu = QMenu(self)
         self.joins_menu.aboutToShow.connect(self._on_joins_menu_show)
@@ -12282,35 +12276,47 @@ class GenizahGUI(QMainWindow):
         self._catalog_results_data = []  # Store result dicts for ResultDialog
         self._catalog_hovered_row = -1   # Track hovered row for action buttons
 
-        # --- Top Controls Row: Active Filters + Result Count ---
-        top_row = QHBoxLayout()
-        self._catalog_chips_layout = QHBoxLayout()
-        self._catalog_chips_layout.setSpacing(4)
-        top_row.addLayout(self._catalog_chips_layout)
+        # --- The active filters' chips, a line of their own that wraps (FlowWidget), shown while
+        # there are any: beside Clear All, the hand-offs and the count in one row, a few of them
+        # made the tab wider than the window, the larger the text the sooner. They, the buttons'
+        # row and the words' sentence take at most half the tab, scrolling beyond (CappedScroll):
+        # many filters at the largest text size and a large system font needed more height than
+        # the tab, the last chips cut with no way to reach them.
+        header = QWidget()
+        header_layout = QVBoxLayout(header)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        self._catalog_chips_widget = FlowWidget(margin=0, h_spacing=4, v_spacing=4)
+        self._catalog_chips_layout = self._catalog_chips_widget.flow
+        self._catalog_chips_widget.setVisible(False)
+        header_layout.addWidget(self._catalog_chips_widget)
+        self._catalog_header_area = CappedScroll(header)
+        layout.addWidget(self._catalog_header_area)
+        top_row = QHBoxLayout()   # Clear All, the hand-offs, the result count
 
         self._catalog_clear_all_btn = QPushButton(tr("Clear All"))
-        self._catalog_clear_all_btn.setFixedHeight(26)
+        theme.follow_text_size(self._catalog_clear_all_btn, 0, height=26)   # the height grows too
         theme.set_role(self._catalog_clear_all_btn, theme.DANGER_ROLE)
         self._catalog_clear_all_btn.clicked.connect(lambda: self._catalog_remove_filter("all"))
         self._catalog_clear_all_btn.setVisible(False)
         top_row.addWidget(self._catalog_clear_all_btn)
 
         # Browse-to-search buttons
-        self._catalog_search_within_btn = QPushButton(tr("Search in these results"))
-        self._catalog_search_within_btn.setFixedHeight(26)
+        # The hand-offs shorten their labels before they widen the tab (ElidingButton).
+        self._catalog_search_within_btn = ElidingButton(tr("Search in these results"))
         self._catalog_search_within_btn.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogContentsView))
+        theme.follow_text_size(self._catalog_search_within_btn, -0.75, height=26)   # 11 px beside 9 pt
         self._catalog_search_within_btn.setStyleSheet(
-            "QPushButton { font-size: 11px; padding: 2px 8px; }"
+            "QPushButton { padding: 2px 8px; }"
             "QPushButton:disabled { color: #999; }"
         )
         self._catalog_search_within_btn.setEnabled(False)
         self._catalog_search_within_btn.clicked.connect(self._catalog_search_in_results)
         top_row.addWidget(self._catalog_search_within_btn)
 
-        self._catalog_parallels_within_btn = QPushButton(tr("Parallel search in these results"))
-        self._catalog_parallels_within_btn.setFixedHeight(26)
+        self._catalog_parallels_within_btn = ElidingButton(tr("Parallel search in these results"))
+        theme.follow_text_size(self._catalog_parallels_within_btn, -0.75, height=26)
         self._catalog_parallels_within_btn.setStyleSheet(
-            "QPushButton { font-size: 11px; padding: 2px 8px; }"
+            "QPushButton { padding: 2px 8px; }"
             "QPushButton:disabled { color: #999; }"
         )
         self._catalog_parallels_within_btn.setEnabled(False)
@@ -12320,29 +12326,36 @@ class GenizahGUI(QMainWindow):
         top_row.addStretch()
 
         self._catalog_count_label = QLabel("")
-        self._catalog_count_label.setStyleSheet("color: #555; font-size: 12px;")
+        self._catalog_count_label.setStyleSheet("color: #555;")
+        self._catalog_count_label.setWordWrap(True)   # "The catalog could not be listed..." widened the tab
         top_row.addWidget(self._catalog_count_label)
         top_row.addWidget(help_button(self, 'catalog-browse'))   # F1 had no button here
 
-        layout.addLayout(top_row)
+        header_layout.addLayout(top_row)
 
         # Text filter summary sentence
-        self._catalog_text_summary_label = QLabel("")
-        self._catalog_text_summary_label.setStyleSheet("color: #888; font-size: 11px; margin-bottom: 2px;")
+        self._catalog_text_summary_label = FittedLabel("")   # a word wider than its line shortened
+        self._catalog_text_summary_label.setStyleSheet("color: #888; margin-bottom: 2px;")
+        self._catalog_text_summary_label.setWordWrap(True)   # ten words were one line wider than the window
+        self._catalog_text_summary_label.setTextFormat(Qt.TextFormat.PlainText)   # the words as typed
+        theme.follow_text_size(self._catalog_text_summary_label, -0.75)
         self._catalog_text_summary_label.setVisible(False)
-        layout.addWidget(self._catalog_text_summary_label)
+        header_layout.addWidget(self._catalog_text_summary_label)
 
         # --- Main Splitter ---
         splitter = QSplitter(Qt.Orientation.Horizontal)
 
-        # LEFT PANEL: Domain Tree + Author Search + Work Search
+        # LEFT PANEL: Domain Tree + Author Search + Work Search. The column never scrolls
+        # sideways: its headings and buttons shorten with an ellipsis (FittedLabel,
+        # ElidingButton) where a large text size or system font makes them wider than it.
         left_panel = QWidget()
         left_layout = QVBoxLayout(left_panel)
         left_layout.setContentsMargins(0, 0, 5, 0)
 
         # a) Domain Tree
-        domain_label = QLabel(tr("Domain"))
-        domain_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-bottom: 2px;")
+        domain_label = FittedLabel(tr("Domain"))
+        domain_label.setStyleSheet("font-weight: bold; margin-bottom: 2px;")
+        theme.follow_text_size(domain_label, 0.75)   # 13 px beside 9 pt
         left_layout.addWidget(domain_label)
 
         self.catalog_domain_tree = QTreeWidget()
@@ -12352,7 +12365,6 @@ class GenizahGUI(QMainWindow):
         self.catalog_domain_tree.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
         self.catalog_domain_tree.itemClicked.connect(self._catalog_on_domain_select)
         self.catalog_domain_tree.setStyleSheet(
-            "QTreeWidget { font-size: 12px; }"
             "QTreeWidget::item { padding: 2px 0; }"
             "QTreeWidget::item:selected { background-color: #3498db; color: white; }"
         )
@@ -12362,8 +12374,9 @@ class GenizahGUI(QMainWindow):
         left_layout.addWidget(self.catalog_domain_tree, 3)
 
         # b) Author Search
-        author_label = QLabel(tr("Author"))
-        author_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-top: 6px; margin-bottom: 2px;")
+        author_label = FittedLabel(tr("Author"))
+        author_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
+        theme.follow_text_size(author_label, 0.75)
         left_layout.addWidget(author_label)
 
         self.catalog_author_input = QLineEdit()
@@ -12372,7 +12385,6 @@ class GenizahGUI(QMainWindow):
 
         self.catalog_author_list = QListWidget()
         self.catalog_author_list.setAlternatingRowColors(True)
-        self.catalog_author_list.setStyleSheet("QListWidget { font-size: 12px; }")
         self.catalog_author_list.itemClicked.connect(self._catalog_on_author_select)
         left_layout.addWidget(self.catalog_author_list, 2)
 
@@ -12384,8 +12396,9 @@ class GenizahGUI(QMainWindow):
         self.catalog_author_input.textChanged.connect(lambda _: self._catalog_author_timer.start())
 
         # c) Work Search
-        work_label = QLabel(tr("Work / Title"))
-        work_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-top: 6px; margin-bottom: 2px;")
+        work_label = FittedLabel(tr("Work / Title"))
+        work_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
+        theme.follow_text_size(work_label, 0.75)
         left_layout.addWidget(work_label)
 
         self.catalog_work_input = QLineEdit()
@@ -12394,7 +12407,6 @@ class GenizahGUI(QMainWindow):
 
         self.catalog_work_list = QListWidget()
         self.catalog_work_list.setAlternatingRowColors(True)
-        self.catalog_work_list.setStyleSheet("QListWidget { font-size: 12px; }")
         self.catalog_work_list.itemClicked.connect(self._catalog_on_work_select)
         left_layout.addWidget(self.catalog_work_list, 2)
 
@@ -12406,24 +12418,25 @@ class GenizahGUI(QMainWindow):
         self.catalog_work_input.textChanged.connect(lambda _: self._catalog_work_timer.start())
 
         # d) Manuscript features: period of copy, script, measurements ... (CriteriaDialog)
-        self._catalog_criteria_btn = QPushButton()
+        self._catalog_criteria_btn = ElidingButton()
         self._catalog_criteria_btn.setStyleSheet(
-            "QPushButton { text-align: left; padding: 2px 8px; font-size: 11px; margin-top: 6px; }")
+            "QPushButton { text-align: left; padding: 2px 8px; margin-top: 6px; }")
+        theme.follow_text_size(self._catalog_criteria_btn, -0.75)
         self._catalog_criteria_btn.clicked.connect(self._catalog_open_criteria_dialog)
         left_layout.addWidget(self._catalog_criteria_btn)
         self._catalog_update_criteria_btn()
 
         # --- Text Filter ---
-        text_filter_label = QLabel(tr("Catalog description"))
-        text_filter_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-top: 6px; margin-bottom: 2px;")
+        text_filter_label = FittedLabel(tr("Catalog description"))
+        text_filter_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
+        theme.follow_text_size(text_filter_label, 0.75)
         left_layout.addWidget(text_filter_label)
         text_row = QHBoxLayout()
         self._catalog_text_mode = QComboBox()
         self._catalog_text_mode.addItem(tr("ALL"), "all")
         self._catalog_text_mode.addItem(tr("ANY"), "any")
         self._catalog_text_mode.addItem(tr("NOT"), "not")
-        self._catalog_text_mode.setFixedWidth(75)
-        self._catalog_text_mode.setStyleSheet("font-size: 11px;")
+        theme.follow_text_size(self._catalog_text_mode, -0.75)   # as wide as its longest mode
         self._catalog_text_mode_tooltips = {
             0: tr("Must contain ALL terms"),
             1: tr("Must contain at least ONE term"),
@@ -12438,33 +12451,33 @@ class GenizahGUI(QMainWindow):
         text_row.addWidget(self._catalog_text_mode)
         self._catalog_text_input = QLineEdit()
         self._catalog_text_input.setPlaceholderText(tr("Type term, press Enter"))
-        self._catalog_text_input.setStyleSheet("font-size: 11px;")
+        theme.follow_text_size(self._catalog_text_input, -0.75)
         self._catalog_text_input.returnPressed.connect(self._catalog_add_text_term)
         text_row.addWidget(self._catalog_text_input)
         left_layout.addLayout(text_row)
 
-        # Text filter chips container
-        self._catalog_text_chips_widget = QWidget()
-        self._catalog_text_chips_layout = QHBoxLayout(self._catalog_text_chips_widget)
+        # The words' chips wrap onto more lines (FlowWidget): the column is at most 400 px wide and
+        # never scrolls sideways, and in one row four words at the largest text size were cut.
+        self._catalog_text_chips_widget = FlowWidget(margin=0, h_spacing=4, v_spacing=4)
+        self._catalog_text_chips_layout = self._catalog_text_chips_widget.flow
         self._catalog_text_chips_layout.setContentsMargins(0, 2, 0, 0)
-        self._catalog_text_chips_layout.setSpacing(4)
-        self._catalog_text_chips_layout.addStretch()
         left_layout.addWidget(self._catalog_text_chips_widget)
 
         # --- Availability filters (desktop parity): PGP + Scholarly
         #     Transcriptions, 3-state, mirroring the web catalog browse. ---
-        avail_label = QLabel(tr("Transcriptions"))
-        avail_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-top: 6px; margin-bottom: 2px;")
+        avail_label = FittedLabel(tr("Transcriptions"))
+        avail_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
+        theme.follow_text_size(avail_label, 0.75)
         left_layout.addWidget(avail_label)
 
-        self._catalog_pgp_filter_btn = QPushButton()
-        self._catalog_pgp_filter_btn.setFixedHeight(26)
+        self._catalog_pgp_filter_btn = ElidingButton()
+        theme.follow_text_size(self._catalog_pgp_filter_btn, -0.75, height=26)   # 11 px beside 9 pt
         self._catalog_pgp_filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._catalog_pgp_filter_btn.clicked.connect(self._catalog_cycle_pgp_filter)
         left_layout.addWidget(self._catalog_pgp_filter_btn)
 
-        self._catalog_editions_filter_btn = QPushButton()
-        self._catalog_editions_filter_btn.setFixedHeight(26)
+        self._catalog_editions_filter_btn = ElidingButton()
+        theme.follow_text_size(self._catalog_editions_filter_btn, -0.75, height=26)
         self._catalog_editions_filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._catalog_editions_filter_btn.clicked.connect(self._catalog_cycle_editions_filter)
         left_layout.addWidget(self._catalog_editions_filter_btn)
@@ -12473,15 +12486,16 @@ class GenizahGUI(QMainWindow):
         # Library filter (desktop parity).
         # A QPushButton opens a LibraryFilterDialog (checkbox QDialog mirroring
         # DomainFilterDialog), NOT a QMenu of checkable QActions.
-        lib_filter_label = QLabel(tr("Library"))
-        lib_filter_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-top: 6px; margin-bottom: 2px;")
+        lib_filter_label = FittedLabel(tr("Library"))
+        lib_filter_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
+        theme.follow_text_size(lib_filter_label, 0.75)
         left_layout.addWidget(lib_filter_label)
 
-        self._catalog_library_filter_btn = QPushButton(tr("Filter by library"))
-        self._catalog_library_filter_btn.setFixedHeight(26)
+        self._catalog_library_filter_btn = ElidingButton(tr("Filter by library"))
+        theme.follow_text_size(self._catalog_library_filter_btn, -0.75, height=26)
         self._catalog_library_filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._catalog_library_filter_btn.setStyleSheet(
-            "QPushButton { text-align: left; padding: 2px 8px; font-size: 11px; }"
+            "QPushButton { text-align: left; padding: 2px 8px; }"
         )
         self._catalog_library_filter_btn.clicked.connect(self._open_catalog_library_dialog)
         left_layout.addWidget(self._catalog_library_filter_btn)
@@ -12534,7 +12548,6 @@ class GenizahGUI(QMainWindow):
         self.catalog_results_table.cellEntered.connect(self._catalog_on_cell_entered)
         self.catalog_results_table.installEventFilter(self)
         self.catalog_results_table.setStyleSheet(
-            "QTableWidget { font-size: 12px; }"
             "QTableWidget::item { padding: 3px; }"
         )
         right_layout.addWidget(self.catalog_results_table)
@@ -12549,7 +12562,7 @@ class GenizahGUI(QMainWindow):
         pagination_layout.addWidget(self._catalog_prev_btn)
 
         self._catalog_page_label = QLabel("")
-        self._catalog_page_label.setStyleSheet("margin: 0 10px; font-size: 12px;")
+        self._catalog_page_label.setStyleSheet("margin: 0 10px;")
         pagination_layout.addWidget(self._catalog_page_label)
 
         self._catalog_next_btn = QPushButton(tr("Next"))
@@ -12570,22 +12583,24 @@ class GenizahGUI(QMainWindow):
     # --- Catalog Browse: Refresh & Data Methods ---
 
     def _catalog_update_text_summary(self):
-        """Update the human-readable text filter summary label."""
-        parts = []
-        if self._catalog_text_all:
-            terms = ' & '.join(f'"{t}"' for t in self._catalog_text_all)
-            parts.append(f"{tr('containing')} {terms}")
-        if self._catalog_text_any:
-            terms = f' {tr("or")} '.join(f'"{t}"' for t in self._catalog_text_any)
-            parts.append(f"{tr('at least one of')} {terms}")
-        if self._catalog_text_not:
-            terms = ', '.join(f'"{t}"' for t in self._catalog_text_not)
-            parts.append(f"{tr('excluding')} {terms}")
-        if parts:
-            self._catalog_text_summary_label.setText(', '.join(parts))
-            self._catalog_text_summary_label.setVisible(True)
-        else:
-            self._catalog_text_summary_label.setVisible(False)
+        """Update the human-readable text filter summary label. It wraps; a word longer than a
+        chip's is cut as on its chip (one word is one line), the sentence whole in the tooltip."""
+        def sentence(cut):
+            def terms(words, joiner):
+                return joiner.join('"' + ' '.join(_truncate_title(w, self._CATALOG_CHIP_CHARS)[0] if cut else w
+                                                  for w in t.split(' ')) + '"' for t in words)
+            parts = []
+            if self._catalog_text_all:
+                parts.append(f"{tr('containing')} {terms(self._catalog_text_all, ' & ')}")
+            if self._catalog_text_any:
+                parts.append(f"{tr('at least one of')} {terms(self._catalog_text_any, ' ' + tr('or') + ' ')}")
+            if self._catalog_text_not:
+                parts.append(f"{tr('excluding')} {terms(self._catalog_text_not, ', ')}")
+            return ', '.join(parts)
+        shown, whole = sentence(True), sentence(False)
+        self._catalog_text_summary_label.setText(shown)
+        self._catalog_text_summary_label.setToolTip(whole if whole != shown else "")
+        self._catalog_text_summary_label.setVisible(bool(shown))
 
     def _catalog_refresh_authors(self):
         """Fetch authors scoped to current domain, update author list widget."""
@@ -12868,6 +12883,8 @@ class GenizahGUI(QMainWindow):
         self._catalog_current_page = 0
         self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
 
+    _CATALOG_CHIP_CHARS = 24   # a word's chip says more in its tooltip: wrapped, one chip is still one line
+
     def _catalog_render_text_chips(self):
         """Re-render the inline text filter chips below the input in the sidebar."""
         layout = self._catalog_text_chips_layout
@@ -12879,16 +12896,17 @@ class GenizahGUI(QMainWindow):
         for mode, terms in [('all', self._catalog_text_all), ('any', self._catalog_text_any), ('not', self._catalog_text_not)]:
             for t in terms:
                 color = _colors[mode]
-                btn = QPushButton(f"{mode.upper()}: {t}  \u00d7")
+                shown, whole = _truncate_title(t, self._CATALOG_CHIP_CHARS)   # one chip within the column
+                btn = ElidingChip(f"{mode.upper()}: {shown}", whole)   # and narrower still where it must be
                 btn.setStyleSheet(
                     f"QPushButton {{ background: {color}; color: white; border-radius: 10px; "
-                    f"padding: 2px 8px; font-size: 10px; border: none; }}"
+                    f"padding: 2px 8px; border: none; }}"
                     f"QPushButton:hover {{ opacity: 0.8; }}"
                 )
                 btn.setCursor(Qt.CursorShape.PointingHandCursor)
-                btn.setFixedHeight(20)
+                theme.follow_text_size(btn, -1.5, height=20)   # 10 px beside 9 pt
                 btn.clicked.connect(lambda _, m=mode, term=t: self._catalog_remove_text_term(m, term))
-                layout.insertWidget(layout.count() - 1, btn)  # Before stretch
+                layout.addWidget(btn)
 
     def _catalog_update_avail_filter_btns(self):
         """Set the PGP / scholarly-transcription filter button labels + colors
@@ -12908,9 +12926,9 @@ class GenizahGUI(QMainWindow):
             (self._catalog_editions_filter_btn, ed_map[self._catalog_editions_filter]),
         ):
             btn.setText(label)
-            btn.setStyleSheet(
+            btn.setStyleSheet(      # no size: the text size's (follow_text_size, where it is made)
                 f"QPushButton {{ background: {color}; color: white; border-radius: 3px; "
-                f"padding: 2px 8px; font-size: 11px; border: none; }} "
+                f"padding: 2px 8px; border: none; }} "
                 f"QPushButton:hover {{ opacity: 0.85; }}"
             )
 
@@ -13014,14 +13032,15 @@ class GenizahGUI(QMainWindow):
         if not flt:
             # Neutral: no active restriction
             btn.setText(tr("Filter by library"))
-            btn.setStyleSheet("QPushButton { text-align: left; padding: 2px 8px; font-size: 11px; }")
+            # No size in these: the text size's (follow_text_size, where the button is made)
+            btn.setStyleSheet("QPushButton { text-align: left; padding: 2px 8px; }")
         elif mode == 'show_only':
             shown = len(flt)
             # REAL pluralized keys (genizah_translations.py:2918-2921)
             btn.setText(tr('Showing {shown}/{total} library' if total == 1
                            else 'Showing {shown}/{total} libraries').format(shown=shown, total=total))
             btn.setStyleSheet(
-                "QPushButton { text-align: left; padding: 2px 8px; font-size: 11px; "
+                "QPushButton { text-align: left; padding: 2px 8px; "
                 "background-color: rgba(220, 38, 38, 36); border: 1px solid #dc2626; border-radius: 3px; }"
                 "QPushButton:hover { background-color: rgba(220, 38, 38, 72); }"
             )
@@ -13029,7 +13048,7 @@ class GenizahGUI(QMainWindow):
             n = len(flt)
             btn.setText(tr('Hiding {n} library' if n == 1 else 'Hiding {n} libraries').format(n=n))
             btn.setStyleSheet(
-                "QPushButton { text-align: left; padding: 2px 8px; font-size: 11px; "
+                "QPushButton { text-align: left; padding: 2px 8px; "
                 "background-color: rgba(234, 88, 12, 36); border: 1px solid #ea580c; border-radius: 3px; }"
                 "QPushButton:hover { background-color: rgba(234, 88, 12, 72); }"
             )
@@ -13174,91 +13193,62 @@ class GenizahGUI(QMainWindow):
         has_any = False
         chip_style = (
             "QPushButton { background: #3498db; color: white; border-radius: 12px; "
-            "padding: 3px 10px; font-size: 11px; border: none; }"
+            "padding: 3px 10px; border: none; }"
             "QPushButton:hover { background: #2980b9; }"
         )
 
+        def chip(label, on_click, style=chip_style, whole=None):
+            btn = ElidingChip(label, whole)   # no wider than its line: a long domain or feature
+            btn.setStyleSheet(style)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            theme.follow_text_size(btn, -0.75, height=24)   # 11 px beside 9 pt; it grows with the text
+            btn.clicked.connect(on_click)
+            self._catalog_chips_layout.addWidget(btn)
+
         if self._catalog_current_domain:
             has_any = True
-            btn = QPushButton(f"{tr('Domain')}: {self._catalog_current_domain}  \u00d7")
-            btn.setStyleSheet(chip_style)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(24)
-            btn.clicked.connect(lambda: self._catalog_remove_filter("domain"))
-            self._catalog_chips_layout.addWidget(btn)
+            chip(f"{tr('Domain')}: {self._catalog_current_domain}", lambda: self._catalog_remove_filter("domain"))
 
         if self._catalog_current_author:
             has_any = True
             display = self._resolve_catalog_author_display(self._catalog_current_author)
             if len(display) > 30:
                 display = display[:27] + "..."
-            btn = QPushButton(f"{tr('Author')}: {display}  \u00d7")
-            btn.setStyleSheet(chip_style)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(24)
-            btn.clicked.connect(lambda: self._catalog_remove_filter("author"))
-            self._catalog_chips_layout.addWidget(btn)
+            chip(f"{tr('Author')}: {display}", lambda: self._catalog_remove_filter("author"))
 
         if self._catalog_current_work:
             has_any = True
             display = self._resolve_catalog_work_display(self._catalog_current_work)
             if len(display) > 30:
                 display = display[:27] + "..."
-            btn = QPushButton(f"{tr('Work / Title')}: {display}  \u00d7")
-            btn.setStyleSheet(chip_style)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(24)
-            btn.clicked.connect(lambda: self._catalog_remove_filter("work"))
-            self._catalog_chips_layout.addWidget(btn)
+            chip(f"{tr('Work / Title')}: {display}", lambda: self._catalog_remove_filter("work"))
 
         # Text filter chips in top bar
         _text_colors = {'all': '#2196F3', 'any': '#4CAF50', 'not': '#F44336'}
         for mode, terms in [('all', self._catalog_text_all), ('any', self._catalog_text_any), ('not', self._catalog_text_not)]:
             for t in terms:
                 has_any = True
-                color = _text_colors[mode]
-                btn = QPushButton(f"{mode.upper()}: {t}  \u00d7")
-                btn.setStyleSheet(
-                    f"QPushButton {{ background: {color}; color: white; border-radius: 12px; "
-                    f"padding: 3px 10px; font-size: 11px; border: none; }}"
-                    f"QPushButton:hover {{ opacity: 0.8; }}"
-                )
-                btn.setCursor(Qt.CursorShape.PointingHandCursor)
-                btn.setFixedHeight(24)
-                btn.clicked.connect(lambda _, m=mode, term=t: self._catalog_remove_text_term(m, term))
-                self._catalog_chips_layout.addWidget(btn)
+                shown, whole = _truncate_title(t, self._CATALOG_CHIP_CHARS)
+                chip(f"{mode.upper()}: {shown}", lambda _, m=mode, term=t: self._catalog_remove_text_term(m, term),
+                     f"QPushButton {{ background: {_text_colors[mode]}; color: white; border-radius: 12px; "
+                     f"padding: 3px 10px; border: none; }}"
+                     f"QPushButton:hover {{ opacity: 0.8; }}", whole)
 
         if getattr(self, '_catalog_pgp_filter', 'all') != 'all':
             has_any = True
-            label = tr('Has PGP') if self._catalog_pgp_filter == 'has_pgp' else tr('No PGP')
-            btn = QPushButton(f"{label}  ×")
-            btn.setStyleSheet(chip_style)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(24)
-            btn.clicked.connect(lambda: self._catalog_remove_filter("pgp"))
-            self._catalog_chips_layout.addWidget(btn)
+            chip(tr('Has PGP') if self._catalog_pgp_filter == 'has_pgp' else tr('No PGP'),
+                 lambda: self._catalog_remove_filter("pgp"))
 
         if getattr(self, '_catalog_editions_filter', 'all') != 'all':
             has_any = True
-            label = (tr('Has Scholarly Transcription') if self._catalog_editions_filter == 'has_edition'
-                     else tr('No Scholarly Transcription'))
-            btn = QPushButton(f"{label}  ×")
-            btn.setStyleSheet(chip_style)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(24)
-            btn.clicked.connect(lambda: self._catalog_remove_filter("editions"))
-            self._catalog_chips_layout.addWidget(btn)
+            chip(tr('Has Scholarly Transcription') if self._catalog_editions_filter == 'has_edition'
+                 else tr('No Scholarly Transcription'), lambda: self._catalog_remove_filter("editions"))
 
         # Manuscript features: one chip per criterion
         from desktop.dialogs_filter import criteria_chip_texts
         for key, text in criteria_chip_texts(self._catalog_criteria):
             has_any = True
-            btn = QPushButton(f"{text}  \u00d7")
-            btn.setStyleSheet(chip_style)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(24)
-            btn.clicked.connect(lambda _, k=key: self._catalog_remove_criterion(k))
-            self._catalog_chips_layout.addWidget(btn)
+            chip(text, lambda _, k=key: self._catalog_remove_criterion(k))
 
         # NO per-library chips — the library filter
         # state is shown on the catalog library button itself (red + "shown/total",
@@ -13269,6 +13259,9 @@ class GenizahGUI(QMainWindow):
             has_any = True
 
         self._catalog_clear_all_btn.setVisible(has_any)
+        holder = getattr(self, '_catalog_chips_widget', None)   # their own line, while there are any
+        if holder is not None:
+            holder.setVisible(self._catalog_chips_layout.count() > 0)
         # Enable/disable browse-to-search buttons
         if hasattr(self, '_catalog_search_within_btn'):
             self._catalog_search_within_btn.setEnabled(has_any)
@@ -13576,20 +13569,21 @@ class GenizahGUI(QMainWindow):
         preview_layout.setContentsMargins(5, 5, 5, 5)
         preview_layout.setSpacing(5)
 
-        # Preview header with collapse button
-        preview_header = QHBoxLayout()
+        # Preview header with collapse button; the button wraps under the title where it is narrow
+        preview_header_box = FlowWidget(margin=0); preview_header = preview_header_box.flow
         self.lists_preview_title = QLabel(f"<b>{tr('Preview')}</b>")
         preview_header.addWidget(self.lists_preview_title)
         preview_header.addStretch()
         self.btn_toggle_preview = QPushButton(tr("◀"))
-        self.btn_toggle_preview.setFixedSize(24, 24)
+        theme.follow_text_size(self.btn_toggle_preview, 0, width=24, height=24)
+        on_font_change(self.btn_toggle_preview, self._lists_hold_preview_width)
         self.btn_toggle_preview.setToolTip(tr("Toggle Preview Panel"))
         self.btn_toggle_preview.clicked.connect(self.lists_toggle_preview)
         preview_header.addWidget(self.btn_toggle_preview)
-        preview_layout.addLayout(preview_header)
+        preview_layout.addWidget(preview_header_box)
 
-        self.lists_preview_contents = QWidget()
-        preview_contents_layout = QVBoxLayout(self.lists_preview_contents)
+        preview_contents = QWidget()
+        preview_contents_layout = QVBoxLayout(preview_contents)
         preview_contents_layout.setContentsMargins(0, 0, 0, 0)
         preview_contents_layout.setSpacing(5)
 
@@ -13610,36 +13604,35 @@ class GenizahGUI(QMainWindow):
         details_group = QGroupBox(tr("Item Details"))
         details_layout = QFormLayout(details_group)
         details_layout.setContentsMargins(5, 10, 5, 5)
+        details_layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)   # narrow: a field under its label
 
-        self.lists_detail_library = QLabel()
+        # Each value wraps (WrappedValue): a long one, a library's whole name, never sets the preview's width
+        self.lists_detail_library = WrappedValue()
         self.lists_detail_library.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         details_layout.addRow(tr("Library:"), self.lists_detail_library)
 
-        self.lists_detail_shelfmark = QLabel()
+        self.lists_detail_shelfmark = WrappedValue()
         self.lists_detail_shelfmark.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         details_layout.addRow(tr("Shelfmark:"), self.lists_detail_shelfmark)
 
-        self.lists_detail_image = QLabel()
+        self.lists_detail_image = WrappedValue()
         self.lists_detail_image.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         details_layout.addRow(tr("Image:"), self.lists_detail_image)
 
-        self.lists_detail_title = QLabel()
-        self.lists_detail_title.setWordWrap(True)
+        self.lists_detail_title = WrappedValue()
         self.lists_detail_title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         details_layout.addRow(tr("Title:"), self.lists_detail_title)
 
-        self.lists_detail_lists = QLabel()
+        self.lists_detail_lists = WrappedValue()
         details_layout.addRow(tr("Lists:"), self.lists_detail_lists)
 
-        self.lists_detail_sys_id = QLabel()
+        self.lists_detail_sys_id = WrappedValue()
         self.lists_detail_sys_id.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         details_layout.addRow(tr("System ID:"), self.lists_detail_sys_id)
 
         # Tags with add button
-        tags_widget = QWidget()
-        self.lists_detail_tags_container = QHBoxLayout(tags_widget)
-        self.lists_detail_tags_container.setContentsMargins(0, 0, 0, 0)
-        self.lists_detail_tags_container.setSpacing(3)
+        tags_widget = FlowWidget(margin=0, h_spacing=3, v_spacing=3)   # many tags take more lines
+        self.lists_detail_tags_container = tags_widget.flow
         details_layout.addRow(tr("Tags:"), tags_widget)
 
         # Editable note
@@ -13647,10 +13640,10 @@ class GenizahGUI(QMainWindow):
         self.lists_detail_note.setPlaceholderText(tr("Add a note..."))
         details_layout.addRow(tr("Note:"), self.lists_detail_note)
 
-        self.lists_detail_source = QLabel()
+        self.lists_detail_source = WrappedValue()
         details_layout.addRow(tr("Source:"), self.lists_detail_source)
 
-        self.lists_detail_added = QLabel()
+        self.lists_detail_added = WrappedValue()
         details_layout.addRow(tr("Added:"), self.lists_detail_added)
 
         # Save button for note
@@ -13659,7 +13652,7 @@ class GenizahGUI(QMainWindow):
         details_layout.addRow("", self.btn_detail_save)
 
         preview_contents_layout.addWidget(details_group)
-        preview_layout.addWidget(self.lists_preview_contents)
+        self.lists_preview_contents = ScrollPane(preview_contents); preview_layout.addWidget(self.lists_preview_contents)   # short: scrolls
 
         # --- Center Content Area ---
         center_widget = QWidget()
@@ -13677,23 +13670,24 @@ class GenizahGUI(QMainWindow):
         # List header bar
         list_header = QHBoxLayout()
 
-        self.lists_current_label = QLabel()
-        self.lists_current_label.setFont(QFont("Arial", 14, QFont.Weight.Bold))
-        list_header.addWidget(self.lists_current_label)
+        self.lists_current_dot = QLabel()          # the list's colour; its name beside it, shortened
+        self.lists_current_label = FittedLabel()   # where long: a list's name never sets the tab's width
+        for _part in (self.lists_current_dot, self.lists_current_label):
+            _part.setFont(QFont("Arial", 14, QFont.Weight.Bold)); list_header.addWidget(_part)
 
         list_header.addStretch()
 
         # Edit/Delete buttons for current list
         self.btn_edit_list = QPushButton()
         set_icon(self.btn_edit_list, "edit")
-        self.btn_edit_list.setFixedSize(28, 28)
+        theme.follow_text_size(self.btn_edit_list, 0, width=28, height=28)
         self.btn_edit_list.setToolTip(tr("Edit List"))
         self.btn_edit_list.clicked.connect(self.lists_edit_current_list)
         list_header.addWidget(self.btn_edit_list)
 
         self.btn_delete_list = QPushButton()
         set_icon(self.btn_delete_list, "delete")
-        self.btn_delete_list.setFixedSize(28, 28)
+        theme.follow_text_size(self.btn_delete_list, 0, width=28, height=28)
         self.btn_delete_list.setToolTip(tr("Delete List"))
         self.btn_delete_list.clicked.connect(self.lists_delete_current_list)
         list_header.addWidget(self.btn_delete_list)
@@ -13701,13 +13695,13 @@ class GenizahGUI(QMainWindow):
 
         main_layout.addLayout(list_header)
 
-        # Filter and sort bar
-        filter_bar = QHBoxLayout()
+        # Filter and sort bar; it and the action bar wrap where the window is narrow (the largest sizes)
+        filter_box = FlowWidget(margin=0); filter_bar = filter_box.flow
 
         self.lists_filter_input = QLineEdit()
         self.lists_filter_input.setPlaceholderText(tr("Filter items..."))
         self.lists_filter_input.textChanged.connect(self.lists_apply_filter)
-        filter_bar.addWidget(self.lists_filter_input)
+        filter_bar.addWidget(self.lists_filter_input, 1)
 
         filter_bar.addWidget(QLabel(tr("Sort by:")))
         self.lists_sort_combo = QComboBox()
@@ -13715,7 +13709,7 @@ class GenizahGUI(QMainWindow):
         self.lists_sort_combo.currentIndexChanged.connect(self.lists_refresh_items)
         filter_bar.addWidget(self.lists_sort_combo)
 
-        main_layout.addLayout(filter_bar)
+        main_layout.addWidget(filter_box)
 
         # Items table
         self.lists_items_table = QTableWidget()
@@ -13743,7 +13737,7 @@ class GenizahGUI(QMainWindow):
         main_layout.addWidget(self.lists_items_table, 1)
 
         # Single action bar
-        action_bar = QHBoxLayout()
+        action_box = FlowWidget(margin=0); action_bar = action_box.flow
 
         self.chk_lists_select_all = QCheckBox(tr("Select All"))
         self.chk_lists_select_all.setTristate(True)
@@ -13782,11 +13776,10 @@ class GenizahGUI(QMainWindow):
         btn_import.clicked.connect(self.lists_import_list)
         action_bar.addWidget(btn_import)
 
-        main_layout.addLayout(action_bar)
+        main_layout.addWidget(ScrollPane(action_box))   # its lines scroll in a short window
 
         # --- Sidebar: Lists ---
-        sidebar = QWidget()
-        sidebar.setMinimumWidth(120)
+        sidebar = QWidget()    # as narrow as its header ("Personal Lists" and +) allows, at every text size
         sidebar_layout = QVBoxLayout(sidebar)
         sidebar_layout.setContentsMargins(0, 0, 0, 0)
 
@@ -13798,7 +13791,7 @@ class GenizahGUI(QMainWindow):
 
         # New list button
         btn_new_list = QPushButton("+")
-        btn_new_list.setFixedSize(24, 24)
+        theme.follow_text_size(btn_new_list, 0, width=24, height=24)
         btn_new_list.setToolTip(tr("New List..."))
         btn_new_list.clicked.connect(self.lists_create_new_list)
         lists_header.addWidget(btn_new_list)
@@ -13922,50 +13915,40 @@ class GenizahGUI(QMainWindow):
         """Show/hide preview panel with a slim collapsed bar."""
         if self.lists_preview_visible == visible and not auto:
             return
-            
         self.lists_preview_visible = visible
-        
         self.lists_preview_contents.setVisible(visible)
         self.lists_preview_title.setVisible(visible)
         self.btn_toggle_preview.setText(tr("▶") if visible else tr("◀"))
-
         if not self.lists_main_splitter:
             return
-
-        collapsed_width = 32 
-
         if visible:
-            self.lists_preview_panel.setMaximumWidth(16777215) # QWIDGETSIZE_MAX
-            
-            self.lists_preview_panel.setMinimumWidth(250)
-            
+            self._lists_hold_preview_width()
             self.lists_preview_panel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
-            
             if self.lists_preview_last_sizes:
                 self.lists_main_splitter.setSizes(self.lists_preview_last_sizes)
-            
             self.lists_main_splitter.setCollapsible(self.lists_preview_index, False)
-
         else:
-            
             self.lists_preview_last_sizes = self.lists_main_splitter.sizes()
-            
-            self.lists_preview_panel.setMinimumWidth(collapsed_width)
-            self.lists_preview_panel.setMaximumWidth(collapsed_width)
-            
+            collapsed_width = self._lists_hold_preview_width()
             self.lists_preview_panel.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
-            
-            sizes = self.lists_main_splitter.sizes()
-            total = sum(sizes)
-            
-            new_sizes = [0] * len(sizes)
-            for i in range(len(sizes)):
-                if i == self.lists_preview_index:
-                    new_sizes[i] = collapsed_width
-                else:
-                    new_sizes[i] = total - collapsed_width
-            
-            self.lists_main_splitter.setSizes(new_sizes)
+            total = sum(self.lists_main_splitter.sizes())
+            self.lists_main_splitter.setSizes([collapsed_width if i == self.lists_preview_index else total - collapsed_width
+                                               for i in range(self.lists_main_splitter.count())])
+
+    def _lists_hold_preview_width(self):
+        """The preview's width, set as it opens or collapses and at each change of the text size
+        (create_lists_tab). Open: at least 250 px, and never less than what it holds needs (250 let
+        the splitter squeeze Save Changes to a sliver at the largest sizes; 250 grown with the text
+        pushed the list's own controls out of a narrow window). Collapsed: the button that opens it
+        again and the panel's margins (a fixed 32 px cut that button). Returns the collapsed width."""
+        panel, m = self.lists_preview_panel, self.lists_preview_panel.layout().contentsMargins()
+        width = self.btn_toggle_preview.width() + m.left() + m.right()
+        if self.lists_preview_visible:
+            panel.setMaximumWidth(16777215)  # QWIDGETSIZE_MAX
+            panel.setMinimumWidth(max(250, panel.layout().minimumSize().width()))
+        else:
+            panel.setFixedWidth(width)
+        return width
 
     def lists_refresh_all(self):
         """Refresh the lists sidebar and current items view."""
@@ -14137,7 +14120,8 @@ class GenizahGUI(QMainWindow):
         if current_list:
             color = self._get_list_display_color(current_list, projects)
             name = self._get_list_display_name(current_list)
-            self.lists_current_label.setText(f"<span style='color:{color}'>●</span> {name}")
+            self.lists_current_dot.setText(f"<span style='color:{color}'>●</span>")
+            self.lists_current_label.setText(name)
 
             # Show/hide edit/delete buttons for system lists
             is_system = current_list.get('is_system', False)
@@ -14420,7 +14404,7 @@ class GenizahGUI(QMainWindow):
 
         # Add tag button
         btn_add_tag = QPushButton("+")
-        btn_add_tag.setFixedSize(20, 20)
+        theme.follow_text_size(btn_add_tag, 0, width=20, height=20)
         btn_add_tag.clicked.connect(lambda: self.lists_add_tag_to_item(item_id))
         self.lists_detail_tags_container.addWidget(btn_add_tag)
         self.lists_detail_tags_container.addStretch()
@@ -15519,9 +15503,9 @@ class GenizahGUI(QMainWindow):
         main_layout.setContentsMargins(10, 10, 10, 10)
         main_layout.setSpacing(10)
 
-        # Header with user info (wrap in widget to control height)
+        # Header with user info, as tall as what it holds at every text size (30 px held a 32 px "?")
         header_widget = QWidget()
-        header_widget.setFixedHeight(30)
+        header_widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         header_layout = QHBoxLayout(header_widget)
         header_layout.setContentsMargins(0, 0, 0, 0)
         self.community_user_label = QLabel()
@@ -15559,18 +15543,18 @@ class GenizahGUI(QMainWindow):
         for kind, kind_label in (("discovery", tr('Discovery')), ("question", tr('Question')),
                                  ("identification", tr('Identification')), ("note", tr('Note'))):
             self.discoveries_filter.addItem(icons.kind_icon(kind), kind_label, kind)
-        self.discoveries_filter.setFixedWidth(140)
+        theme.follow_text_size(self.discoveries_filter, 0, width=140)
         self.discoveries_filter.blockSignals(False)  # Unblock after setup
         self.discoveries_filter.currentIndexChanged.connect(self._filter_discoveries)
         discoveries_header.addWidget(self.discoveries_filter)
 
         btn_new_discovery = QPushButton("+")
-        btn_new_discovery.setFixedSize(24, 24)
+        theme.follow_text_size(btn_new_discovery, 0, width=24, height=24)
         btn_new_discovery.setToolTip(tr("Share a new discovery"))
         btn_new_discovery.clicked.connect(self._show_create_discovery_dialog)
         discoveries_header.addWidget(btn_new_discovery)
         btn_refresh_discoveries = QPushButton("↻")
-        btn_refresh_discoveries.setFixedSize(24, 24)
+        theme.follow_text_size(btn_refresh_discoveries, 0, width=24, height=24)
         btn_refresh_discoveries.setToolTip(tr("Refresh discoveries"))
         btn_refresh_discoveries.clicked.connect(self._refresh_discoveries_panel)
         discoveries_header.addWidget(btn_refresh_discoveries)
@@ -15598,7 +15582,7 @@ class GenizahGUI(QMainWindow):
         corrections_header.addWidget(QLabel(f"<b>{tr('Corrections')}</b>"))
         corrections_header.addStretch()
         btn_refresh_corrections = QPushButton("↻")
-        btn_refresh_corrections.setFixedSize(24, 24)
+        theme.follow_text_size(btn_refresh_corrections, 0, width=24, height=24)
         btn_refresh_corrections.setToolTip(tr("Refresh corrections"))
         btn_refresh_corrections.clicked.connect(self._refresh_corrections_panel)
         corrections_header.addWidget(btn_refresh_corrections)
@@ -15641,7 +15625,7 @@ class GenizahGUI(QMainWindow):
         comments_header.addWidget(QLabel(f"<b>{tr('Comments')}</b>"))
         comments_header.addStretch()
         btn_refresh_comments = QPushButton("↻")
-        btn_refresh_comments.setFixedSize(24, 24)
+        theme.follow_text_size(btn_refresh_comments, 0, width=24, height=24)
         btn_refresh_comments.setToolTip(tr("Refresh comments"))
         btn_refresh_comments.clicked.connect(self._refresh_comments_panel)
         comments_header.addWidget(btn_refresh_comments)
@@ -15684,7 +15668,7 @@ class GenizahGUI(QMainWindow):
         joins_header.addWidget(QLabel(f"<b>{tr('Joins')}</b>"))
         joins_header.addStretch()
         btn_refresh_joins = QPushButton("↻")
-        btn_refresh_joins.setFixedSize(24, 24)
+        theme.follow_text_size(btn_refresh_joins, 0, width=24, height=24)
         btn_refresh_joins.setToolTip(tr("Refresh joins"))
         btn_refresh_joins.clicked.connect(self._refresh_joins_panel)
         joins_header.addWidget(btn_refresh_joins)
@@ -17274,20 +17258,26 @@ class GenizahGUI(QMainWindow):
 
     # -- text size (text size is adjustable in the result
     # lists and the viewer) -----------------------------------------------------
-    # The result lists: points added to the window's own font, one level for
+    # The result lists: points added to the program's base size, one level for
     # all of them, chosen in Settings > Text size or with Ctrl+= / Ctrl+- /
-    # Ctrl+0. Their headers keep the window's font. The transcription (Browse,
-    # Manuscript Viewer) has its own size, A- / A+ (reading_text_size).
+    # Ctrl+0. The program's own text takes the same level by smaller steps
+    # (desktop/theme.py: TEXT_STEPS), and the lists' headers with it. The
+    # transcription (Browse, Manuscript Viewer) has its own size, A- / A+
+    # (reading_text_size).
     RESULTS_TEXT_KEY = 'results_text_level'
     RESULTS_TEXT_STEPS = (0, 2, 4, 6)       # Normal, Large, Larger, Largest
     results_text_level = 0
 
     @staticmethod
     def _base_point_size():
-        """The window's text size in points. QFontInfo: the size the font
+        """The program's text size in points at the first text-size level. Once
+        the theme knows it, the theme's: the application's font is that plus the
+        level's step. Before, measured: QFontInfo, the size the font
         really has, also when the system font is given in pixels (its
         pointSizeF() is then -1). Where even that answers nonsense (-0.75 on
         the headless Windows CI), the font's own size, else 9."""
+        if theme.base_pt():
+            return theme.base_pt()
         font = QApplication.font()
         for size in (QFontInfo(font).pointSizeF(), font.pointSizeF()):
             if size > 0:
@@ -17299,24 +17289,28 @@ class GenizahGUI(QMainWindow):
         return [w for w in (getattr(self, n, None) for n in names) if w is not None]
 
     def _apply_results_text_level(self, level):
-        try:
-            level = max(0, min(len(self.RESULTS_TEXT_STEPS) - 1, int(level)))
-        except (TypeError, ValueError):
-            level = 0
-        self.results_text_level = level
         base = self._base_point_size()
+        # The program's own text (the tabs, toolbars, corner buttons, citation strip, windows)
+        # follows the same level, by smaller steps (desktop/theme.py: TEXT_STEPS).
+        level = theme.set_text_level(QApplication.instance(), level, base)
+        self.results_text_level = level
+        # The tab names grew or shrank: the corner cluster gives them the room first, once Qt
+        # has told the tabs of the new font.
+        fit = getattr(self, '_fit_corner_row', None)
+        if fit is not None:
+            QTimer.singleShot(0, fit)
         for view in self._results_text_widgets():
             headers = [view.header()] if isinstance(view, QTreeWidget) else [
                 view.horizontalHeader(), view.verticalHeader()]
+            # The headers keep the window's size, not the list's. The size is set
+            # explicitly: an unmodified copy of an inherited font still counts as
+            # inherited, and the header would follow the table.
+            for header in headers:
+                pinned = QFont(header.font())
+                pinned.setPointSizeF(theme.text_pt())
+                header.setFont(pinned)
             if view.property('_base_row_height') is None:
-                # Pin the headers to the window's font before the first change,
-                # and keep the style's row height as the floor. The size is set
-                # explicitly: an unmodified copy of an inherited font still
-                # counts as inherited, and the header would follow the table.
-                for header in headers:
-                    pinned = QFont(header.font())
-                    pinned.setPointSizeF(base)
-                    header.setFont(pinned)
+                # The style's row height is the floor.
                 if not isinstance(view, QTreeWidget):
                     view.setProperty('_base_row_height', view.verticalHeader().defaultSectionSize())
                 else:
@@ -17400,12 +17394,27 @@ class GenizahGUI(QMainWindow):
 
     def resizeEvent(self, event):  # noqa: N802 - Qt API
         super().resizeEvent(event)
-        row = getattr(self, 'corner_row', None)
-        if row is not None:
-            row.set_width_cap(int(self.width() * self._CORNER_WIDTH_SHARE))
+        self._fit_corner_row()
         nav = getattr(self, 'side_nav', None)
         if nav is not None:
             nav.fit_to(self.width())
+
+    def _fit_corner_row(self):
+        """Cap the corner cluster's width: at most its share of the window, and no more than
+        the tab names leave whole, though never below its least width. The tab names come
+        before the cluster's extras (the version, the website, Puzzle, the Joins Lab), which
+        move into More: at the largest text size the share alone left Search as "S..." in a
+        window 1280 px wide. Called on a resize and when the text size changes."""
+        row = getattr(self, 'corner_row', None)
+        tabs = getattr(self, 'tabs', None)
+        if row is None or tabs is None:
+            return
+        bar = tabs.tabBar()
+        names = sum(bar.tabSizeHint(i).width() for i in range(bar.count()))
+        holder = getattr(self, 'corner_menu_holder', None)
+        left = self.width() - names - (holder.sizeHint().width() if holder is not None else 0)
+        share = int(self.width() * self._CORNER_WIDTH_SHARE)
+        row.set_width_cap(max(row.minimumSizeHint().width(), min(share, left)))
 
     def _open_settings_dialog(self):
         """Open the settings dialog.
@@ -17806,7 +17815,9 @@ class GenizahGUI(QMainWindow):
 
         bar = QFrame()
         bar.setObjectName("citationBar")
-        bar.setFixedHeight(30)
+        # 10 px text beside 9 pt, on a line 30 px high; the label and the button are given
+        # the same offset (a stylesheet keeps them from taking the bar's font).
+        theme.follow_text_size(bar, -1.5, height=30)
         bar.setStyleSheet(f"""
             QFrame#citationBar {{
                 background-color: {bar_bg};
@@ -17820,7 +17831,8 @@ class GenizahGUI(QMainWindow):
         # Selectable: the strip is the site citation, and a reader who wants it
         # should be able to take it straight off the screen without a menu.
         cit_lbl = ElidingLabel(self._site_citation_text())
-        cit_lbl.setStyleSheet(f"color: {muted}; font-size: 10px; border: none; background: transparent;")
+        cit_lbl.setStyleSheet(f"color: {muted}; border: none; background: transparent;")
+        theme.follow_text_size(cit_lbl, -1.5)
         # NOT selectable: `ElidingLabel` rewrites `text()` to the elided form on
         # every resize, so a mouse selection would hand the reader "...Kurar
         # Barakat, B., Gogaw…" and look like a citation. The copy button gives
@@ -17847,13 +17859,12 @@ class GenizahGUI(QMainWindow):
         # anywhere that has no page.
         btn = QPushButton(tr("Copy Citation"))
         btn.setToolTip(tr("Citation for this application"))
-        btn.setFixedHeight(22)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        theme.follow_text_size(btn, -1.5, height=22)
         btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: {btn_bg};
                 color: {txt_color};
-                font-size: 10px;
                 padding: 2px 10px;
                 border-radius: 3px;
                 border: 1px solid {bar_border};
@@ -21992,6 +22003,9 @@ class GenizahGUI(QMainWindow):
             if widget is advanced and visible:
                 continue        # its own rule decides; do not override it
             widget.setVisible(visible)
+        box = row.parentWidget() if hasattr(row, 'parentWidget') else None
+        if isinstance(box, FlowWidget):
+            box.setVisible(visible)     # its box too: an empty line still took the column's spacing
 
     def _set_passage_options_visible(self, visible):
         for name in ('comp_passage_label', 'comp_passage_width_combo',

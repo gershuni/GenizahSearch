@@ -1,8 +1,9 @@
 """Text size is adjustable in the result lists and
 the viewer.
 
-Pinned here: the result lists take one size level (Settings > Text size in result
-lists, Ctrl+= / Ctrl+- / Ctrl+0), their headers keep the window's font, table rows
+Pinned here: the result lists take one size level (Settings > Text size,
+Ctrl+= / Ctrl+- / Ctrl+0), their headers take the window's size at that level
+(desktop/theme.py: TEXT_STEPS, smaller steps than the lists'), table rows
 grow when the text needs it, and snippet cells follow -- the ones already showing
 and the ones still to come, also under the Composition tree's style sheet, which
 keeps Qt from passing a font on; on the Browse tab the same keys size the
@@ -22,6 +23,7 @@ from PyQt6.QtWidgets import (
 
 import genizah_app
 from desktop import result_dialog as rd
+from desktop import theme
 from desktop.ui_widgets import ContextSnippet, MatchCentredSnippet
 from genizah_app import GenizahGUI
 
@@ -82,25 +84,30 @@ def window(monkeypatch):
     monkeypatch.setattr(rd, "load_app_config", lambda: dict(cfg))
     w = _Window()
     w.cfg = cfg
-    return w
+    yield w
+    theme.set_text_level(_APP, 0)        # the level is the module's, not the window's
 
 
 def _pt(widget):
     return widget.font().pointSizeF()
 
 
-def test_a_level_sizes_the_lists_but_not_their_headers(window):
+def test_a_level_sizes_the_lists_and_their_headers_by_the_window_steps(window):
     w = window
     base = GenizahGUI._base_point_size()
+    assert len(theme.TEXT_STEPS) == len(GenizahGUI.RESULTS_TEXT_STEPS)
     w.set_results_text_level(3)
     for view in (w.results_table, w.comp_tree):
         assert _pt(view) == base + 6
-    assert _pt(w.results_table.horizontalHeader()) == base
-    assert _pt(w.comp_tree.header()) == base
+    # The headers are the window's text, not the list's.
+    assert _pt(w.results_table.horizontalHeader()) == base + theme.TEXT_STEPS[3]
+    assert _pt(w.comp_tree.header()) == base + theme.TEXT_STEPS[3]
+    assert theme.TEXT_STEPS[3] < GenizahGUI.RESULTS_TEXT_STEPS[3]
     assert w.cfg == {"results_text_level": 3}
     assert w.settings_dialog.combo_results_text.currentIndex() == 3
     w.set_results_text_level(0)
     assert _pt(w.results_table) == base and _pt(w.comp_tree) == base
+    assert _pt(w.results_table.horizontalHeader()) == base
 
 
 def test_the_base_size_survives_a_font_system_that_answers_nonsense(window, monkeypatch):
@@ -113,12 +120,14 @@ def test_the_base_size_survives_a_font_system_that_answers_nonsense(window, monk
         def pointSizeF(self):
             return -0.75
     monkeypatch.setattr(genizah_app, "QFontInfo", Nonsense)
+    # Measured, not the base an earlier test left with the theme (it is answered first).
+    monkeypatch.setitem(theme._text, "base", None)
     base = GenizahGUI._base_point_size()
     assert base > 0 and base == (QApplication.font().pointSizeF() if QApplication.font().pointSizeF() > 0 else 9.0)
     w = window
     w.set_results_text_level(3)
     assert _pt(w.results_table) == base + 6
-    assert _pt(w.results_table.horizontalHeader()) == base
+    assert _pt(w.results_table.horizontalHeader()) == base + theme.TEXT_STEPS[3]
 
 
 def test_snippet_cells_follow_including_under_a_style_sheet(window):

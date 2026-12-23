@@ -6129,8 +6129,8 @@ TRANSLATIONS.update({
         "לנקות את היסטוריית החיפוש? החיפושים השמורים יישארו.",
     "How many recent searches each history list keeps. Saved (starred) searches are not counted.":
         "כמה חיפושים אחרונים שומרת כל רשימת היסטוריה. חיפושים שמורים (בכוכב) אינם נספרים.",
-    # Text size of the result lists (Settings, Ctrl+= / Ctrl+- / Ctrl+0).
-    "Text size in result lists:": "גודל הטקסט ברשימות התוצאות:",
+    # Text size: the program's, and the result lists' by larger steps (Settings, Ctrl+= / Ctrl+- / Ctrl+0).
+    "Text size:": "גודל הטקסט:",
     "Normal": "רגיל",
     "Larger": "גדול יותר",
     "Largest": "הגדול ביותר",
@@ -7720,8 +7720,8 @@ TRANSLATIONS.update({
         "תוכלו לחפש בקבצים שלכם! הלשונית **הספרייה שלי** מוסיפה לאינדקס את קובצי ה-Word, ה-PDF, הטקסט וה-Excel שלכם, כך שהלשוניות **חפש** ו-**חיפוש מקבילות** יחפשו גם בהם, אם בוחרים **בספרייה שלי** או **בגניזה ובספרייה שלי**.",
     "In the viewer opened from Parallels Search, **Next Manuscript ▶▶** skips the remaining pages of the fragment you are reading.":
         "בחלון הצפייה שנפתח מהלשונית **חיפוש מקבילות**, הכפתור **לכתב היד הבא ◀◀** מדלג על שאר העמודים של הקטע שאתם קוראים.",
-    "The text in the search, parallels, identification and list results. Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has its own A- / A+ buttons.":
-        "הטקסט בתוצאות החיפוש, חיפוש המקבילות, העיון לפי זיהוי והרשימות. אפשר גם Ctrl+= ו-Ctrl+-, ו-Ctrl+0 לגודל הרגיל. לתעתיק יש כפתורי A- / A+ משלו.",
+    "The program's text (some small labels keep their size); the text in the search, parallels, identification and list results grows more. Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has its own A- / A+ buttons.":
+        "הטקסט בתוכנה (כמה תוויות קטנות נשארות בגודלן); הטקסט בתוצאות החיפוש, חיפוש המקבילות, העיון לפי זיהוי והרשימות גדל יותר. אפשר גם Ctrl+= ו-Ctrl+-, ו-Ctrl+0 לגודל הרגיל. לתעתיק יש כפתורי A- / A+ משלו.",
     "A Parallels search was interrupted last time. Resume from where it stopped?":
         "חיפוש מקבילות הופסק בפעם הקודמת. לחדש מהמקום שבו הופסק?",
     "PARALLELS REPORT SUMMARY":

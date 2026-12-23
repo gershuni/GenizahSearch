@@ -18,7 +18,7 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
 
-from desktop.widgets.flow_layout import FlowLayout, FlowWidget
+from desktop.widgets.flow_layout import CappedScroll, FlowLayout, FlowWidget
 
 pytestmark = pytest.mark.gui
 
@@ -278,3 +278,159 @@ def test_a_hidden_end_item_takes_no_space():
     flow, buttons, end = _end_flow()
     end.hide()
     assert _lay(flow, 250) == 24           # the three buttons alone fit
+
+
+def test_a_capped_scroll_takes_its_flow_s_height_up_to_its_share_then_scrolls():
+    """CappedScroll: a few items take their own height; many take at most its share of the
+    window's height and scroll down to the last, never sideways; a taller window gives them more."""
+    window = QWidget()
+    column = QVBoxLayout(window)
+    column.setContentsMargins(0, 0, 0, 0)
+    flow = FlowWidget(margin=0, h_spacing=4, v_spacing=4)
+    area = CappedScroll(flow, share=0.25)
+    column.addWidget(area)
+    column.addWidget(QWidget(), 1)
+    for i in range(2):
+        flow.flow.addWidget(_button(flow, text=str(i)))
+    window.resize(300, 400)
+    window.show()
+    for _ in range(3):
+        _APP.processEvents()
+    assert area.height() == flow.heightForWidth(area.viewport().width()) == 24
+    for i in range(2, 60):
+        flow.flow.addWidget(_button(flow, text=str(i)))
+    for _ in range(3):
+        _APP.processEvents()
+    assert area.height() == 100                       # a quarter of 400
+    assert area.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    bar = area.verticalScrollBar()
+    assert bar.maximum() == flow.height() - area.viewport().height() > 0
+    window.resize(300, 800)
+    for _ in range(3):
+        _APP.processEvents()
+    assert area.height() == 200
+    window.close()
+
+
+# -- the box layout's ways, for a row that was one: stretches and room kept when hidden ---------
+
+def _box_flow(rtl=False):
+    """[a 60] [stretch] [b 60] [c 60], 5 px spacing, no margin."""
+    parent = QWidget()
+    if rtl:
+        parent.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    flow = FlowLayout(parent, 0, 5, 5)
+    a, b, c = (_button(parent, text=t) for t in "abc")
+    flow.addWidget(a)
+    flow.addStretch()
+    flow.addWidget(b)
+    flow.addWidget(c)
+    flow._test_parent = parent
+    return flow, a, b, c
+
+
+@pytest.mark.parametrize("rtl", [False, True], ids=["ltr", "rtl"])
+def test_a_stretch_pushes_what_follows_it_on_its_line_to_the_far_end(rtl):
+    flow, a, b, c = _box_flow(rtl)
+    assert _lay(flow, 400) == 24
+    if rtl:
+        assert a.geometry().right() == 399 and c.geometry().x() == 0 and b.geometry().x() == 65
+    else:
+        assert a.geometry().x() == 0 and c.geometry().right() == 399 and b.geometry().x() == 400 - 125
+
+
+def test_a_stretch_has_no_room_and_no_spacing_of_its_own():
+    flow, a, b, c = _box_flow()
+    assert flow.sizeHint().width() == 3 * 60 + 2 * 5
+    assert _lay(flow, 190) == 24                          # exactly full: one line
+    assert [w.geometry().x() for w in (a, b, c)] == [0, 65, 130]
+
+
+def test_an_item_with_a_stretch_takes_what_its_line_has_left_and_wraps_at_its_least_width():
+    parent = QWidget()
+    flow = FlowLayout(parent, 0, 5, 5)
+    flow.insertStretch(0)                                   # takes nothing beside an item with a stretch
+    query = QPushButton("q", parent)
+    query.setMinimumWidth(80)
+    query.setFixedHeight(24)
+    flow.addWidget(query)
+    flow.setStretchFactor(query, 1)
+    b, c = _button(parent, text="b"), _button(parent, text="c")
+    flow.addWidget(b)
+    flow.addWidget(c)
+    assert _lay(flow, 400) == 24
+    assert query.geometry().x() == 0 and query.width() == 400 - 2 * 60 - 2 * 5
+    assert _lay(flow, 150) == 24 + 5 + 24                   # 80 + 5 + 60 fit; c goes down
+    assert query.width() == 150 - 60 - 5 and c.geometry().topLeft().y() == 29
+    assert flow.minimumSize().width() == 80
+
+
+def test_insert_widget_and_add_widget_with_a_stretch_as_a_box_layout():
+    parent = QWidget()
+    flow = FlowLayout(parent, 0, 5, 5)
+    a, b = _button(parent, text="a"), _button(parent, text="b")
+    flow.addWidget(a)
+    wide = QPushButton("w", parent)
+    flow.insertWidget(0, wide, 1)
+    flow.addWidget(b)
+    assert [flow.itemAt(i).widget() for i in range(flow.count())] == [wide, a, b]
+    _lay(flow, 500)
+    assert wide.geometry().x() == 0 and wide.width() == 500 - 120 - 10
+    item = flow.takeAt(0)
+    assert item.widget() is wide and not flow._stretch
+
+
+@pytest.mark.parametrize("keep", [True, False], ids=["kept", "not kept"])
+def test_a_hidden_widget_keeps_its_room_only_where_its_size_policy_says_so(keep):
+    parent = QWidget()
+    flow, buttons = _make_flow(parent, count=3)
+    policy = buttons[1].sizePolicy()
+    policy.setRetainSizeWhenHidden(keep)
+    buttons[1].setSizePolicy(policy)
+    buttons[1].hide()
+    _lay(flow, 500)
+    assert buttons[2].geometry().x() == (130 if keep else 65)
+    assert flow.sizeHint().width() == (190 if keep else 125)
+
+
+def test_a_scroll_pane_is_never_shorter_than_its_rows_and_scrolls_where_its_place_is():
+    """ScrollPane: a splitter and a window take a widget's least height from its layout's least size,
+    one line of each wrapping row: below the lines it needed, a FlowWidget's controls ran over what
+    follows, and held at its lines a pane made the window taller. Its content is never shorter than
+    its rows need at its width; where its place is shorter it scrolls (never sideways), down to its
+    least height, a few lines of text; wider, the room goes back."""
+    from PyQt6.QtWidgets import QSplitter
+    from desktop.widgets.flow_layout import ScrollPane
+    splitter = QSplitter(Qt.Orientation.Vertical)
+    top = QWidget()
+    column = QVBoxLayout(top)
+    column.setContentsMargins(0, 0, 0, 0)
+    row = FlowWidget(margin=0, h_spacing=5, v_spacing=5)
+    buttons = [_button(row, text=str(i)) for i in range(8)]
+    for btn in buttons:
+        row.flow.addWidget(btn)
+    column.addWidget(row)
+    pane = ScrollPane(top, lines=2)
+    splitter.addWidget(pane)
+    splitter.addWidget(QWidget())
+    splitter.resize(160, 400)
+    splitter.setSizes([10, 390])                 # the pane asked to be shorter than its lines
+    splitter.show()
+    for _ in range(3):
+        _APP.processEvents()
+    lines = 2 * pane.fontMetrics().lineSpacing()
+    need = row.heightForWidth(pane.viewport().width())
+    assert need == 4 * 24 + 3 * 5 > lines        # two buttons a line, beside the scroll bar
+    assert pane.height() == pane.minimumSizeHint().height() == lines
+    assert top.height() == need and top.width() == pane.viewport().width()
+    assert pane.verticalScrollBar().maximum() == need - pane.viewport().height()
+    assert pane.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    assert all(b.geometry().bottom() < row.height() for b in buttons)
+    assert pane.minimumSizeHint().width() == top.minimumSizeHint().width() + pane.verticalScrollBar().sizeHint().width()
+    splitter.resize(1000, 400)
+    splitter.setSizes([200, 200])
+    for _ in range(3):
+        _APP.processEvents()
+    assert pane.minimumSizeHint().height() == 24 == pane.sizeHint().height()   # one line: whole, no bar
+    assert pane.verticalScrollBar().maximum() == 0 and top.height() == pane.viewport().height()
+    splitter.close()

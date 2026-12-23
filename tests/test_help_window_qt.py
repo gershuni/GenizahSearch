@@ -239,12 +239,206 @@ def test_a_plus_and_a_minus_change_the_text_size_and_it_is_kept(make, config):
     assert again.text.font().pointSizeF() == base - 1
 
 
+def test_the_programs_text_size_is_not_kept_as_helps_own(make, config):
+    """Settings > Text size changes the program's font while Help is open: Help's text follows
+    it, and that is not Help's A- / A+ (it was saved as Help's zoom and added again at the next
+    start). A zoom of Help's own is still kept."""
+    from desktop import theme
+    font, text = QApplication.font(), dict(theme._text)
+    try:
+        theme.set_text_level(_APP, 0, font.pointSizeF() if font.pointSizeF() > 0 else 9.0)
+        QApplication.processEvents()
+        dlg = make()
+        theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
+        QApplication.processEvents()
+        assert dlg.text.font().pointSizeF() == QApplication.font().pointSizeF()   # it follows
+        assert dlg.text_zoom() == 0
+        dlg.close()
+        assert config[hw.ZOOM_KEY] == 0
+        again = make()
+        assert again.text.font().pointSizeF() == QApplication.font().pointSizeF()
+        again.btn_larger.click()
+        again.close()
+        assert config[hw.ZOOM_KEY] == 1
+    finally:
+        theme._text.update(text)
+        QApplication.setFont(font)
+        QApplication.processEvents()
+
+
+def test_helps_own_zoom_survives_a_program_size_change_made_after_it(make, config):
+    """Help zoomed first, then Settings > Text size: Help's A+ set its own font, so the program's
+    change did not reach it, and the difference was saved as a zoom below nothing (+1 became
+    -1.25). Help's text moves with the program's size and keeps its own step above it."""
+    from desktop import theme
+    font, text = QApplication.font(), dict(theme._text)
+    try:
+        theme.set_text_level(_APP, 0, font.pointSizeF() if font.pointSizeF() > 0 else 9.0)
+        QApplication.processEvents()
+        dlg = make()
+        dlg.btn_larger.click()
+        assert dlg.text_zoom() == 1
+        theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
+        QApplication.processEvents()
+        assert dlg.text.font().pointSizeF() == QApplication.font().pointSizeF() + 1   # moved with it
+        assert dlg.text_zoom() == 1
+        theme.set_text_level(_APP, 0)                                                 # and back
+        QApplication.processEvents()
+        assert dlg.text.font().pointSizeF() == QApplication.font().pointSizeF() + 1
+        dlg.close()
+        assert config[hw.ZOOM_KEY] == 1
+    finally:
+        theme._text.update(text)
+        QApplication.setFont(font)
+        QApplication.processEvents()
+
+
+def test_helps_own_zoom_survives_a_program_size_change_that_reaches_its_limit(make, config):
+    """Help made 4 points smaller at the program's largest size, then the program's size lowered
+    (Help's text held at its smallest) and raised again (Settings' Cancel): the size held at the
+    limit was taken as Help's zoom, so Help came back a point larger and -3 was saved for -4. Help
+    keeps the zoom it was given, also while the limit holds its text short of it."""
+    from desktop import theme
+    font, text = QApplication.font(), dict(theme._text)
+    largest = len(theme.TEXT_STEPS) - 1
+    try:
+        theme.set_text_level(_APP, 0, 9.0)
+        theme.set_text_level(_APP, largest)                          # 11.25 pt
+        QApplication.processEvents()
+        big = QApplication.font().pointSizeF()
+        dlg = make()
+        for _ in range(4):
+            dlg.btn_smaller.click()
+        assert dlg.text.font().pointSizeF() == big - 4
+        theme.set_text_level(_APP, 0)                                # 9 pt: 9 - 4 is below 6
+        QApplication.processEvents()
+        assert dlg.text.font().pointSizeF() == hw.MIN_POINTS
+        assert dlg.text_zoom() == -4                                 # given; -3 is what shows
+        theme.set_text_level(_APP, largest)                          # Cancel in Settings
+        QApplication.processEvents()
+        assert dlg.text.font().pointSizeF() == big - 4
+        assert dlg.text_zoom() == -4
+        dlg.close()
+        assert config[hw.ZOOM_KEY] == -4
+        theme.set_text_level(_APP, 0)                                # opened again at 9 pt
+        QApplication.processEvents()
+        again = make()
+        assert again.text.font().pointSizeF() == hw.MIN_POINTS
+        theme.set_text_level(_APP, largest)
+        QApplication.processEvents()
+        assert again.text.font().pointSizeF() == big - 4             # the zoom it was given
+    finally:
+        theme._text.update(text)
+        QApplication.setFont(font)
+        QApplication.processEvents()
+
+
+def test_closed_while_a_limit_holds_its_text_help_keeps_the_zoom_it_was_given(make, config):
+    """Help made 4 points smaller at the program's largest size, the program's size lowered (Help's
+    text held at 6 pt) and Help closed there: the size shown was saved (-3), so after a restart Help
+    came back a point larger than the window kept open did. The zoom given is saved, and the window
+    opened again draws what the one kept open draws."""
+    from desktop import theme
+    font, text = QApplication.font(), dict(theme._text)
+    largest = len(theme.TEXT_STEPS) - 1
+    try:
+        theme.set_text_level(_APP, 0, 9.0)
+        theme.set_text_level(_APP, largest)                          # 11.25 pt
+        QApplication.processEvents()
+        big = QApplication.font().pointSizeF()
+        kept = make()
+        for _ in range(4):
+            kept.btn_smaller.click()
+        theme.set_text_level(_APP, 0)                                # 9 pt: held at 6
+        QApplication.processEvents()
+        assert kept.text.font().pointSizeF() == hw.MIN_POINTS
+        kept.close()                                                 # closed there
+        assert config[hw.ZOOM_KEY] == -4
+        fresh = make()                                               # as after a restart
+        assert fresh.text.font().pointSizeF() == hw.MIN_POINTS
+        theme.set_text_level(_APP, largest)
+        QApplication.processEvents()
+        assert fresh.text.font().pointSizeF() == kept.text.font().pointSizeF() == big - 4
+    finally:
+        theme._text.update(text)
+        QApplication.setFont(font)
+        QApplication.processEvents()
+
+
+@pytest.mark.parametrize("saved, shown", [(1e6, hw.MAX_POINTS), (-1e6, hw.MIN_POINTS)])
+def test_a_saved_zoom_past_every_limit_is_held_to_one(make, config, saved, shown):
+    """A config written by hand, or damaged: the zoom read is held to the span within which the
+    text can still move, so a runaway number is drawn at the limit and not saved again."""
+    config[hw.ZOOM_KEY] = saved
+    dlg = make()
+    assert dlg.text.font().pointSizeF() == shown
+    dlg.close()
+    assert config[hw.ZOOM_KEY] == (hw.ZOOM_SPAN if saved > 0 else -hw.ZOOM_SPAN)
+
+
+def test_a_ctrl_wheel_zoom_is_helps_own_and_moves_with_the_program(make, config):
+    """QTextBrowser's own Ctrl+wheel sets the text's size without A- / A+: it is Help's zoom too,
+    kept above the program's size when that changes, and saved."""
+    from PyQt6.QtCore import QPoint, QPointF
+    from PyQt6.QtGui import QWheelEvent
+    from desktop import theme
+    font, text = QApplication.font(), dict(theme._text)
+    try:
+        theme.set_text_level(_APP, 0, 9.0)
+        QApplication.processEvents()
+        dlg = make()
+        base = dlg.text.font().pointSizeF()
+        at = QPointF(20, 20)
+        wheel = QWheelEvent(at, dlg.text.viewport().mapToGlobal(at), QPoint(), QPoint(0, 240),
+                            Qt.MouseButton.NoButton, Qt.KeyboardModifier.ControlModifier,
+                            Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(dlg.text.viewport(), wheel)
+        assert dlg.text.font().pointSizeF() == base + 2                # two notches, two points
+        theme.set_text_level(_APP, 2)
+        QApplication.processEvents()
+        assert dlg.text.font().pointSizeF() == QApplication.font().pointSizeF() + 2
+        dlg.close()
+        assert config[hw.ZOOM_KEY] == 2
+    finally:
+        theme._text.update(text)
+        QApplication.setFont(font)
+        QApplication.processEvents()
+
+
 def test_the_text_size_stays_within_its_bounds(make):
     dlg = make()
     dlg.zoom_text(100)
     assert dlg.text.font().pointSizeF() == hw.MAX_POINTS
     dlg.zoom_text(-100)
     assert dlg.text.font().pointSizeF() == hw.MIN_POINTS
+
+
+def test_a_minus_and_a_plus_stop_at_their_limits_at_a_fractional_program_size(make):
+    """The program's sizes go in steps of 0.75 points: at 9.75, A- reached 6.75 and then took a
+    whole point (the step was rounded after the limit was applied), down to 5.75; A+ reached 39.75
+    and then took nothing (a quarter point rounded away), short of 40. A- and A+ stop at the limits
+    from a fractional size."""
+    from desktop import theme
+    font, text = QApplication.font(), dict(theme._text)
+    try:
+        theme.set_text_level(_APP, 0, 9.0)
+        theme.set_text_level(_APP, 1)                                # 9.75 pt
+        QApplication.processEvents()
+        dlg = make()
+        assert dlg.text.font().pointSizeF() == 9.75
+        for _ in range(5):
+            dlg.btn_smaller.click()
+        assert dlg.text.font().pointSizeF() == hw.MIN_POINTS
+        up = make()                                                  # from 9.75 upward
+        for _ in range(30):
+            up.btn_larger.click()
+        assert up.text.font().pointSizeF() == 39.75
+        up.btn_larger.click()
+        assert up.text.font().pointSizeF() == hw.MAX_POINTS
+    finally:
+        theme._text.update(text)
+        QApplication.setFont(font)
+        QApplication.processEvents()
 
 
 # --------------------------------------------------------------------------- find

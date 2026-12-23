@@ -148,6 +148,51 @@ def test_clearing_it_clears_both_the_display_and_the_stored_string():
     assert label.text() == ''
 
 
+def test_a_layout_can_narrow_it_again():
+    """A QLabel's least width is its text's width; here that is the elided text, as wide as the
+    label already was, so a window made narrower kept the strip at its old width, cut at the
+    window's edge. It needs only room for an ellipsis, and asks for the whole string."""
+    from PyQt6.QtWidgets import QApplication, QHBoxLayout, QPushButton, QWidget
+    holder = QWidget()
+    row = QHBoxLayout(holder)
+    row.addWidget(QPushButton("Copy"))
+    label = ElidingLabel(LONG * 2)
+    row.addWidget(label, 1)
+    holder.resize(1000, 40)
+    holder.show()
+    QApplication.processEvents()
+    wide = label.width()
+    holder.resize(400, 40)
+    QApplication.processEvents()
+    assert holder.width() == 400
+    assert label.width() < wide and label.width() < 400
+    assert label.text().endswith('…')
+    assert label.minimumSizeHint().width() < 40
+    assert label.sizeHint().width() > 1000            # room for the whole string, when there is room
+
+
+def test_a_larger_font_re_elides_and_does_not_widen_the_layout():
+    """The level of Settings > Text size changes the label's font with no resize: the elided text,
+    wider in the new font, became the label's least width (the main window's at 1671 px)."""
+    from PyQt6.QtWidgets import QApplication, QHBoxLayout, QWidget
+    holder = QWidget()
+    row = QHBoxLayout(holder)
+    label = ElidingLabel(LONG * 2)
+    row.addWidget(label, 1)
+    holder.resize(600, 40)
+    holder.show()
+    QApplication.processEvents()
+    before = label.text()
+    font = label.font()
+    font.setPointSizeF(font.pointSizeF() + 2.25)
+    label.setFont(font)
+    QApplication.processEvents()
+    assert holder.minimumSizeHint().width() < 600
+    assert holder.width() == 600 and label.width() <= 600
+    assert len(label.text()) < len(before)            # re-elided in the larger font
+    assert label.fontMetrics().horizontalAdvance(label.text()) <= label.width()
+
+
 def test_the_elide_mode_is_configurable_and_defaults_to_the_right_one():
     """ElideRight keeps the START of the citation, which is the author names.
 

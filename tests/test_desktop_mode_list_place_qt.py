@@ -96,7 +96,8 @@ def test_line_one_leaves_the_query_box_room_in_a_narrow_window(search_tab, direc
     panel.setLayoutDirection(direction)
     moved = sum(x.sizeHint().width() for x in (w.sources_box, w.gap_input, w.btn_query_builder,
                                                  w.btn_pre_search_filters))
-    panel.resize(w.search_row1_container.minimumSizeHint().width() + moved + 40, 600)
+    # Row 1 wraps: its least width is its widest control, its hint the width of one line.
+    panel.resize(w.search_row1_container.sizeHint().width() + moved + 40, 600)
     _settle()
     assert w.query_input.width() >= moved, (w.query_input.width(), moved)
 

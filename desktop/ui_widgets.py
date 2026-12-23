@@ -81,6 +81,33 @@ class ElidingLabel(QLabel):
         super().showEvent(event)
         self._apply_elide()
 
+    # A QLabel asks for its text's width as its LEAST width too. Here that text
+    # is the elided form, as wide as the label already is, so a layout could
+    # widen the label but never narrow it again: a narrower window left the
+    # strip cut at its edge, and a larger font (Settings > Text size) held the
+    # main window's least width at 1671 px. It asks for room for the whole
+    # string, and needs only an ellipsis.
+    def sizeHint(self):                                     # noqa: N802 (Qt)
+        hint = super().sizeHint()
+        hint.setWidth(self._width_of(self.full_text))
+        return hint
+
+    def minimumSizeHint(self):                              # noqa: N802 (Qt)
+        hint = super().minimumSizeHint()
+        hint.setWidth(self._width_of("…"))
+        return hint
+
+    def changeEvent(self, event):                           # noqa: N802 (Qt)
+        # A new font changes what fits; no resize event says so.
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self._apply_elide()
+
+    def _width_of(self, text):
+        margins = self.contentsMargins()
+        return (QFontMetrics(self.font()).horizontalAdvance(text)
+                + margins.left() + margins.right() + 2 * self.margin())
+
     def _apply_elide(self):
         width = max(0, self.width())
         if not width:

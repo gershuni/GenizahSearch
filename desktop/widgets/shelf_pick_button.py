@@ -79,8 +79,9 @@ class ShelfPickButton(QPushButton):
         self.setAutoDefault(False)
         self.setToolTip(tr("Pick from the shelf"))
         self.setAccessibleName(tr("Pick from the shelf"))
-        if not text:
-            self.setFixedWidth(30)
+        if not text:                               # its icon alone: as wide as the icon needs
+            from desktop import theme
+            theme.follow_text_size(self, 0, width=30)
         self.clicked.connect(self.pick)
         tree_state().changed.connect(self.refresh)
         self.refresh()

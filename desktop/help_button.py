@@ -13,6 +13,7 @@ on what it shows, such as the tab open in Settings).
 """
 from __future__ import annotations
 
+from PyQt6.QtCore import QEvent, QObject
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QPushButton
 
@@ -29,17 +30,46 @@ HELP_BUTTON_SIZE = 20
 #: circle with a bold white "?", which stood out more than the buttons beside it.
 HELP_RING = "#f39c12"
 HELP_MARK = "#d97706"
-HELP_BUTTON_STYLE = (
-    f"QPushButton {{ background-color: transparent; color: {HELP_MARK}; font-weight: 600; "
-    f"border: 1px solid {HELP_RING}; border-radius: {HELP_BUTTON_SIZE // 2}px; padding: 0; margin: 0; }}"
-    f"QPushButton:hover, QPushButton:focus {{ background-color: rgba(243, 156, 18, 40); border-color: {HELP_MARK}; }}"
-    "QPushButton:pressed { background-color: rgba(243, 156, 18, 90); }")
+
+
+def _help_style(side: int) -> str:
+    return (
+        f"QPushButton {{ background-color: transparent; color: {HELP_MARK}; font-weight: 600; "
+        f"border: 1px solid {HELP_RING}; border-radius: {side // 2}px; padding: 0; margin: 0; }}"
+        f"QPushButton:hover, QPushButton:focus {{ background-color: rgba(243, 156, 18, 40); border-color: {HELP_MARK}; }}"
+        "QPushButton:pressed { background-color: rgba(243, 156, 18, 90); }")
+
+
+HELP_BUTTON_STYLE = _help_style(HELP_BUTTON_SIZE)
+
+
+class _KeepRound(QObject):
+    """Measures the "?" again when its font changes (Settings > Text size, desktop/theme.py)."""
+
+    def eventFilter(self, watched, event):  # noqa: N802 - Qt API
+        if event.type() == QEvent.Type.FontChange:
+            _fit_help_button(watched)
+        return False
+
+
+def _fit_help_button(button: QPushButton, side: int = 0) -> None:
+    """``HELP_BUTTON_SIZE`` square, or the least the "?" needs where its font is larger (the text
+    size's largest levels, a large system font): at a 20 pt system font the "?" was cut in a
+    20 px circle. The radius follows the side, so the circle stays a circle. *side*, given, is
+    taken as it is (the first look, before there is a style to measure the "?" in)."""
+    if not side:
+        hint = button.minimumSizeHint()
+        side = max(HELP_BUTTON_SIZE, hint.width(), hint.height())
+    if (button.minimumWidth(), button.maximumHeight()) != (side, side) or not button.styleSheet():
+        button.setFixedSize(side, side)
+        button.setStyleSheet(_help_style(side))
 
 
 def shape_help_button(button: QPushButton) -> QPushButton:
     """``button`` as the round "?", the one look every "?" opening Help has."""
-    button.setFixedSize(HELP_BUTTON_SIZE, HELP_BUTTON_SIZE)
-    button.setStyleSheet(HELP_BUTTON_STYLE)
+    _fit_help_button(button, HELP_BUTTON_SIZE)      # the look first: its border and padding are measured
+    button.installEventFilter(_KeepRound(button))
+    _fit_help_button(button)
     return button
 
 

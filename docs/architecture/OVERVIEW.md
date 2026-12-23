@@ -113,6 +113,10 @@ Curated pointers, not a listing.
   size every spin box differently). A new button takes a role, not a style string of its own:
   [tests/test_desktop_stylesheet_ratchet.py](../../tests/test_desktop_stylesheet_ratchet.py) pins
   the number of `setStyleSheet` calls, which may fall and never rise.
+  The text size is decided there too (`set_text_level`, `TEXT_STEPS`): one level, the application
+  font, for the whole program; a widget whose size differs carries an offset from it
+  (`follow_text_size`), never a `font-size` in a style string, which no level reaches. A drawn
+  icon is sized to its button's text again at each level (`icons.set_icon`).
   Icons are the website's, drawn by [desktop/widgets/icons.py](../../desktop/widgets/icons.py) in
   the colour of the button's label: the tool drawings, and Material's outlined icons, whose
   outlines [scripts/extract_material_icons.py](../../scripts/extract_material_icons.py) copies

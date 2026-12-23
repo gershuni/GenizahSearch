@@ -2,12 +2,15 @@
 
 import html
 import logging
+import math
 import re
+import unicodedata
 
 from PyQt6 import sip
-from PyQt6.QtWidgets import QWidget, QHBoxLayout, QLabel, QMenu, QTextEdit, QToolButton, QCompleter
-from PyQt6.QtCore import Qt, QEvent, QRect, QTimer, QUrl
-from PyQt6.QtGui import QColor, QDesktopServices, QTextCursor, QTextCharFormat
+from PyQt6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QStyle,
+                             QStyleOptionButton, QStylePainter, QTextEdit, QToolButton, QCompleter)
+from PyQt6.QtCore import Qt, QEvent, QObject, QRect, QTimer, QUrl
+from PyQt6.QtGui import QColor, QDesktopServices, QFontMetricsF, QPainter, QTextCursor, QTextCharFormat
 
 from genizah_core import tr
 from shared.codicological import get_bodleian_links
@@ -15,6 +18,294 @@ from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 
 logger = logging.getLogger("genizah." + __name__)
+
+
+def _right_to_left(text: str) -> bool:
+    """``QString::isRightToLeft``: whether the first letter with a direction of its own reads from
+    right to left (Hebrew, Arabic)."""
+    for char in text:
+        kind = unicodedata.bidirectional(char)
+        if kind in ("R", "AL"):
+            return True
+        if kind == "L":
+            return False
+    return False
+
+
+#: Qt::TextForceLeftToRight and Qt::TextForceRightToLeft, which QLabel gives its text and PyQt6
+#: does not name.
+_FORCE_LEFT_TO_RIGHT, _FORCE_RIGHT_TO_LEFT = 0x20000, 0x40000
+
+
+def _room_for(widget, text: str) -> int:
+    """The whole pixels ``text`` takes in ``widget``'s font, rounded up: Qt's ``elidedText`` gives
+    nothing at all in a room as wide as the ellipsis's rounded advance (21 px for 21.3)."""
+    return math.ceil(QFontMetricsF(widget.font(), widget).horizontalAdvance(text)) if text else 0
+
+
+class LabelWideButton(QPushButton):
+    """A button as wide as its label (and its icon, as QPushButton counts one), in the font it has
+    now, with ``PADDING_H`` px at each side.
+
+    Fusion makes every text button at least 80 px wide. A width set in place of that floor is
+    fixed while the text is not: Browse's Reset button had a greatest width of 60 px, which cut
+    its label once the text grew (Settings > Text size, desktop/theme.py: TEXT_STEPS); and the
+    corner's Login and language switch took 80 px each from the tab names."""
+
+    PADDING_H = 8
+
+    def sizeHint(self):  # noqa: N802 - Qt API
+        hint = super().sizeHint()
+        icon = self.iconSize().width() + 4 if not self.icon().isNull() else 0
+        hint.setWidth(self.fontMetrics().horizontalAdvance(self.text()) + icon + 2 * (self.PADDING_H + 1))
+        return hint
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        return self.sizeHint()
+
+
+class ElidingButton(QPushButton):
+    """A button whose label, given less room than it needs (a long label, a large text size, a
+    column that never scrolls sideways), is shortened with an ellipsis, its tooltip then saying it
+    whole.
+
+    Its least width is an ellipsis (and its ``SUFFIX``), so its label never makes the row, the
+    column or the window wider: a layout gives it the whole label where there is room, less only
+    where there is not. ``text()`` stays whole (what a screen reader reads out, and what callers
+    and tests compare); only the painted label is shortened. A tooltip of its own
+    (``setToolTip``) is kept, after the whole label when the label is cut. *whole* is the label
+    before a cut made elsewhere (a word cut to its first letters), which the tooltip shows in its
+    place."""
+
+    SUFFIX = ""
+
+    def __init__(self, label="", parent=None, *, whole=None):
+        super().__init__(label + self.SUFFIX, parent)
+        self._label, self._whole, self._shown, self._own_tip = label, whole or "", label, ""
+        # Preferred, not QPushButton's Minimum: a layout may then give it less than its label.
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, self.sizePolicy().verticalPolicy())
+        self._fit()
+
+    def setText(self, text):  # noqa: N802 - Qt API: a label that changes (a filter's state)
+        self._label = text
+        super().setText(text + self.SUFFIX)
+        self._fit()
+
+    def setToolTip(self, tip):  # noqa: N802 - Qt API
+        self._own_tip = tip or ""
+        self._show_tip()
+
+    def shown_label(self):
+        """The label as painted now: whole, or shortened with an ellipsis."""
+        return self._shown
+
+    def _overhead(self):
+        """What the button adds to its text (padding, border, an icon): its width less the text's,
+        measured as QPushButton.sizeHint measures it, so that it does not move with the label."""
+        text = self.fontMetrics().size(Qt.TextFlag.TextShowMnemonic.value, self.text()).width()
+        return super().sizeHint().width() - text
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        hint = super().minimumSizeHint()
+        least = self._overhead() + _room_for(self, "\u2026") + _room_for(self, self.SUFFIX)
+        hint.setWidth(min(hint.width(), least))
+        return hint
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt API
+        super().resizeEvent(event)
+        self._fit()
+
+    def showEvent(self, event):  # noqa: N802 - Qt API
+        super().showEvent(event)        # a hidden widget's resizes are held back until it is shown
+        self._fit()
+
+    def changeEvent(self, event):  # noqa: N802 - Qt API
+        super().changeEvent(event)      # a new font or style changes what fits; no resize says so
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange) and hasattr(self, "_label"):
+            self._fit()
+
+    def _fit(self):
+        shown = self._label
+        if self.width() < super().sizeHint().width():
+            room = self.width() - self._overhead() - _room_for(self, self.SUFFIX)
+            shown = self.fontMetrics().elidedText(self._label, Qt.TextElideMode.ElideRight, max(0, room))
+        if shown != self._shown:
+            self._shown = shown
+            self.update()
+        self._show_tip()
+
+    def _show_tip(self):
+        whole = self._whole or (self._label if self._shown != self._label else "")
+        super().setToolTip("\n".join(tip for tip in (whole, self._own_tip) if tip))
+
+    def paintEvent(self, event):  # noqa: N802 - Qt API
+        option = QStyleOptionButton()   # QPushButton.paintEvent's own steps, with the label fitted
+        self.initStyleOption(option)
+        option.text = self._shown + self.SUFFIX
+        painter = QStylePainter(self)
+        painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
+        painter.end()
+
+
+class ElidingChip(ElidingButton):
+    """A filter's chip: its label, then the mark that removes it (``MARK``), which is never
+    shortened (``ElidingButton``); ``FlowLayout`` gives an item no wider than its line."""
+
+    MARK = SUFFIX = "  \u00d7"
+
+    def __init__(self, label, whole=None, parent=None):
+        super().__init__(label, parent, whole=whole)
+
+
+class FittedLabel(QLabel):
+    """A label whose text, given less room than it needs (a large text size, a large system font, a
+    long word the user typed), is shortened with an ellipsis and whole in its tooltip, so it never
+    makes the column or the tab wider.
+
+    On one line (a heading) the text is shortened; wrapping (``setWordWrap``), only a word wider
+    than a whole line is, so each line still holds what it held. Its least width is an ellipsis.
+    ``text()`` stays whole (what a screen reader reads out, and what callers and tests compare);
+    a tooltip of its own (``setToolTip``) stands in for the whole text. (``ElidingLabel`` in
+    desktop/ui_widgets.py is one line only, and its ``text()`` is the shortened text.)"""
+
+    def __init__(self, text="", parent=None):
+        super().__init__(text, parent)
+        self._shown, self._own_tip = text, ""
+
+    def shown_text(self):
+        """The text as painted now: whole, or with an ellipsis where it did not fit."""
+        return self._shown
+
+    def setToolTip(self, tip):  # noqa: N802 - Qt API
+        self._own_tip = tip or ""
+        self._show_tip()
+
+    def _align(self):
+        """QLabel's own: its alignment turned by its text's direction, not the window's."""
+        rtl = _right_to_left(self.text())
+        direction = Qt.LayoutDirection.RightToLeft if rtl else Qt.LayoutDirection.LeftToRight
+        return QStyle.visualAlignment(direction, self.alignment()).value, rtl
+
+    def _indent(self):
+        """QLabel's own indent: half an 'x' where the label has a frame (a stylesheet's margins
+        make one) and no indent was set."""
+        indent = self.indent()
+        if indent < 0 and self.frameWidth():
+            indent = self.fontMetrics().horizontalAdvance("x") // 2 - self.margin()
+        return max(0, indent)
+
+    def _frame(self):
+        """What the label keeps beside its text: its frame, ``margin`` and its indent."""
+        extra = self.width() - self.contentsRect().width() + 2 * self.margin()
+        sides = (Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignRight).value
+        return extra + (self._indent() if self._align()[0] & sides else 0)
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        hint = super().minimumSizeHint()
+        hint.setWidth(min(hint.width(), self._frame() + _room_for(self, "\u2026")))
+        return hint
+
+    def setText(self, text):  # noqa: N802 - Qt API
+        super().setText(text)
+        self._fit()
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt API
+        super().resizeEvent(event)
+        self._fit()
+
+    def changeEvent(self, event):  # noqa: N802 - Qt API
+        super().changeEvent(event)      # a new font or style changes what fits; no resize says so
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange) and hasattr(self, "_shown"):
+            self._fit()
+
+    def _fit(self):
+        metrics, text = self.fontMetrics(), self.text()
+        room = max(0, self.width() - self._frame())
+
+        def fitted(part):
+            if metrics.horizontalAdvance(part) <= room:
+                return part
+            return metrics.elidedText(part, Qt.TextElideMode.ElideRight, room)
+
+        shown = " ".join(fitted(word) for word in text.split(" ")) if self.wordWrap() else fitted(text)
+        if shown != self._shown:
+            self._shown = shown
+            self.update()
+        self._show_tip()
+
+    def _show_tip(self):
+        super().setToolTip(self._own_tip or (self.text() if self._shown != self.text() else ""))
+
+    def paintEvent(self, event):  # noqa: N802 - Qt API
+        if self._shown == self.text():
+            super().paintEvent(event)
+            return
+        painter = QPainter(self)        # QLabel draws its text this way, here the fitted text
+        align, rtl = self._align()
+        m, indent, rect = self.margin(), self._indent(), self.contentsRect()
+        rect.adjust(m, m, -m, -m)
+        for flag, side in ((Qt.AlignmentFlag.AlignLeft, (indent, 0, 0, 0)), (Qt.AlignmentFlag.AlignRight, (0, 0, -indent, 0)),
+                           (Qt.AlignmentFlag.AlignTop, (0, indent, 0, 0)), (Qt.AlignmentFlag.AlignBottom, (0, 0, 0, -indent))):
+            if align & flag.value:
+                rect.adjust(*side)
+        flags = align | (_FORCE_RIGHT_TO_LEFT if rtl else _FORCE_LEFT_TO_RIGHT)
+        if self.wordWrap():
+            flags |= Qt.TextFlag.TextWordWrap.value
+        self.style().drawItemText(painter, rect, flags, self.palette(), self.isEnabled(), self._shown,
+                                  self.foregroundRole())
+        painter.end()
+
+
+class WrappedValue(FittedLabel):
+    """A value beside its name in a form (My Lists' item details): it wraps at its words and shortens
+    only a word wider than its line, so what it shows never sets the form's width. Its least width is
+    its longest word up to *letters* average letters: a form that wraps long rows
+    (``QFormLayout.RowWrapPolicy.WrapLongRows``) then puts a long value under its name where the form
+    is narrow, rather than squeeze it beside the name to a few letters of each word."""
+
+    def __init__(self, text="", parent=None, letters=12):
+        super().__init__(text, parent)
+        self._letters = letters
+        self.setWordWrap(True)
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        hint = QLabel.minimumSizeHint(self)
+        cap = self._frame() + self._letters * self.fontMetrics().averageCharWidth()
+        hint.setWidth(min(hint.width(), cap))
+        return hint
+
+
+class _OnFontChange(QObject):
+    def __init__(self, widget, fit):
+        super().__init__(widget)
+        self._fit = fit
+
+    def eventFilter(self, obj, event):  # noqa: N802 - Qt API
+        if event.type() == QEvent.Type.FontChange:
+            # After the event, not in it: a filter runs before the widget's own handler, which is
+            # what drops the sizes it kept for the old font.
+            QTimer.singleShot(0, lambda: sip.isdeleted(obj) or self._fit())
+        return False
+
+
+def on_font_change(widget, fit) -> None:
+    """Call *fit* after each change of *widget*'s font (Settings > Text size): for a size that
+    follows other widgets' sizes, which ``theme.follow_text_size`` does not reach (a slot two
+    buttons share, a panel as narrow as the button it keeps)."""
+    widget.installEventFilter(_OnFontChange(widget, fit))
+
+
+def grow_with_text(widget, width: int) -> None:
+    """Fix *widget*'s width at *width* px (its width at the first level of the 9 pt base) grown
+    with the text, now and after each change of the text size: for a button whose glyph is drawn
+    over its style's padding (Pause), which ``theme.follow_text_size`` would widen by the padding."""
+    from desktop import theme
+
+    def fit():
+        widget.setFixedWidth(round(width * theme.text_grown()))
+
+    fit()
+    on_font_change(widget, fit)
 
 
 class LibraryLinkButton(QToolButton):

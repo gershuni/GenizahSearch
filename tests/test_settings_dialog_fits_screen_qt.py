@@ -116,7 +116,7 @@ def test_the_general_tab_holds_what_is_set_once(dialog):
         < labels.index("Updates") < labels.index("Telemetry")
     assert "Preferences" not in labels
     assert not set(labels) & {"Data & Index", "Where the data is kept", "Research data", "Menu:",
-                              "Text size in result lists:"}
+                              "Text size:"}
     assert dialog.chk_telemetry.parent() is not None and page.isAncestorOf(dialog.chk_telemetry)
 
 

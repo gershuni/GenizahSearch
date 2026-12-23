@@ -88,9 +88,11 @@ def _face(button) -> str:
 
 
 def _fill(button) -> str:
-    """The colour of the button's face, read beside its label."""
+    """The colour of the button's face, read beside its label, just inside the focus ring: a label
+    as wide as the room its button gives it (the slot's Stop, as wide as its label needs at every
+    text size) starts where the face was read further in."""
     image = button.grab().toImage()
-    return image.pixelColor(theme.RADIUS + theme.FOCUS_BORDER + 1, image.height() // 2).name()
+    return image.pixelColor(theme.FOCUS_BORDER + 2, image.height() // 2).name()
 
 
 def _main() -> str:
@@ -336,8 +338,9 @@ def test_search_is_the_main_action_and_fills_its_slot(search_tab):  # noqa: F811
 
 
 def test_search_looks_disabled_until_there_is_something_to_search(search_tab, themed):  # noqa: F811
-    """A start without data: the button is disabled and has to look it."""
+    """A start without data: the button is disabled and has to look it (no search runs: no Pause)."""
     w, _panel = search_tab
+    _pause(w, 'hidden')
     w.btn_search.setEnabled(False)
     _settle()
     assert _fill(w.btn_search) == themed.disabled_bg

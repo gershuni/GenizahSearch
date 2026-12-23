@@ -13,6 +13,7 @@ Moved here from desktop/settings_dialogs.py, where the modal HelpDialog lived, o
 """
 from __future__ import annotations
 
+import math
 import os
 
 from PyQt6 import sip
@@ -39,6 +40,9 @@ CONTENTS_KEY = "help_contents_shown"
 
 #: The text size A- and A+ (and Ctrl+wheel) keep within, in points.
 MIN_POINTS, MAX_POINTS = 6.0, 40.0
+#: The farthest a saved zoom is taken from the default size: past it the text is at a limit at
+#: any program size (a config written by hand, or damaged, cannot carry a runaway number on).
+ZOOM_SPAN = MAX_POINTS - MIN_POINTS
 
 _ENTRY = Qt.ItemDataRole.UserRole          # a contents entry's (anchor, position in the text)
 
@@ -179,16 +183,24 @@ class HelpDialog(QDialog):
         self.btn_larger.clicked.connect(lambda: self.zoom_text(1))
         self.btn_contents.toggled.connect(self.contents.setVisible)
 
-        self._base_points = self.text.font().pointSizeF()
+        # The default size is the program's text size (Settings > Text size) plus what the text
+        # had beside it when the window was made (nothing, as a rule): the program's size may
+        # change while Help is open, and that change is not Help's own zoom.
+        self._base_offset = self.text.font().pointSizeF() - QApplication.font().pointSizeF()
+        self._program_points = QApplication.font().pointSizeF()   # followed by _follow_program_size
+        # Help's own zoom, in points from the default size, and the size it last drew (_own_zoom)
+        self._zoom, self._drawn = 0.0, None
         self._load_content(source_path, anchor, fallback_html, lang)
         self._fill_contents()
         self.btn_contents.setChecked(bool(config.get(CONTENTS_KEY, True)) and self._loaded)
         self.contents.setVisible(self.btn_contents.isChecked())
         self.btn_contents.setVisible(self._loaded)
         try:
-            self.zoom_text(float(config.get(ZOOM_KEY, 0) or 0))
+            zoom = float(config.get(ZOOM_KEY, 0) or 0)
         except (TypeError, ValueError):
-            pass
+            zoom = 0.0
+        if zoom and math.isfinite(zoom):          # as given, even where a limit holds it
+            self._show_zoom(max(-ZOOM_SPAN, min(ZOOM_SPAN, zoom)), self._default_points())
 
         btn = QPushButton(tr("Close"))
         btn.clicked.connect(self.close)
@@ -263,18 +275,73 @@ class HelpDialog(QDialog):
     # ------------------------------------------------------------------ text size
 
     def zoom_text(self, points):
-        """Make the text ``points`` larger (or smaller), within MIN_POINTS..MAX_POINTS."""
+        """Make the text ``points`` larger (or smaller) than it is shown, within
+        MIN_POINTS..MAX_POINTS: at a limit it stays there (the size is set as a fraction too; the
+        program's sizes go in 0.75 points, and a whole-point zoomOut went past the limit)."""
+        default = self._default_points()
+        self._own_zoom(default)                    # a Ctrl+wheel since: taken in first
         now = self.text.font().pointSizeF()
-        step = round(min(MAX_POINTS, max(MIN_POINTS, now + points)) - now)
-        # Whole points: PyQt6 has no zoomInF (Ctrl+wheel may leave a fraction; it is kept).
-        if step > 0:
-            self.text.zoomIn(step)
-        elif step < 0:
-            self.text.zoomOut(-step)
+        target = min(MAX_POINTS, max(MIN_POINTS, now + points))
+        if target != now:
+            self._show_zoom(target - default, default)
 
     def text_zoom(self):
-        """Points above (or below) the default text size, as A- / A+ and Ctrl+wheel left it."""
-        return round(self.text.font().pointSizeF() - self._base_points, 2)
+        """Points above (or below) the default text size, as A- / A+ and Ctrl+wheel left it: Help's
+        own zoom (_own_zoom), what is saved, and what a window kept open goes on drawing. A limit
+        may hold the text short of it (6 pt at a smaller program size); the zoom given is saved all
+        the same, so Help opened again draws what the window kept open draws (the size shown was
+        saved, and Help came back a step larger after a restart)."""
+        return round(self._own_zoom(self._default_points()), 2)
+
+    def _default_points(self, program=None):
+        """The text's size with no zoom of Help's own: the program's text size (Settings > Text
+        size; *program* when given) plus what the text had beside it when the window was made."""
+        return (QApplication.font().pointSizeF() if program is None else program) + self._base_offset
+
+    def _own_zoom(self, default):
+        """Help's own zoom, in points from *default*. Its text shows it within MIN_POINTS..
+        MAX_POINTS, so at a limit the size shown says less than the zoom given (taken from the
+        size, a program-size change and its Cancel moved Help's text); a size this window did not
+        set (QTextBrowser's own Ctrl+wheel) is the zoom given now."""
+        if not self.text.testAttribute(Qt.WidgetAttribute.WA_SetFont):
+            return 0.0                 # never zoomed: the text follows the program's size by itself
+        size = self.text.font().pointSizeF()
+        if size != self._drawn:
+            self._zoom, self._drawn = size - default, size
+        return self._zoom
+
+    def _show_zoom(self, zoom, default):
+        """Keep *zoom* as Help's own and draw it from *default*, within the limits."""
+        self._zoom = zoom
+        font = self.text.font()
+        font.setPointSizeF(min(MAX_POINTS, max(MIN_POINTS, default + zoom)))
+        self.text.setFont(font)
+        self._drawn = self.text.font().pointSizeF()
+
+    def changeEvent(self, event):  # noqa: N802 - Qt API
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.ApplicationFontChange, QEvent.Type.FontChange):
+            self._follow_program_size()
+
+    def _follow_program_size(self):
+        """The program's text size changed (Settings > Text size) while Help is open. Text that was
+        never zoomed follows it by itself; zoomed text has a font of its own (A- / A+ and Ctrl+wheel
+        set one), which the program's change does not reach: it is drawn again from the new size
+        with Help's own zoom, so Help keeps its own step from the program's size (left where it
+        was, the zoom was taken as smaller by the program's step and saved so). The zoom is kept,
+        not the size shown: a limit that held the text on the way down does not cost it a step
+        when the size comes back (Settings' Cancel)."""
+        before = getattr(self, '_program_points', None)
+        if before is None:              # a font change while the window is still being built
+            return
+        now = QApplication.font().pointSizeF()
+        if now == before:
+            return
+        self._program_points = now
+        if not self.text.testAttribute(Qt.WidgetAttribute.WA_SetFont):
+            return
+        zoom = self._own_zoom(self._default_points(before))    # a Ctrl+wheel was at the old size
+        self._show_zoom(zoom, self._default_points(now))
 
     def done(self, result):
         # Esc, the X or accept: before the window hides (by its hideEvent the activation has moved)

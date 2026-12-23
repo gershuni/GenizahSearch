@@ -386,7 +386,8 @@ def test_the_responsa_lines_name_the_switches_each_app_shows():
 
 def test_both_apps_wire_the_responsa_and_variant_help():
     app = _read('genizah_app.py')
-    assert "responsa_sub_layout.addWidget(_oh.help_button('responsa_options', self.open_help_center))" in app
+    # The Advanced row's "?" wraps with its last switch (a FlowWidget row: never alone on a line).
+    assert "flow_group(self.chk_bidirectional, _oh.help_button('responsa_options', self.open_help_center)" in app
     assert ('variant_layout.addWidget(_oh.variant_level_button(self.open_help_center, '
             'self._get_current_variant_pairs_count))') in app
     for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional'):

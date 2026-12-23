@@ -30,14 +30,14 @@ column's entries too (``build_menu``), so the two always list the same things.
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QObject, QPoint, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QPoint, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPalette, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QMenu, QPushButton, QScrollArea, QSizePolicy,
     QVBoxLayout, QWidget,
 )
 
-from desktop.widgets import icons
+from desktop.widgets import LabelWideButton, icons
 from desktop.widgets.overflow_row import explicitly_hidden
 from genizah_core import tr
 
@@ -147,11 +147,13 @@ def popup_point(anchor: QWidget, menu: QMenu, *, beside: bool = False) -> QPoint
     return pos
 
 
-class LinkedButton(QPushButton):
+class LinkedButton(LabelWideButton):
     """A QPushButton whose label and enabled state are copied to its twins: the
     same control in the other menu layout. The login button is relabelled and
     disabled from several places (signing out, the account name arriving); with
-    this they never have to know which layout is showing."""
+    this they never have to know which layout is showing. As wide as its label
+    (``LabelWideButton``): in the corner beside the tabs, not the 80 px Fusion
+    gives a text button."""
 
     def __init__(self, text: str = "", parent=None):
         super().__init__(text, parent)
@@ -305,6 +307,8 @@ class SideNav(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         self._prefer_expanded = bool(expanded)
         self._room = True
+        self._window_width = None   # the last fit_to's
+        self._refit_pending = False
         # (label, callable) pairs added after the entries in the narrow-window
         # menu and the right-click menu -- the way back to the tab layout.
         self.menu_extras = []
@@ -409,7 +413,9 @@ class SideNav(QFrame):
         self._apply()
 
     def fit_to(self, window_width: int):
-        """Compact unless the expanded column fits in its share of the window."""
+        """Compact unless the expanded column fits in its share of the window. Asked again with
+        the same width when the text size changes (``_refit``)."""
+        self._window_width = window_width
         room = self._expanded_width() <= window_width * self.EXPANDED_WIDTH_SHARE
         if room != self._room:
             self._room = room
@@ -525,6 +531,19 @@ class SideNav(QFrame):
         if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
             # Labels measured in the old font no longer fit (or over-fit).
             self._apply()
+            if event.type() == QEvent.Type.FontChange and not self._refit_pending:
+                # And whether the names have room is decided again, once every entry has the
+                # new font (they are polished one after another): without it a larger text left
+                # the column wider than its share, a smaller one left only the icons, until the
+                # window was resized.
+                self._refit_pending = True
+                QTimer.singleShot(0, self._refit)
+
+    def _refit(self):
+        self._refit_pending = False
+        if self._window_width is not None:
+            self._room = self._expanded_width() <= self._window_width * self.EXPANDED_WIDTH_SHARE
+        self._apply()
 
     def _restyle(self):
         """Colours from the application palette, so the column follows a dark or

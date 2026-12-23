@@ -363,14 +363,52 @@ def set_icon(button, name: str, *, label: bool | None = None, colour: str | None
     """Give *button* the drawn icon *name*, sized to its text, with room before its label. *label*
     says whether it shows one; left out, whether it has text now (a button whose text comes
     later says ``label=True``). *emoji*: what it showed before, where that is not ``EMOJI_OF``'s.
-    *side*: the icon's side, where it is not the text's height (the corner's icon-only buttons)."""
-    side = side or icon_side(button)
+    *side*: the icon's side, where it is not the text's height (the corner's icon-only buttons),
+    in pixels at the first level of the 9 pt base.
+
+    The icon follows the text size (Settings > Text size, desktop/theme.py): it is sized again
+    whenever the button's font changes, and a *side* given grows as a fixed size does
+    (``theme.follow_text_size``). A fixed size that follows the text, given before the icon,
+    is measured again with the icon in it."""
     labelled = bool(button.text()) if label is None else label
-    gap = round(side * GAP_SHARE) if labelled else 0
     button.setIcon(icon(name, button, colour, emoji))
-    button.setIconSize(QSize(side + gap, side))
+    button.setProperty(_SIDE, side or 0)
+    button.setProperty(_LABELLED, labelled)
+    _size_icon(button)
+    global _follower
+    if _follower is None:
+        _follower = _FollowText()
+    button.installEventFilter(_follower)            # Qt keeps one copy of a filter installed again
     if not labelled:
         name_from_tooltip(button)
+    theme.refit(button)
+
+
+#: On a button ``set_icon`` gave an icon (dynamic properties): the side it was given (0: its
+#: text's height) and whether it shows a label.
+_SIDE, _LABELLED = "_icons_side", "_icons_labelled"
+
+
+def _size_icon(button) -> None:
+    given = button.property(_SIDE) or 0
+    offset = button.property(theme.TEXT_OFFSET_PROPERTY) or 0.0
+    side = round(given * theme.text_grown(offset)) if given else icon_side(button)
+    gap = round(side * GAP_SHARE) if button.property(_LABELLED) else 0
+    if button.iconSize() != QSize(side + gap, side):
+        button.setIconSize(QSize(side + gap, side))
+
+
+class _FollowText(QObject):
+    """Sizes a button's icon again when its font changes (``set_icon``): its text's size was
+    changed (Settings > Text size), and its icon was sized to the text it had."""
+
+    def eventFilter(self, obj, event):  # noqa: N802 - Qt's name
+        if event.type() == QEvent.Type.FontChange and obj.property(_LABELLED) is not None:
+            _size_icon(obj)
+        return False
+
+
+_follower: _FollowText | None = None
 
 
 #: The name ``name_from_tooltip`` gave a button (a dynamic property): one its own code set is kept.

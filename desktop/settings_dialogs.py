@@ -875,11 +875,11 @@ class SettingsDialog(QDialog):
         help_key(self, self.help_section)
         btn_layout.addStretch()
         btn_cancel = QPushButton(tr("ביטול") if is_heb else tr("Cancel"))
-        btn_cancel.setFixedWidth(90)
+        theme.follow_text_size(btn_cancel, 0, width=90)
         btn_cancel.clicked.connect(self.main_win.cancel_settings)
         btn_layout.addWidget(btn_cancel)
         btn_ok = QPushButton(tr("אישור") if is_heb else tr("OK"))
-        btn_ok.setFixedWidth(90)
+        theme.follow_text_size(btn_ok, 0, width=90)
         btn_ok.setDefault(True)
         btn_ok.clicked.connect(self.main_win.apply_settings)
         btn_layout.addWidget(btn_ok)
@@ -1075,7 +1075,7 @@ class SettingsDialog(QDialog):
         self.combo_language = QComboBox()
         self.combo_language.addItems(["עברית", "English"])
         self.combo_language.setCurrentIndex(0 if CURRENT_LANG == 'he' else 1)
-        self.combo_language.setFixedWidth(self._combo_w)
+        theme.follow_text_size(self.combo_language, 0, width=self._combo_w)
         self.combo_language.currentIndexChanged.connect(self.main_win._on_language_combo_changed)
         layout.addLayout(self._pref_row(tr("שפה:") if CURRENT_LANG == 'he' else "Language:", self.combo_language))
         layout.addSpacing(4)
@@ -1092,7 +1092,7 @@ class SettingsDialog(QDialog):
         self.main_win.combo_restore_mode.currentIndexChanged.connect(
             lambda idx: save_app_config({'restore_mode': ['ask', 'always', 'never'][idx]})
         )
-        self.main_win.combo_restore_mode.setFixedWidth(self._combo_w)
+        theme.follow_text_size(self.main_win.combo_restore_mode, 0, width=self._combo_w)
         layout.addLayout(self._pref_row(tr("Restore State:"), self.main_win.combo_restore_mode))
         layout.addSpacing(4)
 
@@ -1148,7 +1148,7 @@ class SettingsDialog(QDialog):
         self.main_win.spin_history_limit.valueChanged.connect(
             lambda val: save_app_config({'history_limit': val})
         )
-        self.main_win.spin_history_limit.setFixedWidth(80)
+        theme.follow_text_size(self.main_win.spin_history_limit, 0, width=80)
         layout.addLayout(self._pref_row(tr("History Limit:"), self.main_win.spin_history_limit))
         layout.addSpacing(4)
 
@@ -1414,7 +1414,7 @@ class SettingsDialog(QDialog):
         self.combo_nav_layout.addItems([tr("Tabs at the top"), tr("Side menu")])
         self.combo_nav_layout.setCurrentIndex(
             1 if load_app_config().get('nav_layout') == 'side' else 0)
-        self.combo_nav_layout.setFixedWidth(self._combo_w)
+        theme.follow_text_size(self.combo_nav_layout, 0, width=self._combo_w)
         self.combo_nav_layout.currentIndexChanged.connect(
             lambda idx: self.main_win.set_nav_layout(('tabs', 'side')[idx]))
         layout.addLayout(self._pref_row(tr("Menu:"), self.combo_nav_layout))
@@ -1424,7 +1424,7 @@ class SettingsDialog(QDialog):
         self.combo_icon_style = QComboBox()
         self.combo_icon_style.addItems([tr(icons.STYLE_LABELS[s]) for s in icons.STYLES])
         self.combo_icon_style.setCurrentIndex(icons.STYLES.index(icons.style()))
-        self.combo_icon_style.setFixedWidth(self._combo_w)
+        theme.follow_text_size(self.combo_icon_style, 0, width=self._combo_w)
         self.combo_icon_style.setToolTip(tr(
             "Modern: drawn icons in the window's colours, as on the website. "
             "Classic: the colour emoji the buttons had before."))
@@ -1441,18 +1441,18 @@ class SettingsDialog(QDialog):
         layout.addLayout(self._alone(self.chk_side_names))
         layout.addSpacing(4)
 
-        # Text size of the result lists. Applied at once.
+        # Text size: the program's, and by larger steps the result lists'. Applied at once.
         self.combo_results_text = QComboBox()
         self.combo_results_text.addItems([tr("Normal"), tr("Large"), tr("Larger"), tr("Largest")])
         self.combo_results_text.setCurrentIndex(
             max(0, min(3, int(load_app_config().get('results_text_level', 0) or 0))))
-        self.combo_results_text.setFixedWidth(self._combo_w)
+        theme.follow_text_size(self.combo_results_text, 0, width=self._combo_w)
         self.combo_results_text.setToolTip(tr(
-            "The text in the search, parallels, identification and list results. "
-            "Also Ctrl+= and Ctrl+-, and Ctrl+0 for normal. The transcription has "
-            "its own A- / A+ buttons."))
+            "The program's text (some small labels keep their size); the text in the search, "
+            "parallels, identification and list results grows more. Also Ctrl+= and Ctrl+-, and "
+            "Ctrl+0 for normal. The transcription has its own A- / A+ buttons."))
         self.combo_results_text.currentIndexChanged.connect(self.main_win.set_results_text_level)
-        layout.addLayout(self._pref_row(tr("Text size in result lists:"), self.combo_results_text))
+        layout.addLayout(self._pref_row(tr("Text size:"), self.combo_results_text))
         layout.addSpacing(4)
 
         # The transcription's text size: the Manuscript Viewer's and Browse's A- / A+.
@@ -1508,7 +1508,7 @@ class SettingsDialog(QDialog):
         self.btn_reading_larger = QPushButton("A+")
         self.btn_reading_larger.setObjectName("btn_reading_larger")
         for button in (self.btn_reading_smaller, self.btn_reading_larger):
-            button.setFixedWidth(40)
+            theme.follow_text_size(button, 0, width=40)
         self.lbl_reading_size = QLabel("")
         self.lbl_reading_size.setStyleSheet(f"color: {self._muted};")
 
