@@ -2482,6 +2482,86 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* ==========================================================================
+   A phone's bar at the screen's foot (web/phone_bar.py)
+   ==========================================================================
+   Home, Search, Browse, Parallels and Menu, each an icon with its word, at 640px and under (the
+   header's phone rules' width); above that it is not shown and takes no room. It is Quasar's
+   footer, so the layout keeps its room: the page's end clears it, a short page does not scroll.
+   --phone-bar-room is its height while it shows, else 0: what floats at the foot rises by it. */
+.q-footer.phone-bar, .nav-phone-only { display: none !important; }
+@media (max-width: 640px) {
+    body:has(.phone-bar) { --phone-bar-room: 58px; }
+    .q-footer.phone-bar {
+        display: block !important;
+        background: var(--bg-card); color: var(--text-secondary);
+        border-top: 1px solid var(--border-light);
+        box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.07);
+        padding: 0 0 env(safe-area-inset-bottom, 0px);  /* NiceGUI's footer has 16px */
+    }
+    .phone-bar-tabs { display: flex; align-items: stretch; height: 57px; }  /* and its 1px border: 58 */
+    .phone-bar-tab {
+        flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 3px; padding: 5px 2px 6px; margin: 0; border: 0;
+        background: none; color: inherit; text-decoration: none; cursor: pointer;
+        font: inherit; font-size: 12px; line-height: 1.1; font-weight: 500;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .phone-bar-name { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .phone-bar-pill {
+        position: relative; display: flex; align-items: center; justify-content: center;
+        width: 54px; height: 28px; border-radius: 14px;
+    }
+    .phone-bar-pill .q-icon { font-size: 22px; }
+    /* the page shown: its tab in the theme's green, on a pale pill */
+    .phone-bar-tab.is-current { color: var(--primary-700, var(--primary-600)); font-weight: 700; }
+    [data-theme="dark"] .phone-bar-tab.is-current { color: var(--primary-300, var(--primary-400)); }
+    .phone-bar-tab.is-current .phone-bar-pill {
+        background: color-mix(in srgb, var(--primary-600) 18%, transparent);
+    }
+    .phone-bar-tab:focus-visible { outline: 2px solid var(--primary-600); outline-offset: -3px; border-radius: 10px; }
+    /* What's New's unread dot on Menu, the bar's colour around it */
+    .phone-bar .whats-new-dot { top: 0; inset-inline-end: 10px; box-shadow: 0 0 0 2px var(--bg-card); }
+
+    /* Down the page the bar goes with the header (Quasar's reveal), and what floats comes down with it */
+    body:has(.q-footer--hidden.phone-bar) { --phone-bar-room: 0px; }
+    /* Over a phone's keyboard it steps aside while a field is typed in */
+    body:has(input:focus:not([type=checkbox], [type=radio], [type=range]), textarea:focus,
+             [contenteditable="true"]:focus) { --phone-bar-room: 0px; }
+    body:has(input:focus:not([type=checkbox], [type=radio], [type=range]), textarea:focus,
+             [contenteditable="true"]:focus) .q-footer.phone-bar { transform: translateY(110%); }
+    /* Not in Browse's full screen and reading mode, the full-screen editor or the Puzzle's full screen */
+    body:has(.fullscreen-mode, .browse-reading .browse-reading-bar, .fullscreen-edit-overlay) .q-footer.phone-bar,
+    body.puzzle-fullscreen .q-footer.phone-bar { display: none !important; }
+    body:has(.fullscreen-mode, .browse-reading .browse-reading-bar, .fullscreen-edit-overlay),
+    body.puzzle-fullscreen { --phone-bar-room: 0px; }
+
+    /* The header: Menu opens the side menu, What's New is the side menu's first row there, and the
+       theme is chosen at its foot; the site's name beside its mark where it fits (where it does
+       not, it wraps under the mark, out of sight: the link is clipped to the mark's 28px) */
+    body:has(.phone-bar) .app-header .header-menu-btn,
+    body:has(.phone-bar) .app-header .whats-new-btn-header,
+    body:has(.phone-bar) .app-header .theme-btn-header { display: none !important; }
+    body:has(.phone-bar) .app-header .header-logo-text { display: flex !important; }
+    /* its room: the header's own 8px at each side, not NiceGUI's 16px around it too (at 390px the
+       name, the go-to box's two buttons, the language and the sign-in need 366px of the 374px) */
+    body:has(.phone-bar) .q-header.nicegui-header { padding-left: 0; padding-right: 0; }
+    body:has(.phone-bar) .app-header > .header-left { flex: 0 1 auto; min-width: 0; }
+    body:has(.phone-bar) .app-header .header-logo-link {
+        flex: 0 1 auto; min-width: 0; flex-wrap: wrap !important; max-height: 28px; overflow: hidden;
+        align-content: flex-start;
+    }
+    .nav-item.nav-phone-only { display: flex !important; }
+    .nav-item .nav-news-dot { position: static; flex: none; margin-inline-start: auto; box-shadow: none; }
+
+    /* A short page fills the screen down to the bar, not under it (it scrolled by the bar's height) */
+    body:has(.phone-bar) .main-content { min-height: calc(100vh - 64px - 58px); }
+
+    /* What floats at the screen's foot rises above the bar */
+    .citation-chip { bottom: calc(14px + var(--phone-bar-room, 0px)) !important; transition: bottom 0.18s; }
+    .q-notifications__list--bottom { padding-bottom: var(--phone-bar-room, 0px); }
+}
+
+/* ==========================================================================
    Print / "Save as PDF"
    ==========================================================================
    Scoped to the Browse reading view: a scholar

@@ -87,6 +87,11 @@ Curated pointers, not a listing.
   tools row (inline SVG through Quasar's icon component, in the text's colour). It also names the header's mark, a picture: the app icon's fragment cut from its
   mount (`web/static/genizah-fragment-mark.png`). Every other icon is Material's font; the menu's
   other rows use its outlined style, the drawings' weight.
+  [web/phone_bar.py](../../web/phone_bar.py) is a phone's bar at the screen's foot (640px and
+  under): Home, Search, Browse, Parallels and Menu, each an icon with its word. It is Quasar's footer,
+  so the layout keeps its room; the side menu's button, What's New and the theme button leave the
+  header there (`web/main.py` puts What's New in the side menu on a phone), and what floats at the
+  foot rises by `--phone-bar-room` (`web/static/common.css`).
   [web/components/tool_card.py](../../web/components/tool_card.py) is a tool's card (its drawing
   beside its name and line), the home page's and the About page's.
   [web/components/info_page.py](../../web/components/info_page.py) is the information pages' one

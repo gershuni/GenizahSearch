@@ -79,7 +79,7 @@ def card_actions(star_icon: str, add_to_list: Callable, shelfmark: str) -> None:
                     // Brief visual feedback via a toast-like notification
                     const t = document.createElement('div');
                     t.textContent = ''' + repr(tr('Link copied!')) + ''';
-                    t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--primary-ground);color:var(--text-on-masthead);padding:8px 16px;border-radius:6px;z-index:9999;font-size:14px;';
+                    t.style.cssText = 'position:fixed;bottom:calc(20px + var(--phone-bar-room, 0px));left:50%;transform:translateX(-50%);background:var(--primary-ground);color:var(--text-on-masthead);padding:8px 16px;border-radius:6px;z-index:9999;font-size:14px;';
                     document.body.appendChild(t);
                     setTimeout(() => t.remove(), 2000);
                 });

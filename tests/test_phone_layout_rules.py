@@ -542,8 +542,10 @@ def test_the_header_search_box_narrows_then_folds_behind_a_button():
     assert '.app-header > .header-search.has-shelf { min-width: 76px; }' in _phone_rules(css)  # and the shelf button
     # no server status dot on a phone
     assert '.app-header .status-indicator { display: none !important; }' in _phone_rules(css)
-    # the theme button while the bar has room: hidden only under 370px (missing at half width)
-    assert '.theme-btn-header { display: none !important; }' not in _phone_rules(css)
+    # the theme button: under 370px it goes (missing at half width); on a phone with the bar at the
+    # screen's foot (web/phone_bar.py) it goes at every width, chosen at the side menu's foot instead
+    assert re.findall(r'^\s*(.*)\.theme-btn-header \{ display: none !important; \}', _phone_rules(css), re.M) == [
+        'body:has(.phone-bar) .app-header ']
     assert '.theme-btn-header { display: none !important; }' in _media_rules(css, '(max-width: 369.98px)')
     assert '.app-header > .nicegui-row:not(.header-search) { min-width: 0; }' in _phone_rules(css)
     assert '.app-header > .nicegui-row { min-width: 0; }' not in css

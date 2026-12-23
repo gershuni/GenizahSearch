@@ -812,6 +812,7 @@ from web.ai_listings import (current as ai_listings_current, page_description as
                              whats_new_suffix as ai_whats_new_suffix)
 from web.video_tour import TOUR_PATH as VIDEO_TOUR_PATH  # where the 12.2.0 line leads
 from web.tool_icons import SITE_MARK, tool_icon  # the site's own icons: its tools in the menu, its mark
+from web.phone_bar import render_phone_bar
 from web.release_announcement import (shown as release_lines_shown,  # 12.0.0's What's New lines
                                       bar_shown as parallels_bar_line_shown,  # 12.1.0's line
                                       tour_shown as video_tour_line_shown,  # 12.2.0's line
@@ -1972,6 +1973,55 @@ def create_layout():
     _whats_new_key = whats_new_content_key() + ai_whats_new_suffix() + release_whats_new_suffix()
     _whats_new_unseen = safe_user_get('whats_new_dismissed') != _whats_new_key
 
+    # Mutable, because `_whats_new_unseen` is captured by value and every opener (the header's
+    # button and panel; a phone's side menu row) fires on every open. Without it the button wrote
+    # the same storage key on every click for the rest of the session.
+    _whats_new_pending = {'unseen': _whats_new_unseen}
+
+    def _mark_whats_new_seen():
+        """Opening the panel clears the dot — the button remains.
+
+        The old toast persisted this from a close button AND from a
+        30s timer, and the timer had to be careful not to record
+        "seen" for a reader who had navigated away. There is no timer
+        now: the flag is written only when the reader actually opens
+        the panel.
+        """
+        if not _whats_new_pending['unseen']:
+            return
+        _whats_new_pending['unseen'] = False
+        safe_user_set('whats_new_dismissed', _whats_new_key)
+        # every dot: the header button's, and on a phone the bar's Menu and the side menu's row
+        ui.run_javascript(
+            'document.querySelectorAll(".whats-new-dot").forEach(dot => dot.remove());')
+
+    def _whats_new_body():
+        """The news: in the panel under the header's button, and on a phone in the card the side
+        menu's row opens (the header's button is the bar's Menu there: web/phone_bar.py)."""
+        with ui.column().classes('px-5 py-4 gap-0').style(
+            f'max-width: min(92vw, 26rem); '
+            f'direction: {"rtl" if rtl_mode else "ltr"};'
+        ):
+            with ui.element('div').classes(
+                'flex items-center justify-center gap-2'
+            ):
+                ui.icon('new_releases').classes('text-xl').style('color: #10b981;')
+                ui.label(tr("New Features!")).classes(
+                    'text-base font-bold'
+                ).style('color: var(--text-primary);')
+            # Claim-free, as on the homepage cards. No precision
+            # figure, no interval, no count, no accuracy rate.
+            for _surface_name, _surface_route in _new_surfaces:
+                ui.link(_surface_name, _surface_route).classes(
+                    'text-sm font-semibold text-primary hover:underline'
+                ).style('display: block; margin-top: 10px; line-height: 1.5; '
+                        'text-align: center; text-wrap: balance;')
+            # Every version's news, on its own page.
+            ui.link(tr("What's New in every version"), '/whats-new').classes(
+                'text-sm text-secondary hover:underline'
+            ).style('display: block; margin-top: 14px; text-align: center;').mark(
+                'whats-new-all-versions')
+
     # === Modular Header Rendering Functions ===
     # These allow us to reverse DOM order for RTL without using CSS order or row-reverse
 
@@ -1980,7 +2030,9 @@ def create_layout():
         # header-left / header-logo-link: the hooks of the one-row rules in common.css (the
         # logo's text is what gives way when the bar is short of room).
         with ui.row().classes('items-center gap-4 header-left') as section:
-            refs['menu_btn'] = ui.button(icon='menu').props(f'flat round text-color=white aria-label="{tr("Open navigation menu")}"')
+            # header-menu-btn: a phone's bar has Menu instead (web/phone_bar.py, common.css)
+            refs['menu_btn'] = ui.button(icon='menu').props(
+                f'flat round text-color=white aria-label="{tr("Open navigation menu")}"').classes('header-menu-btn')
 
             # Logo - compact 2-line layout. A link: the browser goes home itself (web/client_nav.py).
             with make_link(ui.element('a').classes('row no-wrap items-center gap-3 cursor-pointer header-logo-link'), '/'):
@@ -2194,51 +2246,7 @@ def create_layout():
                     with ui.menu().props('auto-close').classes(
                         'whats-new-menu'
                     ).mark('whats-new-banner') as _whats_new_menu:
-                        with ui.column().classes('px-5 py-4 gap-0').style(
-                            f'max-width: min(92vw, 26rem); '
-                            f'direction: {"rtl" if rtl_mode else "ltr"};'
-                        ):
-                            with ui.element('div').classes(
-                                'flex items-center justify-center gap-2'
-                            ):
-                                ui.icon('new_releases').classes('text-xl').style('color: #10b981;')
-                                ui.label(tr("New Features!")).classes(
-                                    'text-base font-bold'
-                                ).style('color: var(--text-primary);')
-                            # Claim-free, as on the homepage cards. No precision
-                            # figure, no interval, no count, no accuracy rate.
-                            for _surface_name, _surface_route in _new_surfaces:
-                                ui.link(_surface_name, _surface_route).classes(
-                                    'text-sm font-semibold text-primary hover:underline'
-                                ).style('display: block; margin-top: 10px; line-height: 1.5; '
-                                        'text-align: center; text-wrap: balance;')
-                            # Every version's news, on its own page.
-                            ui.link(tr("What's New in every version"), '/whats-new').classes(
-                                'text-sm text-secondary hover:underline'
-                            ).style('display: block; margin-top: 14px; text-align: center;').mark(
-                                'whats-new-all-versions')
-
-                # Mutable, because `_whats_new_unseen` is captured by value and
-                # both handlers below fire on every open. Without it the button
-                # wrote the same storage key on every click for the rest of the
-                # session.
-                _whats_new_pending = {'unseen': _whats_new_unseen}
-
-                def _mark_whats_new_seen():
-                    """Opening the panel clears the dot — the button remains.
-
-                    The old toast persisted this from a close button AND from a
-                    30s timer, and the timer had to be careful not to record
-                    "seen" for a reader who had navigated away. There is no timer
-                    now: the flag is written only when the reader actually opens
-                    the panel.
-                    """
-                    if not _whats_new_pending['unseen']:
-                        return
-                    _whats_new_pending['unseen'] = False
-                    safe_user_set('whats_new_dismissed', _whats_new_key)
-                    ui.run_javascript(
-                        'document.getElementById("whats-new-dot")?.remove();')
+                        _whats_new_body()
 
                 _whats_new_menu.on('show', lambda: _mark_whats_new_seen())
                 _whats_new_btn.on('click', lambda: _mark_whats_new_seen())
@@ -2348,6 +2356,25 @@ def create_layout():
     # Connect menu button to toggle function (using refs dictionary)
     if 'menu_btn' in refs:
         refs['menu_btn'].on('click', toggle_drawer)
+
+    # A phone's bar at the screen's foot: Home, Search, Browse, Parallels and Menu (web/phone_bar.py).
+    render_phone_bar(on_menu=toggle_drawer, news_unseen=_show_whats_new and _whats_new_unseen)
+
+    # The card a phone's "New Features!" row opens (the panel under the header's button, which a
+    # phone does not show), built on its first opening.
+    _whats_new_card = {'dialog': None}
+    whats_new_holder = ui.element('div').classes('hidden')
+
+    def open_whats_new_card():
+        dialog = _whats_new_card['dialog']
+        if dialog is None or dialog.is_deleted:
+            with whats_new_holder:
+                with ui.dialog() as dialog, ui.card().classes('whats-new-card p-0'):
+                    _whats_new_body()
+            _whats_new_card['dialog'] = dialog
+        main_drawer.set_value(False)
+        dialog.open()
+        _mark_whats_new_seen()
 
     # The sidebar: no section titles, denser rows, and an icon rail
     # (Quasar's `mini`) the reader can collapse it to, remembered per visitor like
@@ -2479,6 +2506,16 @@ def create_layout():
                     ('/settings', 'o_settings', tr('Settings'), None),
                 ]
 
+                if _show_whats_new:
+                    # A phone's What's New: the header's button is the bar's Menu there
+                    # (web/phone_bar.py), so the news is the first row here, its dot with it.
+                    # Hidden above 640px (common.css), where the header has the button.
+                    _news_row = _nav_row('o_new_releases', tr('New Features!'),
+                                         on_click=lambda: open_whats_new_card(), mark='nav-whats-new')
+                    _news_row.classes('nav-phone-only')
+                    if _whats_new_unseen:
+                        with _news_row:
+                            ui.element('span').classes('whats-new-dot nav-news-dot')
                 for path, icon, label, badge in tool_items:
                     _nav_row(icon, label, badge, active=current_page == path, href=path)
                 # Not a page: the card of keyboard shortcuts ("?" opens it too).
