@@ -95,8 +95,8 @@ CATALOG_TEXT_ON_VALUES = frozenset({"1", "true", "yes", "on"})
 
 def catalog_text_enabled(default: bool = True) -> bool:
     """The ``CATALOG_TEXT_SEARCH_ENABLED`` flag, read on every call. ON in both apps unless it is
-    turned off on purpose (0, false, no or off): the owner, 2026-12-21, the catalogue search
-    "should never be turned off". Unset, empty or not understood, it is *default*. Still only
+    turned off on purpose (0, false, no or off): the catalogue search is meant to be always there,
+    so a value not understood never hides it. Unset, empty or not understood, it is *default*. Still only
     half the gate: without the sidecar, opened and checked, nothing is offered (decision 0004),
     so the code can go up before the file as before."""
     value = (os.environ.get("CATALOG_TEXT_SEARCH_ENABLED") or "").strip().lower()

@@ -73,8 +73,8 @@ def test_no_file_or_not_a_database_is_not_served(tmp_path):
 
 
 def test_available_needs_the_flag_which_is_on_unless_turned_off(service, monkeypatch):
-    """The owner, 2026-12-21: the catalogue search "should never be turned off". Unset, empty or
-    mistyped leaves it on; only an explicit off value hides it."""
+    """The catalogue search is meant to be always there: unset, empty or mistyped leaves it on;
+    only an explicit off value hides it."""
     monkeypatch.delenv("CATALOG_TEXT_SEARCH_ENABLED", raising=False)
     assert service.is_ready() and service.is_available()
     for value in ("", "  ", "1", "true", "Yes", "ON", "ture", "enabled"):
