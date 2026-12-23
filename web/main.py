@@ -3272,11 +3272,13 @@ def catalog_browse_page_route(
 
     content = create_layout()
     with content:
-        from web.pages.catalog_browse import create_catalog_browse_page, criteria_from_address
+        from web.pages.catalog_browse import (availability_from_address, create_catalog_browse_page,
+                                              criteria_from_address)
         # One parameter per catalogue criterion, read from the registry.
         _request = getattr(ui.context.client, 'request', None)
-        _criteria, _dropped = criteria_from_address(
-            _request.query_params if _request is not None else {})
+        _query = _request.query_params if _request is not None else {}
+        _criteria, _dropped = criteria_from_address(_query)
+        _availability, _unread = availability_from_address(_query)
         create_catalog_browse_page(
             initial_domain=domain,
             initial_author=author,
@@ -3286,7 +3288,8 @@ def catalog_browse_page_route(
             initial_text_any=text_any,
             initial_text_not=text_not,
             initial_criteria=_criteria,
-            address_problems=_dropped,
+            address_problems=_dropped + _unread,
+            initial_availability=_availability,
         )
 
 @ui.page('/lists', title='My Lists | הרשימות שלי — Dicta Genizah Search')

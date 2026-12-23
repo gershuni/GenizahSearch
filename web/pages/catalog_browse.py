@@ -34,7 +34,8 @@ PAGE_SIZE = 50
 
 # The page's own address parameters; every other one is a criterion
 # (shared/catalog_criteria.py) or is reported as not understood.
-_PAGE_PARAMS = frozenset({'domain', 'author', 'work', 'page', 'text_all', 'text_any', 'text_not'})
+_PAGE_PARAMS = frozenset({'domain', 'author', 'work', 'page', 'text_all', 'text_any', 'text_not',
+                          'library', 'pgp', 'editions'})
 # Parameters that links from elsewhere add (analytics), never reported.
 _IGNORED_PARAM_PREFIXES = ('utm_', 'fbclid', 'gclid', 'ref', '_')
 
@@ -52,6 +53,47 @@ def criteria_from_address(params) -> tuple[dict, list]:
                 and not name.startswith(_IGNORED_PARAM_PREFIXES)):
             dropped.append(name)
     return criteria, list(dict.fromkeys(dropped))
+
+
+# The address's words for the two "has it" filters, and the states they set.
+_PGP_WORDS = {'yes': 'has_pgp', 'no': 'no_pgp'}
+_EDITION_WORDS = {'yes': 'has_edition', 'no': 'no_edition'}
+
+
+def availability_from_address(params) -> tuple[dict, list]:
+    """The library, PGP and scholarly transcription filters a /catalog-browse address carries
+    (``library=CUL,JTS`` shows only those libraries; ``pgp=yes|no``; ``editions=yes|no``), and
+    the names of those it could not read. A filter the address does not name is not in the
+    dict: the reader's own saved choice then stands."""
+    params = {str(k): str(v) for k, v in dict(params or {}).items()}
+    found, dropped = {}, []
+    if 'library' in params:
+        asked = [code.strip() for code in params['library'].split(',') if code.strip()]
+        known = sanitize_library_codes(asked)
+        if known:
+            found['library'] = known
+        if not known or len(known) != len(asked):
+            dropped.append('library')
+    for name, words in (('pgp', _PGP_WORDS), ('editions', _EDITION_WORDS)):
+        if name in params:
+            state = words.get(params[name].strip().lower())
+            if state:
+                found[name] = state
+            else:
+                dropped.append(name)
+    return found, dropped
+
+
+def availability_to_query(libraries, library_mode, pgp_state, editions_state) -> list:
+    """The address parameters for those filters. Hidden libraries are not in the address: they
+    are the reader's own saved choice, and stay it."""
+    from urllib.parse import quote
+    query = []
+    if library_mode == 'show_only' and libraries:
+        query.append(f"library={quote(','.join(libraries), safe=',')}")
+    for name, words, state in (('pgp', _PGP_WORDS, pgp_state), ('editions', _EDITION_WORDS, editions_state)):
+        query.extend(f'{name}={word}' for word, meant in words.items() if meant == state)
+    return query
 
 
 def criteria_to_query(criteria) -> list:
@@ -130,12 +172,15 @@ def create_catalog_browse_page(
     initial_text_not: str = None,
     initial_criteria: dict = None,
     address_problems: list = None,
+    initial_availability: dict = None,
 ):
     """Create the catalog browse page with domain tree, author/work search, and results.
 
     ``initial_criteria``: the catalogue criteria of the address
     (``criteria_from_address``); ``address_problems`` the parameters it
-    dropped, which the page names in a notice."""
+    dropped, which the page names in a notice. ``initial_availability``: its library, PGP and
+    scholarly transcription filters (``availability_from_address``), which for this page come
+    before the reader's saved ones and are not saved over them."""
 
     fjms = get_fjms_service(thread_safe=True)
     lang = get_language()
@@ -192,6 +237,11 @@ def create_catalog_browse_page(
         # Fresh/absent/garbage: default Hide, empty set (show all).
         _cat_library_mode = 'hide'
         _lib_codes0 = []
+    _asked = initial_availability or {}
+    if _asked.get('library'):
+        _cat_library_mode, _lib_codes0 = 'show_only', list(_asked['library'])
+    current_pgp_filter['value'] = _asked.get('pgp', current_pgp_filter['value'])
+    current_editions_filter['value'] = _asked.get('editions', current_editions_filter['value'])
     current_library_filter = {'value': _lib_codes0}
     current_library_mode = {'value': _cat_library_mode}
     # True full-set facet counts: refreshed alongside fetch_results.
@@ -257,6 +307,8 @@ def create_catalog_browse_page(
             params.append(f"text_any={quote(','.join(current_text_any['value']), safe='')}")
         if current_text_not['value']:
             params.append(f"text_not={quote(','.join(current_text_not['value']), safe='')}")
+        params.extend(availability_to_query(current_library_filter['value'], current_library_mode['value'],
+                                            current_pgp_filter['value'], current_editions_filter['value']))
         params.extend(criteria_to_query(current_criteria['value']))
         if current_page['value'] and current_page['value'] > 1:
             params.append(f"page={current_page['value']}")
@@ -1998,7 +2050,7 @@ def create_catalog_browse_page(
     _has_url_params = any([
         initial_domain, initial_author, initial_work,
         initial_text_all, initial_text_any, initial_text_not,
-        initial_criteria, address_problems,
+        initial_criteria, address_problems, initial_availability,
     ])
 
     async def _restore_session_filters():

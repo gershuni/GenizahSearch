@@ -61,7 +61,7 @@ from shared.fgp_service import (
 from web.components.joins_panel import fetch_connected_fragments, create_joins_dialog
 from urllib.parse import quote
 from web.tool_icons import tool_icon
-from web.pages import quick_view_bars as qv
+from web.pages import quick_view_bars as qv, search_badge_menus
 from web.clipboard import copy_text_to_clipboard
 from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
 from web.first_hit import place_hit_anchor, reveal_first_hit_js
@@ -1418,52 +1418,28 @@ def create_result_card(search_state, refs, index, result):
                     if library_code:
                         from genizah_core import get_library_display
                         full_name = get_library_display(library_code, short=False, lang=get_language())
-                        ui.label(library_code).classes('text-xs px-2 py-0.5 rounded shrink-0').style(
-                            'background: var(--primary-100); color: var(--primary-700);'
-                        ).tooltip(full_name)
+                        search_badge_menus.library_badge(search_state, refs, library_code, full_name)
                     # PGP transcription indicator
                     if sys_id and sys_id in search_state.transcription_sys_ids:
-                        ui.label('PGP').classes('text-xs px-2 py-0.5 rounded shrink-0').style(
-                            'background: var(--success-100); color: var(--success-700); font-weight: 600;'
-                        ).tooltip(tr('Has PGP info'))
+                        search_badge_menus.pgp_badge(search_state, refs)
                     # Source-agnostic manual-transcription indicator (icon +
                     # tooltip). Additive; sits beside the PGP badge with a distinct
                     # (amber) hue. Shown when the mss has any readable manual
                     # transcription/translation (PGP text ∪ FGP).
                     if sys_id and sys_id in getattr(search_state, 'manual_transcription_sys_ids', set()):
-                        ui.icon('description').classes('text-sm shrink-0').props(
-                            f'role=img aria-label="{tr("scholarly transcription/translation available")}"'
-                        ).style(
-                            'color: var(--accent-amber, #b45309);'
-                        ).tooltip(tr('scholarly transcription/translation available'))
+                        search_badge_menus.scholarly_badge(search_state, refs, result.get('uid'))
                     # Domain indicator
                     if sys_id and search_state.result_domains:
                         domains_for_result = search_state.result_domains.get(sys_id, [])
                         if domains_for_result:
-                            primary_domain = domains_for_result[0]
-                            domain_text = domain_display_name(search_state, primary_domain)
-                            if len(domains_for_result) > 1:
-                                extra = len(domains_for_result) - 1
-                                tooltip_text = ', '.join(domain_display_name(search_state, d) for d in domains_for_result)
-                                with ui.row().classes('items-center gap-0'):
-                                    ui.label(domain_text).classes('text-xs px-2 py-0.5 rounded shrink-0').style(
-                                        'background: #f3e8ff; color: #7c3aed;'
-                                    )
-                                    ui.label(f'+{extra}').classes('text-xs px-1 py-0.5 rounded shrink-0 cursor-help').style(
-                                        'background: #ede9fe; color: #7c3aed;'
-                                    ).tooltip(tooltip_text)
-                            else:
-                                ui.label(domain_text).classes('text-xs px-2 py-0.5 rounded shrink-0').style(
-                                    'background: #f3e8ff; color: #7c3aed;'
-                                )
+                            search_badge_menus.domain_badges(
+                                search_state, refs, domains_for_result,
+                                lambda name: domain_display_name(search_state, name), sys_id)
                     # Printed material indicator
                     if sys_id and sys_id in search_state.printed_ids:
-                        from shared.fjms_service import PRINTED_BADGE_COLORS, PRINTED_LABEL_EN, PRINTED_LABEL_HE
-                        _bg, _fg = PRINTED_BADGE_COLORS
-                        _plabel = PRINTED_LABEL_HE if get_language() == 'he' else PRINTED_LABEL_EN
-                        ui.label(_plabel).classes('text-xs px-2 py-0.5 rounded shrink-0 font-medium').style(
-                            f'background: {_bg}; color: {_fg};'
-                        )
+                        from shared.fjms_service import PRINTED_LABEL_EN, PRINTED_LABEL_HE
+                        search_badge_menus.printed_badge(
+                            search_state, refs, PRINTED_LABEL_HE if get_language() == 'he' else PRINTED_LABEL_EN)
                     # Visual Similarity icon in badge row
                     _has_vs = sys_id and search_state.vs_availability.get(sys_id)
                     if _has_vs:

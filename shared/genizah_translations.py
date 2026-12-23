@@ -5438,7 +5438,7 @@ TRANSLATIONS.update({
     "Color by domain": "צביעה לפי תחום",
     "Color by library": "צביעה לפי ספרייה",
     "Hide library": "הסתר ספרייה",
-    "Show only this library": "הצג רק ספרייה זו",
+    "Show only this library": "הצגת ספרייה זו בלבד",
     "Focus constellation": "מיקוד קבוצה",
     "Connections": "חיבורים",
     "Continuation (same-work evidence)": "המשך (עדות לאותו חיבור)",
@@ -8207,4 +8207,24 @@ TRANSLATIONS.update({
         "השינויים בטקסט לא נשמרו. לשמור אותם כטיוטה?",
     "Exit without saving": "יציאה בלי לשמור",
     "Keep editing": "המשך עריכה",
+})
+
+# The menus on a search result's badges (web/pages/search_badge_menus.py)
+TRANSLATIONS.update({
+    "Hide this library": "הסתרת ספרייה זו",
+    "Show only this domain": "הצגת תחום זה בלבד",
+    "Hide this domain": "הסתרת תחום זה",
+    "More domains": "תחומים נוספים",
+    "{domain} only": "{domain} בלבד",
+    "Results that also have another domain stay in the list.": "תוצאות שיש להן גם תחום אחר נשארות ברשימה.",
+    "Show only printed": "הצגת דפוסים בלבד",
+    "Hide printed": "הסתרת דפוסים",
+    "Show only PGP results": "הצגת תוצאות PGP בלבד",
+    "Hide PGP results": "הסתרת תוצאות PGP",
+    "Only with a scholarly transcription": "רק עם תעתיק מדעי",
+    "Without a scholarly transcription": "ללא תעתיק מדעי",
+    "Not on this page: on another page of the manuscript, or a translation":
+        "לא בעמוד זה: בעמוד אחר של כתב היד, או תרגום",
+    "Clear this filter": "ביטול הסינון",
+    "Open in Browse by Identification": "פתיחה בעיון לפי זיהוי",
 })

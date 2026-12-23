@@ -1293,6 +1293,8 @@ In **Settings** you can choose what a new search opens with: its search mode and
 
         _md('''
 After a search, the filters are tags beside the count: **Domains**, **Prints**, **PGP**, **Scholarly transcriptions** and the library filter. A tag opens a short menu, each choice with the number of results it leaves; one that is on is filled. In **Scholarly transcriptions**, **Has scholarly transcription** shows only the results whose page has one -- an FGP or PGP edition in that page's version selector -- and **No scholarly transcription** only those whose page has none, to find pages no one has edited yet. After a search that read the scholarly transcriptions or the translations, **Matched in** shows only the results that matched in one kind of text -- the automatic transcription, a scholarly transcription or a translation -- whatever else their page has; **Scholarly transcriptions**, by contrast, asks whether the page has an edition, wherever the search matched. The result filters stay on for your next search: while one is on, **Reset filters** beside the count clears them all.
+
+The coloured badges on a result -- its library, **PGP**, the scholarly transcription sign, its domains, **Printed** -- open a menu too: show only the results that have it, hide them, or open them in **Browse by Identification** (not for **Printed**).
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
         if _editions_served():
@@ -2138,6 +2140,8 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
         _md('''
 אחרי חיפוש, הסינונים מופיעים כתגיות ליד מספר התוצאות: **תחומים**, **דפוסים**, **PGP**, **תעתיקים מדעיים** והסינון לפי ספרייה. לחיצה על תגית פותחת תפריט קצר, ולצד כל אפשרות מספר התוצאות שהיא משאירה; תגית פעילה מוצגת מלאה. ב**תעתיקים מדעיים**, **תעתיק מדעי** מציג רק את התוצאות שלעמוד שלהן יש תעתיק מדעי — מהדורת FGP או PGP בבורר הגרסאות של העמוד — ו**ללא תעתיק מדעי** רק את אלה שלעמוד שלהן אין, כדי למצוא עמודים שעדיין לא נערכו. אחרי חיפוש שכלל את התעתיקים המדעיים או את התרגומים, **מקורות ההתאמה** מציג רק את התוצאות שנמצאה בהן התאמה בסוג טקסט אחד — בתעתיק האוטומטי, בתעתיק מדעי או בתרגום — בלי קשר למה שיש עוד בעמוד; **תעתיקים מדעיים**, לעומת זאת, שואל אם יש לעמוד מהדורה, בלי קשר למקום שבו נמצאה ההתאמה. סינוני התוצאות נשארים פעילים גם בחיפוש הבא: כל עוד אחד מהם פעיל, **נקה סינונים** שליד מספר התוצאות מבטל את כולם.
+
+גם התגים הצבעוניים שעל תוצאה — הספרייה, **PGP**, סימן התעתיק המדעי, התחומים ו**דפוס** — פותחים תפריט: הצגת התוצאות האלה בלבד, הסתרתן, או פתיחתן ב**עיון לפי זיהוי** (פרט ל**דפוס**).
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         if _editions_served():

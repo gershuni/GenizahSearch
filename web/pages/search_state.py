@@ -294,6 +294,9 @@ class SearchPageRefs:
     show_add_to_list_dialog: Any = None
     copy_result_text: Any = None
     domain_display_name: Any = None
+    # The page's filter setters, for the menus on the result badges
+    # (web/pages/search_badge_menus.py::BadgeFilters). None: the menus offer no filter.
+    badge_filters: Any = None
 
 
 # ---------------------------------------------------------------------------

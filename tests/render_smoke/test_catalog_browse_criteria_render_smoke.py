@@ -162,6 +162,45 @@ def test_the_address_written_back_is_the_d8_form(sidecar):
         _run_with(_patched(fake), driver)
 
 
+def test_a_result_badges_address_is_the_page_and_the_saved_visit_stays_out(sidecar):
+    """The address a badge on Search opens (web/pages/search_badge_menus.py::catalogue_address)
+    shows that library, PGP or edition, not narrowed by the filters of the last visit; it keeps
+    them in the address, and does not save them over the reader's own."""
+    fake = _Recording(sidecar)
+    asked, urls, saved = [], [], []
+    real_results, real_js = fake.get_browse_results, Client.run_javascript
+
+    def results(*args, **kwargs):
+        asked.append(kwargs)
+        return real_results(*args, **kwargs)
+
+    def recording(self, code, *args, **kwargs):
+        if code.startswith('history.replaceState'):
+            urls.append(code)
+        return real_js(self, code, *args, **kwargs)
+    fake.get_browse_results = results
+
+    async def driver(user: User) -> None:
+        _session_rules(user, {'domain': 'Liturgy', 'criteria': {'style': {'values': ['Square'], 'mode': 'only'}}})
+        await user.open('/catalog-browse?library=CUL&pgp=yes&editions=no')
+        assert await _until(lambda: urls), asked
+        last = asked[-1]
+        assert not last.get('domain') and not last.get('criteria'), last
+        assert list(last['library_codes']) == ['CUL'] and last['library_mode'] == 'show_only', last
+        assert (last['pgp_filter'], last['editions_filter']) == ('has_pgp', 'no_edition'), last
+        assert "/catalog-browse?library=CUL&pgp=yes&editions=no'" in urls[-1], urls[-1]
+        assert not _notices(user), _notices(user)
+        assert not [k for k in saved if k in (
+            'catalog_library_filter', 'catalog_pgp_filter', 'catalog_editions_filter')], saved
+
+    patches = _patched(fake, safe_user_set=lambda k, v: saved.append(k),
+                       _get_filter_sets=lambda: (frozenset({A}), frozenset({B})))
+    meta = _meta()
+    meta.csv_bank = {sid: {'library_code': 'CUL'} for sid in UNIVERSE}
+    with patch.object(Client, 'run_javascript', recording):
+        _run_with(patches + [patch.object(state, 'meta_mgr', meta)], driver)
+
+
 def test_unknown_and_malformed_parameters_are_named(sidecar):
     fake = _Recording(sidecar)
 

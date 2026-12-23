@@ -177,7 +177,7 @@ def test_no_plus_beside_or_and_then():
 
 def test_the_space_rows_match_the_search_page_script():
     assert "if (e.key !== ' ') return;" in SEARCH
-    assert 'var delta = e.shiftKey ? -inner.clientHeight : inner.clientHeight;' in SEARCH
+    assert 'window.scrollBy(0, e.shiftKey ? -page : page);' in SEARCH
 
 
 def test_head_html_loads_the_script_versioned_by_its_content(monkeypatch, tmp_path):

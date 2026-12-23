@@ -11,9 +11,45 @@ from __future__ import annotations
 from nicegui import ui
 
 from shared.editions_search import offers_matched_in
+from shared.exclusion_service import compute_excluded_ids
 from web.pages.search_editions import matched_in_filter_chip_text, matched_in_filter_options
 from web.pages.search_state import MATCHED_IN_FILTER_STATES, matched_in_filter_counts, save_post_filters_with_run
 from web.translations import tr
+
+
+def split_by_manuscripts(state, rows) -> tuple:
+    """*rows* without the manuscripts the reader's exclusion sources leave out (lists, files, the
+    shelf), and those left out, each with the names of its sources as its reason."""
+    left_out = compute_excluded_ids(state.exclusion_sources)
+    kept, hidden = [], []
+    for row in rows:
+        sys_id = row.get('display', {}).get('id')
+        if sys_id and sys_id in left_out:
+            sources = [s.label for s in state.exclusion_sources if sys_id in s.sys_ids]
+            hidden.append({'result': row, 'reason': ', '.join(sources)})
+        else:
+            kept.append(row)
+    return kept, hidden
+
+
+def split_by_word_search(state, rows) -> tuple:
+    """*rows* without the manuscripts excluded from the word search one by one, and those."""
+    kept, hidden = [], []
+    for row in rows:
+        sys_id = row.get('display', {}).get('id')
+        if sys_id and sys_id in state.word_search_excluded_ids:
+            hidden.append({'result': row, 'reason': tr('Excluded')})
+        else:
+            kept.append(row)
+    return kept, hidden
+
+
+def without_exclusions(state, rows) -> list:
+    """*rows* without both, in the order the page applies them; the two lists of what is hidden,
+    shown under the results, follow."""
+    rows, state.manuscript_excluded_results = split_by_manuscripts(state, rows)
+    rows, state.word_search_excluded_results = split_by_word_search(state, rows)
+    return rows
 
 
 class FilterMenus:

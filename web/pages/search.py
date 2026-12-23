@@ -106,7 +106,9 @@ from web.pages.search_editions import (MATCHED_IN_FILTER_LABELS, NARROWED_CLASS,
                                        matched_in_filter_count_note,
                                        source_choices, sources_notice, sources_tooltip)
 from web.pages.search_input_notice import InputNotice
-from web.pages.search_result_filters import FilterMenus, MatchedInChip
+from web.pages.search_badge_menus import BadgeFilters, domain_filter_text, split_by_domains
+from web.pages.search_result_filters import (FilterMenus, MatchedInChip, split_by_manuscripts,
+                                             split_by_word_search, without_exclusions)
 from shared.config import Config
 from web import variant_preferences
 from web import search_defaults  # what a new search opens with (Settings)
@@ -2053,7 +2055,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # Restore visibility if stored exclusions exist (persistence across navigation)
                     if search_state.domain_exclusions:
                         _set_btn_visible(domain_filter_btn, True)
-                        domain_filter_btn.text = f"{len(search_state.domain_exclusions)} {tr('domains excluded')}"
+                        domain_filter_btn.text = domain_filter_text(search_state)
                         _style_filter_chip(domain_filter_btn, True)
 
                     # Printed filter (hidden until search has printed data)
@@ -2252,6 +2254,15 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             # Neutral: no active filter (empty codes, or show-only with all in-result showing).
                             library_filter_btn.text = tr('Filter by library')
                             _style_filter_chip(library_filter_btn, False)
+
+                    async def _set_library_filter(mode, codes):
+                        """The library filter, chosen in its dialog or on a result's library badge."""
+                        search_state.library_mode, search_state.library_filter = mode, codes
+                        # Persist dict shape: both mode and codes in one key.
+                        persist_value('search_library_filter', {'mode': mode, 'codes': codes})
+                        save_post_filters_with_run(search_state)
+                        _update_library_btn()
+                        await _rerender_for_scholarly_filter()
 
                     def _open_library_filter_dialog():
                         """Open dual-mode library filter dialog (DMF redesign).
@@ -2454,30 +2465,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                                 # so "Select All" when expand codes are checked also normalizes.
                                                 new_filter = _library_apply_selection(checked, _all_for_norm)
                                                 # SHOW-ALL NORMALIZATION (MEDIUM): Show-only + empty codes = neutral Hide/[].
-                                                if not new_filter:
-                                                    search_state.library_mode = 'hide'
-                                                    search_state.library_filter = []
-                                                else:
-                                                    search_state.library_mode = 'show_only'
-                                                    search_state.library_filter = new_filter
+                                                await _set_library_filter('show_only' if new_filter else 'hide', new_filter)
                                             else:
                                                 # Hide mode: empty set allowed (= hide nothing = show all).
-                                                search_state.library_mode = 'hide'
-                                                search_state.library_filter = checked
-
-                                            # Persist dict shape: both mode and codes in one key.
-                                            persist_value('search_library_filter', {
-                                                'mode': search_state.library_mode,
-                                                'codes': search_state.library_filter,
-                                            })
-                                            save_post_filters_with_run(search_state)
-                                            _update_library_btn()
-                                            if search_state.exclusion_sources:
-                                                _apply_manuscript_exclusions()
-                                            elif search_state.domain_exclusions and search_state.has_domain_data:
-                                                _apply_domain_exclusions()
-                                            elif search_state.results:
-                                                _apply_printed_filter_and_render(search_state.results)
+                                                await _set_library_filter('hide', checked)
                                             dialog.close()
 
                                         apply_btn = ui.button(
@@ -3308,7 +3299,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         shelfmark_filter = (filter_shelfmark.value or '').lower().strip()
         title_filter = (filter_title.value or '').lower().strip()
         snippet_filter = (filter_snippet.value or '').lower().strip()
-        for res in search_state.results:
+        rows = without_exclusions(search_state, search_state.results)
+        if search_state.has_domain_data:
+            rows, search_state.domain_excluded_results = split_by_domains(search_state, rows)
+        for res in rows:
             display = res.get('display', {})
             shelfmark = (display.get('shelfmark', '') or '').lower()
             title = (display.get('title', '') or '').lower()
@@ -3328,8 +3322,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         filtered = _apply_measurement_post_filters(filtered, search_state)
         # The result filters' chips stay in force under the panel's filters, stacked as
         # _apply_printed_filter_and_render stacks them: a chip's choice re-renders through
-        # here while a panel field is set. The
-        # exclusions do not yet (GS-293).
+        # here while a panel field is set. The exclusions and the domains are off already.
         filtered = _apply_printed_filter(filtered)
         filtered = _apply_pgp_filter(filtered)
         filtered = _apply_scholarly_filter(filtered)
@@ -4341,11 +4334,21 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     def _update_domain_filter_btn():
         """Update domain filter button text and styling based on exclusion state."""
         if search_state.domain_exclusions:
-            domain_filter_btn.text = f"{len(search_state.domain_exclusions)} {tr('domains excluded')}"
+            domain_filter_btn.text = domain_filter_text(search_state)
             _style_filter_chip(domain_filter_btn, True)
         else:
             domain_filter_btn.text = tr('Domains')
             _style_filter_chip(domain_filter_btn, False)
+
+    async def _set_domain_exclusions(hidden):
+        """The domains to hide, chosen in their dialog or on a result's domain badge."""
+        search_state.domain_exclusions = hidden
+        persist_search_snapshot(search_state)
+        save_post_filters_with_run(search_state)
+        if not hidden:
+            search_state.domain_excluded_results = []  # the list under the results of those hidden
+        _update_domain_filter_btn()
+        await _rerender_for_scholarly_filter()
 
     def _open_domain_filter_dialog():
         """Open modal dialog with domain filter checkboxes.
@@ -4575,13 +4578,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                 f'domainFilterGetExcluded("{_cid}")', timeout=5.0
                             )
                             excluded = set(excluded_list) if excluded_list else set()
-                            search_state.domain_exclusions = excluded
-                            persist_search_snapshot(search_state)
-                            if search_state.exclusion_sources:
-                                _apply_manuscript_exclusions()
-                            else:
-                                _apply_domain_exclusions()
-                            _update_domain_filter_btn()
+                            await _set_domain_exclusions(excluded)
                             dialog.close()
 
                         ui.button(tr('Apply'), on_click=apply_filter).props('dense no-caps color=primary')
@@ -4817,16 +4814,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             return
 
         # Filter out excluded manuscripts
-        filtered = []
-        excluded_items = []
-        for r in search_state.results:
-            sys_id = r.get('display', {}).get('id')
-            if sys_id and sys_id in all_excluded_ids:
-                sources = [s.label for s in search_state.exclusion_sources if sys_id in s.sys_ids]
-                excluded_items.append({'result': r, 'reason': ', '.join(sources)})
-            else:
-                filtered.append(r)
-        search_state.manuscript_excluded_results = excluded_items
+        filtered, search_state.manuscript_excluded_results = split_by_manuscripts(
+            search_state, search_state.results)
 
         # Continue pipeline with filtered results (temporarily swap for downstream filters)
         original_results = search_state.results
@@ -5235,17 +5224,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 render_results(_display, page=0)
             return
 
-        filtered = []
-        excluded_items = []
-        for r in search_state.results:
-            sys_id = r.get('display', {}).get('id')
-            if sys_id and sys_id in search_state.word_search_excluded_ids:
-                excluded_items.append({
-                    'result': r,
-                    'reason': tr('Excluded'),
-                })
-            else:
-                filtered.append(r)
+        filtered, excluded_items = split_by_word_search(search_state, search_state.results)
         search_state.word_search_excluded_results = excluded_items
 
         # Apply domain exclusions and printed filter on top of word search filtering
@@ -5290,39 +5269,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     def _apply_domain_exclusions(reset_expansion=True):
         """Filter displayed results based on domain exclusions without re-searching."""
-        if not search_state.domain_exclusions:
-            # No exclusions -- show all results
-            filtered = search_state.results
-            search_state.domain_excluded_results = []
-        else:
-            hide_uncategorized = 'Uncategorized' in search_state.domain_exclusions
-            filtered = []
-            excluded_with_reasons = []
-            for r in search_state.results:
-                sys_id = r.get('display', {}).get('id')
-                result_domains = search_state.all_result_domains.get(sys_id, []) if sys_id else []
-                if not result_domains:
-                    # No domain data -- hide if Uncategorized is excluded
-                    if not hide_uncategorized:
-                        filtered.append(r)
-                    else:
-                        excluded_with_reasons.append({
-                            'result': r,
-                            'reason': tr('Uncategorized')
-                        })
-                    continue
-                elif all(d in search_state.domain_exclusions for d in result_domains):
-                    # ALL domains excluded -- track with reason
-                    domain_names = [_domain_display_name(d) for d in result_domains]
-                    excluded_with_reasons.append({
-                        'result': r,
-                        'reason': ', '.join(domain_names)
-                    })
-                    continue
-                else:
-                    # At least one domain not excluded -- keep
-                    filtered.append(r)
-            search_state.domain_excluded_results = excluded_with_reasons
+        # Hidden when ALL its domains are excluded (search_badge_menus.py::split_by_domains)
+        filtered, excluded_with_reasons = split_by_domains(search_state, search_state.results)
+        search_state.domain_excluded_results = excluded_with_reasons
+        if search_state.domain_exclusions:
             # Save excluded result reasons for restore (lightweight, capped)
             excluded_reasons = [{'sys_id': r.get('result', {}).get('display', {}).get('id', ''), 'reason': r.get('reason', '')} for r in excluded_with_reasons[:500]]
             persist_value('search_excluded_reasons', excluded_reasons)
@@ -5343,7 +5293,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         showing = len(filtered)
         count_parts = []
         if search_state.domain_exclusions:
-            count_parts.append(f"{len(search_state.domain_exclusions)} {tr('domains excluded')}")
+            count_parts.append(domain_filter_text(search_state))
         if search_state.printed_filter != 'all':
             count_parts.append(tr('Hiding printed') if search_state.printed_filter == 'hide_printed' else tr('Only printed'))
         if search_state.pgp_filter != 'all':
@@ -5603,6 +5553,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         show_add_to_list_dialog=show_add_to_list_dialog_local,
         copy_result_text=copy_result_text,
         domain_display_name=lambda name: domain_display_name(search_state, name),
+        badge_filters=BadgeFilters(
+            printed=_set_printed_filter, pgp=_set_pgp_filter, scholarly=_set_scholarly_filter,
+            library=_set_library_filter, domains=_set_domain_exclusions),
     )
 
     # Thin local wrappers preserving original calling convention for all existing call sites

@@ -205,7 +205,7 @@ _None open._
 | [GS-298](ISSUE_DETAILS.md#gs-298) | Fragment Puzzle shows transparency faults around fragments | `web/pages/puzzle.py` (canvas, background removal), `shared/puzzle_image_service.py`, `shared/puzzle_export.py::compose_puzzle_export` | 2026-11-18 | ❌ Open |
 | [GS-299](ISSUE_DETAILS.md#gs-299) | Zooming in is slow in the Fragment Puzzle | `web/pages/puzzle.py` (canvas zoom) | 2026-11-18 | ❌ Open |
 | [GS-301](ISSUE_DETAILS.md#gs-301) | "Search all transcriptions" reruns with the current "Search only in..." filters | `web/pages/search.py::_search_all_sources`, `execute_search` | 2026-11-18 | ❌ Open |
-| [GS-293](ISSUE_DETAILS.md#gs-293) | The Toggle Filters panel drops the other result filters | `web/pages/search.py::apply_filters`, `clear_filters` | 2026-11-16 | ❌ Open |
+| [GS-293](ISSUE_DETAILS.md#gs-293) | The Toggle Filters panel drops the other result filters | `web/pages/search.py::apply_filters`, `clear_filters` | 2026-11-16 | ❌ Partly fixed |
 | [GS-292](ISSUE_DETAILS.md#gs-292) | An NLI image served by the Cambridge route keeps the Cambridge credit | `web/api.py::_cambridge_image`, `web/pages/browse.py` (image credit footer), `web/pages/search_results.py::open_advanced_dialog` | 2026-11-11 | ❌ Open |
 | [GS-278](ISSUE_DETAILS.md#gs-278) | Search-hit highlighting in the reading view does not match through vowel points | `web/pages/browse.py::highlight_text` | 2026-10-27 | ❌ Open |
 | [GS-273](ISSUE_DETAILS.md#gs-273) | Reading desk: the saved version choice is keyed by list position (src_<i>), so it opens a different source when the fragment's PGP/FGP list changes | `web/pages/browse.py` (reading-desk version options, `state.reading_desk_selected_sources`) | 2026-10-26 | ❌ Partly fixed |

@@ -4103,15 +4103,16 @@ under the Cambridge URL.
 
 ## GS-293
 
-**The Toggle Filters panel drops the other result filters** · P3 · Website · ❌ Open · opened 2026-11-16
+**The Toggle Filters panel drops the other result filters** · P3 · Website · ❌ Partly fixed · opened 2026-11-16
 
 Where: `web/pages/search.py::apply_filters`, `clear_filters`
 
 The panel's **Apply Filters** and **Clear Filters** start from every result row
 (`search_state.results`). **Apply Filters** now keeps the printed, PGP, scholarly transcription
-and library filters (the result filter chips re-render through it while a panel field is set), but
-it still drops the domain exclusions, the manuscript exclusions and the word-search exclusions,
-and its count line ("N / total Results") does not name the filters it kept. **Clear Filters**
+and library filters (the result filter chips re-render through it while a panel field is set), and
+since 2026-12-23 the domain filter (`search_badge_menus.py::split_by_domains`) and the manuscript
+and word-search exclusions (`search_result_filters.py::without_exclusions`), but
+its count line ("N / total Results") does not name the filters it kept. **Clear Filters**
 keeps only the scholarly transcription filter, so the rows hidden by the printed, PGP and library
 filters and by the exclusions come back while those chips still show as active. Found 2026-11-16
 in a review of the scholarly transcription filter; the rest predate it.
