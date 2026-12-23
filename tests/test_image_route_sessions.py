@@ -90,7 +90,7 @@ class _MetaMgr:
 def stack(monkeypatch, tmp_path):
     """The real API routes on a bare app, wrapped like NiceGUI wraps the site."""
     monkeypatch.setattr(api, '_save_nli_persistent_cache', lambda *a, **kw: None)
-    monkeypatch.setattr(api.state, 'meta_mgr', _MetaMgr([{'url': 'https://iiif.example/c1'}]))
+    monkeypatch.setattr(api.state, 'meta_mgr', _MetaMgr([{'url': 'https://images.lib.cam.ac.uk/c1'}]))
     upstream = {'response': _Upstream()}
     monkeypatch.setattr(puzzle_image_service, 'get_with_checked_redirects',
                         lambda *a, **kw: upstream['response'])

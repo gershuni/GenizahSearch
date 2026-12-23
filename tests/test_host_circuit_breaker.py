@@ -213,6 +213,54 @@ def test_timeouts_are_split_connect_and_read():
     assert uf.MANIFEST_TIMEOUT == (3, 5)
 
 
+# --- guarded_get refuses a non-public address (py/full-ssrf) --------------------------
+
+@pytest.mark.parametrize('url', [
+    'http://127.0.0.1/secret',
+    'http://169.254.169.254/latest/meta-data/',       # cloud instance-metadata address
+    'https://10.0.0.5/internal',
+    'https://192.168.1.1/',
+    'http://[::1]/',
+    'file:///etc/passwd',
+    'not a url at all',
+    'http://2130706433/',                             # 127.0.0.1 as a decimal integer
+    'http://0x7f000001/',                             # 127.0.0.1 in hex
+    'http://017700000001/',                           # 127.0.0.1 in octal
+    'http://127.1/',                                  # shorthand dotted form
+    'http://224.0.0.1/',                              # multicast -- not "private", still refused
+    'http://[fec0::1]/',                              # deprecated IPv6 site-local
+    'https://evil.example/?u=nli.org.il',             # a listed host as a query value, not the host
+    'https://nli.org.il.evil.example/x.jpg',          # a listed host as a text PREFIX, not a suffix
+    'https://nli.org.il@evil.example/x.jpg',          # a listed host as userinfo, not the host
+    'https://evil.example/',                          # a plain, unlisted domain
+    'http://evil.example\\@nli.org.il/x.jpg',         # a listed host to urlparse; requests connects
+                                                       # to evil.example (a backslash in the authority)
+    'ftp://example.org:invalid/x',                    # a port requests leaves unrejected,
+                                                       # that int() cannot read -- must refuse, not raise
+    'ftp://[broken/x',                                # an unterminated IPv6-literal host
+])
+def test_guarded_get_refuses_an_unlisted_host_without_calling_the_getter(url):
+    calls = []
+    with pytest.raises(uf.UnsafeUpstreamURL):
+        uf.guarded_get(url, path='t', getter=_answering(200, calls))
+    assert calls == []
+    assert isinstance(uf.UnsafeUpstreamURL(url), requests.exceptions.RequestException)
+
+
+@pytest.mark.parametrize('url', [
+    CAM, MAN,
+    'https://www.nli.org.il/x.jpg',
+    'https://iiif.nli.org.il/IIIFv21/FL1/full/400,/0/default.jpg',
+    'https://hebrew.bodleian.ox.ac.uk/fragments/full/x.jpg',
+    'https://figgy.princeton.edu/concern/x',
+    'https://iiif-images.library.upenn.edu/x',
+])
+def test_guarded_get_still_allows_every_ordinary_library_host(url):
+    calls = []
+    uf.guarded_get(url, path='t', getter=_answering(200, calls))
+    assert calls == [(url, {})]
+
+
 # --- registry -------------------------------------------------------------------------
 
 def test_registry_is_bounded_and_drops_closed_hosts_first():

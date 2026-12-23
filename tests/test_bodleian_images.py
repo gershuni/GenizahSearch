@@ -143,6 +143,34 @@ def test_an_invalid_name_is_never_asked(tmp_path):
     assert calls == []
 
 
+def test_the_cache_path_never_escapes_cache_dir_even_past_is_valid(tmp_path):
+    """``get`` already refuses a ``kind``/``name`` that could escape (``is_valid``), but
+    ``_path``/``_read_cache``/``_write_cache`` are exercised directly here -- as CodeQL's
+    path-injection query models them, with no caller's guard visible -- to pin the guard
+    that keeps them inside ``cache_dir`` regardless (py/path-injection). A sentinel already
+    sits where the traversal points, so ``_read_cache`` returning None proves refusal, not
+    just that nothing happened to be there; the sentinel's bytes staying put after
+    ``_write_cache`` proves the same for the write side."""
+    fetcher, _calls, _ = _fetcher(tmp_path, [_resp()])
+    (tmp_path / 'full').mkdir()                    # realpath resolves ".." through a real dir on every OS
+    escaped = tmp_path.parent / 'escaped.jpg'
+    escaped.write_bytes(b'sentinel')
+    traversal = '../../escaped.jpg'
+
+    assert fetcher._path('full', traversal) is None
+    assert fetcher._read_cache('full', traversal) is None
+    fetcher._write_cache('full', traversal, b'leaked')
+    assert escaped.read_bytes() == b'sentinel'
+
+
+def test_the_cache_dir_itself_is_refused_as_a_path(tmp_path):
+    """An empty ``kind``/``name`` joins back to exactly ``cache_dir`` -- still refused:
+    ``_write_cache`` would otherwise create its temp file in ``cache_dir``'s PARENT (the
+    ``os.path.dirname`` of ``cache_dir`` itself) and ``os.replace`` it onto ``cache_dir``."""
+    fetcher, _calls, _ = _fetcher(tmp_path, [_resp()])
+    assert fetcher._path('', '') is None
+
+
 def test_one_request_a_second(tmp_path):
     fetcher, calls, clock = _fetcher(tmp_path, [_resp()], min_interval=1.0, max_wait=3.0)
     fetcher.get('full', 'A_1a.jpg')

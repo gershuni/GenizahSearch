@@ -29,10 +29,16 @@ not the transfer of a large image:
 from __future__ import annotations
 
 import os
+from urllib.parse import urlparse
 
 import requests
 
+from shared.export_utils import GENIZAHSEARCH_URL
 from shared.host_circuit_breaker import NLI_KEY, breaker_for
+
+#: The website itself: the desktop's own ``via_website`` fetches a Bodleian image through here
+#: (shared/bodleian_images.py), never from the Bodleian directly.
+_GENIZAHSEARCH_HOST = urlparse(GENIZAHSEARCH_URL).hostname or ''
 
 UPSTREAM_CONNECT_TIMEOUT = max(1, int(os.environ.get('UPSTREAM_CONNECT_TIMEOUT', '3')))
 UPSTREAM_IMAGE_READ_TIMEOUT = max(1, int(os.environ.get('UPSTREAM_IMAGE_READ_TIMEOUT', '15')))
@@ -51,16 +57,55 @@ class HostUnavailable(requests.exceptions.RequestException):
         self.retry_after = retry_after
 
 
-def guarded_get(url, *, path: str, getter, read_body: bool = False, **kwargs):
+class UnsafeUpstreamURL(requests.exceptions.RequestException):
+    """``url`` is not a plain http(s) address on a known library host: nothing was requested."""
+
+    def __init__(self, url):
+        super().__init__(f'refusing to fetch {url!r}: not a known library host')
+
+
+def guarded_get(url, *, path: str, getter, read_body: bool = False,
+                 allow_any_host: bool = False, **kwargs):
     """``getter(url, **kwargs)``, refused while the host's breaker is open, and counted.
 
-    Raises ``HostUnavailable`` when the breaker is open; re-raises whatever ``getter`` raises.
-    ``path`` names the calling site in the breaker's log lines.
+    Raises ``HostUnavailable`` when the breaker is open, ``UnsafeUpstreamURL`` when ``url``
+    is not on a known library host; re-raises whatever ``getter`` raises. ``path`` names the
+    calling site in the breaker's log lines.
+
+    ``allow_any_host``: skip the known-host check, for the one caller that must keep fetching
+    whatever direct IIIF URL the desktop user supplied (``puzzle_image_service.py``'s own
+    ``_web_rules``-gated check already restricts that same URL under the web's rules; this is
+    for the desktop's deliberately unrestricted path, never for a web-reachable call).
 
     ``read_body``: for a streamed request (``stream=True``), read a 200's body here, so that a
     transfer that stalls or breaks after the headers counts as the host's failure, and the
     success is counted only once the body is in (``resp.content`` then returns it).
     """
+    if not allow_any_host:
+        # Right here, at the sink (py/full-ssrf): an IP literal in any guise (dotted, decimal,
+        # octal, hex, IPv6, multicast, ...), an unlisted domain, and anything that merely
+        # *contains* a listed domain (a query value, a userinfo trick) are all refused alike,
+        # because none of them equals or ends with "." + a listed suffix -- the same hosts
+        # is_allowed_image_url already checks, imported locally (not at module load) because
+        # puzzle_image_service imports this module, plus the website's own host (the desktop's
+        # via_website fetches a Bodleian image through it, never from the Bodleian directly).
+        # canonical_request_url, not urlparse(url) directly: requests/urllib3 can resolve the
+        # host differently from a raw urlparse read (a backslash in the authority is one
+        # documented case), so what is checked here is where requests will actually connect.
+        from shared.puzzle_image_service import (
+            DIRECT_IMAGE_HOST_SUFFIXES, DIRECT_IMAGE_HOSTS, canonical_request_url,
+        )
+        parsed = canonical_request_url(url)
+        if parsed is None:
+            raise UnsafeUpstreamURL(url)
+        host = (parsed.hostname or '').lower().rstrip('.')
+        if (parsed.scheme not in ('http', 'https') or not host
+                or parsed.username is not None or parsed.password is not None):
+            raise UnsafeUpstreamURL(url)
+        known = host in DIRECT_IMAGE_HOSTS or host == _GENIZAHSEARCH_HOST or any(
+            host == suffix or host.endswith('.' + suffix) for suffix in DIRECT_IMAGE_HOST_SUFFIXES)
+        if not known:
+            raise UnsafeUpstreamURL(url)
     breaker = breaker_for(url)
     if breaker.key == NLI_KEY:
         return getter(url, **kwargs)     # NLI's call sites count NLI's outcomes themselves

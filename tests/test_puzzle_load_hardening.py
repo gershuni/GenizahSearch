@@ -268,6 +268,32 @@ def test_only_the_penn_image_host_itself_is_added(url):
     assert is_allowed_image_url(url) is False
 
 
+def test_canonical_request_url_follows_a_backslash_past_a_naive_urlparse_read():
+    """A plain ``urlparse(url).hostname`` reads ``nli.org.il`` here; requests, via urllib3,
+    actually connects to ``evil.example`` -- a backslash before the ``@`` is parsed
+    differently by the two (this exact URL is still refused either way, since a raw
+    ``urlparse`` also reports a (bogus) username present; the point is that the *reason*
+    matters, so every host check goes through ``canonical_request_url``, never a raw
+    ``urlparse(url)``, in case a future case disagrees without tripping that other check)."""
+    from shared.puzzle_image_service import canonical_request_url, is_allowed_image_url
+    url = 'http://evil.example\\@nli.org.il/x.jpg'
+    assert urlparse(url).hostname == 'nli.org.il'                    # a naive read's host
+    assert canonical_request_url(url).hostname == 'evil.example'     # where requests actually connects
+    assert is_allowed_image_url(url) is False
+
+
+@pytest.mark.parametrize('url', [
+    'ftp://example.org:invalid/x',    # a port requests leaves un-rejected, that int() cannot read
+    'ftp://[broken/x',                # an unterminated IPv6-literal host
+])
+def test_a_malformed_url_is_refused_not_raised(url):
+    """``urlparse``'s ``hostname``/``port`` are lazy properties: reading either after
+    ``canonical_request_url`` already returned must not raise past it."""
+    from shared.puzzle_image_service import canonical_request_url, is_allowed_image_url
+    assert canonical_request_url(url) is None
+    assert is_allowed_image_url(url) is False
+
+
 # --- a number too large for a float -----------------------------------------------------
 
 # Ids, not field names: the conftest reserves the keyword "scale" for its large-corpus tests.

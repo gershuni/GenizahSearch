@@ -256,14 +256,34 @@ DIRECT_IMAGE_HOSTS = (
 )
 
 
+def canonical_request_url(url: str):
+    """The ``urlparse`` of the URL exactly as ``requests`` (via urllib3) will send it, or None
+    when ``requests`` itself cannot prepare one, or when the result's ``hostname``/``port``
+    cannot even be read (``urlparse`` leaves both as lazy properties, raising ``ValueError`` on
+    a malformed port or an unparsable IPv6 host). A host or scheme read from the raw ``url``
+    string can disagree with where ``requests`` actually connects -- a backslash before an
+    ``@`` in the authority is one documented case (``requests`` reads ``http://nli.org.il\\@
+    evil/`` as a request to ``evil``; a plain ``urlparse(url).hostname`` alone reports
+    ``nli.org.il``) -- so every host check here goes through this, never through
+    ``urlparse(url)`` directly."""
+    try:
+        prepared = requests.models.PreparedRequest()
+        prepared.prepare_url(str(url), None)
+        parsed = urlparse(prepared.url)
+        parsed.hostname  # noqa: B018 -- both are lazy properties; force them inside this try
+        parsed.port
+    except Exception:
+        return None
+    return parsed
+
+
 def is_allowed_image_url(url: str) -> bool:
     """True if ``url`` is an http(s) URL on one of the known library image hosts."""
-    try:
-        parsed = urlparse(str(url))
-        host = (parsed.hostname or '').lower().rstrip('.')
-        port = parsed.port
-    except ValueError:
+    parsed = canonical_request_url(url)
+    if parsed is None:
         return False
+    host = (parsed.hostname or '').lower().rstrip('.')
+    port = parsed.port
     if parsed.scheme not in ('http', 'https') or not host:
         return False
     if parsed.username is not None or parsed.password is not None:
@@ -688,7 +708,11 @@ class PuzzleImageService:
             if is_nli_host:
                 resp = _image_get(url, headers=headers, timeout=(NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT))
             else:
+                # Under the web's rules the host is already checked above (is_allowed_image_url);
+                # the desktop's own direct-URL fetch stays unrestricted by design (the test this
+                # pins: test_the_desktop_still_fetches_an_image_url_on_any_host).
                 resp = guarded_get(url, path='puzzle_fetch_direct_url', getter=_image_get,
+                                   allow_any_host=not _web_rules.get(),
                                    headers=headers, timeout=IMAGE_TIMEOUT)
             if resp.status_code == 200 and len(resp.content) > 100:
                 logger.info(f"Direct IIIF fetch OK for {image_url[:80]}")

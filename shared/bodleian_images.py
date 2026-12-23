@@ -528,7 +528,23 @@ class BodleianImageFetcher:
     # -- the copy on disk ---------------------------------------------------
 
     def _path(self, kind: str, name: str) -> Optional[str]:
-        return os.path.join(self.cache_dir, kind, name) if self.cache_dir else None
+        """``cache_dir``/``kind``/``name``, or None when that is not strictly *under*
+        ``cache_dir`` (``cache_dir`` itself does not qualify). ``get`` already refuses any
+        ``kind``/``name`` that ``is_valid`` rejects (no ``/``, no ``..``) before either reaches
+        here; this is the same guard applied to the resolved path itself, right at the
+        read/write calls (py/path-injection). ``realpath``, not ``abspath``: a symlink or
+        junction inside ``cache_dir`` must not be used to step back out of it."""
+        if not self.cache_dir:
+            return None
+        try:
+            root = os.path.realpath(self.cache_dir)
+            candidate = os.path.realpath(os.path.join(root, kind, name))
+        except OSError:
+            return None
+        prefix = root if root.endswith(os.sep) else root + os.sep
+        if candidate == root or not candidate.startswith(prefix):
+            return None
+        return candidate
 
     def _read_cache(self, kind: str, name: str) -> Optional[bytes]:
         path = self._path(kind, name)

@@ -23,7 +23,7 @@ defusedxml==0.7.1
 deprecation==2.1.0
 distro==1.9.0
 docstring_parser==0.17.0
-docutils==0.22.4
+docutils==0.23.2
 et_xmlfile==2.0.0
 fastapi==0.135.1
 frozenlist==1.8.0
