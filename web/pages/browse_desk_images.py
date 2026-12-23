@@ -467,7 +467,7 @@ TO_THE_TOP_JS = "setTimeout(function () { window.scrollTo({top: 0, left: 0, beha
 # A phone: one pane at a time, full width, an Image | Text switch above them
 # choosing which. Below 900px the two panes stood side by side at half the width each, about 170px
 # at 375px, and both images and texts were cut off. The visible pane takes the screen's height
-# less the switch; the desk's header and toolbar give their buttons' words up for their icons.
+# less the switch. The desk's one bar sets its own phone lines (``browse_toolbars.DESK_CSS``).
 PHONE_CSS = '''
 @media not all and (max-width: 900px) { .rd-phone-only { display: none !important; } }
 @media (max-width: 900px) {
@@ -485,10 +485,5 @@ PHONE_CSS = '''
        rows wrap, and nothing is cut off at the start of the line */
     .reading-desk-panels .q-scrollarea__content { width: 100% !important; max-width: 100% !important; }
     .reading-desk-panels .rd-image-pane .nicegui-row, .rd-image-shown { flex-wrap: wrap !important; }
-}
-@media (max-width: 640px) {
-    .rd-add-box { max-width: none !important; flex: 1 1 100% !important; }
-    .rd-wide-only { display: none !important; }
-    .rd-toolbar-row { gap: 4px 8px !important; }
 }
 '''

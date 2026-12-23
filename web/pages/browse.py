@@ -364,19 +364,22 @@ VIEWER_STYLES = '''
     .browse-controls-card > .nicegui-row { gap: 4px 8px !important; padding: 6px 10px !important; }
     /* The page's tools by name, like the facts beside them (design review 2026-12: the joins button was
        an icon alone among named chips); their words go only where the bar's first line, the pager, the
-       view and the tools, has no room for them (measured 2026-12-22: 678px in Hebrew, 718px in English,
-       with the reading mode's "New!"); the joins' and the Puzzle's, among the facts, only on a phone. The
-       icon keeps the name (aria-label, tooltip). */
+       view switch with the Reading Desk and the tools, has no room for them but the icons have (measured
+       2026-12-22: 743px named and 654px as icons in Hebrew, 808px and 705px in English); narrower, the
+       tools wrap to the next line, named again; on a phone, icons. The joins' and the Puzzle's, among the
+       facts, only on a phone. The icon keeps the name (aria-label, tooltip). */
     .browse-controls-card { container-type: inline-size; }
-    @container (max-width: 696px) {
+    @container (min-width: 655px) and (max-width: 762px) {
         html[dir="rtl"] .browse-bar-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
         html[dir="rtl"] .browse-bar-label .q-btn__content > .q-icon { margin: 0; }
     }
-    @container (max-width: 737px) {
+    @container (min-width: 705px) and (max-width: 827px) {
         html:not([dir="rtl"]) .browse-bar-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
         html:not([dir="rtl"]) .browse-bar-label .q-btn__content > .q-icon { margin: 0; }
     }
     @container (max-width: 640px) {
+        .browse-bar-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+        .browse-bar-label .q-btn__content > .q-icon { margin: 0; }
         .browse-bar-fact-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
         .browse-bar-fact-label .q-btn__content > .q-icon { margin: 0; }
     }
@@ -3175,14 +3178,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         ui.label(_SHORT_LIBRARY_LABELS.get(lib_info.get('label') or '', _lib_name)).classes(
                                             'text-sm font-semibold')
 
-                        # The manuscript's own actions, after a rule, one group that wraps whole: a list, the
-                        # Reading Desk, copy the shelfmark, copy the link. A phone shows the last two beside
-                        # ⋮ (the group is placed by the phone's rule for .browse-header-tool).
+                        # The manuscript's own actions, after a rule, one group that wraps whole: a list,
+                        # copy the shelfmark, copy the link (the Reading Desk is in the page bar's view
+                        # switch). A phone shows the last two beside ⋮ (the group is placed by the
+                        # phone's rule for .browse-header-tool).
                         from web.state import state as app_state
                         from web.components import get_star_icon
                         star_icon = get_star_icon(app_state.lists_mgr, page.sys_id) if page else 'star_border'
-                        toolbars.card_actions(star_icon, add_manuscript_to_list, add_to_reading_desk,
-                                              _record_heading(page) or page.sys_id or '')
+                        toolbars.card_actions(star_icon, add_manuscript_to_list, _record_heading(page) or page.sys_id or '')
                         reading.toggle_button('card')  # a phone's reading mode (F); wider, the page bar's
 
                         # ⋮, a phone's: every control above, the green card being the
@@ -4366,106 +4369,41 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                     dlg.open()
 
-                # Header bar
-                with ui.card().classes('w-full mb-2 browse-masthead'):
-                    with ui.row().classes('w-full items-center justify-between p-3'):
-                        with ui.row().classes('items-center gap-3'):
-                            ui.icon('auto_stories').classes('text-xl')
-                            # A desk that now holds a fragment from outside the document
-                            # is a hand-built one: it no longer carries the document's name.
-                            if state.joined_pgpid and not is_other_desk(rd_document):
-                                header_txt = f'{tr("Document")} #{state.joined_pgpid}'
-                            else:
-                                header_txt = tr('Reading Desk')
-                            ui.label(header_txt).classes('text-lg font-bold').style('color: white !important;')
-                            ui.badge(
-                                f'{len(state.reading_desk_entries)} {tr("fragments")}',
-                            ).props('dense').classes('text-xs').style(
-                                # !important: Quasar's layered `.bg-primary` reads the masthead's white --q-primary
-                                'border: 1px solid white; color: white !important; background: transparent !important;'
-                            )
+                # The desk's one bar (browse_toolbars.desk_bar): its name and how many fragments,
+                # what adds to it, Open in Puzzle and the way back. A desk that now holds a fragment
+                # from outside the document is a hand-built one: it no longer carries the document's name.
+                if state.joined_pgpid and not is_other_desk(rd_document):
+                    header_txt = f'{tr("Document")} #{state.joined_pgpid}'
+                else:
+                    header_txt = tr('Reading Desk')
 
-                        def open_desk_in_puzzle():
-                            from web.joins_lab_storage import stage_fragments_for_puzzle
-                            sys_ids = [e.get('sys_id') for e in state.reading_desk_entries]
-                            if stage_fragments_for_puzzle(sys_ids):
-                                ui.navigate.to('/puzzle')
-                            else:
-                                ui.notify(
-                                    tr('The change could not be saved. Check your connection and try again.'),
-                                    type='warning')
+                def open_desk_in_puzzle():
+                    from web.joins_lab_storage import stage_fragments_for_puzzle
+                    sys_ids = [e.get('sys_id') for e in state.reading_desk_entries]
+                    if stage_fragments_for_puzzle(sys_ids):
+                        ui.navigate.to('/puzzle')
+                    else:
+                        ui.notify(
+                            tr('The change could not be saved. Check your connection and try again.'),
+                            type='warning')
 
-                        # a phone: their icons, each named (browse-icon-collapse)
-                        with ui.row().classes('items-center gap-2'):
-                            if WEB_PUZZLE_ENABLED and len(state.reading_desk_entries) > 1:
-                                ui.button(
-                                    tr('Open in Puzzle'), icon=tool_icon('puzzle'),
-                                    on_click=open_desk_in_puzzle
-                                ).props(f'flat dense text-color=white aria-label="{tr("Open in Puzzle")}"').classes(
-                                    'browse-icon-collapse')
-                            ui.button(
-                                tr('Back to Page View'),
-                                icon='arrow_forward' if is_rtl() else 'arrow_back',
-                                on_click=exit_joined_view
-                            ).props(f'flat dense text-color=white aria-label="{tr("Back to Page View")}"').classes(
-                                'browse-icon-collapse')
-
-                # === Reading Desk Toolbar ===
-                with ui.card().classes('w-full mb-2 p-2').style(
-                    'background: var(--bg-tertiary); border: 1px solid var(--border-light);'
-                ):
-                    # a phone: the box on a line of its own, the buttons their icons under it
-                    with ui.row().classes('w-full items-center gap-3 rd-toolbar-row'):
-                        # Shelfmark input for adding manuscripts
-                        rd_shelfmark_input = ui.input(
-                            placeholder=tr('Add by shelfmark...'),
-                        ).props('dense outlined clearable color=primary').classes('flex-1 rd-add-box').style('max-width: 300px;')
-
-                        async def rd_toolbar_add():
-                            # Awaited: toolbar_add_by_shelfmark is async (Enter and Add both
-                            # come here). The box is cleared only once a record is added.
-                            def _clear():
-                                try:
-                                    rd_shelfmark_input.value = ''
-                                except RuntimeError:
-                                    pass  # the toolbar was rebuilt meanwhile
-                            await toolbar_add_by_shelfmark(rd_shelfmark_input.value, on_added=_clear)
-
-                        rd_shelfmark_input.on('keydown.enter', rd_toolbar_add)
-
-                        ui.button(
-                            tr('Add'), icon='add',
-                            on_click=rd_toolbar_add
-                        ).props(f'dense color=primary aria-label="{tr("Add")}"').classes('browse-icon-collapse')
-
-                        # Pick from the shelf (shelf tree picker and its multiple choice):
-                        # several at once, each through the box's add, to the desk that was open
-                        # when the picker was (_desk_add_chosen). What is ticked is kept until added.
-                        rd_shelf_btn = shelf_pick_button(on_open=_desk_shelf_handler, start=_shelf_start, multi=True,
-                                          purpose='reading_desk',
-                                          confirm_label=tr('Add them all to the Reading Desk'),
-                                          lists_mgr=_lists_mgr_now, limit=_desk_limit,
-                                          props='flat dense no-caps color=primary', testid='rd-shelf-pick')
-                        if rd_shelf_btn is not None:            # None: no shelf tree served
-                            rd_shelf_btn.classes('browse-icon-collapse')
-                        # Separator
-                        ui.separator().props('vertical').classes('h-6 rd-wide-only')
-
-                        # Add from List button
-                        ui.button(
-                            tr('Add from List'), icon='playlist_add',
-                            on_click=show_add_from_list_dialog
-                        ).props(f'flat dense color=primary aria-label="{tr("Add from List")}"').classes('browse-icon-collapse')
-
-                        ui.element('div').classes('flex-grow')
-
-                        # Fragment count (a phone has it in the header's badge only)
-                        ui.label(
-                            f'{len(state.reading_desk_entries)} {tr("fragments")}'
-                        ).classes('text-sm rd-wide-only').style('color: var(--text-secondary);')
+                # Pick from the shelf (shelf tree picker and its multiple choice): several at once,
+                # each through the box's add, to the desk that was open when the picker was
+                # (_desk_add_chosen). What is ticked is kept until added.
+                toolbars.desk_bar(
+                    name=header_txt, count=len(state.reading_desk_entries),
+                    add=toolbar_add_by_shelfmark,
+                    shelf_pick=lambda: shelf_pick_button(
+                        on_open=_desk_shelf_handler, start=_shelf_start, multi=True, purpose='reading_desk',
+                        confirm_label=tr('Add them all to the Reading Desk'), lists_mgr=_lists_mgr_now,
+                        limit=_desk_limit, props='flat dense no-caps color=primary', testid='rd-shelf-pick'),
+                    add_from_list=show_add_from_list_dialog,
+                    open_in_puzzle=(open_desk_in_puzzle
+                                    if WEB_PUZZLE_ENABLED and len(state.reading_desk_entries) > 1 else None),
+                    back=exit_joined_view, back_icon='arrow_forward' if is_rtl() else 'arrow_back')
 
                 # Two-panel flex row (same pattern as single-page view)
-                ui.html(f'<style>{_RD_DOCUMENT_CSS}{_RD_IMAGES_CSS}{_RD_PHONE_CSS}</style>', sanitize=False)
+                ui.html(f'<style>{_RD_DOCUMENT_CSS}{_RD_IMAGES_CSS}{_RD_PHONE_CSS}{toolbars.DESK_CSS}</style>', sanitize=False)
                 # The catalogue (app_state), not the page's BrowseState: that has no meta_mgr,
                 # so the desk never learned a fragment's library and a Bodleian fragment
                 # named as PGP names it ("Bodl. MS heb. ...") was asked of NLI, which has
@@ -4565,30 +4503,34 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             ui.separator().classes('my-4')
 
                                         # Fragment header (clickable link)
-                                        with ui.element('div').props(f'id="rd-text-frag-{frag_idx}"').classes('reading-desk-fragment'):
-                                            with ui.row().classes('items-center gap-2 p-2 w-full').style(
+                                        with ui.element('div').props(f'id="rd-text-frag-{frag_idx}"').classes('reading-desk-fragment rd-text-frag'):
+                                            with ui.row().classes('items-center gap-2 p-2 w-full rd-frag-row').style(
                                                 'background: var(--bg-tertiary); border-radius: 4px;'
                                             ):
-                                                ui.icon('description').classes('text-primary')
-
                                                 def make_nav_handler_text(sm=frag_sm):
                                                     return lambda: rd_navigate_to_fragment(sm)
 
-                                                ui.label(frag_sm).classes(
-                                                    'font-bold text-base cursor-pointer hover:underline'
-                                                ).style('color: var(--text-primary);').on('click', make_nav_handler_text())
-                                                if is_current_frag:
-                                                    ui.badge(tr('Current'), color='green').props('dense').classes('text-xs')
-                                                ui.element('div').classes('flex-grow')
-                                                desk_move_buttons(frag_sid, frag_idx, len(state.reading_desk_entries),
-                                                                  move_on_desk)
+                                                # three groups, each wrapping whole: the fragment, its version
+                                                # chooser (filled below; design review 2026-12: it was a row of
+                                                # its own under this one), its move and remove buttons
+                                                with ui.row().classes('items-center no-wrap gap-2 rd-frag-name'):
+                                                    ui.icon('description').classes('text-primary')
+                                                    ui.label(frag_sm).classes(
+                                                        'font-bold text-base cursor-pointer hover:underline'
+                                                    ).style('color: var(--text-primary);').on('click', make_nav_handler_text())
+                                                    if is_current_frag:
+                                                        ui.badge(tr('Current'), color='green').props('dense').classes('text-xs')
+                                                frag_version = ui.row().classes('items-center no-wrap gap-1 rd-frag-version')
+                                                with ui.row().classes('items-center no-wrap gap-0 rd-frag-tools'):
+                                                    desk_move_buttons(frag_sid, frag_idx, len(state.reading_desk_entries),
+                                                                      move_on_desk)
 
-                                                def make_remove_text(sid=frag_sid):
-                                                    return lambda: remove_from_desk(sid)
+                                                    def make_remove_text(sid=frag_sid):
+                                                        return lambda: remove_from_desk(sid)
 
-                                                ui.button(
-                                                    icon='close', on_click=make_remove_text()
-                                                ).props('flat round size=xs').classes('rd-redraws').tooltip(tr('Remove'))
+                                                    ui.button(
+                                                        icon='close', on_click=make_remove_text()
+                                                    ).props('flat round size=xs').classes('rd-redraws').tooltip(tr('Remove'))
 
                                         # Per-fragment version selector
                                         # Build source options for dropdown
@@ -4660,8 +4602,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         # Text containers for each page (for version switching)
                                         text_containers = {}
 
-                                        if len(source_options) > 1:
-                                            with ui.row().classes('items-center gap-2 px-2 py-1'):
+                                        if len(source_options) <= 1:
+                                            frag_version.delete()
+                                        else:
+                                            with frag_version:
                                                 ui.icon('history', size='xs').classes('text-primary')
 
                                                 def make_version_handler(f_sid=frag_sid, f_pages=frag_pages, s_map=source_map, t_containers=text_containers):
@@ -4729,7 +4673,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                     options=source_options,
                                                     value=default_key,
                                                     on_change=make_version_handler()
-                                                ).props('dense outlined').classes('text-sm').style('min-width: 200px;')
+                                                ).props('dense outlined').classes('text-sm')
 
                                         if not frag_pages:
                                             frag_pages = [type('P', (), {'p_num': 1, 'text': '', 'full_header': '', 'fl_id': ''})(),
@@ -5151,7 +5095,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # phone has the reading mode on the green card, and the pager and the switch on
                             # the bar's first line, the page's tools and what is known on its second.
                             with ui.row().classes('items-center no-wrap browse-tools-tail').style('gap: 4px;'):
-                                toolbars.view_switch(state.view_all, toggle_view_all, reading)
+                                toolbars.view_switch(state.view_all, toggle_view_all, reading, add_to_reading_desk)
 
                         # -- Volume selector for multi-IE manuscripts --
                         if page.volume_count > 1 and page.volumes:

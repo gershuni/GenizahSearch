@@ -2297,6 +2297,7 @@ TRANSLATIONS = {
     "Delete this join?": "למחוק צירוף זה?",
     "joins": "צירופים",
     "fragments": "קטעים",
+    "1 fragment": "קטע אחד",
     "Fragments in cluster": "קטעים באשכול",
     "View in browser": "הצג בדפדפן",
     "By": "על ידי",

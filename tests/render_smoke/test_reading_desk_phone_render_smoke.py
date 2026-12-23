@@ -8,8 +8,9 @@ Below 900px the desk's two panes stood side by side at half the width each (abou
 * the switch moves a class on the panes (``rd-show-text``), nothing is drawn again, and the choice
   is kept with the desk's others (``__phone_pane__``), so a redrawn desk shows the same pane;
 * the CSS hides the other pane there and stacks the cards (``browse_desk_images.PHONE_CSS``);
-* the desk's header and toolbar buttons give up their words for their icons below 600px, each
-  keeping its name; the box to add a shelfmark takes a line of its own.
+* the desk's one bar (``browse_toolbars.desk_bar``) puts its name and the way back on the first
+  line and the box with its tools under them; the tools give up their words for their icons
+  below 600px, each keeping its name (``test_reading_desk_bar_render_smoke``).
 
 Harness: ``test_reading_desk_document_render_smoke`` (the real /browse, the desk entered as the
 joins dialog enters it). The CSS's effect is measured in the browser (the PR description).
@@ -81,14 +82,15 @@ def test_the_desks_buttons_keep_their_names_as_icons(tmp_path):
         enter(FRAGMENTS, None)
         await _wait_until(lambda: _switch(user) is not None)
         buttons = [b for b in _all_elements(user) if isinstance(b, ui.button)
-                   and b.text in ('Back to Page View', 'Open in Puzzle', 'Add', 'Add from List')]
-        seen['buttons'] = sorted((b.text, 'browse-icon-collapse' in b.classes, b.props.get('aria-label')) for b in buttons)
+                   and b.props.get('aria-label') in ('Back to Page View', 'Open in Puzzle', 'Add', 'Add from List')]
+        seen['buttons'] = sorted((b.props.get('aria-label'), b.text, 'rd-desk-label' in b.classes) for b in buttons)
         seen['box'] = _one(user, 'rd-add-box') is not None
 
     _run(tmp_path, driver)
-    assert seen['buttons'] == [('Add', True, 'Add'), ('Add from List', True, 'Add from List'),
-                               ('Back to Page View', True, 'Back to Page View'),
-                               ('Open in Puzzle', True, 'Open in Puzzle')]
+    # the words that give way to the icon on a narrow bar; + was an icon already, the way back keeps its words
+    assert seen['buttons'] == [('Add', '', False), ('Add from List', 'Add from List', True),
+                               ('Back to Page View', 'Back to Page View', False),
+                               ('Open in Puzzle', 'Open in Puzzle', True)]
     assert seen['box']
     # (Pick from the shelf, absent here without a shelf tree, gets the same class: checked in the browser.)
 

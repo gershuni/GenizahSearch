@@ -267,18 +267,34 @@ def test_reading_desk_closed_picker_adds_nothing(server):  # noqa: F811
     assert shown == {'found': True} and added == []   # the toolbar clears its box only on an add
 
 
+def _awaits(fn, callee: str) -> bool:
+    return callee in {c.value.func.id for c in ast.walk(fn)
+                      if isinstance(c, ast.Await) and isinstance(c.value, ast.Call)
+                      and isinstance(c.value.func, ast.Name)}
+
+
 def test_reading_desk_toolbar_awaits_the_lookup():
     """The reading desk exists only inside a loaded Browse session, so its event chain
-    is pinned here: Enter and Add both run rd_toolbar_add, which must AWAIT the async
-    toolbar_add_by_shelfmark (a sync caller would drop the coroutine and add nothing)."""
+    is pinned here. Enter and + in the desk's bar both run its _add
+    (web/pages/browse_toolbars.py::desk_bar), which must AWAIT the ``add`` it is given;
+    Browse gives it the async toolbar_add_by_shelfmark, which must AWAIT the lookup
+    (a sync caller would drop the coroutine and add nothing)."""
     import web.pages.browse as browse
+    import web.pages.browse_toolbars as toolbars
+    bar = next(n for n in ast.walk(ast.parse(inspect.getsource(toolbars)))
+               if isinstance(n, ast.FunctionDef) and n.name == 'desk_bar')
+    [run] = [n for n in ast.walk(bar) if isinstance(n, ast.AsyncFunctionDef) and n.name == '_add']
+    assert _awaits(run, 'add')
+    wired = [c for c in ast.walk(bar) if isinstance(c, ast.Call) and (
+        any(isinstance(a, ast.Name) and a.id == '_add' for a in c.args)
+        or any(k.arg == 'on_click' and isinstance(k.value, ast.Name) and k.value.id == '_add' for k in c.keywords))]
+    assert len(wired) == 2, 'Enter in the box and the + button'
     tree = ast.parse(inspect.getsource(browse))
+    [call] = [c for c in ast.walk(tree) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+              and c.func.attr == 'desk_bar']
+    [given] = [k.value for k in call.keywords if k.arg == 'add']
+    assert isinstance(given, ast.Name) and given.id == 'toolbar_add_by_shelfmark'
     funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    for name, callee in (('rd_toolbar_add', 'toolbar_add_by_shelfmark'),
-                         ('toolbar_add_by_shelfmark', 'add_to_reading_desk_by_shelfmark')):
-        fn = funcs[name]
-        assert isinstance(fn, ast.AsyncFunctionDef), name
-        awaited = {c.value.func.id for c in ast.walk(fn)
-                   if isinstance(c, ast.Await) and isinstance(c.value, ast.Call)
-                   and isinstance(c.value.func, ast.Name)}
-        assert callee in awaited, (name, callee)
+    fn = funcs['toolbar_add_by_shelfmark']
+    assert isinstance(fn, ast.AsyncFunctionDef)
+    assert _awaits(fn, 'add_to_reading_desk_by_shelfmark')

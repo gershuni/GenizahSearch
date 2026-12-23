@@ -60,18 +60,15 @@ def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], 
             ).classes('browse-masthead-button browse-card-shelf').tooltip(tr('Pick from the shelf'))
 
 
-def card_actions(star_icon: str, add_to_list: Callable, add_to_desk: Callable, shelfmark: str) -> None:
-    """The manuscript's own actions, after a rule, one group that wraps whole: a list, the Reading
-    Desk, copy the shelfmark, copy the link. A phone shows the last two beside ⋮ (the group is placed
-    by the phone's rule for ``.browse-header-tool``); the list and the desk are in its ⋮ menu."""
+def card_actions(star_icon: str, add_to_list: Callable, shelfmark: str) -> None:
+    """The manuscript's own actions, after a rule, one group that wraps whole: a list, copy the
+    shelfmark, copy the link. A phone shows the last two beside ⋮ (the group is placed by the
+    phone's rule for ``.browse-header-tool``); the list and the Reading Desk are in its ⋮ menu (the
+    desk, wider, is in the page bar's view switch: ``view_switch``)."""
     with ui.element('span').classes('inline-flex items-center no-wrap browse-header-tool browse-card-acts'):
         ui.button(icon=star_icon, on_click=add_to_list).props(
             f'flat round dense aria-label="{tr("Add to List")}"').tooltip(
             tr('In List') if star_icon == 'star' else tr('Add to List')).classes('browse-wide-only browse-star-filled')
-        # the Reading Desk: this manuscript beside others (it was on the page's bar)
-        ui.button(icon='library_add', on_click=add_to_desk).props(
-            f'flat round dense aria-label="{tr("Add to Reading Desk")}" data-testid="browse-card-desk"'
-        ).classes('browse-wide-only').tooltip(tr('Add to Reading Desk'))
 
         def _copy_share_link():
             ui.run_javascript('''
@@ -123,9 +120,12 @@ def card_foot(on_shelf: Optional[dict], record_sys_id: Optional[str], open_at: C
             plain_record_link(record_sys_id)
 
 
-def view_switch(view_all: bool, toggle_view_all: Callable, reading: Any) -> None:
-    """One page | All pages | Reading mode: one switch, the view shown marked (``aria-pressed``). A
-    phone has the reading mode on the green card (``reading.toggle_button``)."""
+def view_switch(view_all: bool, toggle_view_all: Callable, reading: Any,
+                add_to_desk: Optional[Callable] = None) -> None:
+    """One page | All pages | Reading mode | Reading Desk: one switch, the view shown marked
+    (``aria-pressed``). The Reading Desk adds this manuscript to the desk and opens it (``add_to_desk``;
+    None: not offered). A phone has the reading mode on the green card (``reading.toggle_button``) and
+    the desk in the card's ⋮."""
     with ui.element('div').classes('browse-view-switch').props('role="group"'):
         for label, all_pages, tip in ((tr('One page'), False, tr('Hide Full Manuscript')),
                                       (tr('All pages'), True, tr('Show Full Manuscript'))):
@@ -136,6 +136,12 @@ def view_switch(view_all: bool, toggle_view_all: Callable, reading: Any) -> None
             if not on:
                 option.tooltip(tip)
         reading.toggle_button('bar')  # the reading mode (F), a wider screen's
+        if add_to_desk is not None:
+            # the manuscript beside others, a view of the page too (it was on the green card, with
+            # the manuscript's actions)
+            ui.button(tr('Reading Desk'), icon='auto_stories', on_click=add_to_desk).props(
+                f'flat dense no-caps aria-label="{tr("Add to Reading Desk")}" data-testid="browse-view-desk"'
+            ).classes('browse-view-opt browse-view-desk browse-wide-only').tooltip(tr('Add to Reading Desk'))
 
 
 def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, adjust: Callable,
@@ -184,3 +190,141 @@ def text_head_groups() -> tuple:
     display = ui.row().classes('items-center no-wrap gap-1 browse-text-display')
     lines = ui.row().classes('items-center no-wrap browse-text-lines')
     return version, lines, acts, display
+
+
+# -- the Reading Desk (design review 2026-12, drawn with the manuscript page's bars) ---------------
+#
+# One bar for the desk, in place of two: the desk's green heading (its name, how many fragments,
+# Open in Puzzle, Back to Page View) and the add bar under it (the box, Pick from the shelf, Add
+# from List, and the count again). Each text's version chooser is on its fragment's row.
+#
+# One line where it fits: every tool named; narrower, Pick from the shelf, Add
+# from List and Open in Puzzle give their words up for their icons; narrower still, two lines, the
+# name and the way out on the first and what adds to the desk, named again, on the second. What one
+# line needs, measured 2026-12-22 at 1440px (the box 190px): (the language, whether the desk offers
+# Open in Puzzle -- two or more fragments --, every tool named, the tools as icons), in px.
+DESK_FIT = (
+    ('html:not([dir="rtl"])', True, 1007, 719),
+    ('html[dir="rtl"]', True, 891, 662),
+    ('html:not([dir="rtl"])', False, 870, 670),
+    ('html[dir="rtl"]', False, 788, 623),
+)
+_DESK_FIT_SLACK = 19  # a longer count ("12 fragments"), as the page bar's measured points have
+
+
+def _desk_fit_css() -> str:
+    rules = []
+    hide = ('.rd-desk-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }',
+            '.rd-desk-label .q-btn__content > .q-icon { margin: 0; }')
+    for lang, puzzle, named, icons in DESK_FIT:
+        row = f'{lang} .rd-desk-row' + (':has(.rd-desk-puzzle)' if puzzle else ':not(:has(.rd-desk-puzzle))')
+        two = icons + _DESK_FIT_SLACK
+        rules.append(f'@container (min-width: {two + 1}px) and (max-width: {named + _DESK_FIT_SLACK}px) {{\n'
+                     + ''.join(f'    {row} {rule}\n' for rule in hide) + '}')
+        rules.append(f'@container (max-width: {two}px) {{\n'
+                     f'    {row} > .rd-desk-sep {{ display: none; }}\n'
+                     f'    {row} > .rd-desk-leave {{ order: 2; }}\n'
+                     f'    {row} > .rd-desk-add {{ order: 3; flex: 1 1 100%; }}\n}}')
+    return '\n'.join(rules)
+
+
+DESK_FIT_CSS = _desk_fit_css()
+
+DESK_CSS = '''
+.rd-desk-bar { container-type: inline-size; padding: 6px 10px !important; gap: 0 !important; }
+.rd-desk-row { gap: 6px 8px !important; flex-wrap: wrap !important; align-items: center; }
+.rd-desk-name { gap: 8px !important; padding-inline: 2px; }
+.rd-desk-name .q-icon { color: var(--q-primary); font-size: 22px; }
+.rd-desk-title { font-size: 15px; font-weight: 700; color: var(--text-primary); white-space: nowrap; }
+.rd-desk-count { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.rd-desk-sep { height: 24px; align-self: center; }
+.rd-desk-add, .rd-desk-leave { gap: 4px !important; }
+.rd-desk-add .rd-add-box { width: 190px; flex: none; }
+/* the page bar's tools are drawn larger: at 1440px the bar is one line in either language */
+.rd-desk-bar .q-btn { font-size: 13px; }
+.rd-desk-add .rd-add-go { width: 34px; min-width: 34px; min-height: 34px; padding: 0; border-radius: 8px; }
+''' + DESK_FIT_CSS + '''
+/* a bar narrower than its add group: the tools' words go, the icon keeps the name (aria-label, tooltip) */
+@container (max-width: 600px) {
+    .rd-desk-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+    .rd-desk-label .q-btn__content > .q-icon { margin: 0; }
+}
+/* a phone: the desk's name and the way back on the first line, the box and its tools under them */
+@media (max-width: 640px) {
+    .rd-desk-sep, .rd-desk-grow { display: none; }
+    .rd-desk-leave { display: contents; }
+    .rd-desk-name { order: 0; flex: 1 1 auto; min-width: 0; }
+    .rd-desk-back { order: 1; }
+    /* the first line has no room for the way back's words beside the desk's name and count */
+    .rd-desk-back .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+    .rd-desk-back .q-btn__content > .q-icon { margin: 0; }
+    .rd-desk-add { order: 2 !important; flex: 1 1 60% !important; min-width: 0; }  /* over the rules above */
+    .rd-desk-add .rd-add-box { flex: 1 1 auto; width: auto; min-width: 0; }
+    .rd-desk-puzzle { order: 3; }
+}
+/* each text's version chooser on its fragment's row; a narrow pane gives it the row's second line */
+/* stretched: the scroll area's column puts its children at their own width, which a container has none of */
+.rd-text-frag { container-type: inline-size; align-self: stretch; }
+.rd-text-frag .rd-frag-row { flex-wrap: wrap; gap: 4px 6px !important; }
+.rd-frag-tools { margin-inline-start: auto; }
+.rd-text-frag .rd-frag-row { padding: 6px !important; }
+.rd-frag-name { gap: 6px !important; }
+.rd-frag-version .q-field { min-width: 200px; max-width: 100%; }
+/* one line needs about 540px (measured 2026-12-22, the current fragment's badge and an FGP version):
+   narrower, the chooser takes the row's last line; the move and remove buttons wrap together */
+@container (max-width: 539px) { .rd-text-frag .rd-frag-version { order: 9; flex-basis: 100%; } }
+'''
+
+
+def desk_count(count: int) -> str:
+    """How many fragments are on the desk ("1 fragment", not "1 fragments")."""
+    return tr('1 fragment') if count == 1 else f'{count} {tr("fragments")}'
+
+
+def desk_bar(*, name: str, count: int, add: Callable[..., Awaitable[None]],
+             shelf_pick: Callable[[], Any], add_from_list: Callable[[], Any],
+             open_in_puzzle: Optional[Callable[[], Any]], back: Callable[[], Any], back_icon: str) -> None:
+    """The desk's bar: its name and how many fragments, once; then what adds to it, the box (``add(
+    value, on_added=...)``, awaited; the box is cleared once something was added), Pick from the shelf
+    (``shelf_pick()`` draws it, or nothing when no shelf tree is served) and Add from List; then
+    Open in Puzzle (``open_in_puzzle``, None: not offered) and Back to Page View. Each group wraps
+    whole; a phone puts the name and the way back on the first line."""
+    with ui.card().classes('w-full mb-2 rd-desk-bar print-hide'):
+        with ui.row().classes('w-full rd-desk-row'):
+            with ui.row().classes('items-center no-wrap rd-desk-name'):
+                ui.icon('auto_stories')
+                ui.label(name).classes('rd-desk-title')
+                ui.label(desk_count(count)).classes('rd-desk-count').props('data-testid="rd-desk-count"')
+            ui.separator().props('vertical').classes('rd-desk-sep')
+            with ui.row().classes('items-center no-wrap rd-desk-add'):
+                box = ui.input(placeholder=tr('Add by shelfmark...')).props(
+                    'dense outlined clearable color=primary').classes('rd-add-box')
+
+                async def _add():
+                    # Enter and + both come here; the box is cleared only once a record is added
+                    def _clear():
+                        try:
+                            box.value = ''
+                        except RuntimeError:
+                            pass  # the bar was drawn again meanwhile
+                    await add(box.value, on_added=_clear)
+
+                box.on('keydown.enter', _add)
+                ui.button(icon='add', on_click=_add).props(
+                    f'unelevated dense color=primary aria-label="{tr("Add")}" data-testid="rd-add"'
+                ).classes('rd-add-go').tooltip(tr('Add'))
+                picker = shelf_pick()
+                if picker is not None:
+                    picker.classes('rd-desk-label')
+                ui.button(tr('Add from List'), icon='playlist_add', on_click=add_from_list).props(
+                    f'flat dense no-caps color=primary aria-label="{tr("Add from List")}"'
+                ).classes('rd-desk-label').tooltip(tr('Add from List'))
+            ui.element('div').classes('flex-grow rd-desk-grow')
+            with ui.row().classes('items-center no-wrap rd-desk-leave'):
+                if open_in_puzzle is not None:
+                    ui.button(tr('Open in Puzzle'), icon=tool_icon('puzzle'), on_click=open_in_puzzle).props(
+                        f'flat dense no-caps color=primary aria-label="{tr("Open in Puzzle")}"'
+                    ).classes('rd-desk-label rd-desk-puzzle').tooltip(tr('Open in Puzzle'))
+                ui.button(tr('Back to Page View'), icon=back_icon, on_click=back).props(
+                    f'flat dense no-caps color=primary aria-label="{tr("Back to Page View")}"'
+                ).classes('rd-desk-back').tooltip(tr('Back to Page View'))

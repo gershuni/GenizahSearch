@@ -270,7 +270,7 @@ def test_a_fragment_from_elsewhere_makes_it_a_hand_built_desk_again(tmp_path):
         [box] = [e for e in _all_elements(user) if isinstance(e, ui.input)
                  and e.props.get('placeholder') == 'Add by shelfmark...']
         _set(user, box, 'Frag C')
-        [add] = [b for b in _all_elements(user) if isinstance(b, ui.button) and b.text == 'Add']
+        [add] = [b for b in _all_elements(user) if isinstance(b, ui.button) and b.props.get('aria-label') == 'Add']
         _click(user, add)
         await _wait_until(lambda: 'Frag C' in _labels(user))
         labels = _labels(user)

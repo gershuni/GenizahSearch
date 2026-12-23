@@ -103,8 +103,8 @@ def test_the_cards_second_line_is_its_links_then_its_actions():
     assert seen['order']
     assert seen['links'] == (['Metadata', 'Parallels Search'], True)
     labels = [label for label, _wide in seen['acts']]
-    assert labels == ['Add to List', 'Add to Reading Desk', 'Copy shelfmark', 'Copy Link']
-    assert ('Add to Reading Desk', True) in seen['acts']                # a phone has it in the card's ⋮
+    # the Reading Desk is in the page bar's view switch; a phone has it in the card's ⋮
+    assert labels == ['Add to List', 'Copy shelfmark', 'Copy Link']
     # the plain record ends the last line (after the place on the shelf, drawn when the shelf's file is)
     assert seen['foot'][-1] == 'browse-plain-record' and seen['foot'][:-1] in ([], ['browse-shelf-place'])
 
@@ -161,12 +161,15 @@ def test_the_pages_tools_are_named_while_the_bars_first_line_has_room():
     css = browse.VIEWER_STYLES
     assert '.browse-controls-card { container-type: inline-size; }' in css
     hide = '.browse-bar-label .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }'
-    assert f'@container (max-width: 696px) {{\n        html[dir="rtl"] {hide}' in css
-    assert f'@container (max-width: 737px) {{\n        html:not([dir="rtl"]) {hide}' in css
-    assert '@container (max-width: 640px) {\n        .browse-bar-fact-label .q-btn__content > .block' in css
+    # icons where the first line has room for them but not for the words; narrower, the tools wrap,
+    # named; a phone's bar, icons
+    assert f'@container (min-width: 655px) and (max-width: 762px) {{\n        html[dir="rtl"] {hide}' in css
+    assert f'@container (min-width: 705px) and (max-width: 827px) {{\n        html:not([dir="rtl"]) {hide}' in css
+    phone = css.split('@container (max-width: 640px) {')[1].split('\n    }')[0]
+    assert hide in phone and '.browse-bar-fact-label .q-btn__content > .block' in phone
 
 
-def test_one_switch_holds_the_three_views():
+def test_one_switch_holds_the_three_views_and_the_reading_desk():
     seen = {}
 
     async def driver(user):
@@ -179,6 +182,9 @@ def test_one_switch_holds_the_three_views():
         seen['reading'] = sorted(('browse-view-opt' in b.classes, 'browse-wide-only' in b.classes,
                                   'browse-phone-only' in b.classes) for b in toggles)
         seen['in_switch'] = [b in switch.descendants() for b in toggles if 'browse-view-opt' in b.classes]
+        seen['desk'] = [(b.text, b.props.get('aria-label'), b in switch.descendants(),
+                         'browse-view-opt' in b.classes, 'browse-wide-only' in b.classes)
+                        for b in _buttons(user) if b.props.get('data-testid') == 'browse-view-desk']
 
     _run(PAGE, driver)
     assert seen['role'] == 'group'
@@ -188,3 +194,6 @@ def test_one_switch_holds_the_three_views():
     # the bar's reading mode is a wider screen's, the card's a phone's
     assert seen['reading'] == [(False, False, True), (True, True, False)]
     assert seen['in_switch'] == [True]
+    # the Reading Desk, the switch's last option, a wider screen's (a phone: the card's ⋮)
+    assert options[3][0] == 'Reading Desk' and len(options) == 4
+    assert seen['desk'] == [('Reading Desk', 'Add to Reading Desk', True, True, True)]

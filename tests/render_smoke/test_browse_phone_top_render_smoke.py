@@ -266,7 +266,8 @@ def test_the_pages_tools_are_in_sight_on_a_phone_and_the_card_menu_has_the_rest(
     # the page's comments, Hide image: in sight at every width; the joins button a phone shows once
     # its count says there are joins (CSS), the card's ⋮ opening it always
     assert seen['tools'] == {'notes': (False, False), 'image': (False, False), 'joins': (False, True)}
-    # the page's list and Puzzle on the bar at every width; the Reading Desk is the card's
+    # the page's list and Puzzle on the bar at every width; the Reading Desk is in the view switch, a
+    # wider screen's, and in the card's ⋮
     assert seen['bar'] == [('puzzle', False), ('star_border', False)]
     assert [icon for icon, wide in seen['by_text'] if wide] == []
     assert {'content_copy', 'print', 'edit'} <= {icon for icon, _w in seen['by_text']}
