@@ -3982,3 +3982,41 @@ html.blau-armed [data-blau-pane] { cursor: help; }
 /* A library code's chip: the theme's green, tinted onto its card. --primary-100 stays pale in the
    dark and parchment themes, where --primary-700 turns light or brown. */
 .gs-chip-primary { background: color-mix(in srgb, var(--primary-600) 16%, var(--bg-card)) !important; color: var(--primary-700) !important; }
+
+/* Browse with no manuscript open: where to start (web/pages/browse_start.py). Under the box, what
+   to type with three shelfmarks to click; then Recently Viewed, Start from a collection and Not sure
+   where to start? side by side, stacked where three do not fit. */
+.browse-start { padding: 20px 16px 48px; gap: 6px; }
+.browse-start-lead { font-size: 1.2rem; color: var(--text-primary); margin-top: 4px; text-align: center; }
+.browse-start-try { gap: 2px 6px; font-size: 0.9rem; color: var(--text-secondary); flex-wrap: wrap; }
+.browse-start-try-link.q-btn { min-height: 0; padding: 0 2px; font-weight: 500; text-decoration: underline; }
+.browse-start-dot { color: var(--text-tertiary); }
+.browse-start-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px; width: 100%; max-width: 1120px; margin-top: 18px; align-items: start; }
+/* three side by side where each has 260px, else two, else one under the other */
+.browse-start-panel { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 10px;
+  padding: 14px 14px 10px; min-width: 0; align-items: stretch; }
+/* the rows take the panel's width, so a long name is cut with an ellipsis instead of spilling out */
+.browse-start-panel.nicegui-column, .browse-start-body.nicegui-column { align-items: stretch; }
+.browse-start-panel-head { margin-bottom: 6px; }
+.browse-start-panel-title { font-weight: 600; font-size: 1rem; color: var(--text-primary); }
+.browse-start-row { display: flex; align-items: baseline; gap: 8px; padding: 7px 4px; min-width: 0;
+  border-bottom: 1px solid var(--border-light); border-radius: 4px; cursor: pointer; }
+.browse-start-row:hover, .browse-start-row:focus-visible { background: var(--bg-hover); outline: none; }
+.browse-start-row:focus-visible { box-shadow: 0 0 0 2px var(--border-focus); }
+.browse-start-shelfmark { font-weight: 600; color: var(--primary-700); white-space: nowrap; flex: none; }
+.browse-start-library { flex: none; font-size: 0.72rem; line-height: 1.5; padding: 0 6px; border-radius: 4px;
+  background: var(--bg-tertiary); color: var(--text-secondary); white-space: nowrap; }
+.browse-start-note { flex: 1 1 auto; min-width: 0; color: var(--text-secondary); font-size: 0.88rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browse-start-library-row { justify-content: space-between; align-items: center; }
+/* a library's whole name, on two lines where one is too short (as Pick from the shelf shows it) */
+.browse-start-library-name { min-width: 0; color: var(--text-primary); font-size: 0.9rem; line-height: 1.35;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.browse-start-count { flex: none; color: var(--text-tertiary); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.browse-start-more { align-self: flex-end !important; margin-top: 6px; font-size: 0.85rem; }
+.browse-start-more.q-btn { min-height: 0; padding: 2px 4px; }
+.browse-start-random { margin: 4px 0 10px; align-self: flex-start; }
+.browse-start-sub { font-size: 0.78rem; color: var(--text-tertiary); margin-top: 2px; }
+.browse-start-none { color: var(--text-tertiary); font-size: 0.88rem; padding: 6px 2px; }
+.browse-start-wait { margin: 8px auto; color: var(--text-tertiary); }

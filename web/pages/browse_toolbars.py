@@ -33,13 +33,16 @@ from shared.shelfmark_tree_view import CRUMB_SEP
 from web.clipboard import copy_on_click
 from web.components.plain_record_link import plain_record_link
 from web.pages.browse_image_tools import ADJUST_TOGGLE_JS
+from web.pages.browse_start import start_over_button
 from web.tool_icons import tool_icon
 from web.translations import tr
 
 
-def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], Any]]) -> None:
+def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], Any]],
+              recent: Optional[Callable[[], Any]] = None, start_over: Optional[Callable] = None) -> None:
     """The green card's go-to box and Pick from the shelf (``pick``; None without the shelf's file),
-    at the end of the shelfmark's line on a wider screen (``browse-wide-only``). While it is drawn the
+    then Recently Viewed (``recent`` draws its clock) and Start over (``start_over``), at the end of
+    the shelfmark's line on a wider screen (``browse-wide-only``). While it is drawn the
     lookup's own card above is hidden (``.browse-root:has(.browse-card-goto)``); with no manuscript
     shown, an error among them, that card is back, its box holding what was typed here (``go``)."""
     with ui.element('div').classes('browse-card-goto browse-wide-only print-hide'):
@@ -61,6 +64,11 @@ def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], 
             ui.button(tr('Pick from the shelf'), icon=tool_icon('shelf'), on_click=pick).props(
                 f'flat dense no-caps aria-label="{tr("Pick from the shelf")}" data-testid="browse-card-shelf"'
             ).classes('browse-masthead-button browse-card-shelf').tooltip(tr('Pick from the shelf'))
+        if recent is not None:
+            recent()
+        if start_over is not None:
+            start_over_button(start_over, props='flat dense no-caps',
+                              classes='browse-masthead-button browse-card-start-over')
 
 
 def card_actions(star_icon: str, add_to_list: Callable, shelfmark: str) -> None:
@@ -95,9 +103,11 @@ def card_actions(star_icon: str, add_to_list: Callable, shelfmark: str) -> None:
             f'flat round dense aria-label="{tr("Copy Link")}"').tooltip(tr('Copy Link')).classes('browse-header-tool')
 
 
-def card_foot(on_shelf: Optional[dict], record_sys_id: Optional[str], open_at: Callable[[Any], Any]) -> None:
+def card_foot(on_shelf: Optional[dict], record_sys_id: Optional[str], open_at: Callable[[Any], Any],
+              start_over: Optional[Callable] = None) -> None:
     """The card's last line, a wider screen's: the place on the shelf (``on_shelf``: its crumbs,
-    each opening the shelf there, and the position), then the plain record of ``record_sys_id``. A
+    each opening the shelf there, and the position), then the plain record of ``record_sys_id``. The
+    path begins with the page's own name, which starts over (``start_over``: the start page). A
     phone has both in the card's ⋮ menu."""
     with ui.element('div').classes(
             'w-full flex flex-wrap items-center justify-center gap-1 text-sm mt-1 browse-card-foot browse-wide-only'):
@@ -105,6 +115,13 @@ def card_foot(on_shelf: Optional[dict], record_sys_id: Optional[str], open_at: C
             with ui.element('nav').props(
                     f'aria-label="{tr("Place on the shelf")}" data-testid="shelf-place"').classes(
                     'inline-flex flex-wrap items-center justify-center gap-1 browse-shelf-place'):
+                if start_over is not None:
+                    ui.link(tr('Browse by Shelfmark')).on('click', start_over).on(
+                        'keydown.enter', start_over).on('keydown.space.prevent', start_over).props(
+                        f'tabindex="0" role="button" data-testid="shelf-place-start" '
+                        f'aria-label="{tr("Start over")}"').style(
+                        'text-decoration: underline; cursor: pointer;').tooltip(tr('Start over'))
+                    ui.label(CRUMB_SEP).classes('browse-on-masthead-soft')
                 for i, (nid, name) in enumerate(on_shelf['crumbs']):
                     if i:
                         ui.label(CRUMB_SEP).classes('browse-on-masthead-soft')

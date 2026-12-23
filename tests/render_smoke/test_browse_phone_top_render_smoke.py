@@ -133,8 +133,10 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
     assert seen['more'] == (True, 'More actions')                       # a phone's only (the puzzle is on the toolbar)
     entries = seen['entries']
     # the plain record: a wider screen has it in the card's corner
+    # Start over last, after a line
     assert [t for t, _phone, _h in entries] == ['Ktiv', 'Plain record', 'Search for Parallels', 'Show Metadata',
-                                                'Add to List', 'Add to Reading Desk', 'Joined Fragments']
+                                                'Add to List', 'Add to Reading Desk', 'Joined Fragments',
+                                                'Start over']
     assert [t for t, phone, _h in entries if not phone] == []
     assert entries[0][2].startswith('https://www.nli.org.il/')          # a link: it opens in the browser
 
@@ -192,7 +194,9 @@ def test_the_cards_words_are_short_and_its_names_whole():
                                  if isinstance(b, ui.button) and b.text and NEW_CLASS not in b.classes)
 
     _run(PAGE, driver)
-    assert seen['buttons'] == [('Metadata', 'Show Metadata'), ('Parallels Search', 'Parallels Search')]
+    # Start over on the card's line: a wider screen's (``browse-wide-only``)
+    assert seen['buttons'] == [('Metadata', 'Show Metadata'), ('Parallels Search', 'Parallels Search'),
+                               ('Start over', 'Start over')]
     assert browse._SHORT_LIBRARY_LABELS['Cambridge Digital Library'] == 'CUDL'
 
 

@@ -238,6 +238,7 @@ class BrowsePageRefs:
 
     # Callback functions (set after definition in create_browse_page)
     enter_joined_view: Any = None
+    start_over: Any = None   # Start over: the start page, the manuscript and the Reading Desk closed
     update_content: Any = None
 
 

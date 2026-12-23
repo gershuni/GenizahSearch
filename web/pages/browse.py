@@ -121,6 +121,8 @@ from web.components.shelf_pick import corpus_selection, is_placement_id, shelf_p
 from web.lists_reads import load_lists_with_items  # the "Add from List" dialog's reads, off the loop
 from web.reading_desk_handoff import take_reading_desk_handoff  # several from the header's or home's picker
 from web.shelfmark_tree_assets import shelf_tree_service
+from web.pages.browse_start import (BrowseStarts, START_OVER, read_guest_recent, recent_button,
+                                    remember_guest_view, render_browse_start)
 from web.site_head import record_library, record_title  # the served head's title, again once a manuscript is shown
 from shared.shelfmark_tree_view import (CRUMB_SEP, crumbs as shelf_crumbs, display_name as shelf_display_name,
                                         place_of as shelf_place_of, placement_request_is_spent,
@@ -145,8 +147,8 @@ from web.pages.browse_desk_document import (
     is_other_desk, render_document_text_panel,
 )
 from web.pages.browse_correction_edit import (
-    EditedPage, done_keeping, end_edit_for, held_edit, keep_draft, reopen_kept, restore_unkept,
-    submission_landed, write_correction,
+    EditedPage, done_keeping, edits_to_keep, end_edit_for, held_edit, keep_draft, reopen_kept,
+    restore_unkept, submission_landed, write_correction,
 )
 from web.pages.browse_desk_images import (
     IMAGES_CSS as _RD_IMAGES_CSS, KEY_IMAGE_SHOWN as DESK_KEY_IMAGE_SHOWN, move_buttons as desk_move_buttons,
@@ -436,9 +438,13 @@ VIEWER_STYLES = '''
     .browse-header-card { container-type: inline-size; }
     @container (max-width: 820px) {
         .browse-card-goto-field { width: 160px; }
-        .browse-card-shelf .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
-        .browse-card-shelf .q-btn__content > .q-icon { margin: 0; }
+        :is(.browse-card-shelf, .browse-card-start-over) .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+        :is(.browse-card-shelf, .browse-card-start-over) .q-btn__content > .q-icon { margin: 0; }
     }
+    /* the start page lists the recent manuscripts itself */
+    .browse-root:has(.browse-start) .browse-lookup-recent { display: none !important; }
+    .browse-recent-menu { width: 360px; max-width: 94vw; }
+    .browse-recent-menu .browse-recent-panel { padding: 10px 12px 8px; }
     @media not all and (max-width: 640px) {
         .browse-header-center { justify-content: flex-start !important; row-gap: 6px !important; column-gap: 8px !important; }
         .browse-header-center > :is(.browse-header-h2, .browse-header-part) { order: -3; }
@@ -1089,11 +1095,12 @@ def _menu_entry(text: str, icon: str, *, on_click=None, href: str = '', js: str 
 
 
 def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *, ktiv_url, on_parallels, on_metadata,
-                      on_list, on_desk, on_place, joins: bool):
+                      on_list, on_desk, on_place, joins: bool, on_start_over=None):
     """The green card's ⋮, a phone's only menu: the card's links and buttons, the manuscript's
     joins and the place on the shelf, which the phone does not show (the card is the shelfmark and the
-    title alone there). A wider screen has them all on the card and the page's bar; the page's own
-    tools are in sight on a phone too, on the page's bar (design review 2026-12)."""
+    title alone there), and last, after a line, Start over (``on_start_over``). A wider screen has them
+    all on the card and the page's bar; the page's own tools are in sight on a phone too, on the
+    page's bar (design review 2026-12)."""
     phone = 'browse-phone-only'
     with ui.button(icon='more_vert').props(
             f'flat round dense aria-label="{tr("More actions")}" data-testid="browse-header-more"').classes(
@@ -1125,6 +1132,10 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
                     text += ' · ' + tr('{index} of {total}').format(index=f'{pos.index:,}', total=f'{pos.total:,}')
                 last = on_shelf['crumbs'][-1][0]
                 _menu_entry(text, tool_icon('shelf'), on_click=lambda: on_place(last), classes=phone)
+            if on_start_over is not None:
+                ui.separator().classes(phone)
+                _menu_entry(tr(START_OVER), 'restart_alt', on_click=on_start_over,
+                            classes=phone).props('data-testid=browse-menu-start-over')
 
 
 #: The library viewers' names as the green card's button shows them (short on the
@@ -1650,6 +1661,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         if not fl_id and placement_request_is_spent(shelf_info.get('want'), state.sys_id):
             shelf_info.pop('want', None)
         _recent = None  # (sys_id, fl_id) to record in Recently Viewed after Phase A
+        _guest_recent = None  # a guest's: the sys_id, kept in the browser (browse_start.py)
 
         # Reset enrichment state
         state.enrichment_loaded = False
@@ -1773,6 +1785,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 # round trips here delayed this page and stalled every visitor.
                 if state.sys_id and service.is_ready and GlobalAuthState.is_logged_in():
                     _recent = (state.sys_id, page.fl_id, GlobalAuthState.get_user_id())
+                elif state.sys_id and service.is_ready:
+                    _guest_recent = state.sys_id   # a guest's: kept in the browser alone
             else:
                 # No Tantivy page — try metadata-only fallback from csv_bank.
                 # Derive requested p_num from explicit p_num OR from
@@ -1801,6 +1815,12 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     if not await _ensure_shelf_place(meta_page.sys_id, my_gen):
                         return  # Superseded by newer load
                     _update_browser_url()
+                    # Recently Viewed, as a transcribed manuscript's above: shown from its record
+                    # alone, it was opened too (and Start over says it stays there).
+                    if service.is_ready and GlobalAuthState.is_logged_in():
+                        _recent = (meta_page.sys_id, meta_page.fl_id, GlobalAuthState.get_user_id())
+                    elif service.is_ready:
+                        _guest_recent = meta_page.sys_id
                     # Expose synthetic-row flag to client-side JS
                     _is_synth_js = 'true' if is_synthetic_sys_id(meta_page.sys_id) else 'false'
                     _run_page_javascript(f'window.GENIZAH_IS_SYNTHETIC = {_is_synth_js};')
@@ -1870,6 +1890,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         # would otherwise record its page after the newer one's.
         if _recent and my_gen == _load_generation['value']:
             background_tasks.create(_record_recent(*_recent), name='browse-recents')
+        elif _guest_recent and my_gen == _load_generation['value']:
+            remember_guest_view(_page_client, _guest_recent)
 
         # === Phase B: Background enrichment ===
         try:
@@ -2069,6 +2091,47 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         if on_shelf is not None:
             return on_shelf['leaf'].id
         return state.sys_id or (getattr(slider_refs.get('search_input'), 'value', '') or '').strip() or None
+
+    def _browse_starts() -> BrowseStarts:
+        """What the start page (no manuscript open) does: a shelfmark goes through the box, a
+        recent manuscript opens here, a library opens Pick from the shelf there."""
+        from web.random_fragment import navigate_random_fragment
+        from web.state import state as app_state
+
+        def _describe(sys_id: str) -> tuple:
+            row = (getattr(app_state.meta_mgr, 'csv_bank', None) or {}).get(sys_id) or {}
+            return row.get('shelfmark') or '', row.get('title') or '', row.get('library_code') or ''
+
+        async def _recent_items() -> list:
+            lists_mgr = _lists_mgr_now()
+            return await lists_mgr.get_items_in_list('recent') if lists_mgr is not None else []
+
+        tree = shelf_tree_service()
+        return BrowseStarts(
+            open_shelfmark=set_shelfmark_and_search, open_sys_id=_open_other_manuscript,
+            random_fragment=navigate_random_fragment, describe=_describe,
+            recent_items=_recent_items, guest_recent=lambda: read_guest_recent(_page_client),
+            signed_in=GlobalAuthState.is_logged_in(), shelf_tree=tree,
+            open_shelf_at=open_shelf_picker_at if tree is not None else None)
+
+    async def start_over(_e=None):
+        """Start over: the manuscript and the Reading Desk closed, the start page shown. The place kept
+        for the next visit goes with them (else /browse would open them again); what was open stays in
+        Recently Viewed. A correction not yet written is kept as its page's draft first, as a page
+        turn keeps it; one that cannot be kept keeps the reader here, with it, and says so."""
+        for kept in edits_to_keep(state):
+            outcome, detail = await keep_draft(
+                kept, lock=state.correction_lock, io_bound=run.io_bound, author_id=GlobalAuthState.get_user_id(),
+                client=get_user_client(), create=create_correction, update=update_correction)
+            if outcome == 'failed':
+                ui.notify(detail or tr('The change could not be saved. Check your connection and try again.'),
+                          type='negative')
+                return
+            state.unkept.pop(kept.page.key(), None)
+        clear_browse_snapshot()
+        ui.navigate.to('/browse')
+
+    refs.start_over = start_over
 
     def open_shelf_picker_at(start: Optional[str]):
         """Pick from the shelf; the chosen manuscript opens here. The picker's switch "Open more
@@ -3072,20 +3135,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 return
 
             if not state.current_page and not state.view_joined:
-                # Show welcome/search prompt
-                with ui.column().classes('w-full items-center py-16'):
-                    ui.icon(tool_icon('shelf'), size='6rem').classes('text-primary')
-                    ui.label(tr('Enter a shelfmark to browse the manuscript')).classes(
-                        'mt-6 text-xl rtl-text hebrew-text'
-                    ).style('color: var(--text-secondary);')
-                    with ui.column().classes('mt-8 text-center'):
-                        ui.label(tr('Examples')).classes('text-sm mb-2').style('color: var(--text-tertiary);')
-                        with ui.row().classes('gap-2'):
-                            for example in ['T-S 8J6.1', 'T-S 13J2.5', 'T-S AS 145.295']:
-                                ui.button(
-                                    example,
-                                    on_click=lambda e=example: set_shelfmark_and_search(e)
-                                ).props('flat dense')
+                # Nothing open: where to start (web/pages/browse_start.py)
+                render_browse_start(_browse_starts(), tool_icon('shelf'))
                 return
 
             page = state.current_page
@@ -3139,8 +3190,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         # from the shelf, which were a bar of their own above the card (design review,
                         # 2026-12). A wider screen's: a phone has them in the site's header.
                         if not embedded:
-                            toolbars.card_goto(_card_go, (lambda: open_shelf_picker_at(_shelf_start()))
-                                               if shelf_tree_service() is not None else None)
+                            toolbars.card_goto(
+                                _card_go,
+                                (lambda: open_shelf_picker_at(_shelf_start())) if shelf_tree_service() is not None else None,
+                                recent=lambda: recent_button(
+                                    _browse_starts(), skip=lambda: state.sys_id, props='flat round dense',
+                                    classes='browse-masthead-button browse-card-recent'),
+                                start_over=start_over)
                             ui.element('div').classes('browse-card-break browse-wide-only')
 
                         # Title (truncated with tooltip, language-aware)
@@ -3265,7 +3321,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             on_parallels=search_for_parallels, on_metadata=toggle_metadata,
                             on_list=add_manuscript_to_list, on_desk=add_to_reading_desk,
                             on_place=open_shelf_picker_at,
-                            joins=bool(page_has_reading_view(page) and page.shelfmark))
+                            joins=bool(page_has_reading_view(page) and page.shelfmark),
+                            on_start_over=None if embedded else start_over)
 
                     # Next Shelfmark Button
                     _next_tip = tr('Next manuscript')
@@ -3283,7 +3340,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 _has_record = bool(record_href(page.sys_id))
                 if _has_place or _has_record:
                     toolbars.card_foot(_on_shelf if _has_place else None, page.sys_id if _has_record else None,
-                                       open_shelf_picker_at)
+                                       open_shelf_picker_at, start_over=None if embedded else start_over)
 
             # Opened from a catalogue search's result: where the search found this manuscript.
             if catalogue_found['lookup'] and page.sys_id == catalogue_found['sys_id']:
@@ -6356,6 +6413,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         icon=tool_icon('shelf'),
                         on_click=lambda: open_shelf_picker_at(_shelf_start()),
                     ).props(f'outline color=primary no-caps aria-label="{tr("Pick from the shelf")}" data-testid="shelf-picker-open"').classes('browse-icon-collapse')
+
+                # Recently Viewed, a manuscript open on a phone (the start page lists them, so not there)
+                if not embedded:
+                    recent_button(_browse_starts(), skip=lambda: state.sys_id, props='outline color=primary',
+                                  classes='browse-lookup-recent')
                     # Several at once for the Reading Desk: the picker's own switch "Open more than
                     # one", not a second button.
 

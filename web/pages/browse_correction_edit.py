@@ -31,6 +31,9 @@ Now:
   wait their turn for the lock. A page turn while one waits neither drops it nor moves it to the
   editor of another page.
 - A page is the same page only in the same volume: page 1 of one volume is not page 1 of another.
+- Start over leaves Browse altogether, so it waits: every edit not yet written (`edits_to_keep`:
+  the editor's unsaved text, and those in `state.unkept`) is kept first, and a failure keeps the
+  reader where they are.
 
 Nothing here touches the UI: `web/pages/browse.py` wires it in and says what happened.
 """
@@ -128,6 +131,21 @@ def held_edit(state) -> Optional[HeldEdit]:
     if state.edit_page is None:
         state.edit_page = EditedPage.bind(state, state.current_page)
     return HeldEdit(state.edit_page, state.draft_id, state.edit_text, state.edit_notes)
+
+
+def edits_to_keep(state) -> list:
+    """Before the reader leaves Browse (Start over): every edit not yet written, each as a
+    `HeldEdit` of its own page: those that could not be kept (`state.unkept`), then the editor's,
+    when it holds unsaved text. An editor with no page bound yet is bound to the page on screen,
+    unless a page is loading."""
+    out = list(state.unkept.values())
+    if state.edit_mode:
+        page = state.edit_page
+        if page is None and not state.is_loading and state.current_page is not None:
+            page = state.edit_page = EditedPage.bind(state, state.current_page)
+        if page is not None and has_unsaved_edit(state, page):
+            out.append(HeldEdit(page, state.draft_id or page.saved_draft_id, state.edit_text, state.edit_notes))
+    return out
 
 
 def has_unsaved_edit(state, page: EditedPage) -> bool:

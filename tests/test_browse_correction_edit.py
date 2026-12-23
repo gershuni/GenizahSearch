@@ -9,9 +9,9 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-from web.pages.browse_correction_edit import (EditedPage, HeldEdit, done_keeping, end_edit_for, held_edit,
-                                              keep_draft, reopen_kept, restore_unkept, submission_landed,
-                                              write_correction)
+from web.pages.browse_correction_edit import (EditedPage, HeldEdit, done_keeping, edits_to_keep, end_edit_for,
+                                              held_edit, keep_draft, reopen_kept, restore_unkept,
+                                              submission_landed, write_correction)
 
 
 def _page(p, sys_id='990000000000017'):
@@ -200,3 +200,18 @@ def test_a_landed_submission_closes_only_its_own_editor_showing_what_went_out():
     other = _state(draft_id=7)
     end_edit_for(other, _page(2))
     assert submission_landed(other, edited, sent) is False and other.draft_id == 7   # another page's editor
+
+
+def test_before_start_over_every_edit_not_yet_written_is_listed():
+    # the editor's unsaved text, bound to the page on screen
+    state = _state(is_loading=False, current_page=_page(2))
+    out = edits_to_keep(state)
+    assert [(k.page.p_num, k.text) for k in out] == [(2, 'שלום עולם')] and state.edit_page is out[0].page
+    # nothing typed: nothing to keep
+    assert edits_to_keep(_state(is_loading=False, current_page=_page(2), edit_text='שלום')) == []
+    # no editor open: those that could not be kept
+    left = HeldEdit(EditedPage.bind(_state(), _page(1)), None, 'x', '')
+    assert edits_to_keep(_state(edit_mode=False, is_loading=False, current_page=_page(2), unkept={'k': left})) == [left]
+    # a page loading: an editor with no page yet is not bound to it
+    loading = _state(is_loading=True, current_page=_page(3))
+    assert edits_to_keep(loading) == [] and loading.edit_page is None

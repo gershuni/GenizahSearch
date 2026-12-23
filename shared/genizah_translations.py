@@ -7299,6 +7299,21 @@ TRANSLATIONS.update({
 # Pick from the shelf (shelf tree picker).
 TRANSLATIONS.update({
     "Pick from the shelf": "בחירה מהמדף",
+    # Browse with no manuscript open (web/pages/browse_start.py):
+    "For example": "למשל",
+    "or an NLI system number (99…)": "או מספר מערכת של הספרייה הלאומית (99…)",
+    "The manuscripts you open will be listed here.": "כתבי היד שתפתחו יופיעו כאן.",
+    "The whole list": "כל הרשימה",
+    "Start from a collection": "התחילו מאוסף",
+    "All the collections, in Pick from the shelf": "כל האוספים, בבחירה מהמדף",
+    "Not sure where to start?": "לא יודעים מאיפה להתחיל?",
+    "Open a random fragment": "פתחו קטע גניזה אקראי",
+    "A court record": "מעשה בית דין",
+    "A receipt, Fustat 1095": "שובר, פסטאט 1095",
+    "Musaf for Yom Kippur, the Avodah": "מוסף יום הכיפורים, סדר העבודה",
+    "Start over": "התחל מחדש",
+    "Close the manuscript and the Reading Desk and show the start page. What you opened stays in Recently Viewed.":
+        "סגירת כתב היד ושולחן העיון וחזרה לעמוד הפתיחה. מה שפתחתם נשאר בנצפו לאחרונה.",
     "Filter": "סינון",
     "Show more": "הצג עוד",
     "All other libraries, A-Z": "שאר הספריות, לפי סדר האלפבית",
