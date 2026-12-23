@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+from contextlib import nullcontext
 import os
 from types import SimpleNamespace
 
@@ -102,7 +103,8 @@ def _notice(monkeypatch, *, total=40, raises=False, served=True, ready=True, gen
     search_state.is_running = False
     search_state.last_run = {'query': 'Saadia', 'page_mode': 'exact'}
     mode_select = SimpleNamespace(value='exact')
-    query_input = SimpleNamespace(value='Saadia')
+    # parent_slot: where the notice runs a search from (InputNotice._box_slot).
+    query_input = SimpleNamespace(value='Saadia', parent_slot=nullcontext())
 
     async def _run_search(**kwargs):
         runs.append((query_input.value, mode_select.value, kwargs))

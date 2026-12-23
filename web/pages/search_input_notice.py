@@ -73,6 +73,14 @@ class InputNotice:
         self.row.clear()
         self.row.set_visibility(False)
 
+    def _box_slot(self):
+        """Where an offer runs its search from: the search box's place, as Enter in the box.
+        NiceGUI runs a click's handler in its element's slot, and the search clears the offers
+        (this row, the results area's empty state) as it starts; once the element is freed, the
+        message the search ends with (``ui.notify``) finds no client there and raises, and the
+        page stays "running" with every new search refused."""
+        return self._query_input.parent_slot
+
     @staticmethod
     def link_like(text):
         """A label that reads and works as a link (click, Enter), for an action
@@ -93,7 +101,8 @@ class InputNotice:
             as_text = self.link_like(tr('Search as text instead'))
 
         async def _run_as_text():
-            await self._run_search(as_text=True)
+            with self._box_slot():
+                await self._run_search(as_text=True)
         as_text.on('click', _run_as_text)
         as_text.on('keydown.enter', _run_as_text)
 
@@ -131,7 +140,8 @@ class InputNotice:
             posthog_capture('search_suggestion', dict(props, taken=True), client=self._client)
             self._query_input.value = rerun_box_text(clean_query, 'Catalog')
             self._set_target('Catalog')
-            await self._run_search(as_text=True)
+            with self._box_slot():
+                await self._run_search(as_text=True)
         link.on('click', _take)
         link.on('keydown.enter', _take)
         self._count_shown('Catalog', clean_query)
@@ -308,7 +318,8 @@ class InputNotice:
             posthog_capture('search_suggestion', dict(props, taken=True), client=self._client)
             self._query_input.value = rerun_box_text(clean_query, 'Catalog')
             self._set_target('Catalog')
-            await self._run_search(as_text=True)
+            with self._box_slot():
+                await self._run_search(as_text=True)
         link.on('click', _take)
         link.on('keydown.enter', _take)
         generation = self._search_state.search_generation
@@ -342,7 +353,8 @@ class InputNotice:
                     link = self.link_like(tr(label))
 
                     async def _take_sources(value=value):
-                        await self._search_with_sources(value)
+                        with self._box_slot():
+                            await self._search_with_sources(value)
                     link.on('click', _take_sources)
                     link.on('keydown.enter', _take_sources)
         targets = retry_modes(mode, query, catalog_offered=bool(self._catalog_served) and self._catalog_ready(),
@@ -426,7 +438,8 @@ class InputNotice:
         run_query = advanced_query(query) if target == ADVANCED else query
         self._query_input.value = rerun_box_text(run_query, target)
         self._set_target(target)
-        await self._run_search(as_text=True)
+        with self._box_slot():
+            await self._run_search(as_text=True)
 
     def _show_layout_suggestion(self, hebrew, mode):
         """"Did you mean <Hebrew>?": the Hebrew as a link to the same search in the
@@ -448,7 +461,8 @@ class InputNotice:
         async def _take():
             posthog_capture('search_suggestion', {'kind': 'layout', 'taken': True}, client=self._client)
             self._query_input.value = hebrew
-            await self._run_search()
+            with self._box_slot():
+                await self._run_search()
         link.on('click.prevent', _take)
         posthog_capture('search_suggestion', {'kind': 'layout', 'taken': False}, client=self._client)
 
