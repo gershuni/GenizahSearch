@@ -32,7 +32,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Similarity the toggle role (desktop/join_workbench.py).
 #: 460 with the text size's eleven fewer: styles that held only a font size went (theme.follow_text_size).
 #: 457: three more that held only a font size, in the Search and Browse toolbars.
-PINNED = 457
+#: 456: Browse's two ways out of edit mode are one.
+PINNED = 456
 
 
 def _files():

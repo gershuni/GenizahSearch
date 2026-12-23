@@ -137,8 +137,9 @@ class TestDesktopChooserWiring:
 
     def test_browse_save_guard_excludes_fgp(self):
         # FGP combo items must not be saved-as-corrections (would duplicate them).
-        src = _read("genizah_app.py")
-        assert "'fgp_edition', 'fgp_translation', None" in src
+        from desktop.edit_mode import _NOT_OWN
+        assert {'fgp_edition', 'fgp_translation', 'pgp_edition', 'pgp_translation', None} <= set(_NOT_OWN)
+        assert "edit_mode.own_versions(self.browse_version_combo)" in _read("genizah_app.py")
 
     def test_initial_worker_starts_after_page_combo_repopulated(self):
         # The initial PGP/FGP worker reads the displayed folio from the

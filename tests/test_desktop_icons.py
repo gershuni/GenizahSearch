@@ -706,7 +706,7 @@ def test_browses_edit_button_draws_edit_and_exit_edit():
         assert w.btn_b_edit.icon().name() == "edit" and w.btn_b_edit.text() == icons.without_icon(tr("✏️ Edit"))
         src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
         assert 'set_icon(self.btn_b_edit, "close", emoji="\\u274C")' in src
-        assert src.count('set_icon(self.btn_b_edit, "edit")') == 3          # built, and both ways out
+        assert src.count('set_icon(self.btn_b_edit, "edit")') == 2          # built, and the way out
     finally:
         w.close()
         w.deleteLater()
@@ -1124,6 +1124,7 @@ def test_the_edit_button_says_what_a_click_does_while_editing(monkeypatch):
         btn_b_save_draft=QPushButton(), btn_b_save_correction=QPushButton(), btn_b_edit=button,
         _browse_on_text_changed=lambda: None)
     w._browse_cancel_edit = lambda: G._browse_cancel_edit(w)
+    w._browse_exit_edit_mode = lambda: G._browse_exit_edit_mode(w)
     w._browse_offer_edit = lambda *a, **k: G._browse_offer_edit(w, *a, **k)   # both ways out call it
     for way_out in (G._browse_exit_edit_mode, G._browse_toggle_edit_mode):  # sent, or the button
         G._browse_toggle_edit_mode(w)

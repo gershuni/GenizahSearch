@@ -543,8 +543,9 @@ def test_the_red_and_the_grey_buttons_are_the_danger_and_the_quiet_role():
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     assert app_src.count("theme.set_role(self.btn_scoring, theme.QUIET_ROLE)") == 2
     assert app_src.count("theme.set_role(self.btn_b_edit, theme.DANGER_ROLE)") == 1
-    # Edit again, on both ways out of edit mode: the role is given back, not styled over.
-    assert app_src.count("theme.clear_role(self.btn_b_edit)") == 2
+    # Edit again, in the one method every way out of edit mode calls: the role is given back, not
+    # styled over.
+    assert app_src.count("theme.clear_role(self.btn_b_edit)") == 1
     assert "self.btn_b_edit.setStyleSheet(" not in app_src
     assert app_src.count("theme.set_role(self._catalog_clear_all_btn, theme.DANGER_ROLE)") == 1
     community = (ROOT / "desktop/corrections_ui.py").read_text(encoding="utf-8")

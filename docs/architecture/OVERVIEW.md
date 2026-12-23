@@ -125,6 +125,11 @@ Curated pointers, not a listing.
   [desktop/browse_toolbar.py](../../desktop/browse_toolbar.py) keeps Browse's page and volume lists
   (as wide as their rows; the volume list shortens its row where the row over the text is narrower)
   and its record line (it wraps at its words; its small note is drawn again at each level).
+  [desktop/edit_mode.py](../../desktop/edit_mode.py) ends edit mode when another text is drawn over
+  the one being edited, in Browse and the Manuscript Viewer, asks before anything typed is dropped,
+  and keeps their "Version" choosers to the page shown.
+  [desktop/widgets/line_ends.py](../../desktop/widgets/line_ends.py) keeps the caret on the Hebrew
+  line pointed at while a text is edited.
   Icons are the website's, drawn by [desktop/widgets/icons.py](../../desktop/widgets/icons.py) in
   the colour of the button's label: the tool drawings, and Material's outlined icons, whose
   outlines [scripts/extract_material_icons.py](../../scripts/extract_material_icons.py) copies

@@ -206,6 +206,28 @@ class LoginDialog(QDialog):
             self.email_input.setText(dialog.email_input.text())
 
 
+def signed_in(window, client, text: str) -> bool:
+    """Is an account signed in? When none is, *text* says what one is needed for, over Login and
+    Cancel; Login opens the login window, and signed in there the reader's action goes on."""
+    if client.is_logged_in():
+        return True
+    box = QMessageBox(QMessageBox.Icon.Information, tr("Login Required"), text, parent=window)
+    login = box.addButton(tr("Login"), QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(QMessageBox.StandardButton.Cancel)
+    box.setDefaultButton(login)
+    box.exec()
+    if box.clickedButton() is not login:
+        return False
+    main = getattr(window, "_app", None) or window
+    while main is not None and not hasattr(main, "_show_login_dialog"):
+        main = main.parent()
+    if main is not None:                    # the program's own way in: lists, the Community tab
+        main._show_login_dialog(window)
+    else:
+        LoginDialog(window, client).exec()
+    return bool(client.is_logged_in())
+
+
 class RegisterDialog(QDialog):
     """Dialog for user registration"""
 
@@ -793,8 +815,7 @@ class CorrectionDetailDialog(QDialog):
 
     def vote(self, value: int):
         """Vote on the correction"""
-        if not self.client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to vote"))
+        if not signed_in(self, self.client, tr("Please login to vote")):
             return
 
         success, message = self.client.vote_correction(self.correction.id, value)
@@ -1537,8 +1558,7 @@ class DiscoveriesDialog(QDialog):
 
     def open_create_dialog(self):
         """Open dialog to create new discovery"""
-        if not self.client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to share a discovery"))
+        if not signed_in(self, self.client, tr("Please login to share a discovery")):
             return
 
         dialog = CreateDiscoveryDialog(self, self.client)
@@ -1847,8 +1867,7 @@ class DiscoveryDetailDialog(QDialog):
 
     def vote(self, vote_type: str):
         """Vote on the discovery"""
-        if not self.client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to vote"))
+        if not signed_in(self, self.client, tr("Please login to vote")):
             return
 
         success, message = self.client.vote_discovery(self.discovery_id, vote_type)
@@ -2764,8 +2783,7 @@ class CommentsViewerDialog(QDialog):
 
     def open_add_comment(self):
         """Open dialog to add a comment"""
-        if not self.client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to add a comment"))
+        if not signed_in(self, self.client, tr("Please login to add a comment")):
             return
 
         dialog = CommentDialog(
@@ -3133,8 +3151,7 @@ class TextEditorDialog(QDialog):
             QMessageBox.warning(self, tr("No Changes"), tr("No changes to submit"))
             return
 
-        if not self.client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to submit corrections"))
+        if not signed_in(self, self.client, tr("Please login to submit corrections")):
             return
 
         # Create correction
@@ -3264,16 +3281,14 @@ class CommunityHubWidget(QWidget):
 
     def open_my_corrections(self):
         """Open my corrections dialog"""
-        if not self.client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to view your corrections"))
+        if not signed_in(self, self.client, tr("Please login to view your corrections")):
             return
         dialog = MyCorrectionsDialog(self, self.client)
         dialog.exec()
 
     def open_my_comments(self):
         """Open my comments dialog"""
-        if not self.client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to view your comments"))
+        if not signed_in(self, self.client, tr("Please login to view your comments")):
             return
         dialog = MyCommentsDialog(self, self.client)
         dialog.exec()

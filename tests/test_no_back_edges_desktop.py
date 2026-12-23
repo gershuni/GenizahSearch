@@ -140,6 +140,10 @@ DESKTOP_MODULES = [
     # Browse's search hit: the folio a result opened on, its hit scrolled to, kept out of
     # genizah_app.py (tests/test_size_ratchet.py).
     "desktop/browse_hit.py",
+    # Editing a page in Browse and the Manuscript Viewer: when it ends, what Exit Edit gives back,
+    # and which page's versions the "Version" chooser holds.
+    "desktop/edit_mode.py",
+    "desktop/widgets/line_ends.py",
     # Browse's volume list and its record line's note at every text size, kept out of
     # genizah_app.py (tests/test_size_ratchet.py).
     "desktop/browse_toolbar.py",

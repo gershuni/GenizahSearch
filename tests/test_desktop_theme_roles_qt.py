@@ -446,6 +446,12 @@ def _edit_button():
     return button
 
 
+@pytest.fixture(autouse=True)
+def _what_was_typed_is_dropped(monkeypatch):
+    """The answer to the question Exit Edit asks (tests/test_edit_mode_page_change_qt.py)."""
+    monkeypatch.setattr("desktop.edit_mode.ask_to_leave", lambda _window: "drop")
+
+
 def _edit_host():
     """What Browse's edit-mode methods read of the window, with real widgets."""
     host = QWidget()
@@ -458,6 +464,7 @@ def _edit_host():
         btn_b_save_correction=QPushButton("Submit"), btn_b_edit=_edit_button(),
         _browse_on_text_changed=lambda: None)
     w._browse_cancel_edit = lambda: app.GenizahGUI._browse_cancel_edit(w)
+    w._browse_exit_edit_mode = lambda: app.GenizahGUI._browse_exit_edit_mode(w)
     w._browse_offer_edit = lambda *a, **k: app.GenizahGUI._browse_offer_edit(w, *a, **k)
     for widget in (w.btn_b_edit, w.browse_edit_bar, w.browse_edit_status, w.browse_text):
         row.addWidget(widget)
@@ -508,7 +515,7 @@ def test_browses_exit_edit_leaves_edit_mode_after_a_sign_out(themed):
         w.browse_text.setPlainText("an edit that was not saved")
         signed_in["yes"] = False
         from unittest.mock import patch
-        with patch.object(app.QMessageBox, "warning") as warned:
+        with patch("desktop.corrections_ui.QMessageBox") as warned:
             app.GenizahGUI._browse_toggle_edit_mode(w)            # Exit Edit, signed out
             assert not warned.called
             assert not w.browse_edit_mode and w.btn_b_edit.text() == without_icon(tr("✏️ Edit"))
@@ -887,7 +894,7 @@ def test_the_viewers_exit_edit_leaves_edit_mode_after_a_sign_out(monkeypatch, th
         dlg.text_ms.setPlainText("an edit that was not saved")
         dlg._app.corrections_client.is_logged_in.return_value = False
         warned = MagicMock()
-        monkeypatch.setattr(result_dialog.QMessageBox, "warning", warned)
+        monkeypatch.setattr("desktop.corrections_ui.QMessageBox", warned)
         edit.click()                                            # Exit Edit, signed out
         _settle()
         assert not warned.called

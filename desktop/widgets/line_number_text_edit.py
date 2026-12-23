@@ -375,11 +375,18 @@ def apply_line_numbered_text(
 
     Reads toggle state from app config; default True.
     """
+    # Step 0: another text over one being edited ends edit mode first (desktop/edit_mode.py)
+    before_draw = getattr(widget, "before_draw", None)
+    if before_draw is not None:
+        before_draw()
+
     # Step 1: write the body
     if is_html:
         widget.setHtml(rendered_html_or_text)
     else:
         widget.setPlainText(rendered_html_or_text)
+    widget.last_draw = {"text": rendered_html_or_text, "source_text": source_text, "pages": pages,
+                        "is_html": is_html}      # what Exit Edit draws again
 
     # Step 2: configure mode + line counting
     area = _ensure_gutter(widget)

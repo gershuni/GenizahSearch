@@ -68,7 +68,7 @@ from desktop.search_row1 import (
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
-from desktop import browse_hit, browse_toolbar
+from desktop import browse_hit, browse_toolbar, edit_mode
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
@@ -210,7 +210,7 @@ from desktop.corrections_client import (
     account_display_name, correction_author_key, get_corrections_client, is_own_correction,
 )
 from desktop.corrections_ui import (
-    LoginDialog, RegisterDialog,
+    LoginDialog, RegisterDialog, signed_in,
     CorrectionSubmitDialog, CorrectionsViewerDialog, CorrectionDetailDialog,
     MyCorrectionsDialog, AllCorrectionsDialog,
     CommentDialog, CommentsViewerDialog, MyCommentsDialog,
@@ -3517,8 +3517,8 @@ class GenizahGUI(QMainWindow):
         else:
             menu.exec(popup_point(anchor, menu, beside=self.side_nav.isAncestorOf(anchor)))
 
-    def _show_login_dialog(self):
-        dialog = LoginDialog(self, self.corrections_client)
+    def _show_login_dialog(self, over=None):
+        dialog = LoginDialog(over or self, self.corrections_client)
         if dialog.exec():
             self._update_corner_login_state()
             self._refresh_community_panels()
@@ -4330,8 +4330,7 @@ class GenizahGUI(QMainWindow):
         dialog.exec()
 
     def _show_create_discovery_dialog(self):
-        if not self.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to share a discovery."))
+        if not signed_in(self, self.corrections_client, tr("Please login to share a discovery.")):
             return
         # Get current document context if in browse tab
         doc_id = self.current_browse_sid
@@ -4359,15 +4358,13 @@ class GenizahGUI(QMainWindow):
         dialog.exec()
 
     def _show_my_corrections_dialog(self):
-        if not self.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to view your corrections."))
+        if not signed_in(self, self.corrections_client, tr("Please login to view your corrections.")):
             return
         dialog = MyCorrectionsDialog(self, self.corrections_client)
         dialog.exec()
 
     def _show_my_comments_dialog(self):
-        if not self.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to view your comments."))
+        if not signed_in(self, self.corrections_client, tr("Please login to view your comments.")):
             return
         dialog = MyCommentsDialog(
             self, self.corrections_client,
@@ -4383,10 +4380,9 @@ class GenizahGUI(QMainWindow):
         if self.browse_edit_mode:
             # Exit Edit first: leaving asks for no account. It is the one way out, and behind the
             # check a sign-out while editing left the page stuck in edit mode.
-            self._browse_cancel_edit()
+            edit_mode.leave_browse(self)
             return
-        if not self.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to make corrections."))
+        if not signed_in(self, self.corrections_client, tr("Please login to make corrections.")):
             return
         if not self.current_browse_sid:
             QMessageBox.warning(self, tr("No Document"), tr("Please load a document first."))
@@ -4396,6 +4392,9 @@ class GenizahGUI(QMainWindow):
         self.browse_edit_mode = True
         self._browse_draft_correction_id = None
         self.browse_original_edit_text = self.browse_text.toPlainText()
+        combo = getattr(self, 'browse_version_combo', None)
+        edit_mode.begin(self.browse_text, self._browse_exit_edit_mode, combo.currentData() if combo else None)
+        self.browse_edit_lists = edit_mode.browse_lists(self)
         self.browse_text.setReadOnly(False)
         # Set initial orange border (no changes yet)
         palette = self.palette()
@@ -4445,31 +4444,16 @@ class GenizahGUI(QMainWindow):
             self.browse_text.setStyleSheet(f"background-color: {edit_bg}; border: 2px solid #f39c12;")
 
     def _browse_cancel_edit(self):
-        """Cancel edit mode and restore original text."""
-        self.browse_edit_mode = False
-        self._browse_draft_correction_id = None
-        try:
-            self.browse_text.textChanged.disconnect(self._browse_on_text_changed)
-        except (RuntimeError, AttributeError):
-            pass
-        # Restore to original text before editing
-        original = getattr(self, 'browse_original_edit_text', self.browse_original_text)
-        # route through gutter helper so line numbers re-render
-        apply_line_numbered_text(self.browse_text, original, source_text=original, is_html=False)
+        """Exit Edit: the text as it was when Edit was pressed, or the draft saved since."""
+        if not edit_mode.give_back(self.browse_text):
+            self._browse_display_version_text(self.browse_original_edit_text)
         sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None),
                                  getattr(self, 'browse_version_combo', None))
-        self.browse_text.setReadOnly(True)
-        self.browse_text.setStyleSheet("")
-        self.browse_edit_bar.hide()
-        self.browse_edit_status.setText("")
-        self.btn_b_edit.setText(without_icon(tr("✏️ Edit")))
-        self.btn_b_edit.setToolTip(tr("Enable edit mode to make corrections"))
-        set_icon(self.btn_b_edit, "edit")
-        theme.clear_role(self.btn_b_edit)
-        self._browse_offer_edit(*getattr(self, '_browse_edit_offer', (True, True)))   # the page's again
+        self._browse_exit_edit_mode()
 
     def _browse_exit_edit_mode(self):
-        """Exit edit mode without restoring text (after successful submit)."""
+        """Leave edit mode, the text left as it is: after a submit, or when another is drawn."""
+        edit_mode.end(self.browse_text)
         self.browse_edit_mode = False
         self._browse_draft_correction_id = None
         try:
@@ -4486,6 +4470,13 @@ class GenizahGUI(QMainWindow):
         theme.clear_role(self.btn_b_edit)
         self._browse_offer_edit(*getattr(self, '_browse_edit_offer', (True, True)))   # sent: as Exit Edit
 
+    def _browse_message(self, text):
+        """A message in place of the page's text (which ends edit mode)."""
+        if getattr(self, 'browse_edit_mode', False):
+            self._browse_exit_edit_mode()
+        self.browse_text.setText(text)
+        sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None), None)
+
     def _browse_offer_edit(self, enabled, visible=True):
         """Edit only where a correction can be made: off on a My Library page, hidden on a synthetic
         record. While editing, Exit Edit stays, enabled and shown, whatever the page: with no Cancel
@@ -4501,6 +4492,8 @@ class GenizahGUI(QMainWindow):
             submit: If True, submit for review. If False, save as draft (silent).
         """
         if not self.browse_edit_mode:
+            return
+        if not signed_in(self, self.corrections_client, tr("Please login to make corrections.")):
             return
 
         # defense-in-depth UI gate.
@@ -4562,7 +4555,7 @@ class GenizahGUI(QMainWindow):
                     self._browse_exit_edit_mode()
                     self._browse_draft_correction_id = None
                     # Refresh versions
-                    self._check_document_community_status()
+                    edit_mode.correction_kept(self, draft_correction_id)
                 else:
                     # Submit failed, try creating a new pending correction instead
                     correction, create_msg = self.corrections_client.create_correction(
@@ -4585,7 +4578,7 @@ class GenizahGUI(QMainWindow):
                         )
                         self._browse_exit_edit_mode()
                         self._browse_draft_correction_id = None
-                        self._check_document_community_status()
+                        edit_mode.correction_kept(self, correction.id)
                     else:
                         QMessageBox.warning(self, tr("Error"), f"{tr('Failed to submit correction')}: {create_msg}")
             else:
@@ -4614,7 +4607,7 @@ class GenizahGUI(QMainWindow):
                         self._browse_exit_edit_mode()
                         self._browse_draft_correction_id = None
                         # Refresh versions
-                        self._check_document_community_status()
+                        edit_mode.correction_kept(self, correction.id)
                     else:
                         # Silent save - just show checkmark in status, keep editing
                         self.browse_edit_status.setText(f"✓ {tr('Saved')}")
@@ -4630,8 +4623,9 @@ class GenizahGUI(QMainWindow):
                         self.btn_b_save_draft.setEnabled(False)
                         # Enable submit button
                         self.btn_b_save_correction.setEnabled(True)
-                        # Refresh versions
-                        self._check_document_community_status()
+                        # Refresh versions; Exit Edit gives the draft back, and the chooser names it
+                        edit_mode.correction_kept(self, correction.id)
+                        edit_mode.saved(self.browse_text, self.browse_version_combo.currentData())
                 else:
                     QMessageBox.warning(self, tr("Error"), f"{tr('Failed to save correction')}: {message}")
         except Exception as e:
@@ -4659,10 +4653,11 @@ class GenizahGUI(QMainWindow):
         if not version_data:
             return
         # Skip non-selectable header items
-        if version_data.get('source') == 'header':
+        if version_data.get('source') == 'header' or not edit_mode.leave_browse(self):
             return
+        edit_mode.choose(self.browse_version_combo, version_data)    # a save on the way names the draft
 
-        self._browse_load_version(version_data)
+        self._browse_load_version(self.browse_version_combo.currentData())
 
     def _browse_load_version(self, version_data):
         """Load and display a specific version."""
@@ -4721,9 +4716,7 @@ class GenizahGUI(QMainWindow):
         elif source == "original":
             # Show original V0.8 text and restore RTL direction
             self.browse_text.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-            _v08 = self._browse_original_display_text()
-            if _v08:
-                self._browse_display_version_text(_v08)
+            self._browse_display_version_text(self._browse_original_display_text())
         elif source == "correction":
             # Correction content is stored directly in version_data
             content = version_data.get('corrected_text', '')
@@ -4826,11 +4819,8 @@ class GenizahGUI(QMainWindow):
         return plain
 
     def _browse_display_version_text(self, text):
-        """Display version text in the browse text area."""
-        if not text:
-            return
-        # Apply RTL formatting like browse_render_page does
-        text = self._browse_mark_search_hits(text)
+        """Display V0.8 or a correction in the browse text area; an empty text empties it."""
+        text = self._browse_mark_search_hits(text or '')
         # Escaped: a correction can carry `<...>`, which setHtml would drop.
         browse_html_text = text_lines_to_html(text)
         # V0.8 or a correction: not a Genuzot transcription, so no legend "?".
@@ -5172,8 +5162,11 @@ class GenizahGUI(QMainWindow):
         page_num = self.current_browse_p or 1
 
         # Store original text for this document: the page's own while the pane shows it (page_text_shown).
-        original_text = page_text_shown(getattr(self, 'browse_original_page_text', None),
-                                        self.browse_text.toPlainText())
+        # The page drawn has it, whatever the pane holds: a version, or what the reader typed.
+        original_text = edit_mode.versions_fetched_for(self, doc_id, page_num)
+        if original_text is None:
+            original_text = page_text_shown(getattr(self, 'browse_original_page_text', None),
+                                            self.browse_text.toPlainText())
         self.browse_original_page_text = original_text
 
         # Reset version cache, PGP state, and combo for new document
@@ -5343,8 +5336,7 @@ class GenizahGUI(QMainWindow):
 
     def _browse_add_comment(self):
         """Open comment dialog for current document."""
-        if not self.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to add a comment."))
+        if not signed_in(self, self.corrections_client, tr("Please login to add a comment.")):
             return
         if not self.current_browse_sid:
             QMessageBox.warning(self, tr("No Document"), tr("Please load a document first."))
@@ -5869,8 +5861,7 @@ class GenizahGUI(QMainWindow):
 
     def _context_submit_correction(self, doc_id, shelfmark):
         """Open correction dialog from context menu."""
-        if not self.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to submit a correction."))
+        if not signed_in(self, self.corrections_client, tr("Please login to submit a correction.")):
             return
         dialog = CorrectionSubmitDialog(
             self, self.corrections_client,
@@ -5881,8 +5872,7 @@ class GenizahGUI(QMainWindow):
 
     def _context_add_comment(self, doc_id, shelfmark):
         """Open comment dialog from context menu."""
-        if not self.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to add a comment."))
+        if not signed_in(self, self.corrections_client, tr("Please login to add a comment.")):
             return
         dialog = CommentDialog(
             self, self.corrections_client,
@@ -5913,8 +5903,7 @@ class GenizahGUI(QMainWindow):
 
     def _context_share_discovery(self, doc_id, shelfmark):
         """Share discovery from context menu."""
-        if not self.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to share a discovery."))
+        if not signed_in(self, self.corrections_client, tr("Please login to share a discovery.")):
             return
         dialog = CreateDiscoveryDialog(
             self, self.corrections_client,
@@ -7719,11 +7708,9 @@ class GenizahGUI(QMainWindow):
 
         # Version selector
         community_bar.addWidget(QLabel(tr("Version:")))
-        self.browse_version_combo = QComboBox()
+        self.browse_version_combo = browse_toolbar.VersionList()     # short: a reference is long
         self.browse_version_combo.blockSignals(True)
         self.browse_version_combo.addItem("V0.8", {"source": "original"})
-        self.browse_version_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.browse_version_combo.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         self.browse_version_combo.setEnabled(False)
         self.browse_version_combo.blockSignals(False)
         self.browse_version_combo.currentIndexChanged.connect(self._browse_change_version)
@@ -9246,15 +9233,8 @@ class GenizahGUI(QMainWindow):
         if not sources:
             return
 
-        # Save existing corrections/versions from the combo before rebuilding.
-        # Only save non-PGP, non-original, non-header items (corrections, V0.7, user versions),
-        # each with its icon: a correction's status is its icon, no longer its label's emoji.
-        saved_corrections = []
-        for i in range(self.browse_version_combo.count()):
-            data = self.browse_version_combo.itemData(i)
-            if data and data.get('source') not in ('original', 'header', 'pgp_edition', 'pgp_translation', 'fgp_edition', 'fgp_translation', None):
-                saved_corrections.append((self.browse_version_combo.itemIcon(i),
-                                          self.browse_version_combo.itemText(i), data))
+        # The page's corrections and readers' versions, put back after its editions.
+        saved_corrections = edit_mode.own_versions(self.browse_version_combo)
 
         # Populate combo with PGP items (clears and rebuilds: PGP Editions > Translations > V0.8)
         has_pgp = self._populate_pgp_combo(
@@ -9263,14 +9243,11 @@ class GenizahGUI(QMainWindow):
             sys_id=self.current_browse_sid)
 
         if has_pgp:
-            # Re-add saved corrections/versions after V0.8
-            if saved_corrections:
-                self.browse_version_combo.blockSignals(True)
-                self.browse_version_combo.insertSeparator(self.browse_version_combo.count())
-                for item_icon, label, data in saved_corrections:
-                    self.browse_version_combo.addItem(item_icon, label, data)
-                    icons.describe_version(self.browse_version_combo, self.browse_version_combo.count() - 1)
-                self.browse_version_combo.blockSignals(False)
+            edit_mode.add_own(self.browse_version_combo, saved_corrections)
+            if getattr(self, 'browse_edit_mode', False):   # what is edited stays on screen, and named
+                edit_mode.choose(self.browse_version_combo, self.browse_text.edited_version)
+                self.browse_version_combo.setEnabled(True)
+                return
 
             # NOTE: browse_original_page_text is now captured synchronously in
             # browse_render_page (the current page's V0.8). Do NOT re-capture from
@@ -10360,7 +10337,7 @@ class GenizahGUI(QMainWindow):
         if url_str.startswith("genizah://load/"):
             # Extract system ID from URL
             sid = url_str.replace("genizah://load/", "")
-            if sid:
+            if sid and edit_mode.leave_browse(self):
                 # Exit View All mode
                 self.btn_b_all.setChecked(False)
                 self.browse_viewer.setVisible(self.btn_b_toggle_img.isChecked())
@@ -10394,7 +10371,7 @@ class GenizahGUI(QMainWindow):
                 ``puzzles_shown``): the desk as the last session left it
                 (_restore_browse_reading_desk)
         """
-        if not fragments_info:
+        if not fragments_info or not edit_mode.leave_browse(self):
             return
 
         self.browse_reading_desk_active = True
@@ -11739,6 +11716,8 @@ class GenizahGUI(QMainWindow):
         if self._is_browsing_local():
             self._toggle_local_browse_view_mode()
             return
+        if not edit_mode.leave_browse(self):
+            return
         if checked:
             self.browse_viewer.setVisible(False)
             self.btn_b_toggle_img.setEnabled(False)
@@ -11751,7 +11730,7 @@ class GenizahGUI(QMainWindow):
 
     def on_browse_page_combo_changed(self, index):
         if index < 0: return
-        if not self.current_browse_sid: return
+        if not self.current_browse_sid or not edit_mode.leave_browse(self): return
 
         # We assume index in combo maps 1:1 to absolute_index
         page_data = self.searcher.get_browse_page(
@@ -11771,7 +11750,7 @@ class GenizahGUI(QMainWindow):
         if index < 0:
             return
         ie_id = self.combo_browse_volume.itemData(index)
-        if not ie_id or ie_id == self.current_browse_volume_ie:
+        if not ie_id or ie_id == self.current_browse_volume_ie or not edit_mode.leave_browse(self):
             return
         self.current_browse_volume_ie = ie_id
         # Reload page 1 for the new volume
@@ -11780,6 +11759,7 @@ class GenizahGUI(QMainWindow):
         )
         if page_data:
             self.browse_render_page(page_data)
+            self._browse_refresh_pgp_for_page()
         # Trigger async image refresh for the new volume (lightweight, no full enrichment)
         self._refresh_browse_images_for_volume(ie_id)
 
@@ -12007,8 +11987,8 @@ class GenizahGUI(QMainWindow):
         page_data = self.searcher.get_browse_page(self.current_browse_sid, p_num=p, volume_ie=self.current_browse_volume_ie)
 
         if not page_data:
-            sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None), None)
-            self.browse_text.setText(tr("Page not found."))
+            edit_mode.page_drawn(self, None)
+            self._browse_message(tr("Page not found."))
             return
 
         self.browse_render_page(page_data)
@@ -12017,7 +11997,7 @@ class GenizahGUI(QMainWindow):
         """Load all pages into the text browser for continuous scrolling."""
         if not self.current_browse_sid: return
 
-        self.browse_text.setText(tr("Loading full manuscript..."))
+        self._browse_message(tr("Loading full manuscript..."))
         sync_marks_legend_button(self.btn_b_marks_legend, None)  # V0.8 pages
         QApplication.processEvents() # Refresh UI
 
@@ -16334,6 +16314,10 @@ class GenizahGUI(QMainWindow):
         previous = getattr(self, '_result_dialog', None)
         if (not nested and previous is not None
                 and not sip.isdeleted(previous)):
+            if not edit_mode.leave_viewer(previous):       # "Keep editing"
+                previous.raise_()
+                previous.activateWindow()
+                return
             previous.close()
         dlg = ResultDialog(self, results, index, self.meta_mgr, self.searcher)
         if filter_summary is not None:
@@ -27509,6 +27493,8 @@ class GenizahGUI(QMainWindow):
         if not sid:
             QMessageBox.warning(self, tr("Error"), tr("No System ID found for this result."))
             return
+        if not edit_mode.leave_browse(self):
+            return
 
         # Persist highlight data for browse pane
         self.browse_highlight_data = res.get('page_highlights', []) if isinstance(res, dict) else []
@@ -27719,7 +27705,7 @@ class GenizahGUI(QMainWindow):
         are bypassed entirely — LOCAL files have no manifest / catalog data.
         """
         from shared.local_sys_id import is_local_sys_id as _is_local
-        if not _is_local(sys_id):
+        if not _is_local(sys_id) or not edit_mode.leave_browse(self):
             return
 
         # If the caller passed a clicked
@@ -27799,6 +27785,7 @@ class GenizahGUI(QMainWindow):
         # 3. Populate Browse panel state.
         self.current_browse_sid = sys_id
         self._sync_browse_cite_button()  # Cite + website buttons follow the document
+        edit_mode.page_drawn(self, (sys_id, None, None))
         self.btn_b_external_link.hide()
         self.current_browse_p = None
         self.current_browse_internal_idx = None
@@ -28182,6 +28169,7 @@ class GenizahGUI(QMainWindow):
             except Exception:
                 pass
         self._browse_offer_edit(False)   # btn_b_edit: Exit Edit stays while editing
+        edit_mode.page_drawn(self, (sys_id, p_num, None))   # no versions of the last manuscript's page
         try:
             self.browse_version_combo.setEnabled(False)
         except Exception:
@@ -33309,7 +33297,7 @@ class GenizahGUI(QMainWindow):
 
     def browse_load(self):
         keep_search = browse_hit.take_keep_search(self)  # opened from a result: its search stays
-        if not self.searcher: return
+        if not self.searcher or not edit_mode.leave_browse(self): return
         # hide LOCAL-only controls when loading a Genizah manuscript.
         self._show_local_browse_controls(False)
         # also hide the "Open file" button — it is LOCAL-only
@@ -33340,8 +33328,7 @@ class GenizahGUI(QMainWindow):
 
         # Reset UI (skip when reading desk is active to preserve stacked view)
         if not self.browse_reading_desk_active:
-            sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None), None)
-            self.browse_text.setText(tr("Loading metadata..."))
+            self._browse_message(tr("Loading metadata..."))
         if not self.browse_reading_desk_active:
             self.browse_viewer.load_images({})  # Clear viewer
 
@@ -33623,7 +33610,7 @@ class GenizahGUI(QMainWindow):
         self._start_browse_enrichment(self.current_browse_sid, is_part=True)
 
     def browse_navigate(self, d):
-        if not self.current_browse_sid: return
+        if not self.current_browse_sid or not edit_mode.leave_browse(self): return
 
         idx_arg = self.current_browse_internal_idx
         
@@ -33780,28 +33767,10 @@ class GenizahGUI(QMainWindow):
         # lost the search hit — the Browse-side twin of the ResultDialog
         # fix (_rd_original_marked_text).
         self.browse_original_marked_text = page_text
-        # Escaped, so a `<...>` in the page reaches the reader (text_lines_to_html).
-        browse_html_text = text_lines_to_html(page_text)
-        sync_marks_legend_button(self.btn_b_marks_legend, None)  # V0.8 on screen
-        # 260903: `*…*` → red bold. The browse path had NO marker conversion at
-        # all, so a search hit reached the reader as literal asterisks
-        # (`וכן *אמר / רבי* יהודה`). Must run AFTER the newline→<br> above so a
-        # hit spanning a line break still pairs.
-        # Bold asterisks ONLY where they can be search markers -- see
-        # _browse_markers_are_ours. Outside a search they are the page's own.
-        if self._browse_markers_are_ours(page_text):
-            browse_html_text = markers_to_bold_html(browse_html_text)
-        # route through gutter helper. source_text is page_text
-        # (with potential `*` highlight markers — count is unaffected since
-        # markers don't introduce or remove `\n`).
-        apply_line_numbered_text(
-            self.browse_text,
-            f"<div dir='rtl'>{browse_html_text}</div>",
-            source_text=page_text,
-            is_html=True,
-        )
-        apply_find_highlight(self.browse_text, self.browse_find_input.text().strip())
-        self._browse_reveal_hit()
+        # As V0.8, its search hits marked -- unless it is the page being edited, on screen already.
+        if not edit_mode.page_drawn(self, (self.current_browse_sid, self.current_browse_p,
+                                           pd.get('uid') or self.current_browse_internal_idx)):
+            self._browse_display_version_text(page_text)
 
         full_header = pd.get('full_header', '')
         _, _, shelf, title = self._get_meta_for_header(full_header)
@@ -36799,7 +36768,8 @@ class GenizahGUI(QMainWindow):
 
     def _defer_close_for_puzzle(self, event):
         """Returns True when the user chose to keep the app open because the
-        Fragment Puzzle holds unsaved work (Cancel at its quit prompt).
+        Fragment Puzzle holds unsaved work (Cancel at its quit prompt), or for
+        a text being edited in Browse or the Manuscript Viewer (Keep editing).
 
         Asked here and not in the puzzle window's own closeEvent: closing
         that window with X only hides it, a hidden window gets no closeEvent
@@ -36814,16 +36784,16 @@ class GenizahGUI(QMainWindow):
         asks only about work left unsaved since."""
         if getattr(self, '_puzzle_quit_answered', False):
             return False
-        win = getattr(self, '_puzzle_window', None)
-        if win is None or sip.isdeleted(win):
-            return False
+        puzzle = getattr(self, '_puzzle_window', None)
+        if puzzle is not None and sip.isdeleted(puzzle):
+            puzzle = None
         try:
-            ok = win.confirm_quit()
-            if ok:
+            ok = edit_mode.leave_windows(self) and (puzzle is None or puzzle.confirm_quit())
+            if ok and puzzle is not None:
                 # True with work still unsaved: the user chose Discard.
-                self._puzzle_quit_answered = bool(win._has_unsaved_work())
+                self._puzzle_quit_answered = bool(puzzle._has_unsaved_work())
         except Exception:
-            logger.exception("closeEvent: the Fragment Puzzle's unsaved-work check failed")
+            logger.exception("closeEvent: the unsaved-work check failed")
             return False
         if ok:
             return False
@@ -37353,7 +37323,7 @@ class GenizahGUI(QMainWindow):
         on the shelf when the manuscript has a place there, else in the
         transcription file's order as before."""
         current = self.current_browse_sid
-        if not current:
+        if not current or not edit_mode.leave_browse(self):
             return
 
         # If browsing within a Part, navigate within the Part first

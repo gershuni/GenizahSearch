@@ -8198,3 +8198,11 @@ TRANSLATIONS.update({
         "מודרני: סמלים מצוירים בצבעי החלון, כמו באתר. "
         "קלאסי: האימוג'י הצבעוניים שהיו על הכפתורים קודם.",
 })
+
+# Leaving a page being edited, with something not saved (desktop/edit_mode.py)
+TRANSLATIONS.update({
+    "The changes to the text are not saved. Save them as a draft?":
+        "השינויים בטקסט לא נשמרו. לשמור אותם כטיוטה?",
+    "Exit without saving": "יציאה בלי לשמור",
+    "Keep editing": "המשך עריכה",
+})

@@ -770,5 +770,6 @@ def test_browse_render_page_claims_before_marking_and_reveals_after_drawing():
     src = inspect.getsource(GenizahGUI.browse_render_page)
     assert (src.index("browse_hit.claim_hit_folio(self, pd.get('uid'))")
             < src.index("mark_hits(page_text, hit_spans, self.browse_highlight_pattern)")
-            < src.index("apply_line_numbered_text(")
-            < src.index("self._browse_reveal_hit()"))
+            < src.index("self._browse_display_version_text(page_text)"))
+    draws = inspect.getsource(GenizahGUI._browse_display_version_text)
+    assert draws.index("apply_line_numbered_text(") < draws.index("self._browse_reveal_hit()")

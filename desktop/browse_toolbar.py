@@ -11,7 +11,7 @@ them at any width (a list cannot go into its More menu), and at a 225% Windows f
 with the image shown, the text pane of a window 1,280 px wide is some 800 px, where the old widths
 grown made the row's fixed controls 1,163 px and the volume list ran under the image. There the
 volume list shows the volume's name without its page count, the whole row in its tooltip
-(``VolumeList``).
+(``VolumeList``). The "Version" chooser shortens its row too (``VersionList``).
 """
 from __future__ import annotations
 
@@ -31,6 +31,9 @@ PAGE_WIDTH = 100
 VOLUME_WIDTH = 170
 #: The note under the record's name (an Oxford part's title): 11 px beside 9 pt text.
 NOTE_OFFSET = -0.75
+#: The "Version" chooser's most and least width, in average letters: 240 and 110 px at 9 pt, the
+#: Manuscript Viewer's.
+VERSION_ROOM, VERSION_LEAST = 40, 18
 _ELLIPSIS = "\u2026"
 #: The item data role that holds a volume's name ("כרך 1"), its row without its page count.
 NAME_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -68,6 +71,7 @@ class VolumeList(QComboBox):
         self.currentIndexChanged.connect(lambda _index: self._fit())
 
     def shown_text(self) -> str:
+        self._fit()                     # a list filled with its signals off says nothing of its new row
         return self._shown
 
     def add_volume(self, name: str, detail: str, data) -> None:
@@ -116,6 +120,8 @@ class VolumeList(QComboBox):
         field = self.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, option,
                                             QStyle.SubControl.SC_ComboBoxEditField, self)
         room = field.width() - 2        # the label is drawn a pixel in from each side of its field
+        if not option.currentIcon.isNull():                     # a correction's status, before its text
+            room -= option.iconSize.width() + 4
         metrics = self.fontMetrics()
         shown = text
         if metrics.horizontalAdvance(text) > room:
@@ -131,8 +137,27 @@ class VolumeList(QComboBox):
         painter = QStylePainter(self)   # QComboBox.paintEvent's own steps, with the row fitted
         option = self._option()
         painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, option)
-        option.currentText = self._shown
+        option.currentText = self.shown_text()
         painter.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, option)
+
+
+class VersionList(VolumeList):
+    """Browse's "Version" chooser. An edition's row is its whole reference ("Moshe Gil, In the Kingdom
+    of Ishmael (in Hebrew) (1997), vol. 2."), and the chooser as wide as that pushed Edit and the
+    buttons after it out of sight. It takes up to ``VERSION_ROOM`` average letters and gives way to
+    ``VERSION_LEAST`` before they do; a row that does not fit is shortened, whole in the tooltip and
+    in the opened list."""
+
+    def _within(self, letters: int) -> QSize:
+        hint = QComboBox.sizeHint(self)
+        hint.setWidth(min(hint.width(), letters * self.fontMetrics().averageCharWidth()))
+        return hint
+
+    def sizeHint(self):  # noqa: N802 - Qt API
+        return self._within(VERSION_ROOM)
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        return self._within(VERSION_LEAST)
 
 
 def show_volumes(gui, volumes) -> None:

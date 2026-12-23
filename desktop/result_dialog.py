@@ -21,7 +21,7 @@ from genizah_core import (
 from desktop.gui_threads import EnrichMetadataThread, PGPSourceWorker
 from desktop.corrections_client import correction_author_key, is_own_correction
 from desktop.corrections_ui import (
-    CommentDialog, CommentsViewerDialog, CorrectionsViewerDialog, JoinsDialog,
+    CommentDialog, CommentsViewerDialog, CorrectionsViewerDialog, JoinsDialog, signed_in,
 )
 from desktop.widgets import (
     text_has_pattern_markers,
@@ -46,7 +46,7 @@ from desktop.widgets.icons import describe_version, set_icon, status_icon, witho
 from desktop.image_loader import ImageLoaderThread
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
 from desktop.visual_similarity_button import VisualSimilarityButton, shelfmark_of
-from desktop import startup_tips
+from desktop import edit_mode, startup_tips
 from desktop import passage_cues_view as _pcv  # marked words (*word*): their highlight
 from desktop.widgets.flow_layout import FlowWidget
 from desktop.widgets.overflow_row import (
@@ -1256,7 +1256,7 @@ class ResultDialog(QDialog):
 
     def navigate_results(self, direction):
         new_idx = self.current_result_idx + direction
-        if 0 <= new_idx < len(self.all_results):
+        if 0 <= new_idx < len(self.all_results) and edit_mode.leave_viewer(self):
             self.current_result_idx = new_idx
             self.load_result_by_index(new_idx)
 
@@ -1320,7 +1320,7 @@ class ResultDialog(QDialog):
 
     def navigate_manuscript_results(self, direction):
         target = self._next_manuscript_index(direction)
-        if target is None:
+        if target is None or not edit_mode.leave_viewer(self):
             return
         self.current_result_idx = target
         self.load_result_by_index(target)
@@ -1521,8 +1521,7 @@ class ResultDialog(QDialog):
         parent = self._app
         if not parent or not hasattr(parent, 'corrections_client'):
             return
-        if not parent.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to add a comment."))
+        if not signed_in(self, parent.corrections_client, tr("Please login to add a comment.")):
             return
         dialog = CommentDialog(
             self, parent.corrections_client,
@@ -1814,11 +1813,17 @@ class ResultDialog(QDialog):
         # Fetch versions and corrections using shared method
         self._rd_refresh_versions(select_latest=True)
 
+    def _rd_forget_versions(self):
+        """Another page or result: the chooser has its V0.8 alone until its own versions arrive."""
+        self._rd_cached_corrections, self._rd_versions_cache = [], {}
+        edit_mode.only_v08(self.rd_version_combo)
+
     def _rd_change_version(self, index):
         """Handle version change in ResultDialog."""
         version_data = self.rd_version_combo.currentData()
-        if version_data:
-            self._rd_load_version_content(version_data)
+        if version_data and edit_mode.leave_viewer(self):
+            edit_mode.choose(self.rd_version_combo, version_data)    # a save on the way names the draft
+            self._rd_load_version_content(self.rd_version_combo.currentData())
 
     def _rd_refresh_versions(self, select_latest=False):
         """Refresh version list. If select_latest=True, select and load the latest version."""
@@ -2198,8 +2203,8 @@ class ResultDialog(QDialog):
         return mark_pattern_hits(text, pattern_str)
 
     def _rd_display_text(self, text):
-        """Display text in the manuscript viewer."""
-        if text:
+        """Display text in the manuscript viewer; an empty text empties it."""
+        if text is not None:
             text = self._mark_search_hits(text)
             # Route through gutter helper (source_text = raw `text`)
             apply_line_numbered_text(
@@ -2303,21 +2308,19 @@ class ResultDialog(QDialog):
         # Populate combo with PGP items (clears and rebuilds: PGP Editions > Translations > V0.8).
         # Pass THIS dialog's context (sys_id + V0.8 text) so the coverage
         # check uses the dialog's manuscript, not the Browse tab's.
+        editing = getattr(self, '_rd_edit_mode', False)
         has_pgp = parent._populate_pgp_combo(
             self.rd_version_combo, sources, pgp_doc,
-            htr_text=self.text_ms.toPlainText(),
+            htr_text=self._rd_original_text if editing else self.text_ms.toPlainText(),
             sys_id=self.current_sys_id)
 
         if has_pgp:
             # Re-add cached corrections/versions after V0.8
-            cached = getattr(self, '_rd_cached_corrections', [])
-            if cached:
-                self.rd_version_combo.blockSignals(True)
-                self.rd_version_combo.insertSeparator(self.rd_version_combo.count())
-                for item_icon, label, data in cached:
-                    self.rd_version_combo.addItem(item_icon, label, data)
-                    describe_version(self.rd_version_combo, self.rd_version_combo.count() - 1)
-                self.rd_version_combo.blockSignals(False)
+            edit_mode.add_own(self.rd_version_combo, getattr(self, '_rd_cached_corrections', []))
+            if editing:                    # what is being edited stays on screen, and named
+                edit_mode.choose(self.rd_version_combo, self.text_ms.edited_version)
+                self.rd_version_combo.setEnabled(True)
+                return
 
             # Store original V0.8 text (always refresh from current display)
             current_text = self.text_ms.toPlainText()
@@ -2604,19 +2607,19 @@ class ResultDialog(QDialog):
             # Exit Edit gives back the text as it was (it left the edited text on screen,
             # unsaved, while a separate Cancel gave it back). First, as in Browse: leaving asks
             # for no account, or a sign-out while editing left the window stuck in edit mode.
-            self._rd_cancel_edit()
+            edit_mode.leave_viewer(self)
             return
         parent = self._app
         if not parent or not hasattr(parent, 'corrections_client'):
             return
-        if not parent.corrections_client.is_logged_in():
-            QMessageBox.warning(self, tr("Login Required"), tr("Please login to edit."))
+        if not signed_in(self, parent.corrections_client, tr("Please login to edit.")):
             return
 
         # Enter edit mode - reset draft tracking
         self._rd_edit_mode = True
         self._rd_draft_correction_id = None
         self._rd_original_edit_text = self.text_ms.toPlainText()
+        edit_mode.begin(self.text_ms, self._rd_exit_edit_mode, self.rd_version_combo.currentData())
         self.text_ms.setReadOnly(False)
         # Use palette-aware colors for dark mode support
         palette = self.palette()
@@ -2639,7 +2642,8 @@ class ResultDialog(QDialog):
         self.text_ms.textChanged.connect(self._rd_on_text_changed)
 
     def _rd_exit_edit_mode(self):
-        """Exit edit mode."""
+        """Leave edit mode, the text left as it is: after a submit, or when another is drawn."""
+        edit_mode.end(self.text_ms)
         self._rd_edit_mode = False
         self._rd_draft_correction_id = None
         try:
@@ -2696,20 +2700,20 @@ class ResultDialog(QDialog):
             self.text_ms.setStyleSheet(f"background-color: {edit_bg}; border: 2px solid #f39c12;")
 
     def _rd_cancel_edit(self):
-        """Cancel edit mode and restore original text."""
-        if hasattr(self, '_rd_original_edit_text'):
+        """Exit Edit: the text as it was when Edit was pressed, or the draft saved since."""
+        if not edit_mode.give_back(self.text_ms):
             self._rd_display_text(self._rd_original_edit_text)
-            # The restored text is what was on screen, and the chooser still holds
-            # its item: that, not _rd_display_text's V0.8 assumption, decides the
-            # legend "?".
-            sync_marks_legend_button(getattr(self, 'btn_rd_marks_legend', None),
-                                     getattr(self, 'rd_version_combo', None))
+        # The chooser still holds the item of what is given back: it decides the legend "?".
+        sync_marks_legend_button(getattr(self, 'btn_rd_marks_legend', None),
+                                 getattr(self, 'rd_version_combo', None))
         self._rd_exit_edit_mode()
 
     def _rd_save_correction(self, submit=False):
         """Save correction from ResultDialog."""
         parent = self._app
         if not parent or not hasattr(parent, 'corrections_client'):
+            return
+        if not signed_in(self, parent.corrections_client, tr("Please login to edit.")):
             return
 
         new_text = self.text_ms.toPlainText()
@@ -2746,7 +2750,7 @@ class ResultDialog(QDialog):
                     self._rd_original_edit_text = new_text
                     self._rd_draft_correction_id = None
                     # Refresh versions to show the submitted correction
-                    self._rd_refresh_versions()
+                    edit_mode.refreshed(self.rd_version_combo, self._rd_refresh_versions)
                 else:
                     # Submit failed, try creating a new pending correction instead
                     correction, create_msg = parent.corrections_client.create_correction(
@@ -2767,7 +2771,7 @@ class ResultDialog(QDialog):
                         self._rd_exit_edit_mode()
                         self._rd_original_edit_text = new_text
                         self._rd_draft_correction_id = None
-                        self._rd_refresh_versions()
+                        edit_mode.refreshed(self.rd_version_combo, self._rd_refresh_versions)
                     else:
                         QMessageBox.warning(self, tr("Error"), f"{tr('Failed to submit correction')}: {create_msg}")
             else:
@@ -2793,7 +2797,7 @@ class ResultDialog(QDialog):
                         self._rd_original_edit_text = new_text
                         self._rd_draft_correction_id = None
                         # Refresh versions to show the submitted correction
-                        self._rd_refresh_versions()
+                        edit_mode.refreshed(self.rd_version_combo, self._rd_refresh_versions)
                     else:
                         self.rd_edit_status.setText(f"✓ {tr('Saved')}")
                         self.rd_edit_status.setStyleSheet("color: #27ae60; font-weight: bold;")
@@ -2807,8 +2811,9 @@ class ResultDialog(QDialog):
                         # Keep submit button enabled after saving draft
                         self.btn_rd_submit.setEnabled(True)
                         self.btn_rd_save_draft.setEnabled(False)  # Disable save since no changes
-                        # Refresh versions to show the draft
-                        self._rd_refresh_versions()
+                        # Refresh versions to show the draft: Exit Edit gives it back now
+                        edit_mode.refreshed(self.rd_version_combo, self._rd_refresh_versions)
+                        edit_mode.saved(self.text_ms, self.rd_version_combo.currentData())
                 else:
                     QMessageBox.warning(self, tr("Error"), f"{tr('Failed to save correction')}: {message}")
         except Exception as e:
@@ -3043,6 +3048,8 @@ class ResultDialog(QDialog):
                 else:
                     data['full_text'] = data.get('text', '')
         self.data = data
+        self._rd_forget_versions()
+        self.current_page_text = data['full_text']      # until its page is found
         # A hit in a scholarly transcription opens on that edition, its match marked
         # (desktop/edition_view.py); None for any other result.
         from desktop.edition_view import EditionTarget
@@ -3288,11 +3295,13 @@ class ResultDialog(QDialog):
                 return False
 
             # Get page data (volume_ie reset since navigating by shelfmark)
-            self.current_volume_ie = None
             page_data = self.searcher.get_browse_page(sys_id, p_num=page_num)
             if not page_data:
                 QMessageBox.warning(self, tr("View Error"), tr("Could not load manuscript data."))
                 return False
+            if not edit_mode.leave_viewer(self):
+                return False
+            self.current_volume_ie = None
 
             try:
                 shelfmark_display, title = self.meta_mgr.get_meta_for_id(sys_id)
@@ -3483,7 +3492,7 @@ class ResultDialog(QDialog):
         self._rd_copy_citation(citation.text)
 
     def load_page(self, offset=0, target=None):
-        if not self.current_sys_id: return
+        if not self.current_sys_id or not edit_mode.leave_viewer(self): return
         # Dispatch: LOCAL hits use a separate primitive
         # (get_local_browse_page vs get_browse_page). Branch BEFORE
         # cancel_image_thread() because LOCAL has no IIIF image to cancel.
@@ -3527,6 +3536,7 @@ class ResultDialog(QDialog):
             )
             
         if not page_data: return
+        self._rd_forget_versions()
 
         # --- UPDATE STATE ---
         new_sys = page_data.get('sys_id', self.current_sys_id)
@@ -3755,6 +3765,7 @@ class ResultDialog(QDialog):
             return
 
         # State updates (mirror Genizah load_page state update block).
+        self.current_page_text = page_data.get('text', '') or ''
         self.current_p_num = page_data.get('p_num')
         self.current_internal_idx = page_data.get('internal_index')
         total = page_data.get('total_pages', 0)
@@ -4484,7 +4495,14 @@ class ResultDialog(QDialog):
         self.lbl_thumb.setPixmap(QPixmap())
         self.lbl_thumb.setText(tr("No Preview"))
 
+    def reject(self):                       # Esc; the X comes here after closeEvent
+        if edit_mode.leave_viewer(self):
+            super().reject()
+
     def closeEvent(self, event):
+        if not edit_mode.leave_viewer(self):     # a text being edited, and "Keep editing"
+            event.ignore()
+            return
         try:
             if hasattr(self, 'meta_mgr'):
                 self.meta_mgr.save_caches()

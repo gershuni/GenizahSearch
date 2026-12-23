@@ -24,6 +24,7 @@ from PyQt6 import sip
 from genizah_core import get_logger, normalize_shelfmark, tr
 from desktop.gui_threads import PuzzleImageLoaderThread, PuzzleMetaLoaderThread, ShelfmarkResolveThread
 from desktop.shelfmark_picker import pick_shelfmark_option
+from desktop.corrections_ui import signed_in
 from desktop.help_button import help_button, help_key
 
 logger = get_logger(__name__)
@@ -3110,8 +3111,8 @@ class PuzzleCanvasWindow(QMainWindow):
         if not hasattr(self.app, 'corrections_client') or not self.app.corrections_client:
             QMessageBox.warning(self, tr("Login Required"), tr("Please log in to publish"))
             return
-        if not self.app.corrections_client.current_user:
-            QMessageBox.warning(self, tr("Login Required"), tr("Please log in to publish"))
+        client = self.app.corrections_client
+        if not client.current_user and not signed_in(self, client, tr("Please log in to publish")):
             return
         if not self._current_doc_id:
             QMessageBox.warning(self, tr("Save First"), tr("Save the puzzle before publishing"))

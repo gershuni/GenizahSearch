@@ -200,6 +200,9 @@ class _Browse:
     def _browse_load_part(self, part_id, target_folio=None, from_end=False):
         self.calls.append(("part", part_id, target_folio))
 
+    def _browse_message(self, _text):
+        pass
+
     def _start_browse_enrichment(self, sid, is_part=False):
         self.calls.append(("enrich", sid))
 

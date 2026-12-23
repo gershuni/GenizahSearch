@@ -89,7 +89,7 @@ def _restore(monkeypatch, state, known=(A, B, C), busy=None, before_timers=None,
     # The Transcriptions and "Matched in" combos the restore puts back at All: not built here.
     host.sources_combo.findData.return_value = -1
     host.matched_in_combo.findData.return_value = -1
-    host.browse_reading_desk_active = False
+    host.browse_reading_desk_active = host.browse_edit_mode = False
     host.current_browse_sid = None
     host.current_browse_volume_ie = None
     host._browse_rd_image_scroll = object()  # the image pane exists: none is built here
