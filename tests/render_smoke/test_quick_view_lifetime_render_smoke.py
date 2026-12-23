@@ -614,8 +614,7 @@ def test_a_version_chosen_stays_through_full_screen_and_back_and_goes_with_its_p
         await asyncio.sleep(0.2)
         assert 'TEXT OF T-S A 1' in qv._html(user) and not _edition_on_screen(user), \
             "full screen's text panel went back to the default version"
-        [exit_button] = [b for b in qv._button(user, 'Exit Fullscreen')
-                         if search_results.QUICK_VIEW_FULLSCREEN_EXIT_ATTR in b.props]
+        [exit_button] = qv._button(user, 'Exit Fullscreen')   # the header's, while it is on
         qv._click(user, exit_button)
         await asyncio.sleep(0.5)               # past the chooser's own default (0.1 s)
         assert qv._version_label(user) == 'V0.8', qv._version_label(user)
@@ -659,9 +658,9 @@ def test_a_version_chosen_stays_when_the_page_count_comes_late():
         with patch('web.page_count.manuscript_image_count', slow_count):
             await _open(user, case='a', shown=None)
             await _choose_v08(user)
-            assert 'Page 1/3' not in qv._labels(user), 'the count came before the choice: nothing tested'
-            await qv._wait_until(lambda: 'Page 1/3' in qv._labels(user), timeout=4)
-            assert 'Page 1/3' in qv._labels(user), sorted(qv._labels(user))
+            assert qv._page_shown(user) != 'Page 1/3', 'the count came before the choice: nothing tested'
+            await qv._wait_until(lambda: qv._page_shown(user) == 'Page 1/3', timeout=4)
+            assert qv._page_shown(user) == 'Page 1/3', qv._page_shown(user)
             await asyncio.sleep(0.3)
             assert qv._version_label(user) == 'V0.8', qv._version_label(user)
             assert not _edition_on_screen(user), 'the late page count put the default version back'
@@ -693,8 +692,7 @@ def test_a_version_chosen_over_the_v08_default_is_named_after_a_redraw():
             qv._click(user, qv._button(user, 'Fullscreen')[0])
             await asyncio.sleep(0.2)
             assert 'CORRECTED TEXT' in qv._html(user), "full screen's text panel went back to V0.8"
-            [exit_button] = [b for b in qv._button(user, 'Exit Fullscreen')
-                             if search_results.QUICK_VIEW_FULLSCREEN_EXIT_ATTR in b.props]
+            [exit_button] = qv._button(user, 'Exit Fullscreen')   # the header's, while it is on
             qv._click(user, exit_button)
             await asyncio.sleep(0.5)
             assert 'CORRECTED TEXT' in qv._html(user), 'leaving full screen put V0.8 back'

@@ -215,8 +215,14 @@ def test_quick_view_text_box_fills_the_screen_beside_the_image():
     assert "ui.scroll_area().classes('w-full adv-text-scroll')" in src
     assert "max-height: 70vh;" not in src                   # never reached: 16rem held it
     css = COMMON_CSS.read_text(encoding="utf-8")
-    rule = re.search(r"\.adv-text-col \.adv-text-scroll \{([^}]*)\}", css)
-    assert rule and "calc(100vh" in rule.group(1) and "16rem" in rule.group(1)
+    # Since the design review of 2026-12 the text's card fills what Quick View's bars leave, however
+    # many lines they wrap to (a fixed calc(100vh - 380px) left the image's foot under the fold): the
+    # scroll area is a size container, the card 100cqh tall with a floor, its text filling the card.
+    assert not re.search(r"\.adv-text-col \.adv-text-scroll \{", css), "a fixed height fights the card's"
+    wide = css[css.index(".adv-scroll > .q-scrollarea__container { container-type: size; }"):]
+    card = re.search(r"\.adv-text-col \.qv-text-card:has\(\.adv-text-scroll\),[^{]*\{([^}]*)\}", wide)
+    assert card and "100cqh" in card.group(1) and "20rem" in card.group(1)
+    assert ".adv-text-col .qv-text-body > .adv-text-scroll { height: 100%; }" in wide
     # a phone's text scrolls with the dialog: its rule still overrides every height
     phone = css[css.index("@media (max-width: 640px) {", css.index(".adv-tabs { display: none; }")):]
     assert ".adv-text-col .q-scrollarea," in phone[:1200] and "height: auto !important" in phone[:1200]

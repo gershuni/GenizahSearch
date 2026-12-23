@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from nicegui import ui
 
 from tests.render_smoke.test_quick_view_without_automatic_text_render_smoke import (
-    RESULTS, _button, _click, _elements, _html, _labels, _run, _wait_until,
+    RESULTS, _button, _click, _elements, _html, _labels, _page_shown, _run, _wait_until,
 )
 from web.pages import search_results
 from web.pages.search_results import QUICK_VIEW_KEY_ATTR
@@ -103,13 +103,13 @@ def test_the_named_buttons_are_the_dialog_s_own_and_disabled_at_either_end():
         assert _one(user, 'next-result') is _button(user, 'Next')[0]
 
         _click(user, _one(user, 'prev-page'))
-        await _wait_until(lambda: 'Page 1' in _labels(user))
-        assert 'Page 1' in _labels(user), sorted(_labels(user))
+        await _wait_until(lambda: _page_shown(user) == 'Page 1/2')
+        assert _page_shown(user) == 'Page 1/2', _page_shown(user)
         assert not _one(user, 'prev-page').enabled and _one(user, 'next-page').enabled
 
         _click(user, _one(user, 'next-page'))
-        await _wait_until(lambda: 'Page 2' in _labels(user))
-        assert 'Page 2' in _labels(user), sorted(_labels(user))
+        await _wait_until(lambda: _page_shown(user) == 'Page 2/2')
+        assert _page_shown(user) == 'Page 2/2', _page_shown(user)
 
         _click(user, _one(user, 'next-result'))
         await _wait_until(lambda: 'Result 2 / 2' in _labels(user))
@@ -128,11 +128,10 @@ def test_full_screen_names_its_own_page_buttons():
         await _open(user)
         [fullscreen] = _button(user, 'Fullscreen')
         _click(user, fullscreen)
-        def exit_button():   # full screen's own Exit (the header button reads Exit Fullscreen too)
-            return [b for b in _button(user, 'Exit Fullscreen')
-                    if search_results.QUICK_VIEW_FULLSCREEN_EXIT_ATTR in b.props]
-        await _wait_until(exit_button)
-        assert exit_button(), 'full screen never drawn'
+        def drawn():   # full screen's own bar, with its page line
+            return 'Page 2/2' in _labels(user)
+        await _wait_until(drawn)
+        assert drawn(), 'full screen never drawn'
         # Only full screen's pair now: the text's went with the redraw.
         assert _one(user, 'prev-page').props.get('size') == 'sm'
         assert not _one(user, 'next-page').enabled

@@ -44,13 +44,14 @@ def _text_button(user, text):
 def test_quick_view_shows_the_edition_and_find_parallels_searches_it():
     async def driver(user):
         await user.open(PAGE)
-        await _wait_until(lambda: _edition_shown(user) and _text_button(user, 'Find Parallels'))
+        await _wait_until(lambda: _edition_shown(user) and _text_button(user, 'Parallels Search'))
         assert _edition_shown(user), (_version_label(user), sorted(_labels(user)))
         assert any('Page not identified' in label for label in _labels(user)), sorted(_labels(user))
 
-        # The text Find Parallels hands over (web/parallels_handoff.py; its own tests keep it).
+        # The text Parallels Search hands over (web/parallels_handoff.py; its own tests keep it). The
+        # manuscript row's button (it was Find Parallels at the foot until the design review of 2026-12).
         went = []
-        [find] = _text_button(user, 'Find Parallels')
+        [find] = _text_button(user, 'Parallels Search')
         with patch.object(search_results, 'open_parallels', side_effect=went.append):
             _click(user, find)
         [text] = went
@@ -76,9 +77,9 @@ def test_find_parallels_while_editing_sends_the_editors_text():
             [area] = editor()
             with user._client:
                 area.set_value('my edit of the page')
-            await _wait_until(lambda: _text_button(user, 'Find Parallels'))
+            await _wait_until(lambda: _text_button(user, 'Parallels Search'))
             went = []
-            [find] = _text_button(user, 'Find Parallels')
+            [find] = _text_button(user, 'Parallels Search')
             with patch.object(search_results, 'open_parallels', side_effect=went.append):
                 _click(user, find)
         assert went == ['my edit of the page']

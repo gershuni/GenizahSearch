@@ -192,9 +192,10 @@ def test_every_browse_link_of_the_results_goes_through_the_helper():
     helper = src.index("def _browse_match_params")
     rest = src[:helper] + src[src.index("def _snippet_match_phrase"):]
     assert "&highlight={quote(" not in rest
-    # page_browse_url (the cards) and Quick View's _browse_url, which its three Browse buttons take
+    # page_browse_url (the cards) and Quick View's _browse_url, which its two Browse buttons take (the
+    # manuscript row's and full screen's; the foot's third went in the design review of 2026-12)
     assert src.count("_browse_match_params(result, snippet)") == 2
-    assert src.count("_browse_button(_browse_url())") == 2 and src.count("browse_url = _browse_url()") == 1
+    assert src.count("_browse_button(_browse_url())") == 2 and "browse_url = _browse_url()" not in src
 
 
 def test_browse_shows_the_panel_and_its_route_passes_the_search():

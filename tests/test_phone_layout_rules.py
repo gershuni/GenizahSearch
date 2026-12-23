@@ -104,11 +104,38 @@ def test_quick_view_info_shortcuts_select_the_info_tab_on_a_phone():
     results = _read('web/pages/search_results.py')
     for key in ('pgp', 'fjms'):
         assert f"on_click=lambda: _open_info_section('{key}')" in results, key
-        assert f"_info_sections['{key}'] = " in results, key
+        assert f"_info_section_in_sight('{key}', _{key}_section)" in results, key
+    # Opened, a section comes into sight (on a wide screen it is under the panes, which fill the
+    # screen): on Quasar's after-show, once it has slid open (owner's UAT, 2026-12-22).
+    in_sight = results[results.index('def _info_section_in_sight('):]
+    in_sight = in_sight[:in_sight.index('\n\n')]
+    assert '_info_sections[key] = section' in in_sight
+    assert "section.on('after-show', js_handler=" in in_sight
+    assert "scrollIntoView({{behavior: 'smooth', block: 'nearest'}})" in in_sight
     assert 'q-expansion-item__toggle' not in results, 'the sections are toggled from Python, not by a DOM click'
     handler = results[results.index('async def _open_info_section('):results.index('section.value = True if switched else not section.value')]
     assert "width <= 640 and adv_tabs.value != 'info'" in handler
     assert "adv_tabs.value = 'info'" in handler
+
+
+def test_quick_view_full_screen_on_a_phone_puts_the_text_over_the_image():
+    """Side by side on a phone, the text and the image were a third of the screen each (owner's UAT,
+    2026-12-22): a phone's full screen stacks them, each the screen's width, the panes filling what
+    the dialog's head leaves (the scroll area is the size container)."""
+    css = _read('web/static/common.css')
+    phone = _media_rules(css, '(max-width: 640px)')
+    assert '.qv-fs-panes { flex-direction: column;' in phone
+    assert '.qv-fs-panes > .q-card { flex: 1 1 0%; min-height: 0; width: 100% !important; }' in phone
+    top = _top_level(css)
+    assert '.qv-fullscreen .adv-scroll > .q-scrollarea__container { container-type: size; }' in top
+    assert '.qv-fullscreen .adv-content { height: calc(100cqh - 8px);' in top
+    assert '.qv-fs-panes { flex: 1 1 0%; min-height: 0; }' in top
+    # The wide panes fill what the bar leaves, however many lines it wraps to
+    wide = _media_rules(css, 'not all and (max-width: 640px)')
+    assert '.adv-scroll > .q-scrollarea__container { container-type: size; }' in wide
+    assert 'height: max(20rem, calc(100cqh - 24px));' in wide
+    # The line numbers' group lets go of its button where the numbers are at the head's start
+    assert 'html[dir="rtl"] .qv-text-tail,' in top and '.qv-text-tail { display: contents; }' in top
 
 
 def test_browse_metadata_button_names_the_action_it_performs():
@@ -292,7 +319,13 @@ SHARED_HOOKS = {
                                     'result-shelfmark', 'result-actions', 'result-head', 'result-badges',
                                     'result-title', 'result-index', 'expand-row', 'expand-thumb', 'expand-text',
                                     'expand-actions', 'adv-info-bar', 'adv-content', 'adv-tabs', 'adv-text-col',
-                                    'adv-image-col', 'adv-info', 'adv-image-adjust', 'adv-actions-card', 'adv-scroll'],
+                                    'adv-image-col', 'adv-info', 'adv-image-adjust', 'adv-scroll', 'adv-image-head',
+                                    'qv-ms-row', 'qv-ms-name', 'qv-ms-sub', 'qv-ms-grow', 'qv-ms-go', 'qv-ms-facts',
+                                    'qv-page-row', 'qv-pager', 'qv-page-input', 'qv-page-words', 'qv-text-card',
+                                    'qv-text-head', 'qv-text-show-image'],
+    'web/pages/quick_view_bars.py': ['qv-phone-only', 'qv-wide-only', 'qv-icon-collapse', 'qv-more-menu',
+                                     'qv-menu-icon', 'qv-text-version', 'qv-text-display', 'qv-text-head-grow',
+                                     'qv-text-acts', 'qv-text-lines'],
     'web/auth_state.py': ['phone-icon-only', 'auth-account-btn', 'auth-menu-name'],
 }
 

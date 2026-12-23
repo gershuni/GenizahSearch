@@ -9,12 +9,11 @@ it in Chromium). Drives the real dialog over the stubs of
 test_quick_view_without_automatic_text_render_smoke.py. Pinned here, on the server's side:
 
 * Full screen marks the card, drops the content's width cap, draws the full-screen layout and turns
-  the header button into Exit Fullscreen (icon, label, tooltip); full screen's Exit, or the header
-  button again, puts all of it back;
+  the header button into Exit Fullscreen (icon, label, tooltip), the one Exit there is (a second in
+  full screen's own bar read as two, owner's UAT 2026-12-22); it again puts all of it back;
 * another result keeps full screen;
-* both buttons carry the browser's click handler for the dialog's own card; Exit carries the
-  attribute that leaving the browser's full screen presses; the dialog's ``hide`` leaves the
-  browser's full screen.
+* the button carries the browser's click handler for the dialog's own card; the dialog's ``hide``
+  leaves the browser's full screen.
 """
 from __future__ import annotations
 
@@ -27,7 +26,7 @@ from tests.render_smoke.test_quick_view_without_automatic_text_render_smoke impo
     _button, _click, _labels, _run, _wait_until,
 )
 from web.pages import search_results
-from web.pages.search_results import QUICK_VIEW_FULLSCREEN_CLASS, QUICK_VIEW_FULLSCREEN_EXIT_ATTR, QUICK_VIEW_KEY_ATTR
+from web.pages.search_results import QUICK_VIEW_FULLSCREEN_CLASS, QUICK_VIEW_KEY_ATTR
 
 CAP = search_results._QUICK_VIEW_CONTENT_CAP
 
@@ -54,8 +53,9 @@ def _header_tip(button):
     return tip.text
 
 
-def _exit_button(user):
-    return [b for b in _button(user, 'Exit Fullscreen') if QUICK_VIEW_FULLSCREEN_EXIT_ATTR in b.props]
+def _fullscreen_drawn(user):
+    """Full screen's own layout (its bar and panes) is on screen."""
+    return any('qv-fs-bar' in e.classes for e in _card(user).descendants())
 
 
 def _click_js(button):
@@ -69,7 +69,7 @@ def _assert_normal(user):
     assert header.props.get('icon') == 'fullscreen' and header.props.get('aria-label') == 'Fullscreen'
     assert _header_tip(header) == 'Fullscreen (F)'
     assert header.props.get(QUICK_VIEW_KEY_ATTR) == 'fullscreen', 'F has no button to press'
-    assert not _exit_button(user)
+    assert not _fullscreen_drawn(user)
 
 
 def _assert_fullscreen(user):
@@ -79,37 +79,46 @@ def _assert_fullscreen(user):
     assert header.props.get('icon') == 'fullscreen_exit' and header.props.get('aria-label') == 'Exit Fullscreen'
     assert _header_tip(header) == 'Exit Fullscreen (F)'
     assert header.props.get(QUICK_VIEW_KEY_ATTR) == 'fullscreen', 'F cannot leave full screen'
-    assert len(_exit_button(user)) == 1
+    assert _fullscreen_drawn(user)
+    assert _button(user, 'Exit Fullscreen') == [header], 'full screen has a second Exit beside the header\'s'
 
 
 async def _enter(user):
     _click(user, _header_button(user))
-    await _wait_until(lambda: _exit_button(user))
+    await _wait_until(lambda: _fullscreen_drawn(user))
     _assert_fullscreen(user)
 
 
-def test_full_screen_takes_the_whole_window_and_exit_puts_it_back():
+def test_full_screen_takes_the_whole_window_and_the_header_button_puts_it_back():
     async def driver(user):
         await _open(user)
         _assert_normal(user)
         await _enter(user)
         assert 'Page 2/2' in _labels(user), 'the full-screen layout was not drawn'
         assert not _button(user, 'Copy Text'), 'the normal layout is still drawn'
-        [exit_button] = _exit_button(user)
-        _click(user, exit_button)
+        _click(user, _header_button(user))
         await _wait_until(lambda: _button(user, 'Copy Text'))
         _assert_normal(user)
 
     _run(driver)
 
 
-def test_the_header_button_leaves_full_screen_too():
+def test_full_screen_has_the_normal_layouts_image_card_and_its_text_fills_its_pane():
+    # Until the design review of 2026-12 full screen had zoom, one turn and reset, and no credit; its text
+    # sat against the pane's far side. Hide image stays the normal layout's: full screen is text and image.
     async def driver(user):
         await _open(user)
         await _enter(user)
-        _click(user, _header_button(user))
-        await _wait_until(lambda: _button(user, 'Copy Text'))
-        _assert_normal(user)
+        for name in ('Zoom out', 'Zoom in', 'Rotate Left', 'Rotate Right', 'Reset View', 'Image adjustments',
+                     'Invert Colors', 'Reset Image'):
+            assert len(_button(user, name)) == 1, name
+        assert not _button(user, 'Hide image')
+        elements = list(_card(user).descendants())
+        [image_card] = [e for e in elements if 'qv-fs-image' in e.classes]
+        image_parts = list(image_card.descendants())
+        assert [e for e in image_parts if 'adv-image-head' in e.classes]
+        assert [e for e in image_parts if 'browse-image-credit' in e.classes], 'full screen has no credit'
+        assert [e for e in elements if isinstance(e, ui.scroll_area) and 'adv-text-scroll' in e.classes]
 
     _run(driver)
 
@@ -121,23 +130,21 @@ def test_another_result_keeps_full_screen():
         [following] = _button(user, 'Next')
         _click(user, following)
         await _wait_until(lambda: 'Result 2 / 2' in _labels(user))
-        await _wait_until(lambda: _exit_button(user))
+        await _wait_until(lambda: _fullscreen_drawn(user))
         assert 'Result 2 / 2' in _labels(user)
         _assert_fullscreen(user)
 
     _run(driver)
 
 
-def test_both_buttons_ask_the_browser_and_hide_leaves_its_full_screen():
+def test_the_button_asks_the_browser_and_hide_leaves_its_full_screen():
     async def driver(user):
         await _open(user)
         expected = search_results._quick_view_fullscreen_js(_card(user).html_id)
         assert f"getElementById('{_card(user).html_id}')" in expected
         assert _click_js(_header_button(user)) == [expected], 'the header button does not ask the browser'
         await _enter(user)
-        [exit_button] = _exit_button(user)
-        assert _click_js(exit_button) == [expected], 'Exit does not leave the browser\'s full screen'
-        assert _click_js(_header_button(user)) == [expected]
+        assert _click_js(_header_button(user)) == [expected], 'Exit does not leave the browser\'s full screen'
         hides = [h.js_handler for h in _listeners(_dialog(user), 'hide')]
         assert search_results._QUICK_VIEW_FULLSCREEN_OFF_JS in hides, 'closing would keep the browser full screen'
 

@@ -2892,27 +2892,118 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 
 .adv-scroll .q-scrollarea__content { width: 100%; min-width: 0; box-sizing: border-box; }
 
-/* The info bar is one line on a laptop: shelfmark, title, chips, actions.
-   On a phone it is two: the title line never wraps (the title is cut), the
-   icons and chips share the second. */
-.adv-info-bar > .nicegui-column { padding: 4px 16px !important; gap: 4px !important; }
-@media (min-width: 1024px) {
-    .adv-info-bar > .nicegui-column { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px !important; }
-    .adv-info-bar > .nicegui-column > .nicegui-row:first-child { flex: 1 1 auto; min-width: 0; width: auto !important; }
-    .adv-info-bar > .nicegui-column > .nicegui-row:last-child { flex: none; }
+/* Quick View's bars (design review 2026-12, web item 7; web/pages/quick_view_bars.py): each control
+   beside what it acts on, labelled where the line has room; a phone's ⋮ holds what it has no room for.
+   Exact complements: no 640.5px gap. */
+@media not all and (max-width: 640px) { .qv-phone-only { display: none !important; } }
+@media (max-width: 640px) {
+    .qv-wide-only { display: none !important; }
+    .qv-icon-collapse .q-btn__content > .block { font-size: 0; width: 0; overflow: hidden; }
+    .qv-icon-collapse .q-btn__content > .q-icon { margin: 0; }
 }
+/* The manuscript's row: its name and title, Browse and Parallels Search and the star, then what is
+   known of it; groups wrap whole. Under it the subjects. */
+.adv-info-bar > .nicegui-column { padding: 4px 16px !important; gap: 4px !important; }
+.qv-ms-row { flex-wrap: wrap; gap: 4px 12px !important; }
+.qv-ms-name, .qv-ms-sub { min-width: 0; }
+.qv-ms-grow { flex: 1 1 0%; }
+.qv-ms-go { gap: 4px !important; }
+.qv-ms-facts { gap: 4px !important; flex-wrap: wrap; }
+.qv-more-menu .qv-menu-icon { min-width: 36px; padding-inline-end: 8px; color: var(--primary-700); }
+/* A phone: the shelfmark (never a title cut to "C..."), Browse, the star and ⋮; then the title and
+   what is known */
 @media (max-width: 640px) {
     .adv-info-bar > .nicegui-column { padding: 4px 8px !important; gap: 2px !important; }
-    .adv-info-bar > .nicegui-column > .nicegui-row:first-child { flex-wrap: nowrap !important; }
-    .adv-info-bar > .nicegui-column > .nicegui-row:first-child > .nicegui-row:first-child { flex-wrap: nowrap !important; min-width: 0; }
     .adv-info-bar .truncate { max-width: 100% !important; }
+    .qv-ms-row { gap: 2px 6px !important; }
+    .qv-ms-row::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+    .qv-ms-name { order: 1; flex: 1 1 0%; }
+    .qv-ms-go { order: 2; }
+    .qv-ms-sub { order: 4; }
+    .qv-ms-facts { order: 5; }
+    .qv-ms-grow { display: none; }
 }
-/* The actions at the foot keep their buttons and lose their heading and padding. */
-.adv-actions-card { padding: 8px 12px !important; gap: 0 !important; }
-.adv-actions-card h3 { display: none; }
-.adv-actions-card .btn-primary { padding: 6px 12px; }
-/* The image panel: one toolbar row, sliders behind `tune`. */
+/* The page's line, the bar's second: the pager, its words, Add to Puzzle, then the subjects at its end */
+.qv-page-row { gap: 4px 12px !important; min-height: 32px; }
+.qv-page-grow { flex: 1 1 0%; }
+.qv-pager { gap: 2px !important; }
+.qv-page-input { width: 56px; }
+.qv-page-input .q-field__control { height: 32px; min-height: 32px; padding: 0 8px; }
+.qv-page-input .q-field__native { text-align: center; font-weight: 600; }
+.qv-page-input input::-webkit-outer-spin-button, .qv-page-input input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.qv-page-input input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.qv-page-words { color: var(--text-muted); }
+/* The text's head, as Browse's: the version and the dictionaries first, what is done with the text at
+   the end; the image hidden, Show image last, on the image's side (it is after the text); the line
+   numbers' button above the numbers, at the text's start (the right of a Hebrew text, the left of an
+   English translation's). */
+.qv-text-head { flex-wrap: wrap; gap: 4px 6px !important; padding: 4px 8px; min-height: 44px;
+    border-bottom: 1px solid var(--border-light); }
+.qv-text-version { order: 0; }
+.qv-text-display { order: 1; }
+.qv-text-head-grow { order: 2; flex: 1 1 0%; }
+/* what is done with the text and the line numbers: one group where the numbers are at the head's end,
+   so a narrow head wraps them together to its end; where they are at its start the group lets go */
+.qv-text-tail { order: 3; gap: 4px !important; margin-inline-start: auto; }
+html[dir="rtl"] .qv-text-tail,
+html:not([dir="rtl"]) .qv-text-card:has(:is(.line-numbered-text, .transcription-text)[style*="direction: ltr"]) .qv-text-tail { display: contents; }
+html[dir="rtl"] .qv-text-card:has(:is(.line-numbered-text, .transcription-text)[style*="direction: ltr"]) .qv-text-tail { display: flex; }
+.qv-text-acts { order: 3; }
+.qv-text-show-image { order: 5; }
+/* the version the search found the hit in: a tint of the theme's primary under its text colour (a
+   fixed light green under dark theme's light text was unreadable, 1.3:1) */
+.qv-source { background: color-mix(in srgb, var(--q-primary) 16%, transparent); color: var(--primary-700); }
+.qv-text-lines { order: 4; }
+html[dir="rtl"] .qv-text-lines { order: -3; }
+html[dir="rtl"] .qv-text-card:has(:is(.line-numbered-text, .transcription-text)[style*="direction: ltr"]) .qv-text-lines { order: 4; }
+html:not([dir="rtl"]) .qv-text-card:has(:is(.line-numbered-text, .transcription-text)[style*="direction: ltr"]) .qv-text-lines { order: -3; }
+.qv-text-card { min-width: 0; }
+/* The text's and the image's cards: one margin, then 4px between the head, the hint and the text (they
+   were 16px each, and the text 40px more under them: owner's UAT, 2026-12-22) */
+.qv-text-card, .qv-image-card { padding: 8px !important; gap: 4px !important; }
+.qv-text-card .adv-text-scroll > .q-scrollarea__container > .q-scrollarea__content,
+.qv-fs-text .adv-text-scroll > .q-scrollarea__container > .q-scrollarea__content { padding: 0 !important; }
+.qv-text-pad { padding: 8px 24px 24px !important; }
+/* The dialog's head, its bar and its panes touch: no 16px strips between them */
+.qv-card { gap: 0 !important; }
+/* the hint wraps under its line on a phone, never widening the card past the screen */
+.qv-text-card > .blau-hint-row { flex: none; flex-wrap: wrap !important; gap: 2px 4px; padding: 2px 12px 0; min-height: 0; }
+/* what is done with the text at the end of its line, on a second line too */
+.qv-text-acts { margin-inline-start: auto; }
+@media (max-width: 640px) {
+    .qv-text-card { container: qv-text / inline-size; }
+    .qv-text-head { gap: 2px !important; padding: 4px 0; }
+    .qv-text-head > .nicegui-row { gap: 2px !important; }
+}
+/* Too narrow for one line (a 360px phone): what is done with the text and the line numbers go to the
+   second line together, never one icon alone */
+@container qv-text (max-width: 302px) {
+    .qv-text-head::before { content: ''; order: 2; flex: 0 0 100%; height: 0; }
+}
+/* The image panel: one toolbar row, sliders behind `tune`; its tools first, Hide image at its end. */
 .adv-image-head { padding: 4px 8px !important; }
+.adv-image-title { display: none; }
+/* The panes start under the bar with one margin, not three (the scroll area's 16px and the column's 8px) */
+.adv-scroll > .q-scrollarea__container > .q-scrollarea__content { padding-block: 4px !important; }
+/* Full screen: no empty bar above its own; its panes fill the window under that one (the scroll area is
+   the size container: 100cqh is what the dialog's head leaves); the image's card (the normal layout's,
+   tools and credit) gives the image what its head and credit leave */
+.qv-fullscreen .adv-info-bar { display: none; }
+.qv-fullscreen .adv-scroll > .q-scrollarea__container { container-type: size; }
+.qv-fullscreen .adv-content { height: calc(100cqh - 8px); flex-wrap: nowrap; }
+.qv-fs-panes { flex: 1 1 0%; min-height: 0; }
+.qv-fs-image { display: flex; flex-direction: column; flex-wrap: nowrap; }
+.qv-fs-image .adv-image-container { flex: 1 1 0%; min-height: 0; }
+/* A phone's full screen: the text over its image, each the screen's width (side by side, each was a
+   third of it); its bar the shelfmark's line, then the page, Browse's icon, copy and exit */
+@media (max-width: 640px) {
+    .qv-fs-panes { flex-direction: column; gap: 8px !important; }
+    .qv-fs-panes > .q-card { flex: 1 1 0%; min-height: 0; width: 100% !important; }
+    .qv-fs-bar { padding: 2px 8px !important; gap: 0 6px; }
+    .qv-fs-bar .q-btn .q-ml-xs { display: none; }
+    .qv-fs-name { flex: 1 0 100%; padding-top: 4px; }
+    .qv-fs-name > * { white-space: nowrap; }
+}
 .adv-image-adjust { display: none !important; }
 .adv-image-adjust.is-open { display: flex !important; }
 /* Transcription type by width, as on /browse. */
@@ -2922,16 +3013,29 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 @media (min-width: 1440px) { .adv-text-col .transcription-text { font-size: 20px !important; max-width: 760px; } }
 /* Tabs exist only on a phone. */
 .adv-tabs { display: none; }
-/* Quick View's text, as tall as the screen allows beside the image: NiceGUI's scroll area is
-   16rem tall unless told otherwise. A phone's text scrolls with the dialog (below). */
-.adv-text-col .adv-text-scroll { height: max(16rem, min(70vh, calc(100vh - 380px))); }
+/* Quick View's text and image fill what the bars leave of the screen, both in sight (design review
+   2026-12: the image's foot was 180px under the fold at 1440x900), however many lines the bar wraps to:
+   the scroll area is the size container, 100cqh its height, less the content's 8px and the scroll's 4px
+   above and below. A phone's text scrolls with the dialog (below), its image 70vh. */
+.adv-image-col .adv-image-container { height: 70vh; }
+@media not all and (max-width: 640px) {
+    .adv-scroll > .q-scrollarea__container { container-type: size; }
+    .adv-text-col .qv-text-card:has(.adv-text-scroll),
+    .adv-image-col .qv-image-card { height: max(20rem, calc(100cqh - 24px)); }
+    .qv-text-card > .qv-text-body { flex: 1 1 0%; min-height: 0; }
+    .adv-text-col .qv-text-body > .adv-text-scroll { height: 100%; }
+    .qv-image-card { flex-wrap: nowrap; }
+    .adv-image-col .adv-image-container { flex: 1 1 0%; min-height: 0; height: auto; }
+}
+/* ... and the text fills its pane, in either language (the English site set a Hebrew text against the
+   pane's left, its numbers in the middle), as Browse's */
+.adv-text-scroll .q-scrollarea__content > * { align-self: stretch; }
 @media (max-width: 640px) {
     .adv-tabs { display: flex; position: sticky; top: 0; z-index: 3; background: var(--bg-secondary); }
     .adv-tab-text .adv-image-col, .adv-tab-text .adv-info { display: none !important; }
     .adv-tab-image .adv-text-col, .adv-tab-image .adv-info { display: none !important; }
     .adv-tab-info .adv-text-col, .adv-tab-info .adv-image-col { display: none !important; }
     .adv-content { padding-inline: 8px !important; }
-    .adv-image-title { display: none; }
     /* The text panel scrolls with the dialog, not inside it. */
     .adv-text-col .q-scrollarea,
     .adv-text-col .q-scrollarea__container,
@@ -2942,6 +3046,26 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     }
     .adv-text-col .q-scrollarea__thumb, .adv-text-col .q-scrollarea__bar { display: none !important; }
     .adv-text-col .q-scrollarea .p-6 { padding: 12px !important; }
+}
+/* A small phone's dialogs fill the screen (above), not the cards inside Quick View's padded column:
+   they were 100vw wide and ran past the screen's edge */
+@media (max-width: 480px) {
+    .q-dialog .adv-content .q-card { width: 100% !important; max-width: 100% !important; }
+}
+/* ... and a phone's text has the width: the dialog's own margin is the one margin */
+@media (max-width: 640px) {
+    .adv-scroll > .q-scrollarea__container > .q-scrollarea__content { padding-inline: 0 !important; }
+    .adv-content .qv-text-card { padding: 8px !important; }
+    .adv-text-col .q-scrollarea .qv-text-pad { padding: 4px 8px 12px !important; }
+}
+/* A phone's bars give the text and the image the screen (owner's UAT, 2026-12-22: they took 330px
+   of 844): the head one line of its buttons, the bar's buttons 36px (the site's 44px elsewhere), the
+   tabs their icon beside their name, 4px between them */
+@media (max-width: 640px) {
+    .qv-head { padding-block: 0 !important; }
+    .adv-info-bar .q-btn { min-height: 36px; }
+    .qv-page-row { min-height: 0; }
+    .adv-content { padding-block: 4px !important; gap: 4px !important; }
 }
 
 /* ========================================================================

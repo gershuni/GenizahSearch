@@ -60,7 +60,8 @@ from shared.fgp_service import (
 )
 from web.components.joins_panel import fetch_connected_fragments, create_joins_dialog
 from urllib.parse import quote
-from web.components.typography import h3
+from web.tool_icons import tool_icon
+from web.pages import quick_view_bars as qv
 from web.clipboard import copy_text_to_clipboard
 from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
 from web.first_hit import place_hit_anchor, reveal_first_hit_js
@@ -317,6 +318,20 @@ def _quick_view_hit_index(results, hit):
     return None
 
 
+def _source_chip_follows(chip, chooser_box, source: str) -> None:
+    """Quick View's source chip (the version the search found the hit in) shows only while the chooser
+    beside it names another version: the same name twice read as a doubled label ("V0.8  V0.8",
+    owner's UAT, 2026-12-22). It follows the chooser's name as the reader or its default changes it.
+    No chooser (none drawn, or no chip): nothing to follow, the chip stays."""
+    if chip is None or chooser_box is None:
+        return
+    chooser = next((e for e in chooser_box.descendants() if e.props.get('data-testid') == 'version-chooser'), None)
+    if chooser is None:
+        return
+    found_in = (source or '').strip().casefold()
+    chip.bind_visibility_from(chooser, 'text', backward=lambda shown: (shown or '').strip().casefold() != found_in)
+
+
 def _quick_view_text_is_rtl(version_info, text) -> bool:
     """Is the text Quick View shows right-to-left? Every transcription is; a translation
     (``is_translation`` in the chooser's ``version_info``) only when it holds Hebrew or Arabic
@@ -440,14 +455,14 @@ def _quick_view_keys_js(root_id: str, rtl: bool) -> str:
 QUICK_VIEW_FULLSCREEN_CLASS = 'qv-fullscreen'
 #: The content's width cap, dropped in full screen so the panels take the whole window.
 _QUICK_VIEW_CONTENT_CAP = 'max-w-6xl'
-#: The attribute on full screen's Exit button, which leaving the browser's full screen presses.
-QUICK_VIEW_FULLSCREEN_EXIT_ATTR = 'data-qv-fullscreen-exit'
 _QUICK_VIEW_FULLSCREEN_WINDOW = '__gsQuickViewFullscreen'
 
-#: The Full screen and Exit buttons' click, in the browser: as Fragment Puzzle's full screen
+#: The header's Full screen button's click, in the browser: as Fragment Puzzle's full screen
 #: (web/pages/puzzle.py, toggleFullscreen), the browser's own full screen is asked for where it is
 #: allowed -- within the click, which the browser requires -- and left with Quick View's. Leaving
-#: it otherwise (Esc) presses Exit, so the layout follows. Where it is refused, the layout alone.
+#: it otherwise (Esc) presses that button (Exit Fullscreen by then), so the layout follows. Where it
+#: is refused, the layout alone. Full screen has no Exit of its own: one beside the header's read
+#: as two (owner's UAT, 2026-12-22).
 _QUICK_VIEW_FULLSCREEN_JS = r'''() => {
   const card = document.getElementById('__QV_ROOT__');
   const slot = '__QV_FS_WINDOW__';
@@ -459,9 +474,8 @@ _QUICK_VIEW_FULLSCREEN_JS = r'''() => {
         state.onChange = () => {
           if (!document.fullscreenElement && state.asked) {
             state.asked = false;
-            // Full screen's Exit, or, while a result loads (no Exit drawn), the header's button.
-            const exit = document.querySelector('[__QV_FS_EXIT__]')
-              || document.querySelector('[__QV_KEY_ATTR__="fullscreen"]');
+            // The header's button, Exit Fullscreen while it is on (drawn while a result loads too).
+            const exit = document.querySelector('[__QV_KEY_ATTR__="fullscreen"]');
             if (exit) exit.click();
           }
         };
@@ -490,11 +504,10 @@ _QUICK_VIEW_FULLSCREEN_OFF_JS = r'''() => {
 
 
 def _quick_view_fullscreen_js(root_id: str) -> str:
-    """The Full screen and Exit buttons' click handler for the card ``root_id`` (its html id)."""
+    """The Full screen button's click handler for the card ``root_id`` (its html id)."""
     return (_QUICK_VIEW_FULLSCREEN_JS.replace('__QV_ROOT__', root_id)
             .replace('__QV_FS_WINDOW__', _QUICK_VIEW_FULLSCREEN_WINDOW)
             .replace('__QV_FS_CLASS__', QUICK_VIEW_FULLSCREEN_CLASS)
-            .replace('__QV_FS_EXIT__', QUICK_VIEW_FULLSCREEN_EXIT_ATTR)
             .replace('__QV_KEY_ATTR__', QUICK_VIEW_KEY_ATTR))
 
 
@@ -2031,9 +2044,9 @@ def open_advanced_dialog(search_state, refs, index, result):
     with ui.context.client.layout:
         qv_holder = ui.element().classes('hidden')
     with qv_holder, ui.dialog().props('maximized') as dialog:
-        with ui.card().classes('w-full h-full flex flex-col').style('background: var(--bg-secondary);') as qv_card:
+        with ui.card().classes('w-full h-full flex flex-col qv-card').style('background: var(--bg-secondary);') as qv_card:
             # === Header Bar (compact: close, shelfmark, result nav, fullscreen) ===
-            adv_state.header_container = ui.row().classes('w-full px-4 py-2 items-center justify-between shrink-0').style(
+            adv_state.header_container = ui.row().classes('w-full px-4 py-2 items-center justify-between shrink-0 qv-head').style(
                 'background: var(--bg-header); color: white;'
             )
             with adv_state.header_container:
@@ -2076,7 +2089,7 @@ def open_advanced_dialog(search_state, refs, index, result):
 
                     # Full screen: the panels take the whole window (no width cap), the browser's
                     # own full screen asked for in the click (_QUICK_VIEW_FULLSCREEN_JS); this
-                    # button and full screen's Exit leave both.
+                    # button, Exit Fullscreen while it is on, leaves both (full screen has no other).
                     fullscreen_btn = ui.button(
                         icon='fullscreen',
                         on_click=lambda: set_fullscreen(not adv_state.is_fullscreen)
@@ -2772,6 +2785,16 @@ def open_advanced_dialog(search_state, refs, index, result):
             # or on a wide screen, the button toggles it as it always did.
             section.value = True if switched else not section.value
 
+        def _info_section_in_sight(key, section):
+            """An info section opened comes into sight: on a wide screen it is under the text and the
+            image, which fill the screen, and its button seemed to do nothing (owner's UAT, 2026-12-22).
+            On Quasar's after-show, once it has slid open: sooner, its foot stays under the fold.
+            'nearest': on a phone's Info tab, already in sight, it does not move under the tabs."""
+            _info_sections[key] = section
+            section.on('after-show', js_handler=(
+                f"() => document.getElementById('{section.html_id}')"
+                f"?.scrollIntoView({{behavior: 'smooth', block: 'nearest'}})"))
+
         display = result.get('display', {})
         shelfmark = display.get('shelfmark', 'Unknown')
         title = display.get('title', '')
@@ -2888,14 +2911,15 @@ def open_advanced_dialog(search_state, refs, index, result):
                                                  adv_state.current_result_idx, result)
 
         def _browse_button(url: str) -> None:
-            """The header's Browse: a labelled button (its icon alone on a phone), the one Enter
-            presses. A link, so that Browse is a page of its own (PGP data and all)."""
+            """The header's Browse: a labelled button, its name on a phone too (the manuscript row's
+            first line has room for it), the one Enter presses. A link, so that Browse is a page of its
+            own (PGP data and all)."""
             label = tr('Browse the shelfmark')
             with ui.link(target=url).classes('no-underline').props(
                     f'{QUICK_VIEW_KEY_ATTR}=browse').tooltip(f'{label} (Enter)'):
                 with ui.button(icon='menu_book').props(
                         f'unelevated no-caps size=sm color=primary aria-label="{label}"'):
-                    ui.label(tr('Browse')).classes('gt-xs q-ml-xs')
+                    ui.label(tr('Browse')).classes('q-ml-xs')
         # The image Browse shows first (quick_view_image): an aligned Cambridge image
         # before NLI's, Oxford's own; a synthetic record only a library's image.
         _img = quick_view_image(sys_id, page_idx, external=adv_state.external_images,
@@ -2984,17 +3008,149 @@ def open_advanced_dialog(search_state, refs, index, result):
             # ============================================================
             # FULLSCREEN MODE - Compact layout with text and image only
             # ============================================================
+            def _draw_image_card(on_hide=None):
+                """The image's card, in the normal layout and in full screen alike (full screen had only
+                zoom, one turn and reset, and no credit, until the design review of 2026-12): its head
+                (zoom, turn either way, reset, the adjustments behind `tune`; ``on_hide``: Hide image at
+                its end), the image and its credit."""
+                # Image controls header: one row; the sliders sit
+                # behind the `tune` button.
+                with ui.row().classes('w-full items-center p-3 adv-image-head').style(
+                    'background: #1a1a1a; border-radius: 8px 8px 0 0;'
+                ):
+                    ui.label(tr('Manuscript Image')).classes('text-white font-semibold adv-image-title')
+                    _quick_view_library_links(page)
+                    with ui.row().classes('gap-1') as _adv_tools_row:
+                        ui.button(icon='remove', on_click=lambda: ui.run_javascript('if(window.advViewer) window.advViewer.zoomOut()')).props(f'flat round size=sm text-color=white aria-label="{tr("Zoom out")}"').tooltip(tr('Zoom out'))
+                        ui.label('100%').classes('adv-zoom-label text-white text-sm px-2')
+                        ui.button(icon='add', on_click=lambda: ui.run_javascript('if(window.advViewer) window.advViewer.zoomIn()')).props(f'flat round size=sm text-color=white aria-label="{tr("Zoom in")}"').tooltip(tr('Zoom in'))
+                        ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
+                        ui.button(icon='rotate_left', on_click=lambda: _adv_rotate_by(-90)).props(f'flat round size=sm text-color=white aria-label="{tr("Rotate Left")}"').tooltip(tr('Rotate Left'))
+                        ui.button(icon='rotate_right', on_click=lambda: _adv_rotate_by(90)).props(f'flat round size=sm text-color=white aria-label="{tr("Rotate Right")}"').tooltip(tr('Rotate Right'))
+                        ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
+                        ui.button(icon='restart_alt', on_click=_adv_reset_view).props(f'flat round size=sm text-color=white aria-label="{tr("Reset View")}"').tooltip(tr('Reset View'))
+                    # Hide image at the head's end (it was in the manuscript row); Show image
+                    # comes back at the text's head's end, where the image was. A phone's is
+                    # in the ⋮. Not in full screen, which is the text and its image.
+                    if on_hide is not None:
+                        ui.element('div').classes('flex-grow')
+                        ui.button(icon='hide_image', on_click=on_hide).props(
+                            f'flat round size=sm text-color=white aria-label="{tr("Hide image")}" '
+                            f'data-testid="qv-image-hide"').classes(qv.WIDE).tooltip(tr('Hide image'))
+
+                # Image adjustment controls (hidden until `tune`)
+                with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 adv-image-adjust').style(
+                    'background: #1a1a1a; border-top: 1px solid #333;'
+                ) as _adv_adjust_row:
+                    # Free rotation, whole degrees either way.
+                    ui.icon('crop_rotate').classes('text-white text-sm').tooltip(tr('Rotation'))
+                    adv_state.rotation_sl = ui.slider(
+                        min=ROTATION_MIN, max=ROTATION_MAX, step=1, value=adv_state.rotation,
+                        on_change=_adv_slider_rotation,
+                    ).props(f'dark dense aria-label="{tr("Rotation")}"').classes('w-24 adv-rotate-slider').style('transition: none;')
+                    # The image turns in the browser while the slider moves.
+                    adv_state.rotation_sl.on('update:model-value', js_handler=(
+                        '(angle) => { if (window.advViewer) window.advViewer.setRotation(angle); }'))
+                    ui.label().bind_text_from(
+                        adv_state.rotation_sl, 'value', backward=lambda v: f'{clamp_rotation(v)}°'
+                    ).classes('text-white text-xs').style('min-width: 2.8em; direction: ltr; unicode-bidi: isolate;')
+                    ui.icon('brightness_6').classes('text-white text-sm').tooltip(tr('Brightness'))
+                    adv_state.brightness_sl = ui.slider(
+                        min=-100, max=100, step=1, value=0,
+                        on_change=lambda e: ui.run_javascript(f'if(window.advViewer) window.advViewer.setBrightness({e.value})')
+                    ).props('dark dense').classes('w-20')
+                    ui.icon('contrast').classes('text-white text-sm').tooltip(tr('Contrast'))
+                    adv_state.contrast_sl = ui.slider(
+                        min=-100, max=100, step=1, value=0,
+                        on_change=lambda e: ui.run_javascript(f'if(window.advViewer) window.advViewer.setContrast({e.value})')
+                    ).props('dark dense').classes('w-20')
+                    ui.icon('timeline').classes('text-white text-sm').tooltip(tr('Gamma'))
+                    adv_state.gamma_sl = ui.slider(
+                        min=20, max=300, step=1, value=100,
+                        on_change=lambda e: ui.run_javascript(f'if(window.advViewer) window.advViewer.setGamma({e.value / 100})')
+                    ).props('dark dense').classes('w-20')
+                    ui.button(
+                        icon='exposure',
+                        on_click=lambda: ui.run_javascript('if(window.advViewer) window.advViewer.toggleInvert()')
+                    ).props(f'flat round size=sm text-color=white aria-label="{tr("Invert Colors")}"').tooltip(tr('Invert Colors'))
+                    def _adv_reset_adj():
+                        if hasattr(adv_state, 'brightness_sl'): adv_state.brightness_sl.value = 0
+                        if hasattr(adv_state, 'contrast_sl'): adv_state.contrast_sl.value = 0
+                        if hasattr(adv_state, 'gamma_sl'): adv_state.gamma_sl.value = 100
+                        ui.run_javascript('if(window.advViewer) window.advViewer.resetAdjustments()')
+                        _adv_set_rotation(0)  # the row's rotation too, the zoom kept
+                    ui.button(
+                        icon='restart_alt',
+                        on_click=_adv_reset_adj
+                    ).props(f'flat round size=sm text-color=white aria-label="{tr("Reset Image")}"').tooltip(tr('Reset Image'))
+                with _adv_tools_row:
+                    ui.button(
+                        icon='tune', on_click=lambda: _adv_adjust_row.classes(toggle='is-open'),
+                    ).props(f'flat round size=sm text-color=white aria-label="{tr("Image adjustments")}"').tooltip(tr('Image adjustments'))
+
+                # Image display
+                # its height: common.css (beside the text, both in sight under the bars)
+                with ui.element('div').classes('adv-image-container img-loading-container w-full'):
+                    adv_state.image_el = ui.html(quick_view_img_html(
+                        img_url, sys_id, katz_place(_img, page_idx), is_oxford=is_oxford,
+                        credit_falls_back_to_nli=bool(library_image_credit),
+                        rotation=adv_state.rotation, page=page), sanitize=False)
+                    ui.run_javascript('setTimeout(() => { if(window.advViewer) window.advViewer.init(); initProgressiveImages(); }, 200);')
+
+                # Attribution footer. The image above can fall back to NLI
+                # (handleImageError: Oxford proxy -> NLI manifest -> NLI
+                # proxy), so the credit must be switchable, exactly as on the
+                # browse page -- otherwise an NLI image keeps the Bodleian
+                # credit. `switchImageCredit()` looks these attributes up by
+                # `data-role="image-credit"`; there is
+                # no link element here, and the helper tolerates its absence.
+                _adv_credit_nli = QUICK_VIEW_NLI_CREDIT
+                if _nli_credit:  # NLI's image: the catalogue's credit once known
+                    _adv_credit_nli = _nli_credit
+                attribution = ''
+                if is_oxford:
+                    attribution = OXFORD_IMAGE_CREDIT_EN if image_source == 'oxford' else _adv_credit_nli
+                elif library_image_credit:  # the library's own image (Cambridge, ...)
+                    attribution = library_image_credit
+                elif _nli_credit:
+                    attribution = _nli_credit
+                elif page and page.attribution:
+                    attribution = page.attribution
+                else:
+                    attribution = _adv_credit_nli
+                # `browse-image-credit`: manuscript_viewer.js hides it (`hidden`, common.css) when no
+                # source's image loads -- no image, no credit
+                with ui.row().classes('w-full items-center justify-center gap-2 py-2 browse-image-credit').style(
+                    'background: #2a2a2a; border-radius: 0 0 8px 8px;'
+                ):
+                    ui.icon('photo_library', size='xs').style('color: #888; font-size: 14px;')
+                    _adv_credit_lbl = ui.label(attribution).classes('text-xs').style(
+                        'color: #aaa; font-style: italic;')
+                    # A library's image (Cambridge, ...) falls back to NLI's in the
+                    # browser as Oxford's does: its credit must switch with it.
+                    if is_oxford or library_image_credit:
+                        # set directly, not escaped into a props string (which keeps `&quot;` as
+                        # text): the catalogue's credits quote "Ktiv"
+                        _adv_credit_lbl.props['data-role'] = 'image-credit'
+                        _adv_credit_lbl.props['data-credit-oxford'] = attribution
+                        _adv_credit_lbl.props['data-credit-nli'] = _adv_credit_nli
+                    adv_state.image_credit_el = _adv_credit_lbl
+
             if adv_state.is_fullscreen:
-                # Hide the info bar in fullscreen mode
+                # Hide the info bar in fullscreen mode (common.css hides its box: .qv-fullscreen)
                 adv_state.info_bar_container.clear()
                 # Compact info bar
-                with ui.row().classes('w-full items-center justify-between p-2 mb-2 rounded-lg').style(
+                with ui.row().classes('w-full items-center justify-between px-3 py-1 rounded-lg qv-fs-bar').style(
                     'background: var(--bg-tertiary);'
                 ):
-                    # Left: Shelfmark and page info
-                    with ui.row().classes('items-center gap-3'):
-                        _isolated_label(display_shelfmark, classes='font-bold text-sm', style='color: var(--primary-700);',
-                                        as_written=True)
+                    # Left: Shelfmark and page info (a phone: the shelfmark alone, as the manuscript row's)
+                    with ui.row().classes('items-center gap-3 min-w-0 qv-fs-name'):
+                        _isolated_label(display_shelfmark,
+                                        classes=f'font-bold text-sm {qv.WIDE if display_shelfmark != shelfmark else ""}',
+                                        style='color: var(--primary-700);', as_written=True)
+                        if display_shelfmark != shelfmark:
+                            _isolated_label(shelfmark, classes=f'font-bold text-sm {qv.PHONE}',
+                                            style='color: var(--primary-700);', as_written=True)
                         if title:
                             # Resolve title by language
                             _bar_title = title
@@ -3004,7 +3160,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                     _bar_lang = get_language()
                                     _bar_title = (_bar_tt.get('english_title') or _bar_tt.get('hebrew_title') or title) if _bar_lang != 'he' else (_bar_tt.get('hebrew_title') or _bar_tt.get('english_title') or title)
                             _bar_dir = 'ltr' if get_language() != 'he' else 'rtl'
-                            ui.label(f"| {_bar_title[:50]}{'...' if len(_bar_title) > 50 else ''}").classes('text-xs').props('dir="auto"').style(
+                            ui.label(f"| {_bar_title[:50]}{'...' if len(_bar_title) > 50 else ''}").classes(f'text-xs {qv.WIDE}').props('dir="auto"').style(
                                 f'color: var(--text-muted); direction: {_bar_dir}; unicode-bidi: isolate;'
                             )
 
@@ -3039,21 +3195,19 @@ def open_advanced_dialog(search_state, refs, index, result):
                         if display_text:
                             ui.button(icon='content_copy', on_click=lambda t=display_text: copy_result_text(t)).props(f'flat round size=sm aria-label="{tr("Copy")}"').tooltip(tr('Copy'))
 
-                        # Exit fullscreen (leaving the browser's full screen, by Esc, presses it too)
-                        ui.button(icon='fullscreen_exit', on_click=lambda: set_fullscreen(False)).props(
-                            f'flat round size=sm aria-label="{tr("Exit Fullscreen")}" {QUICK_VIEW_FULLSCREEN_EXIT_ATTR}'
-                        ).on('click', js_handler=_quick_view_fullscreen_js(qv_card.html_id)).tooltip(tr('Exit Fullscreen'))
+                        # no Exit here: the header's button above leaves full screen (and Esc presses it)
 
                 # Two-panel layout for fullscreen
-                with ui.row().classes('w-full gap-4 flex-nowrap').style('height: calc(100vh - 120px);'):
-                    # Text panel
-                    with ui.card().classes('flex-1 h-full overflow-hidden').style('border-radius: 12px;'):
-                        with ui.scroll_area().classes('w-full h-full'):
+                # their height: common.css (.qv-fs-panes), under the bar; a phone's text over its image
+                with ui.row().classes('w-full gap-4 flex-nowrap qv-fs-panes'):
+                    # Text panel; `adv-text-scroll`: the text fills its pane (common.css), as in the normal layout
+                    with ui.card().classes('flex-1 h-full overflow-hidden qv-fs-text').style('border-radius: 12px;'):
+                        with ui.scroll_area().classes('w-full h-full adv-text-scroll'):
                             # an English translation chosen reads left to right, as in the normal layout
                             _fs_dir = ('direction: rtl; text-align: right; '
                                        if _quick_view_text_is_rtl(shown_version, display_text)
                                        else 'direction: ltr; text-align: left; ')
-                            with ui.element('div').classes('p-6').style(
+                            with ui.element('div').classes('p-6 qv-text-pad').style(
                                 _fs_dir
                                 + 'line-height: 2.4; font-size: 1.3rem; font-family: "SBL Hebrew", "David", serif;'
                             ) as _fs_text:
@@ -3066,27 +3220,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 else:
                                     ui.label(tr('No text available')).style('color: var(--text-muted);')
 
-                    # Image panel (if available)
+                    # The image, with the normal layout's tools and its credit
                     if has_image and img_url:
-                        with ui.card().classes('flex-1 h-full overflow-hidden').style('border-radius: 12px;'):
-                            # Image controls
-                            with ui.row().classes('w-full items-center justify-between p-2').style('background: #1a1a1a;'):
-                                ui.label(tr('Image')).classes('text-white text-sm')
-                                _quick_view_library_links(page)
-                                with ui.row().classes('gap-1'):
-                                    ui.button(icon='remove', on_click=lambda: ui.run_javascript('if(window.advViewer) window.advViewer.zoomOut()')).props(f'flat round size=xs text-color=white aria-label="{tr("Zoom out")}"').tooltip(tr('Zoom out'))
-                                    ui.label('100%').classes('adv-zoom-label text-white text-xs px-1')
-                                    ui.button(icon='add', on_click=lambda: ui.run_javascript('if(window.advViewer) window.advViewer.zoomIn()')).props(f'flat round size=xs text-color=white aria-label="{tr("Zoom in")}"').tooltip(tr('Zoom in'))
-                                    ui.button(icon='rotate_right', on_click=lambda: _adv_rotate_by(90)).props(f'flat round size=xs text-color=white aria-label="{tr("Rotate Right")}"').tooltip(tr('Rotate Right'))
-                                    ui.button(icon='restart_alt', on_click=_adv_reset_view).props(f'flat round size=xs text-color=white aria-label="{tr("Reset View")}"').tooltip(tr('Reset View'))
-
-                            # Image
-                            with ui.element('div').classes('adv-image-container img-loading-container w-full').style('height: calc(100% - 48px);'):
-                                adv_state.image_el = ui.html(quick_view_img_html(
-                                    img_url, sys_id, katz_place(_img, page_idx), is_oxford=is_oxford,
-                                    credit_falls_back_to_nli=bool(library_image_credit),
-                                    rotation=adv_state.rotation, page=page), sanitize=False)
-                                ui.run_javascript('setTimeout(() => { if(window.advViewer) window.advViewer.init(); initProgressiveImages(); }, 200);')
+                        with ui.card().classes('flex-1 h-full overflow-hidden qv-fs-image qv-image-card').style('border-radius: 12px;'):
+                            _draw_image_card()
 
                 return  # Exit early for fullscreen mode
 
@@ -3112,17 +3249,77 @@ def open_advanced_dialog(search_state, refs, index, result):
                 pass  # Enrichment failed for this item; continue with available data
             catalog_source_count = len(fjms_data.get('source_names', []))
 
+            # The bars' handlers (design review 2026-12, web item 7): the manuscript row, the page's row,
+            # the image's head and the phone's ⋮ share them.
+            # View mode: the version on screen -- a scholarly transcription the hit opened on or the
+            # reader chose, not the page's automatic text; a translation sends the page's text
+            # (parallels_text). Edit mode: the page text the editor shows.
+            text_for_parallels = current_text or snippet.replace('*', '') or display_text
+
+            def _find_parallels(page_text, on_screen):
+                if on_screen:
+                    text = parallels_text(page_text, current_display_text.get('value'),
+                                          current_display_text.get('version'))
+                else:
+                    # Editing: the editor's text as typed (its textarea is bound to
+                    # adv_state.edit_text), not the page it started from.
+                    text = parallels_text(page_text, getattr(adv_state, 'edit_text', None))
+                dialog.close()
+                # Kept in this browser's storage, not put in the address: a long page made
+                # an address nginx refused (web/parallels_handoff.py).
+                open_parallels(text)
+
+            def _open_parallels(t=text_for_parallels, on_screen=not adv_state.edit_mode):
+                _find_parallels(t, on_screen)
+
+            adv_result_sys_id = result.get('display', {}).get('id')
+
+            def _add_to_puzzle(sid=adv_result_sys_id, p_num=current_p_num, suffix=_vol_suffix):
+                # By its place, not the locator's FL id (web/puzzle_add_link.py).
+                ui.navigate.to(f'/puzzle?add={puzzle_add_param(sid, p_num, suffix)}')
+
+            def toggle_image():
+                adv_state.show_image_panel = not adv_state.show_image_panel
+                render_content(result)
+
+            # The joins, in view mode, as the version chooser and Send comment
+            joins_here = bool(shelfmark) and reading_view and not adv_state.edit_mode
+            _qv_joins_url = f'/joins-lab?sys_id={sys_id}'
+            if adv_state.volume_ie:
+                _qv_joins_url += f'&volume_ie={adv_state.volume_ie}'
+
+            def navigate_to_join(target_shelfmark: str):
+                dialog.close()
+                ui.navigate.to(f'/browse?shelfmark={target_shelfmark}')
+
+            def _open_joins():
+                # in the content, not in the ⋮ menu: a dialog made in a closed menu is never shown
+                with adv_state.content_container:
+                    create_joins_dialog(shelfmark=shelfmark, document_id=sys_id, on_navigate=navigate_to_join,
+                                        find_joins_url=_qv_joins_url)
+
             # === Info Bar (outside scroll area) ===
             adv_state.info_bar_container.clear()
             with adv_state.info_bar_container:
                 with ui.column().classes('w-full max-w-6xl mx-auto px-4 py-2 gap-1'):
-                    # Row 1: Shelfmark + action buttons
-                    with ui.row().classes('items-center justify-between w-full gap-2'):
-                        # Left: Shelfmark (compact)
-                        with ui.row().classes('items-center gap-2 min-w-0 flex-shrink'):
-                            _isolated_label(display_shelfmark, classes='text-sm font-bold truncate', as_written=True, style=(
-                                'color: var(--primary-700); max-width: 400px;'
-                            ))
+                    # The manuscript's row (design review 2026-12, web item 7): its name and title;
+                    # Browse and Parallels Search (it was at the foot, as Find Parallels); the list's
+                    # star; what is known of it and the joins (they were under the text). A phone: the
+                    # shelfmark, Browse, the star and ⋮, then the title and what is known (common.css).
+                    with ui.row().classes('w-full items-center qv-ms-row'):
+                        with ui.row().classes('items-center no-wrap min-w-0 qv-ms-name'):
+                            _name_style = 'color: var(--primary-700);'
+                            if display_shelfmark != shelfmark:
+                                # the library's name too where there is room; on a phone the shelfmark
+                                # alone, never "C..."
+                                _isolated_label(display_shelfmark, classes=f'text-sm font-bold truncate {qv.WIDE}',
+                                                as_written=True, style=_name_style)
+                                _isolated_label(shelfmark, classes=f'text-sm font-bold truncate {qv.PHONE}',
+                                                as_written=True, style=_name_style)
+                            else:
+                                _isolated_label(display_shelfmark, classes='text-sm font-bold truncate',
+                                                as_written=True, style=_name_style)
+                        with ui.row().classes('items-center no-wrap gap-0 min-w-0 qv-ms-sub') as _sub:
                             # Resolve translated title for info bar — always language-aware
                             _adv_title = title
                             if sys_id and search_state.title_translations:
@@ -3163,48 +3360,41 @@ def open_advanced_dialog(search_state, refs, index, result):
                                         'text-xs truncate'
                                     ).props('dir="auto"').style(f'color: var(--text-muted); direction: {_adv_dir}; unicode-bidi: isolate; max-width: 350px;')
 
-                        # Right: Action buttons
-                        with ui.row().classes('items-center gap-1 shrink-0 flex-wrap'):
+                        qv.drop_if_empty(_sub)
+                        ui.element('div').classes('qv-ms-grow')
+
+                        with ui.row().classes('items-center no-wrap qv-ms-go'):
                             if sys_id:
                                 _browse_button(_browse_url())
+                            if text_for_parallels:
+                                ui.button(tr('Parallels Search'), icon=tool_icon('parallels'), on_click=_open_parallels).props(
+                                    f'outline dense no-caps size=sm color=primary aria-label="{tr("Parallels Search")}" '
+                                    f'data-testid="qv-parallels"').classes(qv.WIDE).tooltip(tr('Search for Parallels'))
 
                             def make_add_handler(r):
                                 def handler():
                                     show_add_to_list_dialog(r)
                                 return handler
-                            adv_result_sys_id = result.get('display', {}).get('id')
                             adv_result_in_list = state.lists_mgr and adv_result_sys_id and state.lists_mgr.is_item_in_any_list(adv_result_sys_id)
                             ui.button(icon='star' if adv_result_in_list else 'star_border', on_click=make_add_handler(result)).props(
                                 f'flat round size=sm aria-label="{tr("In List") if adv_result_in_list else tr("Add to List")}"'
                             ).style('color: var(--accent-amber);').tooltip(tr('In List') if adv_result_in_list else tr('Add to List'))
 
+                            # A phone's ⋮: what a wider screen has in sight on this row, the page's row
+                            # and the image's head
+                            _more = []
+                            if text_for_parallels:
+                                _more.append((tr('Parallels Search'), tool_icon('parallels'), _open_parallels))
                             if WEB_PUZZLE_ENABLED:
-                                # Add to Puzzle button
-                                def _make_puzzle_handler(sid=adv_result_sys_id, p_num=current_p_num, suffix=_vol_suffix):
-                                    def handler():
-                                        # By its place, not the locator's FL id (web/puzzle_add_link.py).
-                                        param = puzzle_add_param(sid, p_num, suffix)
-                                        ui.navigate.to(f'/puzzle?add={param}')
-                                    return handler
-                                ui.button(icon='extension', on_click=_make_puzzle_handler()).props(
-                                    f'flat round size=sm aria-label="{tr("Add to Puzzle")}"'
-                                ).tooltip(tr('Add to Puzzle'))
-
+                                _more.append((tr('Add to Puzzle'), tool_icon('puzzle'), _add_to_puzzle))
                             if has_image:
-                                def toggle_image():
-                                    adv_state.show_image_panel = not adv_state.show_image_panel
-                                    render_content(result)
-                                ui.button(
-                                    icon='image' if adv_state.show_image_panel else 'hide_image',
-                                    on_click=toggle_image
-                                ).props(
-                                    f'flat round size=sm aria-label="{tr("Hide Image") if adv_state.show_image_panel else tr("Show Image")}"'
-                                ).tooltip(
-                                    tr('Hide Image') if adv_state.show_image_panel else tr('Show Image')
-                                )
+                                _more.append((tr('Hide image'), 'hide_image', toggle_image) if adv_state.show_image_panel
+                                             else (tr('Show image'), 'image', toggle_image))
+                            if joins_here:
+                                _more.append((tr('Joined Fragments'), tool_icon('joins'), _open_joins))
+                            qv.more_menu(_more)
 
-                            ui.separator().props('vertical').classes('h-4')
-
+                        with ui.row().classes('items-center qv-ms-facts') as _facts:
                             # Bibliography / Catalog buttons
                             if fjms_bib:
                                 fjms_dlg = create_fjms_bibliography_dialog(
@@ -3213,7 +3403,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 ui.button(
                                     f'{tr("Bib")} ({len(fjms_bib)})',
                                     icon='menu_book', on_click=fjms_dlg.open,
-                                ).props('outline dense size=sm').classes('text-xs').tooltip(tr('Bibliography FJMS'))
+                                ).props('outline dense no-caps size=sm').classes('text-xs').tooltip(tr('Bibliography FJMS'))
                             if marc_bib:
                                 nli_dlg = create_nli_bibliography_dialog(
                                     marc_bib, sys_id, shelfmark=shelfmark or '',
@@ -3221,20 +3411,20 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 ui.button(
                                     f'{tr("Ktiv")} ({len(marc_bib)})',
                                     icon='menu_book', on_click=nli_dlg.open,
-                                ).props('outline dense size=sm').classes('text-xs').tooltip(tr('Bibliography Ktiv'))
+                                ).props('outline dense no-caps size=sm').classes('text-xs').tooltip(tr('Bibliography Ktiv'))
                             if catalog_source_count > 0:
                                 ui.button(
-                                    f'{tr("Cat")} ({catalog_source_count})',
+                                    f'{tr("Catalog rec.")} ({catalog_source_count})',
                                     icon='description',
                                     on_click=lambda s=sys_id, sm=shelfmark or '': show_catalog_dialog(s, sm, fjms),
-                                ).props('outline dense size=sm').classes('text-xs').tooltip(tr('Catalog Records'))
+                                ).props('outline dense no-caps size=sm').classes('text-xs').tooltip(tr('Catalog Records'))
 
                             # PGP expander button
                             if pgp_metadata:
                                 ui.button(
                                     'PGP', icon='verified',
                                     on_click=lambda: _open_info_section('pgp'),
-                                ).props('outline dense size=sm color=green').classes('text-xs')
+                                ).props('outline dense no-caps size=sm color=green').classes('text-xs')
 
                             # FJMS expander button
                             catalog_records = fjms_data.get('catalog_records')
@@ -3242,63 +3432,115 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 ui.button(
                                     'FJMS', icon='library_books',
                                     on_click=lambda: _open_info_section('fjms'),
-                                ).props('outline dense size=sm color=purple').classes('text-xs')
+                                ).props('outline dense no-caps size=sm color=purple').classes('text-xs')
 
-                    # Row 2: Chips (source, page, result#, domains)
-                    with ui.row().classes('items-center gap-2 flex-wrap'):
-                        if source:
-                            with ui.element('div').classes('flex items-center gap-1 px-2 py-0.5 rounded-full').style(
-                                'background: var(--primary-100); color: var(--primary-700);'
-                            ):
-                                ui.icon('source').classes('text-xs')
-                                ui.label(source).classes('text-xs font-medium')
+                            # The joins with this manuscript (a phone: in the ⋮)
+                            if joins_here:
+                                from web.components import create_joins_button
+                                create_joins_button(
+                                    shelfmark=shelfmark,
+                                    document_id=sys_id,
+                                    on_navigate=navigate_to_join,
+                                    find_joins_url=_qv_joins_url,
+                                    label=tr('Joins'),
+                                ).classes(f'text-xs {qv.WIDE}').props(remove='flat').props(
+                                    'outline data-testid="qv-joins"')
+                        qv.drop_if_empty(_facts)
 
-                        with ui.element('div').classes('flex items-center gap-1 px-2 py-0.5 rounded-full').style(
-                            'background: var(--accent-blue); color: white;'
-                        ):
-                            ui.icon('description').classes('text-xs')
-                            ui.label(_page_of_pages(current_p_num, total_pages)).classes('text-xs font-medium')
+                    # The page's line (design review 2026-12, web item 7): previous, the page, next (they
+                    # turn the image too), its words, Add to Puzzle (this page among its fragments; a
+                    # phone's is in the ⋮); then the subjects and the printed mark. The pager and the words
+                    # were the text's head's, the puzzle the manuscript row's; the source is the text's
+                    # head's now, the result's number the green bar's. No pager while editing: the page's
+                    # own text is being edited.
+                    domains = fjms_data.get('domains')
+                    printed = bool(adv_state.current_sys_id and adv_state.current_sys_id in search_state.printed_ids)
+                    with ui.row().classes('w-full items-center qv-page-row'):
+                        if total_pages > 1 and not adv_state.edit_mode:
+                            with ui.row().classes('items-center no-wrap qv-pager').props('role="group"'):
+                                prev_page_btn = ui.button(
+                                    icon='chevron_right' if is_rtl() else 'chevron_left',
+                                    on_click=lambda: load_page(direction=-1)
+                                ).props(f'flat round dense aria-label="{tr("Previous Page")}" '
+                                        f'{QUICK_VIEW_KEY_ATTR}=prev-page').tooltip(
+                                    f'{tr("Previous Page")} '
+                                    f'({_quick_view_key_hint(is_rtl(), forward=False, page=True)})')
+                                prev_page_btn.set_enabled(current_p_num > 1)
 
-                        with ui.element('div').classes('flex items-center gap-1 px-2 py-0.5 rounded-full').style(
-                            'background: var(--bg-tertiary); color: var(--text-secondary);'
-                        ):
-                            ui.icon('tag').classes('text-xs')
-                            ui.label(f"#{adv_state.current_result_idx + 1}").classes('text-xs font-medium')
+                                page_input = ui.number(value=current_p_num, min=1, max=total_pages).classes(
+                                    'qv-page-input').props(f'dense outlined aria-label="{tr("Page")}"')
+                                ui.label(f"/ {total_pages}").classes('text-sm').style('color: var(--text-secondary);')
 
-                        # Subject Domains inline
-                        domains = fjms_data.get('domains')
-                        if domains:
-                            lang = get_language()
-                            all_domain_names = {d['domain'] for d in domains}
-                            for dom in domains:
-                                parent = dom.get('parent_domain')
-                                if parent and parent in all_domain_names and parent != dom['domain']:
-                                    continue
-                                display_name = dom['domain_heb'] if lang == 'he' else dom['domain']
-                                ui.link(
-                                    display_name,
-                                    f'/search?domain={quote(dom["domain"])}'
-                                ).classes('text-xs px-2 py-0.5 rounded-full no-underline').style(
-                                    'background: #f3e8ff; color: #7c3aed;'
-                                )
+                                async def go_to_page():
+                                    try:
+                                        p = int(page_input.value) if page_input.value else 1
+                                        p = max(1, min(total_pages, p))
+                                        await load_page(p_num=p)
+                                    except (ValueError, TypeError):
+                                        pass
+                                page_input.on('keydown.enter', lambda: go_to_page())
 
-                        # Printed material indicator in advanced view
-                        if adv_state.current_sys_id and adv_state.current_sys_id in search_state.printed_ids:
-                            from shared.fjms_service import PRINTED_BADGE_COLORS, PRINTED_LABEL_EN, PRINTED_LABEL_HE
-                            from web.translations import get_language as _get_lang
-                            _bg, _fg = PRINTED_BADGE_COLORS
-                            _plabel = PRINTED_LABEL_HE if _get_lang() == 'he' else PRINTED_LABEL_EN
-                            with ui.element('div').classes('flex items-center gap-1 px-2 py-0.5 rounded-full').style(
-                                f'background: {_bg}; color: {_fg};'
-                            ):
-                                ui.icon('print').classes('text-xs')
-                                ui.label(_plabel).classes('text-xs font-medium')
+                                next_page_btn = ui.button(
+                                    icon='chevron_left' if is_rtl() else 'chevron_right',
+                                    on_click=lambda: load_page(direction=1)
+                                ).props(f'flat round dense aria-label="{tr("Next Page")}" '
+                                        f'{QUICK_VIEW_KEY_ATTR}=next-page').tooltip(
+                                    f'{tr("Next Page")} '
+                                    f'({_quick_view_key_hint(is_rtl(), forward=True, page=True)})')
+                                next_page_btn.set_enabled(current_p_num < total_pages)
+                        else:
+                            ui.label(f"{tr('Page')} {current_p_num}").classes('text-sm font-medium qv-page-name')
+                        if display_text:
+                            word_count = len(display_text.split())
+                            ui.label(f"{word_count} {tr('words')}").classes('text-xs qv-page-words')
+                        if WEB_PUZZLE_ENABLED:
+                            ui.button(tr('Puzzle'), icon=tool_icon('puzzle'), on_click=_add_to_puzzle).props(
+                                f'flat dense no-caps size=sm aria-label="{tr("Add to Puzzle")}" data-testid="qv-puzzle"'
+                            ).classes(f'text-primary {qv.WIDE}').tooltip(tr('Add to Puzzle'))
+                        if domains or printed:
+                            ui.element('div').classes('qv-page-grow')
+                            with ui.row().classes('items-center gap-2 flex-wrap qv-ms-tags'):
+                                if domains:
+                                    lang = get_language()
+                                    all_domain_names = {d['domain'] for d in domains}
+                                    _shown_names = set()
+                                    for dom in domains:
+                                        parent = dom.get('parent_domain')
+                                        if parent and parent in all_domain_names and parent != dom['domain']:
+                                            continue
+                                        display_name = dom['domain_heb'] if lang == 'he' else dom['domain']
+                                        if dom['domain'] in _shown_names:
+                                            continue   # one subject twice (Piyyut, with two Hebrew names): once
+                                        _shown_names.add(dom['domain'])
+                                        ui.link(
+                                            display_name,
+                                            f'/search?domain={quote(dom["domain"])}'
+                                        ).classes('text-xs px-2 py-0.5 rounded-full no-underline').style(
+                                            'background: #f3e8ff; color: #7c3aed;'
+                                        )
+
+                                # Printed material indicator in advanced view
+                                if printed:
+                                    from shared.fjms_service import PRINTED_BADGE_COLORS, PRINTED_LABEL_EN, PRINTED_LABEL_HE
+                                    from web.translations import get_language as _get_lang
+                                    _bg, _fg = PRINTED_BADGE_COLORS
+                                    _plabel = PRINTED_LABEL_HE if _get_lang() == 'he' else PRINTED_LABEL_EN
+                                    with ui.element('div').classes('flex items-center gap-1 px-2 py-0.5 rounded-full').style(
+                                        f'background: {_bg}; color: {_fg};'
+                                    ):
+                                        ui.icon('print').classes('text-xs')
+                                        ui.label(_plabel).classes('text-xs font-medium')
 
             # Phone: one panel at a time -- Text,
             # Image, Info -- from tabs that common.css shows under 640px only;
             # wider screens keep text and image side by side and never see them.
             _active_tab = getattr(adv_state, 'active_tab', 'text') or 'text'
             if _active_tab == 'image' and not (adv_state.show_image_panel and has_image and img_url):
+                _active_tab = 'text'
+            # The Info tab: PGP's and FJMS's details (its Browse, Find Parallels and Copy Text are in the
+            # bars now, design review 2026-12): none, no tab
+            _has_info = bool(pgp_metadata or fjms_data.get('catalog_records'))
+            if _active_tab == 'info' and not _has_info:
                 _active_tab = 'text'
 
             def _set_adv_tab(value):
@@ -3311,11 +3553,12 @@ def open_advanced_dialog(search_state, refs, index, result):
                 remove='adv-tab-text adv-tab-image adv-tab-info', add=f'adv-tab-{_active_tab}')
             with ui.tabs(value=_active_tab, on_change=lambda e: _set_adv_tab(e.value)).classes(
                 'w-full adv-tabs'
-            ).props('dense no-caps active-color=primary indicator-color=primary align=justify') as adv_tabs:
+            ).props('dense inline-label no-caps active-color=primary indicator-color=primary align=justify') as adv_tabs:
                 ui.tab('text', label=tr('Text'), icon='notes')
                 if adv_state.show_image_panel and has_image and img_url:
                     ui.tab('image', label=tr('Image'), icon='image')
-                ui.tab('info', label=tr('Info'), icon='info')
+                if _has_info:
+                    ui.tab('info', label=tr('Info'), icon='info')
 
             # === Two-Panel Layout: Text + Image ===
             with ui.row().classes('w-full gap-4 flex-wrap lg:flex-nowrap'):
@@ -3335,6 +3578,15 @@ def open_advanced_dialog(search_state, refs, index, result):
                     # 'version': the chooser's choice once the reader (or its loader) makes one,
                     # for Find Parallels (shared/edition_target.py::parallels_text).
                     current_display_text = {'value': display_text, 'html': text_html, 'version': shown_version}
+                    async def _copy_page_text():
+                        # View mode: the version on screen (handle_version_change updates
+                        # current_display_text['value']). Edit mode: the editor's text as typed (its
+                        # textarea is bound to adv_state.edit_text). The text's head has the one, the
+                        # edit bar the other (they were Copy Text at the foot, design review 2026-12).
+                        # Nothing on screen (a page without text, an editor cleared) copies nothing,
+                        # "No text to copy": never the hit's snippet, another page's text.
+                        on_screen = adv_state.edit_text if adv_state.edit_mode else current_display_text.get('value')
+                        await copy_result_text(on_screen or '')
 
                     def render_text_section(html_to_render: str):
                         """Render pre-formatted HTML text content + optional line-number gutter.
@@ -3373,7 +3625,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                         verbatim=not (current_display_text.get('version') or {}).get(
                                             'is_translation'),
                                     )
-                                    with ui.element('div').classes('p-6'):
+                                    with ui.element('div').classes('p-6 qv-text-pad'):
                                         ui.html(html_str, sanitize=False)
                                 else:
                                     # a page with no automatic text and no edition (or that text chosen)
@@ -3385,7 +3637,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                     # Page Text Section with inline editing. Built on a page with a reading view
                     # even when nothing is shown yet: the chooser's default renders into it.
                     if display_text or adv_state.edit_mode or reading_view:
-                        with ui.card().classes('w-full').style(f'border-radius: 16px; {panel_border}'):
+                        with ui.card().classes('w-full qv-text-card').style(f'border-radius: 16px; {panel_border}'):
 
                             if adv_state.edit_mode:
                                 # === EDIT MODE ===
@@ -3400,6 +3652,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                                             ui.label(tr('Unsaved')).classes('text-orange-600 text-sm')
 
                                     with ui.row().classes('gap-2'):
+                                        ui.button(icon='content_copy', on_click=_copy_page_text).props(
+                                            f'flat round dense aria-label="{tr("Copy Text")}"').tooltip(tr('Copy Text'))
                                         ui.button(tr('Cancel'), icon='close', on_click=lambda: cancel_edit(result)).props('flat dense color=grey')
                                         ui.button(tr('Save'), icon='save', on_click=lambda: save_draft(sys_id, shelfmark, current_p_num, current_text or '')).props('flat dense color=primary')
                                         ui.button(tr('Submit'), on_click=lambda: submit_correction(sys_id, shelfmark, current_p_num, current_text or '', result)).props('unelevated dense color=green')
@@ -3424,69 +3678,66 @@ def open_advanced_dialog(search_state, refs, index, result):
 
                             else:
                                 # === VIEW MODE ===
-                                # Header with page info, page navigation, and actions
-                                with ui.row().classes('items-center justify-between w-full px-4 py-2 border-b').style('border-color: var(--border-light);'):
-                                    with ui.row().classes('items-center gap-2'):
-                                        ui.icon('article').classes('text-lg').style('color: var(--primary-600);')
-                                        ui.label(f"{tr('Page')} {current_p_num}").classes('text-sm font-bold')
-                                        word_count = len(display_text.split()) if display_text else 0
-                                        ui.label(f"({word_count} {tr('words')})").classes('text-xs').style('color: var(--text-muted);')
+                                # The text's head (design review 2026-12, web item 7), as Browse's: the
+                                # version (the source, the chooser and its help) and the dictionaries, then
+                                # what is done with the text (copy, Edit, Send comment), and the line numbers'
+                                # button above the numbers. The chooser, the dictionaries and Send comment
+                                # were in a row under the text, the page's name and pager here: they are the
+                                # page's row now.
+                                with ui.row().classes('w-full items-center qv-text-head'):
+                                    version_g, display_g, acts_g, lines_g = qv.text_head_groups()
+                                    # The image hidden, the way back where it was: at this head's end, on
+                                    # the image's side (the image is after the text), its name in words
+                                    if has_image and not adv_state.show_image_panel:
+                                        ui.button(tr('Show image'), icon='image', on_click=toggle_image).props(
+                                            f'flat dense no-caps size=sm aria-label="{tr("Show image")}" '
+                                            f'data-testid="qv-text-show-image"'
+                                        ).classes('text-primary qv-text-show-image').tooltip(tr('Show image'))
+                                # While the dictionaries are on, what a click on a word does and "type a
+                                # word": a small row under the head, above the text
+                                dict_hint_row = None
+                                if dict_popover is not None and reading_view:
+                                    from web.components.blau_panel import HINT_ROW_CLASS
+                                    dict_hint_row = ui.row().classes(f'w-full items-center no-wrap {HINT_ROW_CLASS}')
 
-                                        # Page navigation (merged into header)
-                                        if total_pages > 1:
-                                            ui.separator().props('vertical').classes('h-4 mx-1')
-                                            prev_page_btn = ui.button(
-                                                icon='chevron_right' if is_rtl() else 'chevron_left',
-                                                on_click=lambda: load_page(direction=-1)
-                                            ).props(f'flat round size=xs aria-label="{tr("Previous Page")}" '
-                                                    f'{QUICK_VIEW_KEY_ATTR}=prev-page').tooltip(
-                                                f'{tr("Previous Page")} '
-                                                f'({_quick_view_key_hint(is_rtl(), forward=False, page=True)})')
-                                            prev_page_btn.set_enabled(current_p_num > 1)
+                                source_chip = None
+                                with version_g:
+                                    # the result's source, the version the search found the hit in (it was a
+                                    # chip under the shelfmark); beside the chooser only where it is not the
+                                    # version on screen (below)
+                                    if source:
+                                        # its colours: common.css (.qv-source), legible in every theme
+                                        with ui.element('div').classes(
+                                                'flex items-center gap-1 px-2 py-0.5 rounded-full qv-source') as source_chip:
+                                            ui.icon('source').classes('text-xs')
+                                            ui.label(f"{tr('Source:')} {source}").classes('text-xs font-medium')
 
-                                            page_input = ui.number(value=current_p_num, min=1, max=total_pages).classes('w-20').props('dense outlined borderless')
-                                            ui.label(f"/{total_pages}").classes('text-xs').style('color: var(--text-secondary);')
+                                with lines_g:
+                                    def _toggle_quick_view_line_numbers():
+                                        from web.safe_storage import safe_user_get, safe_user_set
+                                        current = bool(safe_user_get('ui.show_line_numbers', True))
+                                        safe_user_set('ui.show_line_numbers', not current)
+                                        render_text_section(current_display_text.get('html', ''))
 
-                                            async def go_to_page():
-                                                try:
-                                                    p = int(page_input.value) if page_input.value else 1
-                                                    p = max(1, min(total_pages, p))
-                                                    await load_page(p_num=p)
-                                                except (ValueError, TypeError):
-                                                    pass
-                                            page_input.on('keydown.enter', lambda: go_to_page())
+                                    ui.button(
+                                        icon='format_list_numbered',
+                                        on_click=_toggle_quick_view_line_numbers,
+                                    ).props(f'flat round dense aria-label="{tr("Toggle line numbers")}"').tooltip(tr('Toggle line numbers'))
 
-                                            next_page_btn = ui.button(
-                                                icon='chevron_left' if is_rtl() else 'chevron_right',
-                                                on_click=lambda: load_page(direction=1)
-                                            ).props(f'flat round size=xs aria-label="{tr("Next Page")}" '
-                                                    f'{QUICK_VIEW_KEY_ATTR}=next-page').tooltip(
-                                                f'{tr("Next Page")} '
-                                                f'({_quick_view_key_hint(is_rtl(), forward=True, page=True)})')
-                                            next_page_btn.set_enabled(current_p_num < total_pages)
-
-                                    with ui.row().classes('gap-1'):
-                                        # Line-number toggle.
-                                        def _toggle_quick_view_line_numbers():
-                                            from web.safe_storage import safe_user_get, safe_user_set
-                                            current = bool(safe_user_get('ui.show_line_numbers', True))
-                                            safe_user_set('ui.show_line_numbers', not current)
-                                            render_text_section(current_display_text.get('html', ''))
-
-                                        ui.button(
-                                            icon='format_list_numbered',
-                                            on_click=_toggle_quick_view_line_numbers,
-                                        ).props(f'flat round size=sm aria-label="{tr("Toggle line numbers")}"').tooltip(tr('Toggle line numbers'))
-                                        # Copy the version on screen: handle_version_change updates
-                                        # current_display_text['value'] (raw text, never the 'html' key).
-                                        ui.button(icon='content_copy', on_click=lambda: copy_result_text(current_display_text.get('value') or '')).props(f'flat round size=sm aria-label="{tr("Copy Text")}"').tooltip(tr('Copy Text'))
-                                        # Edit starts from the automatic text -- empty on a page without
-                                        # one -- and is saved as the reader's version, as in Browse (GS-277).
-                                        if reading_view:
-                                            ui.button(icon='edit', on_click=lambda: toggle_edit_mode(current_text or '')).props(f'flat round size=sm aria-label="{tr("Edit")}"').tooltip(tr('Edit'))
+                                with acts_g:
+                                    ui.button(icon='content_copy', on_click=_copy_page_text).props(
+                                        f'flat round dense aria-label="{tr("Copy Text")}"').tooltip(tr('Copy Text'))
+                                    # Edit starts from the automatic text -- empty on a page without
+                                    # one -- and is saved as the reader's version, as in Browse (GS-277).
+                                    # Edit and Send Comment keep their words where there is room; a phone
+                                    # has their icons, each keeping its name.
+                                    if reading_view:
+                                        ui.button(tr('Edit'), icon='edit', on_click=lambda: toggle_edit_mode(current_text or '')).props(
+                                            f'flat dense no-caps size=sm aria-label="{tr("Edit")}"'
+                                        ).classes(f'text-primary {qv.ICON_COLLAPSE}').tooltip(tr('Edit Transcription'))
 
                                 # Text content - create container (same scope as outer text_content_container)
-                                text_content_container = ui.element('div').classes('w-full')
+                                text_content_container = ui.element('div').classes('w-full qv-text-body')
                                 # The dictionary lookup's marks (they survive the text's redraws).
                                 if dict_popover is not None:
                                     dict_pane_on = dictionaries.mark_pane(text_content_container)
@@ -3494,262 +3745,86 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 # Initial render (use highlighted HTML)
                                 render_text_section(text_html)
 
-                    # Community Features Row (compact) - only in view mode
-                    if reading_view and not adv_state.edit_mode:
-                        with ui.row().classes('gap-2 flex-wrap items-center'):
-                            from web.components import (
-                                create_version_selector,
-                                create_comment_button, create_joins_button
-                            )
+                                # The version chooser, Send comment and the dictionaries: drawn into the head
+                                # once the text is (the chooser's default renders into it)
+                                if reading_view:
+                                    from web.components import create_version_selector, create_comment_button
+                                    def handle_version_change(new_text: str, version_info: dict):
+                                        """Handle version selection - update displayed text."""
+                                        if (adv_state.result_seq, adv_state.page_seq) != drawn_for or _dialog_gone():
+                                            # The chooser of a page or result already left (its controls stay
+                                            # until the next one is drawn): its choice is not the new page's.
+                                            return
+                                        if version_info.get('is_fgp') or version_info.get('source') == 'fgp':
+                                            new_text = _fgp_text_for_display(new_text)
+                                        current_display_text['value'] = new_text
+                                        current_display_text['version'] = version_info
+                                        if not version_info.get('is_default'):
+                                            # The reader's own: a redraw of this page keeps it (full screen, a
+                                            # late page count); the chooser's default is not kept.
+                                            adv_state.reader_choice = {'text': new_text, 'info': version_info}
+                                        # Re-apply search term highlighting to new version text
+                                        new_html = _apply_highlight_marks(new_text or '', adv_state.highlight_terms,
+                                                                          adv_state.highlight_pattern,
+                                                                          adv_state.highlight_snippet,
+                                                                          adv_state.highlight_crossing)
+                                        current_display_text['html'] = new_html
+                                        render_text_section(new_html)
+                                        source = version_info.get('source', 'unknown')
 
-                            # The dictionary switch, its hint and the "type a word" button, as in Browse.
-                            if dict_popover is not None and text_content_container is not None:
-                                dictionaries.switch(text_content_container, dict_popover, dict_pane_on)
+                                        if source == 'pgp':
+                                            attribution = version_info.get('attribution', 'PGP')
+                                            ui.notify(f"{tr('PGP Transcription')} - {attribution}", type='positive')
+                                        elif source == 'translation':
+                                            attribution = version_info.get('attribution', '')
+                                            language = version_info.get('language', '')
+                                            ui.notify(f"{language} {tr('Translation')} - {attribution}", type='info')
+                                        elif source == 'user' and version_info.get('author'):
+                                            ui.notify(f"{tr('Showing version by')} {version_info.get('author')}", type='info')
+                                        elif source in ('V0.7', 'V0.8'):
+                                            ui.notify(f"{tr('Showing')} {source}", type='info')
 
-                            def handle_version_change(new_text: str, version_info: dict):
-                                """Handle version selection - update displayed text."""
-                                if (adv_state.result_seq, adv_state.page_seq) != drawn_for or _dialog_gone():
-                                    # The chooser of a page or result already left (its controls stay
-                                    # until the next one is drawn): its choice is not the new page's.
-                                    return
-                                if version_info.get('is_fgp') or version_info.get('source') == 'fgp':
-                                    new_text = _fgp_text_for_display(new_text)
-                                current_display_text['value'] = new_text
-                                current_display_text['version'] = version_info
-                                if not version_info.get('is_default'):
-                                    # The reader's own: a redraw of this page keeps it (full screen, a
-                                    # late page count); the chooser's default is not kept.
-                                    adv_state.reader_choice = {'text': new_text, 'info': version_info}
-                                # Re-apply search term highlighting to new version text
-                                new_html = _apply_highlight_marks(new_text or '', adv_state.highlight_terms,
-                                                                  adv_state.highlight_pattern,
-                                                                  adv_state.highlight_snippet,
-                                                                  adv_state.highlight_crossing)
-                                current_display_text['html'] = new_html
-                                render_text_section(new_html)
-                                source = version_info.get('source', 'unknown')
+                                    with version_g:
+                                        _chooser_box = create_version_selector(
+                                            document_id=sys_id,
+                                            page_number=current_p_num,
+                                            original_text=current_text or '',
+                                            on_version_change=handle_version_change,
+                                            pgp_transcription=pgp_transcription,
+                                            all_sources=all_sources,
+                                            full_original_text=_fgp_full_htr,
+                                            # The SAME
+                                            # phrase the initial `display_text` decision above used.
+                                            # Without it the selector's delayed loader re-ran the
+                                            # chooser under plain PGP-first precedence and, ~0.1 s
+                                            # later, replaced the hit-containing text with a
+                                            # transcription that does not contain the hit.
+                                            must_contain=_hit_scope_phrase(snippet, adv_state, page),
+                                            prefer_version=_hit_scope_version(result, adv_state, page),
+                                            reader_choice=adv_state.reader_choice,
+                                        )
+                                    _source_chip_follows(source_chip, _chooser_box, source)
 
-                                if source == 'pgp':
-                                    attribution = version_info.get('attribution', 'PGP')
-                                    ui.notify(f"{tr('PGP Transcription')} - {attribution}", type='positive')
-                                elif source == 'translation':
-                                    attribution = version_info.get('attribution', '')
-                                    language = version_info.get('language', '')
-                                    ui.notify(f"{language} {tr('Translation')} - {attribution}", type='info')
-                                elif source == 'user' and version_info.get('author'):
-                                    ui.notify(f"{tr('Showing version by')} {version_info.get('author')}", type='info')
-                                elif source in ('V0.7', 'V0.8'):
-                                    ui.notify(f"{tr('Showing')} {source}", type='info')
+                                    with acts_g:
+                                        create_comment_button(
+                                            document_id=sys_id,
+                                            page_number=current_p_num,
+                                            shelfmark=shelfmark,
+                                            size='sm'
+                                        ).classes(qv.ICON_COLLAPSE).props('no-caps')
 
-                            create_version_selector(
-                                document_id=sys_id,
-                                page_number=current_p_num,
-                                original_text=current_text or '',
-                                on_version_change=handle_version_change,
-                                pgp_transcription=pgp_transcription,
-                                all_sources=all_sources,
-                                full_original_text=_fgp_full_htr,
-                                # The SAME
-                                # phrase the initial `display_text` decision above used.
-                                # Without it the selector's delayed loader re-ran the
-                                # chooser under plain PGP-first precedence and, ~0.1 s
-                                # later, replaced the hit-containing text with a
-                                # transcription that does not contain the hit.
-                                must_contain=_hit_scope_phrase(snippet, adv_state, page),
-                                prefer_version=_hit_scope_version(result, adv_state, page),
-                                reader_choice=adv_state.reader_choice,
-                            )
-
-                            create_comment_button(
-                                document_id=sys_id,
-                                page_number=current_p_num,
-                                shelfmark=shelfmark,
-                                size='sm'
-                            )
-
-                            if shelfmark:
-                                def navigate_to_join(target_shelfmark: str):
-                                    dialog.close()
-                                    ui.navigate.to(f'/browse?shelfmark={target_shelfmark}')
-
-                                # Pass find_joins_url so Quick View button/dialog carry Lab link
-                                _qv_joins_url = f'/joins-lab?sys_id={sys_id}'
-                                if adv_state.volume_ie:
-                                    _qv_joins_url += f'&volume_ie={adv_state.volume_ie}'
-
-                                create_joins_button(
-                                    shelfmark=shelfmark,
-                                    document_id=sys_id,
-                                    on_navigate=navigate_to_join,
-                                    find_joins_url=_qv_joins_url,
-                                )
+                                    # The dictionary switch, its hint and the "type a word" button, as in Browse.
+                                    if dict_popover is not None:
+                                        with display_g:
+                                            dictionaries.switch(text_content_container, dict_popover, dict_pane_on,
+                                                                hint_row=dict_hint_row)
+                                qv.drop_if_empty(display_g)
 
                 # Right Panel: Image viewer (toggleable)
                 if adv_state.show_image_panel and has_image and img_url:
                     with ui.column().classes('flex-1 min-w-[300px] adv-image-col'):
-                        with ui.card().classes('w-full').style('border-radius: 16px; overflow: hidden;'):
-                            # Image controls header: one row; the sliders sit
-                            # behind the `tune` button.
-                            with ui.row().classes('w-full items-center justify-between p-3 adv-image-head').style(
-                                'background: #1a1a1a; border-radius: 8px 8px 0 0;'
-                            ):
-                                ui.label(tr('Manuscript Image')).classes('text-white font-semibold adv-image-title')
-                                _quick_view_library_links(page)
-                                with ui.row().classes('gap-1') as _adv_tools_row:
-                                    ui.button(icon='remove', on_click=lambda: ui.run_javascript('if(window.advViewer) window.advViewer.zoomOut()')).props(f'flat round size=sm text-color=white aria-label="{tr("Zoom out")}"').tooltip(tr('Zoom out'))
-                                    ui.label('100%').classes('adv-zoom-label text-white text-sm px-2')
-                                    ui.button(icon='add', on_click=lambda: ui.run_javascript('if(window.advViewer) window.advViewer.zoomIn()')).props(f'flat round size=sm text-color=white aria-label="{tr("Zoom in")}"').tooltip(tr('Zoom in'))
-                                    ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
-                                    ui.button(icon='rotate_left', on_click=lambda: _adv_rotate_by(-90)).props(f'flat round size=sm text-color=white aria-label="{tr("Rotate Left")}"').tooltip(tr('Rotate Left'))
-                                    ui.button(icon='rotate_right', on_click=lambda: _adv_rotate_by(90)).props(f'flat round size=sm text-color=white aria-label="{tr("Rotate Right")}"').tooltip(tr('Rotate Right'))
-                                    ui.separator().props('vertical').classes('mx-1 h-4 bg-gray-600')
-                                    ui.button(icon='restart_alt', on_click=_adv_reset_view).props(f'flat round size=sm text-color=white aria-label="{tr("Reset View")}"').tooltip(tr('Reset View'))
-
-                            # Image adjustment controls (hidden until `tune`)
-                            with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 adv-image-adjust').style(
-                                'background: #1a1a1a; border-top: 1px solid #333;'
-                            ) as _adv_adjust_row:
-                                # Free rotation, whole degrees either way.
-                                ui.icon('crop_rotate').classes('text-white text-sm').tooltip(tr('Rotation'))
-                                adv_state.rotation_sl = ui.slider(
-                                    min=ROTATION_MIN, max=ROTATION_MAX, step=1, value=adv_state.rotation,
-                                    on_change=_adv_slider_rotation,
-                                ).props(f'dark dense aria-label="{tr("Rotation")}"').classes('w-24 adv-rotate-slider').style('transition: none;')
-                                # The image turns in the browser while the slider moves.
-                                adv_state.rotation_sl.on('update:model-value', js_handler=(
-                                    '(angle) => { if (window.advViewer) window.advViewer.setRotation(angle); }'))
-                                ui.label().bind_text_from(
-                                    adv_state.rotation_sl, 'value', backward=lambda v: f'{clamp_rotation(v)}°'
-                                ).classes('text-white text-xs').style('min-width: 2.8em; direction: ltr; unicode-bidi: isolate;')
-                                ui.icon('brightness_6').classes('text-white text-sm').tooltip(tr('Brightness'))
-                                adv_state.brightness_sl = ui.slider(
-                                    min=-100, max=100, step=1, value=0,
-                                    on_change=lambda e: ui.run_javascript(f'if(window.advViewer) window.advViewer.setBrightness({e.value})')
-                                ).props('dark dense').classes('w-20')
-                                ui.icon('contrast').classes('text-white text-sm').tooltip(tr('Contrast'))
-                                adv_state.contrast_sl = ui.slider(
-                                    min=-100, max=100, step=1, value=0,
-                                    on_change=lambda e: ui.run_javascript(f'if(window.advViewer) window.advViewer.setContrast({e.value})')
-                                ).props('dark dense').classes('w-20')
-                                ui.icon('timeline').classes('text-white text-sm').tooltip(tr('Gamma'))
-                                adv_state.gamma_sl = ui.slider(
-                                    min=20, max=300, step=1, value=100,
-                                    on_change=lambda e: ui.run_javascript(f'if(window.advViewer) window.advViewer.setGamma({e.value / 100})')
-                                ).props('dark dense').classes('w-20')
-                                ui.button(
-                                    icon='exposure',
-                                    on_click=lambda: ui.run_javascript('if(window.advViewer) window.advViewer.toggleInvert()')
-                                ).props(f'flat round size=sm text-color=white aria-label="{tr("Invert Colors")}"').tooltip(tr('Invert Colors'))
-                                def _adv_reset_adj():
-                                    if hasattr(adv_state, 'brightness_sl'): adv_state.brightness_sl.value = 0
-                                    if hasattr(adv_state, 'contrast_sl'): adv_state.contrast_sl.value = 0
-                                    if hasattr(adv_state, 'gamma_sl'): adv_state.gamma_sl.value = 100
-                                    ui.run_javascript('if(window.advViewer) window.advViewer.resetAdjustments()')
-                                    _adv_set_rotation(0)  # the row's rotation too, the zoom kept
-                                ui.button(
-                                    icon='restart_alt',
-                                    on_click=_adv_reset_adj
-                                ).props(f'flat round size=sm text-color=white aria-label="{tr("Reset Image")}"').tooltip(tr('Reset Image'))
-                            with _adv_tools_row:
-                                ui.button(
-                                    icon='tune', on_click=lambda: _adv_adjust_row.classes(toggle='is-open'),
-                                ).props(f'flat round size=sm text-color=white aria-label="{tr("Image adjustments")}"').tooltip(tr('Image adjustments'))
-
-                            # Image display
-                            with ui.element('div').classes('adv-image-container img-loading-container w-full').style('height: 70vh;'):
-                                adv_state.image_el = ui.html(quick_view_img_html(
-                                    img_url, sys_id, katz_place(_img, page_idx), is_oxford=is_oxford,
-                                    credit_falls_back_to_nli=bool(library_image_credit),
-                                    rotation=adv_state.rotation, page=page), sanitize=False)
-                                ui.run_javascript('setTimeout(() => { if(window.advViewer) window.advViewer.init(); initProgressiveImages(); }, 200);')
-
-                            # Attribution footer. The image above can fall back to NLI
-                            # (handleImageError: Oxford proxy -> NLI manifest -> NLI
-                            # proxy), so the credit must be switchable, exactly as on the
-                            # browse page -- otherwise an NLI image keeps the Bodleian
-                            # credit. `switchImageCredit()` looks these attributes up by
-                            # `data-role="image-credit"`; there is
-                            # no link element here, and the helper tolerates its absence.
-                            _adv_credit_nli = QUICK_VIEW_NLI_CREDIT
-                            if _nli_credit:  # NLI's image: the catalogue's credit once known
-                                _adv_credit_nli = _nli_credit
-                            attribution = ''
-                            if is_oxford:
-                                attribution = OXFORD_IMAGE_CREDIT_EN if image_source == 'oxford' else _adv_credit_nli
-                            elif library_image_credit:  # the library's own image (Cambridge, ...)
-                                attribution = library_image_credit
-                            elif _nli_credit:
-                                attribution = _nli_credit
-                            elif page and page.attribution:
-                                attribution = page.attribution
-                            else:
-                                attribution = _adv_credit_nli
-                            # `browse-image-credit`: manuscript_viewer.js hides it (`hidden`, common.css) when no
-                            # source's image loads -- no image, no credit
-                            with ui.row().classes('w-full items-center justify-center gap-2 py-2 browse-image-credit').style(
-                                'background: #2a2a2a; border-radius: 0 0 8px 8px;'
-                            ):
-                                ui.icon('photo_library', size='xs').style('color: #888; font-size: 14px;')
-                                _adv_credit_lbl = ui.label(attribution).classes('text-xs').style(
-                                    'color: #aaa; font-style: italic;')
-                                # A library's image (Cambridge, ...) falls back to NLI's in the
-                                # browser as Oxford's does: its credit must switch with it.
-                                if is_oxford or library_image_credit:
-                                    # set directly, not escaped into a props string (which keeps `&quot;` as
-                                    # text): the catalogue's credits quote "Ktiv"
-                                    _adv_credit_lbl.props['data-role'] = 'image-credit'
-                                    _adv_credit_lbl.props['data-credit-oxford'] = attribution
-                                    _adv_credit_lbl.props['data-credit-nli'] = _adv_credit_nli
-                                adv_state.image_credit_el = _adv_credit_lbl
-
-            # === Actions Section ===
-            with ui.card().classes('w-full p-6 adv-actions-card adv-info').style('border-radius: 16px; background: var(--bg-tertiary);'):
-                h3(tr('Actions'), classes='text-lg font-bold mb-4', style='color: var(--text-primary);')
-
-                with ui.row().classes('gap-4 flex-wrap'):
-                    if sys_id:
-                        browse_url = _browse_url()
-                        # Use ui.link for full page reload to ensure browse page recreates with PGP data
-                        with ui.link(target=browse_url).classes('btn-primary no-underline'):
-                            ui.icon('menu_book').classes('mr-2')
-                            ui.label(tr('Browse the shelfmark'))
-
-                    # View mode: the version on screen -- a scholarly transcription the hit
-                    # opened on or the reader chose, not the page's automatic text;
-                    # a translation sends the page's text (parallels_text). Edit mode:
-                    # the page text the editor shows.
-                    text_for_parallels = current_text or snippet.replace('*', '') or display_text
-
-                    def _find_parallels(page_text, on_screen):
-                        if on_screen:
-                            text = parallels_text(page_text, current_display_text.get('value'),
-                                                  current_display_text.get('version'))
-                        else:
-                            # Editing: the editor's text as typed (its textarea is bound to
-                            # adv_state.edit_text), not the page it started from.
-                            text = parallels_text(page_text, getattr(adv_state, 'edit_text', None))
-                        dialog.close()
-                        # Kept in this browser's storage, not put in the address: a long page made
-                        # an address nginx refused (web/parallels_handoff.py).
-                        open_parallels(text)
-
-                    if text_for_parallels:
-                        ui.button(
-                            tr('Find Parallels'), icon='compare_arrows',
-                            on_click=lambda t=text_for_parallels, on_screen=not adv_state.edit_mode:
-                                _find_parallels(t, on_screen)
-                        ).props('outline')
-
-                    text_to_copy = current_text or snippet.replace('*', '') or display_text
-                    if text_to_copy:
-                        # View mode: copy the version on screen (handle_version_change
-                        # updates current_display_text['value']). Edit mode: the editor
-                        # shows the page text, so copy that.
-                        ui.button(
-                            tr('Copy Text'), icon='content_copy',
-                            on_click=lambda t=text_to_copy, on_screen=not adv_state.edit_mode: copy_result_text(
-                                (current_display_text.get('value') if on_screen else None) or t)
-                        ).props('outline')
+                        with ui.card().classes('w-full qv-image-card').style('border-radius: 16px; overflow: hidden;'):
+                            _draw_image_card(on_hide=toggle_image)
 
     # Initial load (use current_result_idx which handles standalone mode)
 
@@ -3759,7 +3834,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                 with ui.expansion(group='enrichment').classes('w-full pgp-expand adv-info').style(
                     'border-left: 3px solid #27ae60; border-radius: 8px; margin-bottom: 4px;'
                 ).props(f'dense header-class="text-xs font-bold" label="{tr("PGP Details")}"') as _pgp_section:
-                    _info_sections['pgp'] = _pgp_section
+                    _info_section_in_sight('pgp', _pgp_section)
                     with ui.row().classes('gap-6 flex-wrap'):
                         doc_type = pgp_metadata.get('document_type')
                         lang_primary = pgp_metadata.get('languages_primary')
@@ -3879,7 +3954,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                 with ui.expansion(group='enrichment').classes('w-full fjms-expand adv-info').style(
                     'border-left: 3px solid #9b59b6; border-radius: 8px; margin-bottom: 4px;'
                 ).props(f'dense header-class="text-xs font-bold" label="{tr("FJMS Details")}"') as _fjms_section:
-                    _info_sections['fjms'] = _fjms_section
+                    _info_section_in_sight('fjms', _fjms_section)
                     merged = merge_catalog_records(catalog_records)
                     lang = get_language()
 

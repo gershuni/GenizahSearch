@@ -70,7 +70,11 @@ def test_the_viewers_fall_back_to_nli_by_the_scan_s_place():
     import web.pages.search_results as sr
     quick = inspect.getsource(sr)
     assert 'nli_fl=' not in quick.split('def quick_view_img_html', 1)[1].split('\ndef ', 1)[1]
-    assert quick.count("katz_place(") >= 3
+    # the source switch's and the image card's, which the normal layout and full screen both draw
+    assert quick.count("katz_place(") >= 2
+    card = quick.split('def _draw_image_card(', 1)[1].split('\n            def ', 1)[0]
+    assert 'katz_place(' in card
+    assert quick.count('_draw_image_card(') >= 3   # its def, full screen's and the normal layout's
     page = inspect.getsource(browse.create_browse_page)
     assert 'data-nli-fl' not in page
     assert "handleImageError(this, '{safe_sys_id}', {_fallback_page_idx}," in page

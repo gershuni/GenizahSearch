@@ -210,6 +210,19 @@ def _labels(user):
     return {e.text for e in _elements(user) if isinstance(e, ui.label)}
 
 
+def _page_shown(user):
+    """The page on screen as the page's row shows it: 'Page 2/4' from its pager (the number and
+    "/ 4"), 'Page 1' where there is none (one page, a count not come yet). The row's pager replaced the
+    "Page 2/4" chip under the shelfmark (design review 2026-12); full screen keeps its own label."""
+    for e in _elements(user):
+        if isinstance(e, ui.number) and 'qv-page-input' in e.classes and e.value is not None:
+            pager = e.parent_slot.parent
+            total = [c.text for c in pager.default_slot.children if isinstance(c, ui.label)]
+            return f'Page {int(e.value)}' + (total[0].replace('/ ', '/') if total else '')
+    names = [e.text for e in _elements(user) if isinstance(e, ui.label) and 'qv-page-name' in e.classes]
+    return names[0] if names else None
+
+
 def _html(user):
     return ' '.join(e.content for e in _elements(user) if isinstance(e, ui.html))
 
@@ -280,12 +293,12 @@ def test_a_shelfmark_result_without_any_automatic_text_opens_on_its_edition():
         assert _edition_shown(user), (sorted(_labels(user)), _html(user)[:300])
         _assert_reading_view(user)
         # The index has no pages of it (total_pages 0): its 4 images are its pages, not "Page 1/0".
-        assert 'Page 1/4' in _labels(user), sorted(_labels(user))
+        assert _page_shown(user) == 'Page 1/4', _page_shown(user)
 
         [following] = _button(user, 'Next Page')
         _click(user, following)
-        await _wait_until(lambda: 'Page 2/4' in _labels(user))
-        assert 'Page 2/4' in _labels(user)
+        await _wait_until(lambda: _page_shown(user) == 'Page 2/4')
+        assert _page_shown(user) == 'Page 2/4'
         assert 'מְשוך' not in _html(user)  # the edition is of folio 1r
 
     _run(driver)
@@ -294,10 +307,11 @@ def test_a_shelfmark_result_without_any_automatic_text_opens_on_its_edition():
 def test_a_page_count_that_cannot_be_known_is_not_shown_as_zero():
     async def driver(user):
         await user.open(f'{PAGE}?case=uncounted')
-        await _wait_until(lambda: 'Page 1' in _labels(user))
+        await _wait_until(lambda: _page_shown(user) == 'Page 1')
         await asyncio.sleep(0.3)
         labels = _labels(user)
-        assert 'Page 1' in labels and not [label for label in labels if label.endswith('/0')], sorted(labels)
+        assert _page_shown(user) == 'Page 1' and not [label for label in labels if label.endswith(('/0', '/ 0'))], \
+            sorted(labels)
 
     _run(driver)
 
@@ -305,8 +319,8 @@ def test_a_page_count_that_cannot_be_known_is_not_shown_as_zero():
 def test_a_catalogue_only_record_still_gets_no_chooser():
     async def driver(user):
         await user.open(f'{PAGE}?case=catalogue')
-        await _wait_until(lambda: 'Page 1/1' in _labels(user))
-        assert 'Page 1/1' in _labels(user)  # the dialog has rendered the page
+        await _wait_until(lambda: _page_shown(user) == 'Page 1')
+        assert _page_shown(user) == 'Page 1'  # the dialog has rendered the page (its one page: no pager)
         await asyncio.sleep(0.3)  # past a chooser's deferred default
         assert not _history_buttons(user)
         assert not _button(user, 'Edit') and not _button(user, 'Send Comment')
@@ -327,6 +341,13 @@ def test_a_page_with_no_text_and_no_edition_says_so_not_the_hits_snippet():
         assert 'שנייה' not in _html(user)
         assert _version_label(user) == 'V0.8'
         _assert_reading_view(user)
+        # Its Copy copies what is on screen, nothing ("No text to copy"): not the hit's snippet, which
+        # it used to fall back to.
+        with patch.object(search_results, 'copy_result_text', AsyncMock()) as copy:
+            [copy_button] = _button(user, 'Copy Text')
+            _click(user, copy_button)
+            await _wait_until(lambda: copy.await_count)
+        assert copy.await_args.args == ('',), copy.await_args
 
     _run(driver)
 
@@ -335,11 +356,10 @@ def test_a_slow_count_does_not_hold_the_dialog_up():
     # A count that needs the NLI manifest must not leave the dialog blank until it comes.
     async def driver(user):
         await user.open(f'{PAGE}?case=slow')
-        await _wait_until(lambda: 'Page 1' in _labels(user), timeout=2.5)
-        assert 'Page 1' in _labels(user), 'the page did not render before its count came'
-        assert 'Page 1/4' not in _labels(user)
-        await _wait_until(lambda: 'Page 1/4' in _labels(user))
-        assert 'Page 1/4' in _labels(user), sorted(_labels(user))
+        await _wait_until(lambda: _page_shown(user) == 'Page 1', timeout=2.5)
+        assert _page_shown(user) == 'Page 1', 'the page did not render before its count came'
+        await _wait_until(lambda: _page_shown(user) == 'Page 1/4')
+        assert _page_shown(user) == 'Page 1/4', _page_shown(user)
         assert _button(user, 'Next Page')
 
     _run(driver)
@@ -353,16 +373,16 @@ def test_a_late_count_does_not_render_over_the_next_result():
 
     async def driver(user):
         await user.open(f'{PAGE}?case=slow,slow-fetch')
-        await _wait_until(lambda: 'Page 1' in _labels(user), timeout=2.5)
+        await _wait_until(lambda: _page_shown(user) == 'Page 1', timeout=2.5)
         [next_result] = _button(user, 'Next')
         _click(user, next_result)
         await _wait_until(lambda: 'Result 2 / 2' in _labels(user))
         await _wait_until(SLOW_COUNT_DONE.is_set, timeout=10)
         await asyncio.sleep(0.3)  # past the late count's callback
         assert SLOW_COUNT_DONE.is_set() and not SLOW_FETCH_DONE.is_set(), 'the window was not reached'
-        assert 'Page 1/4' not in _labels(user), sorted(_labels(user))
-        await _wait_until(lambda: 'Page 1/2' in _labels(user))
-        assert 'Page 1/2' in _labels(user), sorted(_labels(user))
+        assert _page_shown(user) != 'Page 1/4', _page_shown(user)
+        await _wait_until(lambda: _page_shown(user) == 'Page 1/2')
+        assert _page_shown(user) == 'Page 1/2', _page_shown(user)
 
     _run(driver)
 
@@ -383,7 +403,7 @@ def test_a_load_overtaken_by_the_next_result_does_not_render_over_it():
             await _wait_until(MEDIUM_COUNT_DONE.is_set, timeout=10)
             await asyncio.sleep(0.3)  # past result 1's load resuming
             labels = _labels(user)
-            assert 'Result 2 / 2' in labels and 'Page 1/4' not in labels, sorted(labels)
+            assert 'Result 2 / 2' in labels and _page_shown(user) != 'Page 1/4', sorted(labels)
             assert 'שנייה' in _html(user)
 
     _run(driver)

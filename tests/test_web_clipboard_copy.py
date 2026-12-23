@@ -482,67 +482,54 @@ def test_bulk_copy_text_awaits_the_helper():
                     f"unconditional success toast at line {n.lineno}"
 
 
+def _quick_view_copy_handler():
+    tree = ast.parse((ROOT / "web/pages/search_results.py").read_text(encoding="utf-8"))
+    render_content = _find_def(_find_def(tree, "open_advanced_dialog"), "render_content")
+    return render_content, _find_def(render_content, "_copy_page_text")
+
+
 def test_quick_view_copy_reads_current_version():
     """After a version switch (translation, PGP/FGP edition, community version)
     the Quick View Copy button must copy the text on screen, which lives in
     current_display_text['value'], not the text the view opened with."""
-    tree = ast.parse((ROOT / "web/pages/search_results.py").read_text(encoding="utf-8"))
-    render_content = _find_def(_find_def(tree, "open_advanced_dialog"), "render_content")
-    parents = {}
-    for node in ast.walk(render_content):
-        for child in ast.iter_child_nodes(node):
-            parents[child] = node
-    assign = next(
+    _, handler = _quick_view_copy_handler()
+    calls = [n for n in ast.walk(handler)
+             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "copy_result_text"]
+    assert len(calls) == 1, f"line {handler.lineno}"
+    body_names = {x.id for stmt in handler.body for x in ast.walk(stmt) if isinstance(x, ast.Name)}
+    assert "display_text" not in body_names, f"line {handler.lineno} copies the opening text"
+    assert "current_display_text" in body_names, f"line {handler.lineno}"
+    keys = {x.value for x in ast.walk(handler) if isinstance(x, ast.Constant)}
+    assert "html" not in keys and "value" in keys, f"line {handler.lineno}"
+
+
+def test_quick_view_copy_text_reads_current_version_and_the_editor():
+    """Copy Text is the text's head's in view mode and the edit bar's while editing
+    (they were one button at the foot, in the Actions card, until the design review of
+    2026-12). In view mode it copies the version on screen
+    (current_display_text['value']); in edit mode the editor's text as typed."""
+    render_content, handler = _quick_view_copy_handler()
+    buttons = [
         n for n in ast.walk(render_content)
-        if isinstance(n, ast.Assign) and any(
-            isinstance(t, ast.Name) and t.id == "current_display_text" for t in n.targets)
-    )
-    block = parents[assign]
-    while not isinstance(block, ast.With):
-        block = parents[block]
-    copy_lambdas = [
-        n for n in ast.walk(block)
-        if isinstance(n, ast.Lambda) and isinstance(n.body, ast.Call)
-        and isinstance(n.body.func, ast.Name) and n.body.func.id == "copy_result_text"
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "button"
+        and any(k.arg == "on_click" and isinstance(k.value, ast.Name) and k.value.id == "_copy_page_text"
+                for k in n.keywords)
     ]
-    assert copy_lambdas, "Quick View copy button not found"
-    for lam in copy_lambdas:
-        names = {x.id for x in ast.walk(lam) if isinstance(x, ast.Name)}
-        assert "display_text" not in names, f"line {lam.lineno} copies the opening text"
-        assert "current_display_text" in names, f"line {lam.lineno}"
-        keys = {x.value for x in ast.walk(lam) if isinstance(x, ast.Constant)}
-        assert "html" not in keys and "value" in keys, f"line {lam.lineno}"
-
-
-def test_quick_view_actions_copy_text_reads_current_version():
-    """The 'Copy Text' button in the Quick View Actions card sits in the same
-    dialog as the version selector. In view mode it must copy the version on
-    screen (current_display_text['value']); in edit mode the editor shows the
-    page text, so it keeps copying that."""
-    tree = ast.parse((ROOT / "web/pages/search_results.py").read_text(encoding="utf-8"))
-    render_content = _find_def(_find_def(tree, "open_advanced_dialog"), "render_content")
-    buttons = []
-    for n in ast.walk(render_content):
-        if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                and n.func.attr == "button" and n.args):
-            continue
-        label = n.args[0]
-        if (isinstance(label, ast.Call) and isinstance(label.func, ast.Name)
-                and label.func.id == "tr" and label.args
-                and isinstance(label.args[0], ast.Constant)
-                and label.args[0].value == "Copy Text"):
-            buttons.append(n)
-    assert len(buttons) == 1, f"expected one ui.button(tr('Copy Text'), ...), found {len(buttons)}"
-    on_click = next((k.value for k in buttons[0].keywords if k.arg == "on_click"), None)
-    assert isinstance(on_click, ast.Lambda), "on_click is not a lambda"
-    assert (isinstance(on_click.body, ast.Call) and isinstance(on_click.body.func, ast.Name)
-            and on_click.body.func.id == "copy_result_text")
-    names = {x.id for x in ast.walk(on_click) if isinstance(x, ast.Name)}
-    attrs = {x.attr for x in ast.walk(on_click) if isinstance(x, ast.Attribute)}
-    keys = {x.value for x in ast.walk(on_click) if isinstance(x, ast.Constant)}
-    assert "current_display_text" in names, f"line {on_click.lineno} copies the opening text"
-    assert "value" in keys and "html" not in keys, f"line {on_click.lineno}"
-    assert "edit_mode" in attrs, f"line {on_click.lineno} ignores edit mode"
+    assert len(buttons) == 2, f"expected the text head's and the edit bar's, found {len(buttons)}"
+    attrs = {x.attr for x in ast.walk(handler) if isinstance(x, ast.Attribute)}
+    assert {"edit_mode", "edit_text"} <= attrs, f"line {handler.lineno} ignores edit mode"
+    # An empty page, or an editor cleared, copies nothing ("No text to copy"): no fallback to the hit's
+    # snippet, which is another page's text once the reader has paged.
+    args = handler.args
+    assert not (args.args or args.kwonlyargs or args.defaults), f"line {handler.lineno} carries a fallback text"
+    names = {x.id for x in ast.walk(handler) if isinstance(x, ast.Name)}
+    assert not names & {"snippet", "current_text", "text_to_copy", "display_text"}, names
+    # nothing else in Quick View's page copies a page's text
+    others = [n for n in ast.walk(render_content)
+              if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "copy_result_text"
+              and not (handler.lineno <= n.lineno <= handler.end_lineno)]
+    # full screen's own copy (it has no version chooser)
+    assert len(others) == 1, [n.lineno for n in others]
 
 
 def test_copy_result_text_is_async():
