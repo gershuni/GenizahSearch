@@ -32,6 +32,8 @@ from PyQt6.QtWidgets import (
 
 import genizah_core
 from desktop.shortcuts_dialog import key_label
+from desktop.widgets.icons import set_icon
+from desktop.widgets.shelf_pick_button import EMOJI, ICON
 from genizah_core import tr
 
 RECENT_SHOWN = 10
@@ -76,7 +78,7 @@ class GoToDialog(QDialog):
         row.addWidget(self.input, 1)
         if shelf_service is not None:
             self.shelf_button = QToolButton(self)
-            self.shelf_button.setText("\U0001F4DA")
+            set_icon(self.shelf_button, ICON, emoji=EMOJI)
             self.shelf_button.setAutoRaise(True)
             tip = f"{tr('Pick from the shelf')} ({key_label('Ctrl+W', genizah_core.CURRENT_LANG == 'he')})"
             self.shelf_button.setToolTip(tip)

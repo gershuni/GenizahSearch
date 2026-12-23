@@ -96,7 +96,8 @@ def test_copy_button_copies_the_plain_shelfmark(app):
     pane = _pane(app, s)
     cand = Candidate(sys_id=CAND_SID, page=1, shelfmark="T-S 13.5", via_vs=True)
     jw.CompareDialog._fill_candidate(s, pane, cand)
-    assert pane["shelf"].text() != "T-S 13.5"    # the label carries the 👁 badge
+    assert pane["shelf"].text() == "T-S 13.5"    # its badge is an icon beside it
+    assert not pane["badge"].isHidden() and pane["badge"].toolTip() == jw.tr("visual similarity")
 
     from PyQt6.QtWidgets import QPushButton
     # The pane is a bare layout here; the copy button sits in the shelfmark row.

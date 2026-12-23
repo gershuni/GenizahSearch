@@ -379,7 +379,7 @@ class _LoggedIn:
 def test_status_widget_names_the_account(user, expected):
     widget = corrections_ui.CorrectionsStatusWidget(client=_LoggedIn(user))
     try:
-        assert widget.user_label.text() == f"⭐ 0 | {expected}"
+        assert widget.user_label.text() == f"0 | {expected}"             # after the drawn star
     finally:
         widget.deleteLater()
 

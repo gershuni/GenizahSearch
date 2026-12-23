@@ -561,7 +561,7 @@ def test_the_rows_carry_their_signs_once_loaded_without_blocking(svc, monkeypatc
         assert item(c).data(role) is None
         assert "PGP · Scholarly transcription" in item(a).toolTip()
         # a scholarly transcription is the app's document icon (as "View Document"), not a check
-        assert picker.SIGN_MARKS["edition"] == ("\U0001F4C4", None)
+        assert picker.SIGN_MARKS["edition"] == "description"
         assert grid.gridSize().width() == width                            # their room was kept: nothing moves
         from PyQt6.QtGui import QFont, QFontMetrics
         bold = QFont(grid.font())

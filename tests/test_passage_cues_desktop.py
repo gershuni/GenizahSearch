@@ -8,6 +8,7 @@ The checkbox itself, on real widgets, is in tests/test_passage_cues_gui.py.
 from __future__ import annotations
 
 import inspect
+import re
 
 from desktop import comp_view_filter as cvf
 from desktop import passage_cues_view as pcv
@@ -57,11 +58,14 @@ def test_the_rule_joins_the_other_page_rules():
 
 # -- the score cell and its tooltip ------------------------------------------------
 
-def test_the_score_cell_is_marked_for_a_page_or_a_manuscript_with_such_a_page():
-    assert pcv.mark(_page('a', 1, ['קדשנו']), '40') == pcv.MARK + '40'
-    assert pcv.mark(_page('a', 1, []), '40') == '40'
-    assert pcv.mark(_page('a', 1), '40') == '40'
-    assert pcv.mark(_ms('a', _page('a', 1, []), _page('a', 2, ['x'])), '🔗 40') == pcv.MARK + '🔗 40'
+def test_the_score_cell_is_marked_for_a_page_or_a_manuscript_with_such_a_page(monkeypatch):
+    drawn = []
+    from desktop.widgets import icons
+    monkeypatch.setattr(icons, 'icon', lambda name, colour=None: drawn.append((name, colour)) or name)
+    assert pcv.score_icon(_page('a', 1, ['קדשנו'])) == 'sell'
+    assert pcv.score_icon(_ms('a', _page('a', 1, []), _page('a', 2, ['x']))) == 'sell'
+    assert drawn == [('sell', pcv.MARK_BLUE)] * 2
+    assert pcv.score_icon(dict(_page('a', 1), has_boundary_matches=True, boundary_match_count=2)) == 'link'
 
 
 def test_the_tooltip_names_each_word_once():
@@ -118,8 +122,7 @@ def test_the_window_wires_the_filter_the_mark_and_the_viewer():
     assert 'cue_only=_pcv.only(self)' in src
     staged = src.index('passage_staged.absorb(self, result_obj)')
     assert src.index('_pcv.absorb(self, items, filtered_items)') - staged < 120
-    fmt = inspect.getsource(genizah_app.GenizahGUI._format_score_with_boundary)
-    assert fmt.count('_pcv.mark(item,') == 2
+    assert re.search(r"if tip:\n\s+node\.setIcon\(0, _pcv\.score_icon\(item\)\)", src)   # only a row with something to say
     assert 'return _pcv.tooltip(item)' in inspect.getsource(genizah_app.GenizahGUI._get_boundary_tooltip)
 
 

@@ -26,6 +26,7 @@ from desktop.gui_threads import PuzzleImageLoaderThread, PuzzleMetaLoaderThread,
 from desktop.shelfmark_picker import pick_shelfmark_option
 from desktop.corrections_ui import signed_in
 from desktop.help_button import help_button, help_key
+from desktop.widgets.icons import set_row_icon
 
 logger = get_logger(__name__)
 
@@ -886,14 +887,16 @@ class PuzzleCanvasWindow(QMainWindow):
         row1.addWidget(self.btn_shelf)
 
         # Add from personal list
-        btn_from_list = QPushButton("\U0001f4cb")
+        btn_from_list = QPushButton()
+        set_row_icon(btn_from_list, "tool:lists")
         btn_from_list.setFixedWidth(30)
         btn_from_list.setToolTip(tr("Add from personal list"))
         btn_from_list.clicked.connect(self._show_add_from_list)
         row1.addWidget(btn_from_list)
 
         # Add from joins
-        btn_from_joins = QPushButton("\U0001f517")
+        btn_from_joins = QPushButton()
+        set_row_icon(btn_from_joins, "link")
         btn_from_joins.setFixedWidth(30)
         btn_from_joins.setToolTip(tr("Add connected fragments (joins)"))
         btn_from_joins.clicked.connect(self._show_add_from_joins)
@@ -910,7 +913,8 @@ class PuzzleCanvasWindow(QMainWindow):
         row1.addWidget(self.combo_fragments)
 
         # Browse button -- opens the selected fragment in the browse tab
-        btn_browse_frag = QPushButton("\U0001f4d6")
+        btn_browse_frag = QPushButton()
+        set_row_icon(btn_browse_frag, "auto_stories")
         btn_browse_frag.setFixedWidth(28)
         btn_browse_frag.setToolTip(tr("Browse this fragment"))
         btn_browse_frag.clicked.connect(self._browse_selected_fragment)
@@ -918,25 +922,29 @@ class PuzzleCanvasWindow(QMainWindow):
 
         row1.addWidget(QLabel("|"))
 
-        btn_save = QPushButton("\U0001f4be")
+        btn_save = QPushButton()
+        set_row_icon(btn_save, "save")
         btn_save.setFixedWidth(28)
         btn_save.setToolTip(tr("Save Puzzle"))
         btn_save.clicked.connect(self._on_save_join)
         row1.addWidget(btn_save)
 
-        btn_new = QPushButton("\U0001f4c4")
+        btn_new = QPushButton()
+        set_row_icon(btn_new, "note_add")
         btn_new.setFixedWidth(28)
         btn_new.setToolTip(tr("New Puzzle"))
         btn_new.clicked.connect(self._on_new_puzzle)
         row1.addWidget(btn_new)
 
-        btn_export = QPushButton("\U0001f5bc")
+        btn_export = QPushButton()
+        set_row_icon(btn_export, "image")
         btn_export.setFixedWidth(28)
         btn_export.setToolTip(tr("Export PNG"))
         btn_export.clicked.connect(self._on_export_png)
         row1.addWidget(btn_export)
 
-        self.btn_publish = QPushButton("\U0001f310")
+        self.btn_publish = QPushButton()
+        set_row_icon(self.btn_publish, "publish")
         self.btn_publish.setFixedWidth(28)
         self.btn_publish.setToolTip(tr("Publish to Community"))
         self.btn_publish.clicked.connect(self._on_publish)
@@ -953,13 +961,15 @@ class PuzzleCanvasWindow(QMainWindow):
         row2 = QHBoxLayout()
         row2.setSpacing(4)
 
-        btn_rotate_ccw = QPushButton("\u21ba")
+        btn_rotate_ccw = QPushButton()
+        set_row_icon(btn_rotate_ccw, "rotate_left")
         btn_rotate_ccw.setToolTip(tr("Rotate left 1\u00b0"))
         btn_rotate_ccw.setFixedWidth(30)
         btn_rotate_ccw.clicked.connect(lambda: self._rotate_selected(-1))
         row2.addWidget(btn_rotate_ccw)
 
-        btn_rotate_cw = QPushButton("\u21bb")
+        btn_rotate_cw = QPushButton()
+        set_row_icon(btn_rotate_cw, "rotate_right")
         btn_rotate_cw.setToolTip(tr("Rotate right 1\u00b0"))
         btn_rotate_cw.setFixedWidth(30)
         btn_rotate_cw.clicked.connect(lambda: self._rotate_selected(1))
@@ -967,13 +977,15 @@ class PuzzleCanvasWindow(QMainWindow):
 
         row2.addWidget(QLabel("|"))
 
-        self.btn_flip_rv = QPushButton("\u2194")
+        self.btn_flip_rv = QPushButton()
+        set_row_icon(self.btn_flip_rv, "swap_horiz", emoji="\u2194")
         self.btn_flip_rv.setFixedWidth(28)
         self.btn_flip_rv.setToolTip(tr("Flip selected fragment (recto/verso)"))
         self.btn_flip_rv.clicked.connect(self._flip_recto_verso)
         row2.addWidget(self.btn_flip_rv)
 
-        self.btn_flip_puzzle = QPushButton("\u21c4")
+        self.btn_flip_puzzle = QPushButton()
+        set_row_icon(self.btn_flip_puzzle, "sync_alt")
         self.btn_flip_puzzle.setFixedWidth(28)
         self.btn_flip_puzzle.setToolTip(tr("Flip all fragments \u2014 show other side of joined page"))
         self.btn_flip_puzzle.clicked.connect(self._flip_entire_puzzle)
@@ -996,7 +1008,8 @@ class PuzzleCanvasWindow(QMainWindow):
         row2.addWidget(QLabel("|"))
 
         # Crop mode
-        self.btn_crop = QPushButton("\u2702")
+        self.btn_crop = QPushButton()
+        set_row_icon(self.btn_crop, "crop")
         self.btn_crop.setFixedWidth(28)
         self.btn_crop.setToolTip(tr("Crop \u2014 drag edges to trim"))
         self.btn_crop.setCheckable(True)
@@ -1005,7 +1018,8 @@ class PuzzleCanvasWindow(QMainWindow):
 
         row2.addWidget(QLabel("|"))
 
-        self.btn_delete = QPushButton("\U0001f5d1")
+        self.btn_delete = QPushButton()
+        set_row_icon(self.btn_delete, "delete")
         self.btn_delete.setFixedWidth(28)
         self.btn_delete.setToolTip(tr("Delete selected fragment"))
         self.btn_delete.clicked.connect(self._delete_selected)
@@ -1013,13 +1027,15 @@ class PuzzleCanvasWindow(QMainWindow):
 
         row2.addWidget(QLabel("|"))
 
-        btn_bring_fwd = QPushButton("\u2b06")
+        btn_bring_fwd = QPushButton()
+        set_row_icon(btn_bring_fwd, "flip_to_front")
         btn_bring_fwd.setFixedWidth(28)
         btn_bring_fwd.setToolTip(tr("Bring Forward"))
         btn_bring_fwd.clicked.connect(lambda: self._change_z_order(1))
         row2.addWidget(btn_bring_fwd)
 
-        btn_send_bwd = QPushButton("\u2b07")
+        btn_send_bwd = QPushButton()
+        set_row_icon(btn_send_bwd, "flip_to_back")
         btn_send_bwd.setFixedWidth(28)
         btn_send_bwd.setToolTip(tr("Send Backward"))
         btn_send_bwd.clicked.connect(lambda: self._change_z_order(-1))
@@ -1027,7 +1043,8 @@ class PuzzleCanvasWindow(QMainWindow):
 
         row2.addStretch()
 
-        self.btn_bg_toggle = QPushButton("\U0001f3a8")
+        self.btn_bg_toggle = QPushButton()
+        set_row_icon(self.btn_bg_toggle, "palette")
         self.btn_bg_toggle.setFixedWidth(28)
         self.btn_bg_toggle.setToolTip(tr("Cycle background: dark gray / black / white / checkerboard / light table / grid"))
         self.btn_bg_toggle.clicked.connect(self._cycle_bg)

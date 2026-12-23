@@ -19,7 +19,7 @@ from genizah_core import Config, get_logger, tr
 from desktop import theme
 from desktop.image_loader import ImageLoaderThread, is_on_disk, memory_image
 from desktop.widgets import LabelWideButton, LibraryLinkButton, map_matching_image_index
-from desktop.widgets.icons import set_icon
+from desktop.widgets.icons import IconLabel, set_icon
 from shared.codicological import bodleian_image_link_items, get_bodleian_links
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from shared.url_hosts import (CAMBRIDGE_HOSTS, MANCHESTER_HOSTS, OXFORD_HOSTS, PRINCETON_HOSTS,
@@ -534,7 +534,8 @@ class FullscreenImageWindow(QMainWindow):
         top_bar.addSpacing(10)
 
         # Rotation controls
-        btn_rot_left = QPushButton("\u21ba")
+        btn_rot_left = QPushButton()
+        set_icon(btn_rot_left, "rotate_left", label=False)
         btn_rot_left.setFixedWidth(28)
         btn_rot_left.setStyleSheet(self._BTN_STYLE)
         btn_rot_left.setToolTip(tr("Rotate Left 90\u00b0"))
@@ -547,7 +548,8 @@ class FullscreenImageWindow(QMainWindow):
         self._slider_rotation.setToolTip(tr("Rotate image (0-360\u00b0)"))
         top_bar.addWidget(self._slider_rotation)
 
-        btn_rot_right = QPushButton("\u21bb")
+        btn_rot_right = QPushButton()
+        set_icon(btn_rot_right, "rotate_right", label=False)
         btn_rot_right.setFixedWidth(28)
         btn_rot_right.setStyleSheet(self._BTN_STYLE)
         btn_rot_right.setToolTip(tr("Rotate Right 90\u00b0"))
@@ -557,11 +559,11 @@ class FullscreenImageWindow(QMainWindow):
 
         # Image adjustments
         for icon, tip, slider_cfg in [
-            ("\u2600", tr("Brightness"), {"range": (-100, 100), "val": 0, "w": 80}),
-            ("\u25d0", tr("Contrast"), {"range": (-100, 100), "val": 0, "w": 80}),
+            ("brightness_6", tr("Brightness"), {"range": (-100, 100), "val": 0, "w": 80}),
+            ("contrast", tr("Contrast"), {"range": (-100, 100), "val": 0, "w": 80}),
             ("\u03b3", tr("Gamma"), {"range": (20, 300), "val": 100, "w": 80}),
         ]:
-            lbl = QLabel(icon)
+            lbl = QLabel(icon) if len(icon) == 1 else IconLabel(icon, tip=tip)
             lbl.setStyleSheet("color: #888; font-size: 14px;")
             lbl.setToolTip(tip)
             top_bar.addWidget(lbl)
@@ -578,14 +580,16 @@ class FullscreenImageWindow(QMainWindow):
         self._sl_contrast = sliders[1]
         self._sl_gamma = sliders[2]
 
-        self._btn_invert = QPushButton("\u25d1")
+        self._btn_invert = QPushButton()
+        set_icon(self._btn_invert, "invert_colors", label=False)
         self._btn_invert.setCheckable(True)
         self._btn_invert.setFixedWidth(28)
         self._btn_invert.setToolTip(tr("Invert Colors"))
         self._btn_invert.setStyleSheet(self._BTN_STYLE)
         top_bar.addWidget(self._btn_invert)
 
-        btn_reset = QPushButton("\u21ba")
+        btn_reset = QPushButton()
+        set_icon(btn_reset, "restart_alt", label=False)
         btn_reset.setFixedWidth(28)
         btn_reset.setToolTip(tr("Reset adjustments"))
         btn_reset.setStyleSheet(self._BTN_STYLE)
@@ -594,7 +598,8 @@ class FullscreenImageWindow(QMainWindow):
         top_bar.addSpacing(15)
 
         # Close button -- subtle, matching toolbar theme
-        btn_close = QPushButton("\u2715")
+        btn_close = QPushButton()
+        set_icon(btn_close, "close", label=False)
         btn_close.setFixedSize(28, 28)
         btn_close.setStyleSheet(self._BTN_STYLE)
         btn_close.setToolTip(tr("Close fullscreen (Esc)"))
@@ -932,9 +937,8 @@ class ManuscriptViewerWidget(QWidget):
         adj_bar = QHBoxLayout()
         adj_bar.setContentsMargins(5, 2, 5, 2)
 
-        lbl_b = QLabel("\u2600")  # Sun symbol for brightness
+        lbl_b = IconLabel("brightness_6", tip=tr("Brightness"))
         lbl_b.setStyleSheet("font-size: 14px; color: #888;")
-        lbl_b.setToolTip(tr("Brightness"))
         adj_bar.addWidget(lbl_b)
         self.slider_brightness = QSlider(Qt.Orientation.Horizontal)
         self.slider_brightness.setRange(-100, 100)
@@ -944,9 +948,8 @@ class ManuscriptViewerWidget(QWidget):
         self.slider_brightness.setToolTip(tr("Brightness"))
         adj_bar.addWidget(self.slider_brightness)
 
-        lbl_c = QLabel("\u25d0")  # Half-filled circle for contrast
+        lbl_c = IconLabel("contrast", tip=tr("Contrast"))
         lbl_c.setStyleSheet("font-size: 14px; color: #888;")
-        lbl_c.setToolTip(tr("Contrast"))
         adj_bar.addWidget(lbl_c)
         self.slider_contrast = QSlider(Qt.Orientation.Horizontal)
         self.slider_contrast.setRange(-100, 100)

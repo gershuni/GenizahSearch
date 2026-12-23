@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from genizah_core import tr
 from desktop.gui_threads import _retire_worker
+from desktop.widgets.icons import set_icon
 import requests
 
 # Import shared utilities (no PyQt6 dependency)
@@ -669,8 +670,8 @@ class FilterTextDialog(QDialog):
         if ref.startswith('custom:'):
             parts = ref.split(':', 2)
             if len(parts) >= 3:
-                return f"📝 {parts[2]}"
-            return "📝 Custom Text"
+                return parts[2]
+            return "Custom Text"
 
         # Try to find the Hebrew name from SEFARIA_SOURCES
         for source_type, source_data in SEFARIA_SOURCES.items():
@@ -689,6 +690,8 @@ class FilterTextDialog(QDialog):
             item.setData(Qt.ItemDataRole.UserRole, ref)
 
             checkbox = QCheckBox(self._get_source_display_name(ref))
+            if ref.startswith('custom:'):
+                set_icon(checkbox, "note")
             checkbox.setChecked(ref in self.enabled_sources)
             checkbox.toggled.connect(lambda checked, r=ref: self._on_source_toggled(r, checked))
 

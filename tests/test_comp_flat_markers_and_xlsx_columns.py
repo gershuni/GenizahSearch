@@ -66,7 +66,8 @@ class _FlatHost:
                      "_finish_batched_tree_load", "_batch_parent_is_alive",
                      "_add_manuscript_node", "_make_node_checkable",
                      "_comp_flat_marker_map", "_comp_flat_root_label",
-                     "_apply_comp_flat_marker", "_get_filter_reason"):
+                     "_apply_comp_flat_marker", "_get_filter_reason", "_set_comp_score_cell",
+                     "_format_score_with_boundary", "_get_boundary_tooltip", "_compound_evidence_labels"):
             setattr(self, name, MethodType(getattr(GenizahGUI, name), self))
 
     # Stand-ins for the metadata and preview services the row builder calls.
@@ -126,6 +127,23 @@ def test_flat_view_marks_filtered_and_excluded_rows():
     assert rows["990003"].toolTip(0) == "Excluded from the results by you"
     assert rows["990003"].text(0) == "10"
     assert rows["990002"].foreground(host.comp_col_title).color() != rows["990001"].foreground(host.comp_col_title).color()
+
+
+def test_a_batched_row_shows_the_score_cells_icon_and_says_it():
+    """Main Results and the flat view are loaded in batches: a match across paragraphs, a marked
+    word beside the match and a condition's page say so there as in the other groups."""
+    host = _FlatHost()
+    across = dict(_ms("990001", "T-S 1", "CUL", "Across"), has_boundary_matches=True, boundary_match_count=2)
+    word = _ms("990002", "T-S 2", "CUL", "Word", pages=2)
+    word["pages"][1]["cue_hits"] = [{"cue": "קדשנו"}]
+    plain = _ms("990003", "T-S 3", "CUL", "Plain")
+    root = _load_flat(host, [across, word, plain], [], [])
+    rows = {root.child(i).text(host.comp_col_sysid): root.child(i) for i in range(root.childCount())}
+    assert [rows[s].icon(0).isNull() for s in ("990001", "990002", "990003")] == [False, False, True]
+    assert [rows[s].text(0) for s in ("990001", "990002", "990003")] == ["10", "10", "10"]      # the score alone
+    assert "2" in rows["990001"].toolTip(0) and "קדשנו" in rows["990002"].toolTip(0) and rows["990003"].toolTip(0) == ""
+    first, second = (rows["990002"].child(i) for i in range(2))
+    assert first.icon(0).isNull() and not second.icon(0).isNull()                               # the page that has it
 
 
 def test_filtered_row_without_a_reason_still_gets_marked():

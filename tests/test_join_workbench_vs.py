@@ -516,12 +516,12 @@ def test_set_pick_callback_rerenders():
 
 
 # ---------------------------------------------------------------------------
-# Eye badge replaces ★both/⊙VS#rank
+# The visual-similarity badge replaces ★both/⊙VS#rank
 # ---------------------------------------------------------------------------
 
 
-def test_eye_badge_replaces_star_and_vs():
-    """Static source scan confirms ★both/⊙VS#rank removed and eye 👁 + tooltip added."""
+def test_visual_badge_replaces_star_and_vs():
+    """Static source scan confirms ★both/⊙VS#rank removed (the badge itself: test_shelf_badge_*)."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
 
@@ -541,73 +541,20 @@ def test_eye_badge_replaces_star_and_vs():
         "#{c.vs_rank} rank append still present — vs_rank display not removed"
     )
 
-    # Eye glyph must be present in the badge path
-    assert "👁" in src, (
-        "Eye glyph 👁 not found in desktop/join_workbench.py — eye badge not added"
-    )
-
-    # The eye tooltip must route through tr("visual similarity")
-    assert 'tr("visual similarity")' in src, (
-        "tr('visual similarity') tooltip call not found — eye badge tooltip missing"
-    )
-
-    # setToolTip must use tr("visual similarity")
-    assert 'setToolTip(tr("visual similarity"))' in src, (
-        "setToolTip(tr('visual similarity')) not found — eye badge tooltip not wired"
-    )
-
-
-def test_eye_badge_precedence_after_self_otherside():
-    """Branch order within the badge block: is_anchor_self BEFORE via_other_side BEFORE via_vs (eye).
-
-    Searches within the CandidateCard badge block only (anchored on 'Shelfmark + provenance badge'
-    comment) to avoid false matches from other uses of these field names elsewhere in the file.
-    """
-    import pathlib
-    src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
-
-    # Anchor the search to the badge block — the comment that introduces the block
-    badge_anchor = "# 2. Shelfmark + provenance badge"
-    anchor_pos = src.find(badge_anchor)
-    assert anchor_pos != -1, "Badge block anchor comment '# 2. Shelfmark + provenance badge' not found"
-
-    # Limit search to a window of 600 chars starting at the badge anchor
-    badge_block = src[anchor_pos:anchor_pos + 600]
-
-    # Find relative offsets within the badge block
-    offset_self = badge_block.find("c.is_anchor_self")
-    offset_other = badge_block.find("c.via_other_side")
-    offset_eye = badge_block.find("elif c.via_vs:")
-
-    assert offset_self != -1, "is_anchor_self not found in badge block"
-    assert offset_other != -1, "via_other_side not found in badge block"
-    assert offset_eye != -1, "elif c.via_vs: not found in badge block"
-
-    assert offset_self < offset_other, (
-        "is_anchor_self branch must appear BEFORE via_other_side branch"
-    )
-    assert offset_other < offset_eye, (
-        "via_other_side branch must appear BEFORE elif c.via_vs: (eye) branch"
-    )
 
 
 # ---------------------------------------------------------------------------
-# eye-prefix toggle + :checked stylesheet
+# The Visual Similarity toggle
 # ---------------------------------------------------------------------------
 
 
-def test_toggle_eye_and_checked_style():
-    """Static scan - toggle label has eye 👁 prefix and is the program's toggle (the toggle role)."""
+def test_visual_similarity_toggle_icon_and_checked_style():
+    """Static scan - the toggle draws the badge's icon and is the program's toggle (the toggle role)."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
 
-    # The toggle label must contain the eye glyph and still call tr("Visual Similarity")
-    assert '"👁 " + tr("Visual Similarity")' in src or "'👁 ' + tr('Visual Similarity')" in src, (
-        "btn_vs_toggle label must be '\"👁 \" + tr(\"Visual Similarity\")' — eye prefix not found"
-    )
-    assert 'tr("Visual Similarity")' in src, (
-        "tr('Visual Similarity') call must still be present in the toggle label"
-    )
+    assert 'self.btn_vs_toggle = QPushButton(tr("Visual Similarity"))' in src
+    assert 'set_icon(self.btn_vs_toggle, "compare")' in src
 
     # The program's toggle, with its on look (desktop/theme.py), not a stylesheet of its own
     assert "theme.set_role(self.btn_vs_toggle, theme.TOGGLE_ROLE)" in src, (
@@ -963,7 +910,7 @@ def test_start_enrich_routes_through_crash_safe_teardown():
 
 
 # ---------------------------------------------------------------------------
-# Eye badge in Compare + Table, and triage toggle works in Compare
+# The badge on the card, in Compare and in the table, and triage toggle works in Compare
 # ---------------------------------------------------------------------------
 
 
@@ -974,15 +921,12 @@ def _badge_stub(**kw):
     return types.SimpleNamespace(**base)
 
 
-def test_shelf_badge_eye_for_visual_lookalike():
-    """A visual look-alike gets the single 👁 badge + 'visual similarity' tooltip."""
+def test_shelf_badge_for_visual_lookalike():
+    """A visual look-alike gets Visual Similarity's icon, said in the tooltip, and no eye (View)."""
     from desktop.join_workbench import _candidate_shelf_badge
 
-    text, tip = _candidate_shelf_badge(_badge_stub(via_vs=True))
-    assert text.endswith("👁"), f"visual look-alike must carry the eye badge — got {text!r}"
-    assert tip == "visual similarity" or tip == "דמיון חזותי", (
-        f"eye tooltip must be the tr('visual similarity') string — got {tip!r}"
-    )
+    assert _candidate_shelf_badge(_badge_stub(via_vs=True)) in (
+        ("T-S 1.1", "compare", "visual similarity"), ("T-S 1.1", "compare", "דמיון חזותי"))
 
 
 def test_shelf_badge_precedence_and_text_only_unbadged():
@@ -990,33 +934,38 @@ def test_shelf_badge_precedence_and_text_only_unbadged():
     from desktop.join_workbench import _candidate_shelf_badge
 
     # text-only -> no badge, no tooltip
-    text, tip = _candidate_shelf_badge(_badge_stub())
-    assert text == "T-S 1.1" and tip is None, "text-only candidate must be unbadged"
+    assert _candidate_shelf_badge(_badge_stub()) == ("T-S 1.1", None, None), "text-only candidate must be unbadged"
 
-    # anchor-self wins even if via_vs is also set
-    text, tip = _candidate_shelf_badge(_badge_stub(is_anchor_self=True, via_vs=True))
-    assert "👁" not in text and tip is None, "anchor-self must take precedence over the eye"
+    # anchor-self wins over the other two, and says so in a word, without the old symbol
+    text, icon, tip = _candidate_shelf_badge(_badge_stub(is_anchor_self=True, via_other_side=True, via_vs=True))
+    assert text in ("T-S 1.1 · self", "T-S 1.1 · עצמו") and icon == "anchor" and text.endswith(f" · {tip}")
 
     # other-side wins over via_vs
-    text, tip = _candidate_shelf_badge(_badge_stub(via_other_side=True, via_vs=True))
-    assert "👁" not in text and tip is None, "other-side must take precedence over the eye"
+    text, icon, tip = _candidate_shelf_badge(_badge_stub(via_other_side=True, via_vs=True))
+    assert text in ("T-S 1.1 · other side", "T-S 1.1 · צד שני") and icon == "swap_horiz" and text.endswith(f" · {tip}")
 
 
-def test_table_and_compare_render_eye_badge():
-    """_render_table (table) and _fill_candidate (compare) route the shelf text
-    through _candidate_shelf_badge so the eye appears in BOTH surfaces, with a tooltip wired."""
+def test_card_table_and_compare_render_the_badge():
+    """The card, _render_table (table) and _fill_candidate (compare) take the badge from
+    _candidate_shelf_badge, so it is the same in all three, with a tooltip wired."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
+
+    # Card
+    card = src[src.find("class CandidateCard("):src.find("def _render_table(")]
+    assert "_candidate_shelf_badge(c)" in card, "the card must badge the shelfmark via the shared helper"
 
     # Table
     tbl = src[src.find("def _render_table("):src.find("def _on_table_cell_changed(")]
     assert "_candidate_shelf_badge(c)" in tbl, "_render_table must badge the shelfmark via the shared helper"
-    assert "setToolTip(eye_tip)" in tbl, "_render_table must wire the eye tooltip on the shelfmark cell"
+    assert "shelf_item.setToolTip(badge_tip)" in tbl, "_render_table must wire the tooltip on the shelfmark cell"
+    assert "shelf_item.setIcon(" in tbl, "_render_table must draw the badge in the shelfmark cell"
 
     # Compare candidate pane
     cmp = src[src.find("def _fill_candidate("):src.find("def paint(")]
     assert "_candidate_shelf_badge(c)" in cmp, "_fill_candidate must badge the compare shelf via the shared helper"
-    assert 'pane["shelf"].setToolTip' in cmp, "compare shelf must wire the eye tooltip"
+    assert 'pane["shelf"].setToolTip' in cmp, "compare shelf must wire the tooltip"
+    assert 'pane["badge"].change(badge' in cmp, "compare must draw the badge beside the shelfmark"
 
 
 def test_compare_mark_does_not_override_paint_restyle():

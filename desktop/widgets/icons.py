@@ -29,7 +29,7 @@ import weakref
 from PyQt6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QFont, QIcon, QIconEngine, QPainter, QPalette, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QLabel
 
 from desktop import theme
 import genizah_core  # its load/save, looked up when called (tests patch them there)
@@ -79,6 +79,12 @@ EMOJI_OF = {
     "cancel": "\u274C", "schedule": "\u23F3", "history": "\U0001F550",
     "radio_button_unchecked": "\u26AA", "pause": "\u23F8", "play_arrow": "\u25B6",
     "hourglass_top": "\u23F3",
+    "add_link": "\U0001F517", "anchor": "\u2693", "swap_horiz": "\u21C4", "sync_alt": "\u21C4",
+    "compare_arrows": "\u21C4", "thumb_up": "\U0001F44D", "thumb_down": "\U0001F44E",
+    "lock": "\U0001F512", "note_add": "\U0001F4C4", "publish": "\U0001F310",
+    "crop": "\u2702", "palette": "\U0001F3A8", "flip_to_front": "\u2B06", "flip_to_back": "\u2B07",
+    "download": "\u2B07", "refresh": "\u21BB", "sell": "\U0001F3F7", "warning": "\u26A0",
+    "brightness_6": "\u2600", "contrast": "\u25D0", "arrow_downward": "\u25BC",
 }
 #: A correction's status, as an icon and its own colour (the website's: version_selector.py,
 #: corrections.py); none for the ink. Anything else is an empty circle.
@@ -449,6 +455,76 @@ def name_from_tooltip(button) -> None:
         _namer = _TooltipNamer()
     button.installEventFilter(_namer)            # Qt keeps one copy of a filter installed again
     _name_from_tooltip(button)
+
+
+class IconLabel(QLabel):
+    """A label that begins with a drawn icon: a comment's author, a post's votes, a pinned mark. The
+    icon has the height of the label's text and its colour (or *colour*), at the label's start, with
+    room before the text; with no text the label is the icon alone, which *tip* says in words, as the
+    tooltip and the name assistive technology reads. It follows the label's font, style sheet and
+    direction, and shows *emoji* (or ``EMOJI_OF``'s) in the Classic style, as a button's does."""
+
+    def __init__(self, name: str, text: str = "", parent=None, *, colour: str | None = None,
+                 emoji: str | None = None, tip: str = ""):
+        super().__init__(text, parent)
+        self._colour = colour
+        self._icon = icon(name, self, colour, emoji)
+        self._say(tip)
+        self._make_room()
+
+    def _roomy(self, hint: QSize) -> QSize:
+        """*hint* with room for the icon, which QLabel's own lacks for a label with no text."""
+        side = icon_side(self)
+        return hint.expandedTo(QSize(side, side) + self.size() - self.contentsRect().size())
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        return self._roomy(super().sizeHint())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        return self._roomy(super().minimumSizeHint())
+
+    def _say(self, tip: str) -> None:
+        self._tip = tip
+        self.setToolTip(tip)
+        self.setAccessibleName(f"{tip}: {self.text()}" if tip and self.text() else tip)
+
+    def icon(self) -> QIcon:
+        return self._icon
+
+    def change(self, name: str, tip: str = "") -> None:
+        """Another icon, in the same colour, and what it says (a badge that depends on the record)."""
+        self._icon = icon(name, self, self._colour)
+        self._say(tip)
+        self.update()
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt API
+        super().setText(text)
+        self._say(self._tip)
+        self._make_room()
+
+    def _make_room(self) -> None:
+        """The words start past the icon, at the label's own start: a QLabel puts Latin words in a
+        right-to-left window at the far end, away from it."""
+        side = icon_side(self)
+        start = Qt.AlignmentFlag.AlignRight if self.isRightToLeft() else Qt.AlignmentFlag.AlignLeft
+        self.setAlignment(start | Qt.AlignmentFlag.AlignAbsolute | Qt.AlignmentFlag.AlignVCenter)
+        self.setIndent(side + (round(side * GAP_SHARE) if self.text() else 0))     # from the text's start
+
+    def changeEvent(self, event):  # noqa: N802 - Qt API
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange, QEvent.Type.LayoutDirectionChange):
+            self._make_room()
+
+    def paintEvent(self, event):  # noqa: N802 - Qt API
+        super().paintEvent(event)
+        side = icon_side(self)
+        inside = self.contentsRect()               # the style sheet's padding and border left out
+        x = inside.right() + 1 - side if self.isRightToLeft() else inside.x()
+        box = QRectF(x, inside.y() + (inside.height() - side) / 2, side, side)
+        mode = QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled
+        painter = QPainter(self)
+        self._icon.paint(painter, box.toRect(), Qt.AlignmentFlag.AlignCenter, mode)
+        painter.end()
 
 
 #: An icon-only button in a table row: the side of its icon, in its 28 x 24 box.

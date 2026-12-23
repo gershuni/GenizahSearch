@@ -2439,7 +2439,7 @@ class ResultDialog(QDialog):
                 _loading_style = 'color: #6b7280; font-size: 11px; font-style: italic;'
                 return (
                     f"{_html_mod.escape(text)} "
-                    f"<span style='{_loading_style}'>⏳ {tr('Translating...')}</span>"
+                    f"<span style='{_loading_style}'>{tr('Translating...')}</span>"
                 )
             if cached:
                 parent = self._app
@@ -2509,7 +2509,7 @@ class ResultDialog(QDialog):
                 f"<div style='background-color: {part_bg}; color:{text_color}; padding: 10px; "
                 "margin-bottom: 10px; border-left: 3px solid #3498db; text-align: left;' dir='ltr'>"
             )
-            external_html += f"<p><b>📖 {tr('Codicological Part')}:</b> {part_display}</p>"
+            external_html += f"<p><b>{tr('Codicological Part')}:</b> {part_display}</p>"
 
             folio_range = part_meta.get('folio_range', [])
             if len(folio_range) == 2:
@@ -3878,7 +3878,7 @@ class ResultDialog(QDialog):
                 pass  # Cache operation failed; continue without cached data
         if is_printed:
             _printed_tag = '\u05d3\u05e4\u05d5\u05e1' if CURRENT_LANG == 'he' else 'Printed'
-            self.lbl_rd_printed.setText(f" | 🖨 {_printed_tag}")
+            self.lbl_rd_printed.setText(f" | {_printed_tag}")
             self.lbl_rd_printed.setToolTip(tr("Printed material (not handwritten manuscript)"))
             self.lbl_rd_printed.setVisible(True)
         else:

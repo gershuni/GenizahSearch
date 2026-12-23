@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Leave no running QThread to be destroyed on the way out of the desktop app.
+"""The way out of the desktop app: no running QThread is destroyed, and the windows go first.
 
 Destroying a QThread whose thread is still running aborts the process ("QThread:
 Destroyed while thread '' is still running"; Windows 0xC0000409). At exit the
@@ -25,9 +25,19 @@ and held here for the rest of the process, so they reach wave 2. The wait happen
 the last window has closed, so it freezes nothing on screen. There is no terminate(): it
 can kill a thread inside a lock and hang the exit.
 
+destroy_windows_at_exit() is about wave 1 itself. PyQt's handler destroys the windows while it
+walks sip's table of every Python object that stands for a Qt one. Destroying a window can make
+new ones (an event given to a Python filter, a slot of a "destroyed" signal), and one that
+finds the table nearly full makes it grow: the handler then reads the old table, already freed
+(access violation, 0xC0000005, in QtCore or Qt6Core, with no Python frame). Whether it does
+turns on how many objects are alive, so it comes and goes with any change to the program.
+Destroying the windows ourselves just before, outside that walk, leaves it nearly nothing to
+destroy. They are the ones PyQt's handler would take: without a parent, owned by Python.
+
 PyQt6 only, no repository imports: tests/test_kept_qthreads_exit_cleanly.py runs this
 module in a child process without touching the app's data folder.
 """
+import atexit
 import gc
 import logging
 import time
@@ -43,6 +53,24 @@ EXIT_WAIT_MS = 1500
 # Threads still running after the wait. Never pruned: dropping one from a finished()
 # slot would release it while its thread is still finishing.
 _KEPT_AT_EXIT: list = []
+
+
+def destroy_windows() -> None:
+    """Destroy every window without a parent that Python owns, and its children with it."""
+    from PyQt6.QtWidgets import QApplication
+    for window in QApplication.topLevelWidgets():
+        try:
+            if not sip.isdeleted(window) and window.parent() is None and sip.ispyowned(window):
+                sip.delete(window)
+        except RuntimeError:            # went with another window
+            continue
+
+
+def destroy_windows_at_exit() -> None:
+    """Have destroy_windows() run as the interpreter exits, just before PyQt's own handler:
+    exit handlers run last registered first, and PyQt registers its own when it is imported."""
+    atexit.unregister(destroy_windows)
+    atexit.register(destroy_windows)
 
 
 def running_qthreads() -> list:

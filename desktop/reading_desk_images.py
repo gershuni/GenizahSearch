@@ -35,7 +35,7 @@ from PyQt6 import sip
 from desktop.gui_threads import _retire_worker
 from desktop.image_loader import ImageLoaderThread
 from desktop.viewers import ZoomableScrollArea
-from desktop.widgets.icons import set_icon
+from desktop.widgets.icons import known, set_icon
 from genizah_core import Config, get_logger, tr
 from shared.reading_desk_views import (
     VIEW_ALL, VIEW_JOIN, VIEW_ONE, image_fl_id, image_key, image_view, join_is_offered, page_label, shown_image,
@@ -142,10 +142,14 @@ def desk_shown_image(state: Any, image_lists: Dict[str, List[Dict[str, Any]]], d
 # One image's controls
 # ---------------------------------------------------------------------------
 
-def _small_button(text: str, tip: str, on_click: Callable[[], Any]) -> QPushButton:
-    button = QPushButton(text)
+def _small_button(face: str, tip: str, on_click: Callable[[], Any], emoji: Optional[str] = None) -> QPushButton:
+    """*face*: a character ("+"), or a drawn icon's name, whose old symbol *emoji* is where it is
+    not ``EMOJI_OF``'s."""
+    button = QPushButton("" if known(face) else face)
     button.setFixedWidth(28)
     button.setStyleSheet(_BUTTON_STYLE)
+    if known(face):
+        set_icon(button, face, label=False, emoji=emoji)
     button.setToolTip(tip)
     button.setAccessibleName(tip)
     button.clicked.connect(lambda _checked=False: on_click())
@@ -246,10 +250,10 @@ def image_controls(viewer: ZoomableScrollArea, leading: List[QWidget], trailing:
     layout.addStretch()
     layout.addWidget(_small_button("-", tr("Zoom out"), viewer.zoom_out))
     layout.addWidget(_small_button("+", tr("Zoom in"), viewer.zoom_in))
-    layout.addWidget(_small_button("↺", tr("Rotate Left 90"), lambda: viewer.rotate_view(-90)))
-    layout.addWidget(_small_button("↻", tr("Rotate Right 90"), lambda: viewer.rotate_view(90)))
+    layout.addWidget(_small_button("rotate_left", tr("Rotate Left 90"), lambda: viewer.rotate_view(-90)))
+    layout.addWidget(_small_button("rotate_right", tr("Rotate Right 90"), lambda: viewer.rotate_view(90)))
     layout.addWidget(ImageAdjustButton(viewer, row))
-    layout.addWidget(_small_button("⟲", tr("Reset View"), lambda: reset_view(viewer)))
+    layout.addWidget(_small_button("restart_alt", tr("Reset View"), lambda: reset_view(viewer), emoji="⟲"))
     for widget in trailing or []:
         layout.addWidget(widget)
     return row
@@ -261,8 +265,8 @@ def move_buttons(sys_id: str, index: int, count: int, on_move: Callable[[str, in
     way out is disabled. Arrows, not words: up is up in either language."""
     if count < 2:
         return []
-    up = _small_button("▲", tr("Move up"), lambda: on_move(sys_id, -1))
-    down = _small_button("▼", tr("Move down"), lambda: on_move(sys_id, 1))
+    up = _small_button("arrow_upward", tr("Move up"), lambda: on_move(sys_id, -1), emoji="▲")
+    down = _small_button("arrow_downward", tr("Move down"), lambda: on_move(sys_id, 1), emoji="▼")
     up.setObjectName('rd-move-up')
     down.setObjectName('rd-move-down')
     up.setEnabled(index > 0)
@@ -572,7 +576,7 @@ class ReadingDeskImagePane(QWidget):
             header_layout.addWidget(name, 1)
             for button in move_buttons(entry.sys_id, frag_idx, len(self._state.entries), self.move_requested.emit):
                 header_layout.addWidget(button)
-            header_layout.addWidget(_small_button("✕", tr("Remove"),
+            header_layout.addWidget(_small_button("close", tr("Remove"),
                                                   lambda sid=entry.sys_id: self.remove_requested.emit(sid)))
             layout.addWidget(header)
             fragment_images = by_fragment.get(frag_idx, [])
@@ -636,7 +640,7 @@ class ReadingDeskImagePane(QWidget):
         side = QLabel(_escape(image['label']))
         side.setToolTip(image['label'])
         side.setStyleSheet("color: #bdc3c7; font-size: 11px;")
-        remove = _small_button("✕", tr("Remove"), lambda sid=image['sys_id']: self.remove_requested.emit(sid))
+        remove = _small_button("close", tr("Remove"), lambda sid=image['sys_id']: self.remove_requested.emit(sid))
         moves = move_buttons(image['sys_id'], image['frag_idx'], len(self._state.entries), self.move_requested.emit)
         self._fill(self.head_cell, image_controls(viewer, [name, side], moves + [remove]))
         self._fill(self.main_cell, viewer)

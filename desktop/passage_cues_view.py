@@ -20,7 +20,7 @@ This module gives the window:
   (desktop/comp_view_filter.py, `FilterState.cue_only`), so the tree and the
   Manuscript Viewer follow it together, and a manuscript stays when one of its
   pages has a marked word nearby.
-- `mark` / `tooltip`: the score cell's mark and tooltip on a row (or a
+- `score_icon` / `tooltip`: the score cell's icon and tooltip on a row (or a
   manuscript with such a page).
 - `mark_html`: the Manuscript Viewer's highlight of the words on the page.
 """
@@ -30,14 +30,14 @@ import html as _html
 import re
 
 from genizah_core import tr
-from shared.passage_cues import has_cue_hit, parse_cues
+from shared.passage_cues import parse_cues
 
 FILTER_LABEL = 'Show only parallels with a marked word nearby'
 HINT = ('Mark a word or phrase unique to the text you are searching for *with an asterisk on '
         'each side* to single out the passages that contain it')
-MARK = '\U0001F3F7 '            # the score cell's mark, before the score
+MARK_BLUE = "#2563eb"           # the website's blue for a marked word (its icon and _CUE_STYLE)
 
-_CUE_STYLE = "background-color:#dbeafe; border-bottom:2px solid #2563eb;"
+_CUE_STYLE = f"background-color:#dbeafe; border-bottom:2px solid {MARK_BLUE};"
 _TAG_RE = re.compile(r'(<[^>]*>)')
 
 
@@ -59,9 +59,14 @@ def words(item) -> list:
     return seen
 
 
-def mark(item, text: str) -> str:
-    """The score cell's text, marked when a marked word lies beside the match."""
-    return MARK + text if any(has_cue_hit(r) for r in _rows(item)) else text
+def score_icon(item):
+    """The score cell's icon, for a row whose cell has something to say (``tooltip``, or the
+    window's count of matches across paragraphs): the website's tag for a marked word beside the
+    match, a link for a match across paragraphs. The two come from different methods."""
+    from desktop.widgets import icons
+    if item.get('has_boundary_matches') and item.get('boundary_match_count', 0) > 0:
+        return icons.icon("link")
+    return icons.icon("sell", colour=MARK_BLUE)
 
 
 def tooltip(item) -> str:

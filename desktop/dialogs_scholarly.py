@@ -965,7 +965,7 @@ class FjmsMeasurementsDialog(QDialog):
         palette = QApplication.palette()
         is_dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
         header_color = '#4db6ac' if is_dark else '#00695c'
-        header = QLabel(f'<h3 style="color: {header_color};">\U0001f4cf {tr("Measurements")} \u2014 {html_module.escape(shelfmark)}</h3>')
+        header = QLabel(f'<h3 style="color: {header_color};">{tr("Measurements")} \u2014 {html_module.escape(shelfmark)}</h3>')
         layout.addWidget(header)
 
         # Content browser
@@ -1028,7 +1028,7 @@ class FjmsMeasurementsDialog(QDialog):
 
         # Section 1: Summary
         if summary:
-            parts.append(f'<h4>\U0001f4cf {html_module.escape(tr("Physical Measurements"))}</h4>')
+            parts.append(f'<h4>{html_module.escape(tr("Physical Measurements"))}</h4>')
             parts.append('<table>')
 
             cw = summary.get("catalog_width_cm")

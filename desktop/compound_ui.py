@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
 from genizah_core import CURRENT_LANG, tr
 from shared import compound_query as cq
 from desktop.ui_widgets import ElidingLabel
+from desktop.widgets.icons import set_icon
 from shared.passage_normalize import norm_stream_fast
 
 REQUIREMENT_LABELS = (
@@ -368,11 +369,11 @@ class ConditionsStrip(QWidget):
             text.setToolTip(summary + '\n\n' + '\n\n'.join(cond.versions)[:600])
             h.addWidget(text, 1)
             edit = QToolButton()
-            edit.setText('✎')
+            set_icon(edit, "edit", emoji="✎")
             edit.setToolTip(tr("Edit"))
             edit.clicked.connect(lambda _c=False, i=i: self._edit(i))
             remove = QToolButton()
-            remove.setText('✕')
+            set_icon(remove, "close")
             remove.setToolTip(tr("Remove"))
             remove.clicked.connect(lambda _c=False, i=i: self._remove(i))
             edit.setEnabled(self._enabled)

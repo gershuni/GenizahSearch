@@ -28,14 +28,17 @@ FAMILY = "Material Icons Outlined"
 
 # The Material names the desktop draws, by the website's name for each (``ui.icon('save')``).
 NAMES = (
-    "account_circle", "arrow_upward", "auto_stories", "cancel", "check_circle", "close", "comment",
-    "compare", "content_copy", "delete", "description", "edit", "edit_note", "explore", "fact_check", "folder",
-    "format_quote", "fullscreen", "help_center", "help_outline", "history", "home", "hourglass_top",
-    "image", "info", "invert_colors", "keyboard", "language", "library_add", "lightbulb", "link",
-    "menu", "menu_book", "new_releases", "note", "open_in_new", "pause", "play_arrow", "push_pin",
-    "radio_button_unchecked", "restart_alt", "rotate_left", "rotate_right", "save", "schedule",
-    "search", "send", "settings", "star", "star_border", "straighten", "translate", "tune",
-    "visibility", "visibility_off",
+    "account_circle", "add_link", "anchor", "arrow_downward", "arrow_upward", "auto_stories",
+    "brightness_6", "cancel", "check_circle", "close", "comment", "compare", "compare_arrows",
+    "content_copy", "contrast", "crop", "delete", "description", "download", "edit", "edit_note",
+    "explore", "fact_check", "flip_to_back", "flip_to_front", "folder", "format_quote", "fullscreen",
+    "help_center", "help_outline", "history", "home", "hourglass_top", "image", "info", "invert_colors",
+    "keyboard", "language", "library_add", "lightbulb", "link", "lock", "menu", "menu_book",
+    "new_releases", "note", "note_add", "open_in_new", "palette", "pause", "play_arrow",
+    "publish", "push_pin", "radio_button_unchecked", "refresh", "restart_alt", "rotate_left",
+    "rotate_right", "save", "schedule", "search", "sell", "send", "settings", "star", "star_border",
+    "straighten", "swap_horiz", "sync_alt", "thumb_down", "thumb_up", "translate", "tune", "visibility",
+    "visibility_off", "warning",
 )
 
 

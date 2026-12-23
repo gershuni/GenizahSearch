@@ -24,10 +24,11 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import QListWidgetItem
 
 from genizah_core import get_logger, tr
+from desktop import theme
 from desktop.gui_threads import _keep_until_finished, _retire_worker
+from desktop.widgets.icons import list_item
 
 logger = get_logger(__name__)
 
@@ -208,13 +209,14 @@ def _lists(panels):
     return [spec for spec in _LISTS if spec.panel in panels]
 
 
-def _say(widget, text):
+def _say(widget, text, icon="info", colour=None):
+    """One row in *widget*: *text* beside its icon (a fault passes the warning's)."""
     widget.clear()
-    widget.addItem(QListWidgetItem(text))
+    widget.addItem(list_item(text, icon, colour=colour))
 
 
 def _offline_text():
-    return f"ℹ️ {tr('Offline - no cached data available')}"
+    return tr('Offline - no cached data available')
 
 
 def _holds_account(client):
@@ -237,7 +239,7 @@ def _show_cached(window, client, spec, use_cache_first, offline, signed_in):
     if spec.signed_in_only and not signed_in:
         widget.clear()
         if spec.signed_out:
-            widget.addItem(QListWidgetItem(f"ℹ️ {spec.signed_out()}"))
+            widget.addItem(list_item(spec.signed_out(), "info"))
         return False
     cached = client.get_cached_data(spec.key) if use_cache_first else None
     if cached:
@@ -257,7 +259,7 @@ def _show_fetched(window, client, spec, result, signed_in, cache_shown):
     if spec.signed_in_only and not signed_in:
         widget.clear()
         if spec.signed_out:
-            widget.addItem(QListWidgetItem(f"ℹ️ {spec.signed_out()}"))
+            widget.addItem(list_item(spec.signed_out(), "info"))
         return
     rows = result['rows'].get(spec.key)
     if rows is not None:
@@ -270,7 +272,7 @@ def _show_fetched(window, client, spec, result, signed_in, cache_shown):
     if not result['online']:
         _say(widget, _offline_text())
     elif spec.key in result['errors']:
-        _say(widget, f"⚠️ {spec.error()}: {result['errors'][spec.key][:30]}")
+        _say(widget, f"{spec.error()}: {result['errors'][spec.key][:30]}", "warning", theme.ICON_AMBER)
 
 
 def _show_puzzles(window, result, signed_in):
@@ -286,7 +288,7 @@ def _show_puzzles(window, result, signed_in):
         window._populate_puzzles_list([p for p in puzzles if p.get('user_id') == my_uuid],
                                       window.my_puzzles_list)
     else:
-        window.my_puzzles_list.addItem(QListWidgetItem(f"ℹ️ {tr('Login to see your puzzles')}"))
+        window.my_puzzles_list.addItem(list_item(tr('Login to see your puzzles'), "info"))
 
 
 def _start_fetch(window, panels):

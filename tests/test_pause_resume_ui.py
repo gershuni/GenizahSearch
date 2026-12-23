@@ -35,6 +35,7 @@ def _pin_english_labels(monkeypatch):
 class _FakeButton:
     def __init__(self):
         self.text = None
+        self.icon = None
         self.visible = None
         self.enabled = None
         self.sheet = ''
@@ -55,6 +56,12 @@ class _FakeButton:
     def property(self, name): return self.props.get(name)
     def setToolTip(self, t): self.tooltip = t
     def setAccessibleName(self, t): self.accessible_name = t
+
+
+@pytest.fixture(autouse=True)
+def _record_the_icon(monkeypatch):
+    """The face is a drawn icon (desktop/widgets/icons.py): the stand-in keeps its name."""
+    monkeypatch.setattr(app, 'set_icon', lambda button, name, **_kw: setattr(button, 'icon', name))
 
 
 class _FakeWorker:
@@ -154,7 +161,7 @@ def test_click_requests_a_pause_and_disables_the_button(running_search):
     assert s.search_thread.calls == ['pause']
     assert s._pause_search.state == 'pausing'
     assert s._pause_search.epoch == 1
-    assert s._pause_search.button.text == app.PAUSING_GLYPH
+    assert s._pause_search.button.icon == 'hourglass_top'
     assert s._pause_search.button.enabled is False
 
 
@@ -197,7 +204,7 @@ def test_valid_ack_flips_to_resume_and_stops_the_ticker(running_search):
     s._on_pause_ack(s._pause_search, 1, 1)
 
     assert s._pause_search.state == 'paused'
-    assert s._pause_search.button.text == app.RESUME_GLYPH
+    assert s._pause_search.button.icon == 'play_arrow'
     assert s._pause_search.button.enabled is True
     assert s._pause_search.pause_started > 0.0
     assert s._search_elapsed_timer.running is False
@@ -210,7 +217,7 @@ def test_stale_acks_are_ignored(running_search, run_id, epoch):
     s._on_pause_ack(s._pause_search, run_id, epoch)
 
     assert s._pause_search.state == 'pausing'
-    assert s._pause_search.button.text == app.PAUSING_GLYPH
+    assert s._pause_search.button.icon == 'hourglass_top'
 
 
 # ------------------------------------------------------------ resume -> running
@@ -230,7 +237,7 @@ def test_resume_banks_the_parked_time_and_restarts_the_ticker(running_search, co
     assert s._pause_search.state == 'running'
     assert s._pause_search.paused_total > 0.0
     assert s._pause_search.pause_started == 0.0
-    assert s._pause_search.button.text == app.PAUSE_GLYPH
+    assert s._pause_search.button.icon == 'pause'
     assert s._search_elapsed_timer.running is True
 
 
@@ -295,23 +302,21 @@ def test_a_cycle_one_ack_arriving_during_cycle_two_is_ignored(running_search):
 # ------------------------------------------------------------------- painting
 
 def test_hidden_resets_the_label_so_it_never_reopens_on_resume(running_search):
-    """Asserted against the glyph constants, not literals: the face is a symbol
-    because the button only has 34 px, and a hardcoded word here would just
-    re-encode the old design."""
+    """The face is an icon because the button only has 34 px."""
     s = running_search
     s._on_pause_clicked(s._pause_search)
     s._on_pause_ack(s._pause_search, 1, 1)
-    assert s._pause_search.button.text == app.RESUME_GLYPH
+    assert s._pause_search.button.icon == 'play_arrow'
 
     s._apply_pause_state(s._pause_search, 'hidden')
     assert s._pause_search.button.visible is False
-    assert s._pause_search.button.text == app.PAUSE_GLYPH
+    assert s._pause_search.button.icon == 'pause'
 
 
-def test_a_glyph_face_still_carries_a_readable_label(running_search):
-    """A symbol alone is not a label. Every state must set an accessible name,
+def test_an_icon_face_still_carries_a_readable_label(running_search):
+    """An icon alone is not a label. Every state must set an accessible name,
     or the button is unreadable to a screen reader and to anyone who does not
-    recognise the glyph."""
+    recognise the icon."""
     s = running_search
     for state, expected in (('pause', 'Pause'),
                             ('pausing', 'Pausing...'),
@@ -320,6 +325,7 @@ def test_a_glyph_face_still_carries_a_readable_label(running_search):
         s._apply_pause_state(s._pause_search, state)
         assert s._pause_search.button.accessible_name == expected, state
         assert s._pause_search.button.tooltip, state
+        assert s._pause_search.button.text == '', state           # the icon alone, in 34 px
 
 
 def test_both_faces_carry_a_disabled_rule(running_search):

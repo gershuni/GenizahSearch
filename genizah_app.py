@@ -87,7 +87,7 @@ from desktop.single_instance import (relaunch_if_requested, relaunch_looks_possi
                                      restart_requested, restarted_from)
 from desktop import data_location_gate
 from desktop import data_move_ask
-from desktop.qthread_exit import settle_running_threads
+from desktop.qthread_exit import destroy_windows_at_exit, settle_running_threads
 from desktop.editions_index import EditionsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
 from desktop import crash_log, export_save, list_export, lists_look
@@ -227,17 +227,19 @@ logger = get_logger(__name__)
 
 # Search/Stop and Pause share ONE fixed-width slot (see search_btn_box), which
 # leaves Pause 34 px of the Search button's 94. Measured text widths: "Pause"
-# needs 45 px and "Pausing..." more, a glyph needs 17. So the face is a glyph and
-# the translated word moves to setAccessibleName plus the tooltip -- still
-# reachable by a screen reader and on hover, and the tr() keys stay live.
-# Module-level, not attributes: _apply_pause_state is exercised against a plain
-# SimpleNamespace in tests/test_pause_resume_ui.py.
+# needs 45 px and "Pausing..." more, an icon needs 17. So the face is an icon
+# (_pause_face) and the translated word moves to setAccessibleName plus the tooltip --
+# still reachable by a screen reader and on hover, and the tr() keys stay live.
 SEARCH_SLOT_W = 94   # the slot's least width: the Search button as wide as it has always been
 PAUSE_BTN_W = 34
-PAUSE_GLYPH = "⏸"      # pause bars
-PAUSING_GLYPH = "⏳"    # hourglass -- honest about "asked, not parked yet"
-RESUME_GLYPH = "▶"     # play triangle
 
+
+def _pause_face(btn, name: str, word: str) -> None:
+    """Pause's face: the icon *name*, and *word* as the name a screen reader says. Module-level:
+    _apply_pause_state is exercised against a plain stand-in in tests/test_pause_resume_ui.py."""
+    btn.setText("")
+    set_icon(btn, name, label=False)
+    btn.setAccessibleName(word)
 
 
 def paused_seconds(paused_total: float, pause_started: float, mono_now: float) -> float:
@@ -8262,7 +8264,7 @@ class GenizahGUI(QMainWindow):
                 self._browse_printed_cache[sid] = False  # Printed status check failed; assume not printed
         if self._browse_printed_cache[sid]:
             _printed_tag = '\u05d3\u05e4\u05d5\u05e1' if CURRENT_LANG == 'he' else 'Printed'
-            info_text += f" | <span style='color: #dc2626; font-weight: bold;'>\U0001f5a8 {_printed_tag}</span>"
+            info_text += f" | <span style='color: #dc2626; font-weight: bold;'>{_printed_tag}</span>"
         return info_text
 
     def _start_browse_enrichment(self, sid, is_part=False):
@@ -9668,7 +9670,7 @@ class GenizahGUI(QMainWindow):
                 _loading_style = 'color: #6b7280; font-size: 11px; font-style: italic;'
                 return (
                     f"{_html_mod.escape(text)} "
-                    f"<span style='{_loading_style}'>⏳ {tr('Translating...')}</span>"
+                    f"<span style='{_loading_style}'>{tr('Translating...')}</span>"
                 )
             if cached:
                 showing_orig = _toggle.get(field_key, False)
@@ -15535,8 +15537,9 @@ class GenizahGUI(QMainWindow):
         btn_new_discovery.setToolTip(tr("Share a new discovery"))
         btn_new_discovery.clicked.connect(self._show_create_discovery_dialog)
         discoveries_header.addWidget(btn_new_discovery)
-        btn_refresh_discoveries = QPushButton("↻")
+        btn_refresh_discoveries = QPushButton()
         theme.follow_text_size(btn_refresh_discoveries, 0, width=24, height=24)
+        set_icon(btn_refresh_discoveries, "refresh", label=False)
         btn_refresh_discoveries.setToolTip(tr("Refresh discoveries"))
         btn_refresh_discoveries.clicked.connect(self._refresh_discoveries_panel)
         discoveries_header.addWidget(btn_refresh_discoveries)
@@ -15563,8 +15566,9 @@ class GenizahGUI(QMainWindow):
         corrections_header = QHBoxLayout()
         corrections_header.addWidget(QLabel(f"<b>{tr('Corrections')}</b>"))
         corrections_header.addStretch()
-        btn_refresh_corrections = QPushButton("↻")
+        btn_refresh_corrections = QPushButton()
         theme.follow_text_size(btn_refresh_corrections, 0, width=24, height=24)
+        set_icon(btn_refresh_corrections, "refresh", label=False)
         btn_refresh_corrections.setToolTip(tr("Refresh corrections"))
         btn_refresh_corrections.clicked.connect(self._refresh_corrections_panel)
         corrections_header.addWidget(btn_refresh_corrections)
@@ -15606,8 +15610,9 @@ class GenizahGUI(QMainWindow):
         comments_header = QHBoxLayout()
         comments_header.addWidget(QLabel(f"<b>{tr('Comments')}</b>"))
         comments_header.addStretch()
-        btn_refresh_comments = QPushButton("↻")
+        btn_refresh_comments = QPushButton()
         theme.follow_text_size(btn_refresh_comments, 0, width=24, height=24)
+        set_icon(btn_refresh_comments, "refresh", label=False)
         btn_refresh_comments.setToolTip(tr("Refresh comments"))
         btn_refresh_comments.clicked.connect(self._refresh_comments_panel)
         comments_header.addWidget(btn_refresh_comments)
@@ -15649,8 +15654,9 @@ class GenizahGUI(QMainWindow):
         joins_header = QHBoxLayout()
         joins_header.addWidget(QLabel(f"<b>{tr('Joins')}</b>"))
         joins_header.addStretch()
-        btn_refresh_joins = QPushButton("↻")
+        btn_refresh_joins = QPushButton()
         theme.follow_text_size(btn_refresh_joins, 0, width=24, height=24)
+        set_icon(btn_refresh_joins, "refresh", label=False)
         btn_refresh_joins.setToolTip(tr("Refresh joins"))
         btn_refresh_joins.clicked.connect(self._refresh_joins_panel)
         joins_header.addWidget(btn_refresh_joins)
@@ -23558,12 +23564,10 @@ class GenizahGUI(QMainWindow):
             btn.setVisible(False)
             btn.setEnabled(True)
             # Reset the face so a re-shown button never opens on Resume.
-            btn.setText(PAUSE_GLYPH)
-            btn.setAccessibleName(tr("Pause"))
+            _pause_face(btn, "pause", tr("Pause"))
             return
         if state == 'pause':
-            btn.setText(PAUSE_GLYPH)
-            btn.setAccessibleName(tr("Pause"))
+            _pause_face(btn, "pause", tr("Pause"))
             btn.setToolTip(tr("Pause — the search stops at the next checkpoint and keeps what it found"))
             # The :disabled rule is NOT optional. A literal background-color
             # overrides the disabled palette — without it the 'pausing' state renders
@@ -23576,13 +23580,12 @@ class GenizahGUI(QMainWindow):
             )
             btn.setEnabled(True)
         elif state == 'pausing':
-            btn.setText(PAUSING_GLYPH)
-            btn.setAccessibleName(tr("Pausing..."))
+            # the hourglass: honest about "asked, not parked yet"
+            _pause_face(btn, "hourglass_top", tr("Pausing..."))
             btn.setToolTip(tr("Waiting for the search to reach a checkpoint..."))
             btn.setEnabled(False)   # a second click has no meaning
         elif state == 'resume':
-            btn.setText(RESUME_GLYPH)
-            btn.setAccessibleName(tr("Resume"))
+            _pause_face(btn, "play_arrow", tr("Resume"))
             btn.setToolTip(tr("Resume the search from where it paused"))
             theme.set_role(btn, theme.PRIMARY_ROLE, narrow=True)   # the main action again
             btn.setEnabled(True)
@@ -26312,7 +26315,7 @@ class GenizahGUI(QMainWindow):
             code, full = lib(sid)
             return {
                 'sys_id': sid,
-                'shelf': f"📖 {part_display}" if part_display else sid,
+                'shelf': part_display or sid,
                 'library_code': code, 'library_full': full,
                 'title': _resolve_display_title(sid, ms_item.get('oxford_title', '') or "", compact=True),
                 'is_local': False,
@@ -26341,7 +26344,7 @@ class GenizahGUI(QMainWindow):
     def _comp_shelf_cells(self, ms_item, shelf):
         """The Shelfmark cell text of a manuscript/part row and of each of its page
         rows, exactly as the row builders draw them -- e.g. "T-S 1 (Image 3)",
-        "📖 Part (2 matches, 3 folios)", "Image 4 [2v]". One formatter for the
+        "Part (2 matches, 3 folios)", "Image 4 [2v]". One formatter for the
         builders and the filter, so a Shelfmark filter matches the visible text.
 
         Returns (manuscript_cell, {page_key: page_cell}).
@@ -31360,21 +31363,23 @@ class GenizahGUI(QMainWindow):
         self._update_comp_tree_tooltip(node, column)
 
     def _format_score_with_boundary(self, item):
-        """Format score string with boundary indicator if applicable."""
+        """The score cell's text; its icon is ``_pcv.score_icon``'s."""
         if item.get('is_condition_evidence'):
             # A page shown because a CONDITION matched it, not the main text.
             return "\u25c6 " + self._compound_evidence_labels(item)
-        score = int(item.get('score', 0))
-        has_boundary = item.get('has_boundary_matches', False)
-        boundary_count = item.get('boundary_match_count', 0)
+        return str(int(item.get('score', 0)))
 
-        if has_boundary and boundary_count > 0:
-            # Show "🔗 score" for boundary matches
-            return _pcv.mark(item, f"🔗 {score}")
-        return _pcv.mark(item, str(score))
+    def _set_comp_score_cell(self, node, item):
+        """The score, and for a match across paragraphs or a marked word beside the match its icon
+        and what it says."""
+        self._set_comp_tree_text(node, 0, self._format_score_with_boundary(item))
+        tip = self._get_boundary_tooltip(item)
+        if tip:
+            node.setIcon(0, _pcv.score_icon(item))
+            node.setToolTip(0, tip)
 
     def _get_boundary_tooltip(self, item):
-        """Get tooltip text for boundary match indicator."""
+        """What the score cell's icon says (``_pcv.score_icon``); "" for a row without one."""
         has_boundary = item.get('has_boundary_matches', False)
         boundary_count = item.get('boundary_match_count', 0)
         boundary_quality = item.get('boundary_quality', 0)
@@ -31670,12 +31675,6 @@ class GenizahGUI(QMainWindow):
         def add_manuscript_node(parent, ms_item):
             item_type = ms_item.get('type', '')
 
-            def set_boundary_tooltip(node, item):
-                """Set tooltip for boundary indicator if applicable."""
-                boundary_tip = self._get_boundary_tooltip(item)
-                if boundary_tip:
-                    node.setToolTip(0, boundary_tip)
-
             def get_library_info(sid):
                 """Get library code and full name for display."""
                 library_code = self.meta_mgr.get_library_for_id(sid) if sid else ''
@@ -31683,14 +31682,14 @@ class GenizahGUI(QMainWindow):
                 return library_code, library_full
 
             if item_type == 'part':
-                # Part node - show Part display name with 📖 icon
+                # Part node - show Part display name with the open book
                 _d = self._comp_ms_display(ms_item)
                 sid, shelf = _d['sys_id'], _d['shelf']
                 library_code, library_full = _d['library_code'], _d['library_full']
 
                 ms_node = QTreeWidgetItem(parent)
-                self._set_comp_tree_text(ms_node, 0, self._format_score_with_boundary(ms_item))
-                set_boundary_tooltip(ms_node, ms_item)
+                ms_node.setIcon(self.comp_col_shelfmark, icons.icon("auto_stories"))
+                self._set_comp_score_cell(ms_node, ms_item)
                 self._set_comp_tree_text(ms_node, self.comp_col_shelfmark, shelf)
                 self._set_comp_tree_text(ms_node, self.comp_col_library, library_code)
                 if library_full:
@@ -31728,8 +31727,7 @@ class GenizahGUI(QMainWindow):
                         p_sid, p_num, p_shelf, _ = self._get_meta_for_header(p_item['raw_header'])
                         folio_info = f" [{p_shelf}]" if p_shelf else ""
                         page_node = QTreeWidgetItem(ms_node)
-                        self._set_comp_tree_text(page_node, 0, self._format_score_with_boundary(p_item))
-                        set_boundary_tooltip(page_node, p_item)
+                        self._set_comp_score_cell(page_node, p_item)
                         self._set_comp_tree_text(page_node, self.comp_col_shelfmark, self._comp_shelf_cells(ms_item, shelf)[1].get(_cvf.page_key(p_item), f"{tr('Image')} {p_num}{folio_info}"))
                         self._set_comp_tree_text(page_node, self.comp_col_library, "")
                         self._set_comp_tree_text(page_node, self.comp_col_title, "")
@@ -31748,8 +31746,7 @@ class GenizahGUI(QMainWindow):
                 library_code, library_full = _d['library_code'], _d['library_full']
 
                 ms_node = QTreeWidgetItem(parent)
-                self._set_comp_tree_text(ms_node, 0, self._format_score_with_boundary(ms_item))
-                set_boundary_tooltip(ms_node, ms_item)
+                self._set_comp_score_cell(ms_node, ms_item)
                 self._set_comp_tree_text(ms_node, self.comp_col_shelfmark, shelf or tr("Unknown Shelfmark"))
                 self._set_comp_tree_text(ms_node, self.comp_col_library, library_code)
                 if library_full:
@@ -31783,8 +31780,7 @@ class GenizahGUI(QMainWindow):
                     for p_item in pages:
                         _, p_num, _, _ = self._get_meta_for_header(p_item['raw_header'])
                         page_node = QTreeWidgetItem(ms_node)
-                        self._set_comp_tree_text(page_node, 0, self._format_score_with_boundary(p_item))
-                        set_boundary_tooltip(page_node, p_item)
+                        self._set_comp_score_cell(page_node, p_item)
                         self._set_comp_tree_text(page_node, self.comp_col_shelfmark, self._comp_shelf_cells(ms_item, shelf)[1].get(_cvf.page_key(p_item), f"{tr('Image')} {p_num}"))
                         self._set_comp_tree_text(page_node, self.comp_col_library, "")
                         self._set_comp_tree_text(page_node, self.comp_col_title, "")
@@ -31798,8 +31794,7 @@ class GenizahGUI(QMainWindow):
                 sid, shelf = _d['sys_id'], _d['shelf']
                 library_code, library_full = _d['library_code'], _d['library_full']
                 node = QTreeWidgetItem(parent)
-                self._set_comp_tree_text(node, 0, self._format_score_with_boundary(ms_item))
-                set_boundary_tooltip(node, ms_item)
+                self._set_comp_score_cell(node, ms_item)
                 self._set_comp_tree_text(node, self.comp_col_shelfmark, shelf)
                 self._set_comp_tree_text(node, self.comp_col_library, library_code)
                 if library_full:
@@ -32045,7 +32040,8 @@ class GenizahGUI(QMainWindow):
             library_code, library_full = _d['library_code'], _d['library_full']
 
             ms_node = QTreeWidgetItem(parent)
-            self._set_comp_tree_text(ms_node, 0, str(int(ms_item.get('score', 0))))
+            ms_node.setIcon(self.comp_col_shelfmark, icons.icon("auto_stories"))
+            self._set_comp_score_cell(ms_node, ms_item)
             self._set_comp_tree_text(ms_node, self.comp_col_shelfmark, shelf)
             self._set_comp_tree_text(ms_node, self.comp_col_library, library_code)
             if library_full:
@@ -32076,7 +32072,7 @@ class GenizahGUI(QMainWindow):
                     p_sid, p_num, p_shelf, _ = self._get_meta_for_header(p_item['raw_header'])
                     folio_info = f" [{p_shelf}]" if p_shelf else ""
                     page_node = QTreeWidgetItem(ms_node)
-                    self._set_comp_tree_text(page_node, 0, str(int(p_item.get('score', 0))))
+                    self._set_comp_score_cell(page_node, p_item)
                     self._set_comp_tree_text(page_node, self.comp_col_shelfmark, self._comp_shelf_cells(ms_item, shelf)[1].get(_cvf.page_key(p_item), f"{tr('Image')} {p_num}{folio_info}"))
                     self._set_comp_tree_text(page_node, self.comp_col_library, "")
                     self._set_comp_tree_text(page_node, self.comp_col_title, "")
@@ -32096,7 +32092,7 @@ class GenizahGUI(QMainWindow):
             library_code, library_full = _d['library_code'], _d['library_full']
 
             ms_node = QTreeWidgetItem(parent)
-            self._set_comp_tree_text(ms_node, 0, str(int(ms_item.get('score', 0))))
+            self._set_comp_score_cell(ms_node, ms_item)
             self._set_comp_tree_text(ms_node, self.comp_col_shelfmark, shelf or tr("Unknown Shelfmark"))
             self._set_comp_tree_text(ms_node, self.comp_col_library, library_code)
             if library_full:
@@ -32127,7 +32123,7 @@ class GenizahGUI(QMainWindow):
                 for p_item in pages:
                     _, p_num, _, _ = self._get_meta_for_header(p_item['raw_header'])
                     page_node = QTreeWidgetItem(ms_node)
-                    self._set_comp_tree_text(page_node, 0, str(int(p_item.get('score', 0))))
+                    self._set_comp_score_cell(page_node, p_item)
                     self._set_comp_tree_text(page_node, self.comp_col_shelfmark, self._comp_shelf_cells(ms_item, shelf)[1].get(_cvf.page_key(p_item), f"{tr('Image')} {p_num}"))
                     self._set_comp_tree_text(page_node, self.comp_col_library, "")
                     self._set_comp_tree_text(page_node, self.comp_col_title, "")
@@ -32142,7 +32138,7 @@ class GenizahGUI(QMainWindow):
             sid, shelf = _d['sys_id'], _d['shelf']
             library_code, library_full = _d['library_code'], _d['library_full']
             node = QTreeWidgetItem(parent)
-            self._set_comp_tree_text(node, 0, str(int(ms_item.get('score', 0))))
+            self._set_comp_score_cell(node, ms_item)
             self._set_comp_tree_text(node, self.comp_col_shelfmark, shelf)
             self._set_comp_tree_text(node, self.comp_col_library, library_code)
             if library_full:
@@ -37630,6 +37626,7 @@ if __name__ == "__main__":
     if _telemetry is not None:
         _telemetry.start_fault_handler()
 
+    destroy_windows_at_exit()
     window = GenizahGUI()
     # Where and as large as it was at the last close; maximized the first time.
     if window.restore_window_geometry():

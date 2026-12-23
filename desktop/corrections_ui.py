@@ -30,6 +30,7 @@ from desktop.corrections_client import (
 )
 from desktop.supabase_corrections_client import CHECK_EMAIL_MESSAGE
 from desktop import theme
+from desktop.widgets.icons import IconLabel, set_icon, set_row_icon
 from shared.shelfmark_tree_limits import JOIN_MAX_ITEMS, limit_for
 
 
@@ -569,7 +570,8 @@ class CorrectionsViewerDialog(QDialog):
 
         # Eye icon - view in result dialog
         if self.on_view_result:
-            btn_view = QPushButton("👁️")
+            btn_view = QPushButton()
+            set_row_icon(btn_view, "visibility")
             btn_view.setToolTip(tr("View in Result Dialog"))
             btn_view.setFixedSize(32, 32)
             btn_view.clicked.connect(lambda: self._do_view_result(self.shelfmark))
@@ -577,7 +579,8 @@ class CorrectionsViewerDialog(QDialog):
 
         # Book icon - browse
         if self.on_browse:
-            btn_browse = QPushButton("📖")
+            btn_browse = QPushButton()
+            set_row_icon(btn_browse, "auto_stories")
             btn_browse.setToolTip(tr("Browse Document"))
             btn_browse.setFixedSize(32, 32)
             btn_browse.clicked.connect(lambda: self._do_browse(self.shelfmark))
@@ -787,7 +790,8 @@ class CorrectionDetailDialog(QDialog):
         vote_box = QGroupBox(tr("Community Rating"))
         vote_layout = QHBoxLayout(vote_box)
 
-        self.btn_upvote = QPushButton("👍")
+        self.btn_upvote = QPushButton()
+        set_icon(self.btn_upvote, "thumb_up", label=False)
         self.btn_upvote.setToolTip(tr("Upvote"))
         self.btn_upvote.clicked.connect(lambda: self.vote(1))
         vote_layout.addWidget(self.btn_upvote)
@@ -797,7 +801,8 @@ class CorrectionDetailDialog(QDialog):
         self.score_label.setStyleSheet("font-size: 18px; font-weight: bold;")
         vote_layout.addWidget(self.score_label)
 
-        self.btn_downvote = QPushButton("👎")
+        self.btn_downvote = QPushButton()
+        set_icon(self.btn_downvote, "thumb_down", label=False)
         self.btn_downvote.setToolTip(tr("Downvote"))
         self.btn_downvote.clicked.connect(lambda: self.vote(-1))
         vote_layout.addWidget(self.btn_downvote)
@@ -841,7 +846,7 @@ class CorrectionsStatusWidget(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        self.user_label = QLabel()
+        self.user_label = IconLabel("star", colour=theme.LIST_STAR)     # the reputation, then the name
         self.user_label.setStyleSheet("color: gray;")
         layout.addWidget(self.user_label)
 
@@ -858,12 +863,14 @@ class CorrectionsStatusWidget(QWidget):
         if self.client.is_logged_in() and self.client.current_user:
             user = self.client.current_user
             name = account_display_name(user) or tr("User")
-            self.user_label.setText(f"⭐ {user.reputation_score} | {name}")
+            self.user_label.setText(f"{user.reputation_score} | {name}")
+            self.user_label.setVisible(True)
             self.login_btn.setText(tr("Logout"))
             self.login_btn.clicked.disconnect()
             self.login_btn.clicked.connect(self.do_logout)
         else:
             self.user_label.setText("")
+            self.user_label.setVisible(False)
             self.login_btn.setText(tr("Login"))
             try:
                 self.login_btn.clicked.disconnect()
@@ -1299,14 +1306,15 @@ class DiscoveriesDialog(QDialog):
     def create_feed_item_widget(self, item: FeedItem) -> QFrame:
         """Create a widget for a feed item"""
         frame = QFrame()
+        frame.setObjectName("feedItem")          # by name: a plain QFrame rule boxes every label in it
         frame.setStyleSheet("""
-            QFrame {
+            QFrame#feedItem {
                 border: 1px solid palette(mid);
                 border-radius: 5px;
                 padding: 10px;
                 margin: 2px;
             }
-            QFrame:hover {
+            QFrame#feedItem:hover {
                 border-color: #27ae60;
             }
         """)
@@ -1345,7 +1353,7 @@ class DiscoveriesDialog(QDialog):
 
         # Pinned indicator
         if item.is_pinned:
-            pin_label = QLabel("📌")
+            pin_label = IconLabel("push_pin", tip=tr("Pinned"))
             header_layout.addWidget(pin_label)
 
         # Answered indicator
@@ -1362,7 +1370,8 @@ class DiscoveriesDialog(QDialog):
 
             # Eye icon - view in result dialog
             if self.on_view_result:
-                btn_view = QPushButton("👁️")
+                btn_view = QPushButton()
+                set_row_icon(btn_view, "visibility")
                 btn_view.setToolTip(tr("View in Result Dialog"))
                 btn_view.setFixedSize(24, 24)
                 btn_view.setStyleSheet("border: none; background: transparent;")
@@ -1372,7 +1381,8 @@ class DiscoveriesDialog(QDialog):
 
             # Book icon - browse
             if self.on_browse:
-                btn_browse = QPushButton("📖")
+                btn_browse = QPushButton()
+                set_row_icon(btn_browse, "auto_stories")
                 btn_browse.setToolTip(tr("Browse Document"))
                 btn_browse.setFixedSize(24, 24)
                 btn_browse.setStyleSheet("border: none; background: transparent;")
@@ -1488,7 +1498,7 @@ class DiscoveriesDialog(QDialog):
 
         # Author
         author_name = tr("Anonymous") if item.is_anonymous else (item.author_full_name or item.author_username or "-")
-        author_label = QLabel(f"👤 {author_name}")
+        author_label = IconLabel("account_circle", author_name)
         author_label.setStyleSheet("color: gray; font-size: 10px;")
         footer_layout.addWidget(author_label)
 
@@ -1496,13 +1506,13 @@ class DiscoveriesDialog(QDialog):
 
         # Engagement
         if item.response_count > 0:
-            resp_label = QLabel(f"💬 {item.response_count}")
+            resp_label = IconLabel("comment", str(item.response_count), tip=tr("Responses"))
             resp_label.setStyleSheet("color: gray; font-size: 10px;")
             footer_layout.addWidget(resp_label)
 
         # Votes
         vote_score = item.upvotes - item.downvotes
-        vote_label = QLabel(f"👍 {vote_score}")
+        vote_label = IconLabel("thumb_up", str(vote_score), tip=tr("Community Rating"))
         vote_color = "#27ae60" if vote_score > 0 else "#e74c3c" if vote_score < 0 else "gray"
         vote_label.setStyleSheet(f"color: {vote_color}; font-size: 10px;")
         footer_layout.addWidget(vote_label)
@@ -1632,12 +1642,14 @@ class DiscoveryDetailDialog(QDialog):
             is_admin = current_user and current_user.role == 'admin'
 
             if is_author or is_admin:
-                self.btn_edit = QPushButton("✏️ " + tr("Edit"))
+                self.btn_edit = QPushButton(tr("Edit"))
+                set_icon(self.btn_edit, "edit")
                 theme.set_role(self.btn_edit, theme.QUIET_ROLE)
                 self.btn_edit.clicked.connect(self.edit_discovery)
                 header_layout.addWidget(self.btn_edit)
 
-                self.btn_delete = QPushButton("🗑️ " + tr("Delete"))
+                self.btn_delete = QPushButton(tr("Delete"))
+                set_icon(self.btn_delete, "delete")
                 theme.set_role(self.btn_delete, theme.DANGER_ROLE)
                 self.btn_delete.clicked.connect(self.confirm_delete_discovery)
                 header_layout.addWidget(self.btn_delete)
@@ -1645,15 +1657,15 @@ class DiscoveryDetailDialog(QDialog):
             # Admin-only actions: Pin and Hide
             if is_admin:
                 # Pin/Unpin button
-                pin_text = "📌 " + (tr("Unpin") if d.is_pinned else tr("Pin"))
-                self.btn_pin = QPushButton(pin_text)
+                self.btn_pin = QPushButton(tr("Unpin") if d.is_pinned else tr("Pin"))
+                set_icon(self.btn_pin, "push_pin")
                 theme.set_role(self.btn_pin, theme.QUIET_ROLE)
                 self.btn_pin.clicked.connect(self.toggle_pin)
                 header_layout.addWidget(self.btn_pin)
 
                 # Hide/Unhide button
-                hide_text = "👁 " + (tr("Unhide") if d.is_hidden else tr("Hide"))
-                self.btn_hide = QPushButton(hide_text)
+                self.btn_hide = QPushButton()
+                self._show_hide_button()
                 theme.set_role(self.btn_hide, theme.QUIET_ROLE)
                 self.btn_hide.clicked.connect(self.toggle_hide)
                 header_layout.addWidget(self.btn_hide)
@@ -1708,12 +1720,14 @@ class DiscoveryDetailDialog(QDialog):
                 self._page_number = page
                 ms_layout = QHBoxLayout()
                 ms_layout.addWidget(QLabel(f"{tr('Shelfmark')}: {shelf}"))
-                btn_view = QPushButton("👁")
+                btn_view = QPushButton()
+                set_row_icon(btn_view, "visibility")
                 btn_view.setFixedWidth(30)
                 btn_view.setToolTip(tr("View in Result Dialog"))
                 btn_view.clicked.connect(self._view_document)
                 ms_layout.addWidget(btn_view)
-                btn_browse = QPushButton("📖")
+                btn_browse = QPushButton()
+                set_row_icon(btn_browse, "auto_stories")
                 btn_browse.setFixedWidth(30)
                 btn_browse.setToolTip(tr("Browse Document"))
                 btn_browse.clicked.connect(self._browse_document)
@@ -1737,10 +1751,12 @@ class DiscoveryDetailDialog(QDialog):
 
                 # View/Browse buttons for selected manuscript
                 ms_btns = QHBoxLayout()
-                btn_view_ms = QPushButton("👁 " + tr("View"))
+                btn_view_ms = QPushButton(tr("View"))
+                set_icon(btn_view_ms, "visibility")
                 btn_view_ms.clicked.connect(self._view_selected_manuscript)
                 ms_btns.addWidget(btn_view_ms)
-                btn_browse_ms = QPushButton("📖 " + tr("Browse"))
+                btn_browse_ms = QPushButton(tr("Browse"))
+                set_icon(btn_browse_ms, "auto_stories")
                 btn_browse_ms.clicked.connect(self._browse_selected_manuscript)
                 ms_btns.addWidget(btn_browse_ms)
                 ms_btns.addStretch()
@@ -1751,7 +1767,8 @@ class DiscoveryDetailDialog(QDialog):
         vote_box = QGroupBox(tr("Voting"))
         vote_layout = QHBoxLayout(vote_box)
 
-        self.btn_upvote = QPushButton("👍 " + tr("Upvote"))
+        self.btn_upvote = QPushButton(tr("Upvote"))
+        set_icon(self.btn_upvote, "thumb_up")
         self.btn_upvote.clicked.connect(lambda: self.vote('up'))
         vote_layout.addWidget(self.btn_upvote)
 
@@ -1759,7 +1776,8 @@ class DiscoveryDetailDialog(QDialog):
         self.vote_label.setStyleSheet("font-size: 18px; font-weight: bold;")
         vote_layout.addWidget(self.vote_label)
 
-        self.btn_downvote = QPushButton("👎 " + tr("Downvote"))
+        self.btn_downvote = QPushButton(tr("Downvote"))
+        set_icon(self.btn_downvote, "thumb_down")
         self.btn_downvote.clicked.connect(lambda: self.vote('down'))
         vote_layout.addWidget(self.btn_downvote)
 
@@ -1845,7 +1863,7 @@ class DiscoveryDetailDialog(QDialog):
             # Header
             header = QHBoxLayout()
             author_name = tr("Anonymous") if resp.is_anonymous else (resp.author_username or "-")
-            author_label = QLabel(f"👤 {author_name}")
+            author_label = IconLabel("account_circle", author_name)
             author_label.setStyleSheet("font-weight: bold; font-size: 11px;")
             header.addWidget(author_label)
 
@@ -2077,7 +2095,7 @@ class DiscoveryDetailDialog(QDialog):
         if success:
             self.discovery.is_pinned = new_pinned
             # Update button text
-            self.btn_pin.setText("📌 " + (tr("Unpin") if new_pinned else tr("Pin")))
+            self.btn_pin.setText(tr("Unpin") if new_pinned else tr("Pin"))
             QMessageBox.information(self, tr("Success"), tr("Discovery pinned") if new_pinned else tr("Discovery unpinned"))
             # Refresh parent
             parent = self.parent()
@@ -2085,6 +2103,12 @@ class DiscoveryDetailDialog(QDialog):
                 parent._refresh_discoveries_panel(use_cache_first=False)
         else:
             QMessageBox.warning(self, tr("Error"), message)
+
+    def _show_hide_button(self):
+        """What a click on Hide does now: hide the discovery, or show it again (the website's icons)."""
+        hidden = self.discovery.is_hidden
+        self.btn_hide.setText(tr("Unhide") if hidden else tr("Hide"))
+        set_icon(self.btn_hide, "visibility" if hidden else "visibility_off")
 
     def toggle_hide(self):
         """Toggle hide status of the discovery (admin only)"""
@@ -2096,7 +2120,7 @@ class DiscoveryDetailDialog(QDialog):
         if success:
             self.discovery.is_hidden = not self.discovery.is_hidden
             # Update button text
-            self.btn_hide.setText("👁 " + (tr("Unhide") if self.discovery.is_hidden else tr("Hide")))
+            self._show_hide_button()
             msg = tr("Discovery unhidden") if not self.discovery.is_hidden else tr("Discovery hidden")
             QMessageBox.information(self, tr("Success"), msg)
             # Refresh parent
@@ -2231,13 +2255,15 @@ class CreateDiscoveryDialog(QDialog):
 
         # Buttons row for shelfmarks list
         shelf_btns = QHBoxLayout()
-        self.btn_view_doc = QPushButton("👁 " + tr("View"))
+        self.btn_view_doc = QPushButton(tr("View"))
+        set_icon(self.btn_view_doc, "visibility")
         self.btn_view_doc.setToolTip(tr("View in Result Dialog"))
         self.btn_view_doc.clicked.connect(self._view_selected_doc)
         self.btn_view_doc.setEnabled(False)
         shelf_btns.addWidget(self.btn_view_doc)
 
-        self.btn_browse_doc = QPushButton("📖 " + tr("Browse"))
+        self.btn_browse_doc = QPushButton(tr("Browse"))
+        set_icon(self.btn_browse_doc, "auto_stories")
         self.btn_browse_doc.setToolTip(tr("Browse Document"))
         self.btn_browse_doc.clicked.connect(self._browse_selected_doc)
         self.btn_browse_doc.setEnabled(False)
@@ -2711,8 +2737,9 @@ class CommentsViewerDialog(QDialog):
         palette = self.palette()
         bg_color = palette.color(QPalette.ColorRole.Base).name()
         border_color = palette.color(QPalette.ColorRole.Mid).name()
+        frame.setObjectName("commentItem")       # by name: a plain QFrame rule boxes every label in it
         frame.setStyleSheet(f"""
-            QFrame {{
+            QFrame#commentItem {{
                 background: {bg_color};
                 border: 1px solid {border_color};
                 border-radius: 5px;
@@ -2734,13 +2761,13 @@ class CommentsViewerDialog(QDialog):
 
         # Private indicator
         if not comment.is_public:
-            private_label = QLabel("🔒 " + tr("Private"))
+            private_label = IconLabel("lock", tr("Private"))
             private_label.setStyleSheet("color: #e67e22; font-size: 10px;")
             header_layout.addWidget(private_label)
 
         # Pinned indicator
         if comment.is_pinned:
-            pin_label = QLabel("📌")
+            pin_label = IconLabel("push_pin", tip=tr("Pinned"))
             header_layout.addWidget(pin_label)
 
         # Resolved indicator
@@ -2762,7 +2789,7 @@ class CommentsViewerDialog(QDialog):
 
         # Author
         author_name = tr("Anonymous") if comment.is_anonymous else (comment.author_username or "-")
-        author_label = QLabel(f"👤 {author_name}")
+        author_label = IconLabel("account_circle", author_name)
         author_label.setStyleSheet("font-weight: bold; font-size: 11px;")
         layout.addWidget(author_label)
 
@@ -2774,7 +2801,7 @@ class CommentsViewerDialog(QDialog):
 
         # Reply count
         if comment.reply_count > 0:
-            reply_label = QLabel(f"💬 {comment.reply_count} {tr('replies')}")
+            reply_label = IconLabel("comment", f"{comment.reply_count} {tr('replies')}")
             secondary_color = palette.color(QPalette.ColorRole.PlaceholderText).name()
             reply_label.setStyleSheet(f"color: {secondary_color}; font-size: 10px; margin-top: 5px;")
             layout.addWidget(reply_label)
@@ -2886,8 +2913,9 @@ class MyCommentsDialog(QDialog):
             # Use palette colors for dark mode support
             bg_color = self.palette().color(QPalette.ColorRole.Base).name()
             border_color = self.palette().color(QPalette.ColorRole.Mid).name()
+            comment_frame.setObjectName("commentItem")
             comment_frame.setStyleSheet(f"""
-                QFrame {{
+                QFrame#commentItem {{
                     background: {bg_color};
                     border: 1px solid {border_color};
                     border-radius: 5px;
@@ -2902,13 +2930,14 @@ class MyCommentsDialog(QDialog):
             header_layout = QHBoxLayout()
 
             if comment.document_id:
-                doc_label = QLabel(f"📄 {comment.document_id}")
+                doc_label = IconLabel("description", comment.document_id)
                 doc_label.setStyleSheet("color: #3498db; font-family: monospace;")
                 header_layout.addWidget(doc_label)
 
                 # Eye icon - view in result dialog
                 if self.on_view_result:
-                    btn_view = QPushButton("👁️")
+                    btn_view = QPushButton()
+                    set_row_icon(btn_view, "visibility")
                     btn_view.setToolTip(tr("View in Result Dialog"))
                     btn_view.setFixedSize(24, 24)
                     btn_view.setStyleSheet("border: none; background: transparent;")
@@ -2918,7 +2947,8 @@ class MyCommentsDialog(QDialog):
 
                 # Book icon - browse
                 if self.on_browse:
-                    btn_browse = QPushButton("📖")
+                    btn_browse = QPushButton()
+                    set_row_icon(btn_browse, "auto_stories")
                     btn_browse.setToolTip(tr("Browse Document"))
                     btn_browse.setFixedSize(24, 24)
                     btn_browse.setStyleSheet("border: none; background: transparent;")
@@ -2934,7 +2964,7 @@ class MyCommentsDialog(QDialog):
 
             # Private indicator
             if not comment.is_public:
-                private_label = QLabel("🔒")
+                private_label = IconLabel("lock", tip=tr("Private"))
                 header_layout.addWidget(private_label)
 
             header_layout.addStretch()
@@ -3484,14 +3514,16 @@ class JoinsDialog(QDialog):
 
         # "From List" button
         if self.lists_mgr:
-            self.btn_from_list = QPushButton("📋")
+            self.btn_from_list = QPushButton()
+            set_row_icon(self.btn_from_list, "tool:lists")
             self.btn_from_list.setFixedWidth(30)
             self.btn_from_list.setToolTip(tr("Pick from personal list"))
             self.btn_from_list.clicked.connect(self._show_list_picker)
             frag_b_layout.addWidget(self.btn_from_list)
 
         # "Find joins in Join Lab" button — open the Workbench anchored on Fragment A (plain, no pick-back)
-        self.btn_vs_pick = QPushButton("🔗")
+        self.btn_vs_pick = QPushButton()
+        set_row_icon(self.btn_vs_pick, "tool:joins")
         self.btn_vs_pick.setFixedWidth(30)
         self.btn_vs_pick.setToolTip(tr("find joins in joins lab"))
         self.btn_vs_pick.clicked.connect(self._show_vs_picker)

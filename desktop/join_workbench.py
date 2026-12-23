@@ -17,6 +17,8 @@ from shared.responsa_match import ResponsaQueryRefused
 from shared.web_links import web_browse_url
 from desktop import theme
 from desktop.variant_run_settings import basic_changes_searcher
+from desktop.widgets import icons
+from desktop.widgets.icons import IconLabel, set_icon, set_row_icon, without_icon
 from desktop.widgets.tab_order import chain_layouts
 
 logger = get_logger(__name__)
@@ -515,27 +517,36 @@ _TRIAGE_GLYPH = {"yes": "✓", "maybe": "?", "no": "✗"}
 
 
 def _candidate_shelf_badge(c):
-    """Shared provenance-badge text + eye tooltip for a Candidate.
+    """A Candidate's shelfmark with its provenance badge: ``(text, icon name, tooltip)``.
 
-    Used by the candidate TABLE row and the COMPARE candidate pane so the 👁 visual-similarity
-    badge and the ⚓ self / ⇄ other-side badges render IDENTICALLY to the grid card across
-    all three surfaces (the eye must appear in compare + table too).
-
-    Precedence: anchor-self > other-side > visual look-alike. Text-only candidates are
-    unbadged. Returns (shelf_text, eye_tooltip) where eye_tooltip is the tr() tooltip for a visual
-    look-alike or None.
-
-    NB: CandidateCard keeps its own inline copy of this precedence (pinned by
-    test_eye_badge_precedence_after_self_otherside) — keep the two in sync.
+    The one rule for the grid card, the table row and the Compare window's candidate, so the
+    three show the same badge. Precedence: the anchor itself > found by its other side > a visual
+    look-alike; a candidate found by its text alone has none (icon and tooltip None). The first
+    two are said in a word after the shelfmark too, but for the table, whose narrow column has the
+    shelfmark alone. The icons are the website's (``shared.joins_lab.badge_and_tooltip``), but for the look-alike's,
+    which is Visual Similarity's everywhere in this app: the eye is View.
     """
     text = c.shelfmark or ""
     if getattr(c, "is_anchor_self", False):
-        return text + tr("  ⚓ self"), None
+        word = without_icon(tr("  ⚓ self").strip())
+        return f"{text} · {word}", "anchor", word
     if getattr(c, "via_other_side", False):
-        return text + tr("  ⇄ other side"), None
+        word = without_icon(tr("  ⇄ other side").strip())
+        return f"{text} · {word}", "swap_horiz", word
     if getattr(c, "via_vs", False):
-        return text + "  👁", tr("visual similarity")
-    return text, None
+        return text, "compare", tr("visual similarity")   # (HE: דמיון חזותי, pre-seeded)
+    return text, None, None
+
+
+def _beside(label, mark):
+    """*label* with *mark* (an icon, or None) at its end: a card's shelfmark and its badge."""
+    from PyQt6.QtWidgets import QHBoxLayout
+    row = QHBoxLayout()
+    row.setSpacing(4)
+    row.addWidget(label, 1)
+    if mark is not None:
+        row.addWidget(mark)
+    return row
 
 _MATERIAL_HE = {
     "paper":     "נייר",
@@ -667,7 +678,7 @@ try:
         QScrollArea, QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTextBrowser,
         QWidget, QLineEdit, QInputDialog, QMessageBox,
         QCheckBox, QMenu, QComboBox, QListWidget, QListWidgetItem, QTreeWidget,
-        QTreeWidgetItem,
+        QTreeWidgetItem, QStyledItemDelegate, QStyleOptionViewItem,
     )
     from PyQt6.QtCore import QEvent, Qt, QThread, pyqtSignal, QTimer
     from PyQt6.QtGui import QPalette, QPixmap, QImage
@@ -1257,8 +1268,9 @@ if _QT_AVAILABLE:
             row_layout.setSpacing(2)
             row_layout.setContentsMargins(0, 0, 0, 0)
 
-            # ⓘ typed-sign legend tooltip button (tooltip only, no parsing)
-            info_btn = QPushButton("ⓘ")
+            # The typed-sign legend tooltip button (tooltip only, no parsing)
+            info_btn = QPushButton()
+            set_row_icon(info_btn, "info", emoji="ⓘ")
             info_btn.setFixedWidth(22)
             info_btn.setFlat(True)
             info_btn.setToolTip(tr(
@@ -1270,6 +1282,7 @@ if _QT_AVAILABLE:
                 "  −word — exclude\n"
                 "(the same options are available via the line's ⚙)"
             ))
+            info_btn.setAccessibleName(tr("Info"))
             row_layout.addWidget(info_btn)
 
             # Boxes strip (horizontal layout for OR word-boxes)
@@ -1304,14 +1317,16 @@ if _QT_AVAILABLE:
             gap_spin.setFixedWidth(72)
             row_layout.addWidget(gap_spin)
 
-            # Per-row ⚙ gear button (opens line options dialog — step 2)
-            gear_btn = QPushButton("⚙")
+            # Per-row gear button (opens line options dialog — step 2)
+            gear_btn = QPushButton()
+            set_row_icon(gear_btn, "settings", emoji="⚙")
             gear_btn.setFixedWidth(26)
             gear_btn.setToolTip(tr("Line options (modifiers, starts/ends line)"))
             row_layout.addWidget(gear_btn)
 
             # Remove button
-            rm_btn = QPushButton("×")
+            rm_btn = QPushButton()
+            set_row_icon(rm_btn, "close", emoji="×")
             rm_btn.setFixedWidth(24)
             rm_btn.setAccessibleName(tr("Remove row"))
             row_layout.addWidget(rm_btn)
@@ -1375,7 +1390,8 @@ if _QT_AVAILABLE:
             """
             new_box = self._make_box(entry, tr("or…"))
             # Add a small × button to remove this extra box
-            rm_box_btn = QPushButton("×")
+            rm_box_btn = QPushButton()
+            set_row_icon(rm_box_btn, "close", emoji="×")
             rm_box_btn.setFixedWidth(18)
             rm_box_btn.setToolTip(tr("Remove this OR alternative"))
             rm_box_btn.clicked.connect(
@@ -2137,6 +2153,14 @@ if _QT_AVAILABLE:
     # CandidateCard (QFrame) — one card per Candidate in the grid view
     # -------------------------------------------------------------------------
 
+    class _BadgeAtEnd(QStyledItemDelegate):
+        """The table's Shelfmark column: the badge's icon at the cell's end, so the shelfmarks
+        keep one edge whether a row has a badge or not."""
+
+        def initStyleOption(self, option, index):  # noqa: N802 - Qt API
+            super().initStyleOption(option, index)
+            option.decorationPosition = QStyleOptionViewItem.Position.Right
+
     class CandidateCard(QFrame):
         """A fixed-width card for one Candidate in the grid view (UI-SPEC Surface 2).
 
@@ -2156,6 +2180,7 @@ if _QT_AVAILABLE:
             self._ckey = pane._candidate_key(c)  # stable key for selection set
             card_w, thumb_w, thumb_h, _cols = CARD_SIZES[pane.card_size]
             self.setFixedWidth(card_w)
+            self.setObjectName("candidate")     # its border's rule is by name: not every label's
             self.setFrameShape(QFrame.Shape.Box)
             self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.customContextMenuRequested.connect(self._ctx_menu)
@@ -2200,24 +2225,14 @@ if _QT_AVAILABLE:
             self._start_loading_anim()
 
             # 2. Shelfmark + provenance badge
-            shelf_text = c.shelfmark
-            eye_badge = False
-            if c.is_anchor_self:
-                shelf_text += tr("  ⚓ self")
-            elif c.via_other_side:
-                shelf_text += tr("  ⇄ other side")
-            elif c.via_vs:
-                # ONE eye badge for any visual look-alike (intersection OR pure-VS).
-                # No rank. ★both / ⊙VS#rank are gone.
-                shelf_text += "  👁"
-                eye_badge = True
-            # Text-only candidates render UNBADGED.
+            shelf_text, badge, badge_tip = _candidate_shelf_badge(c)
             shelf_lbl = QLabel(shelf_text)
             shelf_lbl.setStyleSheet("font-weight:bold;font-size:12px;")
             shelf_lbl.setWordWrap(True)
-            if eye_badge:
-                shelf_lbl.setToolTip(tr("visual similarity"))   # (HE: דמיון חזותי, pre-seeded)
-            lay.addWidget(shelf_lbl)
+            if badge_tip:
+                shelf_lbl.setToolTip(badge_tip)
+            lay.addLayout(_beside(shelf_lbl, IconLabel(badge, colour=theme.ICON_AMBER, tip=badge_tip)
+                                  if badge else None))
 
             # 3. Dimension / material evidence line (from pre-fetched enrich dict)
             m = enrich.get(c.key) or {}   # c.key = (sys_id, page) — per-page key
@@ -2238,12 +2253,14 @@ if _QT_AVAILABLE:
             if dim_parts:
                 dim_str = "  ·  ".join(dim_parts)
                 if m.get("mismatch"):
-                    dim_str += f'  <span style="color:#d97706">{tr("⚠ size mismatch")}</span>'
+                    dim_str += f'  <span style="color:{theme.ICON_AMBER}">{without_icon(tr("⚠ size mismatch"))}</span>'
                 dim_lbl = QLabel(dim_str)
                 dim_lbl.setStyleSheet(f"font-size:10px;color:{_DIM_COLOR};")
+                warning = None
                 if m.get("mismatch"):
                     dim_lbl.setToolTip(tr("Size may not match anchor"))
-                lay.addWidget(dim_lbl)
+                    warning = IconLabel("warning", colour=theme.ICON_AMBER, tip=tr("Size may not match anchor"))
+                lay.addLayout(_beside(dim_lbl, warning))
 
             # 3b. Library · domain (what the Library/Domain filter and Sort group by)
             facets = [p for p in (
@@ -2316,7 +2333,8 @@ if _QT_AVAILABLE:
             arow = QHBoxLayout()
             arow.setSpacing(2)
 
-            browse_btn = QPushButton("📖")
+            browse_btn = QPushButton()
+            set_row_icon(browse_btn, "auto_stories")
             browse_btn.setFixedSize(28, 28)
             browse_btn.setToolTip(tr("Browse"))
             browse_btn.setAccessibleName(tr("Browse"))
@@ -2325,7 +2343,8 @@ if _QT_AVAILABLE:
             )
             arow.addWidget(browse_btn)
 
-            puzzle_btn = QPushButton("🧩")
+            puzzle_btn = QPushButton()
+            set_row_icon(puzzle_btn, "tool:puzzle")
             puzzle_btn.setFixedSize(28, 28)
             puzzle_btn.setToolTip(tr("Add to Puzzle (with anchor)"))
             puzzle_btn.setAccessibleName(tr("Puzzle"))
@@ -2334,7 +2353,8 @@ if _QT_AVAILABLE:
             )
             arow.addWidget(puzzle_btn)
 
-            list_btn = QPushButton("☰")
+            list_btn = QPushButton()
+            set_row_icon(list_btn, "star_border", colour=theme.LIST_STAR, emoji="☰")
             list_btn.setFixedSize(28, 28)
             list_btn.setToolTip(tr("Add to list"))
             list_btn.setAccessibleName(tr("List"))
@@ -2343,7 +2363,8 @@ if _QT_AVAILABLE:
             )
             arow.addWidget(list_btn)
 
-            join_btn = QPushButton("🔗")
+            join_btn = QPushButton()
+            set_row_icon(join_btn, "add_link")
             join_btn.setFixedSize(28, 28)
             join_btn.setToolTip(tr("Add as Join"))
             join_btn.setAccessibleName(tr("Add as Join"))
@@ -2352,7 +2373,8 @@ if _QT_AVAILABLE:
             )
             arow.addWidget(join_btn)
 
-            cmp_btn = QPushButton("⇄")
+            cmp_btn = QPushButton()
+            set_row_icon(cmp_btn, "compare_arrows")
             cmp_btn.setFixedSize(28, 28)
             cmp_btn.setToolTip(tr("Compare side-by-side with anchor"))
             cmp_btn.setAccessibleName(tr("Compare"))
@@ -2361,7 +2383,8 @@ if _QT_AVAILABLE:
             )
             arow.addWidget(cmp_btn)
 
-            reanchor_btn = QPushButton("⚓")
+            reanchor_btn = QPushButton()
+            set_row_icon(reanchor_btn, "push_pin", emoji="⚓")
             reanchor_btn.setFixedSize(28, 28)
             reanchor_btn.setToolTip(tr("Set this candidate as the new anchor"))
             reanchor_btn.setAccessibleName(tr("Re-anchor"))
@@ -2395,6 +2418,7 @@ if _QT_AVAILABLE:
                 pick_btn.clicked.connect(_on_pick_partner)
                 lay.addWidget(pick_btn)
 
+            arow.addStretch()       # together at the row's start: a wide card spread them apart
             lay.addLayout(arow)
 
             # Fonts and styles differ by platform: never narrower than the rows need.
@@ -2418,23 +2442,23 @@ if _QT_AVAILABLE:
             menu = QMenu(self)
             c = self.c
 
-            a_browse = menu.addAction("📖 " + tr("Browse"))
+            a_browse = menu.addAction(icons.icon("auto_stories"), tr("Browse"))
             a_browse.triggered.connect(
                 lambda: self.pane.wb.open_result_in_browse(c)
             )
-            a_puzzle = menu.addAction("🧩 " + tr("Add to Puzzle (with anchor)"))
+            a_puzzle = menu.addAction(icons.icon("tool:puzzle"), tr("Add to Puzzle (with anchor)"))
             a_puzzle.triggered.connect(
                 lambda: self.pane.wb.open_result_in_puzzle(c)
             )
-            a_list = menu.addAction("☰ " + tr("Add to list"))
+            a_list = menu.addAction(icons.icon("star_border", colour=theme.LIST_STAR, emoji="☰"), tr("Add to list"))
             a_list.triggered.connect(
                 lambda: self.pane.wb.open_result_in_list(c, None)
             )
-            a_join = menu.addAction("🔗 " + tr("Add as Join"))
+            a_join = menu.addAction(icons.icon("add_link"), tr("Add as Join"))
             a_join.triggered.connect(
                 lambda: self.pane.wb.open_result_as_join(c)
             )
-            a_cmp = menu.addAction("⇄ " + tr("Compare side-by-side with anchor"))
+            a_cmp = menu.addAction(icons.icon("compare_arrows"), tr("Compare side-by-side with anchor"))
             a_cmp.triggered.connect(
                 lambda gi=self.global_idx: self.pane.open_compare(gi)
             )
@@ -2457,19 +2481,19 @@ if _QT_AVAILABLE:
             """Update card border based on triage/selection state."""
             if self.c.is_anchor_self:
                 # 2px softer teal for anchor-self (was 3px)
-                self.setStyleSheet("QFrame{border:2px solid #4db8a6;border-radius:4px;}")
+                self.setStyleSheet("QFrame#candidate{border:2px solid #4db8a6;border-radius:4px;}")
                 return
             # Show selection outline when in _selected_keys
             if hasattr(self, "_ckey") and self._ckey in self.pane._selected_keys:
                 self.setStyleSheet(
-                    "QFrame{border:2px solid #4db8a6;border-radius:4px;"
+                    "QFrame#candidate{border:2px solid #4db8a6;border-radius:4px;"
                     "box-shadow:inset 0 0 0 1px #4db8a6;}"
                 )
                 return
             tri = self.pane.wb.triage.get(self.sid)
             color = _TRI_COLOR.get(tri, _TRI_COLOR[None])
             # 2px border (was 3px)
-            self.setStyleSheet(f"QFrame{{border:2px solid {color};border-radius:4px;}}")
+            self.setStyleSheet(f"QFrame#candidate{{border:2px solid {color};border-radius:4px;}}")
 
         def set_pixmap(self, pix):
             """Set the thumbnail pixmap (called from GUI thread — Pitfall 4 safe)."""
@@ -2837,8 +2861,9 @@ if _QT_AVAILABLE:
             src_row.setSpacing(4)
 
             # Single checkable "Visual Similarity" toggle (replaces 3 radios)
-            # Eye glyph prefix makes the toggle share the same visual vocabulary as the badge
-            self.btn_vs_toggle = QPushButton("👁 " + tr("Visual Similarity"))
+            # The badge's icon makes the toggle share the same visual vocabulary as the badge
+            self.btn_vs_toggle = QPushButton(tr("Visual Similarity"))
+            set_icon(self.btn_vs_toggle, "compare")
             self.btn_vs_toggle.setCheckable(True)
             # The program's toggle: on, a pale green ground and a green border (a bare native
             # sunken state was not plain enough)
@@ -2920,7 +2945,8 @@ if _QT_AVAILABLE:
             res_toolbar.addWidget(self.btn_browse_results)
 
             # Export candidate results to a 4-sheet xlsx (selection, else all)
-            self.btn_export = QPushButton("⬇ " + tr("Export XLSX"))
+            self.btn_export = QPushButton(tr("Export XLSX"))
+            set_icon(self.btn_export, "download")
             self.btn_export.setToolTip(
                 tr("Export candidates to an Excel workbook — checked rows, or all shown if none checked")
             )
@@ -2968,26 +2994,30 @@ if _QT_AVAILABLE:
             self._bulk_count_lbl = QLabel("")
             bulk_inner.addWidget(self._bulk_count_lbl)
 
-            self._bulk_browse_btn = QPushButton("📖")
+            self._bulk_browse_btn = QPushButton()
+            set_row_icon(self._bulk_browse_btn, "auto_stories")
             self._bulk_browse_btn.setFixedWidth(32)
             self._bulk_browse_btn.setToolTip(tr("Browse — select exactly one"))
             self._bulk_browse_btn.setEnabled(False)
             self._bulk_browse_btn.clicked.connect(self._bulk_browse)
             bulk_inner.addWidget(self._bulk_browse_btn)
 
-            bulk_puzzle_btn = QPushButton("🧩")
+            bulk_puzzle_btn = QPushButton()
+            set_row_icon(bulk_puzzle_btn, "tool:puzzle")
             bulk_puzzle_btn.setFixedWidth(32)
             bulk_puzzle_btn.setToolTip(tr("Add all to Puzzle (with anchor)"))
             bulk_puzzle_btn.clicked.connect(self._bulk_puzzle)
             bulk_inner.addWidget(bulk_puzzle_btn)
 
-            bulk_list_btn = QPushButton("☰")
+            bulk_list_btn = QPushButton()
+            set_row_icon(bulk_list_btn, "star_border", colour=theme.LIST_STAR, emoji="☰")
             bulk_list_btn.setFixedWidth(32)
             bulk_list_btn.setToolTip(tr("Add all to list"))
             bulk_list_btn.clicked.connect(self._bulk_list)
             bulk_inner.addWidget(bulk_list_btn)
 
-            self._bulk_join_btn = QPushButton("🔗")
+            self._bulk_join_btn = QPushButton()
+            set_row_icon(self._bulk_join_btn, "add_link")
             self._bulk_join_btn.setFixedWidth(32)
             self._bulk_join_btn.setToolTip(tr("Add as join — select exactly one"))
             self._bulk_join_btn.setEnabled(False)
@@ -2996,7 +3026,8 @@ if _QT_AVAILABLE:
 
             bulk_inner.addStretch()
 
-            bulk_clear_btn = QPushButton(tr("✕ clear"))
+            bulk_clear_btn = QPushButton(without_icon(tr("✕ clear")))
+            set_icon(bulk_clear_btn, "close")
             bulk_clear_btn.clicked.connect(self._bulk_clear)
             bulk_inner.addWidget(bulk_clear_btn)
 
@@ -3028,7 +3059,7 @@ if _QT_AVAILABLE:
 
             # Distinct subtly-styled hint line near the grid (separate from the {n}/{m} counter).
             # Shown only when toggle ON + results; hidden when toggle OFF or empty intersection.
-            self.vs_hint = QLabel("👁 " + tr("Turn off Visual Similarity to see more results"))
+            self.vs_hint = IconLabel("compare", tr("Turn off Visual Similarity to see more results"))
             self.vs_hint.setStyleSheet("font-size:10px;color:#64748b;font-style:italic;")
             self.vs_hint.setVisible(False)   # driven by apply_filters based on _vs_on + filtered
             rv.addWidget(self.vs_hint)
@@ -3053,6 +3084,7 @@ if _QT_AVAILABLE:
                 tr("Page"), tr("Triage"),
             ]
             self.table = QTableWidget(0, len(_headers))
+            self.table.setItemDelegateForColumn(1, _BadgeAtEnd(self.table))
             self.table.setHorizontalHeaderLabels(_headers)
             self.table.setColumnWidth(0, 30)
             self.table.setEditTriggers(
@@ -4149,11 +4181,13 @@ if _QT_AVAILABLE:
                 self.table.setItem(row, 0, chk_item)
 
                 # Data columns (offset +1); Source column removed
-                # Shelfmark carries the same 👁 / ⚓ / ⇄ badge as the grid card.
-                shelf_text, eye_tip = _candidate_shelf_badge(c)
-                shelf_item = QTableWidgetItem(shelf_text)
-                if eye_tip:
-                    shelf_item.setToolTip(eye_tip)   # "visual similarity"
+                # Shelfmark carries the same badge as the grid card, at the cell's end.
+                _words, badge, badge_tip = _candidate_shelf_badge(c)
+                shelf_item = QTableWidgetItem(c.shelfmark or "")
+                if badge:
+                    shelf_item.setIcon(icons.icon(badge, colour=theme.ICON_AMBER))
+                    shelf_item.setToolTip(badge_tip)
+                    shelf_item.setData(Qt.ItemDataRole.AccessibleTextRole, f"{c.shelfmark}: {badge_tip}")
                 self.table.setItem(row, 1, shelf_item)
                 score_str = f"{c.score:.3f}" if c.score is not None else ""
                 self.table.setItem(row, 2, QTableWidgetItem(score_str))
@@ -5007,30 +5041,30 @@ if _QT_AVAILABLE:
 
             # ── Action row: Browse / Puzzle / List / Join / Re-anchor ────────
             arow = QHBoxLayout()
-            browse_btn = QPushButton(tr("📖 Browse"))
-            browse_btn.setAccessibleName(tr("📖 Browse"))
+            browse_btn = QPushButton(without_icon(tr("📖 Browse")))
+            set_icon(browse_btn, "auto_stories")
             browse_btn.clicked.connect(lambda: self.wb.open_result_in_browse(self._cur()))
             arow.addWidget(browse_btn)
 
-            puzzle_btn = QPushButton(tr("🧩 Puzzle"))
-            puzzle_btn.setAccessibleName(tr("🧩 Puzzle"))
+            puzzle_btn = QPushButton(without_icon(tr("🧩 Puzzle")))
+            set_icon(puzzle_btn, "tool:puzzle")
             # Compare puzzle: anchor + candidate (adapted_decision 10)
             puzzle_btn.clicked.connect(lambda: self.wb.open_result_in_puzzle(self._cur()))
             arow.addWidget(puzzle_btn)
             # Note: open_result_in_puzzle already adds anchor+candidate via open_anchors_in_puzzle
 
-            list_btn = QPushButton(tr("📋 Add to List"))
-            list_btn.setAccessibleName(tr("📋 Add to List"))
+            list_btn = QPushButton(without_icon(tr("📋 Add to List")))
+            set_icon(list_btn, "star_border", colour=theme.LIST_STAR, emoji="📋")
             list_btn.clicked.connect(lambda: self.wb.open_result_in_list(self._cur(), None))
             arow.addWidget(list_btn)
 
-            join_btn = QPushButton(tr("🔗 Add as Join"))
-            join_btn.setAccessibleName(tr("🔗 Add as Join"))
+            join_btn = QPushButton(without_icon(tr("🔗 Add as Join")))
+            set_icon(join_btn, "add_link")
             join_btn.clicked.connect(lambda: self.wb.open_result_as_join(self._cur()))
             arow.addWidget(join_btn)
 
-            reanchor_btn = QPushButton(tr("⚓ Re-anchor"))
-            reanchor_btn.setAccessibleName(tr("⚓ Re-anchor"))
+            reanchor_btn = QPushButton(without_icon(tr("⚓ Re-anchor")))
+            set_icon(reanchor_btn, "push_pin", emoji="⚓")
             reanchor_btn.clicked.connect(self._reanchor)
             arow.addWidget(reanchor_btn)
 
@@ -5057,7 +5091,7 @@ if _QT_AVAILABLE:
             domain · date · size · material, shared.fragment_details -- the web
             Compare window's rule) and a links row (Ktiv, the library's viewer, PGP,
             genizahsearch.com), kept to two short lines.
-            Returns dict with keys: box, shelf, meta, info_lbl, links_lbl,
+            Returns dict with keys: box, shelf, badge, meta, info_lbl, links_lbl,
             folio_prev, folio_lbl, folio_next, img, txt,
             sys_id (str), page (int), zoom (float), full_pix (QPixmap or None).
             """
@@ -5068,11 +5102,15 @@ if _QT_AVAILABLE:
             shelf.setStyleSheet("font-weight:bold;font-size:13px;")
             shelf.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             shelf.setWordWrap(True)
-            copy_btn = QPushButton("📋")
+            copy_btn = QPushButton()
+            set_row_icon(copy_btn, "content_copy")
             copy_btn.setFixedSize(26, 22)
             copy_btn.setToolTip(tr("Copy Shelfmark"))
             copy_btn.setAccessibleName(tr("Copy Shelfmark"))
+            badge = IconLabel("compare", colour=theme.ICON_AMBER)   # the candidate's (_fill_candidate)
+            badge.setVisible(False)
             shelf_row.addWidget(shelf)
+            shelf_row.addWidget(badge)
             shelf_row.addWidget(copy_btn)
             shelf_row.addStretch(1)
 
@@ -5137,21 +5175,25 @@ if _QT_AVAILABLE:
             ctrl_row.addWidget(btn_zoom_in)
 
             # Rotate + reset + fullscreen — same controls as the
-            # ResultDialog viewer (↺ ↻ ↩ ⛶), NOT brightness/contrast/gamma. Wired
+            # ResultDialog viewer, NOT brightness/contrast/gamma. Wired
             # below once pane_dict exists (captured by reference like the zoom buttons).
-            btn_rot_left = QPushButton("↺")
+            btn_rot_left = QPushButton()
+            set_row_icon(btn_rot_left, "rotate_left")
             btn_rot_left.setFixedSize(26, 22)
             btn_rot_left.setToolTip(tr("Rotate Left 90°"))
             btn_rot_left.setAccessibleName(tr("Rotate Left 90°"))
-            btn_rot_right = QPushButton("↻")
+            btn_rot_right = QPushButton()
+            set_row_icon(btn_rot_right, "rotate_right")
             btn_rot_right.setFixedSize(26, 22)
             btn_rot_right.setToolTip(tr("Rotate Right 90°"))
             btn_rot_right.setAccessibleName(tr("Rotate Right 90°"))
-            btn_view_reset = QPushButton("↩")
+            btn_view_reset = QPushButton()
+            set_row_icon(btn_view_reset, "restart_alt", emoji="↩")
             btn_view_reset.setFixedSize(26, 22)
             btn_view_reset.setToolTip(tr("Reset View"))
             btn_view_reset.setAccessibleName(tr("Reset View"))
-            btn_fullscreen = QPushButton("⛶")
+            btn_fullscreen = QPushButton()
+            set_row_icon(btn_fullscreen, "fullscreen")
             btn_fullscreen.setFixedSize(26, 22)
             btn_fullscreen.setToolTip(tr("Fullscreen"))
             btn_fullscreen.setAccessibleName(tr("Fullscreen"))
@@ -5188,6 +5230,7 @@ if _QT_AVAILABLE:
             pane_dict = {
                 "box": box,
                 "shelf": shelf,
+                "badge": badge,
                 "shelf_plain": "",   # the shelfmark alone (shelf may carry badges)
                 "meta": meta,
                 "info_lbl": info_lbl,
@@ -5453,11 +5496,14 @@ if _QT_AVAILABLE:
             the pump's None-page guard handles VS-only / None-page rows — no page-1
             arithmetic here.
             """
-            # The compare candidate pane carries the same 👁 / ⚓ / ⇄ badge as the card.
-            shelf_text, eye_tip = _candidate_shelf_badge(c)
+            # The compare candidate pane carries the same badge as the card.
+            shelf_text, badge, badge_tip = _candidate_shelf_badge(c)
             try:
                 pane["shelf"].setText(shelf_text)
-                pane["shelf"].setToolTip(eye_tip or "")   # "visual similarity" (cleared if none)
+                pane["shelf"].setToolTip(badge_tip or "")   # cleared if none
+                if badge:
+                    pane["badge"].change(badge, badge_tip)
+                pane["badge"].setVisible(bool(badge))
             except RuntimeError:
                 return
             pane["shelf_plain"] = c.shelfmark or ""
@@ -5799,30 +5845,34 @@ if _QT_AVAILABLE:
             toolbar.addWidget(btn_zoom_in)
 
             # Rotate + reset + fullscreen — same controls as the
-            # ResultDialog viewer (glyphs ↺ ↻ ↩ ⛶), NOT the brightness/contrast/gamma
+            # ResultDialog viewer, NOT the brightness/contrast/gamma
             # sliders. Fullscreen reuses desktop.viewers.FullscreenImageWindow.
-            btn_rot_left = QPushButton("↺")
+            btn_rot_left = QPushButton()
+            set_row_icon(btn_rot_left, "rotate_left")
             btn_rot_left.setFixedWidth(30)
             btn_rot_left.setToolTip(tr("Rotate Left 90°"))
             btn_rot_left.setAccessibleName(tr("Rotate Left 90°"))
             btn_rot_left.clicked.connect(lambda: self._rotate_anchor(-90))
             toolbar.addWidget(btn_rot_left)
 
-            btn_rot_right = QPushButton("↻")
+            btn_rot_right = QPushButton()
+            set_row_icon(btn_rot_right, "rotate_right")
             btn_rot_right.setFixedWidth(30)
             btn_rot_right.setToolTip(tr("Rotate Right 90°"))
             btn_rot_right.setAccessibleName(tr("Rotate Right 90°"))
             btn_rot_right.clicked.connect(lambda: self._rotate_anchor(90))
             toolbar.addWidget(btn_rot_right)
 
-            btn_view_reset = QPushButton("↩")
+            btn_view_reset = QPushButton()
+            set_row_icon(btn_view_reset, "restart_alt", emoji="↩")
             btn_view_reset.setFixedWidth(30)
             btn_view_reset.setToolTip(tr("Reset View"))
             btn_view_reset.setAccessibleName(tr("Reset View"))
             btn_view_reset.clicked.connect(self._reset_anchor_view)
             toolbar.addWidget(btn_view_reset)
 
-            btn_fullscreen = QPushButton("⛶")
+            btn_fullscreen = QPushButton()
+            set_row_icon(btn_fullscreen, "fullscreen")
             btn_fullscreen.setFixedWidth(30)
             btn_fullscreen.setToolTip(tr("Fullscreen"))
             btn_fullscreen.setAccessibleName(tr("Fullscreen"))
@@ -5890,28 +5940,32 @@ if _QT_AVAILABLE:
             anchor_actions.setSpacing(8)
             anchor_actions.addStretch()
 
-            self.btn_anchor_browse = QPushButton("📖")
+            self.btn_anchor_browse = QPushButton()
+            set_row_icon(self.btn_anchor_browse, "auto_stories")
             self.btn_anchor_browse.setFixedSize(34, 32)
             self.btn_anchor_browse.setToolTip(tr("Browse this fragment"))
             self.btn_anchor_browse.setAccessibleName(tr("Browse manuscript"))
             self.btn_anchor_browse.clicked.connect(self._anchor_browse)
             anchor_actions.addWidget(self.btn_anchor_browse)
 
-            self.btn_anchor_puzzle = QPushButton("🧩")
+            self.btn_anchor_puzzle = QPushButton()
+            set_row_icon(self.btn_anchor_puzzle, "tool:puzzle")
             self.btn_anchor_puzzle.setFixedSize(34, 32)
             self.btn_anchor_puzzle.setToolTip(tr("Add anchor to a Puzzle"))
             self.btn_anchor_puzzle.setAccessibleName(tr("Add to Puzzle"))
             self.btn_anchor_puzzle.clicked.connect(self._anchor_puzzle)
             anchor_actions.addWidget(self.btn_anchor_puzzle)
 
-            self.btn_anchor_list = QPushButton("☰")
+            self.btn_anchor_list = QPushButton()
+            set_row_icon(self.btn_anchor_list, "star_border", colour=theme.LIST_STAR, emoji="☰")
             self.btn_anchor_list.setFixedSize(34, 32)
             self.btn_anchor_list.setToolTip(tr("Add anchor to a list"))
             self.btn_anchor_list.setAccessibleName(tr("Add to List"))
             self.btn_anchor_list.clicked.connect(self._anchor_add_to_list)
             anchor_actions.addWidget(self.btn_anchor_list)
 
-            self.btn_anchor_add_join = QPushButton("🔗")
+            self.btn_anchor_add_join = QPushButton()
+            set_row_icon(self.btn_anchor_add_join, "add_link")
             self.btn_anchor_add_join.setFixedSize(34, 32)
             self.btn_anchor_add_join.setToolTip(tr("Start a join from this anchor"))
             self.btn_anchor_add_join.setAccessibleName(tr("Add as Join"))
@@ -5943,8 +5997,9 @@ if _QT_AVAILABLE:
             self.coldstart_input.returnPressed.connect(self._cold_start_open)
             coldstart_row.addWidget(self.coldstart_input, 1)
             coldstart_row.addWidget(btn_open)
-            # Pick-from-personal-list button (📋) — mirrors the JoinsDialog affordance.
-            self.btn_coldstart_pick = QPushButton("\U0001f4cb")
+            # Pick-from-personal-list button — mirrors the JoinsDialog affordance.
+            self.btn_coldstart_pick = QPushButton()
+            set_row_icon(self.btn_coldstart_pick, "tool:lists")
             self.btn_coldstart_pick.setFixedWidth(30)
             self.btn_coldstart_pick.setToolTip(tr("Pick from personal list"))
             self.btn_coldstart_pick.setAccessibleName(tr("Pick from personal list"))
@@ -5993,7 +6048,8 @@ if _QT_AVAILABLE:
             header_row.addStretch()
 
             # Joins-context dropdown — chain icon + ▾ triangle to signal a menu.
-            self.btn_joins_context = QPushButton("\U0001f517 ▾")
+            self.btn_joins_context = QPushButton("▾")
+            set_icon(self.btn_joins_context, "link")
             self.btn_joins_context.setFixedWidth(42)
             self.btn_joins_context.setToolTip(tr("Joins context"))
             self.btn_joins_context.setAccessibleName(tr("Joins context"))
@@ -6964,7 +7020,8 @@ if _QT_AVAILABLE:
             actions = QHBoxLayout()
             actions.setSpacing(2)
 
-            btn_browse = QPushButton("\U0001f4d6")
+            btn_browse = QPushButton()
+            set_row_icon(btn_browse, "auto_stories")
             btn_browse.setFixedWidth(28)
             btn_browse.setToolTip(tr("Browse manuscript"))
             btn_browse.setAccessibleName(tr("Browse manuscript"))
@@ -6974,7 +7031,8 @@ if _QT_AVAILABLE:
             )
             actions.addWidget(btn_browse)
 
-            btn_puzzle = QPushButton("\U0001f9e9")
+            btn_puzzle = QPushButton()
+            set_row_icon(btn_puzzle, "tool:puzzle")
             btn_puzzle.setFixedWidth(28)
             btn_puzzle.setToolTip(tr("Add to Puzzle"))
             btn_puzzle.setAccessibleName(tr("Add to Puzzle"))
@@ -6984,7 +7042,8 @@ if _QT_AVAILABLE:
             )
             actions.addWidget(btn_puzzle)
 
-            btn_list = QPushButton("\U0001f4cb")
+            btn_list = QPushButton()
+            set_row_icon(btn_list, "star_border", colour=theme.LIST_STAR, emoji="📋")
             btn_list.setFixedWidth(28)
             btn_list.setToolTip(tr("Add to List"))
             btn_list.setAccessibleName(tr("Add to List"))
@@ -6997,7 +7056,8 @@ if _QT_AVAILABLE:
             )
             actions.addWidget(btn_list)
 
-            btn_reanchor = QPushButton("⚓")
+            btn_reanchor = QPushButton()
+            set_row_icon(btn_reanchor, "push_pin", emoji="⚓")
             btn_reanchor.setFixedWidth(28)
             btn_reanchor.setToolTip(tr("Make anchor"))
             btn_reanchor.setAccessibleName(tr("Make anchor"))

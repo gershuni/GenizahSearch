@@ -158,5 +158,5 @@ def test_desktop_source_has_rotate_fullscreen_controls():
         "FullscreenImageWindow",
     ):
         assert name in src, f"missing {name} (desktop rotate/fullscreen parity)"
-    for glyph in ("↺", "↻", "⛶"):
-        assert glyph in src, f"missing rotate/fullscreen glyph {glyph!r}"
+    for icon in ("rotate_left", "rotate_right", "restart_alt", "fullscreen"):
+        assert src.count(f', "{icon}"') == 2, f"missing rotate/fullscreen icon {icon!r} in one of the panes"

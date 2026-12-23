@@ -63,6 +63,8 @@ from PyQt6.QtWidgets import (
 )
 
 import genizah_core
+from desktop import theme
+from desktop.widgets import icons
 from desktop.widgets.flow_layout import FlowLayout
 from desktop.help_button import help_button, help_key
 from genizah_core import tr
@@ -110,10 +112,11 @@ _CHECK = {'all': Qt.CheckState.Checked, 'some': Qt.CheckState.PartiallyChecked, 
 _BOX_FLAGS = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
 #: A shelfmark row's signs (``shared.shelfmark_tree_signs``): the tuple, in ``SIGNS`` order.
 _SIGNS_ROLE = Qt.ItemDataRole.UserRole + 1
-#: How each sign is drawn on a row: the search results' green "PGP", a document for a scholarly
-#: transcription (the app's document icon, as in "View Document") and a link mark for joins (the two
-#: icons in their own colours).
-SIGN_MARKS = {'pgp': ('PGP', '#27ae60'), 'edition': ('\U0001F4C4', None), 'join': ('\U0001F517', None)}
+#: How each sign is drawn on a row: the search results' green "PGP", and the website's icons for a
+#: scholarly transcription (a document, amber: its colour on a light and on a dark window) and for
+#: joins (a link, in the text's colour).
+SIGN_MARKS = {'pgp': 'PGP', 'edition': 'description', 'join': 'link'}
+SIGN_COLOURS = {'pgp': ('#27ae60', '#27ae60'), 'edition': ('#b45309', '#fbbf24')}
 #: Pixels around and between the signs.
 SIGN_GAP = 4
 #: How a join's sources are named in the pane.
@@ -521,7 +524,13 @@ def signs_room(font: QFont, keys=SIGNS) -> int:
     that room whether a row has signs or not, so the signs coming change no width)."""
     keys = [k for k in keys if k in SIGN_MARKS]     # a sign this app does not draw takes no room
     metrics = QFontMetrics(_sign_font(font))
-    return sum(metrics.horizontalAdvance(SIGN_MARKS[k][0]) for k in keys) + SIGN_GAP * (len(keys) + 1)
+    return sum(_sign_width(k, metrics) for k in keys) + SIGN_GAP * (len(keys) + 1)
+
+
+def _sign_width(key: str, metrics: QFontMetrics) -> int:
+    """A sign's width: its word's, or for an icon the text's height, its side."""
+    mark = SIGN_MARKS[key]
+    return metrics.height() if icons.known(mark) else metrics.horizontalAdvance(mark)
 
 
 def _draw_signs(painter, option, marks: tuple, selected: bool = False) -> None:
@@ -532,18 +541,25 @@ def _draw_signs(painter, option, marks: tuple, selected: bool = False) -> None:
     font = _sign_font(option.font)
     metrics = QFontMetrics(font)
     order = list(reversed(marks)) if rtl else list(marks)
-    widths = [metrics.horizontalAdvance(SIGN_MARKS[k][0]) for k in order]
+    widths = [_sign_width(k, metrics) for k in order]
     total = sum(widths) + SIGN_GAP * (len(order) - 1)
     rect = option.rect
     x = rect.left() + SIGN_GAP if rtl else rect.right() + 1 - SIGN_GAP - total
     painter.save()
     painter.setFont(font)
     for key, width in zip(order, widths):
-        text, colour = SIGN_MARKS[key]
-        pen = QColor(colour) if colour else option.palette.color(QPalette.ColorRole.Text)
-        painter.setPen(pen.lighter(170) if selected and colour else pen)
-        painter.drawText(QRect(x, rect.top(), width, rect.height()),
-                         int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), text)
+        mark, colours = SIGN_MARKS[key], SIGN_COLOURS.get(key)
+        pen = QColor(colours[theme.is_dark(option.palette)]) if colours else option.palette.color(
+            QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text)
+        if selected and colours:
+            pen = pen.lighter(170)
+        if icons.known(mark):
+            icons.icon(mark, None, pen.name()).paint(
+                painter, QRect(x, rect.top() + (rect.height() - width) // 2, width, width))
+        else:
+            painter.setPen(pen)
+            painter.drawText(QRect(x, rect.top(), width, rect.height()),
+                             int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), mark)
         x += width + SIGN_GAP
     painter.restore()
 
@@ -2411,9 +2427,9 @@ class _DetailsPane(QFrame):
         self.page_nav.setVisible(False)
         self.rotate_left = QToolButton(self.image_bar)
         self.rotate_right = QToolButton(self.image_bar)
-        for button, text, degrees, tip, name in ((self.rotate_left, '\u27f2', -90, 'Rotate left', 'shelfRotateLeft'),
-                                                 (self.rotate_right, '\u27f3', 90, 'Rotate right', 'shelfRotateRight')):
-            button.setText(text)
+        for button, name_, degrees, tip, name in ((self.rotate_left, 'rotate_left', -90, 'Rotate left', 'shelfRotateLeft'),
+                                                 (self.rotate_right, 'rotate_right', 90, 'Rotate right', 'shelfRotateRight')):
+            icons.set_icon(button, name_, emoji='\u27f2' if degrees < 0 else '\u27f3')
             button.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
             button.setAutoRaise(True)
             button.setToolTip(key_tip(tip, 'Shift+R' if degrees < 0 else 'R'))
@@ -2434,7 +2450,7 @@ class _DetailsPane(QFrame):
         bar.addWidget(self.page_nav)
         # the quick look: this shelfmark filling the picker, at this page and turn (Q from a list)
         self.look_button = QToolButton(self.image_bar)
-        self.look_button.setText('\u26f6')
+        icons.set_icon(self.look_button, "fullscreen")
         self.look_button.setAutoRaise(True)
         self.look_button.setToolTip(f"{tr('Quick look')} (Q)")
         self.look_button.setAccessibleName(tr('Quick look'))
@@ -2998,9 +3014,11 @@ class _QuickLook(QFrame):
         bar = QHBoxLayout()
         bar.setSpacing(4)
 
-        def tool(name: str, tip: str, on_click, text: str = '') -> QToolButton:
+        def tool(name: str, tip: str, on_click, text: str = '', emoji: Optional[str] = None) -> QToolButton:
             button = QToolButton(self)
-            if text:
+            if icons.known(text):
+                icons.set_icon(button, text, emoji=emoji)
+            elif text:
                 button.setText(text)
             button.setAutoRaise(True)
             button.setToolTip(tip)
@@ -3028,8 +3046,8 @@ class _QuickLook(QFrame):
             button.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.image = _ZoomImage(None, None, self)
         self.image.zoomed.connect(self._zoomed)
-        self.rotate_left = tool('shelfLookRotateLeft', key_tip('Rotate left', 'Shift+R'), lambda: self.image.rotate_by(-90), '\u27f2')
-        self.rotate_right = tool('shelfLookRotateRight', key_tip('Rotate right', 'R'), lambda: self.image.rotate_by(90), '\u27f3')
+        self.rotate_left = tool('shelfLookRotateLeft', key_tip('Rotate left', 'Shift+R'), lambda: self.image.rotate_by(-90), 'rotate_left', emoji='\u27f2')
+        self.rotate_right = tool('shelfLookRotateRight', key_tip('Rotate right', 'R'), lambda: self.image.rotate_by(90), 'rotate_right', emoji='\u27f3')
         self.zoom_out = tool('shelfLookZoomOut', key_tip('Zoom out', '-'), lambda: self.image.zoom_by(1 / _ZoomImage.STEP), '\u2212')
         self.zoom_in = tool('shelfLookZoomIn', key_tip('Zoom in', '+'), lambda: self.image.zoom_by(_ZoomImage.STEP), '+')
         for button in (self.rotate_left, self.rotate_right):
@@ -3044,7 +3062,7 @@ class _QuickLook(QFrame):
         self.act.setAutoDefault(False)
         self.act.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.act.clicked.connect(lambda _c=False: self.open_it())
-        self.close_button = tool('shelfLookClose', key_tip('Back to the list', 'Esc'), self.close_look, '\u2715')
+        self.close_button = tool('shelfLookClose', key_tip('Back to the list', 'Esc'), self.close_look, 'close')
         bar.addWidget(self.leaf_prev)
         bar.addWidget(self.title)
         bar.addWidget(self.where)

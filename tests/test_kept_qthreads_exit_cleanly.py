@@ -174,6 +174,41 @@ def test_running_qthreads_held_by_a_module_level_list_are_left_running_at_exit(t
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
 
 
+# A window whose destruction makes many Python objects of a Qt type, so that sip's table of them
+# has to grow while PyQt's exit handler walks it. PyQt alone but for the fix.
+_WINDOW_CHILD = textwrap.dedent("""
+    import sys
+
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtWidgets import QApplication, QDialog, QPushButton, QWidget
+
+    app = QApplication([])
+    made = []
+    window = QWidget()
+    dialog = QDialog(window)            # a window with a parent: it goes with it
+    button = QPushButton(dialog)
+    button.destroyed.connect(lambda: made.extend(QPoint(i, i) for i in range(20000)))
+    if sys.argv[1] == "fixed":
+        sys.path.insert(0, sys.argv[2])
+        from desktop.qthread_exit import destroy_windows_at_exit
+        destroy_windows_at_exit()
+        destroy_windows_at_exit()       # twice is once
+    print("exiting", flush=True)
+""")
+
+
+@pytest.mark.parametrize("mode", ("pyqt", "fixed"))
+def test_the_windows_are_destroyed_before_pyqts_exit_step(tmp_path, mode):
+    """As it is, PyQt's exit step crashes the process (the check that this harness can fail)."""
+    script = tmp_path / "window_child.py"
+    script.write_text(_WINDOW_CHILD, encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(script), mode, str(ROOT)], cwd=tmp_path, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=60,
+                          env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    assert proc.stdout.strip() == "exiting", proc.stderr
+    assert (proc.returncode == 0) == (mode == "fixed"), (proc.returncode, proc.stderr)
+
+
 def test_genizah_app_settles_running_threads_after_the_event_loop():
     """The call site: unconditional, right after app.exec() and before the relaunch. Only
     the write of a move asked for in Settings comes between them (desktop/data_move_ask.py:
@@ -186,6 +221,7 @@ def test_genizah_app_settles_running_threads_after_the_event_loop():
         n for n in tree.body
         if isinstance(n, ast.If) and ast.unparse(n.test) == "__name__ == '__main__'"][-1]
     body = [ast.unparse(s) for s in main_block.body]
+    assert body.index("destroy_windows_at_exit()") < body.index("window = GenizahGUI()")
     exec_at = body.index("_exit_code = app.exec()")
     assert body[exec_at + 1] == "settle_running_threads()", body[exec_at:exec_at + 4]
     assert body[exec_at + 2].startswith("data_move_ask.write_asked("), body[exec_at:exec_at + 4]

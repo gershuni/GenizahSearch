@@ -30,7 +30,7 @@ if not os.environ.get("QT_QPA_PLATFORM"):
 
 from PyQt6.QtCore import QSize, Qt  # noqa: E402
 from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPalette  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QPushButton, QToolButton  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QLabel, QPushButton, QStyleOptionViewItem, QToolButton  # noqa: E402
 
 from desktop import theme  # noqa: E402
 from desktop.widgets import icons  # noqa: E402
@@ -148,12 +148,16 @@ def _names_given():
     """Every icon name the desktop's code gives: set_icon, the rows, the side menu, the stars."""
     pat = re.compile(r'(?:set_(?:row_)?icon\([^,]+,\s*|add_section\(\s*|add_button\(\s*|icon=|show_list_state'
                      r'|_create_action_button\(\s*|self\.\w+_tab: |icons\.icon\(\s*|list_item\([^,]+,\s*'
+                     r'|_pause_face\([^,]+,\s*|IconLabel\(\s*|_small_button\(\s*'
                      r'|^ICON = |icons\.icon\("[a-z_]+" if [^"]* else )"([a-z_:]+)"', re.M)
     sources = [ROOT / "genizah_app.py", *sorted((ROOT / "desktop").rglob("*.py"))]
     names = set()
     for path in sources:
-        names |= set(pat.findall(path.read_text(encoding="utf-8")))
+        source = path.read_text(encoding="utf-8")
+        names |= set(pat.findall(source)) | set(re.findall(r'icon[^\n]*"[a-z_]+" if [^"\n]* else "([a-z_:]+)"', source))
     assert names, "no names found: the pattern no longer matches the code"
+    from desktop.widgets.shelfmark_tree_picker import SIGN_MARKS
+    names |= {mark for mark in SIGN_MARKS.values() if mark.islower()}
     tables = {name for name, _colour in (*icons.STATUS_ICONS.values(), *icons.KIND_ICONS.values())}
     return names | tables | {"star", "star_border", "menu", "radio_button_unchecked"}
 
@@ -1152,18 +1156,192 @@ def test_help_describes_the_icons_in_both_languages_and_names_no_old_symbol():
         assert old not in html, old
 
 
-def test_no_emoji_left_on_the_main_windows_buttons_menus_and_list_rows():
-    """The call sites, as text: buttons, menu actions, combo items and list rows in the main window
-    and the Viewer carry no emoji; the drawn icon is given beside the words."""
-    bad = re.compile(r'(?:QPushButton|addAction|addItem|QListWidgetItem|setText)\((?:f?"|tr\(")[^"\n]*'
-                     r'[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50\u23F3\u2139\u2328]')
+#: What the desktop still writes as a character, on purpose: page arrows and the triage and status
+#: marks (words' company, in the text's own font), the warning in a line of My Library, the reports,
+#: which are text files, and the gear a tooltip of the Joins Lab names.
+_KEPT = ("Type signs directly in a word box", "\u2715 \" + node.text(0)", "QPushButton(\"\\u2715\")", "\u26a0 low merge headroom", "PART: ",
+         "shelf = f\"", "display_shelf = f\"", "EMOJI = ", "EYE = ")
+
+
+def test_no_emoji_left_in_the_desktops_strings():
+    """Every string of the desktop's code but docstrings: a symbol that has a drawn icon is given as
+    the icon (its emoji only as the Classic style's, ``emoji=``), and words are kept without it."""
+    import ast
+    symbol = re.compile("[\U0001F300-\U0001FAFF\u2139\u231A-\u23F3\u24D8\u2600-\u2712\u2714-\u2716\u2718-\u27BF\u27F0-\u27FF\u2B00-\u2BFF"
+                        "\u21A9\u21BA\u21BB\u21C4]")
     found = []
-    for rel in ("genizah_app.py", "desktop/result_dialog.py", "desktop/viewers.py", "desktop/reading_desk_images.py",
-                "desktop/visual_similarity_button.py", "desktop/widgets/shelf_pick_button.py"):
-        for i, line in enumerate((ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
-            if bad.search(line) and "without_icon(" not in line:
-                found.append(f"{rel}:{i}: {line.strip()}")
-    # Not buttons: the pause button's media symbols, status words, table cells (kept as text).
-    allowed = ("PAUSING_GLYPH", "Translating...", "Saved", "\U0001f5a8", "low merge headroom")
-    found = [f for f in found if not any(a in f for a in allowed)]
+    for path in [ROOT / "genizah_app.py", *sorted((ROOT / "desktop").rglob("*.py"))]:
+        rel = path.relative_to(ROOT).as_posix()
+        if rel in ("desktop/widgets/icons.py", "desktop/startup_tips.py"):   # EMOJI_OF; the tips' own check is below
+            continue
+        source = path.read_text(encoding="utf-8")
+        tree, lines, fine = ast.parse(source), source.splitlines(), set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef)) and node.body and isinstance(node.body[0], ast.Expr):
+                fine.add(id(node.body[0].value))
+            if isinstance(node, ast.keyword) and node.arg == "emoji" or (
+                    isinstance(node, ast.Call) and getattr(node.func, "id", "") == "without_icon"):
+                fine |= {id(n) for n in ast.walk(node)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in fine and symbol.search(node.value):
+                line = lines[node.lineno - 1]
+                if not any(kept in line for kept in _KEPT):
+                    found.append(f"{rel}:{node.lineno}: {line.strip()}")
     assert not found, "\n".join(found)
+
+
+def _label(name, text="", *, rtl=False, sheet="", **kw):
+    label = icons.IconLabel(name, text, **kw)
+    label.setLayoutDirection(Qt.LayoutDirection.RightToLeft if rtl else Qt.LayoutDirection.LeftToRight)
+    label.setStyleSheet(sheet)
+    label.resize(label.sizeHint())
+    return label
+
+
+@pytest.mark.parametrize("text", ("Dana", "\u05d3\u05e0\u05d4"))
+@pytest.mark.parametrize("rtl", (False, True))
+def test_an_icon_label_draws_the_icon_at_its_start_in_the_texts_colour(rtl, text):
+    plain, label = QLabel(text), _label("account_circle", text, rtl=rtl, sheet="color: #cc0000;")
+    side, asked = icons.icon_side(label), label.sizeHint().width()
+    assert asked >= plain.sizeHint().width() + side                            # room for it, beside the words
+    label.resize(asked + 200, label.height())                                  # a wide row
+    ink = [x for x, _y, c in _ink_pixels(label.grab().toImage()) if _near(c, QColor("#cc0000"))]
+    first = [x for x in ink if (x >= label.width() - side if rtl else x < side)]
+    gap = range(label.width() - side - 2, label.width() - side) if rtl else range(side, side + 2)
+    assert first and len(first) < len(ink) and not set(gap) & set(ink)         # icon, gap, words
+    assert min(ink) >= label.width() - asked if rtl else max(ink) < asked      # the words beside it, not far off
+    label.deleteLater()
+
+
+def test_an_icon_label_keeps_its_style_sheets_padding_and_its_height():
+    """The icon and the words stand inside the padding, and a crowded layout cannot press the label
+    below the height its words ask for."""
+    label = _label("comment", "3 replies", sheet="padding: 10px; border: 1px solid #888; color: #cc0000;")
+    plain = QLabel("3 replies")
+    plain.setStyleSheet(label.styleSheet())
+    assert label.minimumSizeHint().height() >= plain.minimumSizeHint().height() > icons.icon_side(label) + 10
+    red = [(x, y) for x, y, c in _ink_pixels(label.grab().toImage()) if _near(c, QColor("#cc0000"))]
+    assert red and min(x for x, _y in red) >= 11 and max(x for x, _y in red) < label.width() - 11
+    label.deleteLater()
+
+
+def test_a_cards_border_is_its_own_and_not_its_labels():
+    """The Joins Lab's cards and the community lists' items: the border's rule names the card, so
+    the labels and icons in it are not boxed one by one."""
+    for rel in ("desktop/join_workbench.py", "desktop/corrections_ui.py"):
+        source = (ROOT / rel).read_text(encoding="utf-8")
+        assert not re.findall(r"QFrame\s*\{+\s*(?:background[^;]*;\s*)?border", source), rel
+
+
+def test_an_icon_label_alone_is_said_by_its_tip_and_the_words_follow_the_text(emoji_drawn):
+    label = _label("push_pin", tip="Pinned")
+    assert (label.toolTip(), label.accessibleName()) == ("Pinned", "Pinned")
+    assert min(label.sizeHint().width(), label.minimumSizeHint().width()) >= icons.icon_side(label)     # not cut
+    votes = _label("thumb_up", "3", tip="Community Rating")
+    votes.setText("4")
+    assert votes.accessibleName() == "Community Rating: 4"
+    label.change("lock", "Private")
+    assert (label.toolTip(), label.accessibleName(), label.icon().name()) == ("Private", "Private", icons.icon("lock").name())
+    icons.set_style(icons.CLASSIC, save=False)
+    label.grab()
+    assert emoji_drawn == [icons.EMOJI_OF["lock"]]                             # the emoji it was
+    for w in (label, votes):
+        w.deleteLater()
+
+
+def test_the_fullscreen_image_window_draws_its_controls():
+    from PyQt6.QtGui import QPixmap
+    from desktop.viewers import FullscreenImageWindow
+    win = FullscreenImageWindow(QPixmap(40, 40))
+    try:
+        shown = {b.icon().name() for b in win.findChildren(QPushButton) if not b.icon().isNull()}
+        assert shown == {icons.icon(n).name() for n in ("rotate_left", "rotate_right", "invert_colors", "restart_alt", "close")}
+        assert _unnamed_icon_only(win) == []
+        assert {la.icon().name() for la in win.findChildren(icons.IconLabel)} == {
+            icons.icon(n).name() for n in ("brightness_6", "contrast")}
+    finally:
+        win.deleteLater()
+
+
+def test_the_puzzles_toolbar_draws_its_icons():
+    """Built with the main window's place taken by a plain window: the toolbar's every icon-only
+    button has a drawn icon and a name."""
+    from desktop.puzzle import PuzzleCanvasWindow
+    from PyQt6.QtWidgets import QMainWindow
+    owner = QMainWindow()
+    win = PuzzleCanvasWindow(owner)
+    try:
+        shown = {b.icon().name() for b in win.findChildren(QPushButton) if not b.icon().isNull()}
+        assert {icons.icon(n).name() for n in (
+            "tool:lists", "link", "auto_stories", "save", "note_add", "image", "publish", "rotate_left", "rotate_right",
+            "swap_horiz", "sync_alt", "crop", "delete", "flip_to_front", "flip_to_back", "palette")} <= shown
+        assert _unnamed_icon_only(win) == []
+    finally:
+        win.deleteLater()
+        owner.deleteLater()
+
+
+def test_the_joins_lab_draws_its_icons_and_its_badges():
+    from unittest.mock import MagicMock
+    from desktop import join_workbench as jw
+    from shared.joins_lab import Candidate
+    pane = jw.JoinCandidatePane(wb=MagicMock(), executor=None)
+    cand = Candidate(sys_id="990000000000001", page=1, shelfmark="T-S 1.1", via_vs=True)
+    try:
+        for button, name in ((pane.btn_vs_toggle, "compare"), (pane.btn_export, "download"),
+                             (pane._bulk_browse_btn, "auto_stories"), (pane.builder.rows[0]["gear"], "settings")):
+            assert button.icon().name() == icons.icon(name).name(), name
+        assert _unnamed_icon_only(pane) == []
+        card = jw.CandidateCard(pane, cand, 0, {})
+        assert _unnamed_icon_only(card) == []
+        badge = [la for la in card.findChildren(icons.IconLabel) if la.accessibleName()]
+        assert [la.icon().name() for la in badge] == [icons.icon("compare").name()]
+        assert badge[0].toolTip() == jw.tr("visual similarity")
+        shelf = next(la for la in card.findChildren(QLabel) if la.text().startswith("T-S 1.1"))
+        assert shelf.text() == "T-S 1.1"
+        # the table: the shelfmark alone, the badge at the cell's end, and its word in the tooltip
+        other = Candidate(sys_id="990000000000002", page=1, shelfmark="T-S 2.2", via_other_side=True)
+        pane.wb.filtered = [cand, other]
+        pane.wb.triage = {}
+        pane._render_table()
+        cell = pane.table.item(1, 1)
+        assert cell.text() == "T-S 2.2" and not cell.icon().isNull()
+        assert cell.toolTip() == icons.without_icon(jw.tr("  \u21c4 other side").strip())
+        option = QStyleOptionViewItem()
+        pane.table.itemDelegateForColumn(1).initStyleOption(option, pane.table.model().index(1, 1))
+        assert option.decorationPosition == QStyleOptionViewItem.Position.Right
+    finally:
+        pane.deleteLater()
+
+
+@pytest.mark.parametrize("size", ("s", "m", "l", "xl"))
+def test_a_cards_action_buttons_stay_together_at_every_card_size(size):
+    from unittest.mock import MagicMock
+    from desktop import join_workbench as jw
+    from shared.joins_lab import Candidate
+    pane = jw.JoinCandidatePane(wb=MagicMock(), executor=None)
+    pane.wb._pick_callback = None
+    pane.card_size = size
+    card = jw.CandidateCard(pane, Candidate(sys_id="990000000000001", page=1, shelfmark="T-S 1.1"), 0, {})
+    try:
+        card.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+        card.show()
+        _APP.processEvents()
+        names = [jw.tr(n) for n in ("Browse", "Puzzle", "List", "Add as Join", "Compare", "Re-anchor")]
+        row = sorted((b.geometry() for b in card.findChildren(QPushButton) if b.accessibleName() in names), key=lambda g: g.x())
+        assert len(row) == 6
+        assert {b.x() - a.right() - 1 for a, b in zip(row, row[1:])} == {2}        # as the marks above them
+    finally:
+        card.close()
+        pane.deleteLater()
+
+
+@pytest.mark.parametrize("hidden, name", ((False, "visibility_off"), (True, "visibility")))
+def test_a_discoverys_hide_button_draws_what_a_click_does(hidden, name):
+    """The website's icons: an eye crossed out hides, an eye shows again."""
+    from types import SimpleNamespace
+    from desktop.corrections_ui import DiscoveryDetailDialog
+    button = QPushButton()
+    DiscoveryDetailDialog._show_hide_button(SimpleNamespace(btn_hide=button, discovery=SimpleNamespace(is_hidden=hidden)))
+    assert button.text() and button.icon().name() == icons.icon(name).name()
+    button.deleteLater()

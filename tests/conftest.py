@@ -740,6 +740,10 @@ def _gui_app_keeper(request):
                 app = QApplication(sys.argv or ["pytest"])
             if app not in _QT_APP_KEEPER:
                 _QT_APP_KEEPER.append(app)
+                # As the program does: the windows a test left go before PyQt's exit step,
+                # which can crash the process while it destroys them itself.
+                from desktop.qthread_exit import destroy_windows_at_exit
+                destroy_windows_at_exit()
     yield
 
 

@@ -248,7 +248,7 @@ def test_a_sign_out_drops_the_answer_of_the_account_that_left(window, client, se
     server.release()
     assert worker.wait(5000)
     pump_until(lambda: False, 0.3)
-    assert texts(window.my_comments_list) == [f"ℹ️ {genizah_app.tr('Login to see your comments')}"]
+    assert texts(window.my_comments_list) == [genizah_app.tr('Login to see your comments')]
     assert not any("my fresh comment" in t for t in texts(window.my_comments_list))
     assert client.get_cached_data("my_comments") is None
 
@@ -261,7 +261,7 @@ def test_offline_a_list_keeps_its_cache_or_says_it_has_none(window, client, serv
     server.release()
     assert answered(window)
     assert any("cached comment" in t for t in texts(window.all_comments_list))
-    offline = f"ℹ️ {genizah_app.tr('Offline - no cached data available')}"
+    offline = genizah_app.tr('Offline - no cached data available')
     assert texts(window.discoveries_list) == [offline]
     assert texts(window.all_corrections_list) == [offline]
     assert server.names("get_discoveries") == []
@@ -276,7 +276,8 @@ def test_a_failed_read_keeps_the_cache_or_says_why(window, client, server):
     server.release()
     assert answered(window)
     [error] = texts(window.discoveries_list)
-    assert error.startswith(f"⚠️ {genizah_app.tr('Error loading discoveries')}: the server said no")
+    assert error.startswith(f"{genizah_app.tr('Error loading discoveries')}: the server said no")
+    assert not window.discoveries_list.item(0).icon().isNull()                 # the warning's
     assert any("cached comment" in t for t in texts(window.all_comments_list))
     assert any("T-S 4" in t for t in texts(window.all_corrections_list))   # the other reads were made
 
@@ -289,9 +290,9 @@ def test_signed_out_no_reader_list_is_asked_for(window, client, server):
     assert answered(window)
     asked = {n for n, _ in server.calls}
     assert not asked & {"get_my_corrections", "get_my_comments", "get_my_joins"}
-    assert texts(window.my_joins_list) == [f"ℹ️ {genizah_app.tr('Login to see your joins')}"]
+    assert texts(window.my_joins_list) == [genizah_app.tr('Login to see your joins')]
     assert [t.split("\n")[0] for t in texts(window.my_puzzles_list)] == [
-        f"ℹ️ {genizah_app.tr('Login to see your puzzles')}"]
+        genizah_app.tr('Login to see your puzzles')]
 
 
 def test_an_answer_after_the_window_is_gone_reaches_nothing(window, server):
