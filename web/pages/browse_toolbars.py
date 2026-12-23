@@ -15,13 +15,16 @@ menu on a wider screen:
 A row too narrow wraps whole groups, never a lone icon (the CSS in ``web/pages/browse.py``,
 ``VIEWER_STYLES``). A phone keeps its own layout: the card's links and actions carry
 ``browse-wide-only`` and the card's ⋮ menu stands in for them; the page's bar is two lines there,
-the pager and the view, then the page's tools and what is known, and the image's head and the
-text's head keep every tool in sight.
+the pager and the view, then the page's tools and what is known; the image's head is one line, its
+sources, zoom, full screen, and the view's tools (rotate, reset, the adjustments) and Hide image in
+sight where they fit, in a ⋮ where they do not (``image_tools``); the text's head keeps every tool in
+sight. A phone keeps the lookup's own card, which the go-to box stands in for on a wider screen.
 
 Everything the page knows comes in as arguments: these only draw.
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Awaitable, Callable, Optional
 
 from nicegui import ui
@@ -144,13 +147,52 @@ def view_switch(view_all: bool, toggle_view_all: Callable, reading: Any,
             ).classes('browse-view-opt browse-view-desk browse-wide-only').tooltip(tr('Add to Reading Desk'))
 
 
+#: The view's tools and Hide image, which a phone's image head has in its ⋮ (``image_tools``): each entry
+#: clicks its button (``data-action``), hidden there, so its own handlers run, in the browser and on the
+#: server, and nothing is drawn or done twice. (words, icon, data-action)
+PHONE_IMAGE_MENU = (('Rotate Left', 'rotate_left', 'rotate-left'),
+                    ('Rotate Right', 'rotate_right', 'rotate-right'),
+                    ('Reset View', 'restart_alt', 'zoom-reset'),
+                    ('Image adjustments', 'tune', 'adjust'),
+                    ('Hide image', 'hide_image', 'hide-image'))
+
+
+def _press_js(action: str) -> str:
+    """Presses the image head's button marked ``data-action=<action>`` (hidden on a phone)."""
+    sel = json.dumps(f'.browse-image-head .q-btn[data-action="{action}"]')
+    return f'() => {{ const b = document.querySelector({sel}); if (b) b.click(); }}'
+
+
+def _phone_image_menu(on_frame: str) -> None:
+    """A phone's ⋮ on the image's head, beside full screen: rotate, reset, the adjustments and Hide image, so the head is one line and the image
+    starts higher. Only where they do not fit that line: where they do, the browser marks the head
+    ``data-roomy`` (``browseFitImageHead`` in Browse's page script), they are in sight and the ⋮ goes
+    (no menu where there is room). Hide image is not offered in
+    full screen nor in the reading mode (Browse's CSS, browse_reading's: the image shows there whatever
+    its state); the menu opens over full screen's layer (``browse-image-menu``)."""
+    with ui.button(icon='more_vert').props(
+            f'{on_frame} aria-label="{tr("More actions")}" data-testid="browse-image-more"').classes(
+            'browse-phone-only browse-image-more').tooltip(tr('More actions')):
+        with ui.menu().classes('browse-more-menu browse-image-menu'):
+            for words, icon, action in PHONE_IMAGE_MENU:
+                extra = ' browse-image-hide-entry' if action == 'hide-image' else ''
+                item = ui.menu_item().classes(f'browse-menu-item{extra}').props(f'data-image-entry="{action}"')
+                item.on('click', js_handler=_press_js(action))
+                with item:
+                    with ui.item_section().props('avatar').classes('browse-menu-icon'):
+                        ui.icon(icon, size='20px')
+                    ui.item_section(tr(words))
+
+
 def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, adjust: Callable,
                 fullscreen: Callable, hide: Callable) -> None:
     """The image's tools in three groups, each wrapping whole when the pane is narrow (never a lone
     icon on a line): zoom (``zoom`` the level shown; ``zoom_js`` out, in, reset, run in the browser);
     the view (rotate, reset, the image adjustments' sliders, ``adjust``); the screen (full screen,
     hide: the text then has the page's width, Show image at the start of the text's head brings it
-    back, the page's bar's for a page without one)."""
+    back, the page's bar's for a page without one). On a phone the view and Hide image are in sight
+    where they fit the head's one line (full screen, one source, a wider phone), and otherwise in a ⋮
+    beside full screen (``_phone_image_menu``), so the head, the sources first, is one line."""
     zoom_out_js, zoom_in_js, zoom_reset_js = zoom_js
     rotate_left, rotate_right = rotate
     on_frame = 'flat round size=sm text-color=white'
@@ -158,24 +200,25 @@ def image_tools(*, zoom: str, zoom_js: tuple, rotate: tuple, reset: Callable, ad
         ui.button(icon='remove').props(f'{on_frame} aria-label="{tr("Zoom out")}" data-action="zoom-out"').on('click', js_handler=zoom_out_js).tooltip(f'{tr("Zoom out")} (−)')
         ui.label(zoom).classes('zoom-level-label text-white text-sm px-2')
         ui.button(icon='add').props(f'{on_frame} aria-label="{tr("Zoom in")}" data-action="zoom-in"').on('click', js_handler=zoom_in_js).tooltip(f'{tr("Zoom in")} (+)')
-    with ui.row().classes('items-center no-wrap browse-image-group'):
+    with ui.row().classes('items-center no-wrap browse-image-group browse-wide-only'):
         ui.button(icon='rotate_left', on_click=rotate_left).props(
-            f'{on_frame} aria-label="{tr("Rotate Left")}"').tooltip(tr('Rotate Left'))
+            f'{on_frame} aria-label="{tr("Rotate Left")}" data-action="rotate-left"').tooltip(tr('Rotate Left'))
         ui.button(icon='rotate_right', on_click=rotate_right).props(
-            f'{on_frame} aria-label="{tr("Rotate Right")}"').tooltip(tr('Rotate Right'))
+            f'{on_frame} aria-label="{tr("Rotate Right")}" data-action="rotate-right"').tooltip(tr('Rotate Right'))
         ui.button(icon='restart_alt').props(f'{on_frame} aria-label="{tr("Reset View")}" data-action="zoom-reset"').on(
             'click', reset, [], js_handler=zoom_reset_js).tooltip(f'{tr("Reset View")} (0)')
         # The slider row below the image is folded behind this one button at every width; it opens in
         # the browser. Beside rotate and reset: it changes the view too.
-        ui.button(icon='tune').props(f'{on_frame} aria-label="{tr("Image adjustments")}"').classes(
+        ui.button(icon='tune').props(f'{on_frame} aria-label="{tr("Image adjustments")}" data-action="adjust"').classes(
             'browse-adjust-toggle').on('click', adjust, js_handler=ADJUST_TOGGLE_JS).tooltip(tr('Image adjustments'))
     with ui.row().classes('items-center no-wrap browse-image-group'):
         ui.button(icon='fullscreen', on_click=fullscreen).props(
             f'{on_frame} aria-label="{tr("Fullscreen Image")}" data-action="fullscreen"').tooltip(tr('Fullscreen Image'))
-        # at every width: a phone's Hide image too (it was in the page's ⋮, design review 2026-12)
+        # a phone's in the ⋮ beside it
         ui.button(icon='hide_image', on_click=hide).props(
-            f'{on_frame} aria-label="{tr("Hide image")}" data-tool="image"'
-        ).classes('browse-image-hide').tooltip(tr('Hide image'))
+            f'{on_frame} aria-label="{tr("Hide image")}" data-tool="image" data-action="hide-image"'
+        ).classes('browse-image-hide browse-wide-only').tooltip(tr('Hide image'))
+        _phone_image_menu(on_frame)
 
 
 def text_head_groups() -> tuple:

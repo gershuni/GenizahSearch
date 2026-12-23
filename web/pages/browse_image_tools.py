@@ -26,7 +26,9 @@ VIEW_AFRESH_JS = ('[window.manuscriptViewer, window.fsEditViewer].forEach('
 ADJUST_LIVE_JS = "(value) => {{ if (window.browseAdjust) window.browseAdjust('{kind}', value); }}"
 # Invert flips in the browser and sends the new state.
 INVERT_JS = "() => { if (window.browseAdjust) emit(window.browseAdjust('invert')); }"
-# Reset Image: the adjustments and the rotation, the zoom kept.
+# Reset Image: the adjustments and the rotation, the zoom kept. Its icon is not Reset View's
+# (restart_alt, on the head above).
+RESET_IMAGE_ICON = 'settings_backup_restore'
 RESET_IMAGE_JS = "(e) => { if (window.browseAdjust) window.browseAdjust('reset'); emit(e); }"
 # `tune` opens the row in the browser and sends whether it is open.
 ADJUST_TOGGLE_JS = ("() => { var row = document.querySelector('.browse-image-adjust');"
@@ -95,8 +97,9 @@ class ImageAdjustments:
 
     def controls(self, *, editor: bool) -> None:
         """The rotation, the three sliders each beside its icon (they wrapped apart, gamma's icon
-        at the end of one line and its slider on the next), Invert, and Reset Image, which says
-        its name: its icon was Reset View's, one row up. ``editor``: the fullscreen editor's set."""
+        at the end of one line and its slider on the next), Invert, and Reset Image, an icon of its
+        own (it had Reset View's, one row up, then words alone, a third line on a phone) and its
+        words where there is room. ``editor``: the fullscreen editor's set."""
         prefix = 'fs_' if editor else ''
         pair = 'items-center no-wrap' if editor else 'items-center no-wrap browse-adjust-pair'
         with ui.row().classes(pair if editor else f'{pair} browse-rotate-pair').style('gap: 4px;'):
@@ -113,8 +116,13 @@ class ImageAdjustments:
         colour = '' if editor else ' text-color=white'
         ui.button(icon='exposure').props(f'flat round size=sm{colour} aria-label="{tr("Invert Colors")}"').on(
             'click', self.heard_invert, js_handler=INVERT_JS).tooltip(tr('Invert Colors'))
-        ui.button(tr('Reset Image')).props(f'flat dense no-caps size=sm{colour}').classes('browse-reset-image').on(
-            'click', self.reset_image, [], js_handler=RESET_IMAGE_JS)
+        # its words an element of their own, shown only where they add no line to the row
+        # (browseFitImageHead; Quasar's label is `.block`, which its layered !important keeps in sight)
+        with ui.button(icon=RESET_IMAGE_ICON).props(
+                f'flat dense no-caps size=sm{colour} aria-label="{tr("Reset Image")}"').classes('browse-reset-image').on(
+                'click', self.reset_image, [], js_handler=RESET_IMAGE_JS) as reset:
+            ui.label(tr('Reset Image')).classes('browse-reset-words')
+        reset.tooltip(tr('Reset Image'))
 
 
 def fullscreen_page_nav(page, single_page: bool, load_page) -> None:

@@ -18,6 +18,7 @@ menus click them (``data-tool``). The browser measurements are in the PR descrip
 """
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock
 
 from nicegui import ui
@@ -75,10 +76,15 @@ def test_the_go_to_box_ends_the_shelfmarks_line_and_runs_the_lookup(monkeypatch)
     assert seen['shelf'] == ['Pick from the shelf']
     assert seen['asked'] == [('T-S 12.002',)]
     assert seen['lookup'] == ['T-S 12.002'], 'the lookup box, back if nothing is found, holds what was typed'
-    # on a wider screen the lookup's own card is hidden while the card has the box
-    wide = browse.VIEWER_STYLES.split('@media not all and (max-width: 640px) {')
-    assert any('.browse-root:has(.browse-card-goto) .browse-lookup-card { display: none !important; }' in part
-               for part in wide[1:])
+    # on a wider screen the lookup's own card is hidden while the card has the box; a phone keeps it
+    # (the site header's box sends "T-S NS" to a text search, where the card offers shelfmarks)
+    styles = browse.VIEWER_STYLES
+    rule = '.browse-root:has(.browse-card-goto) .browse-lookup-card { display: none !important; }'
+    assert styles.count(rule) == 1
+    opened = styles.rindex('@media', 0, styles.index(rule))
+    assert styles[opened:].startswith('@media not all and (max-width: 640px) {')
+    block = styles[opened:styles.index(rule)]
+    assert block.count('{') - block.count('}') == 1, 'the rule is in that wide-screen query, not after it'
 
 
 def test_the_cards_second_line_is_its_links_then_its_actions():
@@ -132,8 +138,9 @@ def test_the_image_hides_from_its_head_and_comes_back_where_it_was():
         seen['states'].append((pane.style.get('display'), show.visible))
 
     _run(PAGE, driver)
-    # at every width, a phone's too (design review 2026-12: the page's ⋮ for it is gone)
-    assert seen['hide'] == ('Hide image', True, False)
+    # a wider screen's; a phone's is in the image head's ⋮, which presses it
+    # (test_a_phones_image_head_is_one_line_its_view_and_hide_in_its_menu)
+    assert seen['hide'] == ('Hide image', True, True)
     assert seen['show'] == ('Show image', 'Show image', True, True, False)
     assert seen['on_bar'] == []
     assert [shown for _display, shown in seen['states']] == [False, True, False]
@@ -197,3 +204,58 @@ def test_one_switch_holds_the_three_views_and_the_reading_desk():
     # the Reading Desk, the switch's last option, a wider screen's (a phone: the card's ⋮)
     assert options[3][0] == 'Reading Desk' and len(options) == 4
     assert seen['desk'] == [('Reading Desk', 'Add to Reading Desk', True, True, True)]
+
+
+def test_a_phones_image_head_is_one_line_its_view_and_hide_in_its_menu():
+    """The image's head is one line on a phone: its
+    sources, zoom, full screen and a ⋮ beside full screen with the view's tools and Hide image, each entry
+    pressing its own button (hidden there), so its handlers run as on a wider screen. A wider screen has
+    them all in sight and no ⋮."""
+    seen = {}
+
+    async def driver(user):
+        await _open_browse(user, lambda texts: 'Edit' in texts)
+        [head] = _with_class(user, 'browse-image-head')
+        buttons = [b for b in head.descendants() if isinstance(b, ui.button)]
+        named = [b.props.get('data-action') for b in buttons if b.props.get('data-action')]
+        seen['unique'] = sorted(a for a in set(named) if named.count(a) > 1)   # a ⋮ entry presses the first
+        actions = {b.props.get('data-action'): b for b in buttons if b.props.get('data-action')}
+        seen['wide_only'] = {a: 'browse-wide-only' in set(b.classes) | _ancestor_classes(b) for a, b in actions.items()}
+        [more] = _testid(user, 'browse-image-more')
+        seen['more'] = (set(more.classes), more.props.get('aria-label'), more.parent_slot.parent is
+                        actions['fullscreen'].parent_slot.parent, more in head.descendants())
+        seen['menu'] = [set(m.classes) for m in more.descendants() if isinstance(m, ui.menu)]
+        seen['entries'] = []
+        for item in more.descendants():
+            if isinstance(item, ui.menu_item):
+                text = ' '.join(d.text for d in item.descendants() if isinstance(d, ui.item_section) and d.text)
+                js = [ls.js_handler for ls in item._event_listeners.values() if ls.type == 'click' and ls.js_handler]
+                seen['entries'].append((text, item.props.get('data-image-entry'), js, set(item.classes)))
+
+    _run(PAGE, driver)
+    assert seen['unique'] == [], 'one button per data-action in the head (the ⋮ and the keys press the first)'
+    wide_only = seen['wide_only']
+    # in sight on a phone: zoom and full screen; the view and Hide image are the ⋮'s
+    assert not wide_only['zoom-out'] and not wide_only['zoom-in'] and not wide_only['fullscreen']
+    assert all(wide_only[a] for a in ('rotate-left', 'rotate-right', 'zoom-reset', 'adjust', 'hide-image'))
+    classes, label, beside_full_screen, in_head = seen['more']
+    assert 'browse-phone-only' in classes and label == 'More actions'
+    assert beside_full_screen and in_head, 'the ⋮ is on the head, in full screen\'s group: never alone on a line'
+    assert [(text, action) for text, action, _js, _c in seen['entries']] == [
+        ('Rotate Left', 'rotate-left'), ('Rotate Right', 'rotate-right'), ('Reset View', 'zoom-reset'),
+        ('Image adjustments', 'adjust'), ('Hide image', 'hide-image')]
+    for _text, action, js, _classes in seen['entries']:
+        assert js and f'.browse-image-head .q-btn[data-action=\\"{action}\\"]' in js[0], js
+        assert action in wide_only, f'the entry presses {action}, which the head does not have'
+    # it opens over full screen's layer (9999; Quasar's menus are at 6000), where it would open unseen
+    [menu] = seen['menu']
+    assert 'browse-image-menu' in menu
+    styles = browse.VIEWER_STYLES
+    layer = int(re.search(r'\.fullscreen-mode \{[^}]*z-index: (\d+)', styles).group(1))
+    above = int(re.search(r'\.q-menu\.browse-image-menu \{ z-index: (\d+) !important; \}', styles).group(1))
+    assert above > layer, (above, layer)
+    # no Hide image in full screen, as on a wider screen
+    [hide_entry] = [classes for _t, action, _js, classes in seen['entries'] if action == 'hide-image']
+    assert 'browse-image-hide-entry' in hide_entry
+    assert ('body:has(.browse-image-card.fullscreen-mode) .browse-menu-item.browse-image-hide-entry '
+            '{ display: none; }') in browse.VIEWER_STYLES

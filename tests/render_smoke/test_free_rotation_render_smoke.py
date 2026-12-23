@@ -146,7 +146,7 @@ def test_reset_image_zeroes_the_rotation_too():
         await _open_browse(user, lambda texts: 'Edit' in texts)
         [slider] = _sliders(user, 'browse-rotate-slider')
         _set(user, slider, 25)
-        [reset] = _button(user, 'Reset Image')
+        [reset] = [b for b in _buttons(user) if b.props.get('aria-label') == 'Reset Image']
         with patch.object(ui, 'run_javascript') as run_js:
             _click(user, reset)
         assert slider.value == 0
@@ -179,6 +179,13 @@ def test_the_fullscreen_editor_has_the_slider_and_the_two_stay_together():
         assert (main.value, editor.value) == (-57, -57)
         found = [e.content for e in _all_elements(user) if isinstance(e, ui.html) and 'fs-zoomable-image' in e.content]
         assert found
+        # both rows of adjustments, the panel's and the editor's, are measured for Reset Image's words
+        # (browseFitImageHead keys on .browse-reset-row; test_browse_image_head_fit_browser)
+        resets = [b for b in _buttons(user) if b.props.get('aria-label') == 'Reset Image']
+        assert len(resets) == 2
+        rows = [[a for a in b.ancestors() if 'browse-reset-row' in a.classes] for b in resets]
+        assert [len(r) for r in rows] == [1, 1] and rows[0][0] is not rows[1][0]
+        assert 'fullscreen-image-toolbar' in rows[1][0].classes
 
     _run_browse(OPEN_PAGE, driver)
 

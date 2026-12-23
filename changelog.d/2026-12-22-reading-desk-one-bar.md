@@ -15,7 +15,7 @@
   the images start about 120px higher.
 - **Add to Reading Desk is in the page bar's view switch**: One page, All pages, Reading mode,
   Reading Desk (`web/pages/browse_toolbars.py::view_switch`), where it was an icon among the
-  manuscript's actions on the green card (owner's request, 2026-12-22). A phone keeps it in the
+  manuscript's actions on the green card. A phone keeps it in the
   card's ⋮ menu. The page bar's tools give up their words for icons where the first line has room
   for the icons only (re-measured with the new option), and wrap, named, where it has not.
 - **"1 fragment"**, where the count read "1 fragments" (Hebrew "קטע אחד"; `desk_count`).

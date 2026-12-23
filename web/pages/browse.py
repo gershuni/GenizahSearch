@@ -387,6 +387,10 @@ VIEWER_STYLES = '''
     .browse-image-title { display: none; }
     .browse-image-adjust { display: none !important; padding: 4px 8px !important; }
     .browse-image-adjust.is-open { display: flex !important; }
+    /* Reset Image's words, beside its icon where they add no line to its row (browseFitImageHead below
+       marks it data-worded; alone they took a third line on a phone) */
+    .browse-reset-words { margin-inline-start: 6px; white-space: nowrap; }
+    .browse-reset-row:not([data-worded]) .browse-reset-words { display: none; }
     /* Previous / page / Next on the image's own toolbar, in full screen only */
     .browse-fs-nav { display: none !important; }
     .fullscreen-mode .browse-fs-nav { display: flex !important; }
@@ -443,7 +447,9 @@ VIEWER_STYLES = '''
         .browse-header-center > .browse-header-h2 { width: auto !important; flex: 1 1 0%; min-width: 240px; }
         .browse-header-center > .browse-card-goto { order: -2; margin-inline-start: auto; }
         .browse-header-center > .browse-card-break { order: -1; flex: 0 0 100%; height: 0; }
-        /* a manuscript shown: its card has the go-to box, and the lookup's own card goes */
+        /* a manuscript shown: its card has the go-to box, and the lookup's own card goes. A phone keeps
+           the card: the site header's box is not the same, it takes "T-S NS" for
+           a text search where the card offers the shelfmarks that begin so. */
         .browse-root:has(.browse-card-goto) .browse-lookup-card { display: none !important; }
     }
     /* The page's bar (this page): its name, the pager and the view; its tools; what is known of the
@@ -469,6 +475,8 @@ VIEWER_STYLES = '''
     }
     .browse-image-head .q-btn.browse-source-link { color: var(--text-on-image-frame) !important; }
     .fullscreen-mode .browse-image-hide, .fullscreen-mode .browse-image-sources { display: none !important; }
+    /* a phone's ⋮ on the image (browse_toolbars._phone_image_menu): no Hide image in full screen */
+    body:has(.browse-image-card.fullscreen-mode) .browse-menu-item.browse-image-hide-entry { display: none; }
     /* on the image, a source's name is enough: no image icon before it (its link out stays) */
     .browse-image-sources .q-btn.browse-source-chip .q-icon.on-left { display: none; }
     .browse-image-group { gap: 2px !important; flex: none; }
@@ -676,10 +684,26 @@ VIEWER_STYLES = '''
         .browse-image-head .q-btn, .browse-image-adjust .q-btn {
             min-width: 34px !important; min-height: 34px !important; width: 34px; height: 34px; padding: 0 !important;
         }
-        /* Reset Image is words, not an icon: as wide as they are */
-        .browse-image-adjust .q-btn.browse-reset-image { width: auto; padding: 0 8px !important; }
-        /* so are the image's sources, above its tools (design review 2026-12: they left the page's bar) */
-        .browse-image-head .q-btn.browse-source-chip { width: auto; padding: 0 8px !important; }
+        /* the three sliders share the second line with Invert and Reset Image, its icon alone here (its
+           words made a third line) */
+        /* (64px: a slider of 44 beside its icon; Reset Image's words never squeeze them below it) */
+        .browse-image-adjust .browse-adjust-pair:not(.browse-rotate-pair) { flex: 1 1 0; min-width: 64px; }
+        .browse-image-adjust .browse-adjust-pair:not(.browse-rotate-pair) .q-slider { width: auto; flex: 1 1 auto; min-width: 44px; }
+        .browse-image-adjust[data-worded] .q-btn.browse-reset-image { width: auto; padding: 0 6px !important; }
+        /* so are the image's sources, on the head's line where they fit (they left the page's bar); their library links smaller, so the sources, zoom, full screen and the
+           ⋮ fit one line at 375px */
+        .browse-image-head .q-btn.browse-source-chip { width: auto; padding: 0 7px !important; }
+        .browse-image-head .q-btn.browse-source-link {
+            min-width: 26px !important; width: 26px; min-height: 34px !important; height: 34px;
+        }
+        .browse-image-head { column-gap: 4px !important; row-gap: 2px !important; }
+        /* where the view's tools and Hide image fit the head's one line, they are in sight and its ⋮
+           goes (browseFitImageHead below marks the head data-roomy). Full screen
+           and the reading mode keep Hide image out (browse_reading.py's rule outranks this one there). */
+        .browse-image-head[data-roomy] .browse-image-group.browse-wide-only { display: flex !important; }
+        .browse-image-head[data-roomy] .q-btn.browse-wide-only { display: inline-flex !important; }
+        .browse-image-head[data-roomy] .q-btn.browse-image-more { display: none !important; }
+        .fullscreen-mode .browse-image-head[data-roomy] .q-btn.browse-image-hide { display: none !important; }
         /* full screen's page figure goes; its two arrows stay */
         .browse-fs-page { display: none !important; }
 
@@ -764,6 +788,9 @@ VIEWER_STYLES = '''
         flex-direction: column !important;
         transition: none !important;  /* the card's 0.2s would fade it in from white */
     }
+    /* the image head's ⋮ (a phone's, browse_toolbars._phone_image_menu) opens over it: Quasar's menus are
+       at 6000, under full screen's 9999, where it would open unseen */
+    .q-menu.browse-image-menu { z-index: 10000 !important; }
 
     .fullscreen-mode .image-container {
         flex: 1 1 0 !important;
@@ -842,6 +869,48 @@ VIEWER_STYLES = '''
         });
         return value;
     };
+    // Where there is room. A phone's image head: its view's tools and Hide
+    // image are in its ⋮ only where they fit (data-roomy). Reset Image's words: only where they fit
+    // (data-worded; both rows of adjustments, the panel's and the fullscreen editor's, .browse-reset-row).
+    // "Fit": shown, they add no line to the box (whatever else is on it: the sources, the Bodleian's
+    // links) and nothing runs past its edge. Each box is tried when it is drawn, when its width changes
+    // (full screen, a turned phone, the row opened) and once the icons' font is in. Data attributes,
+    // not classes: a server update of the box's classes replaces them whole and would drop the mark.
+    window.browseFitImageHead = function(box) {
+        var flag = box.classList.contains('browse-image-head') ? 'roomy' : 'worded';
+        delete box.dataset[flag];
+        if (box.offsetParent === null) return false;   // not drawn: tried again when it is
+        var without = box.offsetHeight;
+        box.dataset[flag] = '';
+        var inside = [box].concat([].slice.call(box.querySelectorAll('.browse-image-tools')));
+        var fits = box.offsetHeight <= without + 1
+            && inside.every(function(el) { return el.scrollWidth <= el.clientWidth + 1; });
+        if (!fits) delete box.dataset[flag];
+        return fits;
+    };
+    (function() {
+        if (!window.ResizeObserver || !window.MutationObserver) return;
+        var widths = new WeakMap();
+        var sizes = new ResizeObserver(function(entries) {
+            entries.forEach(function(entry) {
+                var width = Math.round(entry.contentRect.width);
+                if (widths.get(entry.target) === width) return;  // its own mark changed its height only
+                widths.set(entry.target, width);
+                window.browseFitImageHead(entry.target);
+            });
+        });
+        var boxes = '.browse-image-head, .browse-reset-row';
+        function watch() {
+            document.querySelectorAll(boxes).forEach(function(box) {
+                if (!widths.has(box)) { widths.set(box, -1); sizes.observe(box); }
+            });
+        }
+        new MutationObserver(watch).observe(document.documentElement, {childList: true, subtree: true});
+        watch();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function() {
+            document.querySelectorAll(boxes).forEach(window.browseFitImageHead);
+        });
+    })();
 </script>
 <svg style="position:absolute;width:0;height:0"><filter id="gamma-main"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="1.0"/><feFuncG type="gamma" amplitude="1" exponent="1.0"/><feFuncB type="gamma" amplitude="1" exponent="1.0"/></feComponentTransfer></filter></svg>
 <svg style="position:absolute;width:0;height:0"><filter id="gamma-fs"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="1.0"/><feFuncG type="gamma" amplitude="1" exponent="1.0"/><feFuncB type="gamma" amplitude="1" exponent="1.0"/></feComponentTransfer></filter></svg>
@@ -5453,7 +5522,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         fullscreen=toggle_image_fullscreen, hide=toggle_image_panel)
 
                             # Image adjustment controls row (web/pages/browse_image_tools.py)
-                            with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust browse-frame').style(
+                            with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 print-hide browse-image-adjust browse-reset-row browse-frame').style(
                                 'border-top: 1px solid var(--image-frame-line);'
                             ) as _image_adjust_row:
                                 image_adjust.controls(editor=False)
@@ -6079,7 +6148,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     ui.button(icon='restart_alt').props(f'flat round dense size=sm aria-label="{tr("Reset view")}"').on('click', zoom_reset, [], js_handler=ZOOM_RESET_JS).tooltip(tr('Reset view'))
 
                                 # Fullscreen image adjustment controls
-                                with ui.element('div').classes('fullscreen-image-toolbar').style(
+                                with ui.element('div').classes('fullscreen-image-toolbar browse-reset-row').style(
                                     'border-top: 1px solid var(--image-frame-line); padding: 2px 8px;'
                                 ):
                                     image_adjust.controls(editor=True)  # the panel's, on both viewers

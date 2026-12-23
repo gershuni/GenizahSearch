@@ -36,7 +36,13 @@ from tests.render_smoke.test_browse_button_icons_render_smoke import (
 from tests.render_smoke.test_browse_zoom_render_smoke import _image_markup, _rebuild, _tell_the_page
 from tests.render_smoke.test_home_teaser_render_smoke import _run_home_smoke
 from web.pages import browse
-from web.pages.browse_image_tools import ADJUST_TOGGLE_JS, INVERT_JS, RESET_IMAGE_JS, VIEW_AFRESH_JS
+from web.pages.browse_image_tools import (
+    ADJUST_TOGGLE_JS,
+    INVERT_JS,
+    RESET_IMAGE_ICON,
+    RESET_IMAGE_JS,
+    VIEW_AFRESH_JS,
+)
 
 NEXT_PAGE = replace(OPEN_PAGE, uid='u1-2', p_num=2, current_idx=2)
 THIRD_PAGE = replace(OPEN_PAGE, uid='u1-3', p_num=3, current_idx=3)
@@ -239,10 +245,13 @@ def test_the_adjustments_apply_in_the_browser_and_a_rebuild_keeps_them():
         [listener] = [l for l in invert._event_listeners.values() if l.type == 'click']
         assert listener.js_handler == INVERT_JS and listener.handler is not None
 
-        # Reset Image: words, not Reset View's icon; done in the browser, recorded here, the zoom kept.
+        # Reset Image: an icon of its own, not Reset View's, its words beside it where they add no line
+        # (the browser decides: test_browse_image_head_fit_browser); done in the browser, recorded here,
+        # the zoom kept.
         _tell_the_page(user, {'scale': 1.5, 'seq': 2})
-        [reset] = _button(user, 'Reset Image')
-        assert not reset.props.get('icon')
+        [reset] = [b for b in _buttons(user) if b.props.get('aria-label') == 'Reset Image']
+        assert reset.props.get('icon') == RESET_IMAGE_ICON != 'restart_alt'
+        assert [w.text for w in reset.descendants() if 'browse-reset-words' in w.classes] == ['Reset Image']
         [listener] = [l for l in reset._event_listeners.values() if l.type == 'click']
         assert listener.js_handler == RESET_IMAGE_JS
         with patch.object(ui, 'run_javascript') as run_js:

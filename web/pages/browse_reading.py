@@ -212,6 +212,10 @@ STYLES = f'''<style>
   /* the mode shows the image whatever its state, and Show image is in the text's head, hidden here:
      Hide image, in the image's own head, goes too (it hid nothing until the mode was left) */
   {ON} .browse-image-head .browse-image-hide {{ display: none !important; }}
+  {ON} .browse-image-head[data-roomy] .q-btn.browse-image-hide {{ display: none !important; }}
+  /* and from a phone's ⋮ on the image (browse_toolbars._phone_image_menu; the menu is in the body;
+     not body:has({ON}): a :has() inside :has() is invalid, and the rule would be dropped) */
+  {_BODY[0]} .browse-menu-item.browse-image-hide-entry {{ display: none !important; }}
   /* the text's head goes (its chooser is in the bar); the text scrolls in the rest */
   {ON} .browse-text-card .browse-text-head {{ display: none !important; }}
   {ON} .browse-text-card .blau-hint-row {{ display: none !important; }}

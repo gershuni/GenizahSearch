@@ -237,7 +237,7 @@ def test_view_all_keeps_its_words():
 def test_the_pages_tools_are_in_sight_on_a_phone_and_the_card_menu_has_the_rest():
     """Design review 2026-12: the page's bar had a ⋮ of its own, alone on a line beside the view switch,
     the bar three lines on a phone. Its tools are now in sight there (the bar two lines), each beside
-    what it acts on: the page's comments, list and Puzzle on the bar, Hide image in the image's head;
+    what it acts on: the page's comments, list and Puzzle on the bar, Hide image in the image's head's ⋮;
     the manuscript's Reading Desk and joins in the card's ⋮."""
     seen = {}
 
@@ -263,9 +263,10 @@ def test_the_pages_tools_are_in_sight_on_a_phone_and_the_card_menu_has_the_rest(
 
     _run(PAGE, driver)
     assert seen['bar_more'] == []                                       # no ⋮ of the page's own
-    # the page's comments, Hide image: in sight at every width; the joins button a phone shows once
-    # its count says there are joins (CSS), the card's ⋮ opening it always
-    assert seen['tools'] == {'notes': (False, False), 'image': (False, False), 'joins': (False, True)}
+    # the page's comments: in sight at every width; Hide image a wider screen's, a phone's in the image
+    # head's ⋮; the joins button a phone shows once its count says there are joins (CSS), the card's ⋮
+    # opening it always
+    assert seen['tools'] == {'notes': (False, False), 'image': (True, False), 'joins': (False, True)}
     # the page's list and Puzzle on the bar at every width; the Reading Desk is in the view switch, a
     # wider screen's, and in the card's ⋮
     assert seen['bar'] == [('puzzle', False), ('star_border', False)]
