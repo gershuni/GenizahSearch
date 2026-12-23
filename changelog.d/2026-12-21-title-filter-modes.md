@@ -21,7 +21,8 @@ nothing, since Hebrew titles hold them inside words (שו"ת). Each term is stil
 - Desktop: three choices in the Title column's filter dialog
   (`desktop/column_filter_dialog.py`, `title_modes=`); the rule keeps its `mode`, saved with the
   session. A rule saved before has none and reads as the exact phrase.
-- Only the title takes a mode: the shelfmark, library and text filters keep their single substring.
+- Only the title takes a mode here; the desktop's other columns follow in
+  `2026-12-23-column-filter-modes.md`.
 - Both apps show "words are separated by spaces; for terms of several words, separate them with
   commas" while a word mode is chosen.
 - Website: Enter in the shelfmark, title or text filter box applies the filters, as the panel's

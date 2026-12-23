@@ -61,18 +61,15 @@ def page_key(page: dict) -> tuple:
     return (page.get("uid") or "", page.get("raw_header") or "")
 
 
-def text_matches(text: str, rule: dict, title: bool = False) -> bool:
+def text_matches(text: str, rule: dict) -> bool:
     """Same semantics as ``GenizahGUI._text_matches_filter``: case-insensitive
-    substring, optionally negated; an empty needle matches everything.
-    *title* (the Title column): the rule's ``mode`` reads the text as an exact
-    phrase, all the words or any of them (shared/title_filter.py)."""
+    substring, optionally negated; an empty needle matches everything. The rule's
+    ``mode`` reads its text as an exact phrase (also where it has none), all the
+    words or any of them (shared/title_filter.py)."""
     needle = (rule.get("text") or "").strip()
     if not needle:
         return True
-    if title:
-        contains = title_matches(text, needle, rule.get("mode"))
-    else:
-        contains = needle.lower() in (text or "").lower()
+    contains = title_matches(text, needle, rule.get("mode"))
     return (not contains) if rule.get("exclude") else contains
 
 
@@ -135,7 +132,7 @@ def manuscript_passes(ms_item: dict, state: FilterState, host: FilterHost) -> bo
     if ms_rules:
         fields = host.ms_fields(ms_item) or {}
         for key, rule in ms_rules.items():
-            if not text_matches(fields.get(key, ""), rule, title=key == "title"):
+            if not text_matches(fields.get(key, ""), rule):
                 return False
     sid = None
     if state.printed_state != "all":

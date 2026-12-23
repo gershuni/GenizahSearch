@@ -5,6 +5,8 @@ the whole result list, not the rows loaded so far (desktop/result_view.py).
 A 1,200-result search loads 500 rows. A filter read the table, so a match at result 900
 did not show, the counts said what the loaded rows said, and Export wrote the loaded rows.
 """
+from types import SimpleNamespace
+
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
@@ -64,6 +66,34 @@ def test_a_match_beyond_the_loaded_rows_shows_and_is_counted(window):  # noqa: F
     assert w.status_label.text().startswith(_showing(1, 1200))
 
 
+def test_a_snippet_filter_reads_the_words_as_they_show(window):  # noqa: F811 (the imported fixture)
+    """The hit's marks (``*word*``) are not words: a phrase over the hit's edge is found."""
+    w = window
+    _search(w, _many(12))
+    w.results_filters = {w.COL_SNIPPET: {"text": "word 7/1"}}
+    w._apply_results_table_filters()
+    assert _drawn(w) == [_sid(7)]
+    w.results_filters = {w.COL_SNIPPET: {"text": "3/1, word 7", "mode": "any"}}
+    w._apply_results_table_filters()
+    assert _drawn(w) == [_sid(3), _sid(7)]
+
+
+def test_every_filtered_column_lights_its_funnel(window, monkeypatch):  # noqa: F811 (the imported fixture)
+    """A text filter set in the header's dialog lights that column's funnel, Library's too, and
+    keeps the mode chosen."""
+    w, lit = window, {}
+    monkeypatch.setattr(w.chk_search_header, "set_filter_active", lit.__setitem__, raising=False)
+    dialog = SimpleNamespace(exec=lambda: True, get_text=lambda: "x", is_exclude=lambda: False,
+                             get_mode=lambda: "any")
+    monkeypatch.setattr(app, "ColumnFilterDialog", lambda *a, **k: dialog)
+    _search(w, _many(3))
+    for column in (w.COL_LIBRARY, w.COL_SHELF, w.COL_TITLE, w.COL_SNIPPET, w.COL_DOMAIN):
+        w._open_results_filter_dialog(column)
+        assert w.results_filters[column] == {"text": "x", "exclude": False, "mode": "any"}
+        assert lit[column] is True, column
+    assert set(w._result_rules().column_filters) == {rv.LIBRARY, rv.SHELF, rv.TITLE, rv.SNIPPET, rv.DOMAIN}
+
+
 def test_a_filter_set_before_the_search_never_leaves_an_empty_table(window):  # noqa: F811 (the imported fixture)
     w = window
     w.results_filters = {w.COL_SNIPPET: {"text": "/7"}}
@@ -94,7 +124,7 @@ def test_a_loosened_filter_draws_again_and_keeps_the_ticks(window, monkeypatch):
     """Building the table again must not untick what was ticked."""
     monkeypatch.setattr(app, "BATCH_SIZE", 20)
     w = window
-    w.results_filters = {w.COL_SNIPPET: {"text": "word* 1", "exclude": True}}   # results 1 and 10-19 out
+    w.results_filters = {w.COL_SNIPPET: {"text": "word 1", "exclude": True}}   # results 1 and 10-19 out
     _search(w, _many(30))
     assert _sid(1) not in _drawn(w) and _sid(25) in _drawn(w)
     for sid in (_sid(2), _sid(25)):
@@ -184,7 +214,7 @@ def test_the_side_numbers_count_the_shown_rows_only(window):  # noqa: F811 (the 
     """143 matches ended at "638": Qt numbered the hidden rows too."""
     w = window
     _search(w, _many(30))
-    w.results_filters = {w.COL_SNIPPET: {"text": "word* 1", "exclude": True}}   # 1 and 10-19 hidden
+    w.results_filters = {w.COL_SNIPPET: {"text": "word 1", "exclude": True}}   # 1 and 10-19 hidden
     w._apply_results_table_filters()
     t = w.results_table
     labels = [t.verticalHeaderItem(r).text() for r in range(t.rowCount()) if not t.isRowHidden(r)]

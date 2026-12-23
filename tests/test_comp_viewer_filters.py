@@ -256,6 +256,24 @@ def test_viewer_leaves_out_what_the_filters_hide(qt):
 
 
 @pytest.mark.gui
+def test_a_shelfmark_or_context_filter_keeps_any_of_its_terms_and_the_viewers_line_says_so(qt):
+    from genizah_app import tr
+    s = _gui_stub(qt)
+    items = [_item("a", "x"), _item("b", "x"), _item("c", "x")]
+    for item, shelf in zip(items, ("T-S 12.1", "ENA 2", "Or. 1080")):
+        item["_shelf"] = shelf
+    _tree_with_groups(s, [cvf.ViewGroup(cvf.CATEGORY_MAIN, tuple(items))])
+    s.comp_filters = {s.comp_col_shelfmark: {"text": "T-S 12, ENA 2", "mode": "any"}}
+    s._apply_comp_tree_filters()
+    s.on_comp_item_double_clicked(_find(s, "a"), 0)
+    lst, _idx, summary = s.opened[-1]
+    assert [e["display"]["id"] for e in lst] == ["a", "b"]
+    assert f'"T-S 12, ENA 2" ({tr("Any of the words")})' in summary
+    s.comp_filters[s.comp_col_shelfmark].pop("mode")               # an old rule: the phrase, not named
+    assert "(" not in s._comp_filter_summary().split('"')[-1]
+
+
+@pytest.mark.gui
 def test_viewer_includes_lazy_collapsed_and_undrawn_rows_with_categories(qt):
     s = _gui_stub(qt)
     main = _item("m", "x")

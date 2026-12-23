@@ -1,22 +1,25 @@
-"""The title filter's three ways to read its text: exact phrase, all the words, any of the words.
+"""A result filter's three ways to read its text: exact phrase, all the words, any of the words.
 
-A user asked to filter search results by "תענית או תעניות או צום או צומות" in one go. The
-title filter applied to a result list after the search now has a mode beside its text:
+A user asked to filter search results by "תענית או תעניות או צום או צומות" in one go. The text
+filters applied to a result list after the search have a mode beside their text (the title's
+first, which named this module):
 
 * ``PHRASE`` (ביטוי מדויק, the default): the text as typed is one case-insensitive
-  substring of the title -- what the filter always did, commas included.
-* ``ALL_WORDS`` (כל המילים): every term is in the title.
+  substring of the title (or shelfmark, library, snippet...) -- what the filter always did,
+  commas included.
+* ``ALL_WORDS`` (כל המילים): every term is in it.
 * ``ANY_WORD`` (אחת המילים): at least one term is.
 
 In the two word modes the terms are the words, split on spaces; when the text holds a comma,
-the commas split it instead, so a term may be several words ("צום גדליה, תענית"). Quotation
+the commas split it instead, so a term may be several words ("צום גדליה, תענית"), as most
+shelfmarks are ("T-S 12, ENA 2"). Quotation
 marks group nothing: Hebrew titles hold them inside words (שו"ת, ר"ת). Each term is still a
 substring, so "תענית" does not find "תעניות". Hebrew is compared as typed: nothing here
 normalizes niqqud or other marks.
 
-One rule for the website's Filter Results panel (web/pages/search.py), the desktop Search
-table's Title column (desktop/result_view.py) and the desktop Parallels Search Title column
-(desktop/comp_view_filter.py). "Does not contain" negates the mode's verdict: with "any of
+One rule for the title box of the website's Filter Results panel (web/pages/search.py), every
+text column of the desktop Search table (desktop/result_view.py) and of the desktop Parallels
+Search tree (desktop/comp_view_filter.py). "Does not contain" negates the mode's verdict: with "any of
 the words" it hides a title holding any of them, with "all the words" one holding all.
 """
 from __future__ import annotations

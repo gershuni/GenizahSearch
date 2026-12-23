@@ -77,19 +77,15 @@ def rules_from_window(w, column_kinds, local_ids):
                     if offers_matched_in(getattr(w, 'last_results', None) or ()) else None))
 
 
-def text_matches(text, rule, title=False):
+def text_matches(text, rule):
     """A column filter's verdict on one cell's text. ``None`` is a text not known yet (its
     metadata is still to be fetched): it passes, so the row is drawn, its fetch starts, and
-    the next pass decides on the fetched text. *title* (the Title column): the rule's
-    ``mode`` reads the text as an exact phrase, all the words or any of them
-    (shared/title_filter.py)."""
+    the next pass decides on the fetched text. The rule's ``mode`` reads its text as an exact
+    phrase (also where it has none), all the words or any of them (shared/title_filter.py)."""
     needle = (rule.get('text') or '').strip()
     if not needle or text is None:
         return True
-    if title:
-        contains = title_matches(text, needle, rule.get('mode'))
-    else:
-        contains = needle.lower() in text.lower()
+    contains = title_matches(text, needle, rule.get('mode'))
     return not contains if rule.get('exclude') else contains
 
 
@@ -158,7 +154,7 @@ def result_key(res):
 def passes(res, sid, rules, text_of):
     """Whether *res* (manuscript *sid*) shows under *rules*, the exclusions aside."""
     for column, rule in rules.column_filters.items():
-        if not text_matches(text_of(res, column), rule, title=column == TITLE):
+        if not text_matches(text_of(res, column), rule):
             return False
     if rules.list_mode is not None:
         in_list = sid in rules.list_ids

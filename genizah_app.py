@@ -124,6 +124,7 @@ from shared.shelfmark_tree_view import (crumbs as shelf_crumbs, display_name as 
                                         place_of as shelf_place_of, placement_request_is_spent,
                                         position as shelf_position, step_from as shelf_step_from)
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from shared.title_filter import MODE_LABELS, PHRASE, title_mode
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 from shared.quick_open import quick_open_target
 from shared.keyboard_layout import layout_suggestion
@@ -7232,7 +7233,7 @@ class GenizahGUI(QMainWindow):
         # the user actually sees.
         self.chk_comp_header = CheckBoxHeader(
             self.comp_tree,
-            filter_columns=[self.comp_col_library, self.comp_col_shelfmark, self.comp_col_title, self.comp_col_context, self.comp_col_ms_context, self.comp_col_printed, self.comp_col_src],
+            filter_columns=[self.comp_col_library, self.comp_col_shelfmark, self.comp_col_title, self.comp_col_context, self.comp_col_ms_context, self.comp_col_printed],
             filter_callback=self._open_comp_filter_dialog,
         )
         self.chk_comp_header.toggled.connect(self.on_comp_header_toggled)
@@ -24021,7 +24022,7 @@ class GenizahGUI(QMainWindow):
         """The text of *res*'s cell a column filter reads, or None while its metadata is
         still to be fetched (it passes until then: desktop/result_view.py::text_matches)."""
         if kind == rv.SNIPPET:
-            return res.get('snippet', '') or ''
+            return (res.get('snippet', '') or '').replace('*', '')    # as it shows: the hit's marks are not words
         sid = self._result_sid(res)
         if kind == rv.DOMAIN:
             return ", ".join(self._domain_display_name(d) for d in self._result_domain_map.get(sid, []))
@@ -25391,15 +25392,12 @@ class GenizahGUI(QMainWindow):
             column_label,
             current_text=current.get("text", ""),
             exclude=current.get("exclude", False),
-            title_modes=column == self.COL_TITLE,
             mode=current.get("mode"),
         )
         if dlg.exec():
             text = dlg.get_text().strip()
             if text:
-                self.results_filters[column] = {"text": text, "exclude": dlg.is_exclude()}
-                if column == self.COL_TITLE:
-                    self.results_filters[column]["mode"] = dlg.get_mode()
+                self.results_filters[column] = {"text": text, "exclude": dlg.is_exclude(), "mode": dlg.get_mode()}
             else:
                 self.results_filters.pop(column, None)
             self._update_results_filter_indicators()
@@ -25407,7 +25405,7 @@ class GenizahGUI(QMainWindow):
 
 
     def _update_results_filter_indicators(self):
-        for column in (self.COL_SHELF, self.COL_TITLE, self.COL_SNIPPET, self.COL_DOMAIN):
+        for column in (self.COL_LIBRARY, self.COL_SHELF, self.COL_TITLE, self.COL_SNIPPET, self.COL_DOMAIN):
             self.chk_search_header.set_filter_active(column, column in self.results_filters)
 
     # ------------------------------------------------------------------
@@ -26272,15 +26270,12 @@ class GenizahGUI(QMainWindow):
             column_label,
             current_text=current.get("text", ""),
             exclude=current.get("exclude", False),
-            title_modes=column == self.comp_col_title,
             mode=current.get("mode"),
         )
         if dlg.exec():
             text = dlg.get_text().strip()
             if text:
-                self.comp_filters[column] = {"text": text, "exclude": dlg.is_exclude()}
-                if column == self.comp_col_title:
-                    self.comp_filters[column]["mode"] = dlg.get_mode()
+                self.comp_filters[column] = {"text": text, "exclude": dlg.is_exclude(), "mode": dlg.get_mode()}
             else:
                 self.comp_filters.pop(column, None)
             self._update_comp_filter_indicators()
@@ -26491,9 +26486,10 @@ class GenizahGUI(QMainWindow):
             d = display(ms_item)
             cells = self._comp_shelf_cells(ms_item, d.get('shelf'))[1]
             return {
-                'context': self._comp_preview_source_text(
-                    page.get('source_ctx', ''), page.get('highlight_pattern')) or '',
-                'ms_context': page.get('text', '') or '',
+                # As they show: the hit's marks (*...*) are not words of the text.
+                'context': (self._comp_preview_source_text(
+                    page.get('source_ctx', ''), page.get('highlight_pattern')) or '').replace('*', ''),
+                'ms_context': (page.get('text', '') or '').replace('*', ''),
                 # A page has a Shelfmark cell of its own only when it has a row:
                 # a multi-page manuscript or part (the builders draw page rows then).
                 'shelfmark': (cells.get(_cvf.page_key(page))
@@ -26586,7 +26582,8 @@ class GenizahGUI(QMainWindow):
                 continue
             label = header.text(col) if header else str(col)
             fmt = tr('{} does not contain "{}"') if rule.get('exclude') else tr('{} contains "{}"')
-            parts.append(fmt.format(label, text))
+            mode = title_mode(rule.get('mode'))
+            parts.append(fmt.format(label, text) + (f" ({tr(MODE_LABELS[mode])})" if mode != PHRASE else ""))
         local_state = ('all' if self._local_filter_inactive_chip_visible else
                        (getattr(self, '_local_filter_state_parallels', 'all')
                         if getattr(self, '_comp_results_from_parallels', False)
@@ -26627,7 +26624,7 @@ class GenizahGUI(QMainWindow):
                 text = node.text(self.comp_col_printed)
             else:
                 continue
-            if not _cvf.text_matches(text, rule, title=column == self.comp_col_title):
+            if not _cvf.text_matches(text, rule):
                 return False
         # 3-state printed filter (like regular search results)
         if self._comp_printed_filter_state != 'all':
@@ -26644,8 +26641,8 @@ class GenizahGUI(QMainWindow):
                 return False
         return True
 
-    def _text_matches_filter(self, text, rule, title=False):
-        return _cvf.text_matches(text, rule, title=title)
+    def _text_matches_filter(self, text, rule):
+        return _cvf.text_matches(text, rule)
 
     def start_metadata_loading(self, ids):
         if not ids:
