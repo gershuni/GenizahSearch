@@ -68,6 +68,6 @@
   own report in Documents. They open none of the program's log files either: the rebuild can be
   the first to import `genizah_core`, which opened `genizah.log` and the Lab's log in the user's
   data folder and wrote the tests' records there. A seam retry's progress estimate is recorded as an open issue
-  (`docs/open_issues.d/2026-12-22-seam-retry-progress-estimate.md`), and so is an index whose build
-  did not finish in place, which the program still opens at its next start
-  (`docs/open_issues.d/2026-12-22-unfinished-index-build-opened.md`).
+  (`docs/open_issues.d/2026-12-22-seam-retry-progress-estimate.md`). An index whose build did not
+  finish in place, which the program still opened at its next start, has an entry of its own
+  (`changelog.d/2026-12-23-index-build-unfinished.md`).

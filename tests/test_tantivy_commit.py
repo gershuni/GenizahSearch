@@ -747,26 +747,39 @@ def test_a_lab_rebuild_over_an_old_lab_index_holds_only_the_new_documents(tmp_pa
 def test_a_lab_rebuild_whose_old_index_cannot_be_removed_counts_only_the_new_documents(tmp_path):
     """An earlier Lab index that stays (a file of it held open) is not built on: the rebuild's
     index starts empty, and its retried commit counts the 5 documents written, not 8."""
-    import shutil
-    _saved_index(tmp_path / "lab_index", docs=3)
-    seen = []
-    with patch.object(shutil, "rmtree", lambda *_a, **_k: None):
+    lab_dir = _saved_index(tmp_path / "lab_index", docs=3)
+    seen, refused = [], []
+    with _held(os.listdir(lab_dir), refused):
         assert _rebuild_lab(tmp_path, _refused_once(seen)) == 5
     assert seen == [5]
+    assert refused                           # the earlier index's files did stay
+
+
+def _held(names, refused):
+    """The files named are held open (by a scanner, a backup): removing one is refused, as
+    Windows refuses it. Each refusal is added to ``refused``."""
+    names, real_remove = set(names), os.remove
+
+    def remove(path, *args, **kwargs):
+        if os.path.basename(os.fspath(path)) in names:
+            refused.append(os.path.basename(os.fspath(path)))
+            raise PermissionError(13, "The process cannot access the file", path)
+        return real_remove(path, *args, **kwargs)
+
+    return patch.object(os, "remove", remove)
 
 
 def test_documents_a_lab_retry_lost_are_not_made_up_by_an_old_index_left_behind(tmp_path):
     """The earlier Lab index (3 documents) could not be removed, and the retried commit lost 3 of
     the documents written: the rebuild fails, as it does over an empty folder, and is not passed on
     the old index's documents."""
-    import shutil
+    from shared import lab_engine
     lab_dir = _saved_index(tmp_path / "lab_index", docs=3)
-    real_rmtree, removals = shutil.rmtree, []
+    old_files, real_start_build, refused = os.listdir(lab_dir), lab_engine.start_build, []
 
-    def held_at_first(path, *args, **kwargs):
-        removals.append(path)
-        if len(removals) > 1:                # held for the rebuild's removal, let go after
-            real_rmtree(path, *args, **kwargs)
+    def held_at_first(path, **kwargs):
+        with _held(old_files, refused):      # held for the rebuild's removal, let go after
+            real_start_build(path, **kwargs)
 
     def lost_three(writer, where, *, index, written, check_cancel=None):
         try:
@@ -775,8 +788,9 @@ def test_documents_a_lab_retry_lost_are_not_made_up_by_an_old_index_left_behind(
         finally:
             writer = index = None
 
-    with patch.object(shutil, "rmtree", held_at_first):
+    with patch.object(lab_engine, "start_build", held_at_first):
         assert isinstance(_rebuild_lab(tmp_path, lost_three), IncompleteCommit)
+    assert refused                           # the earlier index's files did stay
     assert not _opens(lab_dir)               # and the short index is removed, as over an empty folder
 
 

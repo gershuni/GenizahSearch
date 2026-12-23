@@ -43,6 +43,7 @@ from shared.browse_map_utils import natural_sort_key, dedupe_browse_map, _extrac
 from shared.search_tokenizer import register_search_tokenizers
 from shared.indexer import Indexer
 from shared.index_format import read_index_format, seam_index_path
+from shared.tantivy_commit import build_unfinished
 from shared.index_seams import REVERSED_WORDS_FIELD, SEAM_SCOPE, reversed_ending_pattern
 from shared.responsa import (
     parse_responsa_query, _parse_line_break_query,
@@ -2615,7 +2616,12 @@ class SearchEngine:
 
     def reload_index(self):
         db_path = getattr(self, '_index_path', None) or os.path.join(Config.INDEX_DIR, "tantivy_db")
-        if os.path.exists(db_path):
+        if build_unfinished(db_path):
+            # Its build stopped part way (shared/tantivy_commit.py): whatever the folder holds,
+            # empty or half written, is not opened, as if there were no index.
+            LOGGER.error("The index at %s is from a build that did not finish: not opened. Build the "
+                         "index again, or download it.", db_path)
+        elif os.path.exists(db_path):
             try:
                 self.index = tantivy.Index.open(db_path)
                 # Register hebword (content field) BEFORE searcher use,

@@ -314,12 +314,10 @@ def check_sqlite_file(path: str, s: ArtifactSpec, deep: bool = False,
 
 def _inspect_index(index_dir: Optional[str]) -> DiskState:
     from shared.index_swap import live_index_path
+    from shared.tantivy_commit import index_ready
     db = live_index_path(index_dir)
-    try:
-        present = os.path.isdir(db) and bool(os.listdir(db))
-    except OSError:
-        present = False
-    if not present:
+    # One the program opens: not a folder without its meta.json, nor one whose build did not finish
+    if not index_ready(db):
         return DiskState(detail="no search index on this computer")
     source = BUILT_HERE
     version = None

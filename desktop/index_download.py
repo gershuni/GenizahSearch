@@ -48,6 +48,7 @@ from shared.config import Config
 from shared.data_manifest import url_allowed
 from shared.offline_pack import PackReadError
 from shared.index_swap import discard_staged_index, live_index_path
+from shared.tantivy_commit import index_ready
 
 logger = logging.getLogger("genizah." + __name__)
 
@@ -90,11 +91,9 @@ def parts_dir(index_dir: str, version: str) -> str:
 
 
 def index_present(index_dir: Optional[str] = None) -> bool:
-    live = live_index_path(index_dir or Config.INDEX_DIR)
-    try:
-        return os.path.isdir(live) and bool(os.listdir(live))
-    except OSError:
-        return False
+    """A search index in its place, one the program opens: not a folder without its ``meta.json``
+    nor one whose build did not finish (shared/tantivy_commit.py::index_ready)."""
+    return index_ready(live_index_path(index_dir or Config.INDEX_DIR))
 
 
 def entry_of(offer) -> dict:

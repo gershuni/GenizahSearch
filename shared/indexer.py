@@ -10,7 +10,6 @@ import gc
 import logging
 import os
 import re
-import shutil
 import json
 import time
 import pickle
@@ -34,7 +33,7 @@ from shared.config import Config
 from shared.search_tokenizer import register_search_tokenizers
 from shared.tantivy_commit import (
     CountingWriter, CountOutOfMemory, IncompleteCommit, commit as commit_index, discard_incomplete,
-    is_access_denied, remove_folder)
+    finish_build, is_access_denied, remove_folder, start_build)
 from shared.text_normalize import strip_search_diacritics
 from shared.browse_map_utils import dedupe_browse_map
 from shared.index_format import write_index_format
@@ -429,13 +428,15 @@ class Indexer:
         *beside* (shared/index_swap.py): build into ``tantivy_db.new`` and
         ``browse_map.pkl.new`` and leave them there, the live index untouched and still
         open; the caller swaps them in (``swap_in_staged_index``). Off: today's build,
-        which removes ``Config.INDEX_DIR/tantivy_db`` first and builds in its place.
+        which empties ``Config.INDEX_DIR/tantivy_db`` first and builds in its place.
 
         *cancel*: a callable; when it answers True at a check (every few hundred pages,
         between the phases) the build stops with :class:`IndexBuildCancelled`. A build
         beside the live index that stops or fails removes what it wrote; one built in place
         removes its folder when a retried commit came out short of documents
         (shared/tantivy_commit.py: ``IncompleteCommit``), since the program would open it.
+        Either way the build's marker (``tantivy_commit.start_build``), written before
+        anything else and removed last, keeps a build that did not finish from being opened.
 
         *progress_callback(lines_read, total_lines)* ticks through the corpus files;
         *phase_callback(phase, done, total)* reports the phases after them:
@@ -465,9 +466,9 @@ class Indexer:
             # Specific Tantivy Subfolder (to avoid deleting user data)
             db_path = live_index_path(Config.INDEX_DIR)
             browse_map_path = Config.BROWSE_MAP
-            if os.path.exists(db_path):
-                shutil.rmtree(db_path)
-        os.makedirs(db_path)
+        # The build marker before anything of an earlier index goes: a build that does not finish
+        # leaves it, and the folder is no index to the program (shared/tantivy_commit.py).
+        start_build(db_path)
 
         try:
             return self._build(db_path, browse_map_path, progress_callback, phase_callback, cancel,
@@ -566,6 +567,7 @@ class Indexer:
                                               index_format=INDEX_FORMAT_VERSION)
             write_index_format(db_path, reversed_field=reversed_field, seams=build['seams'],
                                build_id=build_id, provenance_sha256=provenance_sha)
+        finish_build(db_path)      # last: the index may be opened
         build['total_s'] = round(time.perf_counter() - started, 1)
         build['page_docs'] = total_docs
         self._rev_analyzer = None

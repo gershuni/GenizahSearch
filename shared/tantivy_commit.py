@@ -38,6 +38,17 @@ its source is pinned to the builder version, so the build tries that whole step 
 that lost a thread's documents is thrown away with its folder. The local library's indexer has its
 own retry (``shared/local_indexer.py::_commit_writer_with_retry``), with its own envelope and
 message; it shares the test of the error.
+
+A build that stops part way is not opened either. The main build and the Lab rebuild write
+:data:`BUILD_MARKER` into their folder before they remove or write anything there
+(:func:`start_build`), and remove it only once they have finished (:func:`finish_build`). A
+build that stopped -- Cancel, an error, the program closed, the machine switched off -- leaves
+it, and a folder holding it is no index (:func:`build_unfinished`, :func:`index_ready`): the
+program does not open it (``SearchEngine.reload_index``, ``LabEngine._reload_lab_index``), and
+the desktop offers the download or a build (``index_download.index_present``,
+``data_catalog``). Before, the program opened whatever Tantivy found there: an empty index after
+a build cancelled in place, a half-built one after a failure. An index without the marker (built
+before it, downloaded) opens as before.
 """
 
 from __future__ import annotations
@@ -45,6 +56,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import stat
 import time
 
 LOGGER = logging.getLogger("genizah.tantivy_commit")
@@ -211,8 +223,10 @@ def discard_incomplete(path: str, *, pauses=PAUSES, sleep=time.sleep) -> bool:
 
     ``meta.json`` goes first, at each try: without it Tantivy opens no index there (``Index.open``:
     ``FileDoesNotExist("meta.json")``), so a folder that a file held open elsewhere keeps from going
-    is no index either. True once no index opens there (the folder gone, or its ``meta.json``);
-    logged as an error otherwise, when ``meta.json`` itself stayed held through every try."""
+    is no index either. Until ``meta.json`` is known to be gone nothing else goes, so the build's
+    marker (:func:`start_build`) stays with it. True once no index opens there (the folder gone, or its
+    ``meta.json``); logged as an error otherwise, when ``meta.json`` itself stayed held through
+    every try."""
     import contextlib  # noqa: PLC0415 -- only after a failed build
     import gc  # noqa: PLC0415
     import shutil  # noqa: PLC0415
@@ -224,11 +238,13 @@ def discard_incomplete(path: str, *, pauses=PAUSES, sleep=time.sleep) -> bool:
             sleep(pause)
         with contextlib.suppress(OSError):
             os.remove(meta)
+        if not _gone(meta):
+            continue      # held, or not known gone: nothing else goes, the build marker stays
         shutil.rmtree(path, ignore_errors=True)
         if not os.path.exists(path):
             LOGGER.warning("Removed the incomplete index at %s", path)
             return True
-    if not os.path.exists(meta):
+    if _gone(meta):
         LOGGER.warning("The incomplete index at %s opens no more (its meta.json is removed), but a "
                        "file in the folder is still held open: the folder stays until the next build",
                        path)
@@ -236,3 +252,123 @@ def discard_incomplete(path: str, *, pauses=PAUSES, sleep=time.sleep) -> bool:
     LOGGER.error("The incomplete index at %s could not be removed: delete the folder before the "
                  "program opens it, or build the index again", path)
     return False
+
+
+#: Written into an index's folder before a build there removes or writes anything, removed once it
+#: has finished: a folder holding it is no index (:func:`start_build`).
+BUILD_MARKER = "build_in_progress.txt"
+
+_MARKER_TEXT = ("A build of this search index began and did not finish. The program does not open "
+                "an index whose folder holds this file: build the index again, or download it.\n")
+
+
+class BuildNotFinished(RuntimeError):
+    """A build wrote its index, but its marker could not be removed: the index is not opened."""
+
+
+def start_build(path: str, *, ignore_errors: bool = False) -> None:
+    """Before a build writes its index into the folder at ``path``: the marker first (the folder
+    made when missing), then everything else in the folder goes. However the build stops after
+    this, the marker stays until :func:`finish_build`, and the folder is no index. A marker left by
+    a build that did not finish is kept as it is, so the folder is never without one. An entry that
+    cannot be removed (a file held open) raises its error, the marker in place; with
+    ``ignore_errors`` it is left (the Lab rebuild, which creates its index anew over leftovers).
+    A folder that is a link to another place (a symbolic link, a junction) is never emptied:
+    that would remove what is there, and the folder removal this replaced (``shutil.rmtree``)
+    refused it too. It raises before anything is written; with ``ignore_errors`` the marker
+    is written and nothing removed, as that removal's refusal was ignored there. A folder that
+    cannot be looked at raises, whatever ``ignore_errors``."""
+    import shutil  # noqa: PLC0415
+
+    linked = _is_link(path)
+    if linked and not ignore_errors:
+        raise OSError(f"The index folder {path} is a link to another folder: nothing is built or "
+                      "removed through it. Put a folder in its place, then build again.")
+    os.makedirs(path, exist_ok=True)
+    try:
+        with open(os.path.join(path, BUILD_MARKER), "x", encoding="utf-8", newline="\n") as f:
+            f.write(_MARKER_TEXT)
+    except FileExistsError:
+        pass   # left by a build that did not finish: it stays as it is, never written into
+    if linked:
+        return
+    for name in sorted(os.listdir(path)):
+        if name == BUILD_MARKER:
+            continue
+        entry = os.path.join(path, name)
+        try:
+            if os.path.isdir(entry) and not os.path.islink(entry):
+                shutil.rmtree(entry)
+            else:
+                os.remove(entry)
+        except OSError:
+            if not ignore_errors:
+                raise
+
+
+def finish_build(path: str, *, pauses=None, sleep=None) -> None:
+    """The build's last step, once everything else is written: its marker goes, tried again after
+    each of ``pauses`` while it is held open. Raises :class:`BuildNotFinished` when it stays: the
+    index would not be opened, so the build is not reported finished."""
+    pauses = PAUSES if pauses is None else pauses
+    sleep = time.sleep if sleep is None else sleep
+    marker = os.path.join(path, BUILD_MARKER)
+    error = None
+    for pause in (None, *pauses):
+        if pause is not None:
+            sleep(pause)
+        try:
+            os.remove(marker)
+            return
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            error = exc
+    raise BuildNotFinished(
+        f"The index at {path} was built, but {BUILD_MARKER} could not be removed from its folder "
+        f"({error}): the program does not open it. Build the index again.")
+
+
+def _is_link(path: str) -> bool:
+    """Whether ``path`` is a symbolic link or a junction (a Windows mount point): a folder of
+    another place. As ``shutil.rmtree`` tells them. Not there: False; a look that fails otherwise
+    raises its error, as it is no proof."""
+    try:
+        st = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return stat.S_ISLNK(st.st_mode) or (
+        bool(getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+        and getattr(st, "st_reparse_tag", None) == stat.IO_REPARSE_TAG_MOUNT_POINT)
+
+
+def _gone(path: str) -> bool:
+    """Whether ``path`` is known to be gone: a look that fails otherwise (access refused, a disk
+    error) is no proof."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def build_unfinished(path: str) -> bool:
+    """Whether the folder at ``path`` holds the marker of a build that did not finish. A marker
+    that cannot be looked for (access refused, a disk error) counts as one: the index is not
+    opened on a guess."""
+    try:
+        os.lstat(os.path.join(path, BUILD_MARKER))
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        LOGGER.warning("Could not look for the build marker in %s: its index is not opened", path,
+                       exc_info=True)
+    return True
+
+
+def index_ready(path: str) -> bool:
+    """Whether the folder at ``path`` holds an index the program opens: its ``meta.json`` (without
+    it Tantivy opens no index there) and no build marker."""
+    return os.path.isfile(os.path.join(path, "meta.json")) and not build_unfinished(path)

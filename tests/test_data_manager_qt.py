@@ -438,6 +438,7 @@ def test_settings_summarizes_the_data_and_leaves_the_items_to_the_manager(tmp_pa
     (data / pgp.subdir).mkdir(parents=True)
     (data / pgp.subdir / pgp.name).write_bytes(b'x')
     (tmp_path / 'Index' / 'tantivy_db').mkdir(parents=True)
+    (tmp_path / 'Index' / 'tantivy_db' / 'meta.json').write_text('{}')     # an index Tantivy opens
     (tmp_path / 'Index' / 'tantivy_db' / 'index_source.json').write_text('{"source": "downloaded", "version": "2026.12.6"}')
     lines = dmg.settings_summary(str(data))
     assert lines[0] == ("Search index", "Installed · 2026.12.6", True)

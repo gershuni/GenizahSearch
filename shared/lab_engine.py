@@ -9,7 +9,6 @@ existing ``from genizah_core import LabEngine`` callers continue working.
 import logging
 import os
 import re
-import shutil
 import json
 import time
 from collections import defaultdict
@@ -23,7 +22,8 @@ except ImportError:
 from shared.config import Config
 from shared.lab_settings import LabSettings
 from shared.tantivy_commit import (
-    CountOutOfMemory, IncompleteCommit, commit as commit_index, discard_incomplete)
+    CountOutOfMemory, IncompleteCommit, build_unfinished, commit as commit_index, discard_incomplete,
+    finish_build, start_build)
 from shared.text_normalize import strip_nikud_joining_words, strip_search_diacritics
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from shared.composition_windows import (
@@ -109,8 +109,12 @@ class LabEngine:
             pass  # Tokenizer registration may fail on reopen; non-fatal, search still works
 
     def _reload_lab_index(self):
-        """Loads index with heavy debug logging."""
-        if os.path.exists(Config.LAB_INDEX_DIR):
+        """Loads index with heavy debug logging. A folder whose rebuild did not finish is not
+        opened (shared/tantivy_commit.py: ``build_unfinished``)."""
+        if build_unfinished(Config.LAB_INDEX_DIR):
+            LAB_LOGGER.error("The Lab index at %s is from a rebuild that did not finish: not opened. "
+                             "Rebuild it.", Config.LAB_INDEX_DIR)
+        elif os.path.exists(Config.LAB_INDEX_DIR):
             try:
                 LAB_LOGGER.info("Reloading Lab Index...")
                 self.lab_index = tantivy.Index.open(Config.LAB_INDEX_DIR)
@@ -243,15 +247,10 @@ class LabEngine:
         if not os.path.exists(Config.FILE_V8):
             raise FileNotFoundError("Input file not found")
 
-        if os.path.exists(Config.LAB_INDEX_DIR):
-            try:
-                shutil.rmtree(Config.LAB_INDEX_DIR, ignore_errors=True)
-            except MemoryError:
-                raise
-            except Exception as e:
-                LAB_LOGGER.error(f"Delete failed: {e}")
-
-        os.makedirs(Config.LAB_INDEX_DIR, exist_ok=True)
+        # The build marker before anything of the earlier Lab index goes: a rebuild that does not
+        # finish leaves it, and _reload_lab_index opens nothing there (shared/tantivy_commit.py).
+        # What cannot be removed stays, as before: the index below is created anew over it.
+        start_build(Config.LAB_INDEX_DIR, ignore_errors=True)
 
         builder = tantivy.SchemaBuilder()
         builder.add_text_field("unique_id", stored=True)
@@ -369,6 +368,7 @@ class LabEngine:
             writer = index = None
             discard_incomplete(Config.LAB_INDEX_DIR)
             raise
+        finish_build(Config.LAB_INDEX_DIR)     # last: the Lab index may be opened
         LAB_LOGGER.info(f"Rebuild done. {total_docs} docs committed.")
         self._reload_lab_index()
         return total_docs
