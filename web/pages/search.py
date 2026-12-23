@@ -112,6 +112,7 @@ from web.pages.search_result_filters import (FilterMenus, MatchedInChip, split_b
 from shared.config import Config
 from web import variant_preferences
 from web import search_defaults  # what a new search opens with (Settings)
+from web.pages.search_words_bar import SearchWordsBar, shown_words
 from shared.fgp_service import get_sys_ids_with_fgp_sources
 from shared.search_regex import SearchBudgetExceeded
 from shared.transcription_service import union_manual_transcriptions
@@ -1990,10 +1991,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 results_header = ui.row().classes('w-full px-3 py-2 items-center justify-between results-header').style(
                     'background: var(--bg-tertiary); border-bottom: 1px solid var(--border-light);'
                 )
-                # The page numbers over the list (web/pages/search_results.py::render_results);
-                # empty while there is one page.
-                top_pager = ui.row().classes('w-full justify-between items-center px-4 results-top-pager')
-                top_pager.set_visibility(False)
+                # The page numbers over the list (web/pages/search_results.py::render_results),
+                # empty while there is one page, and the words of the search shown once the form is
+                # scrolled away (web/pages/search_words_bar.py). On a phone only this row stays.
+                with ui.element('div').classes('w-full results-top-row'):
+                    top_pager = ui.row().classes('results-top-pager')
+                    top_pager.set_visibility(False)
+                    search_words = SearchWordsBar(lambda: _back_to_the_box())
             with results_header:
                 with ui.row().classes('items-center gap-3 results-count-group'):
                     # Select all checkbox
@@ -2594,6 +2598,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 'w-full px-4 py-1 gap-2 items-center sources-notice').style('display: none;')
 
             def _update_sources_notice():
+                search_words.show(*shown_words(search_state.last_run, query_input.value, mode_select.value))
                 sources_notice_strip.clear()
                 text = sources_notice(search_state.last_run)
                 if not text:
@@ -3216,6 +3221,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     expanded_panel.style('background: var(--bg-card); border-color: var(--border-light) !important; display: block !important;')
                 query_input.run_method('focus')
 
+    def _back_to_the_box():
+        """From the words in the bar: the form, open, with the cursor in its box."""
+        if search_state.is_panel_collapsed:
+            expand_panel()
+        ui.run_javascript('window.scrollTo(0, 0)')
+        (tag_select if mode_select.value == 'pgp_tags' else query_input).run_method('focus')
+
     async def setup_space_scroll():
         """Install client-side Space key scroll handler for the results pane.
 
@@ -3224,8 +3236,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         - Intercepts document keydown for the Space key only.
         - Returns without action when an actionable control has focus (suppression set)
           or a Quasar dialog is open — a11y intact.
-        - Scrolls the page by its height under the results bar (`results-sticky`, which stays
-          under the header), so no line is passed unseen.
+        - Scrolls the page by its height under the results bar (its last row,
+          `results-top-row`), so no line is passed unseen.
         """
         js_code = '''
         (function() {
@@ -3250,7 +3262,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 // Scroll the page by what shows under the results bar (D-03 / Finding W-3)
                 var list = document.querySelector('.results-area');
                 if (!list) return;
-                var bar = document.querySelector('.results-sticky');
+                var bar = document.querySelector('.results-top-row');
                 var top = bar ? Math.max(bar.getBoundingClientRect().bottom, 0) : 0;
                 var page = Math.max(window.innerHeight - top - 40, 100);
                 window.scrollBy(0, e.shiftKey ? -page : page);
@@ -6925,6 +6937,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         query_column.set_visibility(False)
         tag_column.set_visibility(True)
         tag_select.value = initial_tag
+        search_words.show(initial_tag, tr('PGP Tags'))
         def _tag_to_result(tag_result):
             """Convert a tag search result dict to the shape expected by open_advanced_dialog."""
             return {

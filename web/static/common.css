@@ -3151,25 +3151,60 @@ html:not([dir="rtl"]) .qv-text-card:has(:is(.line-numbered-text, .transcription-
 /* The page scrolls as one, at every width (web/pages/search.py `search-shell`): the form scrolls
    away with it and the results bar with the page numbers (`results-sticky`) stays under the
    header, which on a phone and a tablet hides as the page scrolls down (Quasar's `reveal`, kept
-   in place from 1024px). On a phone, where room is shortest, the bar scrolls with the list. The
-   results had a box of their own, with a scrollbar beside the page's. */
+   in place from 1024px). On a phone, where room is shortest, only the bar's last row stays, with
+   the words of the search. The results had a box of their own, with a scrollbar beside the page's. */
 .main-content:has(.search-shell) { padding-top: 12px; }
 .nicegui-content:has(.search-shell) { padding-top: 0; }
 .results-sticky { position: sticky; top: 64px; z-index: 5; transition: top 0.12s; }
 @media (max-width: 1023px) {
-    .q-layout:has(.q-header--hidden) .results-sticky { top: 0; }
+    .q-layout:has(.q-header--hidden) .results-sticky,
+    .q-layout:has(.q-header--hidden) .results-top-row { top: 0; }
 }
+/* The bar's last row (web/pages/search_words_bar.py): the page numbers, and between them and the
+   count of the page the words of the search shown, from the moment the form is scrolled away
+   (`search-form-away`, `search-count-away` on <html>). Hidden words keep their room, so nothing
+   moves as they come. */
+.results-top-row {
+    --row: 40px;
+    display: flex; align-items: center; gap: 16px; height: var(--row); padding-inline: 16px;
+    background: var(--bg-tertiary); border-bottom: 1px solid var(--border-light);
+}
+.results-top-pager:not(.hidden) { display: contents; }
+.results-top-pager > :first-child { flex: none; white-space: nowrap; }
+.results-top-pager > :last-child { order: 2; flex: none; margin-inline-start: auto; }
+.search-words {
+    order: 1; flex: 0 1 460px; min-width: 0; height: 30px; margin-inline: auto; padding-inline: 10px;
+    display: flex; align-items: center; gap: 8px; visibility: hidden; cursor: pointer;
+    font: inherit; font-size: 15px; text-align: start; color: var(--text-primary);
+    background: var(--bg-card); border: 1px solid var(--border-medium); border-radius: 8px;
+}
+.search-words:hover, .search-words:focus-visible { border-color: var(--primary-600); }
+.search-words-icon { flex: none; color: var(--primary-600); }
+.search-words-text {
+    flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500;
+}
+.search-words-mode { flex: none; margin-inline-start: auto; font-size: 13px; color: var(--text-secondary); }
+html.search-form-away .search-words { visibility: visible; }
+/* Buttons are 44px high for touch (above); the row holds one. */
+@media (max-width: 768px) { .results-top-row { --row: 48px; } }
+/* One page of results: the row has nothing of its own. It takes no room (the margin gives its
+   height back) and lies over the list's first line once the words show. */
+.results-top-row:has(.results-top-pager.hidden) { margin-bottom: calc(-1 * var(--row)); visibility: hidden; }
+html.search-form-away .results-top-row:has(.results-top-pager.hidden) { visibility: visible; }
 @media (max-width: 640px) {
-    .results-sticky { position: static; }
-}
-.results-top-pager {
-    background: var(--bg-tertiary); border-bottom: 1px solid var(--border-light); min-height: 40px;
+    /* The bar's box goes, so its last row stays by itself through the whole list. */
+    .results-sticky { display: contents; }
+    .results-top-row { position: sticky; top: 64px; z-index: 5; padding-inline: 8px; transition: top 0.12s; }
+    html:not(.search-count-away) .results-top-row .search-words { display: none; }
+    html:not(.search-count-away) .results-top-row:has(.results-top-pager.hidden) { visibility: hidden; }
+    html.search-count-away .results-top-pager { display: none; }
+    html.search-count-away .search-words { flex: 1 1 auto; height: 36px; }
 }
 /* What a scroll brings into view (keyboard paging, a result opened by key, the progress row)
    clears the header and the bar. */
-html:has(.search-shell) { scroll-padding-top: 150px; }
+html:has(.search-shell) { scroll-padding-top: 192px; }
 @media (max-width: 640px) {
-    html:has(.search-shell) { scroll-padding-top: 72px; }
+    html:has(.search-shell) { scroll-padding-top: 116px; }
 }
 /* The progress row keeps no room while no search runs (its bar is `opacity-0` then). */
 .search-progress > .q-linear-progress.opacity-0 { height: 0 !important; margin: 0 !important; }
