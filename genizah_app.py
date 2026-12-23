@@ -68,12 +68,12 @@ from desktop.search_row1 import (
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
-from desktop import browse_hit
+from desktop import browse_hit, browse_toolbar
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
     text_has_pattern_markers,
-    ActionsHoverWidget, ElidingButton, ElidingChip, FittedLabel, LibraryLinkButton, show_list_state,
+    ActionsHoverWidget, CappedCombo, ElidingButton, ElidingChip, FittedLabel, LibraryLinkButton, show_list_state,
     FindNavigator, apply_find_highlight, markers_to_bold_html, mark_pattern_hits, text_lines_to_html,
     exact_hit_at, mark_hits, page_text_shown, result_hit, WrappedValue,
     _get_folio_number_from_shelfmark,
@@ -105,7 +105,7 @@ from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_I
                                     show_mode_examples, signs_tooltip, source_text as _catalog_source_text,
                                     step_mode as _combo_step_mode, telemetry_mode as _combo_telemetry_mode)
 from desktop.qt_translations import install_qt_translations
-from desktop.widgets.flow_layout import CappedScroll, FlowWidget, ScrollPane, flow_group
+from desktop.widgets.flow_layout import CappedScroll, FlowLayout, FlowWidget, ScrollPane, flow_group
 from desktop.widgets.overflow_row import ICON_ONLY, OverflowRow
 from desktop.widgets.tab_order import chain_layouts
 from desktop.widgets.side_nav import (
@@ -6047,17 +6047,15 @@ class GenizahGUI(QMainWindow):
         # Refine mode badge + cancel
         self.refine_badge = QLabel()
         self.refine_badge.setStyleSheet(
-            "QLabel { border: 1px solid palette(mid); border-radius: 4px; "
-            "padding: 2px 8px; font-size: 11px; color: #e67e22; }"
-        )
+            "QLabel { border: 1px solid palette(mid); border-radius: 4px; padding: 2px 8px; color: #e67e22; }")
+        theme.follow_text_size(self.refine_badge, -0.75)   # 11 px beside 9 pt, at every text size
         self.refine_badge.setVisible(False)
         row1.addWidget(self.refine_badge)
 
         self.refine_cancel_btn = QPushButton(tr("Cancel"))
         self.refine_cancel_btn.setStyleSheet(
-            "QPushButton { background: transparent; border: none; color: #e67e22; "
-            "font-size: 11px; text-decoration: underline; }"
-        )
+            "QPushButton { background: transparent; border: none; color: #e67e22; text-decoration: underline; }")
+        theme.follow_text_size(self.refine_cancel_btn, -0.75)
         self.refine_cancel_btn.setVisible(False)
         self.refine_cancel_btn.clicked.connect(self._exit_refine_mode)
         row1.addWidget(self.refine_cancel_btn)
@@ -6152,10 +6150,9 @@ class GenizahGUI(QMainWindow):
             lambda _row: self._on_search_mode_changed(self.mode_combo.currentIndex()))
 
         # Variant controls container (visible only in Variants mode)
+        # Its controls wrap where the row is narrower than they are (English at the largest size).
         self.variant_controls_container = QWidget()
-        variant_layout = QHBoxLayout(self.variant_controls_container)
-        variant_layout.setContentsMargins(0, 0, 0, 0)
-        variant_layout.setSpacing(4)
+        variant_layout = FlowLayout(self.variant_controls_container, margin=0, h_spacing=4, v_spacing=4)
 
         # === Preset buttons (default mode) ===
         self.variant_presets_widget = QWidget()
@@ -6202,8 +6199,7 @@ class GenizahGUI(QMainWindow):
         self.variant_slider.setToolTip(tr("Variant intensity: more pairs = more results but slower"))
 
         self.variant_slider_label = QLabel("70")
-        self.variant_slider_label.setFixedWidth(28)
-        self.variant_slider_label.setStyleSheet("font-size: 11px;")
+        theme.follow_text_size(self.variant_slider_label, -0.75, width=28)   # "300" whole at every size
 
         self.variant_slider.valueChanged.connect(lambda v: (
             self.variant_slider_label.setText(str(v)),
@@ -6218,8 +6214,8 @@ class GenizahGUI(QMainWindow):
         # === Common controls (shown in both modes) ===
         # Dynamic label showing estimated variants for current query
         self.variant_count_label = QLabel("")
-        self.variant_count_label.setFixedWidth(50)
-        self.variant_count_label.setStyleSheet("font-size: 10px; color: #7f8c8d;")
+        self.variant_count_label.setStyleSheet("color: #7f8c8d;")
+        theme.follow_text_size(self.variant_count_label, -1.5, width=50)   # 10 px beside 9 pt
         self.variant_count_label.setToolTip(tr("Total estimated variants for all words in query"))
 
         # Max changes spinbox
@@ -6247,11 +6243,12 @@ class GenizahGUI(QMainWindow):
         self.variant_controls_container.setVisible(False)  # Hidden by default (Exact mode)
 
         # PGP Tag selector (hidden by default, shown in row2 when PGP Tags mode selected)
-        self.tag_search_combo = QComboBox()
+        self.tag_search_combo = CappedCombo()   # 300 px grown with the text, less where the row is narrower
         self.tag_search_combo.setEditable(True)
         self.tag_search_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.tag_search_combo.setPlaceholderText(tr("Select a tag..."))
-        self.tag_search_combo.setFixedWidth(300)
+        grow_with_text(self.tag_search_combo, 300, greatest=True)
+        self.tag_search_combo.setMinimumContentsLength(12)   # its least: a tag's first letters
         self.tag_search_combo.addItem("")  # empty placeholder item
         completer = self.tag_search_combo.completer()
         if completer:
@@ -6268,7 +6265,7 @@ class GenizahGUI(QMainWindow):
         params_layout = QHBoxLayout(self.search_params_container)
         params_layout.setContentsMargins(0, 0, 0, 0)
 
-        self.gap_input = QLineEdit(); self.gap_input.setPlaceholderText(tr("Gap")); self.gap_input.setFixedWidth(50)
+        self.gap_input = QLineEdit(); self.gap_input.setPlaceholderText(tr("Gap")); theme.follow_text_size(self.gap_input, 0, width=50)
         self.gap_input.setToolTip(tr("Maximum word distance (0 = Exact phrase)"))
         # Enter here searches, as in the query box.
         self.gap_input.returnPressed.connect(self.toggle_search)
@@ -6281,7 +6278,7 @@ class GenizahGUI(QMainWindow):
         # Exclude Words Filter (New)
         self.exclude_input = QLineEdit(); self.exclude_input.setPlaceholderText(tr("Exclude words in the text"))
         self.exclude_input.setToolTip(tr("Results whose text contains one of these words are hidden"))
-        self.exclude_input.setMaximumWidth(120)
+        grow_with_text(self.exclude_input, 120, greatest=True)   # its greatest width grows with the text
         self.exclude_input.setMinimumWidth(60)   # shrinkable: elide under pressure, never overlap
         self.exclude_input.returnPressed.connect(self.toggle_search)
 
@@ -6346,7 +6343,8 @@ class GenizahGUI(QMainWindow):
         self.btn_domain_filter.setEnabled(False)  # Enabled after search with domain data
 
         self.lbl_domain_filter = QLabel("")
-        self.lbl_domain_filter.setStyleSheet("color: #9b59b6; font-size: 11px;")
+        self.lbl_domain_filter.setStyleSheet("color: #9b59b6;")
+        theme.follow_text_size(self.lbl_domain_filter, -0.75)
         self.lbl_domain_filter.setVisible(False)
 
         # Post-search measurement filter button
@@ -6381,8 +6379,9 @@ class GenizahGUI(QMainWindow):
         self.btn_main_exclude.clicked.connect(
             lambda: self.open_exclude_dialog('search'))
         
-        self.lbl_main_exclude_status = QLabel("")
-        self.lbl_main_exclude_status.setStyleSheet("color: #8e44ad; font-weight: bold; font-size: 11px;")
+        self.lbl_main_exclude_status = FittedLabel("")   # a long file or list name: cut, whole in its tooltip
+        self.lbl_main_exclude_status.setStyleSheet("color: #8e44ad; font-weight: bold;")
+        theme.follow_text_size(self.lbl_main_exclude_status, -0.75)
 
         # Line 2, in the order they are read: what the search reads (Transcriptions, Gap,
         # Tabular Search, Focus Search), the mode's own controls (tags, variants), the options
@@ -6412,9 +6411,10 @@ class GenizahGUI(QMainWindow):
         set_icon(self.search_within_btn, "tool:search", label=True)
         self.search_within_btn.setStyleSheet(
             "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
-            "padding: 3px 10px; font-size: 12px; }"
+            "padding: 3px 10px; }"
             "QPushButton:hover { background: palette(midlight); }"
         )
+        theme.follow_text_size(self.search_within_btn, 0)   # 12 px: the program's own size
         self.search_within_btn.setVisible(False)
         self.search_within_btn.clicked.connect(self._enter_refine_mode)
 
@@ -6426,7 +6426,8 @@ class GenizahGUI(QMainWindow):
 
         # Inline chip for the no-op message
         self.local_filter_inactive_lbl_search = QLabel("")
-        self.local_filter_inactive_lbl_search.setStyleSheet("color: #e67e22; font-size: 11px;")
+        self.local_filter_inactive_lbl_search.setStyleSheet("color: #e67e22;")
+        theme.follow_text_size(self.local_filter_inactive_lbl_search, -0.75)
         self.local_filter_inactive_lbl_search.setVisible(False)
         self._update_local_filter_btn_search()
 
@@ -6510,7 +6511,8 @@ class GenizahGUI(QMainWindow):
         self.filter_chip_bar_layout.setContentsMargins(0, 2, 0, 2)
         self.filter_chip_bar_layout.setSpacing(4)
         self.filter_chip_count_label = QLabel("")
-        self.filter_chip_count_label.setStyleSheet("font-size: 11px; font-weight: bold; color: #2980b9;")
+        self.filter_chip_count_label.setStyleSheet("font-weight: bold; color: #2980b9;")
+        theme.follow_text_size(self.filter_chip_count_label, -0.75)
         self.filter_chip_bar_layout.addWidget(self.filter_chip_count_label)
         self.filter_chip_bar_layout.addStretch()
         self.filter_chip_bar.setVisible(False)
@@ -6621,7 +6623,8 @@ class GenizahGUI(QMainWindow):
         self.results_placeholder = QLabel(tr("Please wait while components load..."))
         self.results_placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.results_placeholder.setWordWrap(True)
-        self.results_placeholder.setStyleSheet("font-size: 16px; font-weight: bold; color: #c0392b;")
+        self.results_placeholder.setStyleSheet("font-weight: bold; color: #c0392b;")
+        theme.follow_text_size(self.results_placeholder, 3)   # 16 px beside 9 pt
 
         # Container for table
         self.table_container = QWidget()
@@ -6678,7 +6681,7 @@ class GenizahGUI(QMainWindow):
 
         bot = QHBoxLayout()
 
-        self.status_label = QLabel(tr("Ready."))
+        self.status_label = FittedLabel(tr("Ready."))   # cut with an ellipsis where narrow, whole in its tooltip
         self.lbl_search_export = QLabel(tr("Export Results") + ":")
         
         # Separate export buttons
@@ -6706,14 +6709,16 @@ class GenizahGUI(QMainWindow):
         self._zero_result_back_btn = QPushButton(tr('Back to previous step'))
         self._zero_result_back_btn.setStyleSheet(
             "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
-            "padding: 4px 12px; font-size: 12px; color: #e67e22; }"
+            "padding: 4px 12px; color: #e67e22; }"
             "QPushButton:hover { background: palette(midlight); }"
         )
+        theme.follow_text_size(self._zero_result_back_btn, 0)
         self._zero_result_back_btn.setVisible(False)
         self._zero_result_back_btn.clicked.connect(self._undo_zero_result_refine)
 
         # Add controls to status row
-        bot.addWidget(self.status_label, 1)
+        bot.addWidget(self.status_label)     # no stretch: a layout short of room takes it first from one
+        bot.addStretch(1)                    # with a stretch, and the formats fold before the line is cut
         bot.addWidget(self._zero_result_back_btn)
 
         # Add to List button
@@ -7345,7 +7350,7 @@ class GenizahGUI(QMainWindow):
         self.browse_sys_input = QLineEdit(); self.browse_sys_input.setPlaceholderText(tr("Enter System ID..."))
         self.browse_shelf_input = QLineEdit(); self.browse_shelf_input.setPlaceholderText(tr("Enter shelfmark..."))
         self.browse_fl_input = QLineEdit(); self.browse_fl_input.setPlaceholderText(tr("Enter FL ID..."))
-        self.browse_fl_input.setFixedWidth(140)
+        theme.follow_text_size(self.browse_fl_input, 0, width=140)
 
         self.btn_browse_go = QPushButton(tr("Go")); theme.follow_text_size(self.btn_browse_go, 0, width=50)
         self.btn_browse_go.clicked.connect(self.browse_load)
@@ -7475,15 +7480,14 @@ class GenizahGUI(QMainWindow):
         chain_layouts(row1_line)   # Tab in the order the row is read
 
         # Row 2: Metadata Display (Compact)
-        self.browse_info_lbl = QLabel(tr("Enter ID to browse."))
-        self.browse_info_lbl.setStyleSheet("font-size: 12px;")
-        self.browse_info_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.browse_info_lbl = browse_toolbar.record_line(tr("Enter ID to browse."))
         top_layout.addWidget(self.browse_info_lbl)
 
         # The place on the shelf: library › collection › volume, each
         # opening the picker there, and the position ("7 of 279"). Hidden without a place.
         self.browse_shelf_place = QLabel()
-        self.browse_shelf_place.setStyleSheet("font-size: 12px;")
+        theme.follow_text_size(self.browse_shelf_place, 0)
+        self.browse_shelf_place.setWordWrap(True)   # a long path never widens the tab
         self.browse_shelf_place.setTextFormat(Qt.TextFormat.RichText)
         self.browse_shelf_place.setTextInteractionFlags(
             Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
@@ -7556,7 +7560,8 @@ class GenizahGUI(QMainWindow):
         self.local_filter_btn_parallels.clicked.connect(self._toggle_local_filter_parallels)
         self.local_filter_btn_parallels.setVisible(False)
         self.local_filter_inactive_lbl_parallels = QLabel("")
-        self.local_filter_inactive_lbl_parallels.setStyleSheet("color: #e67e22; font-size: 11px;")
+        self.local_filter_inactive_lbl_parallels.setStyleSheet("color: #e67e22;")
+        theme.follow_text_size(self.local_filter_inactive_lbl_parallels, -0.75)
         self.local_filter_inactive_lbl_parallels.setVisible(False)
         self._update_local_filter_btn_parallels()
 
@@ -7640,28 +7645,27 @@ class GenizahGUI(QMainWindow):
         self.btn_b_prev.setEnabled(False); self.btn_b_next.setEnabled(False)
 
         # Page Combo
-        self.combo_browse_page = QComboBox()
-        self.combo_browse_page.setEditable(False)
-        self.combo_browse_page.setFixedWidth(100)
+        self.combo_browse_page = browse_toolbar.page_list()   # as wide as its rows, again when filled
         self.combo_browse_page.currentIndexChanged.connect(self.on_browse_page_combo_changed)
 
         # Folio label (shows "Folio 1r" or empty when no folio data)
         self.lbl_browse_folio = QLabel("")
-        self.lbl_browse_folio.setStyleSheet("font-weight: bold; font-size: 12px; margin-left: 4px;")
+        self.lbl_browse_folio.setStyleSheet("font-weight: bold; margin-left: 4px;")
+        theme.follow_text_size(self.lbl_browse_folio, 0)
         self.lbl_browse_folio.setVisible(False)
 
         # Page count label ("of N pages")
         self.lbl_browse_page_count = QLabel("")
-        self.lbl_browse_page_count.setStyleSheet("font-size: 11px; color: #7f8c8d; margin-left: 4px;")
+        self.lbl_browse_page_count.setStyleSheet("color: #7f8c8d; margin-left: 4px;")
+        theme.follow_text_size(self.lbl_browse_page_count, -0.75)
         self.lbl_browse_page_count.setVisible(False)
 
         # Folio images cache for the current manuscript
         self._browse_folio_images = []
 
         # Volume selector (multi-IE manuscripts)
-        self.combo_browse_volume = QComboBox()
-        self.combo_browse_volume.setEditable(False)
-        self.combo_browse_volume.setFixedWidth(170)
+        self.combo_browse_volume = browse_toolbar.VolumeList()   # shortens its row where the row is narrow
+        theme.follow_text_size(self.combo_browse_volume, 0)
         self.combo_browse_volume.setVisible(False)
         self.combo_browse_volume.currentIndexChanged.connect(self._on_browse_volume_changed)
 
@@ -7932,7 +7936,7 @@ class GenizahGUI(QMainWindow):
         self.browse_rd_shelf_input = QLineEdit()
         self.browse_rd_shelf_input.setPlaceholderText(tr("Add shelfmark..."))
         self.browse_rd_shelf_input.setMinimumWidth(80)
-        self.browse_rd_shelf_input.setMaximumWidth(180)
+        grow_with_text(self.browse_rd_shelf_input, 180, greatest=True)
         self.browse_rd_shelf_input.returnPressed.connect(self._browse_rd_add_by_shelfmark)
         rd_toolbar_layout.addWidget(self.browse_rd_shelf_input)
 
@@ -8988,7 +8992,7 @@ class GenizahGUI(QMainWindow):
             tooltip_parts = []
             if oxford_title:
                 truncated, full = _truncate_title(oxford_title)
-                label_text += f"<br/><span style='font-size: 11px;'>{truncated}</span>"
+                label_text += f"<br/>{browse_toolbar.note_span(truncated)}"
                 if full: tooltip_parts.append(full)
             if title and title != oxford_title:
                 truncated, full = _truncate_title(title)
@@ -12174,7 +12178,7 @@ class GenizahGUI(QMainWindow):
             tooltip_text = ''
             if oxford_title:
                 truncated, full = _truncate_title(oxford_title)
-                info_text += f"<br/><span style='font-size: 11px;'>{truncated}</span>"
+                info_text += f"<br/>{browse_toolbar.note_span(truncated)}"
                 if full: tooltip_text = full
             self.browse_info_lbl.setText(info_text)
             self.browse_info_lbl.setToolTip(tooltip_text)
@@ -14398,7 +14402,7 @@ class GenizahGUI(QMainWindow):
                 child.widget().deleteLater()
 
         for tag in item.get('tags', []):
-            tag_label = QLabel(f"[{tag}]")
+            tag_label = FittedLabel(f"[{tag}]")   # a long tag shortened, whole in its tooltip
             tag_label.setStyleSheet("color: #3498db; font-weight: bold;")
             self.lists_detail_tags_container.addWidget(tag_label)
 
@@ -22325,11 +22329,11 @@ class GenizahGUI(QMainWindow):
                 self.lbl_domain_filter.setText(f"[-{name}]")
             else:
                 self.lbl_domain_filter.setText(f"[{count} {tr('excluded')}]")
-            self.lbl_domain_filter.setStyleSheet("color: #e74c3c; font-size: 11px;")  # Red for exclusion
+            self.lbl_domain_filter.setStyleSheet("color: #e74c3c;")  # Red for exclusion
             self.lbl_domain_filter.setVisible(True)
         else:
             self.lbl_domain_filter.setVisible(False)
-            self.lbl_domain_filter.setStyleSheet("color: #9b59b6; font-size: 11px;")
+            self.lbl_domain_filter.setStyleSheet("color: #9b59b6;")
 
     def _domain_display_name(self, en_name):
         """Get display name for a domain (Hebrew if UI is Hebrew, else English)."""
@@ -22555,7 +22559,8 @@ class GenizahGUI(QMainWindow):
             # Count label
             restrict = scope.restrict_sys_ids
             new_count_label = QLabel("")
-            new_count_label.setStyleSheet("font-size: 11px; font-weight: bold; color: #2980b9;")
+            new_count_label.setStyleSheet("font-weight: bold; color: #2980b9;")
+            theme.follow_text_size(new_count_label, -0.75)   # 11 px beside 9 pt, at every level
             if restrict is not None:
                 count_str = f"{len(restrict):,}"
                 new_count_label.setText(f"{count_str} {tr('shelfmarks')}")
@@ -22563,7 +22568,7 @@ class GenizahGUI(QMainWindow):
                     k != 'include_mode' for k in filters):
                 # #17: the lookup could not run -- not "all manuscripts".
                 new_count_label.setText(tr("Could not update filter count"))
-                new_count_label.setStyleSheet("font-size: 11px; font-weight: bold; color: #e74c3c;")
+                new_count_label.setStyleSheet("font-weight: bold; color: #e74c3c;")
             chip_layout.addWidget(new_count_label)
             chip_layout.addStretch()
 
@@ -33564,7 +33569,7 @@ class GenizahGUI(QMainWindow):
         tooltip_parts = []
         if part_title:
             truncated, full = _truncate_title(part_title)
-            info_text += f"<br/><span style='font-size: 11px;'>{truncated}</span>"
+            info_text += f"<br/>{browse_toolbar.note_span(truncated)}"
             if full: tooltip_parts.append(full)
         if csv_title and csv_title != part_title:
             truncated, full = _truncate_title(csv_title)
@@ -33844,7 +33849,7 @@ class GenizahGUI(QMainWindow):
             tooltip_parts = []
             if oxford_title:
                 truncated, full = _truncate_title(oxford_title)
-                info_text += f"<br/><span style='font-size: 11px;'>{truncated}</span>"
+                info_text += f"<br/>{browse_toolbar.note_span(truncated)}"
                 if full: tooltip_parts.append(full)
             if title and title != oxford_title:
                 truncated, full = _truncate_title(title)
@@ -33920,6 +33925,7 @@ class GenizahGUI(QMainWindow):
         else:
             items = [str(i) for i in range(1, total + 1)]
             self.combo_browse_page.addItems(items)
+        browse_toolbar.fit_page_list(self.combo_browse_page)   # as wide as its longest row, at the text size
 
         if 0 < curr_idx <= total:
             self.combo_browse_page.setCurrentIndex(curr_idx - 1)
@@ -33945,24 +33951,7 @@ class GenizahGUI(QMainWindow):
 
         # Update volume selector for multi-IE manuscripts
         from genizah_core import get_volumes_for_sys_id
-        volumes = get_volumes_for_sys_id(self.current_browse_sid or '')
-        if len(volumes) > 1 and not self.btn_b_all.isChecked():
-            self.combo_browse_volume.blockSignals(True)
-            self.combo_browse_volume.clear()
-            for v in volumes:
-                _vp = v.get('transcription_pages') or v['page_count']
-                label = f"\u05DB\u05E8\u05DA {v['suffix']} ({_vp} {tr('pages')})"
-                self.combo_browse_volume.addItem(label, v['ie_id'])
-            # Select current volume
-            active_ie = self.current_browse_volume_ie
-            for i, v in enumerate(volumes):
-                if v['ie_id'] == active_ie:
-                    self.combo_browse_volume.setCurrentIndex(i)
-                    break
-            self.combo_browse_volume.blockSignals(False)
-            self.combo_browse_volume.setVisible(True)
-        else:
-            self.combo_browse_volume.setVisible(False)
+        browse_toolbar.show_volumes(self, get_volumes_for_sys_id(self.current_browse_sid or ''))
 
         # Keep prev/next always enabled for cross-shelfmark navigation
         # browse_navigate already uses allow_cross=True

@@ -10,6 +10,7 @@ heights growing with the text; Browse's Reset button is as wide as its label.
 """
 
 import os
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -220,6 +221,46 @@ def test_browse_by_identification_takes_no_pixel_size():
                   "_catalog_clear_all_btn.setFixedHeight", "_catalog_pgp_filter_btn.setFixedHeight",
                   "_catalog_editions_filter_btn.setFixedHeight"):
         assert fixed not in tab, fixed           # the size grows with the text instead
+
+
+def _gui_methods(*names):
+    """GenizahGUI's methods *names*, by their source."""
+    import ast
+    lines = _SRC.splitlines(keepends=True)
+    gui = next(node for node in ast.parse(_SRC).body
+               if isinstance(node, ast.ClassDef) and node.name == "GenizahGUI")
+    found = {node.name: "".join(lines[node.lineno - 1:node.end_lineno]) for node in gui.body
+             if isinstance(node, ast.FunctionDef) and node.name in names}
+    assert set(found) == set(names), set(names) - set(found)
+    return found
+
+
+def test_the_search_and_browse_toolbars_take_no_pixel_size():
+    """The Search and Browse tabs kept 10, 11, 12 and 16 px in their stylesheets (the refine badge,
+    the variants' value and estimate, the domain and exclusion notes, the filters' count, Browse's
+    record line, its place on the shelf, the folio and the page count) and fixed widths in pixels
+    (Gap, the tag list, Exclude words, FL, the page and volume lists, the Reading Desk's shelfmark
+    box): Settings > Text size reached none of them. Their sizes are offsets from the program's now
+    (pinned at every level in tests/test_text_fits_its_room_qt.py), and so is the note under the
+    record's name, which four places write in rich text."""
+    methods = _gui_methods("create_search_tab", "create_browse_tab", "_update_domain_filter_label",
+                           "on_browse_enriched_loaded", "browse_load_all", "_browse_load_part",
+                           "browse_render_page")
+    for name in ("create_search_tab", "create_browse_tab", "_update_domain_filter_label"):
+        for size in ("font-size", "setPixelSize", "setPointSize"):
+            assert size not in methods[name], (name, size)
+    for name in ("on_browse_enriched_loaded", "browse_load_all", "_browse_load_part", "browse_render_page"):
+        assert not re.search(r"font-size:\s*[\d.]+px", methods[name]), name
+        assert "browse_toolbar.note_span(truncated)" in methods[name], name
+    search, browse = methods["create_search_tab"], methods["create_browse_tab"]
+    for fixed in ("gap_input.setFixedWidth", "tag_search_combo.setFixedWidth", "exclude_input.setMaximumWidth",
+                  "variant_slider_label.setFixedWidth", "variant_count_label.setFixedWidth"):
+        assert fixed not in search, fixed
+    for fixed in ("browse_fl_input.setFixedWidth", "combo_browse_page.setFixedWidth",
+                  "combo_browse_volume.setFixedWidth", "browse_rd_shelf_input.setMaximumWidth"):
+        assert fixed not in browse, fixed
+    assert "self.status_label = FittedLabel(" in search       # shortened where narrow, whole in its tooltip
+    assert "browse_toolbar.fit_page_list(self.combo_browse_page)" in methods["browse_render_page"]   # its rows
 
 
 def _shown_pt(widget):

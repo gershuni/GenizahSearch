@@ -7,9 +7,9 @@ import re
 import unicodedata
 
 from PyQt6 import sip
-from PyQt6.QtWidgets import (QWidget, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QStyle,
+from PyQt6.QtWidgets import (QWidget, QComboBox, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QStyle,
                              QStyleOptionButton, QStylePainter, QTextEdit, QToolButton, QCompleter)
-from PyQt6.QtCore import Qt, QEvent, QObject, QRect, QTimer, QUrl
+from PyQt6.QtCore import Qt, QEvent, QObject, QRect, QSize, QTimer, QUrl
 from PyQt6.QtGui import QColor, QDesktopServices, QFontMetricsF, QPainter, QTextCursor, QTextCharFormat
 
 from genizah_core import tr
@@ -295,17 +295,36 @@ def on_font_change(widget, fit) -> None:
     widget.installEventFilter(_OnFontChange(widget, fit))
 
 
-def grow_with_text(widget, width: int) -> None:
+def grow_with_text(widget, width: int, *, greatest: bool = False) -> None:
     """Fix *widget*'s width at *width* px (its width at the first level of the 9 pt base) grown
     with the text, now and after each change of the text size: for a button whose glyph is drawn
-    over its style's padding (Pause), which ``theme.follow_text_size`` would widen by the padding."""
+    over its style's padding (Pause), which ``theme.follow_text_size`` would widen by the padding,
+    and a list typed in, whose rows (every PGP tag) are not what it must show. *greatest*: its
+    greatest width instead, for a field that may be narrower (Search's Exclude words)."""
     from desktop import theme
 
     def fit():
-        widget.setFixedWidth(round(width * theme.text_grown()))
+        size = round(width * theme.text_grown())
+        if greatest:
+            widget.setMaximumWidth(size)
+        else:
+            widget.setFixedWidth(size)
 
     fit()
     on_font_change(widget, fit)
+
+
+class CappedCombo(QComboBox):
+    """A list typed in whose rows are not what it must show (every PGP tag): as wide as its greatest
+    width (``grow_with_text(..., greatest=True)``) where its row has room, narrower where it has
+    not, down to ``setMinimumContentsLength`` letters and its placeholder. A fixed width grown with
+    the text made the row, and the tab, wider than the room beside the side menu."""
+
+    def sizeHint(self):  # noqa: N802 - Qt API
+        hint = super().sizeHint()
+        if self.maximumWidth() < 16777215:              # QWIDGETSIZE_MAX: no greatest width
+            hint = QSize(self.maximumWidth(), hint.height())
+        return hint
 
 
 class LibraryLinkButton(QToolButton):

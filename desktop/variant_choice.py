@@ -16,7 +16,7 @@ opens the level shown, or Fuzzy where Settings' variant default is Fuzzy (``open
 """
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QPushButton
+from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from desktop import option_help as _oh
 from desktop.catalog_search import MODE_INDEX_FUZZY, MODE_INDEX_TITLE, MODE_INDEX_VARIANTS
@@ -51,10 +51,14 @@ class FuzzyChoice:
         self.button.setCheckable(True)
         self.button.setStyleSheet("padding: 2px 6px;")
         self.button.setToolTip(_oh.line('variant_options', 'Fuzzy'))
-        layout = gui.variant_controls_container.layout()
+        layout = gui.variant_controls_container.layout()   # a FlowLayout: the row wraps where narrow
         self.help = layout.itemAt(layout.count() - 1).widget()   # the row's "?", last
-        layout.insertSpacing(layout.count() - 1, _GAP)
-        layout.insertWidget(layout.count() - 1, self.button)
+        spaced = QWidget()                 # the gap before Fuzzy, on its reading side, as it wraps
+        box = QHBoxLayout(spaced)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addSpacing(_GAP)
+        box.addWidget(self.button)
+        layout.insertWidget(layout.count() - 1, spaced)
         from shared.variants import variant_preset_of
         self.help.current = lambda: ('fuzzy' if self._combo.currentIndex() == MODE_INDEX_FUZZY
                                      else variant_preset_of(gui._get_current_variant_pairs_count()))

@@ -19,8 +19,8 @@ import logging
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import QPushButton
 
+from desktop.widgets import ElidingButton
 from genizah_core import tr
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
@@ -61,10 +61,14 @@ def corpus_pick(selection) -> Optional[dict]:
     return selection if CORPUS_SYS_ID_RE.fullmatch(sid) else None
 
 
-class ShelfPickButton(QPushButton):
+class ShelfPickButton(ElidingButton):
     """See the module docstring. ``on_several(service)``, when given, is what a click does instead:
     the host opens the picker in its multiple-choice mode (``pick_several_from_shelf``: the Reading
-    Desk, the Puzzle, a list), with the same rule for when the button is shown."""
+    Desk, the Puzzle, a list), with the same rule for when the button is shown.
+
+    A label (My Lists' "Add from the shelf") is shortened with an ellipsis where its row is narrower
+    than it, whole in its tooltip (``ElidingButton``): at the largest text size it made My Lists
+    wider than a window 800 px wide. Without a label it is its icon, as wide as the icon needs."""
 
     def __init__(self, parent, on_pick: Optional[Callable[[dict], object]] = None,
                  start: Callable[[], Optional[str]] = lambda: None, text: Optional[str] = None,

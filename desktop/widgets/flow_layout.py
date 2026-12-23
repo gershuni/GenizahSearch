@@ -247,6 +247,10 @@ class FlowLayout(QLayout):
                 # chip that shortens its label, desktop/widgets: ElidingChip). Laid out at its own
                 # width it ran past the line's edge, cut, or pushed the window wider.
                 item_size.setWidth(max(least.width(), effective_rect.width()))
+                if item.hasHeightForWidth():
+                    # A row that wraps its own controls (the Search tab's Variants row) takes
+                    # the lines it needs at that width.
+                    item_size.setHeight(max(item_size.height(), item.heightForWidth(item_size.width())))
             started = any(it.widget() is not None for it, _size in line)
             need = used + (h_space if started else 0) + item_size.width()
             # An exactly-full line keeps its last item.

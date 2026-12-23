@@ -11,7 +11,9 @@ Search's fixed slot. Pinned here for every tab that can be built on a bare windo
 Viewer, every tab of Settings and Help's window, in each state that shows other widgets (a search
 running, each search mode, Lab Mode, Parallels Search's letter-level options, the preview
 collapsed, Browse editing, View All, its lists and its Info, the Viewer compact and editing, its
-Exit Edit with its icon): in English and in Hebrew, at that size,
+Exit Edit with its icon, a finished Advanced search with its counts, manuscripts excluded from a
+file with a long name, My Lists with the shelf tree installed and with one long tag, a record with
+volumes): in English and in Hebrew, at that size,
 
 * every visible button with a label, whatever its size (a crowded row squeezes one with a small
   least width under its label), and every label, spin box and line edit whose width or height is
@@ -22,11 +24,16 @@ Exit Edit with its icon): in English and in Hebrew, at that size,
 * every visible widget lies inside the widget that holds it (a scroll area's content may run
   past its viewport: it is reached by scrolling; an overflow row puts what does not fit outside
   itself, in its menu);
-* Search's first row and Advanced's row, Parallels Search's method and paragraph rows and My Lists'
-  bars wrap, and My Lists' preview wraps or shortens what it shows (a library's whole name; a list's
-  name in the heading): from the main window's least width (800 px) up, each place is as wide as
-  asked and every control lies inside it, and Search's query box keeps its least width (in Windows'
-  own font, where it is installed); at the usual size each row is still one line;
+* Search's first row, Advanced's row and the Variants row, Parallels Search's method and paragraph
+  rows and My Lists' bars wrap, and My Lists' preview and Search's exclusion summary wrap or shorten
+  what they show (a library's whole name; a list's name in the heading; a file's name): from the
+  main window's least width (800 px) up, each place is as wide as asked and every control lies
+  inside it, and Search's query box keeps its least width (in Windows' own font, where it is
+  installed); at the usual size each row is still one line; with the side menu shown, PGP Tags and
+  Variants fit the room it leaves; Browse's line under its toolbar wraps a long title, and
+  its place on the shelf a long path;
+* the Search and Browse toolbars' small print and fixed widths are offsets from the program's
+  size and grow with it at every level (they kept 10 to 16 px and their widths in pixels);
 * in a short window (the main window's least, 800 x 520, and 800 x 600) Search's top, Parallels
   Search's pane above its results and My Lists' preview and action bar scroll in their place: the
   place is as tall as asked and every control can be reached.
@@ -38,7 +45,7 @@ less than the label needs (``theme.label_room``). About is a tab of Settings and
 GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 """
 import os
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -74,7 +81,9 @@ def _largest(monkeypatch):
 
 
 def _turns():
-    for _ in range(5):
+    # Ten: a list shown in Browse's row over the text changes the row's least width, then the
+    # splitter's, which sizes the row again; after other cases five turns did not always reach it.
+    for _ in range(10):
         QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
         QApplication.processEvents()
 
@@ -252,10 +261,10 @@ def _settings_tab(index):
     return lambda _owner, panel: panel._tabs.setCurrentIndex(index)
 
 
-def _item_shown(owner, _panel):
+def _item_shown(owner, _panel, tags=("piyyut", "to check")):
     """My Lists showing an item, picked as a person picks one (``lists_show_item_details``): a long
     list's name as the heading, the JTS library's whole name (the longest of the libraries' names), a
-    system ID, two lists and tags; then the preview closed and opened again, which holds its width
+    system ID, two lists and *tags*; then the preview closed and opened again, which holds its width
     from what it holds."""
     owner.lists_mgr, owner.searcher = MagicMock(), None
     owner.lists_mgr.data = {"lists": {"default": {"id": "default", "name": "General", "is_default": True},
@@ -263,7 +272,7 @@ def _item_shown(owner, _panel):
     owner.lists_mgr.get_all_lists.return_value = list(owner.lists_mgr.data["lists"].values())
     owner.lists_mgr.get_projects.return_value = owner.lists_mgr.get_items_sorted.return_value = []
     owner.lists_mgr.get_item.return_value = {
-        "sys_id": "990001234560205171", "img": "3", "lists": ["default", "l2"], "tags": ["piyyut", "to check"],
+        "sys_id": "990001234560205171", "img": "3", "lists": ["default", "l2"], "tags": list(tags),
         "note": "", "source": "Search", "added": 1766300000}
     owner.meta_mgr = MagicMock(get_meta_for_id=lambda sid: ("ENA 2711.3-4", "A title"),
                                get_library_for_id=lambda sid: "JTS")
@@ -274,16 +283,96 @@ def _item_shown(owner, _panel):
     owner.lists_toggle_preview()
 
 
+def _shelf_open(owner, panel):
+    """My Lists showing an item where the shelf tree is installed: "Add from the shelf" in the action
+    bar, as ``ShelfPickButton.refresh`` shows it once the tree is opened and checked."""
+    _item_shown(owner, panel)
+    owner.btn_lists_shelf.setVisible(True)
+
+
+def _long_tag(owner, panel):
+    """My Lists showing an item with one long tag: a tag is what a person typed, of any length."""
+    _item_shown(owner, panel, tags=("Manuscripts to check against the first printed edition",))
+
+
+def _advanced_done(owner, _panel):
+    """An Advanced search finished: the status line with the counts its composer adds
+    (``_search_status_summary``: the shelfmarks the results are in, the expanded terms), its
+    results' actions enabled."""
+    from genizah_core import tr
+    from shared.results_count import in_shelfmarks_text
+    owner.mode_combo.setCurrentIndex(owner.MODE_RESPONSA)
+    owner.status_label.setText(tr("Showing {} of {} results").format(133, 133) + ", "
+                               + in_shelfmarks_text(113, tr) + " "
+                               + tr("(searching {} expanded terms)").format(42))
+    for button in owner.export_buttons + [owner.btn_add_to_list]:
+        button.setEnabled(True)
+
+
+def _record(owner, sid, library, shelf, title, volumes=(), part=None):
+    """Browse showing the third of a record's 253 pages, each with its folio, drawn as Browse draws a
+    page (``browse_render_page``: the line under its toolbar, the page list, the folio, the count of
+    pages, the volume list) from a catalogue that gives the record's *library*, *shelf* and *title*,
+    an Oxford *part*'s title, and its *volumes* (rows of ``get_volumes_for_sys_id``)."""
+    import genizah_core
+    from desktop import browse_hit
+    owner.current_browse_sid, owner.current_browse_part_id, owner.current_browse_volume_ie = sid, None, None
+    owner._browse_printed_cache, owner.lists_mgr = {sid: False}, None
+    owner.fetch_browse_thumbnail = lambda _sid: None          # the catalogue's image of the record
+    browse_hit.init_state(owner)
+    browse_hit.drop_search(owner)
+    owner.meta_mgr = MagicMock(
+        nli_cache={sid: {}}, parse_header_smart=lambda _header: (sid, 3),
+        parse_full_id_components=lambda _header: {"sys_id": sid, "fl_id": "1405613"},
+        get_meta_for_id=lambda _sid: (shelf, title), get_library_for_id=lambda _sid: library,
+        get_part_for_folio=lambda _sid: part and f"{shelf}/43",
+        get_part_metadata=lambda _part: {"folio_range": ["79", "82"], "title": part})
+    owner._browse_folio_images = [{"folio_label": f"{n}r"} for n in range(1, 254)]
+    with patch.object(genizah_core, "get_volumes_for_sys_id", lambda _sid: list(volumes)):
+        owner.browse_render_page({"sys_id": sid, "p_num": 3, "current_idx": 3, "total_pages": 253,
+                                  "text": "line one\nline two", "full_header": "", "uid": f"{sid}_3"})
+
+
+def _volumes(owner, _panel):
+    """A record with volumes, as Browse draws its page: RNL Ms. EVR II B 39 (990000571680205171) has
+    two, of 253 transcription pages each; the folio shows beside the page list, and the count of
+    pages after it."""
+    _record(owner, "990000571680205171", "RNL", "Ms. EVR II B 39", "", volumes=[
+        {"suffix": str(n), "transcription_pages": 253, "page_count": 253, "ie_id": f"IE{n}"} for n in (1, 2)])
+
+
+def _long_exclusion(owner, _panel):
+    """Manuscripts excluded from a file with a long name, the summary written as the search writes it
+    (``_update_exclusion_display``)."""
+    from shared.exclusion_service import ExclusionSource
+    owner.exclusion_sources = [ExclusionSource(
+        label="Manuscripts to check against the first printed edition.txt", source_type="file",
+        source_id="file:1", sys_ids={f"99000{n:04d}0205171" for n in range(113)})]
+    owner._update_exclusion_display("search")
+
+
+#: The longest catalogue title Browse shows whole (desktop/title_helpers.py cuts it above 100
+#: letters): JTS Ms. ENA NS 50.8 (990053020330205171), 100 letters.
+_LONG_TITLE = ("\u05EA\u05E2\u05D5\u05D3\u05D5\u05EA \u05D0\u05D9\u05E9\u05D9\u05D5\u05EA "
+               "\u05D5\u05E9\u05D8\u05E8\u05D5\u05EA. ; \u05E9\u05D8\u05E8 \u05D4\u05D5\u05E6\u05D0\u05D4 "
+               "\u05DE\u05DF \u05E9\u05DC\u05D9\u05E9\u05D9 \u05E8\u05D0\u05E9\u05D5\u05DF "
+               "\u05DC\u05D7\u05D5\u05D3\u05E9 \u05D7\u05E9\u05D5\u05DF \u05D4\u05EA\u05E7\u05E1\u05D1 "
+               "\u05DC\u05D9\u05E6\u05D9\u05E8\u05D4 = 1802 \u05DE\u05DE\u05E6\u05E8\u05D9\u05DD "
+               "\u05D4\u05D2\u05D4\u05D5\u05EA \u05D1\u05E9\u05D5\u05DC\u05D9\u05D9\u05DD")
+
+
 #: The states of each panel that show other widgets than it shows at rest: whatever a button, a
 #: list or a mode shows or hides in it.
 _STATES = {
     "search": {"running": _running, "lab": lambda owner, _panel: owner.on_lab_mode_toggled_search(True),
+               "advanced, finished": _advanced_done, "a long exclusion": _long_exclusion,
                **{f"mode {MODE_VALUES[i]}": _mode(i) for i in range(1, 8)}},
     "composition": {"letter-level": _letter_level,
                     "lab": lambda owner, _panel: owner.on_lab_mode_toggled_comp(True)},
-    "lists": {"preview collapsed": lambda owner, _panel: owner.lists_toggle_preview(), "an item shown": _item_shown},
+    "lists": {"preview collapsed": lambda owner, _panel: owner.lists_toggle_preview(), "an item shown": _item_shown,
+              "shelf tree open": _shelf_open, "a long tag": _long_tag},
     "browse": {"editing": _editing, "view all": _view_all, "lists panel": _browse_lists,
-               "info": lambda owner, _panel: owner._browse_toggle_extended_info(True)},
+               "info": lambda owner, _panel: owner._browse_toggle_extended_info(True), "volumes": _volumes},
     "viewer": {"compact": lambda owner, _panel: owner._toggle_compact_mode(True),
                "editing": lambda owner, _panel: owner._rd_toggle_edit_mode()},   # Exit Edit, its icon
     "settings": {f"tab {i}": _settings_tab(i) for i in range(1, 6)},
@@ -294,9 +383,10 @@ _CASES = [(tab, None) for tab in sorted(_BUILDERS)] + [
 
 def _exempt(widget) -> bool:
     """What shortens or wraps its own text, or draws no text: not measured here."""
+    from desktop.browse_toolbar import VolumeList
     from desktop.option_help import HelpButton
     from desktop.widgets import ElidingButton, FittedLabel
-    if isinstance(widget, (ElidingButton, FittedLabel)):
+    if isinstance(widget, (ElidingButton, FittedLabel, VolumeList)):
         return True
     # A parameter's "?" paints its own circled mark at a fixed pixel size: "?" is its name for a
     # screen reader, not text it draws (desktop/option_help.py).
@@ -484,6 +574,244 @@ def test_every_widget_shows_its_whole_text_and_lies_inside_its_holder_at_the_lar
         _turns()
 
 
+#: The Search and Browse toolbars' widgets whose size differs from the program's: each one's offset
+#: from it, in points, and the fixed width (``width``) or greatest width (``greatest``) it had at the
+#: first level of the 9 pt base, in pixels. They kept 10 to 16 px and those widths at every level.
+_TOOLBARS = {
+    "search": {"refine_badge": (-0.75, None, None), "refine_cancel_btn": (-0.75, None, None),
+               "variant_slider_label": (-0.75, 28, None), "variant_count_label": (-1.5, 50, None),
+               "lbl_domain_filter": (-0.75, None, None), "lbl_main_exclude_status": (-0.75, None, None),
+               "search_within_btn": (0, None, None), "local_filter_inactive_lbl_search": (-0.75, None, None),
+               "filter_chip_count_label": (-0.75, None, None), "results_placeholder": (3, None, None),
+               "_zero_result_back_btn": (0, None, None), "gap_input": (0, 50, None),
+               "tag_search_combo": (None, None, 300), "exclude_input": (None, None, 120)},
+    "browse": {"browse_fl_input": (0, 140, None), "browse_info_lbl": (0, None, None),
+               "browse_shelf_place": (0, None, None), "local_filter_inactive_lbl_parallels": (-0.75, None, None),
+               "lbl_browse_folio": (0, None, None), "lbl_browse_page_count": (-0.75, None, None),
+               "combo_browse_page": (0, None, None), "combo_browse_volume": (0, None, None),
+               "browse_rd_shelf_input": (None, None, 180)},
+}
+
+
+@pytest.mark.parametrize("tab", sorted(_TOOLBARS))
+def test_the_search_and_browse_toolbars_follow_the_text_size(monkeypatch, tab):
+    """Built at the first level of the 9 pt base, then at each level up to the largest system font:
+    each widget's text is its offset from the program's size, and each fixed or greatest width grows
+    with the text from the width it was drawn for (a list's never under its longest row). Browse's
+    record line writes its note under the record's name at the quiet size of the level it is drawn
+    at (``browse_toolbar.note_span``)."""
+    from desktop import browse_toolbar
+    theme.set_text_level(_APP, 0, 9.0)
+    owner, panel = _BUILDERS[tab](monkeypatch)
+    panel.show()
+    _turns()
+    try:
+        for level, base in [(level, 9.0) for level in range(len(theme.TEXT_STEPS))] + [(3, _LARGEST_SYSTEM_PT)]:
+            theme.set_text_level(_APP, level, base)
+            _turns()
+            for name, (offset, width, greatest) in _TOOLBARS[tab].items():
+                widget = getattr(owner, name)
+                grown = theme.text_grown(offset or 0)
+                if offset is not None:
+                    assert widget.font().pointSizeF() == theme.text_pt(offset), (name, level, base)
+                if width is not None:
+                    assert widget.width() >= round(width * grown), (name, level, base, widget.width())
+                    if level == 0 and base == 9.0:
+                        assert widget.width() == width, (name, widget.width())
+                if greatest is not None:        # a greatest width only: the field may be narrower
+                    assert widget.maximumWidth() == round(greatest * grown), (name, level, base)
+                    assert widget.minimumWidth() < widget.maximumWidth(), (name, level, base)
+            note = browse_toolbar.note_span("x")
+            assert f"font-size: {theme.text_pt(browse_toolbar.NOTE_OFFSET):g}pt" in note and "px" not in note
+    finally:
+        _closed(owner, panel)
+
+
+def test_the_filter_count_follows_the_text_size_as_the_filters_change(monkeypatch):
+    """Focus Search's line of filters is drawn again at each change of its filters
+    (``_update_filter_chip_bar``): its count of the shelfmarks they leave, and the note that they
+    could not be counted, are at the quiet size of the level shown, and of each level chosen after.
+    (They were drawn again at 11 px, whatever the level.)"""
+    from PyQt6.QtWidgets import QHBoxLayout
+    from desktop.search_scope import SEARCH, scope_of
+    from genizah_core import tr
+    owner, panel = _BUILDERS["search"](monkeypatch)
+    owner.comp_filter_chip_bar = QWidget()        # Parallels Search's line, which the same call draws
+    owner.comp_filter_chip_bar_layout = QHBoxLayout(owner.comp_filter_chip_bar)
+    owner.comp_filter_chip_count_label = QLabel()
+    panel.show()
+    _turns()
+    scope = scope_of(owner, SEARCH)
+    try:
+        for restrict, error, text in (({"990000000010205171", "990000000020205171"}, None, f"2 {tr('shelfmarks')}"),
+                                      (None, "query_failed", tr("Could not update filter count"))):
+            scope.filters, scope.restrict_sys_ids, scope.error = {"text_any": ["piyyut"]}, restrict, error
+            theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1, _LARGEST_SYSTEM_PT)
+            owner._update_filter_chip_bar()
+            _turns()
+            for level, base in ((len(theme.TEXT_STEPS) - 1, _LARGEST_SYSTEM_PT), (0, 9.0), (2, 9.0)):
+                theme.set_text_level(_APP, level, base)
+                _turns()
+                shown = [label for label in owner.filter_chip_bar.findChildren(QLabel) if label.text()]
+                assert [label.text() for label in shown] == [text], [label.text() for label in shown]
+                assert shown[0].font().pointSizeF() == theme.text_pt(-0.75), (text, level, shown[0].font().pointSizeF())
+    finally:
+        _closed(owner, panel)
+
+
+def test_browse_record_line_redraws_its_note_at_a_new_text_size(monkeypatch):
+    """An Oxford part's title under the record's name (``browse_toolbar.note_span``) is written at the
+    quiet size of the level the line is drawn at; a level chosen while the record is shown draws it
+    again at the new level's size, as the rest of the line. (It kept the size it was drawn at until
+    the next record.)"""
+    from desktop import browse_toolbar
+    owner, panel = _BUILDERS["browse"](monkeypatch)
+    panel.show()
+    _turns()
+    try:
+        _record(owner, "990000000030205171", "Oxford", "MS. Heb. b. 10", "A title", part="Piyyutim for Hanukkah")
+        _turns()
+        line = owner.browse_info_lbl
+        assert "Piyyutim for Hanukkah" in line.text() and "A title" in line.text(), line.text()
+        for level, base in ((0, 9.0), (len(theme.TEXT_STEPS) - 1, _LARGEST_SYSTEM_PT), (2, 9.0)):
+            theme.set_text_level(_APP, level, base)
+            _turns()
+            size = f"font-size: {theme.text_pt(browse_toolbar.NOTE_OFFSET):g}pt;"
+            assert line.text().count("font-size") == 1 and size in line.text(), (level, base, line.text())
+            assert line.font().pointSizeF() == theme.text_pt(0), (level, base)
+    finally:
+        _closed(owner, panel)
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_browse_record_line_wraps_a_long_title_inside_the_window_at_the_largest_size(
+        monkeypatch, _windows_font, lang):
+    """Browse's line under its toolbar holds the record's library and shelfmark, and its title up to
+    100 letters (desktop/title_helpers.py): JTS Ms. ENA NS 50.8's, on one line, is some 1,460 px at
+    this size, and made the tab some 1,500 px wide. The line wraps at its words: the title adds
+    nothing to the tab's least width, and with the image hidden at 1,024 px, and shown at 1,400 px,
+    the tab is as wide as asked, nothing runs past it, and the whole title is on the line, every
+    line of it shown. (With the image shown the row over the text and the image need more than
+    1,024 px at this size, whatever the title.)"""
+    owner, panel = _built(monkeypatch, "browse", lang)
+    try:
+        _record(owner, "990053020330205171", "JTS", "ENA NS 50.8", "Letters")
+        _turns()
+        least = panel.minimumSizeHint().width()
+        _record(owner, "990053020330205171", "JTS", "ENA NS 50.8", _LONG_TITLE)
+        _turns()
+        line = owner.browse_info_lbl
+        assert _LONG_TITLE in line.text(), line.text()
+        assert panel.minimumSizeHint().width() == least, (lang, panel.minimumSizeHint().width(), least)
+        for image, width in ((True, 1400), (False, 1024), (False, 1400)):
+            owner.btn_b_toggle_img.setChecked(image)
+            owner.toggle_browse_image()
+            _turns()                   # the tab's least width follows the image before it is resized
+            panel.resize(width, 900)
+            _turns()
+            assert panel.width() == width, (lang, image, width, panel.minimumSizeHint().width())
+            off = _off_the_window(panel)
+            assert not off, (lang, image, width, off)
+            at = line.mapTo(panel, QPoint(0, 0)).x()
+            assert 0 <= at and at + line.width() <= width, (lang, image, width, at, line.width())
+            assert line.height() >= line.heightForWidth(line.width()) > 2 * line.fontMetrics().height(), (
+                lang, image, width, line.height(), line.heightForWidth(line.width()))
+    finally:
+        _closed(owner, panel)
+
+
+#: The longest place on the shelf in the shelf tree (library, collection, volume), as each language
+#: names it: Lewis-Gibson's Talmudica II, 140 manuscripts.
+_LONG_PLACE = {
+    "en": ("Cambridge, University Library", "Lewis-Gibson (formerly Westminster College)", "Talmudica II"),
+    "he": ("\u05E7\u05D9\u05D9\u05DE\u05D1\u05E8\u05D9\u05D3\u05D2', "
+           "\u05E1\u05E4\u05E8\u05D9\u05D9\u05EA \u05D4\u05D0\u05D5\u05E0\u05D9\u05D1\u05E8\u05E1\u05D9\u05D8\u05D4",
+           "\u05DC\u05D5\u05D0\u05D9\u05E1-\u05D2\u05D9\u05D1\u05E1\u05D5\u05DF "
+           "(\u05DC\u05E9\u05E2\u05D1\u05E8 \u05D5\u05D5\u05E1\u05D8\u05DE\u05D9\u05E0\u05E1\u05D8\u05E8)",
+           "Talmudica II")}
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_browse_place_on_the_shelf_wraps_inside_the_window_at_the_largest_size(
+        monkeypatch, _windows_font, lang):
+    """The place on the shelf (library, collection, volume, and the position there) is one line of
+    links under the record's: at this size the longest made the tab 1,398 px wide in English and
+    1,307 px in Hebrew. It wraps at its words, as the record's line: a longer place adds nothing to
+    the tab's least width, and with the image shown at 1,280 px, and hidden at 1,024 px, the tab is
+    as wide as asked, nothing runs past it, and every line of the place is shown. At the usual size
+    it is still one line."""
+    from shared.shelfmark_tree_view import Position
+    owner, panel = _built(monkeypatch, "browse", lang)
+
+    def draw(names):
+        owner._draw_browse_shelf_place({
+            "crumbs": [(f"n{i}", name) for i, name in enumerate(names)], "position": Position(100, 140)})
+        _turns()
+
+    try:
+        _record(owner, "990053020330205171", "CUL", "L-G Talm. II 100", "Letters")
+        draw(_LONG_PLACE[lang][-1:])
+        least = panel.minimumSizeHint().width()
+        draw(_LONG_PLACE[lang])
+        place = owner.browse_shelf_place
+        assert place.isVisibleTo(panel) and place.text().count("href=") == 3, place.text()
+        assert panel.minimumSizeHint().width() == least, (lang, panel.minimumSizeHint().width(), least)
+        for image, width in ((True, 1280), (False, 1024)):
+            owner.btn_b_toggle_img.setChecked(image)
+            owner.toggle_browse_image()
+            _turns()                   # the tab's least width follows the image before it is resized
+            panel.resize(width, 900)
+            _turns()
+            assert panel.width() == width, (lang, image, width, panel.minimumSizeHint().width())
+            off = _off_the_window(panel)
+            assert not off, (lang, image, width, off)
+            assert place.height() >= place.heightForWidth(place.width()) > 0, (
+                lang, image, width, place.height(), place.heightForWidth(place.width()))
+        assert place.height() > 1.5 * place.fontMetrics().height(), (lang, place.height())  # at 1,024 px: two lines
+        theme.set_text_level(_APP, 0, 9.0)                     # at the usual size: one line, as before
+        _turns()
+        assert place.height() < 1.5 * place.fontMetrics().height(), (lang, place.height())
+    finally:
+        _closed(owner, panel)
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_browse_lists_fit_the_text_pane_at_the_largest_size(monkeypatch, _windows_font, lang):
+    """The page and volume lists stay in Browse's row over the text at any width (a list cannot go
+    into its More menu). With the image shown, the text pane of a window 1,280 px wide at this size is
+    some 800 px (787 px in this panel, 1,400 px wide); the two lists at their old widths grown with
+    the text (250 and 425 px) made the row's fixed controls 1,163 px, and the volume list ran under the
+    image. The page list is as wide as its rows; where the row is narrower than the volume list's
+    rows, the list shows the volume's name without its page count ("כרך 1"), the whole row in its
+    tooltip, and where it has room the whole row. Both lie inside the row. (Only this test measures
+    the volume list's text: the test above leaves alone what shortens its own.)"""
+    from desktop import browse_toolbar
+    from genizah_core import tr
+    owner, panel = _built(monkeypatch, "browse", lang)
+    try:
+        _volumes(owner, panel)
+        _turns()
+        pages, volumes, row = owner.combo_browse_page, owner.combo_browse_volume, owner.browse_nav_row
+        assert owner.lbl_browse_folio.text() == f"{tr('Folio')} 3r" and owner.lbl_browse_folio.isVisibleTo(row)
+        assert owner.lbl_browse_page_count.text() == f"{tr('of')} 253 {tr('pages')}"
+        assert volumes.isVisibleTo(row) and volumes.count() == 2 and pages.count() == 253
+        assert pages.width() == max(browse_toolbar.PAGE_WIDTH, theme.label_room(pages)[0])
+        assert row.minimumSizeHint().width() <= 800, row.minimumSizeHint().width()
+        for widget in (pages, volumes):
+            at = widget.mapTo(row, QPoint(0, 0)).x()
+            assert 0 <= at and at + widget.width() <= row.width(), (at, widget.width(), row.width())
+        assert volumes.shown_text() == volumes.currentText() or volumes.toolTip() == volumes.currentText()
+        assert volumes.sizeHint().width() >= _combo_need(volumes) > volumes.minimumSizeHint().width()
+        volumes.resize(volumes.minimumSizeHint().width(), volumes.height())     # the least a layout gives
+        assert volumes.shown_text() == "\u05DB\u05E8\u05DA 1" and volumes.toolTip() == volumes.currentText()
+        volumes.resize(volumes.minimumSizeHint().width() // 2, volumes.height())
+        assert volumes.shown_text().endswith("\u2026") and volumes.toolTip() == volumes.currentText()
+        volumes.resize(volumes.sizeHint().width(), volumes.height())
+        assert volumes.shown_text() == volumes.currentText() and not volumes.toolTip()
+    finally:
+        _closed(owner, panel)
+
+
 def test_a_fixed_size_is_never_less_than_its_label_at_any_level():
     """``theme.follow_text_size`` grows a fixed width from the size it was drawn for and gives no
     less than the label needs: "Go to Ktiv" in a 100 px button whose letters are wider than the
@@ -516,7 +844,9 @@ def test_a_fixed_size_is_never_less_than_its_label_at_any_level():
 _SEGOE = ("C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/segoeuib.ttf")
 _WIDTHS = (800, 900, 1024, 1400)      # the main window's least width (_main_window_floor), and more
 _NARROW = [("search", None), ("search", "running"), ("search", "mode responsa"), ("search", "mode Regex"),
-           ("composition", None), ("composition", "letter-level"), ("lists", None), ("lists", "an item shown")]
+           ("search", "mode variants"), ("search", "advanced, finished"), ("search", "a long exclusion"),
+           ("composition", None), ("composition", "letter-level"),
+           ("lists", None), ("lists", "an item shown"), ("lists", "shelf tree open"), ("lists", "a long tag")]
 #: Short windows: the main window's least size (_main_window_floor, 800 x 520) and a small laptop's.
 _SHORT = ((800, 520), (800, 600))
 _TALL = [("search", None), ("search", "running"), ("search", "mode responsa"), ("composition", None),
@@ -621,6 +951,19 @@ def test_the_wrapping_rows_keep_every_control_inside_a_narrow_window_at_the_larg
                 assert owner.query_input.width() >= least, (lang, width, owner.query_input.width(), least)
                 pane = _scroller(owner.search_row1_container, panel)     # the tab has room: the top whole
                 assert pane.verticalScrollBar().maximum() == 0, (state, lang, width, pane.height(), pane.need(width))
+            if state == "advanced, finished":            # the line cut where narrow, whole in its tooltip
+                line = owner.status_label
+                assert line.shown_text() == line.text() or line.toolTip() == line.text(), (lang, width)
+                # and the formats fold into Export before it is cut to a few letters
+                assert line.shown_text() == line.text() or line.width() >= owner.search_export_row.width(), (
+                    lang, width, line.width(), owner.search_export_row.width())
+            if state == "a long exclusion":              # cut where narrow, whole in its tooltip
+                note = owner.lbl_main_exclude_status
+                assert note.text().endswith("edition.txt)") and (
+                    note.shown_text() == note.text() or note.toolTip() == note.text()), (lang, width, note.shown_text())
+            if state == "a long tag":
+                tag = owner.lists_detail_tags_container.itemAt(0).widget()
+                assert tag.shown_text() == tag.text() or tag.toolTip() == tag.text(), (lang, width)
             if state == "an item shown" and width == 1400:     # the library's name wrapped whole
                 label = owner.lists_detail_library
                 assert label.shown_text() == label.text() and label.height() > 1.5 * label.fontMetrics().height(), (
@@ -723,6 +1066,45 @@ def test_a_short_window_keeps_its_height_and_every_control_can_be_reached_at_the
             assert not bad, (tab, state, lang, height, bad)
             over = _overlapping(panel)
             assert not over, (tab, state, lang, height, over)
+    finally:
+        _closed(owner, panel)
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+@pytest.mark.parametrize("mode", ["pgp", "variants"])
+def test_beside_the_side_menu_the_search_modes_fit_at_the_largest_size(monkeypatch, _windows_font, mode, lang):
+    """With the side menu shown (compact) in a window 800 px wide the Search tab has some 750 px.
+    PGP Tags' list of tags was fixed at its 300 px grown with the text, 750 px at this size, and the
+    Variants row (its levels, the count, the x box, Fuzzy and the "?") was one block of some 860 px
+    in English: each made the tab wider. The list's 750 px is now its greatest width: its width
+    where the row has room, less where it has not; the Variants row wraps its controls. At that room,
+    800 px and 1,400 px the tab is as wide as asked and each lies inside it."""
+    from desktop.widgets.side_nav import SideNav
+    nav = SideNav(expanded=False)
+    nav.show()
+    _turns()
+    room = 800 - nav.width()
+    nav.close()
+    owner, panel = _built(monkeypatch, "search", lang)
+    try:
+        combo = owner.tag_search_combo
+        combo.addItems(["", "illness: where there is no doctor", "literary with documentary value"])
+        owner.mode_combo.setCurrentIndex(owner.MODE_PGP_TAGS if mode == "pgp" else 1)
+        _turns()
+        shown = combo if mode == "pgp" else owner.variant_controls_container
+        assert shown.isVisibleTo(panel)
+        greatest = round(300 * theme.text_grown())
+        for width in (room, 800, 1400):
+            panel.resize(width, 900)
+            _turns()
+            assert panel.width() == width, (mode, lang, width, panel.minimumSizeHint().width())
+            at = shown.mapTo(panel, QPoint(0, 0)).x()
+            assert 0 <= at and at + shown.width() <= width, (mode, lang, width, at, shown.width())
+            assert not _off_the_window(panel) and not _outside(panel), (mode, lang, width)
+            if mode == "pgp":
+                assert combo.width() <= combo.maximumWidth() == greatest, (lang, width, combo.width())
+        if mode == "pgp":
+            assert combo.width() == greatest, (lang, combo.width())       # at 1,400 px, its old width
     finally:
         _closed(owner, panel)
 

@@ -122,6 +122,9 @@ Curated pointers, not a listing.
   font, for the whole program; a widget whose size differs carries an offset from it
   (`follow_text_size`), never a `font-size` in a style string, which no level reaches. A drawn
   icon is sized to its button's text again at each level (`icons.set_icon`).
+  [desktop/browse_toolbar.py](../../desktop/browse_toolbar.py) keeps Browse's page and volume lists
+  (as wide as their rows; the volume list shortens its row where the row over the text is narrower)
+  and its record line (it wraps at its words; its small note is drawn again at each level).
   Icons are the website's, drawn by [desktop/widgets/icons.py](../../desktop/widgets/icons.py) in
   the colour of the button's label: the tool drawings, and Material's outlined icons, whose
   outlines [scripts/extract_material_icons.py](../../scripts/extract_material_icons.py) copies

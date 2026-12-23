@@ -1,0 +1,186 @@
+# -*- coding: utf-8 -*-
+"""Browse's toolbars at every text size (Settings > Text size, design review D5).
+
+The page list and the volume list in the row over the text, and the small note under the record's
+name in the line above it, follow the program's text size: they kept 100 px, 170 px and 11 px. The
+record's line wraps at its words: a catalogue title of 100 letters is some 1,460 px at the largest
+size, wider than the window (``record_line``).
+
+The two lists are as wide as their rows, not their old widths grown with the text: the row holds
+them at any width (a list cannot go into its More menu), and at a 225% Windows font and Largest,
+with the image shown, the text pane of a window 1,280 px wide is some 800 px, where the old widths
+grown made the row's fixed controls 1,163 px and the volume list ran under the image. There the
+volume list shows the volume's name without its page count, the whole row in its tooltip
+(``VolumeList``).
+"""
+from __future__ import annotations
+
+import re
+
+from PyQt6.QtCore import QEvent, QSize, Qt
+from PyQt6.QtGui import QFontMetricsF
+from PyQt6.QtWidgets import QComboBox, QLabel, QStyle, QStyleOptionComboBox, QStylePainter
+
+from desktop import theme
+from desktop.widgets import on_font_change
+from genizah_core import tr
+
+#: The page list's width where its rows take less, in pixels: its width before the text size.
+PAGE_WIDTH = 100
+#: The volume list's width where its rows take less, in pixels: its width before the text size.
+VOLUME_WIDTH = 170
+#: The note under the record's name (an Oxford part's title): 11 px beside 9 pt text.
+NOTE_OFFSET = -0.75
+_ELLIPSIS = "\u2026"
+#: The item data role that holds a volume's name ("כרך 1"), its row without its page count.
+NAME_ROLE = Qt.ItemDataRole.UserRole + 1
+
+
+def page_list() -> QComboBox:
+    """Browse's page list: its text the program's size, as wide as its longest row (``fit_page_list``,
+    again when it is filled) at every level."""
+    combo = QComboBox()
+    combo.setEditable(False)
+    theme.follow_text_size(combo, 0)
+    fit_page_list(combo)
+    on_font_change(combo, lambda: fit_page_list(combo))
+    return combo
+
+
+def fit_page_list(combo) -> None:
+    """*combo* as wide as its longest row, and ``PAGE_WIDTH`` px where that is less."""
+    combo.setFixedWidth(max(PAGE_WIDTH, theme.label_room(combo)[0]))
+
+
+class VolumeList(QComboBox):
+    """Browse's volume list: as wide as its longest row (never less than ``VOLUME_WIDTH`` px) where its
+    row has room; where it has not, the volume's name without its page count ("כרך 1"), the whole row
+    in its tooltip, and the name shortened with an ellipsis only in less room than a layout gives it.
+    Its least width is its longest name and its arrow: the volume always shows, and the list never
+    makes the row wider than the text pane. ``currentText()`` stays whole; ``shown_text()`` is the
+    row as painted."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setEditable(False)
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self._shown = ""
+        self.currentIndexChanged.connect(lambda _index: self._fit())
+
+    def shown_text(self) -> str:
+        return self._shown
+
+    def add_volume(self, name: str, detail: str, data) -> None:
+        """A row "*name* (*detail*)" for the volume *data* (its IE id)."""
+        self.addItem(f"{name} ({detail})", data)
+        self.setItemData(self.count() - 1, name, NAME_ROLE)
+
+    def _name(self, index: int) -> str:
+        return self.itemData(index, NAME_ROLE) or self.itemText(index)
+
+    def _option(self) -> QStyleOptionComboBox:
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        return option
+
+    def sizeHint(self):  # noqa: N802 - Qt API
+        hint = super().sizeHint()
+        hint.setWidth(max(hint.width(), VOLUME_WIDTH))
+        return hint
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        hint = super().minimumSizeHint()
+        metrics = QFontMetricsF(self.font(), self)
+        room = max([metrics.horizontalAdvance(self._name(i)) for i in range(self.count())]
+                   + [metrics.horizontalAdvance(_ELLIPSIS)])
+        least = self.style().sizeFromContents(QStyle.ContentsType.CT_ComboBox, self._option(),
+                                              QSize(int(room) + 3, hint.height()), self)
+        hint.setWidth(min(hint.width(), least.width()))
+        return hint
+
+    def resizeEvent(self, event):  # noqa: N802 - Qt API
+        super().resizeEvent(event)
+        self._fit()
+
+    def showEvent(self, event):  # noqa: N802 - Qt API
+        super().showEvent(event)        # a hidden widget's resizes are held back until it is shown
+        self._fit()
+
+    def changeEvent(self, event):  # noqa: N802 - Qt API
+        super().changeEvent(event)      # a new font or style changes what fits; no resize says so
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._fit()
+
+    def _fit(self):
+        text, option = self.currentText(), self._option()
+        field = self.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, option,
+                                            QStyle.SubControl.SC_ComboBoxEditField, self)
+        room = field.width() - 2        # the label is drawn a pixel in from each side of its field
+        metrics = self.fontMetrics()
+        shown = text
+        if metrics.horizontalAdvance(text) > room:
+            name = self._name(self.currentIndex()) if self.currentIndex() >= 0 else text
+            shown = name if metrics.horizontalAdvance(name) <= room else metrics.elidedText(
+                name, Qt.TextElideMode.ElideRight, max(0, room))
+        if shown != self._shown:
+            self._shown = shown
+            self.update()
+        self.setToolTip(text if shown != text else "")
+
+    def paintEvent(self, event):  # noqa: N802 - Qt API
+        painter = QStylePainter(self)   # QComboBox.paintEvent's own steps, with the row fitted
+        option = self._option()
+        painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, option)
+        option.currentText = self._shown
+        painter.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, option)
+
+
+def show_volumes(gui, volumes) -> None:
+    """Fill Browse's volume list with *volumes* and show it, for a record with two or more (and not
+    in View All, which shows every page at once); hide it otherwise. Each row is "כרך N (P pages)",
+    the current volume chosen."""
+    combo = gui.combo_browse_volume
+    if len(volumes) > 1 and not gui.btn_b_all.isChecked():
+        combo.blockSignals(True)
+        combo.clear()
+        for v in volumes:
+            pages = v.get('transcription_pages') or v['page_count']
+            combo.add_volume(f"\u05DB\u05E8\u05DA {v['suffix']}", f"{pages} {tr('pages')}", v['ie_id'])
+        active_ie = getattr(gui, 'current_browse_volume_ie', None)
+        for i, v in enumerate(volumes):
+            if v['ie_id'] == active_ie:
+                combo.setCurrentIndex(i)
+                break
+        combo.blockSignals(False)
+        combo.setVisible(True)
+        combo._fit()                    # signals were held while it was filled
+    else:
+        combo.setVisible(False)
+
+
+def note_span(text: str) -> str:
+    """*text* as the line's small note, in rich text, 0.75 pt under the program's text size
+    (``NOTE_OFFSET``) at the level the line is drawn at: Qt's rich text takes no size relative to
+    the line's (92%, 0.92em), and a size in pixels kept 11 px at every level. A level chosen while
+    a record is shown redraws its note at the new size (``record_line``)."""
+    return f"{_note_head()}{text}</span>"
+
+
+def _note_head() -> str:
+    return f"<span style='font-size: {theme.text_pt(NOTE_OFFSET):g}pt;'>"
+
+
+_NOTE_HEAD = re.compile(r"<span style='font-size: [\d.]+pt;'>")
+
+
+def record_line(text: str) -> QLabel:
+    """Browse's line under its toolbar: the record's library and shelfmark, its title and an Oxford
+    part's note (``note_span``), at the program's text size. It wraps at its words, so a long title
+    never makes the tab wider than the window, and the whole of it can be read; and at each change
+    of the text size its note is drawn again at the new level's size."""
+    line = QLabel(text)
+    theme.follow_text_size(line, 0)
+    line.setWordWrap(True)
+    line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    on_font_change(line, lambda: line.setText(_NOTE_HEAD.sub(_note_head(), line.text())))
+    return line
