@@ -160,13 +160,14 @@ class ImageAdjustButton(QToolButton):
     """Brightness, contrast, gamma and invert behind one button (the controls never take the
     image's room), for one viewer."""
 
-    def __init__(self, viewer: ZoomableScrollArea, parent: Optional[QWidget] = None):
+    def __init__(self, viewer: ZoomableScrollArea, parent: Optional[QWidget] = None, *, styled: bool = True):
         super().__init__(parent)
         self._viewer = viewer
         set_icon(self, "tune", label=False)
         self.setToolTip(tr("Image Adjustments"))
         self.setAccessibleName(tr("Image Adjustments"))
-        self.setStyleSheet(_BUTTON_STYLE)
+        if styled:                  # else its caller gives it a role (desktop/theme.py)
+            self.setStyleSheet(_BUTTON_STYLE)
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self)
         panel = QWidget(menu)

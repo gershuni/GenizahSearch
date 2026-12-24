@@ -33,7 +33,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 460 with the text size's eleven fewer: styles that held only a font size went (theme.follow_text_size).
 #: 457: three more that held only a font size, in the Search and Browse toolbars.
 #: 456: Browse's two ways out of edit mode are one.
-PINNED = 456
+#: 454: Browse's folio label and its filter button, in the bars of desktop/browse_bars.py.
+PINNED = 453
 
 
 def _files():

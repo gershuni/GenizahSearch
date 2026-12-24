@@ -113,6 +113,8 @@ def test_entities_and_line_breaks():
     assert text_lines_to_html("a &deg; b") == "a &amp;deg; b"
     assert text_lines_to_html("א\n<ב>") == "א<br>&lt;ב&gt;"
     assert text_lines_to_html("") == ""
+    # Spaces at a line's end pushed the first letter of a right-to-left line past the margin.
+    assert text_lines_to_html("\u05d0[  \n \u05d1 \t\r\n\u05d2") == "\u05d0[<br> \u05d1<br>\u05d2"
     b = _BrowseHarness()
     b._browse_display_pgp_text("1 &deg;\n2", is_rtl=True)
     assert b.browse_text.toPlainText() == "1 &deg;\n2"

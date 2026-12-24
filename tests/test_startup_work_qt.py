@@ -34,7 +34,7 @@ def _host():
               'part_id': 'MS. Heb. d. 29/2'}]
     host = QWidget()
     host.meta_mgr = types.SimpleNamespace(csv_bank=csv_bank, get_part_autocomplete_list=lambda: parts)
-    host.browse_shelf_input = QLineEdit(host)
+    host.browse_go_box = QLineEdit(host)
     return host
 
 
@@ -54,7 +54,7 @@ def test_the_completer_filled_in_turns_has_the_rows_filled_at_once():
     QTest.qWait(200)
     assert _rows(host.shelf_model) == _rows(whole.shelf_model)
     assert host.valid_shelf_keys == whole.valid_shelf_keys
-    assert host.browse_shelf_input.completer() is host.shelf_completer
+    assert host.browse_go_box.completer() is host.shelf_completer
     assert host.shelf_completer.filterMode() == Qt.MatchFlag.MatchStartsWith
 
 
@@ -124,7 +124,7 @@ def test_the_fallback_builds_the_completer_once_the_loaders_end():
     assert getattr(host, 'shelf_completer', None) is None          # libraries.csv still loading
     finished.append(True)
     QTest.qWait(700)
-    assert host.browse_shelf_input.completer() is host.shelf_completer
+    assert host.browse_go_box.completer() is host.shelf_completer
     assert not host._completer_fallback_timer.isActive()
 
 

@@ -127,9 +127,19 @@ Curated pointers, not a listing.
   font, for the whole program; a widget whose size differs carries an offset from it
   (`follow_text_size`), never a `font-size` in a style string, which no level reaches. A drawn
   icon is sized to its button's text again at each level (`icons.set_icon`).
+  Browse's controls are four lines over the text
+  ([desktop/browse_bars.py](../../desktop/browse_bars.py)): the manuscript's card, the page bar and
+  the head over the text; the image's bar is the image viewer's (`desktop/viewers.py`). Each control
+  is beside what it acts on, none in a menu, and a narrow line wraps whole groups; a new one takes the
+  flat role. Browse's address is three hidden fields that every way of opening a manuscript writes and
+  `browse_load` reads; what the reader types is in one box (`browse_bars.go`).
+  [desktop/all_pages.py](../../desktop/all_pages.py) is Browse's All pages: it reads the manuscript's
+  pages, puts their images beside their text, each the one the page alone shows, and keeps the two
+  panes at one page; every way out of the view calls its `close`.
+  [desktop/print_page.py](../../desktop/print_page.py) is Print, over a preview.
   [desktop/browse_toolbar.py](../../desktop/browse_toolbar.py) keeps Browse's page and volume lists
-  (as wide as their rows; the volume list shortens its row where the row over the text is narrower)
-  and its record line (it wraps at its words; its small note is drawn again at each level).
+  (as wide as their rows; the volume list shortens its row where there is less room) and its record
+  line (it wraps at its words; its small note is drawn again at each level).
   [desktop/edit_mode.py](../../desktop/edit_mode.py) ends edit mode when another text is drawn over
   the one being edited, in Browse and the Manuscript Viewer, asks before anything typed is dropped,
   and keeps their "Version" choosers to the page shown.

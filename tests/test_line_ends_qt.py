@@ -44,7 +44,8 @@ def _pane(lines, rtl=True, html=True, width=600, editing=True):
     direction = "rtl" if rtl else "ltr"
     body = f"<div dir='{direction}'>{text_lines_to_html(text)}</div>" if html else text
     apply_line_numbered_text(pane, body, source_text=text, is_html=html)
-    assert pane.toPlainText() == text
+    # In the page's HTML a line has no spaces at its end (text_lines_to_html).
+    assert pane.toPlainText() == ("\n".join([*(line.rstrip() for line in lines[:-1]), lines[-1]]) if html else text)
     if editing:
         edit_mode.begin(pane, lambda: None)
         pane.setReadOnly(False)
@@ -161,13 +162,14 @@ def test_a_drag_over_lines_ends_where_it_is_let_go(line):
 @pytest.mark.parametrize("line, last_word", [(0, _WORD), (2, "abc")])
 def test_a_double_click_past_the_end_selects_the_last_word_and_a_third_the_paragraph(line, last_word):
     pane = _pane(_LINES)
+    shown = pane.toPlainText().split("\n")
     at = _past(pane, _drawn(pane)[line][2])
     QTest.mouseClick(pane.viewport(), _LEFT, pos=at)
     QTest.mouseDClick(pane.viewport(), _LEFT, pos=at)
     assert pane.textCursor().selectedText() == last_word
     for button in (QTest.mousePress, QTest.mouseRelease):         # the page is one paragraph, its lines broken
         button(pane.viewport(), _LEFT, pos=at)
-        assert pane.textCursor().selectedText().split("\u2028") == _LINES
+        assert pane.textCursor().selectedText().split("\u2028") == shown
 
 
 def test_typing_after_the_click_adds_to_the_line_clicked():

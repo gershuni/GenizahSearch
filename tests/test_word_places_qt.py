@@ -439,7 +439,14 @@ def test_browse_asks_for_the_page_without_the_searchs_stars(browse):
     assert "*" not in w.browse_text.toPlainText()
 
 
-def test_the_button_is_beside_the_line_numbers_switch(browse):
-    w, _ = browse
+@pytest.mark.parametrize("lang", ["he", "en"])
+def test_the_button_is_beside_the_line_numbers_switch(monkeypatch, request, lang):
+    """On its inner side: "#" stays at the edge, over the numbers it shows."""
+    from desktop import browse_bars
+    monkeypatch.setattr(browse_bars, "CURRENT_LANG", lang)
+    w, _ = request.getfixturevalue("browse")
     button, lines = w.browse_word_places.button, w.btn_b_line_numbers
     assert button.isHidden() and button.parentWidget() is lines.parentWidget()
+    row = lines.parentWidget().layout()
+    inner, edge = (1, 0) if lang == "he" else (row.count() - 2, row.count() - 1)
+    assert (row.indexOf(button), row.indexOf(lines)) == (inner, edge)

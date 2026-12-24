@@ -30,6 +30,8 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DESKTOP_MODULES = [
     "desktop/__init__.py",
     "desktop/browse_prefetch.py",
+    "desktop/all_pages.py",              # Browse's All pages: every image beside its text
+    "desktop/print_page.py",             # Browse's Print
     "desktop/startup_work.py",
     "desktop/consent_dialog.py",
     "desktop/dialogs_filter.py",
@@ -89,6 +91,7 @@ DESKTOP_MODULES = [
     # layout for low-resolution / high-zoom screens.
     "desktop/column_chooser.py",
     "desktop/widgets/flow_layout.py",
+    "desktop/widgets/list_switch.py",   # a short list as buttons side by side
     "desktop/widgets/overflow_row.py",
     "desktop/widgets/tab_order.py",      # Tab in layout order
     "desktop/widgets/filter_chip.py",   # removable filter chips
@@ -148,6 +151,7 @@ DESKTOP_MODULES = [
     # Browse's volume list and its record line's note at every text size, kept out of
     # genizah_app.py (tests/test_size_ratchet.py).
     "desktop/browse_toolbar.py",
+    "desktop/browse_bars.py",           # Browse's card, page bar and text head
     # the search mode combo's rows and the catalogue text search.
     "desktop/catalog_search.py",
     # the Search tab's Transcriptions choice, and its "Matched in" filter and the

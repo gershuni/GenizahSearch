@@ -91,6 +91,7 @@ def shortcut_sections(hebrew: bool):
             ("Ctrl+Enter", "In the source text: run the search"),
         ]),
         ("Browse by Shelfmark", [
+            (f"Ctrl+{nxt} / Ctrl+{prev}", "Next / previous image"),
             ("Ctrl+PgDown / Ctrl+PgUp", "Next / previous image"),
             (f"Ctrl+Shift+{nxt} / Ctrl+Shift+{prev}", "Next / previous manuscript"),
             ("Enter / Shift+Enter", "In the Find box: the next / previous match"),

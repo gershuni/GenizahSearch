@@ -547,9 +547,8 @@ def test_results_table_wires_the_click_and_double_click_handlers():
     assert "self.results_table.doubleClicked.connect(self.show_full_text)" not in src
 
 
-def test_browse_pgp_button_is_added_to_the_toolbar_row():
-    src = _read("genizah_app.py")
-    assert "ext_info_row.add(self.btn_b_pgp, 2)" in src  # an overflow row since #362
+def test_browse_pgp_button_is_in_the_manuscripts_card():
+    assert "win.btn_b_pgp, win.btn_b_open_web" in _read("desktop/browse_bars.py")
 
 
 def test_result_dialog_adds_both_pgp_buttons_to_their_rows():

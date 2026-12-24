@@ -1,17 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Browse's toolbars at every text size (Settings > Text size, design review D5).
+"""The lists and the record's line of Browse's bars (``desktop/browse_bars.py``), at every text size
+(Settings > Text size, design review D5).
 
-The page list and the volume list in the row over the text, and the small note under the record's
-name in the line above it, follow the program's text size: they kept 100 px, 170 px and 11 px. The
-record's line wraps at its words: a catalogue title of 100 letters is some 1,460 px at the largest
-size, wider than the window (``record_line``).
+The page list, the volume list and the small note under the record's name follow the program's text
+size: they kept 100 px, 170 px and 11 px. The record's line wraps at its words: a catalogue title of
+100 letters is some 1,460 px at the largest size, wider than the window (``record_line``).
 
-The two lists are as wide as their rows, not their old widths grown with the text: the row holds
-them at any width (a list cannot go into its More menu), and at a 225% Windows font and Largest,
-with the image shown, the text pane of a window 1,280 px wide is some 800 px, where the old widths
-grown made the row's fixed controls 1,163 px and the volume list ran under the image. There the
-volume list shows the volume's name without its page count, the whole row in its tooltip
-(``VolumeList``). The "Version" chooser shortens its row too (``VersionList``).
+The two lists are as wide as their rows, not their old widths grown with the text, so the page bar
+keeps to one line where it can. The volume list, where there is less room, shows the volume's name
+without its page count, the whole row in its tooltip (``VolumeList``). The "Version" chooser shortens
+its row too (``VersionList``).
 """
 from __future__ import annotations
 
@@ -23,10 +21,11 @@ from PyQt6.QtWidgets import QComboBox, QLabel, QStyle, QStyleOptionComboBox, QSt
 
 from desktop import theme
 from desktop.widgets import on_font_change
+from desktop.widgets.flow_layout import FlowText
 from genizah_core import tr
 
-#: The page list's width where its rows take less, in pixels: its width before the text size.
-PAGE_WIDTH = 100
+#: The page list's width where its rows take less, in pixels.
+PAGE_WIDTH = 72
 #: The volume list's width where its rows take less, in pixels: its width before the text size.
 VOLUME_WIDTH = 170
 #: The note under the record's name (an Oxford part's title): 11 px beside 9 pt text.
@@ -146,7 +145,18 @@ class VersionList(VolumeList):
     of Ishmael (in Hebrew) (1997), vol. 2."), and the chooser as wide as that pushed Edit and the
     buttons after it out of sight. It takes up to ``VERSION_ROOM`` average letters and gives way to
     ``VERSION_LEAST`` before they do; a row that does not fit is shortened, whole in the tooltip and
-    in the opened list."""
+    in the opened list. While All pages is open it is held: whatever arrives for the page (its
+    versions, its corrections) turns it on only once the view is left."""
+
+    _offered, _held = True, False
+
+    def setEnabled(self, on):  # noqa: N802 - Qt API
+        self._offered = bool(on)
+        super().setEnabled(self._offered and not self._held)
+
+    def hold(self, held: bool):
+        self._held = held
+        self.setEnabled(self._offered)
 
     def _within(self, letters: int) -> QSize:
         hint = QComboBox.sizeHint(self)
@@ -199,13 +209,12 @@ _NOTE_HEAD = re.compile(r"<span style='font-size: [\d.]+pt;'>")
 
 
 def record_line(text: str) -> QLabel:
-    """Browse's line under its toolbar: the record's library and shelfmark, its title and an Oxford
-    part's note (``note_span``), at the program's text size. It wraps at its words, so a long title
-    never makes the tab wider than the window, and the whole of it can be read; and at each change
-    of the text size its note is drawn again at the new level's size."""
-    line = QLabel(text)
+    """What the card says of the record under its name: its title and an Oxford part's note
+    (``note_span``), at the program's text size. It wraps at its words, so a long title never makes
+    the tab wider than the window, and the whole of it can be read; and at each change of the text
+    size its note is drawn again at the new level's size."""
+    line = FlowText(text)
     theme.follow_text_size(line, 0)
-    line.setWordWrap(True)
     line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     on_font_change(line, lambda: line.setText(_NOTE_HEAD.sub(_note_head(), line.text())))
     return line

@@ -292,23 +292,16 @@ def test_the_cambridge_resolver_gets_the_page_from_0(monkeypatch, page_num, page
     assert w._resolve(SID, page_num, meta, None) == (meta, page_idx), 'the positional fallback'
 
 
-def test_the_info_line_puts_the_title_on_its_own_line_in_both_places():
-    """on_browse_enriched_loaded wrote "shelfmark | title" on one line, and browse_render_page,
-    which it calls a moment later, the title on a second line: the image pane moved up and down
-    and the image with it."""
-    import ast
+def test_the_record_is_written_in_as_many_lines_in_both_places():
+    """on_browse_enriched_loaded wrote an Oxford part's title and the record's on one line, and
+    browse_render_page, which it calls a moment later, on two: the image pane moved up and down and
+    the image with it. Both now put each on a line of its own."""
     import inspect
-    import textwrap
     import genizah_app
     for fn in (genizah_app.GenizahGUI.on_browse_enriched_loaded, genizah_app.GenizahGUI.browse_render_page):
-        tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
-        joins = [n.value for n in ast.walk(tree) if isinstance(n, ast.AugAssign)
-                 and isinstance(n.value, ast.JoinedStr)
-                 and any(isinstance(x, ast.Name) and x.id == 'truncated' for x in ast.walk(n.value))]
-        assert joins, fn.__name__
-        for js in joins:
-            assert isinstance(js.values[0], ast.Constant) and js.values[0].value.startswith('<br/>'), (
-                fn.__name__, ast.unparse(js))
+        source = inspect.getsource(fn)
+        assert source.count("about.append(truncated)") == 2, fn.__name__        # with a part, and without
+        assert source.count('"<br/>".join(about)') == 1, fn.__name__
 
 
 def _bind(w, *names):

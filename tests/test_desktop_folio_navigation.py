@@ -152,9 +152,11 @@ def test_folio_label_in_browse_nav(genizah_app_source):
     assert 'lbl_browse_folio' in genizah_app_source, \
         "Browse nav should have lbl_browse_folio label"
 
-    # Check it's added to nav_bar layout
-    assert 'nav_bar.add(self.lbl_browse_folio, -1)' in genizah_app_source, \
-        "lbl_browse_folio should be added to nav_bar"
+    # Check it stands before the page list, whose rows are the folios' names
+    bars = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'desktop', 'browse_bars.py'),
+                encoding='utf-8').read()
+    assert 'win.lbl_browse_folio, win.combo_browse_page' in bars, \
+        "lbl_browse_folio should stand before the page list"
 
     # Check that page count label exists
     assert 'lbl_browse_page_count' in genizah_app_source, \

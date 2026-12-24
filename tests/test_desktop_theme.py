@@ -57,7 +57,8 @@ def test_every_rule_is_scoped_to_a_button_with_a_role(dark):
     selectors = [selector for selector, _props in _rules(theme.build_stylesheet(dark))]
     assert selectors
     for selector in selectors:
-        assert re.match(r'^QPushButton\[role="(primary|danger|quiet|toggle)"\]', selector), selector
+        assert re.match(r'^(QPushButton\[role="(primary|danger|quiet|toggle|flat)"\]|QToolButton\[role="flat"\])',
+                        selector), selector
 
 
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
@@ -121,10 +122,13 @@ def test_a_disabled_button_is_grey_whatever_its_role(role, dark):
     sheet = theme.build_stylesheet(dark)
     tones = theme.shades(dark)
     disabled = _rule(sheet, role, ":disabled")
-    assert disabled["background-color"] == tones.disabled_bg
     assert disabled["color"] == tones.disabled_text
     assert disabled["background-color"] != theme.DANGER
-    assert disabled["border-color"] != _rule(sheet, role)["border"].split()[-1]
+    if role == theme.FLAT_ROLE:                 # no ground and no frame, on or off: grey text alone
+        assert disabled["background-color"] == disabled["border-color"] == "transparent"
+    else:
+        assert disabled["background-color"] == tones.disabled_bg
+        assert disabled["border-color"] != _rule(sheet, role)["border"].split()[-1]
     assert disabled["color"] != _rule(sheet, role)["color"]
     # Written last among the role's rules: of two rules that match, the later one is used.
     selectors = [s for s, _p in _rules(sheet) if s.startswith(f'QPushButton[role="{role}"]')]
@@ -543,9 +547,8 @@ def test_the_red_and_the_grey_buttons_are_the_danger_and_the_quiet_role():
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     assert app_src.count("theme.set_role(self.btn_scoring, theme.QUIET_ROLE)") == 2
     assert app_src.count("theme.set_role(self.btn_b_edit, theme.DANGER_ROLE)") == 1
-    # Edit again, in the one method every way out of edit mode calls: the role is given back, not
-    # styled over.
-    assert app_src.count("theme.clear_role(self.btn_b_edit)") == 1
+    # Edit again, in the one method every way out of edit mode calls: a flat button, as beside it.
+    assert app_src.count("theme.set_role(self.btn_b_edit, theme.FLAT_ROLE)") == 1
     assert "self.btn_b_edit.setStyleSheet(" not in app_src
     assert app_src.count("theme.set_role(self._catalog_clear_all_btn, theme.DANGER_ROLE)") == 1
     community = (ROOT / "desktop/corrections_ui.py").read_text(encoding="utf-8")
@@ -610,7 +613,8 @@ def test_the_translations_buttons_are_toggles():
     for path, text in _desktop_sources().items():
         assert "btn_search_translations" not in text, path
         assert "_search_toggle_translations" not in text, path
-    assert app_src.count("theme.set_role(self.btn_b_translations, theme.TOGGLE_ROLE, narrow=True)") == 1
+    bars = (ROOT / "desktop/browse_bars.py").read_text(encoding="utf-8")
+    assert "(win.btn_b_translations, None)" in bars[:bars.index("flat(button, icon)")]    # flat: on, a toggle's look
     viewer = (ROOT / "desktop/result_dialog.py").read_text(encoding="utf-8")
     for name in ("self.btn_rd_translations", "self.btn_compact_translations"):
         assert viewer.count(f"theme.set_role({name}, theme.TOGGLE_ROLE)") == 1, name
@@ -649,6 +653,33 @@ def test_a_marked_button_has_the_toggles_on_look_and_off_its_off_look_in_the_sam
     assert "::menu-button" not in theme.marked_sheet(False, False)
 
 
+def test_a_marked_button_among_flat_ones_has_no_frame_when_off():
+    """Browse's Joins: outlined when there are joins, a flat button's look when there are none, and
+    as tall both ways. It stays so when the marking or the scheme changes."""
+    joins, tones = _Button(kind="QToolButton"), theme.LIGHT
+    theme.set_marked(joins, False, flat=True)
+    off = dict(_rules(joins.sheet))
+    assert off["QToolButton"]["background-color"] == "transparent"
+    assert off["QToolButton"]["border"] == f"{theme.BORDER}px solid transparent"
+    assert off["QToolButton:disabled"]["background-color"] == off["QToolButton:disabled"]["border-color"] == "transparent"
+    assert off["QToolButton:hover"]["background-color"] == tones.flat_hover
+    theme.set_marked(joins, True)                       # still told so
+    on = dict(_rules(joins.sheet))["QToolButton"]
+    assert on["border"] == f"{theme.MARKED_ON_BORDER}px solid {tones.toggle_on_border}"
+    for rule, border in ((off["QToolButton"], theme.BORDER), (on, theme.MARKED_ON_BORDER)):
+        up_and_down = int(rule["padding"].split()[0].removesuffix("px"))
+        assert up_and_down + border == theme.PADDING_V + theme.BORDER
+
+
+@pytest.mark.parametrize("tones", [theme.LIGHT, theme.DARK], ids=["light", "dark"])
+def test_what_a_flat_button_and_the_card_say_reads_on_their_grounds(tones):
+    """WCAG AA for text, 4.5:1: a flat button's label under the pointer and pressed, on the card, and
+    the muted text (a system number) on the card."""
+    for ground in (tones.flat_hover, tones.flat_pressed, tones.card_bg):
+        assert _contrast(tones.quiet_text, ground) >= 4.5, ground
+    assert _contrast(tones.muted_text, tones.card_bg) >= 4.5
+
+
 def test_a_theme_switch_redraws_a_marked_button_too():
     joins, plain = _Button(kind="QToolButton"), _Button(kind="QToolButton")
     theme.set_marked(joins, True)
@@ -675,8 +706,8 @@ def test_the_joins_buttons_are_marked_when_the_page_has_joins_and_plain_when_not
     """Browse and the Manuscript Viewer's two: they were filled green or grey (blue before the
     page was read), with white text."""
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
-    assert app_src.count("theme.set_marked(self.btn_b_joins, True)") == 3
-    assert app_src.count("theme.set_marked(self.btn_b_joins, False)") == 2      # made, and none
+    assert app_src.count("browse_bars.show_joins(self.btn_b_joins, ") == 3
+    assert app_src.count("browse_bars.show_joins(self.btn_b_joins)") == 2      # made, and none
     viewer = (ROOT / "desktop/result_dialog.py").read_text(encoding="utf-8")
     for name in ("self.btn_joins", "self.btn_compact_joins"):
         assert viewer.count(f"theme.set_marked({name}, True)") == 2, name

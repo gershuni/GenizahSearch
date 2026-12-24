@@ -434,9 +434,11 @@ class ActionsHoverWidget(QWidget):
 
 
 def show_list_state(button, in_list=False):
-    """An Add to List button: "List" and a star, hollow, or full once the page is in a list."""
+    """An Add to List button: "List" and a star, hollow, or full once the page is in a list; the
+    star alone on a button told so (its property ``starOnly``: Browse's card)."""
     from desktop.widgets.icons import show_star
-    button.setText(tr('List'))
+    if not button.property("starOnly"):
+        button.setText(tr('List'))
     show_star(button, in_list)
 
 
@@ -568,9 +570,13 @@ def text_lines_to_html(text):
     the search-hit markers survive for ``markers_to_bold_html`` afterwards.
     ``ResultDialog._htmlify`` already did this; the Browse paths and the PGP/FGP
     paths did not.
+
+    Spaces at a line's end are dropped: Qt gives them room at the end of a right-to-left line, and
+    pushed its first letter past the right margin, where it was cut.
     """
     if not text:
         return text
+    text = re.sub(r'[ \t\r]+\n', '\n', text)
     return html.escape(text, quote=False).replace('\n', '<br>')
 
 

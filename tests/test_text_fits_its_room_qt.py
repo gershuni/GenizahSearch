@@ -585,7 +585,8 @@ _TOOLBARS = {
                "filter_chip_count_label": (-0.75, None, None), "results_placeholder": (3, None, None),
                "_zero_result_back_btn": (0, None, None), "gap_input": (0, 50, None),
                "tag_search_combo": (None, None, 300), "exclude_input": (None, None, 120)},
-    "browse": {"browse_fl_input": (0, 140, None), "browse_info_lbl": (0, None, None),
+    "browse": {"browse_go_box": (0, 160, None), "browse_find_input": (0, 120, None),
+               "browse_name_lbl": (4, None, None), "browse_info_lbl": (0, None, None),
                "browse_shelf_place": (0, None, None), "local_filter_inactive_lbl_parallels": (-0.75, None, None),
                "lbl_browse_folio": (0, None, None), "lbl_browse_page_count": (-0.75, None, None),
                "combo_browse_page": (0, None, None), "combo_browse_volume": (0, None, None),
@@ -686,13 +687,12 @@ def test_browse_record_line_redraws_its_note_at_a_new_text_size(monkeypatch):
 @pytest.mark.parametrize("lang", ["en", "he"])
 def test_browse_record_line_wraps_a_long_title_inside_the_window_at_the_largest_size(
         monkeypatch, _windows_font, lang):
-    """Browse's line under its toolbar holds the record's library and shelfmark, and its title up to
-    100 letters (desktop/title_helpers.py): JTS Ms. ENA NS 50.8's, on one line, is some 1,460 px at
-    this size, and made the tab some 1,500 px wide. The line wraps at its words: the title adds
-    nothing to the tab's least width, and with the image hidden at 1,024 px, and shown at 1,400 px,
-    the tab is as wide as asked, nothing runs past it, and the whole title is on the line, every
-    line of it shown. (With the image shown the row over the text and the image need more than
-    1,024 px at this size, whatever the title.)"""
+    """The card's line under the record's name holds its title, up to 100 letters
+    (desktop/title_helpers.py): JTS Ms. ENA NS 50.8's, on one line, is some 1,460 px at this size,
+    and made the tab some 1,500 px wide. The line wraps at its words: the title adds
+    nothing to the tab's least width, and at 1,024 and 1,400 px, with the image and without it, the
+    tab is as wide as asked, nothing runs past it, and the whole title is on the line, every line of
+    it shown."""
     owner, panel = _built(monkeypatch, "browse", lang)
     try:
         _record(owner, "990053020330205171", "JTS", "ENA NS 50.8", "Letters")
@@ -703,7 +703,7 @@ def test_browse_record_line_wraps_a_long_title_inside_the_window_at_the_largest_
         line = owner.browse_info_lbl
         assert _LONG_TITLE in line.text(), line.text()
         assert panel.minimumSizeHint().width() == least, (lang, panel.minimumSizeHint().width(), least)
-        for image, width in ((True, 1400), (False, 1024), (False, 1400)):
+        for image, width in ((True, 1400), (True, 1024), (False, 1024), (False, 1400)):
             owner.btn_b_toggle_img.setChecked(image)
             owner.toggle_browse_image()
             _turns()                   # the tab's least width follows the image before it is resized
@@ -714,7 +714,7 @@ def test_browse_record_line_wraps_a_long_title_inside_the_window_at_the_largest_
             assert not off, (lang, image, width, off)
             at = line.mapTo(panel, QPoint(0, 0)).x()
             assert 0 <= at and at + line.width() <= width, (lang, image, width, at, line.width())
-            assert line.height() >= line.heightForWidth(line.width()) > 2 * line.fontMetrics().height(), (
+            assert line.height() >= line.heightForWidth(line.width()) > 1.5 * line.fontMetrics().height(), (
                 lang, image, width, line.height(), line.heightForWidth(line.width()))
     finally:
         _closed(owner, panel)
@@ -768,7 +768,8 @@ def test_browse_place_on_the_shelf_wraps_inside_the_window_at_the_largest_size(
             assert place.height() >= place.heightForWidth(place.width()) > 0, (
                 lang, image, width, place.height(), place.heightForWidth(place.width()))
         assert place.height() > 1.5 * place.fontMetrics().height(), (lang, place.height())  # at 1,024 px: two lines
-        theme.set_text_level(_APP, 0, 9.0)                     # at the usual size: one line, as before
+        theme.set_text_level(_APP, 0, 9.0)                     # at the usual size, in a usual window: one line
+        panel.resize(1280, 900)
         _turns()
         assert place.height() < 1.5 * place.fontMetrics().height(), (lang, place.height())
     finally:
@@ -777,14 +778,11 @@ def test_browse_place_on_the_shelf_wraps_inside_the_window_at_the_largest_size(
 
 @pytest.mark.parametrize("lang", ["en", "he"])
 def test_browse_lists_fit_the_text_pane_at_the_largest_size(monkeypatch, _windows_font, lang):
-    """The page and volume lists stay in Browse's row over the text at any width (a list cannot go
-    into its More menu). With the image shown, the text pane of a window 1,280 px wide at this size is
-    some 800 px (787 px in this panel, 1,400 px wide); the two lists at their old widths grown with
-    the text (250 and 425 px) made the row's fixed controls 1,163 px, and the volume list ran under the
-    image. The page list is as wide as its rows; where the row is narrower than the volume list's
-    rows, the list shows the volume's name without its page count ("כרך 1"), the whole row in its
-    tooltip, and where it has room the whole row. Both lie inside the row. (Only this test measures
-    the volume list's text: the test above leaves alone what shortens its own.)"""
+    """The page and volume lists stay in Browse's page bar at any width. The page list is as wide as
+    its rows; where the bar is narrower than the volume list's rows, the list shows the volume's name
+    without its page count ("כרך 1"), the whole row in its tooltip, and where it has room the whole
+    row. Both lie inside the bar. (Only this test measures the volume list's text: the test above
+    leaves alone what shortens its own.)"""
     from desktop import browse_toolbar
     from genizah_core import tr
     owner, panel = _built(monkeypatch, "browse", lang)
@@ -792,7 +790,8 @@ def test_browse_lists_fit_the_text_pane_at_the_largest_size(monkeypatch, _window
         _volumes(owner, panel)
         _turns()
         pages, volumes, row = owner.combo_browse_page, owner.combo_browse_volume, owner.browse_nav_row
-        assert owner.lbl_browse_folio.text() == f"{tr('Folio')} 3r" and owner.lbl_browse_folio.isVisibleTo(row)
+        assert owner.lbl_browse_folio.text() == tr("Folio") and owner.lbl_browse_folio.isVisibleTo(row)
+        assert pages.currentText() == "3r"
         assert owner.lbl_browse_page_count.text() == f"{tr('of')} 253 {tr('pages')}"
         assert volumes.isVisibleTo(row) and volumes.count() == 2 and pages.count() == 253
         assert pages.width() == max(browse_toolbar.PAGE_WIDTH, theme.label_room(pages)[0])
@@ -846,7 +845,8 @@ _WIDTHS = (800, 900, 1024, 1400)      # the main window's least width (_main_win
 _NARROW = [("search", None), ("search", "running"), ("search", "mode responsa"), ("search", "mode Regex"),
            ("search", "mode variants"), ("search", "advanced, finished"), ("search", "a long exclusion"),
            ("composition", None), ("composition", "letter-level"),
-           ("lists", None), ("lists", "an item shown"), ("lists", "shelf tree open"), ("lists", "a long tag")]
+           ("lists", None), ("lists", "an item shown"), ("lists", "shelf tree open"), ("lists", "a long tag"),
+           ("browse", None)]
 #: Short windows: the main window's least size (_main_window_floor, 800 x 520) and a small laptop's.
 _SHORT = ((800, 520), (800, 600))
 _TALL = [("search", None), ("search", "running"), ("search", "mode responsa"), ("composition", None),

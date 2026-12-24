@@ -29,16 +29,16 @@ FAMILY = "Material Icons Outlined"
 # The Material names the desktop draws, by the website's name for each (``ui.icon('save')``).
 NAMES = (
     "account_circle", "add_link", "anchor", "arrow_downward", "arrow_upward", "auto_stories",
-    "brightness_6", "cancel", "check_circle", "close", "comment", "compare", "compare_arrows",
+    "brightness_6", "cancel", "check_circle", "chevron_left", "chevron_right", "close", "comment", "compare", "compare_arrows",
     "content_copy", "contrast", "crop", "delete", "description", "download", "edit", "edit_note",
     "explore", "fact_check", "flip_to_back", "flip_to_front", "folder", "format_quote", "fullscreen",
     "help_center", "help_outline", "highlight_alt", "history", "home", "hourglass_top", "image", "info", "invert_colors",
     "keyboard", "language", "library_add", "lightbulb", "link", "lock", "menu", "menu_book",
-    "new_releases", "note", "note_add", "open_in_new", "palette", "pause", "play_arrow",
+    "new_releases", "note", "note_add", "open_in_new", "palette", "pause", "play_arrow", "print",
     "publish", "push_pin", "radio_button_unchecked", "refresh", "restart_alt", "rotate_left",
-    "rotate_right", "save", "schedule", "search", "sell", "send", "settings", "star", "star_border",
+    "rotate_right", "save", "schedule", "search", "sell", "send", "settings", "skip_next", "skip_previous", "star", "star_border",
     "straighten", "swap_horiz", "sync_alt", "thumb_down", "thumb_up", "translate", "tune", "visibility",
-    "visibility_off", "warning",
+    "visibility_off", "warning", "zoom_in", "zoom_out",
 )
 
 

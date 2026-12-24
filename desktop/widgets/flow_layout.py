@@ -23,14 +23,18 @@ given a stretch (``addWidget(w, 1)``, ``insertWidget``, ``setStretchFactor``)
 takes the room its line has left, at least its own least width, and a stretch
 (``addStretch``, ``insertStretch``) pushes what follows it on its line to the
 far end, as in a box layout; where the line is too short, what does not fit
-goes to the next line, last item first.
+goes to the next line, last item first. An item with a stretch that wraps its
+own text or controls (``FlowText``, a FlowWidget) is as tall as it needs at the
+width its line gives it.
 """
 
 from __future__ import annotations
 
+import math
+
 from PyQt6.QtCore import QEvent, QPoint, QRect, QSize, Qt
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QFrame, QLayout, QScrollArea, QSizePolicy, QSpacerItem, QStyle, QWidget
+from PyQt6.QtGui import QGuiApplication, QTextDocument, QTextOption
+from PyQt6.QtWidgets import QFrame, QLabel, QLayout, QScrollArea, QSizePolicy, QSpacerItem, QStyle, QWidget
 
 
 class FlowLayout(QLayout):
@@ -263,6 +267,10 @@ class FlowLayout(QLayout):
 
         y = effective_rect.y()
         for n, line in enumerate(lines):
+            if any(item in self._stretch and item.hasHeightForWidth() for item, _size in line):
+                for (item, size), width in zip(line, self._widths(line, effective_rect, h_space)):
+                    if item in self._stretch and item.hasHeightForWidth():
+                        size.setHeight(max(item.minimumSize().height(), item.heightForWidth(width)))
             line_height = max((size.height() for _item, size in line), default=0)
             if not test_only:
                 self._place(line, effective_rect, y, line_height, h_space, rtl)
@@ -270,25 +278,34 @@ class FlowLayout(QLayout):
                 y += line_height + v_space
         return y + line_height - rect.y() + margins.bottom()
 
-    def _place(self, line, effective_rect, y, line_height, h_space, rtl):
-        """Place one line's items: the room the line has left goes to its items with a stretch
-        (by their factors, each up to its greatest width), else to its stretches; with neither,
-        ``add_at_end``'s widget goes to the line's far end. Items are laid out left-to-right first;
-        for RTL each item's x is then mirrored around the layout's own rect -- not per line -- so
-        every line's leading edge (first inserted item) lands on the same right edge, exactly like
-        QStyle.visualRect would, without calling it per item."""
-        widths = [size.width() for _item, size in line]
-        shown = [k for k, (item, _size) in enumerate(line) if item.widget() is not None]
-        spare = effective_rect.width() - sum(widths) - h_space * max(0, len(shown) - 1)
+    def _fill(self, line):
+        """What takes the room *line* has left: (its place in the line, its factor), its items with a
+        stretch, else its stretches."""
         fill = [(k, self._stretch[item]) for k, (item, _size) in enumerate(line) if self._stretch.get(item, 0) > 0]
-        if not fill:
-            fill = [(k, 1) for k, (item, _size) in enumerate(line) if item.widget() is None]
+        return fill or [(k, 1) for k, (item, _size) in enumerate(line) if item.widget() is None]
+
+    def _widths(self, line, effective_rect, h_space):
+        """The width of each of *line*'s items: the room the line has left goes to its items with a
+        stretch (by their factors, each up to its greatest width), else to its stretches."""
+        widths, fill = [size.width() for _item, size in line], self._fill(line)
+        shown = sum(1 for item, _size in line if item.widget() is not None)
+        spare = effective_rect.width() - sum(widths) - h_space * max(0, shown - 1)
         if spare > 0 and fill:
             total, given = sum(factor for _k, factor in fill), 0
             for n, (k, factor) in enumerate(fill):
                 share = spare - given if n == len(fill) - 1 else spare * factor // total
                 given += share
                 widths[k] = min(widths[k] + share, line[k][0].maximumSize().width())
+        return widths
+
+    def _place(self, line, effective_rect, y, line_height, h_space, rtl):
+        """Place one line's items at ``_widths``; on a line with no stretch, ``add_at_end``'s widget
+        goes to the far end. Items are laid out left-to-right first; for RTL each item's x is then
+        mirrored around the layout's own rect -- not per line -- so every line's leading edge (first
+        inserted item) lands on the same right edge, exactly like QStyle.visualRect would, without
+        calling it per item."""
+        widths, fill = self._widths(line, effective_rect, h_space), self._fill(line)
+        shown = [k for k, (item, _size) in enumerate(line) if item.widget() is not None]
         lefts, x = [], effective_rect.x()
         for k, (item, _size) in enumerate(line):
             if item.widget() is not None and k != shown[0]:
@@ -330,6 +347,46 @@ class FlowWidget(QWidget):
 
     def heightForWidth(self, width):
         return self.flow.heightForWidth(width)
+
+
+class FlowText(QLabel):
+    """A label for a flow layout's line: as wide as its text on one line where the line has the room,
+    wrapped at its words where it has not. (A QLabel that wraps asks for a width of its own choosing:
+    any text over some 20 letters asked for two lines.) *least*: the letters it gives way to."""
+
+    def __init__(self, text: str = "", parent=None, *, least: int = 12):
+        super().__init__(text, parent)
+        self._least, self._measured = least, None
+        self.setWordWrap(True)
+        policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def one_line(self) -> int:
+        """The width of its text with no line broken but at a line break of its own."""
+        key = (self.text(), self.font().toString())
+        if self._measured is None or self._measured[0] != key:
+            doc = QTextDocument()
+            doc.setDocumentMargin(0)
+            doc.setDefaultFont(self.font())
+            option = QTextOption()
+            option.setWrapMode(QTextOption.WrapMode.NoWrap)
+            doc.setDefaultTextOption(option)
+            if self.textFormat() == Qt.TextFormat.RichText or Qt.mightBeRichText(self.text()):
+                doc.setHtml(self.text())
+            else:
+                doc.setPlainText(self.text())
+            self._measured = (key, math.ceil(doc.idealWidth()) + 2)
+        margins = self.contentsMargins()
+        return self._measured[1] + margins.left() + margins.right() + 2 * self.margin()
+
+    def sizeHint(self):  # noqa: N802 - Qt API
+        width = self.one_line()
+        return QSize(width, max(self.heightForWidth(width), self.fontMetrics().height()))
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt API
+        return QSize(min(self.one_line(), self._least * self.fontMetrics().averageCharWidth()),
+                     self.fontMetrics().height())
 
 
 class CappedScroll(QScrollArea):

@@ -415,6 +415,7 @@ def test_images_that_arrive_while_the_desk_is_open_are_owed_to_browse(desk_open)
     host.browse_reading_desk_active = desk_open
     host.current_browse_volume_ie = None
     host._browse_ext_info_restore = False
+    host._browse_display_shelf.return_value = "Library | A"
     host.on_browse_enriched_loaded = types.MethodType(GUI.on_browse_enriched_loaded, host)
     host.on_browse_enriched_loaded(A, host.meta)
     if desk_open:

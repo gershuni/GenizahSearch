@@ -4,7 +4,7 @@ import html
 import re
 
 from PyQt6.QtWidgets import (
-    QApplication, QComboBox, QFileDialog, QFrame,
+    QApplication, QFileDialog, QFrame,
     QGraphicsPixmapItem, QGraphicsScene, QGraphicsSimpleTextItem,
     QGraphicsView, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox,
     QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget,
@@ -18,8 +18,10 @@ from PyQt6 import sip
 from genizah_core import Config, get_logger, tr
 from desktop import theme
 from desktop.image_loader import ImageLoaderThread, is_on_disk, memory_image
-from desktop.widgets import LabelWideButton, LibraryLinkButton, map_matching_image_index
+from desktop.widgets import LibraryLinkButton, map_matching_image_index
+from desktop.widgets.flow_layout import FlowWidget, flow_group
 from desktop.widgets.icons import IconLabel, set_icon
+from desktop.widgets.list_switch import ListSwitch
 from shared.codicological import bodleian_image_link_items, get_bodleian_links
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from shared.url_hosts import (CAMBRIDGE_HOSTS, MANCHESTER_HOSTS, OXFORD_HOSTS, PRINCETON_HOSTS,
@@ -703,6 +705,21 @@ class FullscreenImageWindow(QMainWindow):
         self.setFocus()
 
 
+def with_oxford_folio(meta, images_ext, folio, index):
+    """``(images_ext, index)`` with *folio* of an Oxford part among the images: when its list lacks the
+    folio, its two sides are added and *index* is the recto. One rule for the viewer and Browse's All
+    pages (desktop/all_pages.py)."""
+    if folio is None or not images_ext or any(image.get('folio_num') == folio for image in images_ext):
+        return images_ext, index
+    part, limits = meta.get('oxford_part_id', ''), (meta.get('oxford_part_metadata') or {}).get('folio_range', [])
+    if not part or len(limits) < 2 or not limits[0] <= folio <= limits[1]:
+        return images_ext, index
+    sides = [(side, _generate_oxford_dynamic_url(part, folio, side)) for side in 'ab']
+    images_ext = images_ext + [{'label': f'{folio}{side}', 'url': url, 'folio_num': folio, '_dynamic': True}
+                               for side, url in sides if url]
+    return images_ext, len(images_ext) - 2
+
+
 def default_source(meta, images_ext, images_nli, external_provider):
     """'ext', 'nli' or None: the list ``load_images`` shows first. One rule with the Browse
     neighbour prefetch (desktop/browse_prefetch.py), which fetches that list's page.
@@ -817,6 +834,10 @@ class ManuscriptViewerWidget(QWidget):
         self._thumbnail_ready.connect(self._on_thumbnail_ready)
         self.init_ui()
 
+    def add_tool(self, button):
+        """A button of the host's at the end of the image's bar (Browse's Hide Image)."""
+        self._image_tools.layout().addWidget(button)
+
     def set_adjustments_visible(self, visible):
         """Show or hide the image-adjustment row (the sliders keep their values)."""
         visible = bool(visible)
@@ -830,21 +851,23 @@ class ManuscriptViewerWidget(QWidget):
         layout.setSpacing(0)
         # Top Bar (Source + Zoom)
 
-        self.combo_source = QComboBox()
+        self.combo_source = ListSwitch()          # both sources in sight, one of them on
         self.combo_source.addItem("NLI")
         self.combo_source.addItem("External (Cambridge/Other)")
         self.combo_source.setVisible(False)
         self.combo_source.currentIndexChanged.connect(self._on_source_changed)
 
-        btn_zoom_out = QPushButton("-")
-        theme.follow_text_size(btn_zoom_out, 0, width=30)   # grows with the text
+        btn_zoom_out = QPushButton()
+        set_icon(btn_zoom_out, "zoom_out", label=False)
+        btn_zoom_out.setToolTip(tr("Zoom Out"))
         btn_zoom_out.clicked.connect(lambda: self.scroll_area.zoom_out())
 
-        btn_zoom_in = QPushButton("+")
-        theme.follow_text_size(btn_zoom_in, 0, width=30)
+        btn_zoom_in = QPushButton()
+        set_icon(btn_zoom_in, "zoom_in", label=False)
+        btn_zoom_in.setToolTip(tr("Zoom In"))
         btn_zoom_in.clicked.connect(lambda: self.scroll_area.zoom_in())
 
-        # Rotation controls
+        # Rotation controls: quarter turns in the bar, the slider with the adjustments
         self.slider_rotation = QSlider(Qt.Orientation.Horizontal)
         self.slider_rotation.setRange(0, 360)
         self.slider_rotation.setValue(0)
@@ -856,17 +879,15 @@ class ManuscriptViewerWidget(QWidget):
         btn_rot_left = QPushButton()
         set_icon(btn_rot_left, "rotate_left", label=False)
         btn_rot_left.setToolTip(tr("Rotate Left 90\u00b0"))
-        theme.follow_text_size(btn_rot_left, 0, width=30)
         btn_rot_left.clicked.connect(lambda: self.adjust_rotation(-90))
 
         btn_rot_right = QPushButton()
         set_icon(btn_rot_right, "rotate_right", label=False)
         btn_rot_right.setToolTip(tr("Rotate Right 90\u00b0"))
-        theme.follow_text_size(btn_rot_right, 0, width=30)
         btn_rot_right.clicked.connect(lambda: self.adjust_rotation(90))
 
-        btn_rot_reset = LabelWideButton(tr('Reset'))   # as wide as its label and icon
-        set_icon(btn_rot_reset, "restart_alt", emoji="\u21a9\ufe0f")
+        btn_rot_reset = QPushButton()
+        set_icon(btn_rot_reset, "restart_alt", emoji="\u21a9\ufe0f", label=False)
         btn_rot_reset.setToolTip(tr("Reset rotation"))
         btn_rot_reset.clicked.connect(lambda: self.slider_rotation.setValue(0))
 
@@ -880,49 +901,36 @@ class ManuscriptViewerWidget(QWidget):
         self.btn_ktiv.clicked.connect(self._open_ktiv_viewer)
         self._ktiv_sys_id = None
 
-        # One overflow row instead of a sideways-scrolling strip.
-        # When the pane is narrow the labelled buttons shrink to
-        # their icons first, then the least used move into "More" (the
-        # rotation slider, which a menu cannot hold, simply leaves the row;
-        # the 90-degree buttons stay). Zoom, fullscreen and the adjustments
-        # toggle always stay.
-        from desktop.widgets.overflow_row import PINNED, OverflowRow
-        self.image_toolbar = OverflowRow(tr("More"), spacing=4)
-        self.image_toolbar.setContentsMargins(5, 5, 5, 5)
-        self.image_toolbar.add(self.combo_source, PINNED)
-        _spacer = QWidget()
-        self.image_toolbar.add(_spacer, PINNED, stretch=True)
-        self.image_toolbar.add(self.btn_ktiv, 2)
-        self.image_toolbar.add(self.btn_external, 2)
-        self.image_toolbar.add(btn_rot_left, 1)
-        self.image_toolbar.add(self.slider_rotation, 3)
-        self.image_toolbar.add(btn_rot_right, 1)
-        self.image_toolbar.add(btn_rot_reset, 1)
-        self.image_toolbar.add(btn_zoom_out, PINNED)
-        self.image_toolbar.add(btn_zoom_in, PINNED)
-
         # Fullscreen button
         btn_fullscreen = QPushButton()
         set_icon(btn_fullscreen, "fullscreen", label=False)
         btn_fullscreen.setToolTip(tr("Fullscreen"))
-        theme.follow_text_size(btn_fullscreen, 0, width=30)
         btn_fullscreen.clicked.connect(self._open_fullscreen)
-        self.image_toolbar.add(btn_fullscreen, PINNED)
 
-        # Shows or hides the brightness / contrast / gamma row below. On a short
-        # screen that row costs image height the reader needs more
-        # (set_adjustments_visible; seen at 300%).
+        # Shows or hides the brightness / contrast / gamma / free rotation row below, closed at
+        # first: it takes image height, and most pages need none of it.
         self.btn_adjust = QPushButton()
         set_icon(self.btn_adjust, "tune", label=False)
         self.btn_adjust.setToolTip(tr("Image adjustments"))
         self.btn_adjust.setAccessibleName(tr("Image adjustments"))
         self.btn_adjust.setCheckable(True)
-        self.btn_adjust.setChecked(True)
-        theme.follow_text_size(self.btn_adjust, 0, width=30)
         self.btn_adjust.toggled.connect(self.set_adjustments_visible)
-        self.image_toolbar.add(self.btn_adjust, PINNED)
         self._fullscreen_window = None
 
+        # One line over the image, every button in sight: a pane too narrow for it wraps whole
+        # groups. site_links is the host's to hide where it shows the links itself (Browse).
+        for button in (btn_zoom_out, btn_zoom_in, btn_rot_left, btn_rot_right, btn_rot_reset, btn_fullscreen,
+                       self.btn_adjust, self.btn_ktiv, self.btn_external):
+            theme.set_role(button, theme.FLAT_ROLE)
+        self.site_links = flow_group(self.btn_ktiv, self.btn_external, spacing=2)
+        self._image_tools = flow_group(btn_zoom_out, btn_zoom_in, btn_rot_left, btn_rot_right, btn_rot_reset,
+                                       self.btn_adjust, btn_fullscreen, spacing=0)
+        self.image_toolbar = FlowWidget(margin=0, h_spacing=6, v_spacing=2)
+        self.image_toolbar.setContentsMargins(5, 2, 5, 2)
+        self.image_toolbar.add_widget(self.combo_source)
+        self.image_toolbar.add_widget(self.site_links)
+        self.image_toolbar.flow.addStretch()
+        self.image_toolbar.add_widget(self._image_tools)
         layout.addWidget(self.image_toolbar)
 
         # 260902 (debug/oxford-fgp-image-mismatch.md sub-issue A): visible
@@ -938,58 +946,45 @@ class ManuscriptViewerWidget(QWidget):
         self.lbl_fallback_notice.setVisible(False)
         layout.addWidget(self.lbl_fallback_notice)
 
-        # Image adjustment controls bar
-        adj_bar = QHBoxLayout()
-        adj_bar.setContentsMargins(5, 2, 5, 2)
-
+        # Image adjustment controls bar: each slider wraps with its sign
         lbl_b = IconLabel("brightness_6", tip=tr("Brightness"))
         lbl_b.setStyleSheet("font-size: 14px; color: #888;")
-        adj_bar.addWidget(lbl_b)
         self.slider_brightness = QSlider(Qt.Orientation.Horizontal)
         self.slider_brightness.setRange(-100, 100)
         self.slider_brightness.setValue(0)
         self.slider_brightness.setMinimumWidth(40)
         self.slider_brightness.setMaximumWidth(100)
         self.slider_brightness.setToolTip(tr("Brightness"))
-        adj_bar.addWidget(self.slider_brightness)
 
         lbl_c = IconLabel("contrast", tip=tr("Contrast"))
         lbl_c.setStyleSheet("font-size: 14px; color: #888;")
-        adj_bar.addWidget(lbl_c)
         self.slider_contrast = QSlider(Qt.Orientation.Horizontal)
         self.slider_contrast.setRange(-100, 100)
         self.slider_contrast.setValue(0)
         self.slider_contrast.setMinimumWidth(40)
         self.slider_contrast.setMaximumWidth(100)
         self.slider_contrast.setToolTip(tr("Contrast"))
-        adj_bar.addWidget(self.slider_contrast)
 
         lbl_g = QLabel("\u03b3")  # Greek gamma letter
         lbl_g.setStyleSheet("font-size: 14px; color: #888; font-style: italic;")
         lbl_g.setToolTip(tr("Gamma"))
-        adj_bar.addWidget(lbl_g)
         self.slider_gamma = QSlider(Qt.Orientation.Horizontal)
         self.slider_gamma.setRange(20, 300)
         self.slider_gamma.setValue(100)
         self.slider_gamma.setMinimumWidth(40)
         self.slider_gamma.setMaximumWidth(100)
         self.slider_gamma.setToolTip(tr("Gamma"))
-        adj_bar.addWidget(self.slider_gamma)
 
         self.btn_invert = QPushButton()
         set_icon(self.btn_invert, "invert_colors", label=False)
         self.btn_invert.setCheckable(True)
-        theme.follow_text_size(self.btn_invert, 0, width=30)
         self.btn_invert.setToolTip(tr("Invert Colors"))
-        adj_bar.addWidget(self.btn_invert)
 
         btn_reset_adj = QPushButton()
         set_icon(btn_reset_adj, "restart_alt", label=False)
-        theme.follow_text_size(btn_reset_adj, 0, width=30)
         btn_reset_adj.setToolTip(tr("Reset Image"))
-        adj_bar.addWidget(btn_reset_adj)
-
-        adj_bar.addStretch()
+        for button in (self.btn_invert, btn_reset_adj):
+            theme.set_role(button, theme.FLAT_ROLE)
 
         # Connect adjustment controls
         self.slider_brightness.valueChanged.connect(
@@ -1010,7 +1005,13 @@ class ManuscriptViewerWidget(QWidget):
 
         btn_reset_adj.clicked.connect(_reset_adjustments)
 
-        self.adj_row = _make_scrollable_row(adj_bar)
+        self.adj_row = FlowWidget(margin=0, h_spacing=10, v_spacing=2)
+        self.adj_row.setContentsMargins(5, 2, 5, 2)
+        for group in ((lbl_b, self.slider_brightness), (lbl_c, self.slider_contrast), (lbl_g, self.slider_gamma),
+                      (self.btn_invert, btn_reset_adj),
+                      (IconLabel("rotate_right", tip=tr("Rotate image (0-360\u00b0)")), self.slider_rotation)):
+            self.adj_row.add_widget(flow_group(*group))
+        self.adj_row.setVisible(False)
         layout.addWidget(self.adj_row)
 
         # Attribution
@@ -1209,26 +1210,7 @@ class ManuscriptViewerWidget(QWidget):
         self._notice_transient = False
         self.lbl_fallback_notice.setVisible(False)
 
-        # For Oxford: check if target_folio is missing and add dynamic images
-        if target_folio is not None and self.images_ext:
-            folio_in_list = any(img.get('folio_num') == target_folio for img in self.images_ext)
-            if not folio_in_list:
-                oxford_part_id = meta.get('oxford_part_id', '')
-                oxford_part_meta = meta.get('oxford_part_metadata', {})
-                folio_range = oxford_part_meta.get('folio_range', [])
-                if oxford_part_id and len(folio_range) >= 2 and folio_range[0] <= target_folio <= folio_range[1]:
-                    # Generate dynamic URLs for this folio
-                    for side in ['a', 'b']:
-                        url = _generate_oxford_dynamic_url(oxford_part_id, target_folio, side)
-                        if url:
-                            self.images_ext.append({
-                                'label': f'{target_folio}{side}',
-                                'url': url,
-                                'folio_num': target_folio,
-                                '_dynamic': True
-                            })
-                    # Update initial_idx to point to the new recto image
-                    initial_idx = len(self.images_ext) - 2  # Index of recto (a)
+        self.images_ext, initial_idx = with_oxford_folio(meta, self.images_ext, target_folio, initial_idx)
 
         # Determine default source
         self.combo_source.blockSignals(True)

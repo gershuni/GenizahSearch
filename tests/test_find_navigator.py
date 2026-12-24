@@ -185,10 +185,11 @@ def test_browse_and_the_manuscript_viewer_build_one_on_their_text():
     attaches it to the text it finds in; the box no longer marks on its own."""
     app = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     viewer = (ROOT / "desktop" / "result_dialog.py").read_text(encoding="utf-8")
-    for src, box, nav, view, row in (
-            (app, "browse_find_input", "browse_find_nav", "browse_text", "browse_find_row"),
-            (viewer, "find_ms_input", "find_ms_nav", "text_ms", "ms_find_row")):
+    bars = (ROOT / "desktop" / "browse_bars.py").read_text(encoding="utf-8")
+    for src, box, nav, view, placed in (
+            (app, "browse_find_input", "browse_find_nav", "browse_text", 'win.browse_find_input), win.browse_find_nav,' in bars),
+            (viewer, "find_ms_input", "find_ms_nav", "text_ms", "ms_find_row.addWidget(self.find_ms_nav)" in viewer)):
         assert f"self.{nav} = FindNavigator(self.{box})" in src
-        assert f"{row}.addWidget(self.{nav})" in src
+        assert placed, nav
         assert f"self.{nav}.attach(self.{view})" in src
         assert f"self.{box}.textChanged.connect(lambda text: apply_find_highlight" not in src

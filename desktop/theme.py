@@ -41,6 +41,9 @@ The roles:
 * ``toggle``: a button that is on or off (Translations, Visual Similarity). Off, it looks like a
   quiet button; on, it is outlined in green on a pale green. Its label is the same weight both
   ways, so the button does not change width when it is pressed.
+* ``flat``: a tool in a bar that has many (Browse's bars, the image's). It has no frame until the
+  pointer is on it, so a frame is left to a field, a list, the main button and what is on. One
+  that can be on is then drawn as a toggle that is on. Always narrow; also for a tool button.
 
 A button whose state is something found, not a choice (Joins: the page has joined fragments or
 has none), is drawn like a toggle, on or off, with ``set_marked``, whatever its class. On, its
@@ -61,13 +64,16 @@ PRIMARY_ROLE = "primary"
 DANGER_ROLE = "danger"
 QUIET_ROLE = "quiet"
 TOGGLE_ROLE = "toggle"
-ROLES = (PRIMARY_ROLE, DANGER_ROLE, QUIET_ROLE, TOGGLE_ROLE)
+FLAT_ROLE = "flat"
+ROLES = (PRIMARY_ROLE, DANGER_ROLE, QUIET_ROLE, TOGGLE_ROLE, FLAT_ROLE)
 
 #: A role button that shares a fixed slot with another button (Stop beside Pause) sets this
 #: property to true: it has less padding at its sides, and its width is its code's alone.
 NARROW_PROPERTY = "narrow"
 #: On a button ``set_marked`` drew: true with the on look of a toggle, false with the off look.
 MARKED_PROPERTY = "marked"
+#: On a button ``set_marked`` drew with *flat*: off, it has no frame, as a flat button.
+MARKED_FLAT_PROPERTY = "markedFlat"
 #: The padding of a button ``set_marked`` draws: with the border, a tool button is as tall as
 #: Fusion draws one (23 px at 9 pt Segoe UI).
 MARKED_PADDING = 1
@@ -153,6 +159,15 @@ class Shades:
     hit_text: str
     #: A selected row of the results table: a tint, under the window's own text colour.
     row_selected: str
+    #: A flat button under the pointer, and pressed: on the window's ground and on the card's.
+    flat_hover: str
+    flat_pressed: str
+    #: The card that names what is open (Browse's manuscript): its ground and its edge.
+    card_bg: str
+    card_border: str
+    #: What is said beside the main thing (a system number, "of 12 pages"): AA on the window's
+    #: ground and on the card's.
+    muted_text: str
 
 
 LIGHT = Shades(
@@ -165,6 +180,8 @@ LIGHT = Shades(
     disabled_bg="#e5e7eb", disabled_text="#9ca3af", disabled_border="#d1d5db",
     focus_ring="#111827", quiet_focus=PRIMARY,
     hit_bg="#fde68a", hit_text="#1f2937", row_selected="#d1fae5",
+    flat_hover="#dde8e3", flat_pressed="#cbdad3", card_bg="#eef7f3", card_border="#bfe0d3",
+    muted_text="#5b6470",
 )
 DARK = Shades(
     primary_bg="#3a3d41", primary_text="#d1fae5", primary_border="#10b981",
@@ -176,6 +193,8 @@ DARK = Shades(
     disabled_bg="#3a3d41", disabled_text="#7d838c", disabled_border="#4b5057",
     focus_ring="#ffffff", quiet_focus="#34d399",
     hit_bg="#a16207", hit_text="#ffffff", row_selected="#064e3b",
+    flat_hover="#474b50", flat_pressed="#565b61", card_bg="#22332c", card_border="#3b5a4d",
+    muted_text="#aab2bd",
 )
 
 #: The line-break mark (``‖``) inside a results snippet: a grey that reads on either ground.
@@ -361,7 +380,38 @@ def build_stylesheet(dark: bool = False) -> str:
         hover=tones.quiet_hover, hover_border=tones.quiet_border, pressed=tones.quiet_pressed,
         pressed_border=tones.quiet_border, focus=tones.quiet_focus, weight="normal", tones=tones,
         checked=(tones.toggle_on_bg, tones.toggle_on_text, tones.toggle_on_border, tones.toggle_on_hover))
+    rules += _flat_rules(tones)
     return "\n".join(rules) + "\n"
+
+
+def _flat_rules(tones: Shades) -> list[str]:
+    """The flat role's rules, for a push button and a tool button: the box of a narrow role button,
+    with no frame and no ground of its own at rest or disabled. A menu it opens has no arrow: the
+    whole button opens it."""
+    grown = FOCUS_BORDER - BORDER
+    narrow = f'[{NARROW_PROPERTY}="true"]'
+    rules = []
+    for kind in ("QPushButton", "QToolButton"):
+        def of(state=""):
+            return f'{kind}[{ROLE_PROPERTY}="{FLAT_ROLE}"]{state}'
+        rules += [
+            f"{of()} {{ background-color: transparent; color: {tones.quiet_text}; "
+            f"border: {BORDER}px solid transparent; border-radius: {RADIUS}px; "
+            f"padding: {PADDING_V}px {NARROW_PADDING_H}px; font-weight: normal; }}",
+            f"{of(':hover')} {{ background-color: {tones.flat_hover}; }}",
+            f"{of(':pressed')} {{ background-color: {tones.flat_pressed}; }}",
+            f"{of(':checked')} {{ background-color: {tones.toggle_on_bg}; color: {tones.toggle_on_text}; "
+            f"border-color: {tones.toggle_on_border}; }}",
+            f"{of(':checked:hover')} {{ background-color: {tones.toggle_on_hover}; }}",
+            f"{of(':focus')} {{ border: {FOCUS_BORDER}px solid {tones.quiet_focus}; "
+            f"padding: {PADDING_V - grown}px {NARROW_PADDING_H - grown}px; }}",
+            f"{of(narrow)} {{ padding: {PADDING_V}px {NARROW_PADDING_H}px; }}",
+            f"{of(narrow + ':focus')} {{ padding: {PADDING_V - grown}px {NARROW_PADDING_H - grown}px; }}",
+            f"{of('::menu-indicator')} {{ image: none; }}",
+            f"{of(':disabled')} {{ background-color: transparent; color: {tones.disabled_text}; "
+            f"border-color: transparent; }}",
+        ]
+    return rules
 
 
 # -- Text size ------------------------------------------------------------------------------------
@@ -676,6 +726,8 @@ def set_role(button, role: str, *, narrow: bool | None = None) -> None:
     and a button told nothing is not narrow."""
     if role not in ROLES:
         raise ValueError(f"role must be one of {ROLES}, not {role!r}")
+    if role == FLAT_ROLE:
+        narrow = True
     if narrow is not None:
         button.setProperty(NARROW_PROPERTY, bool(narrow))
     button.setProperty(ROLE_PROPERTY, role)
@@ -691,14 +743,18 @@ def clear_role(button) -> None:
     _attach(button)
 
 
-def set_marked(button, on: bool) -> None:
+def set_marked(button, on: bool, *, flat: bool | None = None) -> None:
     """Draw *button* like a toggle, on (*on*) or off: for a button whose state is something
     found, not a choice. Both looks have the same border and padding, so the button keeps its
     size: a tool button with a menu is 11 px narrower with a stylesheet than without, so off is
     not "no stylesheet". Any button class; not a role button. Give it off when the button is
-    made. A switch between light and dark draws it again."""
+    made. A switch between light and dark draws it again. *flat*: off, it has no frame, for a
+    button among flat ones (Browse's Joins); left out, as it was told before."""
+    if flat is not None:
+        button.setProperty(MARKED_FLAT_PROPERTY, bool(flat))
     button.setProperty(MARKED_PROPERTY, bool(on))
-    _give_sheet(button, marked_sheet(button.inherits("QToolButton"), _scheme["dark"], bool(on)))
+    _give_sheet(button, marked_sheet(button.inherits("QToolButton"), _scheme["dark"], bool(on),
+                                     flat=bool(button.property(MARKED_FLAT_PROPERTY))))
 
 
 def _give_sheet(button, sheet: str) -> bool:
@@ -710,8 +766,10 @@ def _give_sheet(button, sheet: str) -> bool:
     return True
 
 
-def marked_sheet(tool_button: bool = False, dark: bool = False, on: bool = True) -> str:
-    """The stylesheet ``set_marked`` gives: the toggle's on or off look, and grey when disabled."""
+def marked_sheet(tool_button: bool = False, dark: bool = False, on: bool = True, *,
+                 flat: bool = False) -> str:
+    """The stylesheet ``set_marked`` gives: the toggle's on or off look, and grey when disabled.
+    *flat*: a flat button's off look, and its padding both ways."""
     kind = "QToolButton" if tool_button else "QPushButton"
     tones = shades(dark)
     if on:
@@ -721,16 +779,21 @@ def marked_sheet(tool_button: bool = False, dark: bool = False, on: bool = True)
     else:
         bg, text, border, hover = tones.quiet_bg, tones.quiet_text, tones.quiet_border, tones.quiet_hover
         width = BORDER
-    padding = MARKED_PADDING + BORDER - width
+        if flat:
+            bg, border, hover = "transparent", "transparent", tones.flat_hover
+    off_bg, off_border = ("transparent", "transparent") if flat else (tones.disabled_bg, tones.disabled_border)
+    padding = f"{MARKED_PADDING + BORDER - width}px"
+    if flat:            # as tall as the flat buttons beside it, and the menu's arrow inside
+        padding = f"{PADDING_V + BORDER - width}px {NARROW_PADDING_H + BORDER - width}px"
     # A tool button's menu arrow, drawn inside the border: with a box of its own it stood
     # outside the outline.
     arrow = (f"{kind}::menu-button {{ border: none; background: transparent; width: {MENU_ARROW_WIDTH}px; }}\n"
              if tool_button else "")
     return (f"{kind} {{ background-color: {bg}; color: {text}; border: {width}px solid {border}; "
-            f"border-radius: {RADIUS}px; padding: {padding}px; }}\n"
+            f"border-radius: {RADIUS}px; padding: {padding}; }}\n"
             f"{kind}:hover {{ background-color: {hover}; }}\n" + arrow +
-            f"{kind}:disabled {{ background-color: {tones.disabled_bg}; color: {tones.disabled_text}; "
-            f"border-color: {tones.disabled_border}; }}\n")
+            f"{kind}:disabled {{ background-color: {off_bg}; color: {tones.disabled_text}; "
+            f"border-color: {off_border}; }}\n")
 
 
 def role_of(button) -> str | None:

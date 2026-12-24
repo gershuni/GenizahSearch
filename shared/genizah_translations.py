@@ -8233,3 +8233,9 @@ TRANSLATIONS.update({
     "Clear this filter": "ביטול הסינון",
     "Open in Browse by Identification": "פתיחה בעיון לפי זיהוי",
 })
+
+# The bars of the desktop's Browse (desktop/browse_bars.py)
+TRANSLATIONS.update({
+    "Cite": "ציטוט",
+    "Open in:": "פתיחה ב:",
+})

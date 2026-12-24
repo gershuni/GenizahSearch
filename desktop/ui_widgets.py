@@ -26,7 +26,7 @@ import re
 from dataclasses import dataclass
 from html import escape as html_escape
 
-from PyQt6.QtGui import QFontMetrics, QPainter, QRegion
+from PyQt6.QtGui import QFontMetrics, QFontMetricsF, QPainter, QRegion
 from PyQt6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
@@ -104,8 +104,10 @@ class ElidingLabel(QLabel):
             self._apply_elide()
 
     def _width_of(self, text):
+        # The advance rounded up, not to the nearest pixel: on a screen scaled over 100% a letter is
+        # some fraction of a pixel wide, and a label a quarter of one too narrow cuts its last word.
         margins = self.contentsMargins()
-        return (QFontMetrics(self.font()).horizontalAdvance(text)
+        return (math.ceil(QFontMetricsF(self.font()).horizontalAdvance(text))
                 + margins.left() + margins.right() + 2 * self.margin())
 
     def _apply_elide(self):

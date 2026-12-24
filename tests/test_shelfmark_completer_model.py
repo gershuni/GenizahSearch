@@ -37,7 +37,7 @@ def _host():
     meta = types.SimpleNamespace(csv_bank=csv_bank, get_part_autocomplete_list=lambda: parts)
     host = QWidget()
     host.meta_mgr = meta
-    host.browse_shelf_input = QLineEdit(host)
+    host.browse_go_box = QLineEdit(host)
     return host
 
 
@@ -64,7 +64,7 @@ def test_completer_matching_settings_are_pinned():
     assert c.caseSensitivity() == Qt.CaseSensitivity.CaseInsensitive
     assert c.completionMode() == QCompleter.CompletionMode.PopupCompletion
     assert c.filterMode() == Qt.MatchFlag.MatchStartsWith
-    assert host.browse_shelf_input.completer() is c
+    assert host.browse_go_box.completer() is c
     assert c.valid_keys is host.valid_shelf_keys
 
 

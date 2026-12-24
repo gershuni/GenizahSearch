@@ -125,10 +125,6 @@ def reading_text_size() -> _ReadingTextSize:
 # Kept free between a fitted viewer and the screen edge (logical px).
 SCREEN_MARGIN = 12
 
-# Below this usable screen area (logical px) the viewer opens in its compact
-# arrangement. 1366x768 at 125% leaves about 1092x580.
-COMPACT_SCREEN = QSize(1200, 720)
-
 
 def fit_window_geometry(available: QRect, want: QSize, minimum: QSize,
                         center: QPoint, frame: QMargins):
@@ -317,13 +313,6 @@ class ResultDialog(QDialog):
         if center is None:
             center = self.frameGeometry().center()
         avail = screen.availableGeometry()
-        if not self.isVisible() and (avail.width() < COMPACT_SCREEN.width()
-                                     or avail.height() < COMPACT_SCREEN.height()):
-            # A small screen: start with the image-adjustment sliders folded away
-            # (one click on the image pane's gear brings them back).
-            viewer = getattr(self, 'ms_viewer', None)
-            if viewer is not None and hasattr(viewer, 'set_adjustments_visible'):
-                viewer.set_adjustments_visible(False)
         # A margin inside the screen edge: Windows' real frame (DWM shadow and
         # resize borders) is a few pixels wider than the one Qt reports, so a
         # window fitted flush to the edge ended about 15 px past it -- the start

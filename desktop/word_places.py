@@ -24,6 +24,7 @@ from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QTextCharF
 from PyQt6.QtWidgets import QApplication, QGraphicsPathItem, QPushButton, QTextEdit
 
 import genizah_core  # its load/save, looked up when called (tests patch them there)
+from desktop.browse_bars import beside_line_numbers
 from desktop.widgets.icons import set_icon
 from genizah_core import tr
 from shared.word_positions import WORD, Row, aspect_agrees, line_columns, marks_at, next_mark, standing, turned_round
@@ -402,10 +403,10 @@ class WordPlaces(QObject):
 
 # ---- Browse (genizah_app.py) ----
 
-def browse_places(owner: Any, row: Any) -> WordPlaces:
-    """Browse's places, and their button after "# Lines" in *row*."""
+def browse_places(owner: Any) -> WordPlaces:
+    """Browse's places, and their button beside "#", the line numbers' switch."""
     places = WordPlaces(owner.browse_text, owner.browse_viewer, owner._browse_page_key, owner)
-    row.insertWidget(row.indexOf(owner.btn_b_line_numbers) + 1, places.button)
+    beside_line_numbers(owner, places.button)
     return places
 
 

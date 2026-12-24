@@ -189,14 +189,14 @@ def _show(w, sid):
     w._sync_browse_cite_button()
 
 
-def test_browse_has_a_plain_button_beside_the_joins_button(browse):
+def test_browse_has_a_flat_button_after_what_is_known_of_the_page(browse):
+    from desktop import theme
     button = browse.btn_b_lookalikes
     assert isinstance(button, VisualSimilarityButton) and type(button).__bases__ == (QPushButton,)
-    assert button.styleSheet() == ""                 # a plain button: no style string of its own
+    assert theme.role_of(button) == theme.FLAT_ROLE  # no style string of its own
     bar = button.parentWidget().layout()
     widgets = [bar.itemAt(i).widget() for i in range(bar.count())]
-    assert widgets.index(button) == widgets.index(browse.btn_b_joins) + 1
-    assert widgets.index(browse.btn_b_view_comments) < widgets.index(button)
+    assert widgets.index(button) == widgets.index(browse.btn_b_measurements) + 1 == len(widgets) - 1
     assert explicitly_hidden(button)                 # nothing loaded: nothing to offer
 
 

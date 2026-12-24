@@ -200,12 +200,10 @@ def test_text_toggle_follows_the_image_pane(viewer):
     assert viewer.btn_toggle_text.isHidden()
 
 
-def test_small_screen_starts_with_the_image_sliders_folded(viewer):
-    assert not viewer.ms_viewer.adj_row.isHidden()
-    viewer.fit_on_screen(QPoint(546, 290), _Screen(SHORT))
-    assert viewer.ms_viewer.adj_row.isHidden()
-    assert not viewer.ms_viewer.btn_adjust.isChecked()
-    viewer.ms_viewer.btn_adjust.setChecked(True)          # one click brings them back
+def test_the_image_sliders_start_folded_and_one_click_opens_them(viewer):
+    """They take height from the image, on any screen; most pages need none of them."""
+    assert viewer.ms_viewer.adj_row.isHidden() and not viewer.ms_viewer.btn_adjust.isChecked()
+    viewer.ms_viewer.btn_adjust.click()
     assert not viewer.ms_viewer.adj_row.isHidden()
 
 

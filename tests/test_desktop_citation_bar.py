@@ -488,8 +488,9 @@ def test_cite_this_page_is_on_the_browse_toolbar():
     assert 'self.btn_b_cite = QPushButton(' in code, (
         'the Browse toolbar has no cite button, so the page citation removed '
         'from the bar has nowhere to live')
-    assert 'nav_bar.add(self.btn_b_cite, 1)' in code, (  # an overflow row
-        'the cite button is not on the Browse toolbar')
+    bars = (APP.parent / 'desktop' / 'browse_bars.py').read_text(encoding='utf-8')
+    page_bar = bars[bars.index('def page_bar('):bars.index('def show_local_file(')]
+    assert 'Group(win.btn_b_cite,' in page_bar, 'the cite button is not on the Browse toolbar'
     assert 'self.btn_b_cite.clicked.connect(self.copy_page_citation)' in code
     assert 'self.btn_b_cite.setEnabled(False)' in code, (
         'the cite button starts enabled, before any manuscript is loaded')

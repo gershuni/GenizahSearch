@@ -134,7 +134,8 @@ class _Window:
         self.results_table = QTableWidget(0, 3, self.search_tab)      # no results yet
         self.comp_tree = QTreeWidget(self.composition_tab)
         self.browse_sys_input = QLineEdit()
-        self.browse_shelf_input = QLineEdit(self.browse_tab)
+        self.browse_go_box = QLineEdit(self.browse_tab)
+        self.browse_shelf_input = QLineEdit()
         self.browse_fl_input = QLineEdit()
         self.current_browse_sid = None                    # no manuscript open in Browse
         self.is_searching = False
@@ -277,10 +278,10 @@ def test_ctrl_f_focuses_the_sections_own_field():
 def test_browse_with_nothing_open_takes_the_shelfmark():
     """Nothing to find in yet: the cursor goes where a shelfmark is typed."""
     w = _Window()
-    w.browse_shelf_input.setText("T-S 12.123")
-    assert w._open_section(2) is w.browse_shelf_input
-    assert w.tabs.focusWidget() is w.browse_shelf_input
-    assert w.browse_shelf_input.selectedText() == "T-S 12.123"
+    w.browse_go_box.setText("T-S 12.123")
+    assert w._open_section(2) is w.browse_go_box
+    assert w.tabs.focusWidget() is w.browse_go_box
+    assert w.browse_go_box.selectedText() == "T-S 12.123"
     w.current_browse_sid = "990001234560205171"
     assert w._focus_section_field() is w.browse_find_input
 
@@ -395,9 +396,9 @@ def test_ctrl_r_goes_to_the_sections_results_and_does_nothing_without_them():
     assert w._focus_section_results() is w.results_table
     assert w.results_table.currentRow() == 1
     w.tabs.setCurrentWidget(w.browse_tab)
-    w.browse_shelf_input.setFocus()
+    w.browse_go_box.setFocus()
     assert w._focus_section_results() is None               # Browse has no results list
-    assert w.focusWidget() is w.browse_shelf_input
+    assert w.focusWidget() is w.browse_go_box
 
 
 def test_clicks_on_a_section_land_in_results_and_ctrl_r_is_bound():
@@ -603,15 +604,17 @@ def test_the_card_names_the_list_browse_and_viewer_keys_as_bound(hebrew):
     assert _card_keys(sections["Parallels Search"]) == {"Ctrl+Enter"}
     moves = {"Ctrl+PgDown", "Ctrl+PgUp", f"Ctrl+Shift+{nxt}", f"Ctrl+Shift+{prev}"}
     find = {"Enter", "Shift+Enter"}                 # in the Find box: FindNavigator
-    assert _card_keys(sections["Browse by Shelfmark"]) == moves | find
+    pages = {f"Ctrl+{nxt}", f"Ctrl+{prev}"}
+    assert _card_keys(sections["Browse by Shelfmark"]) == moves | pages | find
     assert _card_keys(sections["Manuscript Viewer"]) == moves | find | {
         f"Ctrl+{nxt}", f"Ctrl+{prev}", "Ctrl+B", "Ctrl+F", "Ctrl+=", "Ctrl+-", "Ctrl+0", "Esc"}
     # Browse by Shelfmark: bound on its tab, to its buttons.
     browse = _method_source(_app_source(), "create_browse_tab")
     for needle in ("nxt, prev = arrow_keys(CURRENT_LANG == 'he')",
+                   '(f"Ctrl+{nxt}", self.btn_b_next,', '(f"Ctrl+{prev}", self.btn_b_prev,',
                    '("Ctrl+PgDown", self.btn_b_next,', '("Ctrl+PgUp", self.btn_b_prev,',
                    '(f"Ctrl+Shift+{nxt}", self.btn_next_ms,', '(f"Ctrl+Shift+{prev}", self.btn_prev_ms,',
-                   "shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)",
+                   "shortcut.setContext(Qt.ShortcutContext.WindowShortcut)",
                    "shortcut.activated.connect(button.click)"):
         assert needle in browse
 

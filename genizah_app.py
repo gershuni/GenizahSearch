@@ -68,7 +68,7 @@ from desktop.search_row1 import (
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
-from desktop import browse_hit, browse_toolbar, edit_mode
+from desktop import all_pages, browse_bars, browse_hit, browse_toolbar, edit_mode
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
@@ -105,7 +105,7 @@ from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_I
                                     show_mode_examples, signs_tooltip, source_text as _catalog_source_text,
                                     step_mode as _combo_step_mode, telemetry_mode as _combo_telemetry_mode)
 from desktop.qt_translations import install_qt_translations
-from desktop.widgets.flow_layout import CappedScroll, FlowLayout, FlowWidget, ScrollPane, flow_group
+from desktop.widgets.flow_layout import CappedScroll, FlowLayout, FlowText, FlowWidget, ScrollPane, flow_group
 from desktop.widgets.overflow_row import ICON_ONLY, OverflowRow
 from desktop.widgets.tab_order import chain_layouts
 from desktop.widgets.side_nav import (
@@ -2953,8 +2953,8 @@ class GenizahGUI(QMainWindow):
         self.shelf_model = model
         self.valid_shelf_keys = keys
         self.shelf_completer = _new_shelfmark_completer(model, keys, self)
-        if hasattr(self, 'browse_shelf_input'):
-            self.browse_shelf_input.setCompleter(self.shelf_completer)
+        if hasattr(self, 'browse_go_box'):
+            self.browse_go_box.setCompleter(self.shelf_completer)
         return True
 
     # Rows put in the completer's model per event-loop turn at startup: 252,000 rows in one go
@@ -2980,8 +2980,8 @@ class GenizahGUI(QMainWindow):
             self.shelf_model = model
             self.valid_shelf_keys = keys
             self.shelf_completer = _new_shelfmark_completer(model, keys, self)
-            if hasattr(self, 'browse_shelf_input'):
-                self.browse_shelf_input.setCompleter(self.shelf_completer)
+            if hasattr(self, 'browse_go_box'):
+                self.browse_go_box.setCompleter(self.shelf_completer)
         step(0)
              
     def init_ui(self):
@@ -4468,7 +4468,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_edit.setText(without_icon(tr("✏️ Edit")))
         self.btn_b_edit.setToolTip(tr("Enable edit mode to make corrections"))
         set_icon(self.btn_b_edit, "edit")
-        theme.clear_role(self.btn_b_edit)
+        theme.set_role(self.btn_b_edit, theme.FLAT_ROLE)
         self._browse_offer_edit(*getattr(self, '_browse_edit_offer', (True, True)))   # sent: as Exit Edit
 
     def _browse_message(self, text):
@@ -4479,10 +4479,11 @@ class GenizahGUI(QMainWindow):
         sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None), None)
 
     def _browse_offer_edit(self, enabled, visible=True):
-        """Edit only where a correction can be made: off on a My Library page, hidden on a synthetic
-        record. While editing, Exit Edit stays, enabled and shown, whatever the page: with no Cancel
+        """Edit only where a correction can be made: off on a My Library page and in All pages, hidden
+        on a synthetic record. While editing, Exit Edit stays, enabled and shown, whatever the page: with no Cancel
         in the edit bar, it is the one way out."""
         self._browse_edit_offer = (enabled, visible)
+        enabled = enabled and not all_pages.is_open(self)
         self.btn_b_edit.setEnabled(enabled or self.browse_edit_mode)
         self.btn_b_edit.setVisible(visible or self.browse_edit_mode)
 
@@ -5318,8 +5319,8 @@ class GenizahGUI(QMainWindow):
             if self.browse_version_combo.count() > 1:
                 self.browse_version_combo.setEnabled(True)
 
-                # If there's a current default that's not V0.8, select it
-                if current_default and current_default.get('source') != 'V0.8':
+                # If there's a current default that's not V0.8, select it (All pages has no one page's version)
+                if current_default and current_default.get('source') != 'V0.8' and not all_pages.is_open(self):
                     default_id = current_default.get('id')
                     for i in range(self.browse_version_combo.count()):
                         data = self.browse_version_combo.itemData(i)
@@ -5510,7 +5511,7 @@ class GenizahGUI(QMainWindow):
                     pgp_frags = get_fragments_for_document(pgp_doc.get('pgpid'))
                     # Filter to multi-fragment documents (>1 fragment)
                     if pgp_frags and len(pgp_frags) > 1:
-                        theme.set_marked(self.btn_b_joins, True)
+                        browse_bars.show_joins(self.btn_b_joins, len(pgp_frags))
                         header_action = self.joins_menu.addAction(
                             tr("{} connected fragments").format(len(pgp_frags)) + " [PGP]"
                         )
@@ -5553,7 +5554,7 @@ class GenizahGUI(QMainWindow):
                                 continue
                             valid_members.append((shelf, member))
                         if valid_members:
-                            theme.set_marked(self.btn_b_joins, True)
+                            browse_bars.show_joins(self.btn_b_joins, len(valid_members) + 1)
                             header_action = self.joins_menu.addAction(
                                 tr("{} connected fragments").format(len(valid_members) + 1) + " [FJMS]"
                             )
@@ -5576,11 +5577,11 @@ class GenizahGUI(QMainWindow):
             # No user, PGP, or FJMS joins
             action = self.joins_menu.addAction(tr("No joined fragments"))
             action.setEnabled(False)
-            theme.set_marked(self.btn_b_joins, False)
+            browse_bars.show_joins(self.btn_b_joins)
             return
 
         # Has joins - update button style and add fragment actions
-        theme.set_marked(self.btn_b_joins, True)
+        browse_bars.show_joins(self.btn_b_joins, connected.get('total_fragments', 0))
 
         # Add header
         header_action = self.joins_menu.addAction(
@@ -7314,41 +7315,30 @@ class GenizahGUI(QMainWindow):
     def create_browse_tab(self):
         panel = QWidget(); layout = QVBoxLayout(panel)
         
-        # --- Top Area: Metadata (Gray Bar) ---
-        top_container = QFrame();
-        top_container.setFrameShape(QFrame.Shape.StyledPanel)
-        
-        top_layout = QVBoxLayout(top_container)
-        top_layout.setContentsMargins(10, 5, 10, 5)
-
-        # Row 1: Search Inputs. It wraps (FlowWidget): in a window 1000 px wide with the side menu
-        # its fields were squeezed to a few letters. ◀, the two fields and ▶ wrap as one, and so do
-        # FL and Go (flow_group).
-        self.browse_row1 = row1 = FlowWidget(margin=0)
+        # The controls are made here; desktop/browse_bars.py puts them in their bars.
         self.btn_browse_by_list = QPushButton(tr("Browse by List"))
         self.btn_browse_by_list.clicked.connect(self.browse_toggle_lists_panel)
-        row1.add_widget(self.btn_browse_by_list)
 
-        self.btn_prev_ms = QPushButton(tr("◀"))
+        self.btn_prev_ms = QPushButton()
         self.btn_prev_ms.setToolTip(tr("Previous Manuscript (File Order)"))
-        theme.follow_text_size(self.btn_prev_ms, 0, width=25)
         self.btn_prev_ms.clicked.connect(lambda: self.navigate_manuscript(-1))
 
-        self.btn_next_ms = QPushButton(tr("▶"))
+        self.btn_next_ms = QPushButton()
         self.btn_next_ms.setToolTip(tr("Next Manuscript (File Order)"))
-        theme.follow_text_size(self.btn_next_ms, 0, width=25)
         self.btn_next_ms.clicked.connect(lambda: self.navigate_manuscript(1))
 
-        self.browse_sys_input = QLineEdit(); self.browse_sys_input.setPlaceholderText(tr("Enter System ID..."))
-        self.browse_shelf_input = QLineEdit(); self.browse_shelf_input.setPlaceholderText(tr("Enter shelfmark..."))
-        self.browse_fl_input = QLineEdit(); self.browse_fl_input.setPlaceholderText(tr("Enter FL ID..."))
-        theme.follow_text_size(self.browse_fl_input, 0, width=140)
+        # Browse's address, not shown: every way of opening a manuscript writes these three and
+        # browse_load reads them. What is typed goes in the card's box (browse_bars.go).
+        self.browse_sys_input, self.browse_shelf_input, self.browse_fl_input = (QLineEdit(panel) for _ in range(3))
+        for _field in (self.browse_sys_input, self.browse_shelf_input, self.browse_fl_input):
+            _field.setVisible(False)
+        self.browse_go_box = QLineEdit()
 
         self.btn_browse_go = QPushButton(tr("Go")); theme.follow_text_size(self.btn_browse_go, 0, width=50)
-        self.btn_browse_go.clicked.connect(self.browse_load)
+        self.btn_browse_go.clicked.connect(lambda: browse_bars.go(self))
         self.btn_browse_go.setEnabled(False)
 
-        # Pick from the shelf: beside Go. Shown only once the
+        # Pick from the shelf: beside the box. Shown only once the
         # shelf tree is open and checked (_on_shelf_tree_opened); absent without the file.
         self.btn_browse_shelf = QPushButton(tr('Pick from the shelf'))
         set_icon(self.btn_browse_shelf, "tool:shelf", emoji="\U0001F4DA")
@@ -7360,21 +7350,13 @@ class GenizahGUI(QMainWindow):
         self._browse_shelf_for = None    # the manuscript whose place is read ...
         self._browse_shelf = None        # ... and that place: leaf, crumbs, position, prev, next
 
-        self.browse_sys_input.returnPressed.connect(self.browse_load)
-        self.browse_shelf_input.returnPressed.connect(self.browse_load)
-        self.browse_fl_input.returnPressed.connect(self.browse_load)
-        self.browse_sys_input.textEdited.connect(lambda _t: self._set_last_browse_field("sys"))
-        self.browse_shelf_input.textEdited.connect(lambda _t: self._set_last_browse_field("shelf"))
-        self.browse_fl_input.textEdited.connect(lambda _t: self._set_last_browse_field("fl"))
-        
-        # Find Parallels (Top Row)
         self.btn_find_parallels = QPushButton(tr('Parallels'))
         set_icon(self.btn_find_parallels, "tool:parallels", emoji="\U0001F50D")
         self.btn_find_parallels.setToolTip(tr("Search for parallels"))
         self.btn_find_parallels.clicked.connect(self.browse_search_parallels)
         self.btn_find_parallels.setEnabled(False)
 
-        self.btn_b_catalog = QPushButton(tr('View on Ktiv')); self.btn_b_catalog.setToolTip(tr("Open in Ktiv Website"))
+        self.btn_b_catalog = QPushButton(tr('Ktiv')); self.btn_b_catalog.setToolTip(tr("Open in Ktiv Website"))
         set_icon(self.btn_b_catalog, "open_in_new")
         self.btn_b_catalog.clicked.connect(self.browse_open_catalog); self.btn_b_catalog.setEnabled(False)
 
@@ -7383,22 +7365,21 @@ class GenizahGUI(QMainWindow):
         # manuscripts have no PGP document at all -- so this one is HIDDEN
         # until _on_browse_pgp_loaded reports a url, following the
         # btn_b_external_link idiom rather than the Ktiv one.
-        self.btn_b_pgp = QPushButton(tr('View on PGP'))
+        self.btn_b_pgp = QPushButton(tr('PGP'))
         set_icon(self.btn_b_pgp, "open_in_new")
         self.btn_b_pgp.setToolTip(tr("Open on the Princeton Geniza Project website"))
         self.btn_b_pgp.setVisible(False)
         self.btn_b_pgp.clicked.connect(self.browse_open_pgp)
         self._browse_pgp_url = None
         
-        # View All and Save moved to Nav Bar, defined here as class members
-        self.btn_b_save = QPushButton(tr("Save")); self.btn_b_save.setToolTip(tr("Save full manuscript to file"))
+        self.btn_b_save = QPushButton(); self.btn_b_save.setToolTip(tr("Save full manuscript to file"))
         self.btn_b_save.clicked.connect(self.browse_save_full); self.btn_b_save.setEnabled(False)
         
         # "Cite this page" belongs HERE, not on the window-wide citation bar:
         # this toolbar exists only on the Browse tab, so the offer cannot be
         # made from a tab that has no page. Disabled until a
         # manuscript is loaded, like its neighbours.
-        self.btn_b_cite = QPushButton(tr("Cite this page"))
+        self.btn_b_cite = QPushButton(tr("Cite"))
         self.btn_b_cite.setToolTip(tr("Copy a citation for the folio on screen"))
         self.btn_b_cite.clicked.connect(self.copy_page_citation)
         self.btn_b_cite.setEnabled(False)
@@ -7406,48 +7387,37 @@ class GenizahGUI(QMainWindow):
         # The page on genizahsearch.com; enabled with Cite
         # by _sync_browse_cite_button -- except that a synthetic record, which
         # has no citation, does have a page on the website.
-        # Beside View on Ktiv, with the app's own icon (the globe is Ktiv's);
-        # Copy link is an icon beside Cite.
-        self.btn_b_open_web = QPushButton(tr("Open on the website"))
-        self.btn_b_open_web.setIcon(QApplication.windowIcon())
+        self.btn_b_open_web = QPushButton(tr("Website"))
         self.btn_b_open_web.setToolTip(tr("Open this page on genizahsearch.com"))
         self.btn_b_open_web.clicked.connect(self._browse_open_on_web)
         self.btn_b_open_web.setEnabled(False)
         self.btn_b_copy_web = QToolButton()
-        set_icon(self.btn_b_copy_web, "content_copy")
         self.btn_b_copy_web.setAccessibleName(tr("Copy link"))
         self.btn_b_copy_web.setToolTip(tr("Copy a link to this page on genizahsearch.com"))
         self.btn_b_copy_web.clicked.connect(self._browse_copy_web_link)
         self.btn_b_copy_web.setEnabled(False)
 
-        self.btn_b_all = QPushButton(tr("View All"))
-        self.btn_b_all.setCheckable(True)
+        self.btn_b_all = browse_bars.AllPagesButton()   # beside "Page", its other face
         self.btn_b_all.clicked.connect(self.toggle_browse_view_all)
         self.btn_b_all.setEnabled(False)
         
-        row1.add_widget(flow_group(self.btn_prev_ms, QLabel(tr("System ID:")), self.browse_sys_input,
-                                   QLabel(tr("Shelfmark:")), self.browse_shelf_input, self.btn_next_ms))
-        row1.add_widget(flow_group(QLabel(tr("FL:")), self.browse_fl_input, self.btn_browse_go))
-        row1.add_widget(self.btn_browse_shelf)
-
-        # Add to View button for reading desk (immediately after Go for discoverability)
-        self.btn_b_add_to_view = QPushButton(tr('Add to View'))
+        # Add to View: the reading desk
+        self.btn_b_add_to_view = QPushButton(tr("Add to View"))
         set_icon(self.btn_b_add_to_view, "library_add")
         self.btn_b_add_to_view.setToolTip(tr("Add current manuscript to Reading Desk"))
         self.btn_b_add_to_view.setEnabled(False)
         self.btn_b_add_to_view.clicked.connect(self._browse_add_to_view)
-        row1.add_widget(self.btn_b_add_to_view)
         # (Several to the Reading Desk is the switch in the header of Browse's own shelf picker,
         # open_shelf_picker: one shelf button.)
 
-        # Add to Puzzle button (Fragment Puzzle canvas) - defined here, added to ext_info_row below
+        # Add to Puzzle button (Fragment Puzzle canvas)
         self.btn_b_add_to_puzzle = QPushButton(tr('Puzzle'))
         set_icon(self.btn_b_add_to_puzzle, "tool:puzzle")
         self.btn_b_add_to_puzzle.setToolTip(tr("Add current manuscript to Fragment Puzzle"))
         self.btn_b_add_to_puzzle.setEnabled(False)
         self.btn_b_add_to_puzzle.clicked.connect(self._browse_add_to_puzzle)
 
-        # Find joins button - defined here, added to ext_info_row below
+        # Find joins button
         self.btn_b_find_joins = QPushButton(tr('Find joins'))
         set_icon(self.btn_b_find_joins, "tool:joins")
         self.btn_b_find_joins.setToolTip(tr("Find joins"))
@@ -7455,31 +7425,25 @@ class GenizahGUI(QMainWindow):
         self.btn_b_find_joins.setEnabled(False)   # enabled when a manuscript is loaded
         self.btn_b_find_joins.clicked.connect(self._browse_open_join_workbench)
 
-        # Add to List button for browse tab - defined here, added to ext_info_row below
+        # Add to List: its star alone
         self.btn_browse_add_to_list = QPushButton()
+        self.btn_browse_add_to_list.setProperty("starOnly", True)
         show_list_state(self.btn_browse_add_to_list)
         self.btn_browse_add_to_list.setToolTip(tr("Add to List"))
         self.btn_browse_add_to_list.clicked.connect(self.browse_add_to_list)
         self.btn_browse_add_to_list.setEnabled(False)
 
-        # Help, in the corner (the left end in Hebrew) however the row wraps.
+        # Help, in the card's corner (the left end in Hebrew) however its line wraps.
         self.browse_help_btn = btn_browse_help = shape_help_button(QPushButton("?"))
         btn_browse_help.setToolTip(f"{tr('Help')} (F1)")
         btn_browse_help.clicked.connect(lambda: self.open_help_center(anchor="browse"))
-        row1_line = QHBoxLayout(); row1_line.setContentsMargins(0, 0, 0, 0)
-        row1_line.addWidget(row1, 1); row1_line.addWidget(btn_browse_help, 0, Qt.AlignmentFlag.AlignTop)
-        top_layout.addLayout(row1_line)
-        chain_layouts(row1_line)   # Tab in the order the row is read
-
-        # Row 2: Metadata Display (Compact)
-        self.browse_info_lbl = browse_toolbar.record_line(tr("Enter ID to browse."))
-        top_layout.addWidget(self.browse_info_lbl)
+        # The title and what else is said of the record; its name is browse_bars.show_record's.
+        self.browse_info_lbl = browse_toolbar.record_line(tr("Enter a shelfmark to browse the manuscript"))
 
         # The place on the shelf: library › collection › volume, each
         # opening the picker there, and the position ("7 of 279"). Hidden without a place.
-        self.browse_shelf_place = QLabel()
+        self.browse_shelf_place = FlowText()        # a long path never widens the tab
         theme.follow_text_size(self.browse_shelf_place, 0)
-        self.browse_shelf_place.setWordWrap(True)   # a long path never widens the tab
         self.browse_shelf_place.setTextFormat(Qt.TextFormat.RichText)
         self.browse_shelf_place.setTextInteractionFlags(
             Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
@@ -7487,7 +7451,6 @@ class GenizahGUI(QMainWindow):
         self.browse_shelf_place.setToolTip(tr("Pick from the shelf"))
         self.browse_shelf_place.linkActivated.connect(self._on_browse_shelf_link)
         self.browse_shelf_place.setVisible(False)
-        top_layout.addWidget(self.browse_shelf_place)
 
         # Where a catalogue search found the manuscript, when Browse was opened from one of its
         # results (_update_browse_found): its matching catalogue records, a few lines, scrolling.
@@ -7495,16 +7458,7 @@ class GenizahGUI(QMainWindow):
         self.browse_found_view.setFont(QFont("SBL Hebrew", 11))
         self.browse_found_view.setMaximumHeight(self.browse_found_view.fontMetrics().lineSpacing() * 5 + 16)
         self.browse_found_view.setVisible(False)
-        top_layout.addWidget(self.browse_found_view)
 
-        # Extended Info button + Bibliography buttons (shared row).
-        # An overflow row like the Manuscript Viewer's actions: as metadata arrives
-        # Info, the bibliographies, Catalog,
-        # Measurements, PGP and the external link show themselves, and a plain
-        # row then forced the Browse tab wider than a small window. Labels shrink
-        # to icons first; then the sources fold into "Sources" and the rest
-        # into "More".
-        ext_info_row = self.browse_ext_info_row = OverflowRow(tr("More"))
         self.btn_b_ext_info = QPushButton(tr('Info'))
         set_icon(self.btn_b_ext_info, "info")
         self.btn_b_ext_info.setToolTip(tr("Show Extended Info"))
@@ -7513,17 +7467,15 @@ class GenizahGUI(QMainWindow):
         self.btn_b_ext_info.setVisible(False)
 
         # Translation toggle button (browse tab) - compact icon
-        self.btn_b_translations = QPushButton()
+        self.btn_b_translations = QPushButton(tr("Translations"))
         set_icon(self.btn_b_translations, "translate")
         self.btn_b_translations.setCheckable(True)
         self.btn_b_translations.setToolTip(tr("Toggle translations"))
         _trans_on_b = load_app_config().get('show_translations', False)
         self.btn_b_translations.setChecked(_trans_on_b)
-        theme.set_role(self.btn_b_translations, theme.TOGGLE_ROLE, narrow=True)    # a 32 px icon
-        theme.follow_text_size(self.btn_b_translations, 0, width=32)
         self.btn_b_translations.toggled.connect(self._browse_toggle_translations)
 
-        # Bibliography and catalog buttons (defined here, added to ext_info_row below)
+        # Bibliography and catalog buttons
         self.btn_b_bibliography_fjms = QPushButton()
         self.btn_b_bibliography_fjms.setVisible(False)
         self.btn_b_bibliography_fjms.clicked.connect(self._show_fjms_bibliography_dialog)
@@ -7548,7 +7500,6 @@ class GenizahGUI(QMainWindow):
 
         # three-state LOCAL filter button (parallels surface).
         self.local_filter_btn_parallels = QPushButton(self)
-        self.local_filter_btn_parallels.setStyleSheet("QPushButton { padding: 2px 6px; }")
         self.local_filter_btn_parallels.clicked.connect(self._toggle_local_filter_parallels)
         self.local_filter_btn_parallels.setVisible(False)
         self.local_filter_inactive_lbl_parallels = QLabel("")
@@ -7557,24 +7508,6 @@ class GenizahGUI(QMainWindow):
         self.local_filter_inactive_lbl_parallels.setVisible(False)
         self._update_local_filter_btn_parallels()
 
-        # ext_info_row layout: Puzzle, Find joins, Parallels, List | Info | Bib FJMS, Bib NLI, Catalog | Ktiv, External Link | stretch | Translations
-        ext_info_row.add(self.btn_b_add_to_puzzle, 3)
-        ext_info_row.add(self.btn_b_find_joins, 3)
-        ext_info_row.add(self.btn_find_parallels, 3)
-        ext_info_row.add(self.local_filter_btn_parallels, 1)
-        ext_info_row.add(self.local_filter_inactive_lbl_parallels, -1)
-        ext_info_row.add(self.btn_browse_add_to_list, 0)
-        ext_info_row.add(self.btn_b_ext_info, 1)
-        for _src in (self.btn_b_bibliography_fjms, self.btn_b_bibliography_nli,
-                     self.btn_b_catalog_records, self.btn_b_measurements):
-            ext_info_row.add(_src, 2, group=tr("Sources"))
-        ext_info_row.add(self.btn_b_catalog, 1)
-        ext_info_row.add(self.btn_b_open_web, 1)
-        ext_info_row.add(self.btn_b_pgp, 2)
-        ext_info_row.add(self.btn_b_external_link, 2)
-        ext_info_row.add(QWidget(), -1, stretch=True)   # Translations at the far end
-        ext_info_row.add(self.btn_b_translations, 1)
-        top_layout.addWidget(ext_info_row)
         self._browse_fjms_bib = []
         self._browse_marc_bib = []
         self._browse_catalog_detail = None
@@ -7585,9 +7518,6 @@ class GenizahGUI(QMainWindow):
         self.txt_b_extended_info.setStyleSheet("border: 1px solid #ccc; padding: 5px;")
         self.txt_b_extended_info.setOpenLinks(False)
         self.txt_b_extended_info.anchorClicked.connect(self._on_browse_ext_link_clicked)
-        top_layout.addWidget(self.txt_b_extended_info)
-
-        layout.addWidget(top_container)
 
         # --- Main Splitter (Left: List Panel, Center: Text, Right: Images) ---
         self.browse_splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -7627,28 +7557,22 @@ class GenizahGUI(QMainWindow):
         # Left: Text Browser
         text_widget = QWidget(); text_layout = QVBoxLayout(text_widget); text_layout.setContentsMargins(0,0,0,0)
 
-        # Navigation Bar (Above Text)
-        # An overflow row, not a sideways-scrolling strip: labelled
-        # buttons shrink to their icons first, then the least used move into
-        # "More". Page navigation always stays.
-        nav_bar = self.browse_nav_row = OverflowRow(tr("More"))
-        self.btn_b_prev = QPushButton(tr("< Prev")); self.btn_b_prev.clicked.connect(lambda: self._browse_prev_next(-1))
-        self.btn_b_next = QPushButton(tr("Next >")); self.btn_b_next.clicked.connect(lambda: self._browse_prev_next(1))
+        # Which page (browse_bars.page_bar)
+        self.btn_b_prev = QPushButton(); self.btn_b_prev.clicked.connect(lambda: self._browse_prev_next(-1))
+        self.btn_b_next = QPushButton(); self.btn_b_next.clicked.connect(lambda: self._browse_prev_next(1))
         self.btn_b_prev.setEnabled(False); self.btn_b_next.setEnabled(False)
 
         # Page Combo
         self.combo_browse_page = browse_toolbar.page_list()   # as wide as its rows, again when filled
         self.combo_browse_page.currentIndexChanged.connect(self.on_browse_page_combo_changed)
 
-        # Folio label (shows "Folio 1r" or empty when no folio data)
+        # "Folio" before the list of the folios' names; hidden where the list is of page numbers
         self.lbl_browse_folio = QLabel("")
-        self.lbl_browse_folio.setStyleSheet("font-weight: bold; margin-left: 4px;")
         theme.follow_text_size(self.lbl_browse_folio, 0)
         self.lbl_browse_folio.setVisible(False)
 
         # Page count label ("of N pages")
-        self.lbl_browse_page_count = QLabel("")
-        self.lbl_browse_page_count.setStyleSheet("color: #7f8c8d; margin-left: 4px;")
+        self.lbl_browse_page_count = browse_bars.QuietLabel(whole=True)
         theme.follow_text_size(self.lbl_browse_page_count, -0.75)
         self.lbl_browse_page_count.setVisible(False)
 
@@ -7670,57 +7594,31 @@ class GenizahGUI(QMainWindow):
         self.btn_b_toggle_img.clicked.connect(self.toggle_browse_image)
         self.btn_b_toggle_img.setEnabled(False)
 
-        # Layout: [< Prev] [Folio Label] [Page Combo] [of N pages] [Next >] [Volume] [View All] [Save] [Image Toggle]
-        nav_bar.add(self.btn_b_prev, -1)
-        nav_bar.add(self.lbl_browse_folio, -1)
-        nav_bar.add(self.combo_browse_page, -1)
-        nav_bar.add(self.lbl_browse_page_count, -1)
-        nav_bar.add(self.btn_b_next, -1)
-        nav_bar.add(self.combo_browse_volume, -1)
-        nav_bar.add(self.btn_b_all, 1)
-        nav_bar.add(self.btn_b_save, 2)
-        nav_bar.add(self.btn_b_cite, 1)
-        nav_bar.add(self.btn_b_copy_web, 1)
-        nav_bar.add(self.btn_b_toggle_img, 1)
-
         # "Open file" button for LOCAL browse hits.
         self.browse_open_file_btn = QPushButton(tr("Open file"))
         self.browse_open_file_btn.setToolTip(tr("Open this file with the default application (LOCAL documents only)"))
         self.browse_open_file_btn.clicked.connect(self._on_browse_open_file_clicked)
         self.browse_open_file_btn.setVisible(False)  # shown only when a LOCAL hit is browsed
         self._current_local_filepath: str | None = None
-        nav_bar.add(self.browse_open_file_btn, 0)
 
         # v7.16 — "Open file location" button for LOCAL browse hits.
         self.browse_open_file_location_btn = QPushButton(tr("Open file location"))
         self.browse_open_file_location_btn.setToolTip(tr("Open the containing folder and select this file (LOCAL documents only)"))
         self.browse_open_file_location_btn.clicked.connect(self._on_browse_open_file_location_clicked)
         self.browse_open_file_location_btn.setVisible(False)  # shown only when a LOCAL hit is browsed
-        nav_bar.add(self.browse_open_file_location_btn, 1)
 
-        # polish (Item 2): btn_local_browse_prev/next/view_toggle and
-        # lbl_local_browse_page removed. btn_b_prev/btn_b_next/btn_b_all now
-        # dispatch to LOCAL nav when a LOCAL sys_id is loaded (via _browse_prev_next
-        # and toggle_browse_view_all). lbl_browse_page_count shows LOCAL page info.
+        # For a My Library file btn_b_prev / btn_b_next / btn_b_all are its own pages'
+        # (_browse_prev_next, toggle_browse_view_all), and lbl_browse_page_count says which.
 
-        text_layout.addWidget(self.browse_nav_row)
-
-        # Second row: Community buttons and version selector
-        community_bar = QHBoxLayout()
-        community_bar.setContentsMargins(0, 2, 0, 2)
-
-        # Version selector
-        community_bar.addWidget(QLabel(tr("Version:")))
+        # The version selector and the community's buttons (browse_bars.text_head)
         self.browse_version_combo = browse_toolbar.VersionList()     # short: a reference is long
         self.browse_version_combo.blockSignals(True)
         self.browse_version_combo.addItem("V0.8", {"source": "original"})
         self.browse_version_combo.setEnabled(False)
         self.browse_version_combo.blockSignals(False)
         self.browse_version_combo.currentIndexChanged.connect(self._browse_change_version)
-        community_bar.addWidget(self.browse_version_combo)
         # GS-274: "?" beside a Genuzot transcription opens the team's legend.
         self.btn_b_marks_legend = make_marks_legend_button(self)
-        community_bar.addWidget(self.btn_b_marks_legend)
         # Version data cache for current document
         self._browse_versions_cache = {}
         # PGP source state for current document
@@ -7729,19 +7627,12 @@ class GenizahGUI(QMainWindow):
         self._browse_enriched_html = ''
         self._browse_pgp_worker = None
 
-        community_bar.addWidget(QLabel(" | "))
-
         # Edit Mode button (for inline corrections)
         self.btn_b_edit = QPushButton(without_icon(tr("✏️ Edit")))
         set_icon(self.btn_b_edit, "edit")
         self.btn_b_edit.setToolTip(tr("Enable edit mode to make corrections"))
         self.btn_b_edit.clicked.connect(self._browse_toggle_edit_mode)
         self.btn_b_edit.setEnabled(False)
-        community_bar.addWidget(self.btn_b_edit)
-
-        # line-numbers toggle moved to browse_find_row (below) so
-        # it sits next to the Find input — matching the ResultDialog placement
-        # which the user identified as the correct UX location.
 
         # Add Comment button
         self.btn_b_comment = QPushButton(without_icon(tr("💬 Comment")))
@@ -7749,15 +7640,13 @@ class GenizahGUI(QMainWindow):
         self.btn_b_comment.setToolTip(tr("Add a comment on this document"))
         self.btn_b_comment.clicked.connect(self._browse_add_comment)
         self.btn_b_comment.setEnabled(False)
-        community_bar.addWidget(self.btn_b_comment)
 
         # View Corrections button
-        self.btn_b_view_corrections = QPushButton(tr('View Corrections'))
+        self.btn_b_view_corrections = QPushButton(tr('Corrections'))
         set_icon(self.btn_b_view_corrections, "fact_check")
         self.btn_b_view_corrections.setToolTip(tr("View community corrections for this document"))
         self.btn_b_view_corrections.clicked.connect(self._browse_view_corrections)
         self.btn_b_view_corrections.setEnabled(False)
-        community_bar.addWidget(self.btn_b_view_corrections)
 
         # View Comments indicator (icon that appears when comments exist)
         self.btn_b_view_comments = QPushButton()
@@ -7769,27 +7658,22 @@ class GenizahGUI(QMainWindow):
         self.btn_b_view_comments.setStyleSheet(
             "QPushButton { background-color: rgba(243, 156, 18, 40); border: 1px solid #f39c12; border-radius: 4px; }"
             "QPushButton:hover { background-color: rgba(243, 156, 18, 90); }")
-        theme.follow_text_size(self.btn_b_view_comments, 0, width=32, height=32)
-        community_bar.addWidget(self.btn_b_view_comments)
+        theme.follow_text_size(self.btn_b_view_comments, 0, width=30, height=24)
 
         # Joins button with dropdown - show connected fragments
         self.btn_b_joins = QToolButton()
-        set_icon(self.btn_b_joins, "link")
+        self.btn_b_joins.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        set_icon(self.btn_b_joins, "link", label=True)
         self.btn_b_joins.setToolTip(tr("View joined fragments"))
         self.btn_b_joins.setEnabled(False)
-        theme.set_marked(self.btn_b_joins, False)
+        browse_bars.show_joins(self.btn_b_joins)
         self.btn_b_joins.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
-        theme.follow_text_size(self.btn_b_joins, 0, width=40, height=32)
+        theme.follow_text_size(self.btn_b_joins, 0)
         self.btn_b_joins.clicked.connect(self._browse_view_joins)
         self.joins_menu = QMenu(self)
         self.joins_menu.aboutToShow.connect(self._on_joins_menu_show)
         self.btn_b_joins.setMenu(self.joins_menu)
-        community_bar.addWidget(self.btn_b_joins)
-        self.btn_b_lookalikes = VisualSimilarityButton(self._browse_view_visual_similarity)
-        community_bar.addWidget(self.btn_b_lookalikes)   # "Visual Similarity (N)": see _sync_browse_cite_button
-
-        community_bar.addStretch()
-        text_layout.addWidget(_make_scrollable_row(community_bar))
+        self.btn_b_lookalikes = VisualSimilarityButton(self._browse_view_visual_similarity)   # "Visual Similarity (N)"
 
         # Edit mode action bar (hidden by default)
         self.browse_edit_bar = QWidget()
@@ -7841,16 +7725,11 @@ class GenizahGUI(QMainWindow):
         self.browse_edit_bar.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
         self.browse_edit_bar.hide()
-        text_layout.addWidget(self.browse_edit_bar)
 
-        browse_find_row = QHBoxLayout()
-        browse_find_row.addWidget(QLabel(tr("Find:")))
-        self.browse_find_input = QLineEdit()
-        self.browse_find_input.setPlaceholderText(tr("Find in text..."))
-        browse_find_row.addWidget(self.browse_find_input)
+        self.browse_find_input = browse_bars.FindBox()
+        self.browse_find_input.setAccessibleName(tr("Find in the text"))
         # The count and the arrows through the matches; the text is attached below.
         self.browse_find_nav = FindNavigator(self.browse_find_input)
-        browse_find_row.addWidget(self.browse_find_nav)
 
         # The transcription's text size, as in the Manuscript Viewer's find row and
         # shared with it. The keys are the program's text size, as on every tab.
@@ -7865,15 +7744,12 @@ class GenizahGUI(QMainWindow):
         self.btn_b_text_larger.setToolTip(tr("Larger transcription"))
         self.btn_b_text_larger.setAccessibleName(tr("Larger transcription"))
         self.btn_b_text_larger.clicked.connect(lambda: self._browse_step_text_size(TEXT_PT_STEP))
-        for _b in (self.btn_b_text_smaller, self.btn_b_text_larger):
-            browse_find_row.addWidget(_b)
 
-        # line-numbers toggle next to Find input (matches the
-        # ResultDialog placement at desktop/result_dialog.py).
-        self.btn_b_line_numbers = QPushButton(tr("# Lines"))
+        self.btn_b_line_numbers = QPushButton("#")
         self.btn_b_line_numbers.setCheckable(True)
         self.btn_b_line_numbers.setChecked(is_line_numbers_enabled())
         self.btn_b_line_numbers.setToolTip(tr("Toggle line numbers"))
+        self.btn_b_line_numbers.setAccessibleName(tr("Toggle line numbers"))
 
         def _toggle_browse_line_numbers():
             new_state = self.btn_b_line_numbers.isChecked()
@@ -7881,18 +7757,8 @@ class GenizahGUI(QMainWindow):
             refresh_line_number_visibility(self.browse_text)
 
         self.btn_b_line_numbers.clicked.connect(_toggle_browse_line_numbers)
-        # In Hebrew (RTL) UI, the gutter sits on the visual right of the text
-        # pane. Inserting the toggle at index 0 of the QHBoxLayout makes it
-        # render on the rightmost edge under RTL mirroring — directly above
-        # the gutter. In LTR (English) the toggle stays appended on the right
-        # of the find row to preserve the existing English-UI layout the user
-        # is accustomed to.
-        from genizah_core import CURRENT_LANG as _cur_lang_for_lines_btn
-        if _cur_lang_for_lines_btn == 'he':
-            browse_find_row.insertWidget(0, self.btn_b_line_numbers)
-        else:
-            browse_find_row.addWidget(self.btn_b_line_numbers)
-        text_layout.addLayout(browse_find_row)
+        text_layout.addWidget(browse_bars.text_head(self))
+        text_layout.addWidget(self.browse_edit_bar)
 
         # Reading Desk toolbar (hidden by default, shown when reading desk is active)
         self.browse_rd_toolbar = QWidget()
@@ -8006,9 +7872,11 @@ class GenizahGUI(QMainWindow):
 
         self.browse_text.mouseReleaseEvent = _browse_text_mouse_release
         
-        # Right: Image Viewer
+        # Right: Image Viewer. Its links are in the card already.
         self.browse_viewer = ManuscriptViewerWidget()
-        self.browse_word_places = word_places.browse_places(self, browse_find_row)
+        self.browse_viewer.site_links.setVisible(False)
+        self._browse_image_toggle = browse_bars.image_toggle(self, self.browse_viewer)
+        self.browse_word_places = word_places.browse_places(self)
 
         # single shared on-demand PDF page render worker (4-doc LRU),
         # reused by ResultDialog + Browse. Started here, stopped in closeEvent.
@@ -8022,8 +7890,13 @@ class GenizahGUI(QMainWindow):
         self.browse_splitter.setStretchFactor(0, 0)
         self.browse_splitter.setStretchFactor(1, 1)
         self.browse_splitter.setStretchFactor(2, 1)
+        self.browse_splitter.setSizes([0, 580, 420])    # else the wide head over the text takes the image's room
+        if CURRENT_LANG == 'he':                        # from right to left Qt puts the text's pane 1 px past
+            self.browse_splitter.setContentsMargins(0, 0, 1, 0)     # the edge, and its border was cut
         self.browse_lists_panel.setVisible(False)
 
+        layout.addWidget(browse_bars.manuscript_card(self))
+        layout.addWidget(browse_bars.page_bar(self))
         layout.addWidget(self.browse_splitter, 1)
 
         # Dummy placeholders
@@ -8051,19 +7924,22 @@ class GenizahGUI(QMainWindow):
         self._browse_rd_enrich_threads = {}  # sys_id -> EnrichMetadataThread
 
         # Keys of this tab, as in the Manuscript Viewer:
-        # Ctrl+PgDown / Ctrl+PgUp the next / previous image, Ctrl+Shift+arrow the
-        # next / previous manuscript -- the arrows mirrored in Hebrew. Each
-        # presses its button, so a disabled one does nothing.
+        # Ctrl+PgDown / Ctrl+PgUp or Ctrl+arrow the next / previous image, Ctrl+Shift+arrow
+        # the next / previous manuscript -- the arrows mirrored in Hebrew. Each
+        # presses its button, so a disabled one does nothing. They work wherever the
+        # cursor is while this tab is in front (a key of a hidden panel is off).
         nxt, prev = arrow_keys(CURRENT_LANG == 'he')
         self._browse_keys = []
         self._browse_key_labels = {}
         for keys, button, tip in (
+                (f"Ctrl+{nxt}", self.btn_b_next, tr("Next image")),
+                (f"Ctrl+{prev}", self.btn_b_prev, tr("Previous image")),
                 ("Ctrl+PgDown", self.btn_b_next, tr("Next image")),
                 ("Ctrl+PgUp", self.btn_b_prev, tr("Previous image")),
                 (f"Ctrl+Shift+{nxt}", self.btn_next_ms, self.btn_next_ms.toolTip()),
                 (f"Ctrl+Shift+{prev}", self.btn_prev_ms, self.btn_prev_ms.toolTip())):
             shortcut = QShortcut(QKeySequence(keys), panel)
-            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
             shortcut.activated.connect(button.click)
             self._browse_keys.append(shortcut)
             self._browse_key_labels[button] = key_label(keys, CURRENT_LANG == 'he')
@@ -8092,7 +7968,7 @@ class GenizahGUI(QMainWindow):
             self.browse_lists_panel.setVisible(True)
             self.browse_refresh_lists_panel()
             sizes = self.browse_lists_panel_sizes
-            rd_active = self.browse_reading_desk_active and self._browse_rd_image_scroll is not None
+            rd_active = self.browse_splitter.count() > 3    # the desk's images, or All pages', in the viewer's place
             if not sizes:
                 total = sum(self.browse_splitter.sizes()) or 1000
                 if rd_active:
@@ -8252,7 +8128,7 @@ class GenizahGUI(QMainWindow):
             self.browse_load()
 
     def _browse_append_printed_badge(self, info_text: str) -> str:
-        """Append printed material badge to browse info label text if applicable."""
+        """Append printed material badge to the text under the record's name if applicable."""
         sid = getattr(self, 'current_browse_sid', None)
         if not sid:
             return info_text
@@ -8268,7 +8144,7 @@ class GenizahGUI(QMainWindow):
                 self._browse_printed_cache[sid] = False  # Printed status check failed; assume not printed
         if self._browse_printed_cache[sid]:
             _printed_tag = '\u05d3\u05e4\u05d5\u05e1' if CURRENT_LANG == 'he' else 'Printed'
-            info_text += f" | <span style='color: #dc2626; font-weight: bold;'>{_printed_tag}</span>"
+            info_text += f"{' | ' if info_text else ''}<span style='color: #dc2626; font-weight: bold;'>{_printed_tag}</span>"
         return info_text
 
     def _start_browse_enrichment(self, sid, is_part=False):
@@ -8965,55 +8841,32 @@ class GenizahGUI(QMainWindow):
             oxford_title = part_meta.get('title', '') if part_meta else ''
             folio_range = part_meta.get('folio_range', []) if part_meta else []
 
-            # Extract part number from part_id (e.g., "MS. Heb. b. 10/43" -> "43")
-            part_num = part_id.split('/')[-1] if '/' in part_id else ''
-
-            # Build combined: "MS heb. b. 10/79 (part 43: fols. 79-82)" or "fol. 14" for single
-            shelf_with_part = f"{shelf or ''}"
-            if part_num:
-                shelf_with_part += f" (part {part_num}"
-                if len(folio_range) == 2:
-                    if folio_range[0] == folio_range[1]:
-                        shelf_with_part += f": fol. {folio_range[0]}"
-                    else:
-                        shelf_with_part += f": fols. {folio_range[0]}–{folio_range[1]}"
-                shelf_with_part += ")"
-
-            label_text = f"<b>{shelf_with_part}</b>"
+            # "MS heb. b. 10/79 (part 43: fols. 79-82)" or "fol. 14" for single
+            name, about = browse_bars.part_name(shelf or '', part_id, folio_range), []
             tooltip_parts = []
             if oxford_title:
                 truncated, full = _truncate_title(oxford_title)
-                label_text += f"<br/>{browse_toolbar.note_span(truncated)}"
+                about.append(browse_toolbar.note_span(truncated))
                 if full: tooltip_parts.append(full)
             if title and title != oxford_title:
                 truncated, full = _truncate_title(title)
-                label_text += f"<br/>{truncated}"
+                about.append(truncated)
                 if full: tooltip_parts.append(full)
-            if meta.get('physical_desc'):
-                label_text += f" | {meta['physical_desc']}"
         else:
-            label_text = f"<b>{shelf or ''}</b>"
+            name, about = shelf or '', []
             tooltip_parts = []
             if title:
                 truncated, full = _truncate_title(title)
-                # The title on its own line, as browse_render_page writes it moments later:
-                # one line here and two there moved the image pane up and back down, and
-                # the image with it.
-                label_text += f"<br/>{truncated}"
+                about.append(truncated)
                 if full: tooltip_parts.append(full)
-            if meta.get('physical_desc'):
-                label_text += f" | {meta['physical_desc']}"
-
-        # Append Neubauer-Cowley catalog entry for Oxford manuscripts
-        catalog_entry = meta.get('catalog_entry')
-        if catalog_entry:
-            label_text += f" | {catalog_entry}"
+        # The extent, and the Neubauer-Cowley catalog entry for Oxford manuscripts
+        label_text = " | ".join(part for part in ("<br/>".join(about), browse_bars.credit_line(meta.get('physical_desc')),
+                                                  meta.get('catalog_entry')) if part)
 
         # Printed material badge
         label_text = self._browse_append_printed_badge(label_text)
 
-        self.browse_info_lbl.setText(label_text)
-        self.browse_info_lbl.setToolTip('\n'.join(tooltip_parts) if tooltip_parts else '')
+        browse_bars.show_record(self, name, label_text, '\n'.join(tooltip_parts))
 
         # 2. Populate Image Viewer (using new logic)
         # Guard: skip when reading desk is active to preserve stacked image layout.
@@ -9048,6 +8901,7 @@ class GenizahGUI(QMainWindow):
         self.browse_version_combo.setEnabled(True)
         self.btn_b_add_to_view.setEnabled(True)
         self.btn_b_add_to_puzzle.setEnabled(True)
+        all_pages.view(self).refresh()      # its images' lists are here
         if hasattr(self, "btn_b_find_joins"):
             self.btn_b_find_joins.setEnabled(True)
 
@@ -9098,14 +8952,14 @@ class GenizahGUI(QMainWindow):
         marc_bib = marc.get('bibliography', [])
         if fjms_bib:
             self._browse_fjms_bib = fjms_bib
-            self.btn_b_bibliography_fjms.setText(f"{tr('Bibliography FJMS')} ({len(fjms_bib)})")
+            self.btn_b_bibliography_fjms.setText(f"FJMS ({len(fjms_bib)})")   # after "Bibliography:"
             self.btn_b_bibliography_fjms.setVisible(True)
         else:
             self._browse_fjms_bib = []
             self.btn_b_bibliography_fjms.setVisible(False)
         if marc_bib:
             self._browse_marc_bib = marc_bib
-            self.btn_b_bibliography_nli.setText(f"{tr('Bibliography Ktiv')} ({len(marc_bib)})")
+            self.btn_b_bibliography_nli.setText(f"{tr('Ktiv')} ({len(marc_bib)})")
             self.btn_b_bibliography_nli.setVisible(True)
         else:
             self._browse_marc_bib = []
@@ -9165,7 +9019,7 @@ class GenizahGUI(QMainWindow):
         #    start the worker below.
         if getattr(self, '_browse_nav_rendered', False):
             self._browse_nav_rendered = False
-        else:
+        elif not all_pages.is_open(self):       # drawing one page would end All pages
             self.browse_load_page()
 
         # Start PGP source fetch (runs in background, populates version combo when done)
@@ -9234,7 +9088,7 @@ class GenizahGUI(QMainWindow):
             # The Reading Desk owns the text and the "Version" chooser; this page's sources are
             # fetched again when the desk is left.
             return
-        if not sources:
+        if not sources or all_pages.is_open(self):      # All pages has no version of one page
             return
 
         # The page's corrections and readers' versions, put back after its editions.
@@ -9941,7 +9795,7 @@ class GenizahGUI(QMainWindow):
         self._b_trans_syncing = True
         try:
             save_app_config({'show_translations': checked})
-            # btn_b_translations is icon-only (compact), no text update needed
+            # btn_b_translations keeps its name, on or off
             # Sync Settings checkbox
             if hasattr(self, 'chk_show_translations'):
                 self.chk_show_translations.setChecked(checked)
@@ -10346,8 +10200,7 @@ class GenizahGUI(QMainWindow):
             if sid and edit_mode.leave_browse(self):
                 # Exit View All mode
                 self.btn_b_all.setChecked(False)
-                self.browse_viewer.setVisible(self.btn_b_toggle_img.isChecked())
-                self.btn_b_toggle_img.setEnabled(True)
+                all_pages.close(self)
 
                 # Clear Part state and load the specific folio
                 self.current_browse_part_id = None
@@ -10380,6 +10233,8 @@ class GenizahGUI(QMainWindow):
         if not fragments_info or not edit_mode.leave_browse(self):
             return
 
+        self.btn_b_all.setChecked(False)
+        all_pages.close(self)
         self.browse_reading_desk_active = True
         self.browse_reading_desk_pgpid = pgpid
         # A desk opened now replaces one still waiting to be restored (_restore_browse_reading_desk)
@@ -11725,14 +11580,12 @@ class GenizahGUI(QMainWindow):
         if not edit_mode.leave_browse(self):
             return
         if checked:
-            self.browse_viewer.setVisible(False)
-            self.btn_b_toggle_img.setEnabled(False)
             self.combo_browse_volume.setVisible(False)  # Hide volume selector in View All
             self.browse_load_all()
         else:
-            self.btn_b_toggle_img.setEnabled(True)
-            self.browse_viewer.setVisible(self.btn_b_toggle_img.isChecked())
+            all_pages.close(self)
             self.browse_load_page()
+            self._browse_refresh_pgp_for_page()  # its editions, which All pages does not show
 
     def on_browse_page_combo_changed(self, index):
         if index < 0: return
@@ -11897,7 +11750,7 @@ class GenizahGUI(QMainWindow):
         if self.browse_reading_desk_active and pane is not None:
             self.browse_viewer.setVisible(False)
             pane.setVisible(shown)
-        else:
+        elif not all_pages.view(self).show_images(shown):
             self.browse_viewer.setVisible(shown)
 
     def _set_browse_image_pane_visible(self, visible: bool):
@@ -12007,115 +11860,24 @@ class GenizahGUI(QMainWindow):
         sync_marks_legend_button(self.btn_b_marks_legend, None)  # V0.8 pages
         QApplication.processEvents() # Refresh UI
 
-        html_content = []
-        # parallel raw-text accumulator for the line-number gutter.
-        # Per-page sections joined with '\n' so the gutter counts the same
-        # source lines that exist in the rendered HTML.
-        raw_text_parts: list[str] = []
-
-        # If browsing a Part, load all folios in the Part
-        if self.current_browse_part_id and self.current_browse_part_folios:
-            # Get Oxford images for image labels
-            part_images = self.meta_mgr.get_part_images(self.current_browse_part_id)
-            image_idx = 0
-            part_display = self.meta_mgr.codico_mgr.get_part_display_name(self.current_browse_part_id)
-
-            for folio_idx, sid in enumerate(self.current_browse_part_folios):
-                pages = self.searcher.get_full_manuscript(sid)
-                if not pages:
-                    continue
-
-                # Get shelfmark for linking
-                shelf, _ = self.meta_mgr.get_meta_for_id(sid)
-                if not shelf or shelf == "Unknown":
-                    shelf = sid
-                shelf_display = shelf
-                if part_display:
-                    shelf_display = f"{part_display} | {shelf}"
-
-                for p in pages:
-                    # Get image label from Oxford images
-                    img_label = ""
-                    if part_images and image_idx < len(part_images):
-                        img_label = part_images[image_idx].get('label', '')
-                        image_idx += 1
-
-                    # Anchor for scrolling
-                    anchor = f'<a name="img_{image_idx}"></a>'
-
-                    # Create clickable link separator using image label
-                    # The link will load this specific shelfmark when clicked
-                    link_text = f"image {img_label}" if img_label else f"image {image_idx}"
-                    # Use custom URL scheme for internal navigation
-                    link_href = f"genizah://load/{sid}"
-
-                    separator = f"""
-                    <div style='background-color: #f5f5f5; color: #333; padding: 6px 10px; margin-top: 20px; border-bottom: 1px solid #ddd;'>
-                        <a href="{link_href}" style='color: #2980b9; text-decoration: none; font-weight: bold;'>
-                            {link_text}
-                        </a>
-                        <span style='font-size: 0.85em; color: #777; margin-left: 10px;'>{shelf_display}</span>
-                    </div>
-                    """
-
-                    # Content with line breaks preserved, escaped (text_lines_to_html)
-                    content = text_lines_to_html(p['text'])
-
-                    html_content.append(anchor + separator + f"<div dir='rtl'>{content}</div>")
-                    # accumulate raw page text for the gutter
-                    raw_text_parts.append(p.get('text', ''))
-        else:
-            # Single folio mode (original behavior)
-            pages = self.searcher.get_full_manuscript(self.current_browse_sid)
-            if not pages:
-                QMessageBox.warning(self, tr("Error"), tr("Could not load full text."))
-                return
-
-            # Get enriched map if available
-            meta = self.meta_mgr.nli_cache.get(self.current_browse_sid, {})
-            canvas_map = meta.get('canvas_map', {})
-
-            for p in pages:
-                # Anchor for scrolling
-                anchor = f'<a name="page_{p["p_num"]}"></a>'
-
-                # Visual Separator
-                img_lbl = tr("Image")
-                fl_id = p.get('fl_id')
-
-                # Resolve Label
-                fl_digits = re.sub(r"\D", "", str(fl_id or ""))
-                label = canvas_map.get(fl_digits, "")
-
-                fl_suffix = f" ({tr('FL')}: {fl_id})" if fl_id else ""
-                label_suffix = f" - {label}" if label else ""
-
-                separator = f"""
-                <div style='background-color: #f0f0f0; color: #555; padding: 5px; margin-top: 20px; border-bottom: 2px solid #ccc;'>
-                    <b>{img_lbl}: {p['p_num']}{label_suffix}</b> <span style='font-size:0.8em'>{fl_suffix}</span>
-                </div>
-                """
-
-                # Content with line breaks preserved, escaped (text_lines_to_html)
-                content = text_lines_to_html(p['text'])
-
-                html_content.append(anchor + separator + f"<div dir='rtl'>{content}</div>")
-                # accumulate raw page text for the gutter
-                raw_text_parts.append(p.get('text', ''))
-
-        if not html_content:
+        # An Oxford part's pages are its folios', else the manuscript's own.
+        pages = all_pages.gather(self)
+        if not pages:
+            self.btn_b_all.setChecked(False)
+            self._browse_show_image_side()
             QMessageBox.warning(self, tr("Error"), tr("Could not load full text."))
+            self.browse_load_page()
             return
 
-        full_html = "".join(html_content)
         # route through gutter helper in PER-PAGE mode so each
         # page's content gets numbered 1..N independently (matches the web
-        # Full Manuscript View behaviour). The image separators are
+        # Full Manuscript View behaviour). The pages' headings are
         # rendered as their own QTextBlocks and skipped by the painter
-        # because they don't match any page's source text — see
+        # because they don't match any page's source text -- see
         # `_mark_blocks_for_pages` in desktop/widgets/line_number_text_edit.py.
         apply_line_numbered_text(
-            self.browse_text, full_html, pages=raw_text_parts, is_html=True,
+            self.browse_text, all_pages.text_html(pages, part=bool(self.current_browse_part_id)),
+            pages=[page["text"] for page in pages], is_html=True,
         )
         apply_find_highlight(self.browse_text, self.browse_find_input.text().strip())
 
@@ -12146,37 +11908,21 @@ class GenizahGUI(QMainWindow):
                     library = get_library_display(library_code, short=False)
                     shelf = f"{library} | {shelf}"
 
-            # Extract part number from part_id (e.g., "MS. Heb. b. 10/43" -> "43")
-            part_num = part_id.split('/')[-1] if '/' in part_id else ''
-
-            # Build combined: "MS heb. b. 10/79 (part 43: fols. 79-82) - View All"
-            shelf_with_part = f"{shelf}"
-            if part_num:
-                shelf_with_part += f" (part {part_num}"
-                if len(folio_range) == 2:
-                    if folio_range[0] == folio_range[1]:
-                        shelf_with_part += f": fol. {folio_range[0]}"
-                    else:
-                        shelf_with_part += f": fols. {folio_range[0]}–{folio_range[1]}"
-                shelf_with_part += ")"
-
-            info_text = f"<b>{shelf_with_part}</b> - View All"
+            about = ''
             tooltip_text = ''
             if oxford_title:
                 truncated, full = _truncate_title(oxford_title)
-                info_text += f"<br/>{browse_toolbar.note_span(truncated)}"
+                about = browse_toolbar.note_span(truncated)
                 if full: tooltip_text = full
-            self.browse_info_lbl.setText(info_text)
-            self.browse_info_lbl.setToolTip(tooltip_text)
+            browse_bars.show_record(self, browse_bars.part_name(shelf, part_id, folio_range), about, tooltip_text)
 
         # Disable paging buttons since we are showing everything
         self.btn_b_prev.setEnabled(False)
         self.btn_b_next.setEnabled(False)
         self.combo_browse_page.setEnabled(False)
 
-        # Scroll to the page we were looking at
-        if self.current_browse_p:
-            self.browse_text.scrollToAnchor(f"page_{self.current_browse_p}")
+        # Every page's image beside its text, at the page we were looking at
+        all_pages.view(self).open(pages, all_pages.start_index(self, pages))
 
     def browse_save_full(self):
         if not self.current_browse_sid: return
@@ -16779,10 +16525,10 @@ class GenizahGUI(QMainWindow):
         for tab, field_name in self._SECTION_FIND_FIELD:
             field = getattr(self, field_name, None)
             if getattr(self, tab, None) is current and field is not None:
-                # Browse with no manuscript open has no text to find in: the
-                # shelfmark is what is typed there first.
+                # Browse with no manuscript open has no text to find in: what
+                # to open is typed there first.
                 # (A QComboBox has a length, so these test for None, not truth.)
-                shelf = getattr(self, 'browse_shelf_input', None)
+                shelf = getattr(self, 'browse_go_box', None)
                 if tab == 'browse_tab' and getattr(self, 'current_browse_sid', None) is None and shelf is not None:
                     field = shelf
                 # PGP Tags mode hides the query row: the tag box is the search box.
@@ -27512,10 +27258,7 @@ class GenizahGUI(QMainWindow):
             if library_code:
                 library = get_library_display(library_code, short=False)
                 display_shelf = f"{library} | {shelfmark}"
-            info_text = f"<b>{display_shelf}</b>"
-            if title:
-                info_text += f"<br>{title}"
-            self.browse_info_lbl.setText(info_text)
+            browse_bars.show_record(self, display_shelf, title or '')
         # Extract IE from raw_header for volume-aware browse
         raw_header = res.get('raw_header') or res.get('full_header', '') if isinstance(res, dict) else ''
         if raw_header and sid:
@@ -27761,7 +27504,6 @@ class GenizahGUI(QMainWindow):
                 self._local_browse_view_mode = 'per_page'
                 try:
                     if hasattr(self, 'btn_b_all'):
-                        self.btn_b_all.setText(tr("View All"))
                         self.btn_b_all.blockSignals(True)
                         self.btn_b_all.setChecked(False)
                         self.btn_b_all.blockSignals(False)
@@ -27882,18 +27624,15 @@ class GenizahGUI(QMainWindow):
         # 8. Update info label.
         try:
             basename = os.path.basename(filepath) if filepath else sys_id
-            self.browse_info_lbl.setText(f"<b>{basename}</b> ({tr('Local file')})")
+            browse_bars.show_record(self, basename, tr('Local file'))
         except Exception:
             pass
 
         # 9. Show LOCAL nav controls (Item 2: _show_local_browse_controls now
-        #    manages shared widgets). btn_b_all shows "Per page" label to signal
-        #    the user can click back to per-page mode.
+        #    manages shared widgets).
         self._show_local_browse_controls(True)
         try:
             if hasattr(self, 'btn_b_all'):
-                # Label btn_b_all as "Per page" so the user can click back.
-                self.btn_b_all.setText(tr("Per page"))
                 self.btn_b_all.setEnabled(True)
                 self.btn_b_all.blockSignals(True)
                 self.btn_b_all.setChecked(True)   # checked = "view-all is active"
@@ -28017,7 +27756,10 @@ class GenizahGUI(QMainWindow):
         Called by _open_local_browse_page and _open_local_browse (visible=True)
         and by browse_load / _open_local_browse_from_result (visible=False).
         """
-        if not visible:
+        browse_bars.show_local_file(self, visible)
+        if visible:
+            all_pages.close(self)
+        else:
             # Returning to Genizah mode — clear the LOCAL page label so
             # the regular Genizah folio/page-count labels take over.
             try:
@@ -28028,12 +27770,6 @@ class GenizahGUI(QMainWindow):
             try:
                 self.btn_b_prev.setEnabled(False)
                 self.btn_b_next.setEnabled(False)
-            except Exception:
-                pass
-            # Restore btn_b_all label to "View All" for Genizah manuscripts.
-            try:
-                if hasattr(self, 'btn_b_all'):
-                    self.btn_b_all.setText(tr("View All"))
             except Exception:
                 pass
 
@@ -28224,11 +27960,7 @@ class GenizahGUI(QMainWindow):
             self.browse_open_file_location_btn.setEnabled(bool(filepath))
         try:
             basename = os.path.basename(filepath) if filepath else sys_id
-            import html as _html_mod2
-            self.browse_info_lbl.setText(
-                f"<b>{_html_mod2.escape(basename)}</b> ({tr('Local file')})"
-                f" — {unit_word} {p_num_display}/{total}"
-            )
+            browse_bars.show_record(self, basename, tr('Local file'))   # its page is in the page bar
         except Exception:
             pass
 
@@ -33050,7 +32782,7 @@ class GenizahGUI(QMainWindow):
         mark = '\u200f' if rtl else '\u200e'
         parts = [f'<a href="node:{_html.escape(nid, quote=True)}">'
                  f'{_html.escape(shelf_picker.own_direction(name, rtl))}</a>' for nid, name in shown['crumbs']]
-        text = f"{mark} › {mark}".join(parts)
+        text = mark + f"{mark} › {mark}".join(parts)     # the first mark: the line's own direction
         if shown['position'] is not None:
             text += f"{mark} · {mark}" + _html.escape(tr('{index} of {total}').format(
                 index=f"{shown['position'].index:,}", total=f"{shown['position'].total:,}"))
@@ -33064,13 +32796,13 @@ class GenizahGUI(QMainWindow):
 
     def _browse_shelf_start(self, typed=True):
         """Where the picker opens: the placement shown (a manuscript may sit at two places), else
-        the manuscript, else (from Browse) what is typed in the shelfmark box."""
+        the manuscript, else (from Browse) what is typed in the card's box."""
         sid = self._shelf_place_sid(getattr(self, 'current_browse_sid', None))
         if sid is not None and self._browse_shelf_for == sid and self._browse_shelf:
             return self._browse_shelf['leaf'].id
         if sid is not None:
             return sid
-        box = getattr(self, 'browse_shelf_input', None)
+        box = getattr(self, 'browse_go_box', None)
         text = box.text().strip() if typed and box is not None else ''
         return text or None
 
@@ -33528,34 +33260,19 @@ class GenizahGUI(QMainWindow):
         # Format folio range info
         folio_range = part_meta.get('folio_range', []) if part_meta else []
 
-        # Build info label with Part info integrated into shelfmark
-        # Extract part number from part_id (e.g., "MS. Heb. b. 10/43" -> "43")
-        part_num = part_id.split('/')[-1] if '/' in part_id else ''
-
-        # Build combined: "MS heb. b. 10/79 (part 43: fols. 79-82)"
-        shelf_with_part = f"{shelf or target_sid}"
-        if part_num:
-            shelf_with_part += f" (part {part_num}"
-            if len(folio_range) == 2:
-                if folio_range[0] == folio_range[1]:
-                    shelf_with_part += f": fol. {folio_range[0]}"
-                else:
-                    shelf_with_part += f": fols. {folio_range[0]}–{folio_range[1]}"
-            shelf_with_part += ")"
-
-        info_text = f"<b>{shelf_with_part}</b>"
+        about = []
         tooltip_parts = []
         if part_title:
             truncated, full = _truncate_title(part_title)
-            info_text += f"<br/>{browse_toolbar.note_span(truncated)}"
+            about.append(browse_toolbar.note_span(truncated))
             if full: tooltip_parts.append(full)
         if csv_title and csv_title != part_title:
             truncated, full = _truncate_title(csv_title)
-            info_text += f"<br/>{truncated}"
+            about.append(truncated)
             if full: tooltip_parts.append(full)
 
-        self.browse_info_lbl.setText(info_text)
-        self.browse_info_lbl.setToolTip('\n'.join(tooltip_parts) if tooltip_parts else '')
+        browse_bars.show_record(self, browse_bars.part_name(shelf or target_sid, part_id, folio_range),
+                                "<br/>".join(about), '\n'.join(tooltip_parts))
 
         # Disable controls until loaded
         self.btn_b_catalog.setEnabled(False)
@@ -33728,7 +33445,7 @@ class GenizahGUI(QMainWindow):
             self.btn_b_all.blockSignals(True)
             self.btn_b_all.setChecked(False)
             self.btn_b_all.blockSignals(False)
-            self.btn_b_toggle_img.setEnabled(True)
+            all_pages.close(self)
             self._browse_show_image_side()  # an open desk keeps Browse's viewer hidden
 
         # Enable core buttons immediately when content is available
@@ -33791,49 +33508,32 @@ class GenizahGUI(QMainWindow):
             folio_range = part_meta.get('folio_range', []) if part_meta else []
             oxford_title = part_meta.get('title', '') if part_meta else ''
 
-            # Extract part number from part_id (e.g., "MS. Heb. b. 10/43" -> "43")
-            part_num = part_id.split('/')[-1] if '/' in part_id else ''
-
-            # Build combined shelfmark: "MS heb. b. 10/79 (part 43: fols. 79-82)"
-            shelf_with_part = f"{display_shelf}"
-            if part_num:
-                shelf_with_part += f" (part {part_num}"
-                if len(folio_range) == 2:
-                    if folio_range[0] == folio_range[1]:
-                        shelf_with_part += f": fol. {folio_range[0]}"
-                    else:
-                        shelf_with_part += f": fols. {folio_range[0]}–{folio_range[1]}"
-                shelf_with_part += ")"
-
-            info_text = f"<b>{shelf_with_part}</b>"
+            name, about = browse_bars.part_name(display_shelf, part_id, folio_range), []
             tooltip_parts = []
             if oxford_title:
                 truncated, full = _truncate_title(oxford_title)
-                info_text += f"<br/>{browse_toolbar.note_span(truncated)}"
+                about.append(browse_toolbar.note_span(truncated))
                 if full: tooltip_parts.append(full)
             if title and title != oxford_title:
                 truncated, full = _truncate_title(title)
-                info_text += f"<br/>{truncated}"
+                about.append(truncated)
                 if full: tooltip_parts.append(full)
         else:
-            info_text = f"<b>{display_shelf}</b>"
+            name, about = display_shelf or '', []
             tooltip_parts = []
             if title:
                 truncated, full = _truncate_title(title)
-                info_text += f"<br/>{truncated}"
+                about.append(truncated)
                 if full: tooltip_parts.append(full)
 
         # Append enrichment metadata from nli_cache (survives re-render)
         cached_meta = self.meta_mgr.nli_cache.get(self.current_browse_sid, {})
-        catalog_entry = cached_meta.get('catalog_entry')
-        if catalog_entry:
-            info_text += f" | {catalog_entry}"
+        info_text = " | ".join(part for part in ("<br/>".join(about), cached_meta.get('catalog_entry')) if part)
 
         # Printed material badge
         info_text = self._browse_append_printed_badge(info_text)
 
-        self.browse_info_lbl.setText(info_text)
-        self.browse_info_lbl.setToolTip('\n'.join(tooltip_parts) if tooltip_parts else '')
+        browse_bars.show_record(self, name, info_text, '\n'.join(tooltip_parts))
         if input_shelf:
             self.browse_shelf_input.setText(input_shelf)
 
@@ -33896,7 +33596,7 @@ class GenizahGUI(QMainWindow):
         if has_folio_labels and 0 < curr_idx <= len(folio_images):
             folio_label_text = folio_images[curr_idx - 1].get('folio_label', '')
         if folio_label_text:
-            self.lbl_browse_folio.setText(f"{tr('Folio')} {folio_label_text}")
+            self.lbl_browse_folio.setText(tr('Folio'))        # its name is the list's row
             self.lbl_browse_folio.setVisible(True)
         else:
             self.lbl_browse_folio.setVisible(False)
@@ -37016,6 +36716,7 @@ class GenizahGUI(QMainWindow):
                 logger.warning("PdfRenderWorker stop() raised during closeEvent", exc_info=True)
 
             # Stop browse tab viewer image threads
+            all_pages.close(self)
             if getattr(self, 'browse_viewer', None):
                 self.browse_viewer.stop_threads()
             if getattr(self, 'browse_word_places', None) is not None:

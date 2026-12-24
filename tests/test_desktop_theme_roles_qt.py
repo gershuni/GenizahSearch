@@ -109,10 +109,11 @@ def host():
     box.primary, box.danger, box.quiet = QPushButton("Search"), QPushButton("Stop"), QPushButton("Cancel")
     box.toggle = QPushButton("Off")
     box.toggle.setCheckable(True)
+    box.flat = QPushButton("Info")
     for button, role in ((box.primary, theme.PRIMARY_ROLE), (box.danger, theme.DANGER_ROLE),
-                         (box.quiet, theme.QUIET_ROLE), (box.toggle, theme.TOGGLE_ROLE)):
+                         (box.quiet, theme.QUIET_ROLE), (box.toggle, theme.TOGGLE_ROLE), (box.flat, theme.FLAT_ROLE)):
         theme.set_role(button, role)
-    for button in (box.plain, box.primary, box.danger, box.quiet, box.toggle):
+    for button in (box.plain, box.primary, box.danger, box.quiet, box.toggle, box.flat):
         row.addWidget(button)
     box.plain.setFocus()               # the focus look is tested on its own
     _shown(box)
@@ -136,7 +137,10 @@ def test_a_disabled_button_paints_grey_whatever_its_role(host, themed, role):
     at_rest = _fill(button)
     button.setEnabled(False)
     _settle()
-    assert _fill(button) == themed.disabled_bg != at_rest
+    if role == theme.FLAT_ROLE:                     # it has no ground, at rest or disabled
+        assert _fill(button) == at_rest
+    else:
+        assert _fill(button) == themed.disabled_bg != at_rest
     assert button.palette().buttonText().color() == QColor(themed.disabled_text)
     button.setEnabled(True)
     _settle()
@@ -443,6 +447,7 @@ def _edit_button():
     from desktop.widgets.icons import set_icon
     button = QPushButton(without_icon(tr("✏️ Edit")))
     set_icon(button, "edit")
+    theme.set_role(button, theme.FLAT_ROLE)
     return button
 
 
@@ -471,8 +476,8 @@ def _edit_host():
     return w
 
 
-def test_exit_edit_is_the_danger_role_and_edit_is_a_plain_button_again(themed):
-    """Both ways out of edit mode give the role back: Edit is the Fusion button it was."""
+def test_exit_edit_is_the_danger_role_and_edit_is_a_flat_button_again(themed):
+    """Both ways out of edit mode give the look back: Edit is the flat button it was."""
     w = _edit_host()
     edit = w.btn_b_edit
     _shown(w.host, 700, 200)
@@ -493,7 +498,7 @@ def test_exit_edit_is_the_danger_role_and_edit_is_a_plain_button_again(themed):
             assert not w.browse_edit_mode and edit.text() == without_icon(tr("✏️ Edit"))
             assert edit.icon().name() == "edit"
             assert edit.toolTip() == tr("Enable edit mode to make corrections")
-            assert theme.role_of(edit) is None and edit.styleSheet() == ""
+            assert theme.role_of(edit) == theme.FLAT_ROLE
             assert edit.minimumWidth() == 0 and edit.sizeHint() == at_rest
             assert _fill(edit) == plain and not edit.font().bold()
     finally:
@@ -520,7 +525,7 @@ def test_browses_exit_edit_leaves_edit_mode_after_a_sign_out(themed):
             assert not warned.called
             assert not w.browse_edit_mode and w.btn_b_edit.text() == without_icon(tr("✏️ Edit"))
             assert w.browse_text.toPlainText().strip().endswith("the page as it is")
-            assert w.browse_text.isReadOnly() and theme.role_of(w.btn_b_edit) is None
+            assert w.browse_text.isReadOnly() and theme.role_of(w.btn_b_edit) == theme.FLAT_ROLE
             app.GenizahGUI._browse_toggle_edit_mode(w)            # Edit, signed out: refused
             assert warned.called and not w.browse_edit_mode
     finally:

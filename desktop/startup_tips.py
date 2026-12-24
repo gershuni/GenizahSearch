@@ -135,7 +135,7 @@ TIPS = (
         show='composition:btn_comp_exclude', used='exclude'),
     Tip('flexible_shelfmark',
         "Shelfmarks needn't be exact: TS NS 13 15 finds T-S NS 13.15.",
-        show='browse:browse_shelf_input', used=None),
+        show='browse:browse_go_box', used=None),
     Tip('browse_find',
         "**Find** on the Browse tab marks a word as you type it; **View All** puts every page of the manuscript in one scroll.",
         show='browse:browse_find_input', used='browse_find'),

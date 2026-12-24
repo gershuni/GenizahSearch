@@ -881,13 +881,10 @@ def test_the_lists_base_is_the_first_level_not_the_grown_application_font():
     assert GenizahGUI._base_point_size() == _BASE
 
 
-def test_the_corner_text_buttons_and_reset_are_as_wide_as_their_labels():
+def test_the_corner_text_buttons_are_as_wide_as_their_labels():
     from desktop.widgets import LabelWideButton
     from desktop.widgets.side_nav import LinkedButton
     assert issubclass(LinkedButton, LabelWideButton)            # Login and the language switch
-    viewers = (Path(__file__).resolve().parent.parent / "desktop" / "viewers.py").read_text(encoding="utf-8")
-    assert "btn_rot_reset = LabelWideButton(" in viewers
-    assert "btn_rot_reset.setMaximumWidth" not in viewers
 
 
 def test_the_tab_names_come_before_the_corners_extras():
