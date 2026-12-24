@@ -3597,7 +3597,7 @@ class SearchEngine:
         return rows
 
     def _cross_page_spans(self, regex, content, boundaries, first_term, last_term, side_words, gap, strip,
-                          whole_words=False, page_start=None):
+                          whole_words=False, page_start=None, accept=None):
         """Spans (in *content* coordinates) of every match that runs across a page
         break of a whole-manuscript / part doc.
 
@@ -3610,6 +3610,8 @@ class SearchEngine:
         *page_start* (a seam, one break): only a match that starts there or later, on
         the page just before the break, counts; one from an earlier page crossed an
         earlier break first and is that break's.
+        *accept*(span), in *content* coordinates: a match must pass it too (a text
+        position); one that fails gives way to the next match over the same break.
 
         For a multi-word Literal query the page docs already give every match
         inside one page, so an aggregate adds only the matches that cross a
@@ -3685,6 +3687,9 @@ class SearchEngine:
                 idx += 1
             return lo + (s_o if s_o is not None else 0), lo + (e_o if e_o is not None else len(orig))
 
+        def accepted(piece, start, end):
+            return accept is None or accept(to_content(piece, start, end))
+
         spans = []
         if gap == 0 and len(pieces) > 1:
             # One pass over all windows joined by _WINDOW_JOINER: a gap-0 match
@@ -3700,7 +3705,8 @@ class SearchEngine:
                 cs = offsets[j] + pieces[j][1]
                 # A window starts and ends at a whitespace edge and the joiner
                 # ends a word, so the whole-word test sees the true neighbours.
-                if m.start() < cs < m.end() and (not whole_words or _whole_word_span(joined, m.start(), m.end())):
+                if (m.start() < cs < m.end() and (not whole_words or _whole_word_span(joined, m.start(), m.end()))
+                        and accepted(pieces[j], m.start() - offsets[j], m.end() - offsets[j])):
                     spans.append(to_content(pieces[j], m.start() - offsets[j], m.end() - offsets[j]))
                     if j + 1 >= len(pieces):
                         break
@@ -3715,7 +3721,8 @@ class SearchEngine:
                 # when asked); one that starts after the break cannot cross it.
                 while m is not None and m.start() < cs and not (
                         cs < m.end() and (not whole_words or _whole_word_span(text, m.start(), m.end()))
-                        and (page_start is None or to_content(piece, m.start(), m.end())[0] >= page_start)):
+                        and (page_start is None or to_content(piece, m.start(), m.end())[0] >= page_start)
+                        and accepted(piece, m.start(), m.end())):
                     m = regex.search(text, m.start() + 1)
                 if m is not None and m.start() < cs < m.end():
                     spans.append(to_content(piece, m.start(), m.end()))
@@ -5057,6 +5064,8 @@ class SearchEngine:
         t_query_obj = None        # a Query object (Variants' term sets) used instead of t_query_str
         _cross_page_side_words = 0
         _page_only = False        # the query already excludes aggregate docs
+        # The words are looked up in the position's own field (_POSITION_FIELDS).
+        _in_position_field = bool(text_position)
 
         # Strip combining diacritical marks and geresh/gershayim from query
         # Skip for Regex mode -- user controls the pattern directly
@@ -5146,6 +5155,13 @@ class SearchEngine:
                     terms = None
 
             if terms is not None:
+                # A line's first (last) word is all its position field holds, so of several
+                # words only one can be there: with every word looked up in it, each had to
+                # open (close) some line, and most pages were never read (`ברוך אתה` at a
+                # line's start, 2026-12-24: 787 pages of 3,606). They are looked up as with no
+                # position, and _accept keeps the matches that stand where they were asked for.
+                if text_position in ('line_start', 'line_end') and len(terms) > 1 and mode in _WHOLE_WORD_MODES:
+                    _in_position_field = False
                 # Compute each word's variants once (the query asks for 200, the regex
                 # for 8,000: both are cuts of the one cached list). Fuzzy uses no
                 # VariantManager forms here (near spellings instead).
@@ -5156,17 +5172,17 @@ class SearchEngine:
                 # (build_variant_query below), so the query string's first 200
                 # spellings are not what retrieves them. Position searches keep the
                 # old query (their fields hold head/tail tokens only).
-                _by_forms = mode in _WHOLE_WORD_MODES and mode != 'literal' and not text_position
+                _by_forms = mode in _WHOLE_WORD_MODES and mode != 'literal' and not _in_position_field
 
                 # Only fold-fallback for a plain content search.
-                # When text_position is set the query is reused against
+                # In a position's field the query is reused against
                 # content_head/tail/line_starts/ends, where a full-content
                 # content_search clause would defeat the position filter.
                 _cs_field = ('content_search'
-                             if (not text_position and getattr(self, '_has_content_search', False))
+                             if (not _in_position_field and getattr(self, '_has_content_search', False))
                              else None)
                 t_query_str = None
-                if mode == 'literal' and not text_position:
+                if mode == 'literal' and not _in_position_field:
                     t_query_str = self.build_phrase_candidate_query(terms, gap, content_search_field=_cs_field)
                     if t_query_str is not None:
                         # Aggregates then only contribute matches across a page break.
@@ -5182,8 +5198,8 @@ class SearchEngine:
                     t_query_str = '(Regex candidates)'
                 elif t_query_str is None:
                     # A lower-cased position field (the editions index): its words lower-cased.
-                    _query_terms = ([t.lower() for t in terms] if self._position_folds_case(text_position)
-                                    else terms)
+                    _query_terms = ([t.lower() for t in terms]
+                                    if _in_position_field and self._position_folds_case(text_position) else terms)
                     t_query_str = self.build_tantivy_query(_query_terms, mode, content_search_field=_cs_field,
                                                            note_cutoff=not _by_forms)
                 # Whole-word Variants: page docs for one word, aggregates only for
@@ -5195,7 +5211,7 @@ class SearchEngine:
                         _cross_page_terms = (self._cross_page_term(terms[0], mode),
                                              self._cross_page_term(terms[-1], mode))
                         _cross_page_side_words = (len(terms) - 1) * (gap + 1)
-                elif mode == 'fuzzy' and text_position:
+                elif mode == 'fuzzy' and _in_position_field:
                     # The position fields hold whitespace tokens: the near spellings
                     # (and their bracket forms) as whole tokens there.
                     t_query_obj = self._fuzzy_position_query(
@@ -5269,7 +5285,7 @@ class SearchEngine:
             return self._with_relations(q, _relations)
 
         # Choose search field based on text_position filter
-        search_field = _POSITION_FIELDS.get(text_position, 'content')
+        search_field = _POSITION_FIELDS.get(text_position, 'content') if _in_position_field else 'content'
 
         # Wildcard components with positional fields: fall back to content field.
         # Positional fields only contain exact tokens (first/last words or head/tail),
@@ -5805,7 +5821,10 @@ class SearchEngine:
                             if _cross_page_terms is not None:
                                 spans = self._cross_page_spans(
                                     regex, content, boundaries, _cross_page_terms[0], _cross_page_terms[1],
-                                    _cross_page_side_words, gap, strip=_strip_q, whole_words=_whole_words)
+                                    _cross_page_side_words, gap, strip=_strip_q, whole_words=_whole_words,
+                                    accept=(lambda span, _t=content: _position_check(
+                                        _t, _Span(*span), text_position, None, strip_brackets=_strip_q))
+                                    if text_position else None)
                             else:
                                 spans = self._break_crossing_spans(regex, content, boundaries,
                                                                    _crossings.side, _strip_q)
