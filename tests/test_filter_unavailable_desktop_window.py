@@ -93,6 +93,7 @@ def _catalog_window():
     w._catalog_current_author = None
     w._catalog_current_work = None
     w._catalog_criteria = dict(REGION)
+    w._catalog_pgp_filter = w._catalog_editions_filter = 'all'
     w._catalog_library_filter = []
     w._catalog_library_mode = 'show_only'
     w.pre_search_filters = {'domains': ['Piyyut']}

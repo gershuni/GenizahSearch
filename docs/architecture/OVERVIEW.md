@@ -144,6 +144,11 @@ Curated pointers, not a listing.
   the status bar (`search_results_line.tell`), never over the count. Where the table has no rows,
   [desktop/search_idle.py](../../desktop/search_idle.py) says what to do next; what a search added by
   itself is said in [desktop/search_hints.py](../../desktop/search_hints.py).
+  Browse by Identification is [desktop/catalog_browse.py](../../desktop/catalog_browse.py): what narrows
+  any list is on the card, what a manuscript is (domain, author, work) in the column, and what is said
+  of the results on the line over the table. The window keeps the filters; `show_filters` is the one
+  place that shows them. What it reads ahead at start-up is in
+  [desktop/catalog_warmup.py](../../desktop/catalog_warmup.py).
   [desktop/all_pages.py](../../desktop/all_pages.py) is Browse's All pages: it reads the manuscript's
   pages, puts their images beside their text, each the one the page alone shows, and keeps the two
   panes at one page; every way out of the view calls its `close`.

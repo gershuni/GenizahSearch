@@ -175,11 +175,11 @@ def test_the_values_worker_reads_the_chip_labels_off_the_ui_thread(svc, monkeypa
 
 
 def test_the_start_up_warm_up_reads_every_list_label(svc, monkeypatch):
-    import genizah_app
+    from desktop.catalog_warmup import warm_criteria_labels
     from shared.catalog_criteria import CRITERIA
     read = []
     monkeypatch.setattr(svc, 'criterion_value_labels', read.append)
-    genizah_app._warm_criteria_labels(svc)
+    warm_criteria_labels(svc)
     assert read == [c.key for c in CRITERIA if c.kind == 'list']
 
 

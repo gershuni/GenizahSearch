@@ -1166,7 +1166,7 @@ def criteria_chip_texts(criteria) -> list:
     from the service's cache only, never a sidecar query (1b's 8bb36b78): a
     value whose labels are not loaded yet shows in English. They are loaded
     by the start-up warm-up, which then draws the chips again
-    (genizah_app.py::_FjmsWarmupThread), and by CriterionValuesWorker."""
+    (desktop/catalog_warmup.py), and by CriterionValuesWorker."""
     from shared.fjms_service import get_fjms_service
     return get_fjms_service().criteria_chips(criteria, _lang(), cached_only=True)
 

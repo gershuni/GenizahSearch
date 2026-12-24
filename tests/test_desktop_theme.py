@@ -550,7 +550,6 @@ def test_the_red_and_the_grey_buttons_are_the_danger_and_the_quiet_role():
     # Edit again, in the one method every way out of edit mode calls: a flat button, as beside it.
     assert app_src.count("theme.set_role(self.btn_b_edit, theme.FLAT_ROLE)") == 1
     assert "self.btn_b_edit.setStyleSheet(" not in app_src
-    assert app_src.count("theme.set_role(self._catalog_clear_all_btn, theme.DANGER_ROLE)") == 1
     community = (ROOT / "desktop/corrections_ui.py").read_text(encoding="utf-8")
     assert community.count("theme.set_role(self.btn_delete, theme.DANGER_ROLE)") == 1
     for quiet in ("self.btn_edit", "self.btn_pin", "self.btn_hide"):
@@ -723,15 +722,15 @@ def test_cite_and_copy_link_are_plain_tool_buttons():
         assert f"self.{name}.setStyleSheet(" not in viewer, name
 
 
-def test_comments_and_the_library_filter_are_rings_not_filled_squares():
-    """Their colour says something (there are comments; libraries are shown only, or hidden), so
-    it stays, as a border and a tint; the label is the window's own colour."""
+def test_comments_are_a_ring_not_a_filled_square():
+    """Its colour says something (there are comments), so it stays, as a border and a tint; the
+    label is the window's own colour. The catalogue's library filter says its state in words
+    (tests/test_desktop_catalog_browse_qt.py)."""
     app_src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     assert "btn_b_view_comments.setStyleSheet(\"background-color: #f39c12; color: white" not in app_src
     assert "border: 1px solid #f39c12" in app_src
     for filled in ("background-color: #d32f2f; color: white", "background-color: #e65100; color: white"):
         assert filled not in app_src
-    assert app_src.count("border: 1px solid #dc2626") == 1 and app_src.count("border: 1px solid #ea580c") == 1
 
 
 def test_the_browse_globe_is_never_given_a_words_label():

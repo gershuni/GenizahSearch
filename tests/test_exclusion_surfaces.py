@@ -1251,9 +1251,11 @@ def test_the_catalog_and_post_search_criteria_survive_a_restart(window, restore,
     catalog = {"region": {"values": ["Oriental"], "mode": "except"}}
     post = {"lines": {"source": "either", "min": 20}}
     w._catalog_criteria, w._post_criteria = dict(catalog), dict(post)
+    w._catalog_text_all, w._catalog_text_phrases = ["bill of sale", "ketubba"], {"bill of sale"}
     GenizahGUI._save_session(w)
     state = saved[-1]
     assert state["browse_catalog"]["criteria"] == catalog
+    assert state["browse_catalog"]["text_phrases"] == ["bill of sale"]       # a list: the file is JSON
     assert "date_from" not in state["browse_catalog"], "the date range lives in the criteria"
     assert state["post_criteria"] == post
     w._catalog_criteria, w._post_criteria = {}, {}
@@ -1378,6 +1380,18 @@ def test_a_saved_catalog_date_range_becomes_the_period(restore, monkeypatch):
     w = restore(state, "always")
     assert w._catalog_criteria == {"period": {"min": 1000, "max": 1200, "not_recorded": True}}, (
         "the unreleased 2.2 traits are not read")
+
+
+@pytest.mark.parametrize("saved,phrases", [
+    ({"text_phrases": ["bill of sale"]}, {"bill of sale"}),
+    ({}, {"bill of sale", "ketubba"}),          # from before the choice: what was typed was one phrase
+])
+def test_a_saved_descriptions_phrases_come_back_as_phrases(restore, monkeypatch, saved, phrases):
+    monkeypatch.setattr(app.QTimer, "singleShot", staticmethod(lambda *a: None))
+    state = _session_state()
+    state["browse_catalog"] = {"text_all": ["bill of sale", "ketubba"], **saved}
+    w = restore(state, "always")
+    assert w._catalog_text_all == ["bill of sale", "ketubba"] and w._catalog_text_phrases == phrases
 
 
 def test_post_search_criteria_hide_the_rows_they_do_not_keep(window):

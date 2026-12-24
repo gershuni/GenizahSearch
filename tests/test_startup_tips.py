@@ -27,6 +27,7 @@ pytestmark = pytest.mark.gui
 
 _APP = QApplication.instance() or QApplication([])
 _SRC = (Path(__file__).resolve().parent.parent / "genizah_app.py").read_text(encoding="utf-8")
+_CATALOG_SRC = (Path(__file__).resolve().parent.parent / "desktop" / "catalog_browse.py").read_text(encoding="utf-8")
 
 
 @pytest.fixture
@@ -268,7 +269,9 @@ def test_every_show_me_and_wire_names_what_the_window_has():
             continue
         kind, _, target = tip.show.partition(":")
         assert kind in kinds, tip.key
-        if target and kind in ("tab", "search", "responsa", "composition", "browse", "catalog"):
+        if kind == "catalog":
+            assert f"w.{target} = " in _CATALOG_SRC, (tip.key, target)
+        elif target and kind in ("tab", "search", "responsa", "composition", "browse"):
             assert f"self.{target} = " in _SRC, (tip.key, target)
         assert f"elif kind == '{kind}'" in _SRC or kind in GenizahGUI._TIP_TABS, kind
     for name, _signal, _feature, _cond in GenizahGUI._TIP_WIRES:

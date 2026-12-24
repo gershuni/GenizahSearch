@@ -2941,8 +2941,6 @@ TRANSLATIONS = {
     "Work / Title": "חיבור / כותרת",
     "Search authors...": "חיפוש מחברים...",
     "Search works...": "חיפוש חיבורים...",
-    "Showing {start}-{end} of {total} shelfmarks": "מציג {start}-{end} מתוך {total} מספרי מדף",
-    "Page {current} of {total}": "עמוד {current} מתוך {total}",
     "Previous": "הקודם",
     "Next": "הבא",
     "Domain": "תחום",
@@ -8456,4 +8454,26 @@ TRANSLATIONS.update({
     "All {count} results are in shelfmarks that are left out.": "כל {count} התוצאות הן ממספרי מדף שהוחרגו.",
     "The only result is in a shelfmark that is left out.": "התוצאה היחידה היא ממספר מדף שהוחרג.",
     "Stop leaving them out": "ביטול ההחרגה",
+})
+
+# The desktop's Browse by Identification (desktop/catalog_browse.py)
+TRANSLATIONS.update({
+    "Without the words": "בלי המילים",
+    "For example ketubba": "למשל כתובה",
+    "Library: all": "ספרייה: הכול",
+    "Library: {} left out": "ספרייה: {} בחוץ",
+    "Library: only {}": "ספרייה: רק {}",
+    "PGP: all": "PGP: הכול",
+    "PGP: with a record": "PGP: יש רשומה",
+    "PGP: without a record": "PGP: אין רשומה",
+    "Scholarly transcription: all": "תעתיק מדעי: הכול",
+    "Scholarly transcription: with one": "תעתיק מדעי: יש",
+    "Scholarly transcription: without one": "תעתיק מדעי: אין",
+    "Find an author": "חיפוש מחבר",
+    "Find a work": "חיפוש חיבור",
+    "{} shelfmarks": "{} מספרי מדף",
+    "1 shelfmark": "מספר מדף אחד",
+    "Choose a domain, author, work, words or manuscript features first. Search cannot use the other filters.":
+        "בחרו קודם תחום, מחבר, חיבור, מילים או מאפיינים. שאר המסננים אינם פועלים בחיפוש.",
+    "Not applied to Search or Parallels Search: {}": "לא חל על חיפוש ועל חיפוש מקבילות: {}",
 })

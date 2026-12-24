@@ -726,6 +726,10 @@ class _ShelfmarkIndex(list):
     __slots__ = ('cached_variants', 'catalogue')
 
 
+# corpus_sys_ids: one thread reads the set, the others wait for it.
+_CORPUS_IDS_LOCK = threading.Lock()
+
+
 class MetadataManager:
     def _make_session(self):
         return requests.Session()
@@ -944,10 +948,11 @@ class MetadataManager:
             from shared.fjms_service import FilterUnavailable
             raise FilterUnavailable('corpus_unavailable',
                                     'the list of all manuscripts is not loaded yet')
-        cached = getattr(self, "_corpus_ids", None)
-        if cached is None or cached[0] != len(self.csv_bank):
-            ids = frozenset(s for s in list(self.csv_bank) if CORPUS_SYS_ID_RE.fullmatch(s))
-            cached = self._corpus_ids = (len(self.csv_bank), ids)
+        with _CORPUS_IDS_LOCK:
+            cached = getattr(self, "_corpus_ids", None)
+            if cached is None or cached[0] != len(self.csv_bank):
+                ids = frozenset(s for s in list(self.csv_bank) if CORPUS_SYS_ID_RE.fullmatch(s))
+                cached = self._corpus_ids = (len(self.csv_bank), ids)
         return cached[1]
 
     def _load_csv_bank(self, build_alias=True):

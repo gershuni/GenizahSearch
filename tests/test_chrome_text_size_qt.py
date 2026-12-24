@@ -172,55 +172,22 @@ def test_the_corner_buttons_and_version_labels_take_no_pixel_size_or_fixed_width
     assert "theme.follow_text_size(self.nav_version_btn, -1.5)" in nav_version
 
 
-def _catalog_methods():
-    """Browse by Identification's own methods: the tab's construction and every helper that makes
-    or restyles one of its widgets (``_catalog_*``, and the library dialog's opener)."""
-    import ast
-    gui = next(node for node in ast.parse(_SRC).body
-               if isinstance(node, ast.ClassDef) and node.name == "GenizahGUI")
-    return {node.name: ast.get_source_segment(_SRC, node) for node in gui.body
-            if isinstance(node, ast.FunctionDef)
-            and (node.name.startswith("_catalog_")
-                 or node.name in ("create_catalog_browse_tab", "_open_catalog_library_dialog"))}
-
-
 def test_browse_by_identification_takes_no_pixel_size():
     """Help and the setting's tooltip say the program's text grows; on Browse by Identification the
-    domains, authors, works, the description filter and its labels kept 11 to 13 px, and its result
-    table kept 12 px under the results level too: a size in a stylesheet is the widget's whatever
-    its font says (pinned in the next test). Their sizes are offsets from the program's now, and
-    so are those of the helpers that draw the tab's widgets again (the transcription and library
-    filter buttons at each state, the chips), which set 10 and 11 px at every change."""
-    methods = _catalog_methods()
-    for helper in ("create_catalog_browse_tab", "_catalog_update_avail_filter_btns",
-                   "_catalog_update_library_filter_btn", "_catalog_render_text_chips",
-                   "_catalog_update_chips", "_catalog_update_criteria_btn"):
-        assert helper in methods, helper
+    lists, the filters and the table each kept 10 to 13 px: a size in a stylesheet is the widget's
+    whatever its font says (pinned in the tests below). The tab takes the program's size."""
+    import ast
+    root = Path(__file__).resolve().parent.parent
+    gui = next(node for node in ast.parse(_SRC).body
+               if isinstance(node, ast.ClassDef) and node.name == "GenizahGUI")
+    methods = {node.name: ast.get_source_segment(_SRC, node) for node in gui.body
+               if isinstance(node, ast.FunctionDef) and (node.name.startswith("_catalog_") or node.name in (
+                   "create_catalog_browse_tab", "_open_catalog_library_dialog"))}
+    assert {"create_catalog_browse_tab", "_open_catalog_library_dialog", "_catalog_update_chips"} <= set(methods)
+    methods["the tab"] = (root / "desktop" / "catalog_browse.py").read_text(encoding="utf-8")
     for name, source in methods.items():
-        for size in ("font-size", "setPixelSize", "setPointSize"):
+        for size in ("font-size", "setPixelSize", "setPointSize", "setFixedHeight"):
             assert size not in source, (name, size)
-    for name in ("_catalog_render_text_chips", "_catalog_update_chips"):
-        assert "setFixedHeight" not in methods[name], name     # the chips' height grows too
-    tab = methods["create_catalog_browse_tab"]
-    for name, offset in (("self._catalog_clear_all_btn", "0, height=26"),
-                         ("self._catalog_pgp_filter_btn", "-0.75, height=26"),
-                         ("self._catalog_editions_filter_btn", "-0.75, height=26"),
-                         ("self._catalog_search_within_btn", "-0.75, height=26"),
-                         ("self._catalog_parallels_within_btn", "-0.75, height=26"),
-                         ("self._catalog_text_summary_label", "-0.75"),
-                         ("self._catalog_criteria_btn", "-0.75"),
-                         ("self._catalog_text_mode", "-0.75"),     # as wide as its longest mode
-                         ("self._catalog_text_input", "-0.75"),
-                         ("self._catalog_library_filter_btn", "-0.75, height=26"),
-                         ("domain_label", "0.75"), ("author_label", "0.75"), ("work_label", "0.75"),
-                         ("text_filter_label", "0.75"), ("avail_label", "0.75"),
-                         ("lib_filter_label", "0.75")):
-        assert f"theme.follow_text_size({name}, {offset})" in tab, name
-    for fixed in ("_catalog_search_within_btn.setFixedHeight", "_catalog_parallels_within_btn.setFixedHeight",
-                  "_catalog_text_mode.setFixedWidth", "_catalog_library_filter_btn.setFixedHeight",
-                  "_catalog_clear_all_btn.setFixedHeight", "_catalog_pgp_filter_btn.setFixedHeight",
-                  "_catalog_editions_filter_btn.setFixedHeight"):
-        assert fixed not in tab, fixed           # the size grows with the text instead
 
 
 def _gui_methods(*names):
@@ -269,72 +236,6 @@ def _shown_pt(widget):
     return widget.font().pointSizeF()
 
 
-def test_the_catalogues_filter_buttons_keep_the_text_size_at_every_state(monkeypatch):
-    """At the largest text size the library button kept its size only until its first state: each
-    state's stylesheet said 11 px again; the transcription buttons were 11 px from the start."""
-    import shared.browse_map_utils as browse_map_utils
-    from genizah_app import GenizahGUI
-    monkeypatch.setattr(browse_map_utils, "library_codes_with_manuscripts",
-                        lambda: frozenset({"CUL", "JTS", "BL"}))
-    host = SimpleNamespace()
-    names = ("_catalog_pgp_filter_btn", "_catalog_editions_filter_btn", "_catalog_library_filter_btn")
-    for name in names:
-        button = QPushButton()
-        theme.follow_text_size(button, -0.75, height=26)       # as create_catalog_browse_tab gives them
-        setattr(host, name, button)
-    theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
-    want = theme.text_pt(-0.75)
-    assert want > theme.text_pt(-0.75, 0)
-    for pgp, editions, libraries, mode in (("all", "all", [], "hide"),
-                                           ("has_pgp", "no_edition", ["CUL"], "show_only"),
-                                           ("no_pgp", "has_edition", ["CUL", "BL"], "hide")):
-        host._catalog_pgp_filter, host._catalog_editions_filter = pgp, editions
-        host._catalog_library_filter, host._catalog_library_mode = libraries, mode
-        GenizahGUI._catalog_update_avail_filter_btns(host)
-        GenizahGUI._catalog_update_library_filter_btn(host)
-        for name in names:
-            button = getattr(host, name)
-            assert _shown_pt(button) == want, (name, button.text(), button.styleSheet())
-            assert button.height() == round(26 * want / theme.text_pt(-0.75, 0)), name
-
-
-def test_the_catalogues_chips_follow_the_text_size(monkeypatch):
-    """The chips above the results (a domain, words, a transcription filter, a feature) and the
-    words' chips under the description filter: 11 and 10 px with fixed heights before."""
-    import desktop.dialogs_filter as dialogs_filter
-    from genizah_app import GenizahGUI
-    from PyQt6.QtWidgets import QHBoxLayout
-    monkeypatch.setattr(dialogs_filter, "criteria_chip_texts", lambda criteria: [("script", "Script: square")])
-    top_holder, side_holder = QWidget(), QWidget()
-    noop = lambda *args: None                                          # noqa: E731
-    host = SimpleNamespace(
-        _CATALOG_CHIP_CHARS=GenizahGUI._CATALOG_CHIP_CHARS,
-        _catalog_chips_layout=QHBoxLayout(top_holder), _catalog_text_chips_layout=QHBoxLayout(side_holder),
-        _catalog_current_domain="Liturgy", _catalog_current_author=None, _catalog_current_work=None,
-        _catalog_text_all=["shalom"], _catalog_text_any=[], _catalog_text_not=["olam"],
-        _catalog_pgp_filter="has_pgp", _catalog_editions_filter="all", _catalog_criteria={"script": ["sq"]},
-        _catalog_library_filter=[], _catalog_clear_all_btn=QPushButton(),
-        _catalog_remove_filter=noop, _catalog_remove_text_term=noop, _catalog_remove_criterion=noop)
-    host._catalog_text_chips_layout.addStretch()
-    theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
-    GenizahGUI._catalog_update_chips(host)
-    GenizahGUI._catalog_render_text_chips(host)
-
-    def chips(layout):
-        return [layout.itemAt(i).widget() for i in range(layout.count()) if layout.itemAt(i).widget()]
-
-    top, side = chips(host._catalog_chips_layout), chips(host._catalog_text_chips_layout)
-    texts = [c.text() for c in top]                 # domain, two words, the PGP filter, a feature
-    assert len(texts) == 5, texts
-    assert all(word in text for word, text in zip(("Liturgy", "shalom", "olam", "", "square"), texts)), texts
-    assert len(side) == 2
-    for chip_list, offset, height in ((top, -0.75, 24), (side, -1.5, 20)):
-        want = theme.text_pt(offset)
-        for chip in chip_list:
-            assert _shown_pt(chip) == want, (chip.text(), chip.styleSheet())
-            assert chip.height() == round(height * want / theme.text_pt(offset, 0)), chip.text()
-
-
 def _catalog_tab():
     """Browse by Identification as create_catalog_browse_tab builds it, on a window made without
     __init__ (no catalogue: its lists stay empty), shown 1200 x 700."""
@@ -353,70 +254,94 @@ def _chips(holder):
     return [c for c in holder.findChildren(QPushButton) if c.isVisible()]
 
 
-def test_the_description_filters_chips_wrap_within_the_column():
-    """The words' chips sat in one row in a column at most 400 px wide that never scrolls sideways:
-    four words at the largest text size did not fit, and each chip was squeezed, its word cut.
-    They wrap onto more lines: whole, side by side while they fit, inside the column at its widest
-    and its narrowest."""
-    from PyQt6.QtCore import QPoint
-    from PyQt6.QtWidgets import QScrollArea
-    for level in (0, len(theme.TEXT_STEPS) - 1):
-        theme.set_text_level(_APP, level)
-        w, panel = _catalog_tab()
-        w._catalog_text_all = ["liturgy", "prayers", "Sabbath", "morning"]
-        w._catalog_render_text_chips()
-        holder = column = w._catalog_text_chips_widget
-        while not isinstance(column, QScrollArea):
-            column = column.parentWidget()
-        for width in (column.maximumWidth(), column.minimumWidth()):
-            column.parentWidget().setSizes([width, panel.width() - width])     # the splitter
-            _turns()
-            chips = _chips(holder)
-            assert [c.text().split()[1] for c in chips] == w._catalog_text_all   # in their order
-            view = column.viewport()
-            for chip in chips:
-                left = chip.mapTo(view, QPoint(0, 0)).x()
-                assert 0 <= left and left + chip.width() <= view.width(), (level, width, chip.text())
-                assert chip.width() >= chip.sizeHint().width(), (level, width, chip.text())  # whole
-                assert holder.rect().contains(chip.geometry()), (level, width, chip.text())
-            line = chips[0].width()                     # a chip goes down only when it does not fit
-            for before, chip in zip(chips, chips[1:]):
-                if chip.y() == before.y():
-                    line += 4 + chip.width()
-                else:
-                    assert line + 4 + chip.width() > holder.width(), (level, width, chip.text())
-                    line = chip.width()
-        panel.close()
+def _filter_buttons(w):
+    return (w._catalog_library_filter_btn, w._catalog_pgp_filter_btn, w._catalog_editions_filter_btn,
+            w._catalog_criteria_btn)
+
+
+def test_the_catalogues_filter_buttons_keep_the_text_size_at_every_state():
+    """At the largest text size a filter's button kept its size only until its first state: each
+    state's stylesheet said a size of its own again."""
+    w, panel = _catalog_tab()
+    small = [_shown_pt(button) for button in _filter_buttons(w)]
+    theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
+    _turns()
+    want = [_shown_pt(button) for button in _filter_buttons(w)]
+    assert min(small) > 0 and all(now > was for now, was in zip(want, small)), (small, want)
+    seen = set()
+    for pgp, editions, libraries, mode in (("all", "all", [], "hide"),
+                                           ("has_pgp", "no_edition", ["CUL"], "show_only"),
+                                           ("no_pgp", "has_edition", ["CUL", "BL"], "hide")):
+        w._catalog_pgp_filter, w._catalog_editions_filter = pgp, editions
+        w._catalog_library_filter, w._catalog_library_mode = libraries, mode
+        w._catalog_update_chips()
+        _turns()
+        assert [_shown_pt(button) for button in _filter_buttons(w)] == want, (pgp, editions, mode)
+        seen.add(tuple(button.text() for button in _filter_buttons(w)[:3]))
+    assert len(seen) == 3                                               # each state says itself
+    panel.close()
+
+
+def _chip_buttons(w):
+    """The chips of what is on, in their order, without the button that clears them."""
+    return [c for c in _chip_line(w) if c is not w._catalog_clear_all_btn]
+
+
+def _chip_line(w):
+    row = w._catalog_chips_layout
+    return [row.itemAt(i).widget() for i in range(row.count()) if row.itemAt(i).widget().isVisible()]
+
+
+def test_the_catalogues_chips_follow_the_text_size(monkeypatch):
+    """The chips over the results (a domain, words, a transcription filter, a feature): 11 px with a
+    fixed height before."""
+    import desktop.dialogs_filter as dialogs_filter
+    monkeypatch.setattr(dialogs_filter, "criteria_chip_texts", lambda criteria: [("script", "Script: square")])
+    theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
+    w, panel = _catalog_tab()
+    w._catalog_current_domain, w._catalog_pgp_filter = "Liturgy", "has_pgp"
+    w._catalog_text_all, w._catalog_text_not = ["shalom"], ["olam"]
+    w._catalog_criteria = {"script": {"values": ["Square"]}}
+    w._catalog_update_chips()
+    _turns()
+    chips = _chip_buttons(w)
+    texts = [c.text() for c in chips]
+    assert len(texts) == 5, texts
+    assert all(word in text for word, text in zip(("Liturgy", "shalom", "olam", "PGP", "square"), texts)), texts
+    for chip in chips:
+        assert _shown_pt(chip) == theme.text_pt(-0.75), (chip.text(), chip.styleSheet())
+        assert chip.height() >= chip.sizeHint().height(), chip.text()
+    panel.close()
 
 
 def test_the_filters_chips_take_a_line_of_their_own_and_no_width():
-    """The chips above the results sat in the row of Clear All, the hand-offs and the result count:
-    a domain, five words and the two transcription filters made the tab 3,252 px wide at the
-    largest text size, its least width without them 889. They are a line of their own that wraps,
-    hidden while there are none: the tab is no wider with them than with a filter that has no chip
-    (the library filter, which shows Clear All as they do)."""
+    """The chips sat in the row of Clear All, the hand-offs and the result count: a domain, five
+    words and the two transcription filters made the tab 3,252 px wide at the largest text size,
+    its least width without them 889. They are a line of their own that wraps, hidden while there
+    are none: the tab is no wider with them."""
     from PyQt6.QtCore import QPoint
     theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
     w, panel = _catalog_tab()
     holder = w._catalog_chips_widget
-    assert not holder.isVisible()                                       # none yet
+    assert not holder.isVisible() and not w._catalog_clear_all_btn.isVisible()    # none yet
     w._catalog_library_filter = ["CUL"]
     w._catalog_update_chips()
     _turns()
-    assert not holder.isVisible() and w._catalog_clear_all_btn.isVisible()
+    assert holder.isVisible() and w._catalog_clear_all_btn.isVisible()
     least = panel.minimumSizeHint().width()
+    w._catalog_library_filter = []
     w._catalog_current_domain = "Liturgy and poetry"
     w._catalog_text_all = ["liturgy", "prayers", "Sabbath", "morning"]
     w._catalog_text_not = ["weekday"]
     w._catalog_pgp_filter, w._catalog_editions_filter = "has_pgp", "no_edition"
     w._catalog_update_chips()
     _turns()
-    assert holder.isVisible()
     assert panel.minimumSizeHint().width() == least
-    panel.resize(least, 700)
+    panel.resize(700, 1400)
     _turns()
-    chips = _chips(holder)
-    assert len(chips) == 8
+    chips = _chip_line(w)
+    assert len(_chip_buttons(w)) == 8 and len(chips) == 9
+    assert chips[-1] is w._catalog_clear_all_btn                        # after the last of them
     assert len({chip.y() for chip in chips}) > 1                        # wrapped
     for chip in chips:
         left = chip.mapTo(panel, QPoint(0, 0)).x()
@@ -427,25 +352,24 @@ def test_the_filters_chips_take_a_line_of_their_own_and_no_width():
 
 
 def test_a_long_word_is_shortened_on_its_chip_and_whole_in_its_tooltip():
-    """One chip is one line however it wraps: a long word is cut on its chip, in the column and
-    above the results, and its tooltip has it whole; a short one has no tooltip."""
+    """One chip is one line however the line wraps: a long word is cut on its chip and its tooltip
+    has it whole; a short one has no tooltip."""
+    from desktop.catalog_browse import CHIP_LETTERS
     w, panel = _catalog_tab()
     long_word = "\u05d5\u05d1\u05d4\u05e9\u05ea\u05d7\u05d5\u05d5\u05d9\u05d4" * 4      # 40 letters
     w._catalog_text_all = ["shalom", long_word]
-    w._catalog_render_text_chips()
     w._catalog_update_chips()
     _turns()
-    for holder in (w._catalog_text_chips_widget, w._catalog_chips_widget):
-        short, cut = _chips(holder)
-        assert "shalom" in short.text() and short.toolTip() == ""
-        assert long_word not in cut.text() and long_word[:w._CATALOG_CHIP_CHARS] in cut.text()
-        assert cut.toolTip() == long_word
+    short, cut = _chip_buttons(w)
+    assert "shalom" in short.text() and short.toolTip() == ""
+    assert long_word not in cut.text() and long_word[:CHIP_LETTERS - 4] in cut.text()
+    assert cut.toolTip() == long_word
     panel.close()
 
 
 def _refresh_done(w, error=False):
-    """The end of a refresh as a catalogue sends it (the chips, the summary, the count): none
-    found, or the catalogue could not be listed."""
+    """The end of a refresh as a catalogue sends it (the chips, the count): none found, or the
+    catalogue could not be listed."""
     w._catalog_on_async_refresh_done({"data": {"error": "x"} if error else {"results": [], "total": 0}})
     _turns()
 
@@ -461,124 +385,57 @@ _TEN_WORDS = ["morning prayers", "Sabbath prayers", "evening prayers", "prayer b
               "evening service"]
 
 
-def test_many_words_wrap_in_the_summary_and_the_tab_keeps_its_width():
-    """The sentence under the hand-offs ("at least one of ...") was one line: ten words made the
-    tab 1,334 px wide at the largest text size (Windows, Segoe UI), the chips wrapped above it.
-    It wraps: the tab is no wider with the ten words, and at its least width the sentence is
-    inside it, on more than one line."""
-    from PyQt6.QtCore import Qt
-    theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
-    w, panel = _catalog_tab()
-    w._catalog_library_filter = ["CUL"]                     # Clear All, as the words show it
-    _refresh_done(w)
-    least = panel.minimumSizeHint().width()
-    w._catalog_text_any = list(_TEN_WORDS)
-    _refresh_done(w)
-    label = w._catalog_text_summary_label
-    assert label.isVisible() and all(f'"{word}"' in label.text() for word in _TEN_WORDS)
-    assert label.textFormat() == Qt.TextFormat.PlainText               # the words as typed
-    assert panel.minimumSizeHint().width() == least
-    panel.resize(least, 700)
-    _turns()
-    assert _inside(label, panel)
-    assert label.height() > 1.5 * label.fontMetrics().height()          # wrapped
-    panel.close()
-
-
-def test_a_long_word_is_cut_in_the_summary_as_on_its_chip():
-    """A word is one line however the sentence wraps: one longer than a chip's is cut there as on
-    its chip, and the tooltip has the sentence whole; a sentence with nothing cut has none."""
-    w, panel = _catalog_tab()
-    long_word = "\u05d5\u05d1\u05d4\u05e9\u05ea\u05d7\u05d5\u05d5\u05d9\u05d4" * 4      # 40 letters
-    w._catalog_text_all = ["shalom", f"in {long_word}"]
-    w._catalog_update_text_summary()
-    label = w._catalog_text_summary_label
-    assert "shalom" in label.text() and f'"in {long_word[:w._CATALOG_CHIP_CHARS]}' in label.text()
-    assert long_word not in label.text() and long_word in label.toolTip()
-    w._catalog_text_all = ["shalom", "in prayers"]
-    w._catalog_update_text_summary()
-    assert '"in prayers"' in label.text() and label.toolTip() == ""
-    panel.close()
-
-
-def test_a_chip_wider_than_its_column_shortens_its_word_never_its_mark():
-    """A word's chip, cut to its first 24 letters, was still wider than the column at its least
-    width at the largest text size (a NOT chip, 284 px beside 280), and the chips' line wraps only
-    between chips: the mark that removes it could be cut. A chip is no wider than its line, its
-    word shortened with an ellipsis and whole in its tooltip, the mark whole; the column is no
-    wider with it."""
-    from PyQt6.QtWidgets import QScrollArea
+def test_a_chip_wider_than_its_line_shortens_its_label_never_its_mark(monkeypatch):
+    """A feature's chip has no cut of its own: a long one held the tab at its width, and the line
+    wraps only between chips, so the mark that removes it could be cut. A chip is no wider than its
+    line: its label is shortened with an ellipsis and whole in its tooltip, the mark whole."""
+    import desktop.dialogs_filter as dialogs_filter
     from desktop.widgets import ElidingChip
+    monkeypatch.setattr(dialogs_filter, "criteria_chip_texts",
+                        lambda criteria: [("script", "W" * 120)] if criteria else [])
     theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
     w, panel = _catalog_tab()
-    holder = column = w._catalog_text_chips_widget
-    while not isinstance(column, QScrollArea):
-        column = column.parentWidget()
-    column.parentWidget().setSizes([column.minimumWidth(), panel.width() - column.minimumWidth()])
-    _turns()
-    before = column.widget().minimumSizeHint().width()
-    wide = "W" * 30                     # its first 24 letters are wider than the column in any font
-    w._catalog_text_not = ["COMMENTARY ON COMMANDMENTS", wide]
-    w._catalog_render_text_chips()
-    _turns()
-    assert column.widget().minimumSizeHint().width() == before
-    chips = _chips(holder)
-    assert len(chips) == 2
-    for chip in chips:
-        assert holder.rect().contains(chip.geometry()), chip.text()
-    cut = chips[1]
-    assert cut.width() < cut.sizeHint().width()
-    assert cut.shown_label().startswith("NOT: W") and cut.shown_label().endswith("\u2026")
-    assert cut.toolTip() == wide
-    metrics = cut.fontMetrics()
-    padding = cut.sizeHint().width() - metrics.horizontalAdvance(cut.text())
-    assert padding + metrics.horizontalAdvance(cut.shown_label() + ElidingChip.MARK) <= cut.width()
-    twin = QPushButton(cut.shown_label() + ElidingChip.MARK, holder)   # what it paints: the same
-    twin.setStyleSheet(cut.styleSheet())
-    twin.setFont(cut.font())
-    twin.setGeometry(cut.geometry())
-    assert twin.grab().toImage() == cut.grab().toImage()
-    panel.close()
-
-
-def test_a_chip_above_the_results_is_no_wider_than_the_tab():
-    """A domain's chip has no cut of its own, nor has a feature's: a long one held the tab at its
-    width. It is no wider than the tab, its label shortened and whole in its tooltip."""
-    theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
-    w, panel = _catalog_tab()
-    w._catalog_library_filter = ["CUL"]                     # Clear All, as a chip shows it
+    w._catalog_library_filter = ["CUL"]
     w._catalog_update_chips()
     _turns()
     least = panel.minimumSizeHint().width()
-    w._catalog_current_domain = "W" * 120
+    w._catalog_library_filter, w._catalog_criteria = [], {"script": {"values": ["Square"]}}
     w._catalog_update_chips()
     _turns()
     assert panel.minimumSizeHint().width() == least
-    panel.resize(least, 700)
+    panel.resize(least, 900)
     _turns()
     holder = w._catalog_chips_widget
-    (chip,) = _chips(holder)
+    (chip,) = _chip_buttons(w)
     assert holder.rect().contains(chip.geometry()) and _inside(chip, panel)
+    assert chip.width() < chip.sizeHint().width()
     assert chip.shown_label().endswith("\u2026") and chip.toolTip().endswith("W" * 120)
+    twin = QPushButton(chip.shown_label() + ElidingChip.MARK, holder)   # what it paints: the same
+    theme.follow_text_size(twin, -0.75)
+    theme.set_role(twin, theme.CHIP_ROLE)
+    twin.setGeometry(chip.geometry())
+    twin.ensurePolished()
+    assert twin.grab().toImage() == chip.grab().toImage()
     panel.close()
 
 
 def test_the_catalogues_error_wraps_and_holds_the_tab_no_wider():
     """"The catalog could not be listed. Try again in a moment." sat on one line beside Clear All
-    and the hand-offs, the tab as wide as all of them. It wraps: the tab grows by less than half
-    the sentence, and the sentence is inside it."""
+    and the hand-offs, the tab as wide as all of them. It wraps: the tab is no wider with it than
+    with a count, and the sentence and Retry are inside it."""
+    from desktop.catalog_browse import say_found
     theme.set_text_level(_APP, len(theme.TEXT_STEPS) - 1)
     w, panel = _catalog_tab()
-    w._catalog_library_filter = ["CUL"]
-    _refresh_done(w)
+    say_found(w, 1, 50, 255723)
+    _turns()
     least = panel.minimumSizeHint().width()
     _refresh_done(w, error=True)
     label = w._catalog_count_label
-    assert label.text() and w._catalog_clear_all_btn.isVisible()
-    assert panel.minimumSizeHint().width() - least < label.fontMetrics().horizontalAdvance(label.text()) / 2
-    panel.resize(panel.minimumSizeHint().width(), 700)
+    assert label.text() and w._catalog_retry_btn.isVisible()
+    assert panel.minimumSizeHint().width() == least
+    panel.resize(least, 700)
     _turns()
-    assert _inside(label, panel)
+    assert _inside(label, panel) and _inside(w._catalog_retry_btn, panel)
     panel.close()
 
 
@@ -596,17 +453,15 @@ def _flushed():
         _turns()
 
 
-def _laid_out_wrong(panel, column):
+def _laid_out_wrong(panel):
     """Every visible widget of the tab outside it, or given less room than it needs. Across, the
-    widgets in a scroll area that never scrolls sideways (the sidebar, the chips above the results)
-    against its viewport, the rest against the tab; down, the widgets in such a scroll area against
-    what it scrolls through, which must all be reachable, the rest against the tab. A list's or a
-    table's own insides scroll both ways, so they are not looked into. *column* is the sidebar:
-    it must be one such scroll area."""
+    widgets in a scroll area that never scrolls sideways (the filters' card) against its viewport,
+    the rest against the tab; down, the widgets in such a scroll area against what it scrolls
+    through, which must all be reachable, the rest against the tab. A list's or a table's own
+    insides scroll, so they are not looked into."""
     from PyQt6.QtCore import QPoint, Qt
-    from PyQt6.QtWidgets import QAbstractScrollArea, QScrollArea
+    from PyQt6.QtWidgets import QAbstractScrollArea, QLineEdit, QScrollArea
     wrong, seen = [], []
-    assert column.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
 
     def walk(widget, across, down):
         for child in widget.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly):
@@ -631,7 +486,7 @@ def _laid_out_wrong(panel, column):
                     wrong.append(f"unreachable: {type(child).__name__} hides {hidden} px, scrolls "
                                  f"{child.verticalScrollBar().maximum()}")
                 walk(inner, child.viewport(), inner)
-            elif not isinstance(child, QAbstractScrollArea):
+            elif not isinstance(child, (QAbstractScrollArea, QLineEdit)):       # Qt's own insides
                 walk(child, across, down)
 
     walk(panel, panel, panel)
@@ -639,31 +494,25 @@ def _laid_out_wrong(panel, column):
 
 
 @pytest.mark.parametrize("lang", ["en", "he"])
-def test_every_widget_of_the_tab_lies_within_its_column_at_the_largest_text(monkeypatch, lang):
-    """Each round of review found the next widget of Browse by Identification wider than its column
-    at the next extreme: four words' chips, ten words' sentence, a long NOT word, the catalogue's
-    error, and at a 15 pt system font "Filter Scholarly Transcriptions" (299 px in a column of 280
-    that never scrolls sideways). Pinned here once for all of them: at the largest base a Windows
-    user can give the program and the largest level, in English and in Hebrew, with every text a
-    user drives long (long words, many words, a long domain, author, work and features, each
-    filter's states, the library filter, the error), every visible widget of the sidebar lies in
-    the column at its least width and every other in the tab at its least width, and down in the
-    tab, 700 px high, or in a scroll area that reaches it (the chips above the results, 15 lines of
-    them 1,001 px high at that size, show three lines and scroll), none given less room than it
-    needs (what does not fit is shortened with an ellipsis or wraps), and none of it
-    makes the tab wider than its two columns, nor wider than with short values. Nor does any widget
-    need more room for the long values than for the same values cut to two letters a word."""
+def test_every_widget_of_the_tab_lies_within_it_at_the_largest_text(monkeypatch, lang):
+    """Each round of review found the next widget of Browse by Identification wider than its place
+    at the next extreme: four words' chips, a long NOT word, the catalogue's error, a filter's
+    button. Pinned here once for all of them: at the largest base a Windows user can give the
+    program and the largest level, in English and in Hebrew, with every text a user drives long
+    (long words, many words, a long domain, author, work and features, each filter's states, the
+    library filter, the error), every visible widget lies in the tab at its least width, and down in
+    the tab, 900 px high, or in a scroll area that reaches it (the filters' card), none given less
+    room than it needs (what does not fit is shortened with an ellipsis or wraps); the tab is no
+    wider than with short values, and no widget needs more room for the long values than for the
+    same values cut to two letters a word."""
     import genizah_app
     import genizah_core
+    import desktop.catalog_browse as catalog_browse
     import desktop.dialogs_filter as dialogs_filter
-    import shared.browse_map_utils as browse_map_utils
     from PyQt6.QtCore import Qt
-    from PyQt6.QtWidgets import QScrollArea
     from desktop.widgets import ElidingButton, FittedLabel
-    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
-    monkeypatch.setattr(genizah_app, "CURRENT_LANG", lang)
-    monkeypatch.setattr(browse_map_utils, "library_codes_with_manuscripts",
-                        lambda: frozenset({"CUL", "JTS", "BL", "RNL", "Oxford", "AIU"}))
+    for module in (genizah_core, genizah_app, catalog_browse):
+        monkeypatch.setattr(module, "CURRENT_LANG", lang)
     values = {"of": None}                                   # long, or each word cut to two letters
     monkeypatch.setattr(dialogs_filter, "criteria_chip_texts", lambda criteria: [
         (k, values["of"](f"{k}: twelfth to thirteenth century square script")) for k in criteria])
@@ -671,13 +520,9 @@ def test_every_widget_of_the_tab_lies_within_its_column_at_the_largest_text(monk
     w, panel = _catalog_tab()
     if lang == "he":
         panel.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-    column = w._catalog_text_chips_widget
-    while not isinstance(column, QScrollArea):
-        column = column.parentWidget()
-    splitter = column.parentWidget()
-    w._catalog_library_filter = ["CUL"]                     # short values: Clear All and a count
-    w._catalog_update_library_filter_btn()
-    _refresh_done(w)
+    w._catalog_library_filter = ["CUL"]                     # short values: a chip and a count
+    w._catalog_update_chips()
+    catalog_browse.say_found(w, 1, 50, 255723)
     _flushed()
     short = panel.minimumSizeHint().width()
 
@@ -693,32 +538,25 @@ def test_every_widget_of_the_tab_lies_within_its_column_at_the_largest_text(monk
         w._catalog_current_domain = of("Liturgy and poetry: piyyut, selihot and qinot")
         w._catalog_current_author = of("Saadia ben Joseph al-Fayyumi, Gaon of Sura")
         w._catalog_current_work = of("Kitab al-Amanat wal-Itiqadat (The Book of Beliefs and Opinions)")
-        w._catalog_criteria = {"script": ["square"], "period": ["12"], "material": ["paper"]}
-        w._catalog_update_criteria_btn()
-        w._catalog_render_text_chips()
+        w._catalog_criteria = {"script": {"values": ["Square"]}, "period": {"min": 1100, "max": 1200},
+                               "material": {"values": ["Paper"]}}
 
     for pgp, editions, libraries, mode in (("all", "all", ["CUL", "JTS"], "show_only"),
-                                           ("has_pgp", "has_edition", ["CUL", "JTS", "BL"], "hide"),
+                                           ("has_pgp", "has_edition", ["CUL", "JTS", "BL", "RNL"], "hide"),
                                            ("no_pgp", "no_edition", ["CUL"], "show_only")):
         needs = []
         for cut in (True, False):
             fill(cut)
             w._catalog_pgp_filter, w._catalog_editions_filter = pgp, editions
             w._catalog_library_filter, w._catalog_library_mode = libraries, mode
-            w._catalog_update_avail_filter_btns()
-            w._catalog_update_library_filter_btn()
             _refresh_done(w, error=True)
             _flushed()
             least = panel.minimumSizeHint().width()
-            margins = panel.layout().contentsMargins()
             assert least == short, (pgp, cut, least, short)
-            assert least == splitter.minimumSizeHint().width() + margins.left() + margins.right(), pgp
-            panel.resize(least, 700)
+            panel.resize(least, 900)
             _flushed()
-            splitter.setSizes([column.minimumWidth(), least])
-            _flushed()
-            assert column.width() == column.minimumWidth()
-            wrong, seen = _laid_out_wrong(panel, column)
+            assert panel.height() == 900, (lang, panel.height(), "the tab needs more than a screen's height")
+            wrong, seen = _laid_out_wrong(panel)
             assert not wrong, (lang, pgp, cut, wrong)
             needs.append([(type(c).__name__, c.minimumSizeHint().width(), c) for c in seen])
         cut_needs, long_needs = needs
@@ -726,12 +564,12 @@ def test_every_widget_of_the_tab_lies_within_its_column_at_the_largest_text(monk
         grew = [(name, getattr(c, "text", str)(), was, now)
                 for (name, was, _), (_, now, c) in zip(cut_needs, long_needs) if now > was]
         assert not grew, (lang, pgp, grew)
-        must = {w._catalog_pgp_filter_btn, w._catalog_editions_filter_btn, w._catalog_library_filter_btn,
-                w._catalog_criteria_btn, w._catalog_text_mode, w._catalog_text_input, w._catalog_clear_all_btn,
-                w._catalog_search_within_btn, w._catalog_parallels_within_btn, w._catalog_text_summary_label,
-                w._catalog_count_label}
-        assert must <= set(seen), [m.objectName() or type(m).__name__ for m in must - set(seen)]
-        assert len(_chips(w._catalog_text_chips_widget)) == 14 and len(_chips(w._catalog_chips_widget)) >= 17
+        must = {*_filter_buttons(w), w._catalog_text_mode, w._catalog_text_input, w._catalog_clear_all_btn,
+                w._catalog_search_within_btn, w._catalog_parallels_within_btn, w._catalog_count_label,
+                w._catalog_retry_btn, w.catalog_domain_tree, w.catalog_author_input, w.catalog_author_list,
+                w.catalog_work_input, w.catalog_work_list, w.catalog_results_table}
+        assert must <= set(seen), [m.accessibleName() or type(m).__name__ for m in must - set(seen)]
+        assert len(_chip_buttons(w)) >= 21
         for item in seen:                                   # what is shortened says so, whole in its tooltip
             if isinstance(item, ElidingButton) and item.shown_label() != item._label:
                 assert item.shown_label().endswith("\u2026"), item.text()

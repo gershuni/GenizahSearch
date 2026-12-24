@@ -75,12 +75,8 @@ def _window(**attrs):
 
 def _catalog_window(criteria=None):
     w = _window()
-    w._catalog_current_domain = w._catalog_current_author = w._catalog_current_work = None
-    w._catalog_text_all, w._catalog_text_any, w._catalog_text_not = [], [], []
-    w._catalog_pgp_filter = w._catalog_editions_filter = 'all'
-    w._catalog_library_filter, w._catalog_library_mode = [], 'hide'
+    w._catalog_panel = w.create_catalog_browse_tab()      # kept: it owns the widgets
     w._catalog_criteria = dict(criteria or {})
-    w._catalog_current_page, w._CATALOG_PAGE_SIZE = 0, 50
     w.pre_search_filters, w.pre_search_restrict_sys_ids = {}, None
     return w
 
@@ -95,10 +91,9 @@ def _run(worker):
 # -- Catalog tab ------------------------------------------------------------------
 
 def test_the_tab_has_the_button_and_a_tree_that_cannot_collapse(svc):
-    w = _window()
-    panel = w.create_catalog_browse_tab()  # noqa: F841 - kept: it owns the widgets
-    assert w._catalog_criteria_btn.text() == "Manuscript features…"
-    assert w.catalog_domain_tree.minimumHeight() == 240, "the tree collapsed when the column overflowed"
+    w = _catalog_window()
+    assert w._catalog_criteria_btn.text() == "Manuscript features  \u25be"
+    assert w.catalog_domain_tree.minimumHeight() >= 60, "the tree collapsed when the column overflowed"
     for gone in ('_catalog_date_from_input', '_catalog_undated_cb', '_catalog_traits_btn'):
         assert not hasattr(w, gone), f"{gone}: the date and traits controls moved into the window"
 
@@ -135,8 +130,6 @@ def test_the_tab_refresh_passes_a_copy_of_its_criteria(svc, monkeypatch):
     _Recorder.made = []
     monkeypatch.setattr(genizah_app, '_CatalogRefreshWorker', _Recorder)
     w = _catalog_window(EXCEPT_ORIENTAL)
-    w.catalog_results_table = SimpleNamespace(setRowCount=lambda n: None)
-    w._catalog_count_label = SimpleNamespace(setText=lambda s: None)
     w._catalog_on_async_refresh_done = lambda *a: None
     w._catalog_start_async_refresh()
     assert _Recorder.made[-1]['criteria'] == EXCEPT_ORIENTAL
@@ -157,8 +150,6 @@ def test_only_the_latest_catalog_refresh_paints(svc, monkeypatch):
             pass
     monkeypatch.setattr(genizah_app, '_CatalogRefreshWorker', _Worker)
     w = _catalog_window(EXCEPT_ORIENTAL)
-    w.catalog_results_table = SimpleNamespace(setRowCount=lambda n: None)
-    w._catalog_count_label = QLabel()
     painted = []
     w._catalog_on_async_refresh_done = lambda result, gen=None: painted.append(
         (result, gen == w._catalog_refresh_gen))
@@ -168,12 +159,13 @@ def test_only_the_latest_catalog_refresh_paints(svc, monkeypatch):
     callbacks[0]({'data': 'old'})
     assert painted == [({'data': 'new'}, True), ({'data': 'old'}, False)], (
         "the handler must learn which refresh answered")
-    from PyQt6.QtWidgets import QTableWidget
     w2 = _catalog_window()
-    w2.catalog_results_table = QTableWidget()
     w2._catalog_refresh_gen = 2
+    said = w2._catalog_count_label.text()
     GenizahGUI._catalog_on_async_refresh_done(w2, {'data': {'error': True}}, 1)
-    assert not hasattr(w2, '_catalog_results_data'), "a superseded answer was painted"
+    assert w2._catalog_count_label.text() == said, "a superseded answer was painted"
+    GenizahGUI._catalog_on_async_refresh_done(w2, {'data': {'error': True}}, 2)
+    assert w2._catalog_count_label.text() != said
 
 
 def test_a_superseded_refresh_leaves_its_author_and_work_lists_to_the_next(svc, monkeypatch):
@@ -190,14 +182,9 @@ def test_a_superseded_refresh_leaves_its_author_and_work_lists_to_the_next(svc, 
             pass
     monkeypatch.setattr(genizah_app, '_CatalogRefreshWorker', _Worker)
     w = _catalog_window()
-    w.catalog_results_table = SimpleNamespace(setRowCount=lambda n: None)
-    w._catalog_count_label = QLabel()
     w._catalog_start_async_refresh(refresh_authors=True, refresh_works=True)
     w._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
     assert (made[1]['refresh_authors'], made[1]['refresh_works']) == (True, True)
-    from PyQt6.QtWidgets import QTableWidget
-    w.catalog_results_table = QTableWidget()
-    w._catalog_update_chips = w._catalog_update_text_summary = lambda: None
     w._catalog_on_async_refresh_done({'data': {'error': True}}, w._catalog_refresh_gen)
     w._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
     assert (made[2]['refresh_authors'], made[2]['refresh_works']) == (False, False), (
@@ -342,19 +329,16 @@ def _chip_texts(layout):
 
 def test_catalog_chips_one_per_criterion_and_each_removes_its_own(svc):
     w = _catalog_window(dict(EXCEPT_ORIENTAL, **LINES))
-    host = QWidget()
-    w._catalog_chips_layout = QHBoxLayout(host)
-    w._catalog_clear_all_btn = QPushButton()
     refreshed = []
-    w._catalog_start_async_refresh = lambda **k: refreshed.append(dict(w._catalog_criteria))
+    w._catalog_start_async_refresh = lambda **k: (refreshed.append(dict(w._catalog_criteria)),
+                                                  w._catalog_update_chips())
     w._catalog_update_chips()
     assert _chip_texts(w._catalog_chips_layout) == [
-        "Region: all except Oriental  ×", "Lines: 20–25  ×"]
-    assert not w._catalog_clear_all_btn.isHidden()
+        "Region: all except Oriental  ×", "Lines: 20–25  ×", "Clear the filters"]
     w._catalog_chips_layout.itemAt(0).widget().click()
     assert w._catalog_criteria == LINES
     assert refreshed == [LINES], "removing a chip must list again"
-    assert _chip_texts(w._catalog_chips_layout) == ["Lines: 20–25  ×"]
+    assert _chip_texts(w._catalog_chips_layout) == ["Lines: 20–25  ×", "Clear the filters"]
 
 
 def test_the_window_sets_the_tab_criteria(svc, monkeypatch):
@@ -371,13 +355,11 @@ def test_the_window_sets_the_tab_criteria(svc, monkeypatch):
             return dict(LINES)
     monkeypatch.setattr(dialogs_filter, 'CriteriaDialog', _Dialog)
     w = _catalog_window()
-    w._catalog_criteria_btn = QPushButton()
     refreshed = []
-    w._catalog_start_async_refresh = lambda **k: refreshed.append(True)
-    w._catalog_update_chips = lambda: None
+    w._catalog_start_async_refresh = lambda **k: (refreshed.append(True), w._catalog_update_chips())
     w._catalog_open_criteria_dialog()
     assert w._catalog_criteria == LINES and refreshed
-    assert w._catalog_criteria_btn.text() == "Manuscript features (1)…"
+    assert w._catalog_criteria_btn.text() == "Manuscript features (1)  \u25be"
 
 
 def test_criteria_the_file_cannot_answer_leave_the_tab_even_on_cancel(svc, monkeypatch):
@@ -400,15 +382,12 @@ def test_criteria_the_file_cannot_answer_leave_the_tab_even_on_cancel(svc, monke
 
 
 def test_the_domain_tree_counts_the_manuscripts_with_no_catalogue_record(svc):
-    from PyQt6.QtWidgets import QTreeWidget
     counted = []
     worker = genizah_app._CatalogUncataloguedWorker(_Meta())
     worker.counted.connect(counted.append)
     worker.run()
     assert counted == [2], "D and E have no catalogue record"
     w = _catalog_window()
-    w.catalog_domain_tree = QTreeWidget()
-    w.catalog_domain_tree.setColumnCount(2)
     w._catalog_add_uncatalogued_entry(2)
     w._catalog_add_uncatalogued_entry(2)  # a second answer updates, never duplicates
     items = [w.catalog_domain_tree.topLevelItem(i) for i in range(w.catalog_domain_tree.topLevelItemCount())]
@@ -419,16 +398,12 @@ def test_the_domain_tree_counts_the_manuscripts_with_no_catalogue_record(svc):
 
 def test_rendering_the_tree_adds_the_entry(svc, monkeypatch):
     """The call site: _catalog_render_tree starts the count and adds its answer."""
-    from PyQt6.QtWidgets import QTreeWidget
-
     class _Sync(genizah_app._CatalogUncataloguedWorker):
         def start(self):
             self.run()
     monkeypatch.setattr(genizah_app, '_CatalogUncataloguedWorker', _Sync)
     monkeypatch.setattr(genizah_app.QTimer, 'singleShot', staticmethod(lambda *a: None))
     w = _catalog_window()
-    w.catalog_domain_tree = QTreeWidget()
-    w.catalog_domain_tree.setColumnCount(2)
     w._catalog_render_tree({}, 5)
     tree = w.catalog_domain_tree
     assert [tree.topLevelItem(i).text(0) for i in range(tree.topLevelItemCount())] == [
@@ -535,9 +510,6 @@ def test_the_start_up_warm_up_draws_the_chips_again_in_hebrew(svc, monkeypatch):
     _hebrew(monkeypatch)
     monkeypatch.setattr(svc, 'pre_warm_caches', lambda: None)
     w = _catalog_window(EXCEPT_ORIENTAL)
-    host = QWidget()
-    w._catalog_chips_layout = QHBoxLayout(host)
-    w._catalog_clear_all_btn = QPushButton()
     for prefix in ('', 'comp_'):
         bar = QWidget()
         setattr(w, f'{prefix}filter_chip_bar', bar)
@@ -550,6 +522,7 @@ def test_the_start_up_warm_up_draws_the_chips_again_in_hebrew(svc, monkeypatch):
     layouts = (w.filter_chip_bar_layout, w.comp_filter_chip_bar_layout, w._catalog_chips_layout)
     for layout in layouts:
         assert any('Oriental' in t for t in _chip_texts(layout)), "the cache was not cold"
+    w.meta_mgr._csv_bank_loaded = True
     w._start_fjms_warmup()
     assert w._fjms_warmup_thread.wait(10000)
     QCoreApplication.processEvents()

@@ -897,6 +897,10 @@ def _schema_gap(exc) -> bool:
         ('no such table', 'no such column'))
 
 
+# FjmsService.catalogued_ids: one thread reads the set, the others wait for it.
+_CATALOGUED_IDS_LOCK = threading.Lock()
+
+
 class FjmsService:
     """Service for accessing FJMS enrichment data from the SQLite sidecar."""
 
@@ -1712,13 +1716,17 @@ class FjmsService:
         if self._conn is None:
             raise FilterUnavailable('sidecar_unavailable',
                                     'the FJMS catalog sidecar is not available')
-        try:
-            ids = frozenset(row[0] for row in self._conn.execute(
-                "SELECT DISTINCT AlmaId FROM catalog") if row[0])
-        except Exception as e:
-            raise FilterUnavailable('query_failed', 'the catalog could not be read') from e
-        self._catalogued_ids_cache = ids
-        return ids
+        with _CATALOGUED_IDS_LOCK:
+            cached = getattr(self, "_catalogued_ids_cache", None)
+            if cached is not None:
+                return cached
+            try:
+                ids = frozenset(row[0] for row in self._conn.execute(
+                    "SELECT DISTINCT AlmaId FROM catalog") if row[0])
+            except Exception as e:
+                raise FilterUnavailable('query_failed', 'the catalog could not be read') from e
+            self._catalogued_ids_cache = ids
+            return ids
 
     def criteria_support(self) -> str:
         """Whether this file can answer the criteria that need the 5.1.0

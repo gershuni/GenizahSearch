@@ -16,9 +16,9 @@ from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QH
                              QTableWidgetItem, QListWidgetItem, QHeaderView, QComboBox, QCheckBox,
                              QTextEdit, QMessageBox, QProgressBar, QSplitter, QDialog,
                              QTextBrowser, QFileDialog, QMenu, QGroupBox, QSpinBox,
-                             QTreeWidget, QTreeWidgetItem, QListWidget, QPlainTextEdit, QStyle, QFormLayout,
+                             QTreeWidget, QTreeWidgetItem, QListWidget, QPlainTextEdit, QFormLayout,
                              QToolTip, QProgressDialog, QStackedLayout,
-                             QScrollArea, QFrame, QSlider, QSizePolicy, QInputDialog,
+                             QFrame, QSlider, QSizePolicy, QInputDialog,
                              QToolButton, QAbstractItemView,
                              QCompleter)
 from PyQt6.QtCore import (Qt, QTimer, QUrl, pyqtSignal, QThread, QEventLoop, QEvent, QPoint, QByteArray)
@@ -72,7 +72,7 @@ from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread,
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
     text_has_pattern_markers,
-    ActionsHoverWidget, ElidingButton, ElidingChip, FittedLabel, LibraryLinkButton, show_list_state,
+    ActionsHoverWidget, FittedLabel, LibraryLinkButton, show_list_state,
     FindNavigator, apply_find_highlight, markers_to_bold_html, mark_pattern_hits, text_lines_to_html,
     exact_hit_at, mark_hits, page_text_shown, result_hit, WrappedValue,
     _get_folio_number_from_shelfmark,
@@ -94,6 +94,8 @@ from desktop import crash_log, export_save, list_export, lists_look
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
 from desktop import (empty_search_offers, result_filters, search_bars, search_chips, search_hints, search_idle,
                      search_results_line, search_sources)
+from desktop import catalog_browse  # Browse by Identification: its card, its column, its table
+from desktop.catalog_warmup import CatalogWarmup
 from desktop import community_refresh  # the Community tab's requests, on a worker (GS-78)
 from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, matched_in_status_note,
                                     restore_matched_in_choice as _restore_matched_in_choice)
@@ -106,7 +108,7 @@ from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_I
                                     show_mode_examples, signs_tooltip, source_text as _catalog_source_text,
                                     step_mode as _combo_step_mode, telemetry_mode as _combo_telemetry_mode)
 from desktop.qt_translations import install_qt_translations
-from desktop.widgets.flow_layout import CappedScroll, FlowLayout, FlowText, FlowWidget, ScrollPane, flow_group
+from desktop.widgets.flow_layout import FlowLayout, FlowText, FlowWidget, ScrollPane, flow_group
 from desktop.widgets.overflow_row import ICON_ONLY, OverflowRow
 from desktop.widgets.side_nav import (
     LayoutProofShortcuts, LinkedButton, SideNav, ltr, popup_point, windows_virtual_key,
@@ -880,6 +882,9 @@ class _CatalogHandoffWorker(QThread):
                 domain=self._filters.get('domain'),
                 author=self._filters.get('author'),
                 work=self._filters.get('work'),
+                text_all=self._filters.get('text_all'),
+                text_any=self._filters.get('text_any'),
+                text_not=self._filters.get('text_not'),
                 criteria=self._filters.get('criteria'),
                 universe=_catalog_corpus_ids(self._meta_mgr),
             )
@@ -920,38 +925,6 @@ def _catalog_corpus_ids(meta_mgr):
     FilterUnavailable rather than return part of it. None (no metadata
     manager: tests) lists the catalogued manuscripts only, as before."""
     return getattr(meta_mgr, 'corpus_sys_ids', None)
-
-
-def _warm_criteria_labels(fjms):
-    """Read every list criterion's value labels into the service's cache (on
-    a worker thread): FjmsService.criteria_chips reads them from there, and
-    the chips are drawn on the UI thread."""
-    from shared.catalog_criteria import CRITERIA
-    for criterion in CRITERIA:
-        if criterion.kind == 'list':
-            try:
-                fjms.criterion_value_labels(criterion.key)
-            except Exception as e:  # a chip then shows the English value
-                logger.debug("criteria labels for %s not read: %s", criterion.key, e)
-
-
-class _FjmsWarmupThread(QThread):
-    """Start-up: the FJMS caches the Catalog tab opens with, then (in Hebrew)
-    the catalogue's value labels the criteria chips show, so a chip never
-    reads them on the UI thread (desktop/dialogs_filter.py::criteria_chip_texts)."""
-
-    def __init__(self, fjms, parent=None):
-        super().__init__(parent)
-        self._fjms = fjms
-
-    def run(self):
-        try:
-            self._fjms.pre_warm_caches()
-        except Exception as e:
-            logger.debug(f"FJMS warmup failed: {e}")
-        if CURRENT_LANG == 'he':
-            _warm_criteria_labels(self._fjms)
-
 
 
 # ---------------------------------------------------------------------------
@@ -3377,7 +3350,7 @@ class GenizahGUI(QMainWindow):
             from shared.fjms_service import get_fjms_service
             fjms = get_fjms_service(thread_safe=True)
             if fjms.is_available():
-                self._fjms_warmup_thread = _FjmsWarmupThread(fjms, self)
+                self._fjms_warmup_thread = CatalogWarmup(fjms, self, lambda: self.meta_mgr, CURRENT_LANG == 'he')
                 # Chips drawn meanwhile (a restored session's) read the labels
                 # from the cache only and showed English values: draw them again.
                 self._fjms_warmup_thread.finished.connect(self._redraw_criteria_chips)
@@ -3483,6 +3456,8 @@ class GenizahGUI(QMainWindow):
             if hasattr(self, 'catalog_browse_tab') and current_widget == self.catalog_browse_tab:
                 if not getattr(self, '_catalog_tree_loaded', False):
                     self._catalog_populate_tree()
+                    if not getattr(self, '_catalog_refresh_gen', 0):     # nothing has asked for the list yet
+                        self._catalog_start_async_refresh()
         except Exception as e:
             logger.exception("Error in _on_tab_changed: %s", e)
 
@@ -9798,21 +9773,7 @@ class GenizahGUI(QMainWindow):
 
     def _catalog_select_domain_in_tree(self, domain_name):
         """Select a domain in the catalog browse domain tree by its English key."""
-        tree = self.catalog_domain_tree
-        for i in range(tree.topLevelItemCount()):
-            top_item = tree.topLevelItem(i)
-            key = top_item.data(0, Qt.ItemDataRole.UserRole)
-            if key == domain_name:
-                tree.setCurrentItem(top_item)
-                return
-            # Check children
-            for j in range(top_item.childCount()):
-                child_item = top_item.child(j)
-                child_key = child_item.data(0, Qt.ItemDataRole.UserRole)
-                if child_key == domain_name:
-                    top_item.setExpanded(True)
-                    tree.setCurrentItem(child_item)
-                    return
+        catalog_browse.select_domain(self, domain_name)
 
     def _browse_page_key(self):
         """The folio Browse shows (sys_id, volume, page): what a scholarly-transcription hit
@@ -11609,23 +11570,17 @@ class GenizahGUI(QMainWindow):
     # ==========================================================================
 
     def create_catalog_browse_tab(self):
-        """Create the 'Browse by Identification' tab with domain tree, author/work search, and results table."""
-        panel = QWidget()
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(5, 5, 5, 5)
-
-        # --- Internal state ---
+        """Browse by Identification: its filters, then its controls (desktop/catalog_browse.py)."""
         self._catalog_current_domain = None
         self._catalog_current_author = None
         self._catalog_current_work = None
-        self._catalog_text_all = []   # AND terms
+        self._catalog_text_all = []   # AND terms, the exact phrases among them:
+        self._catalog_text_phrases = set()
         self._catalog_text_any = []   # OR terms
         self._catalog_text_not = []   # NOT terms
         self._catalog_current_page = 0
-        # desktop parity — 3-state availability filters (mirrors web).
         self._catalog_pgp_filter = 'all'        # 'all' | 'has_pgp' | 'no_pgp'
         self._catalog_editions_filter = 'all'   # 'all' | 'has_edition' | 'no_edition'
-        # desktop parity — library filter.
         self._catalog_library_filter = []       # [] = all; list of library codes when active
         self._catalog_library_mode = 'hide'     # 'show_only' | 'hide' (default; in-memory only)
         # Manuscript features (shared/catalog_criteria.py): period of copy, script,
@@ -11636,342 +11591,9 @@ class GenizahGUI(QMainWindow):
         self._catalog_tree_loaded = False
         self._CATALOG_PAGE_SIZE = 50
         self._catalog_results_data = []  # Store result dicts for ResultDialog
-        self._catalog_hovered_row = -1   # Track hovered row for action buttons
-
-        # --- The active filters' chips, a line of their own that wraps (FlowWidget), shown while
-        # there are any: beside Clear All, the hand-offs and the count in one row, a few of them
-        # made the tab wider than the window, the larger the text the sooner. They, the buttons'
-        # row and the words' sentence take at most half the tab, scrolling beyond (CappedScroll):
-        # many filters at the largest text size and a large system font needed more height than
-        # the tab, the last chips cut with no way to reach them.
-        header = QWidget()
-        header_layout = QVBoxLayout(header)
-        header_layout.setContentsMargins(0, 0, 0, 0)
-        self._catalog_chips_widget = FlowWidget(margin=0, h_spacing=4, v_spacing=4)
-        self._catalog_chips_layout = self._catalog_chips_widget.flow
-        self._catalog_chips_widget.setVisible(False)
-        header_layout.addWidget(self._catalog_chips_widget)
-        self._catalog_header_area = CappedScroll(header)
-        layout.addWidget(self._catalog_header_area)
-        top_row = QHBoxLayout()   # Clear All, the hand-offs, the result count
-
-        self._catalog_clear_all_btn = QPushButton(tr("Clear All"))
-        theme.follow_text_size(self._catalog_clear_all_btn, 0, height=26)   # the height grows too
-        theme.set_role(self._catalog_clear_all_btn, theme.DANGER_ROLE)
-        self._catalog_clear_all_btn.clicked.connect(lambda: self._catalog_remove_filter("all"))
-        self._catalog_clear_all_btn.setVisible(False)
-        top_row.addWidget(self._catalog_clear_all_btn)
-
-        # Browse-to-search buttons
-        # The hand-offs shorten their labels before they widen the tab (ElidingButton).
-        self._catalog_search_within_btn = ElidingButton(tr("Search in these results"))
-        self._catalog_search_within_btn.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogContentsView))
-        theme.follow_text_size(self._catalog_search_within_btn, -0.75, height=26)   # 11 px beside 9 pt
-        self._catalog_search_within_btn.setStyleSheet(
-            "QPushButton { padding: 2px 8px; }"
-            "QPushButton:disabled { color: #999; }"
-        )
-        self._catalog_search_within_btn.setEnabled(False)
-        self._catalog_search_within_btn.clicked.connect(self._catalog_search_in_results)
-        top_row.addWidget(self._catalog_search_within_btn)
-
-        self._catalog_parallels_within_btn = ElidingButton(tr("Parallel search in these results"))
-        theme.follow_text_size(self._catalog_parallels_within_btn, -0.75, height=26)
-        self._catalog_parallels_within_btn.setStyleSheet(
-            "QPushButton { padding: 2px 8px; }"
-            "QPushButton:disabled { color: #999; }"
-        )
-        self._catalog_parallels_within_btn.setEnabled(False)
-        self._catalog_parallels_within_btn.clicked.connect(self._catalog_parallels_in_results)
-        top_row.addWidget(self._catalog_parallels_within_btn)
-
-        top_row.addStretch()
-
-        self._catalog_count_label = QLabel("")
-        self._catalog_count_label.setStyleSheet("color: #555;")
-        self._catalog_count_label.setWordWrap(True)   # "The catalog could not be listed..." widened the tab
-        top_row.addWidget(self._catalog_count_label)
-        top_row.addWidget(help_button(self, 'catalog-browse'))   # F1 had no button here
-
-        header_layout.addLayout(top_row)
-
-        # Text filter summary sentence
-        self._catalog_text_summary_label = FittedLabel("")   # a word wider than its line shortened
-        self._catalog_text_summary_label.setStyleSheet("color: #888; margin-bottom: 2px;")
-        self._catalog_text_summary_label.setWordWrap(True)   # ten words were one line wider than the window
-        self._catalog_text_summary_label.setTextFormat(Qt.TextFormat.PlainText)   # the words as typed
-        theme.follow_text_size(self._catalog_text_summary_label, -0.75)
-        self._catalog_text_summary_label.setVisible(False)
-        header_layout.addWidget(self._catalog_text_summary_label)
-
-        # --- Main Splitter ---
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-
-        # LEFT PANEL: Domain Tree + Author Search + Work Search. The column never scrolls
-        # sideways: its headings and buttons shorten with an ellipsis (FittedLabel,
-        # ElidingButton) where a large text size or system font makes them wider than it.
-        left_panel = QWidget()
-        left_layout = QVBoxLayout(left_panel)
-        left_layout.setContentsMargins(0, 0, 5, 0)
-
-        # a) Domain Tree
-        domain_label = FittedLabel(tr("Domain"))
-        domain_label.setStyleSheet("font-weight: bold; margin-bottom: 2px;")
-        theme.follow_text_size(domain_label, 0.75)   # 13 px beside 9 pt
-        left_layout.addWidget(domain_label)
-
-        self.catalog_domain_tree = QTreeWidget()
-        self.catalog_domain_tree.setHeaderLabels([tr("Domain"), "#"])
-        self.catalog_domain_tree.setColumnWidth(0, 220)
-        self.catalog_domain_tree.setAlternatingRowColors(True)
-        self.catalog_domain_tree.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
-        self.catalog_domain_tree.itemClicked.connect(self._catalog_on_domain_select)
-        self.catalog_domain_tree.setStyleSheet(
-            "QTreeWidget::item { padding: 2px 0; }"
-            "QTreeWidget::item:selected { background-color: #3498db; color: white; }"
-        )
-        # A floor, so the tree keeps its rows when the column overflows: the
-        # column scrolls instead (it used to collapse to two rows).
-        self.catalog_domain_tree.setMinimumHeight(240)
-        left_layout.addWidget(self.catalog_domain_tree, 3)
-
-        # b) Author Search
-        author_label = FittedLabel(tr("Author"))
-        author_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
-        theme.follow_text_size(author_label, 0.75)
-        left_layout.addWidget(author_label)
-
-        self.catalog_author_input = QLineEdit()
-        self.catalog_author_input.setPlaceholderText(tr("Search authors..."))
-        left_layout.addWidget(self.catalog_author_input)
-
-        self.catalog_author_list = QListWidget()
-        self.catalog_author_list.setAlternatingRowColors(True)
-        self.catalog_author_list.itemClicked.connect(self._catalog_on_author_select)
-        left_layout.addWidget(self.catalog_author_list, 2)
-
-        # Debounce timer for author search
-        self._catalog_author_timer = QTimer()
-        self._catalog_author_timer.setSingleShot(True)
-        self._catalog_author_timer.setInterval(300)
-        self._catalog_author_timer.timeout.connect(self._catalog_filter_authors)
-        self.catalog_author_input.textChanged.connect(lambda _: self._catalog_author_timer.start())
-
-        # c) Work Search
-        work_label = FittedLabel(tr("Work / Title"))
-        work_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
-        theme.follow_text_size(work_label, 0.75)
-        left_layout.addWidget(work_label)
-
-        self.catalog_work_input = QLineEdit()
-        self.catalog_work_input.setPlaceholderText(tr("Search works..."))
-        left_layout.addWidget(self.catalog_work_input)
-
-        self.catalog_work_list = QListWidget()
-        self.catalog_work_list.setAlternatingRowColors(True)
-        self.catalog_work_list.itemClicked.connect(self._catalog_on_work_select)
-        left_layout.addWidget(self.catalog_work_list, 2)
-
-        # Debounce timer for work search
-        self._catalog_work_timer = QTimer()
-        self._catalog_work_timer.setSingleShot(True)
-        self._catalog_work_timer.setInterval(300)
-        self._catalog_work_timer.timeout.connect(self._catalog_filter_works)
-        self.catalog_work_input.textChanged.connect(lambda _: self._catalog_work_timer.start())
-
-        # d) Manuscript features: period of copy, script, measurements ... (CriteriaDialog)
-        self._catalog_criteria_btn = ElidingButton()
-        self._catalog_criteria_btn.setStyleSheet(
-            "QPushButton { text-align: left; padding: 2px 8px; margin-top: 6px; }")
-        theme.follow_text_size(self._catalog_criteria_btn, -0.75)
-        self._catalog_criteria_btn.clicked.connect(self._catalog_open_criteria_dialog)
-        left_layout.addWidget(self._catalog_criteria_btn)
-        self._catalog_update_criteria_btn()
-
-        # --- Text Filter ---
-        text_filter_label = FittedLabel(tr("Catalog description"))
-        text_filter_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
-        theme.follow_text_size(text_filter_label, 0.75)
-        left_layout.addWidget(text_filter_label)
-        text_row = QHBoxLayout()
-        self._catalog_text_mode = QComboBox()
-        self._catalog_text_mode.addItem(tr("ALL"), "all")
-        self._catalog_text_mode.addItem(tr("ANY"), "any")
-        self._catalog_text_mode.addItem(tr("NOT"), "not")
-        theme.follow_text_size(self._catalog_text_mode, -0.75)   # as wide as its longest mode
-        self._catalog_text_mode_tooltips = {
-            0: tr("Must contain ALL terms"),
-            1: tr("Must contain at least ONE term"),
-            2: tr("Must NOT contain the term"),
-        }
-        self._catalog_text_mode.setToolTip(self._catalog_text_mode_tooltips[0])
-        self._catalog_text_mode.currentIndexChanged.connect(
-            lambda idx: self._catalog_text_mode.setToolTip(
-                self._catalog_text_mode_tooltips.get(idx, "")
-            )
-        )
-        text_row.addWidget(self._catalog_text_mode)
-        self._catalog_text_input = QLineEdit()
-        self._catalog_text_input.setPlaceholderText(tr("Type term, press Enter"))
-        theme.follow_text_size(self._catalog_text_input, -0.75)
-        self._catalog_text_input.returnPressed.connect(self._catalog_add_text_term)
-        text_row.addWidget(self._catalog_text_input)
-        left_layout.addLayout(text_row)
-
-        # The words' chips wrap onto more lines (FlowWidget): the column is at most 400 px wide and
-        # never scrolls sideways, and in one row four words at the largest text size were cut.
-        self._catalog_text_chips_widget = FlowWidget(margin=0, h_spacing=4, v_spacing=4)
-        self._catalog_text_chips_layout = self._catalog_text_chips_widget.flow
-        self._catalog_text_chips_layout.setContentsMargins(0, 2, 0, 0)
-        left_layout.addWidget(self._catalog_text_chips_widget)
-
-        # --- Availability filters (desktop parity): PGP + Scholarly
-        #     Transcriptions, 3-state, mirroring the web catalog browse. ---
-        avail_label = FittedLabel(tr("Transcriptions"))
-        avail_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
-        theme.follow_text_size(avail_label, 0.75)
-        left_layout.addWidget(avail_label)
-
-        self._catalog_pgp_filter_btn = ElidingButton()
-        theme.follow_text_size(self._catalog_pgp_filter_btn, -0.75, height=26)   # 11 px beside 9 pt
-        self._catalog_pgp_filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._catalog_pgp_filter_btn.clicked.connect(self._catalog_cycle_pgp_filter)
-        left_layout.addWidget(self._catalog_pgp_filter_btn)
-
-        self._catalog_editions_filter_btn = ElidingButton()
-        theme.follow_text_size(self._catalog_editions_filter_btn, -0.75, height=26)
-        self._catalog_editions_filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._catalog_editions_filter_btn.clicked.connect(self._catalog_cycle_editions_filter)
-        left_layout.addWidget(self._catalog_editions_filter_btn)
-        self._catalog_update_avail_filter_btns()
-
-        # Library filter (desktop parity).
-        # A QPushButton opens a LibraryFilterDialog (checkbox QDialog mirroring
-        # DomainFilterDialog), NOT a QMenu of checkable QActions.
-        lib_filter_label = FittedLabel(tr("Library"))
-        lib_filter_label.setStyleSheet("font-weight: bold; margin-top: 6px; margin-bottom: 2px;")
-        theme.follow_text_size(lib_filter_label, 0.75)
-        left_layout.addWidget(lib_filter_label)
-
-        self._catalog_library_filter_btn = ElidingButton(tr("Filter by library"))
-        theme.follow_text_size(self._catalog_library_filter_btn, -0.75, height=26)
-        self._catalog_library_filter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._catalog_library_filter_btn.setStyleSheet(
-            "QPushButton { text-align: left; padding: 2px 8px; }"
-        )
-        self._catalog_library_filter_btn.clicked.connect(self._open_catalog_library_dialog)
-        left_layout.addWidget(self._catalog_library_filter_btn)
-
-        left_panel.setMinimumWidth(260)
-
-        left_scroll = QScrollArea()
-        left_scroll.setWidget(left_panel)
-        left_scroll.setWidgetResizable(True)
-        left_scroll.setMinimumWidth(280)
-        left_scroll.setMaximumWidth(400)
-        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        left_scroll.setStyleSheet("QScrollArea { border: none; }")
-        splitter.addWidget(left_scroll)
-
-        # RIGHT PANEL: Results Table + Pagination
-        right_panel = QWidget()
-        right_layout = QVBoxLayout(right_panel)
-        right_layout.setContentsMargins(5, 0, 0, 0)
-
-        # d) Results Table -- column indices
-        self._CAT_COL_ACTIONS = 0
-        self._CAT_COL_SHELF = 1
-        self._CAT_COL_LIBRARY = 2
-        self._CAT_COL_DOMAIN = 3
-        self._CAT_COL_IDENT = 4
-        self._CAT_COL_DATE = 5
-
-        self.catalog_results_table = QTableWidget()
-        self.catalog_results_table.setColumnCount(6)
-        headers = ["", tr("Shelfmark"), tr("Library"), tr("Domain"), tr("Identification"), tr("Date")]
-        self.catalog_results_table.setHorizontalHeaderLabels(headers)
-        self.catalog_results_table.horizontalHeader().setSectionResizeMode(self._CAT_COL_ACTIONS, QHeaderView.ResizeMode.Fixed)
-        self.catalog_results_table.horizontalHeader().setSectionResizeMode(self._CAT_COL_SHELF, QHeaderView.ResizeMode.Interactive)
-        self.catalog_results_table.horizontalHeader().setSectionResizeMode(self._CAT_COL_LIBRARY, QHeaderView.ResizeMode.ResizeToContents)
-        self.catalog_results_table.horizontalHeader().setSectionResizeMode(self._CAT_COL_DOMAIN, QHeaderView.ResizeMode.Interactive)
-        self.catalog_results_table.horizontalHeader().setSectionResizeMode(self._CAT_COL_IDENT, QHeaderView.ResizeMode.Stretch)
-        self.catalog_results_table.horizontalHeader().setSectionResizeMode(self._CAT_COL_DATE, QHeaderView.ResizeMode.ResizeToContents)
-        self.catalog_results_table.setColumnWidth(self._CAT_COL_ACTIONS, 65)
-        self.catalog_results_table.setColumnWidth(self._CAT_COL_SHELF, 180)
-        self.catalog_results_table.setColumnWidth(self._CAT_COL_DOMAIN, 150)
-        self.catalog_results_table.setAlternatingRowColors(True)
-        self.catalog_results_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.catalog_results_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.catalog_results_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.catalog_results_table.verticalHeader().setVisible(False)
-        self.catalog_results_table.setSortingEnabled(True)
-        self.catalog_results_table.doubleClicked.connect(self._catalog_view_result)
-        self.catalog_results_table.setMouseTracking(True)
-        self.catalog_results_table.cellEntered.connect(self._catalog_on_cell_entered)
-        self.catalog_results_table.installEventFilter(self)
-        self.catalog_results_table.setStyleSheet(
-            "QTableWidget::item { padding: 3px; }"
-        )
-        right_layout.addWidget(self.catalog_results_table)
-
-        # e) Pagination
-        pagination_layout = QHBoxLayout()
-        pagination_layout.addStretch()
-
-        self._catalog_prev_btn = QPushButton(tr("Previous"))
-        self._catalog_prev_btn.setEnabled(False)
-        self._catalog_prev_btn.clicked.connect(self._catalog_prev_page)
-        pagination_layout.addWidget(self._catalog_prev_btn)
-
-        self._catalog_page_label = QLabel("")
-        self._catalog_page_label.setStyleSheet("margin: 0 10px;")
-        pagination_layout.addWidget(self._catalog_page_label)
-
-        self._catalog_next_btn = QPushButton(tr("Next"))
-        self._catalog_next_btn.setEnabled(False)
-        self._catalog_next_btn.clicked.connect(self._catalog_next_page)
-        pagination_layout.addWidget(self._catalog_next_btn)
-
-        pagination_layout.addStretch()
-        right_layout.addLayout(pagination_layout)
-
-        splitter.addWidget(right_panel)
-        splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 3)
-
-        layout.addWidget(splitter, 1)  # stretch=1: splitter takes all remaining vertical space
-        return panel
+        return catalog_browse.build(self)
 
     # --- Catalog Browse: Refresh & Data Methods ---
-
-    def _catalog_update_text_summary(self):
-        """Update the human-readable text filter summary label. It wraps; a word longer than a
-        chip's is cut as on its chip (one word is one line), the sentence whole in the tooltip."""
-        def sentence(cut):
-            def terms(words, joiner):
-                return joiner.join('"' + ' '.join(_truncate_title(w, self._CATALOG_CHIP_CHARS)[0] if cut else w
-                                                  for w in t.split(' ')) + '"' for t in words)
-            parts = []
-            if self._catalog_text_all:
-                parts.append(f"{tr('containing')} {terms(self._catalog_text_all, ' & ')}")
-            if self._catalog_text_any:
-                parts.append(f"{tr('at least one of')} {terms(self._catalog_text_any, ' ' + tr('or') + ' ')}")
-            if self._catalog_text_not:
-                parts.append(f"{tr('excluding')} {terms(self._catalog_text_not, ', ')}")
-            return ', '.join(parts)
-        shown, whole = sentence(True), sentence(False)
-        self._catalog_text_summary_label.setText(shown)
-        self._catalog_text_summary_label.setToolTip(whole if whole != shown else "")
-        self._catalog_text_summary_label.setVisible(bool(shown))
-
-    def _catalog_refresh_authors(self):
-        """Fetch authors scoped to current domain, update author list widget."""
-        from shared.fjms_service import get_fjms_service
-        fjms = get_fjms_service()
-        if not fjms.is_available():
-            return
-        self._catalog_authors_cache = fjms.get_browse_authors(domain=self._catalog_current_domain)
-        self._catalog_filter_authors()
 
     def _catalog_filter_authors(self):
         """Filter author list widget based on current text input."""
@@ -11996,18 +11618,6 @@ class GenizahGUI(QMainWindow):
             shown += 1
             if shown >= 50:
                 break
-
-    def _catalog_refresh_works(self):
-        """Fetch works scoped to current domain + author, update works list widget."""
-        from shared.fjms_service import get_fjms_service
-        fjms = get_fjms_service()
-        if not fjms.is_available():
-            return
-        self._catalog_works_cache = fjms.get_browse_works(
-            domain=self._catalog_current_domain,
-            author=self._catalog_current_author,
-        )
-        self._catalog_filter_works()
 
     def _catalog_filter_works(self):
         """Filter works list widget based on current text input."""
@@ -12043,10 +11653,14 @@ class GenizahGUI(QMainWindow):
         self._catalog_current_domain = domain_key
         self._catalog_current_author = None
         self._catalog_current_work = None
-        self._catalog_current_page = 0
         self.catalog_author_input.clear()
         self.catalog_work_input.clear()
-        self._catalog_start_async_refresh(refresh_authors=True, refresh_works=True)
+        self._catalog_list_again(authors=True, works=True)
+
+    def _catalog_list_again(self, authors=False, works=False):
+        """List from the first page, after a filter changed; *authors*, *works*: their lists too."""
+        self._catalog_current_page = 0
+        self._catalog_start_async_refresh(refresh_authors=authors, refresh_works=works)
 
     def _catalog_start_async_refresh(self, refresh_authors=True, refresh_works=True):
         """Run catalog browse refresh in a background thread (never blocks UI).
@@ -12063,9 +11677,10 @@ class GenizahGUI(QMainWindow):
         refresh_works = refresh_works or pending_works
         self._catalog_sidebar_pending = (refresh_authors, refresh_works)
 
-        # Show loading state immediately
+        # What is on and that it loads are said at once.
         self.catalog_results_table.setRowCount(0)
-        self._catalog_count_label.setText(tr("Loading..."))
+        catalog_browse.say_loading(self)
+        self._catalog_update_chips()
 
         self._catalog_refresh_worker = _CatalogRefreshWorker(
             self,
@@ -12074,9 +11689,9 @@ class GenizahGUI(QMainWindow):
             work=self._catalog_current_work,
             offset=self._catalog_current_page * self._CATALOG_PAGE_SIZE,
             limit=self._CATALOG_PAGE_SIZE,
-            text_all=self._catalog_text_all or None,
-            text_any=self._catalog_text_any or None,
-            text_not=self._catalog_text_not or None,
+            text_all=list(self._catalog_text_all) or None,       # its own: a chip's press takes a word out
+            text_any=list(self._catalog_text_any) or None,
+            text_not=list(self._catalog_text_not) or None,
             refresh_authors=refresh_authors,
             refresh_works=refresh_works,
             pgp_filter=self._catalog_pgp_filter,
@@ -12120,13 +11735,10 @@ class GenizahGUI(QMainWindow):
         self._catalog_results_data = results
         if data.get('error'):
             self.catalog_results_table.setRowCount(0)
-            self._catalog_count_label.setText(
-                tr("The catalog could not be listed. Try again in a moment."))
+            catalog_browse.say_failed(self)
             self._catalog_update_chips()
-            self._catalog_update_text_summary()
             return
         self.catalog_results_table.setSortingEnabled(False)
-        self._catalog_hovered_row = -1
         self.catalog_results_table.setRowCount(len(results))
         is_hebrew = (CURRENT_LANG == 'he')
         offset = self._catalog_current_page * self._CATALOG_PAGE_SIZE
@@ -12162,8 +11774,8 @@ class GenizahGUI(QMainWindow):
                 lambda _, ri=row_idx: self._catalog_browse_manuscript_by_row(ri),
                 parent=self.catalog_results_table,
             )
-            actions_widget.add_btn(view_btn)
-            actions_widget.add_btn(browse_btn)
+            actions_widget.add_btn(view_btn, always_visible=True)
+            actions_widget.add_btn(browse_btn, always_visible=True)
             self.catalog_results_table.setCellWidget(row_idx, self._CAT_COL_ACTIONS, actions_widget)
             item_shelf = QTableWidgetItem(shelfmark)
             item_shelf.setData(Qt.ItemDataRole.UserRole, sys_id)
@@ -12173,22 +11785,8 @@ class GenizahGUI(QMainWindow):
             self.catalog_results_table.setItem(row_idx, self._CAT_COL_IDENT, QTableWidgetItem(ident))
             self.catalog_results_table.setItem(row_idx, self._CAT_COL_DATE, QTableWidgetItem(date_str))
         self.catalog_results_table.setSortingEnabled(True)
-        if total > 0:
-            start = offset + 1
-            end = min(offset + self._CATALOG_PAGE_SIZE, total)
-            self._catalog_count_label.setText(
-                tr("Showing {start}-{end} of {total} shelfmarks").format(start=start, end=end, total=f"{total:,}")
-            )
-        else:
-            self._catalog_count_label.setText(tr("No results"))
-        total_pages = max(1, (total + self._CATALOG_PAGE_SIZE - 1) // self._CATALOG_PAGE_SIZE)
-        self._catalog_page_label.setText(
-            tr("Page {current} of {total}").format(current=self._catalog_current_page + 1, total=total_pages)
-        )
-        self._catalog_prev_btn.setEnabled(self._catalog_current_page > 0)
-        self._catalog_next_btn.setEnabled(self._catalog_current_page + 1 < total_pages)
+        catalog_browse.say_found(self, offset + 1, offset + len(results), total)
         self._catalog_update_chips()
-        self._catalog_update_text_summary()
 
     def _catalog_on_author_select(self, item):
         """Handle author list item click."""
@@ -12199,9 +11797,8 @@ class GenizahGUI(QMainWindow):
             author = text.rsplit("  (", 1)[0].strip()
         self._catalog_current_author = author
         self._catalog_current_work = None
-        self._catalog_current_page = 0
         self.catalog_work_input.clear()
-        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=True)
+        self._catalog_list_again(works=True)
 
     def _catalog_on_work_select(self, item):
         """Handle work list item click."""
@@ -12211,104 +11808,23 @@ class GenizahGUI(QMainWindow):
             text = item.text()
             work_title = text.rsplit("  (", 1)[0].strip()
         self._catalog_current_work = work_title
-        self._catalog_current_page = 0
-        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
+        self._catalog_list_again()
+
+    def _catalog_text_terms(self, mode):
+        """The words that must all ('all', 'phrase'), at least one ('any') or not ('not') be there."""
+        return {'any': self._catalog_text_any, 'not': self._catalog_text_not}.get(mode, self._catalog_text_all)
 
     def _catalog_add_text_term(self):
-        """Add the current text input as a filter term with the selected mode."""
-        term = self._catalog_text_input.text().strip()
-        if not term:
-            return
-        mode = self._catalog_text_mode.currentData() or 'all'
-        target = (
-            self._catalog_text_all if mode == 'all'
-            else self._catalog_text_any if mode == 'any'
-            else self._catalog_text_not
-        )
-        if term not in target:
-            target.append(term)
-        self._catalog_text_input.clear()
-        self._catalog_render_text_chips()
-        self._catalog_current_page = 0
-        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
+        """Filter by the words in the box, read as the list beside it says."""
+        if catalog_browse.take_words(self):
+            self._catalog_list_again()
 
     def _catalog_remove_text_term(self, mode: str, term: str):
-        """Remove a text filter term and refresh."""
-        target = (
-            self._catalog_text_all if mode == 'all'
-            else self._catalog_text_any if mode == 'any'
-            else self._catalog_text_not
-        )
+        """Take one word off (its chip) and list again."""
+        target = self._catalog_text_terms(mode)
         if term in target:
             target.remove(term)
-        self._catalog_render_text_chips()
-        self._catalog_current_page = 0
-        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
-
-    _CATALOG_CHIP_CHARS = 24   # a word's chip says more in its tooltip: wrapped, one chip is still one line
-
-    def _catalog_render_text_chips(self):
-        """Re-render the inline text filter chips below the input in the sidebar."""
-        layout = self._catalog_text_chips_layout
-        while layout.count():
-            child = layout.takeAt(0)
-            if child.widget():
-                child.widget().deleteLater()
-        _colors = {'all': '#2196F3', 'any': '#4CAF50', 'not': '#F44336'}
-        for mode, terms in [('all', self._catalog_text_all), ('any', self._catalog_text_any), ('not', self._catalog_text_not)]:
-            for t in terms:
-                color = _colors[mode]
-                shown, whole = _truncate_title(t, self._CATALOG_CHIP_CHARS)   # one chip within the column
-                btn = ElidingChip(f"{mode.upper()}: {shown}", whole)   # and narrower still where it must be
-                btn.setStyleSheet(
-                    f"QPushButton {{ background: {color}; color: white; border-radius: 10px; "
-                    f"padding: 2px 8px; border: none; }}"
-                    f"QPushButton:hover {{ opacity: 0.8; }}"
-                )
-                btn.setCursor(Qt.CursorShape.PointingHandCursor)
-                theme.follow_text_size(btn, -1.5, height=20)   # 10 px beside 9 pt
-                btn.clicked.connect(lambda _, m=mode, term=t: self._catalog_remove_text_term(m, term))
-                layout.addWidget(btn)
-
-    def _catalog_update_avail_filter_btns(self):
-        """Set the PGP / scholarly-transcription filter button labels + colors
-        to reflect their 3-state value (blue=all, green=has, red=no)."""
-        pgp_map = {
-            'all': (tr('Filter PGP'), '#3498db'),
-            'has_pgp': (tr('Has PGP'), '#27ae60'),
-            'no_pgp': (tr('No PGP'), '#e74c3c'),
-        }
-        ed_map = {
-            'all': (tr('Filter Scholarly Transcriptions'), '#3498db'),
-            'has_edition': (tr('Has Scholarly Transcription'), '#27ae60'),
-            'no_edition': (tr('No Scholarly Transcription'), '#e74c3c'),
-        }
-        for btn, (label, color) in (
-            (self._catalog_pgp_filter_btn, pgp_map[self._catalog_pgp_filter]),
-            (self._catalog_editions_filter_btn, ed_map[self._catalog_editions_filter]),
-        ):
-            btn.setText(label)
-            btn.setStyleSheet(      # no size: the text size's (follow_text_size, where it is made)
-                f"QPushButton {{ background: {color}; color: white; border-radius: 3px; "
-                f"padding: 2px 8px; border: none; }} "
-                f"QPushButton:hover {{ opacity: 0.85; }}"
-            )
-
-    def _catalog_cycle_pgp_filter(self):
-        """Cycle the PGP availability filter: all -> has_pgp -> no_pgp -> all."""
-        states = ['all', 'has_pgp', 'no_pgp']
-        self._catalog_pgp_filter = states[(states.index(self._catalog_pgp_filter) + 1) % 3]
-        self._catalog_update_avail_filter_btns()
-        self._catalog_current_page = 0
-        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
-
-    def _catalog_cycle_editions_filter(self):
-        """Cycle the scholarly-transcription filter: all -> has_edition -> no_edition -> all."""
-        states = ['all', 'has_edition', 'no_edition']
-        self._catalog_editions_filter = states[(states.index(self._catalog_editions_filter) + 1) % 3]
-        self._catalog_update_avail_filter_btns()
-        self._catalog_current_page = 0
-        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
+        self._catalog_list_again()
 
     def _open_catalog_library_dialog(self):
         """Open LibraryFilterDialog and apply the selection (dual-mode).
@@ -12365,55 +11881,7 @@ class GenizahGUI(QMainWindow):
                 new_filter = list(checked)   # empty hide-set is valid
             self._catalog_library_mode = mode
             self._catalog_library_filter = new_filter
-            self._catalog_update_library_filter_btn()
-            self._catalog_current_page = 0
-            self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
-            self._catalog_update_chips()
-
-    def _catalog_update_library_filter_btn(self):
-        """Update the library filter button label + colour to reflect the selection.
-
-        3-state:
-          * Neutral: no active restriction — grey "Filter by library"
-          * Show-only: red "Showing {shown}/{total} library/libraries"
-          * Hide: deep-orange "Hiding {n} library/libraries"
-
-        total comes from library_codes_with_manuscripts() (the SAME universe
-        as the dialog), NOT LIBRARY_CODES.keys() — prevents shown > selectable count.
-        Uses the REAL pluralized translation keys (genizah_translations.py:2918-2921).
-        """
-        if not hasattr(self, '_catalog_library_filter_btn'):
-            return
-        btn = self._catalog_library_filter_btn
-        mode = getattr(self, '_catalog_library_mode', 'hide')
-        flt = self._catalog_library_filter
-        # total from the SAME universe the dialog offers (library_codes_with_manuscripts),
-        # NOT LIBRARY_CODES.keys() — otherwise the count can exceed the selectable libraries.
-        from shared.browse_map_utils import library_codes_with_manuscripts
-        total = len([c for c in library_codes_with_manuscripts() if c != 'LOCAL'])
-        if not flt:
-            # Neutral: no active restriction
-            btn.setText(tr("Filter by library"))
-            # No size in these: the text size's (follow_text_size, where the button is made)
-            btn.setStyleSheet("QPushButton { text-align: left; padding: 2px 8px; }")
-        elif mode == 'show_only':
-            shown = len(flt)
-            # REAL pluralized keys (genizah_translations.py:2918-2921)
-            btn.setText(tr('Showing {shown}/{total} library' if total == 1
-                           else 'Showing {shown}/{total} libraries').format(shown=shown, total=total))
-            btn.setStyleSheet(
-                "QPushButton { text-align: left; padding: 2px 8px; "
-                "background-color: rgba(220, 38, 38, 36); border: 1px solid #dc2626; border-radius: 3px; }"
-                "QPushButton:hover { background-color: rgba(220, 38, 38, 72); }"
-            )
-        else:  # hide mode, non-empty set
-            n = len(flt)
-            btn.setText(tr('Hiding {n} library' if n == 1 else 'Hiding {n} libraries').format(n=n))
-            btn.setStyleSheet(
-                "QPushButton { text-align: left; padding: 2px 8px; "
-                "background-color: rgba(234, 88, 12, 36); border: 1px solid #ea580c; border-radius: 3px; }"
-                "QPushButton:hover { background-color: rgba(234, 88, 12, 72); }"
-            )
+            self._catalog_list_again()
 
     def _catalog_remove_filter(self, filter_type, library_code=None):
         """Remove a specific filter (or all) and refresh.
@@ -12432,27 +11900,21 @@ class GenizahGUI(QMainWindow):
             self.catalog_author_input.clear()
             self.catalog_work_input.clear()
             self._catalog_criteria = {}
-            self._catalog_update_criteria_btn()
             self._catalog_text_all.clear()
             self._catalog_text_any.clear()
             self._catalog_text_not.clear()
             self._catalog_text_input.clear()
-            self._catalog_render_text_chips()
             self._catalog_pgp_filter = 'all'
             self._catalog_editions_filter = 'all'
-            self._catalog_update_avail_filter_btns()
             # Clear library filter (reset mode too).
             self._catalog_library_filter = []
             self._catalog_library_mode = 'hide'
-            self._catalog_update_library_filter_btn()
             refresh_authors = True
             refresh_works = True
         elif filter_type == "pgp":
             self._catalog_pgp_filter = 'all'
-            self._catalog_update_avail_filter_btns()
         elif filter_type == "editions":
             self._catalog_editions_filter = 'all'
-            self._catalog_update_avail_filter_btns()
         elif filter_type == "library":
             # Remove one specific code or all (clear-all chip path).
             if library_code is not None:
@@ -12461,7 +11923,6 @@ class GenizahGUI(QMainWindow):
                 # Clear-all: also reset mode
                 self._catalog_library_filter = []
                 self._catalog_library_mode = 'hide'
-            self._catalog_update_library_filter_btn()
         elif filter_type == "domain":
             self._catalog_current_domain = None
             self._catalog_current_author = None
@@ -12483,9 +11944,7 @@ class GenizahGUI(QMainWindow):
             self._catalog_text_any.clear()
             self._catalog_text_not.clear()
             self._catalog_text_input.clear()
-            self._catalog_render_text_chips()
-        self._catalog_current_page = 0
-        self._catalog_start_async_refresh(refresh_authors=refresh_authors, refresh_works=refresh_works)
+        self._catalog_list_again(authors=refresh_authors, works=refresh_works)
 
     def _catalog_open_criteria_dialog(self):
         """Manuscript features: choose criteria, then list the manuscripts that have them."""
@@ -12505,24 +11964,11 @@ class GenizahGUI(QMainWindow):
         if criteria == self._catalog_criteria:
             return
         self._catalog_criteria = dict(criteria)
-        self._catalog_update_criteria_btn()
-        self._catalog_current_page = 0
-        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
-        self._catalog_update_chips()
+        self._catalog_list_again()
 
     def _catalog_remove_criterion(self, key):
         """Remove one manuscript feature (its chip)."""
         self._catalog_set_criteria({k: v for k, v in self._catalog_criteria.items() if k != key})
-
-    def _catalog_update_criteria_btn(self):
-        """The button names how many features are chosen ("Manuscript features (2)…")."""
-        if not hasattr(self, '_catalog_criteria_btn'):
-            return
-        n = len(self._catalog_criteria)
-        self._catalog_criteria_btn.setText(tr("Manuscript features") + (f" ({n})" if n else "") + "…")
-        font = self._catalog_criteria_btn.font()
-        font.setBold(bool(n))
-        self._catalog_criteria_btn.setFont(font)
 
     def _resolve_catalog_author_display(self, author_val):
         """Resolve author value to display name from cached authors list."""
@@ -12530,8 +11976,8 @@ class GenizahGUI(QMainWindow):
             key = str(a.get('person_id')) if a.get('person_id') is not None else a.get('eng_desc', '')
             if key == author_val:
                 if CURRENT_LANG == 'he':
-                    return a.get('heb_desc', '') or a.get('eng_desc', '')
-                return a.get('eng_desc', '') or a.get('heb_desc', '')
+                    return a.get('heb_desc', '') or a.get('eng_desc', '') or "?"      # as in the list
+                return a.get('eng_desc', '') or a.get('heb_desc', '') or "?"
         return author_val
 
     def _resolve_catalog_work_display(self, work_val):
@@ -12540,95 +11986,13 @@ class GenizahGUI(QMainWindow):
             key = str(w.get('title_id')) if w.get('title_id') is not None else w.get('org_title', '')
             if key == work_val:
                 if CURRENT_LANG == 'he':
-                    return w.get('org_title', '') or w.get('eng_title', '')
-                return w.get('eng_title', '') or w.get('org_title', '')
+                    return w.get('org_title', '') or w.get('eng_title', '') or "?"
+                return w.get('eng_title', '') or w.get('org_title', '') or "?"
         return work_val
 
     def _catalog_update_chips(self):
-        """Update the active filter chips bar."""
-        # Clear existing chips
-        while self._catalog_chips_layout.count():
-            child = self._catalog_chips_layout.takeAt(0)
-            if child.widget():
-                child.widget().deleteLater()
-
-        has_any = False
-        chip_style = (
-            "QPushButton { background: #3498db; color: white; border-radius: 12px; "
-            "padding: 3px 10px; border: none; }"
-            "QPushButton:hover { background: #2980b9; }"
-        )
-
-        def chip(label, on_click, style=chip_style, whole=None):
-            btn = ElidingChip(label, whole)   # no wider than its line: a long domain or feature
-            btn.setStyleSheet(style)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            theme.follow_text_size(btn, -0.75, height=24)   # 11 px beside 9 pt; it grows with the text
-            btn.clicked.connect(on_click)
-            self._catalog_chips_layout.addWidget(btn)
-
-        if self._catalog_current_domain:
-            has_any = True
-            chip(f"{tr('Domain')}: {self._catalog_current_domain}", lambda: self._catalog_remove_filter("domain"))
-
-        if self._catalog_current_author:
-            has_any = True
-            display = self._resolve_catalog_author_display(self._catalog_current_author)
-            if len(display) > 30:
-                display = display[:27] + "..."
-            chip(f"{tr('Author')}: {display}", lambda: self._catalog_remove_filter("author"))
-
-        if self._catalog_current_work:
-            has_any = True
-            display = self._resolve_catalog_work_display(self._catalog_current_work)
-            if len(display) > 30:
-                display = display[:27] + "..."
-            chip(f"{tr('Work / Title')}: {display}", lambda: self._catalog_remove_filter("work"))
-
-        # Text filter chips in top bar
-        _text_colors = {'all': '#2196F3', 'any': '#4CAF50', 'not': '#F44336'}
-        for mode, terms in [('all', self._catalog_text_all), ('any', self._catalog_text_any), ('not', self._catalog_text_not)]:
-            for t in terms:
-                has_any = True
-                shown, whole = _truncate_title(t, self._CATALOG_CHIP_CHARS)
-                chip(f"{mode.upper()}: {shown}", lambda _, m=mode, term=t: self._catalog_remove_text_term(m, term),
-                     f"QPushButton {{ background: {_text_colors[mode]}; color: white; border-radius: 12px; "
-                     f"padding: 3px 10px; border: none; }}"
-                     f"QPushButton:hover {{ opacity: 0.8; }}", whole)
-
-        if getattr(self, '_catalog_pgp_filter', 'all') != 'all':
-            has_any = True
-            chip(tr('Has PGP') if self._catalog_pgp_filter == 'has_pgp' else tr('No PGP'),
-                 lambda: self._catalog_remove_filter("pgp"))
-
-        if getattr(self, '_catalog_editions_filter', 'all') != 'all':
-            has_any = True
-            chip(tr('Has Scholarly Transcription') if self._catalog_editions_filter == 'has_edition'
-                 else tr('No Scholarly Transcription'), lambda: self._catalog_remove_filter("editions"))
-
-        # Manuscript features: one chip per criterion
-        from desktop.dialogs_filter import criteria_chip_texts
-        for key, text in criteria_chip_texts(self._catalog_criteria):
-            has_any = True
-            chip(text, lambda _, k=key: self._catalog_remove_criterion(k))
-
-        # NO per-library chips — the library filter
-        # state is shown on the catalog library button itself (red + "shown/total",
-        # see _catalog_update_library_filter_btn). An active library filter must still
-        # count toward has_any so "Clear all" + "Search/Parallels in these results"
-        # stay enabled.
-        if list(getattr(self, '_catalog_library_filter', [])):
-            has_any = True
-
-        self._catalog_clear_all_btn.setVisible(has_any)
-        holder = getattr(self, '_catalog_chips_widget', None)   # their own line, while there are any
-        if holder is not None:
-            holder.setVisible(self._catalog_chips_layout.count() > 0)
-        # Enable/disable browse-to-search buttons
-        if hasattr(self, '_catalog_search_within_btn'):
-            self._catalog_search_within_btn.setEnabled(has_any)
-        if hasattr(self, '_catalog_parallels_within_btn'):
-            self._catalog_parallels_within_btn.setEnabled(has_any)
+        """What is on, said by the filters' buttons and the chips."""
+        catalog_browse.show_filters(self)
 
     def _catalog_build_browse_filters(self) -> dict:
         """Build pre_search_filters dict from all active catalog browse filters."""
@@ -12639,6 +12003,9 @@ class GenizahGUI(QMainWindow):
             filters['author'] = self._catalog_current_author
         if self._catalog_current_work:
             filters['work'] = self._catalog_current_work
+        for key in ('text_all', 'text_any', 'text_not'):     # the catalogue description's words
+            if words := list(getattr(self, f'_catalog_{key}', None) or ()):
+                filters[key] = words
         # Thread library filter into search-within / parallels-within scope.
         # ONLY in Show-only mode: carry the allowlist. In Hide mode do NOT add filters['library']
         # (Hide = complement; silently inverting to an include-list would give wrong results —
@@ -12676,21 +12043,25 @@ class GenizahGUI(QMainWindow):
         # is installed with them, as its filters are, whatever the tab shows by
         # then.
         library = (list(self._catalog_library_filter or []), self._catalog_library_mode)
+        left = [name for name, value in (("PGP", self._catalog_pgp_filter),
+                                         (tr("Scholarly transcription"), self._catalog_editions_filter)) if value != 'all']
         self._catalog_handoff_gen = getattr(self, '_catalog_handoff_gen', 0) + 1
         worker = _CatalogHandoffWorker(
             filters, getattr(self, 'meta_mgr', None), library[1],
             self._catalog_handoff_gen, self)
         worker.done.connect(
-            lambda generation, restrict, library_ids, reason, f=filters, t=tab, lib=library:
-            self._catalog_on_handoff_scope(generation, f, restrict, library_ids, reason, t, lib))
+            lambda generation, restrict, library_ids, reason, f=filters, t=tab, lib=library, n=left:
+            self._catalog_on_handoff_scope(generation, f, restrict, library_ids, reason, t, lib, n))
         self._catalog_handoff_worker = worker
         self.statusBar().showMessage(tr("Loading..."), 5000)
         worker.start()
 
-    def _catalog_on_handoff_scope(self, generation, filters, restrict, library_ids, reason, tab, library):
+    def _catalog_on_handoff_scope(self, generation, filters, restrict, library_ids, reason, tab, library,
+                                  left=()):
         """Install a hand-off's scope (the worker's answer) and open ``tab``.
         ``library``: the (selection, mode) of the Catalog tab's library filter
-        at the click, never the tab's state now."""
+        at the click, never the tab's state now. ``left``: the names of the
+        filters the other tab has none of, which it is told of."""
         if generation != getattr(self, '_catalog_handoff_gen', None):
             return  # a later hand-off replaced this one
         if reason:
@@ -12722,6 +12093,9 @@ class GenizahGUI(QMainWindow):
                 self.statusBar().showMessage(
                     tr("Library Hide filter not applied to Search or Parallels Search"), 5000
                 )
+                left = [tr("Library"), *left] if left else ()
+        if left:
+            search_results_line.tell(self, tr("Not applied to Search or Parallels Search: {}").format(", ".join(left)))
         self._update_filter_chip_bar()
         self._set_active_tab(tab)
 
@@ -12768,34 +12142,19 @@ class GenizahGUI(QMainWindow):
             self.browse_sys_input.setText(str(sys_id))
             self.browse_load()
 
-    def _catalog_on_cell_entered(self, row, col):
-        """Handle mouse hover on catalog results table rows for action button visibility."""
-        if row == self._catalog_hovered_row:
-            return
-
-        # Hide previous row's buttons
-        if self._catalog_hovered_row != -1:
-            w = self.catalog_results_table.cellWidget(self._catalog_hovered_row, self._CAT_COL_ACTIONS)
-            if isinstance(w, ActionsHoverWidget):
-                w.set_buttons_visible(False)
-
-        self._catalog_hovered_row = row
-
-        # Show current row's buttons
-        w = self.catalog_results_table.cellWidget(row, self._CAT_COL_ACTIONS)
-        if isinstance(w, ActionsHoverWidget):
-            w.set_buttons_visible(True)
-
     def _catalog_next_page(self):
         """Go to next page of results."""
-        self._catalog_current_page += 1
-        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
+        self._catalog_turn_page(self._catalog_current_page + 1)
 
     def _catalog_prev_page(self):
         """Go to previous page of results."""
         if self._catalog_current_page > 0:
-            self._catalog_current_page -= 1
-            self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
+            self._catalog_turn_page(self._catalog_current_page - 1)
+
+    def _catalog_turn_page(self, page):
+        self._catalog_current_page = page
+        self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
+        catalog_browse.say_turning(self)
 
     # --- Catalog Browse: Tree Population (async) ---
 
@@ -12806,15 +12165,16 @@ class GenizahGUI(QMainWindow):
         loading_item = QTreeWidgetItem([tr("Loading..."), ""])
         self.catalog_domain_tree.addTopLevelItem(loading_item)
 
-        # Always fetch in a background thread so "Loading..." paints immediately
-        # Wait for warmup thread if still running (it creates indexes + caches)
-        warmup = getattr(self, '_fjms_warmup_thread', None)
-        if warmup is not None and warmup.isRunning():
-            warmup.finished.connect(self._catalog_load_tree_from_cache)
-            return
+        QTimer.singleShot(0, self._catalog_load_tree_when_warm)
 
-        # Warmup done — load directly (data is cached, instant)
-        QTimer.singleShot(0, self._catalog_load_tree_from_cache)
+    def _catalog_load_tree_when_warm(self):
+        """The start-up thread reads the tree into the service's cache: asked again until it has,
+        since a thread that has just sent its ``finished`` still says it runs."""
+        warmup = getattr(self, '_fjms_warmup_thread', None)
+        if warmup is not None and warmup.isRunning() and not getattr(warmup, 'tree_ready', False):
+            QTimer.singleShot(150, self._catalog_load_tree_when_warm)
+        else:
+            self._catalog_load_tree_from_cache()
 
     def _catalog_load_tree_from_cache(self):
         """Load tree data from already-cached service (runs on main thread, instant)."""
@@ -12841,7 +12201,6 @@ class GenizahGUI(QMainWindow):
         self.catalog_domain_tree.setUpdatesEnabled(False)
         self.catalog_domain_tree.clear()
 
-        expanded_count = 0
         for parent_name, info in hierarchy.items():
             parent_heb = info.get('parent_domain_heb', parent_name)
             parent_count = info.get('count', 0)
@@ -12871,14 +12230,11 @@ class GenizahGUI(QMainWindow):
                     sc_item.setData(0, Qt.ItemDataRole.UserRole, sc_name)
                     child_item.addChild(sc_item)
 
-            if expanded_count < 3:
-                parent_item.setExpanded(True)
-                expanded_count += 1
-
         if unclassified_count > 0:
             uncat_display = tr("Unclassified")
             uncat_item = QTreeWidgetItem([uncat_display, f"{unclassified_count:,}"])
             uncat_item.setData(0, Qt.ItemDataRole.UserRole, "__unclassified__")
+            uncat_item.setFlags(Qt.ItemFlag.ItemIsEnabled)       # a number to read, not a domain to list
             self.catalog_domain_tree.addTopLevelItem(uncat_item)
         # Beside it, the corpus manuscripts with no catalogue record, which the
         # list shows after the catalogued ones: the tree adds up to it.
@@ -12891,10 +12247,7 @@ class GenizahGUI(QMainWindow):
                 worker.start()
 
         self.catalog_domain_tree.setUpdatesEnabled(True)
-
-        # Defer author/work list population
-        QTimer.singleShot(0, self._catalog_refresh_authors)
-        QTimer.singleShot(0, self._catalog_refresh_works)
+        self._catalog_update_chips()                 # a domain's chip takes its name from the tree
 
     def _catalog_add_uncatalogued_entry(self, count):
         """The domain tree's "No catalogue record (N)" entry, after "Unclassified"."""
@@ -12908,6 +12261,7 @@ class GenizahGUI(QMainWindow):
                 return
         item = QTreeWidgetItem([tr("No catalogue record"), f"{count:,}"])
         item.setData(0, Qt.ItemDataRole.UserRole, "__uncatalogued__")
+        item.setFlags(Qt.ItemFlag.ItemIsEnabled)
         item.setToolTip(0, tr("Manuscripts of the corpus with no FJMS catalogue record: "
                               "they are listed after the catalogued ones."))
         tree.addTopLevelItem(item)
@@ -26164,12 +25518,6 @@ class GenizahGUI(QMainWindow):
                 if isinstance(w, ActionsHoverWidget):
                     w.set_buttons_visible(False)
                 self.lists_hovered_row = -1
-        if hasattr(self, "catalog_results_table") and source == self.catalog_results_table and event.type() == QEvent.Type.Leave:
-            if self._catalog_hovered_row != -1:
-                w = self.catalog_results_table.cellWidget(self._catalog_hovered_row, self._CAT_COL_ACTIONS)
-                if isinstance(w, ActionsHoverWidget):
-                    w.set_buttons_visible(False)
-                self._catalog_hovered_row = -1
         return super().eventFilter(source, event)
 
     def _results_to_export(self):
@@ -35099,6 +34447,7 @@ class GenizahGUI(QMainWindow):
                     'author': getattr(self, '_catalog_current_author', None),
                     'work': getattr(self, '_catalog_current_work', None),
                     'text_all': getattr(self, '_catalog_text_all', []),
+                    'text_phrases': sorted(getattr(self, '_catalog_text_phrases', ())),
                     'text_any': getattr(self, '_catalog_text_any', []),
                     'text_not': getattr(self, '_catalog_text_not', []),
                     'criteria': dict(getattr(self, '_catalog_criteria', {})),
@@ -35536,21 +34885,17 @@ class GenizahGUI(QMainWindow):
             if any([cat.get('domain'), cat.get('author'), cat.get('work'),
                     cat.get('text_all'), cat.get('text_any'), cat.get('text_not'), _cat_criteria]):
                 self._catalog_criteria = _cat_criteria
-                if hasattr(self, '_catalog_update_criteria_btn'):
-                    self._catalog_update_criteria_btn()
                 self._catalog_current_domain = cat.get('domain')
                 self._catalog_current_author = cat.get('author')
                 self._catalog_current_work = cat.get('work')
                 self._catalog_text_all = cat.get('text_all', [])
+                # A session saved before there was a choice: what was typed was one phrase.
+                self._catalog_text_phrases = set(cat.get('text_phrases', self._catalog_text_all))
                 self._catalog_text_any = cat.get('text_any', [])
                 self._catalog_text_not = cat.get('text_not', [])
                 # Note: catalog_author_input / catalog_work_input are search filter
                 # boxes, not display fields. The selected author/work is shown via
                 # the chip bar. Don't populate these with query keys (often person_ids).
-                # Restore text filter chips
-                if any([self._catalog_text_all, self._catalog_text_any, self._catalog_text_not]):
-                    if hasattr(self, '_catalog_render_text_chips'):
-                        self._catalog_render_text_chips()
                 # Restore domain tree selection (deferred — tree may still be loading)
                 if cat.get('domain'):
                     self._pending_catalog_domain = cat['domain']

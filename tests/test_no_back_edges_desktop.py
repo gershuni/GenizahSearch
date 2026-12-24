@@ -158,6 +158,8 @@ DESKTOP_MODULES = [
     # genizah_app.py (tests/test_size_ratchet.py).
     "desktop/browse_toolbar.py",
     "desktop/browse_bars.py",           # Browse's card, page bar and text head
+    "desktop/catalog_browse.py",        # Browse by Identification: its card, column, results line, table
+    "desktop/catalog_warmup.py",        # what that tab and the criteria chips read ahead at start-up
     # the search mode combo's rows and the catalogue text search.
     "desktop/catalog_search.py",
     # the Search tab's Transcriptions choice, and its "Matched in" filter and the
