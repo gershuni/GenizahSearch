@@ -260,16 +260,16 @@ def move_buttons(sys_id: str, index: int, count: int, on_move: Optional[Callable
         return
     with ui.row().classes('rd-move items-center no-wrap').style('gap: 0;'):
         up = ui.button(icon='arrow_upward', on_click=lambda: on_move(sys_id, -1)).props(
-            'flat round dense size=sm').classes('rd-move-up rd-redraws text-gray-500').tooltip(tr('Move up'))
+            'flat round dense size=sm').classes('rd-move-up rd-redraws gs-muted').tooltip(tr('Move up'))
         down = ui.button(icon='arrow_downward', on_click=lambda: on_move(sys_id, 1)).props(
-            'flat round dense size=sm').classes('rd-move-down rd-redraws text-gray-500').tooltip(tr('Move down'))
+            'flat round dense size=sm').classes('rd-move-down rd-redraws gs-muted').tooltip(tr('Move down'))
         up.set_enabled(index > 0)
         down.set_enabled(index < count - 1)
 
 
 def _remove_button(image: Dict[str, Any], on_remove: Callable[[str], Any]) -> None:
     ui.button(icon='close', on_click=lambda sid=image['sys_id']: on_remove(sid)).props(
-        'flat round dense size=sm').classes('rd-remove-fragment rd-redraws text-gray-400 hover:text-red-500').tooltip(tr('Remove'))
+        'flat round dense size=sm').classes('rd-remove-fragment rd-redraws gs-muted hover:text-red-500').tooltip(tr('Remove'))
 
 
 def _links(entries: Optional[List[Dict[str, Any]]], image: Dict[str, Any]) -> None:
@@ -297,7 +297,7 @@ def _render_all(images: List[Dict[str, Any]], current: str, on_navigate, on_remo
                         move_buttons(image['sys_id'], image['frag_idx'], count, on_move)
                         _remove_button(image, on_remove)
             with ui.row().classes('items-center no-wrap w-full').style('gap: 6px;'):
-                ui.label(image['label']).classes('text-xs font-medium text-gray-500')
+                ui.label(image['label']).classes('text-xs font-medium gs-muted')
                 ui.element('div').classes('flex-grow')
                 image_toolbar(image['viewer_id'])
                 _links(entries, image)
@@ -319,7 +319,7 @@ def _render_one(images: List[Dict[str, Any]], state: Any, current: str, on_navig
             # Wraps in a narrow pane: the name keeps its line, the toolbar takes the next.
             with ui.row().classes('rd-image-shown items-center w-full').style('gap: 2px 6px;'):
                 _fragment_name(image, current, on_navigate)
-                ui.label(image['label']).classes('text-xs font-medium text-gray-500')
+                ui.label(image['label']).classes('text-xs font-medium gs-muted')
                 ui.element('div').classes('flex-grow')
                 image_toolbar(image['viewer_id'])
                 _links(entries, image)

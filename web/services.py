@@ -253,9 +253,15 @@ def discovery_page_id_from_header(full_header: str) -> Optional[str]:
 
 
 def is_oxford_manuscript(shelfmark: str = '', library_code: str = '') -> bool:
-    """Classify Oxford manuscripts using library code first, shelfmark fallback."""
-    if (library_code or '').strip().lower() == 'oxford':
-        return True
+    """Is it one of the Bodleian's manuscripts? The library's code decides where there is one.
+
+    The shelfmark speaks only for a manuscript without a code: "Ms. Heb." opens some 450 shelfmarks
+    of other libraries too (the National Library of Israel, the BnF), whose images were asked for at
+    the Bodleian and never came.
+    """
+    code = (library_code or '').strip().lower()
+    if code and code != 'unknown':
+        return code == 'oxford'
     shelfmark_lower = (shelfmark or '').strip().lower()
     return shelfmark_lower.startswith('ms heb') or shelfmark_lower.startswith('ms. heb')
 

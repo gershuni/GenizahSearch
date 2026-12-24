@@ -127,7 +127,9 @@ EXTRACTED_MODULES = [
     "shared/search_box_input.py",        # what a search or go-to box holds (moved from web/)
     "shared/empty_search_offers.py",     # what an empty text search offers next, in order
     "shared/search_mode_signs.py",       # the search-mode signs ($, #, %...), one table for every box
+    "shared/line_marks.py",              # the | a reader types for a line's start or end
     "shared/title_filter.py",            # the title filter's modes (exact phrase / all / any words), both apps
+    "shared/torn_lines.py",              # the other piece of a torn leaf, from the words at the tear
     "shared/query_clean.py",             # invisible format characters removed from a pasted query
     "shared/whats_new_history.py",       # What's New in every version
     "shared/whats_new_data.py",          # its entries

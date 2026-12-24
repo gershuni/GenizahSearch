@@ -48,7 +48,7 @@ def open_shelfmark_picker(container, items: list[dict], on_pick: Callable[[dict]
 
     with container:
         with ui.dialog() as dialog, ui.card().classes('p-4 min-w-96 max-w-lg'):
-            with ui.row().classes('w-full items-center justify-between mb-4'):
+            with ui.row().classes('w-full items-center justify-between no-wrap mb-4'):
                 h3(tr('Select Manuscript'), classes='text-lg font-semibold m-0')
                 ui.button(icon='close', on_click=dialog.close).props('flat round dense')
             ui.label(f"{tr('Multiple matches found for')}: \"{query}\"").classes('mb-4').style(
@@ -69,8 +69,7 @@ def open_shelfmark_picker(container, items: list[dict], on_pick: Callable[[dict]
                     ).on('click', choose).props(f'data-sys-id="{item["sys_id"]}"'):
                         with ui.row().classes('items-center gap-2'):
                             if library_short:
-                                ui.badge(library_short).classes('text-xs').style(
-                                    'background: var(--primary-100); color: var(--primary-700);')
+                                ui.badge(library_short, color=None).classes('text-xs gs-chip-primary')  # no colour: its own ground would win
                             ui.label(item['shelfmark']).classes('font-medium').style(
                                 'color: var(--text-primary); direction: ltr; text-align: left;')
                         if item.get('title'):

@@ -515,7 +515,7 @@ TRANSLATIONS = {
     "How many letters from the start of each word to match in Prefix Mode.": "כמה אותיות מתחילת כל מילה להתאמה במצב קידומת.",
     "Order Tolerance": "סדר מילים",
     "Require N words to appear in the same order within a window of N+M words.": "דרוש הופעה של N מילים באותו סדר בתוך חלון של N+M מילים.",
-    "Find": "מצא",
+    "Find": "חיפוש",
     "Find:": "מצא:",
     "Find in text...": "חיפוש בטקסט...",
     "words in order out of": "מילים לפי סדר מתוך",
@@ -4724,7 +4724,7 @@ TRANSLATIONS.update({
     "Mark yes":              "סמן כן",     # סמן כן
     "Mark maybe":            "סמן אולי",   # סמן אולי
     "Mark no":               "סמן לא",     # סמן לא
-    "Compare":               "השווה",      # השווה
+    "Compare":               "השוואה",
     "Re-anchor":             "עגן מחדש",   # עגן מחדש
     "Compare side-by-side with anchor":
         "השווה זה לצד עם העוגן",
@@ -4736,7 +4736,7 @@ TRANSLATIONS.update({
     "  ⇄ other side":   "  ⇄ צד שני",   # ⇄ צד שני
 
     # --- CandidateCard dimension/material labels ---
-    "⚠ size mismatch":  "⚠ אי-התאמת גודל",  # same words as the website
+    "⚠ size mismatch":  "⚠ אי-התאמת גודל",
     "Size may not match anchor":
         "ייתכן שהגודל אינו תואם לעוגן",
 
@@ -4999,10 +4999,10 @@ TRANSLATIONS.update({
     # --- Verdict bar label (compare_modal.py:534; candidate_grid.py:700) ---
     "Maybe":            "אולי",
     # --- Navigation buttons (compare_modal.py:524/550; candidate_grid.py:1060/1064)
-    # RTL-correct: "Next ›" advances leftward in RTL → leading ‹ chevron;
-    # "‹ Prev" moves rightward → trailing › chevron.
-    "Next ›":           "‹ הבא",
-    "‹ Prev":           "הקודם ›",
+    # The chevrons are mirrored in right-to-left text, so they stand as in English: ‹ before
+    # Prev is drawn at its right, pointing right, and › after Next at its left, pointing left.
+    "Next ›":           "הבא ›",
+    "‹ Prev":           "‹ הקודם",
     # --- Card actions + pagination (candidate_grid.py:764/1063) ---
     "Compare fragment": "השווה קטע",
     # N and M are placeholder literals replaced by the caller via .replace("N",...).replace("M",...)
@@ -5185,9 +5185,6 @@ TRANSLATIONS.update({
     # --- Add-to-List error (joins_lab.py:3142) ---
     "Could not load your lists. Please try again.":
         "לא ניתן לטעון את הרשימות שלכם. נסו שוב.",
-    # --- Filter switch (web/components/candidate_grid.py) ---
-    "Exclude size mismatch":
-        "הסתר אי-התאמת גודל",
     # --- Table checkbox tooltip (candidate_grid.py:712) ---
     "Select for bulk actions":
         "בחר לפעולות קבוצתיות",
@@ -5206,9 +5203,6 @@ TRANSLATIONS.update({
     # --- Per-card puzzle button tooltip (candidate_grid.py:949, compare_modal.py:648) ---
     "Add anchor + this candidate to the Fragment Puzzle":
         "הוסף את העוגן ואת המועמד הזה לפאזל הקטעים",
-    # --- Compare pane badge label (compare_modal.py:479) ---
-    "Size mismatch":
-        "אי-התאמת גודל",
     # --- Badge strings from shared/joins_lab.py::badge_and_tooltip() ---
     # Wrapped via tr(tooltip_text) at candidate_grid.py:760 — variable arg, not AST-catchable.
     "Anchor fragment":
@@ -7339,6 +7333,180 @@ TRANSLATIONS.update({
     "A court record": "מעשה בית דין",
     "A receipt, Fustat 1095": "שובר, פסטאט 1095",
     "Musaf for Yom Kippur, the Avodah": "מוסף יום הכיפורים, סדר העבודה",
+    # The Joins Lab with no anchor (web/pages/joins_start.py):
+    "Torn fragments to try": "קטעים קרועים לדוגמה",
+    "The manuscripts you open in Browse will be listed here.": "כתבי היד שתפתחו בעיון יופיעו כאן.",
+    "A leaf of the Passover Haggadah, the ends of its lines missing": "דף מהגדה של פסח, סופי השורות חסרים",
+    "A testimony in court, its left half missing": "שטר עדות, חציו השמאלי חסר",
+    "A letter from Alexandria, its right side torn away": "מכתב מאלכסנדריה, צידו הימני נקרע ואיננו",
+    "A Gaon's letter: one piece found, the rest still missing": "מכתב של גאון: חלק אחד נמצא, השאר עדיין חסר",
+    # The Joins Lab: the fragment and the three ways to look for its other piece:
+    "Change": "החלפה",
+    "Choose another fragment": "בחירת קטע אחר",
+    "Known joins": "צירופים ידועים",
+    "This page has no transcription here.": "אין כאן העתקה של העמוד הזה.",
+    "Find the other piece": "מציאת החלק החסר",
+    "Suggestions": "הצעות",
+    "1 suggestion": "הצעה אחת",
+    "{n} suggestions": "{n} הצעות",
+    "No suggestions for this fragment": "אין הצעות לקטע הזה",
+    "The suggestions come from a computer algorithm that went over about half of the Genizah fragments. They should not be taken as complete.":
+        "ההצעות מגיעות מאלגוריתם ממוחשב שעבר על כמחצית מקטעי הגניזה. אין לראות אותן כמקיפות.",
+    "Not available now": "לא זמין כרגע",
+    "Fill in the missing words": "השלמת המילים החסרות",
+    "Missing words": "השלמת מילים",
+    "What stood at the tear?": "מה היה כתוב במקום הקרע?",
+    "Build a search": "בניית חיפוש",
+    "Spelling may differ": "גם בכתיב אחר",
+    "The other side of the leaf": "הצד השני של הדף",
+    "The other side of the leaf too": "גם בצד השני של הדף",
+    "Only visual similarity suggestions": "רק הצעות דמיון חזותי",
+    "Clear the words, the options and the results. The fragment and your marks stay.":
+        "ניקוי המילים, האפשרויות והתוצאות. הקטע והסימונים שלך נשארים.",
+    "Write a word or two that stood at the tear": "כתבו מילה או שתיים שהיו במקום הקרע",
+    "None of the fragments found is among the visual similarity suggestions.":
+        "אף אחד מהקטעים שנמצאו אינו בין הצעות הדמיון החזותי.",
+    "No joins are recorded for this fragment.": "לא רשומים צירופים לקטע הזה.",
+    "Add a join": "הוספת צירוף",
+    "Record a fragment that belongs with this one": "רישום קטע ששייך לקטע הזה",
+    # Joins Lab, the missing words:
+    "Left side": "צד שמאל",
+    "Right side": "צד ימין",
+    "Top": "למעלה",
+    "Bottom": "למטה",
+    "On this fragment": "בקטע הזה",
+    "What stood there?": "מה היה כתוב שם?",
+    "The other side of the leaf, page {n}": "הצד השני של הדף, עמוד {n}",
+    "This page has no transcription here: write what you expect on the missing piece, line by line.":
+        "אין כאן העתקה של העמוד הזה: כתבו מה צפוי בחלק החסר, שורה אחר שורה.",
+    "No fragment has these words": "אין קטע שיש בו המילים האלה",
+    # Joins Lab, the search built line by line, and the sentence that says what it will find:
+    "Matching": "התאמה",
+    "About the kinds of matching": "על סוגי ההתאמה",
+    "The words as you write them.": "המילים כפי שהן כתובות.",
+    "Other spellings of the words count too.": "גם המילים בכתיב אחר.",
+    "One text, with a letter or two different.": "טקסט אחד, גם אם אות או שתיים שונות בו.",
+    "One text, written as a regular expression.": "טקסט אחד, שכתוב כביטוי רגולרי.",
+    "Lines of words, with signs in the words: #, *, %, -.": "שורות של מילים, עם סימנים במילים: #, *, %, -.",
+    "Place on the page": "מיקום בעמוד",
+    "Place in the line": "מיקום בשורה",
+    "Anywhere in the line": "בכל מקום בשורה",
+    "Starts it": "בתחילתה",
+    "Ends it": "בסופה",
+    "Line {n}": "שורה {n}",
+    "Words of line {n}": "המילים של שורה {n}",
+    "Add a line": "הוספת שורה",
+    "Add a word to this line": "הוספת מילה לשורה הזאת",
+    "A word or a phrase": "מילה או כמה מילים",
+    "on the next line": "בשורה הבאה",
+    "1 line between": "שורה אחת ביניהן",
+    "{n} lines between": "{n} שורות ביניהן",
+    "right after it": "מיד אחריה",
+    "up to 1 word between": "עד מילה אחת ביניהן",
+    "up to {n} words between": "עד {n} מילים ביניהן",
+    "Pages where {clauses}.": "עמודים שבהם {clauses}.",
+    "{first} and {last}": "{first} ו{last}",
+    "{words} without {others}": "{words} בלי {others}",
+    "a line has {words}": "יש שורה ובה {words}",
+    "a line starts with {words}": "יש שורה שמתחילה ב־{words}",
+    "a line ends with {words}": "יש שורה שמסתיימת ב־{words}",
+    "the next line has {words}": "בשורה הבאה יש {words}",
+    "the next line starts with {words}": "השורה הבאה מתחילה ב־{words}",
+    "the next line ends with {words}": "השורה הבאה מסתיימת ב־{words}",
+    "after one more line": "אחרי עוד שורה אחת",
+    "after {n} more lines": "אחרי עוד {n} שורות",
+    "{gap}, a line has {words}": "{gap} יש שורה ובה {words}",
+    "{gap}, a line starts with {words}": "{gap} יש שורה שמתחילה ב־{words}",
+    "{gap}, a line ends with {words}": "{gap} יש שורה שמסתיימת ב־{words}",
+    "The words open the page.": "המילים פותחות את העמוד.",
+    "The words close the page.": "המילים חותמות את העמוד.",
+    "Pages that have {words}, or nearly: a letter or two may differ.":
+        "עמודים שיש בהם {words}, גם אם אות או שתיים שונות.",
+    "Pages where something matches {words}.": "עמודים שמשהו בהם תואם לביטוי {words}.",
+    "It opens a line.": "בתחילת שורה.",
+    "It closes a line.": "בסוף שורה.",
+    "Other spellings count too.": "גם בכתיב אחר.",
+    "And on the other side of the leaf, {clauses}.": "ובצד השני של הדף {clauses}.",
+    "Or, on the other side of the leaf, {clauses}.": "או שבצד השני של הדף {clauses}.",
+    # Joins Lab, the results:
+    "{n} fragments": "{n} קטעים",
+    "Most similar": "הדומים ביותר",
+    "Smaller images": "תמונות קטנות יותר",
+    "Larger images": "תמונות גדולות יותר",
+    "Results with their images": "תוצאות עם התמונות",
+    "Results in a table": "תוצאות בטבלה",
+    "Fits": "מתאים",
+    "Your marks": "הסימונים שלך",
+    "Your fragment": "הקטע שלך",
+    "{n} of {all} places": "{n} מתוך {all} מקומות",
+    "{now} of {all} pages read": "נקראו {now} מתוך {all} עמודים",
+    "Queued: {n}": "ממתין בתור: {n}",
+    "Change the search": "שינוי החיפוש",
+    "Pages that have {words}.": "עמודים שיש בהם {words}.",
+    "Up to {n} words may stand between them.": "עד {n} מילים יכולות להפריד ביניהן.",
+    "Words between them": "מילים ביניהן",
+    "No page has the words exactly where the | puts them. Without it, words that stand near that place are found too.": "אין עמוד שהמילים עומדות בו בדיוק במקום שהסימן | מציין. בלי הסימן יימצאו גם מילים שעומדות בסמוך למקום.",
+    "Go to these lines in the text": "מעבר לשורות האלה בטקסט",
+    "Search without the |": "חיפוש בלי הסימן |",
+    "No page has the words with the brackets as typed. Without the brackets, words that stand near that place are found too.": "אין עמוד שהמילים כתובות בו עם הסוגריים כפי שהוקלדו. בלי הסוגריים יימצאו גם מילים שעומדות בסמוך למקום.",
+    "Search without the brackets": "חיפוש בלי הסוגריים",
+    "No page has the words exactly as typed. Without the | and the brackets, words that stand near that place are found too.": "אין עמוד שהמילים כתובות בו בדיוק כפי שהוקלדו. בלי הסימן | והסוגריים יימצאו גם מילים שעומדות בסמוך למקום.",
+    "Search without the signs": "חיפוש בלי הסימנים",
+    "Brackets are looked for as typed: {word}.": "סוגריים נכללים בחיפוש כפי שהוקלדו: {word}.",
+    "Compare (Joins Lab)": "השוואה (מעבדת צירופים)",
+    "No page has two of these places near each other. Try other words, or more lines.": "אין עמוד שבו שניים מהמקומות האלה זה ליד זה. כדאי לנסות מילים אחרות, או עוד שורות.",
+    "Text search": "חיפוש בטקסט",
+    "Write {start} for words that start a line, {end} for words that end one.": "אפשר לכתוב {start} למילים שפותחות שורה, {end} למילים שסוגרות שורה.",
+    "a line is {words}": "יש שורה שכולה {words}",
+    "the next line is {words}": "השורה הבאה כולה {words}",
+    "{gap}, a line is {words}": "{gap} יש שורה שכולה {words}",
+    "a whole line": "שורה שלמה",
+    "starts a line": "פותח שורה",
+    "ends a line": "סוגר שורה",
+    "Missing {places}": "חסר {places}",
+    "on the left: {words}": "משמאל: {words}",
+    "on the right: {words}": "מימין: {words}",
+    "above: {words}": "מלמעלה: {words}",
+    "below: {words}": "מלמטה: {words}",
+    "on the other side of the leaf, ": "בצד השני של הדף, ",
+    "Two words in each of three or four lines work best. They need not be beside exactly the right line: the transcription may count the lines differently.": "הכי טוב לכתוב שתי מילים בכל אחת משלוש או ארבע שורות. הן לא חייבות להיות בדיוק ליד השורה הנכונה: ייתכן שהתעתיק מונה את השורות אחרת.",
+    "Above it, or at the end of the page before": "מעליו, או בסוף העמוד הקודם",
+    "Below it, or at the start of the page after": "מתחתיו, או בתחילת העמוד הבא",
+    "At the end of the page before": "בסוף העמוד הקודם",
+    "At the start of the page after": "בתחילת העמוד הבא",
+    "This is the page's first line": "זו השורה הראשונה בעמוד",
+    "This is the page's last line": "זו השורה האחרונה בעמוד",
+    "The words are then looked for at the same height on the page, give or take a few lines.": "החיפוש יהיה רק באותו גובה בעמוד, בהפרש של שורות אחדות לכל היותר.",
+    "the page's first line is on the fragment": "השורה הראשונה של העמוד נמצאת בקטע",
+    "the page's last line is on the fragment": "השורה האחרונה של העמוד נמצאת בקטע",
+    "the page's first and last lines are on the fragment": "השורה הראשונה והשורה האחרונה של העמוד נמצאות בקטע",
+    "No page has the words at this height. They may stand elsewhere on a page.": "אין עמוד שהמילים עומדות בו בגובה הזה. ייתכן שהן במקום אחר בעמוד.",
+    "No page has the words exactly as typed at this height.": "אין עמוד שהמילים עומדות בו בגובה הזה בדיוק כפי שהוקלדו.",
+    "Search the whole page": "חיפוש בכל העמוד",
+    "Gap between words": "פער בין מילים",
+    "A word is found with a grammatical prefix too.": "כל מילה תימצא גם עם קידומת דקדוקית.",
+    "A word is found with a grammatical suffix too.": "כל מילה תימצא גם עם סיומת דקדוקית.",
+    "Up to {n} other words may stand between two words typed beside one line.": "עד {n} מילים אחרות יכולות להפריד בין שתי מילים שנכתבו ליד אותה שורה.",
+    "First lines": "השורות הראשונות",
+    "Last lines": "השורות האחרונות",
+    "The first or the last {n} lines of the page": "{n} השורות הראשונות או האחרונות של העמוד",
+    "Only in the first {n} lines of a page.": "רק ב־{n} השורות הראשונות של העמוד.",
+    "Only in the last {n} lines of a page.": "רק ב־{n} השורות האחרונות של העמוד.",
+    "Where is it torn?": "איפה הוא קרוע?",
+    "No fragment has these words. Try fewer or other words.": "אין קטע עם המילים האלה. כדאי לנסות פחות מילים, או מילים אחרות.",
+    "Write a word or a phrase to look for": "כתבו מילה או כמה מילים לחיפוש",
+    "The first results": "התוצאות הראשונות",
+    "Search the texts": "חיפוש בטקסטים",
+    "A word or a phrase, or line by line": "מילה, צירוף, או שורה אחר שורה",
+    "Simple search": "חיפוש פשוט",
+    "Line by line": "שורה אחר שורה",
+    "Closest fit": "ההתאמה הקרובה ביותר",
+    "Not marked": "בלי סימון",
+    "Does it join your fragment?": "האם הוא מצטרף לקטע שלך?",
+    "Compare side by side with your fragment": "השוואה זה לצד זה עם הקטע שלך",
+    "Work from this fragment instead": "מעבר לעבודה מהקטע הזה",
+    "Record it as a join of your fragment": "רישום כצירוף של הקטע שלך",
+    "Open both in the Fragment Puzzle": "פתיחת שניהם בפאזל הקטעים",
     "Start over": "התחל מחדש",
     "Close the manuscript and the Reading Desk and show the start page. What you opened stays in Recently Viewed.":
         "סגירת כתב היד ושולחן העיון וחזרה לעמוד הפתיחה. מה שפתחתם נשאר בנצפו לאחרונה.",

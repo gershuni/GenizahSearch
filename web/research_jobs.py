@@ -789,7 +789,8 @@ class IsolatedEngine:
 
     def __getattr__(self, name):
         original = getattr(self._engine, name)
-        if name not in {'execute_search', 'search_composition_logic', 'lab_search', 'lab_composition_search'}:
+        if name not in {'execute_search', 'search_composition_logic', 'lab_search', 'lab_composition_search',
+                        'search_torn_lines'}:
             return original
 
         def call(*args, **kwargs):

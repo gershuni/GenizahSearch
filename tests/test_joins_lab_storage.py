@@ -12,7 +12,6 @@ Covers:
 8. Size-cap enforcement: no blobs.
 9. builder_rows / other_side_rows truncated at 20; term capped at 200 chars.
 10. triage capped at 500 entries (LRU-evict oldest untriaged first).
-11. clear_joins_lab_state() wipes both joins_lab AND puzzle_staging.
 
 All storage I/O is monkeypatched — no live NiceGUI storage context required.
 The module under test uses only safe_user_get/set/pop; we substitute them with
@@ -398,50 +397,6 @@ def test_triage_capped_at_500_all_decided(monkeypatch):
     )
 
 
-def test_clear_leaves_empty(monkeypatch):
-    """clear_joins_lab_state() wipes both joins_lab AND puzzle_staging.
-
-    Pins that clearing leaves nothing behind.
-    """
-    store: dict = {}
-
-    def _get(key, default=None):
-        return store.get(key, default)
-
-    def _set(key, value) -> bool:
-        store[key] = value
-        return True
-
-    def _pop(key, default=None):
-        return store.pop(key, default)
-
-    monkeypatch.setattr('web.joins_lab_storage.safe_user_get', _get)
-    monkeypatch.setattr('web.joins_lab_storage.safe_user_set', _set)
-    monkeypatch.setattr('web.joins_lab_storage.safe_user_pop', _pop)
-
-    from web.joins_lab_storage import write_full_state, clear_joins_lab_state, read_full_state
-
-    # Write some state
-    write_full_state(anchor_sys_id='990001234', triage={'990001': 'yes'})
-    # Simulate puzzle_staging being set
-    _set('puzzle_staging', {'schema_version': 1, 'fragments': ['990001234']})
-
-    # Both keys should be present
-    assert store.get('joins_lab') is not None
-    assert store.get('puzzle_staging') is not None
-
-    # Clear all
-    clear_joins_lab_state()
-
-    # Both keys must be gone
-    assert read_full_state() is None, (
-        'read_full_state() must return None after clear_joins_lab_state()'
-    )
-    assert _get('puzzle_staging') is None, (
-        'puzzle_staging must be wiped by clear_joins_lab_state()'
-    )
-
-
 # ---------------------------------------------------------------------------
 # Builder word-model round-trip (regression: _cap_rows must NOT flatten the query)
 # ---------------------------------------------------------------------------
@@ -609,20 +564,23 @@ def test_results_snapshot_truncates_full_text(monkeypatch):
     assert len(snap['raw_text_candidates'][0]['full_text']) <= _SNAPSHOT_FULLTEXT_CAP
 
 
-def test_results_snapshot_caps_candidate_count(monkeypatch):
-    """Either candidate list is hard-capped at _MAX_SNAPSHOT_CANDIDATES."""
+def test_more_results_than_the_cap_are_not_kept_in_part(monkeypatch):
+    """A part of them would come back as all of them: none are kept, and it says so. At the cap, all are."""
     from shared.joins_lab import Candidate
     from web.joins_lab_storage import (
         persist_results_snapshot, read_results_snapshot, _MAX_SNAPSHOT_CANDIDATES,
     )
     _patch_user_store(monkeypatch)
-    many = [Candidate(sys_id=str(i), page=1) for i in range(_MAX_SNAPSHOT_CANDIDATES + 50)]
-    persist_results_snapshot(
-        anchor_sys_id='990000', raw_text_candidates=many, vs_candidates=[],
-        vs_on=False, vs_anchor_sid=None, enrichment={},
-    )
-    snap = read_results_snapshot()
-    assert len(snap['raw_text_candidates']) == _MAX_SNAPSHOT_CANDIDATES
+    many = [Candidate(sys_id=str(i), page=1) for i in range(_MAX_SNAPSHOT_CANDIDATES + 1)]
+    for found, kept in ((many, 0), (many[:-1], _MAX_SNAPSHOT_CANDIDATES)):
+        persist_results_snapshot(
+            anchor_sys_id='990000', raw_text_candidates=found, vs_candidates=many,
+            vs_on=True, vs_anchor_sid=None, enrichment={'1': {'material': 'paper'}},
+        )
+        snap = read_results_snapshot()
+        assert len(snap['raw_text_candidates']) == kept and snap['too_many'] is (kept == 0)
+        assert bool(snap['enrichment']) is (kept > 0) and snap['vs_on'] is True
+        assert len(snap['vs_candidates']) == _MAX_SNAPSHOT_CANDIDATES
 
 
 def test_clear_results_snapshot(monkeypatch):
@@ -639,23 +597,6 @@ def test_clear_results_snapshot(monkeypatch):
     )
     assert read_results_snapshot() is not None
     clear_results_snapshot()
-    assert read_results_snapshot() is None
-
-
-def test_clear_joins_lab_state_also_wipes_results_snapshot(monkeypatch):
-    """clear_joins_lab_state() must also drop the results snapshot key."""
-    from shared.joins_lab import Candidate
-    from web.joins_lab_storage import (
-        persist_results_snapshot, read_results_snapshot, clear_joins_lab_state,
-    )
-    _patch_user_store(monkeypatch)
-    persist_results_snapshot(
-        anchor_sys_id='990000',
-        raw_text_candidates=[Candidate(sys_id='1', page=1)],
-        vs_candidates=[], vs_on=False, vs_anchor_sid=None, enrichment={},
-    )
-    assert read_results_snapshot() is not None
-    clear_joins_lab_state()
     assert read_results_snapshot() is None
 
 
@@ -732,3 +673,57 @@ def test_two_sessions_do_not_share_state(monkeypatch):
         "Session A's anchor should still be present after session B writes"
     assert result_a_again['anchor_sys_id'] == '990001234', \
         "Session A's anchor_sys_id should still be '990001234'"
+
+
+# ---------------------------------------------------------------------------
+# The way to search, the missing words, and what the results keep of them
+# ---------------------------------------------------------------------------
+
+def test_the_way_the_page_and_the_missing_words_are_kept(monkeypatch):
+    from web.joins_lab_storage import read_full_state, write_full_state
+    _patch_user_store(monkeypatch)
+    write_full_state(anchor_sys_id='990001', anchor_page=2, way='fill', fill={
+        'sides': ['bottom', 'right'], 'page': 2, 'words': {'right': {'3': 'abc', '4': '  '}}, 'variants': True},
+        text_search={'q': 'aa bb', 'type': 'fuzzy', 'gap': 1})
+    kept = read_full_state()
+    assert (kept['anchor_page'], kept['way']) == (2, 'fill')
+    assert kept['fill'] == {'sides': ['right', 'bottom'], 'page': 2, 'words': {'right': {'3': 'abc'}}, 'both': False,
+                            'other': {}, 'variants': True}
+    assert kept['text_search'] == {'q': 'aa bb', 'type': 'fuzzy', 'gap': 1}
+
+
+def test_a_mangled_way_or_form_is_left_out():
+    from web.joins_lab_storage import MAX_FILL_CHARS, clean_fill, clean_hits, clean_text_search, clean_way
+    assert [clean_way(v) for v in ('vs', 'fill', 'text', 'build', 'other', None, ['vs'])] == [
+        'vs', 'fill', 'text', 'build', None, None, None]
+    assert clean_fill('x') == clean_fill({'words': {}}) == clean_fill({'words': {'left': {'1': ' '}}}) == {}
+    odd = clean_fill({'sides': ['up'], 'page': -3, 'words': {'up': {'1': 'a'}, 'top': {
+        'x': 'a', '-1': 'a', '9999': 'a', '2': 'b' * 5000, '3': 7}}})
+    assert odd['sides'] == ['top'] and odd['page'] == 1 and odd['words'] == {'top': {'2': 'b' * MAX_FILL_CHARS}}
+    assert len(clean_fill({'words': {'left': {str(i): 'a' for i in range(400)}}})['words']['left']) == 60
+    some = clean_fill({'words': {'left': {'1': 'a'}}, 'edges': ['last', 'up'], 'gap': 1, 'prefixes': 0})
+    assert some['edges'] == ['last'] and some['gap'] is True and 'prefixes' not in some
+    assert 'edges' not in clean_fill({'words': {'left': {'1': 'a'}}, 'edges': 'first'})
+    assert clean_text_search({'q': 'a', 'page': 'first'})['page'] == 'first'
+    assert 'page' not in clean_text_search({'q': 'a', 'page': 'middle'})
+    assert clean_text_search({'q': ' '}) == clean_text_search(None) == {}
+    assert clean_text_search({'q': 'a', 'type': 'x', 'gap': 99}) == {'q': 'a', 'type': 'exact', 'gap': 0}
+    assert clean_hits([[0, 2, 'end'], (1, 1, 'any')]) == [[0, 2, 'end'], [1, 1, 'any']]
+    for bad in (None, 'x', [[0, 1]], [[0, 1, 'up']], [[0, -1, 'end']], [[0, 1, 'end'], 5]):
+        assert clean_hits(bad) == [], bad
+
+
+FIT = {'places': 2, 'of': 3, 'sides': ['left'], 'back': False, 'lines': [['aa bb', [[0, 2]]], None, ['cc', []]]}
+
+
+def test_the_results_remember_what_they_were_asked_for(monkeypatch):
+    from shared.joins_lab import Candidate
+    from web.joins_lab_storage import persist_results_snapshot, read_results_snapshot
+    _patch_user_store(monkeypatch)
+    persist_results_snapshot(anchor_sys_id='990000', raw_text_candidates=[Candidate(sys_id='1', page=1)],
+                             vs_candidates=[], vs_on=False, vs_anchor_sid=None, enrichment={},
+                             ran='fill', hits=[[0, 2, 'end'], [1, 1, 'end']],
+                             fits=[['1', 1, FIT], ['2', 1, {'lines': 'x'}], 'bad'])
+    kept = read_results_snapshot()
+    assert kept['ran'] == 'fill' and kept['hits'] == [[0, 2, 'end'], [1, 1, 'end']]
+    assert kept['fits'] == [['1', 1, {k: v for k, v in FIT.items() if k != 'back'}]]

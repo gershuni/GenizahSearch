@@ -702,20 +702,26 @@ def test_joins_lab_an_answered_lookup_with_no_match_still_says_fragment_not_foun
     assert shown == {'ok': True}
 
 
+def _joins(user, marker):
+    """The first element of the Joins Lab's page marked *marker*."""
+    return next(e for e in user._client.elements.values() if marker in e._markers)
+
+
 async def _type_joins_query(user):
-    """A word in the builders' query boxes: the word box of the Responsa-style
-    lines and the single-line box, whichever search type is shown (the page has
-    two builders; the other side is off, so it is the same search). After the
-    page's start-up restore, which rebuilds the builder."""
+    """A search line by line, with a word in the line's box and in the other side's (which is off, so it is
+    the same search). After the page's start-up restore, which rebuilds the form."""
     from nicegui import ui
 
     from tests.test_web_variant_settings_per_visitor import _fire
     await asyncio.sleep(1.5)
+    _click(user, _joins(user, 'joins-way-text'))
+    await asyncio.sleep(0.1)
+    _click(user, _joins(user, 'joins-search-kind').default_slot.children[1])        # Line by line
+    await asyncio.sleep(0.1)
     with user._client:
         boxes = [e for e in user._client.elements.values()
-                 if isinstance(e, ui.input) and e.props.get('placeholder') in (
-                     'Search in Advanced syntax', 'Enter Hebrew text to search')]
-    assert boxes, 'no builder word box'
+                 if isinstance(e, ui.input) and 'joins-word' in e._markers]
+    assert boxes, 'no box to type a word in'
     for box in boxes:
         _fire(user, box, 'update:modelValue', WORD)
 
@@ -729,7 +735,6 @@ def test_joins_lab_a_search_past_its_time_limit_says_so(server, monkeypatch):  #
     run.io_bound: asyncio.wait_for's time limit cancels the call, run.io_bound
     swallows that and returns None, and the search must say it timed out (and give
     the Run button back) instead of failing on None."""
-    from nicegui import ui
 
     from web.joins_executor import WebSearchExecutor
     from web.pages import joins_lab
@@ -748,11 +753,11 @@ def test_joins_lab_a_search_past_its_time_limit_says_so(server, monkeypatch):  #
         try:
             await a.open('/joins-lab')
             await _type_joins_query(a)
-            _click(a, _element(a, ui.button, lambda e: e.text == 'Run Search'))
+            _click(a, _joins(a, 'joins-find'))
             await _wait_for(lambda: any(t.startswith(('Search timed out', 'Search failed')) for t in _status(a)))
             await asyncio.sleep(0.1)
             shown['status'] = _status(a)
-            shown['run_visible'] = _element(a, ui.button, lambda e: e.text == 'Run Search').visible
+            shown['run_visible'] = _joins(a, 'joins-find').visible
         finally:
             release.set()
 
@@ -766,7 +771,6 @@ def test_joins_lab_an_other_side_search_past_its_time_limit_says_so(server, monk
     makes run.io_bound return None too, and the page must say that leg timed out --
     not "Could not resolve the other side", which is what reading None as a result
     gives."""
-    from nicegui import ui
 
     from web.joins_executor import WebSearchExecutor
     from web.pages import joins_lab
@@ -788,10 +792,10 @@ def test_joins_lab_an_other_side_search_past_its_time_limit_says_so(server, monk
         try:
             await a.open('/joins-lab')
             await _type_joins_query(a)              # both builders, this side and the other
-            other_side = _element(a, ui.checkbox, lambda e: e.text == 'Search the other side of the leaf')
+            other_side = _joins(a, 'joins-other-side')
             with a._client:
                 other_side.value = True
-            _click(a, _element(a, ui.button, lambda e: e.text == 'Run Search'))
+            _click(a, _joins(a, 'joins-find'))
             await _settle(lambda: any('timed out' in m or 'Could not resolve' in m
                                       for m in a.notify.messages))
             shown['calls'] = len(calls)
@@ -808,36 +812,9 @@ def test_joins_lab_an_other_side_search_past_its_time_limit_says_so(server, monk
                      'messages': ['Other-side search timed out — showing this-side results only.']}, shown
 
 
-def test_joins_lab_a_visual_similarity_service_that_answers_unavailable_says_so(server, monkeypatch):  # noqa: F811
-    """The availability probe answering False (a real answer, not an interruption)
-    must still disable the switch and say "unavailable" (reading
-    the probe with ``if not available`` instead of ``is None`` passed every test)."""
-    from nicegui import ui
-
-    from web.pages import joins_lab
-    monkeypatch.setattr(joins_lab, '_check_vs_service_available', lambda: False)
-    shown = {}
-
-    async def driver(a, b):
-        try:
-            await a.open('/joins-lab')
-            switch = _element(a, ui.switch, lambda e: e.text == 'Visual Similarity')
-            with a._client:
-                switch.value = True
-            await _settle(lambda: 'Visual similarity unavailable' in _label_texts(a))
-            shown['said'] = 'Visual similarity unavailable' in _label_texts(a)
-            shown['switch_enabled'] = switch.enabled
-        except Exception as exc:                    # asserted below (see _settle)
-            shown['error'] = repr(exc)
-
-    run(driver)
-    assert shown == {'said': True, 'switch_enabled': False}, shown
-
-
 def test_joins_lab_a_superseded_search_with_no_answer_stays_quiet(server, monkeypatch):  # noqa: F811
     """A search that ends with no answer just as a newer search starts must leave
     the status line to the newer one: no "timed out" over a search that runs."""
-    from nicegui import ui
 
     from web.state import state
     monkeypatch.setattr(state, 'is_ready', lambda: True)
@@ -857,7 +834,7 @@ def test_joins_lab_a_superseded_search_with_no_answer_stays_quiet(server, monkey
     async def driver(a, b):
         await a.open('/joins-lab')
         await _type_joins_query(a)
-        run_button = _element(a, ui.button, lambda e: e.text == 'Run Search')
+        run_button = _joins(a, 'joins-find')
         _click(a, run_button)
         await _wait_for(lambda: 'gate' in holder)
         # The old call gives no answer at the moment the newer search is started.

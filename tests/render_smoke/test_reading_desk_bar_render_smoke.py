@@ -74,8 +74,11 @@ def test_each_text_s_version_chooser_is_on_its_fragment_s_row(tmp_path):
         row = [p for p in _ancestors(_fragment_selects(user)[0]) if 'rd-frag-row' in p.classes][0]
         seen['order'] = [next((c for c in ('rd-frag-name', 'rd-frag-version', 'rd-frag-tools') if c in e.classes), None)
                          for e in row.default_slot.children]
+        seen['shown'] = [s.slots['selected-item'].template for s in _fragment_selects(user)]
 
     _run(tmp_path, driver)
+    # too long for its box, the version shown is cut at the end of its own language, on a Hebrew page too
+    assert seen['shown'] == ['<span dir="auto">{{ props.opt.label }}</span>'] * 2
     assert seen['rows'] == [(True, True), (True, True)]
     assert seen['order'] == ['rd-frag-name', 'rd-frag-version', 'rd-frag-tools']
 

@@ -92,6 +92,19 @@ def marked_html(text: str, spans, tag: str = 'mark', css_class: str = 'highlight
     return ''.join(out)
 
 
+def marked_lines(text: str, spans, most: int = 4) -> list:
+    """``[(the line's number, its HTML with the spans marked), ...]``: the first *most* lines of *text* that have
+    one of *spans* (in order, not overlapping). Numbered as the text itself is (typography.py): every line counts."""
+    out, at = [], 0
+    for number, line in enumerate(text.split('\n'), 1):
+        end = at + len(line)
+        here = [(max(a, at) - at, min(b, end) - at) for a, b in spans if a < end and b > at]
+        if here:
+            out.append((number, marked_html(line, here)))
+        at = end + 1
+    return out[:most]
+
+
 def whole_word_spans(text: str, spans) -> list:
     """The *spans* that are whole words, by the search's own test (Exact, Variants and Fuzzy
     accept only those: search_engine._whole_word_span)."""

@@ -385,7 +385,7 @@ def run_query(root, payload, report, *, native_matching=False, meta=None, done=N
                                     options['depth'])[options.get('stage', 0)]
             engine = PassageSearcher(index=index, text_fetcher=searcher, policy=policy,
                                      **({} if options['render_cap'] is None else {'render_cap': options['render_cap']}))
-        allowed = {'search': {'execute_search', 'execute_search_leg', 'search_composition_logic'},
+        allowed = {'search': {'execute_search', 'execute_search_leg', 'search_composition_logic', 'search_torn_lines'},
                    'lab': {'lab_search', 'lab_composition_search'},
                    'passage': {'search_composition_logic'}}
         if payload['method'] not in allowed[kind]:
@@ -404,7 +404,7 @@ def run_query(root, payload, report, *, native_matching=False, meta=None, done=N
         readings = new_readings.reads_new(payload)
         # Rows shown early are the start of the final list; the readings' rows change it.
         previews = payload.get('preview') and not readings and kind == 'search' and (
-            payload['method'] == 'execute_search'
+            payload['method'] in ('execute_search', 'search_torn_lines')
             or (payload['method'] == 'execute_search_leg' and arguments.get('leg') == 'main' and editions_file))
         if previews:
             sent = [0]

@@ -124,8 +124,8 @@ from web.components.shelf_pick import corpus_selection, is_placement_id, shelf_p
 from web.lists_reads import load_lists_with_items  # the "Add from List" dialog's reads, off the loop
 from web.reading_desk_handoff import take_reading_desk_handoff  # several from the header's or home's picker
 from web.shelfmark_tree_assets import shelf_tree_service
-from web.pages.browse_start import (BrowseStarts, START_OVER, read_guest_recent, recent_button,
-                                    remember_guest_view, render_browse_start)
+from web.pages.browse_start import (BrowseStarts, START_OVER, describe_manuscript, my_recent_items, read_guest_recent,
+                                    recent_button, remember_guest_view, render_browse_start)
 from web.site_head import record_library, record_title  # the served head's title, again once a manuscript is shown
 from shared.shelfmark_tree_view import (CRUMB_SEP, crumbs as shelf_crumbs, display_name as shelf_display_name,
                                         place_of as shelf_place_of, placement_request_is_spent,
@@ -1584,7 +1584,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         with content_container:
           with ui.dialog() as dialog, ui.card().classes('p-4 min-w-96 max-w-lg'):
             # Header
-            with ui.row().classes('w-full items-center justify-between mb-4'):
+            with ui.row().classes('w-full items-center justify-between no-wrap mb-4'):
                 h3(tr('Select Manuscript'), classes='text-lg font-semibold m-0')
                 ui.button(icon='close', on_click=dialog.close).props('flat round dense')
 
@@ -1626,9 +1626,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         with ui.row().classes('items-center gap-2'):
                             # Library badge (if available)
                             if library_short:
-                                ui.badge(library_short).classes(
-                                    'text-xs'
-                                ).style('background: var(--primary-100); color: var(--primary-700);')
+                                ui.badge(library_short, color=None).classes('text-xs gs-chip-primary')  # no colour: its own ground would win
                             # Shelfmark (LTR)
                             verbatim(ui.label(result.shelfmark)).classes('font-medium').style(
                                 'color: var(--text-primary); direction: ltr; text-align: left;'
@@ -2100,21 +2098,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         """What the start page (no manuscript open) does: a shelfmark goes through the box, a
         recent manuscript opens here, a library opens Pick from the shelf there."""
         from web.random_fragment import navigate_random_fragment
-        from web.state import state as app_state
-
-        def _describe(sys_id: str) -> tuple:
-            row = (getattr(app_state.meta_mgr, 'csv_bank', None) or {}).get(sys_id) or {}
-            return row.get('shelfmark') or '', row.get('title') or '', row.get('library_code') or ''
-
-        async def _recent_items() -> list:
-            lists_mgr = _lists_mgr_now()
-            return await lists_mgr.get_items_in_list('recent') if lists_mgr is not None else []
-
         tree = shelf_tree_service()
         return BrowseStarts(
             open_shelfmark=set_shelfmark_and_search, open_sys_id=_open_other_manuscript,
-            random_fragment=navigate_random_fragment, describe=_describe,
-            recent_items=_recent_items, guest_recent=lambda: read_guest_recent(_page_client),
+            random_fragment=navigate_random_fragment, describe=describe_manuscript,
+            recent_items=my_recent_items, guest_recent=lambda: read_guest_recent(_page_client),
             signed_in=GlobalAuthState.is_logged_in(), shelf_tree=tree,
             open_shelf_at=open_shelf_picker_at if tree is not None else None)
 
@@ -4803,7 +4791,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                     options=source_options,
                                                     value=default_key,
                                                     on_change=make_version_handler()
-                                                ).props('dense outlined').classes('text-sm')
+                                                ).props('dense outlined').classes('text-sm').add_slot('selected-item', toolbars.VERSION_SHOWN)
 
                                         if not frag_pages:
                                             frag_pages = [type('P', (), {'p_num': 1, 'text': '', 'full_header': '', 'fl_id': ''})(),

@@ -68,7 +68,6 @@ class TestHandleContract:
             'get_search_type',
             'get_mode',
             'get_text_position',
-            'get_summary',
             'is_empty',
             'reset',
             'set_variants',
@@ -143,16 +142,29 @@ class TestBuilderStateRoundTrip:
         assert handle['get_search_type']() == 'fuzzy'
 
     def test_round_trip_text_position(self):
-        """After set_state with text_position='line_end', get_text_position() returns 'line_end'."""
+        """A place on the page comes back as it was; so does one text's place in the line."""
+        for kind, place in (('responsa', 'end'), ('exact', 'start'), ('fuzzy', 'line_end')):
+            handle = _make_builder()
+            handle['set_state']({
+                'search_type': kind,
+                'variants_on': False,
+                'single_text': 'אמר' if kind == 'fuzzy' else '',
+                'text_position': place,
+                'lines_state': [],
+            })
+            assert handle['get_text_position']() == place, kind
+
+    def test_an_older_blobs_line_place_goes_to_its_line(self):
+        """'line_end' used to speak for the whole search; now each line has its own place."""
         handle = _make_builder()
         handle['set_state']({
-            'search_type': 'responsa',
-            'variants_on': False,
-            'single_text': '',
-            'text_position': 'line_end',
-            'lines_state': [],
+            'search_type': 'responsa', 'variants_on': False, 'single_text': '', 'text_position': 'line_end',
+            'lines_state': [{'words': [{'term': 'אמר', 'mods': {}, 'gap_to_next_word': 0}],
+                             'line_start': False, 'line_end': False, 'gap_to_next_line': 0}],
         })
-        assert handle['get_text_position']() == 'line_end'
+        state = handle['get_state']()
+        assert state['lines_state'][0]['line_end'] is True
+        assert state['text_position'] == 'anywhere'
 
     def test_round_trip_variants_flag(self):
         """After set_state with variants_on=True, get_mode() returns 'variants'."""
@@ -211,7 +223,7 @@ class TestBuilderStateRoundTrip:
         """After set_state with single_text, get_state() returns the same text."""
         handle = _make_builder()
         handle['set_state']({
-            'search_type': 'exact',
+            'search_type': 'fuzzy',
             'variants_on': False,
             'single_text': 'my query text',
             'text_position': 'anywhere',
@@ -219,6 +231,37 @@ class TestBuilderStateRoundTrip:
         })
         state_out = handle['get_state']()
         assert state_out['single_text'] == 'my query text'
+
+    def test_an_older_blobs_exact_text_goes_to_the_first_line(self):
+        """Exact and Variants kept their words in single_text; they are lines of words now."""
+        handle = _make_builder()
+        handle['set_state']({'search_type': 'exact', 'variants_on': False, 'single_text': 'אמר רבי',
+                             'text_position': 'anywhere', 'lines_state': []})
+        state_out = handle['get_state']()
+        assert state_out['lines_state'][0]['words'][0]['term'] == 'אמר רבי'
+        assert state_out['single_text'] == ''
+        assert handle['build_query']() == {'kind': 'simple', 'mode': 'exact', 'query': 'אמר רבי'}
+
+    def test_lines_are_not_replaced_by_what_fuzzy_was_asked(self):
+        """Fuzzy tried in between keeps its own text in the form; the lines are what is saved, and come back whole."""
+        from nicegui import ElementFilter
+        from web.components.joins_builder import SEARCH_TYPES
+        handle = _make_builder()
+        lines = [{'words': [{'term': term, 'mods': {}, 'gap_to_next_word': 0}], 'line_start': False, 'line_end': False,
+                  'gap_to_next_line': 0} for term in ('aa', 'bb')]
+        handle['set_state']({'search_type': 'exact', 'variants_on': False, 'single_text': '',
+                             'text_position': 'anywhere', 'lines_state': lines})
+        with handle['container']:
+            matching = next(iter(ElementFilter(marker='joins-matching', local_scope=True)))
+        buttons = dict(zip(SEARCH_TYPES, matching.default_slot.children))
+        for kind in ('fuzzy', 'exact'):
+            for listener in list(buttons[kind]._event_listeners.values()):
+                listener.handler(None)
+            assert handle['get_search_type']() == kind
+        saved = handle['get_state']()
+        reopened = _make_builder()
+        reopened['set_state'](saved)
+        assert [line['words'][0]['term'] for line in reopened['get_state']()['lines_state']] == ['aa', 'bb']
 
 
 # ---------------------------------------------------------------------------
@@ -308,9 +351,10 @@ class TestOtherSideBuilderRoundTrip:
         handle['set_state'](state_in)
         state_out = handle['get_state']()
         assert state_out['variants_on'] is True
-        assert state_out['text_position'] == 'line_start'
         ls = state_out['lines_state']
         assert len(ls) == 1
+        assert ls[0]['line_start'] is True      # an older blob's place for the whole search
+        assert state_out['text_position'] == 'anywhere'
         assert ls[0]['words'][0]['term'] == 'test'
 
 

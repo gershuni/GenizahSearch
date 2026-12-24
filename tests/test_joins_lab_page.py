@@ -387,19 +387,19 @@ class TestA2ViewModeRender:
     def test_view_toggle_does_not_clear_triage_or_reset_page(self):
         """The view toggle handler must NOT clear _triage or reset _current_page."""
         source = self._source()
-        # Find the _on_view_toggle_click function
+        # Find the _on_view_change function
         lines = source.splitlines()
         fn_start = None
         fn_end = None
         for i, line in enumerate(lines):
-            if "_on_view_toggle_click" in line and "def " in line:
+            if "_on_view_change" in line and "def " in line:
                 fn_start = i
             if fn_start is not None and i > fn_start:
                 stripped = line.strip()
-                if (stripped.startswith("def ") or stripped.startswith("async def ")) and stripped != "def _on_view_toggle_click() -> None:":
+                if (stripped.startswith("def ") or stripped.startswith("async def ")) and stripped != "def _on_view_change(table: bool) -> None:":
                     fn_end = i
                     break
-        assert fn_start is not None, "_on_view_toggle_click must be defined"
+        assert fn_start is not None, "_on_view_change must be defined"
         fn_body = "\n".join(lines[fn_start: fn_end or fn_start + 20])
         # The toggle handler must NOT clear _triage (no triage.clear() inside)
         assert "_triage.clear()" not in fn_body, (
@@ -409,45 +409,6 @@ class TestA2ViewModeRender:
         assert "_current_page['value'] = 0" not in fn_body, (
             "View toggle handler must NOT reset _current_page to 0 — page survives view switch"
         )
-
-    def test_vs_unavailable_string_present(self):
-        """joins_lab.py must use tr('Visual similarity unavailable')."""
-        source = self._source()
-        assert "Visual similarity unavailable" in source, (
-            "joins_lab.py must contain tr('Visual similarity unavailable') for the unavailable affordance"
-        )
-
-    def test_vs_unavailable_switch_disabled(self):
-        """joins_lab.py must disable the VS switch when the service is unavailable."""
-        source = self._source()
-        # The unavailability handler must call vs_switch_el.disable()
-        assert ".disable()" in source, (
-            "joins_lab.py must call vs_switch_el.disable() when VS service is unavailable"
-        )
-
-    def test_vs_availability_probe_via_run_io_bound(self):
-        """The VS availability probe must be dispatched via run.io_bound (not bare event-loop call)."""
-        source = self._source()
-        # _check_vs_service_available must be the module-level sync function
-        assert "_check_vs_service_available" in source, (
-            "joins_lab.py must define _check_vs_service_available as an off-loop probe"
-        )
-        # It must be passed to run.io_bound
-        assert "run.io_bound(_check_vs_service_available)" in source, (
-            "The VS availability probe must be dispatched via run.io_bound(_check_vs_service_available) "
-            "— NOT called directly on the event loop"
-        )
-
-    def test_vs_unavailable_distinct_from_no_data(self):
-        """'Visual similarity unavailable' string is distinct from 'No visual similarity data...'."""
-        source = self._source()
-        assert "Visual similarity unavailable" in source, (
-            "VS-unavailable affordance string must be present"
-        )
-        assert "No visual similarity data for this fragment" in source, (
-            "No-data string must also be present (distinct from unavailable)"
-        )
-
 
 # ---------------------------------------------------------------------------
 # Persistence wiring + restore + Clear/Reset
@@ -514,39 +475,39 @@ class TestPersistenceWiring:
                     )
 
     def test_persist_state_called_from_triage_handler(self):
-        """_on_triage_verdict must call _persist_state (triage change triggers save)."""
+        """_on_compare_verdict must call _persist_state (triage change triggers save)."""
         source = self._source()
         lines = source.splitlines()
         in_triage_fn = False
         calls_persist = False
         for i, line in enumerate(lines):
-            if "def _on_triage_verdict" in line:
+            if "def _on_compare_verdict" in line:
                 in_triage_fn = True
             if in_triage_fn:
                 if "_persist_state" in line:
                     calls_persist = True
-                if i > 0 and "def " in line and "_on_triage_verdict" not in line and in_triage_fn:
+                if i > 0 and "def " in line and "_on_compare_verdict" not in line and in_triage_fn:
                     break
         assert calls_persist, (
-            "_on_triage_verdict must call _persist_state()"
+            "_on_compare_verdict must call _persist_state()"
         )
 
     def test_persist_state_called_from_view_toggle(self):
-        """_on_view_toggle_click must call _persist_state (view mode change triggers save)."""
+        """_on_view_change must call _persist_state (view mode change triggers save)."""
         source = self._source()
         lines = source.splitlines()
         in_view_fn = False
         calls_persist = False
         for i, line in enumerate(lines):
-            if "def _on_view_toggle_click" in line:
+            if "def _on_view_change" in line:
                 in_view_fn = True
             if in_view_fn:
                 if "_persist_state" in line:
                     calls_persist = True
-                if i > 0 and "def " in line and "_on_view_toggle_click" not in line and in_view_fn:
+                if i > 0 and "def " in line and "_on_view_change" not in line and in_view_fn:
                     break
         assert calls_persist, (
-            "_on_view_toggle_click must call _persist_state()"
+            "_on_view_change must call _persist_state()"
         )
 
     def test_persist_state_does_not_include_full_text(self):
@@ -634,30 +595,6 @@ class TestPersistenceWiring:
             "joins_lab.py must document that Stop is not shown on auto-restore path"
         )
 
-    # Clear/Reset control
-
-    def test_clear_joins_lab_state_imported(self):
-        """joins_lab.py must import clear_joins_lab_state."""
-        source = self._source()
-        assert "clear_joins_lab_state" in source, (
-            "joins_lab.py must import and use clear_joins_lab_state"
-        )
-
-    def test_reset_button_in_summary_bar(self):
-        """Reset button must be inside summary_bar_container."""
-        source = self._source()
-        assert "Clear Joins Lab" in source or "Clear everything" in source, (
-            "joins_lab.py must contain the Clear/Reset dialog strings"
-        )
-
-    def test_navigate_to_joins_lab_after_reset(self):
-        """After clear, ui.navigate.to('/joins-lab') must be called."""
-        source = self._source()
-        assert "navigate.to('/joins-lab')" in source or 'navigate.to("/joins-lab")' in source, (
-            "joins_lab.py must call ui.navigate.to('/joins-lab') after clear"
-        )
-
-
 # ---------------------------------------------------------------------------
 # Add-as-Join, remove-join, selection
 # ---------------------------------------------------------------------------
@@ -724,16 +661,6 @@ class TestLoadKnownJoinsForceRefresh:
         assert "Only confirmed public joins are shown" not in source, (
             "known_joins_group.py empty-state copy must be updated (N1)"
         )
-
-    def test_new_community_copy_present(self):
-        """known_joins_group.py must use 'Community-proposed joins are shown' (N1)."""
-        from pathlib import Path
-        p = Path(__file__).parent.parent / "web" / "components" / "known_joins_group.py"
-        source = p.read_text(encoding="utf-8")
-        assert "Community-proposed joins are shown" in source, (
-            "known_joins_group.py must update empty-state copy (N1)"
-        )
-
 
 class TestAddAsJoinGate:
     """Add-as-Join login gate + pending-action replay."""
@@ -1034,15 +961,13 @@ class TestPersistStatePayloadContract:
         assert jl_module.write_full_state is _fake_write_full_state
 
     def test_joins_lab_storage_imports(self):
-        """All three storage helpers must be importable from joins_lab_storage."""
+        """The storage helpers must be importable from joins_lab_storage."""
         from web.joins_lab_storage import (
-            clear_joins_lab_state,
             read_full_state,
             write_full_state,
         )
         assert callable(write_full_state)
         assert callable(read_full_state)
-        assert callable(clear_joins_lab_state)
 
 
 # ===========================================================================
@@ -1151,30 +1076,6 @@ class TestMetadataPrefetcherSourceNames:
 class TestCompareVerdictRestylesGridButtons:
     """A Compare verdict must propagate to the grid triage buttons via the
     render-scoped restyle fn (not just the card border)."""
-
-    def test_make_restyle_fn_passed_triage_btn_refs(self):
-        """create_candidate_grid must build _make_restyle_fn with a triage_btn_refs dict."""
-        import inspect
-        import web.components.candidate_grid as cg
-        grid_src = inspect.getsource(cg.create_candidate_grid)
-        assert "_render_triage_btn_refs" in grid_src, (
-            "create_candidate_grid must maintain a render-scoped "
-            "_render_triage_btn_refs dict and pass it to _make_restyle_fn"
-        )
-        assert "_make_restyle_fn(_render_card_refs, _render_triage_btn_refs)" in grid_src, (
-            "_make_restyle_fn must receive the triage_btn_refs dict so the "
-            "restyle path can update the V/?/X button fills"
-        )
-
-    def test_card_registers_triage_btn_refs(self):
-        """_create_candidate_card must register its per-card triage button map."""
-        import inspect
-        import web.components.candidate_grid as cg
-        card_src = inspect.getsource(cg._create_candidate_card)
-        assert "triage_btn_refs.setdefault(cand.sys_id, []).append(_triage_btn_refs)" in card_src, (
-            "_create_candidate_card must register its _triage_btn_refs into the "
-            "render-scoped triage_btn_refs dict keyed by sys_id"
-        )
 
     def test_compare_verdict_calls_restyle(self):
         """_on_compare_verdict must call the render-scoped restyle fn (rf)."""

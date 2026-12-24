@@ -55,15 +55,15 @@ def _symbol_labels(root, symbol):
     from nicegui import ui
     return [
         el for el in _walk(root)
-        if isinstance(el, ui.label) and el.text == symbol
-        and 'primary-600' in str(dict(getattr(el, '_style', {}) or {}))
+        if isinstance(el, ui.label) and el.text == symbol and _has_class(el, 'jl-word-sign')
     ]
 
 
 def _fire_click(btn):
     for listener in list(btn._event_listeners.values()):
         if getattr(listener, 'type', None) == 'click':
-            listener.handler()
+            handler = listener.handler
+            handler(*[None] * (handler.__code__.co_argcount - len(handler.__defaults__ or ())))
             return True
     return False
 
@@ -90,9 +90,7 @@ def test_single_word_box_is_wide_with_placeholder():
     inputs = _word_inputs(root)
     assert len(inputs) == 1, 'default line should have exactly one word box'
     assert (inputs[0]._props.get('placeholder') or '').strip(), 'lone box needs a placeholder'
-    col_style = dict(getattr(inputs[0].parent_slot.parent, '_style', {}) or {})
-    assert col_style.get('min-width') == '280px' or 'flex' in col_style, \
-        f'lone word box should be wide, got {col_style}'
+    assert _has_class(inputs[0].parent_slot.parent, 'is-alone'), 'the lone box takes the wide form'
 
 
 def test_added_word_boxes_are_narrow_without_placeholder():
@@ -110,9 +108,7 @@ def test_added_word_boxes_are_narrow_without_placeholder():
     for inp in inputs:
         assert not (inp._props.get('placeholder') or '').strip(), \
             'multi-word boxes should drop the placeholder'
-        col_style = dict(getattr(inp.parent_slot.parent, '_style', {}) or {})
-        assert col_style.get('max-width') == '180px', \
-            f'multi-word box should be narrow, got {col_style}'
+        assert not _has_class(inp.parent_slot.parent, 'is-alone'), 'several boxes take the narrow form'
 
 
 def _parent_of(el):

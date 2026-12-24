@@ -10,7 +10,7 @@ Design intent:
   - LOCAL fjms_enrichment.db SQLite read — no NLI circuit breaker needed
   - Batch covers the FULL filtered set (not just current page)
   - Degrades gracefully: returns {} if fjms service unavailable
-  - Feeds filter predicates (material / dimensions / size-mismatch) + table columns
+  - Feeds filter predicates (Domain) + table columns
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def test_enrichment_batch_covers_full_filtered_set():
     """enrichment batch sys_ids covers ALL candidates in the filtered set, not just current page.
 
     The enrichment must be dispatched with the full filtered set's sys_ids so that filters
-    (material/size-mismatch) evaluate correctly even for candidates on later pages.
+    (Domain) evaluate correctly even for candidates on later pages.
     """
     from web.pages.joins_lab import _get_enrichment_sys_ids
     from shared.joins_lab import Candidate
@@ -95,8 +95,8 @@ def test_enrichment_call_site_is_covered_by_off_loop_guard():
 
 
 def test_enrichment_batch_includes_anchor_sys_id():
-    """A3: the enrichment batch must include the anchor sys_id so is_size_mismatch
-    has the anchor's width/height.
+    """A3: the enrichment batch must include the anchor sys_id so Compare
+    can show the anchor's catalogue details.
 
     _get_enrichment_sys_ids extracts candidate sys_ids; _do_enrich_and_update
     adds the anchor sys_id to that list (deduped) before calling _enrich_candidates.

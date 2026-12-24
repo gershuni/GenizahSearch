@@ -32,6 +32,9 @@ from web.feature_flags import WEB_PUZZLE_ENABLED, web_fgp_enabled
 from web.puzzle_add_link import puzzle_add_param
 from web.components.image_resolution import failure_label_attrs, katz_place
 from web.components.filter_panel import persist_value
+from web.components.result_keys import (RESULT_KEY_ATTR as QUICK_VIEW_KEY_ATTR,
+                                        RESULT_KEYS_OFF_JS as _QUICK_VIEW_KEYS_OFF_JS,
+                                        result_key_hint as _quick_view_key_hint, result_keys_js as _quick_view_keys_js)
 from web.components.bodleian_links import render_bodleian_links
 from web.components.results_trail import (MAX_ITEMS as TRAIL_MAX_ITEMS, SEARCH_PAGE_JS as TRAIL_SEARCH_PAGE_JS,
                                          QUICK_VIEW_PARAM as TRAIL_QUICK_VIEW_PARAM,
@@ -380,98 +383,6 @@ def _quick_view_has_reading_view(sys_id, page, current_text) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Quick View keys: the arrows press its buttons
-# ---------------------------------------------------------------------------
-
-#: The attribute on the buttons the arrows press: ``prev-result`` / ``next-result`` (the
-#: header's), ``prev-page`` / ``next-page`` (beside the text, and in full screen).
-QUICK_VIEW_KEY_ATTR = 'data-qv-key'
-#: The listener the dialog's ``show`` adds, on ``window`` so that there is never more than one.
-_QUICK_VIEW_KEYS_WINDOW = '__gsQuickViewKeys'
-
-#: The dialog's ``show`` handler: an arrow presses the next or previous result's button, with
-#: Shift the next or previous page's -- the buttons themselves, so a disabled one (the first
-#: or last) does nothing. The arrows follow the page as the buttons do: in Hebrew the next one
-#: is to the left (as /browse, web/pages/browse.py's key script). Left alone: Alt, Ctrl and Cmd
-#: (the browser's own); a text field, an editable text or a slider with the focus; another
-#: dialog or a menu over Quick View (the shortcuts card, a correction, a list). F is full screen;
-#: Enter opens Browse (the header's Browse link) -- unless a control of its own has the focus (a
-#: button, a link, a tab: Enter presses it), Quick View's own key buttons excepted, the ones a
-#: reader moving with the mouse leaves the focus on (on an inner part of the button, as Quasar
-#: focuses it). Enter is caught before it reaches the control: Quasar's button takes Enter for
-#: itself and stops it there. The listeners
-#: goes with the dialog's ``hide`` (``_QUICK_VIEW_KEYS_OFF_JS``), and takes itself off at the
-#: next key if the card is no longer on the page (the page rebuilt without a hide).
-_QUICK_VIEW_KEYS_JS = r'''() => {
-  const root = '__QV_ROOT__', rtl = __QV_RTL__, slot = '__QV_WINDOW__';
-  const off = () => {
-    const kept = window[slot];
-    if (kept) {
-      document.removeEventListener('keydown', kept[0]);
-      document.removeEventListener('keydown', kept[1], true);
-    }
-    window[slot] = null;
-  };
-  if (window[slot]) off();
-  // Two listeners: the arrows and F as the key comes back up (what took it first keeps it), Enter
-  // on its way down (``capture``).
-  const listener = (capture) => (e) => {
-    const card = document.getElementById(root);
-    if (!card) {           // the page rebuilt without a hide: both listeners go
-      off();
-      return;
-    }
-    // F, as on /browse: by its place on the keyboard too (a Hebrew layout types another letter there).
-    const isF = e.code === 'KeyF' || e.key === 'f' || e.key === 'F';
-    const isEnter = e.key === 'Enter';
-    if (isEnter !== capture) return;
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && !isF && !isEnter) return;
-    if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || (isEnter && e.shiftKey)) return;
-    if (document.querySelector('.q-menu')) return;
-    const dialogs = document.querySelectorAll('.q-dialog');
-    if (!dialogs.length || !dialogs[dialogs.length - 1].contains(card)) return;
-    const active = document.activeElement;
-    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA'
-                   || active.isContentEditable)) return;
-    // A focused slider owns the arrow keys only.
-    if (!isF && e.target.closest && e.target.closest('.q-slider, [role="slider"]')) return;
-    if (isEnter && active && active !== document.body && !active.closest('[__QV_ATTR__]')
-        && active.closest('button, a, select, [role="button"], [role="tab"], [role="menuitem"], '
-                          + '[role="checkbox"], [role="switch"], [tabindex]:not([tabindex="-1"])')) return;
-    const forward = (e.key === 'ArrowLeft') === rtl;
-    const name = isF ? 'fullscreen' : isEnter ? 'browse'
-               : (forward ? 'next' : 'prev') + (e.shiftKey ? '-page' : '-result');
-    const button = card.querySelector('[__QV_ATTR__="' + name + '"]');
-    if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
-    e.preventDefault();
-    if (isEnter) e.stopPropagation();      // the focused button does not press itself as well
-    button.click();
-  };
-  const onKey = listener(false), onEnter = listener(true);
-  window[slot] = [onKey, onEnter];
-  document.addEventListener('keydown', onKey);
-  document.addEventListener('keydown', onEnter, true);
-}'''
-
-_QUICK_VIEW_KEYS_OFF_JS = r'''() => {
-  const slot = '__QV_WINDOW__', kept = window[slot];
-  if (kept) {
-    document.removeEventListener('keydown', kept[0]);
-    document.removeEventListener('keydown', kept[1], true);
-  }
-  window[slot] = null;
-}'''.replace('__QV_WINDOW__', _QUICK_VIEW_KEYS_WINDOW)
-
-
-def _quick_view_keys_js(root_id: str, rtl: bool) -> str:
-    """The dialog's ``show`` handler for the card ``root_id`` (its html id)."""
-    return (_QUICK_VIEW_KEYS_JS.replace('__QV_ROOT__', root_id)
-            .replace('__QV_RTL__', 'true' if rtl else 'false')
-            .replace('__QV_WINDOW__', _QUICK_VIEW_KEYS_WINDOW)
-            .replace('__QV_ATTR__', QUICK_VIEW_KEY_ATTR))
-
-
-# ---------------------------------------------------------------------------
 # Quick View full screen: the whole window, and the browser's own full screen
 # ---------------------------------------------------------------------------
 
@@ -534,13 +445,6 @@ def _quick_view_fullscreen_js(root_id: str) -> str:
             .replace('__QV_FS_WINDOW__', _QUICK_VIEW_FULLSCREEN_WINDOW)
             .replace('__QV_FS_CLASS__', QUICK_VIEW_FULLSCREEN_CLASS)
             .replace('__QV_KEY_ATTR__', QUICK_VIEW_KEY_ATTR))
-
-
-def _quick_view_key_hint(rtl: bool, forward: bool, page: bool) -> str:
-    """The key a Quick View arrow button's tooltip names, as /browse's: ``←`` / ``→``, with
-    ``Shift+`` for a page. In Hebrew the next one is to the left."""
-    arrow = ('←' if rtl else '→') if forward else ('→' if rtl else '←')
-    return f'Shift+{arrow}' if page else arrow
 
 
 # ---------------------------------------------------------------------------
@@ -2097,7 +2001,7 @@ def open_advanced_dialog(search_state, refs, index, result):
 
                 # Right: Navigation and Fullscreen
                 with ui.row().classes('items-center gap-2'):
-                    # The arrow keys press these two, with Shift the page buttons (_QUICK_VIEW_KEYS_JS).
+                    # The arrow keys press these two, with Shift the page buttons (web/components/result_keys.py).
                     adv_state.prev_btn = ui.button(
                         icon='chevron_right' if is_rtl() else 'chevron_left',
                         on_click=lambda: navigate_result(-1)

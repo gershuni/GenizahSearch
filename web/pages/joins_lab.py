@@ -67,6 +67,7 @@ from shared.catalog_criteria import criteria_token
 from shared.export_dossier import build_image_url_for_row, credits_lines, sheet_titles
 from shared.fjms_service import get_fjms_service
 from shared.fragment_details import fetch_fragment_details
+from shared.indexer import in_edge_lines
 from shared.responsa_match import ResponsaQueryRefused
 from shared.joins_lab import (
     BuilderRow, Candidate, SideQuery, apply_cross_side, compose, dedup_candidates,
@@ -85,18 +86,29 @@ from web.joins_lab_link import (
 from web.auth_state import GlobalAuthState, create_login_dialog
 from web.components.anchor_viewer import AnchorViewer, inject_viewer_assets
 from web.components.candidate_grid import (
-    candidates_toolbar, compute_filtered, create_candidate_grid, create_candidate_table,
-    normalize_card_size, open_filter_dialog,
+    ResultsLook, TriageState, build_thumbnail_url, candidates_toolbar, compute_filtered,
+    create_candidate_grid, create_candidate_table, look_alike_box, normalize_card_size, open_filter_dialog,
+    suggestions_note,
 )
 from web.components.compare_modal import create_compare_modal
 from web.components.shelf_pick import shelf_pick_button
 from web.components.shelfmark_picker import items_from_manuscripts, open_shelfmark_picker
-from web.components.joins_builder import create_joins_builder
-from web.components.joins_panel import fetch_connected_fragments
+from web.components.candidate_cards import fits_of, found_reading, found_spans
+from web.components.joins_builder import Choice, create_joins_builder
+from web.components.joins_live import LiveSearch
+from web.components.joins_simple import SimpleForm, lines_state, simple_sentence
+from web.components.joins_fragment_panel import FragmentPanel
+from web.components.joins_panel import fetch_connected_fragments, show_add_join_form
 from web.components.known_joins_group import render_known_joins_group
 from web.joins_executor import WebSearchExecutor
+from web.pages.joins_fill import FillForm, FillOptions, fill_sentence
+from web.pages.joins_sentence import hit_lines, search_sentence
+from web.pages.joins_start import render_joins_start
+from web.pages.joins_ways import BUILD, FILL, LOOK, TEXT, Ways
 from web.joins_lab_storage import (
-    clear_joins_lab_state,
+    clean_hits,
+    clean_fits,
+    clean_way,
     clear_results_snapshot,
     persist_results_snapshot,
     read_anchor,
@@ -171,6 +183,9 @@ Small batches keep the per-batch I/O latency manageable and give the cancel chec
 a chance to fire between batches.
 """
 
+_VS_LIMIT = 200
+"""Look-alikes asked for per fragment: all the file keeps for one."""
+
 _PREFETCH_SLOTS = 5
 """Max concurrent image prefetch tasks.
 
@@ -184,7 +199,8 @@ Mirrors desktop join_workbench.py _pump_images 5-slot bounded pool.
 
 
 def _merge_globals_web(ro: dict, global_opts: dict) -> dict:
-    """Re-inject flex_spacing + bidirectional into a compose()-produced ro.
+    """Re-inject flex_spacing + bidirectional into a compose()-produced ro, and keep
+    the search to one page at a time (one_page).
 
     compose() at shared/joins_lab.py:741-749 hardcodes ja/flex_spacing/
     bidirectional=False. This step pulls the actual UI-toggle state back in
@@ -199,7 +215,36 @@ def _merge_globals_web(ro: dict, global_opts: dict) -> dict:
     """
     ro['flex_spacing'] = global_opts.get('flex_spacing', False)
     ro['bidirectional'] = global_opts.get('bidirectional', False)
+    # A join is looked for on one page: lines that run on to the next page are not it, and
+    # reading whole manuscripts for them took most of a two-line search's time.
+    ro['one_page'] = True
     return ro
+
+
+def _built_query(q: dict, place: str, global_opts: dict) -> tuple:
+    """The line-by-line search as ``execute_search`` takes it, (query, mode, options, text position), from the
+    form's own query *q* (``build_query``) and its *place* (``get_text_position``).
+
+    Raises ValueError with what to tell the reader when there is nothing to run."""
+    if q['kind'] != 'responsa':
+        # One text: no options, as the main search bar. Exact is the website's whole-word Exact, the
+        # engine's 'literal'; the lines of words below keep 'exact'. Fuzzy is a real edit distance.
+        if not q['query']:
+            raise ValueError('Enter a search query to run')
+        return (q['query'], engine_mode(q['mode']), None, place if place != 'anywhere' else None)
+    side = q['side']
+    if side is None or not side.rows:
+        raise ValueError('Enter at least one search line to run')
+    try:
+        query, options, page_position = compose(side)
+    except ValueError:      # a place on the page with no words in its line
+        raise ValueError('Text Position requires content on that line. '
+                         'Add a word to the first/last line or set Text Position to Anywhere.') from None
+    if not query:
+        raise ValueError('Enter at least one search line to run')
+    _merge_globals_web(options, global_opts)        # compose() leaves the page's own options out
+    return (query, 'variants' if side.variants else 'exact', options,
+            place if place in ('line_start', 'line_end') or in_edge_lines(place) else page_position)
 
 
 def _coerce_combine_mode(v) -> str:
@@ -213,51 +258,6 @@ def _coerce_combine_mode(v) -> str:
     if isinstance(v, dict):
         v = v.get('value', 'AND')
     return v if v in ('AND', 'OR') else 'AND'
-
-
-def build_collapsed_summary(
-    anchor_summary: str,
-    other_enabled: bool,
-    other_summary: Optional[str],
-    combine_mode: str,
-) -> str:
-    """Compose the collapsed summary-bar text, incl. the other side.
-
-    When the other-side search is enabled AND has content, append a compact
-    other-side segment (combine mode + the other-side builder's own summary) so
-    the collapsed bar reflects the FULL two-sided query, not just the anchor side.
-    All literals go through tr() (bilingual; the default UI is Hebrew).
-    """
-    if not other_enabled or not other_summary:
-        return anchor_summary
-    combine_label = (
-        tr('Narrow (AND)') if _coerce_combine_mode(combine_mode) == 'AND'
-        else tr('Widen (OR)')
-    )
-    other_seg = tr('Other side') + ': ' + combine_label + ' · ' + other_summary
-    return anchor_summary + '   ⇄   ' + other_seg
-
-
-def build_collapsed_query_text(
-    anchor_query: Optional[str],
-    other_query: Optional[str] = None,
-) -> str:
-    """Build the collapsed-bar text from the ACTUAL composed responsa query strings.
-
-    Shows what the engine will run — the anchor side first, then the other side
-    after ' || ' when present, each wrapped in quotes. e.g.::
-
-        "אמר [|3] %רבי" || "*עקיבא"
-
-    The query strings come straight from shared.joins_lab.compose(), so the bar
-    reflects the real line-break / gap / modifier syntax (not a paraphrase).
-    """
-    parts = []
-    if anchor_query:
-        parts.append(f'"{anchor_query}"')
-    if other_query:
-        parts.append(f'"{other_query}"')
-    return ' || '.join(parts)
 
 
 def decide_initial_anchor(
@@ -333,7 +333,7 @@ def _should_apply_results(my_gen: int, gen_ref: dict) -> bool:
     return my_gen == gen_ref['value']
 
 
-def _make_progress_cb(my_gen: int, gen_ref: dict, stop_ref: Optional[dict] = None):
+def _make_progress_cb(my_gen: int, gen_ref: dict, stop_ref: Optional[dict] = None, tell=None):
     """Return a progress callback that cooperatively cancels superseded searches.
 
     The returned ``progress_cb(arg1, arg2=None)`` is called by the search core
@@ -360,6 +360,8 @@ def _make_progress_cb(my_gen: int, gen_ref: dict, stop_ref: Optional[dict] = Non
     prevent a TypeError: if arg1 is a string status
     message, the callback returns silently (not superseded logic).
 
+    *tell*: called with (current, total), for the progress bar.
+
     Module-level for testability.
     """
     def progress_cb(arg1, arg2=None):
@@ -377,7 +379,8 @@ def _make_progress_cb(my_gen: int, gen_ref: dict, stop_ref: Optional[dict] = Non
         # as a single-string status; ignore to prevent TypeError.
         if isinstance(arg1, str):
             return
-        # Numeric progress (current, total) — ignore in the spine (no progress UI).
+        if tell is not None and arg2 is not None:
+            tell(arg1, arg2)
 
     return progress_cb
 
@@ -492,7 +495,7 @@ async def _fetch_vs_candidates(anchor_sid: str) -> list:
         vs_svc = get_vs_service(thread_safe=True)
         if not vs_svc.is_available():
             return []
-        return vs_svc.get_suggestions(anchor_sid, 200)
+        return vs_svc.get_suggestions(anchor_sid, _VS_LIMIT)
 
     try:
         raw = await run.io_bound(run_vs_core)
@@ -500,6 +503,42 @@ async def _fetch_vs_candidates(anchor_sid: str) -> list:
     except Exception:
         logger.debug('VS lookup failed for anchor %s', anchor_sid, exc_info=True)
         return []
+
+
+def _metadata_prefetcher_sync(sys_id: str) -> dict:
+    """Sync fetcher for per-pane Compare metadata (catalog + bibliography).
+
+    Called via run.io_bound by compare_modal's _on_show show-handler so it
+    executes off the event loop.  Returns a dict with:
+        'fjms_bib'       — list[dict] from get_bibliography(sys_id)
+        'catalog_detail' — dict|None from get_catalog_detail(sys_id)
+        'source_names'   — list[str] from get_source_names(sys_id)
+
+    ``source_names`` is the catalog-presence signal mirroring the Browse
+    enrichment path (browse_enrichment.py:97/551): get_catalog_detail() does
+    NOT carry a 'source_names' key, so the Compare info-button "has catalog"
+    gate MUST use this separately-fetched list (without it the
+    FJMS Catalog button never rendered because catalog_detail.get('source_names')
+    was always empty).
+    """
+    svc = get_fjms_service(thread_safe=True)
+    try:
+        fjms_bib = svc.get_bibliography(sys_id)
+    except Exception:
+        fjms_bib = []
+    try:
+        catalog_detail = svc.get_catalog_detail(sys_id)
+    except Exception:
+        catalog_detail = None
+    try:
+        source_names = svc.get_source_names(sys_id)
+    except Exception:
+        source_names = []
+    return {
+        'fjms_bib': fjms_bib,
+        'catalog_detail': catalog_detail,
+        'source_names': source_names,
+    }
 
 
 class CatalogueUnavailable(Exception):
@@ -517,8 +556,7 @@ async def _enrich_candidates(sys_ids: list) -> dict:
 
     Returns {} for empty input. Raises CatalogueUnavailable when the FJMS service
     is unavailable or the batch fails: an empty enrichment would read as "no
-    candidate has a size or a domain" and hide them all under the size-mismatch
-    and Domain filters (rule 9).
+    candidate has a domain" and hide them all under the Domain filter (rule 9).
     """
     if not sys_ids:
         return {}
@@ -646,17 +684,20 @@ def create_joins_lab_page(
     # -----------------------------------------------------------------------
     _triage: dict = {}            # sys_id → 'yes'|'maybe'|'no'
     _selected: set = set()        # table multi-select sys_ids
-    _filter_state: dict = {       # filter dialog state
-        'criteria': {},               # Manuscript features (shared.catalog_criteria)
-        'exclude_mismatch': False,
-        'triage_states': [],
-        'text_q': '',
-        'libraries': [],              # library codes (empty = all)
-        'libraries_mode': 'show_only',  # 'show_only' | 'hide' those libraries
-        'domains': [],                # English domains (empty = all)
-        'domains_mode': 'show_only',  # 'show_only' | 'hide' those domains
-        'order': 'rank',              # 'rank' | 'library' | 'domain' (the Sort control)
-    }
+
+    def _no_filters() -> dict:
+        return {
+            'criteria': {},               # Manuscript features (shared.catalog_criteria)
+            'triage_states': [],
+            'text_q': '',
+            'libraries': [],              # library codes (empty = all)
+            'libraries_mode': 'show_only',  # 'show_only' | 'hide' those libraries
+            'domains': [],                # English domains (empty = all)
+            'domains_mode': 'show_only',  # 'show_only' | 'hide' those domains
+            'order': 'rank',              # 'rank' | 'library' | 'domain' (the Sort control)
+        }
+
+    _filter_state: dict = _no_filters()   # the filters line and the More filters dialog
     _enrichment: dict = {}        # sys_id → {width_cm, height_cm, material,...}
     _enrichment_ready: dict = {'value': False}
     # The catalogue data could not be read: the filters that read the enrichment
@@ -677,16 +718,21 @@ def create_joins_lab_page(
     _all_candidates: list = []                # current DISPLAY set (post-merge, derived)
     _filtered_candidates: list = []           # after compute_filtered
 
-    # VS toggle state — MUST NEVER be written to storage
-    _vs_on: dict = {'value': False}           # 👁 toggle ON/OFF
-    _vs_candidates: list = []                 # cached VS look-alike Candidate objects
-    _vs_anchor_sid: dict = {'value': None}    # anchor sid used for _vs_candidates
-    _vs_loading: dict = {'value': False}      # True while VS fetch in-flight
-    _vs_available: dict = {'checked': False, 'available': True}  # F-VSavail: probed off-loop
+    # The way to look for the other piece (web/pages/joins_ways.py). 'value': the one on
+    # show, None while the page finds out whether the fragment has look-alikes; 'chosen':
+    # the reader chose it, so another fragment pinned from here keeps it; 'ran': the way
+    # the text results were asked for in, with 'hits' or 'fits', what is marked in them
+    # (joins_sentence.hit_lines, candidate_cards.fits_of); 'search': the half of the text
+    # search last open, simple or line by line.
+    _way: dict = {'value': None, 'chosen': False, 'ran': None, 'hits': [], 'fits': {}, 'search': TEXT}
 
-    # Late-bound UI refs (populated after UI is built)
-    _vs_switch_ref: dict = {'el': None}       # the ui.switch element
-    _vs_status_ref: dict = {'el': None}       # inline VS status label
+    # Look-alikes (visual similarity) — MUST NEVER be written to storage
+    _vs_on: dict = {'value': False}           # a search's results: only those that look alike
+    _vs_known: list = []                      # the anchor's look-alikes by number alone: they mark and narrow a search
+    _vs_candidates: list = []                 # the same with their names and text, for the first way
+    _vs_anchor_sid: dict = {'value': None}    # anchor sid used for _vs_candidates
+    _vs_loading: dict = {'value': None}       # the fragment whose look-alikes are being read, the latest asked for
+
     # SELECTION-scoped bulk-action toolbar (Add-to-List / Add-to-Puzzle).
     # Shown next to Export when ≥1 candidate is selected; works in grid + table.
     _bulk_bar_ref: dict = {'bar': None, 'label': None}
@@ -719,8 +765,9 @@ def create_joins_lab_page(
     # _link_marks: the marks a link brought -- shown for this visit, never saved:
     #   _own_marks() leaves them out of what _persist_state writes.
     # _compare_open: the (sys_id, page) the Compare window shows, for the URL.
-    # _link_replay: True while a link is being opened, so the address bar keeps
-    #   the link (marks included) until the screen is rebuilt.
+    # _link_replay: True while a link, or the last session, is being opened: the
+    #   address bar keeps the link (marks included), and no way to search is opened,
+    #   until the screen is rebuilt.
     _link_state: Optional[dict] = (
         decode_share_state(initial_share_state) if initial_share_state else None
     )
@@ -771,6 +818,9 @@ def create_joins_lab_page(
             vs_on=_vs_on['value'],
             vs_anchor_sid=_vs_anchor_sid['value'],
             enrichment=_enrichment,
+            ran=_way['ran'],
+            hits=_way['hits'],
+            fits=[[*key, fit] for key, fit in _way['fits'].items()],
         )
 
     # SELECTION bulk-action toolbar helpers.  _selected is fed by BOTH
@@ -815,42 +865,19 @@ def create_joins_lab_page(
         _current_task['task'] = None
         if _is_running['value']:
             _is_running['value'] = False
-            # Also restore the Stop/Run Search swap if Stop was showing.
+            # Also restore the Stop/Find swap if Stop was showing.
             stop_btn.set_visibility(False)
             stop_btn.props(remove='loading disabled')
             stop_btn.set_text(tr('Stop'))
             search_btn.set_visibility(True)
+            live.stop()
+            search_status.style('display: none;')
             _stop_requested['value'] = False
 
     # -----------------------------------------------------------------------
     # Candidate surface helpers (close over page state)
     # All state is in-memory — NEVER written to app.storage.user.
     # -----------------------------------------------------------------------
-
-    def _on_triage_verdict(sys_id: str, verdict: str) -> None:
-        """Record a verdict into the shared triage dict + restyle.
-
-        Keyed by sys_id; called from grid card buttons, table triage
-        column, bulk-triage bar, and Compare verdict callback.
-        """
-        _triage[sys_id] = verdict
-        # Since TriageState._data IS _triage (backing dict), ts.set() is
-        # redundant but kept for safety (validates the verdict string).
-        ts = _triage_state_ref.get('obj')
-        if ts is not None:
-            try:
-                ts.set(sys_id, verdict)
-            except Exception:
-                pass
-        # Call render-scoped restyle so card borders update immediately.
-        rf = _triage_state_ref.get('restyle')
-        if rf is not None:
-            try:
-                rf(sys_id, _triage)
-            except Exception:
-                pass
-        # Persist triage change (on event loop — not inside run.io_bound)
-        _persist_state()
 
     def _on_compare_verdict(sys_id: str, verdict: str) -> None:
         """Compare verdict callback — writes shared triage + restyle."""
@@ -871,28 +898,114 @@ def create_joins_lab_page(
         # Persist triage change
         _persist_state()
 
-    # Late-bound reference to the TriageState object + render-scoped restyle fn.
-    # _restyle_fn is set inside _render_candidates_surface to the closure returned
-    # by _make_restyle_fn — it captures the per-render card_refs dict.
+    # Late-bound reference to the TriageState object + the results' own "show this
+    # manuscript's mark again" (candidate_cards.MarkBook), set by each render.
     _triage_state_ref: dict = {'obj': None, 'restyle': None}
+
+    def _shows_text_results() -> bool:
+        """Whether the results at hand are the open way's own."""
+        return _way['ran'] is not None and _way['value'] == _way['ran']
+
+    def _asked_sentence() -> str:
+        """The open way's search in words, for the line its form folds into."""
+        if _way['value'] == FILL:
+            return fill_sentence(fill.places(), fill.edges())
+        if _way['value'] == TEXT:
+            return simple_sentence(simple.state(), bool(variants_cb.value))
+        return search_sentence(
+            anchor_builder['get_state'](),
+            other_builder['get_state']() if _other_side['enabled'] else None,
+            _other_side['combine'])
+
+    def _fold(on: bool) -> None:
+        """The form as one line, what was asked for, so the results stand under it in sight; or whole."""
+        if on:
+            live.fold(_asked_sentence())
+        else:
+            live.unfold()
+        form_area.set_visibility(not on)
+
+    def _show_way(way: Optional[str]) -> None:
+        """Open a way to look for the other piece: its form, its options, its results.
+        None: the page is still finding out whether there are look-alikes."""
+        _way['value'] = way
+        if way in (TEXT, BUILD):
+            _way['search'] = way
+        ways.show(way)
+        fill.box.set_visibility(way == FILL)
+        search_form.set_visibility(way in (TEXT, BUILD))
+        kind_of_search.show(_way['search'])
+        simple.box.set_visibility(way == TEXT)
+        build_form.set_visibility(way == BUILD)
+        find_area.set_visibility(way in (FILL, TEXT, BUILD))
+        _fold(_is_running['value'] or bool(_shows_text_results() and _raw_text_candidates))
+        _show_options()
+        _show_sentence()
+        _show_results()
+
+    def _on_choose_way(way: str) -> None:
+        _way['chosen'] = True
+        _show_way(way)
+        _persist_state()
+
+    def _settle_way(replayed: bool = False) -> None:
+        """Open this fragment's way: the reader's own choice, else its look-alikes when it
+        has any, else the missing words. Called when a fragment loads and again once its
+        look-alikes are counted; a link or a restored session calls it when it is done."""
+        if _link_replay['active'] and not replayed:
+            return
+        way, count = _way['value'], ways.lookalikes
+        if count is not None and (way is None or (way == LOOK and not count)):
+            way = LOOK if count else FILL
+        _show_way(way)
+
+    def _show_options() -> None:
+        """The options of the open way, and only those that do something in it."""
+        way, kind = _way['value'], anchor_builder['get_search_type']()
+        lines = way == BUILD and kind not in ('fuzzy', 'regex')
+        fill_options.row.set_visibility(way == FILL)
+        variants_cb.set_visibility((way == BUILD and kind == 'responsa') or (way == TEXT and simple.kind == 'responsa'))
+        flex_cb.set_visibility(lines)
+        bidir_cb.set_visibility(lines)
+        other_side_cb.set_visibility(way == BUILD or (way == FILL and fill.can_turn()))
+
+    def _show_sentence() -> None:
+        """What the built search will find, in words (web/pages/joins_sentence.py)."""
+        text = search_sentence(
+            anchor_builder['get_state'](),
+            other_builder['get_state']() if _other_side['enabled'] else None,
+            _other_side['combine'])
+        sentence.set_content(text)
+        sentence.set_visibility(bool(text))
+
+    def _show_results() -> None:
+        """The open way's results from their first page. The look-alikes are read first
+        when they are needed and not at hand (_do_vs_fetch_and_update shows them)."""
+        _current_page['value'] = 0
+        sid = _anchor_state.get('sys_id')
+        if sid and _way['value'] == LOOK and _vs_anchor_sid['value'] != sid and _vs_loading['value'] != sid:
+            asyncio.ensure_future(_do_vs_fetch_and_update(sid))
+        _re_render_candidates_surface()
+
+    def _only_alike() -> bool:
+        """Whether a search's results are narrowed to look-alikes: asked for, and the fragment has some."""
+        return bool(_vs_on['value'] and ways.lookalikes)
 
     def _compute_display_candidates() -> list:
         """G2: Single source of truth for the current display candidate list.
 
-        Recomputes the display list from the RAW text baseline (_raw_text_candidates)
-        and the current VS state every call. Never merges an already-merged set —
-        so toggling VS on/off (and filter/page changes) genuinely changes the candidate
-        set rather than re-filtering a pre-merged snapshot.
-
-        Returns _apply_vs_merge(_raw_text_candidates, _vs_candidates, _vs_on, builder_has_query).
+        The way on show decides: the look-alikes, or the text results (all, or only those
+        that look alike too). Always from the RAW text baseline (_raw_text_candidates),
+        never from an already-merged set, so switching genuinely changes the candidates.
         """
-        builder_has_query = not anchor_builder['is_empty']()
-        return _apply_vs_merge(
-            _raw_text_candidates,
-            _vs_candidates,
-            vs_on=_vs_on['value'],
-            builder_has_query=builder_has_query,
-        )
+        if _way['value'] == LOOK:
+            return _apply_vs_merge([], _vs_candidates, vs_on=True, builder_has_query=False)
+        if not _shows_text_results():
+            return []
+        found = _apply_vs_merge(
+            _raw_text_candidates, _vs_known, vs_on=_only_alike(), builder_has_query=True)
+        # The missing words: the closest fit first, whether or not it looks alike too.
+        return sorted(found, key=lambda c: -(c.score or 0)) if _way['ran'] == FILL else found
 
     def _on_set_as_anchor(sys_id: str) -> None:
         """Re-anchor the workbench to the chosen candidate (no confirm dialog).
@@ -902,41 +1015,6 @@ def create_joins_lab_page(
         so it can be used as a sync callback from the candidate grid.
         """
         asyncio.ensure_future(load_anchor(sys_id))
-
-    def _metadata_prefetcher_sync(sys_id: str) -> dict:
-        """Sync fetcher for per-pane Compare metadata (catalog + bibliography).
-
-        Called via run.io_bound by compare_modal's _on_show show-handler so it
-        executes off the event loop.  Returns a dict with:
-            'fjms_bib'       — list[dict] from get_bibliography(sys_id)
-            'catalog_detail' — dict|None from get_catalog_detail(sys_id)
-            'source_names'   — list[str] from get_source_names(sys_id)
-
-        ``source_names`` is the catalog-presence signal mirroring the Browse
-        enrichment path (browse_enrichment.py:97/551): get_catalog_detail() does
-        NOT carry a 'source_names' key, so the Compare info-button "has catalog"
-        gate MUST use this separately-fetched list (without it the
-        FJMS Catalog button never rendered because catalog_detail.get('source_names')
-        was always empty).
-        """
-        svc = get_fjms_service(thread_safe=True)
-        try:
-            fjms_bib = svc.get_bibliography(sys_id)
-        except Exception:
-            fjms_bib = []
-        try:
-            catalog_detail = svc.get_catalog_detail(sys_id)
-        except Exception:
-            catalog_detail = None
-        try:
-            source_names = svc.get_source_names(sys_id)
-        except Exception:
-            source_names = []
-        return {
-            'fjms_bib': fjms_bib,
-            'catalog_detail': catalog_detail,
-            'source_names': source_names,
-        }
 
     def _details_fetcher_sync(sys_id: str, page: Optional[int]) -> dict:
         """Compare pane details (library, title, domains, date, links), off-loop.
@@ -1062,12 +1140,13 @@ def create_joins_lab_page(
             _prefetch_running.add(sid)
             asyncio.ensure_future(_prefetch_one(sid, gen))
 
-    def _open_compare(cand) -> None:
+    def _open_compare(cand, among: Optional[list] = None) -> None:
         """Open the Compare modal for a clicked candidate.
 
         Receives the FULL candidate object (not sys_id alone — same sys_id can
         appear on multiple folios, Candidate.key == (sys_id, page), Pitfall 6).
-        Passes the full candidate list (filtered) so flip-through works correctly.
+        Passes the full candidate list (filtered) so flip-through works correctly;
+        *among*: another list to flip through (a known join's own).
 
         Schedules image prefetch for adjacent candidates on open, and wires
         on_candidate_change so flips also trigger prefetch.
@@ -1091,15 +1170,15 @@ def create_joins_lab_page(
             is_anchor_self=True,
         )
         # Schedule prefetch of adjacent candidates for the initial candidate.
+        cands_at_open = list(_filtered_candidates if among is None else among)
         try:
-            initial_idx = list(_filtered_candidates).index(cand)
+            initial_idx = cands_at_open.index(cand)
         except (ValueError, AttributeError):
             initial_idx = 0
         _schedule_image_prefetch(initial_idx)
 
         # The URL names the pair Compare shows (shared link): set on open,
         # follow every flip, cleared on close.
-        cands_at_open = list(_filtered_candidates)
         _compare_open['key'] = (cand.sys_id, cand.page)
         _sync_address_bar()
 
@@ -1129,8 +1208,17 @@ def create_joins_lab_page(
             on_add_to_puzzle=_on_add_candidate_to_puzzle_click,
             on_copy_link=_copy_share_link,
             details_fetcher=_details_fetcher_sync,
+            reading_of=lambda shown, text, page: found_reading(
+                text, shown, _way['hits'], _way['fits'].get(shown.key),
+                getattr(state.searcher, 'get_page_readings', None))
+            if page == (shown.page or 1) else (text, found_spans(text, shown, _way['hits'])),
         )
         modal.open()
+
+    def _enrich_all() -> None:
+        """The catalogue data of every candidate at hand, whichever way is on show: one
+        batch, so that of the look-alikes and that of a search do not drop each other."""
+        asyncio.ensure_future(_do_enrich_and_update(list(_raw_text_candidates) + list(_vs_candidates)))
 
     async def _do_enrich_and_update(candidates_snap: list) -> None:
         """Fetch enrichment off-loop for all candidates (before filtering), then re-render.
@@ -1140,7 +1228,7 @@ def create_joins_lab_page(
         _enrichment_ready and refreshes the current surface with the new data.
 
         A3: includes the anchor sys_id in the batch so _enrichment[anchor_sid]
-        is populated and is_size_mismatch() has the anchor's width/height.
+        is populated: Compare shows the anchor's catalogue details from it.
 
         The WHOLE body is wrapped in ``try/except RuntimeError``
         so a client-deleted teardown does not propagate out of the task.
@@ -1235,10 +1323,10 @@ def create_joins_lab_page(
         except RuntimeError:
             return  # the tab is gone
 
-    def _filtered(candidates, anchor_sid: str) -> list:
+    def _filtered(candidates) -> list:
         """compute_filtered with the features' answer and the catalogue data's state."""
         return compute_filtered(
-            candidates, _filter_state, _enrichment, _triage, anchor_sid,
+            candidates, _filter_state, _enrichment, _triage,
             criteria_matched=_criteria_matched_for(candidates),
             catalogue_ok=not _catalogue_failed['value'],
         )
@@ -1250,8 +1338,7 @@ def create_joins_lab_page(
             notices.append(tr('Checking manuscript features…'))
         elif _criteria_match['state'] == 'failed':
             notices.append(tr('The manuscript features could not be applied to these results.'))
-        if _catalogue_failed['value'] and (
-                _filter_state.get('exclude_mismatch') or _filter_state.get('domains')):
+        if _catalogue_failed['value'] and _filter_state.get('domains'):
             notices.append(tr('The catalogue data could not be read: the filters that '
                               'need it are not applied.'))
         return tuple(notices)
@@ -1267,12 +1354,11 @@ def create_joins_lab_page(
         toggling VS on/off, filtering, and pagination all reflect the correct
         intersection/union/text-only state.
         """
-        anchor_sid = _anchor_state.get('sys_id') or ''
         # G2: recompute display from RAW baseline first, THEN compute_filtered
         display = _compute_display_candidates()
         _all_candidates.clear()
         _all_candidates.extend(display)
-        filtered = _filtered(_all_candidates, anchor_sid)
+        filtered = _filtered(_all_candidates)
         _filtered_candidates.clear()
         _filtered_candidates.extend(filtered)
 
@@ -1281,8 +1367,57 @@ def create_joins_lab_page(
             _render_candidates_surface()
         _sync_address_bar()   # grid page, filter, VS and view all land here
 
+    def _results_look() -> ResultsLook:
+        """How the results are shown, and what their bar's own controls do."""
+        look_alikes = _way['value'] == LOOK
+        known = {c.sys_id for c in _vs_known}
+        return ResultsLook(
+            rows=not look_alikes, table=_view_mode['value'] == 'table', size=_card_size['value'],
+            count_text=tr('The first results') if _is_running['value'] and not look_alikes else '',
+            hits=_way['hits'], fits=_way['fits'],
+            own_order='Most similar' if look_alikes else 'Closest fit' if _way['value'] == FILL else 'Rank',
+            on_table=_on_view_change, on_size=_on_card_size_change,
+            # Counted among the results the filters keep, as Library and Domain are.
+            alike=sum(c.sys_id in known for c in _filtered_candidates) if known and not look_alikes else None,
+            alike_on=_only_alike(), on_alike=_on_only_alike)
+
+    async def _search_again(drop) -> None:
+        drop()
+        await _trigger_search()
+
+    def _say_none_found() -> None:
+        """What stands in the results' place when there are none."""
+        if _way['value'] == LOOK:
+            if _vs_loading['value'] or _vs_anchor_sid['value'] != _anchor_state.get('sys_id'):
+                with ui.row().classes('items-center gap-2'):
+                    ui.spinner(size='sm').style('color: var(--text-muted);')
+                    ui.label(tr('Loading visual similarity…')).classes('jl-none')
+            else:
+                ui.label(tr('No visual similarity data for this fragment')).classes('jl-none')
+            return
+        if not _shows_text_results():
+            return      # nothing was asked yet
+        if _is_running['value']:
+            return      # the progress line says so
+        ways: list = []
+        if _raw_text_candidates:
+            text = tr('None of the fragments found is among the visual similarity suggestions.')
+        elif _way['ran'] == FILL:
+            text, ways = fill.none_found()
+        else:
+            text = tr('No fragment has these words. Try fewer or other words.')
+        with ui.element('div').classes('jl-bar'):
+            ui.label(text).classes('jl-bar-count').mark('joins-none-found')
+            if _raw_text_candidates:
+                look_alike_box(_results_look())     # to see them all again
+            for label, drop in ways:
+                ui.button(label, on_click=lambda d=drop: _search_again(d)).props('flat dense no-caps').mark(
+                    'joins-without-marks')
+        if _raw_text_candidates:
+            ui.label(suggestions_note()).classes('jl-none').mark('joins-suggestions-note')
+
     def _render_candidates_surface() -> None:
-        """Render the candidate grid/table for the current page into candidates_container.
+        """Render the results for the current page into candidates_container.
 
         Uses compute_filtered result already stored in _filtered_candidates.
         Always called inside a `with candidates_container:` block.
@@ -1294,24 +1429,21 @@ def create_joins_lab_page(
         # When the filters leave none, the grid and the table still show the toolbar,
         # so they can be undone.
         if not _all_candidates:
-            ui.label(tr('No candidates found. Try different lines.')).style(
-                'color: var(--text-secondary);'
-            )
+            _say_none_found()
             return
 
-        # Build the TriageState wrapper (shared with grid/table/Compare).
-        # Pass _triage as the backing dict so both share the SAME object —
-        # verdicts set via either _triage[sid] or triage_obj.set(sid, v) are
-        # instantly visible to the other path.
-        from web.components.candidate_grid import TriageState
+        # The TriageState over _triage itself, so a verdict set through either is seen
+        # through the other at once.
         triage_obj = TriageState(backing=_triage)
-        _triage_state_ref['obj'] = triage_obj
+        _triage_state_ref.update(obj=triage_obj, restyle=None)
 
         def _on_restyle_ready(restyle_fn) -> None:
             """Store the render-scoped restyle fn so Compare verdicts can update cards."""
             _triage_state_ref['restyle'] = restyle_fn
 
-        sort_mode = 'vs_rank' if _vs_on['value'] else 'score'
+        look = _results_look()
+        # The missing words stay by the closest fit, narrowed to look-alikes or not (_compute_display_candidates).
+        sort_mode = 'vs_rank' if _way['value'] == LOOK or (look.alike_on and _way['ran'] != FILL) else 'score'
         if normalize_order(_filter_state.get('order')) != 'rank':
             sort_mode = 'given'   # grouped by library/domain in compute_filtered
 
@@ -1337,10 +1469,10 @@ def create_joins_lab_page(
                 len(_filtered_candidates), all_candidates=_all_candidates,
                 filter_state=_filter_state, enrichment=_enrichment,
                 enrichment_ready=_enrichment_ready['value'], triage=_triage,
-                anchor_sys_id=_anchor_state.get('sys_id') or '',
                 order=_filter_state.get('order', 'rank'), on_order_change=_on_order_change,
                 on_filter_change=_on_toolbar_filter_change, on_filter_open=_on_filter_open,
                 criteria_matched=criteria_matched, catalogue_ok=catalogue_ok, notices=notices,
+                look=look,
             )
             if not _filtered_candidates:
                 ui.label(tr('No candidates match these filters.')).classes('text-sm').style(
@@ -1353,11 +1485,11 @@ def create_joins_lab_page(
                 enrichment=_enrichment,
                 sort_mode=sort_mode,
                 on_compare=_open_compare,
-                restyle_fn=_triage_state_ref.get('restyle'),
                 on_selection_change=_on_table_selection_change,
                 on_add_to_puzzle=_on_add_to_puzzle_click,
                 on_add_to_list=_on_add_to_list_click,
                 on_add_as_join=_on_add_as_join_click,
+                fits=_way['fits'],
                 # Persist triage verdicts so they survive a session restore
                 # (the table mutates _triage locally; this is the persist hook).
                 on_triage_change=lambda *_a: _persist_state(),
@@ -1379,12 +1511,11 @@ def create_joins_lab_page(
                 _filtered_candidates,
                 triage=_triage,
                 page=_current_page['value'],
-                card_size=_card_size['value'],
+                look=look,
                 on_compare=_open_compare,
                 enrichment=_enrichment,
                 enrichment_ready=_enrichment_ready['value'],
                 filter_state=_filter_state,
-                anchor_sys_id=_anchor_state.get('sys_id') or '',
                 on_page_change=_on_page_change,
                 on_filter_open=_on_filter_open,
                 on_restyle_ready=_on_restyle_ready,
@@ -1406,6 +1537,18 @@ def create_joins_lab_page(
                 catalogue_ok=catalogue_ok,
                 notices=notices,
             )
+
+    def _on_view_change(table: bool) -> None:
+        """The images or the table, WITHOUT resetting the marks or the page."""
+        _view_mode['value'] = 'table' if table else 'grid'
+        _re_render_candidates_surface()
+        _persist_state()
+
+    def _on_card_size_change(size: str) -> None:
+        """Larger or smaller images; remembered per visitor."""
+        _card_size['value'] = normalize_card_size(size)
+        safe_user_set(_CARD_SIZE_STORAGE_KEY, _card_size['value'])
+        _re_render_candidates_surface()
 
     def _on_toolbar_filter_change() -> None:
         """The toolbar's Library or Domain filter changed _filter_state in place."""
@@ -1429,10 +1572,7 @@ def create_joins_lab_page(
         _re_render_candidates_surface()
 
     def _on_filter_open() -> None:
-        """Open the More filters… dialog with enrichment-ready gate."""
-        # open_filter_dialog signature is (filter_state, enrichment,
-        # enrichment_ready, on_apply, on_reset).  Library and Domain are in the
-        # toolbar, not the dialog.
+        """Open the More filters… dialog (Library and Domain are in the toolbar)."""
         # The on_apply contract is no-arg (filter_state is mutated in place by
         # the dialog's _do_apply before calling on_apply()).
 
@@ -1459,8 +1599,6 @@ def create_joins_lab_page(
         with filter_dialog_host:
             open_filter_dialog(
                 filter_state=_filter_state,
-                enrichment=_enrichment,
-                enrichment_ready=_enrichment_ready['value'],
                 on_apply=_on_filter_apply,
                 on_reset=_on_filter_reset,
                 fjms=lambda: get_fjms_service(thread_safe=True),
@@ -1475,34 +1613,30 @@ def create_joins_lab_page(
     executor = WebSearchExecutor(variant_settings=variant_preferences.for_search('variants'))
 
     # -----------------------------------------------------------------------
-    # Direction-aware layout
-    # -----------------------------------------------------------------------
-    direction_class = 'flex-row-reverse' if is_rtl() else 'flex-row'
-
-    # -----------------------------------------------------------------------
     # UI containers (defined up-front so callbacks close over them)
     # -----------------------------------------------------------------------
     page_container = ui.column().classes('w-full flex-grow min-h-0')
 
     with page_container:
-        # Outer two-column flex (direction-aware). Under 1024px the three
+        # Outer two-column flex: the fragment first, on the right in Hebrew (the
+        # document's own direction turns the row). Under 1024px the three
         # joins-lab-* classes stack it (common.css, "Joins Lab"): the anchor
         # pane above the work column, each at the full width, the pane no
         # longer sticky. The inline styles below are the desktop layout.
         with ui.element('div').classes(
-            f'flex {direction_class} w-full min-h-0 flex-grow joins-lab-layout gs-joins'
+            'flex flex-row w-full min-h-0 flex-grow joins-lab-layout gs-joins'
         ).style('align-items: flex-start;') as two_col:
-            # -- Anchor pane (sticky, 380 px wide) --
+            # -- Anchor pane (sticky, 400 px wide): the fragment, its text, its joins --
             anchor_pane = ui.column().classes('gap-2 joins-lab-anchor').style(
-                'width: 380px; flex-shrink: 0; position: sticky; top: 64px;'
-                ' max-height: calc(100vh - 80px); overflow-y: auto;'
+                'width: 400px; flex-shrink: 0; position: sticky; top: 76px;'
+                ' max-height: calc(100vh - 88px); overflow-y: auto;'
             )
 
             # -- Work column (flex: 1, min-width: 0) --
             # Plain ui.column with NO hardcoded child structure so later
             # changes can insert panels (known-joins, other-side builder, table)
             # without forcing a re-layout.
-            work_column = ui.column().classes('gap-4 p-4 joins-lab-work').style(
+            work_column = ui.column().classes('gap-3 joins-lab-work').style(
                 'flex: 1; min-width: 0;'
             )
 
@@ -1516,12 +1650,12 @@ def create_joins_lab_page(
         # pane itself is sticky. Hidden until an anchor loads (load_anchor), and
         # again when the picker returns (_reset_to_picker).
         anchor_strip = ui.row(wrap=False).classes(
-            f'{direction_class} items-center gap-2 joins-lab-anchor-strip'
+            'items-center gap-2 joins-lab-anchor-strip'
         ).mark('joins-anchor-strip')
         with anchor_strip:
             ui.element('img').classes('joins-lab-anchor-strip-thumb').props('alt=""')
             with ui.column().classes('gap-0 min-w-0 flex-grow'):
-                ui.label(tr('Anchor')).classes('text-xs font-bold uppercase').style(
+                ui.label(tr('Your fragment')).classes('text-xs font-bold uppercase').style(
                     'color: var(--text-muted);'
                 )
                 anchor_strip_shelfmark = ui.label('').classes(
@@ -1539,7 +1673,7 @@ def create_joins_lab_page(
     # Empty-state panel (shown until an anchor is loaded)
     # -----------------------------------------------------------------------
     with work_column:
-        empty_state = ui.column().classes('items-center justify-center gap-4 py-12 w-full')
+        empty_state = ui.column().classes('items-center justify-center gap-4 py-12 w-full joins-lab-empty')
         with empty_state:
             ui.icon(tool_icon('joins')).classes('text-4xl').style(
                 'color: var(--primary-400);'
@@ -1576,8 +1710,9 @@ def create_joins_lab_page(
                 shelf_pick_button(lambda selection: load_anchor(selection['sys_id']),
                                   props='flat no-caps', confirm_label=tr('Load Anchor'),
                                   testid='joins-lab-shelf-pick')
-        # Builder + search area (hidden until anchor loaded)
-        builder_area = ui.column().classes('w-full gap-3')
+            show_recent = render_joins_start(anchor_input, lambda: _on_load_btn_click(), lambda sid: load_anchor(sid))
+        # The three ways to search and the open way's form (hidden until an anchor loads)
+        builder_area = ui.column().classes('w-full gap-3 jl-work')
         builder_area.set_visibility(False)
 
         # Export progress indicator (hidden by default).
@@ -1588,18 +1723,18 @@ def create_joins_lab_page(
         _export_progress_ref['el'] = export_progress_container
 
         # Candidates section (below builder)
-        candidates_container = ui.column().classes('w-full gap-2')
+        candidates_container = ui.column().classes('w-full gap-2 jl-work')
         # The More filters… dialog's parent: never cleared by a re-render
         filter_dialog_host = ui.element('div')
 
     # -----------------------------------------------------------------------
-    # AnchorViewer placeholder + Known-Joins container (populated when anchor loads)
+    # The fragment: its image (AnchorViewer), its text and its known joins, in tabs
+    # (populated when an anchor loads)
     # -----------------------------------------------------------------------
     with anchor_pane:
-        anchor_viewer_container = ui.column().classes('w-full gap-2 anchor-viewer-container')
-        # Known-joins group — below the transcription in the sticky pane
-        # (UI-SPEC §4)
-        known_joins_container = ui.column().classes('w-full')
+        panel = FragmentPanel(on_change=lambda: _on_change_anchor())
+        anchor_viewer_container = panel.image_host.classes('anchor-viewer-container')
+        known_joins_container = panel.joins_host
 
     # The narrow-screen anchor strip was never built as designed: its label
     # rendered empty below the page, then the sys_id in monospace once an anchor
@@ -1607,216 +1742,39 @@ def create_joins_lab_page(
     # keep the anchor in anchor_strip once the pane has scrolled off.
 
     # -----------------------------------------------------------------------
-    # Builder: row-based builder + Advanced options + Run Search
-    # Built inside builder_area (populated after anchor load).
+    # The three ways to look for the other piece, the form of the open one, and one
+    # row for both forms: Find, the options, Start over.
+    # Built inside builder_area (shown once an anchor loads).
     # -----------------------------------------------------------------------
+    async def _fragment_text(page: int) -> str:
+        """The transcription of the anchor's *page*-th page: the leaf's other side."""
+        sid, volume = _anchor_state.get('sys_id'), _anchor_state.get('volume_ie')
+
+        def run_page_text():
+            found = executor.get_browse_page(sid, absolute_index=page - 1, volume_ie=volume)
+            return (found or {}).get('text') or ''
+        return (await run.io_bound(run_page_text)) or ''
+
     with builder_area:
-        # "Change anchor" — return to the cold-start picker to load a DIFFERENT
-        # fragment (without this, the smart box is hidden once an anchor loads
-        # and there is no way to switch). Full clear/reset is separate.
-        change_anchor_btn = ui.button(
-            tr('Change anchor'), icon='swap_horiz'
-        ).props('flat dense').classes('self-start')
+        # The handlers are coroutines, not lambdas round ensure_future: NiceGUI awaits a
+        # coroutine inside the page's slot, where the export's progress card and its
+        # download can reach the page; a detached task had neither.
+        async def _on_export_csv() -> None:
+            if _export_ref['fn'] is not None:
+                await _export_ref['fn']('csv')
 
-        # Responsa-only options row (Variants / Flexible spacing / Bidirectional)
-        # lives in the options area below; it is hidden outside Responsa-style mode.
-        # The builder notifies us of type changes via on_type_change.
-        _responsa_opts_ref: dict = {'el': None}
+        async def _on_export_xlsx() -> None:
+            if _export_ref['fn'] is not None:
+                await _export_ref['fn']('xlsx')
 
-        def _on_search_type_change(t: str) -> None:
-            el = _responsa_opts_ref['el']
-            if el is not None:
-                el.set_visibility(t == 'responsa')
+        # Shared link: copies a link that reopens this screen. Marks go
+        # in only when "Include my marks" is ticked (off by default).
+        async def _on_copy_link_click() -> None:
+            await _copy_share_link()
 
-        # Anchor builder — replaces the plain textarea.
-        # create_joins_builder() builds its container with `with ui.column() as
-        # container:`, so calling it inside this `with builder_area:` block mounts
-        # the container here automatically — no manual reparenting needed.
-        anchor_builder = create_joins_builder(
-            allow_page_position=True,
-            on_submit=_trigger_search,
-            on_type_change=_on_search_type_change,
-        )
-
-        # Summary bar — shown when builder is collapsed after a search
-        # Tracks visibility state in a mutable dict so the close-over callbacks
-        # can update it.
-        _builder_vis: dict = {'expanded': True}
-        summary_bar_container = ui.row().classes('w-full items-center gap-2 px-1').style(
-            'background: var(--bg-tertiary); border: 1px solid var(--border-light);'
-            ' border-radius: 6px; padding: 6px 10px;'
-        )
-        summary_bar_container.set_visibility(False)
-
-        with summary_bar_container:
-            _summary_label = ui.label('').classes('text-sm flex-grow').style(
-                'color: var(--text-secondary);'
-            )
-            ui.button(
-                icon='edit', on_click=lambda: _expand_builder()
-            ).props('flat dense size=sm').tooltip(tr('Edit search'))
-
-            # Clear/Reset control.
-            # Appears at the trailing end of the collapsed summary bar ONLY (not on
-            # cold start — summary_bar_container is hidden until first search runs).
-            def _on_reset_click() -> None:
-                """Open the Clear/Reset confirmation dialog."""
-                with ui.dialog() as _reset_dialog, ui.card().classes('p-4 gap-3'):
-                    ui.label(tr('Clear Joins Lab')).classes('text-base font-bold')
-                    ui.label(tr(
-                        'This clears your anchor, builder lines, triage verdicts, and filters.'
-                        ' You will start fresh. This cannot be undone.'
-                    )).classes('text-sm').style('max-width: 340px; white-space: normal;')
-                    with ui.row().classes('gap-2 justify-end'):
-                        ui.button(tr('Cancel')).props('flat').on(
-                            'click', lambda: _reset_dialog.close()
-                        )
-                        ui.button(
-                            tr('Clear everything')
-                        ).props('color=negative unelevated').on('click', _do_reset)
-                _reset_dialog.open()
-
-            def _do_reset() -> None:
-                """Confirm: wipe all Joins Lab state and reload to cold start."""
-                clear_joins_lab_state()
-                ui.navigate.to('/joins-lab')
-
-            ui.button(
-                tr('Reset'), icon='clear_all'
-            ).props('flat dense size=sm color=negative').tooltip(
-                tr('Clear all Joins Lab state: anchor, builder, triage, filters')
-            ).on('click', _on_reset_click)
-
-        def _collapse_builder(summary_text: str) -> None:
-            """Collapse the builder to the summary bar.
-
-            Also hides the inline Advanced options (#2) so the other-side search
-            compacts away with the anchor builder — the summary bar carries the
-            other-side info instead.
-            """
-            anchor_builder['container'].set_visibility(False)
-            advanced_options_container.set_visibility(False)
-            _summary_label.set_text(summary_text)
-            summary_bar_container.set_visibility(True)
-            _builder_vis['expanded'] = False
-
-        def _expand_builder() -> None:
-            """Re-expand the builder from the summary bar (Edit button)."""
-            summary_bar_container.set_visibility(False)
-            anchor_builder['container'].set_visibility(True)
-            advanced_options_container.set_visibility(True)
-            _builder_vis['expanded'] = True
-
-        # Search options — INLINE, not hidden in an expansion
-        # (#1): the global toggles + other-side toggle fit on a compact wrap-row, so
-        # they are always visible. The whole container collapses with the builder
-        # after a search (see _collapse_builder, #2).
-        advanced_options_container = ui.column().classes('w-full gap-2').style(
-            'background: var(--bg-tertiary); border: 1px solid var(--border-light);'
-            ' border-radius: 8px; padding: 8px;'
-        )
-        with advanced_options_container:
-            # One compact row: Responsa-only options + the always-visible other-side
-            # toggle. Checkboxes are self-labelled (no sub-headers needed).
-            with ui.row().classes('items-center gap-4 flex-wrap'):
-                # Responsa-style-only options (Variants / Flexible spacing /
-                # Bidirectional). Hidden in the single-line modes via
-                # _on_search_type_change (those modes search like the main bar and
-                # have no responsa_options). Variants drives BOTH builders.
-                responsa_opts_row = ui.row().classes('items-center gap-4 flex-wrap')
-                _responsa_opts_ref['el'] = responsa_opts_row
-                with responsa_opts_row:
-                    variants_cb = ui.checkbox(tr('Variants'), value=False)
-
-                    def _on_variants_change() -> None:
-                        on = bool(variants_cb.value)
-                        anchor_builder['set_variants'](on)
-                        _ob = _other_side.get('builder')
-                        if _ob is not None and 'set_variants' in _ob:
-                            _ob['set_variants'](on)
-                        # Variants is already fired via set_variants → on_change
-                        # (Task 1 B1 wires _persist_state via anchor_builder on_change);
-                        # but if it doesn't fire (e.g. cached value), persist explicitly.
-                        _persist_state()
-
-                    variants_cb.on_value_change(_on_variants_change)
-
-                    flex_cb = ui.checkbox(
-                        tr('Flexible spacing'),
-                        value=_global_opts['flex_spacing'],
-                    )
-
-                    def _on_flex_change(e) -> None:
-                        _global_opts.update({'flex_spacing': bool(e.args)})
-                        _persist_state()
-
-                    flex_cb.on('update:model-value', _on_flex_change)
-
-                    bidir_cb = ui.checkbox(
-                        tr('Bidirectional'),
-                        value=_global_opts['bidirectional'],
-                    )
-
-                    def _on_bidir_change(e) -> None:
-                        _global_opts.update({'bidirectional': bool(e.args)})
-                        _persist_state()
-
-                    bidir_cb.on('update:model-value', _on_bidir_change)
-
-                other_side_cb = ui.checkbox(
-                    tr('Search the other side of the leaf'),
-                    value=False,
-                )
-
-            # Other-side controls container (shown/hidden by checkbox)
-            other_side_controls = ui.column().classes('gap-2 w-full')
-            other_side_controls.set_visibility(False)
-
-            with other_side_controls:
-                # Combine mode: Narrow (AND) / Widen (OR), default AND
-                with ui.row().classes('items-center gap-2'):
-                    ui.label(tr('Combine mode')).classes('text-xs').style(
-                        'color: var(--text-secondary);'
-                    )
-                    combine_select = ui.select(
-                        options={
-                            'AND': tr('Narrow (AND)'),
-                            'OR': tr('Widen (OR)'),
-                        },
-                        value='AND',
-                    ).props('outlined dense').classes('w-36')
-                    # Store the element's normalized `.value` (the option KEY) via
-                    # on_value_change — NOT the raw `update:model-value` payload,
-                    # which for a dict-options select is the Quasar option object
-                    # {'label','value'} (a dict) and silently mis-routes
-                    # apply_cross_side. _coerce_combine_mode is belt-and-braces.
-                    def _on_combine_change():
-                        _other_side.update(combine=_coerce_combine_mode(combine_select.value))
-                        _persist_state()
-
-                    combine_select.on_value_change(_on_combine_change)
-
-                # Other-side builder: its OWN Text Position selector, independent of
-                # the anchor side (allow_page_position=True). Built inside this
-                # `with other_side_controls:` block, so its container mounts here
-                # automatically. Responsa-style only — show_search_type=False.
-                other_builder = create_joins_builder(
-                    allow_page_position=True,
-                    on_submit=_trigger_search,
-                    show_search_type=False,
-                )
-                _other_side['builder'] = other_builder
-
-            def _on_other_side_toggle() -> None:
-                # Read the checkbox's own .value (reliable bool) via on_value_change
-                # — hides the other-side module again when unchecked.
-                enabled = bool(other_side_cb.value)
-                _other_side['enabled'] = enabled
-                other_side_controls.set_visibility(enabled)
-                # Persist other-side enabled/disabled change
-                _persist_state()
-
-            other_side_cb.on_value_change(_on_other_side_toggle)
+        ways = Ways(on_choose=lambda way: _on_choose_way(_way['search'] if way == TEXT else way), on_csv=_on_export_csv, on_xlsx=_on_export_xlsx,
+                    on_copy_link=_on_copy_link_click)
+        _include_marks_ref['el'] = ways.include_marks
 
         # Restoring indicator — shown during auto-restore re-run.
         # Hidden by default (cold start); shown in _bootstrap_anchor when a persisted
@@ -1834,166 +1792,160 @@ def create_joins_lab_page(
                 'text-xs'
             ).style('color: var(--text-tertiary);')
 
-        with ui.row().classes('gap-2 items-center flex-wrap'):
-            search_btn = ui.button(tr('Run Search')).props('color=primary unelevated icon=search')
-            # Stop button — occupies the SAME slot as Run Search (replaces it
-            # while a user-initiated search is in flight).  Hidden by default; swap
-            # visibility with search_btn during execute_joins_search.
-            # NOT shown during auto-restore re-run (_bootstrap_anchor path).
-            stop_btn = (
-                ui.button(tr('Stop'))
-                .props('color=negative unelevated icon=stop_circle')
-                .mark('stop_search_btn')
-                .tooltip(tr('Stop search and show partial results'))
-            )
-            # NOTE: set_visibility() returns None, so it must NOT terminate the
-            # builder chain above (that would make stop_btn None and 500 the page
-            # at stop_btn.on('click', ...)). Hide it on its own statement instead.
+        # What was asked for, how far the search is, and Stop: in the form's place once it runs.
+        live = LiveSearch(on_change=lambda: _fold(False), on_start_over=lambda: _reset_search())
+        with live.progress_box:
+            stop_btn = ui.button(tr('Stop'), icon='stop_circle', color=None).props('flat dense no-caps').classes(
+                'jl-link jl-stop').mark('stop_search_btn').tooltip(tr('Stop search and show partial results'))
             stop_btn.set_visibility(False)
-            # New Search (reset) — parity with /search's restart_alt button. Clears
-            # both builders + results but KEEPS the loaded anchor ("Change anchor"
-            # switches fragments). Wired below, next to the other handlers.
-            new_search_btn = ui.button(icon='restart_alt').props('flat dense round').tooltip(
-                tr('New Search — clear the query and results (keeps the anchor)')
-            )
-            search_status = ui.label('').classes('text-sm').style(
-                'color: var(--text-secondary); display: none;'
-            )
 
-            # 👁 Visual Similarity toggle
-            # This switch is defined here so it close over all page state; the
-            # on_value_change handler is wired after execute_joins_search is defined.
-            vs_switch = ui.switch(tr('Visual Similarity')).props('icon=visibility').style(
+        form_area = ui.column().classes('w-full gap-3').mark('joins-form')
+
+        def _on_form_change() -> None:
+            """Something was typed or chosen in a form: its options, its sentence, the session."""
+            _show_options()
+            _show_sentence()
+            _persist_state()
+
+        with form_area:
+            # Fill in the missing words (web/pages/joins_fill.py)
+            fill = FillForm(on_submit=_trigger_search, on_change=lambda: _persist_state(),
+                            fetch_text=_fragment_text)
+
+            # A search of the texts: one box (web/components/joins_simple.py), or line by line: the
+            # lines of words, the leaf's other side, and what it will find
+            with ui.column().classes('w-full gap-3') as search_form:
+                kind_of_search = Choice(((TEXT, 'Simple search'), (BUILD, 'Line by line')), TEXT, _on_choose_way,
+                                        label=tr('Search the texts'), marker='joins-search-kind')
+                simple = SimpleForm(on_submit=_trigger_search, on_change=lambda: _on_form_change())
+                build_form = ui.column().classes('w-full gap-3')
+            with build_form:
+                anchor_builder = create_joins_builder(allow_page_position=True, on_submit=_trigger_search)
+
+                # Other-side controls container (shown/hidden by checkbox)
+                other_side_controls = ui.column().classes('gap-2 w-full')
+                other_side_controls.set_visibility(False)
+                with other_side_controls:
+                    # Combine mode: Narrow (AND) / Widen (OR), default AND
+                    with ui.row().classes('items-center gap-2'):
+                        ui.label(tr('The other side of the leaf')).classes('jl-question-label')
+                        combine_select = ui.select(
+                            options={
+                                'AND': tr('Narrow (AND)'),
+                                'OR': tr('Widen (OR)'),
+                            },
+                            value='AND',
+                        ).props(f'outlined dense aria-label="{tr("Combine mode")}"').classes('w-36')
+
+                        # Store the element's normalized `.value` (the option KEY) via
+                        # on_value_change — NOT the raw `update:model-value` payload,
+                        # which for a dict-options select is the Quasar option object
+                        # {'label','value'} (a dict) and silently mis-routes
+                        # apply_cross_side. _coerce_combine_mode is belt-and-braces.
+                        def _on_combine_change():
+                            _other_side.update(combine=_coerce_combine_mode(combine_select.value))
+                            _on_form_change()
+
+                        combine_select.on_value_change(_on_combine_change)
+
+                    # Other-side builder: its OWN place on the page, independent of the
+                    # anchor side. Lines of words with signs only — show_search_type=False.
+                    other_builder = create_joins_builder(
+                        allow_page_position=True,
+                        on_submit=_trigger_search,
+                        show_search_type=False,
+                    )
+                    _other_side['builder'] = other_builder
+
+                sentence = ui.html('', sanitize=False).classes('jl-sentence').mark('joins-sentence')
+
+            with ui.element('div').classes('w-full') as find_area:
+                with ui.element('div').classes('jl-find-row'):
+                    search_btn = ui.button(tr('Find'), icon='search').props(
+                        'color=primary unelevated no-caps').classes('jl-find').mark('joins-find')
+                    fill_options = FillOptions(lambda: _persist_state())     # the missing words' own
+                    # Advanced's (Exact and Variants say it themselves). Drives BOTH forms.
+                    variants_cb = ui.checkbox(tr('Spelling may differ'), value=False)
+
+                    def _on_variants_change() -> None:
+                        on = bool(variants_cb.value)
+                        anchor_builder['set_variants'](on)
+                        other_builder['set_variants'](on)
+                        _on_form_change()   # a value the forms had already fires no change of theirs
+
+                    variants_cb.on_value_change(_on_variants_change)
+
+                    flex_cb = ui.checkbox(tr('Flexible spacing'), value=_global_opts['flex_spacing'])
+
+                    def _on_flex_change(e) -> None:
+                        _global_opts.update({'flex_spacing': bool(e.args)})
+                        _persist_state()
+
+                    flex_cb.on('update:model-value', _on_flex_change)
+
+                    bidir_cb = ui.checkbox(tr('Bidirectional'), value=_global_opts['bidirectional'])
+
+                    def _on_bidir_change(e) -> None:
+                        _global_opts.update({'bidirectional': bool(e.args)})
+                        _persist_state()
+
+                    bidir_cb.on('update:model-value', _on_bidir_change)
+
+                    other_side_cb = ui.checkbox(tr('The other side of the leaf too'), value=False).mark(
+                        'joins-other-side')
+
+                    def _on_other_side_toggle() -> None:
+                        # Read the checkbox's own .value (reliable bool) via on_value_change
+                        # — hides the other-side module again when unchecked.
+                        enabled = bool(other_side_cb.value)
+                        _other_side['enabled'] = enabled
+                        other_side_controls.set_visibility(enabled)
+                        fill.set_both(enabled)
+                        _on_form_change()
+
+                    other_side_cb.on_value_change(_on_other_side_toggle)
+
+                    # Start over: the words, the options, the results and the filters go; the
+                    # fragment and the marks stay ("Change" switches fragments). Wired below.
+                    new_search_btn = ui.button(tr('Start over'), icon='restart_alt').props(
+                        'flat dense no-caps').classes('jl-link jl-start-over').mark('joins-start-over').tooltip(
+                        tr('Clear the words, the options and the results. The fragment and your marks stay.'))
+
+        search_status = ui.label('').classes('jl-status').style('display: none;')
+
+        _link_marks_note_ref['el'] = ui.label('').classes('text-xs').mark(
+            'joins-link-marks-note'
+        ).style('color: var(--text-secondary); display: none;')
+
+        # SELECTION-scoped bulk actions — appear over the results when
+        # ≥1 candidate is selected (grid checkboxes OR table multi-select feed
+        # the shared _selected set).  Works in BOTH the images and the table.
+        # _on_add_to_list_click / _on_add_to_puzzle_click are defined below;
+        # the lambdas resolve them at click time (late binding).
+        _bulk_actions_bar = ui.row().classes('gap-1 items-center jl-selection').style(
+            'display:none;'
+        )
+        _bulk_bar_ref['bar'] = _bulk_actions_bar
+        with _bulk_actions_bar:
+            _bulk_count_label = ui.label('').classes('text-sm').style(
                 'color: var(--text-secondary);'
             )
-            _vs_switch_ref['el'] = vs_switch
-
-            vs_status_label = ui.label('').classes('text-xs').style(
-                'color: var(--text-secondary); display: none;'
+            _bulk_bar_ref['label'] = _bulk_count_label
+            ui.button(
+                tr('Add to List'), icon='playlist_add',
+                on_click=lambda: _on_add_to_list_click(),
+            ).props('flat dense no-caps icon-right=lock').tooltip(
+                tr('Sign in to add candidates to a list')
             )
-            _vs_status_ref['el'] = vs_status_label
-
-            # A2: Grid/Table view toggle — flips _view_mode and re-renders WITHOUT
-            # resetting _triage or _current_page (triage/page survive a view switch).
-            def _on_view_toggle_click() -> None:
-                """Toggle between Grid and Table view without resetting triage/page."""
-                if _view_mode['value'] == 'grid':
-                    _view_mode['value'] = 'table'
-                    view_toggle_btn.set_text(tr('Grid'))
-                else:
-                    _view_mode['value'] = 'grid'
-                    view_toggle_btn.set_text(tr('Table'))
-                card_size_toggle.set_visibility(_view_mode['value'] == 'grid')
-                # Re-render without clearing _triage or resetting _current_page
-                _re_render_candidates_surface()
-                # Persist view mode change
-                _persist_state()
-
-            view_toggle_btn = ui.button(tr('Table')).props('flat dense').tooltip(
-                tr('Switch between Grid and Table view')
+            ui.button(
+                tr('Add to Puzzle'), icon=tool_icon('puzzle'),
+                on_click=lambda: _on_add_to_puzzle_click(),
+            ).props('flat dense no-caps').mark('bulk_add_to_puzzle').tooltip(
+                tr('Add anchor + selected candidates to the Fragment Puzzle')
             )
-            view_toggle_btn.on('click', _on_view_toggle_click)
-
-            # Card size: Small fits more cards per row, Large
-            # shows bigger thumbnails. Grid view only; remembered per visitor.
-            def _on_card_size_change(e) -> None:
-                _card_size['value'] = normalize_card_size(e.value)
-                safe_user_set(_CARD_SIZE_STORAGE_KEY, _card_size['value'])
-                _re_render_candidates_surface()
-
-            card_size_toggle = ui.toggle(
-                {'s': tr('Small'), 'm': tr('Medium'), 'l': tr('Large'), 'xl': tr('Extra large')},
-                value=_card_size['value'],
-            ).props('dense no-caps').mark('joins-card-size').tooltip(tr('Card size'))
-            card_size_toggle.set_visibility(_view_mode['value'] == 'grid')
-            card_size_toggle.on_value_change(_on_card_size_change)
-
-            # Export — PERSISTENT toolbar control.
-            # Operates on the FULL filtered/sorted candidate set (≤500), NOT the
-            # table selection.  Visible in both Grid and Table view.
-            # _on_export_click is defined below after all handlers are defined;
-            # wired via _export_ref (late-bind pattern matching _submit_ref).
-            # Canonical NiceGUI dropdown (q-btn-dropdown + q-menu): opens reliably
-            # on its OWN click only, and auto-closes on item select. Replaces the
-            # earlier bare ui.button + sibling ui.menu, whose q-menu parent-click
-            # listener popped open whenever any sibling toolbar control (Run
-            # Search / the VS toggle) was clicked, and whose nested-in-button
-            # variant didn't open at all.
-            # Root cause: the item on_click previously wrapped the
-            # export coroutine in `lambda: asyncio.ensure_future(...)`, which returns
-            # an asyncio.Task.  NiceGUI's handle_event EXCLUDES asyncio.Task from its
-            # "await the awaitable inside the parent slot" path (events.py:
-            # `not isinstance(result, asyncio.Task)`), so the detached task ran
-            # WITHOUT the client/slot context — `with progress_el:` mounted nowhere
-            # (no progress bar) and `ui.download` could not reach the client (no file,
-            # just a flicker).  Returning the COROUTINE directly lets NiceGUI run it
-            # inside the live parent slot, so the progress card renders and the
-            # download fires.
-            async def _on_export_csv() -> None:
-                if _export_ref['fn'] is not None:
-                    await _export_ref['fn']('csv')
-
-            async def _on_export_xlsx() -> None:
-                if _export_ref['fn'] is not None:
-                    await _export_ref['fn']('xlsx')
-
-            _export_btn = ui.dropdown_button(
-                tr('Export'), icon='download', auto_close=True,
-            ).props('flat dense')
-            _export_btn.tooltip(tr('Export candidates to CSV or Excel'))
-            with _export_btn:
-                ui.item(tr('CSV'), on_click=_on_export_csv)
-                ui.item(tr('Excel (XLSX)'), on_click=_on_export_xlsx)
-
-            # Shared link: copies a link that reopens this screen. Marks go
-            # in only when "Include my marks" is ticked (off by default).
-            async def _on_copy_link_click() -> None:
-                await _copy_share_link()
-
-            with ui.row().classes('gap-0 items-center no-wrap'):
-                ui.button(
-                    tr('Copy Link'), icon='link', on_click=_on_copy_link_click,
-                ).props('flat dense').mark('joins-copy-link').tooltip(
-                    tr('Copy a link that opens this screen')
-                )
-                # Not 'dense': the render tests tell the grid cards' selection
-                # boxes apart as the page's dense checkboxes.
-                _include_marks_ref['el'] = ui.checkbox(
-                    tr('Include my marks'), value=False,
-                ).props('size=sm').classes('text-xs').mark('joins-link-include-marks')
-            _link_marks_note_ref['el'] = ui.label('').classes('text-xs').mark(
-                'joins-link-marks-note'
-            ).style('color: var(--text-secondary); display: none;')
-
-            # SELECTION-scoped bulk actions — appear NEXT TO Export when
-            # ≥1 candidate is selected (grid checkboxes OR table multi-select feed
-            # the shared _selected set).  Works in BOTH Grid and Table view.
-            # _on_add_to_list_click / _on_add_to_puzzle_click are defined below;
-            # the lambdas resolve them at click time (late binding).
-            _bulk_actions_bar = ui.row().classes('gap-1 items-center').style(
-                'display:none;'
-            )
-            _bulk_bar_ref['bar'] = _bulk_actions_bar
-            with _bulk_actions_bar:
-                _bulk_count_label = ui.label('').classes('text-sm').style(
-                    'color: var(--text-secondary);'
-                )
-                _bulk_bar_ref['label'] = _bulk_count_label
-                ui.button(
-                    tr('Add to List'), icon='playlist_add',
-                    on_click=lambda: _on_add_to_list_click(),
-                ).props('flat dense icon-right=lock').tooltip(
-                    tr('Sign in to add candidates to a list')
-                )
-                ui.button(
-                    tr('Add to Puzzle'), icon=tool_icon('puzzle'),
-                    on_click=lambda: _on_add_to_puzzle_click(),
-                ).props('flat dense').mark('bulk_add_to_puzzle').tooltip(
-                    tr('Add anchor + selected candidates to the Fragment Puzzle')
-                )
-                ui.button(
-                    icon='clear', on_click=lambda: _clear_selection(),
-                ).props('flat dense round').tooltip(tr('Clear selection'))
+            ui.button(
+                icon='clear', on_click=lambda: _clear_selection(),
+            ).props('flat dense round').tooltip(tr('Clear selection'))
 
     # -----------------------------------------------------------------------
     # Async helpers
@@ -2731,6 +2683,11 @@ def create_joins_lab_page(
                     confirmed_only=False,  # Show proposed + confirmed
                     force_refresh=force_refresh,
                 )
+                members = [d.get('document_id') for d in (data or {}).get('fragment_details') or []]
+
+                def _their_libraries() -> dict:     # which library's images each one's come from
+                    return {sid: executor.get_library_for_id(sid) or '' for sid in members if sid}
+                libraries = await run.io_bound(_their_libraries) or {}
             except Exception:
                 if anchor_gen != _anchor_generation['value']:
                     return
@@ -2762,16 +2719,33 @@ def create_joins_lab_page(
             _user = GlobalAuthState.get_user() if GlobalAuthState.is_logged_in() else None
             _current_uid = _user['id'] if _user else None
 
+            def _on_compare_join(member_sys_id: str, member_shelfmark: str) -> None:
+                known = Candidate(sys_id=member_sys_id, page=None, uid=f'{member_sys_id}|known',
+                                  shelfmark=member_shelfmark)
+                _open_compare(known, among=[known])
+
+            def _read_joins_again() -> None:       # the form calls it plainly, awaiting nothing
+                asyncio.ensure_future(
+                    _load_known_joins(sys_id, shelfmark, pgpid, anchor_gen=anchor_gen, force_refresh=True))
+
+            def _on_add_join() -> None:
+                show_add_join_form(shelfmark or sys_id, sys_id, on_refresh=_read_joins_again)
+
             known_joins_container.clear()
             with known_joins_container:
-                render_known_joins_group(
+                panel.set_joins_count(render_known_joins_group(
                     data,
                     current_shelfmark=shelfmark,
                     current_sys_id=sys_id,
                     on_reanchor=_on_reanchor,
                     on_remove_join=_on_remove_join_click,
                     current_user_id=_current_uid,
-                )
+                    on_compare=_on_compare_join,
+                    on_add_to_puzzle=_on_add_candidate_to_puzzle_click,
+                    on_add_join=_on_add_join,
+                    thumbnail=lambda sid, name: build_thumbnail_url(
+                        sid, None, name, libraries.get(sid, '')),
+                ))
         except RuntimeError:
             return  # client/tab deleted mid-fetch — benign teardown
 
@@ -2813,22 +2787,18 @@ def create_joins_lab_page(
         _anchor_state['sys_id'] = sys_id
         _anchor_state['fl_id'] = fl_id
         _anchor_state['volume_ie'] = volume_ie
+        # A1: the page and (below) the shelfmark, so Compare can pass the REAL folio and
+        # shelfmark to the anchor pane (not hardcoded 1/''). None: the first page.
+        _anchor_state['page'] = page
 
         # Swap empty state → anchor + builder
         empty_state.set_visibility(False)
         builder_area.set_visibility(True)
 
         # On every anchor swap (including the known-joins re-anchor pin),
-        # clear the stale candidate grid from the PREVIOUS anchor and restore the
-        # builder to its expanded state (hiding the collapsed summary bar left
-        # behind by the previous search). We preserve the TYPED builder
-        # rows — this only resets candidate output + builder visibility, never the
-        # row content. (_on_change_anchor resets the same state on the manual
-        # "Change anchor" path; the re-anchor path previously did not.)
+        # clear the candidates of the PREVIOUS anchor. The built search's TYPED lines
+        # stay; the missing words go, since they stood at the other fragment's tear.
         candidates_container.clear()
-        anchor_builder['container'].set_visibility(True)
-        summary_bar_container.set_visibility(False)
-        _builder_vis['expanded'] = True
         search_status.style('display: none;')
 
         # Triage resets on re-anchor; VS invalidates
@@ -2850,15 +2820,33 @@ def create_joins_lab_page(
         _enrich_gen['value'] += 1   # a batch for the old anchor lands nowhere
         _current_page['value'] = 0
 
-        # VS invalidate on re-anchor — clear cached look-alikes
-        # and schedule a re-fetch if the toggle is currently ON.
+        # VS invalidate on re-anchor — the look-alikes are counted for the NEW anchor
+        # while its image loads, and the way to search opens once they are.
+        _vs_known.clear()
         _vs_candidates.clear()
         _vs_anchor_sid['value'] = None
-        if _vs_on['value']:
-            # Schedule a re-fetch for the NEW anchor (fire-and-forget)
-            asyncio.ensure_future(_do_vs_fetch_and_update(sys_id))
+        _way.update(value=_way['value'] if _way['chosen'] else None, ran=None)
+        ways.set_lookalikes(None)
+        panel.new_fragment()
+        fill.new_fragment()
+        _settle_way()
+        look_alikes_counted = asyncio.ensure_future(_count_look_alikes(sys_id, _my_anchor_gen))
 
-        # Build AnchorViewer in the anchor pane
+        first_page = {'value': True}
+
+        def _on_fragment_page(p_num: int) -> None:
+            """The viewer has drawn a page: its names and text are the panel's and the form's."""
+            if _my_anchor_gen != _anchor_generation['value']:
+                return
+            panel.show_page(viewer)
+            fill.show_page(viewer.folio or p_num, viewer.folios, viewer.page_text)
+            _show_options()
+            if not first_page['value']:   # the reader turned the page: Compare, links and the session follow
+                _anchor_state['page'] = p_num
+                _persist_state()
+            first_page['value'] = False
+
+        # Build AnchorViewer in the panel's Image tab, its transcription in the Text tab
         anchor_viewer_container.clear()
         with anchor_viewer_container:
             viewer = AnchorViewer(
@@ -2866,12 +2854,18 @@ def create_joins_lab_page(
                 fl_id=fl_id,
                 p_num=page,
                 volume_ie=volume_ie,
+                on_page_loaded=_on_fragment_page,
+                text_host=panel.text_host,
+                suppress_shelfmark_header=True,   # the panel's head names the fragment
                 # NO executor= / browse-dict image arg — AnchorViewer
                 # self-resolves the rich BrowsePage via service.get_browse_page()
             )
+            viewer.set_text_size(panel.text_size())
             # update_content() is async — must be awaited (new-HIGH; I/O runs
             # off the event loop via run.io_bound inside AnchorViewer)
             await viewer.update_content(p_num=page)
+        if _my_anchor_gen != _anchor_generation['value']:
+            return      # another fragment was chosen while this one opened: the names and the session are its own
 
         # Persist the anchor — only identity fields, no blobs
         write_anchor(sys_id, anchor_fl_id=fl_id, anchor_volume_ie=volume_ie)
@@ -2895,10 +2889,9 @@ def create_joins_lab_page(
             shelfmark, _ = meta_result
         except Exception:
             shelfmark = ''
+        if _my_anchor_gen != _anchor_generation['value']:
+            return
 
-        # A1: store the resolved page + shelfmark into _anchor_state so Compare
-        # can pass the REAL folio and shelfmark to the anchor pane (not hardcoded 1/'').
-        _anchor_state['page'] = page  # page arg is the resolved folio (or None for first)
         _anchor_state['shelfmark'] = shelfmark
 
         # The narrow-screen strip names the anchor; its script copies the image.
@@ -2910,143 +2903,55 @@ def create_joins_lab_page(
         # discarded if a newer anchor is loaded before it returns (MED, CR).
         asyncio.ensure_future(_load_known_joins(sys_id, shelfmark, anchor_gen=_my_anchor_gen))
 
-        # Fire-and-forget VS-data probe — hide the VS toggle when the
-        # anchor has zero look-alikes (not just disable — set_visibility(False)).
-        asyncio.ensure_future(_probe_vs_data_and_update_toggle(sys_id, _my_anchor_gen))
+        if _link_replay['active']:
+            await look_alikes_counted   # what is being opened may be the look-alikes
 
         _sync_address_bar()
 
     # -----------------------------------------------------------------------
-    # VS toggle visibility probe
+    # Look-alikes (visual similarity)
     # -----------------------------------------------------------------------
 
-    async def _probe_vs_data_and_update_toggle(anchor_sid: str, my_anchor_gen: int) -> None:
-        """Probe VS data availability for anchor_sid and hide/show the toggle.
+    async def _count_look_alikes(anchor_sid: str, my_anchor_gen: int) -> None:
+        """Say on the first way's card how many fragments look like the anchor, and open
+        the anchor's way (_settle_way).
 
-        Called fire-and-forget from load_anchor (each re-anchor triggers a fresh probe).
-
-        Off-loop discipline: the probe call `svc.get_suggestions(anchor_sid, 1)` is a
-        METHOD on the service instance (L1 — NOT a free function); it is dispatched via
-        run.io_bound so it runs off the NiceGUI event loop.
-
-        Generation guard: if the anchor changed while the probe was in flight, the result
-        is stale — we discard it and do NOT mutate the VS toggle for the new anchor.
-
-        The entire body is wrapped in try/except RuntimeError: return.
-
-        Behaviour:
-          empty result  → set_visibility(False) — toggle removed from flex row (no placeholder)
-          non-empty     → set_visibility(True)  — toggle rendered normally
+        Off-loop discipline: `get_suggestions` is a METHOD on the service instance (a
+        local SQLite read); it runs via run.io_bound. "Not available" (no data file, or
+        the read failed) is told apart from a fragment with no look-alikes.
+        Generation guard: a count for an anchor since replaced is dropped.
         """
+        def run_vs_probe():
+            if not _check_vs_service_available():
+                return None
+            return get_vs_service(thread_safe=True).get_suggestions(anchor_sid, _VS_LIMIT)
+
         try:
-            if my_anchor_gen != _anchor_generation['value']:
-                return  # stale probe from previous anchor
-
-            def run_vs_probe():
-                svc = get_vs_service(thread_safe=True)
-                return svc.get_suggestions(anchor_sid, 1)
-
-            probe_result = await run.io_bound(run_vs_probe)
-
-            # Generation re-check after the await (anchor may have changed during I/O)
+            try:
+                found = await run.io_bound(run_vs_probe)
+            except Exception:
+                logger.info('joins-lab: the look-alikes could not be counted', exc_info=True)
+                found = None
             if my_anchor_gen != _anchor_generation['value']:
                 return
-
-            vs_el = _vs_switch_ref.get('el')
-            if vs_el is None:
-                return  # VS toggle not yet built
-
-            has_vs_data = bool(probe_result)
-            vs_el.set_visibility(has_vs_data)
-
+            _vs_known[:] = _map_vs_suggestions_to_candidates(found or [])
+            ways.set_lookalikes(None if found is None else len(_vs_known), available=found is not None)
+            _settle_way()
         except RuntimeError:
-            return  # NiceGUI client disconnected
-
-    # -----------------------------------------------------------------------
-    # VS toggle helpers
-    # -----------------------------------------------------------------------
-
-    def _update_vs_status_label() -> None:
-        """Update the VS status label to reflect the current toggle state."""
-        label_el = _vs_status_ref.get('el')
-        if label_el is None:
-            return
-        if _vs_loading['value']:
-            label_el.set_text(tr('Loading visual similarity…'))
-            label_el.style('display: inline; color: var(--text-secondary);')
-        elif not _vs_on['value']:
-            label_el.set_text('')
-            label_el.style('display: none;')
-        else:
-            n = len([c for c in _filtered_candidates if c.via_vs])
-            if n > 0:
-                label_el.set_text(tr('Visual Similarity') + f' ({n})')
-                label_el.style('display: inline; color: var(--q-warning);')
-            elif _vs_candidates:
-                # VS returned results but none survived the intersection
-                label_el.set_text(
-                    tr('No candidates match both text and visual similarity. '
-                       'Try clearing the builder for VS-only browse.')
-                )
-                label_el.style('display: inline; color: var(--q-warning); font-size:0.8rem;')
-            else:
-                # VS service returned empty (no data for this anchor)
-                label_el.set_text(tr('No visual similarity data for this fragment'))
-                label_el.style('display: inline; color: var(--text-secondary);')
-
-    def _apply_vs_unavailable_affordance() -> None:
-        """F-VSavail: disable the VS switch and surface 'unavailable' string.
-
-        Called after the off-loop availability probe returns False.
-        Distinct from 'no data for this fragment' (which means available + 0 results).
-        """
-        vs_switch_el = _vs_switch_ref.get('el')
-        if vs_switch_el is not None:
-            vs_switch_el.disable()
-        label_el = _vs_status_ref.get('el')
-        if label_el is not None:
-            label_el.set_text(tr('Visual similarity unavailable'))
-            label_el.style('display: inline; color: var(--text-secondary);')
+            return  # client/tab deleted meanwhile
 
     async def _do_vs_fetch_and_update(anchor_sid: str) -> None:
-        """Fetch VS candidates off-loop and update the display.
-
-        Used by the toggle ON handler and by re-anchor invalidation when VS is ON.
-        After fetch: recomputes _apply_vs_merge, updates _filtered_candidates,
-        and re-renders the surface.
-
-        F-VSavail: first time called, probes VS availability via run.io_bound
-        (_check_vs_service_available). When unavailable: disables the switch +
-        surfaces tr('Visual similarity unavailable') INSTEAD of silently returning [].
+        """Fetch the look-alikes with their names off-loop, for the first way.
 
         The WHOLE body is wrapped in ``try/except RuntimeError``
         so a client-deleted teardown (tab closed mid-fetch) does not propagate out.
         """
         try:
-            # F-VSavail: probe availability off-loop on first VS fetch attempt
-            if not _vs_available['checked']:
-                available = await run.io_bound(_check_vs_service_available)
-                if available is None:
-                    return  # cancelled or app stopping: probe again next time
-                _vs_available['checked'] = True
-                _vs_available['available'] = available
-                if not available:
-                    _apply_vs_unavailable_affordance()
-                    return  # VS is not available — do not proceed
-
-            # If we already know it's unavailable, bail immediately
-            if not _vs_available['available']:
-                _apply_vs_unavailable_affordance()
-                return
-
-            _vs_loading['value'] = True
-            _update_vs_status_label()
+            _vs_loading['value'] = anchor_sid
             try:
                 vs_cands = await _fetch_vs_candidates(anchor_sid)
             except Exception:
                 vs_cands = []
-            finally:
-                _vs_loading['value'] = False
 
             # Check the anchor hasn't changed while we were fetching
             if _anchor_state.get('sys_id') != anchor_sid:
@@ -3119,83 +3024,30 @@ def create_joins_lab_page(
                     logger.debug('VS metadata enrichment failed', exc_info=True)
                     # vs_cands stays as-is (no metadata, but still usable)
 
+                if _anchor_state.get('sys_id') != anchor_sid:
+                    return  # changed while their names were read
+
+            _vs_loading['value'] = None
             _vs_candidates.clear()
             _vs_candidates.extend(vs_cands)
             _vs_anchor_sid['value'] = anchor_sid
             # VS look-alikes changed — refresh the tab snapshot.
             _persist_results_snapshot()
 
-            vs_switch_el = _vs_switch_ref.get('el')
-            if vs_switch_el is not None and vs_switch_el.value:
-                # Toggle is still ON — recompute from RAW baseline via single helper (G2)
-                anchor_sid_now = _anchor_state.get('sys_id') or ''
-                display = _compute_display_candidates()
-                _all_candidates.clear()
-                _all_candidates.extend(display)
-                filtered = _filtered(display, anchor_sid_now)
-                _filtered_candidates.clear()
-                _filtered_candidates.extend(filtered)
-                _current_page['value'] = 0
-                # Re-render. Candidates the filters hide all still get the grid, whose
-                # toolbar undoes them; the messages below are for no candidates.
-                candidates_container.clear()
-                if display:
-                    with candidates_container:
-                        _render_candidates_surface()
-                else:
-                    # VS on + empty builder + no VS data OR empty intersection
-                    with candidates_container:
-                        if not _vs_candidates:
-                            ui.label(tr('No visual similarity data for this fragment')).style(
-                                'color: var(--text-secondary);'
-                            )
-                        else:
-                            ui.label(
-                                tr('No candidates match both text and visual similarity. '
-                                   'Try clearing the builder for VS-only browse.')
-                            ).style('color: var(--text-secondary);')
-            _update_vs_status_label()
+            if _way['value'] == LOOK:
+                _show_results()
+            _enrich_all()
         except RuntimeError:
             return  # client/tab deleted mid-fetch — benign teardown
+        finally:
+            if _vs_loading['value'] == anchor_sid:      # another fragment's reading goes on
+                _vs_loading['value'] = None
 
-    def _on_vs_toggle_change() -> None:
-        """Handle 👁 VS toggle ON/OFF."""
-        vs_switch_el = _vs_switch_ref.get('el')
-        if vs_switch_el is None:
-            return
-        is_on = bool(vs_switch_el.value)
-        _vs_on['value'] = is_on
-
-        anchor_sid = _anchor_state.get('sys_id') or ''
-        if not is_on:
-            # Toggle OFF — recompute from RAW baseline via single helper (G2)
-            # _vs_on['value'] is already False; _compute_display_candidates reads it
-            display = _compute_display_candidates()
-            _all_candidates.clear()
-            _all_candidates.extend(display)
-            _current_page['value'] = 0
-            _re_render_candidates_surface()
-            _update_vs_status_label()
-            # VS toggle OFF — persist the new vs_on state.
-            _persist_results_snapshot()
-            _sync_address_bar()
-            return
-
-        # Toggle ON — check if we need to fetch VS candidates
-        if _vs_anchor_sid['value'] != anchor_sid or not _vs_candidates:
-            # Need a fresh fetch (the fetch persists the snapshot on completion)
-            asyncio.ensure_future(_do_vs_fetch_and_update(anchor_sid))
-        else:
-            # Already have VS candidates for this anchor — recompute from RAW baseline (G2)
-            display = _compute_display_candidates()
-            _all_candidates.clear()
-            _all_candidates.extend(display)
-            _current_page['value'] = 0
-            _re_render_candidates_surface()
-            _update_vs_status_label()
-            # VS toggle ON (cached) — persist the new vs_on state.
-            _persist_results_snapshot()
-        _sync_address_bar()
+    def _on_only_alike(on: bool) -> None:
+        """"Only visual similarity suggestions": narrows a search's results, or not."""
+        _vs_on['value'] = on
+        _show_results()
+        _persist_results_snapshot()
 
     async def _on_load_btn_click() -> None:
         """Handle the Load Anchor button / Enter key in the smart box."""
@@ -3654,20 +3506,15 @@ def create_joins_lab_page(
         known_joins_container.clear()
         candidates_container.clear()
         anchor_strip.set_visibility(False)
-        # Restore the builder to visible (cancel any collapse)
-        anchor_builder['container'].set_visibility(True)
-        summary_bar_container.set_visibility(False)
-        _builder_vis['expanded'] = True
+        _way.update(value=None, chosen=False)   # the next fragment opens at its own first way
         builder_area.set_visibility(False)
         empty_state.set_visibility(True)
+        show_recent()
 
     def _reset_search() -> None:
-        """New Search (parity with /search): clear both builders + results.
-
-        Resets the anchor builder (one empty line / Exact / Anywhere), the
-        other-side builder + its toggles, the global option toggles, and the
-        candidate grid — but KEEPS the loaded anchor. Use "Change anchor" to
-        switch fragments. Mirrors the restart_alt reset on /search.
+        """Start over: clear the words of both forms, their options, the results and
+        the filters — but KEEP the loaded anchor, its look-alikes and the marks, which
+        are about the fragments and not about one search. "Change" switches fragments.
         """
         # Supersede any in-flight search so its results cannot land in
         # the freshly-cleared grid.
@@ -3679,7 +3526,10 @@ def create_joins_lab_page(
         if _ri is not None:
             _ri.style('display: none;')
 
-        # Anchor builder back to clean defaults
+        # Both forms back to clean defaults
+        fill.clear_words()
+        fill_options.restore({})
+        simple.reset()
         anchor_builder['reset']()
 
         # Other side: uncheck + hide + reset combine + clear its builder.
@@ -3704,27 +3554,21 @@ def create_joins_lab_page(
         flex_cb.value = False
         bidir_cb.value = False
 
-        # Results + builder visibility (anchor_builder.reset() restored type to
-        # Responsa-style, so the responsa-only options row is shown again).
-        candidates_container.clear()
-        # A New Search wipes results — drop the per-tab snapshot
+        # Start over wipes the results — drop the per-tab snapshot
         # (same anchor, so the restore anchor-match guard would NOT catch it) and
         # clear the selection + bulk toolbar.
         clear_results_snapshot()
         _refused['value'] = False
         _raw_text_candidates.clear()
-        _all_candidates.clear()
-        _filtered_candidates.clear()
-        _vs_candidates.clear()
-        _vs_anchor_sid['value'] = None
+        _way['ran'] = None
+        _vs_on['value'] = False
+        _filter_state.update(_no_filters())
         _selected.clear()
         _refresh_bulk_toolbar()
-        summary_bar_container.set_visibility(False)
-        anchor_builder['container'].set_visibility(True)
-        advanced_options_container.set_visibility(True)
-        _builder_vis['expanded'] = True
         search_status.set_text('')
         search_status.style('display: none;')
+        _show_way(_way['value'])
+        _persist_state()
 
     def _on_stop_click() -> None:
         """Stop-with-partials: request cooperative search abort.
@@ -3736,7 +3580,7 @@ def create_joins_lab_page(
         await — so the partial results ARE rendered (not discarded).
 
         The UI immediately transitions to the "Stopping…" affordance so the user
-        knows the stop was registered. The actual UI switch back to Run Search
+        knows the stop was registered. The actual UI switch back to Find
         happens in execute_joins_search's outer ``finally`` block, which
         fires once the run.io_bound worker thread has been cooperatively aborted.
 
@@ -3751,7 +3595,6 @@ def create_joins_lab_page(
         stop_btn.props('loading=true disabled=true')
 
     load_btn.on('click', _on_load_btn_click)
-    change_anchor_btn.on('click', _on_change_anchor)
     new_search_btn.on('click', _reset_search)
     anchor_input.on('keydown.enter', _on_load_btn_click)
     lists_btn.on('click', _on_lists_btn_click)
@@ -3761,8 +3604,15 @@ def create_joins_lab_page(
     # Off-loop search with timeout + cancellation + latest-wins + stale-gen
     # -----------------------------------------------------------------------
 
+    def _take_results(way: str, candidates: list, hits: list, rows: list) -> None:
+        """A search's results, the first or all, as the page's own; the marks stay, whatever found them."""
+        _way.update(ran=way, hits=hits, fits=fits_of(rows))
+        _raw_text_candidates.clear()
+        _raw_text_candidates.extend(candidates)
+
     async def execute_joins_search() -> None:
-        """Run the Joins Lab search off the event loop.
+        """Run the open form's search off the event loop. The form folds into one line, and the
+        first results show under it while the rest are read (web/components/joins_live.py).
 
         Implementation (all three legs):
           1. TIMEOUT: asyncio.wait_for(..., timeout=_SEARCH_TIMEOUT_SECONDS)
@@ -3777,158 +3627,51 @@ def create_joins_lab_page(
         InterruptedError when superseded, aborting the core scan loop early and
         freeing the run.io_bound worker THREAD (not just the asyncio wrapper).
 
-        Additions:
-          - Reads from anchor_builder (not the textarea)
-          - Text Position routing: 'line_start'/'line_end' go directly to
-            execute_search(text_position=...) — NOT into SideQuery (would raise
-            ValueError at shared/joins_lab.py:67-71)
-          - _merge_globals_web(ro, _global_opts) applied after compose() to
-            re-inject flex_spacing + bidirectional
-
         Addition (cross-side block):
           - Other-side builder drives apply_cross_side via run_cross_side_core
             dispatched via run.io_bound (CI guard; literal function name)
           - _merge_globals_web applied to b_ro inside run_cross_side_core too
         """
-        # Validate / build / compose BEFORE bumping the generation or
-        # cancelling the in-flight task. An early return here (empty input, engine
-        # not ready, compose() ValueError) must NOT supersede a running search —
-        # otherwise the older run's finally would see a stale generation and never
-        # clear the loading affordance. The latest-wins bump+cancel happens only
-        # once we know a real replacement search will start (just below compose()).
+        # An early return here (nothing typed, no engine) must not supersede a running
+        # search, whose own finally clears the page's loading state: so all that can fail
+        # comes before the generation is bumped.
 
         # Step 1: Validate inputs
-        # F1: VS-only empty-builder branch — when 👁 is ON + builder is empty,
-        # BYPASS the text-search early return and render the pure VS union instead.
-        if anchor_builder['is_empty']():
-            if _vs_on['value']:
-                # VS-ONLY branch: fetch look-alikes and render merge_candidates([], vs)
-                # Cancel any in-flight search before starting this branch so
-                # the prior task's cooperative-cancel fires immediately and frees the
-                # worker thread (the generation bump alone was sufficient for result
-                # gating, but explicit cancel avoids resource waste).
-                _cancel_current_search()
-                anchor_sid_f1 = _anchor_state.get('sys_id') or ''
-                # Reset stop flag before this user-initiated VS-only search.
-                _stop_requested['value'] = False
-                _search_generation['value'] += 1
-                my_gen_f1 = _search_generation['value']
-                _is_running['value'] = True
-                # Swap Run Search → Stop (VS-only is user-initiated).
-                search_btn.set_visibility(False)
-                stop_btn.set_text(tr('Stop'))
-                stop_btn.props(remove='loading disabled')
-                stop_btn.set_visibility(True)
-                candidates_container.clear()
-                search_status.set_text(tr('Loading visual similarity…'))
-                search_status.style('display: block;')
-                try:
-                    if _vs_anchor_sid['value'] != anchor_sid_f1 or not _vs_candidates:
-                        vs_cands_f1 = await _fetch_vs_candidates(anchor_sid_f1)
-                        _vs_candidates.clear()
-                        _vs_candidates.extend(vs_cands_f1)
-                        _vs_anchor_sid['value'] = anchor_sid_f1
-                    else:
-                        vs_cands_f1 = list(_vs_candidates)
-                    if not _should_apply_results(my_gen_f1, _search_generation):
-                        return
-                    final_f1 = _apply_vs_merge([], vs_cands_f1, vs_on=True, builder_has_query=False)
-                    _all_candidates.clear()
-                    _all_candidates.extend(final_f1)
-                    _triage.clear()
-                    _link_marks.clear()
-                    _current_page['value'] = 0
-                    anchor_sid_now = _anchor_state.get('sys_id') or ''
-                    filtered_f1 = _filtered(final_f1, anchor_sid_now)
-                    _filtered_candidates.clear()
-                    _filtered_candidates.extend(filtered_f1)
-                    candidates_container.clear()
-                    search_status.style('display: none;')
-                    with candidates_container:
-                        if _all_candidates:   # even if the filters hide them all
-                            _render_candidates_surface()
-                        else:
-                            ui.label(
-                                tr('No visual similarity data for this fragment')
-                            ).style('color: var(--text-secondary);')
-                    # Fire enrichment off-loop for ALL candidates, not only the filtered
-                    # ones: the filters read the enrichment (domain, material), so
-                    # a filter applied before it lands must not decide what gets it.
-                    asyncio.ensure_future(_do_enrich_and_update(list(_all_candidates)))
-                finally:
-                    if _is_running['value'] and my_gen_f1 == _search_generation['value']:
-                        _is_running['value'] = False
-                        # Swap Stop → Run Search.
-                        stop_btn.set_visibility(False)
-                        stop_btn.props(remove='loading disabled')
-                        stop_btn.set_text(tr('Stop'))
-                        search_btn.set_visibility(True)
-                        _stop_requested['value'] = False
-                return
-            else:
-                ui.notify(
-                    tr('Enter at least one search line to run'),
-                    type='warning',
-                )
-                return
+        way = _way['value'] if _way['value'] in (FILL, TEXT) else BUILD
+        if way == FILL:
+            await fill.ready()
+        if way == FILL and fill.is_empty():
+            ui.notify(tr('Write a word or two that stood at the tear'), type='warning')
+            return
+        if way == TEXT and simple.is_empty():
+            ui.notify(tr('Write a word or a phrase to look for'), type='warning')
+            return
+        if way == BUILD and anchor_builder['is_empty']():
+            ui.notify(tr('Enter at least one search line to run'), type='warning')
+            return
 
         if not state.is_ready():
             ui.notify(tr('Engine not ready.'), type='warning')
             return
 
-        # Unified query descriptor — Responsa-style structured side, or a
-        # single-line standard-mode query (Exact/Variants/Fuzzy/Regex).
-        q = anchor_builder['build_query']()
-
-        # Text Position applies to BOTH kinds (full join workflow kept in
-        # single-line modes). 'line_start'/'line_end' always go directly to
-        # execute_search(text_position=...).
-        tp_val = anchor_builder['get_text_position']()
-
-        if q['kind'] == 'responsa':
-            side = q['side']
-            if side is None or not side.rows:
-                ui.notify(tr('Enter at least one search line to run'), type='warning')
-                return
-            # Responsa-style: variant expansion driven by the Variants checkbox.
-            mode_str = 'variants' if side.variants else 'exact'
-            # compose() raises ValueError when page_position='start'/'end'
-            # but the anchoring (first/last) row is empty.
+        # Flexible spacing and Bidirectional are the lines' own: a plain line then runs as one.
+        places, hits, gap = fill.places(), [], 0
+        query_str, mode_str, ro, direct_text_position = '', '', None, None
+        if way != FILL:
+            if way == TEXT:
+                misspelt, gap = bool(variants_cb.value), simple.between()
+                asked = simple.query(misspelt), simple.place(), {}
+                hits = hit_lines(lines_state(simple.state(), misspelt))
+            else:
+                asked = anchor_builder['build_query'](
+                    plain=not (_global_opts['flex_spacing'] or _global_opts['bidirectional'])
+                ), anchor_builder['get_text_position'](), _global_opts
+                hits = hit_lines({**anchor_builder['get_state'](), **_global_opts})
             try:
-                query_str, ro, page_position = compose(side)
-            except ValueError:
-                ui.notify(
-                    tr('Text Position requires content on that line. '
-                       'Add a word to the first/last line or set Text Position to Anywhere.'),
-                    type='warning',
-                )
+                query_str, mode_str, ro, direct_text_position = _built_query(*asked)
+            except ValueError as exc:
+                ui.notify(tr(str(exc)), type='warning')
                 return
-            # Re-inject flex_spacing + bidirectional from the UI toggles
-            # (compose() hardcodes both to False at shared/joins_lab.py:741-749).
-            _merge_globals_web(ro, _global_opts)
-            # line_start/line_end go direct; start/end already live in page_position.
-            direct_text_position: Optional[str] = (
-                tp_val if tp_val in ('line_start', 'line_end') else page_position
-            )
-        else:
-            # Single-line standard search — NO responsa_options (responsa_mode off);
-            # behaves like the main search bar. Here Fuzzy is real edit-distance and
-            # Regex is a real regex.
-            query_str = q['query']
-            if not query_str:
-                ui.notify(tr('Enter a search query to run'), type='warning')
-                return
-            # Exact is the website's whole-word Exact, the engine's 'literal'.
-            # The Responsa-style branch above keeps 'exact'.
-            mode_str = engine_mode(q['mode'])
-            ro = None
-            # All non-default positions map straight to execute_search(text_position=).
-            direct_text_position = (
-                tp_val if tp_val in ('start', 'end', 'line_start', 'line_end') else None
-            )
-
-        if not query_str:
-            return
 
         # Step 2: a real search WILL start — NOW supersede any in-flight
         # run (latest-wins). prev.cancel() cancels the asyncio.wait_for wrapper only;
@@ -3943,32 +3686,29 @@ def create_joins_lab_page(
         if prev and not prev.done():
             prev.cancel()
 
-        # Step 4: UI — loading state; collapse builder to summary bar
-        # Swap Run Search → Stop (user-initiated search; NOT auto-restore path).
+        # Step 4: UI — loading state. The previous search's candidates go now: a filter
+        # or a late answer would otherwise draw them again under "Searching...".
+        # Swap Find → Stop (user-initiated search; NOT auto-restore path).
+        _raw_text_candidates.clear()
+        _way['ran'] = None
         _is_running['value'] = True
         search_btn.set_visibility(False)
         stop_btn.set_text(tr('Stop'))
         stop_btn.props(remove='loading disabled')
         stop_btn.set_visibility(True)
         candidates_container.clear()
-        search_status.set_text(tr('Searching...'))
-        search_status.style('display: block;')
+        search_status.style('display: none;')
+        _current_page['value'] = 0
+        _fold(True)
+        anchor_now = _anchor_state.get('sys_id') or ''
 
-        # Auto-collapse the builder to the summary bar, showing the
-        # ACTUAL composed responsa query string the engine will run — anchor side,
-        # then the other side after ' || ' when enabled. `query_str` is the anchor
-        # query composed above; compose the other side here for display.
-        _other_query = None
-        _ob = _other_side.get('builder')
-        if _other_side.get('enabled') and _ob is not None:
-            _osq = _ob['build_side_query']()
-            if _osq is not None and _osq.rows:
-                try:
-                    _bq, _, _ = compose(_osq)
-                except ValueError:
-                    _bq = None
-                _other_query = _bq or None
-        _collapse_builder(build_collapsed_query_text(query_str, _other_query))
+        async def _draw_early(rows: list) -> None:
+            """The first results, while the search runs."""
+            _take_results(way, dedup_candidates(rows, anchor_now)[0], hits, rows)
+            _re_render_candidates_surface()
+
+        live_run = live.start()
+        asyncio.ensure_future(live.follow(live_run, _draw_early))
 
         # A SINGLE outer try/finally wraps BOTH the anchor leg and the
         # cross-side leg so the loading affordance (button + _is_running) is held
@@ -3981,19 +3721,27 @@ def create_joins_lab_page(
             # here, inside the synchronous function that is passed to run.io_bound).
             # CI guard (tests/test_joins_lab_off_loop.py): the LITERAL name
             # "run_search_core" MUST be the first positional arg to run.io_bound.
+            # Pass stop_ref so user-clicked Stop raises InterruptedError
+            # BEFORE the generation check — partials are applied (not discarded).
+            told = {'progress_callback': _make_progress_cb(
+                my_gen, _search_generation, stop_ref=_stop_requested,
+                tell=lambda now, in_all: live.progress(now, in_all, live_run)),
+                'preview_callback': lambda rows: live.found(rows, live_run)}
+            words_as, timed_out = fill_options.asked(), False
+            alike = [c.sys_id for c in _vs_known]       # they rank low, but may be what is looked for
+
             def run_search_core():
+                if way == FILL:
+                    return executor.search_torn_lines(
+                        places, exclude_sys_id=anchor_now, also=alike, **words_as, **told)
                 return executor.execute_search(
                     query_str,
                     mode=mode_str,
-                    gap=0,
-                    # Pass stop_ref so user-clicked Stop raises InterruptedError
-                    # BEFORE the generation check — partials are applied (not discarded).
-                    progress_callback=_make_progress_cb(
-                        my_gen, _search_generation, stop_ref=_stop_requested
-                    ),
+                    gap=gap,
                     responsa_options=ro,
                     text_position=direct_text_position,
                     corpus_scope='genizah',
+                    **told,
                 )
 
             # Step 6: TIMEOUT wrap + LATEST-WINS task reference.
@@ -4014,10 +3762,13 @@ def create_joins_lab_page(
                     raise asyncio.TimeoutError
 
             except asyncio.TimeoutError:
+                raw_results, timed_out = live.latest(), True
                 search_status.set_text(
                     tr('Search timed out. Try fewer or shorter lines.')
                 )
-                return
+                search_status.style('display: block;')
+                if not raw_results:
+                    return
 
             except asyncio.CancelledError:
                 # The asyncio.wait_for wrapper was cancelled by a newer search click
@@ -4043,6 +3794,7 @@ def create_joins_lab_page(
                 _selected.clear()
                 _refresh_bulk_toolbar()
                 search_status.set_text(tr(str(exc)))
+                search_status.style('display: block;')
                 return
 
             except Exception as exc:
@@ -4050,6 +3802,7 @@ def create_joins_lab_page(
                 search_status.set_text(
                     tr('Search failed. Check your connection and try again.')
                 )
+                search_status.style('display: block;')
                 return
 
             finally:
@@ -4065,6 +3818,10 @@ def create_joins_lab_page(
             if not _should_apply_results(my_gen, _search_generation):
                 return
 
+            # A stopped worker hands back nothing: what it had found by then stays.
+            if _stop_requested['value'] and not raw_results:
+                raw_results = live.latest()
+
             # Step 8: Dedup anchor results
             anchor_sid = _anchor_state.get('sys_id') or ''
             base_candidates, anchor_matched = dedup_candidates(raw_results, anchor_sid)
@@ -4077,7 +3834,7 @@ def create_joins_lab_page(
             # ---------------------------------------------------------------
             final_candidates = base_candidates  # default: no cross-side filtering
 
-            if _other_side['enabled'] and _other_side['builder'] is not None:
+            if way == BUILD and _other_side['enabled'] and _other_side['builder'] is not None:
                 other_side_sq = _other_side['builder']['build_side_query']()
                 if other_side_sq is not None and other_side_sq.rows:
                     # Snapshot inputs that are safe to read on the event loop
@@ -4187,8 +3944,7 @@ def create_joins_lab_page(
             anchor_sid_step9 = _anchor_state.get('sys_id') or ''
 
             # Store the RAW text baseline (never the merged/display set)
-            _raw_text_candidates.clear()
-            _raw_text_candidates.extend(final_candidates)
+            _take_results(way, final_candidates, hits, raw_results)
 
             # Derive the display set via the single helper (G2: one source of truth)
             display_candidates = _compute_display_candidates()
@@ -4197,9 +3953,7 @@ def create_joins_lab_page(
             _all_candidates.clear()
             _all_candidates.extend(display_candidates)
 
-            # Triage resets on new search; detect_self_match runs (silently)
-            _triage.clear()
-            _link_marks.clear()
+            # The marks stay: they say which manuscripts were looked at, whatever found them.
             # A fresh result set invalidates the prior selection — clear
             # it (and the bulk bar) so stale sys_ids don't linger in _selected.
             _selected.clear()
@@ -4211,16 +3965,22 @@ def create_joins_lab_page(
             _ = _self_matched  # noqa: F841
 
             # Compute initial filtered list and reset pagination
-            filtered = _filtered(_all_candidates, anchor_sid_step9)
+            filtered = _filtered(_all_candidates)
             _filtered_candidates.clear()
             _filtered_candidates.extend(filtered)
             _current_page['value'] = 0
 
-            # Render the candidate surface
+            # Render the candidate surface; with nothing found the form comes back, to change it
+            _is_running['value'] = False
+            live.stop()
+            if not timed_out:
+                search_status.style('display: none;')
             candidates_container.clear()
-            search_status.style('display: none;')
             with candidates_container:
                 _render_candidates_surface()
+            _fold(bool(_raw_text_candidates))
+            live.bring_into_view()
+            _show_options()
 
             # Persist the fresh result set immediately (enrichment
             # is still in flight — _do_enrich_and_update re-persists with dims once
@@ -4233,11 +3993,7 @@ def create_joins_lab_page(
             # the filtered set: a Domain or Material filter carried over from the
             # session would drop every not-yet-enriched candidate, and they would
             # never be enriched (or shown, or offered in the Filter dialog).
-            asyncio.ensure_future(_do_enrich_and_update(list(_all_candidates)))
-
-            # If VS is ON but we haven't fetched VS candidates for this anchor yet, fetch now
-            if _vs_on['value'] and _vs_anchor_sid['value'] != anchor_sid_step9:
-                asyncio.ensure_future(_do_vs_fetch_and_update(anchor_sid_step9))
+            _enrich_all()
 
         finally:
             # Always clear the "restoring last session" indicator once ANY search
@@ -4250,9 +4006,12 @@ def create_joins_lab_page(
             # anchor leg AND the cross-side leg), only if this run is still the
             # current generation. A superseding run owns the UI and must not have
             # its loading state cleared by an older run's finally.
-            if _is_running['value'] and my_gen == _search_generation['value']:
+            if my_gen == _search_generation['value']:
+                if not _raw_text_candidates:
+                    _fold(False)        # timed out, refused or failed: the form, to change it
                 _is_running['value'] = False
-                # Swap Stop → Run Search and reset the stop flag.
+                live.stop()
+                # Swap Stop → Find and reset the stop flag.
                 stop_btn.set_visibility(False)
                 stop_btn.props(remove='loading disabled')
                 stop_btn.set_text(tr('Stop'))  # reset label from 'Stopping…' if set
@@ -4261,10 +4020,6 @@ def create_joins_lab_page(
 
     _submit_ref['fn'] = execute_joins_search  # enables Enter-to-search in word boxes
     search_btn.on('click', execute_joins_search)
-
-    # Wire the VS toggle — must happen AFTER execute_joins_search is defined
-    # (the toggle handler reads _vs_on, _all_candidates, etc. which are closures)
-    vs_switch.on_value_change(_on_vs_toggle_change)
 
     # -----------------------------------------------------------------------
     # Persistence — save full state on every input/triage/
@@ -4281,6 +4036,10 @@ def create_joins_lab_page(
         is the sender's: shown for this visit, never saved or passed on."""
         return {sid: v for sid, v in _triage.items() if _link_marks.get(sid) != v}
 
+    def _fill_state() -> dict:
+        """The words at the tear, for a link and for the session."""
+        return fill.state(fill_options.state())
+
     def _share_state(include_marks: bool = False) -> dict:
         """The current screen in the link's shape (inputs, never results)."""
         ab = anchor_builder['get_state']()
@@ -4293,6 +4052,9 @@ def create_joins_lab_page(
                 'pos': anchor_builder['get_text_position'](),
             },
             'g': {'flex': _global_opts['flex_spacing'], 'bidir': _global_opts['bidirectional']},
+            'way': _way['value'],
+            'fill': _fill_state(),
+            't': simple.state(),
             'vs': _vs_on['value'],
             'f': dict(_filter_state),
             'view': _view_mode['value'],
@@ -4411,6 +4173,18 @@ def create_joins_lab_page(
         flex_cb.value = flex_val
         bidir_cb.value = bidir_val
 
+        # The missing words, and the way. With no way (a session or a link from before
+        # there were three): words typed are a built search; without any, the fragment
+        # opens as a new one does (_settle_way).
+        fill_options.restore(fill.restore(inp.get('fill')))
+        simple.restore(inp.get('t'))
+        way = clean_way(inp.get('way'))
+        if way is None and anchor_builder['is_empty']():
+            anchor_builder['set_state']({'search_type': 'exact'})     # nothing was asked: the form as new
+        elif way is None:
+            way = BUILD
+        _way.update(value=way, chosen=way is not None)
+
         variants_val = ab_state['variants_on']
         variants_cb.value = variants_val
         anchor_builder['set_variants'](variants_val)
@@ -4453,11 +4227,12 @@ def create_joins_lab_page(
 
         view = inp.get('view', 'grid')
         _view_mode['value'] = view if view in ('grid', 'table') else 'grid'
-        if _view_mode['value'] == 'table':
-            view_toggle_btn.set_text(tr('Grid'))
-        else:
-            view_toggle_btn.set_text(tr('Table'))
-        card_size_toggle.set_visibility(_view_mode['value'] == 'grid')
+
+    async def _run_restored_search() -> None:
+        """Search again for a link or a session whose results are not at hand."""
+        empty = {FILL: fill.is_empty, TEXT: simple.is_empty, BUILD: anchor_builder['is_empty']}.get(_way['value'])
+        if empty is not None and not empty():
+            await execute_joins_search()
 
     def _persist_state() -> None:
         """Gather the full joins_lab blob and write it via write_full_state.
@@ -4513,13 +4288,18 @@ def create_joins_lab_page(
             # Filter + view
             active_filter=dict(_filter_state),
             view_mode=_view_mode['value'],
+            anchor_page=_anchor_state.get('page'),
+            way=_way['value'],
+            fill=_fill_state(),
+            text_search=simple.state(),
         )
+        ways.set_marks(len(_own_marks()))
         _show_link_marks_note()
         _sync_address_bar()
 
-    # Register persistence hooks on both builders (Task 1 B1 API)
-    anchor_builder['on_change'](_persist_state)
-    other_builder['on_change'](_persist_state)
+    # Both sides of the built search: its options, its sentence and the session follow
+    anchor_builder['on_change'](_on_form_change)
+    other_builder['on_change'](_on_form_change)
 
     # -----------------------------------------------------------------------
     # Initial anchor resolution / restore (URL wins over storage)
@@ -4530,10 +4310,14 @@ def create_joins_lab_page(
         """Restore the candidate set from the per-tab snapshot (instant, no re-run).
 
         True when the snapshot was for *anchor_sid* and restored; False otherwise
-        (the caller then re-runs the search). *triage_to_attach* goes on before
+        (the caller then re-runs the search: also when there were more results than
+        are kept). *triage_to_attach* goes on before
         the first render so verdict borders appear at once.
         """
         if not snapshot or snapshot.get('anchor_sys_id') != anchor_sid:
+            return False
+        if snapshot.get('too_many'):
+            _vs_on['value'] = bool(snapshot.get('vs_on'))
             return False
         try:
             _raw_text_candidates.clear()
@@ -4548,27 +4332,24 @@ def create_joins_lab_page(
                 for d in (snapshot.get('vs_candidates') or [])
                 if isinstance(d, dict)
             )
-            _vs_on['value'] = bool(snapshot.get('vs_on', False))
+            _way['ran'] = clean_way(snapshot.get('ran')) or (BUILD if _raw_text_candidates else None)
+            _way['hits'] = clean_hits(snapshot.get('hits'))
+            _way['fits'] = {(sid, page): fit for sid, page, fit in clean_fits(snapshot.get('fits'))}
+            _vs_on['value'] = bool(snapshot.get('vs_on', False) and _raw_text_candidates)
             _vs_anchor_sid['value'] = snapshot.get('vs_anchor_sid')
             snap_enrich = snapshot.get('enrichment')
             _enrichment.clear()
             if isinstance(snap_enrich, dict):
                 _enrichment.update(snap_enrich)
             _enrichment_ready['value'] = bool(_enrichment)
-            # Sync the VS switch widget to the restored toggle state.
-            _vs_el = _vs_switch_ref.get('el')
-            if _vs_el is not None:
-                _vs_el.value = _vs_on['value']
             if triage_to_attach:
                 _triage.update(triage_to_attach)
             _current_page['value'] = 0
             _re_render_candidates_surface()
             # If enrichment wasn't captured (navigated away before it landed),
             # fetch it now so dims/material populate.
-            if not _enrichment_ready['value'] and _all_candidates:
-                asyncio.ensure_future(
-                    _do_enrich_and_update(list(_all_candidates))
-                )
+            if not _enrichment_ready['value']:
+                _enrich_all()
             return True
         except Exception:
             logger.exception('joins-lab snapshot restore failed; re-running search')
@@ -4626,14 +4407,11 @@ def create_joins_lab_page(
             reuse = bool(stored_inputs) and same_inputs(link, stored_inputs)
             restored = reuse and _restore_from_snapshot(snapshot, sys_id, own_triage)
             if not restored:
-                if not anchor_builder['is_empty']():
-                    await execute_joins_search()
-                if link.get('vs'):
-                    _vs_on['value'] = True
+                await _run_restored_search()
+                if ways.lookalikes and _way['value'] in (None, LOOK):
                     await _do_vs_fetch_and_update(sys_id)
-                    _vs_el = _vs_switch_ref.get('el')
-                    if _vs_el is not None:
-                        _vs_el.value = True
+                if link.get('vs'):
+                    _on_only_alike(True)
                 _triage.update(own_triage)
 
             # The link's marks fill in where the visitor has none of their own.
@@ -4642,6 +4420,7 @@ def create_joins_lab_page(
                     _triage[sid] = verdict
                     _link_marks[sid] = verdict
 
+            _settle_way(replayed=True)
             _current_page['value'] = int(link.get('gp') or 0)
             _re_render_candidates_surface()
             _show_link_marks_note()
@@ -4686,7 +4465,7 @@ def create_joins_lab_page(
         decision = decide_initial_anchor(initial_sys_id, initial_shelfmark, stored)
 
         if decision is None:
-            # Cold start — show the empty state (already visible by default)
+            show_recent()   # cold start: the empty state is in sight already
             return
 
         if initial_share_state and _link_state is None:
@@ -4722,7 +4501,10 @@ def create_joins_lab_page(
                 )
                 # Replay pending add-as-join if present (url-shelfmark path)
                 await _replay_pending_action()
-            # else: fall through to empty state (shelfmark not found)
+            else:   # the start block again, with the link's shelfmark in its box and what became of it
+                _on_change_anchor()
+                anchor_input.value = decision['shelfmark']
+                await _on_load_btn_click()
 
         elif decision['source'] == 'stored':
             # --- full restore flow ---
@@ -4737,9 +4519,11 @@ def create_joins_lab_page(
                 ind_el.style('display: flex;')
 
             # Step 1: load anchor
+            _link_replay['active'] = True
             await load_anchor(
                 decision['sys_id'],
                 fl_id=decision.get('fl_id'),
+                page=(full_state or {}).get('anchor_page'),
                 volume_ie=decision.get('volume_ie'),
                 show_restored_toast=False,  # we show our own restoring indicator
             )
@@ -4766,15 +4550,11 @@ def create_joins_lab_page(
 
             if not restored_from_snapshot:
                 # No usable snapshot — re-run the search (Stop NOT shown on the
-                # auto-restore path).  execute_joins_search resets _triage
-                # to {} so we re-attach the persisted verdicts afterwards.
-                await execute_joins_search()
-                if stored_triage:
-                    _triage.update(stored_triage)
-                    # Re-render to show verdict borders on the restored cards.
-                    candidates_container.clear()
-                    with candidates_container:
-                        _render_candidates_surface()
+                # auto-restore path).
+                _triage.update(stored_triage)
+                await _run_restored_search()
+            _link_replay['active'] = False
+            _settle_way()
 
             # Step 9b: RE-PERSIST the fully-restored state.  load_anchor() above
             # called write_anchor(), which overwrites the joins_lab blob with
@@ -4928,7 +4708,12 @@ def create_joins_lab_page(
         async def _runner() -> None:
             try:
                 with _page_client:
-                    await _bootstrap_anchor()
+                    try:
+                        await _bootstrap_anchor()
+                    finally:
+                        if _link_replay['active']:   # it failed half way: a way to search all the same
+                            _link_replay['active'] = False
+                            _settle_way()
             except RuntimeError as exc:
                 if 'slot' not in str(exc) and 'deleted' not in str(exc):
                     logger.error('joins-lab bootstrap error: %s', exc)

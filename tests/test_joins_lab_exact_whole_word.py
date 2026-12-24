@@ -5,30 +5,44 @@ As with the public API's 'exact', the single-line
 search sends its mode through ``web.pages.search_state.engine_mode``, so Exact
 reaches the engine as 'literal'. The Responsa-style branch keeps its own
 'exact' / 'variants' (its structured query is the Responsa engine's), and
-both branches reach the one ``execute_search`` call through ``mode_str``.
+both reach the one ``execute_search`` call through ``mode_str``.
 """
 from __future__ import annotations
 
 import ast
 from pathlib import Path
 
+import pytest
+
 from web.pages.search_state import engine_mode
 
 JOINS_LAB = Path(__file__).resolve().parents[1] / 'web' / 'pages' / 'joins_lab.py'
 
 
-def _mode_str_assignments():
-    tree = ast.parse(JOINS_LAB.read_text(encoding='utf-8'))
-    return [ast.unparse(node.value) for node in ast.walk(tree)
-            if isinstance(node, ast.Assign)
-            and any(isinstance(t, ast.Name) and t.id == 'mode_str' for t in node.targets)]
+def _asked(q, place='anywhere'):
+    from web.pages.joins_lab import _built_query
+    return _built_query(q, place, {'flex_spacing': True, 'bidirectional': False})
 
 
-def test_single_line_exact_goes_through_engine_mode_and_responsa_keeps_its_own():
-    assert sorted(_mode_str_assignments()) == sorted([
-        "'variants' if side.variants else 'exact'",  # Responsa-style branch: unchanged
-        "engine_mode(q['mode'])",                     # single-line branch
-    ])
+def test_one_plain_text_goes_through_engine_mode():
+    assert _asked({'kind': 'simple', 'mode': 'exact', 'query': 'aa'}) == ('aa', 'literal', None, None)
+    assert _asked({'kind': 'simple', 'mode': 'fuzzy', 'query': 'aa'}, 'line_start')[1:] == ('fuzzy', None, 'line_start')
+
+
+def test_lines_of_words_keep_their_own_exact():
+    from shared.joins_lab import BuilderRow, SideQuery
+    row = BuilderRow(term='aa')
+    query, mode, options, place = _asked({'kind': 'responsa', 'side': SideQuery(rows=(row,), page_position='start')})
+    assert (query, mode, place) == ('aa', 'exact', 'start') and options['flex_spacing'] is True
+    assert _asked({'kind': 'responsa', 'side': SideQuery(rows=(row,), variants=True)})[1] == 'variants'
+
+
+@pytest.mark.parametrize('q', [{'kind': 'simple', 'mode': 'exact', 'query': ''}, {'kind': 'responsa', 'side': None}])
+def test_nothing_to_run_says_why(q):
+    from web.translations import tr
+    with pytest.raises(ValueError) as said:
+        _asked(q)
+    assert tr(str(said.value))
 
 
 def test_the_search_runs_with_mode_str():

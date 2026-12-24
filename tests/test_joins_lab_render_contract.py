@@ -144,7 +144,8 @@ class TestRound5SourceContract:
         import web.components.candidate_grid as cgrid
         grid_sig = inspect.signature(cgrid.create_candidate_grid)
         table_sig = inspect.signature(cgrid.create_candidate_table)
-        card_sig = inspect.signature(cgrid._create_candidate_card)
+        from web.components.candidate_cards import CardActions
+        card_sig = inspect.signature(CardActions)
         assert 'on_triage_change' in grid_sig.parameters
         assert 'on_triage_change' in table_sig.parameters
         assert 'on_triage_change' in card_sig.parameters
@@ -228,10 +229,11 @@ class TestOpenFilterDialogCallSiteContract:
     # The kwargs joins_lab.py now passes (post-fix):
     _CALLER_KWARGS = frozenset({
         "filter_state",
-        "enrichment",
-        "enrichment_ready",
         "on_apply",
         "on_reset",
+        "fjms",
+        "corpus",
+        "within",
     })
 
     def test_caller_kwargs_are_subset_of_real_signature(self):
@@ -382,30 +384,15 @@ class TestComposeEmptyInputContract:
 # ---------------------------------------------------------------------------
 
 class TestCardRefsNotModuleGlobal:
-    """create_candidate_grid must not rely on a module-level _card_refs dict."""
+    """The marked cards are kept per page: a module-level dict was a leak between visitors."""
 
     def test_no_module_level_card_refs(self):
-        """The module-level _card_refs dict must not exist."""
-        import web.components.candidate_grid as cg_module
-        assert not hasattr(cg_module, "_card_refs"), (
-            "web.components.candidate_grid must NOT have a module-level '_card_refs' "
-            "dict — it was a cross-user DOM ref leak"
-        )
+        import web.components.candidate_cards as cards
+        import web.components.candidate_grid as grid
+        for module in (cards, grid):
+            assert not hasattr(module, '_card_refs'), module.__name__
+        assert not [name for name, value in vars(cards).items() if isinstance(value, cards.MarkBook)]
 
-    def test_make_restyle_fn_is_exported(self):
-        """_make_restyle_fn factory must exist so per-render card_refs work."""
-        from web.components.candidate_grid import _make_restyle_fn
-        assert callable(_make_restyle_fn)
-
-    def test_make_restyle_fn_returns_callable(self):
-        """_make_restyle_fn({}) must return a callable restyle function."""
-        from web.components.candidate_grid import _make_restyle_fn
-        fn = _make_restyle_fn({})
-        assert callable(fn)
-
-    def test_restyle_fn_accepts_sys_id_and_triage(self):
-        """The returned restyle fn must accept (sys_id, triage) without raising."""
-        from web.components.candidate_grid import _make_restyle_fn
-        fn = _make_restyle_fn({})
-        # No card refs registered — call must be a safe no-op.
-        fn("99001", {"99001": "yes"})  # must not raise
+    def test_a_mark_for_a_result_not_on_show_is_harmless(self):
+        from web.components.candidate_cards import MarkBook
+        MarkBook({'99001': 'yes'}).show('99001')

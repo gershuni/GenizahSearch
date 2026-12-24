@@ -189,6 +189,14 @@ def test_a_guest_sees_what_this_browser_opened_and_clicks_through():
     assert not [e for e in seen['elements'] if isinstance(e, ui.link)]
 
 
+def test_a_shelfmark_standing_in_for_a_missing_title_is_not_written_twice():
+    named = {SYS_A: ('T-S Boxes: T-S K25.240', 'T-S Boxes: T-S K25.240', 'CUL'), SYS_B: ('T-S 13J2.5', 'שובר', 'CUL')}
+    seen = _draw(_starts(signed_in=False, describe=lambda sid: named[sid])[0])
+    assert [_row_texts(r) for r in _testid(seen['elements'], 'browse-start-recent')] == [
+        ['T-S 13J2.5', 'CUL', 'שובר', 'שובר'],   # the last is its tooltip, the whole title
+        ['T-S Boxes: T-S K25.240', 'CUL']]
+
+
 def test_a_signed_in_reader_sees_recently_viewed_and_the_whole_list():
     starts, _calls = _starts(signed_in=True)
     seen = _draw(starts)

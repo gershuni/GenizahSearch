@@ -407,6 +407,9 @@ def edition_position_ok(content: str, match, text_position: Optional[str],
     boundary word that the index retrieves is accepted, never only the raw word."""
     if not text_position:
         return True
+    from shared.indexer import Indexer, in_edge_lines
+    if in_edge_lines(text_position):
+        return Indexer._validate_position_match(content, match, text_position, None, strip_brackets)
 
     def blank(s: str) -> bool:
         if strip_brackets:

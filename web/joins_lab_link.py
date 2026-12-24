@@ -16,7 +16,13 @@ What it carries:
 * ``g`` -- global options: ``flex``, ``bidir``
 * ``o`` -- the other side: ``on``, ``rows``, ``combine`` (AND | OR), ``pos`` (its
   own text position; the cross-side search uses it, not the anchor side's)
-* ``vs`` -- Visual Similarity on
+* ``way`` -- the way to search on show: vs (fragments that look alike) | fill (the missing
+  words) | text (a simple search) | build (line by line). A link from before there were three has none: its ``vs`` with no words is
+  now the first way, any words the third
+* ``fill`` -- "Fill in the missing words": the sides, the page, the words typed at the tear
+  (``joins_lab_storage.clean_fill``)
+* ``t`` -- the simple search (``joins_lab_storage.clean_text_search``)
+* ``vs`` -- only fragments that look alike, among the results of a search
 * ``f`` -- the candidate filter (the filter dialog's keys, Library and Domain
   included, with ``libraries_mode`` / ``domains_mode``: show only or hide them;
   ``criteria``, the Manuscript features, which took over the dialog's old
@@ -45,7 +51,7 @@ from urllib.parse import urlencode
 from shared.catalog_criteria import clean_criteria
 from shared.joins_lab import normalize_filter_mode, normalize_order
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
-from web.joins_lab_storage import _cap_rows
+from web.joins_lab_storage import _cap_rows, clean_fill, clean_text_search, clean_way
 
 SHARE_PARAM = "state"
 SHARE_VERSION = 1
@@ -129,9 +135,9 @@ def _clean_filter(f: Any) -> dict:
             criteria["material"] = {"values": values, "mode": "only", "source": "measured"}
             criteria, _problems = clean_criteria(criteria, strict=False)
     out["criteria"] = criteria
-    # "has_dims" (Has dimensions data) went with the size filters into the
-    # features: an older link's is dropped, which hides nothing.
-    out["exclude_mismatch"] = bool(f.get("exclude_mismatch", False))
+    # Two of an older link's are dropped, which hides nothing: "has_dims" (the size
+    # filters are among the features) and "exclude_mismatch" (width against the
+    # anchor's: about half of the known physical joins differ by more than it let through).
     tri = f.get("triage_states")
     if isinstance(tri, list):
         out["triage_states"] = [t for t in tri if t in _FILTER_TRIAGE_STATES]
@@ -180,7 +186,23 @@ def clean_share_state(state: Any) -> dict:
         }
         if o.get("pos") in TEXT_POSITIONS:
             out["o"]["pos"] = o["pos"]
-    if state.get("vs"):
+    vs = bool(state.get("vs"))
+    way = clean_way(state.get("way"))
+    fill = clean_fill(state.get("fill"))
+    if way is None and ("b" in out or vs):
+        # From before the three ways: Visual Similarity with nothing typed is the first.
+        typed = bool(out.get("b", {}).get("text", "").strip()) or any(
+            str(w.get("term") or "").strip()
+            for row in out.get("b", {}).get("rows", []) for w in row["words"])
+        way = "build" if typed else "vs" if vs else None
+    if way:
+        out["way"] = way
+    if fill:
+        out["fill"] = fill
+    simple = clean_text_search(state.get("t"))
+    if simple:
+        out["t"] = simple
+    if vs and way != "vs":
         out["vs"] = True
     if "f" in state:
         out["f"] = _clean_filter(state["f"])
@@ -224,6 +246,9 @@ def share_inputs_from_full_state(full_state: Any) -> dict:
         },
         "f": full_state.get("active_filter") or {},
         "view": full_state.get("view_mode", "grid"),
+        "way": full_state.get("way"),
+        "fill": full_state.get("fill"),
+        "t": full_state.get("text_search"),
     }
     if full_state.get("other_side_enabled"):
         state["o"] = {
@@ -238,8 +263,8 @@ def share_inputs_from_full_state(full_state: Any) -> dict:
 
 
 def same_inputs(a: dict, b: dict) -> bool:
-    """True when two cleaned states ask for the same search (builders, options, VS)."""
-    keys = ("b", "g", "o", "vs")
+    """True when two cleaned states ask for the same search (the way, builders, options, VS)."""
+    keys = ("b", "g", "o", "vs", "way", "fill", "t")
     return all(a.get(k) == b.get(k) for k in keys)
 
 

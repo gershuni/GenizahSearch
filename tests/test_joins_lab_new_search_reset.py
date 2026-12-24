@@ -1,11 +1,10 @@
 """Joins Lab behaviours:
-  - a page-level "New Search" button (restart_alt) clears the query + results
-    while keeping the anchor (parity with /search);
+  - "Start over" (restart_alt) clears the words, the options and the results
+    while keeping the fragment;
   - the builder handle exposes reset() that returns it to one empty line / Exact
     / Anywhere;
-  - the lone word box is full-width (flex-basis 100%) so its placeholder is never
-    clipped;
-  - a mode/syntax info popup (info_outline) is present next to the Mode buttons.
+  - the lone word box takes the wide form, so its placeholder is never clipped;
+  - an "i" (info) beside Matching says what each kind of matching does.
 
 Helpers scope every query to the builder's OWN subtree — the shared NiceGUI
 auto-index client accumulates elements across tests in a session.
@@ -87,7 +86,8 @@ def _word_inputs(root):
 def _fire_click(btn):
     for listener in list(btn._event_listeners.values()):
         if getattr(listener, 'type', None) == 'click':
-            listener.handler()
+            handler = listener.handler
+            handler(*[None] * (handler.__code__.co_argcount - len(handler.__defaults__ or ())))
             return True
     return False
 
@@ -124,13 +124,12 @@ class TestBuilderReset:
         assert len(_word_inputs(root)) >= 2
 
         from web.translations import tr
-        fuzzy_btns = [el for el in _walk(root) if isinstance(el, ui.button) and el.text == tr('Fuzzy')]
-        assert fuzzy_btns and _fire_click(fuzzy_btns[0])
+        def click(label):
+            found = [el for el in _walk(root) if isinstance(el, ui.button) and el.text == tr(label)]
+            assert found and _fire_click(found[0]), label
+        click('Fuzzy')
         assert handle['get_mode']() == 'fuzzy'
-
-        selects = [el for el in _walk(root) if isinstance(el, ui.select)]
-        assert selects, 'Text Position select expected'
-        selects[0].value = 'start'  # programmatic .value fires on_value_change
+        click('Top')
         assert handle['get_text_position']() == 'start'
 
         # Reset
@@ -157,13 +156,11 @@ class TestBuilderReset:
 # Wider lone word box + info popup
 # ---------------------------------------------------------------------------
 
-def test_lone_word_box_is_full_width():
+def test_lone_word_box_takes_the_wide_form():
     handle, root = _build()
     inputs = _word_inputs(root)
     assert len(inputs) == 1
-    col_style = dict(getattr(inputs[0].parent_slot.parent, '_style', {}) or {})
-    # flex-basis 100% guarantees the placeholder is never clipped
-    assert col_style.get('flex') == '1 1 100%', f'lone box should be full-width, got {col_style}'
+    assert _has_class(inputs[0].parent_slot.parent, 'is-alone')
 
 
 def test_mode_info_popup_present():
@@ -171,16 +168,16 @@ def test_mode_info_popup_present():
     handle, root = _build()
     info_btns = [
         el for el in _walk(root) if isinstance(el, ui.button)
-        and el._props.get('icon') == 'info_outline'
+        and el._props.get('icon') == 'info'
     ]
-    assert info_btns, 'expected an info_outline button next to the Mode buttons'
+    assert info_btns, 'expected an info button beside Matching'
 
 
 # ---------------------------------------------------------------------------
-# Page-level New Search button
+# Start over
 # ---------------------------------------------------------------------------
 
-def test_page_has_new_search_button():
+def test_page_has_start_over_button():
     from nicegui import context, ui
     from web.pages.joins_lab import create_joins_lab_page
 
@@ -192,4 +189,4 @@ def test_page_has_new_search_button():
         el for el in _walk(page_root) if isinstance(el, ui.button)
         and el._props.get('icon') == 'restart_alt'
     ]
-    assert reset_btns, 'expected a restart_alt "New Search" button on the page'
+    assert reset_btns, 'expected a restart_alt "Start over" button on the page'

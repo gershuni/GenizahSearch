@@ -16,9 +16,13 @@ caller (e.g. ``web/pages/joins_lab.py``) and NEVER directly on the NiceGUI event
 ``tests/test_joins_lab_off_loop.py`` CI test statically enforces this.
 """
 
+import logging
+
 from shared.joins_lab import SearchExecutor  # noqa: F401 — referenced in docstring/isinstance
 from shared.responsa_match import ResponsaQueryRefused
 from web.state import state
+
+logger = logging.getLogger(__name__)
 
 
 class WebSearchExecutor:
@@ -52,6 +56,7 @@ class WebSearchExecutor:
         restrict_sys_ids: "set | None" = None,
         text_position: "str | None" = None,
         corpus_scope: str = "all",
+        preview_callback=None,
     ) -> list:
         """Forward to state.searcher.execute_search; return [] on any failure.
 
@@ -78,10 +83,29 @@ class WebSearchExecutor:
                 restrict_sys_ids=restrict_sys_ids,
                 text_position=text_position,
                 corpus_scope=corpus_scope,
+                **({} if preview_callback is None else {'preview_callback': preview_callback}),
             ) or []
         except ResponsaQueryRefused:
             raise   # the caller shows it: a refused query is not "no results"
         except Exception:
+            return []
+
+    def search_torn_lines(self, places: list, variants: bool = False, exclude_sys_id: "str | None" = None,
+                          progress_callback=None, preview_callback=None, also: "list | None" = None,
+                          prefixes: bool = False, suffixes: bool = False, gap: int = 0) -> list:
+        """The pages that could be the other piece of a torn leaf (shared/torn_lines.py), the best fit
+        first; [] on any failure, as ``execute_search``. *also*: manuscripts read whatever their rank."""
+        try:
+            searcher = state.searcher
+            if self._variant_settings:
+                from web.research_jobs import with_request_settings
+                searcher = with_request_settings(searcher, **self._variant_settings)
+            return searcher.search_torn_lines(places, variants=variants, exclude_sys_id=exclude_sys_id,
+                                              progress_callback=progress_callback,
+                                              preview_callback=preview_callback, also=also,
+                                              prefixes=prefixes, suffixes=suffixes, gap=gap) or []
+        except Exception:
+            logger.warning('Joins Lab: the missing words could not be searched', exc_info=True)
             return []
 
     def get_browse_page(

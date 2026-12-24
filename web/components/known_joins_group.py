@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Known-joins group renderer.
 
-A pure render component that displays source-attributed known-joins for the
-current anchor fragment inside the Joins Lab anchor pane.  This component
+A pure render component that displays source-attributed known joins for the
+current fragment: the Known joins tab of the Joins Lab's fragment panel
+(web/components/joins_fragment_panel.py), a card with its image for each.  This component
 holds zero per-user state and never fetches data — the caller
 performs the off-loop ``fetch_connected_fragments(confirmed_only=False)`` call
 (the Lab shows ALL community joins — proposed + confirmed) and
@@ -17,7 +18,7 @@ Extensions:
 Exports
 -------
 render_known_joins_group(data, current_shelfmark, current_sys_id, on_reanchor,
-                         on_remove_join=None, current_user_id=None)
+                         on_remove_join=None, current_user_id=None, ...) -> int
 badge_for_source(source) -> (label, css_colour)
 member_browse_url(shelfmark) -> str
 """
@@ -29,7 +30,8 @@ from urllib.parse import quote
 
 from nicegui import ui
 
-from web.translations import is_rtl, tr
+from web.translations import tr
+from web.verbatim import PROPS as VERBATIM_PROPS
 
 
 # ---------------------------------------------------------------------------
@@ -74,13 +76,16 @@ def render_known_joins_group(
     on_reanchor: Callable[[str, str], None],
     on_remove_join: Callable[[int], None] | None = None,
     current_user_id: str | None = None,
-) -> None:
-    """Render the known-joins group into the current NiceGUI parent slot.
+    on_compare: Callable[[str, str], None] | None = None,
+    on_add_to_puzzle: Callable[[str], None] | None = None,
+    on_add_join: Callable[[], None] | None = None,
+    thumbnail: Callable[[str, str], str | None] | None = None,
+) -> int:
+    """Render the known joins into the current NiceGUI parent slot, a card each,
+    and return how many fragments are shown (the number on the tab).
 
-    The component renders an ``expansion_item`` that is expanded by default
-    when there are known joins, and collapsed (empty-state) when there are
-    none.  Every user-facing string goes through ``tr()`` for EN/HE bilingual
-    support.
+    With none, a line says so. Every user-facing string goes through ``tr()`` for EN/HE
+    bilingual support.
 
     The data dict is produced by
     ``fetch_connected_fragments(confirmed_only=False)`` — proposed + confirmed
@@ -104,10 +109,15 @@ def render_known_joins_group(
         current_user_id: Optional str — the authenticated user's ID.  Used to
                          determine ``is_mine`` for own-join detection.  When None,
                          no join is treated as "own" and no remove button renders.
+        on_compare: Optional Callback(sys_id, shelfmark) — the image and the Compare
+                    button open the two fragments side by side.
+        on_add_to_puzzle: Optional Callback(sys_id) — this fragment and the member, in
+                          the Fragment Puzzle.
+        on_add_join: Optional Callback() — "Add a join", at the foot.
+        thumbnail: Optional Callback(sys_id, shelfmark) -> the image's address, or None.
     """
     joins: list[dict] = data.get('joins', [])
     fragment_details: list[dict] = data.get('fragment_details', [])
-    count: int = data.get('total_joins', len(joins))
 
     # Build a shelfmark-to-sys_id lookup from fragment_details
     shelfmark_to_sys: dict[str, str] = {}
@@ -119,62 +129,50 @@ def render_known_joins_group(
 
     current_upper = current_shelfmark.upper() if current_shelfmark else ''
 
-    header_text = tr('Known Joins') + f' ({count})'
+    shown: set[str] = set()
+    with ui.element('div').classes('jl-joins'):
+        for join in joins:
+            # Determine the member shelfmark — the side that is NOT the anchor
+            frag_a = join.get('fragment_a', '')
+            frag_b = join.get('fragment_b', '')
+            if frag_a.upper() == current_upper:
+                member_shelfmark = frag_b
+            elif frag_b.upper() == current_upper:
+                member_shelfmark = frag_a
+            else:
+                # Join not directly anchored — use fragment_b as the member
+                member_shelfmark = frag_b
 
-    with ui.expansion(
-        text=header_text,
-        value=count > 0,
-    ).classes('w-full'):
-        if count == 0:
-            # Empty state — all community joins (proposed + confirmed)
-            with ui.column().classes('gap-1 py-2'):
-                ui.label(tr('No known joins')).classes('text-sm').style(
-                    'color: var(--text-primary);'
-                )
-                ui.label(tr('Community-proposed joins are shown')).classes(
-                    'text-xs'
-                ).style('color: var(--text-muted); font-size: 12px;')
-        else:
-            with ui.column().classes('w-full gap-0').style(
-                'max-height: 240px; overflow-y: auto;'
-            ):
-                for join in joins:
-                    # Determine the member shelfmark — the side that is NOT the anchor
-                    frag_a = join.get('fragment_a', '')
-                    frag_b = join.get('fragment_b', '')
-                    if frag_a.upper() == current_upper:
-                        member_shelfmark = frag_b
-                    elif frag_b.upper() == current_upper:
-                        member_shelfmark = frag_a
-                    else:
-                        # Join not directly anchored — use fragment_b as the member
-                        member_shelfmark = frag_b
+            # Skip the anchor itself
+            if not member_shelfmark or member_shelfmark.upper() == current_upper:
+                continue
 
-                    if not member_shelfmark:
-                        continue
-                    # Skip the anchor itself
-                    if member_shelfmark.upper() == current_upper:
-                        continue
-
-                    member_sys_id = shelfmark_to_sys.get(member_shelfmark.upper(), '')
-                    sources: list[str] = join.get('sources', [])
-
-                    join_id = join.get('id')
-                    join_user_id = join.get('user_id')
-                    is_mine = bool(
-                        current_user_id
-                        and join_user_id is not None
-                        and join_user_id == current_user_id
-                    )
-                    _render_member_row(
-                        member_shelfmark=member_shelfmark,
-                        member_sys_id=member_sys_id,
-                        sources=sources,
-                        join_id=join_id,
-                        is_mine=is_mine,
-                        on_reanchor=on_reanchor,
-                        on_remove_join=on_remove_join,
-                    )
+            join_user_id = join.get('user_id')
+            is_mine = bool(
+                current_user_id
+                and join_user_id is not None
+                and join_user_id == current_user_id
+            )
+            _render_member_row(
+                member_shelfmark=member_shelfmark,
+                member_sys_id=shelfmark_to_sys.get(member_shelfmark.upper(), ''),
+                sources=join.get('sources', []),
+                join_id=join.get('id'),
+                is_mine=is_mine,
+                on_reanchor=on_reanchor,
+                on_remove_join=on_remove_join,
+                on_compare=on_compare,
+                on_add_to_puzzle=on_add_to_puzzle,
+                thumbnail=thumbnail,
+            )
+            shown.add(member_shelfmark.upper())
+        if not shown:
+            ui.label(tr('No joins are recorded for this fragment.')).classes('jl-none').mark('joins-none-known')
+        if on_add_join is not None:
+            ui.button(tr('Add a join'), icon='add_link', on_click=on_add_join).props(
+                'flat dense no-caps').classes('jl-link self-start').mark('joins-add-join').tooltip(
+                tr('Record a fragment that belongs with this one'))
+    return len(shown)
 
 
 def _render_member_row(
@@ -185,73 +183,60 @@ def _render_member_row(
     join_id: int | None = None,
     is_mine: bool = False,
     on_remove_join: Callable[[int], None] | None = None,
+    on_compare: Callable[[str, str], None] | None = None,
+    on_add_to_puzzle: Callable[[str], None] | None = None,
+    thumbnail: Callable[[str, str], str | None] | None = None,
 ) -> None:
-    """Render one 36px compact member row.
+    """One known join: its image, its shelfmark with who recorded it, and what to do with it.
 
     When ``is_mine`` is True AND ``on_remove_join`` is provided,
-    renders a third trailing ``link_off`` icon button for self-service removal.
+    renders a trailing ``link_off`` icon button for self-service removal.
     For other users' joins the remove button is absent (not rendered, not hidden).
 
-    Layout: [source badge(s)] [shelfmark label] [spacer] [pin icon] [open icon]
-            or (own join): [source badge(s)] [shelfmark label] [spacer] [pin icon] [open icon] [remove icon]
+    A member whose shelfmark could not be mapped to a sys_id has ``member_sys_id=''``:
+    no image, Compare, pin or puzzle for it (pinning an empty sys_id would corrupt the
+    stored anchor); opening it in Browse goes by its shelfmark.
     """
-    direction_class = 'flex-row-reverse' if is_rtl() else 'flex-row'
-    with ui.row().classes(
-        f'w-full items-center gap-2 px-1 {direction_class}'
-    ).style(
-        'height: 36px; min-height: 36px; border-radius: 4px;'
-    ):
-        # Source attribution badges
-        for src in sources:
-            label, color = badge_for_source(src)
-            # color=None: no Quasar bg-primary, whose !important would cover the ground
-            ui.badge(label, color=None).classes('gs-joins-source').style(f'background: {color};')
+    url = thumbnail(member_sys_id, member_shelfmark) if (thumbnail and member_sys_id) else None
 
-        # Shelfmark label (13px, weight 700, RTL-aware)
-        text_align = 'right' if is_rtl() else 'left'
-        ui.label(member_shelfmark).style(
-            f'font-size: 13px; font-weight: 700; '
-            f'color: var(--text-primary); text-align: {text_align}; flex: 1;'
-        )
+    def _compare() -> None:
+        on_compare(member_sys_id, member_shelfmark)
 
-        # Trailing action icons
-        # Re-anchor pin
-        def _make_reanchor(sm: str = member_shelfmark, sid: str = member_sys_id) -> Callable:
-            def _do() -> None:
-                on_reanchor(sid, sm)
-            return _do
+    can_compare = bool(on_compare is not None and member_sys_id)
+    with ui.element('div').classes('jl-join').mark('joins-known-join'):
+        if url:
+            image = ui.element('img').classes('jl-join-image').props(
+                f'src="{url}" alt="" loading=lazy draggable=false')
+            if can_compare:
+                image.classes('is-clickable').on('click', _compare)
+        with ui.element('div').classes('jl-join-body'):
+            with ui.element('div').classes('jl-join-names'):
+                ui.label(member_shelfmark).classes('jl-join-shelfmark').props(f'dir=ltr {VERBATIM_PROPS}')
+                for src in sources:
+                    label, color = badge_for_source(src)
+                    # color=None: no Quasar bg-primary, whose !important would cover the ground
+                    ui.badge(label, color=None).classes('gs-joins-source').style(f'background: {color};')
+            with ui.element('div').classes('jl-actions'):
+                if can_compare:
+                    ui.button(tr('Compare'), icon='compare_arrows', on_click=_compare).props(
+                        'outline dense no-caps').classes('jl-compare').tooltip(
+                        tr('Compare side by side with your fragment'))
+                # Open in Browse: a real link to a new tab, so the Lab is never replaced
+                # and Ctrl/middle-click work too (it used to navigate this tab).
+                with ui.link(target=member_browse_url(member_shelfmark), new_tab=True).classes('no-underline'):
+                    _icon('menu_book', 'View in Browse')
+                if member_sys_id:
+                    _icon('push_pin', 'Work from this fragment instead',
+                          lambda: on_reanchor(member_sys_id, member_shelfmark))
+                    if on_add_to_puzzle is not None:
+                        _icon('extension', 'Open both in the Fragment Puzzle',
+                              lambda: on_add_to_puzzle(member_sys_id))
+                # Remove affordance — only on the user's OWN joins
+                if is_mine and on_remove_join is not None and join_id is not None:
+                    _icon('link_off', 'Remove this join (only your own joins can be removed)',
+                          lambda: on_remove_join(join_id)).props('color=negative')
 
-        # Only render the re-anchor pin when a sys_id was resolved.
-        # Community members whose shelfmark could not be mapped to a sys_id
-        # have member_sys_id='' — re-anchoring to an empty sys_id would corrupt
-        # the stored anchor. Such members are still reachable via the
-        # open-in-browse icon below.
-        if member_sys_id:
-            ui.button(
-                icon='push_pin',
-                on_click=_make_reanchor(),
-            ).props('flat dense').tooltip(
-                tr('Re-anchor to this fragment')
-            )
-        # Open in Browse: a real link to a new tab, so the Lab is never replaced
-        # and Ctrl/middle-click work too (it used to navigate this tab).
-        with ui.link(target=member_browse_url(member_shelfmark), new_tab=True).classes(
-            'no-underline'
-        ):
-            ui.button(icon='open_in_new').props(
-                f'flat dense aria-label="{tr("View in Browse")}"'
-            ).tooltip(tr('View in Browse'))
 
-        # Remove affordance — only on the user's OWN joins
-        if is_mine and on_remove_join is not None and join_id is not None:
-            def _make_remove(jid: int = join_id) -> Callable:
-                def _do() -> None:
-                    on_remove_join(jid)
-                return _do
-
-            ui.button(
-                icon='link_off',
-                on_click=_make_remove(),
-            ).props('flat dense color=negative').tooltip(
-                tr('Remove this join (only your own joins can be removed)')
-            )
+def _icon(icon: str, label: str, on_click: Callable | None = None):
+    return ui.button(icon=icon, on_click=on_click, color=None).props(
+        f'flat dense round aria-label="{tr(label)}"').classes('jl-icon').tooltip(tr(label))

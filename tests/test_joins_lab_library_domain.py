@@ -169,13 +169,13 @@ def test_order_groups_stably_and_puts_the_unknown_last():
 
 def test_library_and_domain_filters():
     from web.components.candidate_grid import compute_filtered
-    got = compute_filtered(CANDS, {"libraries": ["JTS"]}, ENRICH, {}, "")
+    got = compute_filtered(CANDS, {"libraries": ["JTS"]}, ENRICH, {})
     assert [c.sys_id for c in got] == ["99a", "99d"]
-    got = compute_filtered(CANDS, {"domains": ["Bible"]}, ENRICH, {}, "")
+    got = compute_filtered(CANDS, {"domains": ["Bible"]}, ENRICH, {})
     assert [c.sys_id for c in got] == ["99c", "99d"]
-    got = compute_filtered(CANDS, {"libraries": ["JTS"], "domains": ["Bible"]}, ENRICH, {}, "")
+    got = compute_filtered(CANDS, {"libraries": ["JTS"], "domains": ["Bible"]}, ENRICH, {})
     assert [c.sys_id for c in got] == ["99d"]
-    got = compute_filtered(CANDS, {"domains": ["Bible", "Liturgy"]}, ENRICH, {}, "")
+    got = compute_filtered(CANDS, {"domains": ["Bible", "Liturgy"]}, ENRICH, {})
     assert [c.sys_id for c in got] == ["99a", "99c", "99d"]
 
 
@@ -183,45 +183,45 @@ def test_hidden_libraries_are_left_out():
     """'hide' leaves the chosen libraries out; a candidate with no library stays."""
     from web.components.candidate_grid import compute_filtered
     f = {"libraries": ["JTS"], "libraries_mode": "hide"}
-    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {}, "")] == ["99b", "99c"]
+    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {})] == ["99b", "99c"]
     f = {"libraries": ["JTS", "CUL"], "libraries_mode": "hide"}
-    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {}, "")] == ["99b"]
+    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {})] == ["99b"]
     f = {"libraries": [], "libraries_mode": "hide"}           # nothing hidden: all
-    assert compute_filtered(CANDS, f, ENRICH, {}, "") == CANDS
+    assert compute_filtered(CANDS, f, ENRICH, {}) == CANDS
     f = {"libraries": ["CUL"], "libraries_mode": "hide",
          "domains": ["Liturgy"], "domains_mode": "hide"}
-    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {}, "")] == ["99b", "99d"]
+    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {})] == ["99b", "99d"]
 
 
 def test_hidden_domains_are_left_out():
     """'hide' leaves the chosen domains out; a candidate with no domain stays."""
     from web.components.candidate_grid import compute_filtered
     f = {"domains": ["Bible"], "domains_mode": "hide"}
-    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {}, "")] == ["99a", "99b"]
+    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {})] == ["99a", "99b"]
     f = {"domains": ["Bible", "Liturgy"], "domains_mode": "hide"}
-    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {}, "")] == ["99b"]
+    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {})] == ["99b"]
     f = {"domains": [], "domains_mode": "hide"}               # nothing hidden: all
-    assert compute_filtered(CANDS, f, ENRICH, {}, "") == CANDS
+    assert compute_filtered(CANDS, f, ENRICH, {}) == CANDS
     f = {"libraries": ["JTS"], "domains": ["Liturgy"], "domains_mode": "hide"}
-    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {}, "")] == ["99d"]
+    assert [c.sys_id for c in compute_filtered(CANDS, f, ENRICH, {})] == ["99d"]
 
 
 def test_order_by_domain_follows_the_label_the_visitor_reads():
     from web.components.candidate_grid import compute_filtered
-    en = compute_filtered(CANDS, {"order": "domain"}, ENRICH, {}, "", hebrew=False)
+    en = compute_filtered(CANDS, {"order": "domain"}, ENRICH, {}, hebrew=False)
     assert [c.sys_id for c in en] == ["99c", "99d", "99a", "99b"]        # Bible < Liturgy
-    he = compute_filtered(CANDS, {"order": "domain"}, ENRICH, {}, "", hebrew=True)
+    he = compute_filtered(CANDS, {"order": "domain"}, ENRICH, {}, hebrew=True)
     assert [c.sys_id for c in he] == ["99a", "99c", "99d", "99b"]        # ליטורגיה < מקרא
-    rank = compute_filtered(CANDS, {"order": "rank"}, ENRICH, {}, "")
+    rank = compute_filtered(CANDS, {"order": "rank"}, ENRICH, {})
     assert rank == CANDS
 
 
 def test_filter_options_carry_counts():
     from web.components.candidate_grid import facet_options
-    libs, doms = facet_options(CANDS, {}, ENRICH, {}, "", hebrew=False)
+    libs, doms = facet_options(CANDS, {}, ENRICH, {}, hebrew=False)
     assert libs == [("CUL", "CUL", 1, 0), ("JTS", "JTS", 2, 0)]
     assert doms == [("Bible", "Bible", 2, 0), ("Liturgy", "Liturgy", 1, 0)]
-    _libs, doms = facet_options(CANDS, {}, ENRICH, {}, "", hebrew=True)
+    _libs, doms = facet_options(CANDS, {}, ENRICH, {}, hebrew=True)
     assert [(v, label) for v, label, _n, _d in doms] == [("Bible", "מקרא"), ("Liturgy", "ליטורגיה")]
 
 
@@ -232,7 +232,7 @@ def test_each_filter_counts_what_the_other_filters_keep():
     from web.components.candidate_grid import facet_options
 
     def counts(f):
-        libs, doms = facet_options(CANDS, f, ENRICH, {"99d": "no"}, "", hebrew=False)
+        libs, doms = facet_options(CANDS, f, ENRICH, {"99d": "no"}, hebrew=False)
         return ({v: n for v, _l, n, _d in libs}, {v: n for v, _l, n, _d in doms})
 
     assert counts({"domains": ["Bible"]}) == ({"CUL": 1, "JTS": 1}, {"Bible": 2, "Liturgy": 1})
@@ -253,10 +253,10 @@ def test_a_chosen_parent_domain_filters_its_branch():
         "99d": primary_domain([{"domain": "Piyyut"}], NAMES),
     }
     f = {"domains": ["Rabbinic Literature"]}
-    assert [c.sys_id for c in compute_filtered(CANDS, f, enrich, {}, "")] == ["99a", "99c"]
+    assert [c.sys_id for c in compute_filtered(CANDS, f, enrich, {})] == ["99a", "99c"]
     f = {"domains": ["Midrash"], "domains_mode": "hide"}
-    assert [c.sys_id for c in compute_filtered(CANDS, f, enrich, {}, "")] == ["99b", "99d"]
-    _libs, doms = facet_options(CANDS, {}, enrich, {}, "", hebrew=True)
+    assert [c.sys_id for c in compute_filtered(CANDS, f, enrich, {})] == ["99b", "99d"]
+    _libs, doms = facet_options(CANDS, {}, enrich, {}, hebrew=True)
     assert [(v, label, n, d) for v, label, n, d in doms] == [
         ("Rabbinic Literature", "ספרות חז\"ל", 2, 0), ("Midrash", "מדרש", 2, 1),
         ("Aggadic Midrashim", "מדרשי אגדה", 1, 2),

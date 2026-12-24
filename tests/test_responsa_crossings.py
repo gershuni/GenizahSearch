@@ -22,6 +22,7 @@ MANUSCRIPTS = {
     "990106": [("f1", "פתיחה כהנים"), ("f2", "עמדו"), ("f3", "גדולים סוף")],      # over two breaks
     "990107": [("g1", "פתיחה של"), ("g2", "ום סוף")],                           # one word, flex spacing
     "990108": [("h1", "פתיחה כה[נים"), ("h2", "גדולים סוף"), ("h3", "שם כהנים גדולים")],  # bracketed, then plain
+    "990109": [("i1", "פתיחה כהנים\nגדולים סוף"), ("i2", "עמוד אחר")],             # two lines of one page
 }
 
 
@@ -83,6 +84,18 @@ def test_a_bracketed_crossing_keeps_its_place_before_a_later_plain_match(eng):
     assert [h["uid"] for h in row["page_highlights"]] == ["h1", "h2"]
     assert "*כה[נים\nגדולים*" in row["raw_file_hl"]
     assert "h3" in {r["uid"] for r in rows}
+
+
+def test_one_page_leaves_out_lines_that_run_on_to_the_next_page(eng):
+    """The website's Joins Lab looks for two lines torn at one tear: they stand on one page."""
+    def _found(**opts):
+        rows = eng.execute_search("כהנים [|0] גדולים", "literal", 0, responsa_options=dict(R, **opts),
+                                  corpus_scope="genizah")
+        return {r["uid"]: bool(r.get("cross_page")) for r in rows}
+
+    everywhere, one_page = _found(), _found(one_page=True)
+    assert everywhere["a1"] is True and everywhere["i1"] is False
+    assert one_page == {"i1": False}
 
 
 # --- Literal's word windows (_cross_page_spans): the joiner between windows -------------

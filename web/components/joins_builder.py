@@ -18,29 +18,26 @@ Provides:
         }
       Returns None when no word in any line has a non-empty term.
 
-  create_joins_builder(allow_page_position=True) -> dict
-      NiceGUI factory producing a widget handle dict with:
-        build_side_query()    -> Optional[SideQuery]
-        get_mode()            -> str ('exact'|'variants'|'fuzzy')
-        get_text_position()   -> str (one of 5 option values)
-        get_summary()         -> str (human-readable for collapsed summary bar)
-        is_empty()            -> bool
-        container             (NiceGUI element - mount point for the page)
-        get_state()           -> dict  (plain-dict snapshot)
-        set_state(state)      -> None  (restore + visual sync)
-        on_change(cb)         -> None  (register mutation callback)
+  create_joins_builder(...) -> dict
+      The Joins Lab's search form ("Build a search"): the kind of matching, the place on
+      the page, and a row for each line of the missing piece -- its words with their
+      options, where in the line they stand, and how many lines come before the next.
+      Its docstring lists the handle.
 
 No raw app.storage.user access. All per-user state is closure-local.
 """
 from __future__ import annotations
 
+import copy
+import re
 from typing import Optional
 
 from nicegui import ui
 
 from shared.joins_lab import BuilderRow, SideQuery
+from shared.line_marks import edges, marked_lines
 from web.components import option_help
-from web.translations import tr
+from web.translations import is_rtl, tr
 
 
 # ---------------------------------------------------------------------------
@@ -261,38 +258,21 @@ def build_side_query(
 # NiceGUI widget factory
 # ---------------------------------------------------------------------------
 
-# Text Position labels must be resolved at REQUEST time (inside
-# create_joins_builder), NOT at module import. tr() reads the visitor's
-# language, set per page by web/main.py; a module-level dict freezes the
-# labels at the import-time default ('he'), so an English visitor would see
-# Hebrew labels that never update. The English KEYS are stable and used for
-# state/routing; only the displayed VALUES need deferred tr(). (See _MODIFIER_KEYS
-# below, which already defers tr() via lambda for the same reason.)
+# Labels are looked up at REQUEST time (inside create_joins_builder), never at import:
+# tr() reads the visitor's language, set per page by web/main.py.
 _TEXT_POSITION_KEYS = ['anywhere', 'start', 'end', 'line_start', 'line_end']
-_TEXT_POSITION_LABEL_KEYS = {
-    'anywhere': 'Anywhere',
-    'start': 'Start of text',
-    'end': 'End of text',
-    'line_start': 'Line starts',
-    'line_end': 'Line ends',
-}
-
-
-def _text_position_options() -> dict:
-    """Build the Text Position {value: label} options at request time."""
-    return {k: tr(_TEXT_POSITION_LABEL_KEYS[k]) for k in _TEXT_POSITION_KEYS}
+#: The place on the page, for every kind of matching.
+_PAGE_PLACES = (('anywhere', 'Anywhere'), ('start', 'Top'), ('end', 'Bottom'))
+#: The place in the line; a line of words keeps it as its line_start / line_end.
+_LINE_PLACES = (('any', 'Anywhere in the line'), ('start', 'Starts it'), ('end', 'Ends it'))
 
 
 def _coerce_text_position(v) -> str:
     """Normalize a Text-Position value to a known option KEY string.
 
-    A Quasar dict-options ``q-select`` can deliver its raw ``update:model-value``
-    payload as the option OBJECT ``{'label': ..., 'value': ...}`` rather than the
-    bare key. If that object reaches ``_TEXT_POSITION_LABEL_KEYS.get(tp, tp)`` it
-    raises ``TypeError: unhashable type: 'dict'`` (a dict can't be a dict key),
-    500-ing the search handler the moment the user picks any non-default position.
-    Coerce defensively so neither the summary bar nor ``_build_sq`` can ever see a
-    non-string here; anything unrecognized falls back to ``'anywhere'``.
+    A kept session or a link may hold anything, among them the option object
+    ``{'label': ..., 'value': ...}`` an older form once stored; anything unrecognized
+    is ``'anywhere'``.
     """
     if isinstance(v, dict):
         v = v.get('value', 'anywhere')
@@ -310,26 +290,20 @@ _WORD_MOD_TABLE = [
     ('negation',        '−',   lambda: tr('Negation'),         lambda: tr('Must NOT appear')),
 ]
 
-# Line-level modifiers (anchor toggles shown per-line)
-# (mod_key, symbol, tr_label_key, tr_tooltip_key)
-_LINE_MOD_TABLE = [
-    ('line_start', '⊢', lambda: tr('Line start (⊢)'), lambda: tr('Line starts here')),
-    ('line_end',   '⊣', lambda: tr('Line end (⊣)'),   lambda: tr('Line ends here')),
-]
-
-# Search-type selector. 'responsa' shows the structured
-# multi-line word builder (Responsa-style, with a Variants toggle); the others
-# collapse to a single free-text line that runs the STANDARD search path (so
-# Fuzzy is real edit-distance and Regex is a real regex).
-_SEARCH_TYPES = ['responsa', 'exact', 'variants', 'fuzzy', 'regex']
-_SEARCH_TYPE_LABEL_KEYS = {
+# The kinds of matching. 'exact', 'variants' and 'responsa' (Advanced) are searches for
+# lines of words; 'fuzzy' and 'regex' for one text, which runs as the Search page's.
+# In 'exact' and 'variants' a word is what is typed; in 'responsa' the signs of the
+# Advanced syntax (#, *, %, -, /) may be typed in the boxes too.
+SEARCH_TYPES = ['exact', 'variants', 'fuzzy', 'regex', 'responsa']
+_LINE_TYPES = ('exact', 'variants', 'responsa')
+SEARCH_TYPE_LABELS = {
     'responsa': 'Advanced',
     'exact': 'Exact',
     'variants': 'Variants',
     'fuzzy': 'Fuzzy',
     'regex': 'Regex',
 }
-# Single-line type -> engine mode string for execute_search(mode=...).
+# One text, or one plain line of words -> the engine mode for execute_search(mode=...).
 # 'regex' -> 'Regex' (the engine checks the capitalized literal).
 _SIMPLE_TYPE_TO_ENGINE_MODE = {
     'exact': 'exact',
@@ -337,10 +311,14 @@ _SIMPLE_TYPE_TO_ENGINE_MODE = {
     'fuzzy': 'fuzzy',
     'regex': 'Regex',
 }
+#: The most lines, or words, between two of them.
+MAX_BETWEEN = 20
+#: The Advanced syntax's signs; its "[3]" is a distance, any other bracket is the text's own.
+_SIGNS_RE = re.compile(r'\[\|?\d*\]|[#%*|()/]|(?<!\S)-')
 
-# Responsa operator legend — mirrors the main search legend (web/pages/search.py
-# :599-606) so the word-box tooltip shows the SAME operators with the SAME meaning
-# keys. Operators are literal (Hebrew מילה = "word"); meanings go through tr().
+# Advanced operator legend: the operators and meanings the Search page lists
+# (web/pages/search.py). Operators are literal (Hebrew מילה = "word"); meanings
+# go through tr().
 _RESPONSA_SYNTAX_OPS = [
     ('#מילה', 'prefix'),
     ('מילה#', 'suffix'),
@@ -354,14 +332,87 @@ _RESPONSA_SYNTAX_OPS = [
 
 
 def _responsa_syntax_tooltip() -> str:
-    """Build the word-box tooltip: the Advanced operator legend exactly as the main
-    search lists it (operator = meaning), assembled at request time so tr() honors
-    the request language."""
+    """The word box's tooltip in Advanced: its signs as the Search page lists them."""
     legend = '  ·  '.join(f'{op} = {tr(mk)}' for op, mk in _RESPONSA_SYNTAX_OPS)
     return (
         tr('Advanced syntax') + ': ' + legend + '. '
         + tr('Space separates words; click the gear icon for the same options per word.')
     )
+
+
+def plain_words(term: str) -> str:
+    """*term* with the Advanced syntax's signs out: what Exact and Variants search for."""
+    return ' '.join(_SIGNS_RE.sub(' ', term or '').split())
+
+
+def one_plain_line(lines: list) -> Optional[dict]:
+    """The only line with words, when it is one box with no option: such a search runs as
+    the Search page's Exact or Variants does. None for any other form."""
+    filled = [line for line in lines
+              if any(str(w.get('term') or '').strip() for w in line.get('words') or [])]
+    if len(filled) != 1:
+        return None
+    words = [w for w in filled[0]['words'] if str(w.get('term') or '').strip()]
+    if len(words) != 1 or any((words[0].get('mods') or {}).values()):
+        return None
+    return filled[0]
+
+
+def move_edge_to_lines(lines: list, position: str) -> str:
+    """'line_start' / 'line_end' of older sessions and links, which said it of the whole
+    search: the first (last) line with words now says it. Returns the place on the page."""
+    if position not in ('line_start', 'line_end'):
+        return position
+    filled = [line for line in lines
+              if any(str(w.get('term') or '').strip() for w in line.get('words') or [])] or lines
+    line = filled[0] if position == 'line_start' else filled[-1]
+    if not (line.get('line_start') or line.get('line_end')):
+        line[position] = True
+    return 'anywhere'
+
+
+def between_label(n: int, what: str) -> str:
+    """The button between two lines or two words, and each choice of its menu."""
+    if what == 'lines':
+        return (tr('on the next line') if n == 0 else tr('1 line between') if n == 1
+                else tr('{n} lines between').format(n=n))
+    return (tr('right after it') if n == 0 else tr('up to 1 word between') if n == 1
+            else tr('up to {n} words between').format(n=n))
+
+
+def _between(value: int, what: str, on_pick) -> None:
+    """The button between two lines (words) with its menu."""
+    with ui.button(between_label(value, what), icon='south' if what == 'lines' else None, color=None).props(
+            'flat dense no-caps icon-right=arrow_drop_down').classes('jl-between').mark(
+            f'joins-between-{what}') as button:
+        with ui.menu().props('auto-close max-height=260px'):
+            for n in range(MAX_BETWEEN + 1):
+                ui.menu_item(between_label(n, what), on_click=lambda _e=None, k=n: _pick(k))
+
+    def _pick(n: int) -> None:
+        button.set_text(between_label(n, what))
+        on_pick(n)
+
+
+class Choice:
+    """A row of choices, one of them on (the drawing's joined buttons)."""
+
+    def __init__(self, options, value: str, on_pick, *, label: str, marker: str, after=None) -> None:
+        self._buttons: dict = {}
+        with ui.element('div').classes('jl-seg').props(f'role=radiogroup aria-label="{label}"').mark(marker):
+            for key, text in options:
+                self._buttons[key] = ui.button(tr(text), color=None).props(
+                    'flat dense no-caps role=radio').classes('jl-seg-item').on(
+                    'click', lambda _e=None, k=key: on_pick(k))
+                if after is not None:
+                    after(key)
+        self.show(value)
+
+    def show(self, value: str) -> None:
+        for key, button in self._buttons.items():
+            on = key == value
+            button.classes(add='is-on' if on else None, remove=None if on else 'is-on')
+            button.props(f'aria-checked={"true" if on else "false"}')
 
 
 def create_joins_builder(
@@ -370,777 +421,411 @@ def create_joins_builder(
     show_search_type: bool = True,
     on_type_change=None,
 ) -> dict:
-    """Factory: creates and mounts the Joins Lab word-box line-builder widget.
+    """The search form, built into the current slot.
 
-    show_search_type: when True (the main anchor-side builder) the widget
-    shows the segmented search-type selector (Responsa-style | Exact | Variants |
-    Fuzzy | Regex). When False (the other-side builder) the type is fixed to
-    'responsa' (structured builder + Variants checkbox only — no single-line modes).
+    show_search_type: True for the fragment's own side, with the kinds of matching (Exact at
+    first). False for the leaf's other side, whose search is always the lines of words, their
+    signs included ('responsa').
+    allow_page_position: False leaves out the place on the page.
+    on_type_change(kind): on every change of the kind, and once when the form is built.
 
-    Returns a handle dict with:
-      container           - the top-level NiceGUI element (mount point)
-      build_side_query()  - builds a SideQuery from current state (None unless
-                            the active type is 'responsa')
-      build_query()       - unified query descriptor (responsa | simple)
-      get_search_type()   - 'responsa'|'exact'|'variants'|'fuzzy'|'regex'
-      get_mode()          - 'exact' | 'variants' | 'fuzzy'
-      get_text_position() - one of 'anywhere'|'start'|'end'|'line_start'|'line_end'
-      get_summary()       - human-readable summary string for the collapsed bar
-      is_empty()          - True when all builder rows are blank
-
-    When allow_page_position=False (other side):
-      - Text Position control is hidden
-      - build_side_query() always passes page_position=None
-
-    Word model:
-      lines_state is a list of LINE dicts; each line has:
-        - 'words': list of word dicts {'term': str, 'mods': dict, 'gap_to_next_word': int}
-        - 'line_start': bool (line anchor - line start ⊢)
-        - 'line_end': bool (line anchor - line end ⊣)
-        - 'gap_to_next_line': int
-      Each word box carries its OWN modifiers (prefix/suffix/plene/wildcard/negation)
-      rendered as responsa symbols beneath the box with hover tooltips.
-      Line-level anchors (⊢/⊣) are PER LINE, not per word.
+    Returns a handle dict:
+      container             the form's element
+      build_query(plain=True)
+                            {'kind': 'responsa', 'side': SideQuery | None} for lines of words;
+                            {'kind': 'simple', 'mode': <engine mode>, 'query': str} for one text
+                            and for one plain line (*plain* False: that too as lines of words)
+      build_side_query()    the lines of words as a SideQuery; None for Fuzzy and Regex
+      get_search_type()     'exact' | 'variants' | 'fuzzy' | 'regex' | 'responsa'
+      get_mode()            'exact' | 'variants' | 'fuzzy' | 'regex'
+      get_text_position()   for execute_search: 'anywhere' | 'start' | 'end' | 'line_start' | 'line_end'
+      is_empty()            no words typed
+      set_variants(on)      Advanced's "Spelling may differ" (the page's own box)
+      reset()               one empty line, Exact, anywhere
+      get_state() / set_state(state)
+                            a plain, JSON-ready snapshot; set_state reads older ones too and
+                            calls no on_change
+      on_change(cb)         cb() after every change the reader makes
     """
-    # The Genizah corpus is Hebrew / Judeo-Arabic, so the word boxes must read
-    # right-to-left in EVERY UI language (the search term is Hebrew even when the
-    # interface is English). A wrapper-level style(direction:rtl) does not reach the
-    # native <input>, and an inline input-style can lose to Quasar's LTR defaults on
-    # an LTR page — so force it with a scoped !important rule on the native control.
-    ui.add_css(
-        '.jl-rtl-field .q-field__native, .jl-rtl-field input, .jl-rtl-field textarea'
-        ' { direction: rtl !important; text-align: right !important; }'
-    )
-
-    # Mutable in-memory state (closure-local, not app.storage.user)
+    first_type = 'exact' if show_search_type else 'responsa'
+    # In-memory state (closure-local, not app.storage.user)
     lines_state: list = [_default_line()]
-    # search_type: 'responsa' (structured builder) | single-line standard modes.
-    search_type_state: dict = {'type': 'responsa'}
-    variants_state: dict = {'on': False}        # Variants toggle for Responsa-style
-    single_query_state: dict = {'text': ''}     # the single free-text line query
-    text_position_state: dict = {'value': 'anywhere'}
+    type_state: dict = {'type': first_type}
+    variants_state: dict = {'on': False}         # Advanced's own; Variants is a type
+    single_state: dict = {'text': ''}            # Fuzzy's and Regex's one text
+    position_state: dict = {'value': 'anywhere'}
 
-    # Registered on_change callbacks (persistence / page hooks).
-    # Fired at END of each user-mutation handler (not from set_state / reset).
     _on_change_cbs: list = []
 
     def _fire_on_change() -> None:
-        """Fire all registered on_change callbacks (best-effort, never raises)."""
         for _cb in _on_change_cbs:
             try:
                 _cb()
-            except Exception:  # noqa: BLE001 – fire-and-forget, never crash builder
+            except Exception:  # noqa: BLE001 - one listener's fault is not the form's
                 pass
 
-    # ---- internal helpers -----------------------------------------------
+    # ---- what the form says ----------------------------------------------
+
+    def _is_lines() -> bool:
+        return type_state['type'] in _LINE_TYPES
 
     def _get_search_type() -> str:
-        return search_type_state['type']
+        return type_state['type']
+
+    def _variants() -> bool:
+        return type_state['type'] == 'variants' or (type_state['type'] == 'responsa' and variants_state['on'])
 
     def _get_mode() -> str:
-        # Back-compat "mode" accessor. Responsa-style maps to 'variants' when the
-        # Variants box is on, else 'exact'; single-line types return themselves.
-        t = search_type_state['type']
-        if t == 'responsa':
-            return 'variants' if variants_state['on'] else 'exact'
-        return t
-
-    def _get_text_position() -> str:
-        # Always return a known KEY string - see _coerce_text_position (guards the
-        # "unhashable type: 'dict'" crash if a Quasar option object slips in).
-        return _coerce_text_position(text_position_state['value'])
+        if _is_lines():
+            return 'variants' if _variants() else 'exact'
+        return type_state['type']
 
     def _is_empty() -> bool:
-        # Single-line modes are empty iff the free-text box is blank.
-        if search_type_state['type'] != 'responsa':
-            return not single_query_state['text'].strip()
-        for line in lines_state:
-            for w in line.get('words', []):
-                if w.get('term', '').strip():
-                    return False
-        return True
+        if not _is_lines():
+            return not single_state['text'].strip()
+        return not any(str(w.get('term') or '').strip() for line in lines_state for w in line['words'])
 
-    def _get_summary() -> str:
-        # Every literal here must go through tr() - the collapsed summary
-        # bar is shown after EVERY search (joins_lab._collapse_builder), and the
-        # default UI is Hebrew.
-        t = search_type_state['type']
-        type_label = tr(_SEARCH_TYPE_LABEL_KEYS.get(t, t.capitalize()))
-        tp_seg = ''
-        if allow_page_position:
-            tp = _get_text_position()
-            pos_label = tr(_TEXT_POSITION_LABEL_KEYS.get(tp, tp))
-            tp_seg = ' · ' + tr('Text Position: {pos}').format(pos=pos_label)
-        if t != 'responsa':
-            return f'{type_label}{tp_seg}'
-        # Responsa-style: show variants state + line count
-        var_label = tr('with variants') if variants_state['on'] else tr('exact')
-        n_lines = len(lines_state)
-        lines_label = (
-            tr('{n} line').format(n=n_lines) if n_lines == 1
-            else tr('{n} lines').format(n=n_lines)
-        )
-        return f'{type_label} ({var_label}) · {lines_label}{tp_seg}'
+    def _page_place() -> str:
+        return position_state['value'] if allow_page_position else 'anywhere'
+
+    def _plain_line() -> Optional[dict]:
+        """The line of a search that runs as the Search page's Exact or Variants."""
+        if type_state['type'] not in ('exact', 'variants'):
+            return None
+        line = one_plain_line(marked_lines(lines_state))
+        if line is None or line['line_start'] or line['line_end']:
+            return None      # a place in the line: as one text the engine finds few of the pages that have it there
+        return line
+
+    def _get_text_position() -> str:
+        """Where execute_search is to look. Lines of words say their own place in the line
+        (compose() writes it into the query); Fuzzy's one text says it here."""
+        if type_state['type'] == 'fuzzy':
+            _words, starts, ends = edges(single_state['text'])
+            if starts or ends:
+                return 'line_start' if starts else 'line_end'
+        return _coerce_text_position(_page_place())
 
     def _build_sq() -> Optional[SideQuery]:
-        """Build SideQuery from the structured (Responsa-style) state.
-
-        Returns None when the active type is NOT 'responsa' (single-line modes do
-        not produce a SideQuery; the page reads build_query() instead).
-
-        Text position routing:
-          'start'/'end'       -> page_position in SideQuery
-          'anywhere'          -> page_position=None
-          'line_start'/'line_end' -> page_position=None here; the page passes these
-                                    directly to execute_search(text_position=...)
-        """
-        if search_type_state['type'] != 'responsa':
+        if not _is_lines():
             return None
-        if not allow_page_position:
-            page_pos = None
-        else:
-            tp = _get_text_position()
-            page_pos = tp if tp in ('start', 'end') else None
-        return build_side_query(lines_state, variants_state['on'], page_pos)
+        lines = marked_lines(lines_state)
+        if type_state['type'] != 'responsa':
+            lines = [{**line, 'words': [{**w, 'term': plain_words(str(w.get('term') or ''))}
+                                        for w in line['words']]} for line in lines]
+        place = _page_place()
+        return build_side_query(_with_words(lines), _variants(), place if place in ('start', 'end') else None)
 
-    def _build_query() -> dict:
-        """Unified query descriptor.
+    def _build_query(plain: bool = True) -> dict:
+        kind = type_state['type']
+        if not _is_lines():
+            text = single_state['text'].strip()
+            return {'kind': 'simple', 'mode': _SIMPLE_TYPE_TO_ENGINE_MODE[kind],
+                    'query': edges(text)[0] if kind == 'fuzzy' else text}      # in Regex a | is "or"
+        line = _plain_line() if plain else None
+        if line is not None:
+            text = next(str(w['term']) for w in line['words'] if str(w.get('term') or '').strip())
+            return {'kind': 'simple', 'mode': _SIMPLE_TYPE_TO_ENGINE_MODE[kind], 'query': text.strip()}
+        return {'kind': 'responsa', 'side': _build_sq()}
 
-        responsa -> {'kind': 'responsa', 'side': SideQuery | None}
-        simple   -> {'kind': 'simple', 'mode': <engine mode>, 'query': str}
-        """
-        t = search_type_state['type']
-        if t == 'responsa':
-            return {'kind': 'responsa', 'side': _build_sq()}
-        return {
-            'kind': 'simple',
-            'mode': _SIMPLE_TYPE_TO_ENGINE_MODE.get(t, 'exact'),
-            'query': single_query_state['text'].strip(),
-        }
+    # ---- lines and words --------------------------------------------------
 
-    # ---- row / word rendering -------------------------------------------
+    refs: dict = {'lines': None, 'type': None, 'place': None, 'single': None, 'single_place': None,
+                  'lines_box': None, 'single_box': None}
+    _sym_rows: dict = {}     # (line, word) -> the row of its options' signs
+    _line_places: dict = {}  # line -> its choice of place
 
-    # Container for the lines section (re-rendered on structural add/remove)
-    lines_container: dict = {'el': None}
-
-    def _render_all(parent_el) -> None:
-        """Render all lines inside parent_el, clearing it first.
-
-        Only called on STRUCTURAL changes (add/remove word or line).
-        Do NOT call this on every keystroke.
-        """
-        parent_el.clear()
-        # LOW (CR): drop stale symbol-row references from the prior render so the
-        # registry doesn't retain detached elements after each structural rebuild.
+    def _render_all() -> None:
+        """Draw every line. For a line or a word added or taken away, never for typing."""
+        box = refs['lines']
+        box.clear()
         _sym_rows.clear()
-        with parent_el:
+        with box:
             for li in range(len(lines_state)):
+                if li:
+                    with ui.element('div').classes('jl-lines-between'):
+                        _between(lines_state[li - 1]['gap_to_next_line'], 'lines',
+                                 lambda n, i=li - 1: _set_line_gap(i, n))
                 _render_line(li)
-            # Add-line button (global)
-            ui.button(tr('+ Add line'), icon='add').props('flat small').classes(
-                'text-xs mt-2'
-            ).style('color: var(--text-secondary);').on(
-                'click', lambda: _add_line()
-            )
+            with ui.element('div').classes('jl-lines-foot'):
+                ui.button(tr('Add a line'), icon='add', on_click=lambda: _add_line()).props(
+                    'flat dense no-caps').classes('jl-link').mark('joins-add-line')
+
+    def _set_line_gap(li: int, n: int) -> None:
+        lines_state[li]['gap_to_next_line'] = n
+        _fire_on_change()
 
     def _render_line(li: int) -> None:
-        """Render one line and its words."""
         line = lines_state[li]
-        # Defensive: a malformed/legacy line dict may lack 'words' (or carry an
-        # empty list). setdefault repairs it in place so subsequent word-index
-        # operations stay consistent. The restore path normalizes upstream
-        # (_set_state -> _normalize_line); this is belt-and-braces for any other
-        # code path that could produce a wordless line.
         if not line.get('words'):
             line['words'] = [_default_word()]
-        words = line['words']
+        with ui.element('div').classes('jl-bline').mark('joins-line'):
+            ui.label(tr('Line {n}').format(n=li + 1)).classes('jl-bline-no')
+            # The words run from right to left in every language, so the first word is the
+            # rightmost and "Word" adds the next one where it will be read. In the page's
+            # own order they stay first to last, which is the order of the query.
+            with ui.row().classes('jl-words-row').style('direction: rtl;'):
+                for wi in range(len(line['words'])):
+                    if wi:
+                        _between(line['words'][wi - 1]['gap_to_next_word'], 'words',
+                                 lambda n, i=li, j=wi - 1: _set_word_gap(i, j, n))
+                    _render_word(li, wi)
+                ui.button(tr('Word'), icon='add', on_click=lambda i=li: _add_word(i)).props(
+                    f'flat dense no-caps dir={"rtl" if is_rtl() else "ltr"} '
+                    f'aria-label="{tr("Add a word to this line")}"').classes(
+                    'jl-link').mark('joins-add-word')
+            place = Choice(_LINE_PLACES, _line_place(line), lambda key, i=li: _set_line_place(i, key),
+                           label=tr('Place in the line'), marker='joins-line-place')
+            _line_places[li] = place
+            if len(lines_state) > 1:
+                ui.button(icon='close', color=None, on_click=lambda i=li: _remove_line(i)).props(
+                    f'flat dense round aria-label="{tr("Remove line")}"').classes('jl-icon').tooltip(tr('Remove line'))
 
-        with ui.column().classes('w-full gap-1 border-b pb-2 mb-1').style(
-            'border-color: var(--neutral-200);'
-        ):
-            # Line header: line number + ⊢/⊣ toggles + gap-to-next + remove-line
-            with ui.row().classes('items-center gap-2 w-full'):
-                ui.label(str(li + 1)).classes('text-xs w-5 text-right shrink-0').style(
-                    'color: var(--text-muted);'
-                )
-                # Line-start ⊢ / line-end ⊣ anchors — mutually-exclusive toggles
-                # shown with a selected (filled) state. Clicking the active one
-                # clears it (both may be off); selecting one clears the other. They
-                # map to the | pipe on the line's first/last word in compose().
-                ls_btn = ui.button('⊢').props('dense size=sm')
-                ls_btn.tooltip(tr('Line starts here'))
-                le_btn = ui.button('⊣').props('dense size=sm')
-                le_btn.tooltip(tr('Line ends here'))
+    def _line_place(line: dict) -> str:
+        """The choice shown for the line, a | typed in its box included; '' (none) for both ends."""
+        read = marked_lines([line])
+        starts, ends = bool(read and read[0]['line_start']), bool(read and read[-1]['line_end'])
+        return '' if starts and ends else 'start' if starts else 'end' if ends else 'any'
 
-                def _style_anchor(btn, active):
-                    # Filled primary = selected; flat = unselected.
-                    if active:
-                        btn.props(remove='flat')
-                        btn.props('unelevated color=primary')
-                    else:
-                        btn.props(remove='unelevated color=primary')
-                        btn.props('flat')
+    def _set_line_place(li: int, key: str) -> None:
+        lines_state[li].update(line_start=key == 'start', line_end=key == 'end')
+        _line_places[li].show(_line_place(lines_state[li]))
+        _fire_on_change()
 
-                def _refresh_anchors(i=li, lb=ls_btn, eb=le_btn):
-                    _style_anchor(lb, bool(lines_state[i].get('line_start', False)))
-                    _style_anchor(eb, bool(lines_state[i].get('line_end', False)))
+    def _set_word_gap(li: int, wi: int, n: int) -> None:
+        lines_state[li]['words'][wi]['gap_to_next_word'] = n
+        _fire_on_change()
 
-                def _toggle_line_start(i=li):
-                    _toggle_line_anchor(lines_state[i], 'line_start')
-                    _refresh_anchors(i)
-                    _fire_on_change()
-
-                def _toggle_line_end(i=li):
-                    _toggle_line_anchor(lines_state[i], 'line_end')
-                    _refresh_anchors(i)
-                    _fire_on_change()
-
-                ls_btn.on('click', lambda i=li: _toggle_line_start(i))
-                le_btn.on('click', lambda i=li: _toggle_line_end(i))
-                _refresh_anchors(li)  # set initial selected visuals
-
-                # Gap to next line (only show if not last line)
-                if li < len(lines_state) - 1:
-                    gap_val = line.get('gap_to_next_line', 0)
-                    border_color = 'var(--border-focus)' if gap_val > 0 else 'var(--neutral-300)'
-                    with ui.row().classes('items-center gap-1'):
-                        ui.label(tr('↕ gap')).classes('text-xs').style(
-                            'color: var(--text-tertiary);'
-                        )
-                        gap_input = ui.number(
-                            value=gap_val,
-                            min=0, max=20, step=1,
-                        ).props('outlined dense').style(
-                            f'width: 56px; border-color: {border_color};'
-                        )
-
-                        def _on_line_gap_change(v, i=li, el=gap_input):
-                            try:
-                                gap = int(v or 0)
-                            except (TypeError, ValueError):
-                                gap = 0
-                            lines_state[i]['gap_to_next_line'] = gap
-                            color = 'var(--border-focus)' if gap > 0 else 'var(--neutral-300)'
-                            el.style(f'width: 56px; border-color: {color};')
-                            _fire_on_change()
-
-                        gap_input.on(
-                            'update:model-value',
-                            lambda e, i=li: _on_line_gap_change(e.args, i),
-                        )
-
-                # Remove line button
-                remove_line_btn = ui.button(icon='remove').props('flat dense size=sm color=negative')
-                remove_line_btn.tooltip(tr('Remove line'))
-                if len(lines_state) <= 1:
-                    remove_line_btn.set_visibility(False)
-                else:
-                    remove_line_btn.on('click', lambda i=li: _remove_line(i))
-
-            # Words row: each word = text input + modifier menu + symbol indicators.
-            # Between words: gap-to-next-word box. The row flows RIGHT-TO-LEFT
-            # (direction:rtl, every UI language) so the FIRST word sits rightmost and
-            # each '+ Add word' appears to its LEFT — Hebrew reading order. DOM order
-            # stays word0, gap0, word1, ... so query/compose order is unaffected.
-            with ui.row().classes('items-start gap-2 flex-wrap jl-words-row').style(
-                'direction: rtl;'
-            ):
-                for wi in range(len(words)):
-                    _render_word_unit(li, wi)
-                    if wi < len(words) - 1:
-                        _render_word_gap(li, wi)
-
-                # Add-word button
-                ui.button(tr('+ Add word'), icon='add').props('flat dense size=sm').classes(
-                    'text-xs self-center'
-                ).style('color: var(--text-secondary);').on(
-                    'click', lambda i=li: _add_word(i)
-                )
-
-    def _render_word_unit(li: int, wi: int) -> None:
-        """Render one word box (text input + modifier menu + symbol indicators)."""
+    def _render_word(li: int, wi: int) -> None:
+        """A word's box, its options in the gear inside it, the signs of those chosen under it."""
         word = lines_state[li]['words'][wi]
+        alone = len(lines_state[li]['words']) == 1
+        with ui.element('div').classes('jl-word is-alone' if alone else 'jl-word'):
+            box = ui.input(value=word.get('term', ''),
+                           placeholder=tr('A word or a phrase') if alone else '').props(
+                f'outlined dense dir=rtl autocomplete=off spellcheck=false '
+                f'aria-label="{tr("Words of line {n}").format(n=li + 1)}"').classes(
+                'w-full jl-word-rtl jl-rtl-field').mark('joins-word')
+            if type_state['type'] == 'responsa':
+                box.tooltip(_responsa_syntax_tooltip())
+            else:
+                with box, ui.tooltip():
+                    line_marks_hint()
 
-        # A lone word on the line gets a WIDE box (type a full sentence); once a
-        # second word is added the boxes trim to word-width. The explanatory
-        # placeholder shows ONLY on the lone wide box and is dropped once there are
-        # multiple word boxes.
-        single_word = len(lines_state[li]['words']) == 1
-        # A lone box takes the FULL row width (flex-basis 100%) so the long
-        # explanatory placeholder is never clipped;
-        # the "+ Add word" button wraps below it. Once a second word is
-        # added the boxes trim to word-width.
-        col_style = (
-            'flex: 1 1 100%; min-width: 280px; max-width: 100%;' if single_word
-            else 'min-width: 80px; max-width: 180px;'
-        )
-        with ui.column().classes('items-center gap-0').style(col_style):
-            # Word text input (RTL). The lone box shows the short "Search in Advanced
-            # syntax" placeholder; the detailed syntax help lives in the tooltip
-            # below.
-            placeholder = tr('Search in Advanced syntax') if single_word else ''
-            # RTL: `input-style` targets the inner <input> so typed Hebrew flows
-            # right-to-left (a wrapper-level `style(direction:rtl)` alone does NOT
-            # reach the native input). Wrapper keeps direction:rtl for placeholder.
-            term_input = ui.input(placeholder=placeholder).props(
-                'outlined dense input-style="direction: rtl; text-align: right;"'
-            ).classes('w-full jl-word-rtl jl-rtl-field').style(
-                'direction: rtl;'
-                ' font-family: "Noto Sans Hebrew", "SBL Hebrew", serif; font-size: 1rem;'
-            )
-            term_input.tooltip(_responsa_syntax_tooltip())
-            term_input.value = word.get('term', '')
-
-            def _on_term_change(v, i=li, j=wi):
-                # Update ONLY state; do NOT re-render
-                lines_state[i]['words'][j]['term'] = v
+            def _typed(e) -> None:
+                word['term'] = str(e.args or '')
+                if li in _line_places and li < len(lines_state):
+                    _line_places[li].show(_line_place(lines_state[li]))
                 _fire_on_change()
-
-            term_input.on('update:model-value', lambda e, i=li, j=wi: _on_term_change(e.args, i, j))
-            # Enter in any word box runs the search (parity with the Run Search
-            # button). on_submit is the page's (async) search trigger.
+            box.on('update:model-value', _typed)
             if on_submit is not None:
-                term_input.on('keydown.enter', on_submit)
+                box.on('keydown.enter', on_submit)
+            with box.add_slot('append'):
+                _word_options(li, wi)
+                if not alone:
+                    ui.button(icon='close', color=None, on_click=lambda: _remove_word(li, wi)).props(
+                        f'flat dense round size=sm aria-label="{tr("Remove word")}"').classes(
+                        'jl-icon').tooltip(tr('Remove word'))
+            _sym_rows[(li, wi)] = ui.element('div').classes('jl-word-signs')
+            _refresh_symbol_row(li, wi)
 
-            # Modifier row: gear icon + optional remove-word (matches the
-            # desktop ⚙ and the builder tooltip that says "click the gear icon")
-            with ui.row().classes('items-center gap-1 justify-center'):
-                # Gear button -> per-word modifier menu
-                mods = word.get('mods', {})
-                has_active = any(mods.get(k, False) for k, _, _, _ in _WORD_MOD_TABLE)
-                tune_style = (
-                    'color: var(--primary-600);' if has_active else 'color: var(--text-muted);'
-                )
-                with ui.button(icon='settings').props('flat dense size=xs').style(
-                    tune_style
-                ).tooltip(tr('Word options')) as _tune_btn:
-                    with ui.menu():
-                        for mod_key, symbol, mod_label_fn, _ in _WORD_MOD_TABLE:
-                            cb = ui.checkbox(
-                                f'{symbol} {mod_label_fn()}',
-                                value=bool(mods.get(mod_key, False)),
-                            )
+    def _word_options(li: int, wi: int) -> None:
+        mods = lines_state[li]['words'][wi].setdefault('mods', {})
+        with ui.button(icon='settings', color=None).props(
+                f'flat dense round size=sm aria-label="{tr("Word options")}"').classes(
+                'jl-icon').tooltip(tr('Word options')) as gear:
+            with ui.menu():
+                for key, symbol, label, _tip in _WORD_MOD_TABLE:
+                    def _changed(e, k=key) -> None:
+                        mods[k] = bool(e.value)
+                        _tint()
+                        _refresh_symbol_row(li, wi)
+                        _fire_on_change()
+                    ui.checkbox(f'{symbol} {label()}', value=bool(mods.get(key))).on_value_change(_changed)
 
-                            def _on_mod_change(v, i=li, j=wi, k=mod_key, tbtn=_tune_btn):
-                                if 'mods' not in lines_state[i]['words'][j]:
-                                    lines_state[i]['words'][j]['mods'] = {}
-                                lines_state[i]['words'][j]['mods'][k] = bool(v)
-                                # Update tune button color in place (Guardrail 3)
-                                active = any(
-                                    lines_state[i]['words'][j]['mods'].get(mk, False)
-                                    for mk, _, _, _ in _WORD_MOD_TABLE
-                                )
-                                tbtn.style(
-                                    'color: var(--primary-600);' if active
-                                    else 'color: var(--text-muted);'
-                                )
-                                # Refresh symbol row in place
-                                _refresh_symbol_row(i, j)
-                                _fire_on_change()
-
-                            # Read the checkbox's synced .value (reliable bool) via
-                            # on_value_change — robust across menu interactions and
-                            # consistent with the other selects/checkboxes. Ensures an
-                            # UNCHECK actually clears the symbol (state -> False).
-                            cb.on_value_change(
-                                lambda e, i=li, j=wi, k=mod_key: _on_mod_change(bool(e.value), i, j, k)
-                            )
-
-                # Remove word button (hidden when only one word in the line)
-                remove_btn = ui.button(icon='close').props('flat dense size=xs color=negative')
-                remove_btn.tooltip(tr('Remove word'))
-                if len(lines_state[li]['words']) <= 1:
-                    remove_btn.set_visibility(False)
-                else:
-                    remove_btn.on('click', lambda i=li, j=wi: _remove_word(i, j))
-
-            # Symbol indicators beneath the word box (active modifiers as symbols)
-            # Stored reference so we can refresh in place (Guardrail 3)
-            sym_row_key = f'sym_{li}_{wi}'
-            _sym_rows[sym_row_key] = _build_symbol_row(li, wi)
-
-    def _build_symbol_row(li: int, wi: int):
-        """Build (and return) the symbol indicator row for word (li, wi)."""
-        word = lines_state[li]['words'][wi]
-        mods = word.get('mods', {})
-        active_syms = [
-            (symbol, tooltip_fn())
-            for mod_key, symbol, _, tooltip_fn in _WORD_MOD_TABLE
-            if mods.get(mod_key, False)
-        ]
-        with ui.row().classes('items-center gap-1 justify-center').style(
-            'min-height: 18px; flex-wrap: nowrap;'
-        ) as sym_row:
-            for symbol, tip in active_syms:
-                ui.label(symbol).classes('text-xs').style(
-                    'color: var(--primary-600); font-weight: bold; cursor: default;'
-                ).tooltip(tip)
-        return sym_row
-
-    # Registry for symbol rows so we can refresh them in place
-    _sym_rows: dict = {}
+        def _tint() -> None:
+            on = any(mods.get(key) for key, *_rest in _WORD_MOD_TABLE)
+            gear.classes(add='is-on' if on else None, remove=None if on else 'is-on')
+        _tint()
 
     def _refresh_symbol_row(li: int, wi: int) -> None:
-        """Refresh the symbol indicator row for word (li, wi) in place (Guardrail 3)."""
-        key = f'sym_{li}_{wi}'
-        existing = _sym_rows.get(key)
-        if existing is None:
+        row = _sym_rows.get((li, wi))
+        if row is None:
             return
-        # Clear and rebuild inside the existing container
-        existing.clear()
-        word = lines_state[li]['words'][wi]
-        mods = word.get('mods', {})
-        active_syms = [
-            (symbol, tooltip_fn())
-            for mod_key, symbol, _, tooltip_fn in _WORD_MOD_TABLE
-            if mods.get(mod_key, False)
-        ]
-        with existing:
-            for symbol, tip in active_syms:
-                ui.label(symbol).classes('text-xs').style(
-                    'color: var(--primary-600); font-weight: bold; cursor: default;'
-                ).tooltip(tip)
+        row.clear()
+        mods = lines_state[li]['words'][wi].get('mods') or {}
+        with row:
+            for key, symbol, _label, tip in _WORD_MOD_TABLE:
+                if mods.get(key):
+                    ui.label(symbol).classes('jl-word-sign').tooltip(tip())
 
-    def _render_word_gap(li: int, wi: int) -> None:
-        """Render the gap-to-next-word control between word wi and wi+1 in line li."""
-        word = lines_state[li]['words'][wi]
-        gap_val = int(word.get('gap_to_next_word', 0) or 0)
-        border_color = 'var(--border-focus)' if gap_val > 0 else 'var(--neutral-300)'
-        with ui.column().classes('items-center gap-0 self-center'):
-            ui.label(tr('Gap')).classes('text-xs').style(
-                'color: var(--text-tertiary); font-size: 10px;'
-            )
-            gap_input = ui.number(
-                value=gap_val,
-                min=0, max=20, step=1,
-            ).props('outlined dense').style(
-                f'width: 52px; border-color: {border_color};'
-            )
-
-            def _on_word_gap_change(v, i=li, j=wi, el=gap_input):
-                # Update state + gap border only (no full re-render)
-                try:
-                    gap = int(v or 0)
-                except (TypeError, ValueError):
-                    gap = 0
-                lines_state[i]['words'][j]['gap_to_next_word'] = gap
-                color = 'var(--border-focus)' if gap > 0 else 'var(--neutral-300)'
-                el.style(f'width: 52px; border-color: {color};')
-                _fire_on_change()
-
-            gap_input.on(
-                'update:model-value',
-                lambda e, i=li, j=wi: _on_word_gap_change(e.args, i, j),
-            )
-
-    # ---- add / remove word + line ----------------------------------------
-
-    def _add_word(li: int):
+    def _add_word(li: int) -> None:
         lines_state[li]['words'].append(_default_word())
-        _render_all(lines_container['el'])
+        _render_all()
         _fire_on_change()
 
-    def _remove_word(li: int, wi: int):
+    def _remove_word(li: int, wi: int) -> None:
         if len(lines_state[li]['words']) > 1:
             lines_state[li]['words'].pop(wi)
-        _render_all(lines_container['el'])
+        _render_all()
         _fire_on_change()
 
-    def _add_line():
-        lines_state.append(_default_line())
-        _render_all(lines_container['el'])
+    def _add_line() -> None:
+        # A second line usually stands where the first does: at the same end of its line.
+        last = lines_state[-1]
+        lines_state.append({**_default_line(), 'line_start': last['line_start'], 'line_end': last['line_end']})
+        _render_all()
         _fire_on_change()
 
-    def _remove_line(li: int):
+    def _remove_line(li: int) -> None:
         if len(lines_state) > 1:
             lines_state.pop(li)
-        _render_all(lines_container['el'])
+        _render_all()
         _fire_on_change()
 
-    # ---- build the widget -----------------------------------------------
+    # ---- the kind of matching and the place on the page ------------------
 
-    # Pre-declared so _set_search_type / _apply_type_visibility / _reset can
-    # reference them even when a control is not rendered (other-side builder, no
-    # Text Position, etc.). Reassigned inside the `with` block below; the closures
-    # resolve them at call time.
-    text_pos_select = None
-    single_input = None
-    responsa_container = None
-    single_container = None
-    type_btns: dict = {}
-
-    def _apply_type_visibility() -> None:
-        """Show the structured builder for Responsa-style; the single-line input
-        for the simple modes. Notifies the page (on_type_change) so it can hide the
-        Responsa-only options (Variants / Flexible spacing / Bidirectional) outside
-        Responsa-style."""
-        is_resp = (search_type_state['type'] == 'responsa')
-        if responsa_container is not None:
-            responsa_container.set_visibility(is_resp)
-        if single_container is not None:
-            single_container.set_visibility(not is_resp)
+    def _show_type() -> None:
+        kind = type_state['type']
+        if refs['type'] is not None:
+            refs['type'].show(kind)
+        refs['lines_box'].set_visibility(_is_lines())
+        refs['single_box'].set_visibility(not _is_lines())
         if on_type_change is not None:
-            on_type_change(search_type_state['type'])
+            on_type_change(kind)
 
-    def _set_search_type(t: str) -> None:
-        search_type_state['type'] = t
-        for tv, btn in type_btns.items():
-            if tv == t:
-                btn.props('color=primary')
-                btn.props(remove='flat')
-            else:
-                btn.props(remove='color=primary')
-                btn.props('flat')
-        _apply_type_visibility()
+    def _set_search_type(kind: str) -> None:
+        before = type_state['type']
+        if kind == before:
+            return
+        type_state['type'] = kind
+        # Words already typed come along to an empty form of the other sort (a regular
+        # expression is not words, so it stays where it is).
+        words = ' '.join(plain_words(str(w.get('term') or '')) for w in lines_state[0]['words']).strip()
+        if kind in ('fuzzy', 'regex') and before in _LINE_TYPES and not single_state['text'].strip():
+            single_state['text'] = words
+            refs['single'].value = words
+        elif kind in _LINE_TYPES and before == 'fuzzy' and _is_empty():
+            lines_state[0]['words'][0]['term'] = single_state['text'].strip()
+        if kind in _LINE_TYPES:
+            position_state['value'] = move_edge_to_lines(lines_state, _coerce_text_position(position_state['value']))
+        _show_places()
+        _render_all()
+        _show_type()
         _fire_on_change()
 
-    with ui.column().classes('w-full gap-3') as container:
+    def _show_places() -> None:
+        place = _coerce_text_position(position_state['value'])
+        if refs['place'] is not None:
+            refs['place'].show(place if place in ('start', 'end') else 'anywhere')
+        refs['single_place'].show({'line_start': 'start', 'line_end': 'end'}.get(place, 'any'))
 
-        # Header row: search-type selector + Variants toggle + Text Position
-        with ui.row().classes('w-full items-center gap-4 flex-wrap'):
+    def _set_place(value: str) -> None:
+        position_state['value'] = value
+        _show_places()
+        _fire_on_change()
 
-            # Search-type segmented selector (main builder only). The other-side
-            # builder is fixed to Responsa-style (show_search_type=False).
+    with ui.element('div').classes('jl-builder') as container:
+        with ui.element('div').classes('jl-builder-head'):
             if show_search_type:
-                with ui.row().classes('items-center gap-1'):
-                    for tv in _SEARCH_TYPES:
-                        is_active = (tv == search_type_state['type'])
-                        btn_props = 'color=primary' if is_active else 'flat'
-                        b = ui.button(tr(_SEARCH_TYPE_LABEL_KEYS[tv])).props(
-                            f'{btn_props} size=sm'
-                        ).on('click', lambda t=tv: _set_search_type(t))
-                        type_btns[tv] = b
+                with ui.element('div').classes('jl-field'):
+                    with ui.element('div').classes('jl-field-label'):
+                        ui.label(tr('Matching'))
+                        about_matching()
+
+                    def _syntax_help(key: str) -> None:
                         # The Search page's "?" for the same syntax (shared/option_help.py):
-                        # Advanced's signs (Joins Lab has no Tabular Search) and Regex's guide.
-                        if tv == 'responsa':
+                        # Advanced's signs (the Joins Lab has no Tabular Search), Regex's guide.
+                        if key == 'responsa':
                             option_help.button('standard_syntax', omit=('Tabular Search',))
-                        elif tv == 'regex':
+                        elif key == 'regex':
                             option_help.button('regex')
-
-                    # Info popup — explains the search types. An "i", not a "?": the "?"
-                    # beside Advanced and Regex are the syntax guides, and Regex's sits next to it.
-                    with ui.button(icon='info_outline').props('flat dense round size=sm').style(
-                        'color: var(--text-muted);'
-                    ).tooltip(tr('About search types')):
-                        with ui.menu(), ui.card().classes('p-3 gap-1').style('max-width: 360px;'):
-                            ui.label(tr('Search types')).classes('text-sm font-bold')
-                            ui.label('• ' + tr(
-                                'Advanced — the structured builder: build the line '
-                                'word-by-word with gaps, line anchors and per-word modifiers. '
-                                'Turn on Variants to also match spelling variants.'
-                            )).classes('text-xs')
-                            ui.label('• ' + tr(
-                                'Exact / Variants / Fuzzy / Regex — a single free-text line that '
-                                'searches like the main search bar (Fuzzy = approximate, within '
-                                '1–2 letter changes; Regex = a regular expression).'
-                            )).classes('text-xs')
-
-            # (Variants moved to the page's options area — set via set_variants;
-            #  shown only in Responsa-style mode.)
-
-            # Text Position — applies to ALL types (full join workflow is kept in
-            # single-line modes too).
+                    refs['type'] = Choice([(k, SEARCH_TYPE_LABELS[k]) for k in SEARCH_TYPES], first_type,
+                                           _set_search_type, label=tr('Matching'), marker='joins-matching',
+                                           after=_syntax_help)
             if allow_page_position:
-                with ui.column().classes('gap-1'):
-                    ui.label(tr('Text Position')).classes('text-xs font-bold uppercase').style(
-                        'color: var(--text-secondary); letter-spacing: 0.05em;'
-                    )
-                    text_pos_select = ui.select(
-                        options=_text_position_options(),
-                        value=text_position_state['value'],
-                    ).props('outlined dense').classes('w-40')
-                    # Read the element's normalized `.value` (the option KEY), NOT the
-                    # raw `update:model-value` payload — for a dict-options select that
-                    # is the Quasar option object {'label','value'}, a dict, which breaks
-                    # _TEXT_POSITION_LABEL_KEYS.get(tp). Coerce as belt-and-braces.
-                    def _on_text_pos_change():
-                        text_position_state.update(
-                            value=_coerce_text_position(text_pos_select.value)
-                        )
-                        _fire_on_change()
+                with ui.element('div').classes('jl-field'):
+                    ui.label(tr('Place on the page')).classes('jl-field-label')
+                    refs['place'] = Choice(_PAGE_PLACES, 'anywhere', _set_place,
+                                            label=tr('Place on the page'), marker='joins-page-place')
 
-                    text_pos_select.on_value_change(_on_text_pos_change)
+        with ui.element('div').classes('jl-blines') as refs['lines_box']:
+            refs['lines'] = ui.element('div').classes('w-full')
+            _render_all()
 
-        # Responsa-style structured builder (lines area, re-rendered on add/remove)
-        responsa_container = ui.column().classes('w-full gap-0')
-        with responsa_container:
-            lines_area = ui.column().classes('w-full gap-0')
-            lines_container['el'] = lines_area
-            _render_all(lines_area)
+        with ui.element('div').classes('jl-blines') as refs['single_box']:
+            with ui.element('div').classes('jl-bline'):
+                refs['single'] = ui.input(placeholder=tr('Enter Hebrew text to search')).props(
+                    'outlined dense dir=rtl autocomplete=off spellcheck=false').classes(
+                    'jl-single-rtl jl-rtl-field')
 
-        # Single-line free-text input (Exact / Variants / Fuzzy / Regex). Distinct
-        # class jl-single-rtl so the structured-word-box test helpers (which match
-        # jl-word-rtl) never pick it up; jl-rtl-field carries the shared RTL CSS.
-        single_container = ui.column().classes('w-full')
-        with single_container:
-            # Same placeholder as the main /search box (web/pages/search.py) so the
-            # single-line modes (Exact/Variants/Fuzzy/Regex) read identically to the
-            # search bar they mirror.
-            single_input = ui.input(placeholder=tr('Enter Hebrew text to search')).props(
-                'outlined dense input-style="direction: rtl; text-align: right;"'
-            ).classes('w-full jl-single-rtl jl-rtl-field').style(
-                'direction: rtl;'
-                ' font-family: "Noto Sans Hebrew", "SBL Hebrew", serif; font-size: 1rem;'
-            )
-            single_input.value = single_query_state['text']
-            def _on_single_input_change(e):
-                single_query_state.update(text=e.args or '')
-                _fire_on_change()
+                def _typed_single(e) -> None:
+                    single_state['text'] = str(e.args or '')
+                    _fire_on_change()
+                refs['single'].on('update:model-value', _typed_single)
+                if on_submit is not None:
+                    refs['single'].on('keydown.enter', on_submit)
+                refs['single_place'] = Choice(
+                    _LINE_PLACES, 'any',
+                    lambda key: _set_place({'start': 'line_start', 'end': 'line_end'}.get(key, 'anywhere')),
+                    label=tr('Place in the line'), marker='joins-line-place')
+        _show_type()
 
-            single_input.on('update:model-value', _on_single_input_change)
-            if on_submit is not None:
-                single_input.on('keydown.enter', on_submit)
-
-        # Initial visibility (Responsa-style default)
-        _apply_type_visibility()
-
-    # ---- reset (New Search) ---------------------------------------------
+    # ---- state ------------------------------------------------------------
 
     def _reset() -> None:
-        """Reset the builder to defaults (New Search): Responsa-style, one empty
-        line, Variants off, single-line query cleared, Text Position = Anywhere."""
-        lines_state.clear()
-        lines_state.append(_default_line())
-        search_type_state['type'] = 'responsa'
+        lines_state[:] = [_default_line()]
+        type_state['type'] = first_type
         variants_state['on'] = False
-        single_query_state['text'] = ''
-        text_position_state['value'] = 'anywhere'
-        _sym_rows.clear()
-        if lines_container['el'] is not None:
-            _render_all(lines_container['el'])
-        if single_input is not None:
-            single_input.value = ''
-        if allow_page_position and text_pos_select is not None:
-            text_pos_select.value = 'anywhere'
-        # Restore type-button visuals + container visibility
-        for tv, btn in type_btns.items():
-            if tv == 'responsa':
-                btn.props('color=primary')
-                btn.props(remove='flat')
-            else:
-                btn.props(remove='color=primary')
-                btn.props('flat')
-        _apply_type_visibility()
+        single_state['text'] = ''
+        position_state['value'] = 'anywhere'
+        _show_state()
+
+    def _show_state() -> None:
+        _render_all()
+        refs['single'].value = single_state['text']
+        _show_places()
+        _show_type()
 
     def _set_variants(on: bool) -> None:
-        """Set the Responsa-style Variants flag (the page owns the checkbox now)."""
         variants_state['on'] = bool(on)
         _fire_on_change()
 
-    # ---- State snapshot / restore / on_change API ------
-
     def _get_state() -> dict:
-        """Return a plain-dict snapshot of the builder's current input state.
-
-        All values are JSON-serializable (no widgets, closures, or NiceGUI
-        elements). lines_state is deep-copied so the caller can store/compare
-        the snapshot without mutating the builder.
-
-        Keys:
-          lines_state    - deep copy of the lines-with-words structure
-          search_type    - str ('responsa'|'exact'|'variants'|'fuzzy'|'regex')
-          variants_on    - bool (Responsa-style Variants toggle)
-          single_text    - str (single free-text line query)
-          text_position  - str ('anywhere'|'start'|'end'|'line_start'|'line_end')
-        """
-        import copy
+        """A plain, JSON-ready snapshot: lines_state, search_type, variants_on, single_text, text_position."""
         return {
             'lines_state': copy.deepcopy(lines_state),
-            'search_type': search_type_state['type'],
+            'search_type': type_state['type'],
             'variants_on': variants_state['on'],
-            'single_text': single_query_state['text'],
-            'text_position': text_position_state['value'],
+            # Fuzzy's and Regex's own: beside the lines it would be read as an older snapshot's words (_set_state)
+            'single_text': '' if _is_lines() else single_state['text'],
+            'text_position': _coerce_text_position(position_state['value']),
         }
 
-    def _set_state(state: dict | None) -> None:  # noqa: UP007 (py3.9 compat)
-        """Restore the builder from a plain-dict snapshot.
-
-        Mirrors the visual-sync sequence from _reset (R2-M1):
-          (a) _render_all to rebuild the lines UI
-          (b) re-set type-button props
-          (c) _apply_type_visibility
-          (d) sync single_input.value
-          (e) sync text_pos_select.value
-
-        Silently ignores unknown keys. Falls back gracefully on None or partial
-        blobs (legacy-blob tolerance: if lines_state is absent/empty, keeps one
-        default line).
-
-        NOTE: set_state is a RESTORE operation — it does NOT fire on_change
-        callbacks (restoring persisted state should not trigger re-persist).
-        """
+    def _set_state(state: Optional[dict]) -> None:
+        """Fill the form from a snapshot, an older one included: its Exact and Variants kept
+        their words in 'single_text', and 'line_start' / 'line_end' spoke for the whole
+        search. Anything unreadable is left as the form has it."""
         if not isinstance(state, dict):
-            return  # None or unexpected type — silently ignore
-
-        # --- 1. Restore closure state ---
+            return
         raw_lines = state.get('lines_state')
         if raw_lines and isinstance(raw_lines, list):
-            # Normalize each restored line to the current schema so a legacy /
-            # partial blob (e.g. a pre-word-level-builder session) cannot crash
-            # the restore (_render_line -> KeyError 'words'). _normalize_line
-            # builds fresh dicts, so no aliasing with the stored snapshot.
-            lines_state.clear()
-            lines_state.extend(_normalize_line(rl) for rl in raw_lines)
-            if not lines_state:
-                lines_state.append(_default_line())
-        else:
-            # Ensure at least one default line (empty or missing lines_state)
-            if not lines_state:
-                lines_state.append(_default_line())
-
-        new_type = state.get('search_type', search_type_state['type'])
-        if new_type in _SEARCH_TYPES or new_type in _SIMPLE_TYPE_TO_ENGINE_MODE:
-            search_type_state['type'] = new_type
-        # else: keep current — unknown type value ignored
-
+            lines_state[:] = [_normalize_line(raw) for raw in raw_lines]
+        if state.get('search_type') in SEARCH_TYPES and show_search_type:
+            type_state['type'] = state['search_type']
         if 'variants_on' in state:
             variants_state['on'] = bool(state['variants_on'])
-
         if 'single_text' in state:
-            single_query_state['text'] = str(state.get('single_text') or '')
-
+            single_state['text'] = str(state.get('single_text') or '')
         if 'text_position' in state:
-            tp = _coerce_text_position(state['text_position'])
-            text_position_state['value'] = tp
-
-        # --- 2. Visual sync (mirrors _reset, R2-M1) ---
-        _sym_rows.clear()
-        if lines_container['el'] is not None:
-            _render_all(lines_container['el'])
-
-        # Re-set type-button props to match restored search_type
-        t = search_type_state['type']
-        for tv, btn in type_btns.items():
-            if tv == t:
-                btn.props('color=primary')
-                btn.props(remove='flat')
-            else:
-                btn.props(remove='color=primary')
-                btn.props('flat')
-
-        _apply_type_visibility()
-
-        if single_input is not None:
-            single_input.value = single_query_state['text']
-
-        if allow_page_position and text_pos_select is not None:
-            text_pos_select.value = text_position_state['value']
-
-    def _on_change(cb) -> None:
-        """Register a callback to fire on every user-driven builder state mutation.
-
-        The callback is called with no arguments at the END of each existing
-        mutation handler (word add/edit/remove, gap change, line anchor toggle,
-        mode/type change, Text Position change, variants toggle, single-line edit).
-
-        set_state() and reset() do NOT fire on_change — they are restore/clear
-        operations, not user mutations.
-
-        Multiple callbacks may be registered; they fire in registration order.
-        """
-        _on_change_cbs.append(cb)
-
-    # ---- return handle dict ---------------------------------------------
+            position_state['value'] = _coerce_text_position(state['text_position'])
+        if _is_lines():
+            if type_state['type'] != 'responsa' and single_state['text'].strip():
+                lines_state[:] = [_default_line()]
+                lines_state[0]['words'][0]['term'] = single_state['text'].strip()
+                single_state['text'] = ''
+            position_state['value'] = move_edge_to_lines(lines_state, position_state['value'])
+        _show_state()
 
     return {
         'container': container,
@@ -1149,12 +834,55 @@ def create_joins_builder(
         'get_search_type': _get_search_type,
         'get_mode': _get_mode,
         'get_text_position': _get_text_position,
-        'get_summary': _get_summary,
         'is_empty': _is_empty,
         'reset': _reset,
         'set_variants': _set_variants,
-        # State API additions
         'get_state': _get_state,
         'set_state': _set_state,
-        'on_change': _on_change,
+        'on_change': _on_change_cbs.append,
     }
+
+
+def _with_words(lines: list) -> list:
+    """*lines* without the empty ones: an empty line between two others is a line between
+    them, and one before the first or after the last says nothing."""
+    out: list = []
+    for line in lines:
+        if any(str(w.get('term') or '').strip() for w in line.get('words') or []):
+            out.append(dict(line))
+        elif out:
+            out[-1]['gap_to_next_line'] = (
+                int(out[-1].get('gap_to_next_line') or 0) + 1 + int(line.get('gap_to_next_line') or 0))
+    return out
+
+
+def line_marks_hint(brackets: bool = False) -> ui.html:
+    """How to say that words start a line or end one (shared/line_marks.py), with its two examples. *brackets*:
+    and that a bracket is looked for too."""
+    def example(text: str) -> str:
+        return f'<b class="jl-mark-example" dir="rtl" translate="no">{text}</b>'
+    text = tr('Write {start} for words that start a line, {end} for words that end one.').format(
+        start=example('|מילה'), end=example('מילה|'))
+    if brackets:
+        text += ' ' + tr('Brackets are looked for as typed: {word}.').format(word=example(']מילה'))
+    return ui.html(text, sanitize=False).mark('joins-marks-hint')
+
+
+def about_matching() -> None:
+    """The "i" beside Matching. An "i", not a "?": the "?" beside Regex and Advanced are
+    their syntax guides. 'info': the page's icons are the outlined font's, which has no
+    'info_outline'."""
+    with ui.button(icon='info', color=None).props(
+            f'flat dense round size=sm aria-label="{tr("About the kinds of matching")}"').classes(
+            'jl-icon').tooltip(tr('About the kinds of matching')):
+        with ui.menu(), ui.element('div').classes('jl-about'):
+            for name, what in (
+                ('Exact', 'The words as you write them.'),
+                ('Variants', 'Other spellings of the words count too.'),
+                ('Fuzzy', 'One text, with a letter or two different.'),
+                ('Regex', 'One text, written as a regular expression.'),
+                ('Advanced', 'Lines of words, with signs in the words: #, *, %, -.'),
+            ):
+                with ui.element('div').classes('jl-about-row'):
+                    ui.label(tr(name)).classes('jl-about-name')
+                    ui.label(tr(what))

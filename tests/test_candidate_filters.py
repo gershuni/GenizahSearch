@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Candidate filters (material / has-dims / size-mismatch / triage-state).
+"""Candidate filters (triage-state).
 
 These tests are marked xfail/skip because the target production symbols (filter predicates
 and apply_filters) are not yet implemented.  They form the failing seams that will
@@ -7,62 +7,11 @@ make green.
 
 Design intent:
   - Filters live in a ui.dialog popover, opened by a "Filters" button
-  - Filter dimensions: material / has-dimensions / size-mismatch / triage-state
-  - Size-mismatch formula: ratio = max(w, anchor_w) / min(w, anchor_w) > 1.4 (parity :1687-1695)
-  - None width → not flagged (no data → pass-through)
   - Filter predicates are pure functions (testable headlessly)
 """
 from __future__ import annotations
 
 import pytest
-
-
-@pytest.mark.xfail(
-    reason="size-mismatch predicate not yet implemented",
-    strict=False,
-)
-def test_size_mismatch_ratio_above_threshold():
-    """ratio = max/min > 1.4 → mismatch flagged.
-
-    Parity: desktop join_workbench.py:1687-1695.
-    """
-    from web.components.candidate_grid import is_size_mismatch
-    # ratio = max(10, 20) / min(10, 20) = 20/10 = 2.0 > 1.4 → mismatch
-    assert is_size_mismatch(candidate_width_cm=20.0, anchor_width_cm=10.0) is True
-
-
-@pytest.mark.xfail(
-    reason="size-mismatch predicate not yet implemented",
-    strict=False,
-)
-def test_size_mismatch_ratio_at_threshold_not_flagged():
-    """ratio exactly = 1.4 is NOT flagged (strict >)."""
-    from web.components.candidate_grid import is_size_mismatch
-    # ratio = 14/10 = 1.4 → exactly threshold → NOT flagged
-    assert is_size_mismatch(candidate_width_cm=14.0, anchor_width_cm=10.0) is False
-
-
-@pytest.mark.xfail(
-    reason="size-mismatch predicate not yet implemented",
-    strict=False,
-)
-def test_size_mismatch_none_width_not_flagged():
-    """None width (no data) → NOT flagged (no data = pass-through)."""
-    from web.components.candidate_grid import is_size_mismatch
-    assert is_size_mismatch(candidate_width_cm=None, anchor_width_cm=10.0) is False
-    assert is_size_mismatch(candidate_width_cm=10.0, anchor_width_cm=None) is False
-    assert is_size_mismatch(candidate_width_cm=None, anchor_width_cm=None) is False
-
-
-@pytest.mark.xfail(
-    reason="size-mismatch predicate not yet implemented",
-    strict=False,
-)
-def test_size_mismatch_zero_width_not_flagged():
-    """zero width → NOT flagged (guards division by zero)."""
-    from web.components.candidate_grid import is_size_mismatch
-    assert is_size_mismatch(candidate_width_cm=0.0, anchor_width_cm=10.0) is False
-    assert is_size_mismatch(candidate_width_cm=10.0, anchor_width_cm=0.0) is False
 
 
 # The material filter is a Manuscript feature:
@@ -84,12 +33,9 @@ def test_triage_filter_not_triaged():
     ]
     triage = {"990001": "yes"}  # 990001 triaged; 990002 not
     filter_state = {
-        "materials": [],
-        "has_dims": False,
-        "exclude_mismatch": False,
         "triage_states": ["Not triaged"],
         "text_q": "",
     }
-    result = compute_filtered(candidates, filter_state, {}, triage=triage, anchor_sys_id="999")
+    result = compute_filtered(candidates, filter_state, {}, triage=triage)
     assert len(result) == 1
     assert result[0].sys_id == "990002"

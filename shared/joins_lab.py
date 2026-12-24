@@ -275,7 +275,8 @@ def normalize_candidate(res: dict) -> Candidate:
         title=d.get("title") or "",
         library_code=d.get("library_code") or d.get("library") or "",
         full_text=res.get("full_text") or "",
-        snippet=res.get("snippet") or "",
+        # snippet_shown: the snippet as a text with points has it (shared/new_readings.py), where the hit is found.
+        snippet=res.get("snippet_shown") or res.get("snippet") or "",
         highlight_pattern=res.get("highlight_pattern"),
         score=res.get("score"),          # .get() → None when key absent (line-break results)
         scope=res.get("scope") or "",

@@ -10,7 +10,7 @@ Tests:
 2. create_joins_builder(allow_page_position=False) constructs without raising.
 3. Handle contract: all required keys present and callable.
 4. End-to-end word-modifier toggle + second word + gap -> build_side_query -> compose.
-5. get_summary returns a non-empty string that includes the mode name.
+5. The page's place is one of the form's own choices, and only where it is allowed.
 6. is_empty() returns True for default (empty) state.
 7. The word-builder page renders as part of joins_lab cold-start (regression).
 """
@@ -83,13 +83,13 @@ def test_constructs_without_page_position():
 # ---------------------------------------------------------------------------
 
 def test_handle_contract_keys():
-    """All six required handle keys must be present, callables/elements valid."""
+    """All the required handle keys must be present, callables/elements valid."""
     from nicegui import ui
     with ui.column():
         handle = create_joins_builder(allow_page_position=True)
 
     required_callable_keys = ['build_side_query', 'get_mode', 'get_text_position',
-                               'get_summary', 'is_empty']
+                               'is_empty']
     for key in required_callable_keys:
         assert key in handle, f'Missing handle key: {key!r}'
         assert callable(handle[key]), f'handle[{key!r}] should be callable'
@@ -149,30 +149,25 @@ def test_end_to_end_build_side_query_compose():
 
 
 # ---------------------------------------------------------------------------
-# Test 5: get_summary returns non-empty string including mode
+# Test 5: the place on the page
 # ---------------------------------------------------------------------------
 
-def test_get_summary_returns_string():
-    """get_summary() returns a non-empty string."""
+def test_place_on_the_page_only_where_allowed():
+    """The leaf's other side in the "Fill in the missing words" form has none."""
     from nicegui import ui
-    with ui.column():
-        handle = create_joins_builder(allow_page_position=True)
-    summary = handle['get_summary']()
-    assert isinstance(summary, str) and summary, f"Expected non-empty string, got {summary!r}"
-    # Default mode is 'exact' — the summary should mention the mode
-    # (translated or not, there should be a recognizable part)
-    assert len(summary) > 2, f"Summary suspiciously short: {summary!r}"
+    from web.translations import tr
 
-
-def test_get_summary_without_page_position():
-    """get_summary() without page position should not include 'Text Position'."""
-    from nicegui import ui
-    with ui.column():
-        handle = create_joins_builder(allow_page_position=False)
-    summary = handle['get_summary']()
-    assert isinstance(summary, str) and summary
-    # Without allow_page_position, no Text Position segment
-    assert 'Text Position' not in summary
+    def labels(allowed: bool) -> list:
+        with ui.column() as root:
+            create_joins_builder(allow_page_position=allowed)
+        found, todo = [], [root]
+        while todo:
+            el = todo.pop()
+            found.append(getattr(el, 'text', ''))
+            todo.extend(child for slot in el.slots.values() for child in slot.children)
+        return found
+    assert tr('Place on the page') in labels(True)
+    assert tr('Place on the page') not in labels(False)
 
 
 # ---------------------------------------------------------------------------

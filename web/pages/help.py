@@ -20,6 +20,7 @@ from web.passage_assets import (
     passage_multi_witness_available,
 )
 from web.components.typography import h1, h2, h3
+from web.pages.help_joins_lab import JOINS_LAB_HELP
 from shared import option_help  # what each search option does, the same as its "?" says
 from shared.genizah_translations import TRANSLATIONS
 from shared.discovery_band_labels import (
@@ -1732,43 +1733,10 @@ libraries or **Hide selected** ones. Your choice is kept for later searches.
             ui.icon('join_inner').classes('text-2xl text-primary')
             h2('Joins Lab', classes='text-xl font-bold', style='color: var(--text-primary);')
 
-        _md('''
-The **Joins Lab** is a dedicated workspace for hunting **physical joins** — fragments once part of the same leaf or codex, now scattered across collections. You pin one fragment as the **anchor**, then search for and triage candidate fragments against it, side by side.
-
-**Opening the Joins Lab** — the **Joins Lab** link in the sidebar (or go directly to `/joins-lab`); the **Find joins** button on **Browse**; or from any search result (opens the Lab anchored on that page).
-
-**The anchor pane** — the pinned fragment: its shelfmark, brief metadata, and page image. Use the folio arrows to page through its images and zoom in to inspect the script. **Known joins** (yours or the community's) appear in a collapsible section.
-
-**Building a query** — the default search mode is **Advanced line search**, best suited for joins since you describe the joining fragment line by line. Other modes (exact, variants, fuzzy) are available from the search-type selector. Build a line-by-line query for the text you expect on the joining fragment:
-
-- **+ Add Line** — add another manuscript line, and set how many lines to skip before it (0 = the very next line).
-- **+ or** — add an alternative word that may appear instead on the same line.
-- **Word options (⚙)** — on each word's own gear icon: negation (−), plene/defective spelling (%), prefixes (`#_`), suffixes (`_#`), wildcards (`*_` / `_*`). Separately, the **⊢** / **⊣** buttons on each line anchor that line to the start or end of a manuscript line.
-- **Variants**, **Flexible spacing**, **Bidirectional** — checkboxes under the builder that apply to the whole query (Advanced mode only).
-- **Text Position** — restrict a line to the start or end of the page text.
-- **Other side of the leaf (p ±1)** — also require or include text on the adjacent page; **Narrow** keeps only candidates whose adjacent page also matches, **Widen** adds adjacent pages as extra candidates.
-- **Visual Similarity** — show only fragments that look alike, optionally combined with a text query.
-
-> ⚠ **About visual similarity:** the visual-similarity index covers only about **half of the Genizah**, and the algorithm is not conclusive — so it can miss real matches. **Do not assume that a fragment absent from the visual-similarity results is not a join.** Use it to surface candidates, never to rule a fragment out.
-
-Click **Find Candidates** to run the query.
-
-> 💡 **Tip — torn phrases & verses:** A tear often splits a known phrase or verse between the two joining fragments. Search for the *missing* half and pin it to the torn edge:
-> - If a line on the anchor **starts** with the second half of a phrase (the first half is torn away), search for that **first half** with the line's **⊣** button ("Line ends here") — on the join it will sit at a line's end.
-> - If a line **ends** with the first half of a phrase, search for the **second half** with the **⊢** button ("Line starts here").
-> - You can also set **Text Position** to **Start of text** / **End of text** so only candidates with that text at the page's torn edge are returned.
-
-**Triaging candidates** — candidates appear as cards with their image and metadata. The buttons on each card (named here by their tooltips):
-
-- **✓** / **?** / **✗** — **Mark yes** / **Mark maybe** / **Mark no**.
-- **View in Browse** — open the fragment on the Browse page.
-- **Compare fragment** — view it side by side with the anchor (each pane zooms and pages independently).
-- The pin icon, **Pivot the workbench: make this fragment the new anchor**.
-- **Add as Join** (login) — record a confirmed join.
-- **Add anchor + this candidate to the Fragment Puzzle**.
-
-To act on several candidates at once, tick their checkboxes (**Select for bulk actions**): **Add to List** (login) and **Add to Puzzle** then appear next to **Export**. The filter button (**More filters…**) opens **Filters**: **Manuscript features** (the same window as on Browse by Identification — material, size, script, period and more; it is checked per manuscript, so every candidate page of a matching manuscript stays), **Exclude size mismatch** (hides candidates whose width differs from the anchor's by a factor of more than 1.4), **Triage state**, and a box that matches text in the shelfmark or title. **Table** switches to a compact table for many results. Your anchor, query, candidates and triage **survive a page refresh**; **Reset** clears them.
-        ''').style('color: var(--text-secondary);')
+        for title, text in JOINS_LAB_HELP['en']:
+            if title:
+                h3(title, classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
+            _md(text).style('color: var(--text-secondary);')
 
     # === PGP Information ===
     with ui.card().classes('w-full p-6'):
@@ -2549,43 +2517,11 @@ def _create_hebrew_content(precision=None, band_counts=None):
             ui.icon('join_inner').classes('text-2xl text-primary')
             h2('מעבדת צירופים', classes='text-xl font-bold', style='color: var(--text-primary);')
 
-        _md('''
-**מעבדת הצירופים** היא סביבת עבודה ייעודית לאיתור **צירופים פיזיים** — קטעים שהיו בעבר חלק מאותו דף או כרך, וכיום מפוזרים בין אוספים שונים. אתם מקבעים קטע אחד כ**עוגן**, ואז מחפשים קטעים מועמדים וממיינים אותם מולו, זה לצד זה.
-
-**כיצד לפתוח את מעבדת הצירופים** — קישור **מעבדת צירופים** בתפריט הצד (או מעבר ישיר אל `/joins-lab`); כפתור **מצא צירופים** בעמוד **עיון**; או מכל תוצאת חיפוש (נפתחת מעוגנת על אותו עמוד).
-
-**פאנל העוגן** — הקטע המקובע: סימן המדף שלו, מטא-נתונים תמציתיים, ותמונת העמוד. השתמשו בחצי הדפדוף למעבר בין תמונות העוגן, והגדילו כדי לבחון את הכתב. **צירופים ידועים** (שלכם או של הקהילה) מופיעים בקטע מתקפל.
-
-**בניית שאילתה** — מצב החיפוש שמוגדר כברירת מחדל הוא **חיפוש שורות מתקדם**, המתאים ביותר לאיתור צירופים, שכן הוא מאפשר לתאר את הקטע המצורף שורה אחר שורה. מצבי חיפוש נוספים (מדויק, וריאנטים, מקורב) זמינים בבורר סוג החיפוש. בנו שאילתה שורה-אחר-שורה לטקסט הצפוי בקטע המצורף:
-
-- **+ הוסף שורה** — הוסיפו שורת כתב יד נוספת, וקבעו כמה שורות לדלג לפניה (0 = השורה הבאה מיד).
-- **+ או** — הוסיפו מילה חלופית שעשויה להופיע במקומה באותה שורה.
-- **אפשרויות מילה (⚙)** — בגלגל השיניים של כל מילה בנפרד: שלילה (−), כתיב מלא/חסר (%), תחיליות (`#_`), סיומות (`_#`), תווים כלליים (`*_` / `_*`). בנפרד, כפתורי **⊢** / **⊣** שבכל שורה מעגנים אותה לתחילת שורה או לסוף שורה בכתב היד.
-- **וריאנטים**, **ריווח גמיש**, **דו-כיווני** — תיבות סימון מתחת לבונה השאילתה, החלות על השאילתה כולה (במצב חיפוש מתקדם בלבד).
-- **מיקום בטקסט** — הגבילו שורה לתחילת טקסט העמוד או לסופו.
-- **הצד השני של הדף (p ±1)** — דרשו או כללו גם טקסט בעמוד שמנגד; **צמצם** משאיר רק מועמדים שגם העמוד הסמוך שלהם תואם, **הרחב** מוסיף עמודים סמוכים כמועמדים נוספים.
-- **דמיון חזותי** — הציגו רק קטעים הדומים חזותית, אפשר בשילוב עם שאילתת טקסט.
-
-> ⚠ **על אודות הדמיון החזותי:** מאגר הדמיון החזותי מכסה כיום רק כמחצית מן הגניזה, והאלגוריתם אינו חד-משמעי — ולכן עלול להחמיץ התאמות אמיתיות. **אין להסיק שקטע שאינו מופיע בתוצאות הדמיון החזותי אינו צירוף.** השתמשו בו כדי להעלות מועמדים, ולעולם לא כדי לפסול קטע.
-
-לחצו **מצא מועמדים** כדי להריץ את השאילתה.
-
-> 💡 **טיפ — ביטויים ופסוקים קרועים:** קרע מפצל לעיתים ביטוי או פסוק ידוע בין שני הקטעים המצורפים. חפשו את המחצית ה*חסרה* ועגנו אותה לקצה הקרע:
-> - אם שורה בעוגן **מתחילה** במחצית השנייה של ביטוי (המחצית הראשונה נקרעה), חפשו את **המחצית הראשונה** עם כפתור **⊣** של השורה ("השורה מסתיימת כאן") — בקטע המצורף היא תופיע בסוף שורה.
-> - אם שורה **מסתיימת** במחצית הראשונה של ביטוי, חפשו את **המחצית השנייה** עם כפתור **⊢** ("השורה מתחילה כאן").
-> - אפשר גם להגדיר את **מיקום בטקסט** ל**תחילת טקסט** / **סוף טקסט**, כדי לקבל רק מועמדים שבהם הטקסט הזה נמצא בקצה הקרוע של העמוד.
-
-**מיון מועמדים** — המועמדים מופיעים ככרטיסים עם תמונה ומטא-נתונים. הכפתורים בכל כרטיס (בשמות שמופיעים כשמרחפים מעליהם):
-
-- **✓** / **?** / **✗** — **סמן כן** / **סמן אולי** / **סמן לא**.
-- **עיון בכתב יד** — פתיחת הקטע בעמוד העיון.
-- **השווה קטע** — הצגתו זה לצד זה עם העוגן (כל פאנל מתקרב ומדפדף באופן עצמאי).
-- סמל הנעץ, **הפוך קטע זה לעוגן החדש**.
-- **הוסף כצירוף** (דורש התחברות) — תיעוד צירוף מאושר.
-- **הוסף את העוגן ואת המועמד הזה לפאזל הקטעים**.
-
-כדי לפעול על כמה מועמדים בבת אחת, סמנו את תיבות הסימון שלהם (**בחר לפעולות קבוצתיות**): ליד **ייצוא** יופיעו אז **הוספה לרשימה** (דורש התחברות) ו**הוספה לפאזל**. הכפתור **סינונים נוספים…** פותח את **סינון**: **מאפייני כתב היד** (אותו חלון כמו בעיון לפי זיהוי — חומר, מידות, כתב, תקופה ועוד; הבדיקה היא לפי כתב היד, כך שכל הדפים המועמדים של כתב יד מתאים נשארים), **הסתר אי-התאמת גודל** (מסתיר מועמדים שרוחבם שונה מרוחב העוגן ביותר מפי 1.4), **מצב מיון**, ותיבה שמחפשת טקסט במספר המדף או בכותרת. הכפתור **טבלה** עובר לתצוגת טבלה קומפקטית כשיש הרבה תוצאות. העוגן, השאילתה, המועמדים ומצב המיון **נשמרים גם לאחר רענון הדף**; **איפוס** מאפס אותם.
-        ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
+        for title, text in JOINS_LAB_HELP['he']:
+            if title:
+                h3(title, classes='text-lg font-semibold mb-2 mt-4',
+                   style='color: var(--text-primary); direction: rtl; text-align: right;')
+            _md(text, extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
     # === PGP Information ===
     with ui.card().classes('w-full p-6'):

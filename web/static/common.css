@@ -1725,6 +1725,11 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     text-align: right !important;
     width: 100%; /* Ensure headings take full width to allow right alignment */
 }
+/* ... except a heading its page centres, as in English */
+.hebrew-mode :is(h1, h2, h3).text-center { text-align: center !important; }
+
+/* Community: "Details" starts under its item's title. */
+.discovery-details > .q-expansion-item__container > .q-item { padding-inline: 0; }
 
 /* Ensure main content container aligns text children to right by default in Hebrew */
 /* This catches loose text and inline-block elements */
@@ -3444,7 +3449,11 @@ html:has(.search-shell) { scroll-padding-top: 192px; }
 @media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
     .compare-text-toggle { display: inline-flex !important; }
     .compare-text-toggle.is-on { background: rgba(255, 255, 255, 0.18) !important; }
+    /* Previous, the marks and Next in one line */
+    .compare-foot { flex-wrap: nowrap !important; gap: 4px !important; padding-inline: 6px !important; }
+    .compare-foot .q-btn { padding-inline: 8px; white-space: nowrap; }
     .compare-panes:not(.compare-text-shown) .anchor-transcription-panel,
+    .compare-panes:not(.compare-text-shown) .compare-found,
     .compare-panes:not(.compare-text-shown) .compare-pane-title,
     .compare-panes:not(.compare-text-shown) .compare-pane-details,
     .compare-panes:not(.compare-text-shown) .compare-pane-info { display: none !important; }
@@ -3498,6 +3507,8 @@ html:has(.search-shell) { scroll-padding-top: 192px; }
    appears; z-index below the drawer (1000). :not(.hidden) leaves
    set_visibility(False) -- no anchor loaded -- in charge. */
 .joins-lab-anchor-strip { display: none; }
+/* With no anchor its column is empty: the start block takes the page's middle, not the rest of it. */
+.joins-lab-layout:has(.joins-lab-empty:not(.hidden)) > .joins-lab-anchor { display: none; }
 @media (max-width: 1023px) {
     .joins-lab-anchor-strip.is-visible:not(.hidden) {
         display: flex; position: fixed; top: 64px; inset-inline: 0; z-index: 900;
@@ -4012,6 +4023,10 @@ html.blau-armed [data-blau-pane] { cursor: help; }
 .help-md code {
     background: rgba(128, 128, 128, .2); padding: 0 .3em; border-radius: 4px;
 }
+/* A tip's side line at the start of its lines: on the right in Hebrew, where it was on the left. */
+.help-md.nicegui-markdown blockquote {
+    border-left: 0; border-inline-start: .25rem solid rgba(128, 128, 128, .35);
+}
 
 /* Theme colours for pages and dialogs that coloured their own text and grounds (design review
    2026-12, web item 6: Community, Parallels Search, the correction editor, the anchor viewer, the
@@ -4102,3 +4117,380 @@ html.blau-armed [data-blau-pane] { cursor: help; }
 .browse-start-sub { font-size: 0.78rem; color: var(--text-tertiary); margin-top: 2px; }
 .browse-start-none { color: var(--text-tertiary); font-size: 0.88rem; padding: 6px 2px; }
 .browse-start-wait { margin: 8px auto; color: var(--text-tertiary); }
+/* the Joins Lab with no anchor: two of these panels under its box (web/pages/joins_start.py) */
+.browse-start-panels.joins-start-panels { max-width: 860px; }
+.browse-start-note.joins-start-note { white-space: normal; }
+
+/* ---- Joins Lab: the fragment beside the ways to look for its other piece ----
+   web/components/joins_fragment_panel.py, web/pages/joins_ways.py, joins_fill.py,
+   web/components/joins_builder.py, candidate_grid.py, candidate_cards.py, known_joins_group.py.
+   .jl-work is measured by its own width, not the window's: beside the fragment on a small
+   laptop the column is as narrow as a phone, and takes the phone's short forms. */
+.joins-lab-layout { gap: 20px; --jl-tint: color-mix(in srgb, var(--primary-600) 11%, var(--bg-card));
+  --jl-line: color-mix(in srgb, var(--primary-600) 70%, var(--border-light));
+  --jl-pane: clamp(280px, calc(100vh - 262px), 540px); }
+.jl-work { container: jl / inline-size; }
+.jl-link.q-btn { font-size: 13.5px; font-weight: 500; padding: 2px 6px; min-height: 30px; }
+.jl-link .q-icon { font-size: 18px; }
+.jl-link .q-icon.on-left { margin-inline-end: 5px; margin-inline-start: 0; }
+.jl-icon.q-btn { color: var(--text-secondary); }
+.jl-icon.q-btn.is-on { color: var(--primary-700); }
+.jl-none { color: var(--text-tertiary); font-size: 14px; padding: 8px 2px; }
+.q-tooltip.jl-tip { max-width: 330px; padding: 8px 11px; font-size: 13px; line-height: 1.45; }     /* a sentence, not a name */
+.jl-grow { flex: 1; }
+
+/* the fragment: image, text, known joins */
+.jl-frag { width: 100%; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 12px;
+  overflow: hidden; }
+.jl-frag-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 6px; }
+.jl-frag-names { flex: 1; min-width: 0; }
+.jl-frag-shelfmark { font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--text-primary);
+  width: fit-content; max-width: 100%; }
+.jl-frag-line { font-size: 13px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; min-height: 1.5em; }
+.jl-tabs { display: flex; padding: 0 6px; border-bottom: 1px solid var(--border-light); }
+.jl-tab { display: flex; align-items: center; gap: 6px; padding: 9px 12px; font-size: 14px; white-space: nowrap;
+  color: var(--text-secondary); background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+.jl-tab:hover { color: var(--text-primary); }
+.jl-tab.is-on { color: var(--primary-700); font-weight: 600; border-color: var(--primary-600); }
+.jl-tab-icon { font-size: 18px; }
+.jl-count { min-width: 20px; padding: 0 7px; border-radius: 9px; font-size: 12px; font-weight: 600; line-height: 18px;
+  text-align: center; background: var(--bg-tertiary); color: var(--text-secondary); }
+.jl-count.has { background: var(--primary-ground); color: var(--text-on-masthead); }
+.jl-frag .anchor-image-pane:not(:fullscreen) .image-container { height: var(--jl-pane); max-height: none;
+  min-height: 0; border-radius: 0; background: var(--image-frame); }
+.jl-frag .image-container > div { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.jl-frag .anchor-image-pane:not(:fullscreen) .image-container img { height: 100%; }
+.jl-frag .anchor-viewer-skeleton, .jl-frag .anchor-image-error { height: 100%; border-radius: 0; }
+.jl-frag .anchor-image-pane:not(:fullscreen) .anchor-controls-bar { background: none; backdrop-filter: none;
+  height: 46px; padding: 0 8px; flex-wrap: nowrap; }
+.jl-frag .anchor-controls-bar > .nicegui-row { gap: 0; flex-wrap: nowrap; }
+.jl-frag .anchor-controls-bar .q-btn { min-width: 36px !important; min-height: 36px !important; }
+.jl-frag .anchor-image-pane:not(:fullscreen) .gs-on-frame { color: var(--text-secondary) !important; }
+.jl-text-scroll { height: var(--jl-pane); overflow-y: auto; }
+.jl-frag .anchor-transcription-panel { max-height: none; overflow: visible; border: 0; border-radius: 0;
+  padding: 10px 14px; margin: 0; }
+.jl-text-scroll > .jl-none { padding: 18px 16px; }
+.jl-text-bar { display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 8px;
+  border-top: 1px solid var(--border-light); }
+.jl-page { font-size: 13px; color: var(--text-secondary); padding: 0 6px; font-variant-numeric: tabular-nums; }
+.jl-pane-joins { height: calc(var(--jl-pane) + 46px); overflow-y: auto; padding: 12px; }
+.jl-joins { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.jl-join { width: 100%; border: 1px solid var(--border-light); border-radius: 10px; overflow: hidden; background: var(--bg-card); }
+.jl-join-image { display: block; width: 100%; height: 220px; object-fit: contain; background: var(--image-frame); }
+.jl-join-image.is-clickable { cursor: pointer; }
+.jl-join-body { padding: 9px 11px 10px; }
+.jl-join-names { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; flex-wrap: wrap; }
+.jl-join-shelfmark { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+
+/* until the image is here */
+.jl-frag .image-container:has(.zoomable-image:not(.is-loaded))::before { content: ''; position: absolute;
+  inset: calc(50% - 18px) auto auto calc(50% - 18px); width: 36px; height: 36px; border-radius: 50%;
+  border: 3px solid var(--image-frame-line); border-top-color: var(--text-on-image-frame-muted);
+  animation: img-spin 0.8s linear infinite; }
+
+/* the heading and the three ways */
+.jl-head { width: 100%; display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.jl-title { flex: 1; min-width: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--text-primary); }
+.jl-include-marks { font-size: 12.5px; color: var(--text-secondary); }
+.jl-ways { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.jl-way { display: flex; align-items: flex-start; gap: 11px; padding: 12px 13px; min-width: 0; text-align: start;
+  background: var(--bg-card); border: 1.5px solid var(--border-light); border-radius: 12px; cursor: pointer; }
+.jl-way:hover { border-color: var(--jl-line); }
+.jl-way.is-on { border-color: var(--primary-600); background: var(--jl-tint); }
+.jl-way.is-closed { cursor: default; opacity: 0.62; border-color: var(--border-light); }
+.jl-way-icon { font-size: 26px; color: var(--primary-600); flex: none; }
+.jl-way-words { min-width: 0; }
+.jl-way-title, .jl-way-short { font-size: 15.5px; font-weight: 600; line-height: 1.3; color: var(--text-primary); }
+.jl-way-short { display: none; }
+.jl-way-line { font-size: 13px; line-height: 1.35; margin-top: 2px; color: var(--text-secondary); }
+
+/* joined buttons, one of them on */
+.jl-seg { display: inline-flex; align-items: center; border: 1px solid var(--border-medium); border-radius: 8px;
+  overflow: hidden; background: var(--bg-card); }
+.jl-seg-item.q-btn { min-height: 34px; padding: 4px 11px; font-size: 13.5px; border-radius: 0; color: var(--text-primary);
+  border-inline-start: 1px solid var(--border-light); white-space: nowrap; }
+.jl-seg > .jl-seg-item.q-btn:first-child { border-inline-start: 0; }
+.jl-seg-item.q-btn.is-on { background: var(--primary-ground); color: var(--text-on-masthead) !important; font-weight: 600; }
+
+/* fill in the missing words */
+.jl-fill { width: 100%; }
+.jl-question { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 6px 0 12px; }
+.jl-question-label { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.jl-back-label { margin: 14px 0 8px; }
+.jl-sides { display: flex; gap: 8px; flex-wrap: wrap; }
+.jl-side { display: flex; align-items: center; gap: 8px; padding: 6px 11px; font-size: 14px; white-space: nowrap;
+  color: var(--text-primary); background: var(--bg-card); border: 1.5px solid var(--border-light); border-radius: 9px;
+  cursor: pointer; }
+.jl-side:hover { border-color: var(--jl-line); }
+.jl-side.is-on { color: var(--primary-700); font-weight: 600; background: var(--jl-tint); border-color: var(--primary-600); }
+.jl-lines { --jl-no: 26px; --jl-cols: var(--jl-no) minmax(0, 1fr); background: var(--bg-card);
+  border: 1px solid var(--border-light); border-radius: 12px; overflow: hidden; }
+.jl-lines.has-left { --jl-cols: var(--jl-no) minmax(0, 1fr) minmax(0, 1.1fr); }
+.jl-lines.has-right { --jl-cols: var(--jl-no) minmax(0, 1.1fr) minmax(0, 1fr); }
+.jl-lines.has-left.has-right { --jl-cols: var(--jl-no) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); }
+.jl-line { display: grid; grid-template-columns: var(--jl-cols); align-items: center; gap: 6px; min-height: 37px; }
+.jl-line.is-alone { grid-template-columns: var(--jl-no) minmax(0, 1fr); }
+.jl-lines-head { min-height: 24px; font-size: 12.5px; color: var(--text-secondary); }
+.jl-lines-head, .jl-line-no, .jl-beyond-title, .jl-edge, .jl-lines .jl-none {
+  font-family: 'Heebo', 'Segoe UI', sans-serif; }
+.jl-lines-own { text-align: center; }
+.jl-lines.has-left:not(.has-right) .jl-lines-own { text-align: left; }
+.jl-lines.has-right:not(.has-left) .jl-lines-own { text-align: right; }
+.jl-lines-body { max-height: 322px; overflow-y: auto; padding: 8px 14px 12px; }
+.jl-line-no { font-size: 12px; color: var(--text-tertiary); }
+.jl-line-own { min-width: 0; overflow: hidden; }
+.jl-line-text { font-size: 18px; line-height: 1.6; color: var(--text-primary); white-space: nowrap; width: max-content;
+  min-width: 100%; text-align: start; font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; }
+/* The tear is where the box is, so a long line keeps the words beside it and is cut at its other end:
+   the text's end for a missing left side, its beginning for a missing right side. */
+.jl-lines.has-left:not(.has-right) .jl-line-own { display: flex; justify-content: flex-end; }
+.jl-lines.has-left:not(.has-right) .jl-line-text { flex: none; text-align: end; }
+.jl-lines.has-left.has-right .jl-line-text { text-align: center; }
+.jl-edge { display: flex; width: max-content; max-width: 100%; margin: 3px 32px; font-size: 13px; color: var(--text-secondary); }
+.jl-fill-options { display: contents; }
+.jl-beyond { padding: 2px 0 8px; }
+.jl-beyond.is-top { border-bottom: 1px dashed var(--border-medium); margin-bottom: 8px; }
+.jl-beyond.is-bottom { border-top: 1px dashed var(--border-medium); margin-top: 8px; padding: 8px 0 0; }
+.jl-beyond-title { font-size: 12.5px; color: var(--text-secondary); padding-inline-start: 32px; }
+[dir="rtl"] .jl-beyond-title:dir(ltr) { text-align: right; padding: 0 32px 0 0; }
+.jl-mark-example { font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; font-weight: 600; unicode-bidi: isolate; }
+.jl-fill-tip { font-size: 13px; line-height: 1.45; color: var(--text-secondary); margin-top: 8px; }
+.jl-gap { width: 100%; }
+.jl-gap .q-field__control { height: 31px; min-height: 31px; padding: 0 9px; border-radius: 7px;
+  border: 1.5px dashed var(--border-medium); background: var(--bg-card); }
+.jl-gap .q-field__control:hover { border-color: var(--jl-line); }
+.jl-gap.q-field--focused .q-field__control { border: 1.5px solid var(--primary-600); }
+.jl-gap.is-filled .q-field__control { border: 1.5px solid var(--primary-600);
+  background: var(--jl-tint); }
+.jl-gap .q-field__native { font-size: 18px; padding: 0; min-height: 0; line-height: 1.3;
+  font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; }
+.jl-gap.is-filled .q-field__native { font-weight: 600; }
+/* A box of Hebrew words is right to left in every language; the page's own rules set an input's
+   direction by the language. */
+.jl-rtl-field .q-field__native { direction: rtl !important; text-align: right !important; }
+
+/* build a search */
+.jl-builder { width: 100%; }
+.jl-builder-head { display: flex; align-items: flex-end; gap: 12px 22px; flex-wrap: wrap; margin: 6px 0 12px; }
+.jl-field-label { display: flex; align-items: center; gap: 2px; min-height: 24px; margin-bottom: 3px; font-size: 13px;
+  color: var(--text-secondary); }
+.jl-field .jl-seg { flex-wrap: wrap; }
+.jl-blines { width: 100%; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 12px; }
+.jl-bline { display: flex; align-items: flex-start; gap: 8px 10px; flex-wrap: wrap; padding: 10px 13px; }
+.jl-bline-no { font-size: 14px; font-weight: 600; min-width: 46px; line-height: 36px; color: var(--text-primary); }
+.jl-words-row { flex: 1 1 200px; min-width: 0; align-items: flex-start; justify-content: flex-start; gap: 6px 8px; }
+.jl-word { width: 170px; min-width: 0; }
+.jl-word.is-alone { width: 190px; flex: 0 1 260px; }
+.jl-word .q-field__control { min-height: 36px; height: 36px; border-radius: 8px; padding: 0 9px; }
+.jl-word .q-field__marginal { height: 36px; }
+.jl-word .q-field__native { font-size: 17px; font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; }
+.jl-word-signs { display: flex; gap: 4px; padding-inline: 4px; }
+.jl-word-sign { font-size: 12px; font-weight: 600; color: var(--primary-700); }
+.jl-single-rtl { flex: 1 1 260px; }
+.jl-lines-between { border-top: 1px dashed var(--border-light); padding: 7px 13px 0; }
+.jl-lines-foot { border-top: 1px solid var(--border-light); padding: 6px 9px; }
+.jl-between.q-btn { min-height: 30px; padding: 2px 8px; font-size: 13.5px; color: var(--text-primary);
+  border: 1px solid var(--border-medium); border-radius: 8px; background: var(--bg-card); }
+.jl-about { max-width: 340px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.jl-about-row { font-size: 13.5px; line-height: 1.4; }
+.jl-about-name { font-weight: 600; }
+.jl-sentence { width: 100%; padding: 10px 13px; font-size: 15px; line-height: 1.5; border-radius: 6px;
+  color: var(--text-primary); border-inline-start: 4px solid var(--primary-600);
+  background: var(--jl-tint); }
+
+.jl-sentence b { font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; font-weight: 700; }
+
+/* Find, its options, Start over */
+.jl-find-row { display: flex; align-items: center; gap: 6px 11px; flex-wrap: wrap; width: 100%; }
+.jl-find.q-btn { min-height: 38px; padding: 4px 16px; font-size: 14.5px; font-weight: 600; border-radius: 8px; }
+.jl-find-row .q-checkbox { font-size: 14px; color: var(--text-primary); }
+.jl-start-over.q-btn { margin-inline-start: auto; }
+.jl-status { font-size: 14px; color: var(--text-secondary); margin-top: 8px; }
+
+/* a simple search */
+.jl-simple { width: 100%; }
+.jl-simple-box .q-field__control { min-height: 44px; border-radius: 10px; background: var(--bg-card); }
+.jl-simple-box .q-field__native { font-size: 18px; font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; }
+.jl-gap-count { width: 74px; }
+.jl-gap-count .q-field__control { min-height: 36px; height: 36px; border-radius: 8px; }
+
+/* the form as one line once its search runs, and how far the search is */
+.jl-asked { width: 100%; display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; padding: 8px 13px;
+  border-radius: 10px; border: 1px solid var(--border-light); background: var(--jl-tint); }
+.jl-asked-text { flex: 1 1 260px; min-width: 0; font-size: 15px; line-height: 1.5; color: var(--text-primary); }
+.jl-asked-text b { font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; font-weight: 700; }
+.jl-asked-buttons { display: flex; gap: 2px; flex-wrap: wrap; }
+.jl-progress { width: 100%; display: flex; align-items: center; gap: 12px; }
+.jl-meter { flex: 1; min-width: 60px; height: 6px; }
+.jl-progress-text { font-size: 13.5px; color: var(--text-secondary); white-space: nowrap; }
+
+/* the results' own line: how many, the filters, the view */
+.jl-bar { display: flex; align-items: center; gap: 8px 9px; flex-wrap: wrap; width: 100%; margin-top: 4px; }
+.jl-bar-count { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.jl-bar-alike { min-height: 38px; padding: 0 9px 0 5px; border: 1px solid var(--border-light); border-radius: 8px; font-size: 13.5px; color: var(--text-primary); }
+[dir="rtl"] .jl-bar-alike { padding: 0 5px 0 9px; }
+.jl-bar-toggle.q-btn { display: none; padding: 3px 10px; font-size: 13.5px; border-radius: 8px; margin-inline-start: auto; }
+.jl-bar-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1 1 auto; }     /* no room beside the count: a line of their own */
+.jl-bar-filters .q-field { min-width: 90px; max-width: 200px; font-size: 13.5px; }
+.jl-bar-filters .q-field .q-field__control { height: 38px; min-height: 38px; padding: 0 0 0 9px; }
+[dir="rtl"] .jl-bar-filters .q-field .q-field__control { padding: 0 9px 0 0; }
+.jl-bar-filters .q-field .q-field__marginal { height: 38px; padding: 0; }
+.jl-bar-filters .q-field .q-field__label { font-size: 13.5px; top: 9px; }
+.jl-bar-filters .q-field .q-field__control-container { padding-top: 13px; }
+.jl-bar-filters .q-field .q-field__native { min-height: 22px; height: 22px; padding: 0; line-height: 20px; font-size: 13.5px; flex-wrap: nowrap; }
+.jl-bar-view { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.jl-bar-view .jl-seg-item.q-btn { padding: 2px 9px; min-height: 32px; }
+
+/* the results as a table */
+.joins-candidate-table th, .joins-candidate-table td { text-align: start !important; }
+.joins-candidate-table td { white-space: normal; }
+.joins-candidate-table td.jl-table-size { white-space: nowrap; direction: ltr; }
+[dir="rtl"] .joins-candidate-table td.jl-table-size { text-align: right; }
+.joins-candidate-table td.jl-table-holds { width: 60%; min-width: 220px; }
+.joins-candidate-table :is(th, td) { padding-inline: 8px !important; }
+.jl-table-compare { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; white-space: nowrap;
+  color: var(--primary-700); cursor: pointer; }
+.jl-table-compare:hover { text-decoration: underline; }
+
+/* a fragment that looks alike */
+.jl-cards { --card: 195px; display: grid; gap: 14px; width: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card)), 1fr)); }
+.jl-cards.is-s { --card: 150px; gap: 10px; }
+.jl-cards.is-l { --card: 300px; }
+.jl-cards.is-xl { --card: 100%; }
+.jl-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--bg-card);
+  border: 1.5px solid var(--border-light); border-radius: 12px; }
+.jl-card-image { position: relative; flex: none; height: var(--px); overflow: hidden; cursor: pointer;
+  background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; }
+.jl-card-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.jl-cards.is-xl .jl-card-image { background: var(--image-frame); }
+.jl-cards.is-xl .jl-card-image img { object-fit: contain; }
+.jl-card-image.no-image img { display: none; }
+.jl-card-no-image { display: none; font-size: 30px; color: var(--text-tertiary); opacity: 0.6; }
+.jl-card-image.no-image .jl-card-no-image { display: inline-flex; }
+.jl-card-body { display: flex; flex-direction: column; flex: 1; padding: 9px 11px 10px; }
+.jl-card-head { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 8px; }
+.jl-card-heading { flex: 1; min-width: 0; }
+.jl-card-names { display: flex; align-items: center; gap: 4px 7px; flex-wrap: wrap; }
+.jl-card-shelfmark { font-size: 14.5px; font-weight: 700; color: var(--text-primary); }
+.jl-card-library { font-size: 11.5px; font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 5px;
+  background: var(--bg-tertiary); color: var(--text-secondary); }
+.jl-card-badge { font-size: 17px; color: var(--primary-600); }
+.jl-card-line { font-size: 13px; line-height: 1.4; margin-top: 3px; color: var(--text-secondary); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; min-height: 1.4em; text-align: start; }
+.jl-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; }
+.jl-action-icons { display: flex; align-items: center; justify-content: space-between; flex: 1; max-width: 150px; }
+.jl-actions .jl-icon.q-btn { font-size: 11px; min-width: 28px; min-height: 28px; }
+.jl-actions .jl-icon .q-icon { font-size: 19px; }
+.jl-compare.q-btn { font-size: 13.5px; font-weight: 600; border-radius: 8px; padding: 2px 10px; min-height: 31px; }
+.jl-cards .jl-compare .q-icon { display: none; }
+.jl-marks { display: flex; gap: 6px; margin-top: 8px; }
+.jl-mark { flex: 1; min-width: 0; padding: 4px 0; font-size: 13px; text-align: center; border-radius: 7px; cursor: pointer;
+  color: var(--text-secondary); background: var(--bg-card); border: 1px solid var(--border-light); }
+.jl-mark:hover { border-color: var(--border-medium); background: var(--bg-hover); }
+.jl-mark-sign { display: none; font-weight: 700; }
+.jl-mark.is-on { font-weight: 600; color: var(--text-primary); border-color: var(--mark);
+  background: color-mix(in srgb, var(--mark) 16%, var(--bg-card)); }
+.jl-mark.is-yes { --mark: var(--success); }
+.jl-mark.is-maybe { --mark: var(--warning); }
+.jl-mark.is-no { --mark: var(--error); }
+.jl-card.is-yes, .jl-row.is-yes { border-color: var(--success); }
+.jl-card.is-maybe, .jl-row.is-maybe { border-color: var(--warning); }
+.jl-card.is-no, .jl-row.is-no { opacity: 0.62; }
+.jl-card.is-no:hover, .jl-row.is-no:hover { opacity: 1; }
+
+/* a page the search found: the lines that matched, beside its image */
+.jl-rows { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.jl-row { display: grid; grid-template-columns: var(--pic, 120px) 206px minmax(0, 1fr) auto; gap: 12px; padding: 10px;
+  background: var(--bg-card); border: 1.5px solid var(--border-light); border-radius: 12px; }
+.jl-rows.is-s { --pic: 84px; }
+.jl-rows.is-l { --pic: 180px; }
+.jl-rows.is-xl { --pic: 280px; }
+.jl-row .jl-card-image { border-radius: 7px; }
+.jl-row-names { min-width: 0; display: flex; flex-direction: column; }
+.jl-row .jl-actions { margin-top: 8px; }
+.jl-row .jl-compare .q-icon { display: none; }
+.jl-row-text { min-width: 0; font-size: 16px; line-height: 1.55; text-align: right; color: var(--text-primary);
+  overflow-wrap: anywhere; font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; }
+.jl-row-skip { color: var(--text-tertiary); }
+/* Compare: the lines with the words found, between the image and the text they stand further down in */
+.compare-found { display: block; width: 100%; padding: 8px 14px; border: 1px solid var(--border-light); border-radius: 10px;
+  background: var(--bg-card); color: var(--text-primary); cursor: pointer; }
+.compare-found:hover { border-color: var(--border-medium); background: var(--bg-hover); }
+.compare-found.hidden { display: none; }
+.compare-found-lines { direction: rtl; text-align: right; font-size: 16px; line-height: 1.6;
+  font-family: 'Noto Sans Hebrew', 'Segoe UI', sans-serif; }
+.compare-found-line { display: flex; gap: 12px; overflow-wrap: anywhere; }
+.compare-found-number { flex: none; min-width: 1.6em; font-size: 13px; line-height: 25.6px; text-align: center;
+  color: var(--text-secondary); }
+.jl-row-fit { display: inline-block; margin-top: 5px; padding: 0 8px; border-radius: 9px; font-size: 12.5px; line-height: 20px;
+  font-family: 'Heebo', 'Segoe UI', sans-serif; color: var(--text-secondary); background: var(--bg-tertiary); }
+.jl-row-text mark, .jl-row-text b { font-weight: 400; color: var(--text-primary); border-radius: 3px; padding: 0 3px;
+  background: color-mix(in srgb, var(--accent-amber) 45%, var(--bg-card)); }
+
+/* the column beside the fragment on a small laptop, and a phone */
+@container jl (max-width: 600px) {
+  .jl-title { font-size: 17px; }
+  .jl-head { column-gap: 2px; }
+  .jl-way { flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; text-align: center; }
+  .jl-way-icon { font-size: 23px; }
+  .jl-way-title, .jl-way-line { display: none; }
+  .jl-way-short { display: block; font-size: 13px; }
+  .jl-ways { gap: 7px; }
+  .jl-bar-toggle.q-btn { display: inline-flex; }
+  .jl-bar-alike { order: 1; flex: 1 1 100%; }      /* under the count and Filter, always in sight */
+  .jl-bar-filters { display: none; flex: 1 1 100%; order: 2; }
+  .jl-bar.is-open .jl-bar-filters { display: flex; }
+  .jl-bar-filters .q-field { flex: 1 1 40%; }
+  .jl-lines { --jl-no: 18px; }
+  .jl-line { gap: 5px; }
+  .jl-beyond-title { padding-inline-start: 23px; }
+  .jl-edge { margin: 2px 23px; }
+  .jl-lines-body { padding: 6px 9px 9px; }
+  .jl-line { min-height: 35px; }
+  .jl-line-text, .jl-gap .q-field__native { font-size: 15px; }
+  .jl-sides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  .jl-side { justify-content: center; gap: 3px; padding: 6px 2px; font-size: 12.5px; }
+  .jl-row { grid-template-columns: min(var(--pic, 96px), 96px) minmax(0, 1fr) auto; gap: 10px; }
+  .jl-row-text { grid-column: 1 / -1; grid-row: 2; }
+  .jl-row > .q-checkbox { align-self: start; margin-inline-start: -30px; }    /* beside the shelfmark, clear of the icons */
+  .jl-row .jl-card-names { padding-inline-end: 28px; }
+  .jl-word.is-alone { flex: 1 1 200px; }
+  .jl-field .jl-seg-item.q-btn { padding: 4px 8px; font-size: 13px; }
+}
+@container jl (max-width: 420px) {
+  .jl-cards, .jl-cards.is-m { --card: 150px; gap: 9px; }
+  .jl-cards.is-l, .jl-cards.is-xl { --card: 100%; }
+  .jl-cards:not(.is-l, .is-xl) .jl-card-image { height: min(var(--px), 130px); }
+  .jl-cards:not(.is-l, .is-xl) .jl-card-body { padding: 7px 8px; }
+  .jl-cards:not(.is-l, .is-xl) .jl-actions { flex-direction: column; align-items: stretch; }
+  .jl-cards:not(.is-l, .is-xl) .jl-action-icons { max-width: none; }
+  .jl-cards .jl-compare .q-icon { display: inline-flex; font-size: 17px; }
+  .jl-cards:not(.is-l, .is-xl) .jl-mark-word { display: none; }
+  .jl-cards:not(.is-l, .is-xl) .jl-mark-sign { display: block; }
+  .jl-field .jl-seg { flex-wrap: nowrap; }          /* the five kinds and their two "?" on one line */
+  .jl-field .jl-seg-item.q-btn { padding: 4px 6px; letter-spacing: 0; }
+  .jl-field .jl-seg > .q-btn:not(.jl-seg-item) { min-width: 22px !important; padding: 0 1px; }
+}
+@container jl (max-width: 328px) { .jl-field .jl-seg { flex-wrap: wrap; } }
+/* The panel starts where Browse's card does: the empty rows above it are the start page's. */
+.main-content:has(.jl-frag) { padding-top: 16px !important; margin-top: -16px; }
+@media (max-width: 1023px) {
+  .joins-lab-layout { gap: 12px; --jl-pane: 46vh; }
+  .joins-lab-work { padding: 0 !important; }
+  .jl-pane-joins { height: auto; max-height: calc(var(--jl-pane) + 46px); }
+  .jl-text-scroll { height: auto; max-height: var(--jl-pane); }
+}
+@media (max-width: 640px) {
+  /* The fragment is a strip of its middle at first: full screen, and the Text tab, show it whole. */
+  .joins-lab-layout { --jl-pane: 190px; }
+  .jl-frag .anchor-image-pane:not(:fullscreen) .image-container img { width: 100%; height: 100%; object-fit: cover; }
+  .jl-frag .anchor-transcription-panel { max-height: none; padding: 8px 10px; }
+  .jl-text-scroll { max-height: 300px; }
+  .jl-pane-joins { max-height: none; }
+  .jl-frag-head { padding: 9px 10px 4px; }
+  .jl-tab { padding: 8px 9px; font-size: 13.5px; }
+  .jl-frag .anchor-image-pane:not(:fullscreen) .anchor-controls-bar { height: 40px; }
+  .jl-join-image { height: 160px; }
+}

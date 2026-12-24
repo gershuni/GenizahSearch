@@ -94,7 +94,7 @@ class FakeSearchEngine:
 def server(monkeypatch):
     from shared.lab_settings import LabSettings
     from shared.variants import VariantManager
-    from web import research_jobs
+    from web import research_jobs, search_paging
     from web.research_jobs import IsolatedEngine
     from web.state import state
 
@@ -114,6 +114,9 @@ def server(monkeypatch):
     monkeypatch.setattr(state, 'lab_engine',
                         IsolatedEngine(SimpleNamespace(settings=settings, var_mgr=var_mgr), 'lab'))
     monkeypatch.setattr(state, 'meta_mgr', SimpleNamespace(csv_bank={}))
+    # Every search reaches the queue: where fjms_enrichment.db is installed, the API answers a
+    # request it has already answered from the kept result (web/search_paging.py).
+    monkeypatch.setattr(search_paging, 'enrichment_available', lambda: False)
     return SimpleNamespace(settings=settings, queue=queue, monkeypatch=monkeypatch, saves=saves)
 
 

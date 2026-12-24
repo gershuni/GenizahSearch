@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Headless tests for web/components/candidate_grid.py.
 
-Tests pure helper functions — build_thumbnail_url, build_browse_url, _truncate_title —
+Tests pure helper functions — build_thumbnail_url, build_browse_url —
 without requiring a NiceGUI event loop or Qt runtime.  The helper functions are
 importable in isolation via the real module (no stubs needed; web.services and
 web.translations are thin pure-Python modules with no side-effects at import time).
@@ -12,9 +12,8 @@ Coverage targets (per plan acceptance criteria):
   - build_thumbnail_url: Oxford fork (Bodleian / /api/oxford_image, NOT NLI proxy)
   - build_thumbnail_url: no direct iiif.nli.org.il URL ever
   - build_browse_url: page/no-page URL forms
-  - _truncate_title: titles > 80 chars truncated with ellipsis
   - empty-list message string (module-level constant sanity)
-  - library-chip gating (logic: chip only when library_code non-empty)
+The cards and rows themselves: tests/test_candidate_cards.py.
 """
 from __future__ import annotations
 
@@ -28,7 +27,6 @@ import web.components.candidate_grid as cgrid
 # Aliases for convenience
 build_thumbnail_url = cgrid.build_thumbnail_url
 build_browse_url = cgrid.build_browse_url
-_truncate_title = cgrid._truncate_title
 
 
 # ---------------------------------------------------------------------------
@@ -187,15 +185,17 @@ class TestBuildThumbnailUrlOxford:
         assert "/api/nli_image_by_sysid/" not in url
 
     def test_oxford_ms_heb_prefix_detected_by_shelfmark(self):
-        """Shelfmark 'MS Heb' prefix alone (no explicit Oxford library_code) -> Oxford fork."""
-        url = build_thumbnail_url(
-            _NLI_SYS_ID, page=1,
-            shelfmark="MS Heb c.50/14",
-            library_code="CUL"  # wrong but shelfmark wins
-        )
-        # is_oxford_manuscript("MS Heb c.50/14", "CUL") -> True (shelfmark prefix)
+        """Shelfmark 'MS Heb' prefix, no library_code -> Oxford fork."""
+        url = build_thumbnail_url(_NLI_SYS_ID, page=1, shelfmark="MS Heb c.50/14", library_code="")
         assert url is not None
         assert "/api/nli_image_by_sysid/" not in url
+
+    def test_another_librarys_ms_heb_is_not_the_bodleians(self):
+        """The library's code decides: "Ms. Heb." opens shelfmarks in Jerusalem and Paris too,
+        and their images never came while they were asked for at the Bodleian."""
+        for shelfmark, library in (("Ms. Heb. 577.4.21=4", "NLI"), ("Ms. hebr. 1489.7", "BNF")):
+            url = build_thumbnail_url(_NLI_SYS_ID, page=1, shelfmark=shelfmark, library_code=library)
+            assert url.startswith("/api/nli_image_by_sysid/"), url
 
 
 # ===========================================================================
@@ -233,49 +233,11 @@ class TestBuildBrowseUrl:
 
 
 # ===========================================================================
-# Tests: _truncate_title
-# ===========================================================================
-
-class TestTruncateTitle:
-    """Title truncation helper."""
-
-    def test_short_title_unchanged(self):
-        assert _truncate_title("Short title") == "Short title"
-
-    def test_empty_title_unchanged(self):
-        assert _truncate_title("") == ""
-
-    def test_exactly_80_chars_unchanged(self):
-        title = "A" * 80
-        assert _truncate_title(title) == title
-
-    def test_81_chars_truncated_with_ellipsis(self):
-        title = "A" * 81
-        result = _truncate_title(title)
-        assert result.endswith("...")
-        assert len(result) == 83  # 80 chars + "..."
-
-    def test_200_char_title_truncated(self):
-        title = "ב" * 200
-        result = _truncate_title(title)
-        assert result.endswith("...")
-        assert len(result) == 83
-
-    def test_truncation_preserves_first_80_chars(self):
-        title = "X" * 100
-        result = _truncate_title(title)
-        assert result[:80] == "X" * 80
-
-
-# ===========================================================================
 # Tests: Module-level constants and string keys
 # ===========================================================================
 
 class TestModuleConstants:
     """Sanity checks on module-level constants used in empty state and cards."""
-
-    def test_truncate_at_is_80(self):
-        assert cgrid._TITLE_TRUNCATE_AT == 80
 
     def test_empty_state_message_string_present(self):
         """The empty-state message must use the UI-SPEC canonical EN string."""
@@ -284,16 +246,6 @@ class TestModuleConstants:
         import inspect
         source = inspect.getsource(cgrid)
         assert "No candidates found. Try different lines or broader terms." in source
-
-    def test_candidates_label_present_in_source(self):
-        import inspect
-        source = inspect.getsource(cgrid)
-        assert "Candidates" in source
-
-    def test_view_in_browse_label_present_in_source(self):
-        import inspect
-        source = inspect.getsource(cgrid)
-        assert "View in Browse" in source
 
 
 # ===========================================================================
@@ -343,31 +295,6 @@ class TestCapCandidates:
         to_render, total = self.cap_candidates([])
         assert total == 0
         assert to_render == []
-
-
-# ===========================================================================
-# Tests: Library chip gating
-# ===========================================================================
-
-class TestLibraryChipGating:
-    """The library chip branch is gated on `if cand.library_code:` (falsy guard)."""
-
-    def test_empty_library_code_is_falsy(self):
-        """Empty library_code -> chip branch NOT taken."""
-        cand = _Cand(sys_id=_NLI_SYS_ID, page=1, library_code="")
-        assert not cand.library_code
-
-    def test_non_empty_library_code_is_truthy(self):
-        """Non-empty library_code -> chip branch IS taken."""
-        cand = _Cand(sys_id=_NLI_SYS_ID, page=1, library_code="CUL")
-        assert cand.library_code
-
-    def test_none_library_code_is_falsy(self):
-        """None-like value -> chip branch NOT taken. (Candidate default is '' so this
-        confirms the guard works for any falsy value.)"""
-        # Candidate default library_code is "" not None, but confirm empty is falsy
-        cand = _Cand(sys_id=_NLI_SYS_ID, page=1, library_code="")
-        assert not bool(cand.library_code)
 
 
 # ===========================================================================
@@ -437,392 +364,6 @@ class TestThreatBoundaryAsserts:
                 # are all in the top section and contain known marker text
                 assert "CI-guarded" in line or "Zero raw" in line or "zero raw" in line, \
                     f"Line {i}: app.storage.user in non-comment, non-docstring code: {line!r}"
-
-
-# ===========================================================================
-# Tests: Snippet + highlight render
-# ===========================================================================
-
-class TestSnippetHighlightRender:
-    """Source-level structural assertions for the snippet render.
-
-    _create_candidate_card renders a transcription snippet.
-    These assertions verify that:
-    (a) snippet_html is imported from shared.joins_lab;
-    (b) _create_candidate_card renders the snippet via ui.html(sanitize=False)
-        using the escaped helper — never raw cand.full_text/cand.snippet;
-    (c) the snippet div carries direction:rtl and -webkit-line-clamp;
-    (d) the actual highlight markup used is <b style='color:#dc2626'> (NOT <mark>).
-
-    A live render-driven assertion for the <b style='color:#dc2626'> highlight is
-    owned by the render-smoke harness (which exercises the full NiceGUI async
-    render path); these structural checks are the in-file co-required owner.
-    """
-
-    def _get_source(self):
-        import inspect
-        return inspect.getsource(cgrid)
-
-    def test_snippet_html_imported_from_shared_joins_lab(self):
-        """snippet_html must be imported (inline or at module level) from shared.joins_lab."""
-        source = self._get_source()
-        assert "snippet_html" in source, "snippet_html must be referenced in candidate_grid.py"
-        assert "from shared.joins_lab import" in source
-        # Confirm the import statement includes snippet_html
-        import_lines = [
-            line for line in source.splitlines()
-            if "from shared.joins_lab import" in line
-        ]
-        joined = " ".join(import_lines)
-        assert "snippet_html" in joined, \
-            "snippet_html must appear in a 'from shared.joins_lab import ...' statement"
-
-    def test_snippet_rendered_via_ui_html_sanitize_false(self):
-        """_create_candidate_card must render the snippet via ui.html(..., sanitize=False)."""
-        source = self._get_source()
-        assert "sanitize=False" in source, \
-            "ui.html(sanitize=False) must be used for the snippet render"
-        assert "snippet_html(" in source, \
-            "_create_candidate_card must call snippet_html() to produce the HTML"
-
-    def test_raw_full_text_not_passed_to_ui_html(self):
-        """cand.full_text / cand.snippet must NOT be passed directly to ui.html()."""
-        source = self._get_source()
-        # The pattern we forbid: ui.html(cand.full_text ...) or ui.html(cand.snippet ...)
-        import re
-        bad_patterns = [
-            r'ui\.html\s*\(\s*cand\.full_text',
-            r'ui\.html\s*\(\s*cand\.snippet',
-        ]
-        for pat in bad_patterns:
-            assert not re.search(pat, source), \
-                f"Raw corpus field passed directly to ui.html — must use snippet_html() helper: {pat}"
-
-    def test_snippet_div_has_rtl_direction(self):
-        """The snippet container must include direction:rtl styling."""
-        source = self._get_source()
-        # The snippet render block must carry direction:rtl
-        assert "direction:rtl" in source, \
-            "Snippet div must carry direction:rtl style for Hebrew RTL text"
-
-    def test_snippet_div_has_webkit_line_clamp(self):
-        """The snippet container must include -webkit-line-clamp for text clamping."""
-        source = self._get_source()
-        assert "-webkit-line-clamp" in source, \
-            "Snippet div must carry -webkit-line-clamp for visual line clamping"
-
-    def test_highlight_markup_is_b_tag_not_mark(self):
-        """The highlight markup emitted by snippet_html/htmlify is <b style='color:#dc2626'>.
-
-        F-G1a: the helper uses a <b style=...> span, NOT <mark> — test infra must
-        assert the REAL markup form, never <mark>.
-        """
-        from shared.joins_lab import snippet_html
-        result = snippet_html("hello world test", "world")
-        assert "<b style='color:#dc2626'>" in result, \
-            "snippet_html must produce <b style='color:#dc2626'> highlight spans, not <mark>"
-        assert "<mark>" not in result, \
-            "snippet_html must NOT produce <mark> tags (F-G1a VERIFIED)"
-        assert "world" in result, "The matched term must appear in the snippet output"
-
-    def test_snippet_html_escapes_corpus_text(self):
-        """snippet_html must HTML-escape corpus text before injecting highlights."""
-        from shared.joins_lab import snippet_html
-        xss_text = "<script>alert(1)</script> normal text"
-        result = snippet_html(xss_text, None)
-        assert "<script>" not in result, "snippet_html must escape < characters"
-        assert "&lt;script&gt;" in result or "script" in result  # escaped form
-        # More specifically, < must be escaped to &lt;
-        assert "&lt;" in result, "snippet_html must convert < to &lt;"
-
-
-# ===========================================================================
-# Tests: Image click opens Compare
-# ===========================================================================
-
-class TestImageClickCompare:
-    """Source-level structural assertions for the image click.
-
-    The card wires img_el.on('click', ...) calling on_compare(cand) with the
-    FULL candidate, and adds cursor:pointer to the image style.  The synthetic
-    placeholder also gets click + cursor:pointer.
-    """
-
-    def _get_source(self):
-        import inspect
-        return inspect.getsource(cgrid)
-
-    def test_img_el_has_click_handler_in_source(self):
-        """_create_candidate_card must register a click handler on img_el."""
-        source = self._get_source()
-        assert 'img_el.on("click"' in source or "img_el.on('click'" in source, \
-            "img_el must have a click handler wired to the compare handler"
-
-    def test_img_el_has_cursor_pointer_in_source(self):
-        """img_el must carry cursor:pointer in its style to signal clickability."""
-        source = self._get_source()
-        assert "cursor:pointer" in source, \
-            "img_el style must include cursor:pointer (G4 clickability signal)"
-
-    def test_placeholder_has_cursor_pointer_in_source(self):
-        """The synthetic placeholder branch must also have cursor:pointer."""
-        source = self._get_source()
-        # cursor:pointer must appear (shared by both image and placeholder branches)
-        assert source.count("cursor:pointer") >= 1, \
-            "cursor:pointer must appear for the placeholder too"
-
-    def test_compare_handler_hoisted_before_thumbnail(self):
-        """_make_compare_handler must be defined before the ui.card() / thumbnail block.
-
-        G4 requires the handler to be available both for the image click AND the
-        Compare button at the bottom — hoisting it before the card context ensures this.
-        """
-        source = self._get_source()
-        # _make_compare_handler must appear before 'img_el = ui.image'
-        idx_handler = source.find("def _make_compare_handler")
-        idx_img = source.find("img_el = ui.image(")
-        assert idx_handler != -1, "_make_compare_handler must be defined in _create_candidate_card"
-        assert idx_img != -1, "img_el = ui.image( must appear in _create_candidate_card"
-        assert idx_handler < idx_img, \
-            "_make_compare_handler must be defined BEFORE img_el = ui.image( (hoisted for G4)"
-
-    def test_image_click_calls_on_compare_with_full_candidate(self):
-        """Invoking the image-click handler must call on_compare with the full candidate."""
-        @dataclass
-        class _FullCand:
-            sys_id: str
-            page: Optional[int]
-            shelfmark: str = "T-S 12.1"
-            title: str = "Test title"
-            library_code: str = "CUL"
-            full_text: str = ""
-            snippet: str = ""
-            highlight_pattern: Optional[str] = None
-            via_text: bool = True
-            via_vs: bool = False
-            via_other_side: bool = False
-            is_anchor_self: bool = False
-            vs_rank: Optional[int] = None
-            vs_score: Optional[float] = None
-            volume_ie: Optional[str] = None
-
-        received = []
-
-        def _on_compare(cand):
-            received.append(cand)
-
-        # Build _make_compare_handler directly using the function's closure pattern
-        cand = _FullCand(sys_id="990025143260205171", page=1)
-        cand_ref = cand
-
-        def _make_compare_handler(c=cand_ref, handler=_on_compare):
-            def _handler():
-                if handler:
-                    handler(c)
-            return _handler
-
-        _make_compare_handler()()  # invoke
-        assert received == [cand], \
-            "Image-click handler must call on_compare with the FULL candidate object"
-
-
-# ===========================================================================
-# Tests: Immediate triage-button fill update
-# ===========================================================================
-
-class TestTriageButtonFillImmediate:
-    """Source-level structural assertions for the immediate triage button fill.
-
-    _make_triage_handler holds render-local refs to the
-    three triage buttons and updates their fill style on click.
-    """
-
-    def _get_source(self):
-        import inspect
-        return inspect.getsource(cgrid)
-
-    def test_triage_btn_refs_dict_present_in_source(self):
-        """_create_candidate_card must maintain a render-local _triage_btn_refs dict."""
-        source = self._get_source()
-        assert "_triage_btn_refs" in source, \
-            "_triage_btn_refs must be defined as a per-card render-local dict"
-
-    def test_triage_btn_refs_keyed_into_handler_in_source(self):
-        """_make_triage_handler must receive _triage_btn_refs (not a module global)."""
-        source = self._get_source()
-        assert "_btn_refs" in source, \
-            "_triage_btn_refs must be passed into _make_triage_handler as a closure param"
-
-    def test_triage_handler_updates_btn_style_in_source(self):
-        """_make_triage_handler must call _btn.style(...) to update the fill."""
-        source = self._get_source()
-        assert "_btn.style(" in source, \
-            "_make_triage_handler must call _btn.style() to push the fill update to the client"
-
-    def test_triage_handler_sets_active_fill_color_in_source(self):
-        """The handler must set background:{_TRIAGE_COLORS[v]} on the active button."""
-        source = self._get_source()
-        assert "_TRIAGE_COLORS" in source
-        # The handler must reference background: in the fill update path
-        assert "background:" in source, \
-            "Triage handler must set background: CSS property for active button fill"
-
-    def test_triage_btn_refs_assigned_after_button_creation(self):
-        """Each button element must be captured into _triage_btn_refs after creation.
-
-        The button assignment may use a multi-line chained form
-        (``_btn_el = (\n    ui.button(glyph)\n    .props(...)``). Accept either
-        the inline ``_btn_el = ui.button(`` or the parenthesised form
-        ``_btn_el = (`` followed by ``ui.button(`` elsewhere in the source.
-        """
-        source = self._get_source()
-        # Accept either inline or chained-parenthesised assignment
-        has_btn_el_assign = (
-            "_btn_el = ui.button(" in source
-            or "_btn_el=ui.button(" in source
-            or ("_btn_el = (" in source and "ui.button(" in source)
-        )
-        assert has_btn_el_assign, \
-            "Button element must be assigned to _btn_el for capture into _triage_btn_refs"
-        assert "_triage_btn_refs[verdict] = _btn_el" in source, \
-            "Each button must be stored in _triage_btn_refs keyed by verdict"
-
-    def test_triage_handler_resets_other_buttons_in_source(self):
-        """When a verdict is clicked, the other two buttons must be reset to unfilled style."""
-        source = self._get_source()
-        # The handler iterates over all buttons and sets either filled or unfilled style
-        assert "for _verdict, _btn in _btn_refs.items():" in source, \
-            "Handler must iterate over all button refs to reset non-active buttons"
-
-
-# ===========================================================================
-# Restyle fn updates the V/?/X triage BUTTON fills
-# on the grid after a Compare verdict — not just the card border.
-# ===========================================================================
-
-class _FakeBtn:
-    """Mock NiceGUI button — records the last inline style string applied."""
-
-    def __init__(self) -> None:
-        self.last_style: Optional[str] = None
-
-    def style(self, s: str) -> "_FakeBtn":
-        self.last_style = s
-        return self
-
-
-class _FakeCard:
-    """Mock NiceGUI card — records the last inline style string applied."""
-
-    def __init__(self) -> None:
-        self.last_style: Optional[str] = None
-
-    def style(self, s: str) -> "_FakeCard":
-        self.last_style = s
-        return self
-
-
-class TestRestyleUpdatesTriageButtons:
-    """The render-scoped restyle fn must update both the card border AND the
-    triage button active-fill when a verdict changes (Issue D).
-
-    Before the fix, _make_restyle_fn only restyled the card border, so a verdict
-    set in the Compare modal never updated the grid's ✓/?/✗ button highlight
-    until a full re-render.
-    """
-
-    _SYS_ID = "990025143260205171"
-
-    def _build_refs(self):
-        """Return (card_refs, triage_btn_refs, card, btn_map) for one card."""
-        card = _FakeCard()
-        btn_map = {"yes": _FakeBtn(), "maybe": _FakeBtn(), "no": _FakeBtn()}
-        card_refs = {self._SYS_ID: [card]}
-        triage_btn_refs = {self._SYS_ID: [btn_map]}
-        return card_refs, triage_btn_refs, card, btn_map
-
-    def test_make_restyle_fn_accepts_triage_btn_refs(self):
-        """_make_restyle_fn must accept the optional triage_btn_refs dict (Issue D)."""
-        import inspect
-        sig = inspect.signature(cgrid._make_restyle_fn)
-        assert "triage_btn_refs" in sig.parameters, (
-            "_make_restyle_fn must accept a triage_btn_refs param so the restyle "
-            "path can update the V/?/X button fills (Issue D)."
-        )
-
-    def test_verdict_yes_fills_yes_button_and_clears_others(self):
-        """Setting 'yes' must give the YES button the active green fill; others reset."""
-        card_refs, triage_btn_refs, card, btn_map = self._build_refs()
-        restyle = cgrid._make_restyle_fn(card_refs, triage_btn_refs)
-
-        restyle(self._SYS_ID, {self._SYS_ID: "yes"})
-
-        yes_color = cgrid._TRIAGE_COLORS["yes"]
-        assert btn_map["yes"].last_style is not None
-        assert f"background:{yes_color}" in btn_map["yes"].last_style, (
-            "Active YES button must get the active fill background. "
-            f"Got: {btn_map['yes'].last_style!r}"
-        )
-        assert "color:#fff" in btn_map["yes"].last_style
-        # The other two buttons must be EXPLICITLY reset to a
-        # transparent fill — NOT merely omit a background.  element.style() does not
-        # remove a previously-set background, so a prior verdict's color would
-        # otherwise persist (all three lit at once).  Assert the inactive buttons
-        # carry no TRIAGE-COLOR fill and an explicit transparent reset.
-        maybe_color = cgrid._TRIAGE_COLORS["maybe"]
-        no_color = cgrid._TRIAGE_COLORS["no"]
-        for v, other_color in (("maybe", maybe_color), ("no", no_color)):
-            assert btn_map[v].last_style is not None
-            assert f"background:{other_color}" not in btn_map[v].last_style, (
-                f"{v} button must NOT keep its own triage color when YES is active. "
-                f"Got: {btn_map[v].last_style!r}"
-            )
-            assert "background:transparent" in btn_map[v].last_style, (
-                f"{v} button should be EXPLICITLY reset to background:transparent when "
-                f"YES is active. Got: {btn_map[v].last_style!r}"
-            )
-
-    def test_verdict_change_also_updates_card_border(self):
-        """The card border must still update alongside the button fills (regression)."""
-        card_refs, triage_btn_refs, card, btn_map = self._build_refs()
-        restyle = cgrid._make_restyle_fn(card_refs, triage_btn_refs)
-
-        restyle(self._SYS_ID, {self._SYS_ID: "no"})
-
-        no_color = cgrid._TRIAGE_COLORS["no"]
-        assert card.last_style is not None
-        assert f"2px solid {no_color}" in card.last_style, (
-            f"Card border must reflect the NO verdict color. Got: {card.last_style!r}"
-        )
-
-    def test_clearing_verdict_resets_all_buttons(self):
-        """A None/absent verdict must reset every button to the no-fill style."""
-        card_refs, triage_btn_refs, card, btn_map = self._build_refs()
-        restyle = cgrid._make_restyle_fn(card_refs, triage_btn_refs)
-
-        # No verdict for this sys_id → all buttons reset, neutral border
-        restyle(self._SYS_ID, {})
-
-        # A cleared verdict must EXPLICITLY reset each button to a
-        # transparent fill (not just omit a background) so no prior color lingers.
-        for v in ("yes", "maybe", "no"):
-            assert btn_map[v].last_style is not None
-            assert "background:transparent" in btn_map[v].last_style, (
-                f"{v} button should be reset to background:transparent on clear "
-                f"Got: {btn_map[v].last_style!r}"
-            )
-            # And no TRIAGE color fill remains
-            for _color in cgrid._TRIAGE_COLORS.values():
-                assert f"background:{_color}" not in btn_map[v].last_style
-        assert "var(--border-light)" in (card.last_style or "")
-
-    def test_restyle_fn_without_triage_btn_refs_is_backward_compatible(self):
-        """Omitting triage_btn_refs must not raise (backward compat for old callers)."""
-        card = _FakeCard()
-        restyle = cgrid._make_restyle_fn({self._SYS_ID: [card]})
-        # Should restyle the border and not raise even with no button refs
-        restyle(self._SYS_ID, {self._SYS_ID: "maybe"})
-        assert card.last_style is not None
 
 
 # ===========================================================================
@@ -1056,6 +597,7 @@ class TestTableRowsHaveRawShelfmark:
             uid: str
             sys_id: str
             shelfmark: str
+            title: str = ""
             page: object = None
             score: object = None
             snippet: str = ""
@@ -1090,75 +632,6 @@ def test_grid_accepts_new_callbacks():
     for p in ("on_add_to_puzzle", "on_card_select", "selected_sys_ids"):
         assert p in sig.parameters, (
             f"create_candidate_grid must accept {p!r}."
-        )
-
-
-def test_card_accepts_new_callbacks():
-    """_create_candidate_card must accept on_add_to_puzzle,
-    on_card_select, and selected."""
-    sig = _inspect.signature(cgrid._create_candidate_card)
-    for p in ("on_add_to_puzzle", "on_card_select", "selected"):
-        assert p in sig.parameters, (
-            f"_create_candidate_card must accept {p!r}."
-        )
-
-
-def test_grid_pagination_is_rtl_aware():
-    """Labels ('הבא/הקודם reversed in Grid too'): the pagination row must
-    reverse for RTL (flex-row-reverse if is_rtl()), matching the app idiom — it
-    does not rely on browser flex auto-flip — so Next (הבא) is on the left and
-    Prev (הקודם) on the right in Hebrew."""
-    import pathlib
-    src = pathlib.Path("web/components/candidate_grid.py").read_text(encoding="utf-8")
-    assert "flex-row-reverse" in src and "is_rtl()" in src, (
-        "the grid pagination row must apply flex-row-reverse when is_rtl()."
-    )
-
-
-def test_in_card_triage_handler_resets_background_on_clear():
-    """The in-card triage handler must EXPLICITLY reset the inactive
-    buttons to background:transparent (not just omit a background) so the previously
-    lit button turns off when a new verdict is clicked."""
-    import pathlib
-    src = pathlib.Path("web/components/candidate_grid.py").read_text(encoding="utf-8")
-    # The clear branch inside _make_triage_handler must set a transparent background.
-    assert "background:transparent; color:inherit;" in src, (
-        "Issue 6: the triage 'clear' branches must reset inactive buttons to "
-        "'background:transparent; color:inherit;' — element.style() does not remove a "
-        "previously-set background, so without this all verdicts can be lit at once."
-    )
-
-
-def test_restyle_clear_branch_resets_background():
-    """_make_restyle_fn's button-update path must reset inactive
-    buttons to a transparent fill (mutual exclusivity from the restyle path too)."""
-    card_refs = {}
-    triage_btn_refs = {}
-
-    class _FB:
-        def __init__(self):
-            self.last = None
-        def style(self, s):
-            self.last = s
-
-    class _FC:
-        def style(self, s):
-            pass
-
-    sid = "S9"
-    btns = {"yes": _FB(), "maybe": _FB(), "no": _FB()}
-    card_refs[sid] = [_FC()]
-    triage_btn_refs[sid] = [btns]
-
-    restyle = cgrid._make_restyle_fn(card_refs, triage_btn_refs)
-    # Set 'yes' → maybe/no must be reset to transparent
-    restyle(sid, {sid: "yes"})
-    yes_color = cgrid._TRIAGE_COLORS["yes"]
-    assert f"background:{yes_color}" in btns["yes"].last
-    for v in ("maybe", "no"):
-        assert "background:transparent" in btns[v].last, (
-            f"Issue 6: restyle must reset {v} button to background:transparent when "
-            f"yes is active. Got: {btns[v].last!r}"
         )
 
 
@@ -1207,15 +680,89 @@ class TestSeed010BreakerAwareThumbnail:
         assert "iiif.nli.org.il" not in url
 
 
-def test_card_sizes_keep_medium_as_the_grid_was():
+def test_a_picture_size_is_one_of_four_and_medium_without_one():
     from web.components.candidate_grid import CARD_SIZES, normalize_card_size
     assert normalize_card_size(None) == 'm' and normalize_card_size('xxl') == 'm' and normalize_card_size('xl') == 'xl'
     assert normalize_card_size(['l']) == 'm'   # a mangled stored value, not a crash
-    assert CARD_SIZES['m'] == ("grid-cols-1 sm:grid-cols-2 lg:grid-cols-3", 160, 300)
-    assert CARD_SIZES['xl'][1] > CARD_SIZES['l'][1] > CARD_SIZES['m'][1] > CARD_SIZES['s'][1]
+    for at in (1, 2):       # a card's image, a row's
+        heights = [CARD_SIZES[key][at] for key in ('s', 'm', 'l', 'xl')]
+        assert heights == sorted(set(heights))
 
 
 def test_thumbnail_width_is_the_callers():
     url = build_thumbnail_url(_NLI_SYS_ID, page=1, shelfmark="T-S 12.100",
                               library_code="CUL", width=600)
     assert url.endswith("&width=600")
+
+
+# ---------------------------------------------------------------------------
+# The bar above the results, and what the results are drawn as
+# ---------------------------------------------------------------------------
+
+def _drawn(cands, **kwargs):
+    """What create_candidate_grid put on the page, as a list of elements."""
+    from nicegui import ui
+    with ui.column() as root:
+        cgrid.create_candidate_grid(cands, **kwargs)
+    out, todo = [], [root]
+    while todo:
+        el = todo.pop(0)
+        out.append(el)
+        todo[:0] = [child for slot in el.slots.values() for child in slot.children]
+    return out
+
+
+def _marked(els, marker):
+    return [el for el in els if marker in getattr(el, "_markers", [])]
+
+
+def _candidates(n, **kw):
+    from shared.joins_lab import Candidate
+    return [Candidate(sys_id=f"99000{i:03d}0205171", shelfmark=f"T-S {i}.1", title="", library_code="CUL",
+                      page=1, **kw) for i in range(n)]
+
+
+def test_look_alikes_are_cards_and_a_searchs_pages_are_rows():
+    cands = _candidates(3)
+    cards = _drawn(cands)
+    assert len(_marked(cards, "joins-card")) == 3 and not _marked(cards, "joins-row")
+    rows = _drawn(cands, look=cgrid.ResultsLook(rows=True))
+    assert len(_marked(rows, "joins-row")) == 3 and not _marked(rows, "joins-card")
+
+
+def test_the_bar_says_how_many_or_the_searchs_own_words():
+    cands = _candidates(2)
+    assert _marked(_drawn(cands), "joins-count")[0].text == cgrid.results_count_text(2)
+    said = _drawn(cands, look=cgrid.ResultsLook(count_text="2 pages where a line ends with these words"))
+    assert _marked(said, "joins-count")[0].text == "2 pages where a line ends with these words"
+
+
+def test_a_single_result_has_no_filters_or_sort_unless_a_filter_made_it_so():
+    one, two = _candidates(1), _candidates(2)
+    calls = dict(on_order_change=lambda o: None, on_filter_change=lambda: None)
+    assert not _marked(_drawn(one, all_candidates=one, **calls), "joins-order")
+    assert _marked(_drawn(two, all_candidates=two, **calls), "joins-order")
+    filtered = _drawn(one, all_candidates=two, filter_state={"libraries": ["CUL"]}, **calls)
+    assert _marked(filtered, "joins-order") and _marked(filtered, "joins-filter-library")
+
+
+def test_the_pictures_grow_and_shrink_by_one_size():
+    asked = []
+    els = _drawn(_candidates(2), all_candidates=_candidates(2),
+                 look=cgrid.ResultsLook(size="s", on_size=asked.append))
+    smaller, larger = _marked(els, "joins-images-smaller")[0], _marked(els, "joins-images-larger")[0]
+    assert not smaller.enabled and larger.enabled      # nothing under the smallest
+    next(li for li in larger._event_listeners.values() if li.type == "click").handler(None)
+    assert asked == ["m"]
+    table = _drawn(_candidates(2), all_candidates=_candidates(2),
+                   look=cgrid.ResultsLook(table=True, on_size=asked.append))
+    assert not _marked(table, "joins-images-larger")   # the table has no pictures
+
+
+def test_prev_and_next_leave_the_direction_to_the_document():
+    """The page is dir=rtl in Hebrew, so a plain row already puts Prev on the right; the row was once
+    reversed for Hebrew as well, which turned it back."""
+    import pathlib
+    for path in ("web/components/candidate_grid.py", "web/components/compare_modal.py"):
+        src = pathlib.Path(path).read_text(encoding="utf-8")
+        assert "flex-row-reverse" not in src, path

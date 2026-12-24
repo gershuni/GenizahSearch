@@ -129,7 +129,7 @@ def render_document_text_panel(desk: Dict[str, Any], state: Any, view: str,
         with body:
             source = chosen_source(desk, selected, current)
             if source is None:
-                ui.label(tr('No text available')).classes('italic text-gray-400')
+                ui.label(tr('No text available')).classes('italic gs-muted')
                 return
             sources = desk['translations'] if current == VIEW_TRANSLATION else desk['editions']
             if len(sources) > 1:

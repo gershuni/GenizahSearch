@@ -116,7 +116,8 @@ class TestProtocolCompliance:
         )
 
     def test_execute_search_signature_matches_protocol(self):
-        """execute_search parameter names must match the Protocol."""
+        """execute_search takes the Protocol's parameters, in their order. The website's adapter takes one more,
+        optional, after them: preview_callback, the first results while a search runs."""
         adapter_sig = inspect.signature(WebSearchExecutor.execute_search)
         protocol_sig = inspect.signature(SearchExecutor.execute_search)
 
@@ -126,11 +127,14 @@ class TestProtocolCompliance:
         protocol_params = [
             p for p in protocol_sig.parameters if p != "self"
         ]
-        assert adapter_params == protocol_params, (
+        shared = len(protocol_params)
+        assert adapter_params[:shared] == protocol_params, (
             f"execute_search parameter mismatch:\n"
             f"  adapter : {adapter_params}\n"
             f"  protocol: {protocol_params}"
         )
+        assert adapter_params[shared:] == ['preview_callback']
+        assert adapter_sig.parameters['preview_callback'].default is None
 
     def test_get_browse_page_signature_matches_protocol(self):
         """get_browse_page parameter names must match the Protocol."""

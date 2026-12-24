@@ -27,7 +27,7 @@ STYLES = '''
 .gs-wn-head h2 {margin:0;}
 .gs-wn-date {color:var(--text-secondary);font-size:14px;}
 .gs-wn-title {font-weight:600;}
-.gs-wn-cat {font-size:14px;font-weight:700;color:#17634d;margin-top:6px;}
+.gs-wn-cat {font-size:14px;font-weight:700;color:var(--primary-700);margin-top:6px;}
 .gs-wn-items {margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px;list-style:disc;}
 .gs-wn-items li {display:list-item;line-height:1.6;}
 .gs-wn-app {display:inline-block;margin-inline-start:6px;padding:0 8px;border-radius:999px;

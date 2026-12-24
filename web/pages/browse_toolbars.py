@@ -329,11 +329,20 @@ DESK_CSS = '''
 .rd-frag-tools { margin-inline-start: auto; }
 .rd-text-frag .rd-frag-row { padding: 6px !important; }
 .rd-frag-name { gap: 6px !important; }
-.rd-frag-version .q-field { min-width: 200px; max-width: 100%; }
+/* the room the name and the buttons leave; a long edition's name is cut in its box (at its own width
+   it ran past the column, and on a wide screen sent the buttons to a line of their own) */
+.rd-text-frag .rd-frag-version { flex: 1 1 240px; min-width: 0; max-width: 100%; }
+.rd-frag-version .q-field { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.rd-frag-version .q-field__native > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* one line needs about 540px (measured 2026-12-22, the current fragment's badge and an FGP version):
    narrower, the chooser takes the row's last line; the move and remove buttons wrap together */
 @container (max-width: 539px) { .rd-text-frag .rd-frag-version { order: 9; flex-basis: 100%; } }
 '''
+
+
+#: The version shown in a chooser too narrow for its name: in the name's own direction, so that an
+#: edition named in English is cut at its end on a Hebrew page too, not at its start.
+VERSION_SHOWN = '<span dir="auto">{{ props.opt.label }}</span>'
 
 
 def desk_count(count: int) -> str:

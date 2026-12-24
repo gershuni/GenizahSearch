@@ -52,15 +52,42 @@ from tests.render_smoke.conftest import (
 # Helpers — locate elements in the live render tree
 # ---------------------------------------------------------------------------
 
-def _find_html_elements_with_highlight(user) -> list:
-    """Return all visible ui.html elements whose content contains the G1 markup."""
-    from nicegui import ElementFilter, ui
+def _marked(user, marker: str, visible: bool = True) -> list:
+    """The elements .mark()ed *marker*, those on show unless told otherwise."""
+    from nicegui import ElementFilter
     with user._client:
-        html_els = [
-            e for e in ElementFilter(kind=ui.html)
-            if e.visible and "dc2626" in (e.content or "")
-        ]
-    return html_els
+        return [e for e in ElementFilter(marker=marker) if not visible or _on_show(e)]
+
+
+def _on_show(element) -> bool:
+    """Whether nothing hides it: an element's own .visible stays True inside a hidden form."""
+    while element is not None:
+        if not element.visible:
+            return False
+        element = element.parent_slot.parent if element.parent_slot else None
+    return True
+
+
+def _results(user) -> list:
+    """The results on show: a search's rows, or the cards of the look-alikes."""
+    return _marked(user, 'joins-row') + _marked(user, 'joins-card')
+
+
+def _result_images(user) -> list:
+    """The images of the results; a click on one opens Compare."""
+    from nicegui import ElementFilter
+    with user._client:
+        return [e for e in ElementFilter() if 'jl-card-image' in e._classes and e.visible]
+
+
+def _compare_marks(user) -> dict:
+    """The Compare window's three marks, {'yes'|'maybe'|'no': button}; {} while it is closed."""
+    from nicegui import ElementFilter, ui
+    from shared.joins_lab import TRIAGE_ICONS
+    with user._client:
+        shown = [b for b in ElementFilter(kind=ui.button) if b.visible]
+    return {key: b for key, v in TRIAGE_ICONS.items() for b in shown
+            if (b._props.get('label') or '').split(' ')[0] == v['glyph']}
 
 
 def _find_table_elements(user) -> list:
@@ -72,12 +99,7 @@ def _find_table_elements(user) -> list:
 
 
 def _count_visible_cards(user) -> int:
-    """Count visible candidate cards (elements with 'candidate-card' or q-card class)."""
-    from nicegui import ElementFilter, ui
-    with user._client:
-        # Cards are q-card elements that are children of the grid
-        cards = [e for e in ElementFilter(kind=ui.card) if e.visible]
-    return len(cards)
+    return len(_results(user))
 
 
 def _get_visible_shelfmarks(user) -> list[str]:
@@ -91,33 +113,9 @@ def _get_visible_shelfmarks(user) -> list[str]:
     return [e.text for e in labels]
 
 
-def _find_yes_triage_buttons(user) -> list:
-    """Find visible triage ✓ glyph buttons.
-
-    Triage buttons now render the ✓/?/✗ glyph as the button label instead of
-    the text 'Yes'/'כן'.  This helper finds them by glyph content so test_g3 can
-    still click the button and assert the active fill style.
-    """
-    from nicegui import ElementFilter, ui
-    with user._client:
-        btns = [
-            e for e in ElementFilter(kind=ui.button)
-            if e.visible and e._props.get('label', '') == '✓'
-        ]
-    return btns
-
-
-def _find_triage_glyph_buttons(user) -> list:
-    """Return all visible triage glyph buttons (✓, ?, ✗) on candidate cards."""
-    from nicegui import ElementFilter, ui
-    from shared.joins_lab import TRIAGE_ICONS
-    glyphs = {v["glyph"] for v in TRIAGE_ICONS.values()}
-    with user._client:
-        btns = [
-            e for e in ElementFilter(kind=ui.button)
-            if e.visible and e._props.get('label', '') in glyphs
-        ]
-    return btns
+def _mark_buttons(user, verdict: str) -> list:
+    """The results' own marks: Fits ('yes'), Maybe ('maybe') or No ('no')."""
+    return _marked(user, f'joins-mark-{verdict}')
 
 
 def _click_element(user, element) -> None:
@@ -140,12 +138,12 @@ def _click_element(user, element) -> None:
 
 
 async def _load_anchor_and_search(user) -> None:
-    """Drive the UI: type sys_id → click Load Anchor → type query → click Run Search.
+    """Drive the UI: type sys_id → load it → a search line by line → type a word → Find.
 
     Uses the page's fast-path for sys_id resolution (all-digit sys_id starting
     with '99' bypasses shelfmark lookup via get_service() — joins_lab.py:1112).
 
-    After clicking Run Search the stub execute_search returns STUB_CAND_TEXT +
+    After clicking Find the stub execute_search returns STUB_CAND_TEXT +
     STUB_CAND_VS so the candidate grid renders with 2 cards.
 
     Implementation notes
@@ -183,6 +181,17 @@ async def _load_anchor_and_search(user) -> None:
     # Wait for async load_anchor to complete (AnchorViewer.update_content mocked)
     await asyncio.sleep(0.7)
 
+    # The fragment opens at its look-alikes, when it has some; the search of the texts at its simple half.
+    # On a busy computer the form takes longer to come than on a free one: wait for it, up to 5 s.
+    _click_element(user, _marked(user, 'joins-way-text')[0])
+    for _ in range(50):
+        await asyncio.sleep(0.1)
+        kinds = _marked(user, 'joins-search-kind')
+        if kinds and len(kinds[0].default_slot.children) > 1:
+            break
+    _click_element(user, _marked(user, 'joins-search-kind')[0].default_slot.children[1])
+    await asyncio.sleep(0.1)
+
     # --- Step 3: Fire update:modelValue on the BUILDER word input ---
     # This updates lines_state[0]['words'][0]['term'] = 'highlighted' inside the
     # builder closure so _is_empty() returns False when execute_joins_search checks it.
@@ -216,7 +225,7 @@ async def _load_anchor_and_search(user) -> None:
                     events.handle_event(listener.handler, ea)
                     break
 
-    # --- Step 4: Click "Run Search" (unelevated button with icon=search) ---
+    # --- Step 4: Click "Find" (the button with icon=search) ---
     # Not the header's search button, which opens the go-to box.
     with user._client:
         search_btns = [
@@ -224,17 +233,8 @@ async def _load_anchor_and_search(user) -> None:
             if b._props.get('icon') == 'search' and b.visible
             and 'header-search-toggle' not in b._markers
         ]
-    if search_btns:
-        _click_element(user, search_btns[0])
-    else:
-        # Fallback: last unelevated button visible after anchor loaded
-        with user._client:
-            run_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b._props.get('unelevated') and b.visible
-            ]
-        if run_btns:
-            _click_element(user, run_btns[-1])
+    assert search_btns, 'no Find button on show'
+    _click_element(user, search_btns[0])
 
     # Wait for async search + candidate render to complete
     await asyncio.sleep(0.8)
@@ -244,33 +244,14 @@ async def _load_anchor_and_search(user) -> None:
 # G1: Snippet + highlight markup on rendered cards
 # ---------------------------------------------------------------------------
 
-def test_snippet_highlight_markup_on_cards(joins_lab_smoke_runner):
-    """Candidate cards render the real <b style='color:#dc2626'> markup.
-
-    Drives the live NiceGUI async render path (set up by conftest).
-    Asserts the REAL highlight markup — NOT <mark>.
-
-    Source assertions prove the snippet_html()
-    call-site; this test proves the rendered output.
-    """
+def test_a_row_shows_the_lines_with_the_match_marked(joins_lab_smoke_runner):
+    """A search's result shows the lines that matched beside its image, the match marked."""
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
-
-        # The rendered html element contains the highlight span
-        html_els = _find_html_elements_with_highlight(user)
-        assert html_els, (
-            "G1 FAIL: no visible ui.html elements contain 'dc2626' (the <b style=...> "
-            "highlight markup).  The snippet card is either not rendered or the "
-            "highlight_pattern was not applied by snippet_html().  "
-            "Check candidate_grid.py _create_candidate_card."
-        )
-        # Confirm it's the REAL markup, not <mark>
-        content = html_els[0].content or ""
-        assert "<b style=" in content, (
-            f"G1/F-G1a FAIL: highlight element found but uses unexpected markup. "
-            f"Expected '<b style=...>' (NOT '<mark>'); got content: {content[:200]}"
-        )
+        lines = [e.content for e in _marked(user, 'joins-row-lines')]
+        assert lines, 'the results show no text'
+        assert any('<mark>' in text or 'dc2626' in text for text in lines), lines
 
     joins_lab_smoke_runner(driver)
 
@@ -279,49 +260,16 @@ def test_snippet_highlight_markup_on_cards(joins_lab_smoke_runner):
 # G3: Triage button fill updates immediately on click
 # ---------------------------------------------------------------------------
 
-def test_triage_button_fill_updates_on_click(joins_lab_smoke_runner):
-    """Clicking a triage button updates the button fill immediately (no page rebuild).
-
-    The fix: _make_triage_handler now calls _btn.style(...) on click,
-    applying background:_TRIAGE_COLORS[verdict]; color:#fff to the active button
-    and resetting the others (render-local _triage_btn_refs dict).
-    """
+def test_a_mark_shows_at_once(joins_lab_smoke_runner):
+    """Fits, on a result: the button and the result's own edge change without the page drawn again."""
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
-
-        yes_btns = _find_yes_triage_buttons(user)
-        assert yes_btns, (
-            "G3 FAIL: no visible Yes/כן triage buttons found after search. "
-            "Cards may not have rendered or the label is different."
-        )
-        # Record the initial style of the Yes button.
-        # NOTE: btn._style is a mutable dict — take a COPY so the "before"
-        # snapshot isn't retroactively updated when the click handler calls
-        # btn.style(...) which mutates the same dict object in place.
-        btn = yes_btns[0]
-        initial_style = dict(btn._style) if btn._style else {}
-
-        # Click the Yes triage button
-        _click_element(user, btn)
+        fits = _mark_buttons(user, 'yes')[0]
+        assert 'is-on' not in fits._classes
+        _click_element(user, fits)
         await asyncio.sleep(0.1)
-
-        # After click the button's fill style should have updated.
-        # Two valid outcomes:
-        # (a) button was inactive (no background) → now has background:#15803d
-        # (b) button was already active (cycled from another verdict → yes) → still has color
-        # Either way, after clicking YES the button MUST have the active green style.
-        updated_style = dict(btn._style) if btn._style else {}
-        has_active_style_after = (
-            updated_style.get('background') == '#15803d'
-            and updated_style.get('color') == '#fff'
-        )
-        assert has_active_style_after, (
-            "G3 FAIL: triage button style did not update to the active state after click. "
-            "Expected background:#15803d and color:#fff from _make_triage_handler / "
-            "_triage_btn_refs mechanism. "
-            f"Style before: {initial_style!r}, after: {updated_style!r}"
-        )
+        assert 'is-on' in fits._classes and 'is-yes' in _results(user)[0]._classes
 
     joins_lab_smoke_runner(driver)
 
@@ -352,11 +300,7 @@ def test_image_click_opens_compare_both_panes_load(joins_lab_smoke_runner):
 
         # Find a candidate card image element (img_el in _create_candidate_card)
         from nicegui import ElementFilter, ui
-        with user._client:
-            img_els = [
-                e for e in ElementFilter(kind=ui.image)
-                if e.visible
-            ]
+        img_els = _result_images(user)
 
         assert img_els, (
             "G4 FAIL: no visible ui.image elements found in the candidate grid. "
@@ -402,10 +346,9 @@ def test_compare_has_add_as_join_button(joins_lab_smoke_runner):
         await _load_anchor_and_search(user)
 
         from nicegui import ElementFilter, ui
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+        img_els = _result_images(user)
         if not img_els:
-            pytest.skip("Issue B: No images found — skipping (depends on G4)")
+            pytest.fail("Issue B: No images found — skipping (depends on G4)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -428,64 +371,17 @@ def test_compare_has_add_as_join_button(joins_lab_smoke_runner):
 # Issue D: a verdict change restyles the grid triage buttons
 # ---------------------------------------------------------------------------
 
-def test_verdict_restyles_grid_triage_buttons(joins_lab_smoke_runner):
-    """Clicking a grid triage button fills it AND the restyle
-    path keeps button fills in sync.
-
-    This drives the live render path through the render-scoped restyle fn that now
-    updates the V/?/X button fills (not just the card border). It complements the
-    headless restyle-fn unit tests in test_candidate_grid.py.
-
-    We click the '?' (maybe) button and assert it gets the amber active fill, then
-    click '✓' (yes) on the same card and assert the maybe button is reset and the
-    yes button gets the green fill — proving the restyle keeps the trio consistent.
-    """
+def test_one_mark_at_a_time(joins_lab_smoke_runner):
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
-
-        from nicegui import ElementFilter, ui
-        from shared.joins_lab import TRIAGE_ICONS
-
-        maybe_glyph = TRIAGE_ICONS['maybe']['glyph']
-        yes_glyph = TRIAGE_ICONS['yes']['glyph']
-        maybe_color = TRIAGE_ICONS['maybe']['color']
-        yes_color = TRIAGE_ICONS['yes']['color']
-
-        # Locate the first card's maybe + yes buttons (first occurrences)
-        with user._client:
-            maybe_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') == maybe_glyph
-            ]
-            yes_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') == yes_glyph
-            ]
-        assert maybe_btns and yes_btns, (
-            "Issue D PRE: triage glyph buttons (✓ / ?) not found on the grid cards."
-        )
-
-        maybe_btn = maybe_btns[0]
-        yes_btn = yes_btns[0]
-
-        # Click '?' → maybe button should get the amber active fill
-        _click_element(user, maybe_btn)
+        maybe, fits = _mark_buttons(user, 'maybe')[0], _mark_buttons(user, 'yes')[0]
+        _click_element(user, maybe)
         await asyncio.sleep(0.1)
-        maybe_style = dict(maybe_btn._style) if maybe_btn._style else {}
-        assert maybe_style.get('background') == maybe_color, (
-            f"Issue D FAIL: after clicking '?', the maybe button did not get the active "
-            f"amber fill ({maybe_color}). Style: {maybe_style!r}"
-        )
-
-        # Click '✓' on the same card → yes gets green fill, maybe resets (restyle trio)
-        _click_element(user, yes_btn)
+        assert 'is-on' in maybe._classes
+        _click_element(user, fits)
         await asyncio.sleep(0.1)
-        yes_style = dict(yes_btn._style) if yes_btn._style else {}
-        assert yes_style.get('background') == yes_color, (
-            f"Issue D FAIL: after clicking '✓', the yes button did not get the active "
-            f"green fill ({yes_color}). Style: {yes_style!r}"
-        )
+        assert 'is-on' in fits._classes and 'is-on' not in maybe._classes
 
     joins_lab_smoke_runner(driver)
 
@@ -494,85 +390,21 @@ def test_verdict_restyles_grid_triage_buttons(joins_lab_smoke_runner):
 # G3-compare: verdict buttons reflect the current candidate's verdict
 # ---------------------------------------------------------------------------
 
-def test_compare_verdict_button_reflects_verdict(joins_lab_smoke_runner):
-    """Compare verdict buttons reflect the candidate's stored verdict.
-
-    _verdict_btn_refs + _refresh_verdict_buttons(cand) are called
-    inside _fill_candidate.  After recording '✓' the button should be in the
-    active style (unelevated + solid color) and the others in outline style.
-
-    Updated: verdict buttons now carry glyph labels (✓/?/✗)
-    instead of Yes/Maybe/No text.  Locator updated accordingly.
-    """
+def test_a_mark_in_compare_shows_on_the_result_and_goes_to_the_next(joins_lab_smoke_runner):
+    """No mark at first; "Fits" marks this candidate, on its row too, and brings the next one, unmarked."""
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
-
-        # Open Compare via image click
-        from nicegui import ElementFilter, ui
-        from shared.joins_lab import TRIAGE_ICONS
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
-
-        if not img_els:
-            pytest.skip("No images found — skipping G3-compare (depends on G4)")
-
-        _click_element(user, img_els[0])
+        _click_element(user, _result_images(user)[0])
         await asyncio.sleep(0.5)
-
-        # Find verdict buttons in the Compare modal by glyph content.
-        # verdict buttons now render ✓/?/✗ — NOT Yes/Maybe/No.
-        compare_glyphs = {v["glyph"] for v in TRIAGE_ICONS.values()}
-        with user._client:
-            all_verdict_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') in compare_glyphs
-            ]
-
-        assert all_verdict_btns, (
-            "G3-compare FAIL: no verdict glyph buttons (✓/?/✗) visible in Compare modal. "
-            "Check compare_modal.py _refresh_verdict_buttons / _verdict_btn_refs. "
-            "Buttons must use glyph labels."
-        )
-
-        # Verify the verdict buttons have the expected outline style initially
-        # (before any verdict is recorded — all should be outline, not unelevated)
-        with user._client:
-            initial_unelevated = [
-                b for b in all_verdict_btns
-                if b._props.get('unelevated')
-            ]
-
-        # Initially no verdict is recorded, so no button should be active (unelevated)
-        # This validates that _refresh_verdict_buttons correctly starts in outline state.
-        assert not initial_unelevated, (
-            "G3-compare FAIL: verdict glyph buttons are unelevated before any verdict was recorded. "
-            "Expected all buttons in outline state initially. "
-            f"Unelevated buttons: {[b._props.get('label') for b in initial_unelevated]}"
-        )
-
-        # Click the ✓ verdict button — causes auto-advance to next candidate
-        yes_btn = next(
-            (b for b in all_verdict_btns if b._props.get('label', '') == TRIAGE_ICONS['yes']['glyph']),
-            all_verdict_btns[0]
-        )
-        _click_element(user, yes_btn)
-        await asyncio.sleep(0.5)  # wait for async _record_verdict + auto-advance
-
-        # After recording a verdict and auto-advancing, the modal is still open
-        # (we have 2 candidates so there IS a next candidate).
-        # The new candidate's verdict buttons should still be in outline state
-        # (no verdict recorded for the second candidate yet).
-        with user._client:
-            post_advance_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') in compare_glyphs
-            ]
-        assert post_advance_btns, (
-            "G3-compare FAIL: verdict glyph buttons disappeared after auto-advance. "
-            "The modal should still show the next candidate's verdict buttons. "
-            "Check _record_verdict auto-advance in compare_modal.py."
-        )
+        marks = _compare_marks(user)
+        assert set(marks) == {'yes', 'maybe', 'no'}
+        assert not any(b._props.get('unelevated') for b in marks.values())
+        _click_element(user, marks['yes'])
+        await asyncio.sleep(0.5)
+        after = _compare_marks(user)
+        assert after and not any(b._props.get('unelevated') for b in after.values())
+        assert 'is-yes' in _results(user)[0]._classes
 
     joins_lab_smoke_runner(driver)
 
@@ -601,11 +433,10 @@ def test_esc_closes_compare(joins_lab_smoke_runner):
 
         # Open Compare via image click
         from nicegui import ElementFilter, ui
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+        img_els = _result_images(user)
 
         if not img_els:
-            pytest.skip("No images found — skipping (needs candidate images)")
+            pytest.fail("No images found — skipping (needs candidate images)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -656,66 +487,18 @@ def test_esc_closes_compare(joins_lab_smoke_runner):
 # Compare: verdict icon buttons (✓/?/✗) in the Compare modal
 # ---------------------------------------------------------------------------
 
-def test_compare_verdict_icon_buttons(joins_lab_smoke_runner):
-    """Compare verdict buttons carry ✓/?/✗ glyphs, not Yes/Maybe/No.
-
-    The Compare modal verdict buttons are glyph buttons (✓/?/✗) using TRIAGE_ICONS,
-    not text labels (Yes/Maybe/No), matching the
-    candidate grid buttons.
-
-    Assertions:
-      (a) At least one visible button inside the Compare dialog has glyph label '✓'.
-      (b) NO visible verdict button inside the Compare dialog has a text label in
-          {Yes, Maybe, No, כן, אולי, לא} — the old text labels are gone.
-      (c) All three glyphs (✓, ?, ✗) are present in the modal.
-    """
+def test_compares_marks_have_their_words(joins_lab_smoke_runner):
+    """A sign alone (a tick, a question mark, a cross) did not say what it marks."""
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
-
-        from nicegui import ElementFilter, ui
-        from shared.joins_lab import TRIAGE_ICONS
-        compare_glyphs = {v["glyph"] for v in TRIAGE_ICONS.values()}
-
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
-        if not img_els:
-            pytest.skip("No images found — skipping (needs candidate images)")
-
-        _click_element(user, img_els[0])
+        _click_element(user, _result_images(user)[0])
         await asyncio.sleep(0.5)
-
-        # (a) + (c): find glyph verdict buttons inside the Compare dialog
-        with user._client:
-            glyph_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') in compare_glyphs
-            ]
-
-        assert glyph_btns, (
-            "FAIL: no visible verdict glyph buttons (✓/?/✗) found in Compare modal. "
-            "compare_modal.py verdict buttons must use TRIAGE_ICONS glyph."
-        )
-
-        found_glyphs = {b._props.get('label', '') for b in glyph_btns}
-        assert compare_glyphs.issubset(found_glyphs), (
-            f"FAIL: not all verdict glyphs rendered in Compare modal. "
-            f"Expected all of {compare_glyphs!r}; found {found_glyphs!r}."
-        )
-
-        # (b): NO old text labels
-        old_labels = {'Yes', 'Maybe', 'No', 'כן', 'אולי', 'לא'}
-        with user._client:
-            old_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') in old_labels
-            ]
-        assert not old_btns, (
-            f"FAIL: found {len(old_btns)} visible buttons with old text labels "
-            f"(Yes/Maybe/No/כן/אולי/לא) in Compare modal. "
-            f"Labels: {[b._props.get('label') for b in old_btns]}. "
-            "Compare verdict buttons must use glyph content."
-        )
+        from web.components.candidate_cards import MARK_WORDS
+        from web.translations import tr
+        marks = _compare_marks(user)
+        assert {key: b._props['label'].split(' ', 1)[1] for key, b in marks.items()} == {
+            key: tr(word) for key, word in MARK_WORDS.items()}
 
     joins_lab_smoke_runner(driver)
 
@@ -738,11 +521,9 @@ def test_compare_counter_is_ltr(joins_lab_smoke_runner):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
 
-        from nicegui import ElementFilter, ui
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+        img_els = _result_images(user)
         if not img_els:
-            pytest.skip("No images found — skipping (needs candidate images)")
+            pytest.fail("No images found — skipping (needs candidate images)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -800,11 +581,9 @@ def test_verdict_border_on_candidate_pane(joins_lab_smoke_runner):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
 
-        from nicegui import ElementFilter, ui
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+        img_els = _result_images(user)
         if not img_els:
-            pytest.skip("No images found — skipping (needs candidate images)")
+            pytest.fail("No images found — skipping (needs candidate images)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -841,19 +620,15 @@ def test_verdict_border_on_candidate_pane(joins_lab_smoke_runner):
 # G2: VS toggle changes the visible candidate set
 # ---------------------------------------------------------------------------
 
-def test_vs_toggle_changes_candidate_set(joins_lab_smoke_runner):
-    """Toggling VS on/off changes the displayed candidate set.
+def _two_plain_rows() -> list:
+    """Two rows as a search gives them, without a word of look-alikes (the second stand-in row has one)."""
+    from tests.render_smoke.conftest import STUB_RAW_TEXT, STUB_RAW_VS
+    return [dict(STUB_RAW_TEXT), {**STUB_RAW_VS, '_via_vs': False}]
 
-    _raw_text_candidates is the pre-merge baseline; _compute_display_candidates()
-    recomputes from raw on every toggle so ON→INTERSECTION vs OFF→text-only.
 
-    With mock_vs_raw = [{'alma_id': '990004444444444', 'rank': 1, 'svm_score': 0.92}]
-    and search results = [STUB_CAND_TEXT (via_text=True, via_vs=False),
-                          STUB_CAND_VS (via_text=True, via_vs=True)]:
-    - VS OFF: text-only set = both candidates (CAND_TEXT + CAND_VS as text hits)
-    - VS ON + query: INTERSECTION = only CAND_VS (it's via_text AND via_vs)
-    So the count changes: 2 (OFF) → 1 (ON) or the composition changes.
-    """
+def test_only_look_alikes_narrows_the_results_and_back(joins_lab_smoke_runner):
+    """Two results, one of which looks like the fragment too: with the box checked it stands alone.
+    Always worked out from what the search found, so unchecking brings the other back."""
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
@@ -861,41 +636,80 @@ def test_vs_toggle_changes_candidate_set(joins_lab_smoke_runner):
         # Count visible shelfmarks with VS OFF
         shelfmarks_off = _get_visible_shelfmarks(user)
 
-        # Toggle VS ON
-        from nicegui import ElementFilter, ui
-        with user._client:
-            switches = [e for e in ElementFilter(kind=ui.switch) if e.visible]
-        assert switches, "G2 FAIL: no visible VS switch found"
-        vs_switch = switches[0]
-
-        # Toggle on
-        _click_element(user, vs_switch)
-        # This fires ensure_future(_do_vs_fetch_and_update) since VS candidates
-        # for the anchor not yet cached.  The mock is patched to return STUB_VS_ONLY_CANDIDATES
-        # immediately, so the re-render should complete quickly.
-        await asyncio.sleep(0.7)
-
-        shelfmarks_on = _get_visible_shelfmarks(user)
-
-        # The candidate set must have changed after toggle
-        # (either different count or different shelfmarks)
-        assert shelfmarks_off != shelfmarks_on or len(shelfmarks_off) != len(shelfmarks_on), (
-            "G2 FAIL: VS toggle did not change the visible candidate set. "
-            "Shelfmarks/count before and after toggle are identical. "
-            "Check _raw_text_candidates baseline + _compute_display_candidates() "
-            "in joins_lab.py."
-        )
-
-        # Toggle VS back OFF
-        _click_element(user, vs_switch)
+        # On show with the results over the folded form, and it says how many there are.
+        box, = _marked(user, 'joins-only-look-alikes')
+        assert box.text.endswith('(1)') and box.enabled
+        _click_element(user, box)
         await asyncio.sleep(0.3)
+        shelfmarks_on = _get_visible_shelfmarks(user)
+        assert 0 < len(shelfmarks_on) < len(shelfmarks_off)
 
-        shelfmarks_off_again = _get_visible_shelfmarks(user)
-        # After toggling off, should match (or be similar to) the original off state
-        # We don't assert exact equality here because the order may differ, but
-        # the VS-ON state must differ from VS-OFF state (already asserted above).
+        # The results are drawn again, the box with them: checked, and it brings them all back.
+        box, = _marked(user, 'joins-only-look-alikes')
+        assert box.value is True
+        _click_element(user, box)
+        await asyncio.sleep(0.3)
+        assert sorted(_get_visible_shelfmarks(user)) == sorted(shelfmarks_off)
 
-    joins_lab_smoke_runner(driver)
+    joins_lab_smoke_runner(driver, mock_search_results=_two_plain_rows(),
+                           mock_vs_raw=[{'alma_id': '990003333333333', 'rank': 1, 'svm_score': 0.92}])
+
+
+def test_only_look_alikes_can_be_undone_where_none_is_left(joins_lab_smoke_runner):
+    """No result looks alike: the box cannot be checked. Kept from a search before, it leaves none, and
+    stands beside the words that say so, to be unchecked."""
+    async def driver(user):
+        await user.open('/joins-lab')
+        await _load_anchor_and_search(user)
+        box, = _marked(user, 'joins-only-look-alikes')
+        assert box.text.endswith('(0)') and not box.enabled
+        shown = _get_visible_shelfmarks(user)
+        with user._client:              # as a search before this one left it
+            box.enable()
+            box.value = True
+        await asyncio.sleep(0.3)
+        assert _marked(user, 'joins-none-found')
+        assert _marked(user, 'joins-suggestions-note')      # none suggested is not none alike
+        box, = _marked(user, 'joins-only-look-alikes')
+        assert box.value is True and box.enabled
+        _click_element(user, box)
+        await asyncio.sleep(0.3)
+        assert sorted(_get_visible_shelfmarks(user)) == sorted(shown)
+
+    joins_lab_smoke_runner(driver, mock_search_results=_two_plain_rows(),
+                           mock_vs_raw=[{'alma_id': '990009999999999', 'rank': 1, 'svm_score': 0.5}])
+
+
+def test_more_results_than_are_kept_come_back_by_a_new_search(joins_lab_smoke_runner, monkeypatch):
+    """Coming back to the page: a part of the results was shown as all of them, and none of it looked
+    alike. Now the search runs again, and only the look-alikes are shown as before."""
+    monkeypatch.setattr('web.joins_lab_storage._MAX_SNAPSHOT_CANDIDATES', 1)
+
+    async def driver(user):
+        await user.open('/joins-lab')
+        await _load_anchor_and_search(user)
+        _click_element(user, _marked(user, 'joins-only-look-alikes')[0])
+        await asyncio.sleep(0.3)
+        shown = _get_visible_shelfmarks(user)
+        await user.open('/joins-lab')
+        await asyncio.sleep(2)
+        box, = _marked(user, 'joins-only-look-alikes')
+        assert box.value is True and _get_visible_shelfmarks(user) == shown
+        _click_element(user, box)
+        await asyncio.sleep(0.3)
+        assert len(_results(user)) == 2
+
+    joins_lab_smoke_runner(driver, mock_search_results=_two_plain_rows(),
+                           mock_vs_raw=[{'alma_id': '990003333333333', 'rank': 1, 'svm_score': 0.92}])
+
+
+def test_a_fragment_with_no_look_alikes_has_no_box_for_them(joins_lab_smoke_runner):
+    async def driver(user):
+        await user.open('/joins-lab')
+        await _load_anchor_and_search(user)
+        assert _get_visible_shelfmarks(user) and not _marked(user, 'joins-only-look-alikes', visible=False)
+
+    joins_lab_smoke_runner(driver, mock_vs_raw=[])
 
 
 # ---------------------------------------------------------------------------
@@ -922,13 +736,7 @@ def test_grid_table_toggle_reaches_table(joins_lab_smoke_runner):
         )
 
         # Find the Table toggle button — its label starts as 'Table'/'טבלה'
-        from nicegui import ElementFilter, ui
-        with user._client:
-            toggle_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') in ('Table', 'טבלה')
-                and b._props.get('flat')
-            ]
+        toggle_btns = _marked(user, 'joins-view-table')
 
         assert toggle_btns, (
             "A2 FAIL: no visible Table toggle button found after search. "
@@ -947,17 +755,10 @@ def test_grid_table_toggle_reaches_table(joins_lab_smoke_runner):
             "create_candidate_table() when _view_mode['value'] == 'table'."
         )
 
-        # Switch back to grid
-        from nicegui import ElementFilter, ui
-        with user._client:
-            grid_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') in ('Grid', 'רשת')
-                and b._props.get('flat')
-            ]
-        if grid_btns:
-            _click_element(user, grid_btns[0])
-            await asyncio.sleep(0.2)
+        # And back
+        _click_element(user, _marked(user, 'joins-view-cards')[0])
+        await asyncio.sleep(0.3)
+        assert not _find_table_elements(user) and _results(user)
 
     joins_lab_smoke_runner(driver)
 
@@ -966,63 +767,14 @@ def test_grid_table_toggle_reaches_table(joins_lab_smoke_runner):
 # Triage icon-glyph buttons (✓/?/✗) on rendered candidate cards
 # ---------------------------------------------------------------------------
 
-def test_triage_icon_buttons_on_cards(joins_lab_smoke_runner):
-    """Candidate cards render ✓/?/✗ glyph buttons, NOT Yes/Maybe/No text.
-
-    The three triage buttons are icon-glyph buttons
-    whose _props['label'] equals the glyph ('✓', '?', '✗') from TRIAGE_ICONS.
-
-    This test drives the live async render path and:
-      (a) Asserts at least one card-triage button with glyph content '✓' is visible.
-      (b) Asserts NO visible card-triage button has a text label in
-          {Yes, Maybe, No, כן, אולי, לא} — the old text labels are gone.
-      (c) Finds all three glyph variants (✓, ?, ✗) across all rendered cards.
-    """
+def test_every_result_has_its_three_marks_in_words(joins_lab_smoke_runner):
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
-
-        from shared.joins_lab import TRIAGE_ICONS
-
-        # (a) + (c) — find all triage glyph buttons
-        glyph_btns = _find_triage_glyph_buttons(user)
-        assert glyph_btns, (
-            "FAIL: no visible triage glyph buttons (✓/?/✗) found after search. "
-            "Cards may not have rendered or the triage buttons still have text labels. "
-            "Check candidate_grid.py _create_candidate_card."
-        )
-
-        found_glyphs = {b._props.get('label', '') for b in glyph_btns}
-        expected_glyphs = {v["glyph"] for v in TRIAGE_ICONS.values()}
-        # Each card renders all 3 glyphs; with 2 stub candidates we expect all 3.
-        assert expected_glyphs.issubset(found_glyphs), (
-            f"FAIL: not all triage glyphs rendered. "
-            f"Expected all of {expected_glyphs!r}; found {found_glyphs!r}. "
-            "Check TRIAGE_ICONS usage in candidate_grid.py."
-        )
-
-        # (b) — assert NO visible card triage button uses the old text labels
-        from nicegui import ElementFilter, ui
-        old_text_labels = {'Yes', 'Maybe', 'No', 'כן', 'אולי', 'לא'}
-        with user._client:
-            old_text_btns = [
-                e for e in ElementFilter(kind=ui.button)
-                if e.visible and e._props.get('label', '') in old_text_labels
-            ]
-        # Filter to card-level triage buttons only (compare modal verdict buttons
-        # may still use text labels — they are 119-11's responsibility).
-        # We distinguish card triage buttons from Compare modal verdict buttons by
-        # checking that they are NOT inside a q-dialog (the modal is a dialog).
-        # Simple proxy: if the glyph buttons outnumber old-text buttons it's a pass;
-        # the critical invariant is that the grid triage buttons use glyphs.
-        # Since compare_modal verdict buttons are inside a ui.dialog that is not
-        # yet open at this point, old_text_btns should be empty.
-        assert not old_text_btns, (
-            f"FAIL: found {len(old_text_btns)} visible button(s) with old text "
-            f"triage labels (Yes/Maybe/No/כן/אולי/לא). "
-            f"Labels found: {[b._props.get('label') for b in old_text_btns]}. "
-            "Triage buttons must use glyph content (✓/?/✗) after the change."
-        )
+        results = _results(user)
+        assert results
+        for verdict in ('yes', 'maybe', 'no'):
+            assert len(_mark_buttons(user, verdict)) == len(results)
 
     joins_lab_smoke_runner(driver)
 
@@ -1074,9 +826,8 @@ def test_browse_compare_icon_buttons_in_triage_row(joins_lab_smoke_runner):
         )
 
         # Glyph triage buttons are also present (all five controls co-exist)
-        glyph_btns = _find_triage_glyph_buttons(user)
-        assert glyph_btns, (
-            "FAIL: no ✓/?/✗ glyph triage buttons visible — expected them to share "
+        assert _mark_buttons(user, 'yes'), (
+            "FAIL: no marks visible — expected them to share "
             "the same control row as the browse/compare icon buttons."
         )
 
@@ -1418,20 +1169,6 @@ def test_stop_button_not_shown_during_restore():
     )
 
 
-def test_clear_all_state_and_navigate_present():
-    """The Reset confirm path must call clear_joins_lab_state + navigate.to('/joins-lab').
-
-    Static assertion that both operations appear in the page source; the live
-    render test (when the harness is fixed) will exercise the actual dialog.
-    """
-    source = _jl_source()
-    assert "clear_joins_lab_state" in source, (
-        "joins_lab.py must call clear_joins_lab_state() in the Reset confirm path"
-    )
-    assert "navigate.to('/joins-lab')" in source or 'navigate.to("/joins-lab")' in source, (
-        "joins_lab.py must call ui.navigate.to('/joins-lab') after clear (cold reload)"
-    )
-
 
 # ---------------------------------------------------------------------------
 # Add-to-List anonymous login gate
@@ -1486,15 +1223,10 @@ def test_anon_add_list_gate(joins_lab_smoke_runner):
 
         # Switch to table view (the Add to List button is TABLE-view only)
         from nicegui import ElementFilter, ui
-        with user._client:
-            toggle_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') in ('Table', 'טבלה')
-                and b._props.get('flat')
-            ]
+        toggle_btns = _marked(user, 'joins-view-table')
 
         if not toggle_btns:
-            pytest.skip(
+            pytest.fail(
                 "no Table toggle button visible — skipping render check "
                 "(static assertions passed)"
             )
@@ -1666,10 +1398,9 @@ def test_compare_candidate_title_present(joins_lab_smoke_runner):
         await _load_anchor_and_search(user)
 
         from nicegui import ElementFilter, ui
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+        img_els = _result_images(user)
         if not img_els:
-            pytest.skip("Issue 3: no images — skipping (depends on G4)")
+            pytest.fail("Issue 3: no images — skipping (depends on G4)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -1700,10 +1431,9 @@ def test_compare_outer_body_scrolls(joins_lab_smoke_runner):
         await _load_anchor_and_search(user)
 
         from nicegui import ElementFilter, ui
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+        img_els = _result_images(user)
         if not img_els:
-            pytest.skip("Issue 3: no images — skipping (depends on G4)")
+            pytest.fail("Issue 3: no images — skipping (depends on G4)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -1743,10 +1473,9 @@ def test_esc_with_nested_dialog_keeps_compare_open(joins_lab_smoke_runner):
 
         from nicegui import ElementFilter, ui
         from types import SimpleNamespace
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+        img_els = _result_images(user)
         if not img_els:
-            pytest.skip("Issue 4: no images — skipping (depends on G4)")
+            pytest.fail("Issue 4: no images — skipping (depends on G4)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -1860,10 +1589,9 @@ def test_compare_header_has_add_to_puzzle(joins_lab_smoke_runner):
         await _load_anchor_and_search(user)
 
         from nicegui import ElementFilter, ui
-        with user._client:
-            img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+        img_els = _result_images(user)
         if not img_els:
-            pytest.skip("Issue 7: no images — skipping (depends on G4)")
+            pytest.fail("Issue 7: no images — skipping (depends on G4)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -1899,7 +1627,7 @@ def test_grid_card_checkbox_present_and_flows_to_selection(joins_lab_smoke_runne
         with user._client:
             checkboxes = [
                 e for e in ElementFilter(kind=ui.checkbox)
-                if e.visible and e._props.get('dense')
+                if e.visible and 'jl-card-select' in e._classes
             ]
         assert checkboxes, (
             "Issue 8 FAIL: no per-card selection checkboxes (dense) on the grid. "
@@ -1917,26 +1645,14 @@ def test_grid_card_checkbox_present_and_flows_to_selection(joins_lab_smoke_runne
                     events.handle_event(listener.handler, ea)
         await asyncio.sleep(0.1)
 
-        with user._client:
-            toggle_btns = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('label', '') in ('Table', 'טבלה')
-                and b._props.get('flat')
-            ]
+        toggle_btns = _marked(user, 'joins-view-table')
         if not toggle_btns:
-            pytest.skip("Issue 8: Table toggle not found")
+            pytest.fail("Issue 8: Table toggle not found")
         _click_element(user, toggle_btns[0])
         await asyncio.sleep(0.3)
 
-        with user._client:
-            bulk_puzzle = [
-                b for b in ElementFilter(kind=ui.button)
-                if b.visible and b._props.get('icon') == 'extension'
-            ]
-        if not bulk_puzzle:
-            pytest.skip(
-                "Issue 8: bulk Add-to-Puzzle not visible; checkbox presence asserted."
-            )
+        bulk_puzzle = _marked(user, 'bulk_add_to_puzzle')
+        assert bulk_puzzle, 'the chosen results have no "Add to Puzzle" in the table'
         staged = {}
         navigated = []
         with patch(
@@ -1978,7 +1694,7 @@ def test_grid_selection_bulk_add_to_puzzle(joins_lab_smoke_runner):
         with user._client:
             checkboxes = [
                 e for e in ElementFilter(kind=ui.checkbox)
-                if e.visible and e._props.get('dense')
+                if e.visible and 'jl-card-select' in e._classes
             ]
         assert checkboxes, "FAIL: no per-card selection checkboxes on the grid."
         cb = checkboxes[0]
@@ -2048,8 +1764,7 @@ def test_results_restore_on_reopen(joins_lab_smoke_runner):
         await _load_anchor_and_search(user)
 
         from nicegui import ElementFilter, ui
-        with user._client:
-            cards_before = [e for e in ElementFilter(kind=ui.card) if e.visible]
+        cards_before = _results(user)
         assert cards_before, "Precondition: first search rendered no cards."
 
         # 2) Re-open /joins-lab in the SAME session (simulates returning from
@@ -2060,8 +1775,7 @@ def test_results_restore_on_reopen(joins_lab_smoke_runner):
 
         # 3a) The candidate surface must be restored (cards present) — results
         #     did NOT vanish.
-        with user._client:
-            cards_after = [e for e in ElementFilter(kind=ui.card) if e.visible]
+        cards_after = _results(user)
         assert cards_after, (
             "FAIL: re-opening /joins-lab lost the results (no candidate "
             "cards restored). The per-user results snapshot must repopulate the grid."
@@ -2085,22 +1799,6 @@ def test_results_restore_on_reopen(joins_lab_smoke_runner):
         )
 
     joins_lab_smoke_runner(driver)
-
-
-def _filled_triage_glyph_backgrounds(user) -> list:
-    """Backgrounds of visible triage glyph buttons drawn in their ACTIVE style."""
-    from nicegui import ElementFilter, ui
-    from shared.joins_lab import TRIAGE_ICONS
-    glyphs = {v["glyph"] for v in TRIAGE_ICONS.values()}
-    with user._client:
-        filled = []
-        for b in ElementFilter(kind=ui.button):
-            if not b.visible or b._props.get('label', '') not in glyphs:
-                continue
-            bg = (getattr(b, '_style', {}) or {}).get('background', '')
-            if bg and bg not in ('transparent', 'inherit'):
-                filled.append(bg)
-    return filled
 
 
 def _saved_triage(user) -> dict:
@@ -2134,8 +1832,8 @@ def test_round5_triage_restored_on_reopen(joins_lab_smoke_runner):
         await _load_anchor_and_search(user)
 
         # Mark ✓ on the first candidate (persists triage via _persist_state).
-        yes_btns = _find_yes_triage_buttons(user)
-        assert yes_btns, "precondition: no ✓ triage buttons on the rendered cards."
+        yes_btns = _mark_buttons(user, 'yes')
+        assert yes_btns, "precondition: no marks on the rendered cards."
         _click_element(user, yes_btns[0])
         saved = await _wait_until(lambda: _saved_triage(user))
         assert saved, (
@@ -2145,7 +1843,7 @@ def test_round5_triage_restored_on_reopen(joins_lab_smoke_runner):
 
         # Re-open (returning from /puzzle or /browse).
         await user.open('/joins-lab')
-        filled = await _wait_until(lambda: _filled_triage_glyph_backgrounds(user))
+        filled = await _wait_until(lambda: [b for b in _mark_buttons(user, 'yes') if 'is-on' in b._classes])
         assert filled, (
             "FAIL: triage verdict NOT restored on re-open — no triage "
             "glyph button came back in its active (filled) style. The persisted "
@@ -2157,60 +1855,29 @@ def test_round5_triage_restored_on_reopen(joins_lab_smoke_runner):
 
 
 def test_search_type_restored_on_reopen(joins_lab_smoke_runner):
-    """The builder SEARCH TYPE must survive a re-open.
+    """The kind of matching must survive a re-open: Advanced once came back as Exact, because the
+    engine's mode was kept in its place."""
+    from nicegui import ElementFilter, ui
 
-    The harness searches in the default 'Responsa-style' type. Re-opening must
-    bring back Responsa-style as the ACTIVE type (color=primary) — NOT 'Exact'.
-    Bug: _persist_state saved get_mode() (engine mode: responsa→'exact'), which
-    restore fed back as the search_type, so a Responsa search reopened as Exact.
-    """
+    from web.translations import tr
+
+    def _advanced(user, on=False):
+        with user._client:
+            [choice] = [e for e in ElementFilter(marker='joins-matching')][:1]
+            return [b for b in ElementFilter(kind=ui.button).within(instance=choice)
+                    if b._props.get('label') == tr('Advanced') and ('is-on' in b._classes or not on)]
+
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
-
+        assert not _advanced(user, on=True)
+        _click_element(user, _advanced(user)[0])
+        await asyncio.sleep(0.3)
         await user.open('/joins-lab')
-
-        from nicegui import ElementFilter, ui
-        # The Responsa-style segmented button — match EN or HE label.
-        resp_labels = {'Advanced', 'מתקדם'}   # the Advanced type (formerly Responsa-style)
-
-        def _resp_buttons():
-            with user._client:
-                return [
-                    b for b in ElementFilter(kind=ui.button)
-                    if b._props.get('label', '') in resp_labels
-                ]
-
-        active = await _wait_until(
-            lambda: [b for b in _resp_buttons() if b._props.get('color') == 'primary']
-        )
-        resp_btns = _resp_buttons()
-        assert resp_btns, "precondition: no Responsa-style type button found."
-        assert active, (
-            "FAIL: search type NOT restored — 'Responsa-style' is not the "
-            "active type after re-open (a Responsa search reopened as Exact). "
-            "_persist_state must persist search_type, not get_mode()."
-        )
+        assert await _wait_until(lambda: _marked(user, 'joins-matching', visible=False) and _advanced(user, on=True))
 
     joins_lab_smoke_runner(driver)
 
-
-# ===========================================================================
-# RTL structural assertions in HE mode
-# ===========================================================================
-#
-# Asserts the two manual flex-row-reverse ordering choices:
-#   1. Pagination row in candidate_grid.py:1363 (`_pg_dir`)
-#   2. Compare verdict/nav bar in compare_modal.py:792 (`_nav_dir_class`)
-#
-# Both are rendered when is_rtl() returns True.  set_language('he') must be
-# called BEFORE user.open('/joins-lab') so is_rtl() returns True during the
-# page's initial render.
-#
-# The pagination row requires total_pages > 1 (candidate_grid.py:1349); with
-# _PAGE_SIZE = 24, we must pass ≥25 stub results so the grid renders a second
-# page and the pagination row appears.
-# ===========================================================================
 
 # Build 25 stub raw result dicts to exceed _PAGE_SIZE = 24 (triggers pagination).
 def _make_stub_results(n: int = 25) -> list:
@@ -2236,113 +1903,34 @@ def _make_stub_results(n: int = 25) -> list:
     return results
 
 
-def test_rtl_flex_row_reverse_pagination_and_compare(joins_lab_smoke_runner):
-    """SC#2 (automated half): in HE mode, the pagination row and Compare nav/verdict
-    bar both carry 'flex-row-reverse'.
+def test_prev_comes_before_next_in_hebrew_too(joins_lab_smoke_runner):
+    """The document is right to left in Hebrew, so a plain row puts Prev on the right by itself. Both
+    rows used to be reversed for Hebrew as well, which turned them back."""
+    from unittest.mock import patch
 
-    Assertion 1 (candidate_grid.py:1363 `_pg_dir`):
-      After _load_anchor_and_search with 25 stub candidates (> _PAGE_SIZE = 24),
-      total_pages = 2, so the pagination row renders.  It must contain
-      'flex-row-reverse' in its _classes.
+    from nicegui import ElementFilter, ui
 
-    Assertion 2 (compare_modal.py:792 `_nav_dir_class`):
-      After opening Compare via image click, the verdict/nav row must carry
-      'flex-row-reverse' AND 'justify-between' AND 'flex-wrap' in its _classes.
-      This triple-token signature distinguishes the Compare bar from the pagination
-      row (which pairs with 'justify-center').
-
-    Language restore:
-      set_language('he') is called before user.open and restored in a finally
-      block so subsequent tests in this file are not affected (Pitfall 4).
-    """
     async def driver(user):
-        from web.translations import get_language, set_language
-        from nicegui import ElementFilter, ui
-
-        # Pitfall 4: force HE mode before opening the page so is_rtl() returns True
-        # during the initial render.  Restore in finally for test isolation.
-        _prev_lang = get_language()
+        from web.translations import get_language, set_language, tr
+        before = get_language()
         set_language('he')
-        # create_layout() sets the language from the visitor's saved choice,
-        # else their browser's; the simulated browser sends neither, so stand
-        # in for a Hebrew reader.
-        from unittest.mock import patch
-        _he_reader = patch('web.main._resolve_ui_language', return_value='he')
-        _he_reader.start()
         try:
-            await user.open('/joins-lab')
-            await _load_anchor_and_search(user)
-
-            # ──────────────────────────────────────────────────────────────────
-            # Assertion 1: pagination row carries 'flex-row-reverse' (candidate_grid.py:1363)
-            # ──────────────────────────────────────────────────────────────────
-            with user._client:
-                pg_rows = [
-                    e for e in ElementFilter(kind=ui.row)
-                    if e.visible and 'flex-row-reverse' in getattr(e, '_classes', [])
-                ]
-
-            assert pg_rows, (
-                "FAIL (Assertion 1): no visible ui.row with 'flex-row-reverse' "
-                "found in HE mode after _load_anchor_and_search (25 stub candidates). "
-                "Expected the pagination row (_pg_dir) to carry 'flex-row-reverse' in HE mode. "
-                "See candidate_grid.py:1363 `_pg_dir = 'flex-row-reverse' if is_rtl() else 'flex-row'`. "
-                "Check that (a) set_language('he') is called before user.open, (b) total_pages > 1 "
-                "(need ≥25 candidates for _PAGE_SIZE=24), (c) the pagination row is rendered."
-            )
-
-            # ──────────────────────────────────────────────────────────────────
-            # Assertion 2: Compare nav/verdict bar (compare_modal.py:792)
-            # identified by triple-token signature: flex-row-reverse AND
-            # justify-between AND flex-wrap (a not-pagination heuristic
-            # would false-pass on the pagination row which pairs with justify-center).
-            # ──────────────────────────────────────────────────────────────────
-            with user._client:
-                img_els = [
-                    e for e in ElementFilter(kind=ui.image)
-                    if e.visible
-                ]
-
-            assert img_els, (
-                "FAIL (Assertion 2 pre-condition): no visible ui.image elements "
-                "found in HE mode. Cannot open Compare to test the nav bar RTL. "
-                "Candidate grid may not have rendered — check _load_anchor_and_search in HE mode."
-            )
-
-            # Click the first candidate image to open Compare
-            _click_element(user, img_els[0])
-            await asyncio.sleep(0.5)
-
-            # Find the Compare nav/verdict row by its DISTINCT triple-token class signature:
-            # 'flex-row-reverse' AND 'justify-between' AND 'flex-wrap'.
-            # The pagination row pairs with 'justify-center' (not 'justify-between'),
-            # so this triple uniquely identifies the Compare bar.
-            with user._client:
-                compare_nav_rows = [
-                    e for e in ElementFilter(kind=ui.row)
-                    if e.visible
-                    and 'flex-row-reverse' in getattr(e, '_classes', [])
-                    and 'justify-between' in getattr(e, '_classes', [])
-                    and 'flex-wrap' in getattr(e, '_classes', [])
-                ]
-
-            assert compare_nav_rows, (
-                "FAIL (Assertion 2): no visible ui.row found with the Compare "
-                "nav/verdict bar triple-token class signature "
-                "('flex-row-reverse' AND 'justify-between' AND 'flex-wrap') in HE mode "
-                "after opening Compare via image click. "
-                "See compare_modal.py:792 "
-                "`_nav_dir_class = 'flex-row-reverse' if is_rtl() else 'flex-row'`. "
-                "Note: identify by the triple-token signature, NOT a 'not-pagination' heuristic "
-                "(the pagination row also carries 'flex-row-reverse')."
-            )
+            with patch('web.main._resolve_ui_language', return_value='he'):
+                await user.open('/joins-lab')
+                await _load_anchor_and_search(user)
+                _click_element(user, _result_images(user)[0])
+                await asyncio.sleep(0.5)
+                with user._client:
+                    buttons = [b for b in ElementFilter(kind=ui.button) if b.visible]
+                rows = [b.parent_slot.parent for b in buttons if b._props.get('label') == tr('‹ Prev')]
+                assert len(rows) == 2, 'the pages of the results, and the Compare window'
+                for row in rows:
+                    names = [c._props.get('label') for c in row.default_slot.children if not isinstance(c, ui.tooltip)]
+                    assert names[0] == tr('‹ Prev') and names[-1] == tr('Next ›')
+                    assert 'flex-row-reverse' not in row._classes
         finally:
-            # Restore language for test isolation (Pitfall 4).
-            _he_reader.stop()
-            set_language(_prev_lang)
+            set_language(before)
 
-    # Pass 25 stub results so total_pages = 2 (> _PAGE_SIZE = 24), which causes
-    # the pagination row to render (candidate_grid.py:1349: `if total_pages > 1`).
     joins_lab_smoke_runner(driver, mock_search_results=_make_stub_results(25))
 
 
@@ -2371,8 +1959,8 @@ def _lib_dom_results():
 def _card_domains(user) -> list:
     from nicegui import ElementFilter, ui
     with user._client:
-        return [e.text for e in ElementFilter(kind=ui.label, marker='joins-card-domain')
-                if e.visible]
+        lines = [e.text for e in ElementFilter(kind=ui.label, marker='joins-card-line') if e.visible]
+    return [line.split(' · ')[0] for line in lines]     # its domain, then its title
 
 
 def _set_select(user, marker: str, value) -> None:
@@ -2414,7 +2002,12 @@ def test_sort_and_filter_by_library_and_domain(joins_lab_smoke_runner):
             await _load_anchor_and_search(user)
             await asyncio.sleep(0.5)
 
-            assert _card_domains(user) == ['Liturgy', 'Bible']      # the search's order
+            # The search's own order: the one that also looks like the fragment comes first.
+            assert _card_domains(user) == ['Bible', 'Liturgy']
+
+            _set_select(user, 'joins-order', 'library')             # CUL before JTS
+            await asyncio.sleep(0.2)
+            assert _card_domains(user) == ['Liturgy', 'Bible']
 
             _set_select(user, 'joins-order', 'domain')
             await asyncio.sleep(0.2)
@@ -2516,7 +2109,7 @@ def test_the_domain_filter_hides_the_chosen_domains(joins_lab_smoke_runner):
             await user.open('/joins-lab')
             await _load_anchor_and_search(user)
             await asyncio.sleep(0.5)
-            assert _card_domains(user) == ['Liturgy', 'Bible']
+            assert _card_domains(user) == ['Bible', 'Liturgy']
 
             dom_sel = _toolbar_select(user, 'joins-filter-domain')
             switch = _switch(user)
@@ -2531,7 +2124,7 @@ def test_the_domain_filter_hides_the_chosen_domains(joins_lab_smoke_runner):
                 dom_sel.value = ['Bible']
                 switch.value = 'hide'
             await asyncio.sleep(0.2)
-            assert _card_domains(user) == ['Liturgy', 'Bible']      # not yet
+            assert _card_domains(user) == ['Bible', 'Liturgy']      # not yet
             _fire(user, dom_sel, 'popup-hide')
             await asyncio.sleep(0.3)
             assert _card_domains(user) == ['Liturgy']
@@ -2574,7 +2167,7 @@ def test_the_library_filter_hides_the_chosen_libraries(joins_lab_smoke_runner):
             await user.open('/joins-lab')
             await _load_anchor_and_search(user)
             await asyncio.sleep(0.5)
-            assert _card_domains(user) == ['Liturgy', 'Bible']      # CUL, JTS
+            assert _card_domains(user) == ['Bible', 'Liturgy']      # JTS, CUL
 
             lib_sel = _toolbar_select(user, 'joins-filter-library')
             with user._client:
@@ -2735,7 +2328,7 @@ def test_a_filter_kept_from_an_earlier_search_stays_visible_and_clearable(joins_
             await asyncio.sleep(0.3)
             with user._client:
                 assert not list(ElementFilter(kind=ui.label, marker='joins-no-filter-match'))
-                [grid] = list(ElementFilter(kind=ui.grid, marker='joins-candidate-grid'))
+                [grid] = list(ElementFilter(marker='joins-candidate-grid'))
                 assert len(grid.default_slot.children) == 2      # both cards are back
 
     joins_lab_smoke_runner(driver, mock_search_results=_lib_dom_results())
@@ -2745,61 +2338,391 @@ def test_a_filter_kept_from_an_earlier_search_stays_visible_and_clearable(joins_
 # Card size
 # ---------------------------------------------------------------------------
 
-def test_card_size_resizes_the_grid_and_is_remembered(joins_lab_smoke_runner):
-    """Small / Medium / Large set the grid's columns, the thumbnail height and the
-    width it is fetched at; Medium is the grid as it was; the choice stays."""
+def test_a_fragment_left_while_it_opened_is_not_the_one_kept(joins_lab_smoke_runner):
+    """Another fragment is chosen while the first one's image is on its way: the page names and saves the second."""
+    from unittest.mock import patch
+
     from nicegui import ElementFilter, ui
-    from nicegui.testing.user_interaction import UserInteraction
 
-    def _grid_state(user):
-        with user._client:
-            [grid] = list(ElementFilter(kind=ui.grid, marker='joins-candidate-grid'))
-            images = [e for e in ElementFilter(kind=ui.image) if e.visible]
-        heights = {img._style.get('height') for img in images}
-        widths = {img.props.get('src', '').rsplit('width=', 1)[-1] for img in images}
-        return grid._classes, heights, widths
+    from web.joins_lab_storage import read_full_state
+    second, first_shown = '990005555555555', asyncio.Event()
 
-    def _size_toggle(user):
-        with user._client:
-            [toggle] = list(ElementFilter(kind=ui.toggle, marker='joins-card-size'))
-        return toggle
+    async def _update(viewer, *_args, **_kw):
+        if viewer._sys_id == STUB_ANCHOR_SID:
+            await first_shown.wait()
 
     async def driver(user):
-        await user.open('/joins-lab')
-        await _load_anchor_and_search(user)
-
-        classes, heights, widths = _grid_state(user)
-        assert 'lg:grid-cols-3' in classes and heights == {'160px'} and widths == {'300'}
-
-        toggle = _size_toggle(user)
-        UserInteraction(user, {toggle}, None).trigger(
-            'update:modelValue', list(toggle.options).index('l'))
-        await asyncio.sleep(0.2)
-        classes, heights, widths = _grid_state(user)
-        assert 'lg:grid-cols-2' in classes and heights == {'240px'} and widths == {'600'}
-
-        await user.open('/joins-lab')
-        await asyncio.sleep(1.0)
-        assert _size_toggle(user).value == 'l'
+        with patch('web.components.anchor_viewer.AnchorViewer.update_content', _update), \
+                patch('web.pages.joins_lab.WebSearchExecutor.get_meta_for_id', lambda _e, sid: (f'T-S {sid[-4:]}', '')):
+            await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+            await asyncio.sleep(0.5)
+            _click_element(user, _marked(user, 'joins-change-fragment')[0])
+            await asyncio.sleep(0.2)
+            with user._client:
+                box = next(e for e in ElementFilter(kind=ui.input)
+                           if _on_show(e) and 'T-S 12.123' in (e._props.get('placeholder') or ''))
+                load = next(b for b in ElementFilter(kind=ui.button) if _on_show(b) and b._props.get('unelevated'))
+                box.value = second
+            _click_element(user, load)
+            assert await _wait_until(lambda: 'T-S 5555' in _get_visible_shelfmarks(user))
+            first_shown.set()
+            await asyncio.sleep(0.6)
+            with user._client:
+                kept = read_full_state() or {}
+            assert kept.get('anchor_sys_id') == second
+            assert 'T-S 1111' not in _get_visible_shelfmarks(user)
 
     joins_lab_smoke_runner(driver)
 
 
-def test_card_size_is_hidden_when_a_link_opens_the_table(joins_lab_smoke_runner):
-    """The card size is a grid control: a link (or a stored session) that opens in
-    table view hides it, through the one routine both use (_apply_inputs)."""
+@pytest.mark.parametrize('late', ['the look-alikes', 'their names'])
+def test_look_alikes_of_a_fragment_left_behind_do_not_hold_the_next_ones(joins_lab_smoke_runner, late):
+    """The first fragment's look-alikes, or their names, are still being read when another fragment is chosen: the
+    second one's are read and shown all the same, once, and the first one's never."""
+    import threading
+    from unittest.mock import patch
+
     from nicegui import ElementFilter, ui
 
+    from shared.joins_lab import Candidate
+    second, of_first, of_second = '990005555555555', '990006666666666', '990007777777777'
+    release, asked = threading.Event(), []
+
+    async def _alike(sid):
+        asked.append(sid)
+        if late == 'the look-alikes' and sid == STUB_ANCHOR_SID:
+            while not release.is_set():
+                await asyncio.sleep(0.02)
+        return [Candidate(sys_id=of_first if sid == STUB_ANCHOR_SID else of_second, page=None, uid=sid, via_vs=True)]
+
+    def _names(_executor, sid):
+        if late == 'their names' and sid == of_first:
+            release.wait(20)
+        return f'T-S {sid[-4:]}', ''
+
+    async def driver(user):
+        with patch('web.pages.joins_lab._fetch_vs_candidates', side_effect=_alike), \
+                patch('web.pages.joins_lab.WebSearchExecutor.get_meta_for_id', _names):
+            try:
+                await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+                assert await _wait_until(lambda: asked == [STUB_ANCHOR_SID])
+                await asyncio.sleep(0.5)
+                _click_element(user, _marked(user, 'joins-change-fragment')[0])
+                await asyncio.sleep(0.2)
+                with user._client:
+                    box = next(e for e in ElementFilter(kind=ui.input)
+                               if _on_show(e) and 'T-S 12.123' in (e._props.get('placeholder') or ''))
+                    load = next(b for b in ElementFilter(kind=ui.button) if _on_show(b) and b._props.get('unelevated'))
+                    box.value = second
+                _click_element(user, load)
+                shown = await _wait_until(lambda: 'T-S 7777' in _get_visible_shelfmarks(user), timeout=5)
+            finally:
+                release.set()
+            await asyncio.sleep(0.6)
+            assert shown, f'the second look-alikes never came: asked {asked}'
+            assert asked == [STUB_ANCHOR_SID, second]
+            names = _get_visible_shelfmarks(user)
+            assert 'T-S 7777' in names and 'T-S 6666' not in names
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_look_alikes_that_cannot_be_read_say_so(joins_lab_smoke_runner):
+    """The look-alikes' file is missing: their card says so and closes, and the fragment opens at
+    another way to look for its other piece."""
+    from unittest.mock import patch
+
+    from web.pages.joins_ways import lookalikes_line
+
+    async def driver(user):
+        with patch('web.pages.joins_lab._check_vs_service_available', return_value=False):
+            await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+            closed = await _wait_until(
+                lambda: [e for e in _marked(user, 'joins-way-vs') if 'is-closed' in e._classes])
+            assert closed, 'the look-alikes are still offered'
+            assert 'is-on' not in closed[0]._classes
+            await user.should_see(lookalikes_line(None, available=False))
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_the_form_folds_and_the_results_stand_in_its_place(joins_lab_smoke_runner):
+    """After Find the results were under the whole form, out of sight. The form becomes one line, what was asked
+    for; "Change the search" brings it back over the results."""
+    async def driver(user):
+        await user.open('/joins-lab')
+        await _load_anchor_and_search(user)
+        assert _marked(user, 'joins-asked') and not _marked(user, 'joins-form') and _results(user)
+        assert not _marked(user, 'stop_search_btn')      # it is done
+        _click_element(user, _marked(user, 'joins-change-search')[0])
+        await asyncio.sleep(0.1)
+        assert _marked(user, 'joins-form') and not _marked(user, 'joins-asked') and _results(user)
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_nothing_found_leaves_the_form(joins_lab_smoke_runner):
+    async def driver(user):
+        await user.open('/joins-lab')
+        await _load_anchor_and_search(user)
+        assert _marked(user, 'joins-none-found') and _marked(user, 'joins-form') and not _marked(user, 'joins-asked')
+
+    joins_lab_smoke_runner(driver, mock_search_results=[])
+
+
+def _torn_rows(*_args, **_kw) -> list:
+    from tests.render_smoke.conftest import STUB_RAW_TEXT, STUB_RAW_VS
+    return [dict(row, score=score, torn={'places': n, 'of': 2, 'sides': ['left'], 'back': False,
+                                         'lines': [['aa bb cc', [[0, 5]]], None, ['dd', []]]})
+            for row, score, n in ((STUB_RAW_TEXT, 9.0, 2), (STUB_RAW_VS, 4.0, 1))]
+
+
+def test_the_missing_words_are_searched_as_places(joins_lab_smoke_runner):
+    """What is typed at the tear goes to the search of torn leaves, place by place; its results come the closest fit
+    first, though the second looks alike too, and say how many of the places they have."""
+    from unittest.mock import patch
+
+    async def driver(user):
+        with patch('web.pages.joins_lab.WebSearchExecutor.search_torn_lines', side_effect=_torn_rows) as asked:
+            await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+            assert await _wait_until(lambda: _marked(user, 'joins-way-fill'))
+            await asyncio.sleep(0.7)
+            _click_element(user, _marked(user, 'joins-way-fill')[0])
+            await asyncio.sleep(0.1)
+            boxes = _marked(user, 'joins-fill-box')
+            boxes[0].value, boxes[2].value = 'aa', 'bb cc'
+            _click_element(user, _marked(user, 'joins-find')[0])
+            assert await _wait_until(lambda: _marked(user, 'joins-row'))
+            await asyncio.sleep(0.3)
+        (places,), told = asked.call_args
+        assert [(p['side'], p['line'], p['words']) for p in places] == [('left', 0, 'aa'), ('left', 2, 'bb cc')]
+        assert told['also'] == ['990004444444444']      # the look-alikes are read whatever their rank
+        assert told['exclude_sys_id'] == STUB_ANCHOR_SID
+        assert [e.text[0] for e in _marked(user, 'joins-row-fit')] == ['2', '1']
+        assert '<mark>aa bb</mark> cc' in _marked(user, 'joins-row-lines')[0].content
+        assert _marked(user, 'joins-asked')
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_the_table_keeps_the_closest_fit_first_among_look_alikes(joins_lab_smoke_runner):
+    """Narrowed to look-alikes, the missing words' results stay by their fit, in the table as in the rows: the
+    weaker fit does not come first for looking more alike."""
+    from unittest.mock import patch
+
+    async def driver(user):
+        with patch('web.pages.joins_lab.WebSearchExecutor.search_torn_lines', side_effect=_torn_rows):
+            await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+            assert await _wait_until(lambda: _marked(user, 'joins-way-fill'))
+            await asyncio.sleep(0.7)
+            _click_element(user, _marked(user, 'joins-way-fill')[0])
+            await asyncio.sleep(0.1)
+            _marked(user, 'joins-fill-box')[0].value = 'aa'
+            _click_element(user, _marked(user, 'joins-find')[0])
+            assert await _wait_until(lambda: _marked(user, 'joins-row'))
+            await asyncio.sleep(0.3)
+        _click_element(user, _marked(user, 'joins-only-look-alikes')[0])
+        await asyncio.sleep(0.3)
+        assert [e.text[0] for e in _marked(user, 'joins-row-fit')] == ['2', '1']
+        _click_element(user, _marked(user, 'joins-view-table')[0])
+        await asyncio.sleep(0.3)
+        table, = _find_table_elements(user)
+        assert [row['uid'] for row in table.rows] == ['990002222222222|p3', '990003333333333|vs']
+
+    joins_lab_smoke_runner(driver, mock_vs_raw=[{'alma_id': '990003333333333', 'rank': 1, 'svm_score': 0.9},
+                                                {'alma_id': '990002222222222', 'rank': 2, 'svm_score': 0.8}])
+
+
+def test_a_search_left_for_another_hands_its_rows_to_nobody(joins_lab_smoke_runner):
+    """Find is pressed again while a search runs: the first one's rows, handed over late, are not the second one's."""
+    import threading
+    from unittest.mock import patch
+    first_goes_on, second_ends, told = threading.Event(), threading.Event(), []
+
+    def _run_search(_places, **kw):
+        told.append(kw)
+        (first_goes_on if len(told) == 1 else second_ends).wait(20)
+        return []
+
+    async def driver(user):
+        with patch('web.pages.joins_lab.WebSearchExecutor.search_torn_lines', side_effect=_run_search):
+            try:
+                await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+                assert await _wait_until(lambda: _marked(user, 'joins-way-fill'))
+                await asyncio.sleep(0.7)
+                _click_element(user, _marked(user, 'joins-way-fill')[0])
+                await asyncio.sleep(0.1)
+                box, find = _marked(user, 'joins-fill-box')[0], _marked(user, 'joins-find')[0]
+                box.value = 'aa'
+                for searches in (1, 2):
+                    _click_element(user, find)
+                    assert await _wait_until(lambda n=searches: len(told) == n)
+                told[0]['preview_callback'](_torn_rows())
+                await asyncio.sleep(0.8)
+                assert not _marked(user, 'joins-row')
+                told[1]['preview_callback'](_torn_rows())
+                assert await _wait_until(lambda: _marked(user, 'joins-row'))
+            finally:
+                first_goes_on.set()
+                second_ends.set()
+            await asyncio.sleep(0.4)
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_a_links_missing_words_wait_for_the_other_sides_lines(joins_lab_smoke_runner):
+    """A link's search starts as the page opens: a word under the leaf's other side is looked for under that
+    side's own last line, though its lines are read only then."""
+    from unittest.mock import patch
+
+    from tests.render_smoke.conftest import STUB_BROWSE_PAGE
+    from web.joins_lab_link import encode_share_state
+    token = encode_share_state({'way': 'fill', 'o': {'on': True}, 'fill': {
+        'sides': ['bottom'], 'page': 1, 'words': {}, 'both': True, 'other': {'bottom': {'0': 'bb'}}}})
+
+    async def driver(user):
+        page = {**STUB_BROWSE_PAGE, 'text': '\n'.join(['word'] * 20)}
+        with patch('web.pages.joins_lab.WebSearchExecutor.search_torn_lines', side_effect=_torn_rows) as asked, \
+                patch('web.pages.joins_lab.WebSearchExecutor.get_browse_page', return_value=page):
+            await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}&state={token}')
+            assert await _wait_until(lambda: asked.called)
+            await asyncio.sleep(0.3)
+        assert [(p['line'], p['words'], p['back']) for p in asked.call_args.args[0]] == [(20, 'bb', True)]
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_the_missing_words_are_marked_in_compare_and_its_arrows_have_keys(joins_lab_smoke_runner):
+    """The words found, marked in the page's transcription where the row shows them; the arrow keys press Compare's
+    own buttons, the page's only on the fragment found."""
+    from unittest.mock import patch
+
+    from web.components.result_keys import RESULT_KEYS_OFF_JS, RESULT_KEY_ATTR, result_keys_js
+
+    async def driver(user):
+        from nicegui import ElementFilter, ui
+        with patch('web.pages.joins_lab.WebSearchExecutor.search_torn_lines', side_effect=_torn_rows):
+            await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+            assert await _wait_until(lambda: _marked(user, 'joins-way-fill'))
+            await asyncio.sleep(0.7)
+            _click_element(user, _marked(user, 'joins-way-fill')[0])
+            await asyncio.sleep(0.1)
+            _marked(user, 'joins-fill-box')[0].value = 'aa bb'
+            _click_element(user, _marked(user, 'joins-find')[0])
+            assert await _wait_until(lambda: _marked(user, 'joins-row'))
+            await asyncio.sleep(0.3)
+            dialog = await _open_compare_from_first_image(user)
+        viewer = dialog._cand_viewer_ref[0]
+        viewer.page_text = 'zz aa bb\n0\naa bb cc\n1\n2\ndd'
+        viewer._p_num = 1
+        viewer._render_text()
+        assert viewer._transcription_html.content.count('highlight-match') == 1
+        assert '<mark class="highlight-match">aa bb</mark> cc' in viewer._transcription_html.content
+        [strip] = _marked(user, 'compare-found')            # the line, with its number, right under the image
+        [line] = strip.default_slot.children[0].default_slot.children
+        assert '>3</span>' in line.content and '<mark class="highlight-match">aa bb</mark> cc' in line.content
+        viewer._p_num = 2           # another page of the manuscript: not the one that was found
+        viewer._render_text()
+        assert 'highlight-match' not in viewer._transcription_html.content and not _marked(user, 'compare-found')
+        with user._client:
+            inside = list(ElementFilter(kind=ui.button).within(instance=dialog))
+        named = [b._props[RESULT_KEY_ATTR] for b in inside if RESULT_KEY_ATTR in b._props]
+        assert sorted(named) == ['next-page', 'next-result', 'prev-page', 'prev-result']
+        [card] = [c for c in dialog.default_slot.children if isinstance(c, ui.card)]
+        handlers = {(e.type, e.js_handler) for e in dialog._event_listeners.values() if e.js_handler}
+        assert ('hide', RESULT_KEYS_OFF_JS) in handlers
+        assert any(('show', result_keys_js(card.html_id, rtl)) in handlers for rtl in (True, False))
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_a_marked_search_that_finds_nothing_offers_one_without_the_marks(joins_lab_smoke_runner):
+    from unittest.mock import patch
+
+    async def driver(user):
+        answers = lambda places, **_kw: [] if any('|' in p['words'] for p in places) else _torn_rows()  # noqa: E731
+        with patch('web.pages.joins_lab.WebSearchExecutor.search_torn_lines', side_effect=answers) as asked:
+            await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+            assert await _wait_until(lambda: _marked(user, 'joins-way-fill'))
+            await asyncio.sleep(0.7)
+            _click_element(user, _marked(user, 'joins-way-fill')[0])
+            await asyncio.sleep(0.1)
+            _marked(user, 'joins-fill-box')[0].value = '|aa'
+            _click_element(user, _marked(user, 'joins-find')[0])
+            assert await _wait_until(lambda: _marked(user, 'joins-without-marks'))
+            assert '|' in _marked(user, 'joins-none-found')[0].text and _marked(user, 'joins-form')
+            _click_element(user, _marked(user, 'joins-without-marks')[0])
+            assert await _wait_until(lambda: _marked(user, 'joins-row'))
+            await asyncio.sleep(0.3)
+        assert [p['words'] for p in asked.call_args.args[0]] == ['aa']
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_a_simple_search_and_its_link(joins_lab_smoke_runner):
+    """One box, as on the Search page; the address bar's link runs it again."""
+    import contextlib
+    from unittest.mock import patch
+
+    from tests.render_smoke.conftest import STUB_RAW_TEXT
+
+    async def driver(user):
+        with contextlib.ExitStack() as stack:
+            bar = _record_address_bar(stack)
+            asked = stack.enter_context(patch('web.pages.joins_lab.WebSearchExecutor.execute_search',
+                                              return_value=[dict(STUB_RAW_TEXT)]))
+            await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}')
+            await asyncio.sleep(0.9)
+            _click_element(user, _marked(user, 'joins-way-text')[0])
+            await asyncio.sleep(0.1)
+            _marked(user, 'joins-simple-box')[0].value = 'aa bb'
+            _marked(user, 'joins-simple-gap')[0].value = 3
+            _click_element(user, _marked(user, 'joins-find')[0])
+            assert await _wait_until(lambda: _marked(user, 'joins-row'))
+            assert asked.call_args.args[0] == 'aa bb'
+            assert (asked.call_args.kwargs['mode'], asked.call_args.kwargs['gap']) == ('literal', 3)
+            await asyncio.sleep(0.3)
+            state = _state_of(bar[-1])
+            assert state['way'] == 'text' and state['t'] == {'q': 'aa bb', 'type': 'exact', 'gap': 3}
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_larger_images_are_remembered(joins_lab_smoke_runner):
+    """The + beside the view: the images a size larger, fetched wider when they need it; the choice stays."""
+    def _state(user):
+        [grid] = _marked(user, 'joins-candidate-grid')
+        images = _result_images(user)
+        widths = {child._props['src'].rsplit('width=', 1)[-1]
+                  for image in images for child in image.default_slot.children if child.tag == 'img'}
+        return grid._classes, {image._style.get('--px') for image in images}, widths
+
+    async def driver(user):
+        await user.open('/joins-lab')
+        await _load_anchor_and_search(user)
+        classes, heights, widths = _state(user)
+        assert 'is-m' in classes and widths == {'300'}
+        _click_element(user, _marked(user, 'joins-images-larger')[0])
+        await asyncio.sleep(0.2)
+        classes, larger, widths = _state(user)
+        assert 'is-l' in classes and larger != heights and widths == {'600'}
+
+        await user.open('/joins-lab')
+        await _wait_until(lambda: _marked(user, 'joins-candidate-grid'))
+        assert 'is-l' in _state(user)[0]
+
+    joins_lab_smoke_runner(driver)
+
+
+def test_a_table_has_no_image_size(joins_lab_smoke_runner):
     from web.joins_lab_link import encode_share_state
     token = encode_share_state({
         'b': {'rows': [_link_row('highlighted')], 'type': 'responsa'}, 'view': 'table'})
 
     async def driver(user):
         await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}&state={token}')
-        await asyncio.sleep(1.5)
-        with user._client:
-            [toggle] = list(ElementFilter(kind=ui.toggle, marker='joins-card-size'))
-            assert not toggle.visible
+        assert await _wait_until(lambda: _find_table_elements(user))
+        assert _marked(user, 'joins-view-table') and not _marked(user, 'joins-images-larger')
 
     joins_lab_smoke_runner(driver)
 
@@ -2929,8 +2852,7 @@ async def _open_compare_from_first_image(user):
     the loader is run through its test seam (dialog._on_show).
     """
     from nicegui import ElementFilter, ui
-    with user._client:
-        img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+    img_els = _result_images(user)
     assert img_els, "no candidate images to open Compare from"
     _click_element(user, img_els[0])
     await asyncio.sleep(0.5)
@@ -3004,9 +2926,9 @@ def test_compare_browse_icons_visible_and_copy_buttons(joins_lab_smoke_runner):
 
 
 def test_a_link_keeps_the_other_sides_own_text_position(joins_lab_smoke_runner):
-    """The other side's Text Position is its own (the cross-side search uses it):
-    a link sets it on the other builder, the session saves it, and the address bar
-    carries it on -- it is not replaced by the anchor side's."""
+    """The other side's place is its own: an older link's "at the end of a line" goes to the
+    other side's last line, never to the fragment's side, and the session and the address
+    bar carry it on."""
     import contextlib
 
     from web.joins_lab_link import encode_share_state
@@ -3016,6 +2938,9 @@ def test_a_link_keeps_the_other_sides_own_text_position(joins_lab_smoke_runner):
     })
 
     from web.joins_lab_storage import read_full_state
+
+    def _ends(rows):
+        return [row['line_end'] for row in rows or []]
 
     async def driver(user):
         def saved():
@@ -3027,14 +2952,14 @@ def test_a_link_keeps_the_other_sides_own_text_position(joins_lab_smoke_runner):
             await user.open(f'/joins-lab?sys_id={STUB_ANCHOR_SID}&state={token}')
             # Wait for the saved link state, not a fixed 1.5 s: on windows-latest
             # the session held only the anchor by then (CI on the 9.13.1 commit).
-            await _until(lambda: saved().get('other_side_text_position') == 'line_end' and bar)
+            await _until(lambda: _ends(saved().get('other_side_rows')) == [True] and bar)
 
         stored = saved()
         assert stored.get('other_side_enabled') is True
-        assert stored.get('text_position') == 'anywhere'
-        assert stored.get('other_side_text_position') == 'line_end', stored
+        assert _ends(stored.get('other_side_rows')) == [True] and _ends(stored.get('builder_rows')) == [False]
+        assert stored.get('text_position') == stored.get('other_side_text_position') == 'anywhere', stored
         assert bar, "the address bar never followed the screen"
-        assert _state_of(bar[-1])['o'].get('pos') == 'line_end'
+        assert _ends(_state_of(bar[-1])['o']['rows']) == [True]
 
     joins_lab_smoke_runner(driver)
 
@@ -3094,9 +3019,7 @@ def test_copy_link_carries_marks_only_when_asked(joins_lab_smoke_runner):
             await user.open('/joins-lab')
             await _load_anchor_and_search(user)
 
-            glyphs = _find_triage_glyph_buttons(user)
-            assert glyphs, "no triage buttons to mark a candidate with"
-            _click_element(user, glyphs[0])          # ✓ on the first card
+            _click_element(user, _mark_buttons(user, 'yes')[0])          # the first result fits
             await asyncio.sleep(0.2)
 
             from nicegui import ElementFilter, ui
@@ -3265,7 +3188,7 @@ def test_compare_info_buttons_follow_the_shown_candidate(joins_lab_smoke_runner)
                 seen.append(sid)
                 with user._client:
                     nxt = [b for b in ElementFilter(kind=ui.button)
-                           if b.visible and (b.text or '').strip() in ('Next ›', '‹ הבא')]
+                           if b.visible and (b.text or '').strip() in ('Next ›', 'הבא ›')]
                 assert nxt, "no Next button in Compare"
                 _click_element(user, nxt[0])
                 await asyncio.sleep(0.8)
@@ -3345,8 +3268,7 @@ def test_compare_folio_turned_before_the_details_load_is_the_one_fetched(joins_l
         with patch('web.pages.joins_lab.fetch_fragment_details', side_effect=_details):
             await user.open('/joins-lab')
             await _load_anchor_and_search(user)
-            with user._client:
-                img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
+            img_els = _result_images(user)
             _click_element(user, img_els[0])
             await asyncio.sleep(0.5)
             with user._client:

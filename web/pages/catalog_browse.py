@@ -15,6 +15,7 @@ Features:
 
 from nicegui import ui, run
 from web.safe_storage import safe_user_get, safe_user_set
+from web.language_address import PARAM as LANGUAGE_PARAM
 from web.translations import tr, is_rtl, get_language
 from web.components.typography import h1
 from shared.catalog_criteria import (
@@ -35,7 +36,7 @@ PAGE_SIZE = 50
 # The page's own address parameters; every other one is a criterion
 # (shared/catalog_criteria.py) or is reported as not understood.
 _PAGE_PARAMS = frozenset({'domain', 'author', 'work', 'page', 'text_all', 'text_any', 'text_not',
-                          'library', 'pgp', 'editions'})
+                          'library', 'pgp', 'editions', LANGUAGE_PARAM})
 # Parameters that links from elsewhere add (analytics), never reported.
 _IGNORED_PARAM_PREFIXES = ('utm_', 'fbclid', 'gclid', 'ref', '_')
 
@@ -346,22 +347,20 @@ def create_catalog_browse_page(
     # ── Data fetch helpers ─────────────────────────────────────────
     async def fetch_authors():
         """Fetch authors list (optionally filtered by current domain)."""
-        data = await run.io_bound(fjms.get_browse_authors, current_domain['value'])
-        if data is None:
-            return None  # cancelled or app stopping: keep the cached list
+        asked = current_domain['value']
+        data = await run.io_bound(fjms.get_browse_authors, asked)
+        if data is None or asked != current_domain['value']:
+            return None  # cancelled, app stopping, or another domain picked since: keep the list
         authors_list['data'] = data
         _update_author_options()
         return data
 
     async def fetch_works():
         """Fetch works list (optionally filtered by current domain + author)."""
-        data = await run.io_bound(
-            fjms.get_browse_works,
-            current_domain['value'],
-            current_author['value'],
-        )
-        if data is None:
-            return None  # cancelled or app stopping: keep the cached list
+        asked = (current_domain['value'], current_author['value'])
+        data = await run.io_bound(fjms.get_browse_works, *asked)
+        if data is None or asked != (current_domain['value'], current_author['value']):
+            return None  # cancelled, app stopping, or another choice made since: keep the list
         works_list['data'] = data
         _update_work_options()
         return data
@@ -597,10 +596,13 @@ def create_catalog_browse_page(
         if this_refresh != refresh_serial['value']:
             return  # superseded: the newer refresh owns the indicators
 
-        if loading_spinner['ref']:
-            loading_spinner['ref'].set_visibility(False)
-        ui.run_javascript('window.__hideLoadingBar && window.__hideLoadingBar()')
+        def loaded():
+            if loading_spinner['ref']:
+                loading_spinner['ref'].set_visibility(False)
+            ui.run_javascript('window.__hideLoadingBar && window.__hideLoadingBar()')
+
         if data is None:
+            loaded()
             return  # cancelled or app stopping: the table keeps its rows
 
         results = data.get('results', [])
@@ -641,6 +643,7 @@ def create_catalog_browse_page(
             resolved_meta = [{'shelfmark': '', 'library_code': '', 'catalog_count': 0,
                               'snippet': '', 'is_printed': False} for _ in results]
 
+        loaded()   # the shelfmarks and the counts are read too: the list is drawn now
         # Build table rows with resolved shelfmarks + detail data
         rows = []
         for i, r in enumerate(results):
@@ -2037,8 +2040,7 @@ def create_catalog_browse_page(
 
             # ── Main content area ──────────────────────────────────
             with ui.column().classes('flex-grow min-w-0'):
-                loading_spinner['ref'] = ui.spinner('dots', size='lg').classes('self-center my-8')
-                loading_spinner['ref'].set_visibility(False)
+                loading_spinner['ref'] = ui.spinner('dots', size='lg').classes('self-center my-8')  # until the first list
 
                 results_container['ref'] = ui.column().classes('w-full')
                 pagination_container['ref'] = ui.column().classes('w-full')
@@ -2136,9 +2138,15 @@ def create_catalog_browse_page(
                 # A browser that does not answer in time gets the unfiltered
                 # first page rather than no page at all.
                 logger.warning("catalog_browse: filter restore failed", exc_info=True)
+            # The list first: reading every author and work for the two selectors takes seconds
+            # on the first visit after a start. A chosen author or work needs their names.
+            named = bool(current_author['value'] or current_work['value'])
+            if not named:
+                await refresh_results()
             await fetch_authors()
             await fetch_works()
-            await refresh_results()
+            if named:
+                await refresh_results()
             await _load_uncatalogued_count()
         finally:
             initial_load_complete['value'] = True

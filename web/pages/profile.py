@@ -20,7 +20,7 @@ async def create_profile_page():
         with ui.column().classes('w-full max-w-3xl mx-auto gap-8 fade-in items-center py-12'):
             ui.icon('account_circle').classes('text-6xl').style('color: var(--text-muted);')
             # Changed to H2
-            h2(tr('Login Required'), classes='text-2xl font-bold', style='color: var(--text-primary);')
+            h2(tr('Login Required'), classes='text-2xl font-bold text-center', style='color: var(--text-primary);')
             ui.label(tr('Please login to view your profile')).style('color: var(--text-secondary);')
 
             login_dialog = create_login_dialog()

@@ -45,6 +45,20 @@ logger = logging.getLogger(__name__)
 _RESPONSES_FETCH_SEMAPHORE = asyncio.Semaphore(4)
 
 
+def _join_noun() -> str:
+    """The word on a join's badge: the key says it is the noun, for the Hebrew ("Join" alone is the verb)."""
+    return tr('Join (noun)').removesuffix(' (noun)')
+
+
+def _title(text: str):
+    """An item's title, laid out in the language it is written in (a Hebrew title that opens with a
+    shelfmark had its quotation marks and colon misplaced on the English page), at the page's side."""
+    direction = 'rtl' if detect_language(text) == 'he' else 'ltr'
+    return h3(text, classes='font-bold text-lg',
+              # over the Hebrew pages' own rule for headings (common.css, .hebrew-mode h3)
+              style=f'direction: {direction} !important; text-align: {"right" if is_rtl() else "left"} !important;')
+
+
 def _filter_puzzle_feed_result(result: dict) -> dict:
     """Hide puzzle-join feed items while the puzzle feature is disabled."""
     if WEB_PUZZLE_ENABLED or not isinstance(result, dict):
@@ -238,7 +252,7 @@ def _show_puzzle_join_detail_dialog(join_id: str, on_refresh=None):
                         'border-radius: 8px; border: 1px solid var(--border-color);'
                     )
 
-                h3(detail.get('title', ''), classes='font-bold text-lg')
+                _title(detail.get('title', ''))
 
                 # Author and date
                 author_name = detail.get('author_name') or tr('Anonymous')
@@ -649,7 +663,7 @@ def create_feed_item(item: dict, on_refresh=None):
         'identification': {'icon': 'search', 'color': 'green', 'label': tr('Identification')},
         'note': {'icon': 'note', 'color': 'gray', 'label': tr('Note')},
         'comment': {'icon': 'comment', 'color': 'teal', 'label': tr('Comment')},
-        'join': {'icon': 'link', 'color': 'green', 'label': tr('Join (noun)')},
+        'join': {'icon': 'link', 'color': 'green', 'label': _join_noun()},
         'puzzle_join': {'icon': 'extension', 'color': 'cyan', 'label': tr('Puzzle Join')},
     }
     style = type_styles.get(item_type, type_styles['discovery'])
@@ -902,7 +916,7 @@ def create_feed_item(item: dict, on_refresh=None):
                         else:
                             # Fallback to title from backend
                             # Changed to H3
-                            h3(item.get('title', ''), classes='font-bold text-lg')
+                            _title(item.get('title', ''))
 
                         # Show count badges
                         if num_joins > 1:
@@ -919,13 +933,13 @@ def create_feed_item(item: dict, on_refresh=None):
                                 'border: 1px solid var(--border-color);'
                             )
                         with ui.column().classes('gap-1'):
-                            h3(item.get('title', ''), classes='font-bold text-lg')
+                            _title(item.get('title', ''))
                             shelfmarks_list = item.get('shelfmarks', [])
                             if shelfmarks_list:
                                 ui.label(' + '.join(shelfmarks_list)).classes('text-sm font-mono').style('color: var(--text-secondary);')
                 else:
                     # Changed to H3
-                    h3(item.get('title', ''), classes='font-bold text-lg')
+                    _title(item.get('title', ''))
 
                 # Full content in expansion (no truncation)
                 content = item.get('content_preview', '')
@@ -935,7 +949,7 @@ def create_feed_item(item: dict, on_refresh=None):
                 # the card is actually opened -- NiceGUI builds expansion content
                 # eagerly, so without this every card in a 50-item feed fires a
                 # Supabase read on feed load.
-                with ui.expansion(icon='expand_more').classes('w-full').props('dense') as content_expansion:
+                with ui.expansion(tr('Details')).classes('w-full discovery-details').props('dense') as content_expansion:
                     with ui.column().classes('w-full gap-4'):
 
                         # For corrections: show original and corrected text side by side

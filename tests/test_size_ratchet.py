@@ -36,7 +36,7 @@ CEILINGS = {
     ("web/pages/search.py", "create_search_page"): 7118,  # +3: the catalogue count after a short text search's rows (InputNotice.offer_catalogue_also)
     ("web/pages/parallels.py", "create_parallels_page"): 6506,  # +1: marked words, four one-line calls into parallels_cues
     ("web/pages/browse.py", "create_browse_page"): 5453,  # -106: the desk's viewer script to web/static/reading_desk_viewer.js
-    ("web/pages/joins_lab.py", "create_joins_lab_page"): 4377,
+    ("web/pages/joins_lab.py", "create_joins_lab_page"): 4128,
     ("web/pages/puzzle.py", "create_puzzle_page"): 2686,
 }
 

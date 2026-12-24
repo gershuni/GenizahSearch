@@ -48,10 +48,6 @@ NEVER write ``full_text``, image bytes, result lists, or other blobs.  Payload
 is built explicitly from named parameters — no arbitrary ``**kwargs`` are
 copied into the stored dict.  See CHANGELOG v7.16 for the 778 MB
 ``search_history.json`` incident that motivated this constraint.
-
-**puzzle_staging companion key:**
-:func:`clear_joins_lab_state` also pops the ``puzzle_staging`` key so a
-reset cannot leave stale cross-session staging state.
 """
 from __future__ import annotations
 
@@ -96,6 +92,20 @@ _MAX_BUILDER_ROWS = 20          # max lines per builder (matches UI widget max)
 _MAX_WORDS_PER_ROW = 50         # max words per line (generous; UI rarely exceeds a few)
 _MAX_TERM_CHARS = 200           # max chars per word term
 _MAX_TRIAGE_ENTRIES = 500       # max entries in the sys_id-keyed triage dict
+MAX_FILL_CHARS = 200            # max chars in one box of "Fill in the missing words"
+_MAX_FILL_BOXES, _MAX_FILL_LINE = 60, 500
+
+MAX_TEXT_CHARS, MAX_GAP = 500, 10    # the simple search: its box, and the words between two of its words
+
+#: The ways to look for the other piece: fragments that look alike, the missing words, and a search of the
+#: texts, simple (one box) or line by line.
+SEARCH_WAYS = ('vs', 'fill', 'text', 'build')
+#: Where the fragment is torn.
+MISSING_SIDES = ('left', 'right', 'top', 'bottom')
+#: The page's first line and its last: those the fragment has; in a simple search, where on the page to look.
+PAGE_EDGES = ('first', 'last')
+#: How the missing words are looked for (joins_fill.FillOptions).
+FILL_OPTIONS = ('prefixes', 'suffixes', 'gap')
 
 
 # ---------------------------------------------------------------------------
@@ -158,6 +168,102 @@ def _cap_rows(rows: Any) -> list:
                 'modifiers': row.get('modifiers', {}),
             })
     return capped
+
+
+def clean_way(value: Any) -> Optional[str]:
+    """One of :data:`SEARCH_WAYS`, or None: the page then chooses."""
+    return value if isinstance(value, str) and value in SEARCH_WAYS else None
+
+
+def clean_hits(raw: Any) -> list:
+    """The words marked in the text results, [[line, how many, 'any'|'start'|'end'], ...], or []: the
+    whole match is then marked."""
+    out = [[int(row[0]), int(row[1]), row[2]] for row in raw if (
+        isinstance(row, (list, tuple)) and len(row) == 3 and row[2] in ('any', 'start', 'end')
+        and all(isinstance(n, int) and 0 <= n < 200 for n in row[:2]))] if isinstance(raw, list) else []
+    return out if isinstance(raw, list) and len(out) == len(raw) else []
+
+
+def clean_fill(raw: Any) -> dict:
+    """The "Fill in the missing words" form as kept or linked, each value checked and capped:
+    ``{'sides', 'page', 'words', 'both', 'other', 'variants'}``, and when they are on 'edges' and FILL_OPTIONS;
+    {} with no words in it.
+
+    ``words`` / ``other`` are {side: {the box's place among the page's lines: what was typed}}, ``other`` those
+    of the leaf's other page."""
+    if not isinstance(raw, dict):
+        return {}
+    left = [_MAX_FILL_BOXES]
+
+    def _words(value: Any) -> dict:
+        out: dict = {}
+        for side in MISSING_SIDES:
+            typed = value.get(side) if isinstance(value, dict) else None
+            for key, text in (typed.items() if isinstance(typed, dict) else ()):
+                if (left[0] and str(key).isdecimal() and int(key) < _MAX_FILL_LINE
+                        and isinstance(text, str) and text.strip()):
+                    out.setdefault(side, {})[str(int(key))] = text[:MAX_FILL_CHARS]
+                    left[0] -= 1
+        return out
+
+    words, other = _words(raw.get('words')), _words(raw.get('other'))
+    if not words and not other:
+        return {}
+    page, sides = raw.get('page'), raw.get('sides')
+    sides = [s for s in MISSING_SIDES if isinstance(sides, list) and s in sides]
+    edges = [e for e in PAGE_EDGES if isinstance(raw.get('edges'), list) and e in raw['edges']]
+    return {
+        'sides': sides or [s for s in MISSING_SIDES if s in words] or ['left'],
+        'page': page if isinstance(page, int) and not isinstance(page, bool) and 1 <= page <= 100_000 else 1,
+        'words': words,
+        'both': bool(raw.get('both', False)),
+        'other': other,
+        'variants': bool(raw.get('variants', False)),
+        **({'edges': edges} if edges else {}),
+        **{key: True for key in FILL_OPTIONS if raw.get(key)},
+    }
+
+
+def clean_text_search(raw: Any) -> dict:
+    """The simple search as kept or linked, ``{'q', 'type', 'gap'}``, and 'page' where one of its edges was chosen;
+    {} with nothing typed."""
+    if not isinstance(raw, dict) or not isinstance(raw.get('q'), str) or not raw['q'].strip():
+        return {}
+    kind, gap = raw.get('type'), raw.get('gap')
+    return {'q': raw['q'][:MAX_TEXT_CHARS],
+            'type': kind if kind in ('exact', 'variants', 'fuzzy', 'regex', 'responsa') else 'exact',
+            'gap': gap if isinstance(gap, int) and not isinstance(gap, bool) and 0 <= gap <= MAX_GAP else 0,
+            **({'page': raw['page']} if raw.get('page') in PAGE_EDGES else {})}
+
+
+def clean_fits(raw: Any) -> list:
+    """How each page found stands at the tear, ``[sys_id, page, {'places', 'of', 'sides', 'lines'}]``
+    (shared/torn_lines.py), as kept with the results; a malformed one is dropped."""
+    def _lines(value: Any) -> Optional[list]:
+        out: list = []
+        for line in value[:12] if isinstance(value, list) else ():
+            if line is None:
+                out.append(None)
+                continue
+            if not (isinstance(line, (list, tuple)) and len(line) == 2 and isinstance(line[0], str)
+                    and isinstance(line[1], (list, tuple))):
+                return None
+            text = line[0][:400]
+            out.append([text, [[int(a), int(b)] for a, b in line[1] if 0 <= int(a) < int(b) <= len(text)]])
+        return out
+
+    kept = []
+    for item in raw[:_MAX_SNAPSHOT_CANDIDATES] if isinstance(raw, list) else ():
+        try:
+            sys_id, page, fit = item
+            lines = _lines(fit.get('lines'))
+            if lines:
+                kept.append([str(sys_id), page if isinstance(page, int) else None, {
+                    'places': int(fit['places']), 'of': int(fit['of']), 'lines': lines,
+                    'sides': [s for s in ('left', 'right', 'above', 'below') if s in fit.get('sides', ())]}])
+        except (AttributeError, KeyError, TypeError, ValueError):
+            continue
+    return kept
 
 
 def _cap_triage(triage: Any) -> dict:
@@ -246,6 +352,10 @@ def write_full_state(
     triage: Optional[dict] = None,
     active_filter: Optional[dict] = None,
     view_mode: str = 'grid',
+    anchor_page: Optional[int] = None,
+    way: Optional[str] = None,
+    fill: Optional[dict] = None,
+    text_search: Optional[dict] = None,
 ) -> bool:
     """Persist the full Joins Lab working state to per-user storage.
 
@@ -291,6 +401,14 @@ def write_full_state(
         'triage': _cap_triage(triage),
         'active_filter': active_filter if isinstance(active_filter, dict) else {},
         'view_mode': view_mode if isinstance(view_mode, str) else 'grid',
+        # The page the fragment was turned to (None: its first).
+        'anchor_page': (anchor_page if isinstance(anchor_page, int) and not isinstance(anchor_page, bool)
+                        and anchor_page > 0 else None),
+        # The way to search on show (None in a blob from before there were three), and the
+        # words typed where the fragment breaks off.
+        'way': clean_way(way),
+        'fill': clean_fill(fill),
+        'text_search': clean_text_search(text_search),
     }
     return safe_user_set(_JOINS_LAB_KEY, payload)
 
@@ -321,8 +439,7 @@ def write_anchor(
     defaults).
 
     :param anchor_sys_id: The manuscript system number (e.g. ``'990001234'``).
-        Pass ``None`` to write an explicit "no anchor" record (prefer
-        :func:`clear_joins_lab_state` instead if erasing is the intent).
+        Pass ``None`` to write an explicit "no anchor" record.
     :param anchor_fl_id: Optional folio/leaf ID (e.g. ``'T-S 12.123.1r'``).
     :param anchor_volume_ie: Optional volume IE identifier for multi-volume MSS.
     :returns: ``True`` if the write succeeded, ``False`` on prune-race or other
@@ -386,18 +503,6 @@ def stage_fragments_for_puzzle(sys_ids, source: str = PUZZLE_STAGING_SOURCE_JOIN
     return len(kept) if written else 0
 
 
-def clear_joins_lab_state() -> None:
-    """Remove the ``joins_lab`` key AND the ``puzzle_staging`` key from per-user storage.
-
-    Used by the "Clear / Reset" action.  Wipes the joins_lab blob,
-    the puzzle_staging key, AND the results snapshot so a reset cannot leave any
-    stale cross-session state.
-    """
-    safe_user_pop(_JOINS_LAB_KEY, None)
-    safe_user_pop(_PUZZLE_STAGING_KEY, None)
-    safe_user_pop(_RESULTS_KEY, None)
-
-
 # ---------------------------------------------------------------------------
 # Results snapshot helpers (per-TAB transient cache — see constants above)
 # ---------------------------------------------------------------------------
@@ -429,29 +534,41 @@ def persist_results_snapshot(
     vs_on: bool,
     vs_anchor_sid: Optional[str],
     enrichment: Any,
+    ran: Optional[str] = None,
+    hits: Any = None,
+    fits: Any = None,
 ) -> bool:
     """Persist the current candidate result set under the per-user results key.
 
     Strictly bounded (see module constants): full_text truncated, candidate
     lists capped.  ``raw_text_candidates`` is the RAW text+cross-side baseline
     (NOT the merged display set) so the VS toggle keeps working after restore.
+    ``ran`` is the way ('fill' | 'text' | 'build') the text results were asked for, ``hits`` the words
+    marked in them (web/pages/joins_sentence.py::hit_lines), ``fits`` how those of the missing words
+    stand at the tear (clean_fits).
+
+    More results than the cap are not kept at all (``too_many``) and the search runs again: a part of
+    them read as all ("300 fragments"), and those that look alike could be missing from it.
 
     :returns: ``True`` on success, ``False`` on storage failure (prune race).
     """
+    found = list(raw_text_candidates or [])
+    too_many = len(found) > _MAX_SNAPSHOT_CANDIDATES
     payload: dict = {
         'version': _RESULTS_SNAPSHOT_VERSION,
         'anchor_sys_id': str(anchor_sys_id or ''),
-        'raw_text_candidates': [
-            _compact_candidate(c)
-            for c in list(raw_text_candidates or [])[:_MAX_SNAPSHOT_CANDIDATES]
-        ],
+        'too_many': too_many,
+        'raw_text_candidates': [] if too_many else [_compact_candidate(c) for c in found],
         'vs_candidates': [
             _compact_candidate(c)
             for c in list(vs_candidates or [])[:_MAX_SNAPSHOT_CANDIDATES]
         ],
         'vs_on': bool(vs_on),
         'vs_anchor_sid': vs_anchor_sid,
-        'enrichment': enrichment if isinstance(enrichment, dict) else {},
+        'ran': clean_way(ran),
+        'hits': clean_hits(hits),
+        'fits': clean_fits(fits),
+        'enrichment': enrichment if isinstance(enrichment, dict) and not too_many else {},
     }
     return safe_user_set(_RESULTS_KEY, payload)
 

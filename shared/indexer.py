@@ -185,6 +185,15 @@ class IndexBuildCancelled(Exception):
     """``Indexer.create_index`` stopped at its *cancel* check. Nothing of that build is kept."""
 
 
+#: How many lines "the first lines of the page" and "the last lines" are.
+EDGE_LINES = 3
+
+
+def in_edge_lines(text_position):
+    """Whether *text_position* asks for the page's first or last lines (see _validate_position_match)."""
+    return bool(text_position) and text_position.partition('+')[0] in ('first_lines', 'last_lines')
+
+
 class Indexer:
     """Create or update the Tantivy index and keep browse maps in sync."""
     def __init__(self, meta_mgr):
@@ -231,9 +240,18 @@ class Indexer:
         strip_brackets: when True (bracket-free query), ignore brackets in
             prefix/suffix.  When False (bracket-containing query), enforce
             exact position against un-stripped content.
+
+        'first_lines' / 'last_lines': the match begins in one of the page's first EDGE_LINES written lines /
+        ends in one of its last. With a place in the line as well: 'first_lines+line_start'.
         """
         if not text_position:
             return True
+        if in_edge_lines(text_position):
+            lines, _plus, in_line = text_position.partition('+')
+            beyond = (content[:content.rfind('\n', 0, match_obj.start()) + 1] if lines == 'first_lines'
+                      else content[match_obj.end():].partition('\n')[2])
+            return (sum(1 for line in beyond.split('\n') if line.strip()) < EDGE_LINES
+                    and Indexer._validate_position_match(content, match_obj, in_line, None, strip_brackets))
 
         def _clean(s):
             return _strip_brackets(s).strip() if strip_brackets else s.strip()

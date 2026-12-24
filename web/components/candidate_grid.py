@@ -1,21 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Candidate grid component for the Joins Lab.
+"""The Joins Lab's results: the bar above them, and the cards, rows or table under it.
 
-Renders a read-only grid of Candidate cards — thumbnail + shelfmark + library
-chip + title + "View in Browse" link.
-
-Extended with triage Y/?/N, pagination (24/page), large 160×160
-thumbnails, table view (sortable 8-column multi-select), filter dialog, and 👁 VS badge.
+What one result looks like is web/components/candidate_cards.py: a card with a large image for the
+fragments that look alike, a row with the matching lines for a search. Here are the filters and their
+counts, the pages (24 a page), the bar, the "More filters…" dialog and the sortable table.
 
 Public API
 ----------
-create_candidate_grid(candidates, *, on_browse_click=None, on_compare=None,
-                      triage=None, page=0) -> ui.element
+create_candidate_grid(candidates, *, on_compare=None, triage=None, page=0, look=None, ...) -> ui.element
+candidates_toolbar(total, *, ..., look=None)
+create_candidate_table(candidates, ...) -> ui.element
+ResultsLook -- cards or rows, their size, the count's words
 build_thumbnail_url(sys_id, page, shelfmark='', library_code='') -> str | None
 build_browse_url(cand) -> str
 paginate(all_candidates, page, page_size) -> (slice, current_page, total_pages)
-compute_filtered(candidates, filter_state, enrichment, triage, anchor_sys_id) -> list
-is_size_mismatch(candidate_width_cm, anchor_width_cm, threshold=1.4) -> bool
+compute_filtered(candidates, filter_state, enrichment, triage) -> list
 make_triage_state() -> TriageState
 get_table_columns() -> list[dict]
 get_table_config() -> dict
@@ -23,8 +22,8 @@ get_table_config() -> dict
 SECURITY BOUNDARY:
   - Thumbnail URLs are proxy-only: /api/nli_image_by_sysid/... or Oxford Bodleian.
   - Never a direct iiif.nli.org.il URL.
-  - Synthetic sys_ids return None → placeholder box rendered directly.
-  - Image onerror stops at an inline placeholder; no handleImageError.
+  - Synthetic sys_ids return None → the card shows its no-image sign.
+  - An image that does not come leaves that sign; no handleImageError.
   - Triage/filter state is in-memory only — zero raw app.storage.user access (CI-guarded).
   - Nested links use js_handler='(e) => e.stopPropagation()' (AST guard enforced).
 
@@ -33,8 +32,10 @@ MULTITENANT:
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
+from dataclasses import dataclass
 from typing import Optional, Callable
 
 from nicegui import ui
@@ -45,19 +46,19 @@ from shared.joins_lab import (
 )
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from web.services import is_oxford_manuscript, get_oxford_image_src
-from web.translations import tr, get_language, is_rtl
+from web.components.candidate_cards import (
+    CardActions, MARK_WORDS, MarkBook, candidate_card, candidate_row, torn_lines_text,
+)
+from web.translations import tr, get_language
 
 
 # ---------------------------------------------------------------------------
 # Pure helpers (importable without a NiceGUI runtime — for headless tests)
 # ---------------------------------------------------------------------------
 
-_TITLE_TRUNCATE_AT = 80
-"""Characters at which to truncate candidate titles before appending '...'."""
-
 # Derive the table triage glyphs from the single source of truth
 # in shared.joins_lab.TRIAGE_ICONS instead of a hardcoded {"yes": "✓", ...} dict,
-# matching the _TRIAGE_COLORS derivation below. Keeps card icons and table glyphs
+# as the cards' signs do (candidate_cards.MARK_WORDS). Keeps card icons and table glyphs
 # in sync with the shared join-triage vocabulary.
 _TRIAGE_GLYPHS = {k: v["glyph"] for k, v in TRIAGE_ICONS.items()}
 
@@ -71,37 +72,46 @@ remains as a fallback defensive net only. See _PAGE_SIZE and paginate().
 _PAGE_SIZE = 24
 """Candidates per page. Replaces _MAX_RENDERED_CANDIDATES as the primary bound."""
 
-_PLACEHOLDER_STYLE = (
-    "width:48px; height:48px; background:var(--bg-tertiary); "
-    "border-radius:4px; display:flex; align-items:center; "
-    "justify-content:center; color:var(--text-muted); font-size:18px; "
-    "flex-shrink:0;"
-)
-
-def _placeholder_style(height_px: int) -> str:
-    """The no-image box of a card thumbnail *height_px* tall."""
-    return (
-        f"width:100%; height:{height_px}px; background:var(--bg-tertiary); "
-        "border-radius:8px 8px 0 0; display:flex; align-items:center; "
-        "justify-content:center; color:var(--text-muted); font-size:48px; "
-        "flex-shrink:0;"
-    )
-
-
-# Card size in the grid, remembered per visitor by the page:
-# the grid's column classes, the thumbnail height, and the width the thumbnail is
-# fetched at (Large cards are wide enough to need more than 300 px). Medium is
-# the grid as it always was.
+# The size of the pictures, remembered per visitor by the page: the class that sets how wide a card
+# is at least (common.css fits as many as the width holds), a card's image height, a row's image
+# height, and the width the image is fetched at (large ones need more than 300 px).
 CARD_SIZES = {
-    's': ("grid-cols-1 sm:grid-cols-2 lg:grid-cols-4", 140, 300),
-    'm': ("grid-cols-1 sm:grid-cols-2 lg:grid-cols-3", 160, 300),
-    'l': ("grid-cols-1 lg:grid-cols-2", 240, 600),
-    'xl': ("grid-cols-1", 420, 800),
+    's': ("is-s", 140, 84, 300),
+    'm': ("is-m", 200, 120, 300),
+    'l': ("is-l", 280, 180, 600),
+    'xl': ("is-xl", 460, 280, 800),
 }
 
 
+@dataclass(frozen=True)
+class ResultsLook:
+    """How the results are shown, and what the bar's own controls do.
+
+    rows: a search's pages, with their matching lines (else cards). table: the table is on show.
+    count_text: the results in words ("12 pages where a line ends with …"); without it, their number.
+    own_order: what the results' own order is called in Sort.
+    hits: which of the matched lines' words were searched for (joins_sentence.hit_lines).
+    fits: how the pages found from the missing words stand at the tear (candidate_cards.fits_of).
+    on_table(bool), on_size(key): the view switch and the picture size; without them, no controls.
+    alike: how many of a search's results look like the fragment too; None: nothing is known of that, so
+    no box to show only them. alike_on: only they are on show. on_alike(bool): the box.
+    """
+    rows: bool = False
+    table: bool = False
+    size: str = 'm'
+    count_text: str = ''
+    own_order: str = 'Rank'
+    hits: tuple = ()
+    fits: Optional[dict] = None
+    on_table: Optional[Callable[[bool], None]] = None
+    on_size: Optional[Callable[[str], None]] = None
+    alike: Optional[int] = None
+    alike_on: bool = False
+    on_alike: Optional[Callable[[bool], None]] = None
+
+
 def normalize_card_size(value) -> str:
-    """'s', 'm' or 'l'; anything else is Medium (the default, the size before)."""
+    """'s', 'm', 'l' or 'xl'; anything else is Medium (the default)."""
     return value if isinstance(value, str) and value in CARD_SIZES else 'm'
 
 
@@ -142,39 +152,6 @@ def paginate(
 def _paginate(filtered: list, page: int = 0) -> tuple:
     """Internal alias for paginate() using the module-level _PAGE_SIZE."""
     return paginate(filtered, page, _PAGE_SIZE)
-
-
-# ---------------------------------------------------------------------------
-# Size-mismatch predicate (parity desktop join_workbench.py:1687-1695)
-# ---------------------------------------------------------------------------
-
-def is_size_mismatch(
-    candidate_width_cm: Optional[float],
-    anchor_width_cm: Optional[float],
-    threshold: float = 1.4,
-) -> bool:
-    """Return True if candidate width differs from anchor width by more than threshold×.
-
-    Pure function — headlessly testable.
-
-    Formula (parity join_workbench.py:1687-1695):
-        ratio = max(w, anchor_w) / min(w, anchor_w)
-        mismatch = ratio > threshold
-
-    Guards:
-        - None on either side → False (no data → not flagged)
-        - min == 0 → False (guards division by zero)
-    """
-    if candidate_width_cm is None or anchor_width_cm is None:
-        return False
-    if min(candidate_width_cm, anchor_width_cm) == 0:
-        return False
-    ratio = max(candidate_width_cm, anchor_width_cm) / min(candidate_width_cm, anchor_width_cm)
-    return ratio > threshold
-
-
-# Private alias for internal use (consistent with PATTERNS.md)
-_is_size_mismatch = is_size_mismatch
 
 
 # ---------------------------------------------------------------------------
@@ -223,8 +200,12 @@ class TriageState:
         """Return the verdict for sys_id, or None if not triaged."""
         return self._data.get(sys_id)
 
+    def pop(self, sys_id: str, default: Optional[str] = None) -> Optional[str]:
+        """Take the verdict off sys_id and return it (*default* when there was none)."""
+        return self._data.pop(sys_id, default)
+
     def reset(self) -> None:
-        """Clear all triage verdicts (called on re-anchor / new search)."""
+        """Clear all triage verdicts (another fragment, or Start over)."""
         self._data.clear()
 
     def __len__(self) -> int:
@@ -248,7 +229,6 @@ def compute_filtered(
     filter_state: dict,
     enrichment: dict,
     triage: dict,
-    anchor_sys_id: str,
     hebrew: Optional[bool] = None,
     *,
     criteria_matched: Optional[set] = None,
@@ -264,7 +244,6 @@ def compute_filtered(
         filter_state:   Dict with keys:
                           - criteria: the Manuscript features (shared.catalog_criteria
                             shape); applied through *criteria_matched*
-                          - exclude_mismatch: bool — exclude size-mismatch candidates
                           - triage_states: list[str] — 'All'/'Not triaged'/'Yes'/'Maybe'/'No'
                           - text_q: str — case-insensitive substring on shelfmark+title
                           - libraries: list[str] — library codes (empty=all)
@@ -275,16 +254,14 @@ def compute_filtered(
                           - order: 'rank' | 'library' | 'domain' — see below
         enrichment:     dict[sys_id → {width_cm, height_cm, material, domain, ...}]
         triage:         dict[sys_id → 'yes'|'maybe'|'no'] (or TriageState)
-        anchor_sys_id:  sys_id of the anchor fragment (for size-mismatch comparison)
         criteria_matched: the manuscripts the features keep (FjmsService.
                           match_result_criteria over the candidates); None when no
                           feature is chosen, or their answer is not known (still
                           checking, or failed: the page says so) -- nothing is
                           filtered by them then, never everything (rule 9)
         catalogue_ok:   False when the catalogue data could not be read: the
-                          filters that read it (size mismatch, Domain) are
-                          not applied then, rather than hiding every
-                          candidate (the page says so)
+                          Domain filter, which reads it, is not applied then,
+                          rather than hiding every candidate (the page says so)
 
     Returns:
         Filtered list of Candidate objects: in the order of all_candidates, or
@@ -292,7 +269,7 @@ def compute_filtered(
         group keeps that order) when filter_state['order'] asks for it.
     """
     library_ok, domain_ok, rest_ok = _filter_parts(
-        filter_state, enrichment, triage, anchor_sys_id, criteria_matched, catalogue_ok)
+        filter_state, enrichment, triage, criteria_matched, catalogue_ok)
     out = [c for c in all_candidates if rest_ok(c) and library_ok(c) and domain_ok(c)]
 
     order = normalize_order(filter_state.get("order"))
@@ -303,24 +280,20 @@ def compute_filtered(
     return out
 
 
-def _filter_parts(filter_state: dict, enrichment: dict, triage, anchor_sys_id: str,
+def _filter_parts(filter_state: dict, enrichment: dict, triage,
                   criteria_matched: Optional[set] = None, catalogue_ok: bool = True):
     """compute_filtered's filters as three predicates on a candidate: Library,
     Domain, and the rest (the Manuscript features among them). Apart, so each
     of Library and Domain can be counted among the candidates the other
     filters keep (facet_options)."""
     text_q = (filter_state.get("text_q") or "").strip().lower()
-    # The filters that read the catalogue data (the enrichment) stand down when
-    # it could not be read: an empty enrichment would hide every candidate.
-    exclude_mismatch = catalogue_ok and bool(filter_state.get("exclude_mismatch", False))
     triage_states = set(filter_state.get("triage_states") or [])
     libraries = set(filter_state.get("libraries") or [])
     libraries_mode = filter_state.get("libraries_mode")
+    # Domain reads the catalogue data (the enrichment), so it stands down when that
+    # could not be read: an empty enrichment would hide every candidate.
     domains = set(filter_state.get("domains") or []) if catalogue_ok else set()
     domains_mode = filter_state.get("domains_mode")
-
-    # Look up anchor width for size-mismatch comparison
-    anchor_w = enrichment.get(anchor_sys_id, {}).get("width_cm")
 
     def library_ok(c) -> bool:
         # Shown only, or hidden
@@ -344,11 +317,6 @@ def _filter_parts(filter_state: dict, enrichment: dict, triage, anchor_sys_id: s
         if criteria_matched is not None and c.sys_id not in criteria_matched:
             return False
 
-        m = enrichment.get(c.sys_id, {})
-        # Size-mismatch filter
-        if exclude_mismatch and is_size_mismatch(m.get("width_cm"), anchor_w):
-            return False
-
         # Triage-state filter (simplified from three-branch form); both
         # TriageState objects and plain dicts have .get
         if triage_states and "All" not in triage_states:
@@ -368,7 +336,7 @@ def candidate_domain_label(cand, enrichment: dict, hebrew: bool) -> str:
 
 
 def facet_options(all_candidates: list, filter_state: dict, enrichment: dict,
-                  triage, anchor_sys_id: str, hebrew: bool, *,
+                  triage, hebrew: bool, *,
                   criteria_matched: Optional[set] = None, catalogue_ok: bool = True) -> tuple:
     """The Library and Domain filter options, each [(value, label, count, depth)].
 
@@ -379,7 +347,7 @@ def facet_options(all_candidates: list, filter_state: dict, enrichment: dict,
     tree (shared.joins_lab.domain_tree_options), a parent counting its branch.
     """
     library_ok, domain_ok, rest_ok = _filter_parts(
-        filter_state, enrichment, triage, anchor_sys_id, criteria_matched, catalogue_ok)
+        filter_state, enrichment, triage, criteria_matched, catalogue_ok)
     return facet_rows(all_candidates, library_ok, domain_ok, rest_ok,
                       lambda c: domain_path_of(enrichment.get(c.sys_id)), hebrew)
 
@@ -391,7 +359,6 @@ def more_filters_count(filter_state: dict) -> int:
     do not count. Each Manuscript feature counts as one filter."""
     triage_states = set(filter_state.get("triage_states") or [])
     return len(filter_state.get("criteria") or {}) + sum((
-        bool(filter_state.get("exclude_mismatch")),
         bool(triage_states) and "All" not in triage_states,
         bool((filter_state.get("text_q") or "").strip()),
     ))
@@ -401,21 +368,20 @@ def more_filters_count(filter_state: dict) -> int:
 # Table configuration
 # ---------------------------------------------------------------------------
 
-def get_table_columns() -> list:
-    """Return the 8-column table column definitions.
+def get_table_columns(text_results: bool = True) -> list:
+    """The table's columns, after the box that selects a row. *text_results*: a search's pages, which
+    have a matched text, a page and a score; fragments that look alike have none of these.
 
-    Web ADDS sortable columns — divergence from desktop setSortingEnabled(False).
-    Default sort: score descending. VS-rank ascending when 👁 ON.
-    """
+    All but the mark sort; the rows come in the results' own order."""
+    def column(name: str, label: str, sortable: bool = True) -> dict:
+        return {"name": name, "label": tr(label), "field": name, "sortable": sortable, "align": "left"}
+
     return [
-        {"name": "select", "label": "", "field": "sys_id", "sortable": False},
-        {"name": "shelfmark", "label": tr("Shelfmark"), "field": "shelfmark", "sortable": True},
-        {"name": "score", "label": tr("Score"), "field": "score", "sortable": True},
-        {"name": "snippet", "label": tr("Snippet"), "field": "snippet", "sortable": True},
-        {"name": "material", "label": tr("Material"), "field": "material", "sortable": True},
-        {"name": "dimensions", "label": tr("Dimensions"), "field": "dimensions", "sortable": True},
-        {"name": "page", "label": tr("Page"), "field": "page", "sortable": True},
-        {"name": "triage", "label": tr("Triage"), "field": "triage", "sortable": False},
+        column("shelfmark", "Shelfmark"), {**column("holds", "Contents"), "classes": "jl-table-holds"},
+        *([column("snippet", "Snippet")] if text_results else []),
+        column("material", "Material"), {**column("dimensions", "Dimensions"), "classes": "jl-table-size"},
+        *([column("page", "Page"), column("score", "Score")] if text_results else []),
+        column("triage", "Your marks", sortable=False),
     ]
 
 
@@ -436,6 +402,7 @@ def _make_table_rows(
     triage: object,
     enrichment: dict,
     sort_mode: str = "score",
+    fits: Optional[dict] = None,
 ) -> list:
     """Build row dicts for the ui.table from a candidate list.
 
@@ -445,11 +412,12 @@ def _make_table_rows(
         enrichment:  dict[sys_id → {width_cm, height_cm, material, ...}].
         sort_mode:   'score' (default, desc), 'vs_rank' (asc when 👁 ON), or
                      'given' (keep the candidates' order: grouped by library/domain).
+        fits:        candidate_cards.fits_of: a page's lines at the tear are its snippet.
 
     Returns:
-        List of row dicts — each has all 8 column fields plus 'uid' for row identity.
+        List of row dicts — each has every column's field plus 'uid' for row identity.
     """
-    from shared.joins_lab import badge_and_tooltip
+    hebrew = get_language() == "he"
 
     def _get_verdict(sys_id: str) -> Optional[str]:
         if isinstance(triage, TriageState):
@@ -459,18 +427,17 @@ def _make_table_rows(
     rows = []
     for c in candidates:
         m = enrichment.get(c.sys_id, {})
-        icon_name, tooltip_text = badge_and_tooltip(c)
-        badge_marker = f"[{icon_name}] " if icon_name else ""
         width_cm = m.get("width_cm")
         height_cm = m.get("height_cm")
         if width_cm is not None and height_cm is not None:
             dims = f"{width_cm:.1f}×{height_cm:.1f} cm"
         else:
             dims = "—"
-        material = m.get("material") or "—"
+        material = tr(m["material"]) if m.get("material") else "—"
         verdict = _get_verdict(c.sys_id)
         triage_glyph = _TRIAGE_GLYPHS.get(verdict, "")
-        snippet = getattr(c, "snippet", None) or ""
+        fit = fits.get(c.key) if fits else None
+        snippet = getattr(c, "snippet", None) or (torn_lines_text(fit) if fit else "")
         if len(snippet) > 80:
             snippet = snippet[:80] + "..."
 
@@ -481,7 +448,8 @@ def _make_table_rows(
         rows.append({
             "uid": c.uid,
             "sys_id": c.sys_id,
-            "shelfmark": badge_marker + (c.shelfmark or "?"),
+            "shelfmark": c.shelfmark or "?",
+            "holds": subject_line(c, candidate_domain_label(c, enrichment, hebrew))[0],
             "shelfmark_raw": c.shelfmark or "?",
             "score": score_display,
             "score_sort": score_val if score_val is not None else 0.0,
@@ -595,13 +563,12 @@ def build_browse_url(cand) -> str:
     return url
 
 
-def _truncate_title(title: str, max_chars: int = _TITLE_TRUNCATE_AT) -> str:
-    """Truncate a title to max_chars and append '...' if needed."""
-    if not title:
-        return ""
-    if len(title) > max_chars:
-        return title[:max_chars] + "..."
-    return title
+def subject_line(cand, domain: str) -> tuple:
+    """(what the manuscript holds in one line, the whole of it): its domain, then its title."""
+    title = (cand.title or "").strip()
+    parts = [part for part in (domain, title if title != domain else "") if part]
+    line = " · ".join(parts)
+    return line, line
 
 
 def cap_candidates(
@@ -625,481 +592,11 @@ def cap_candidates(
 
 
 # ---------------------------------------------------------------------------
-# Card-restyle infrastructure (triage border feedback)
-# ---------------------------------------------------------------------------
-
-# Derive from the single source of truth in shared.joins_lab.TRIAGE_ICONS.
-# This keeps the border-restyle logic (_make_restyle_fn) working unchanged while
-# ensuring the card triage icons and table triage colors stay in sync.
-_TRIAGE_COLORS = {k: v["color"] for k, v in TRIAGE_ICONS.items()}
-
-
-def _make_restyle_fn(card_refs: dict, triage_btn_refs: dict | None = None):
-    """Return a render-scoped restyle callable that operates on ``card_refs``.
-
-    ``card_refs`` is a fresh dict created per ``create_candidate_grid``
-    call, so refs from different user sessions never mix.  The returned function
-    has the same public signature as the old module-level ``_restyle_all`` so all
-    existing callers inside the same render pass work unchanged.
-
-    Args:
-        card_refs:       Render-local dict mapping sys_id → list[ui.card].
-        triage_btn_refs: Optional render-local dict mapping sys_id → list of per-card
-                         ``{verdict → ui.button}`` dicts.
-                         When provided, a verdict change ALSO updates the V/?/X triage
-                         button active-fill on the matching card(s) — not just the
-                         border — so a verdict set from the Compare modal is reflected
-                         on the grid immediately (without a full re-render).
-
-    Returns:
-        A callable ``restyle(sys_id, triage)`` bound to this render's refs.
-    """
-    def _restyle_all(sys_id: str, triage: object) -> None:
-        """Update every visible card whose sys_id matches — apply triage border.
-
-        Desktop parity: _restyle_card at join_workbench.py:3344.
-
-        Also updates the V/?/X triage button active-fill on the matching card(s)
-        so a Compare verdict propagates to the grid buttons immediately.
-
-        Args:
-            sys_id: The candidate sys_id whose triage verdict changed.
-            triage: TriageState or dict[sys_id → verdict].
-        """
-        if isinstance(triage, TriageState):
-            verdict = triage.get(sys_id)
-        else:
-            verdict = triage.get(sys_id) if isinstance(triage, dict) else None
-
-        color = _TRIAGE_COLORS.get(verdict)
-        border = f"2px solid {color}" if color else "1px solid var(--border-light)"
-        for ref in card_refs.get(sys_id, []):
-            try:
-                ref.style(f"border-radius:8px; border:{border};")
-            except Exception:
-                pass
-
-        # Update the triage button active-fill on matching cards so a
-        # verdict change (e.g. from the Compare modal) is reflected on the grid's
-        # ✓/?/✗ buttons immediately — mirrors the in-card _make_triage_handler logic.
-        if triage_btn_refs is not None:
-            for btn_map in triage_btn_refs.get(sys_id, []):
-                for _v, _btn in btn_map.items():
-                    try:
-                        if _v == verdict:
-                            _c = _TRIAGE_COLORS.get(_v, "")
-                            _btn.style(
-                                f"min-height:44px; font-size:0.85rem; "
-                                f"background:{_c}; color:#fff;"
-                            )
-                        else:
-                            # element.style() UPDATES named props but
-                            # does NOT remove a previously-set background — so the prior
-                            # verdict button would stay lit.  Explicitly reset the fill
-                            # so only the active verdict button is highlighted.
-                            _btn.style(
-                                "min-height:44px; font-size:0.85rem; "
-                                "background:transparent; color:inherit;"
-                            )
-                    except Exception:
-                        pass
-
-    return _restyle_all
-
-
-# ---------------------------------------------------------------------------
-# Private card renderer (160×160 image-first, triage row, badge, Compare)
-# ---------------------------------------------------------------------------
-
-def _create_candidate_card(
-    cand,
-    triage: object = None,
-    on_browse_click: Optional[Callable] = None,
-    on_compare: Optional[Callable] = None,
-    *,
-    card_refs: dict | None = None,
-    triage_btn_refs: dict | None = None,
-    restyle_fn: Optional[Callable] = None,
-    on_set_as_anchor: Optional[Callable] = None,
-    on_add_as_join: Optional[Callable] = None,
-    on_add_to_puzzle: Optional[Callable] = None,
-    on_card_select: Optional[Callable] = None,
-    on_triage_change: Optional[Callable] = None,
-    selected: bool = False,
-    domain: str = "",
-    thumb_px: int = 160,
-    thumb_width: int = 300,
-) -> None:
-    """Render a single candidate card.
-
-    *domain* is the fragment's domain as the visitor reads it (a line under the
-    shelfmark; the grid's Domain filter and order use it).
-
-    *thumb_px* is the thumbnail height and *thumb_width* the width it is fetched
-    at (the visitor's card size, CARD_SIZES; Medium is 160 / 300).
-
-    Card layout (reading order):
-        ┌──────────────────────────────────────────┐
-        │ [thumbnail 160×160, full-width]          │  ← rounded-top, object-fit:cover
-        │ [library chip] [shelfmark]               │
-        │ [title — RTL, 2-line clamp, muted]       │
-        │ [👁 badge]   [triage: Y ? N]             │
-        │ [View in Browse] [Compare fragment]      │
-        └──────────────────────────────────────────┘
-
-    Security:
-        - Thumbnail URL via build_thumbnail_url() (proxy-only; Oxford fork preserved)
-        - Text fields rendered via ui.label (auto-escaped; no .html())
-        - Nested links use js_handler='(e) => e.stopPropagation()' (AST guard)
-        - Triage state is the caller-provided dict/TriageState — never safe_storage
-
-    ``card_refs`` is a render-scoped dict passed from ``create_candidate_grid``.
-    ``restyle_fn(sys_id, triage)`` is the closure returned by ``_make_restyle_fn``.
-    Callers that omit them fall back to a fresh local dict (cards can't be restyled
-    from outside, but no cross-session leak occurs).
-    """
-    from shared.joins_lab import badge_and_tooltip, snippet_html
-
-    if triage is None:
-        triage = {}
-
-    # Use render-scoped card_refs; fall back to a local (non-shared) dict.
-    _refs = card_refs if card_refs is not None else {}
-
-    thumb_url = build_thumbnail_url(
-        cand.sys_id,
-        cand.page,
-        shelfmark=cand.shelfmark,
-        library_code=cand.library_code,
-        width=thumb_width,
-    )
-    placeholder_style = _placeholder_style(thumb_px)
-
-    # Derive current verdict for initial render (both branches are identical)
-    current_verdict = triage.get(cand.sys_id) if triage else None
-
-    # Initial border reflects current triage state
-    color = _TRIAGE_COLORS.get(current_verdict)
-    initial_border = f"2px solid {color}" if color else "1px solid var(--border-light)"
-
-    # ── Compare handler — hoisted so image click can reuse it ──────────
-    # Carries the FULL candidate (uid / sys_id+page) to on_compare.
-    # NOT keyed by sys_id alone — same sys_id can appear on multiple folios.
-    _cand_ref = cand  # explicit closure capture
-
-    def _make_compare_handler(c=_cand_ref, handler=on_compare):
-        def _handler():
-            if handler:
-                handler(c)
-        return _handler
-
-    with ui.card().classes("w-full p-0").style(
-        f"border-radius:8px; border:{initial_border}; overflow:hidden;"
-    ) as card_el:
-        # Register card ref for restyle (keyed by sys_id — render-scoped)
-        _refs.setdefault(cand.sys_id, []).append(card_el)
-
-        # ── Thumbnail (160×160, full-width, rounded-top) ──────────────
-        if thumb_url:
-            # Proxy image with inline onerror → placeholder (NO handleImageError,
-            # NO direct-IIIF fallback).
-            # Click opens Compare for this candidate; cursor:pointer signals clickability.
-            img_el = ui.image(thumb_url).style(
-                f"width:100%; height:{thumb_px}px; object-fit:cover;"
-                "border-radius:8px 8px 0 0; flex-shrink:0; display:block; cursor:pointer;"
-            )
-            img_el.on("click", _make_compare_handler())
-            # Replace with a placeholder box on load error (no IIIF fallback).
-            img_el.on(
-                "error",
-                js_handler=(
-                    "(e) => {"
-                    " e.target.style.display='none';"
-                    " const ph=document.createElement('div');"
-                    " ph.innerHTML='&#128196;';"
-                    " ph.setAttribute('style','" + placeholder_style.replace("'", "\\'") + "');"
-                    " e.target.parentNode.insertBefore(ph,e.target);"
-                    "}"
-                ),
-            )
-        else:
-            # Synthetic sys_id: render placeholder directly.
-            # Placeholder is also clickable → opens Compare.
-            (
-                ui.element("div")
-                .style(placeholder_style + " cursor:pointer;")
-                .html("&#128196;")
-                .on("click", _make_compare_handler())
-            )
-
-        # ── Metadata column (below thumbnail) ─────────────────────────
-        with ui.column().classes("flex-grow min-w-0 gap-2 p-2"):
-
-            # Library chip + shelfmark row
-            with ui.row().classes("items-center gap-2 flex-wrap"):
-                # Per-card selection checkbox.  Toggles the
-                # candidate's sys_id in the page-level _selected set (same set the
-                # table feeds), so SELECTION-scoped bulk actions (Add-to-Puzzle /
-                # Add-to-List) work from the grid too.  Keyed by sys_id to match the
-                # table's selection semantics.
-                if on_card_select is not None:
-                    _sel_sid = cand.sys_id
-
-                    def _make_select_handler(sid=_sel_sid, _fn=on_card_select):
-                        def _h(e) -> None:
-                            # ValueChangeEventArguments carries .value; be defensive
-                            # and fall back to .args (raw payload) so the callback
-                            # always receives the correct boolean.
-                            val = getattr(e, "value", None)
-                            if val is None:
-                                val = getattr(e, "args", None)
-                            try:
-                                _fn(sid, bool(val))
-                            except Exception:
-                                pass
-                        return _h
-
-                    (
-                        ui.checkbox(value=selected)
-                        .props("dense")
-                        .classes("shrink-0")
-                        .on_value_change(_make_select_handler())
-                        .tooltip(tr("Select for bulk actions"))
-                    )
-
-                if cand.library_code:
-                    from genizah_core import get_library_display
-                    full_name = get_library_display(
-                        cand.library_code, short=False, lang=get_language()
-                    )
-                    ui.label(cand.library_code).classes(
-                        "text-xs px-2 py-0.5 rounded shrink-0"
-                    ).style(
-                        "background: var(--primary-100); color: var(--primary-700);"
-                    ).tooltip(full_name)
-
-                ui.label(cand.shelfmark or "?").classes(
-                    "text-sm font-semibold truncate"
-                )
-
-            if domain:
-                ui.label(domain).classes("text-xs truncate").style(
-                    "color: var(--text-secondary);"
-                ).mark("joins-card-domain")
-
-            # Title (RTL, truncated, muted)
-            if cand.title:
-                title_display = _truncate_title(cand.title)
-                ui.label(title_display).classes("text-sm").style(
-                    "color: var(--text-secondary); direction: rtl; "
-                    "overflow: hidden; display: -webkit-box; "
-                    "-webkit-line-clamp: 2; -webkit-box-orient: vertical;"
-                )
-
-            # Transcription snippet with highlighted search terms
-            # ONLY snippet_html()/htmlify() output passes to ui.html(sanitize=False).
-            # These helpers escape corpus text first, then inject <b style='color:#dc2626'>
-            # highlight spans — corpus text never reaches the DOM unescaped.
-            _snippet_source = getattr(cand, "full_text", None) or getattr(cand, "snippet", None) or ""
-            _highlight_pattern = getattr(cand, "highlight_pattern", None)
-            if _snippet_source:
-                _snippet_rendered = snippet_html(_snippet_source, _highlight_pattern)
-                ui.html(_snippet_rendered, sanitize=False).style(
-                    "direction:rtl; text-align:right; "
-                    "color:var(--text-secondary); font-size:0.75rem; "
-                    "overflow:hidden; display:-webkit-box; "
-                    "-webkit-line-clamp:3; -webkit-box-orient:vertical;"
-                )
-
-            # 👁 badge — badge_and_tooltip() precedence
-            # Rendered via ui.icon (auto-escaped; not .html())
-            icon_name, tooltip_text = badge_and_tooltip(cand)
-            if icon_name:
-                ui.icon(icon_name).classes("text-sm").style(
-                    "color: #f59e0b;"  # var(--accent-amber)
-                ).tooltip(tr(tooltip_text))
-
-            # Triage + action row
-            # ✓ / ? / ✗ icon-glyph buttons with Mark-yes/maybe/no tooltips (desktop parity);
-            # browse + compare icon-only buttons in the SAME row.
-            # Render-local per-card button refs so the click handler can update
-            # fills immediately — not only when the grid is later rebuilt.
-            # Refs are per-card local dict, never module-global.
-            _triage_btn_refs: dict[str, object] = {}  # verdict → button element
-
-            browse_url = build_browse_url(cand)
-            with ui.row().classes("gap-1 items-center justify-between w-full"):
-                # ── left cluster: ✓ / ? / ✗ triage icon-glyph buttons ────────
-                with ui.row().classes("gap-1 items-center"):
-                    for verdict in ("yes", "maybe", "no"):
-                        _v = verdict  # closure capture
-                        _sid = cand.sys_id
-                        _v_icon = TRIAGE_ICONS[verdict]
-                        _glyph = _v_icon["glyph"]
-                        _v_color = _v_icon["color"]
-                        _tooltip_key = _v_icon["tooltip"]
-
-                        # Active state: filled background in triage color
-                        if current_verdict == verdict:
-                            btn_style = (
-                                f"min-height:44px; font-size:0.85rem; "
-                                f"background:{_v_color}; color:#fff;"
-                            )
-                        else:
-                            btn_style = "min-height:44px; font-size:0.85rem;"
-
-                        def _make_triage_handler(
-                            v=_v, sid=_sid, t=triage, _rf=restyle_fn,
-                            _btn_refs=_triage_btn_refs, _otc=on_triage_change,
-                        ):
-                            def _handler():
-                                if isinstance(t, TriageState):
-                                    t.set(sid, v)
-                                elif isinstance(t, dict):
-                                    t[sid] = v
-                                if _rf is not None:
-                                    _rf(sid, t)
-                                # Immediately update triage button fills (not only on grid rebuild)
-                                for _verdict, _btn in _btn_refs.items():
-                                    try:
-                                        if _verdict == v:
-                                            _c = _TRIAGE_COLORS.get(_verdict, "")
-                                            _btn.style(
-                                                f"min-height:44px; font-size:0.85rem; "
-                                                f"background:{_c}; color:#fff;"
-                                            )
-                                        else:
-                                            # Explicitly clear the prior
-                                            # verdict's fill — element.style() does NOT
-                                            # remove a previously-set background, so without
-                                            # this the previously-clicked button stays lit
-                                            # (all three could be highlighted at once).
-                                            _btn.style(
-                                                "min-height:44px; font-size:0.85rem; "
-                                                "background:transparent; color:inherit;"
-                                            )
-                                    except Exception:
-                                        pass
-                                # Notify the page so the verdict is PERSISTED
-                                # (the grid mutates the triage dict locally; without this
-                                # callback _persist_state never runs → verdict lost on
-                                # restore). Best-effort — never break the click handler.
-                                if _otc is not None:
-                                    try:
-                                        _otc(sid, v)
-                                    except Exception:
-                                        pass
-                            return _handler
-
-                        _btn_el = (
-                            ui.button(_glyph)
-                            .props("flat dense")
-                            .style(btn_style)
-                            .tooltip(tr(_tooltip_key))
-                            .on("click", _make_triage_handler())
-                        )
-                        _triage_btn_refs[verdict] = _btn_el
-
-                # Register this card's triage-button map into the
-                # render-scoped dict so the restyle fn can update the ✓/?/✗ active
-                # fill when a verdict changes elsewhere (e.g. from the Compare modal).
-                if triage_btn_refs is not None:
-                    triage_btn_refs.setdefault(cand.sys_id, []).append(_triage_btn_refs)
-
-                # ── right cluster: browse + compare icon-only buttons ─
-                with ui.row().classes("gap-1 items-center"):
-                    # Browse icon — a real link that opens /browse in a new tab, so
-                    # the Lab is never replaced and Ctrl/middle-click and the browser's
-                    # "Open in new tab" work too. It was a button that set
-                    # window.location.href, which replaced the Lab and ignored Ctrl+click.
-                    with ui.link(target=browse_url, new_tab=True).classes("no-underline"):
-                        (
-                            ui.button(icon="menu_book")
-                            .props(f'flat dense aria-label="{tr("View in Browse")}"')
-                            .style("min-height:44px;")
-                            .tooltip(tr("View in Browse"))
-                        )
-
-                    # Compare icon button
-                    # Reuses the hoisted _make_compare_handler (defined above the card)
-                    # which carries the FULL candidate. NOT keyed by sys_id alone —
-                    # same sys_id can appear on multiple folios.
-                    (
-                        ui.button(icon="compare_arrows")
-                        .props("flat dense")
-                        .style("min-height:44px;")
-                        .tooltip(tr("Compare fragment"))
-                        .on("click", _make_compare_handler())
-                    )
-
-                    # Set as Anchor — pivots the workbench in place
-                    # (triage resets; no confirm dialog — not destructive).
-                    if on_set_as_anchor is not None:
-                        _sid_capture = cand.sys_id
-
-                        def _make_anchor_handler(sid=_sid_capture, _fn=on_set_as_anchor):
-                            def _h():
-                                _fn(sid)
-                            return _h
-
-                        (
-                            ui.button(icon="push_pin")
-                            .props("flat dense")
-                            .style("min-height:44px;")
-                            .tooltip(tr("Pivot the workbench: make this fragment the new anchor"))
-                            .on("click", _make_anchor_handler())
-                        )
-
-                    # Add as Join — community write, login-gated.
-                    # The callback handles anonymous/auth branching; the card passes
-                    # the candidate sys_id + shelfmark to the handler.
-                    if on_add_as_join is not None:
-                        _aj_sid = cand.sys_id
-                        _aj_sm = cand.shelfmark or "?"
-
-                        def _make_add_join_handler(sid=_aj_sid, sm=_aj_sm, _fn=on_add_as_join):
-                            def _h():
-                                _fn(sid, sm)
-                            return _h
-
-                        (
-                            ui.button(icon="add_link")
-                            .props("flat dense color=primary")
-                            .style("min-height:44px;")
-                            .tooltip(tr("Add as Join"))
-                            .on("click", _make_add_join_handler())
-                        )
-
-                    # Add to Puzzle — stages the ANCHOR + this ONE
-                    # candidate into the puzzle and navigates to /puzzle.  The
-                    # callback (joins_lab._on_add_candidate_to_puzzle_click) builds the
-                    # [anchor, candidate] puzzle_staging payload.
-                    if on_add_to_puzzle is not None:
-                        _ap_sid = cand.sys_id
-
-                        def _make_add_puzzle_handler(sid=_ap_sid, _fn=on_add_to_puzzle):
-                            def _h():
-                                _fn(sid)
-                            return _h
-
-                        (
-                            ui.button(icon="extension")
-                            .props("flat dense")
-                            .style("min-height:44px;")
-                            .mark("grid_card_add_to_puzzle")
-                            .tooltip(tr("Add anchor + this candidate to the Fragment Puzzle"))
-                            .on("click", _make_add_puzzle_handler())
-                        )
-
-
-# ---------------------------------------------------------------------------
 # Filter dialog (opens as ui.dialog popover)
 # ---------------------------------------------------------------------------
 
 def open_filter_dialog(
     filter_state: dict,
-    enrichment: dict,
-    enrichment_ready: bool,
     on_apply: Callable,
     on_reset: Callable,
     *,
@@ -1116,8 +613,6 @@ def open_filter_dialog(
 
     Args:
         filter_state:     Current filter state dict (mutated in place on Apply).
-        enrichment:       dict[sys_id → {material, width_cm, height_cm, domain, ...}]
-        enrichment_ready: True when enrichment batch has completed.
         on_apply:         Called after Apply closes the dialog.
         on_reset:         Called after Reset closes the dialog.
         fjms:             Returns the FJMS service; without it, no features button.
@@ -1145,25 +640,19 @@ def open_filter_dialog(
                         "matching manuscript stays.")).classes("text-xs").style(
                 "color: var(--text-muted); max-width: 360px; white-space: normal;")
 
-        # 2. Size mismatch against the anchor (disabled until enrichment ready).
-        # "Has dimensions data" went with the size filters into the
-        # features.
-        mismatch_sw = ui.switch(tr("Exclude size mismatch"), value=bool(filter_state.get("exclude_mismatch", False)))
-        if not enrichment_ready:
-            mismatch_sw.disable()
-
-        # 3. Triage state (multi-select)
+        # 2. Triage state (multi-select)
         # Values stay the English keys the filter compares against; only the
         # labels are translated (they were shown in English to Hebrew users).
-        triage_opts = {v: tr(v) for v in ("All", "Not triaged", "Yes", "Maybe", "No")}
+        triage_opts = {"All": tr("All"), "Not triaged": tr("Not marked"), "Yes": tr("Fits"),
+                       "Maybe": tr("Maybe"), "No": tr("No")}
         tri_sel = ui.select(
             options=triage_opts,
             value=list(filter_state.get("triage_states") or []),
-            label=tr("Triage state"),
+            label=tr("Your marks"),
             multiple=True,
         ).props("dense outlined use-chips").classes("w-full")
 
-        # 4. Text filter
+        # 3. Text filter
         text_inp = ui.input(
             placeholder=tr("Filter by shelfmark…"),
             value=filter_state.get("text_q", ""),
@@ -1173,7 +662,6 @@ def open_filter_dialog(
             def _do_reset():
                 filter_state.update({
                     "criteria": {},
-                    "exclude_mismatch": False,
                     "triage_states": [],
                     "text_q": "",
                 })
@@ -1182,7 +670,6 @@ def open_filter_dialog(
 
             def _do_apply():
                 filter_state["criteria"] = dict(draft["criteria"])
-                filter_state["exclude_mismatch"] = bool(mismatch_sw.value)
                 filter_state["triage_states"] = list(tri_sel.value or [])
                 filter_state["text_q"] = text_inp.value or ""
                 dlg.close()
@@ -1195,7 +682,7 @@ def open_filter_dialog(
 
 
 # ---------------------------------------------------------------------------
-# Table view renderer (sortable 8-column multi-select table)
+# Table view renderer (sortable, several rows selectable)
 # ---------------------------------------------------------------------------
 
 def create_candidate_table(
@@ -1210,19 +697,21 @@ def create_candidate_table(
     on_add_to_list: Optional[Callable] = None,
     on_add_as_join: Optional[Callable] = None,
     on_triage_change: Optional[Callable] = None,
+    fits: Optional[dict] = None,
 ) -> ui.element:
     """Render the multi-select sortable table view of candidates.
 
     Args:
+        fits:              How the pages found from the missing words stand at the tear
+                           (candidate_cards.fits_of): their lines are the snippet.
         candidates:        Filtered (not paginated) list of Candidate objects.
         triage:            TriageState or dict[sys_id → verdict].
         enrichment:        dict[sys_id → {material, width_cm, height_cm, ...}]
         sort_mode:         'score' (default, desc), 'vs_rank' (asc when 👁 ON), or
                            'given' (keep the candidates' order).
         on_compare:        Optional callback(cand) launched on row double-click.
-        restyle_fn:        Optional render-scoped restyle callable from _make_restyle_fn().
-                           When None, bulk-triage verdict changes are recorded in triage but
-                           the visual border update is deferred until the next full re-render.
+        restyle_fn:        Optional callable(sys_id, triage) for cards shown elsewhere; the
+                           table's own marks change at once.
         on_selection_change: Optional Callable[[list], None] — called from the selection
                            handler with the current list of selected sys_ids.  Defaults to
                            None (callers without it are unaffected — backward
@@ -1256,8 +745,8 @@ def create_candidate_table(
     if enrichment is None:
         enrichment = {}
 
-    rows = _make_table_rows(candidates, triage, enrichment, sort_mode=sort_mode)
-    columns = get_table_columns()
+    rows = _make_table_rows(candidates, triage, enrichment, sort_mode=sort_mode, fits=fits)
+    columns = get_table_columns(any(row["snippet"] for row in rows))
 
     with ui.column().classes("w-full gap-2") as outer:
         # Bulk-triage bar — appears when rows are selected
@@ -1272,11 +761,7 @@ def create_candidate_table(
 
         with bulk_bar:
             bulk_count_label = ui.label(tr("Mark N selected as:").replace("N", "0"))
-            for verdict, label, v_color in [
-                ("yes", tr("Yes"), _TRIAGE_COLORS["yes"]),
-                ("maybe", tr("Maybe"), _TRIAGE_COLORS["maybe"]),
-                ("no", tr("No"), _TRIAGE_COLORS["no"]),
-            ]:
+            for verdict, word in MARK_WORDS.items():
                 _v = verdict
 
                 def _make_bulk_handler(v=_v, _rf=restyle_fn, _otc=on_triage_change):
@@ -1289,6 +774,10 @@ def create_candidate_table(
                         if _rf is not None:
                             for sid in selected_sys_ids:
                                 _rf(sid, triage)
+                        for row in table.rows:
+                            if row["sys_id"] in selected_sys_ids:
+                                row["triage"] = _TRIAGE_GLYPHS[v]
+                        table.update()
                         # Persist the bulk verdict change (else lost on restore).
                         if _otc is not None:
                             try:
@@ -1297,9 +786,8 @@ def create_candidate_table(
                                 pass
                     return _handler
 
-                ui.button(label).props("flat dense").style(
-                    f"color:{v_color};"
-                ).on("click", _make_bulk_handler())
+                ui.button(tr(word)).props("flat dense no-caps").classes(
+                    f"jl-bulk-mark is-{verdict}").on("click", _make_bulk_handler())
 
             # Add as Join — PAIRWISE (anchor + exactly ONE
             # candidate).  Enabled only when exactly one row is selected; the
@@ -1341,15 +829,22 @@ def create_candidate_table(
             selection="multiple",
         ).classes("w-full joins-candidate-table")
 
-        # Row double-click → Compare
+        # A shelfmark opens Compare, and so does a double click on its row
         if on_compare:
+            table.add_slot("body-cell-shelfmark", (
+                '<q-td :props="props"><button type="button" class="jl-table-compare" dir="ltr" translate="no" '
+                """@click="() => $parent.$emit('compare', props.row)">{{ props.value }}</button></q-td>"""))
+            table.on("compare", lambda e: _compare_uid((e.args or {}).get("uid")))
+
+            def _compare_uid(uid) -> None:
+                found = next((c for c in candidates if getattr(c, "uid", None) == uid), None)
+                if found is not None:
+                    on_compare(found)
+
             def _on_row_dblclick(e):
-                uid = e.args.get("uid") or e.args.get("key")
-                # Find the matching candidate by uid
-                for c in candidates:
-                    if getattr(c, "uid", None) == uid:
-                        on_compare(c)
-                        break
+                # Quasar's row events carry [event, row, index]
+                row = e.args[1] if isinstance(e.args, list) and len(e.args) > 1 else e.args
+                _compare_uid(row.get("uid") if isinstance(row, dict) else None)
             table.on("rowDblclick", _on_row_dblclick)
 
         # Track selection for bulk-triage bar
@@ -1437,7 +932,7 @@ def _facet_select(filter_state: dict, key: str, rows: list, label: str,
             depths.append(0)
     sel = ui.select(
         options=options, value=current, label=label, multiple=True, clearable=True,
-    ).props("dense outlined options-dense").classes("w-40").mark(marker)
+    ).props("dense outlined options-dense").classes("jl-bar-select").mark(marker)
     nest_options(sel, depths)
 
     def _show(values) -> None:
@@ -1498,66 +993,127 @@ def _facet_select(filter_state: dict, key: str, rows: list, label: str,
     return sel
 
 
+def filters_on(filter_state: dict) -> int:
+    """How many filters are on, Library and Domain among them (the phone's one Filter button)."""
+    return more_filters_count(filter_state) + sum(
+        bool(filter_state.get(key)) for key in ("libraries", "domains"))
+
+
+def results_count_text(total: int) -> str:
+    return tr("1 fragment") if total == 1 else tr("{n} fragments").format(n=total)
+
+
+def _view_controls(look: ResultsLook) -> None:
+    """The size of the pictures (cards and rows only), and the switch between them and the table."""
+    sizes = list(CARD_SIZES)
+    at = sizes.index(normalize_card_size(look.size))
+    with ui.element("div").classes("jl-bar-view"):
+        if look.on_size is not None and not look.table:
+            for step, icon, label in ((-1, "remove", "Smaller images"), (1, "add", "Larger images")):
+                to = at + step
+                button = ui.button(icon=icon, color=None, on_click=lambda t=to: look.on_size(sizes[t])).props(
+                    f'flat dense round aria-label="{tr(label)}"').classes("jl-icon").mark(
+                    f"joins-images-{'larger' if step > 0 else 'smaller'}").tooltip(tr(label))
+                button.set_enabled(0 <= to < len(sizes))
+        if look.on_table is not None:
+            with ui.element("div").classes("jl-seg").props(f'role=group aria-label="{tr("Display")}"'):
+                shown = ("view_agenda", "Results with their images") if look.rows else (
+                    "grid_view", "Results with their images")
+                for table, (icon, label) in ((False, shown), (True, ("table_rows", "Results in a table"))):
+                    on = table == look.table
+                    ui.button(icon=icon, color=None, on_click=lambda t=table: look.on_table(t)).props(
+                        f'flat dense aria-label="{tr(label)}" aria-pressed={"true" if on else "false"}'
+                    ).classes("jl-seg-item" + (" is-on" if on else "")).mark(
+                        f"joins-view-{'table' if table else 'cards'}").tooltip(tr(label))
+
+
+def suggestions_note() -> str:
+    """Where the visual similarity suggestions come from: a fragment without one may look alike too."""
+    return tr('The suggestions come from a computer algorithm that went over about half of the Genizah fragments. '
+              'They should not be taken as complete.')
+
+
+def suggestions_tip() -> None:
+    """The note as the tooltip of the element whose slot this is called in."""
+    ui.tooltip(suggestions_note()).classes("jl-tip")
+
+
+def look_alike_box(look: ResultsLook) -> None:
+    """"Only visual similarity suggestions (3)": beside the count, since it narrows what is counted. With
+    none it cannot be checked, but it can always be unchecked."""
+    if look.alike is None or look.on_alike is None:
+        return
+    box = ui.checkbox(f"{tr('Only visual similarity suggestions')} ({look.alike})", value=look.alike_on).props(
+        "dense").classes("jl-bar-alike").mark("joins-only-look-alikes")
+    with box:
+        suggestions_tip()
+    box.set_enabled(bool(look.alike or look.alike_on))
+    box.on_value_change(lambda e: look.on_alike(bool(e.value)))
+
+
 def candidates_toolbar(total: int, *, all_candidates: list, filter_state: dict,
-                       enrichment: dict, enrichment_ready: bool, triage, anchor_sys_id: str,
-                       order: str,
+                       enrichment: dict, enrichment_ready: bool, triage, order: str,
                        on_order_change: Optional[Callable], on_filter_change: Optional[Callable],
                        on_filter_open: Optional[Callable],
                        criteria_matched: Optional[set] = None, catalogue_ok: bool = True,
-                       notices: tuple = ()) -> None:
-    """The row above the cards or the table: the count, then Library, Domain, Sort
-    and More filters…; under it, *notices* (filters not applied yet, or that could
-    not be applied)."""
-    with ui.row().classes("w-full items-center justify-between"):
-        ui.label(f"{tr('Candidates')} ({total})").classes(
-            "text-base font-semibold"
-        )
-        with ui.row().classes("items-center gap-1"):
-            if on_filter_change is not None:
-                lib_opts, dom_opts = facet_options(
-                    all_candidates, filter_state, enrichment, triage, anchor_sys_id,
-                    get_language() == "he", criteria_matched=criteria_matched,
-                    catalogue_ok=catalogue_ok)
-                # Each shows only the chosen values, or hides them, and counts
-                # the candidates the other filters keep.
-                _facet_select(filter_state, "libraries", lib_opts, tr("Library"),
-                              "joins-filter-library", True, on_filter_change,
-                              mode_key="libraries_mode")
-                # Domain comes with the enrichment, so it waits for it.
-                _facet_select(filter_state, "domains", dom_opts, tr("Domain"),
-                              "joins-filter-domain", enrichment_ready, on_filter_change,
-                              mode_key="domains_mode")
-            if on_order_change is not None:
-                order_sel = ui.select(
-                    {"rank": tr("Rank"), "library": tr("Library"),
-                     "domain": tr("Domain")},
-                    value=normalize_order(order),
-                    label=tr("Sort"),
-                ).props("dense outlined").classes("w-28").mark("joins-order")
-                order_sel.on_value_change(
-                    lambda e: on_order_change(normalize_order(e.value))
-                )
-            if on_filter_open is not None:
-                n = more_filters_count(filter_state)
-                ui.button(
-                    tr("More filters…") + (f" ({n})" if n else ""),
-                    on_click=on_filter_open,
-                ).props("flat dense no-caps").mark("joins-more-filters").tooltip(
-                    tr("Filter candidates")
-                )
+                       notices: tuple = (), look: Optional[ResultsLook] = None) -> None:
+    """The bar above the results, one line where it fits: how many there are, only those that look
+    alike, then Library, Domain, Sort, More filters… and the view. On a phone what follows waits behind
+    one Filter button.
+    Under it, *notices* (filters not applied yet, or that could not be applied).
+
+    A single result has nothing to filter or sort, so it stands alone, unless a filter made it so.
+    """
+    look = look or ResultsLook()
+    n_filters = filters_on(filter_state)
+    with ui.element("div").classes("jl-bar").mark("joins-results-bar"):
+        ui.label(look.count_text or results_count_text(total)).classes("jl-bar-count").mark("joins-count")
+        if len(all_candidates) > 1 or look.alike_on:
+            look_alike_box(look)
+        if len(all_candidates) > 1 or n_filters:
+            ui.button(tr("Filter") + (f" ({n_filters})" if n_filters else ""), icon="filter_list").props(
+                "outline dense no-caps").classes("jl-bar-toggle").mark("joins-filter-toggle").on(
+                "click", js_handler="(e) => e.currentTarget.closest('.jl-bar').classList.toggle('is-open')")
+            with ui.element("div").classes("jl-bar-filters"):
+                if on_filter_change is not None:
+                    lib_opts, dom_opts = facet_options(
+                        all_candidates, filter_state, enrichment, triage,
+                        get_language() == "he", criteria_matched=criteria_matched,
+                        catalogue_ok=catalogue_ok)
+                    # Each shows only the chosen values, or hides them, and counts
+                    # the candidates the other filters keep.
+                    _facet_select(filter_state, "libraries", lib_opts, tr("Library"),
+                                  "joins-filter-library", True, on_filter_change,
+                                  mode_key="libraries_mode")
+                    # Domain comes with the enrichment, so it waits for it.
+                    _facet_select(filter_state, "domains", dom_opts, tr("Domain"),
+                                  "joins-filter-domain", enrichment_ready, on_filter_change,
+                                  mode_key="domains_mode")
+                if on_order_change is not None:
+                    order_sel = ui.select(
+                        {"rank": tr(look.own_order), "library": tr("Library"), "domain": tr("Domain")},
+                        value=normalize_order(order), label=tr("Sort"),
+                    ).props("dense outlined options-dense").classes("jl-bar-select").mark("joins-order")
+                    order_sel.on_value_change(lambda e: on_order_change(normalize_order(e.value)))
+                if on_filter_open is not None:
+                    n = more_filters_count(filter_state)
+                    ui.button(
+                        tr("More filters…") + (f" ({n})" if n else ""), on_click=on_filter_open,
+                    ).props("flat dense no-caps").classes("jl-link").mark("joins-more-filters").tooltip(
+                        tr("Filter candidates"))
+                _view_controls(look)
     for notice in notices:
         ui.label(notice).classes("text-sm").style("color: var(--text-secondary);").mark(
             "joins-filter-notice")
 
 
 # ---------------------------------------------------------------------------
-# Public grid factory (paginated, triage-aware, 160×160 thumbnails)
+# Public grid factory (paginated; cards or rows)
 # ---------------------------------------------------------------------------
 
 def create_candidate_grid(
     candidates: list,
     *,
-    on_browse_click: Optional[Callable] = None,
     on_compare: Optional[Callable] = None,
     triage: object = None,
     page: int = 0,
@@ -1565,7 +1121,6 @@ def create_candidate_grid(
     enrichment: Optional[dict] = None,
     enrichment_ready: bool = False,
     filter_state: Optional[dict] = None,
-    anchor_sys_id: str = '',
     on_page_change: Optional[Callable] = None,
     on_filter_open: Optional[Callable] = None,
     on_restyle_ready: Optional[Callable] = None,
@@ -1578,7 +1133,7 @@ def create_candidate_grid(
     # Per-card selection toggle (sys_id, is_selected) → page _selected set
     on_card_select: Optional[Callable] = None,
     selected_sys_ids: Optional[set] = None,
-    # Per-card triage verdict change (sys_id, verdict) → page persist hook.
+    # Per-card triage verdict change (sys_id, verdict or None) → page persist hook.
     # WITHOUT this the grid mutates the triage dict locally but never persists, so
     # Y/?/X verdicts are lost on a session restore.
     on_triage_change: Optional[Callable] = None,
@@ -1586,8 +1141,8 @@ def create_candidate_grid(
     # The candidates arrive already in that order (compute_filtered).
     order: str = "rank",
     on_order_change: Optional[Callable] = None,
-    # The visitor's card size, a CARD_SIZES key (Medium by default).
-    card_size: str = 'm',
+    # Cards or rows, their size, the count's words and the view switch.
+    look: Optional[ResultsLook] = None,
     # The Library and Domain filters in the toolbar. all_candidates is
     # the list before filtering (their options and counts); on_filter_change() is
     # called after one of them changed filter_state in place.
@@ -1599,11 +1154,11 @@ def create_candidate_grid(
     catalogue_ok: bool = True,
     notices: tuple = (),
 ) -> ui.element:
-    """Render a paginated candidate grid with triage, 👁 badge, and Compare hook.
+    """The results, 24 a page: cards for the fragments that look alike, rows with the matching
+    lines for a search (``look.rows``), under the bar with the count and the filters.
 
     Args:
         candidates:       Full filtered list of shared.joins_lab.Candidate objects.
-        on_browse_click:  Optional Python callback for browse links (test hook).
         on_compare:       Optional callback(cand) for the Compare button — receives the
                           FULL candidate (uid/(sys_id,page)) NOT just sys_id.
         triage:           TriageState or dict[sys_id → verdict]. Shared single source
@@ -1612,22 +1167,22 @@ def create_candidate_grid(
         enrichment:       dict[sys_id → {material, width_cm, height_cm, ...}].
         enrichment_ready: True once enrichment batch has completed.
         filter_state:     Current filter dialog state dict.
-        anchor_sys_id:    The anchor's sys_id — excluded from self-match display.
         on_page_change:   Callback(page: int) for Prev/Next pagination clicks.
         on_filter_open:   Callback() for the More filters… button.
         all_candidates:   The candidates before filtering. With some, a filter that
                           leaves none keeps the toolbar, so it can be undone.
         on_filter_change: Callback() after the toolbar's Library or Domain filter
                           changed filter_state; no such filters without it.
+        look:             ResultsLook: cards or rows, their size, the count's words.
         order:            The order shown in the Sort control.
         on_order_change:  Callback(order) when the visitor picks another order; no
                           Sort control without it.
         criteria_matched, catalogue_ok: as for compute_filtered (the toolbar's counts).
         notices:          Lines under the toolbar (filters not applied yet, or that
                           could not be applied).
-        on_restyle_ready: Optional callback(restyle_fn) invoked with the render-scoped
-                          restyle function immediately after the grid is built.
-                          The page stores this so Compare verdicts can restyle grid cards.
+        on_restyle_ready: Optional callback(show) once the results are built: show(sys_id)
+                          makes every card of that manuscript show its mark again (the page
+                          calls it for a mark set in Compare).
 
     Returns:
         The outer ui.column() element wrapping the section header + grid + pagination.
@@ -1639,13 +1194,8 @@ def create_candidate_grid(
     if filter_state is None:
         filter_state = {}
 
-    # Per-render card_refs dict — never module-global, never shared across users.
-    _render_card_refs: dict = {}
-    # Per-render triage-button refs — sys_id → list of {verdict → button}
-    # maps, one per card.  Passed to the restyle fn so a Compare verdict updates the
-    # grid's ✓/?/✗ button fills immediately.
-    _render_triage_btn_refs: dict = {}
-    _render_restyle = _make_restyle_fn(_render_card_refs, _render_triage_btn_refs)
+    look = look or ResultsLook()
+    book = MarkBook(triage)     # this render's own: never shared between visitors
 
     total = len(candidates)
     page_slice, current_page, total_pages = paginate(candidates, page)
@@ -1653,10 +1203,10 @@ def create_candidate_grid(
     header = dict(
         all_candidates=list(all_candidates or []), filter_state=filter_state,
         enrichment=enrichment, enrichment_ready=enrichment_ready, triage=triage,
-        anchor_sys_id=anchor_sys_id, order=order,
+        order=order,
         on_order_change=on_order_change, on_filter_change=on_filter_change,
         on_filter_open=on_filter_open, criteria_matched=criteria_matched,
-        catalogue_ok=catalogue_ok, notices=tuple(notices or ()),
+        catalogue_ok=catalogue_ok, notices=tuple(notices or ()), look=look,
     )
 
     with ui.column().classes("w-full gap-2") as outer:
@@ -1676,33 +1226,25 @@ def create_candidate_grid(
             # Section header row: the count, the filters, Sort
             candidates_toolbar(total, **header)
 
-            # Responsive grid. Medium: 1 col <640px, 2 col 640–1023px, 3 col
-            # ≥1024px; Small fits 4 at ≥1024px, Large 2 (CARD_SIZES).
-            cols_classes, thumb_px, thumb_width = CARD_SIZES[normalize_card_size(card_size)]
-            with ui.grid().classes(f"w-full gap-2 grid {cols_classes}").mark(
-                "joins-candidate-grid"
-            ):
-                _sel_set = selected_sys_ids if selected_sys_ids is not None else set()
-                _hebrew = get_language() == "he"
+            cls, card_px, row_px, width = CARD_SIZES[normalize_card_size(look.size)]
+            actions = CardActions(
+                on_compare=on_compare, on_set_as_anchor=on_set_as_anchor,
+                on_add_as_join=on_add_as_join, on_add_to_puzzle=on_add_to_puzzle,
+                on_card_select=on_card_select, on_triage_change=on_triage_change)
+            chosen = selected_sys_ids if selected_sys_ids is not None else set()
+            hebrew = get_language() == "he"
+            draw, px = ((functools.partial(candidate_row, hits=look.hits, fits=look.fits), row_px) if look.rows
+                        else (candidate_card, card_px))
+            with ui.element("div").classes(f"{'jl-rows' if look.rows else 'jl-cards'} {cls}").mark(
+                    "joins-candidate-grid"):
                 for cand in page_slice:
-                    _create_candidate_card(
-                        cand,
-                        triage=triage,
-                        on_browse_click=on_browse_click,
-                        on_compare=on_compare,
-                        card_refs=_render_card_refs,
-                        triage_btn_refs=_render_triage_btn_refs,
-                        restyle_fn=_render_restyle,
-                        on_set_as_anchor=on_set_as_anchor,
-                        on_add_as_join=on_add_as_join,
-                        on_add_to_puzzle=on_add_to_puzzle,
-                        on_card_select=on_card_select,
-                        on_triage_change=on_triage_change,
-                        selected=cand.sys_id in _sel_set,
-                        domain=candidate_domain_label(cand, enrichment, _hebrew),
-                        thumb_px=thumb_px,
-                        thumb_width=thumb_width,
-                    )
+                    line, tip = subject_line(cand, candidate_domain_label(cand, enrichment, hebrew))
+                    draw(cand, book=book, actions=actions,
+                         thumb_url=build_thumbnail_url(
+                             cand.sys_id, cand.page, shelfmark=cand.shelfmark,
+                             library_code=cand.library_code, width=width),
+                         browse_url=build_browse_url(cand),
+                         line=line, tip=tip, px=px, selected=cand.sys_id in chosen)
 
             # Pagination controls: ‹ Prev | Page N of M | Next ›
             if total_pages > 1:
@@ -1716,13 +1258,9 @@ def create_candidate_grid(
                     if on_page_change is not None and _cp < _tp - 1:
                         on_page_change(_cp + 1)
 
-                # RTL: reverse the row for Hebrew (app idiom — joins_lab.py:1169 —
-                # it does NOT rely on browser flex auto-flip), so ‹ Prev (הקודם) is
-                # on the RIGHT and Next › (הבא) on the LEFT.
-                _pg_dir = "flex-row-reverse" if is_rtl() else "flex-row"
-                with ui.row().classes(
-                    f"w-full items-center justify-center gap-2 mt-2 {_pg_dir}"
-                ):
+                # The document is right to left in Hebrew, so the row turns by itself: ‹ Prev (הקודם)
+                # on the right and Next › (הבא) on the left. Reversing it here turned it back.
+                with ui.row().classes("w-full items-center justify-center gap-2 mt-2"):
                     ui.button(tr("‹ Prev"), on_click=_prev_click).props("flat dense").props(
                         "disable" if current_page == 0 else ""
                     )
@@ -1735,7 +1273,7 @@ def create_candidate_grid(
     # can update card borders without a full re-render.
     if on_restyle_ready is not None:
         try:
-            on_restyle_ready(_render_restyle)
+            on_restyle_ready(book.show)
         except Exception:
             pass
 

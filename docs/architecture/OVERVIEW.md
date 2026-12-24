@@ -190,6 +190,10 @@ Curated pointers, not a listing.
   `shared/puzzle_image_ids.py` (a saved fragment's NLI image found again after NLI renumbered
   its ids), `shared/background_removal.py`; web page `web/pages/puzzle.py`; desktop
   `desktop/puzzle.py` and `desktop/join_workbench.py`.
+- **The website's Joins Lab.** `web/pages/joins_lab.py` (the page), `joins_ways.py`, `joins_fill.py`,
+  `joins_sentence.py`, `joins_start.py`; `web/components/joins_fragment_panel.py`, `joins_builder.py`,
+  `joins_simple.py`, `joins_live.py`, `candidate_cards.py`, `candidate_grid.py`, `compare_modal.py`.
+  `shared/torn_lines.py` finds the other piece from the words at the tear, in the search workers.
 - **Visual Atlas** ([web/atlas_assets.py](../../web/atlas_assets.py), `web/pages/atlas.py`,
   bake-time tests under `tests/atlas_bake/`), the **browser extension** (`extension/`), the
   **public Search API** ([web/search_api.py](../../web/search_api.py),

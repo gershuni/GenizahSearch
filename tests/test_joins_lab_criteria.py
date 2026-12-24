@@ -33,8 +33,7 @@ def _cands(*pairs):
 
 
 def _state(**over):
-    state = {"criteria": {}, "exclude_mismatch": False,
-             "triage_states": [], "text_q": "", "libraries": [], "domains": []}
+    state = {"criteria": {}, "triage_states": [], "text_q": "", "libraries": [], "domains": []}
     state.update(over)
     return state
 
@@ -48,7 +47,7 @@ def _keys(cands):
 def test_the_features_keep_every_candidate_page_of_a_matching_manuscript():
     cands = _cands((A, 1), (B, 3), (A, 7), (C, 2))
     got = compute_filtered(cands, _state(criteria={"material": {"values": ["Vellum"]}}),
-                           {}, {}, "", hebrew=False, criteria_matched={A})
+                           {}, {}, hebrew=False, criteria_matched={A})
     assert _keys(got) == [(A, 1), (A, 7)]
 
 
@@ -57,32 +56,32 @@ def test_no_answer_yet_or_a_failed_one_filters_nothing():
     show unfiltered (the page says why), never an empty list (rule 9)."""
     cands = _cands((A, 1), (B, 3))
     state = _state(criteria={"material": {"values": ["Vellum"]}})
-    assert _keys(compute_filtered(cands, state, {}, {}, "", hebrew=False,
+    assert _keys(compute_filtered(cands, state, {}, {}, hebrew=False,
                                   criteria_matched=None)) == [(A, 1), (B, 3)]
     # An answer that keeps none is an answer: nothing matches
-    assert compute_filtered(cands, state, {}, {}, "", hebrew=False,
+    assert compute_filtered(cands, state, {}, {}, hebrew=False,
                             criteria_matched=set()) == []
 
 
-def test_unreadable_catalogue_data_leaves_the_filters_that_read_it_off():
-    """Size mismatch and Domain read the enrichment. When it could not be read, an
-    empty enrichment would hide every candidate under Domain: they stand down."""
+def test_unreadable_catalogue_data_leaves_the_domain_filter_off():
+    """Domain reads the enrichment. When it could not be read, an empty enrichment
+    would hide every candidate: the filter stands down."""
     cands = _cands((A, 1), (B, 3))
-    state = _state(exclude_mismatch=True, domains=["Bible"])
+    state = _state(domains=["Bible"])
     # Readable but empty (no candidate has a domain): the Domain filter hides all
-    assert compute_filtered(cands, state, {}, {}, "", hebrew=False) == []
+    assert compute_filtered(cands, state, {}, {}, hebrew=False) == []
     # Not readable: every candidate stays
-    assert _keys(compute_filtered(cands, state, {}, {}, "", hebrew=False,
+    assert _keys(compute_filtered(cands, state, {}, {}, hebrew=False,
                                   catalogue_ok=False)) == [(A, 1), (B, 3)]
 
 
 def test_the_library_counts_follow_the_features():
     cands = _cands((A, 1), (A, 2), (B, 3), (C, 4))
     state = _state(criteria={"region": {"values": ["Spanish"], "mode": "except"}})
-    libs, _doms = facet_options(cands, state, {}, {}, "", False, criteria_matched={A, C})
+    libs, _doms = facet_options(cands, state, {}, {}, False, criteria_matched={A, C})
     assert [(value, count) for value, _label, count, _depth in libs] == [
         ("CUL", 3), ("JTS", 0)]
-    libs, _doms = facet_options(cands, state, {}, {}, "", False)     # not known yet
+    libs, _doms = facet_options(cands, state, {}, {}, False)     # not known yet
     assert [(value, count) for value, _label, count, _depth in libs] == [
         ("CUL", 3), ("JTS", 1)]
 
@@ -90,9 +89,9 @@ def test_the_library_counts_follow_the_features():
 def test_more_filters_counts_each_feature():
     assert more_filters_count(_state()) == 0
     assert more_filters_count(_state(
-        criteria={"material": {"values": ["Paper"]}, "width": {"min": 10}},
-        exclude_mismatch=True)) == 3
-    assert more_filters_count({"has_dims": True}) == 0    # not a filter any more
+        criteria={"material": {"values": ["Paper"]}, "width": {"min": 10}})) == 2
+    # Not filters any more
+    assert more_filters_count({"has_dims": True, "exclude_mismatch": True}) == 0
 
 
 # --- The matching, over the candidates (D20) ---------------------------------------

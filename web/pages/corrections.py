@@ -226,7 +226,7 @@ async def create_corrections_page():
                 with ui.column().classes('w-full items-center gap-4 py-8'):
                     ui.icon('login').classes('text-6xl').style('color: var(--text-tertiary);')
                     # Changed to H2
-                    h2(tr('Please login to view your edits'), classes='text-xl', style='color: var(--text-secondary);')
+                    h2(tr('Please login to view your edits'), classes='text-xl text-center', style='color: var(--text-secondary);')
 
                     login_dialog = create_login_dialog()
 

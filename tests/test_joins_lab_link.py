@@ -168,10 +168,9 @@ def test_stored_session_in_link_shape():
     assert got["b"]["type"] == "variants" and got["b"]["var"] is True   # legacy inference
     assert got["g"] == {"flex": False, "bidir": True}
     assert "o" not in got                                               # other side off
-    assert got["f"]["exclude_mismatch"] is True
-    # "Has dimensions data" went with the size filters into the features: an old
-    # session's is dropped (hiding nothing)
+    # Two filters that are gone: an old session's are dropped (hiding nothing)
     assert "has_dims" not in got["f"]
+    assert "exclude_mismatch" not in got["f"]
 
 
 def test_the_other_side_keeps_its_own_text_position():
@@ -264,3 +263,49 @@ def test_the_library_and_domain_filters_modes_ride_in_the_link():
     for key in ("libraries", "domains"):
         for bad in ({key: ["X"]}, {f"{key}_mode": "exclude"}, {f"{key}_mode": 1}):
             assert jl.clean_share_state({"f": bad})["f"][f"{key}_mode"] == "show_only"
+
+
+# --- The three ways to search -----------------------------------------------
+
+FILLED = {"sides": ["right", "bottom"], "page": 2, "words": {"right": {"0": "אמר", "3": "רבי"}, "bottom": {"0": "כתב"}},
+          "both": True, "other": {"left": {"1": "שלום"}}, "variants": False}
+SIMPLE = {"q": "אמר רבי", "type": "variants", "gap": 2}
+
+
+@pytest.mark.parametrize("way", ["vs", "fill", "text", "build"])
+def test_the_way_and_the_missing_words_come_back(way):
+    state = dict(FULL, way=way, fill=FILLED, t=SIMPLE)
+    back = jl.decode_share_state(jl.encode_share_state(state))
+    assert back["way"] == way and back["fill"] == FILLED and back["t"] == SIMPLE
+
+
+@pytest.mark.parametrize("old, way", [
+    ({"vs": True}, "vs"),                                                       # Visual Similarity alone
+    ({"vs": True, "b": {"rows": [_row("")], "type": "responsa"}}, "vs"),        # ... beside an empty form
+    ({"b": {"rows": [_row("קדוש")], "type": "responsa"}}, "build"),
+    ({"b": {"rows": [], "type": "exact", "text": "קדוש"}, "vs": True}, "build"),
+    ({"view": "table"}, None),
+])
+def test_a_link_from_before_the_three_ways_opens_at_the_right_one(old, way):
+    assert jl.clean_share_state(old).get("way") == way
+
+
+def test_an_old_link_of_words_and_look_alikes_keeps_only_those_that_look_alike():
+    both = jl.clean_share_state({"b": {"rows": [_row("קדוש")], "type": "responsa"}, "vs": True})
+    assert both["way"] == "build" and both["vs"] is True
+    assert "vs" not in jl.clean_share_state({"vs": True})      # the first way shows nothing else
+
+
+@pytest.mark.parametrize("bad", ["", "nowhere", 7, None, ["fill"], {"way": "fill"}])
+def test_an_unknown_way_is_dropped(bad):
+    assert "way" not in jl.clean_share_state({"way": bad, "view": "grid"})
+
+
+def test_another_way_is_not_the_same_search():
+    a, b = (jl.clean_share_state(dict(FULL, way=way)) for way in ("build", "fill"))
+    assert jl.same_inputs(a, a) and not jl.same_inputs(a, b)
+
+
+def test_a_kept_session_keeps_its_way_and_missing_words():
+    inputs = jl.share_inputs_from_full_state({"way": "fill", "fill": FILLED, "builder_rows": [], "text_search": SIMPLE})
+    assert inputs["way"] == "fill" and inputs["fill"] == FILLED and inputs["t"] == SIMPLE

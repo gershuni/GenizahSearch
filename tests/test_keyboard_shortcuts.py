@@ -83,8 +83,8 @@ def test_esc_leaves_the_reading_mode_by_its_exit_button():
 
 
 def test_the_quick_view_rows_match_its_key_script():
-    from web.pages import search_results
-    script = search_results._QUICK_VIEW_KEYS_JS
+    from web.components import result_keys
+    script = result_keys._RESULT_KEYS_JS
     for rtl, (next_key, prev_key) in ((True, ('←', '→')), (False, ('→', '←'))):
         rows = dict(next(rows for title, rows in ks.sections(rtl, False) if title == 'Quick View'))
         rows = {text: keys for keys, text in rows.items()}
@@ -98,6 +98,23 @@ def test_the_quick_view_rows_match_its_key_script():
     assert "const isEnter = e.key === 'Enter';" in script and "isEnter ? 'browse'" in script
     for name in ('next-result', 'prev-result', 'next-page', 'prev-page', 'fullscreen', 'browse'):
         assert f'{{QUICK_VIEW_KEY_ATTR}}={name}' in SEARCH_RESULTS, f'no Quick View button is {name}'
+
+
+def test_the_compare_rows_are_the_same_keys():
+    """Compare listens with Quick View's own script; its buttons are the four the arrows press."""
+    for rtl, (next_key, prev_key) in ((True, ('←', '→')), (False, ('→', '←'))):
+        rows = dict(next(rows for title, rows in ks.sections(rtl, False) if title == 'Compare (Joins Lab)'))
+        assert rows == {(next_key,): 'Next result', (prev_key,): 'Previous result',
+                        ('Shift', next_key): 'Next image', ('Shift', prev_key): 'Previous image', ('Esc',): 'Close'}
+    compare = (REPO / 'web' / 'components' / 'compare_modal.py').read_text(encoding='utf-8')
+    viewer = (REPO / 'web' / 'components' / 'anchor_viewer.py').read_text(encoding='utf-8')
+    for name, source in (('next-result', compare), ('prev-result', compare), ('next-page', viewer), ('prev-page', viewer)):
+        assert f'{{RESULT_KEY_ATTR}}={name}' in source, name
+
+
+def test_prev_and_next_point_where_they_lead():
+    """‹ › are mirrored in Hebrew text, so they stand in it as in English: before Prev and after Next."""
+    assert TRANSLATIONS['‹ Prev'].startswith('‹ ') and TRANSLATIONS['Next ›'].endswith(' ›')
 
 
 def test_the_browse_keys_leave_the_browser_s_own_shortcuts_alone():

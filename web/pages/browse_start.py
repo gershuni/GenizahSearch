@@ -180,7 +180,7 @@ def _more_arrow() -> str:
     return '\u00a0←' if is_rtl() else '\u00a0→'   # a no-break space: the arrow keeps its word's line
 
 
-def _panel(icon: str, title: str):
+def panel(icon: str, title: str):
     card = ui.column().classes('browse-start-panel gap-0')
     with card:
         with ui.row().classes('browse-start-panel-head items-center no-wrap gap-2'):
@@ -189,7 +189,7 @@ def _panel(icon: str, title: str):
     return card
 
 
-def _clickable(element, handler) -> None:
+def clickable(element, handler) -> None:
     element.on('click', handler)
     element.on('keydown.enter', handler)
 
@@ -202,13 +202,27 @@ def _manuscript_row(starts: BrowseStarts, sys_id: str, shelfmark: str, title: st
         if library:
             ui.label(library).classes('browse-start-library').props(VERBATIM_PROPS)
         note = catalogue_line(title, is_rtl())
-        if note:
+        if note and note != shelfmark.strip(' .;'):   # with no catalogue title the shelfmark stands for it
             ui.label(note).classes('browse-start-note').props('dir=auto').tooltip(' '.join(title.split()))
 
     async def _go(_e=None, sid=sys_id):
         await starts.open_sys_id(sid)
-    _clickable(row, _go)
+    clickable(row, _go)
     return row
+
+
+def describe_manuscript(sys_id: str) -> tuple:
+    """(shelfmark, title, library code) of a manuscript, from the metadata in memory; blanks when unknown."""
+    from web.state import state
+    row = (getattr(state.meta_mgr, 'csv_bank', None) or {}).get(sys_id) or {}
+    return row.get('shelfmark') or '', row.get('title') or '', row.get('library_code') or ''
+
+
+async def my_recent_items() -> list:
+    """The signed-in reader's Recently Viewed list, newest first."""
+    from web.state import state
+    lists_mgr = state.lists_mgr
+    return await lists_mgr.get_items_in_list('recent') if lists_mgr is not None else []
 
 
 async def _recent_sys_ids(starts: BrowseStarts) -> list:
@@ -224,9 +238,10 @@ async def _recent_sys_ids(starts: BrowseStarts) -> list:
     return out
 
 
-async def fill_recent(starts: BrowseStarts, body, *, limit: int = RECENT_SHOWN, skip: Optional[str] = None) -> None:
+async def fill_recent(starts: BrowseStarts, body, *, limit: int = RECENT_SHOWN, skip: Optional[str] = None,
+                      none_yet: str = RECENT_NONE) -> None:
     """The reader's recent manuscripts into ``body``, when they come: ``limit`` of them, the one
-    open (``skip``) left out."""
+    open (``skip``) left out; ``none_yet`` says where they will be when there is none."""
     try:
         items = await _recent_sys_ids(starts)
     except Exception:
@@ -249,7 +264,7 @@ async def fill_recent(starts: BrowseStarts, body, *, limit: int = RECENT_SHOWN, 
             _manuscript_row(starts, sid, shelfmark, title, library)
             shown += 1
         if not shown:
-            ui.label(tr(RECENT_NONE)).classes('browse-start-none')
+            ui.label(tr(none_yet)).classes('browse-start-none')
         elif starts.signed_in:
             ui.link(tr(RECENT_ALL) + _more_arrow(), '/lists').classes('browse-start-more')
 
@@ -277,7 +292,7 @@ def render_browse_start(starts: BrowseStarts, shelf_icon: str) -> None:
         with ui.element('div').classes('browse-start-panels'):
             # 1. Recently Viewed: filled when the reader's list comes (signed in) or the browser
             #    answers (a guest).
-            with _panel('history', tr(RECENT)).mark('browse-start-recent-panel'):
+            with panel('history', tr(RECENT)).mark('browse-start-recent-panel'):
                 recent_body = ui.column().classes('w-full gap-0 browse-start-body')
                 with recent_body:
                     ui.spinner(size='1.2rem').classes('browse-start-wait')
@@ -287,7 +302,7 @@ def render_browse_start(starts: BrowseStarts, shelf_icon: str) -> None:
             # 2. Start from a collection.
             libraries = largest_libraries(starts.shelf_tree) if starts.open_shelf_at else []
             if libraries:
-                with _panel(shelf_icon, tr(COLLECTIONS)).mark('browse-start-collections'):
+                with panel(shelf_icon, tr(COLLECTIONS)).mark('browse-start-collections'):
                     for node in libraries:
                         name = (node.name_he if hebrew else node.name_en) or node.name_en or node.short
                         row = ui.element('div').classes('browse-start-row browse-start-library-row').props(
@@ -295,12 +310,12 @@ def render_browse_start(starts: BrowseStarts, shelf_icon: str) -> None:
                         with row:
                             ui.label(name).classes('browse-start-library-name')
                             ui.label(f'{node.manuscripts:,}').classes('browse-start-count')
-                        _clickable(row, lambda _e=None, nid=node.id: starts.open_shelf_at(nid))
+                        clickable(row, lambda _e=None, nid=node.id: starts.open_shelf_at(nid))
                     ui.button(tr(COLLECTIONS_ALL) + _more_arrow(), on_click=lambda: starts.open_shelf_at(None)).props(
                         'flat dense no-caps color=primary').classes('browse-start-more')
 
             # 3. Not sure where to start?
-            with _panel('explore', tr(UNSURE)).mark('browse-start-unsure'):
+            with panel('explore', tr(UNSURE)).mark('browse-start-unsure'):
                 ui.button(tr(RANDOM), icon='casino', on_click=starts.random_fragment).props(
                     'outline no-caps color=primary').classes('browse-start-random')
                 ui.label(tr(EXAMPLES)).classes('browse-start-sub')
@@ -313,7 +328,7 @@ def render_browse_start(starts: BrowseStarts, shelf_icon: str) -> None:
 
                     async def _ex(_e=None, s=shelfmark):
                         await starts.open_shelfmark(s)
-                    _clickable(row, _ex)
+                    clickable(row, _ex)
 
 
 def recent_button(starts: BrowseStarts, *, skip: Callable[[], Optional[str]] = lambda: None,
@@ -355,5 +370,5 @@ def start_over_button(on_click: Callable, *, props: str = '', classes: str = '')
 
 
 __all__ = ['BrowseStarts', 'GUEST_RECENT_KEY', 'LEAD_SHELFMARKS', 'READ_JS', 'START_OVER', 'TITLED_EXAMPLES',
-           'catalogue_line', 'fill_recent', 'guest_sys_ids', 'largest_libraries', 'read_guest_recent',
-           'recent_button', 'remember_guest_view', 'remember_js', 'render_browse_start', 'start_over_button']
+           'catalogue_line', 'clickable', 'describe_manuscript', 'fill_recent', 'guest_sys_ids', 'largest_libraries',
+           'my_recent_items', 'panel', 'read_guest_recent', 'recent_button', 'remember_guest_view', 'remember_js', 'render_browse_start', 'start_over_button']

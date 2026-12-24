@@ -2,7 +2,7 @@
 """Render-smoke: the arrow keys in the search page's Quick View (web/pages/search_results.py).
 
 The arrows go to the previous / next result, with Shift to the previous / next page, by pressing those
-buttons: ``_QUICK_VIEW_KEYS_JS`` runs in the browser (tests/test_quick_view_keys_browser.py drives it in
+buttons: ``result_keys_js`` runs in the browser (tests/test_quick_view_keys_browser.py drives it in
 Chromium). Drives the real dialog (``open_advanced_dialog``) over the stubs of
 test_quick_view_without_automatic_text_render_smoke.py. Pinned here, on the server's side:
 

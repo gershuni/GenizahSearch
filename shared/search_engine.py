@@ -41,7 +41,7 @@ from shared.query_clean import (clean_query, clean_words, strip_format_chars,  #
                                 strip_leading_invisible)
 from shared.browse_map_utils import natural_sort_key, dedupe_browse_map, _extract_ie_from_header
 from shared.search_tokenizer import register_search_tokenizers
-from shared.indexer import Indexer
+from shared.indexer import Indexer, in_edge_lines
 from shared.index_format import read_index_format, seam_index_path
 from shared.tantivy_commit import build_unfinished
 from shared.index_seams import REVERSED_WORDS_FIELD, SEAM_SCOPE, reversed_ending_pattern
@@ -318,6 +318,7 @@ _PROGRESS_TICK_SECONDS = 0.5
 # variants/fuzzy search may find only a few rows over a long run).
 _PREVIEW_ROWS = 50
 _PREVIEW_AFTER_S = 0.5
+_LINE_PREVIEW_ROWS = 60      # a line search hands over no more early rows than these
 # A grouped preview (a search with editions) is worked out when the main leg has settled this
 # many rows, then each time it has twice as many, and in between every _PREVIEW_AFTER_S.
 _FEED_FIRST = 25
@@ -3158,7 +3159,7 @@ class SearchEngine:
         index from builder 4, whose head, tail and line fields are lower-cased as its
         content_search is (shared/editions_indexer.py), so an English translation's first or
         last word is found in any case. Hebrew has no case: unchanged."""
-        return bool(text_position) and getattr(self, '_edition_position_fold_case', False)
+        return text_position in _POSITION_FIELDS and getattr(self, '_edition_position_fold_case', False)
 
     def _fuzzy_position_query(self, terms, text_position):
         """Fuzzy candidates for a position search: _fuzzy_term_query on the position
@@ -3854,7 +3855,8 @@ class SearchEngine:
           §3.5's billions of characters are what a broad star would read otherwise."""
         star = compiled.has_star
         flex = bool(options.get('flex_spacing'))
-        if len(compiled.plans) == 1 and not (flex and compiled.plans[0].original_words):
+        if in_edge_lines(text_position) or (
+                len(compiled.plans) == 1 and not (flex and compiled.plans[0].original_words)):
             return _CrossingPlan()
         if options.get('within_document') or line or text_position:
             return _CrossingPlan('aggregates', bounded=star)
@@ -4142,7 +4144,7 @@ class SearchEngine:
     def _execute_line_break_search(self, line_groups, line_gaps, query_str,
                                     responsa_options=None, progress_callback=None,
                                     exclude_words=None, restrict_sys_ids=None,
-                                    text_position=None, _leg=None, _relations=None):
+                                    text_position=None, _leg=None, _relations=None, preview_callback=None):
         """Execute a line-break search using | syntax.
 
         Compiled by the word compiler (shared/responsa_match.py::compile_line_groups):
@@ -4151,6 +4153,8 @@ class SearchEngine:
 
         *_leg* (a dict): one leg of a search with editions (execute_search): the rows come
         back excluded but neither ordered nor carrying the warning, which the dict gets.
+        *preview_callback*: the first rows while the search runs, where nothing after can
+        drop or move them (execute_search's early rows).
         """
         if not self.searcher:
             return []
@@ -4191,7 +4195,7 @@ class SearchEngine:
             if text_position == 'end':
                 post = text[m.end():]
                 return not (post if has_brackets else _strip_brackets(post)).strip()
-            return True
+            return not in_edge_lines(text_position) or Indexer._validate_position_match(text, m, text_position)
 
         try:
             # Every word on the content field, where its forms and the bracket-
@@ -4218,8 +4222,11 @@ class SearchEngine:
             if crossings is not None:
                 hits, capped = _top_hits(self.searcher, self._and_query(query, 'scope:page'),
                                          Config.RESPONSA_PAGE_LIMIT)
+                # 'one_page' (the website's Joins Lab): lines torn at one tear stand on one
+                # page, so no match may run over a page break and the manuscripts stay unread
+                # (2,316 of them for one two-line search: 16 of its 17 seconds).
                 agg_q = (self._and_query(query, 'scope:system OR scope:part')
-                         if crossings.route == 'aggregates' else None)
+                         if crossings.route == 'aggregates' and not opts.get('one_page') else None)
             else:
                 hits, capped = _top_hits(self.searcher, query, Config.RESPONSA_PAGE_LIMIT)
                 agg_q = None
@@ -4272,6 +4279,9 @@ class SearchEngine:
         results = []
         regex_filtered = 0
         was_interrupted = False
+        early = (preview_callback if (preview_callback is not None and _leg is None and not exclude_words
+                                      and crossings is not None and not compiled.all_star) else None)
+        early_at, early_rows = time.perf_counter(), 0
 
         def _aggregate_row(doc, content, span, boundaries, scope):
             """The row for a match *span* of a whole-manuscript / part document: shown as
@@ -4311,6 +4321,9 @@ class SearchEngine:
             for i, (score, doc_addr) in enumerate(_pages_then_aggregates()):
                 if progress_callback and i % 5 == 0:
                     progress_callback(i, total_hits)
+                if early and len(results) > early_rows and time.perf_counter() - early_at >= _PREVIEW_AFTER_S:
+                    early(self._deduplicate(results[:_LINE_PREVIEW_ROWS], first_wins=True))
+                    early_at, early_rows = time.perf_counter(), len(results)
                 try:
                     doc = self.searcher.doc(doc_addr)
                     scope = (self._get_field(doc, 'scope', ['page']) or ['page'])[0]
@@ -4452,6 +4465,18 @@ class SearchEngine:
             deduped[0]['responsa_pattern_count'] = compiled.pattern_count
         return deduped
 
+
+    def search_torn_lines(self, places, variants=False, exclude_sys_id=None, max_rows=100,
+                          progress_callback=None, preview_callback=None, also=None,
+                          prefixes=False, suffixes=False, gap=0):
+        """The pages that could be the other piece of a torn leaf, the best fit first
+        (shared/torn_lines.py): *places* are the words that stood at the tear, place by place;
+        *also*: manuscripts read whatever their rank (the fragments that look alike); *prefixes*, *suffixes*:
+        a word counts with them too; *gap*: how many other words may stand between two of a place."""
+        from shared.torn_lines import search
+        return search(self, places, variants=variants, exclude_sys_id=exclude_sys_id, max_rows=max_rows,
+                      progress_callback=progress_callback, preview_callback=preview_callback, also=also,
+                      prefixes=prefixes, suffixes=suffixes, gap=gap)
 
     def metadata_search_ids(self, query_str, mode, restrict_sys_ids=None, near_spellings=False):
         """The manuscripts a Title/Shelfmark search is for: the sys_ids
@@ -5064,8 +5089,9 @@ class SearchEngine:
         t_query_obj = None        # a Query object (Variants' term sets) used instead of t_query_str
         _cross_page_side_words = 0
         _page_only = False        # the query already excludes aggregate docs
-        # The words are looked up in the position's own field (_POSITION_FIELDS).
-        _in_position_field = bool(text_position)
+        # The words are looked up in the position's own field (_POSITION_FIELDS); the page's first or
+        # last lines have none: _accept keeps the matches that stand there.
+        _in_position_field = text_position in _POSITION_FIELDS
 
         # Strip combining diacritical marks and geresh/gershayim from query
         # Skip for Regex mode -- user controls the pattern directly
@@ -5096,6 +5122,7 @@ class SearchEngine:
                     text_position=text_position,
                     _relations=_relations,
                     _leg=_leg,
+                    preview_callback=preview_callback if corpus_scope == 'genizah' else None,
                 )
 
             # c. Parse, refuse what is not searched yet, expand under the guard.
@@ -5222,8 +5249,10 @@ class SearchEngine:
                 # longer word, which is not a match.
                 # Those docs averaged 62K chars and were most of the load time
                 # (שלום: 15,490 of them, 9.7 s).
-                if (mode in _WHOLE_WORD_MODES and not text_position and len(terms) == 1
-                        and self._every_doc_has_scope()):
+                # Nor is there anything to add for a page's first or last lines, in any mode: a
+                # manuscript's own text has other ones, and runs from one page to the next.
+                if self._every_doc_has_scope() and (in_edge_lines(text_position) or (
+                        mode in _WHOLE_WORD_MODES and not text_position and len(terms) == 1)):
                     t_query_str = f'({t_query_str}) AND scope:page'
                     if t_query_obj is not None:
                         t_query_obj = self._and_query(t_query_obj, 'scope:page')
@@ -7112,6 +7141,19 @@ class SearchEngine:
         except Exception as e:
             LOGGER.warning("Failed to retrieve full text for uid %s: %s", uid, e)
         return None
+
+    def get_page_readings(self, uid) -> list:
+        """The text of every machine reading of a page: two readings of it can stand in the
+        index under one *uid*, and ``get_full_text_by_id`` gives whichever comes first."""
+        try:
+            hits = self.searcher.search(self.index.parse_query(f'unique_id:"{uid}"', ["unique_id"]), 8).hits
+            docs = [self.searcher.doc(address) for _score, address in hits]
+            return [doc['content'][0] for doc in docs if doc['unique_id'][0] == uid]
+        except MemoryError:
+            raise
+        except Exception as e:
+            LOGGER.warning("Failed to retrieve the readings of uid %s: %s", uid, e)
+        return []
 
     def get_full_text_by_header(self, full_header):
         """Fetch a page's stored `content` by its exact `full_header` value.

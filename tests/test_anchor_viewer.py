@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock, patch
 
+import re
 import pytest
 
 
@@ -350,12 +351,13 @@ class TestBuildImgHtml:
         assert "zoomable-image" in html
 
     def test_img_html_has_safe_onload_only(self):
-        """Onload wires the per-instance __msInitViewer(viewer_id) only — no onerror."""
+        """Onload wires the per-instance __msInitViewer(viewer_id); a failure only ends the loading sign."""
         v = self._viewer()
         html = v._build_img_html("/api/nli_image_by_sysid/990025143260205171?page=0")
         assert "__msInitViewer" in html        # per-instance zoom-init handler present
         assert v._viewer_id in html            # scoped to THIS viewer's unique container class
-        assert "onerror" not in html           # no error handler that could trigger NLI fallback
+        # no error handler that could trigger the NLI fallback
+        assert re.findall(r'onerror="([^"]*)"', html) == ["this.classList.add('is-loaded')"]
         assert "iiif.nli.org.il" not in html   # never a direct NLI IIIF URL
 
     def test_each_viewer_has_a_unique_id_for_per_pane_zoom(self):

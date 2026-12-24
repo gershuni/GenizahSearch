@@ -64,6 +64,16 @@ def test_marked_text_is_escaped_inside_and_out():
     assert out == '<span class="highlight-term">&lt;a&gt;</span> &amp; &quot;b&quot;'
 
 
+def test_the_lines_with_a_mark_and_their_numbers():
+    from web.hit_marks import marked_lines
+    text = 'aa\n\nbb <cc> dd\nee ff'
+    spans = [(text.index('cc'), text.index('cc') + 2), (text.index('dd'), text.index('ee') + 2)]
+    mark = '<mark class="highlight-match">'
+    assert marked_lines(text, spans) == [
+        (3, f'bb &lt;{mark}cc</mark>&gt; {mark}dd</mark>'), (4, f'{mark}ee</mark> ff')]
+    assert marked_lines(text, spans, most=1)[-1][0] == 3 and marked_lines(text, []) == []
+
+
 def test_the_search_pattern_spans_a_line_break_through_its_word_separator():
     pattern = "(הן)[^\\w֐-׿']+(רבי)"
     (span,) = pattern_spans(PAGE, pattern)

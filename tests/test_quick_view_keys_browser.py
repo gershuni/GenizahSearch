@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Quick View's arrow keys (web/pages/search_results.py::_QUICK_VIEW_KEYS_JS) in a real browser: Chromium
+"""Quick View's arrow keys (web/components/result_keys.py) in a real browser: Chromium
 through Python's Playwright, skipped where it is missing. The page is laid out as the dialog is -- Quasar's
 ``.q-dialog`` holding the card, the four buttons by name, a text field, a textarea, an editable text, a
 Quasar slider and an ARIA one -- and the dialog's ``show`` handler runs as NiceGUI runs it (``eval``).
@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import pytest
 
+from web.components import result_keys
 from web.pages import search_results
 from web.pages.search_results import QUICK_VIEW_KEY_ATTR
 
@@ -251,7 +252,7 @@ def test_nothing_before_show_or_after_hide(browser):
     assert _press(page, 'ArrowRight') == ['next-result']
     _run_handler(page, search_results._QUICK_VIEW_KEYS_OFF_JS)
     assert _press(page, 'ArrowRight') == [], 'still listening after the dialog was hidden'
-    assert page.evaluate(f"() => window['{search_results._QUICK_VIEW_KEYS_WINDOW}']") is None
+    assert page.evaluate(f"() => window['{result_keys.RESULT_KEYS_WINDOW}']") is None
     page.close()
 
 
@@ -262,7 +263,7 @@ def test_a_card_gone_from_the_page_takes_the_listener_off(browser):
         document.querySelector('.q-dialog').remove();
     }}""")
     assert _press(page, 'ArrowRight', focus='body') == []
-    assert page.evaluate(f"() => window['{search_results._QUICK_VIEW_KEYS_WINDOW}']") is None
+    assert page.evaluate(f"() => window['{result_keys.RESULT_KEYS_WINDOW}']") is None
     # The same card back (a rebuilt page draws it again): the old listener is gone for good.
     page.evaluate("() => { document.body.insertAdjacentHTML('afterbegin', window.saved); }")
     assert _press(page, 'ArrowRight') == []

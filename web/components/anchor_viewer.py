@@ -30,14 +30,19 @@ import html as _html_module
 import inspect
 import logging
 import re
+from contextlib import nullcontext
 from typing import Any, Callable, Optional
 
 from nicegui import run, ui
 
 from shared.joins_lab import MARK_A, MARK_B
 from web.components.image_resolution import resolve_external_images, resolve_image_url
+from web.components.result_keys import RESULT_KEY_ATTR, result_key_hint
 from web.components.typography import render_line_numbered_html
+from web.first_hit import reveal_first_hit_js
+from web.hit_marks import marked_html, marked_lines
 from web.translations import in_visitor_language, is_rtl, tr
+from web.verbatim import PROPS as VERBATIM_PROPS
 
 logger = logging.getLogger(__name__)
 
@@ -355,6 +360,9 @@ class AnchorViewer:
         active_source: str = 'nli',
         source_user_override: bool = False,
         on_page_loaded: Optional[Callable[[int], Any]] = None,
+        text_host: Optional[Any] = None,
+        reading_of: Optional[Callable[[str, Optional[int]], tuple]] = None,
+        arrow_keys: bool = False,
     ) -> None:
         self._sys_id = sys_id
         self._fl_id = fl_id
@@ -376,6 +384,26 @@ class AnchorViewer:
         # with the page number each time a folio has been drawn, so the caller can keep
         # page-dependent details (the PGP link) with the folio shown. Default None.
         self._on_page_loaded: Optional[Callable[[int], Any]] = on_page_loaded
+        # Joins Lab's fragment panel: the element that holds the transcription (its Text
+        # tab), instead of under the image. Default None: under the image, as in Compare.
+        self._text_host: Optional[Any] = text_host
+        # Compare: ``(a page's text, its number) -> (the text to show, [(from, to), ...])``, with what
+        # to mark in it; it takes highlight_pattern's place, and the lines with the marks stand
+        # over the text as well (_draw_found). Default None.
+        self._reading_of: Optional[Callable[[str, Optional[int]], tuple]] = reading_of
+        self._found: Optional[Any] = None
+        self._found_box: Optional[Any] = None
+        # Compare: Shift with an arrow key presses this viewer's folio buttons
+        # (web/components/result_keys.py), and their tooltips say so. Default False.
+        self._arrow_keys: bool = arrow_keys
+        # What the page on show is, for a caller that draws its own heading, folio arrows
+        # or text beside the image: set before on_page_loaded is called.
+        self.page_text: str = ""
+        self.heading: str = ""        # the shelfmark
+        self.subheading: str = ""     # library and title
+        self.folio: int = 0           # its place among the pages, from 1
+        self.folios: int = 0          # how many there are; 0 when not known
+        self._text_rem: float = 1.4   # the transcription's size (set_text_size)
 
         # Inject real defaults lazily so the module can be imported without
         # a live AppState (test safety).
@@ -644,7 +672,8 @@ class AnchorViewer:
           the inline error-state UI (``_show_image_error()``) is set via the
           server-rendered state, not a client-side onerror handler.
 
-        The only ``onload`` handler is ``window.__msInitViewer(viewer_id)``,
+        ``is-loaded`` (set once the image is here, or will not come) ends the loading sign.
+        The only other ``onload`` handler is ``window.__msInitViewer(viewer_id)``,
         which creates/initialises a manuscriptViewer scoped to THIS viewer's unique
         container class so each pane (incl. Compare's two) wires its own zoom/pan —
         the same factory as /browse (without the NLI fallback escape hatch).
@@ -654,7 +683,8 @@ class AnchorViewer:
             f'class="zoomable-image" '
             f'style="transform: translate(0px,0px) rotate({self._rotation}deg) scale({self._zoom}); cursor: grab;" '
             f'draggable="false" '
-            f'onload="if(window.__msInitViewer) window.__msInitViewer(\'{self._viewer_id}\')" '
+            f'onload="this.classList.add(\'is-loaded\');if(window.__msInitViewer) window.__msInitViewer(\'{self._viewer_id}\')" '
+            f'onerror="this.classList.add(\'is-loaded\')" '
             f'/>'
         )
 
@@ -744,9 +774,9 @@ class AnchorViewer:
                             .props(f'flat round dense aria-label="{tr("Previous folio")}"')
                             .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
-                        ui.tooltip(tr("Previous folio")).bind_visibility_from(self._prev_btn)
+                        ui.tooltip(self._folio_tip("Previous folio", False)).bind_visibility_from(self._prev_btn)
 
-                        self._page_label = ui.label("…").classes("gs-on-frame text-sm px-2")
+                        self._page_label = ui.label("…").classes("gs-on-frame text-sm px-2").props("dir=ltr")
 
                         self._next_btn = (
                             ui.button(
@@ -757,7 +787,10 @@ class AnchorViewer:
                             .props(f'flat round dense aria-label="{tr("Next folio")}"')
                             .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
-                        ui.tooltip(tr("Next folio")).bind_visibility_from(self._next_btn)
+                        ui.tooltip(self._folio_tip("Next folio", True)).bind_visibility_from(self._next_btn)
+                        if self._arrow_keys:
+                            self._prev_btn.props(f'{RESULT_KEY_ATTR}=prev-page')
+                            self._next_btn.props(f'{RESULT_KEY_ATTR}=next-page')
 
                     # Zoom + rotate + fullscreen group (rotate/fullscreen
                     # bring the Lab/Compare viewer to parity with /browse + desktop).
@@ -817,11 +850,17 @@ class AnchorViewer:
             # Transcription area.
             # .mark("anchor-viewer-transcription-pane") enables render-smoke tests
             # to query the loaded transcription state.
-            self._transcription_container = (
-                ui.element("div")
-                .classes("anchor-transcription-panel w-full")
-                .mark("anchor-viewer-transcription-pane")
-            )
+            if self._reading_of is not None:
+                with ui.element("button").classes("compare-found").props("type=button").mark("compare-found").tooltip(
+                        tr("Go to these lines in the text")).on("click", self._go_to_found) as self._found_box:
+                    self._found = ui.element("div").classes("compare-found-lines").props(VERBATIM_PROPS)
+                self._found_box.set_visibility(False)
+            with (self._text_host if self._text_host is not None else nullcontext()):
+                self._transcription_container = (
+                    ui.element("div")
+                    .classes("anchor-transcription-panel w-full")
+                    .mark("anchor-viewer-transcription-pane")
+                )
             # Compare context (image_max_height set): the panel lives INSIDE the
             # pane's own scroll area, so drop its 65vh cap + own overflow scroll.
             # Otherwise there are NESTED scroll regions — at normal zoom the
@@ -928,23 +967,27 @@ class AnchorViewer:
         # (in_visitor_language above), so the library name and title render in
         # Hebrew under a Hebrew UI with no extra translation. The shelfmark is a
         # language-neutral identifier.
+        meta_bits = [
+            b for b in (
+                getattr(page, "library_name", "") or "",
+                getattr(page, "title", "") or "",
+            )
+            if b
+        ]
+        self.heading = page.shelfmark or page.sys_id or ""
+        self.subheading = " · ".join(meta_bits)
         if self._shelfmark_label is not None:
-            self._shelfmark_label.set_text(page.shelfmark or page.sys_id or "")
+            self._shelfmark_label.set_text(self.heading)
         if self._meta_label is not None:
-            meta_bits = [
-                b for b in (
-                    getattr(page, "library_name", "") or "",
-                    getattr(page, "title", "") or "",
-                )
-                if b
-            ]
-            self._meta_label.set_text(" · ".join(meta_bits))
+            self._meta_label.set_text(self.subheading)
 
         # Disable nav at the boundaries so the user cannot navigate off either
         # end. Use current_idx (the DENSE 1-based ordinal in the page list), not
         # p_num — p_num can be sparse/non-contiguous, which would mis-compute the
         # boundary. Mirrors /browse (browse.py:3774 / :3827).
         cur_idx = getattr(page, "current_idx", 0) or 0
+        self.folio = cur_idx or page.p_num or 0
+        self.folios = page.total_pages or 0
         if self._prev_btn is not None:
             self._prev_btn.set_enabled(cur_idx > 1)
         if self._next_btn is not None:
@@ -964,19 +1007,8 @@ class AnchorViewer:
         # and pass it to render_line_numbered_html(highlight_html=...) so per-line
         # grid rows split correctly.  Security: only the escaped output of
         # _highlight_html_line_safe reaches ui.html(sanitize=False) — never raw page.text.
-        raw_text = page.text or ""
-        if self._highlight_pattern and raw_text:
-            highlight_html = _highlight_html_line_safe(raw_text, self._highlight_pattern)
-        else:
-            highlight_html = None
-        html_text = render_line_numbered_html(
-            text=raw_text,
-            highlight_html=highlight_html,
-            show_line_numbers=True,
-            line_height="2.2",
-            font_size="1.4rem",
-        )
-        self._transcription_html.set_content(html_text)
+        self.page_text = page.text or ""
+        self._render_text()
 
         if self._on_page_loaded is not None and page.p_num:
             try:
@@ -985,6 +1017,46 @@ class AnchorViewer:
                     await result
             except Exception as e:  # a caller's hook must never break the viewer
                 logger.debug("AnchorViewer: on_page_loaded hook failed: %s", e)
+
+    def _render_text(self) -> None:
+        """Draw page_text into the transcription pane, numbered, at the chosen size."""
+        raw_text = self.page_text
+        if self._reading_of is not None:
+            raw_text, spans = self._reading_of(raw_text, self._p_num) if raw_text else ('', [])
+            highlight_html = marked_html(raw_text, spans)
+            self._draw_found(raw_text, spans)
+        elif self._highlight_pattern and raw_text:
+            highlight_html = _highlight_html_line_safe(raw_text, self._highlight_pattern)
+        else:
+            highlight_html = None
+        html_text = render_line_numbered_html(
+            text=raw_text,
+            highlight_html=highlight_html,
+            show_line_numbers=True,
+            line_height="2.2" if self._text_host is None else "1.75",
+            font_size=f"{self._text_rem:g}rem",
+        )
+        self._transcription_html.set_content(html_text)
+
+    def _draw_found(self, text: str, spans: list) -> None:
+        """The lines with the words found, with their numbers, over the text: it starts at the image's foot, and
+        they can be a screen further down. Not when they are its first lines. A click goes to their place."""
+        lines = marked_lines(text, spans)
+        self._found.clear()
+        self._found_box.set_visibility(bool(lines) and lines[0][0] > 2)
+        with self._found:
+            for number, line in lines:
+                ui.html(f'<span class="compare-found-number">{number}</span><span>{line}</span>',
+                        sanitize=False).classes('compare-found-line')
+
+    def _go_to_found(self) -> None:
+        ui.run_javascript(reveal_first_hit_js(self._transcription_container.id))
+
+    def set_text_size(self, rem: float) -> None:
+        """The transcription at *rem*, now and for the pages that follow."""
+        self._text_rem = rem
+        if self.page_text:
+            self._render_text()
 
     # ──────────────────────────────────────────────────────────────────────────
     # State display helpers
@@ -1048,6 +1120,13 @@ class AnchorViewer:
     # ──────────────────────────────────────────────────────────────────────────
     # Folio navigation button handlers
     # ──────────────────────────────────────────────────────────────────────────
+
+    def _folio_tip(self, text: str, forward: bool) -> str:
+        return tr(text) + (f' ({result_key_hint(is_rtl(), forward, page=True)})' if self._arrow_keys else '')
+
+    async def show_folio(self, direction: int) -> None:
+        """The page before (-1) or after (+1), for arrows drawn outside the viewer."""
+        await self.update_content(direction=direction)
 
     async def _on_prev_folio(self) -> None:
         await self.update_content(direction=-1)

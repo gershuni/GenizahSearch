@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import threading
 from contextlib import asynccontextmanager
 from unittest.mock import patch
 
@@ -135,3 +136,84 @@ def test_first_page_loads_when_the_saved_filter_read_times_out():
     # The restore waits 2 s for sessionStorage; a browser that does not answer
     # gets the unfiltered first page, not an empty one.
     _assert_first_page_loads(answer_session_storage=False, wait_s=8.0)
+
+
+class _SlowNames(_FakeFjms):
+    """Notes what the page asks for, in order; the authors' names take a while, as on the first visit
+    after a start."""
+
+    def __init__(self):
+        super().__init__()
+        self.asked = []
+        self.names_out = threading.Event()
+
+    def get_browse_authors(self, domain=None):
+        self.asked.append('authors')
+        self.names_out.wait(5)
+        return [{'person_id': 7, 'eng_desc': 'Maimonides', 'heb_desc': 'רמב"ם', 'count': 3}]
+
+    def get_browse_works(self, domain=None, author=None):
+        self.asked.append('works')
+        return []
+
+    def get_browse_results(self, *args, **kwargs):
+        self.asked.append('list')
+        return super().get_browse_results(*args, **kwargs)
+
+
+def _spinners(user):
+    with user._client:
+        return [e.visible for e in user._client.elements.values() if isinstance(e, ui.spinner)]
+
+
+def _open(address, fake, watch):
+    async def driver(user: User) -> None:
+        user.javascript_rules[re.compile(r".*sessionStorage\.getItem\('catalog_browse_filters'\)")] = lambda _: None
+        await user.open(address)
+        await watch(user)
+
+    with patch.object(catalog_browse, 'get_fjms_service', return_value=fake):
+        try:
+            _run(driver)
+        finally:
+            fake.names_out.set()
+
+
+async def _until(ready, wait_s=6.0):
+    deadline = asyncio.get_running_loop().time() + wait_s
+    while not ready() and asyncio.get_running_loop().time() < deadline:
+        await asyncio.sleep(0.03)
+    return ready()
+
+
+def test_the_page_says_it_is_loading_until_its_list_is_drawn_and_the_names_do_not_hold_it():
+    fake, seen = _SlowNames(), {}
+
+    async def watch(user):
+        seen['opened'] = _spinners(user)
+        seen['drawn'] = await _until(lambda: _TITLE in _page_text(user))
+        seen['asked'], seen['then'] = list(fake.asked), _spinners(user)
+
+    _open('/catalog-browse', fake, watch)
+    assert True in seen['opened'], 'the page opened with no sign that it is loading'
+    assert seen['drawn'], 'the list waited for the authors'
+    assert seen['asked'][0] == 'list'
+    assert True not in seen['then'], 'the list is there and the page still says it is loading'
+
+
+def test_a_chosen_author_is_named_on_its_chip_so_its_name_comes_first():
+    fake, seen = _SlowNames(), {}
+    fake.names_out.set()
+
+    async def watch(user):
+        seen['drawn'] = await _until(lambda: _TITLE in _page_text(user))
+        seen['text'] = _page_text(user)
+
+    _open('/catalog-browse?author=7&lang=en', fake, watch)
+    assert seen['drawn'] and fake.asked[:3] == ['authors', 'works', 'list']
+    assert 'Author: Maimonides' in seen['text'] and 'Author: 7' not in seen['text']
+
+
+def test_the_language_in_the_address_is_not_an_unknown_filter():
+    assert catalog_browse.criteria_from_address({'lang': 'he'}) == ({}, [])
+    assert catalog_browse.criteria_from_address({'lang': 'he', 'colour': 'red'})[1] == ['colour']

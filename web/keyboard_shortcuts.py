@@ -14,7 +14,7 @@ are named where the buttons are (their tooltips) and listed in one card:
 keys are handled in web/static/js/shortcuts.js (every page), web/pages/browse.py's
 key script (Browse by Shelfmark), web/static/js/blau_lookup.js (the dictionaries,
 the M key), web/pages/search.py (Space through the results) and
-web/pages/search_results.py's Quick View key script. The tests read those scripts
+web/components/result_keys.py (Quick View, the Joins Lab's Compare). The tests read those scripts
 for each key.
 """
 from __future__ import annotations
@@ -89,6 +89,11 @@ def sections(rtl: bool, dictionaries: bool) -> list[tuple[str, list[tuple[tuple[
                         (('Shift', prev_key), 'Previous Page'),
                         (('F',), 'Fullscreen'),
                         (('Enter',), 'Browse the shelfmark')]),
+        ('Compare (Joins Lab)', [((next_key,), 'Next result'),
+                                 ((prev_key,), 'Previous result'),
+                                 (('Shift', next_key), 'Next image'),
+                                 (('Shift', prev_key), 'Previous image'),
+                                 (('Esc',), 'Close')]),
     ]
 
 

@@ -5,7 +5,7 @@ The engine and the API sides are tests/test_responsa_api_refusal.py.
 import pytest
 
 from shared.responsa_match import ResponsaQueryRefused
-from tests.test_web_io_bound_none_findings import _click, _type_joins_query
+from tests.test_web_io_bound_none_findings import _click, _joins, _type_joins_query
 from tests.test_web_search_within_cutoff import (  # noqa: F401  (page is a fixture)
     WORD, AnsweringQueue, _label_texts, _row, _wait_for, page,
 )
@@ -112,7 +112,6 @@ def test_a_refused_web_search_does_not_bring_the_previous_cards_back(server, mon
     import asyncio
     import threading
 
-    from nicegui import ui
 
     from web.joins_executor import WebSearchExecutor
     from web.pages import joins_lab
@@ -148,18 +147,18 @@ def test_a_refused_web_search_does_not_bring_the_previous_cards_back(server, mon
         try:
             await a.open('/joins-lab')
             await _type_joins_query(a)
-            _click(a, _element(a, ui.button, lambda e: e.text == 'Run Search'))
+            _click(a, _joins(a, 'joins-find'))
             await _wait_for(lambda: stale(a) and enriching)
             shown['first'] = bool(stale(a))
             shown['saved'] = len(saved['snapshot']['raw_text_candidates'])
-            _click(a, _element(a, ui.button, lambda e: e.text == 'Run Search'))
+            _click(a, _joins(a, 'joins-find'))
             await _wait_for(lambda: any(t.startswith('A * alone') for t in _label_texts(a)))
             shown['at_refusal'] = saved.get('snapshot')
             release.set()
             await asyncio.sleep(0.5)                 # the first search's enrichment re-renders
             shown['after'] = stale(a)
             shown['kept'] = saved.get('snapshot')
-            _click(a, _element(a, ui.button, lambda e: e.text == 'Run Search'))
+            _click(a, _joins(a, 'joins-find'))
             await _wait_for(lambda: stale(a) and saved.get('snapshot'))
             shown['next'] = len(saved['snapshot']['raw_text_candidates'])   # saved again
         except Exception as exc:                    # asserted below
@@ -178,7 +177,6 @@ def test_a_superseded_refused_web_search_stays_quiet(server, monkeypatch):  # no
     The newer search is simulated: the generation check says superseded."""
     import asyncio
 
-    from nicegui import ui
 
     from web.joins_executor import WebSearchExecutor
     from web.pages import joins_lab
@@ -197,7 +195,7 @@ def test_a_superseded_refused_web_search_stays_quiet(server, monkeypatch):  # no
         try:
             await a.open('/joins-lab')
             await _type_joins_query(a)
-            _click(a, _element(a, ui.button, lambda e: e.text == 'Run Search'))
+            _click(a, _joins(a, 'joins-find'))
             await _wait_for(lambda: calls)
             await asyncio.sleep(0.5)                 # the refusal has reached its handler
             shown['said'] = [t for t in _label_texts(a) if t.startswith('A * alone')]
@@ -214,7 +212,6 @@ def test_a_superseded_refusal_of_the_other_side_stays_quiet(server, monkeypatch)
     is simulated: the generation check says superseded once the other side has run."""
     import asyncio
 
-    from nicegui import ui
 
     from web.joins_executor import WebSearchExecutor
     from web.pages import joins_lab
@@ -226,7 +223,7 @@ def test_a_superseded_refusal_of_the_other_side_stays_quiet(server, monkeypatch)
         calls.append(args[:1])
         if len(calls) == 1:
             return _stale_rows()
-        superseded.append(True)                 # a newer Run Search took the page meanwhile
+        superseded.append(True)                 # a newer search took the page meanwhile
         raise ResponsaQueryRefused()
     monkeypatch.setattr(WebSearchExecutor, 'execute_search', search)
     monkeypatch.setattr(joins_lab, '_should_apply_results', lambda my_gen, gen_ref: not superseded)
@@ -236,10 +233,10 @@ def test_a_superseded_refusal_of_the_other_side_stays_quiet(server, monkeypatch)
         try:
             await a.open('/joins-lab')
             await _type_joins_query(a)              # both builders, this side and the other
-            other_side = _element(a, ui.checkbox, lambda e: e.text == 'Search the other side of the leaf')
+            other_side = _joins(a, 'joins-other-side')
             with a._client:
                 other_side.value = True
-            _click(a, _element(a, ui.button, lambda e: e.text == 'Run Search'))
+            _click(a, _joins(a, 'joins-find'))
             await _wait_for(lambda: len(calls) == 2)
             await asyncio.sleep(0.5)                # the refusal has reached its handler
             shown['said'] = [m for m in a.notify.messages if m.startswith('A * alone')]

@@ -1,9 +1,8 @@
-"""The segmented search-type selector.
+"""The kinds of matching ("Matching") in the Joins Lab's search form.
 
-Responsa-style (default) is the structured builder with a Variants toggle; the
-Exact/Variants/Fuzzy/Regex types collapse to a single free-text line that runs
-the STANDARD search path (so Fuzzy is real edit-distance and Regex a real regex).
-build_query() returns a unified descriptor the page consumes.
+Exact (the first), Variants and Advanced take lines of words; Fuzzy and Regex take one text, which runs the
+STANDARD search path (so Fuzzy is real edit-distance and Regex a real regex), and so does one plain line of
+Exact or Variants. build_query() returns a unified descriptor the page consumes.
 """
 
 from __future__ import annotations
@@ -56,7 +55,8 @@ def _type_button(root, label_key):
 def _fire_click(btn):
     for listener in list(btn._event_listeners.values()):
         if getattr(listener, 'type', None) == 'click':
-            listener.handler()
+            handler = listener.handler
+            handler(*[None] * (handler.__code__.co_argcount - len(handler.__defaults__ or ())))
             return True
     return False
 
@@ -81,27 +81,49 @@ def _fire_model_change(el, value):
 
 # ---------------------------------------------------------------------------
 
-def test_default_type_is_responsa():
+def test_the_first_type_is_exact():
     handle, root = _build()
-    assert handle['get_search_type']() == 'responsa'
-    assert handle['build_query']()['kind'] == 'responsa'
-
-
-def test_switch_to_exact_single_line():
-    handle, root = _build()
-    btns = _type_button(root, 'Exact')
-    assert btns and _fire_click(btns[0])
     assert handle['get_search_type']() == 'exact'
-
-    # empty until the single-line box has text
     assert handle['is_empty']() is True
-    si = _single_input(root)
-    assert len(si) == 1
-    assert _fire_model_change(si[0], 'אמר רבי')
-    assert handle['is_empty']() is False
 
+
+def test_one_plain_line_runs_the_standard_search():
+    handle, root = _build()
+    assert _fire_model_change(_word_inputs(root)[0], 'אמר רבי')
+    assert handle['is_empty']() is False
+    assert handle['build_query']() == {'kind': 'simple', 'mode': 'exact', 'query': 'אמר רבי'}
+    # Variants is the same line, other spellings too.
+    assert _fire_click(_type_button(root, 'Variants')[0])
+    assert handle['build_query']()['query'] == 'אמר רבי'
+    assert handle['build_query']()['mode'] == 'variants'
+    # Flexible spacing and Bidirectional are the lines' own, so the page asks for lines.
+    assert handle['build_query'](plain=False)['kind'] == 'responsa'
+
+
+def test_two_lines_run_as_lines_of_words():
+    handle, root = _build()
+    word = {'mods': {}, 'gap_to_next_word': 0}
+    handle['set_state']({'search_type': 'exact', 'lines_state': [
+        {'words': [{'term': 'לא אמרתי', **word}], 'line_end': True, 'gap_to_next_line': 0},
+        {'words': [{'term': 'לפניך', **word}], 'line_end': True}]})
     q = handle['build_query']()
-    assert q == {'kind': 'simple', 'mode': 'exact', 'query': 'אמר רבי'}
+    assert q['kind'] == 'responsa' and len(q['side'].rows) == 2
+
+
+def test_the_words_come_along_to_fuzzy():
+    handle, root = _build()
+    assert _fire_model_change(_word_inputs(root)[0], 'אמר רבי')
+    assert _fire_click(_type_button(root, 'Fuzzy')[0])
+    assert handle['build_query']() == {'kind': 'simple', 'mode': 'fuzzy', 'query': 'אמר רבי'}
+
+
+def test_exact_takes_the_words_without_their_signs():
+    """Signs are Advanced's: typed in Exact they would be searched for as letters."""
+    handle, root = _build()
+    word = {'mods': {}, 'gap_to_next_word': 0}
+    lines = [{'words': [{'term': '#שלום', **word}]}, {'words': [{'term': 'רב', **word}]}]
+    handle['set_state']({'search_type': 'exact', 'lines_state': lines})
+    assert '#' not in str(handle['build_query']()['side'])
 
 
 def test_regex_type_maps_to_engine_Regex():
@@ -126,6 +148,7 @@ def test_fuzzy_type_is_simple_not_responsa():
 def test_set_variants_sets_side_variants():
     # Variants moved to the page's options area; the builder exposes set_variants().
     handle, root = _build()
+    assert _fire_click(_type_button(root, 'Advanced')[0])
     wi = _word_inputs(root)
     assert _fire_model_change(wi[0], 'אמר')
     handle['set_variants'](True)
@@ -150,7 +173,7 @@ def test_on_type_change_callback_fires():
     with col:
         h = create_joins_builder(allow_page_position=True, on_type_change=seen.append)
     # construction reports the initial type
-    assert seen and seen[-1] == 'responsa'
+    assert seen and seen[-1] == 'exact'
     btns = [el for el in _walk(col) if isinstance(el, ui.button) and el.text == tr('Fuzzy')]
     assert _fire_click(btns[0])
     assert seen[-1] == 'fuzzy'
@@ -178,7 +201,7 @@ def test_single_line_input_uses_main_search_placeholder():
     handle, root = _build()
     si = _single_input(root)[0]
     want = tr('Enter Hebrew text to search')
-    for mode in ('Fuzzy', 'Regex', 'Exact', 'Variants'):
+    for mode in ('Fuzzy', 'Regex'):
         assert _fire_click(_type_button(root, mode)[0])
         assert (si._props.get('placeholder') or '') == want, \
             f'single-line box should use the main-search placeholder in {mode} mode'
@@ -189,22 +212,19 @@ def test_other_side_builder_has_text_position():
     col = ui.column()
     with col:
         other = create_joins_builder(allow_page_position=True, show_search_type=False)
-    selects = [el for el in _walk(col) if isinstance(el, ui.select)]
-    assert selects, 'other-side builder (allow_page_position=True) should expose Text Position'
-    selects[0].value = 'line_end'  # programmatic set fires on_value_change
-    assert other['get_text_position']() == 'line_end'
+    assert _fire_click(_type_button(col, 'Bottom')[0])
+    assert other['get_text_position']() == 'end'
 
 
-def test_reset_from_single_line_restores_responsa():
+def test_reset_from_single_line_restores_exact():
     handle, root = _build()
     assert _fire_click(_type_button(root, 'Fuzzy')[0])
     assert _fire_model_change(_single_input(root)[0], 'עקיבא')
     assert handle['is_empty']() is False
 
     handle['reset']()
-    assert handle['get_search_type']() == 'responsa'
+    assert handle['get_search_type']() == 'exact'
     assert handle['is_empty']() is True
-    assert handle['build_query']()['kind'] == 'responsa'
 
 
 def _help_buttons(root):

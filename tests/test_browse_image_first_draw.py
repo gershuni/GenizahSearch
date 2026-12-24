@@ -241,6 +241,11 @@ def _browse(monkeypatch, meta, *, phase_b=True, phase_b_images=None, phase_b_res
         with Client(ui.page(f'/_browse_first_draw_{next(_paths)}')) as client:
             browse.create_browse_page(initial_sys_id=SYS)
         await asyncio.sleep(1.0)
+        for _ in range(100):   # a busy machine: Phase B, which draws the credit in sight, can take longer
+            drawn(client)
+            if not phase_b or not any('is-pending' in row for row in seen['credit_rows']):
+                break
+            await asyncio.sleep(0.1)
         if turn:
             nexts = [e for e in client.elements.values() if isinstance(e, ui.button)
                      and str(e._props.get('data-action', '')).strip('"') == 'next']

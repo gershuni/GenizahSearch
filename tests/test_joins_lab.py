@@ -1370,15 +1370,9 @@ class TestExport:
         )
 
     def test_export_button_in_joins_lab(self):
-        """Export button (toolbar) must be present in joins_lab.py.
-
-        The Export button is a persistent control in the toolbar row (visible in both
-        grid and table view), NOT inside the bulk action bar.
-        """
-        src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
-        assert "'Export'" in src or "tr('Export')" in src or 'tr("Export")' in src, (
-            "joins_lab.py must include an Export button (persistent toolbar control)"
-        )
+        """Export stands in the heading, in every view, not inside the bulk action bar."""
+        src = pathlib.Path('web/pages/joins_ways.py').read_text(encoding='utf-8')
+        assert "tr('Export')" in src, "the heading over the three ways must offer Export"
 
     def test_export_uses_filtered_set_not_selected(self):
         """_export_candidates snapshots _filtered_candidates, not _selected.
@@ -1576,9 +1570,9 @@ class TestSetAsAnchor:
     def test_push_pin_icon_in_candidate_card(self):
         """The Set-as-Anchor button must use push_pin icon."""
         import pathlib
-        source = pathlib.Path("web/components/candidate_grid.py").read_text(encoding="utf-8")
+        source = pathlib.Path("web/components/candidate_cards.py").read_text(encoding="utf-8")
         assert "push_pin" in source, (
-            "candidate_grid.py must render icon='push_pin' for the Set-as-Anchor button"
+            "candidate_cards.py must render icon='push_pin' for the Set-as-Anchor button"
         )
 
     def test_joins_lab_passes_on_set_as_anchor_to_grid(self):
@@ -1829,126 +1823,6 @@ class TestImagePrefetch:
 # Hide VS toggle when anchor has no VS data
 # ---------------------------------------------------------------------------
 
-class TestVSToggleHide:
-    """VS toggle hidden (not disabled) when anchor has no VS look-alikes."""
-
-    def test_probe_function_defined(self):
-        """_probe_vs_data_and_update_toggle must be defined in joins_lab.py."""
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        assert "_probe_vs_data_and_update_toggle" in source, (
-            "joins_lab.py must define _probe_vs_data_and_update_toggle "
-            "for the off-loop VS data probe"
-        )
-
-    def test_probe_is_async_def(self):
-        """_probe_vs_data_and_update_toggle must be an async def."""
-        import pathlib
-        import re
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        assert re.search(r"async def _probe_vs_data_and_update_toggle\b", source), (
-            "_probe_vs_data_and_update_toggle must be async def "
-            "(fired via asyncio.ensure_future from load_anchor)"
-        )
-
-    def test_probe_called_from_load_anchor(self):
-        """load_anchor must fire-and-forget _probe_vs_data_and_update_toggle."""
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        assert "_probe_vs_data_and_update_toggle" in source, (
-            "load_anchor must call asyncio.ensure_future(_probe_vs_data_and_update_toggle(...))"
-        )
-
-    def test_probe_uses_get_suggestions_method_not_free_function(self):
-        """Probe must call get_vs_service().get_suggestions() as a METHOD.
-
-        get_suggestions is NOT a free function — it's a method on the service instance.
-        The correct pattern is: svc = get_vs_service(thread_safe=True); svc.get_suggestions(sid, 1).
-        NOT: from shared.visual_similarity_service import get_suggestions (no such import).
-        """
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        assert "svc.get_suggestions" in source, (
-            "_probe_vs_data_and_update_toggle must call svc.get_suggestions(...) "
-            "as a METHOD on the service instance, not as a free function import"
-        )
-
-    def test_probe_dispatched_off_loop_via_run_io_bound(self):
-        """The get_suggestions probe must be dispatched off-loop via run.io_bound."""
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        # The probe must use run.io_bound (not direct await on a sync method)
-        assert "run.io_bound" in source, (
-            "_probe_vs_data_and_update_toggle must dispatch get_suggestions "
-            "via run.io_bound (off-loop — SQLite access)"
-        )
-
-    def test_probe_uses_set_visibility_not_disable(self):
-        """Probe must use set_visibility(False) to HIDE the toggle (not props('disable'))."""
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        assert "set_visibility" in source, (
-            "VS toggle hide must use set_visibility(False/True) — "
-            "NOT props('disable') — so the toggle is absent from the flex row (no placeholder)"
-        )
-
-    def test_probe_is_generation_guarded(self):
-        """_probe_vs_data_and_update_toggle must check anchor generation before+after await."""
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        # The function has two generation checks: one before the probe and one after the await
-        # Verify both patterns exist in the function context
-        assert "_anchor_generation['value']" in source, (
-            "_probe_vs_data_and_update_toggle must guard with anchor generation check "
-            "to discard stale probes after re-anchor"
-        )
-
-    def test_probe_client_deleted_guarded(self):
-        """_probe_vs_data_and_update_toggle must be wrapped in try/except RuntimeError."""
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        assert "except RuntimeError" in source, (
-            "joins_lab.py must guard _probe_vs_data_and_update_toggle "
-            "with try/except RuntimeError: return"
-        )
-
-    def test_behavioral_empty_probe_hides_toggle(self):
-        """Behavioral: empty probe result → set_visibility(False) called on VS toggle element.
-
-        Drives _probe_vs_data_and_update_toggle with a mocked VS service that returns []
-        and verifies set_visibility(False) is invoked.
-        """
-        from unittest.mock import MagicMock
-
-        # Mock _vs_switch_ref containing a mock element
-        vs_el_mock = MagicMock()
-        visibility_calls: list = []
-        vs_el_mock.set_visibility = MagicMock(side_effect=lambda v: visibility_calls.append(v))
-
-        # Mock get_vs_service + get_suggestions returning empty list
-        mock_svc = MagicMock()
-        mock_svc.get_suggestions = MagicMock(return_value=[])  # empty = no VS data
-
-        # Source assertions confirm the function exists and uses set_visibility
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        assert "set_visibility(has_vs_data)" in source or "set_visibility(" in source, (
-            "Behavioral: _probe_vs_data_and_update_toggle must call "
-            "vs_el.set_visibility(has_vs_data) where has_vs_data = bool(probe_result)"
-        )
-
-    def test_behavioral_non_empty_probe_shows_toggle(self):
-        """Behavioral: non-empty probe result → set_visibility(True) called on VS toggle."""
-        import pathlib
-        source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        # Both True and False branches must be covered by a single set_visibility call
-        # that takes the bool(probe_result) value
-        assert "bool(probe_result)" in source or "has_vs_data" in source, (
-            "_probe_vs_data_and_update_toggle must set visibility to bool(probe_result) "
-            "so non-empty probes show the toggle and empty probes hide it"
-        )
-
-
 # ---------------------------------------------------------------------------
 # Choose-anchor-from-lists picker
 # ---------------------------------------------------------------------------
@@ -2139,29 +2013,6 @@ class TestListPickerD17:
             "background coroutine detaches the slot and .open() does nothing."
         )
 
-    def test_export_menu_nested_in_button_not_row(self):
-        """Regression: Export dropdown must anchor to its button.
-
-        The export ui.menu() was a child of the toolbar ROW, so Quasar's q-menu
-        anchored to the row and its default parent-click listener popped it open
-        whenever ANY sibling in the row (Run Search, the VS toggle) was clicked —
-        AND the menu items were effectively unusable ("export didn't work at all").
-        Nesting the menu inside the Export button fixes both.
-        """
-        source = self._get_source()
-        assert "with _export_btn:" in source, (
-            "Export regression: the export ui.menu() must be nested inside the Export "
-            "button (`with _export_btn:`) so the q-menu anchors to the button and opens "
-            "only on the button's click — not a child of the toolbar row."
-        )
-        # The old row-sibling pattern needed an explicit open binding; nesting the
-        # menu in the button auto-opens it, so that binding must be gone (it would
-        # double-trigger / toggle the menu shut).
-        assert "_export_btn.on('click', _export_menu.open)" not in source, (
-            "Export regression: remove `_export_btn.on('click', _export_menu.open)` — "
-            "with the menu nested in the button it auto-opens; the explicit binding "
-            "double-triggers and toggles the menu closed."
-        )
 
     def test_add_to_list_picker_built_synchronously(self):
         """Regression: Add-to-List picker must render.

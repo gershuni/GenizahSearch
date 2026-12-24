@@ -1,15 +1,10 @@
-"""Joins Lab behaviours:
-  - Enter in a word box runs the search (parity with the Run Search button);
-  - the collapsed bar shows the ACTUAL composed responsa query string(s), anchor
-    side first then the other side after ' || ', each quoted.
-"""
+"""Joins Lab: Enter in a word box runs the search, as the Find button does."""
 
 from __future__ import annotations
 
 import pytest
 
 from web.components.joins_builder import create_joins_builder
-from web.pages.joins_lab import build_collapsed_query_text
 
 
 @pytest.fixture(autouse=True)
@@ -20,21 +15,6 @@ def _storage_secret():
     except Exception:
         pass
     yield
-
-
-class TestBuildCollapsedQueryText:
-    def test_anchor_and_other_side(self):
-        assert build_collapsed_query_text('אמר [|3] %רבי', '*עקיבא') == '"אמר [|3] %רבי" || "*עקיבא"'
-
-    def test_anchor_only(self):
-        assert build_collapsed_query_text('שלום', None) == '"שלום"'
-
-    def test_empty(self):
-        assert build_collapsed_query_text(None, None) == ''
-        assert build_collapsed_query_text('', '') == ''
-
-    def test_other_only_edge(self):
-        assert build_collapsed_query_text(None, 'עקיבא') == '"עקיבא"'
 
 
 class TestEnterToSearch:

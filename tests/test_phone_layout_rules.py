@@ -210,13 +210,13 @@ def test_the_search_toolbar_density_is_remembered_and_toggled_live():
 
 
 def test_joins_lab_stacks_its_anchor_pane_under_1024px():
-    """The anchor pane is a 380px sticky column by inline style, so only an
+    """The anchor pane is a 400px sticky column by inline style, so only an
     !important rule reaches it; under 1024px the stylesheet stacks it above
     the work column (at 390px the builder
     had 10px and its controls lay across the pane). The Compare window's two
     panes stack on a phone the same way."""
     src = _read('web/pages/joins_lab.py')
-    assert "'width: 380px; flex-shrink: 0; position: sticky; top: 64px;'" in src
+    assert "'width: 400px; flex-shrink: 0; position: sticky; top: 76px;'" in src
     assert 'anchor_chip_label' not in src, 'the never-built narrow-screen strip is gone'
     rules = _phone_rules(_read('web/static/common.css'))
     assert '.joins-lab-layout { flex-direction: column !important; align-items: stretch !important; }' in rules

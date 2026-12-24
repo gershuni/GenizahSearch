@@ -12,8 +12,7 @@ Opening: Compare opens on a FULL candidate (initial_candidate), located in
       == (sys_id, page), joins_lab.py:124-137).
 Verdicts: Y/?/N verdict buttons; recording a verdict calls on_verdict(sys_id, verdict)
       and auto-advances to the next candidate (wrap-around).
-Badges: Candidate pane header shows the 👁 badge via badge_and_tooltip() and
-      a size-mismatch warning badge when ratio > 1.4.
+Badges: Candidate pane header shows the 👁 badge via badge_and_tooltip().
 SSRF prevention: Images load exclusively via AnchorViewer (reuses the
       per-provider proxy + NLI circuit breaker); no image URLs constructed
       directly in this module.
@@ -32,6 +31,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from functools import partial
 from typing import Optional, Callable
 
 from nicegui import run, ui
@@ -40,7 +40,9 @@ from shared.fragment_details import domain_labels, info_line
 from shared.joins_lab import Candidate, TRIAGE_ICONS, badge_and_tooltip
 from web.clipboard import copy_text_to_clipboard
 from web.components.anchor_viewer import AnchorViewer
-from web.components.candidate_grid import build_browse_url, is_size_mismatch
+from web.components.candidate_grid import build_browse_url
+from web.components.candidate_cards import MARK_WORDS
+from web.components.result_keys import RESULT_KEYS_OFF_JS, RESULT_KEY_ATTR, result_key_hint, result_keys_js
 from web.translations import is_rtl, tr
 
 logger = logging.getLogger(__name__)
@@ -278,6 +280,7 @@ def create_compare_modal(
     on_add_to_puzzle: Optional[Callable] = None,
     on_copy_link: Optional[Callable] = None,
     details_fetcher: Optional[Callable] = None,
+    reading_of: Optional[Callable] = None,
 ) -> ui.dialog:
     """Full-screen two-pane Compare modal.
 
@@ -291,8 +294,8 @@ def create_compare_modal(
         filtered_candidates: The current sort/filter order for flip-through nav.
         triage:              Shared page-level triage dict keyed by sys_id.
         on_verdict:          Callback(sys_id, verdict) — updates the shared triage.
-        enrichment:          Optional dict[sys_id → {width_cm, height_cm, ...}] for
-                             the size-mismatch badge.
+        enrichment:          Optional dict[sys_id → {width_cm, height_cm, ...}]:
+                             the catalogue details under each pane.
         on_close:            Optional callback invoked when the modal closes.
         metadata_prefetcher: Optional async callable(sys_id) → dict with keys
                              'fjms_bib': list and 'catalog_detail': dict|None.
@@ -324,6 +327,10 @@ def create_compare_modal(
                              anchor on open and for the candidate on open and on every
                              flip; fills each pane's info line and links row.  When None
                              the info line shows only the library and measurements.
+        reading_of:          Optional sync callable(candidate, page_text, page) -> (the text to
+                             show, spans): the words found, marked in the candidate's
+                             transcription.  When None the candidate's own highlight_pattern
+                             marks it.
 
     Returns:
         The ui.dialog() instance (caller opens it with dialog.open()).
@@ -495,7 +502,7 @@ def create_compare_modal(
 
         Rebuilds:
           - Candidate shelfmark label
-          - Badge row (👁 via badge_and_tooltip + size-mismatch warning)
+          - Badge row (👁 via badge_and_tooltip)
           - Candidate AnchorViewer (FRESH instance — Pitfall 3)
           - Verdict button refresh (G3-compare)
 
@@ -562,15 +569,6 @@ def create_compare_modal(
                 if icon_name:
                     ui.icon(icon_name).style("color:#f59e0b;").tooltip(tr(tooltip_text))
 
-                # Size-mismatch warning badge (ratio > 1.4, anchor's width_cm)
-                m = enrichment.get(cand.sys_id, {})
-                anchor_w = enrichment.get(anchor_cand.sys_id, {}).get("width_cm")
-                if is_size_mismatch(m.get("width_cm"), anchor_w):
-                    # ui.badge has no `icon` kwarg (TypeError) — render the warning
-                    # glyph as a child element inside the badge instead.
-                    with ui.badge(tr("Size mismatch")).props("color=warning"):
-                        ui.icon("warning").classes("text-xs q-ml-xs")
-
         # The FJMS/PGP buttons belong to the previous candidate until
         # _load_candidate_meta refills them: empty and hide the row now, so they can
         # never open the wrong fragment's data (they used to stay on the first one).
@@ -606,6 +604,8 @@ def create_compare_modal(
                     suppress_shelfmark_header=True,
                     image_max_height="40vh",
                     on_page_loaded=_make_cand_page_hook(cand),
+                    reading_of=partial(reading_of, cand) if reading_of is not None else None,
+                    arrow_keys=True,
                 )
             # Replace the stored viewer ref
             if _cand_viewer_ref:
@@ -822,7 +822,7 @@ def create_compare_modal(
         with ui.card().classes("w-full").style(
             "height:100vh; max-height:100vh;"
             " display:flex; flex-direction:column; overflow:hidden;"
-        ):
+        ) as card:
             # ── Header bar ───────────────────────────────────────────────────
             # compare-header: on a phone its two icon-only buttons go dense so
             # the row stays one row (common.css, "Compare on a phone").
@@ -878,8 +878,9 @@ def create_compare_modal(
                             tr("Add to Puzzle"),
                             icon="extension",
                             on_click=_on_add_puzzle_click,
+                            color=None,     # white from the head: Quasar's primary is not read there
                         )
-                        .props("flat color=primary")
+                        .props("flat")
                         .classes("phone-icon-only")
                         .mark("compare-add-to-puzzle")
                         .tooltip(tr("Add anchor + this candidate to the Fragment Puzzle"))
@@ -1075,24 +1076,19 @@ def create_compare_modal(
                         _cand_viewer_container_ref.append(cand_viewer_container)
 
             # ── Verdict bar (sticky bottom) ───────────────────────────────────
-            # RTL: the app reverses flex rows manually for Hebrew (it does NOT rely
-            # on the browser auto-flipping flex order — see joins_lab.py:1169
-            # `flex-row-reverse if is_rtl()`).  Without this, ‹ Prev (DOM-first)
-            # landed on the LEFT and Next › on the RIGHT in Hebrew — the LTR order,
-            # which reads reversed to a Hebrew user. Reversing puts
-            # הבא (Next) on the left and הקודם (Prev) on the right.
-            _nav_dir_class = "flex-row-reverse" if is_rtl() else "flex-row"
-            with ui.row().classes(
-                f"w-full items-center justify-between px-4 py-2 flex-wrap gap-2 {_nav_dir_class}"
-            ).style(
+            # The document is right to left in Hebrew, so the row turns by itself: הקודם (Prev)
+            # on the right, הבא (Next) on the left. Reversing it here turned it back.
+            with ui.row().classes("w-full items-center justify-between px-4 py-2 flex-wrap gap-2 compare-foot").style(
                 "background: var(--bg-tertiary); position:sticky; bottom:0; flex-shrink:0;"
             ):
-                # Nav buttons — label carries the RTL-correct chevron (from the
-                # HE translations: "‹ Prev"→"הקודם ›", "Next ›"→"‹ הבא").  No fixed
-                # icon= so there is no contradicting LTR chevron-icon under RTL.
+                # Nav buttons: the chevron in the label is mirrored in Hebrew text, so it
+                # points where the button leads in both languages.  No fixed icon= (it is not).
+                # The arrow keys press them (result_keys_js below).
                 prev_btn = ui.button(
                     tr("‹ Prev")
-                ).props("flat dense").on("click", lambda: _step(-1))
+                ).props(f"flat dense {RESULT_KEY_ATTR}=prev-result").tooltip(
+                    f'{tr("Previous result")} ({result_key_hint(is_rtl(), forward=False, page=False)})'
+                ).on("click", lambda: _step(-1))
                 _prev_btn_ref.append(prev_btn)
 
                 # Verdict buttons — ✓/?/✗ glyph buttons (desktop parity).
@@ -1113,8 +1109,8 @@ def create_compare_modal(
                             return _handler
 
                         _btn = (
-                            ui.button(TRIAGE_ICONS[_v]["glyph"])
-                            .props(f"outline color={q_color} size=md")
+                            ui.button(f'{TRIAGE_ICONS[_v]["glyph"]} {tr(MARK_WORDS[_v])}')
+                            .props(f"outline no-caps color={q_color} size=md")
                             .tooltip(tr(TRIAGE_ICONS[_v]["tooltip"]))
                             .on("click", _make_verdict_handler())
                         )
@@ -1123,7 +1119,9 @@ def create_compare_modal(
                 # Next button — no fixed icon= (avoids LTR chevron contradicting HE label).
                 next_btn = ui.button(
                     tr("Next ›")
-                ).props("flat dense").on("click", lambda: _step(1))
+                ).props(f"flat dense {RESULT_KEY_ATTR}=next-result").tooltip(
+                    f'{tr("Next result")} ({result_key_hint(is_rtl(), forward=True, page=False)})'
+                ).on("click", lambda: _step(1))
                 _next_btn_ref.append(next_btn)
 
     def _populate_pane_info_row(
@@ -1275,6 +1273,9 @@ def create_compare_modal(
             return  # NiceGUI client disconnected
 
     dialog.on("show", _on_show)
+    # The arrow keys: the next and previous result; with Shift, the images of the one shown.
+    dialog.on("show", js_handler=result_keys_js(str(card.html_id), is_rtl()))
+    dialog.on("hide", js_handler=RESULT_KEYS_OFF_JS)
 
     # Escape-key handler — close the modal when Escape is pressed (keydown only).
     # The dialog is props("persistent") so the built-in Esc-close is DISABLED;

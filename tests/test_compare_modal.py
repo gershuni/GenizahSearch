@@ -326,7 +326,7 @@ def test_compare_modal_source_has_two_anchor_viewer_instantiations():
 def test_compare_modal_no_badge_icon_kwarg():
     """Regression: ui.badge() has no `icon` kwarg.
 
-    `ui.badge(tr("Size mismatch"), icon="warning")` raised
+    `ui.badge(tr("…"), icon="warning")` raised
     `TypeError: got an unexpected keyword argument 'icon'` inside _fill_candidate,
     which aborted the ENTIRE Compare modal build — so the modal showed no image,
     no transcription, no metadata, and no image prefetch. Render the warning glyph
@@ -369,17 +369,11 @@ def test_compare_modal_card_is_viewport_bounded():
     )
 
 
-def test_compare_modal_nav_is_rtl_aware():
-    """Source assertion (labels 'הבא/הקודם reversed in Hebrew'): the
-    Prev/Next nav bar must reverse for RTL using the app idiom (flex-row-reverse
-    if is_rtl()), since the app does NOT rely on browser flex auto-flip."""
+def test_compare_modal_marks_carry_their_words():
+    """The three marks read as on the results' own cards (Fits, Maybe, No), not as signs alone."""
     import pathlib
     source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
-    assert "is_rtl" in source, "compare_modal must import/use is_rtl for nav ordering."
-    assert "flex-row-reverse" in source, (
-        "the verdict/nav bar must apply flex-row-reverse for RTL so הבא (Next) is "
-        "on the left and הקודם (Prev) on the right in Hebrew."
-    )
+    assert "tr(MARK_WORDS[_v])" in source
 
 
 def test_anchor_viewer_compare_transcription_flows_for_outer_scroll():
@@ -433,29 +427,6 @@ def test_compare_modal_source_no_server_side_stop_propagation():
     assert ".stop_propagation()" not in source, (
         "compare_modal.py must use js_handler='(e) => e.stopPropagation()' "
         "not server-side e.stop_propagation()"
-    )
-
-
-def test_compare_modal_source_uses_size_mismatch_from_candidate_grid():
-    """Source assertion: size-mismatch formula imported from candidate_grid (single formula).
-
-    There must be exactly ONE size-mismatch formula in use.
-    compare_modal.py imports is_size_mismatch from candidate_grid.py — not reimplemented.
-    """
-    import pathlib
-    source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
-    assert "from web.components.candidate_grid import" in source and "is_size_mismatch" in source, (
-        "compare_modal.py must import is_size_mismatch from web.components.candidate_grid "
-        "to reuse ONE shared formula"
-    )
-
-
-def test_compare_modal_source_size_mismatch_badge_uses_tr():
-    """Source assertion: size-mismatch badge uses tr('Size mismatch')."""
-    import pathlib
-    source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
-    assert "Size mismatch" in source, (
-        "compare_modal.py must use tr('Size mismatch') for the warning badge (UI-SPEC)"
     )
 
 
@@ -847,7 +818,8 @@ class TestShowLoaderBehavioral:
             d.__enter__ = lambda s: s
             d.__exit__ = MagicMock(return_value=False)
             d.props = MagicMock(return_value=d)
-            d.on = lambda event, handler: dialog_show_handlers.append(handler) if event == "show" else None
+            d.on = lambda event, handler=None, js_handler=None: (
+                dialog_show_handlers.append(handler) if event == "show" and handler else None)
             return d
 
         av_instances_created = []
@@ -932,7 +904,8 @@ class TestShowLoaderBehavioral:
             d.__enter__ = lambda s: s
             d.__exit__ = MagicMock(return_value=False)
             d.props = MagicMock(return_value=d)
-            d.on = lambda event, handler: dialog_show_handlers.append(handler) if event == "show" else None
+            d.on = lambda event, handler=None, js_handler=None: (
+                dialog_show_handlers.append(handler) if event == "show" and handler else None)
             return d
 
         def _av_constructor(*args, **kwargs):
