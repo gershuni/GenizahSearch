@@ -59,7 +59,7 @@ from genizah_core import (
     tr, CURRENT_LANG,
     load_app_config, save_app_config, generate_tabular_syntax, get_logger,
 )
-from desktop import theme
+from desktop import search_idle, theme
 from desktop.help_button import help_button, help_key, shape_help_button
 
 logger = get_logger(__name__)
@@ -890,7 +890,7 @@ class SettingsDialog(QDialog):
                         ('side_nav_expanded', True), ('show_line_numbers', True),
                         ('viewer_text_pt', 16), ('show_translations', False),
                         ('notifications_enabled', True), ('restore_mode', 'ask'),
-                        ('history_limit', 20), ('image_cache_max_mb', 1024))
+                        ('history_limit', 20), (search_idle.SHOW_RECENT, True), ('image_cache_max_mb', 1024))
     MIN_SIZE = (480, 360)
     _TITLE_BAR_ALLOWANCE = 48   # the frame Windows adds above the client area, at most
 
@@ -1150,6 +1150,13 @@ class SettingsDialog(QDialog):
         )
         theme.follow_text_size(self.main_win.spin_history_limit, 0, width=80)
         layout.addLayout(self._pref_row(tr("History Limit:"), self.main_win.spin_history_limit))
+        self.chk_recent_searches = QCheckBox(tr("Show recent searches in the Search tab"))
+        self.chk_recent_searches.setChecked(bool(load_app_config().get(search_idle.SHOW_RECENT, True)))
+        self.chk_recent_searches.toggled.connect(self._set_recent_searches)
+        recent_row = QHBoxLayout()
+        recent_row.addWidget(self.chk_recent_searches)
+        recent_row.addStretch()
+        layout.addLayout(recent_row)
         layout.addSpacing(4)
 
         layout.addSpacing(8)
@@ -1307,6 +1314,13 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return page
 
+    def _set_recent_searches(self, shown):
+        """Recent searches on the Search tab's page before a search (desktop/search_idle.py); turned
+        on, also where they were hidden for now."""
+        save_app_config({search_idle.SHOW_RECENT: shown})
+        self.main_win._recent_hidden_now = False
+        search_idle.refresh(self.main_win, again=True)
+
     def refresh_general(self):
         """The General tab's controls as the settings are now. Each saves as it changes, and Cancel
         (Esc and the window's close button too) puts the saved settings back, not the controls:
@@ -1324,6 +1338,7 @@ class SettingsDialog(QDialog):
                 (getattr(main, 'spin_history_limit', None), 'setValue', limit),
                 (getattr(main, 'chk_notifications', None), 'setChecked',
                  bool(cfg.get('notifications_enabled', True))),
+                (getattr(self, 'chk_recent_searches', None), 'setChecked', bool(cfg.get(search_idle.SHOW_RECENT, True))),
                 (getattr(self, 'chk_startup_tips', None), 'setChecked', not startup_tips.tips_off())):
             if widget is not None and hasattr(widget, 'blockSignals'):
                 widget.blockSignals(True)
@@ -1949,6 +1964,7 @@ def restore_display(win, cfg: dict) -> None:
         is_line_numbers_enabled, refresh_visibility,
     )
     win._apply_nav_layout(cfg.get('nav_layout', 'tabs'))
+    search_idle.refresh(win, again=True)                     # its recent searches
     icons.set_style(cfg.get(icons.STYLE_KEY, icons.MODERN), save=False)
     win._apply_results_text_level(cfg.get(win.RESULTS_TEXT_KEY, 0))
     nav = getattr(win, 'side_nav', None)

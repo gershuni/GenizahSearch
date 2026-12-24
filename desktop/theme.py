@@ -65,7 +65,15 @@ DANGER_ROLE = "danger"
 QUIET_ROLE = "quiet"
 TOGGLE_ROLE = "toggle"
 FLAT_ROLE = "flat"
-ROLES = (PRIMARY_ROLE, DANGER_ROLE, QUIET_ROLE, TOGGLE_ROLE, FLAT_ROLE)
+#: Something that is on and a press takes away (a filter, a step of a search): small and round-ended.
+CHIP_ROLE = "chip"
+#: A chip that says something is left out.
+CHIP_NOT_ROLE = "chip_not"
+#: Something to try (an example search, a recent one): outlined, round-ended.
+PILL_ROLE = "pill"
+ROLES = (PRIMARY_ROLE, DANGER_ROLE, QUIET_ROLE, TOGGLE_ROLE, FLAT_ROLE, CHIP_ROLE, CHIP_NOT_ROLE, PILL_ROLE)
+#: The roles drawn with round ends (``ROUND``); they are as wide as their words, with no floor.
+ROUND_ROLES = (CHIP_ROLE, CHIP_NOT_ROLE, PILL_ROLE)
 
 #: A role button that shares a fixed slot with another button (Stop beside Pause) sets this
 #: property to true: it has less padding at its sides, and its width is its code's alone.
@@ -102,6 +110,8 @@ STRONG_WEIGHT = "600"
 #: One corner radius and one padding, in pixels. With the one-pixel border a role button is as
 #: tall as the Fusion buttons, line edits and lists beside it (24 px at 9 pt Segoe UI).
 RADIUS = 4
+#: The corners of a chip and a pill: Qt draws a corner wider than half the height square.
+ROUND = 9
 PADDING_V = 3
 PADDING_H = 12
 BORDER = 1
@@ -170,6 +180,11 @@ class Shades:
     #: What is said beside the main thing (a system number, "of 12 pages"): AA on the window's
     #: ground and on the card's.
     muted_text: str
+    #: A chip, a chip that leaves something out: ground, text, edge, and ground under the pointer.
+    chip: tuple[str, str, str, str]
+    chip_not: tuple[str, str, str, str]
+    #: A pill's edge.
+    pill_border: str
 
 
 LIGHT = Shades(
@@ -184,6 +199,8 @@ LIGHT = Shades(
     hit_bg="#fde68a", hit_text="#1f2937", row_selected="#d1fae5",
     flat_hover="#dde8e3", flat_pressed="#cbdad3", card_bg="#eef7f3", card_border="#bfe0d3",
     muted_text="#5b6470",
+    chip=("#e8f0fe", "#1558b0", "#a8c7fa", "#d2e3fc"), chip_not=("#ffe3e6", "#b3261e", "#ef9a9a", "#ffcdd2"),
+    pill_border="#7fb8a3",
 )
 DARK = Shades(
     primary_bg="#3a3d41", primary_text="#d1fae5", primary_border="#10b981",
@@ -197,6 +214,8 @@ DARK = Shades(
     hit_bg="#a16207", hit_text="#ffffff", row_selected="#064e3b",
     flat_hover="#474b50", flat_pressed="#565b61", card_bg="#22332c", card_border="#3b5a4d",
     muted_text="#aab2bd",
+    chip=("#1e3a5f", "#cfe0fd", "#3b6ea5", "#27496f"), chip_not=("#5c1f1f", "#fbd5d5", "#a35050", "#702828"),
+    pill_border="#3f7f68",
 )
 
 #: The line-break mark (``‖``) inside a results snippet: a grey that reads on either ground.
@@ -327,7 +346,7 @@ def _selector(role: str, state: str = "") -> str:
 
 def _role_rules(role: str, *, bg: str, text: str, border: str, hover: str, hover_border: str,
                 pressed: str, pressed_border: str, focus: str, weight: str, tones: Shades,
-                checked: tuple[str, str, str, str] | None = None) -> list[str]:
+                checked: tuple[str, str, str, str] | None = None, radius: int = RADIUS) -> list[str]:
     """The rules of one role. *checked* is the on look of a toggle: background, text, border,
     and background under the pointer."""
     grown = FOCUS_BORDER - BORDER
@@ -346,7 +365,7 @@ def _role_rules(role: str, *, bg: str, text: str, border: str, hover: str, hover
     # No rule names a width: ``_fit_width`` says why.
     return [
         f"{_selector(role)} {{ background-color: {bg}; color: {text}; "
-        f"border: {BORDER}px solid {border}; border-radius: {RADIUS}px; "
+        f"border: {BORDER}px solid {border}; border-radius: {radius}px; "
         f"padding: {PADDING_V}px {PADDING_H}px; font-weight: {weight}; }}",
         f"{_selector(role, ':hover')} {{ background-color: {hover}; border-color: {hover_border}; }}",
         f"{_selector(role, ':pressed')} {{ background-color: {pressed}; border-color: {pressed_border}; }}",
@@ -382,6 +401,13 @@ def build_stylesheet(dark: bool = False) -> str:
         hover=tones.quiet_hover, hover_border=tones.quiet_border, pressed=tones.quiet_pressed,
         pressed_border=tones.quiet_border, focus=tones.quiet_focus, weight="normal", tones=tones,
         checked=(tones.toggle_on_bg, tones.toggle_on_text, tones.toggle_on_border, tones.toggle_on_hover))
+    for role, (bg, text, border, hover) in ((CHIP_ROLE, tones.chip), (CHIP_NOT_ROLE, tones.chip_not)):
+        rules += _role_rules(role, bg=bg, text=text, border=border, hover=hover, hover_border=border, pressed=hover,
+                             pressed_border=text, focus=text, weight="normal", tones=tones, radius=ROUND)
+    rules += _role_rules(
+        PILL_ROLE, bg=tones.quiet_bg, text=tones.quiet_text, border=tones.pill_border, hover=tones.toggle_on_bg,
+        hover_border=tones.primary_border, pressed=tones.toggle_on_hover, pressed_border=tones.primary_border,
+        focus=tones.quiet_focus, weight="normal", tones=tones, radius=ROUND)
     rules += _flat_rules(tones)
     return "\n".join(rules) + "\n"
 
@@ -706,14 +732,14 @@ def _fit_width(button) -> None:
       than its label. With the floor in the stylesheet, Advanced Scoring in Lab Mode's panel
       was cut to 80 px, and its label with it, in a window 1400 px wide.
 
-    A narrow button, whose slot is its code's, is given no width. A label that changes should
+    A narrow button, whose slot is its code's, is given no width, nor is a chip or a pill. A label that changes should
     change before the role is given, or the role given again."""
     before = button.property(_WIDTH_PROPERTY)
     if before is not None:                         # give back what an earlier call raised
         if button.minimumWidth() == BUTTON_MIN_WIDTH:
             button.setMinimumWidth(before)
         button.setProperty(_WIDTH_PROPERTY, None)
-    if role_of(button) is None or button.property(NARROW_PROPERTY):
+    if role_of(button) in (None, *ROUND_ROLES) or button.property(NARROW_PROPERTY):
         return
     own = button.minimumWidth()
     if own < BUTTON_MIN_WIDTH <= button.maximumWidth() and button.sizeHint().width() < BUTTON_MIN_WIDTH:
@@ -828,4 +854,6 @@ def icon_ink(button, *, disabled: bool = False, on: bool = False) -> str | None:
         return tones.primary_text
     if (role == TOGGLE_ROLE and on) or (role is None and marked):
         return tones.toggle_on_text
+    if role in (CHIP_ROLE, CHIP_NOT_ROLE):
+        return (tones.chip if role == CHIP_ROLE else tones.chip_not)[1]
     return tones.quiet_text

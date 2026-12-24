@@ -5,7 +5,7 @@ A search whose candidate list was cut at the limit (the engine's cut-off signal)
 and whose checked candidates held no match has not shown that nothing
 matches: a Regex pattern with no prefilter reads only the first 50,000 of
 ~2.2M pages. The status line must then say what a stopped run says,
-"No results found. (Partial results)", never a bare "No results found.".
+"0 results (Partial results)", never a bare "0 results".
 
 The signal is in place when the results arrive: SearchThread emits
 cutoff_signal just before results_signal (pinned in
@@ -64,7 +64,7 @@ class _Host:
         self.status_label = _Label()
         self.search_progress = _Widget()
         self.chk_search_header = _Widget()
-        self.lbl_search_export = _Widget()
+        self.last_search_query = "word"
         self.results_table = _Widget()
         self.btn_domain_filter = _Widget()
         self.export_buttons = [_Widget()]
@@ -72,6 +72,12 @@ class _Host:
 
     def reset_ui(self):
         pass
+
+    def _update_search_export_label(self):
+        pass
+
+    def _history_mode_index(self):
+        return 0
 
     def _update_local_scope_strip(self, result_count, cancelled=False):
         return False
@@ -98,7 +104,7 @@ def lang(request, monkeypatch):
 
 def _partial():
     tr = genizah_app.tr
-    return f"{tr('No results found.')} ({tr('Partial results')})"
+    return f"{tr('{} results').format('0')} ({tr('Partial results')})"
 
 
 def _finish(cutoff, cancelled=False):
@@ -110,15 +116,15 @@ def _finish(cutoff, cancelled=False):
 def test_a_cut_off_search_with_no_match_says_partial(lang):
     host = _finish({"capped": True, "interrupted": False})
     assert host.status_label.text == _partial()
-    assert host.status_label.text != genizah_app.tr("No results found.")
+    assert host._nothing_found == {'query': 'word', 'mode': 'exact', 'partial': True}
     if lang == "en":
-        assert host.status_label.text == "No results found. (Partial results)"
+        assert host.status_label.text == "0 results (Partial results)"
 
 
 def test_a_complete_search_with_no_match_says_no_results(lang):
     for cutoff in ({"capped": False, "interrupted": False}, None):
         host = _finish(cutoff)
-        assert host.status_label.text == genizah_app.tr("No results found.")
+        assert host.status_label.text == genizah_app.tr("{} results").format("0")
         assert host.telemetry == [("completed", 0)]
 
 
@@ -130,7 +136,7 @@ def test_a_stopped_search_still_says_partial(lang):
 
 def test_both_strings_are_translated():
     from shared.genizah_translations import TRANSLATIONS
-    assert "No results found." in TRANSLATIONS and "Partial results" in TRANSLATIONS
+    assert "{} results" in TRANSLATIONS and "Partial results" in TRANSLATIONS
 
 
 def test_a_cut_off_search_within_results_with_no_match_says_partial(lang):
@@ -159,7 +165,7 @@ def test_a_downgraded_search_with_no_match_says_what_was_turned_off(lang):
     host = _Host({"capped": False, "interrupted": False})
     host._on_responsa_downgrade(NOTE)
     host.on_search_finished([])
-    assert host.status_label.text == f"{tr('No results found.')} · {NOTE}"
+    assert host.status_label.text == f"{tr('{} results').format('0')} · {NOTE}"
     within = _Host({"capped": False, "interrupted": False})
     within._refine_mode = True
     within._on_responsa_downgrade(NOTE)
@@ -204,7 +210,7 @@ def test_a_search_that_could_not_read_the_editions_says_so_once(lang):
     host._on_responsa_downgrade(NOTE)
     host._on_editions_unavailable(True)
     host.on_search_finished([])
-    assert host.status_label.text == f"{tr('No results found.')} · {NOTE} · {tr(EDITIONS_NOTE)}"
+    assert host.status_label.text == f"{tr('{} results').format('0')} · {NOTE} · {tr(EDITIONS_NOTE)}"
     assert host.status_label.text.count(tr(EDITIONS_NOTE)) == 1
     within = _Host({"capped": True, "interrupted": False})
     within._refine_mode = True
@@ -215,7 +221,7 @@ def test_a_search_that_could_not_read_the_editions_says_so_once(lang):
     plain = _Host({"capped": False, "interrupted": False})
     plain._on_editions_unavailable(False)
     plain.on_search_finished([])
-    assert plain.status_label.text == tr("No results found.")
+    assert plain.status_label.text == tr("{} results").format("0")
 
 
 def test_the_editions_note_is_translated():
@@ -246,7 +252,7 @@ class _SummaryHost:
 def test_the_results_line_says_once_that_the_editions_were_not_read(lang):
     tr = genizah_app.tr
     host = _SummaryHost(True)
-    shown = tr("Showing {} of {} results").format(2, "2")
+    shown = tr("{} results").format("2")
     assert host._search_status_summary() == f"{shown} · {tr(EDITIONS_NOTE)}"
     host._forget_responsa_notes()                # the results replaced or cleared
     assert host._search_status_summary() == shown

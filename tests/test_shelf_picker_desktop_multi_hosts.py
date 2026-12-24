@@ -22,12 +22,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import QApplication, QLabel, QWidget
+from PyQt6.QtWidgets import QApplication, QWidget
 
 import genizah_core
 import desktop.widgets.shelfmark_tree_picker as shelf_picker
 from shared.shelfmark_tree_selection import Selection, members_function
 from shared.shelfmark_tree_service import ShelfmarkTreeService
+from tests.passing_messages import SaysInPassing
 from tests.shelfmark_tree_fixture import SYS, build_fixture
 
 pytestmark = pytest.mark.gui
@@ -172,7 +173,6 @@ class _Desk(QWidget):
         self.pages = {}                                                        # sys_id -> pages in the index
         self.read = []                                                         # get_full_manuscript, in order
         self.searcher = SimpleNamespace(get_full_manuscript=self._full, page_count=lambda sid: self.pages.get(sid, 1))
-        self.status_label = QLabel()
         self._browse_rd_worker = None
         self._shelf_selections = shelf_picker.SelectionStore()
         self.lists_mgr = None
@@ -250,10 +250,10 @@ def test_the_desk_takes_up_to_thirty_with_what_it_holds_in_one_batch_and_keeps_t
     assert desk.renders == 1                                                   # one render
     assert [w.sys_ids for w in _FakeWorker.made] == [added]                    # one source worker
     assert desk.enriched == added
-    assert "29 added to the Reading Desk" in desk.status_label.text()
-    assert desk.said == [desk.status_label.text()]                             # in sight in Browse too
+    assert "29 added to the Reading Desk" in desk.said[-1]
+    assert set(desk.said) == {desk.said[-1]}                                   # in sight in Browse too
     assert desk.revealed == added[:1]                                          # the first of them in sight
-    assert "Up to 30 shelfmarks here" in desk.status_label.text()           # why the rest stayed
+    assert "Up to 30 shelfmarks here" in desk.said[-1]           # why the rest stayed
 
 
 def test_the_desk_takes_pages_up_to_a_thousand_counting_those_on_it(app, svc):
@@ -262,7 +262,7 @@ def test_the_desk_takes_pages_up_to_a_thousand_counting_those_on_it(app, svc):
     desk.pages = {sids[0]: 300, sids[1]: 300, sids[2]: 300, sids[3]: 300, sids[4]: 0}   # sids[4]: images only
     taken = desk._browse_rd_take_from_shelf(_entries(svc, [sids[1], sids[2], sids[3], sids[4]]), "x")
     assert taken == [sids[1], sids[2]]                                         # 900 pages; a third: 1,200
-    assert "The Reading Desk holds up to 1,000 pages; these would make 1,200" in desk.status_label.text()
+    assert "The Reading Desk holds up to 1,000 pages; these would make 1,200" in desk.said[-1]
     assert desk._browse_rd_limit().refusal((), [sids[4]]) is None             # 2 images: 902
 
 
@@ -554,14 +554,13 @@ def test_the_picker_does_not_reopen_while_fragments_it_sent_are_loading(puzzle, 
 
 # -- the Lists tab --------------------------------------------------------------------------------
 
-class _Lists(QWidget):
+class _Lists(SaysInPassing, QWidget):
     def __init__(self, app, mgr, list_id):
         super().__init__()
         _bind(self, app.GenizahGUI, ("_lists_pick_from_shelf", "_lists_take_from_shelf"))
         self.LIST_SHELF_MAX = app.GenizahGUI.LIST_SHELF_MAX
         self.lists_mgr = mgr
         self.lists_current_list_id = list_id
-        self.status_label = QLabel()
         self._shelf_selections = shelf_picker.SelectionStore()
         self.refreshed = 0
         self.uploads = 0
@@ -599,7 +598,7 @@ def test_the_list_shown_gets_the_choice_in_one_add_and_a_held_manuscript_once(ap
     taken = host._lists_take_from_shelf(_entries(svc, sids), lists.list_id)
     assert taken == sids and calls == [sids[1:]]                               # one bulk add of what is new
     assert _in_list(lists.mgr, lists.list_id) == sorted(sids)                  # each once
-    assert host.status_label.text() == "2 added to the list" and host.refreshed == 1 and host.uploads == 1
+    assert host.passing == "2 added to the list" and host.refreshed == 1 and host.uploads == 1
 
 
 def test_a_list_save_that_failed_takes_nothing_and_a_retry_saves(app, svc, lists, monkeypatch):
@@ -610,7 +609,7 @@ def test_a_list_save_that_failed_takes_nothing_and_a_retry_saves(app, svc, lists
     monkeypatch.setattr(lists.lm, "write_bytes_atomic",
                         lambda *a, **k: (_ for _ in ()).throw(OSError("full")) if broken["on"] else real_write(*a, **k))
     assert host._lists_take_from_shelf(_entries(svc, sids), lists.list_id) == []
-    assert host.status_label.text() == "The list could not be saved." and host.refreshed == 0
+    assert host.passing == "The list could not be saved." and host.refreshed == 0
     assert host.uploads == 0                                                   # nothing written: no upload
     broken["on"] = False
     assert host._lists_take_from_shelf(_entries(svc, sids), lists.list_id) == sids       # all held in memory: saved now
@@ -776,7 +775,7 @@ def test_the_desk_fetches_unknown_image_lists_before_the_room_is_checked(app, sv
     taken = desk._browse_rd_take_from_shelf(_entries(svc, sids[1:]), "x")
     assert sorted(fetched) == sorted(sids[1:])                             # both fetched before the check
     assert taken == [sids[1]]                                              # 1 + 998 pages; 5 more: 1,004
-    assert "The Reading Desk holds up to 1,000 pages" in desk.status_label.text()
+    assert "The Reading Desk holds up to 1,000 pages" in desk.said[-1]
     fetched.clear()
     desk._browse_rd_take_from_shelf(_entries(svc, [sids[2]]), "x")
     assert fetched == []                                                   # known now: not fetched again
@@ -811,7 +810,7 @@ def test_a_stale_image_list_is_fetched_again_before_the_room_is_checked(app, svc
     taken = desk._browse_rd_take_from_shelf(_entries(svc, sids[1:]), "x")
     assert fetched == [sids[1]]                                            # the stale one only
     assert taken == [sids[1]]                                              # 1 + 998 pages; 5 more: 1,004
-    assert "The Reading Desk holds up to 1,000 pages" in desk.status_label.text()
+    assert "The Reading Desk holds up to 1,000 pages" in desk.said[-1]
 
 
 @pytest.mark.parametrize("predicate", _STALE_TESTS)

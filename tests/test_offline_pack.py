@@ -467,7 +467,9 @@ def window():
         def browse_map_replaced(self):
             self.calls.append('browse_map')
 
-    class Window(QWidget):
+    from tests.passing_messages import SaysInPassing
+
+    class Window(SaysInPassing, QWidget):
         _passage_release_requested = pyqtSignal(int)
 
         def __init__(self):

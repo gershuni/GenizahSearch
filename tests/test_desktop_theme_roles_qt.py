@@ -110,10 +110,14 @@ def host():
     box.toggle = QPushButton("Off")
     box.toggle.setCheckable(True)
     box.flat = QPushButton("Info")
+    box.chip, box.chip_not, box.pill = QPushButton("1500-1600"), QPushButton("Left out"), QPushButton("Example")
     for button, role in ((box.primary, theme.PRIMARY_ROLE), (box.danger, theme.DANGER_ROLE),
-                         (box.quiet, theme.QUIET_ROLE), (box.toggle, theme.TOGGLE_ROLE), (box.flat, theme.FLAT_ROLE)):
+                         (box.quiet, theme.QUIET_ROLE), (box.toggle, theme.TOGGLE_ROLE), (box.flat, theme.FLAT_ROLE),
+                         (box.chip, theme.CHIP_ROLE), (box.chip_not, theme.CHIP_NOT_ROLE),
+                         (box.pill, theme.PILL_ROLE)):
         theme.set_role(button, role)
-    for button in (box.plain, box.primary, box.danger, box.quiet, box.toggle, box.flat):
+    for button in (box.plain, box.primary, box.danger, box.quiet, box.toggle, box.flat, box.chip, box.chip_not,
+                   box.pill):
         row.addWidget(button)
     box.plain.setFocus()               # the focus look is tested on its own
     _shown(box)

@@ -51,7 +51,7 @@ def _drawn(w):
 
 
 def _showing(visible, total):
-    return tr("Showing {} of {} results").format(visible, total)
+    return tr("Showing {} of {} results").format(visible, f"{total:,}")
 
 
 def test_a_match_beyond_the_loaded_rows_shows_and_is_counted(window):  # noqa: F811 (the imported fixture)
@@ -294,7 +294,8 @@ def test_matched_in_filters_over_the_whole_list_and_names_itself_in_the_summary(
     assert w.status_label.text().endswith(f" ({tr('Scholarly transcription')})")
     w._matched_in_state_search = 'all'
     w._apply_results_table_filters()
-    assert w.status_label.text().startswith(_showing(1200, 1200))
+    assert w.status_label.text() == ", ".join(        # both numbers written alike
+        (tr("{} results").format("1,200"), tr("in {} shelfmarks").format("1,200")))
     assert tr('Scholarly transcription') not in w.status_label.text()
 
 

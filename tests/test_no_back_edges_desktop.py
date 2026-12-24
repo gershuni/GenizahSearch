@@ -167,6 +167,10 @@ DESKTOP_MODULES = [
     "desktop/result_filters.py",
     # the Search tab's results line above the table: the count and the result filters.
     "desktop/search_results_line.py",
+    "desktop/search_bars.py",            # the Search tab's rows above it, and its chips
+    "desktop/search_chips.py",
+    "desktop/search_idle.py",            # what stands in the table's place while it has no rows
+    "desktop/search_hints.py",           # what the search did by itself: a shelfmark, near spellings
     # the research-data update: verified downloads, progress, Cancel and a summary.
     "desktop/data_update.py",
     "desktop/data_manager.py",

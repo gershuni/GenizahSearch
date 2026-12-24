@@ -67,7 +67,7 @@ EMOJI_OF = {
     "home": "\U0001F3E0", "menu": "\u2630",
     "auto_stories": "\U0001F4D6", "visibility": "\U0001F441", "compare": "\U0001F441", "library_add": "\U0001F441\uFE0F",
     "image": "\U0001F5BC\uFE0F", "description": "\U0001F4C4", "info": "\u2139\uFE0F",
-    "menu_book": "\U0001F4DA", "straighten": "\U0001F4CF", "format_quote": "\u201C\u201D",
+    "menu_book": "\U0001F4DA", "library_books": "\U0001F4DA", "straighten": "\U0001F4CF", "format_quote": "\u201C\u201D",
     "comment": "\U0001F4AC", "fact_check": "\U0001F4DD", "save": "\U0001F4BE", "send": "\U0001F4E4",
     "close": "\u2715", "edit": "\u270F\uFE0F", "delete": "\U0001F5D1\uFE0F",
     "star_border": "\u2606", "star": "\u2B50", "translate": "\U0001F310",

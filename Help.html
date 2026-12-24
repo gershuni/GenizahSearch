@@ -127,6 +127,12 @@
     <div class="section">
     <h2 id="search">Search Tab</h2>
     <p>This is the entry point for free text or metadata searches within the corpus.</p>
+    <ul>
+        <li><b>Before a search</b>, the place of the results shows what to type in the mode chosen, your recent searches, a few examples that run on a click, and other ways to start. The &#10005; beside the recent searches hides them, for now or for good; <b>Show recent searches in the Search tab</b> in <a href="#settings">Settings</a> brings them back.</li>
+        <li><b>A shelfmark typed as words</b> is searched as a shelfmark, and a line above the results says so, with <b>Search as text instead</b>. A system number opens its manuscript in "Browse by Shelfmark".</li>
+        <li><b>Nothing found:</b> the same words can be searched again in another mode or place, with one click.</li>
+        <li><b>What works on the results</b> is on the line above them: the filters, <b>Search within the results</b>, <b>Add to list</b> and the export. What narrows the next search stands as chips under the search box; click a chip to remove it.</li>
+    </ul>
 
     <h3 id="search-modes">Search Modes</h3>
     <ul>
@@ -204,9 +210,9 @@
     <p>Pause is available for regular searches, Lab Mode searches and Parallels Search. It is not offered during the grouping step at the end of a Parallels scan, which cannot currently be interrupted cleanly.</p>
 
     <h3 id="search-settings">Search Settings (&#9881;)</h3>
-    <p>Click the gear icon to open Settings at its <b>Search</b> tab. Its settings are saved when you click OK:</p>
+    <p>Open Settings (&#9881;) and choose the <b>Search</b> tab; in Variants, <b>Settings</b> beside the levels opens it at once. Its settings are saved when you click OK:</p>
     <ul>
-        <li><b>Defaults:</b> which texts to search (in both search tabs), the Search mode, the default variant, the Parallels Search method, chunk search's mode and the letter-level options the program opens with when it does not restore the last session. A restored session keeps its own; <b>New</b> keeps the mode in use. The texts to search are the Genizah until you choose otherwise. <i>As last used</i> (the texts, the method and the letter-level options) keeps what you used last. The Parallels Search rows have the same explanations as in Parallels Search: a &ldquo;?&rdquo;, and a tooltip on each choice.</li>
+        <li><b>Defaults:</b> which texts to search (in both search tabs), the Search mode, the default variant, the Parallels Search method, chunk search's mode and the letter-level options the program opens with when it does not restore the last session. A restored session keeps its own; <b>New Search</b> keeps the mode in use. The texts to search are the Genizah until you choose otherwise. <i>As last used</i> (the texts, the method and the letter-level options) keeps what you used last. The Parallels Search rows have the same explanations as in Parallels Search: a &ldquo;?&rdquo;, and a tooltip on each choice.</li>
         <li><b>Variants:</b> <i>Levels</i> (Basic, Extended, Maximum in the search bar) or <i>Slider</i> (10 to 300 pairs). <b>Variant default</b> is the level, or the slider's number of pairs, that the search bar starts with.</li>
         <li><b>Advanced variant settings...</b> opens a window with the rest:
             <ul>
@@ -330,7 +336,7 @@
         <li><b>Catalog Data Text:</b> Search the catalog's own descriptive text (not the manuscript's transcription) for words you add under <b>All words</b>, <b>Any word</b>, or <b>Not these words</b></li>
         <li><b>Manuscript features:</b> a window of catalogue criteria &mdash; period of copy, language and script, script style and region, vocalization, columns, lines, physical status, material, attributes, and computer-generated measurements. Each list can take <b>Only these</b> or <b>All except these</b>; lines, size and material can come from the catalogue, the measurement, or either. The window shows how many manuscripts match before you apply it. The same window is on the Browse by Identification tab.</li>
     </ul>
-    <p>A running count of matching manuscripts is shown at the bottom of the window as you adjust filters, and <b>Clear All</b> resets them. Active filters appear as removable <b>chips</b> in this window; after you click <b>OK</b>, they also appear as chips above the results, except for <b>Printed only</b>. Filters apply to all search modes, but not in <b>Lab Mode</b>.</p>
+    <p>A running count of matching manuscripts is shown at the bottom of the window as you adjust filters, and <b>Clear All</b> resets them. Active filters appear as removable <b>chips</b> in this window; after you click <b>OK</b>, they also appear as chips under the search box, except for <b>Printed only</b>. Filters apply to all search modes, but not in <b>Lab Mode</b>.</p>
     </div>
 
     <div class="section">
@@ -1107,6 +1113,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>When the program starts:</b> <b>Restore State</b> (<i>Ask</i>, <i>Always</i> or <i>Never</i>) decides whether the last session's searches and views come back; <i>Show a tip when the program starts</i> and <b>Show all tips again</b> (see <i>Tips</i> under <a href="#menu">Menu</a> below); <b>Questions answered &ldquo;Do not ask again&rdquo;</b>: the research data setup at startup and the offer of the letter-level index, and <b>Ask again</b> shows each of them again the next time.</li>
         <li><b>Desktop Notifications:</b> the taskbar flashes when a search ends while the program is in the background.</li>
         <li><b>History Limit:</b> how many recent searches each history list keeps; saved (&#9733;) searches are not counted.</li>
+        <li><b>Show recent searches in the Search tab:</b> whether your last searches are shown before a search. The history itself is kept either way.</li>
         <li><b>Updates:</b> the version, and <b>Check for Updates</b>, which checks GitHub for a new release; when there is one, a bar at the top of the window says so.</li>
         <li><b>Telemetry:</b> <i>Help improve the app</i> sends privacy-preserving usage data: feature counts, the app and Windows versions, timings and crash types, never your searches, the names or paths of your files, your name or your email. Nothing is sent unless you tick it; <b>Privacy details</b> says exactly what is sent. To opt out, open <b>Settings &rarr; General &rarr; Telemetry</b> and untick <i>Help improve the app</i>; it takes effect immediately.</li>
         <li><b>Restore default settings...:</b> every setting in this window goes back to its default (Display, Search with its defaults and the variant settings, Lab Mode's weights, the image cache's limit, the questions answered &ldquo;Do not ask again&rdquo;). Kept: the language, telemetry, where the data is kept and your custom variant pairs. If you click Cancel in the Settings window, the reset is undone.</li>
@@ -1202,6 +1209,12 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <div class="section">
     <h2 id="search">לשונית חיפוש</h2>
     <p>זוהי נקודת הכניסה לחיפוש טקסט חופשי או מטא-נתונים בקורפוס.</p>
+    <ul>
+        <li><b>לפני חיפוש</b> מופיעים במקום התוצאות הסבר מה להקליד בסוג החיפוש שנבחר, החיפושים האחרונים שלכם, כמה דוגמאות שלחיצה מריצה, ודרכים נוספות להתחיל. ה-&#10005; שליד החיפושים האחרונים מסתיר אותם, לעת עתה או לתמיד; <b>הצגת חיפושים אחרונים בלשונית החיפוש</b> ב<a href="#settings">הגדרות</a> מחזירה אותם.</li>
+        <li><b>מספר מדף שהוקלד כמילים</b> מחפשים כמספר מדף, ושורה מעל התוצאות אומרת זאת, עם <b>חפשו כטקסט במקום זאת</b>. מספר מערכת פותח את כתב היד בלשונית "עיון לפי מספר מדף".</li>
+        <li><b>לא נמצא דבר:</b> אפשר לחפש את אותן מילים בסוג חיפוש אחר או במקום אחר, בלחיצה אחת.</li>
+        <li><b>מה שפועל על התוצאות</b> נמצא בשורה שמעליהן: המסננים, <b>חפש בתוך התוצאות</b>, <b>הוספה לרשימה</b> והייצוא. מה שמצמצם את החיפוש הבא מופיע כתגיות מתחת לתיבת החיפוש; לחיצה על תגית מסירה אותה.</li>
+    </ul>
 
     <h3 id="search-modes">סוגי חיפוש</h3>
     <ul>
@@ -1279,9 +1292,9 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <p>השהיה זמינה בחיפוש רגיל, בחיפושים של מצב מעבדה ובחיפוש מקבילות. היא אינה מוצעת בשלב הקיבוץ שבסוף סריקת מקבילות, שכרגע אינו ניתן להפסקה נקייה.</p>
 
     <h3 id="search-settings">הגדרות חיפוש (&#9881;)</h3>
-    <p>לחצו על סמל גלגל השיניים כדי לפתוח את ההגדרות בלשונית <b>חיפוש</b>. ההגדרות בה נשמרות בלחיצה על אישור:</p>
+    <p>פתחו את ההגדרות (&#9881;) ובחרו בלשונית <b>חיפוש</b>; בסוג החיפוש וריאנטים, <b>הגדרות</b> שליד הרמות פותח אותה מיד. ההגדרות בה נשמרות בלחיצה על אישור:</p>
     <ul>
-        <li><b>ברירות מחדל:</b> באילו טקסטים לחפש (בשתי לשוניות החיפוש), מצב החיפוש, ברירת המחדל של הווריאנטים, שיטת חיפוש המקבילות, מצב חיפוש המקטעים ואפשרויות החיפוש ברמת האות שהתוכנה נפתחת בהם כשהיא לא משחזרת את המצב הקודם. מצב ששוחזר שומר על שלו; <b>חדש</b> שומר על המצב שבשימוש. הטקסטים לחיפוש הם הגניזה, עד שתבחרו אחרת. <i>כמו בחיפוש האחרון</i> (בטקסטים, בשיטה ובאפשרויות ברמת האות) שומר על מה שבחרתם בפעם האחרונה. לשורות של חיפוש המקבילות יש אותם הסברים כמו בחיפוש המקבילות: &#1524;?&#1524;, והסבר שמופיע במעבר העכבר על כל בחירה.</li>
+        <li><b>ברירות מחדל:</b> באילו טקסטים לחפש (בשתי לשוניות החיפוש), מצב החיפוש, ברירת המחדל של הווריאנטים, שיטת חיפוש המקבילות, מצב חיפוש המקטעים ואפשרויות החיפוש ברמת האות שהתוכנה נפתחת בהם כשהיא לא משחזרת את המצב הקודם. מצב ששוחזר שומר על שלו; <b>חיפוש חדש</b> שומר על המצב שבשימוש. הטקסטים לחיפוש הם הגניזה, עד שתבחרו אחרת. <i>כמו בחיפוש האחרון</i> (בטקסטים, בשיטה ובאפשרויות ברמת האות) שומר על מה שבחרתם בפעם האחרונה. לשורות של חיפוש המקבילות יש אותם הסברים כמו בחיפוש המקבילות: &#1524;?&#1524;, והסבר שמופיע במעבר העכבר על כל בחירה.</li>
         <li><b>וריאנטים:</b> <i>רמות קבועות</i> (בסיסי, מורחב, מרבי בשורת החיפוש) או <i>סרגל בחירה</i> (10 עד 300 זוגות). <b>ברירת מחדל וריאנטים</b> היא הרמה, או מספר הזוגות בסרגל הבחירה, שבהם שורת החיפוש מתחילה.</li>
         <li><b>הגדרות וריאנטים מתקדמות...</b> פותח חלון עם השאר:
             <ul>
@@ -1402,7 +1415,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>טקסט נתוני קטלוג:</b> חיפוש בטקסט התיאורי של הקטלוג עצמו (לא בתעתיק של כתב היד), לפי מילים שתוסיפו תחת <b>כל המילים</b>, <b>כל מילה</b> או <b>ללא מילים אלה</b></li>
         <li><b>מאפייני כתב היד:</b> חלון של מאפיינים מהקטלוג &mdash; תקופת העתקה, שפה ואות, כתב ואזור, ניקוד, מספר טורים, מספר שורות, מצב פיזי, חומר, תכונות ונתונים ממוחשבים. בכל רשימה אפשר לבחור <b>רק אלה</b> או <b>הכול חוץ מאלה</b>; שורות, מידות וחומר יכולים לבוא מהקטלוג, מהמדידה או מאחד מהם. החלון מראה כמה כתבי יד מתאימים לפני שמחילים אותו. אותו חלון נמצא גם בלשונית עיון לפי זיהוי.</li>
     </ul>
-    <p>ספירה מתעדכנת של כתבי היד התואמים מוצגת בתחתית החלון בזמן שאתם משנים מסננים, וכפתור <b>ניקוי הכל</b> מאפס אותם. מסננים פעילים מופיעים בחלון זה כ<b>תגיות</b> ניתנות להסרה; לאחר שתלחצו על <b>אישור</b> הם מופיעים כתגיות גם מעל התוצאות, פרט ל<b>דפוסים בלבד</b>. המסננים חלים על כל מצבי החיפוש, אך לא ב<b>מצב מעבדה</b>.</p>
+    <p>ספירה מתעדכנת של כתבי היד התואמים מוצגת בתחתית החלון בזמן שאתם משנים מסננים, וכפתור <b>ניקוי הכל</b> מאפס אותם. מסננים פעילים מופיעים בחלון זה כ<b>תגיות</b> ניתנות להסרה; לאחר שתלחצו על <b>אישור</b> הם מופיעים כתגיות גם מתחת לתיבת החיפוש, פרט ל<b>דפוסים בלבד</b>. המסננים חלים על כל מצבי החיפוש, אך לא ב<b>מצב מעבדה</b>.</p>
     </div>
 
     <div class="section">
@@ -2126,6 +2139,7 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li><b>בפתיחת התוכנה:</b> <b>שחזור מצב</b> (<i>שאל</i>, <i>תמיד</i> או <i>אף פעם</i>) קובע אם החיפושים והתצוגות של הפעם הקודמת יחזרו; <i>הצגת טיפ בפתיחת התוכנה</i> ו<b>הצגת כל הטיפים מחדש</b> (ראו <i>טיפים</i> ב<a href="#menu">תפריט</a> בהמשך); <b>שאלות שסומן בהן &#1524;אל תשאל שוב&#1524;</b>: התקנת נתוני המחקר בפתיחת התוכנה וההצעה של האינדקס לחיפוש ברמת האות, ו<b>שאל שוב</b> מציג כל אחת מהן שוב בפעם הבאה.</li>
         <li><b>התראות שולחן עבודה:</b> שורת המשימות מהבהבת כשחיפוש מסתיים והתוכנה ברקע.</li>
         <li><b>מגבלת היסטוריה:</b> כמה חיפושים אחרונים שומרת כל רשימת היסטוריה; חיפושים שמורים (&#9733;) אינם נספרים.</li>
+        <li><b>הצגת חיפושים אחרונים בלשונית החיפוש:</b> האם להציג את החיפושים האחרונים שלכם לפני חיפוש. ההיסטוריה עצמה נשמרת בכל מקרה.</li>
         <li><b>עדכונים:</b> הגרסה, ו<b>בדוק עדכונים</b>, שבודק ב-GitHub אם יש גרסה חדשה; כשיש, פס בראש החלון מודיע על כך.</li>
         <li><b>טלמטריה:</b> <i>עזרו לשפר את האפליקציה</i> שולח נתוני שימוש תוך שמירה על הפרטיות: ספירות של שימוש בתכונות, גרסת האפליקציה ו-Windows, זמני תגובה וסוגי קריסות, ולעולם לא את החיפושים, השמות או הנתיבים של הקבצים, השם או כתובת הדוא&#x05F4;ל שלכם. שום דבר לא נשלח אלא אם תסמנו זאת; <b>פרטיות</b> מפרט בדיוק מה נשלח. כדי לבטל את ההסכמה, פתחו את <b>הגדרות &larr; כללי &larr; טלמטריה</b> ובטלו את הסימון של <i>עזרו לשפר את האפליקציה</i>. הביטול נכנס לתוקף מיידית.</li>
         <li><b>שחזור הגדרות ברירת המחדל...:</b> כל ההגדרות בחלון הזה חוזרות לברירת המחדל (תצוגה, חיפוש עם ברירות המחדל והגדרות הווריאנטים, משקלי מצב מעבדה, מגבלת מטמון התמונות, השאלות שסומן בהן &#1524;אל תשאל שוב&#1524;). נשמרים: השפה, הטלמטריה, מיקום הנתונים וזוגות האותיות הנוספים שלכם. אם תלחצו על &#1524;ביטול&#1524; בחלון ההגדרות, האיפוס יתבטל.</li>

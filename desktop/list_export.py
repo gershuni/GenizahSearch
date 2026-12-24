@@ -27,6 +27,7 @@ from PyQt6.QtGui import QCursor, QDesktopServices
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMenu, QMessageBox
 
 from desktop.export_save import safe_file_stem, save_export, write_text
+from desktop.search_results_line import tell
 from genizah_core import Config, get_library_display, tr
 from shared_export_utils import sanitize_text_for_excel as sanitize_excel
 
@@ -67,7 +68,7 @@ def _save(w, path: str, write) -> None:
         _show_error(w, e)
         return
     if written:
-        w.status_label.setText(tr("List exported successfully."))
+        tell(w, tr("List exported successfully."))
 
 
 def export_list_format(w, list_id, format_type):
@@ -269,7 +270,7 @@ def save_text_to_file(w, text, list_name):
 def copy_to_clipboard(w, text):
     """Copy text to clipboard."""
     QApplication.clipboard().setText(text)
-    w.status_label.setText(tr("Copied to clipboard."))
+    tell(w, tr("Copied to clipboard."))
 
 
 def send_by_email(w, text, subject):

@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (  # noqa: E402
 )
 
 import puzzle_window_harness as pwh  # noqa: E402
+from tests.passing_messages import SaysInPassing  # noqa: E402
 
 SB = pwh.SB
 ROOT = Path(__file__).resolve().parent.parent
@@ -1693,7 +1694,7 @@ def test_quit_cancel_after_a_deferred_close_clears_the_closing_line(env, quit_ho
     assert quit_host.status_label.text() == _tr("Ready.")
 
 
-class _Host:
+class _Host(SaysInPassing):
     """Holds the attributes the close methods read. Not a SimpleNamespace:
     QTimer.singleShot takes a weak reference to a bound method's object."""
 

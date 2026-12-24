@@ -26,6 +26,7 @@ import desktop.passage_lifecycle as pl        # noqa: E402
 import desktop.passage_local as pll  # noqa: E402
 import desktop.passage_local_question as plq  # noqa: E402
 import genizah_app                            # noqa: E402
+from tests.passing_messages import StatusBar  # noqa: E402
 
 APP = genizah_app.GenizahGUI
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2024,7 +2025,7 @@ def _finish_window(monkeypatch, status, in_use=True):
     monkeypatch.setattr(pl, 'passage_available', lambda *a, **k: in_use)
     w = _Win()
     w._close_pending = False
-    w.status_label = _Label()
+    w.statusBar = StatusBar
     w.calls = []
     w._finish_passage_build = lambda: w.calls.append('finish')
     w._revalidate_comp_method = lambda: w.calls.append('revalidate')
@@ -2753,7 +2754,7 @@ def test_the_default_is_applied_where_the_index_first_answers(monkeypatch):
 
     w2 = _default_window(monkeypatch)
     w2._close_pending = False
-    w2.status_label = _Label()
+    w2.statusBar = StatusBar
     w2._finish_passage_build = lambda: None
     w2._revalidate_comp_method = lambda: None
     w2._start_passage_load = lambda: None

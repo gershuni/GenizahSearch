@@ -219,7 +219,7 @@ class FittedLabel(QLabel):
             self._fit()
 
     def _fit(self):
-        metrics, text = self.fontMetrics(), self.text()
+        metrics, text = self.fontMetrics(), QLabel.text(self)
         room = max(0, self.width() - self._frame())
 
         def fitted(part):
@@ -234,10 +234,10 @@ class FittedLabel(QLabel):
         self._show_tip()
 
     def _show_tip(self):
-        super().setToolTip(self._own_tip or (self.text() if self._shown != self.text() else ""))
+        super().setToolTip(self._own_tip or (self.text() if self._shown != QLabel.text(self) else ""))
 
     def paintEvent(self, event):  # noqa: N802 - Qt API
-        if self._shown == self.text():
+        if self._shown == QLabel.text(self):
             super().paintEvent(event)
             return
         painter = QPainter(self)        # QLabel draws its text this way, here the fitted text

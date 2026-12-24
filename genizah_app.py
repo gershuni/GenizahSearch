@@ -63,10 +63,7 @@ from desktop.startup_work import StartupWork, shelfmark_completer_rows
 from desktop.search_scope import (COMPOSITION, SEARCH, TABS, scope_of, scope_property, scope_rows,
                                   tab_for_index)
 from desktop.search_run import comp_run_of, search_run_of
-from desktop.search_row1 import (
-    fit_search_slot, keep_mode_list_in_place, show_for_tags as show_row1_for_tags, show_mode_extras,
-    tabular_search_button,
-)
+from desktop.search_row1 import fit_search_slot, tabular_search_button
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
@@ -75,7 +72,7 @@ from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread,
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
     text_has_pattern_markers,
-    ActionsHoverWidget, CappedCombo, ElidingButton, ElidingChip, FittedLabel, LibraryLinkButton, show_list_state,
+    ActionsHoverWidget, ElidingButton, ElidingChip, FittedLabel, LibraryLinkButton, show_list_state,
     FindNavigator, apply_find_highlight, markers_to_bold_html, mark_pattern_hits, text_lines_to_html,
     exact_hit_at, mark_hits, page_text_shown, result_hit, WrappedValue,
     _get_folio_number_from_shelfmark,
@@ -95,7 +92,8 @@ from desktop.readings_index import ReadingsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
 from desktop import crash_log, export_save, list_export, lists_look
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
-from desktop import empty_search_offers, result_filters, search_results_line, search_sources
+from desktop import (empty_search_offers, result_filters, search_bars, search_chips, search_hints, search_idle,
+                     search_results_line, search_sources)
 from desktop import community_refresh  # the Community tab's requests, on a worker (GS-78)
 from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, matched_in_status_note,
                                     restore_matched_in_choice as _restore_matched_in_choice)
@@ -110,7 +108,6 @@ from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_I
 from desktop.qt_translations import install_qt_translations
 from desktop.widgets.flow_layout import CappedScroll, FlowLayout, FlowText, FlowWidget, ScrollPane, flow_group
 from desktop.widgets.overflow_row import ICON_ONLY, OverflowRow
-from desktop.widgets.tab_order import chain_layouts
 from desktop.widgets.side_nav import (
     LayoutProofShortcuts, LinkedButton, SideNav, ltr, popup_point, windows_virtual_key,
 )
@@ -195,7 +192,7 @@ from shared.reading_desk_model import (
 )
 from shared.editions_search import result_sys_ids, row_sys_ids
 from shared.results_count import in_shelfmarks_text, results_text, searching_within_text
-from shared.refinement import RefinementStep, compute_effective_restrict, needs_mode_labels, truncate_chain, replay_chain, scope_signature, enrich_snippet_with_chain_terms, compute_all_terms_filter, chain_needs_completion, only_partial, step_partial, saved_cutoff
+from shared.refinement import RefinementStep, compute_effective_restrict, truncate_chain, replay_chain, scope_signature, enrich_snippet_with_chain_terms, compute_all_terms_filter, chain_needs_completion, only_partial, step_partial, saved_cutoff
 from shared.document_service import pgp_join_snippet, select_pgp_page_entry
 from shared.exclusion_service import (
     ExclusionSource, compute_excluded_ids,
@@ -404,9 +401,6 @@ class LabPanel(QFrame):
         self.settings = None
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFrameShadow(QFrame.Shadow.Raised)
-        # Removed hardcoded background color to support both light and dark themes
-        self.setStyleSheet("border-radius: 5px; margin-bottom: 5px;")
-
         self.init_ui()
         self.setVisible(False)
 
@@ -421,8 +415,9 @@ class LabPanel(QFrame):
         self.setEnabled(enabled)
 
     def init_ui(self):
-        self.layout = QHBoxLayout(self)
-        self.layout.setContentsMargins(10, 5, 10, 5)
+        # Wraps: in one row its settings were cut in a window 1280 px wide.
+        self.layout = FlowLayout(self, margin=0, h_spacing=12, v_spacing=4)
+        self.layout.setContentsMargins(8, 4, 8, 4)
 
         # Shared: Rebuild
         self.btn_rebuild = QPushButton(tr("Rebuild Lab Index"))
@@ -445,38 +440,30 @@ class LabPanel(QFrame):
         btn_help.clicked.connect(open_help_panel)
         self.layout.addWidget(btn_help)
 
-        # Spacer
-        self.layout.addSpacing(20)
-        self.layout.addWidget(QLabel("|"))
-        self.layout.addSpacing(20)
-
         if self.mode == 'search':
             # Min Match
-            self.layout.addWidget(QLabel(tr("Minimum Match %:")))
             self.spin_min = QSpinBox()
             self.spin_min.setToolTip(tr("Minimum percentage of query terms required to consider a result relevant."))
             self.spin_min.setRange(10, 100)
             self.spin_min.setSuffix("%")
             self.spin_min.valueChanged.connect(self.on_change)
-            self.layout.addWidget(self.spin_min)
+            self.layout.addWidget(flow_group(QLabel(tr("Minimum Match %:")), self.spin_min))
 
             # Candidate Limit
-            self.layout.addWidget(QLabel(tr("Max Results to Process:")))
             self.spin_limit = QSpinBox()
             self.spin_limit.setToolTip(tr("Maximum number of raw candidates to fetch from the index before detailed scoring."))
             self.spin_limit.setRange(500, 1000000)
             self.spin_limit.setSingleStep(500)
             self.spin_limit.valueChanged.connect(self.on_change)
-            self.layout.addWidget(self.spin_limit)
+            self.layout.addWidget(flow_group(QLabel(tr("Max Results to Process:")), self.spin_limit))
 
             # Deep Scan Limit
-            self.layout.addWidget(QLabel(tr("Deep Limit:")))
             self.spin_scan_limit = QSpinBox()
             self.spin_scan_limit.setToolTip(tr("Maximum number of documents to scan in Deep Scan mode."))
             self.spin_scan_limit.setRange(10000, 1000000)
             self.spin_scan_limit.setSingleStep(10000)
             self.spin_scan_limit.valueChanged.connect(self.on_change)
-            self.layout.addWidget(self.spin_scan_limit)
+            self.layout.addWidget(flow_group(QLabel(tr("Deep Limit:")), self.spin_scan_limit))
 
             # Dynamic Weights
             self.chk_dynamic = QCheckBox(tr("Use Dynamic Corpus Stats (HTR-Aware)"))
@@ -494,30 +481,27 @@ class LabPanel(QFrame):
 
         elif self.mode == 'comp':
             # Chunk Limit
-            self.layout.addWidget(QLabel(tr("Max Candidates per Chunk:")))
             self.spin_chunk_limit = QSpinBox()
             self.spin_chunk_limit.setToolTip(tr("Maximum number of index hits to process per text chunk."))
             self.spin_chunk_limit.setRange(50, 5000)
             self.spin_chunk_limit.setSingleStep(50)
             self.spin_chunk_limit.valueChanged.connect(self.on_change)
-            self.layout.addWidget(self.spin_chunk_limit)
+            self.layout.addWidget(flow_group(QLabel(tr("Max Candidates per Chunk:")), self.spin_chunk_limit))
 
             # Min Score
-            self.layout.addWidget(QLabel(tr("Min Chunk Score:")))
             self.spin_min_score = QSpinBox()
             self.spin_min_score.setToolTip(tr("Minimum score required for a chunk to be considered a match."))
             self.spin_min_score.setRange(10, 500)
             self.spin_min_score.valueChanged.connect(self.on_change)
-            self.layout.addWidget(self.spin_min_score)
+            self.layout.addWidget(flow_group(QLabel(tr("Min Chunk Score:")), self.spin_min_score))
 
             # Max Final
-            self.layout.addWidget(QLabel(tr("Max Final Results:")))
             self.spin_max_final = QSpinBox()
             self.spin_max_final.setToolTip(tr("Maximum number of results to display in the tree (prevents freezing). All results are exported."))
             self.spin_max_final.setRange(10, 250)
             self.spin_max_final.setValue(200)
             self.spin_max_final.valueChanged.connect(self.on_change)
-            self.layout.addWidget(self.spin_max_final)
+            self.layout.addWidget(flow_group(QLabel(tr("Max Final Results:")), self.spin_max_final))
 
             self.layout.addStretch()
 
@@ -6001,13 +5985,8 @@ class GenizahGUI(QMainWindow):
     def create_search_tab(self):
         panel = QWidget(); layout = QVBoxLayout()
 
-        # Top Container with Multi-Row Layout
-        top_container = QWidget()
-        top_layout = QVBoxLayout(top_container)
-        top_layout.setContentsMargins(0, 0, 0, 0)
-
-        # Row 1: Query & Search Buttons; wraps at the largest sizes (desktop/search_row1.py)
-        self.search_row1_container = FlowWidget(margin=0); row1 = self.search_row1_container.flow
+        # The controls are made here and placed by desktop/search_bars.py (the card above the results)
+        # and desktop/search_results_line.py (the line between them), at the end.
         self.query_input = QLineEdit()   # its lead text: the mode's example (show_mode_examples below)
         self.query_input.returnPressed.connect(self.toggle_search)
         self.query_input.textChanged.connect(self._on_query_text_changed)
@@ -6039,11 +6018,8 @@ class GenizahGUI(QMainWindow):
         theme.set_role(self.btn_search, theme.PRIMARY_ROLE, narrow=True)
         self.btn_search.setEnabled(False)
 
-        self.query_label = QLabel(tr("Query:"))
-        row1.addWidget(self.query_label)
-        row1.addWidget(self.query_input)
+        self.query_label = QLabel(tr("Words:"))     # what is typed, by the mode (search_bars.show_for_mode)
 
-        # Mode combo moved to row1 (next to search button)
         # ModeCombo: indices fixed (a history entry keeps one), rows in the order shown.
         self.mode_combo = ModeCombo()
         self.mode_combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Advanced (&)"), tr(FUZZY_CHOICE), tr(REGEX_CHOICE), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
@@ -6061,25 +6037,13 @@ class GenizahGUI(QMainWindow):
             self.mode_combo.setItemData(_index, MODE_VALUES[_index])
         # The box's shortcuts, one line a sign of shared/search_mode_signs.py (% where offered).
         self.query_input.setToolTip(signs_tooltip(tr, self._catalog_offered))
-        row1.addWidget(_oh.wrap(self.mode_combo, 'search_tab_mode', self.open_help_center))
+        self.mode_box = _oh.wrap(self.mode_combo, 'search_tab_mode', self.open_help_center)
         self.btn_query_builder = tabular_search_button(   # desktop/search_row1.py
             tr, lambda: self.mode_combo.setCurrentIndex(self.MODE_RESPONSA), self._open_query_builder)
 
-        # Refine mode badge + cancel
-        self.refine_badge = QLabel()
-        self.refine_badge.setStyleSheet(
-            "QLabel { border: 1px solid palette(mid); border-radius: 4px; padding: 2px 8px; color: #e67e22; }")
-        theme.follow_text_size(self.refine_badge, -0.75)   # 11 px beside 9 pt, at every text size
+        # "Searching within 13 shelfmarks", until that search runs
+        self.refine_badge = search_chips.chip("", self._exit_refine_mode, tip=tr("Click to search everything again"))
         self.refine_badge.setVisible(False)
-        row1.addWidget(self.refine_badge)
-
-        self.refine_cancel_btn = QPushButton(tr("Cancel"))
-        self.refine_cancel_btn.setStyleSheet(
-            "QPushButton { background: transparent; border: none; color: #e67e22; text-decoration: underline; }")
-        theme.follow_text_size(self.refine_cancel_btn, -0.75)
-        self.refine_cancel_btn.setVisible(False)
-        self.refine_cancel_btn.clicked.connect(self._exit_refine_mode)
-        row1.addWidget(self.refine_cancel_btn)
 
         # Pause/Resume. Deliberately NOT setCheckable: a checkable button flips its
         # checked state on the click, before the worker has agreed to anything —
@@ -6095,7 +6059,7 @@ class GenizahGUI(QMainWindow):
         # Search/Stop and Pause share ONE fixed-width slot, SEARCH_SLOT_W wide (wider
         # for a label that needs more). Idle: Pause hidden, Search fills all 94.
         # Running: Stop 58 + spacing 2 + Pause 34 = 94. The box's width is the
-        # same in both states, so nothing in row 1 moves when a search starts AND no
+        # same in both states, so nothing on the line moves when a search starts AND no
         # empty slot is reserved -- the two problems the earlier revisions traded
         # against each other. RetainSizeWhenHidden is deliberately NOT set: the box,
         # not the button, is what holds the width.
@@ -6112,7 +6076,6 @@ class GenizahGUI(QMainWindow):
         _btn_box.addWidget(self.btn_search)
         _btn_box.addWidget(self.btn_search_pause)
         fit_search_slot(self.search_btn_box, self.btn_search, self.btn_search_pause, SEARCH_SLOT_W, PAUSE_BTN_W)
-        row1.addWidget(self.search_btn_box)
 
         # smoke-fix (item 2): pre-search corpus selector.
         # Determines which index(es) are queried: the Genizah, My Library or both
@@ -6129,7 +6092,6 @@ class GenizahGUI(QMainWindow):
         if _scope_idx >= 0:
             self.corpus_scope_combo.setCurrentIndex(_scope_idx)
         self.corpus_scope_combo.currentIndexChanged.connect(self._on_corpus_scope_changed)
-        row1.addWidget(self.corpus_scope_combo)
 
         # Which transcriptions a search reads, shown only
         # where they are read; its rows and tooltip follow the scholarly transcriptions' index
@@ -6147,20 +6109,9 @@ class GenizahGUI(QMainWindow):
         _sources_layout.addWidget(self.sources_label)
         _sources_layout.addWidget(self.sources_combo)
 
-        # "New" button to reset/clear search state
-        self.btn_reset_search = QPushButton(tr("New"))
+        self.btn_reset_search = QPushButton(tr("New Search"))
         self.btn_reset_search.setToolTip(tr("Clear and start a new search"))
-        self.btn_reset_search.setStyleSheet("padding: 2px 8px;")
         self.btn_reset_search.clicked.connect(self._reset_search)
-        row1.addWidget(self.btn_reset_search)
-
-        # Row 2: Search Parameters & Lab Mode
-        # Wraps onto a second line when the window is narrow instead of clipping
-        # its labels ("ab Mode", "Anywh") or forcing the window wider -- the
-        # v8.6.0 fix squeezed it into 1440 px; at 300% zoom there are ~670
-        # px. Each block keeps its natural width.
-        self.search_row2 = FlowWidget(margin=0)
-        row2 = self.search_row2.flow
 
         # The query box says what to type in the mode chosen and shows an example of it:
         # after the combo has all its rows and the box its shortcuts tooltip.
@@ -6181,22 +6132,19 @@ class GenizahGUI(QMainWindow):
         presets_layout.setContentsMargins(0, 0, 0, 0)
         presets_layout.setSpacing(4)
 
-        self.btn_variant_basic = QPushButton("○ " + tr("Basic"))
+        self.btn_variant_basic = browse_bars.flat(QPushButton(tr("Basic")))
         self.btn_variant_basic.setToolTip(_oh.line('variant_options', 'Basic'))
         self.btn_variant_basic.setCheckable(True)
-        self.btn_variant_basic.setStyleSheet("padding: 2px 6px;")
         self.btn_variant_basic.clicked.connect(lambda: self._set_variant_preset(30))
 
-        self.btn_variant_extended = QPushButton("◐ " + tr("Extended"))
+        self.btn_variant_extended = browse_bars.flat(QPushButton(tr("Extended")))
         self.btn_variant_extended.setToolTip(_oh.line('variant_options', 'Extended'))
         self.btn_variant_extended.setCheckable(True)
-        self.btn_variant_extended.setStyleSheet("padding: 2px 6px;")
         self.btn_variant_extended.clicked.connect(lambda: self._set_variant_preset(70))
 
-        self.btn_variant_maximum = QPushButton("● " + tr("Maximum"))
+        self.btn_variant_maximum = browse_bars.flat(QPushButton(tr("Maximum")))
         self.btn_variant_maximum.setToolTip(_oh.line('variant_options', 'Maximum'))
         self.btn_variant_maximum.setCheckable(True)
-        self.btn_variant_maximum.setStyleSheet("padding: 2px 6px;")
         self.btn_variant_maximum.clicked.connect(lambda: self._set_variant_preset(150))
 
         # Set default selection
@@ -6233,10 +6181,8 @@ class GenizahGUI(QMainWindow):
         slider_layout.addWidget(self.variant_slider_label)
 
         # === Common controls (shown in both modes) ===
-        # Dynamic label showing estimated variants for current query
-        self.variant_count_label = QLabel("")
-        self.variant_count_label.setStyleSheet("color: #7f8c8d;")
-        theme.follow_text_size(self.variant_count_label, -1.5, width=50)   # 10 px beside 9 pt
+        # How many spellings of the query's words are searched ("\u224845 spellings")
+        self.variant_count_label = browse_bars.QuietLabel(whole=True)
         self.variant_count_label.setToolTip(tr("Total estimated variants for all words in query"))
 
         # Max changes spinbox
@@ -6252,7 +6198,8 @@ class GenizahGUI(QMainWindow):
         variant_layout.addWidget(self.variant_presets_widget)
         variant_layout.addWidget(self.variant_slider_widget)
         variant_layout.addWidget(self.variant_count_label)
-        variant_layout.addWidget(self.spin_max_changes)
+        variant_layout.addWidget(browse_bars.Group(QLabel(tr("Changes per word:")), self.spin_max_changes, gap=4,
+                                                   watch=(self.spin_max_changes,)))
         # One "?" for the level and its x1-x3, the level shown ticked; it hides with the row.
         variant_layout.addWidget(_oh.variant_level_button(self.open_help_center, self._get_current_variant_pairs_count))
 
@@ -6263,12 +6210,11 @@ class GenizahGUI(QMainWindow):
 
         self.variant_controls_container.setVisible(False)  # Hidden by default (Exact mode)
 
-        # PGP Tag selector (hidden by default, shown in row2 when PGP Tags mode selected)
-        self.tag_search_combo = CappedCombo()   # 300 px grown with the text, less where the row is narrower
+        # PGP Tag selector (hidden by default): in the query box's place in PGP Tags
+        self.tag_search_combo = QComboBox()
         self.tag_search_combo.setEditable(True)
         self.tag_search_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        self.tag_search_combo.setPlaceholderText(tr("Select a tag..."))
-        grow_with_text(self.tag_search_combo, 300, greatest=True)
+        self.tag_search_combo.lineEdit().setPlaceholderText(tr("Choose a tag to search"))
         self.tag_search_combo.setMinimumContentsLength(12)   # its least: a tag's first letters
         self.tag_search_combo.addItem("")  # empty placeholder item
         completer = self.tag_search_combo.completer()
@@ -6277,30 +6223,12 @@ class GenizahGUI(QMainWindow):
         self.tag_search_combo.activated.connect(lambda idx: self._execute_tag_search() if idx > 0 else None)
         self.tag_search_combo.setVisible(False)
 
-        # Search params container (Exclude words, the text position) — hidden in PGP Tags mode
-        self.search_params_container = QWidget()
-        # Minimum, not Fixed: Fixed pins the box at its sizeHint, so when row 2 is
-        # over-subscribed the shortfall is taken out of the children below and Qt
-        # draws them on top of each other instead of letting the box grow.
-        self.search_params_container.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Preferred)
-        params_layout = QHBoxLayout(self.search_params_container)
-        params_layout.setContentsMargins(0, 0, 0, 0)
-
-        self.gap_input = QLineEdit(); self.gap_input.setPlaceholderText(tr("Gap")); theme.follow_text_size(self.gap_input, 0, width=50)
+        self.gap_input = QLineEdit()
         self.gap_input.setToolTip(tr("Maximum word distance (0 = Exact phrase)"))
         # Enter here searches, as in the query box.
         self.gap_input.returnPressed.connect(self.toggle_search)
-        # Gap goes on line 2 (row2 below) with Transcriptions, Tabular Search and Focus Search,
-        # as on the website: on line 1 they left the query box a few letters in a window
-        # 1000 px wide. Line 2 wraps (FlowWidget), so nothing there is squeezed or overlaps. No
-        # label: the field's own "Gap" placeholder says it. Shown in the modes that read the gap
-        # (desktop/search_row1.py::show_mode_extras), PGP Tags not among them.
-
-        # Exclude Words Filter (New)
-        self.exclude_input = QLineEdit(); self.exclude_input.setPlaceholderText(tr("Exclude words in the text"))
+        self.exclude_input = QLineEdit()
         self.exclude_input.setToolTip(tr("Results whose text contains one of these words are hidden"))
-        grow_with_text(self.exclude_input, 120, greatest=True)   # its greatest width grows with the text
-        self.exclude_input.setMinimumWidth(60)   # shrinkable: elide under pressure, never overlap
         self.exclude_input.returnPressed.connect(self.toggle_search)
 
         # Text Position filter (for join detection)
@@ -6321,10 +6249,7 @@ class GenizahGUI(QMainWindow):
         self.text_position_combo.currentIndexChanged.connect(_highlight_text_position)
         _highlight_text_position(self.text_position_combo.currentIndex())
 
-        # Gear button for search settings
         self.btn_search_settings = QPushButton()
-        set_icon(self.btn_search_settings, "settings", label=False, side=18)
-        theme.follow_text_size(self.btn_search_settings, 0, width=30)   # grows with its icon
         self.btn_search_settings.setToolTip(tr("Variant search settings"))
         self.btn_search_settings.clicked.connect(self.open_search_settings)
 
@@ -6340,38 +6265,21 @@ class GenizahGUI(QMainWindow):
         self.chk_lab_deep.setVisible(False)  # ...and shown only then (update_lab_ui_state)
         self.chk_lab_deep.toggled.connect(self.on_deep_scan_toggled_search)
 
-        # No text labels here any more: they cost 152 px of a row that was already
-        # 1423 px against a 1440 px screen. exclude_input keeps its "Exclude Words"
-        # placeholder, text_position_combo shows its current value ("Anywhere"), and
-        # both keep the tooltips they already had. tr("Exclude:") / tr("Position:")
-        # stay in genizah_translations.py -- unused entries cost nothing, and
-        # tr("Gap:") is still live on row 1.
-        params_layout.addWidget(self.exclude_input)
-        params_layout.addWidget(self.text_position_combo)
-
-        # Help Button: in the tab's corner, beside row 1, as on the other tabs (placed below).
+        # Help Button: in the card's corner, as on the other tabs.
         self.search_help_btn = btn_help = shape_help_button(QPushButton("?"))
         btn_help.setToolTip(f"{tr('Help')} (F1)")
         # Help at the Search section, where F1 opens it from this tab (_SECTION_HELP).
         btn_help.clicked.connect(
             lambda: self.open_help_center(anchor=dict(self._SECTION_HELP)['search_tab']))
 
-        # Domain filter button and label
-        self.btn_domain_filter = QPushButton(tr("Filter by domains"))
+        self.btn_domain_filter = QPushButton(tr("Domains"))
         self.btn_domain_filter.setToolTip(tr("Filter results by subject domain (post-search)"))
-        self.btn_domain_filter.setStyleSheet("padding: 2px 8px;")
         self.btn_domain_filter.clicked.connect(self._open_domain_filter_dialog)
         self.btn_domain_filter.setEnabled(False)  # Enabled after search with domain data
-
-        self.lbl_domain_filter = QLabel("")
-        self.lbl_domain_filter.setStyleSheet("color: #9b59b6;")
-        theme.follow_text_size(self.lbl_domain_filter, -0.75)
-        self.lbl_domain_filter.setVisible(False)
 
         # Post-search measurement filter button
         self.btn_measurement_filter = QPushButton(tr("Measurements"))
         self.btn_measurement_filter.setToolTip(tr("Filter results by physical measurements (post-search)"))
-        self.btn_measurement_filter.setStyleSheet("padding: 2px 8px;")
         self.btn_measurement_filter.clicked.connect(self._open_measurement_filter_dialog)
         self.btn_measurement_filter.setEnabled(False)  # Enabled after measurement data fetched
 
@@ -6390,58 +6298,25 @@ class GenizahGUI(QMainWindow):
         # Pre-search Filters button
         self.btn_pre_search_filters = QPushButton(tr("Focus Search"))
         self.btn_pre_search_filters.setToolTip(tr("Narrow search scope by domain, author, date, material"))
-        self.btn_pre_search_filters.setStyleSheet("padding: 2px 8px;")
         self.btn_pre_search_filters.clicked.connect(lambda _c=False: self._open_pre_search_filter_dialog(SEARCH))
 
         # Exclude Manuscripts button for main search
-        self.btn_main_exclude = QPushButton(tr("Exclude Shelfmarks"))
+        self.btn_main_exclude = QPushButton(tr("Exclude shelfmarks"))
         self.btn_main_exclude.setToolTip(tr("Exclude specific shelfmarks, by shelfmark or system ID"))
-        self.btn_main_exclude.setStyleSheet("padding: 2px 8px;")
         self.btn_main_exclude.clicked.connect(
             lambda: self.open_exclude_dialog('search'))
         
-        self.lbl_main_exclude_status = FittedLabel("")   # a long file or list name: cut, whole in its tooltip
-        self.lbl_main_exclude_status.setStyleSheet("color: #8e44ad; font-weight: bold;")
-        theme.follow_text_size(self.lbl_main_exclude_status, -0.75)
-
-        # Line 2, in the order they are read: what the search reads (Transcriptions, Gap,
-        # Tabular Search, Focus Search), the mode's own controls (tags, variants), the options
-        # of every mode and Exclude Shelfmarks; at its far end, what is set once and left (the
-        # variant settings, Lab Mode). Line 1 keeps the query box, the mode list,
-        # Search, where to search, New and the tab's "?". The filters of the results are on
-        # the results line above the table (desktop/search_results_line.py).
-        row2.addWidget(self.sources_box)
-        row2.addWidget(self.gap_input)
-        row2.addWidget(self.btn_query_builder)
-        row2.addWidget(self.btn_pre_search_filters)
+        self.lbl_main_exclude_status = search_chips.ExclusionChips(self)
 
         # Translations: Settings' "Show translations", Browse's globe and the Viewer's button. The
-        # Search tab has none: it stood out in row 2 more than anything a search needs.
+        # Search tab has none: it stood out in its rows more than anything a search needs.
 
-        row2.addWidget(self.tag_search_combo)
-        row2.addWidget(self.variant_controls_container)
-        row2.addWidget(self.search_params_container)
-        row2.addWidget(self.btn_main_exclude)
-        row2.addWidget(self.lbl_main_exclude_status)
-        self.search_row2_end = flow_group(  # one pair; Deep Scan shows in Lab Mode
-            self.btn_search_settings, self.btn_lab_mode_toggle, self.chk_lab_deep)
-        self.search_row2.add_at_end(self.search_row2_end)
-
-        # "Search within the results": on the results line (search_results_line.build, below)
-        self.search_within_btn = QPushButton()
-        set_icon(self.search_within_btn, "tool:search", label=True)
-        self.search_within_btn.setStyleSheet(
-            "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
-            "padding: 3px 10px; }"
-            "QPushButton:hover { background: palette(midlight); }"
-        )
-        theme.follow_text_size(self.search_within_btn, 0)   # 12 px: the program's own size
+        self.search_within_btn = QPushButton(tr("Search within the results"))
         self.search_within_btn.setVisible(False)
         self.search_within_btn.clicked.connect(self._enter_refine_mode)
 
         # three-state LOCAL filter button (search surface).
         self.local_filter_btn_search = QPushButton(self)
-        self.local_filter_btn_search.setStyleSheet("QPushButton { padding: 2px 6px; }")
         self.local_filter_btn_search.clicked.connect(self._toggle_local_filter_search)
         self.local_filter_btn_search.setVisible(False)  # hidden until LOCAL hits exist
 
@@ -6451,11 +6326,6 @@ class GenizahGUI(QMainWindow):
         theme.follow_text_size(self.local_filter_inactive_lbl_search, -0.75)
         self.local_filter_inactive_lbl_search.setVisible(False)
         self._update_local_filter_btn_search()
-
-        # The results line: the count, the filters above and "Matched in", hidden until
-        # there are results. Placed above the table, with it (search_results_line.attach).
-        search_results_line.build(self)
-
 
         # --- Responsa Sub-Options Row (visible only when Responsa mode is selected) ---
         self.responsa_sub_row = FlowWidget(margin=0, h_spacing=12)   # wraps where the window is narrow
@@ -6486,10 +6356,10 @@ class GenizahGUI(QMainWindow):
         # Initially hidden (shown when Responsa mode selected)
         self.responsa_sub_row.setVisible(False)
 
-        # --- Catalogue switches (visible only in Catalog mode) ---
+        # --- Catalogue switches (Catalog mode, and the first in Title) ---
         self.catalog_sub_row = QWidget()
         catalog_sub_layout = QHBoxLayout(self.catalog_sub_row)
-        catalog_sub_layout.setContentsMargins(0, 2, 0, 2)
+        catalog_sub_layout.setContentsMargins(0, 0, 0, 0)
         catalog_sub_layout.setSpacing(12)
         self.chk_catalog_near = QCheckBox(tr("Fuzzy search"))
         self.chk_catalog_near.setToolTip(tr(CATALOG_NEAR_TOOLTIP))
@@ -6498,7 +6368,6 @@ class GenizahGUI(QMainWindow):
         self.chk_catalog_translations.setChecked(True)
         self.chk_catalog_translations.setToolTip(tr(CATALOG_TRANSLATIONS_TOOLTIP))
         catalog_sub_layout.addWidget(self.chk_catalog_translations)
-        catalog_sub_layout.addStretch()
         self.catalog_sub_row.setVisible(False)
 
         # Lazily load PGP tags in background
@@ -6506,47 +6375,18 @@ class GenizahGUI(QMainWindow):
         self._pgp_tags_worker.finished.connect(self._on_pgp_tags_loaded)
         self._pgp_tags_worker.start()
 
-        # What a mode shows or hides goes before the mode list, so the list, Search and the
-        # buttons after them keep their place in every mode (desktop/search_row1.py).
-        keep_mode_list_in_place(row1, self.mode_combo, self.query_input,
-                                [self.refine_badge, self.refine_cancel_btn])
-        # A mode's own options right under the mode list, above the options of every mode.
-        # Row 1 and the tab's "?" in the corner (the left end in Hebrew), outside the row's box,
-        # so PGP Tags, which empties the row but for the mode list, keeps it.
-        row1_line = QHBoxLayout()
-        row1_line.setContentsMargins(0, 0, 0, 0)
-        row1_line.addWidget(self.search_row1_container, 1)
-        row1_line.addWidget(btn_help, 0, Qt.AlignmentFlag.AlignTop)
-        top_layout.addLayout(row1_line)
-        top_layout.addWidget(self.responsa_sub_row)
-        top_layout.addWidget(self.catalog_sub_row)
-        top_layout.addWidget(self.search_row2)
-        # Tab in the order the rows show (right to left in Hebrew), not the order the
-        # widgets were parented: Gap and Focus Search are inserted into row 1 late, and
-        # Tab skipped them (desktop/widgets/tab_order.py).
-        chain_layouts(row1_line, responsa_sub_layout, catalog_sub_layout, row2)
-
-        # Pre-search filter chip bar
-        self.filter_chip_bar = QWidget()
-        self.filter_chip_bar_layout = QHBoxLayout(self.filter_chip_bar)
-        self.filter_chip_bar_layout.setContentsMargins(0, 2, 0, 2)
-        self.filter_chip_bar_layout.setSpacing(4)
-        self.filter_chip_count_label = QLabel("")
-        self.filter_chip_count_label.setStyleSheet("font-weight: bold; color: #2980b9;")
-        theme.follow_text_size(self.filter_chip_count_label, -0.75)
-        self.filter_chip_bar_layout.addWidget(self.filter_chip_count_label)
-        self.filter_chip_bar_layout.addStretch()
+        # The filters Focus Search chose, a chip each (_update_filter_chip_bar)
+        self.filter_chip_bar = FlowWidget(margin=0, h_spacing=search_chips.CHIP_GAP, v_spacing=browse_bars.LINE_GAP)
+        self.filter_chip_bar_layout = self.filter_chip_bar.flow
         self.filter_chip_bar.setVisible(False)
-        top_layout.addWidget(self.filter_chip_bar)
 
-        layout.addWidget(ScrollPane(top_container))   # its rows wrap; in a short window it scrolls
+        layout.addWidget(search_bars.build(self))      # in a short window it scrolls
 
         self.lab_panel_search = LabPanel(self, 'search')
         layout.addWidget(self.lab_panel_search)
-        
-        self.search_progress = QProgressBar(); self.search_progress.setVisible(False)
-        layout.addWidget(self.search_progress)
-        
+
+        self.search_progress = QProgressBar(); self.search_progress.setVisible(False)   # beside the status
+
         # Results Table Setup
         self.COL_CHECKBOX = 0
         self.COL_ACTIONS = 1
@@ -6651,16 +6491,8 @@ class GenizahGUI(QMainWindow):
         self.table_container = QWidget()
         table_layout = QVBoxLayout(self.table_container)
         table_layout.setContentsMargins(0, 0, 0, 0)
-        table_layout.addWidget(search_results_line.attach(self))
-
-        # Refinement breadcrumb strip -- dedicated strip above results table
-        self.refinement_strip = QFrame()
-        self.refinement_strip.setStyleSheet(
-            "QFrame { background: palette(midlight); border-bottom: 1px solid palette(mid); padding: 2px 8px; }"
-        )
-        refinement_strip_layout = QHBoxLayout(self.refinement_strip)
-        refinement_strip_layout.setContentsMargins(8, 2, 8, 2)
-        refinement_strip_layout.setSpacing(4)
+        # The steps of a search within results (search_chips.show_steps)
+        self.refinement_strip = FlowWidget(margin=0, h_spacing=search_chips.CHIP_GAP, v_spacing=browse_bars.LINE_GAP)
         self.refinement_strip.setVisible(False)
         table_layout.addWidget(self.refinement_strip)
 
@@ -6689,80 +6521,47 @@ class GenizahGUI(QMainWindow):
         table_layout.addWidget(self.local_scope_strip)
 
         table_layout.addLayout(self._install_load_more_button())
-        self.layout_suggestion_label = self._install_layout_suggestion(self.results_table)
+        self.layout_suggestion_label = search_idle.follow(self).offer_label
         self._layout_suggestion = None    # the Hebrew it offers, while shown
 
         self.results_stack = QStackedLayout()
         self.results_stack.addWidget(self.results_placeholder)
         self.results_stack.addWidget(self.table_container)
 
-        results_container = QWidget()
-        results_container.setLayout(self.results_stack)
-        layout.addWidget(results_container)
-
-        bot = QHBoxLayout()
-
-        self.status_label = FittedLabel(tr("Ready."))   # cut with an ellipsis where narrow, whole in its tooltip
-        self.lbl_search_export = QLabel(tr("Export Results") + ":")
-        
+        search_results_line.status(self).setText(tr("Ready."))
         # Separate export buttons
         self.btn_exp_xlsx = QPushButton("XLSX")
         self.btn_exp_xlsx.clicked.connect(lambda: self.export_results('xlsx'))
-        theme.follow_text_size(self.btn_exp_xlsx, 0, width=50)   # grows with the text
         
         self.btn_exp_csv = QPushButton("CSV")
         self.btn_exp_csv.clicked.connect(lambda: self.export_results('csv'))
-        theme.follow_text_size(self.btn_exp_csv, 0, width=50)
         
         self.btn_exp_txt = QPushButton("TXT")
         self.btn_exp_txt.clicked.connect(lambda: self.export_results('txt'))
-        theme.follow_text_size(self.btn_exp_txt, 0, width=50)
 
         self.btn_exp_docx = QPushButton("DOCX")
         self.btn_exp_docx.clicked.connect(lambda: self.export_results('docx'))
-        theme.follow_text_size(self.btn_exp_docx, 0, width=60)
         
         # Track export buttons for bulk enable/disable
         self.export_buttons = [self.btn_exp_xlsx, self.btn_exp_csv, self.btn_exp_txt, self.btn_exp_docx]
         for b in self.export_buttons: b.setEnabled(False)
 
-        # Zero-result recovery "Back to previous step" button
+        # A search within that found nothing: back to what it searched within
         self._zero_result_back_btn = QPushButton(tr('Back to previous step'))
-        self._zero_result_back_btn.setStyleSheet(
-            "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
-            "padding: 4px 12px; color: #e67e22; }"
-            "QPushButton:hover { background: palette(midlight); }"
-        )
-        theme.follow_text_size(self._zero_result_back_btn, 0)
         self._zero_result_back_btn.setVisible(False)
         self._zero_result_back_btn.clicked.connect(self._undo_zero_result_refine)
 
-        # Add controls to status row
-        bot.addWidget(self.status_label)     # no stretch: a layout short of room takes it first from one
-        bot.addStretch(1)                    # with a stretch, and the formats fold before the line is cut
-        bot.addWidget(self._zero_result_back_btn)
-
-        # Add to List button
         self.btn_add_to_list = QPushButton()
-        show_list_state(self.btn_add_to_list)
         self.btn_add_to_list.setToolTip(tr("Add to List"))
         self.btn_add_to_list.clicked.connect(self.search_add_selected_to_list)
         self.btn_add_to_list.setEnabled(False)
-        bot.addWidget(self.btn_add_to_list)
-
-        # Append export controls to the right
-        bot.addWidget(QLabel("|"))
-        # One overflow row: on a narrow window the label goes first, then the
-        # formats fold into an "Export" menu.
-        self.search_export_row = OverflowRow(tr("Export"))
-        self.search_export_row.add(self.lbl_search_export, 1)
-        for _b in self.export_buttons:
-            self.search_export_row.add(_b, 0)
-        bot.addWidget(self.search_export_row)
-        
-        layout.addLayout(bot)
+        layout.addWidget(search_results_line.build(self))
+        results_container = QWidget()
+        results_container.setLayout(self.results_stack)
+        layout.addWidget(results_container, 1)
         panel.setLayout(layout)
-        search_results_line.chain_tab(self)    # now line 2 and the results line share a window
+        search_bars.show_for_mode(self, self.mode_combo.currentIndex())
+        search_bars.chain_tab(self)
         # Esc stops a running search, as on Composition Search:
         # while the cursor is anywhere on this tab.
         stop_key = QShortcut(QKeySequence("Escape"), panel)
@@ -6886,9 +6685,6 @@ class GenizahGUI(QMainWindow):
         self.comp_filter_chip_bar_layout = QHBoxLayout(self.comp_filter_chip_bar)
         self.comp_filter_chip_bar_layout.setContentsMargins(0, 2, 0, 2)
         self.comp_filter_chip_bar_layout.setSpacing(4)
-        self.comp_filter_chip_count_label = QLabel("")
-        self.comp_filter_chip_count_label.setStyleSheet("font-size: 11px; font-weight: bold; color: #2980b9;")
-        self.comp_filter_chip_bar_layout.addWidget(self.comp_filter_chip_count_label)
         self.comp_filter_chip_bar_layout.addStretch()
         self.comp_filter_chip_bar.setVisible(False)
         in_l.addWidget(self.comp_filter_chip_bar)
@@ -9066,8 +8862,8 @@ class GenizahGUI(QMainWindow):
             edition_data = (target.choose(self.browse_version_combo, self._browse_page_key(), self.searcher)
                             if target else None)
             message = target.notice() if target is not None else None
-            if message and hasattr(self, 'status_label'):
-                self.status_label.setText(tr(message))
+            if message:
+                search_results_line.tell(self, tr(message))
             if edition_data is None:
                 # On the folio a result opened Browse on, a transcription holding its hit (browse_hit).
                 edition_data = self._auto_select_pgp_edition(
@@ -10689,7 +10485,7 @@ class GenizahGUI(QMainWindow):
             logger.exception("Add from the shelf: the list could not be saved")
             if new:
                 self.lists_mgr.withdraw_from_list(new, list_id)     # what got in before it failed
-            self.status_label.setText(tr('The list could not be saved.'))
+            search_results_line.tell(self, tr('The list could not be saved.'))
             return []
         if self.lists_mgr.saves_failing():
             # not written: no upload of a change that is in memory only, and what this
@@ -10697,13 +10493,13 @@ class GenizahGUI(QMainWindow):
             # (the list's own entries from before stay)
             if new:
                 self.lists_mgr.withdraw_from_list(new, list_id)
-            self.status_label.setText(tr('The list could not be saved.'))
+            search_results_line.tell(self, tr('The list could not be saved.'))
             return []
         if new or retried:
             # a saved change to the lists asks for an upload, as every other list edit does, whatever
             # happens to the panel's refresh below (tests/test_lists_sync_off_ui_thread.py)
             self._lists_auto_sync()
-        self.status_label.setText(tr("{n} added to the list").format(n=added))
+        search_results_line.tell(self, tr("{n} added to the list").format(n=added))
         try:
             self.lists_refresh_all()
         except Exception as exc:  # noqa: BLE001 -- the list is saved; the panel catches up later
@@ -10774,7 +10570,7 @@ class GenizahGUI(QMainWindow):
             refusal = limit.refusal(held, held + [left[0]])
             if refusal is not None:
                 message += " · " + refusal_message(refusal, tr)
-        self.status_label.setText(message)
+        search_results_line.tell(self, message)
         reading_desk_bar.tell(self, message)       # in sight in Browse, where that line is not
         return taken
 
@@ -14748,7 +14544,7 @@ class GenizahGUI(QMainWindow):
 
         clipboard = QApplication.clipboard()
         clipboard.setText(text)
-        self.status_label.setText(tr("Info copied to clipboard."))
+        search_results_line.tell(self, tr("Info copied to clipboard."))
 
     def lists_export_current_list(self):
         """Export the current list."""
@@ -15041,7 +14837,7 @@ class GenizahGUI(QMainWindow):
                 if ok and name.strip():
                     list_id = self.lists_mgr.create_list(name.strip())
                     self.lists_mgr.add_items_bulk(items, list_id, source=source)
-                    self.status_label.setText(tr("Added to list."))
+                    search_results_line.tell(self, tr("Added to list."))
                     self.lists_refresh_all()  # Refresh to show new list
                     self._lists_auto_sync()
             else:
@@ -15051,7 +14847,7 @@ class GenizahGUI(QMainWindow):
                     # Even with nothing added, an entry already there may have taken a new fl_id.
                     self._lists_auto_sync()
                     if added > 0:
-                        self.status_label.setText(tr("Added to list."))
+                        search_results_line.tell(self, tr("Added to list."))
                         self.lists_refresh_all()  # Refresh to show new items
                     else:
                         # Items already in list
@@ -17764,7 +17560,7 @@ class GenizahGUI(QMainWindow):
 
     # --- LOGIC ---
     def open_search_settings(self):
-        """The ⚙ beside the search box: Settings at its Search tab, the variant settings
+        """Settings beside the variants' levels: opened at its Search tab, the variant settings
         (desktop/settings_search_tab.py). OK saves them (apply_settings)."""
         if not self.lab_engine:
             return
@@ -17773,50 +17569,26 @@ class GenizahGUI(QMainWindow):
 
     def _on_search_mode_changed(self, index):
         """Show/hide variant controls and swap query/tag input based on selected mode."""
-        is_exact = (index == 0)
         is_variants = variant_row_shown(self, index)   # Variants, and Fuzzy in it
-        is_pgp_tags = (index == self.MODE_PGP_TAGS)  # 7
-
         if hasattr(self, 'variant_controls_container'):
-            self.variant_controls_container.setVisible(is_variants and not is_pgp_tags)
+            self.variant_controls_container.setVisible(is_variants)
         if is_variants:
             self._update_variant_count_preview()
-
-        # Show/hide Responsa sub-options based on mode
         if hasattr(self, 'responsa_sub_row'):
             self.responsa_sub_row.setVisible(advanced_row_shown(self, index))  # Regex too
+        # Catalog's switches; Title ($) has the first of them too, without the translations switch,
+        # and its tooltip adds that each word is then found anywhere in the title, in any order
+        # (shared/near_spellings.py, as the website says it).
         if hasattr(self, 'catalog_sub_row'):
-            self.catalog_sub_row.setVisible(index == MODE_INDEX_CATALOG)
-
-
-        # PGP Tags mode: hide row1, show tag combo, hide search params
-        if hasattr(self, 'tag_search_combo'):
-            self._show_row1_for_tags(is_pgp_tags)
-            self.tag_search_combo.setVisible(is_pgp_tags)
-            for box in (self.search_params_container, self.search_row2_end):
-                box.setVisible(not is_pgp_tags)
-            # Focus Search narrows a text search; on line 2 now, it hides itself, as it did
-            # with row 1's other controls.
-            self.btn_pre_search_filters.setVisible(not is_pgp_tags)
-        show_mode_extras(index, getattr(self, 'gap_input', None), getattr(self, 'btn_query_builder', None))
-        # The transcriptions choice: no text is read in Title / Shelfmark.
-        self._update_sources_visibility()
-        # Title mode ($, index 5) has the catalogue's Fuzzy search switch too,
-        # without the translations switch; its tooltip adds that each word is then found anywhere
-        # in the title, in any order (shared/near_spellings.py, as the website says it).
-        if hasattr(self, 'chk_catalog_near'):
             from shared.near_spellings import near_spellings_tooltip
-            in_title = index == 5
-            if in_title:
-                self.catalog_sub_row.setVisible(True)
+            in_title = index == MODE_INDEX_TITLE
+            self.catalog_sub_row.setVisible(in_title or index == MODE_INDEX_CATALOG)
             self.chk_catalog_translations.setVisible(not in_title)
             self.chk_catalog_near.setToolTip(near_spellings_tooltip('Title' if in_title else 'Catalog', tr))
-
-    def _show_row1_for_tags(self, tags):
-        """PGP Tags: row 1 keeps only its mode list and "?" (desktop/search_row1.py)."""
-        self._row1_hidden_for_tags = show_row1_for_tags(
-            self.search_row1_container.layout(), self.mode_combo, tags,
-            self.__dict__.get('_row1_hidden_for_tags'))
+        if hasattr(self, 'search_card'):
+            search_bars.show_for_mode(self, index)
+        # The transcriptions choice: no text is read in Title / Shelfmark.
+        self._update_sources_visibility()
 
     def _on_comp_mode_changed(self, index):
         """Show/hide variant slider for composition based on selected mode."""
@@ -18133,7 +17905,7 @@ class GenizahGUI(QMainWindow):
                 else:
                     total_variants += 1  # Single char = 1 variant (itself)
 
-            self.variant_count_label.setText(f"≈{total_variants}")
+            self.variant_count_label.setText(tr("≈{} spellings").format(total_variants))
         except Exception:
             self.variant_count_label.setText("")  # Variant count display failed; clear label
 
@@ -18465,13 +18237,12 @@ class GenizahGUI(QMainWindow):
         self._apply_default_comp_method()
         self._revalidate_comp_method()
         if status == 'installed':
-            self.status_label.setText(
-                tr("The letter-level index is ready."))
+            search_results_line.tell(self, tr("The letter-level index is ready."))
         elif status == 'cancelled':
             # A cancel that landed after the live index was released comes
             # here WITH the index recovery reopened (it was just installed
             # above); a bare cancellation never reaches this handler.
-            self.status_label.setText(tr(
+            search_results_line.tell(self, tr(
                 "Letter-level index build cancelled. Your existing index was "
                 "not changed."))
         elif status == 'release_timed_out':
@@ -18488,7 +18259,7 @@ class GenizahGUI(QMainWindow):
             logger.warning(
                 'passage build ended as %r; reloading the live index '
                 'because the abandoned release may still close it', status)
-            self.status_label.setText(tr(
+            search_results_line.tell(self, tr(
                 "The letter-level index could not be replaced. Reloading "
                 "the existing index."))
             self._start_passage_load()
@@ -18596,7 +18367,7 @@ class GenizahGUI(QMainWindow):
             # Read before a later change; the re-check answers instead.
             return
         if result == passage_lifecycle.STALE:
-            self.status_label.setText(tr(
+            search_results_line.tell(self, tr(
                 "My Library has changed since its letter-level index was "
                 "built. Rebuild it from Settings to include the changes."))
 
@@ -18686,7 +18457,7 @@ class GenizahGUI(QMainWindow):
         except Exception:                                    # noqa: BLE001
             logger.exception('could not start the My Library build preflight')
             return
-        self.status_label.setText(tr(
+        search_results_line.tell(self, tr(
             "Measuring My Library for its letter-level index..."))
 
     def _on_local_passage_preflight(self, db_path, n_pages, needed, confirm):
@@ -18698,7 +18469,7 @@ class GenizahGUI(QMainWindow):
             return
         if getattr(self, '_local_passage_build_in_flight', False):
             return
-        self.status_label.setText('')      # the "Measuring..." line above
+        self.statusBar().clearMessage()      # the "Measuring..." line above
         n_pages = int(n_pages or 0)
         needed = int(needed or 0)
         if not n_pages:
@@ -18858,18 +18629,17 @@ class GenizahGUI(QMainWindow):
         self._honour_deferred_comp_method()
         self._revalidate_comp_method()
         if status == 'installed':
-            self.status_label.setText(
-                tr("The My Library letter-level index is ready."))
+            search_results_line.tell(self, tr("The My Library letter-level index is ready."))
         elif status == 'cancelled':
             # A cancel after the live index was released, carrying the index
             # recovery reopened (installed above).
-            self.status_label.setText(tr(
+            search_results_line.tell(self, tr(
                 "My Library letter-level index build cancelled. Your existing "
                 "index was not changed."))
         elif status == 'release_timed_out':
             logger.warning('My Library passage build ended as %r; reloading',
                            status)
-            self.status_label.setText(tr(
+            search_results_line.tell(self, tr(
                 "The My Library letter-level index could not be replaced. "
                 "Reloading the existing index."))
             # The reload checks freshness when it installs.
@@ -21889,19 +21659,8 @@ class GenizahGUI(QMainWindow):
             self._schedule_session_save()
 
     def _update_domain_filter_label(self):
-        """Update the domain filter label badge to show exclusion state."""
-        if self._domain_exclusions:
-            count = len(self._domain_exclusions)
-            if count == 1:
-                name = self._domain_display_name(next(iter(self._domain_exclusions)))
-                self.lbl_domain_filter.setText(f"[-{name}]")
-            else:
-                self.lbl_domain_filter.setText(f"[{count} {tr('excluded')}]")
-            self.lbl_domain_filter.setStyleSheet("color: #e74c3c;")  # Red for exclusion
-            self.lbl_domain_filter.setVisible(True)
-        else:
-            self.lbl_domain_filter.setVisible(False)
-            self.lbl_domain_filter.setStyleSheet("color: #9b59b6;")
+        """The Domains button says how many are hidden, and is marked while any is."""
+        search_results_line.refresh(self)
 
     def _domain_display_name(self, en_name):
         """Get display name for a domain (Hebrew if UI is Hebrew, else English)."""
@@ -21922,8 +21681,7 @@ class GenizahGUI(QMainWindow):
         together with the rest.
         """
         self._apply_results_table_filters()
-        self.status_label.setText(
-            self._search_status_summary(domains=len(self._domain_exclusions)))
+        self.status_label.setText(self._search_status_summary())
 
     # ---- Post-search measurement filters (the panel's rules) ----
 
@@ -22015,19 +21773,13 @@ class GenizahGUI(QMainWindow):
 
     def _update_filter_chip_bar(self):
         """Update the search and composition chip bars, each from its own tab's filters."""
-        for chip_bar, chip_layout, count_label, tab in [
-            (self.filter_chip_bar, self.filter_chip_bar_layout, self.filter_chip_count_label, SEARCH),
-            (self.comp_filter_chip_bar, self.comp_filter_chip_bar_layout, self.comp_filter_chip_count_label,
-             COMPOSITION),
+        for chip_bar, chip_layout, tab in [
+            (self.filter_chip_bar, self.filter_chip_bar_layout, SEARCH),
+            (self.comp_filter_chip_bar, self.comp_filter_chip_bar_layout, COMPOSITION),
         ]:
             scope = scope_of(self, tab)
             add_chip = partial(self._add_filter_chip, chip_layout, tab=tab)
-            # Clear existing chips (keep the count label and stretch)
-            while chip_layout.count() > 0:
-                item = chip_layout.takeAt(0)
-                w = item.widget()
-                if w:
-                    w.deleteLater()
+            search_chips.clear(chip_layout)
 
             filters = scope.filters
             if not filters:
@@ -22040,13 +21792,7 @@ class GenizahGUI(QMainWindow):
             if not filters.get('include_mode', True) and (
                 filters.get('domains') or filters.get('authors') or filters.get('works')
             ):
-                mode_chip = QPushButton(tr("Exclude selected"))
-                mode_chip.setFlat(True)
-                mode_chip.setStyleSheet(
-                    "QPushButton { background: #ffcdd2; color: #c62828; border: 1px solid #ef9a9a; "
-                    "border-radius: 12px; padding: 2px 10px; font-size: 11px; }"
-                )
-                chip_layout.addWidget(mode_chip)
+                chip_layout.addWidget(search_chips.chip(tr("Exclude selected"), leaves_out=True, removed=False))
 
             # Domain chips (multi-select: per-item) — build Hebrew name map
             domain_display_map = {}
@@ -22126,33 +21872,19 @@ class GenizahGUI(QMainWindow):
 
             # Count label
             restrict = scope.restrict_sys_ids
-            new_count_label = QLabel("")
-            new_count_label.setStyleSheet("font-weight: bold; color: #2980b9;")
-            theme.follow_text_size(new_count_label, -0.75)   # 11 px beside 9 pt, at every level
+            said = ""
             if restrict is not None:
-                count_str = f"{len(restrict):,}"
-                new_count_label.setText(f"{count_str} {tr('shelfmarks')}")
-            elif scope.error and any(
-                    k != 'include_mode' for k in filters):
+                said = f"{len(restrict):,} {tr('shelfmarks')}"
+            elif scope.error and any(k != 'include_mode' for k in filters):
                 # #17: the lookup could not run -- not "all manuscripts".
-                new_count_label.setText(tr("Could not update filter count"))
-                new_count_label.setStyleSheet("font-weight: bold; color: #e74c3c;")
-            chip_layout.addWidget(new_count_label)
+                said = tr("Could not update filter count")
+            chip_layout.addWidget(search_chips.note(said))
             chip_layout.addStretch()
 
     def _add_filter_chip(self, layout, text, filter_key, tab=SEARCH):
         """Add a removable chip button to the filter chip bar layout."""
-        chip = QPushButton(f"{text}  \u00d7")
-        chip.setFlat(True)
-        chip.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        chip.setStyleSheet(
-            "QPushButton { background: #e8f0fe; color: #1a73e8; border: 1px solid #a8c7fa; "
-            "border-radius: 12px; padding: 2px 10px; font-size: 11px; } "
-            "QPushButton:hover { background: #d2e3fc; }"
-        )
-        chip.setToolTip(tr("Click to remove this filter"))
-        chip.clicked.connect(lambda checked=False, fk=filter_key: self._remove_filter(fk, tab))
-        layout.addWidget(chip)
+        layout.addWidget(search_chips.chip(text, partial(self._remove_filter, filter_key, tab),
+                                           tip=tr("Click to remove this filter")))
 
     def _remove_filter(self, filter_key, tab=SEARCH):
         """Remove a single filter of ``tab`` and recompute its restrict_sys_ids."""
@@ -22330,11 +22062,9 @@ class GenizahGUI(QMainWindow):
             return
         self.word_excluded_sys_ids.add(sys_id)
         self._apply_results_table_filters()
-        # Update status: the count is the standing set, which spans searches.
-        excluded_count = len(self.word_excluded_sys_ids)
-        self.status_label.setText(
-            tr("Excluded {} shelfmarks from results").format(excluded_count)
-        )
+        self.status_label.setText(self._search_status_summary())
+        # The standing set, which spans searches.
+        search_results_line.tell(self, tr("Excluded {} shelfmarks from results").format(len(self.word_excluded_sys_ids)))
         self._schedule_session_save()
 
     # ---- End pre-search filter methods ----
@@ -22806,7 +22536,12 @@ class GenizahGUI(QMainWindow):
                 self.mode_combo.setCurrentIndex(combo_idx)
                 query = clean_query
 
-        mode_idx = self.mode_combo.currentIndex()
+        mode_idx, self._typed_shelfmark = self.mode_combo.currentIndex(), None
+        if not mode_override:           # a shelfmark or a system number, typed as words
+            mode_idx = search_hints.mode_for(self, query, mode_idx, not self.btn_lab_mode_toggle.isChecked()
+                                             and self.corpus_scope_combo.currentData() != 'local')
+            if mode_idx is None:
+                return                  # opened in Browse
         # Map combo index to mode string (Responsa uses 'exact' as base mode)
         # Responsa runs in the engine's 'exact' (its pipeline takes over via responsa_options)
         mode = _combo_engine_mode(mode_idx)
@@ -22906,6 +22641,7 @@ class GenizahGUI(QMainWindow):
             self._search_elapsed_timer.timeout.connect(self._update_search_elapsed)
         self._search_elapsed_timer.start(1000)
         self._apply_pause_state(self._pause_search, 'pause')
+        self._update_search_elapsed()
 
         # Stop any previous metadata loading to prevent race conditions
         if self.meta_loader and self.meta_loader.isRunning():
@@ -23194,7 +22930,7 @@ class GenizahGUI(QMainWindow):
             else:
                 self.comp_progress.setFormat(tr(label_key))
             return
-        self.search_progress.setFormat(f"{elapsed_str}  {tr(label_key)}")
+        self.search_progress.setFormat("%p%")
         self.status_label.setText(f"{tr(label_key)} {elapsed_str}")
 
     def _on_pause_clicked(self, ctx):
@@ -23324,10 +23060,8 @@ class GenizahGUI(QMainWindow):
         pct = self.search_progress.value()
         max_val = self.search_progress.maximum()
         if max_val > 0 and pct >= max_val:
-            self.search_progress.setFormat(f"{elapsed_str}  {tr('Processing')}...")
             self.status_label.setText(f"{tr('Processing')}... {elapsed_str}")
         else:
-            self.search_progress.setFormat(f"{elapsed_str}  %p%")
             doing = (tr('Completing the cut-off results') if getattr(self, '_completing_chain', False)
                      else tr('Searching'))
             self.status_label.setText(f"{doing}... {elapsed_str}")
@@ -23411,7 +23145,7 @@ class GenizahGUI(QMainWindow):
         self._result_domain_map = {}
         self._has_result_domains = False
         self.btn_domain_filter.setEnabled(False)
-        self.lbl_domain_filter.setVisible(False)
+        self._update_domain_filter_label()
 
         # 7. Clear printed filter state
         self._printed_sys_ids = set()
@@ -23441,8 +23175,6 @@ class GenizahGUI(QMainWindow):
         self._zero_result_refine = False
         if hasattr(self, 'refine_badge'):
             self.refine_badge.setVisible(False)
-        if hasattr(self, 'refine_cancel_btn'):
-            self.refine_cancel_btn.setVisible(False)
         if hasattr(self, '_update_refinement_strip'):
             self._update_refinement_strip()
         if hasattr(self, '_update_search_within_btn'):
@@ -23463,12 +23195,12 @@ class GenizahGUI(QMainWindow):
         if hasattr(self, 'text_position_combo'):
             self.text_position_combo.setCurrentIndex(0)
 
-        # 13. Update status bar
-        self.status_label.setText(tr("Ready."))
-        self.status_label.setStyleSheet("")
-        self._layout_offer = None
+        # 13. What was said of the results
+        self._layout_offer = self._as_text_query = None
+        self._tag_search_on = False
         self._layout_cleared_run = getattr(self, '_run_seq', 0)   # a check still running shows nothing
         GenizahGUI._hide_layout_suggestion(self)
+        self.status_label.setText(tr("Ready."))
         self._update_load_more_button()
 
         # 14. Save the cleared state now, not debounced: a crash right after
@@ -23953,28 +23685,6 @@ class GenizahGUI(QMainWindow):
         except Exception:
             pass  # Silently fail -- notification is non-critical
 
-    def _install_layout_suggestion(self, table):
-        """The "Did you mean <Hebrew>?" line, after a text search that found
-        nothing, for a query typed with the keyboard on the English layout (as
-        the website's /search does; shared/keyboard_layout.py). Inside the
-        results box, where the rows would be: a label in a
-        layout of the table's viewport, at its top and centred, shown only while
-        the table has no rows. The Hebrew is a link that runs it."""
-        label = QLabel()
-        label.setTextFormat(Qt.TextFormat.RichText)
-        label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse
-                                      | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
-        label.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
-        label.setWordWrap(True)
-        label.setStyleSheet("QLabel { font-size: 16px; padding: 24px 12px; background: transparent; }")
-        label.setVisible(False)
-        label.linkActivated.connect(self._take_layout_suggestion)
-        overlay = QVBoxLayout(table.viewport())
-        overlay.setContentsMargins(0, 0, 0, 0)
-        overlay.addWidget(label, 0, Qt.AlignmentFlag.AlignTop)
-        overlay.addStretch(1)
-        return label
-
     def _offer_layout_suggestion(self):
         """Under a text search that found nothing: the Hebrew a Latin-script query
         spells on the Hebrew keyboard layout (shared/keyboard_layout.py), offered
@@ -24026,8 +23736,9 @@ class GenizahGUI(QMainWindow):
         if label is not None:
             label.setVisible(False)
             label.clear()
-        self._layout_suggestion = self._empty_offers = None
+        self._layout_suggestion = self._empty_offers = self._nothing_found = None
         self._narrowed_sources_prefix = ''
+        search_hints.clear(self)
 
     def _take_layout_suggestion(self, _href=None):
         """The Hebrew, clicked: run it in the same mode, as if typed. An offer, clicked
@@ -24054,14 +23765,13 @@ class GenizahGUI(QMainWindow):
         # Monotonic and pause-discounted: see effective_elapsed().
         elapsed = self._pause_search.elapsed(time.monotonic())
         elapsed_str = f"{int(elapsed // 60)}:{int(elapsed % 60):02d}"
-        self.search_progress.setFormat(f"{elapsed_str}  {tr('Processing')}...")
         self.status_label.setText(f"{tr('Processing')}... {elapsed_str}")
         QApplication.processEvents()
 
         self.chk_search_header.blockSignals(True)
         self.chk_search_header.setChecked(False)
         self.chk_search_header.blockSignals(False)
-        self.lbl_search_export.setText(tr("Export Results") + ":")
+        self._update_search_export_label()
 
         was_cancelled = getattr(self, '_search_was_cancelled', False)
         if not results:
@@ -24070,13 +23780,9 @@ class GenizahGUI(QMainWindow):
             # A run cut off at the candidate limit checked only some candidates (a Regex
             # with no prefilter: the first 50,000 pages): finding none there is not "none".
             # A downgraded query that matched nothing still says what was turned off.
-            if was_cancelled or self._run_left_matches_out():
-                self.status_label.setText(f"{tr('No results found.')} ({tr('Partial results')})"
-                                          + self._downgrade_note()
-                                          + _editions_not_searched_note(getattr(self, '_run_editions_unavailable', False)))
-            else:
-                self.status_label.setText(tr("No results found.") + self._downgrade_note()
-                                          + _editions_not_searched_note(getattr(self, '_run_editions_unavailable', False)))
+            partial_note = f" ({tr('Partial results')})" if was_cancelled or self._run_left_matches_out() else ""
+            self.status_label.setText(search_results_line.count_text(0, 0) + partial_note + self._downgrade_note()
+                                      + _editions_not_searched_note(getattr(self, '_run_editions_unavailable', False)))
             self.last_results = []
             self._forget_responsa_notes()
             for b in self.export_buttons: b.setEnabled(False)
@@ -24102,13 +23808,7 @@ class GenizahGUI(QMainWindow):
                 self._refine_mode = False
                 if hasattr(self, 'refine_badge'):
                     self.refine_badge.setVisible(False)
-                if hasattr(self, 'refine_cancel_btn'):
-                    self.refine_cancel_btn.setVisible(False)
-                zero_in_scope = tr('0 results within current scope')
-                if was_cancelled or self._run_left_matches_out():
-                    # Cut off or stopped: nothing found among the pages it read.
-                    zero_in_scope = f"{zero_in_scope} ({tr('Partial results')})"
-                self.status_label.setText(zero_in_scope + self._downgrade_note()
+                self.status_label.setText(tr('0 results within current scope') + partial_note + self._downgrade_note()
                                           + _editions_not_searched_note(getattr(self, '_run_editions_unavailable', False)))
                 if hasattr(self, '_update_refinement_strip'):
                     self._update_refinement_strip()
@@ -24120,8 +23820,11 @@ class GenizahGUI(QMainWindow):
             # 'completed' + result_count=0 → bucket='0' (zero-result rate).
             # _app_shutting_down guard is first-line inside _emit_search_telemetry.
             self._emit_search_telemetry('cancelled' if was_cancelled else 'completed', 0)
+            search_idle.nothing_found(self, self.last_search_query, self._history_mode_index(), bool(partial_note))
             if not was_cancelled and getattr(self, '_layout_offer', None):
                 self._offer_layout_suggestion()
+            search_hints.finished(self, [])
+            search_idle.refresh(self)
             return
 
         self.last_results = results
@@ -24135,7 +23838,7 @@ class GenizahGUI(QMainWindow):
         if self._refine_mode:
             raw_result_sys_ids = result_sys_ids(results)
             # Build step from current search bar state
-            mode_val = _combo_step_mode(self.mode_combo.currentIndex())
+            mode_val = _combo_step_mode(self._history_mode_index())
             text_position = (
                 self._text_position_from_index(self.text_position_combo.currentIndex())
                 if hasattr(self, 'text_position_combo') else None
@@ -24165,8 +23868,6 @@ class GenizahGUI(QMainWindow):
             self._refinement_stale = False
             if hasattr(self, 'refine_badge'):
                 self.refine_badge.setVisible(False)
-            if hasattr(self, 'refine_cancel_btn'):
-                self.refine_cancel_btn.setVisible(False)
             if hasattr(self, '_update_refinement_strip'):
                 self._update_refinement_strip()
         # Hide zero-result recovery button on successful search
@@ -24283,6 +23984,7 @@ class GenizahGUI(QMainWindow):
             )
         if not restoring:
             self._focus_results_after_search()
+            search_hints.finished(self, results, was_cancelled)
         # emit telemetry for non-empty search completion.
         # _app_shutting_down guard is first-line inside _emit_search_telemetry.
         # emitted guard prevents double-emit if stop_search already fired.
@@ -24577,7 +24279,7 @@ class GenizahGUI(QMainWindow):
             return
         # Add the CURRENT search as step 0 if chain is empty (so breadcrumb shows the original query)
         if not self.refinement_chain and self.query_input.text().strip():
-            mode_val = _combo_step_mode(self.mode_combo.currentIndex())
+            mode_val = _combo_step_mode(self._history_mode_index())
             step0 = RefinementStep(
                 query=self.query_input.text().strip(),
                 mode=mode_val or 'exact',
@@ -24618,7 +24320,6 @@ class GenizahGUI(QMainWindow):
         self._zero_result_back_btn.setVisible(False)
         self.refine_badge.setText(searching_within_text(ms_count, tr, capped, sep=True))
         self.refine_badge.setVisible(True)
-        self.refine_cancel_btn.setVisible(True)
         self.query_input.setFocus()
         self.query_input.selectAll()
         # Ensure search tab is active
@@ -24629,91 +24330,8 @@ class GenizahGUI(QMainWindow):
         """Cancel refine mode without search."""
         self._refine_mode = False
         self.refine_badge.setVisible(False)
-        self.refine_cancel_btn.setVisible(False)
 
-    def _update_refinement_strip(self):
-        """Rebuild breadcrumb chip widgets."""
-        strip_layout = self.refinement_strip.layout()
-        # Clear existing widgets
-        while strip_layout.count():
-            child = strip_layout.takeAt(0)
-            if child.widget():
-                child.widget().deleteLater()
-
-        chain = self.refinement_chain
-        if not chain:
-            self.refinement_strip.setVisible(False)
-            return
-        self.refinement_strip.setVisible(True)
-        show_modes = needs_mode_labels(chain)
-
-        for i, step in enumerate(chain):
-            if i > 0:
-                sep = QLabel('\u203a' if CURRENT_LANG == 'he' else '\u2039')
-                sep.setStyleSheet('color: palette(text); font-size: 14px; margin: 0 2px;')
-                strip_layout.addWidget(sep)
-
-            label = step.display_label
-            if show_modes:
-                _mode_labels = {'exact': tr('Exact'), 'literal': tr('Exact'), 'variants': tr('Variants'),
-                                'variants_extended': tr('Variants'), 'variants_maximum': tr('Variants'),
-                                'responsa': tr('Advanced'), 'fuzzy': tr('Fuzzy'), 'Regex': tr('Regex'),
-                                'Title': tr('Title'), 'Shelfmark': tr('Shelfmark')}
-                label = f"{step.query} ({_mode_labels.get(step.mode, step.mode)})"
-
-            # Chip frame (rounded pill with remove button)
-            chip_frame = QFrame()
-            chip_frame.setStyleSheet(
-                "QFrame { background: palette(button); border: 1px solid palette(mid); border-radius: 12px; padding: 1px 6px; }"
-            )
-            chip_layout = QHBoxLayout(chip_frame)
-            chip_layout.setContentsMargins(6, 1, 2, 1)
-            chip_layout.setSpacing(2)
-            chip_label = QLabel(label)
-            chip_label.setStyleSheet('font-size: 12px;')
-            chip_layout.addWidget(chip_label)
-            # Remove button (x)
-            remove_btn = QPushButton('\u00d7')
-            remove_btn.setFixedSize(16, 16)
-            remove_btn.setStyleSheet(
-                'QPushButton { border: none; font-size: 12px; color: palette(text); padding: 0; }'
-                'QPushButton:hover { color: #e53935; }'
-            )
-            remove_btn.clicked.connect(lambda checked=False, idx=i: self._remove_refinement_step(idx))
-            chip_layout.addWidget(remove_btn)
-            strip_layout.addWidget(chip_frame)
-
-        # Result count for final step only
-        count_label = QLabel(self._count_text(chain[-1].result_count, chain[-1].result_count_capped, sep=True))
-        count_label.setStyleSheet('font-size: 12px; font-weight: bold; color: palette(highlight); margin-left: 4px;')
-        strip_layout.addWidget(count_label)
-
-        # "Only results with all terms" checkbox (visible when 2+ steps)
-        if len(chain) >= 2:
-            sep = QLabel('|')
-            sep.setStyleSheet('color: palette(mid); margin: 0 4px;')
-            strip_layout.addWidget(sep)
-            all_terms_cb = QCheckBox(tr('Only results with all terms'))
-            all_terms_cb.setStyleSheet('font-size: 11px;')
-            all_terms_cb.setChecked(self._all_terms_filter)
-            all_terms_cb.toggled.connect(self._toggle_all_terms_filter)
-            strip_layout.addWidget(all_terms_cb)
-
-        # Clear all button
-        clear_btn = QPushButton(tr('Clear all'))
-        clear_btn.setStyleSheet(
-            'QPushButton { border: none; color: palette(highlight); font-size: 11px; text-decoration: underline; margin-left: 8px; }'
-        )
-        clear_btn.clicked.connect(self._clear_refinement_chain)
-        strip_layout.addWidget(clear_btn)
-
-        # Stale indicator
-        if self._refinement_stale:
-            stale_label = QLabel(tr('Scope changed \u2014 results will update on next search'))
-            stale_label.setStyleSheet('font-size: 10px; color: #e67e22; font-style: italic; margin-left: 8px;')
-            strip_layout.addWidget(stale_label)
-
-        strip_layout.addStretch()
+    _update_refinement_strip = search_chips.show_steps
 
     def _remove_refinement_step(self, index):
         """Remove chip at index and all subsequent, re-execute with feedback."""
@@ -24853,7 +24471,6 @@ class GenizahGUI(QMainWindow):
         self._zero_result_refine = False
         self._all_terms_filter = False
         self.refine_badge.setVisible(False)
-        self.refine_cancel_btn.setVisible(False)
         self._zero_result_back_btn.setVisible(False)
         self._update_refinement_strip()
         self._update_search_within_btn()
@@ -24868,14 +24485,13 @@ class GenizahGUI(QMainWindow):
         self.search_within_btn.setVisible(
             not is_searching and any(map(row_sys_ids, results)))
         self.search_within_btn.setText(tr('Search within the results'))
-        search_results_line.update_count(self)    # also when no status line is composed
+        search_results_line.refresh(self)
 
     def _undo_zero_result_refine(self):
         """Recover from zero-result refinement -- replay chain to restore previous results."""
         self._zero_result_refine = False
         self._refine_mode = False
         self.refine_badge.setVisible(False)
-        self.refine_cancel_btn.setVisible(False)
         self._zero_result_back_btn.setVisible(False)
         if self.refinement_chain:
             # Replay chain to get back to the previous state
@@ -25278,7 +24894,7 @@ class GenizahGUI(QMainWindow):
         """', in M shelfmarks' after a results total (shared/results_count.py): the shelfmarks
         the results are in, which Search within searches; '' with no results."""
         where = in_shelfmarks_text(len(result_sys_ids(getattr(self, 'last_results', None) or [])),
-                                   tr, self._shown_results_capped())
+                                   tr, self._shown_results_capped(), sep=True)
         return ', ' + where if where else ''
 
     def _forget_responsa_notes(self):
@@ -25291,7 +24907,7 @@ class GenizahGUI(QMainWindow):
         self._responsa_pattern_count = 0
         self._results_editions_unavailable = False
 
-    def _search_status_summary(self, domains=0):
+    def _search_status_summary(self):
         """The Search results status line, from the table as it is now.
 
         The one composer for every writer of that line, so none of them can
@@ -25299,20 +24915,13 @@ class GenizahGUI(QMainWindow):
         exclusions hide some.
         """
         visible = self._current_result_view().count     # over the whole list (GS-9)
-        total = self._count_text(len(self.last_results) if self.last_results else 0,
-                                 self._shown_results_capped())
-        search_results_line.show_count(self, visible, len(self.last_results or []),
-                                       self._shown_results_capped())
         expanded = getattr(self, '_responsa_expanded_count', 0)
         patterns = getattr(self, '_responsa_pattern_count', 0)
-        # "Showing 12 of 133 results, in 113 shelfmarks": the shelfmarks go with the
-        # total, the whole list Search within searches.
-        text = (tr("Showing {} of 1 result").format(visible) if total == "1"
-                else tr("Showing {} of {} results").format(visible, total))
+        # "133 results, in 113 shelfmarks", or "Showing 12 of 133 results, in 113 shelfmarks": the
+        # shelfmarks go with the total, the whole list Search within searches.
+        text = search_results_line.count_text(visible, len(self.last_results or []), self._shown_results_capped())
         text += self._in_shelfmarks_note()
-        if domains:
-            text += " " + tr("(filtering {} domains)").format(domains)
-        elif patterns > 0:
+        if patterns > 0:
             # A star word is one pattern, not a list of terms.
             text += " " + tr("(searching {} expanded terms + {} patterns)").format(expanded, patterns)
         elif expanded > 0:
@@ -25334,20 +24943,6 @@ class GenizahGUI(QMainWindow):
             text += f" ({tr('Only results with all terms')})"     # on every line, a batch load's too
         text += matched_in_status_note(self._current_result_view().rules.matched_in)
         return text
-
-    def _with_search_summary(self, message):
-        """`message`, followed by the results summary when any result is hidden,
-        so a message that replaces the summary does not hide that fact. Two
-        sentences: a full stop ends `message` unless punctuation already
-        does ("Tag: letters - 2 results. Showing 1 of 2 results ...")."""
-        # Asked of the whole list, not the table: the table holds only the kept results
-        # loaded so far, none of them hidden.
-        if self._current_result_view().count < len(self.last_results or []):
-            message = message.rstrip()
-            if not message.endswith(('.', '!', '?', ':')):
-                message += '.'
-            return f"{message} {self._search_status_summary()}"
-        return message
 
     def _apply_results_table_filters(self):
         """Decide again which Search results show, and show the table that way.
@@ -25657,6 +25252,7 @@ class GenizahGUI(QMainWindow):
             'mode': 'pgp_tags', 'corpus': 'genizah', 'emitted': False,
             'token': self._pgp_tag_active_token,
         }
+        self._tag_search_on = True
         self.status_label.setText(tr("Searching tag: {}...").format(tag))
         self.statusBar().clearMessage()          # the last search's "Search completed in ..."
         self._focus_at_search_start = self._window_focus()   # see _focus_results_after_search
@@ -25682,12 +25278,16 @@ class GenizahGUI(QMainWindow):
         # replaces.
         self._set_local_scope_strip_visible(False)
         self._forget_responsa_notes()
+        self._tag_search_on = False
         self._results_table_generation = getattr(self, '_results_table_generation', 0) + 1
-        if not results:
-            # zero-result completed tag search.
+        # Only results whose sys_id exists in local csv_bank
+        valid_results = [r for r in results or () if r.get('sys_id') and self.meta_mgr
+                         and self.meta_mgr.csv_bank.get(r['sys_id'])]
+        if not valid_results:
+            # zero-result completed tag search, or none of it in the local catalogue.
             # `tag` is the search term — MUST NOT appear in props.
             self._emit_pgp_tag_search_telemetry('completed', 0, token=token)
-            self.status_label.setText(tr("No results for tag: {}").format(tag))
+            search_idle.nothing_found(self, tag, self.MODE_PGP_TAGS)
             self.last_results = []
             self._last_search_params = None   # a tag search: no refinement params
             self._search_cutoff = None
@@ -25697,20 +25297,7 @@ class GenizahGUI(QMainWindow):
             self.result_row_by_sys_id = {}
             self.shelfmark_items_by_sid = {}
             self.title_items_by_sid = {}
-            return
-
-        # Filter to only results whose sys_id exists in local csv_bank
-        valid_results = []
-        for r in results:
-            sid = r.get('sys_id', '')
-            if sid and self.meta_mgr and self.meta_mgr.csv_bank.get(sid):
-                valid_results.append(r)
-
-        if not valid_results:
-            # No-local-match branch — still a completed search, 0 surfaced.
-            # emitted guard ensures this fires only if the empty-results branch didn't.
-            self._emit_pgp_tag_search_telemetry('completed', 0, token=token)
-            self.status_label.setText(tr("No local results for tag: {}").format(tag))
+            self.status_label.setText(search_results_line.count_text(0, 0))
             return
 
         # Convert tag results to search result format
@@ -25801,10 +25388,8 @@ class GenizahGUI(QMainWindow):
         self.results_table.setColumnHidden(self.COL_SRC, True)
 
         self.load_next_batch()
-        # Standing exclusions apply to a tag search too; say so when they hide rows.
-        self.status_label.setText(self._with_search_summary(
-            tr("Tag: {} - 1 result").format(tag) if len(formatted) == 1
-            else tr("Tag: {} - {} results").format(tag, len(formatted))))
+        # Standing exclusions apply to a tag search too; the count says when they hide rows.
+        self.status_label.setText(self._search_status_summary())
         # emit search telemetry for the success path.
         # `tag` and `len(formatted)` are safe; only the bucket is included, not the count.
         # The tag text itself MUST NOT appear in any prop — only len(formatted) → bucket.
@@ -26298,20 +25883,16 @@ class GenizahGUI(QMainWindow):
         self._apply_results_table_filters()
 
         if self.meta_to_fetch_count == 0:
-            self.status_label.setText(self._with_search_summary(
-                tr("Metadata already loaded for {} items.").format(self.meta_cached_count)))
             return
 
         self.meta_loader = ShelfmarkLoaderThread(self.meta_mgr, ids)
         self.meta_loader.progress_signal.connect(self.on_meta_progress)
         self.meta_loader.finished_signal.connect(self.on_meta_finished)
         self.meta_loader.error_signal.connect(lambda err: QMessageBox.critical(self, tr("Metadata Error"), err))
-        self.status_label.setText(self._format_metadata_status())
         self.meta_loader.start()
 
     def on_meta_progress(self, curr, total, sid):
         self.meta_progress_current = curr
-        self.status_label.setText(self._format_metadata_status())
 
         meta = self.meta_mgr.nli_cache.get(sid, {})
         shelf = meta.get('shelfmark', 'Unknown')
@@ -26364,27 +25945,14 @@ class GenizahGUI(QMainWindow):
             timer.stop()                         # the last arrivals' pass, before the line below
         self._apply_results_table_filters()
         result_table.fit_columns(self)   # shelfmarks and titles in place of "Loading..."
-        # These replace the results summary once metadata completes, so keep
-        # it when rows are hidden.
         if cancelled:
-            self.status_label.setText(self._with_search_summary(
-                tr("Metadata load cancelled. Loaded {}/{}.").format(total_loaded, total_expected)))
-        else:
-            self.status_label.setText(self._with_search_summary(
-                tr("Loaded {} items.").format(total_expected)))
+            search_results_line.tell(self, tr("Metadata load cancelled. Loaded {}/{}.").format(
+                total_loaded, total_expected))
         # finished(bool) is emitted inside run(): the QThread is still running.
         _keep_until_finished(self.meta_loader)
         self.meta_loader = None
         if self._pending_fetches().waiting:          # queued while it ran
             self._fetch_pending_metadata(self._current_result_view())
-
-    def _format_metadata_status(self):
-        total_expected = self.meta_cached_count + self.meta_to_fetch_count
-        total_loaded = self.meta_cached_count + self.meta_progress_current
-        progress_part = ""
-        if self.meta_to_fetch_count:
-            progress_part = f" ({self.meta_progress_current}/{self.meta_to_fetch_count})"
-        return tr("Metadata loaded: {}/{}").format(total_loaded, total_expected) + progress_part
 
     def _create_action_button(self, content, tooltip, callback=None, parent=None):
         """An icon-only button in a results table's row. *content*: a drawn icon's name
@@ -26929,21 +26497,13 @@ class GenizahGUI(QMainWindow):
         self._update_search_export_label(has_selection)
 
     def _update_search_export_label(self, has_selection=None):
-        if has_selection is None:
-            # Check if any visible row is selected
-            has_selection = False
-            for i in range(self.results_table.rowCount()):
-                if self.results_table.isRowHidden(i):
-                    continue
-                it = self.results_table.item(i, self.COL_CHECKBOX)
-                if it and it.checkState() == Qt.CheckState.Checked:
-                    has_selection = True
-                    break
-
-        if has_selection:
-            self.lbl_search_export.setText(tr("Export selected results") + ":")
-        else:
-            self.lbl_search_export.setText(tr("Export Results") + ":")
+        ticked = 0
+        if has_selection is not False:
+            rows = (i for i in range(self.results_table.rowCount()) if not self.results_table.isRowHidden(i))
+            boxes = (self.results_table.item(i, self.COL_CHECKBOX) for i in rows)
+            ticked = sum(1 for box in boxes if box and box.checkState() == Qt.CheckState.Checked)
+            has_selection = bool(ticked)
+        self.lbl_search_export.setText(search_results_line.export_text(ticked))
 
         # Update add-to-list button state
         if hasattr(self, 'btn_add_to_list'):
@@ -28024,7 +27584,7 @@ class GenizahGUI(QMainWindow):
         thread.done_signal.connect(lambda payload: (dlg.close(), self._finish_search_export(job.fmt, path, payload, n)))
         thread.error_signal.connect(lambda err: (dlg.close(), QMessageBox.critical(
             self, tr("Error"), f"Failed to save {job.fmt.upper()}:\n{err}")))
-        thread.cancelled_signal.connect(lambda: (dlg.close(), self.status_label.setText(tr("Export cancelled"))))
+        thread.cancelled_signal.connect(lambda: (dlg.close(), search_results_line.tell(self, tr("Export cancelled"))))
         _keep_until_finished(thread)
         thread.start()
         dlg.show()
@@ -29357,27 +28917,23 @@ class GenizahGUI(QMainWindow):
             shelf_store=getattr(self, '_shelf_selections', None),
         )
         if dlg.exec():
-            new_sources = dlg.get_exclusion_sources()
             # Replace all sources with what the dialog editor contains (may be empty = clear all)
-            self._excl_set(surface, 'sources', new_sources)
-            sys_ids = compute_excluded_ids(new_sources)
-            self._excl_set(surface, 'sys_ids', sys_ids)
-            all_unresolved = []
-            for s in new_sources:
-                all_unresolved.extend(s.unresolved)
-            self._excl_set(
-                surface, 'shelfmarks',
-                {normalize_shelfmark(u) for u in all_unresolved if u})
-            # Also update legacy raw entries for backward compat
-            self._excl_set(surface, 'raw',
-                           sorted(sys_ids) if sys_ids else [])
-            self._update_exclusion_display(surface)
+            self._set_exclusion_sources(surface, dlg.get_exclusion_sources())
             # Re-render results with exclusions applied. Only the Search
             # tab has a live re-render; the composition tree re-applies its
             # exclusions on the next display_comp_results, as it always has.
             if surface == 'search':
                 self._rerender_with_exclusions()
             self._schedule_session_save()
+
+    def _set_exclusion_sources(self, surface, sources):
+        """Leave out what *sources* say and no more: the dialog reads 'raw' again when there are none."""
+        sys_ids = compute_excluded_ids(sources)
+        self._excl_set(surface, 'sources', sources)
+        self._excl_set(surface, 'sys_ids', sys_ids)
+        self._excl_set(surface, 'shelfmarks', {normalize_shelfmark(u) for s in sources for u in s.unresolved if u})
+        self._excl_set(surface, 'raw', sorted(sys_ids))
+        self._update_exclusion_display(surface)
 
     def set_excluded_entries(self, entries_text: str, surface='composition'):
         """Replace one surface's exclusion list from newline-separated text.
@@ -29420,7 +28976,9 @@ class GenizahGUI(QMainWindow):
         row a filter had hidden). Preserves enrichment state (domain badges,
         printed indicators, etc.) without re-rendering.
         """
-        if not hasattr(self, 'results_table') or self.results_table.rowCount() == 0:
+        # (no rows: also a list whose every result was left out from the start)
+        if not hasattr(self, 'results_table') or not (self.results_table.rowCount()
+                                                      or getattr(self, 'last_results', None)):
             return
         self._apply_results_table_filters()
         # Always, so removing the last exclusion drops the note as well.
@@ -29463,9 +29021,7 @@ class GenizahGUI(QMainWindow):
         """Remove a single exclusion source by source_id (per-source clear)."""
         sources = [s for s in self._excl_get(surface, 'sources')
                    if s.source_id != source_id]
-        self._excl_set(surface, 'sources', sources)
-        self._excl_set(surface, 'sys_ids', compute_excluded_ids(sources))
-        self._update_exclusion_display(surface)
+        self._set_exclusion_sources(surface, sources)
         if surface == 'search':
             self._rerender_with_exclusions()
         self._schedule_session_save()
@@ -32513,6 +32069,7 @@ class GenizahGUI(QMainWindow):
         shelf follow what it answers."""
         offered = shelf_picker.shelf_tree_service() is not None
         self.btn_browse_shelf.setVisible(data_manager.shelf_button_shown(offered))   # missing: offers to install
+        search_idle.refresh(self)
         # the chips name a manuscript's library by its own code (#80's code_of); the tooltips carry
         # its title and the details pane reads the catalogue and the text index
         shelf_picker.library_code_of = self._shelf_library_code
@@ -32718,7 +32275,7 @@ class GenizahGUI(QMainWindow):
         window = self._puzzle_window
         if window is not None and not window.take_entries_from_shelf(entries, service):
             # queued behind a batch still loading: taken when it has landed
-            self.status_label.setText(tr("Resolving images..."))
+            search_results_line.tell(self, tr("Resolving images..."))
 
     def _browse_open_several_from_shelf(self, entries, label):
         """The confirm of Browse's picker with the switch on. A desk is open, or a manuscript
@@ -34140,8 +33697,7 @@ class GenizahGUI(QMainWindow):
         if hasattr(self, 'index_progress'):
             self.index_progress.setFormat(tr("Indexing cancelled"))
         self._end_index_build()
-        if hasattr(self, 'status_label'):
-            self.status_label.setText(tr("Index rebuild cancelled. The index you had is unchanged."))
+        search_results_line.tell(self, tr("Index rebuild cancelled. The index you had is unchanged."))
         if state.get('at_exit'):
             self._finish_exit_rebuild()
 
@@ -34788,6 +34344,7 @@ class GenizahGUI(QMainWindow):
         from shared.session_persistence import delete_history_entry
         delete_history_entry(search_type, index)
         self._reshow_history_menu(search_type, reopen)
+        search_idle.refresh(self, again=True)
 
     def _reshow_history_menu(self, search_type, reopen):
         if search_type == 'regular':
@@ -34851,6 +34408,7 @@ class GenizahGUI(QMainWindow):
         old_measurements = False
         if entry:
             self.query_input.setText(entry.get('query', ''))
+            self._as_text_query = self.query_input.text()    # as it was: a shelfmark's entry has its mode
             params = entry.get('search_params', {})
             if 'mode_index' in params and (params['mode_index'] != MODE_INDEX_CATALOG
                                            or getattr(self, '_catalog_offered', False)):
@@ -35195,6 +34753,7 @@ class GenizahGUI(QMainWindow):
         )
         if reply == QMessageBox.StandardButton.Yes:
             clear_history(search_type, keep_pinned=True)
+            search_idle.refresh(self, again=True)
             if search_type == 'regular':
                 self._refresh_search_history()
             else:

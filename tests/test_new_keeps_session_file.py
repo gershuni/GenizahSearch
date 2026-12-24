@@ -98,7 +98,7 @@ class _Host:
         self._pause_search = types.SimpleNamespace(state="idle")
         self._pause_comp = types.SimpleNamespace(state="idle")
         for name in ("query_input", "mode_combo", "results_table", "status_label",
-                     "btn_domain_filter", "lbl_domain_filter", "btn_search",
+                     "btn_domain_filter", "btn_search",
                      "search_progress", "comp_text_area", "comp_title_input",
                      "comp_tree", "comp_mode_combo", "btn_comp_domain_filter",
                      "lbl_comp_domain_filter", "btn_comp_run", "comp_progress",
@@ -125,6 +125,7 @@ class _Host:
 
     def _apply_pause_state(self, *a): pass
     def _update_filter_chip_bar(self): pass
+    def _update_domain_filter_label(self): pass
     def _clear_exclusions(self, surface): pass
     def _refuse_stop_during_passage_scan(self): return False
     def _passage_scan_in_flight(self): return getattr(self, '_scan_is_passage', False)

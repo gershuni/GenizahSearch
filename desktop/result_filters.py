@@ -98,6 +98,45 @@ def restore_matched_in_choice(window, choice):
         update()
 
 
+def clear_result_filters(window):
+    """Take away everything that hides results but the exclusions: Domains, Measurements, My
+    Library's, "Matched in", the columns', the lists', Printed and "Only results with all terms"."""
+    w = window
+    w._domain_exclusions = set()
+    if w._post_criteria:
+        w._post_criteria = {}
+        w._recompute_post_criteria()
+    w._printed_filter_state = 'all'
+    w.results_filters = {}
+    w.list_filter_state['active'] = False
+    w._local_filter_state_search = 'all'
+    w._update_local_filter_btn_search()
+    restore_matched_in_choice(w, 'all')
+    if w._all_terms_filter:
+        w._all_terms_filter, w._all_terms_applied = False, None
+        w._update_refinement_strip()
+    header = w.chk_search_header
+    header.set_filter_active(w.COL_PRINTED, False)
+    header.set_star_active(w.COL_ACTIONS, False)       # the lists'
+    header.set_filter_active(w.COL_ACTIONS, False)
+    w._update_results_filter_indicators()
+    _show_again(w)
+
+
+def clear_exclusions(window):
+    """Leave no shelfmark out of the results: Exclude shelfmarks' list and the ones excluded from
+    a result's menu."""
+    window.word_excluded_sys_ids = set()
+    window._clear_exclusions('search')
+    _show_again(window)
+
+
+def _show_again(window):
+    window._apply_results_table_filters()
+    window.status_label.setText(window._search_status_summary())
+    window._schedule_session_save()
+
+
 def add_matched_in_filter(window, row):
     """The "Matched in" label and combo, added to the results toolbar *row* (create_search_tab)
     as ``window.lbl_matched_in`` / ``window.matched_in_combo``: hidden until the results offer

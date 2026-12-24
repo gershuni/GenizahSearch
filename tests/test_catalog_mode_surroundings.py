@@ -17,10 +17,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from pathlib import Path
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QWidget
+from PyQt6.QtWidgets import QApplication, QCheckBox, QComboBox, QWidget
 
 import genizah_app
-from desktop import option_help as doh
 from desktop import startup_tips
 from desktop.catalog_search import MODE_INDEX_CATALOG
 from genizah_app import GenizahGUI, tr
@@ -44,7 +43,7 @@ def cfg(monkeypatch):
 class _Host:
     """The parts of GenizahGUI these use, with the real methods."""
 
-    for _name in ("_title_switch_clicked", "_feature_used", "_show_row1_for_tags", "_MODE_INDEX_TITLE"):
+    for _name in ("_title_switch_clicked", "_feature_used", "_MODE_INDEX_TITLE"):
         locals()[_name] = GenizahGUI.__dict__[_name]
     del _name
 
@@ -69,52 +68,6 @@ def test_turning_title_fuzzy_on_retires_its_tip(cfg):
     host.mode_combo.setCurrentIndex(5)
     host._title_switch_clicked(True)
     assert "title_fuzzy" in startup_tips.features_used()
-
-
-@pytest.mark.gui
-def test_pgp_tags_keeps_the_mode_list(cfg):
-    """PGP Tags hid row 1 whole, the mode list with it, so it
-    could not be left. Leaving shows again what it hid, and only that."""
-    host = _Host()
-    host.search_row1_container = QWidget()
-    row = QHBoxLayout(host.search_row1_container)
-    query, badge = QLineEdit(), QLabel("refine")
-    for widget in (query, host.mode_combo, badge):
-        row.addWidget(widget)
-    badge.setVisible(False)                              # its own rule: shown in refine mode only
-    host._show_row1_for_tags(True)
-    host._show_row1_for_tags(True)                       # twice: still knows what it hid
-    assert (query.isHidden(), host.mode_combo.isHidden(), badge.isHidden()) == (True, False, True)
-    host._show_row1_for_tags(False)
-    assert (query.isHidden(), host.mode_combo.isHidden(), badge.isHidden()) == (False, False, True)
-
-
-@pytest.mark.gui
-def test_pgp_tags_keeps_the_wrapped_mode_list_and_its_help(cfg):
-    """Row 1 as the window builds it: the list inside option_help.wrap's box with its "?".
-    The row holds the box, not the list, so keeping only `mode_combo` hid the box and the
-    list with it. The box stays, the "?" with it; leaving shows again exactly what it hid."""
-    host = _Host()
-    host.search_row1_container = QWidget()
-    row = QHBoxLayout(host.search_row1_container)
-    query, badge = QLineEdit(), QLabel("refine")
-    box = doh.wrap(host.mode_combo, 'search_tab_mode', lambda anchor=None: None)
-    for widget in (query, box, badge):
-        row.addWidget(widget)
-    badge.setVisible(False)                              # its own rule: shown in refine mode only
-    host.search_row1_container.show()
-    assert row.indexOf(host.mode_combo) == -1 and box.isAncestorOf(host.mode_combo)
-
-    def state():
-        return (query.isVisible(), box.isVisible(), host.mode_combo.isVisible(),
-                box.help_button.isVisible(), badge.isVisible())
-
-    host._show_row1_for_tags(True)
-    assert state() == (False, True, True, True, False)
-    assert host._row1_hidden_for_tags == [query]        # exactly what it hid
-    host._show_row1_for_tags(False)
-    assert state() == (True, True, True, True, False)
-    host.search_row1_container.hide()
 
 
 # -- the desktop's call sites -------------------------------------------------------------------
@@ -149,12 +102,6 @@ def test_a_search_retires_its_features_tip():
     catalog = start.index("elif mode == 'Catalog':")
     assert title < start.index("self._feature_used('title_fuzzy')") < catalog
     assert catalog < start.index("self._feature_used('catalog_search')") < start.index("self.search_thread.start()")
-
-
-def test_a_mode_change_keeps_the_list_in_pgp_tags():
-    changed = _function("_on_search_mode_changed")
-    assert "self._show_row1_for_tags(is_pgp_tags)" in changed
-    assert "search_row1_container.setVisible" not in changed
 
 
 def test_the_catalog_item_says_what_it_searches():

@@ -25,6 +25,7 @@ import os
 from PyQt6.QtWidgets import QMessageBox
 
 from desktop import passage_lifecycle, passage_local
+from desktop.search_results_line import tell
 from genizah_core import tr
 
 logger = logging.getLogger("genizah." + __name__)
@@ -52,11 +53,11 @@ def swap_failed(win, status: str, index, local: bool = False) -> None:
     # does not cover, and the window reloads after it).
     logger.warning('%s build ended as %r', which, status)
     if local:
-        win.status_label.setText(tr("The My Library letter-level index could not be replaced. "
-                                    "The previous index is still in use."))
+        tell(win, tr("The My Library letter-level index could not be replaced. "
+                     "The previous index is still in use."))
     else:
-        win.status_label.setText(tr("The letter-level index could not be replaced. The previous "
-                                    "index is still in use."))
+        tell(win, tr("The letter-level index could not be replaced. The previous "
+                     "index is still in use."))
 
 
 def cancelled(win, local: bool = False) -> None:
@@ -69,7 +70,7 @@ def cancelled(win, local: bool = False) -> None:
         # A first build has no existing index to speak of.
         text = (tr("My Library letter-level index build cancelled.") if local
                 else tr("Letter-level index build cancelled."))
-    win.status_label.setText(text)
+    tell(win, text)
 
 
 def raised(win, local: bool = False) -> None:

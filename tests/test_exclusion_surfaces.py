@@ -78,6 +78,7 @@ class _Stub:
     _update_exclusion_display = GenizahGUI._update_exclusion_display
     set_excluded_entries = GenizahGUI.set_excluded_entries
     _remove_exclusion_source = GenizahGUI._remove_exclusion_source
+    _set_exclusion_sources = GenizahGUI._set_exclusion_sources
     _item_matches_exclusion = GenizahGUI._item_matches_exclusion
     _apply_manual_exclusions = GenizahGUI._apply_manual_exclusions
 
@@ -282,6 +283,24 @@ def test_removing_a_source_touches_one_surface_only():
     assert w.rerenders == 1, "the Search tab re-renders its results table"
 
 
+@pytest.mark.parametrize("surface", ["search", "composition"])
+def test_a_source_taken_away_leaves_nothing_of_itself_behind(surface):
+    """Its ids and shelfmarks stayed in the older lists: with the last source gone the label still
+    said "Excluded", and the dialog, which reads them when there are no sources, brought them back."""
+    w = _Stub()
+    typed = ExclusionSource("Typed", "file", "typed", {"99002"}, ["T-S 1.1"])
+    w._set_exclusion_sources(surface, [_src("keep", {"99001"}), typed])
+    assert w._excl_get(surface, "raw") == ["99001", "99002"] and w._excl_get(surface, "shelfmarks")
+
+    w._remove_exclusion_source("typed", surface)
+    assert w._excl_get(surface, "raw") == ["99001"] and w._excl_get(surface, "sys_ids") == {"99001"}
+    assert w._excl_get(surface, "shelfmarks") == set()
+
+    w._remove_exclusion_source("keep", surface)
+    assert w._excl_get(surface, "raw") == [] and w._excl_get(surface, "sys_ids") == set()
+    assert not getattr(w, GenizahGUI._EXCLUSION_LABELS[surface]).text
+
+
 def test_removing_a_composition_source_does_not_rerender_the_search_table():
     w = _Stub()
     w._excl_set("composition", "sources", [_src("drop", {"99003"})])
@@ -304,7 +323,7 @@ def test_each_button_binds_its_own_surface():
 
 
 def test_the_dialog_reads_and_writes_one_surface():
-    s = _method_source("open_exclude_dialog")
+    s = _method_source("open_exclude_dialog") + _method_source("_set_exclusion_sources")
     assert "self.excluded_sys_ids" not in s
     assert "self.exclusion_sources" not in s
     assert "self.excluded_raw_entries" not in s
@@ -578,12 +597,12 @@ def window(slot_errors, monkeypatch):
     w.status_label = QLabel()
     w.lbl_search_export = QLabel()
     w.lbl_main_exclude_status = QLabel()
-    w.lbl_domain_filter = QLabel()
     w.btn_domain_filter = QPushButton()
     w.btn_search = QPushButton()
     w.search_progress = QProgressBar()
     w.query_input = QLineEdit()
-    w.mode_combo = QComboBox()
+    w.mode_combo, w.corpus_scope_combo = QComboBox(), QComboBox()
+    w.MODE_RESPONSA, w.MODE_PGP_TAGS = 2, 7         # set by the UI builder
     w.chk_search_header = _Header()
     w.meta_mgr = _Meta()
     w.export_buttons = []
@@ -739,11 +758,14 @@ EXCLUDED = tr("excluded")
 
 
 def _showing(visible, total, ms, excluded=0, note=""):
-    """The Search status line: "Showing V of T results, in M shelfmarks" -- the
-    shelfmarks of the whole list, which Search within searches -- then *note* (the
-    domains or expanded terms) and the excluded count."""
-    line = (tr("Showing {} of 1 result").format(visible) if total == 1
-            else tr("Showing {} of {} results").format(visible, total))
+    """The Search status line: "T results", or "Showing V of T results" where some are hidden,
+    ", in M shelfmarks" -- the shelfmarks of the whole list, which Search within searches -- then
+    *note* (the expanded terms) and the excluded count."""
+    if visible == total:
+        line = tr("1 result") if total == 1 else tr("{} results").format(total)
+    else:
+        line = (tr("Showing {} of 1 result").format(visible) if total == 1
+                else tr("Showing {} of {} results").format(visible, total))
     line += (", " + tr("in 1 shelfmark") if ms == 1
              else ", " + tr("in {} shelfmarks").format(ms))
     line += f" {note}" if note else ""
@@ -921,8 +943,7 @@ def test_the_domain_filter_line_counts_visible_rows_and_the_excluded(window):
     w._domain_exclusions = {"Liturgy"}                  # the Domain dialog's OK
     w._apply_domain_exclusions()
     assert _visible(w, A) == 0 and _visible(w, B) == 0
-    assert w.status_label.text() == _showing(
-        1, 3, 3, excluded=1, note=tr("(filtering {} domains)").format(1))
+    assert w.status_label.text() == _showing(1, 3, 3, excluded=1)     # the Domains button says how many
 
 
 def test_a_responsa_search_line_keeps_its_expanded_term_count(window):
@@ -953,21 +974,7 @@ def test_a_tag_search_says_that_exclusions_hide_rows(window, monkeypatch):
     w._on_tag_search_results("letters", [{"sys_id": A, "pgpid": 1},
                                          {"sys_id": B, "pgpid": 2}])
     assert _visible(w, A) == 0
-    assert w.status_label.text() == (
-        tr("Tag: {} - {} results").format("letters", 2) + ". " + _showing(1, 2, 2, excluded=1))
-
-
-@pytest.mark.parametrize("message, joined", [
-    ("Loaded 5 items", "Loaded 5 items. "),
-    ("Loaded 5 items.", "Loaded 5 items. "),
-    ("Metadata load cancelled. Loaded 3/5.", "Metadata load cancelled. Loaded 3/5. "),
-    ("Really?", "Really? "),
-])
-def test_a_message_and_the_summary_read_as_two_sentences(window, message, joined):
-    w = window
-    w.word_excluded_sys_ids = {A}
-    _search(w, [_res(A, 1), _res(B, 1)])
-    assert w._with_search_summary(message) == joined + _showing(1, 2, 2, excluded=1)
+    assert w.status_label.text() == _showing(1, 2, 2, excluded=1)       # the tag shows in its list
 
 
 def test_the_all_terms_rerender_keeps_the_excluded_note(window, monkeypatch):
@@ -1017,8 +1024,7 @@ def test_the_responsa_notes_go_with_their_results(window, monkeypatch, then):
     if then == "tag search":
         w._on_tag_search_results("letters", [{"sys_id": A, "pgpid": 1},
                                              {"sys_id": B, "pgpid": 2}])
-        assert w.status_label.text() == (
-            tr("Tag: {} - {} results").format("letters", 2) + ". " + _showing(1, 2, 2, excluded=1))
+        assert w.status_label.text() == _showing(1, 2, 2, excluded=1)
         return
     if then == "error":
         monkeypatch.setattr(app.QMessageBox, "critical", staticmethod(lambda *a, **k: None))
@@ -1030,7 +1036,7 @@ def test_the_responsa_notes_go_with_their_results(window, monkeypatch, then):
     summary = w._search_status_summary()
     assert "too many terms" not in summary, summary
     # The plain line, not "(searching 4 expanded terms)"
-    assert summary == tr("Showing {} of {} results").format(0, 0) + w._search_excluded_note(), summary
+    assert summary == tr("{} results").format(0) + w._search_excluded_note(), summary
 
 
 @pytest.mark.parametrize("finish", ["loaded", "cancelled", "already loaded"])
@@ -1041,14 +1047,13 @@ def test_metadata_completion_keeps_the_summary_when_rows_are_hidden(window, fini
     if finish == "already loaded":
         w.meta_mgr.nli_cache = {A: {}, B: {}}
         w.start_metadata_loading([A, B])
-        message = tr("Metadata already loaded for {} items.").format(2)
     else:
         w.meta_cached_count, w.meta_to_fetch_count, w.meta_progress_current = 0, 2, 2
         w.on_meta_finished(finish == "cancelled")
-        message = (tr("Metadata load cancelled. Loaded {}/{}.").format(2, 2)
-                   if finish == "cancelled" else tr("Loaded {} items.").format(2))
-    assert w.status_label.text() == message + " " + _showing(1, 2, 2, excluded=1), (
+    assert w.status_label.text() == _showing(1, 2, 2, excluded=1), (
         "metadata completion replaced the line that says rows are hidden")
+    if finish == "cancelled":                       # said in passing, in the window's status bar
+        assert w.statusBar().currentMessage() == tr("Metadata load cancelled. Loaded {}/{}.").format(2, 2)
 
 
 @pytest.mark.parametrize("writer", ["restore finished", "restore failed", "replay"])
@@ -1611,7 +1616,6 @@ def _start_a_search_that_never_lands(w, monkeypatch, thread_cls=_IdleSearchThrea
     if w.mode_combo.count() == 0:
         w.mode_combo.addItems(["literal"] * 8)
     w.mode_combo.setCurrentIndex(0)
-    w.MODE_RESPONSA, w.MODE_PGP_TAGS = 2, 7         # set by the UI builder
     w.gap_input, w.exclude_input = QLineEdit(), QLineEdit()
     w.text_position_combo = QComboBox()
     w.btn_lab_mode_toggle, w.search_within_btn = QPushButton(), QPushButton()
@@ -1934,39 +1938,30 @@ def _layout_holding(layout, widget):
     return None
 
 
-def _footer(w, panel):
-    top = panel.layout()
-    for i in range(top.count()):
-        row = top.itemAt(i).layout()
-        if row is not None and row.indexOf(w.status_label) >= 0:
-            return row
-    raise AssertionError("no row of the Search tab holds the status label")
-
-
 def test_the_built_search_tab_puts_load_more_right_under_the_results(search_tab):
-    w, panel = search_tab
+    w, _panel = search_tab
     btn = getattr(w, "btn_load_more_results", None)
     assert btn is not None, "the Search tab as built has no 'Load more results' button"
     rows = _layout_holding(w.results_table.parentWidget().layout(), w.results_table)
     assert rows is not None and rows.indexOf(btn) == rows.indexOf(w.results_table) + 1, (
         "the button is not the row right under the results table")
-    assert _footer(w, panel).indexOf(btn) == -1, "the button is in the footer layout"
+    assert w.search_results_box.isAncestorOf(w.status_label) and not w.search_results_box.isAncestorOf(btn), (
+        "the button is in the results' line")
     assert btn.isHidden(), "the button shows at startup, with nothing to load"
 
 
-def test_load_more_does_not_widen_the_search_footer(search_tab, monkeypatch):
-    """In the footer layout the button raised the row's minimum width by
+def test_load_more_does_not_widen_the_search_tab(search_tab, monkeypatch):
+    """On a line of controls the button raised that line's least width by
     its whole label (734 to 1,174 px), and it shows exactly when the table
     has room to spare -- the window could no longer be as narrow."""
     w, panel = search_tab
     _five_loaded(w, monkeypatch)
     assert _load_more_state(w) == (True, _load_more_text(30))
-    footer = _footer(w, panel)
-    footer.invalidate()
-    shown = footer.minimumSize().width()
+    panel.layout().activate()
+    shown = panel.layout().minimumSize().width()
     w.btn_load_more_results.hide()
-    footer.invalidate()
-    assert footer.minimumSize().width() == shown
+    panel.layout().activate()
+    assert panel.layout().minimumSize().width() == shown
 
 
 @pytest.mark.parametrize("ending", ["New", "a zero-result search", "a zero-result tag search"])
@@ -2292,7 +2287,7 @@ RUN = dict(query="שלום", gap=2, exclude_words=["רע"], text_position="start
 def _refining(w):
     w.MODE_RESPONSA = 2                     # set in __init__, which the fixture skips
     w._zero_result_refine = False
-    w.refine_badge, w.refine_cancel_btn, w._zero_result_back_btn = QLabel(), QPushButton(), QPushButton()
+    w.refine_badge, w._zero_result_back_btn = QPushButton(), QPushButton()
     return w
 
 
@@ -2780,7 +2775,6 @@ def _variants_search(w, monkeypatch, query, preset):
     if w.mode_combo.count() == 0:
         w.mode_combo.addItems(["literal"] * 8)
     w.mode_combo.setCurrentIndex(1)                     # Variants
-    w.MODE_RESPONSA, w.MODE_PGP_TAGS = 2, 7
     w.gap_input, w.exclude_input = QLineEdit(), QLineEdit()
     w.text_position_combo = QComboBox()
     w.btn_lab_mode_toggle, w.search_within_btn = QPushButton(), QPushButton()

@@ -57,7 +57,7 @@ def test_every_rule_is_scoped_to_a_button_with_a_role(dark):
     selectors = [selector for selector, _props in _rules(theme.build_stylesheet(dark))]
     assert selectors
     for selector in selectors:
-        assert re.match(r'^(QPushButton\[role="(primary|danger|quiet|toggle|flat)"\]|QToolButton\[role="flat"\])',
+        assert re.match(r'^(QPushButton\[role="(primary|danger|quiet|toggle|flat|chip|chip_not|pill)"\]|QToolButton\[role="flat"\])',
                         selector), selector
 
 

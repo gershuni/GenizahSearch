@@ -1553,7 +1553,7 @@ TRANSLATIONS = {
     "Engine not ready.": "המנוע אינו מוכן.",
     "Ready to search.": "מוכן לחיפוש.",
     # Before a search (web/pages/search_empty_state.py::render_idle_state):
-    "Type words or a phrase to search the transcriptions": "הזינו מילים או ביטוי לחיפוש בתעתוקים",
+    "Type words or a phrase to search the transcriptions": "הזינו מילים או ביטוי לחיפוש בתעתיקים",
     "Or try an example search ({mode}):": "או נסו חיפוש לדוגמה ({mode}):",
     "More ways to start:": "עוד דרכים להתחיל:",
     # After a search that found nothing (web/pages/search_empty_state.py, GS-104):
@@ -2099,7 +2099,6 @@ TRANSLATIONS = {
     "Searching tag: {}...": "מחפש תגית: {}...",
     "No results for tag: {}": "אין תוצאות לתגית: {}",
     "No local results for tag: {}": "אין תוצאות מקומיות לתגית: {}",
-    "Tag: {} - {} results": "תגית: {} - {} תוצאות",
 
     # --- PGP Transcription ---
     "Has PGP info": "יש מידע PGP",
@@ -6320,8 +6319,8 @@ TRANSLATIONS.update({
         "הכפתור **XLSX** מייצא חוברת עבודה למחקר: התוצאות, כתבי היד, ביבליוגרפיה וקרדיטים, עם קישור לכל תמונה. סמנו שורות מראש כדי לייצא רק אותן.",
     "Is a search taking a long time? ⏸ pauses it and ▶ resumes it from the same point; **Stop** keeps everything found so far.":
         "החיפוש נמשך זמן רב? ⏸ משהה אותו ו-▶ ממשיך אותו מאותה נקודה; הכפתור **עצור** שומר את כל מה שנמצא עד כה.",
-    "You can add your own variant pairs, such as מ=נו, on the **Search** tab of Settings (the ⚙ beside the search box).":
-        "תוכלו להוסיף זוגות וריאנטים משלכם, למשל מ=נו, בלשונית **חיפוש** בהגדרות (⚙ שליד תיבת החיפוש).",
+    "You can add your own variant pairs, such as מ=נו, on the **Search** tab of Settings (⚙).":
+        "תוכלו להוסיף זוגות וריאנטים משלכם, למשל מ=נו, בלשונית **חיפוש** בהגדרות (⚙).",
     "The automatic transcription sometimes splits or joins words. To get past this, choose **Advanced** search and tick **Flex Spacing**.":
         "התעתיק האוטומטי מפצל ומאחד לפעמים מילים. כדי להתגבר על כך, בחרו בחיפוש **מתקדם** וסמנו **ריווח גמיש**.",
     "Searching Judeo-Arabic? In **Advanced** search, tick **Judeo-Arabic** to add the article אל- to every word.":
@@ -8260,4 +8259,33 @@ TRANSLATIONS.update({
 TRANSLATIONS.update({
     "Cite": "ציטוט",
     "Open in:": "פתיחה ב:",
+})
+
+# The desktop's Search tab (desktop/search_bars.py, search_chips.py, search_results_line.py)
+TRANSLATIONS.update({
+    "Words:": "מילים:",
+    "Exclude words:": "החרגת מילים:",
+    "Exclude shelfmarks": "החרגת מספרי מדף",
+    "≈{} spellings": "≈{} כתיבים",
+    "Changes per word:": "שינויים למילה:",
+    "Click to search everything again": "לחיצה מחזירה לחיפוש בכל החומר",
+    "Click to stop leaving these out": "לחיצה מבטלת את ההחרגה",
+    "Click to remove this step and the ones after it": "לחיצה מסירה את השלב הזה ואת אלה שאחריו",
+    "Excluding: {} ({})": "ללא: {} ({})",
+    "Filter:": "סינון:",
+    "Domains (1 hidden)": "תחומים (אחד מוסתר)",
+    "Domains ({} hidden)": "תחומים ({} מוסתרים)",
+    "Export selected ({}):": "ייצוא הנבחרות ({}):",
+    "Hide the recent searches": "הסתרת החיפושים האחרונים",
+    "Hide for now": "הסתרה לעת עתה",
+    "Don't show again": "לא להציג שוב",
+    "Recent searches will not be shown here. You can turn them back on in Settings.":
+        "החיפושים האחרונים לא יוצגו כאן. אפשר להחזיר אותם בהגדרות.",
+    "Show recent searches in the Search tab": "הצגת חיפושים אחרונים בלשונית החיפוש",
+    "Type words or a phrase to search My Library": "הזינו מילים או ביטוי לחיפוש בספרייה שלי",
+    "Clear the filters": "ניקוי המסננים",
+    "The filters hide the only result.": "המסננים מסתירים את התוצאה היחידה.",
+    "All {count} results are in shelfmarks that are left out.": "כל {count} התוצאות הן ממספרי מדף שהוחרגו.",
+    "The only result is in a shelfmark that is left out.": "התוצאה היחידה היא ממספר מדף שהוחרג.",
+    "Stop leaving them out": "ביטול ההחרגה",
 })

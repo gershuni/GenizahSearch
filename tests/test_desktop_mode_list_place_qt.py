@@ -1,14 +1,11 @@
 # -*- coding: utf-8 -*-
-"""The desktop's mode list keeps its place and its width in every mode.
+"""The desktop Search tab's rows (desktop/search_bars.py): the mode list keeps its place and its
+width in every mode, each line holds what belongs together, and nothing is cut off at any text size.
 
-Line 1 holds the query box, the mode list, Search, where to search, New and the tab's "?"; the
-Transcriptions, Gap, Tabular Search and Focus Search are on line 2, as on the website: on line 1
-they left the query box a few letters in a window 1000 px wide. What still shows or hides on
-line 1 (the refine badge and its Cancel) sits before the list, and the query box takes up the
-difference; the list is as wide as its longest name, the hidden Fuzzy and Regex rows' too; PGP
-Tags, which hides the row's other widgets, keeps the room of those after the list
-(``desktop/search_row1.py``). The tab is built for real (tests/test_exclusion_surfaces.py's
-search_tab fixture), in both directions.
+The first line holds what is typed, the mode list, where to search, Search and New Search; the
+second what is read and what is left in or out. PGP Tags has the first line alone, with Exclude
+shelfmarks in the place of the list of where to search. The tab is built for real
+(tests/test_exclusion_surfaces.py's search_tab fixture), in both directions.
 """
 import os
 
@@ -18,6 +15,8 @@ import pytest  # noqa: E402
 from PyQt6.QtCore import QPoint, Qt  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
+from desktop.browse_bars import Group  # noqa: E402
+from genizah_core import tr  # noqa: E402
 from tests.test_exclusion_surfaces import (  # noqa: E402,F401  (fixtures)
     _personal_state_in_tmp, search_tab, slot_errors, window,
 )
@@ -26,88 +25,86 @@ pytestmark = pytest.mark.gui
 
 _APP = QApplication.instance() or QApplication([])
 
+_BOTH = pytest.mark.parametrize('direction', [Qt.LayoutDirection.LeftToRight, Qt.LayoutDirection.RightToLeft])
+
 
 def _settle():
-    for _ in range(5):
+    for _ in range(6):
         QApplication.processEvents()
 
 
-@pytest.mark.parametrize('direction', [Qt.LayoutDirection.LeftToRight, Qt.LayoutDirection.RightToLeft])
+@_BOTH
 def test_the_mode_list_and_search_keep_their_place_in_every_mode(search_tab, direction):  # noqa: F811
     w, panel = search_tab
     panel.setLayoutDirection(direction)          # the panel's alone: its widgets inherit it
-    places = {}
-    # 1000 px, or the widest mode's own least width where a row is wider: the Advanced row
-    # needs about 750 px in the app, but some 1270 with the test platform's font, and a tab
-    # wider than its window is laid out at its least width, not at the window's.
-    widest = 0
-    for index in range(w.mode_combo.count()):
-        w.mode_combo.setCurrentIndex(index)
-        _settle()
-        widest = max(widest, panel.minimumSizeHint().width())
-    for width in (1400, max(1000, widest)):
+    for width in (1600, 1100):
         panel.resize(width, 600)
-        _settle()
+        places = {}
         for index in range(w.mode_combo.count()):     # the hidden Fuzzy and Regex rows too
             w.mode_combo.setCurrentIndex(index)
             _settle()
-            places[(width, index)] = (w.mode_combo.mapTo(panel, QPoint(0, 0)).x(), w.mode_combo.width(),
-                                      w.search_btn_box.mapTo(panel, QPoint(0, 0)).x())
-        assert len({p for (wd, _i), p in places.items() if wd == width}) == 1, places
-    assert w.mode_combo.width() >= w.mode_combo.fontMetrics().horizontalAdvance(
-        max((w.mode_combo.itemText(i) for i in range(w.mode_combo.count())),
-            key=w.mode_combo.fontMetrics().horizontalAdvance)), places
+            places[index] = (w.mode_combo.mapTo(panel, QPoint(0, 0)).x(), w.mode_combo.width(),
+                             w.search_btn_box.mapTo(panel, QPoint(0, 0)).x())
+        assert len(set(places.values())) == 1, (width, places)
+    names = [w.mode_combo.itemText(i) for i in range(w.mode_combo.count())]
+    assert w.mode_combo.width() >= max(map(w.mode_combo.fontMetrics().horizontalAdvance, names))
 
 
-def test_what_a_mode_hides_sits_before_the_list(search_tab):  # noqa: F811
+def test_each_line_holds_what_belongs_together(search_tab):  # noqa: F811
     w, _panel = search_tab
-    row = w.search_row1_container.layout()
-
-    def at(widget):
-        return next(i for i in range(row.count())
-                    if row.itemAt(i).widget() is not None
-                    and (row.itemAt(i).widget() is widget or row.itemAt(i).widget().isAncestorOf(widget)))
-
-    the_list = at(w.mode_combo)
-    for widget in (w.query_input, w.refine_badge, w.refine_cancel_btn):
-        assert at(widget) < the_list, widget
-    assert at(w.search_btn_box) > the_list
+    for name in ('query_input', 'tag_search_combo', 'mode_combo', 'corpus_scope_combo', 'search_btn_box',
+                 'btn_reset_search'):
+        assert w.search_row1_container.isAncestorOf(getattr(w, name)), name
+    for name in ('sources_combo', 'gap_input', 'text_position_combo', 'catalog_sub_row', 'btn_pre_search_filters',
+                 'exclude_input', 'btn_main_exclude', 'btn_query_builder', 'btn_lab_mode_toggle', 'chk_lab_deep'):
+        assert w.search_row2.isAncestorOf(getattr(w, name)), name
+    for name in ('refine_badge', 'filter_chip_bar', 'lbl_main_exclude_status'):    # what is on, below both
+        assert w.search_card.isAncestorOf(getattr(w, name)), name
+        assert not w.search_row1_container.isAncestorOf(getattr(w, name)), name
 
 
-def test_line_one_holds_the_query_the_list_search_where_and_new(search_tab):  # noqa: F811
-    """The rest is on line 2, first what the search reads (as on the website's two-line form)."""
+def test_the_word_before_the_box_says_what_is_typed(search_tab):  # noqa: F811
     w, _panel = search_tab
-    row = w.search_row1_container.layout()
-    on_line_one = [row.itemAt(i).widget() for i in range(row.count()) if row.itemAt(i).widget() is not None]
-    assert on_line_one == [w.query_label, w.query_input, w.refine_badge, w.refine_cancel_btn,
-                           w.mode_combo.parentWidget(), w.search_btn_box, w.corpus_scope_combo,
-                           w.btn_reset_search], on_line_one
-    flow = w.search_row2.flow
-    line_two = [flow.itemAt(i).widget() for i in range(flow.count())]
-    assert line_two[:4] == [w.sources_box, w.gap_input, w.btn_query_builder, w.btn_pre_search_filters]
-    assert w.sources_box.isAncestorOf(w.sources_label) and w.sources_box.isAncestorOf(w.sources_combo)
+    said = {}
+    for index in range(w.mode_combo.count()):
+        w.mode_combo.setCurrentIndex(index)
+        said[index] = w.query_label.text()
+    assert (said[0], said[5], said[6], said[7]) == (tr("Words:"), tr("Title:"), tr("Shelfmark:"), tr("Tag:"))
 
 
-@pytest.mark.parametrize('direction', [Qt.LayoutDirection.LeftToRight, Qt.LayoutDirection.RightToLeft])
-def test_line_one_leaves_the_query_box_room_in_a_narrow_window(search_tab, direction):  # noqa: F811
-    """Line 1 is narrower than the controls it no longer holds: the query box keeps at least
-    their width, which line 1 took from it."""
+def test_pgp_tags_has_one_line_with_exclude_shelfmarks_on_it(search_tab):  # noqa: F811
+    w, panel = search_tab
+    panel.resize(1600, 600)
+    w.mode_combo.setCurrentIndex(w.MODE_PGP_TAGS)
+    _settle()
+    assert w.tag_search_combo.isVisible() and not w.query_input.isVisible()
+    assert w.search_row2.isHidden() and w.btn_main_exclude.isVisible()
+    assert w.search_scope_slot.isAncestorOf(w.btn_main_exclude) and not w.corpus_scope_combo.isVisible()
+    w.mode_combo.setCurrentIndex(0)
+    _settle()
+    assert not w.search_row2.isHidden() and w.search_narrow.isAncestorOf(w.btn_main_exclude)
+    assert w.corpus_scope_combo.isVisible() and w.btn_main_exclude.isVisible()
+
+
+def _cut(card):
+    """The card's shown groups that hold more than their size shows."""
+    return [(type(g).__name__, g.geometry(), g.flow.heightForWidth(g.width())) for g in card.findChildren(Group)
+            if g.isVisible() and g.height() < g.flow.heightForWidth(g.width())]
+
+
+@_BOTH
+def test_no_line_cuts_a_control_off_when_the_text_grows(search_tab, direction):  # noqa: F811
+    """A line that did not hear that a group on it had grown kept it too narrow, and its last
+    button wrapped below it, out of sight."""
     w, panel = search_tab
     panel.setLayoutDirection(direction)
-    moved = sum(x.sizeHint().width() for x in (w.sources_box, w.gap_input, w.btn_query_builder,
-                                                 w.btn_pre_search_filters))
-    # Row 1 wraps: its least width is its widest control, its hint the width of one line.
-    panel.resize(w.search_row1_container.sizeHint().width() + moved + 40, 600)
+    panel.resize(800, 520)
     _settle()
-    assert w.query_input.width() >= moved, (w.query_input.width(), moved)
-
-
-@pytest.mark.parametrize('mode', ['PGP Tags', 'text'])
-def test_focus_search_shows_where_row_one_used_to_show_it(search_tab, mode):  # noqa: F811
-    """On line 1 it hid in PGP Tags with the row's other controls; on line 2 it hides itself."""
-    w, _panel = search_tab
-    w.mode_combo.setCurrentIndex(w.MODE_PGP_TAGS if mode == 'PGP Tags' else 0)
-    _settle()
-    assert w.btn_pre_search_filters.isVisible() == (mode == 'text')
-    assert not (mode == 'PGP Tags' and (w.gap_input.isVisible() or w.btn_query_builder.isVisible()
-                                        or w.sources_box.isVisible()))
+    font = panel.font()
+    for step in range(1, 7):
+        font.setPointSizeF(font.pointSizeF() + 1)
+        panel.setFont(font)              # the panel's alone: other tests' windows are still about
+        _settle()
+        assert not _cut(w.search_card), step
+        shown = w.search_btn_box.visibleRegion().boundingRect().size()
+        assert shown == w.search_btn_box.size(), step

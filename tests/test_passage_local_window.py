@@ -21,6 +21,7 @@ import desktop.passage_lifecycle as pl        # noqa: E402
 import desktop.passage_local as pll           # noqa: E402
 import genizah_app                            # noqa: E402
 import genizah_core                           # noqa: E402
+from tests.passing_messages import SaysInPassing  # noqa: E402
 
 APP = genizah_app.GenizahGUI
 
@@ -30,14 +31,6 @@ def _pin_english_labels(monkeypatch):
     """`tr()` reads the language from this machine's saved app config; the
     assertions here are on the English texts."""
     monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'en')
-
-
-class _Label:
-    def __init__(self):
-        self.text = None
-
-    def setText(self, t):
-        self.text = t
 
 
 class _Thread:
@@ -52,12 +45,11 @@ class _Thread:
 # The staleness notice after every scan.
 # ---------------------------------------------------------------------------
 
-class _FreshWin:
+class _FreshWin(SaysInPassing):
     _on_my_library_changed = APP._on_my_library_changed
     _on_local_freshness = APP._on_local_freshness
 
     def __init__(self):
-        self.status_label = _Label()
         self.checks = 0
 
     def _start_local_freshness_check(self):
@@ -84,10 +76,10 @@ def test_no_recheck_while_closing_or_building(attr):
 def test_a_stale_answer_says_so():
     w = _FreshWin()
     w._on_local_freshness(pl.STALE)
-    assert w.status_label.text and 'Settings' in w.status_label.text
+    assert w.passing and 'Settings' in w.passing
     w2 = _FreshWin()
     w2._on_local_freshness(pl.FRESH)
-    assert w2.status_label.text is None
+    assert w2.passing is None
 
 
 class _Sig:
@@ -159,7 +151,7 @@ def test_a_change_during_a_check_is_never_lost(fresh_threads,
     if not change_after_answer:
         w._start_local_freshness_check()        # the change, mid-check
         first.answer(pl.STALE)
-        assert w.status_label.text is None      # read before the change
+        assert w.passing is None      # read before the change
     else:
         first.answer(pl.FRESH)
         w._start_local_freshness_check()        # the change, in the gap
@@ -167,7 +159,7 @@ def test_a_change_during_a_check_is_never_lost(fresh_threads,
     first.finish()
     assert len(fresh_threads) == 2 and w._local_freshness_recheck is False
     fresh_threads[1].answer(pl.STALE)
-    assert 'Settings' in w.status_label.text
+    assert 'Settings' in w.passing
 
 
 def test_no_check_starts_during_a_close(fresh_threads, monkeypatch):
@@ -220,7 +212,6 @@ def test_no_build_starts_during_a_close(monkeypatch, command):
     class _W:
         _close_pending = True
         startup_complete = True
-        status_label = _Label()
     setattr(_W, command, getattr(APP, command))
     getattr(_W(), command)()
     assert started == []
@@ -232,13 +223,12 @@ def test_no_check_without_an_installed_index(fresh_threads, monkeypatch):
     assert fresh_threads == []
 
 
-class _BuildEndWin:
+class _BuildEndWin(SaysInPassing):
     _on_local_passage_build_finished = APP._on_local_passage_build_finished
     _on_local_passage_build_cancelled = APP._on_local_passage_build_cancelled
     _on_local_passage_build_error = APP._on_local_passage_build_error
 
     def __init__(self):
-        self.status_label = _Label()
         self.checks = 0
         self.installed = []
 
@@ -289,7 +279,7 @@ def test_a_cancel_that_brings_back_an_index_installs_it(monkeypatch):
     w._on_local_passage_build_finished(SimpleNamespace(
         status='cancelled', index=idx, live_dir='d'))
     assert installed == [(idx, pl.SLOT_LOCAL)]
-    assert 'cancelled' in w.status_label.text
+    assert 'cancelled' in w.passing
 
 
 @pytest.mark.parametrize('local', [False, True])
@@ -345,7 +335,7 @@ def test_the_genizah_window_words_a_cancel_with_an_index_as_a_cancel(
     w = _GWin()
     w._on_passage_build_finished(SimpleNamespace(
         status='cancelled', index=object(), live_dir='d'))
-    assert 'cancelled' in w.status_label.text
+    assert 'cancelled' in w.passing
 
 
 # ---------------------------------------------------------------------------
@@ -463,11 +453,10 @@ def test_the_build_command_no_longer_reads_the_library_on_the_ui_thread():
     assert 'LocalPassagePreflightThread' in src
 
 
-class _PreWin:
+class _PreWin(SaysInPassing):
     _on_local_passage_preflight = APP._on_local_passage_preflight
 
     def __init__(self):
-        self.status_label = _Label()
         self.started = []
 
     def _revalidate_comp_method(self):

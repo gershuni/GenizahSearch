@@ -67,12 +67,11 @@ def _tab_through(panel, start, presses):
 
 def _row1_stops(w):
     """Row 1's controls in the order they are read."""
-    # The Gap, Tabular Search, the Transcriptions and Focus Search are on line 2 (as on the
-    # website); the list's "?" (desktop/option_help.py::wrap) takes the keyboard focus like
+    # The Transcriptions, the Gap, Focus Search and Tabular Search are on line 2; the list's "?" (desktop/option_help.py::wrap) takes the keyboard focus like
     # every "?".
     return [w.query_input,
             w.mode_combo, w.mode_combo.parentWidget().help_button,
-            w.btn_search, w.btn_search_pause, w.corpus_scope_combo, w.btn_reset_search,
+            w.corpus_scope_combo, w.btn_search, w.btn_search_pause, w.btn_reset_search,
             w.search_help_btn]                  # the tab's "?", in the corner beside row 1
 
 
@@ -96,9 +95,10 @@ def test_tab_continues_from_row_one_into_row_two(bar):
 
 
 def test_tab_walks_line_two_from_what_the_search_reads(bar):
-    """After row 1's "?": the Transcriptions, the Gap, Tabular Search and Focus Search."""
+    """After row 1's "?": what is read, what is left in or out, then the other ways to search."""
     w, panel, _, _ = bar
-    stops = [s for s in (w.sources_combo, w.gap_input, w.btn_query_builder, w.btn_pre_search_filters)
+    stops = [s for s in (w.sources_combo, w.gap_input, w.text_position_combo, w.btn_pre_search_filters,
+                         w.exclude_input, w.btn_main_exclude, w.btn_query_builder, w.btn_lab_mode_toggle)
              if s.isVisible() and s.isEnabled()]
     assert w.gap_input in stops and w.btn_pre_search_filters in stops
     seen = _tab_through(panel, w.search_help_btn, len(stops))

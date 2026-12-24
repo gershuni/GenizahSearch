@@ -2,14 +2,14 @@
 """The Search tab's offers after a text search that found nothing (the desktop's side of
 ``shared/empty_search_offers.py``; the website's is ``web/pages/search_input_notice.py``).
 
-They are links on the line inside the empty results box (``layout_suggestion_label``), under
-"Did you mean <Hebrew>?" when that is shown and after the other Transcriptions choices when
-the search read fewer than all: "Search again in:" Fuzzy, Variants, Advanced with ``#`` before
+They are buttons on the page in the results' place (``desktop/search_idle.py``), under its line
+(``layout_suggestion_label``) of "Did you mean <Hebrew>?" and of the other Transcriptions choices,
+where the search read fewer than all: "Search again in:" Fuzzy, Variants, Advanced with ``#`` before
 the first word, the catalogue with its count (only once counted, and only when it holds the
 words), and "Search as a passage in Parallels Search", in the order ``offer_order`` gives for
 the query.
 
-A re-run sets the Search tab's controls through one helper (``set_target``) and runs the
+A re-run (``run_query``) sets the Search tab's controls through one helper (``set_target``) and runs the
 search's own query again, with every other control as it is. The Parallels link fills the
 Parallels Search text and chooses letter-level search; it runs nothing.
 
@@ -71,8 +71,12 @@ def catalog_count_worker_done(window, worker):
 
 
 def on_catalog_counted(window, run_id, query, total):
-    """The count arrived: written on the catalogue's link, unless another search has started
-    meanwhile or the line was cleared; at 0 the link stays away."""
+    """The count arrived: for the line under the results (``search_hints``), or written on the
+    catalogue's button, unless another search has started meanwhile or the page was cleared; at 0
+    the button stays away."""
+    from desktop import search_hints  # noqa: PLC0415 - it imports this module
+    if search_hints.on_counted(window, run_id, query, total):
+        return
     offers = getattr(window, '_empty_offers', None)
     if (not offers or offers['run'] != run_id or run_id != window._run_seq or window.is_searching
             or run_id <= getattr(window, '_layout_cleared_run', 0)):
@@ -82,7 +86,7 @@ def on_catalog_counted(window, run_id, query, total):
 
 
 def shown_targets(offers) -> tuple:
-    """The offers on the line now: the catalogue only once counted, with something to find."""
+    """The offers on the page now: the catalogue only once counted, with something to find."""
     return tuple(t for t in offers['targets'] if t != CATALOG or offers['catalog'])
 
 
@@ -91,7 +95,7 @@ def _link(href, text):
 
 
 def offer_text(target, query, catalog_count=None) -> str:
-    """A link's text: the mode's name; Advanced with what it runs (the first word, a
+    """A button's text: the mode's name; Advanced with what it runs (the first word, a
     right-to-left mark before the sign so it stays beside its Hebrew word); the catalogue
     with its count; Parallels Search as a sentence."""
     if target == PARALLELS:
@@ -106,34 +110,17 @@ def offer_text(target, query, catalog_count=None) -> str:
     return f"{name}: ‏#{words[0]}{' …' if len(words) > 1 else ''}"
 
 
-def offers_html(window) -> str:
-    """"Search again in:" and the links, or '' when there are none."""
-    offers = getattr(window, '_empty_offers', None)
-    if not offers:
-        return ''
-    targets = shown_targets(offers)
-    if not targets:
-        return ''
-    links = [_link(f'offer:{t}', offer_text(t, offers['query'], offers['catalog'])) for t in targets]
-    return html.escape(tr('Search again in:')) + ' ' + ' · '.join(links)
-
-
 def render(window):
-    """The line: "Did you mean <Hebrew>?" when shown, then the offers, after the other
-    Transcriptions choices (``_with_narrowed_sources_prefix``)."""
-    parts = []
+    """"Did you mean <Hebrew>?" when it is asked, after the other Transcriptions choices
+    (``_with_narrowed_sources_prefix``), and the page they stand on with the offers."""
     hebrew = getattr(window, '_layout_suggestion', None)
     if hebrew:
-        link = _link('layout', hebrew)
         # One run of text: in Hebrew the preposition is glued to the word.
-        parts.append(html.escape(tr("Did you mean {query}?")).replace('{query}', link))
-    offers = offers_html(window)
-    if offers:
-        parts.append(offers)
-    if not parts:
-        return
-    window.layout_suggestion_label.setText(window._with_narrowed_sources_prefix('<br>'.join(parts)))
-    window.layout_suggestion_label.setVisible(True)
+        asked = html.escape(tr("Did you mean {query}?")).replace('{query}', _link('layout', hebrew))
+        window.layout_suggestion_label.setText(window._with_narrowed_sources_prefix(asked))
+        window.layout_suggestion_label.setVisible(True)
+    from desktop import search_idle  # noqa: PLC0415 - it imports this module
+    search_idle.refresh(window)
 
 
 def set_target(window, target):
@@ -155,13 +142,20 @@ def take(window, href):
     if target == PARALLELS:
         open_parallels(window, query)
         return
+    run_query(window, advanced_query(query) if target == ADVANCED else query, target)
+
+
+def run_query(window, query, target):
+    """*query* in the mode *target* (as ``set_target``'s), every other control as it is."""
+    if window.is_searching:
+        return
     window._hide_layout_suggestion()
     set_target(window, target)
     # Signals blocked: the box's live handler (_on_query_text_changed) would take away the sign
     # rerun_box_text puts first (``~ ?abc``), and the search would then read the query's own.
     window.query_input.blockSignals(True)
     try:
-        window.query_input.setText(rerun_box_text(advanced_query(query) if target == ADVANCED else query, target))
+        window.query_input.setText(rerun_box_text(query, target))
     finally:
         window.query_input.blockSignals(False)
     window.toggle_search()

@@ -9,8 +9,6 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-import re
-
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QPlainTextEdit, QWidget
@@ -79,7 +77,11 @@ class _Window(QWidget):
         offers.begin(self, self._run_seq, query, mode)
 
     def links(self):
-        return re.findall(r'href="offer:([^"]+)"', self.layout_suggestion_label.text())
+        """The offers that stand now, in order (the page's buttons: tests/test_desktop_search_idle_qt.py)."""
+        return list(offers.shown_targets(self._empty_offers)) if self._empty_offers else []
+
+    def says(self, target):
+        return offers.offer_text(target, self._empty_offers['query'], self._empty_offers['catalog'])
 
 
 @pytest.fixture(autouse=True)
@@ -93,14 +95,13 @@ def _english(monkeypatch):
 def test_a_hebrew_query_offers_fuzzy_variants_advanced_then_the_counted_catalogue():
     w = _Window()
     w.finished_zero('שלום עולם')
-    assert w.links() == ['fuzzy', 'variants', 'responsa'], w.layout_suggestion_label.text()
+    assert w.links() == ['fuzzy', 'variants', 'responsa']
     assert w.counted == [(1, 'שלום עולם')]
-    text = w.layout_suggestion_label.text()
-    assert text.startswith('Search again in: ') and not w.layout_suggestion_label.isHidden()
-    assert '>Advanced: ‏#שלום …</a>' in text
+    assert w.layout_suggestion_label.isHidden()            # "Did you mean" alone is on the line
+    assert w.says('responsa') == 'Advanced: ‏#שלום …'
     w._on_catalog_counted(1, 'שלום עולם', 1234)
     assert w.links() == ['fuzzy', 'variants', 'responsa', 'Catalog']
-    assert '>1,234 shelfmarks whose catalogue records mention שלום עולם</a>' in w.layout_suggestion_label.text()
+    assert w.says('Catalog') == '1,234 shelfmarks whose catalogue records mention שלום עולם'
 
 
 def test_a_catalogue_that_holds_nothing_is_not_offered():
@@ -190,7 +191,7 @@ def test_a_pasted_passage_fills_parallels_search_and_runs_nothing(monkeypatch):
     w = _Window(catalog=False)
     w.finished_zero(PASSAGE)
     assert w.links() == ['parallels', 'fuzzy', 'variants', 'responsa']
-    assert '>Search as a passage in Parallels Search</a>' in w.layout_suggestion_label.text()
+    assert w.says('parallels') == 'Search as a passage in Parallels Search'
     w.layout_suggestion_label.linkActivated.emit('offer:parallels')
     assert w.comp_text_area.toPlainText() == PASSAGE
     assert w.comp_method_combo.currentData() == 'passage'
@@ -201,13 +202,12 @@ def test_did_you_mean_and_the_offers_show_together():
     w = _Window()
     w.finished_zero('dcuk')
     w._show_layout_suggestion('גבול')
-    text = w.layout_suggestion_label.text()
-    assert text.index('<a href="layout">גבול</a>') < text.index('Search again in:')
+    assert w.layout_suggestion_label.text() == 'Did you mean <a href="layout">גבול</a>?'
+    assert w.links() == ['fuzzy', 'variants'], w.links()
 
 
 def test_the_hebrew_line_reads_in_hebrew(monkeypatch):
     monkeypatch.setattr(genizah_core, "CURRENT_LANG", "he")
     w = _Window()
     w.finished_zero('שלום')
-    text = w.layout_suggestion_label.text()
-    assert text.startswith('חיפוש חוזר במצב: ') and '>מקורב</a>' in text and '>מתקדם: ‏#שלום</a>' in text
+    assert [w.says(target) for target in w.links()] == ['מקורב', 'וריאנטים', 'מתקדם: ‏#שלום']

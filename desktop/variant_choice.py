@@ -19,6 +19,7 @@ from __future__ import annotations
 from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from desktop import option_help as _oh
+from desktop.browse_bars import flat
 from desktop.catalog_search import MODE_INDEX_FUZZY, MODE_INDEX_TITLE, MODE_INDEX_VARIANTS
 from genizah_core import tr
 from shared import option_help as oh
@@ -46,10 +47,9 @@ class FuzzyChoice:
         combo.set_caption(MODE_INDEX_VARIANTS, oh.variants_caption(tr))   # under Variants, in the list
         combo.set_divider_before(MODE_INDEX_TITLE)
         self.open_fuzzy = False   # Settings' variant default is Fuzzy (apply_start_defaults)
-        self.button = QPushButton("~ " + tr("Fuzzy"))
+        self.button = flat(QPushButton(tr("Fuzzy")))
         self.button.setObjectName('btn_variant_fuzzy')
         self.button.setCheckable(True)
-        self.button.setStyleSheet("padding: 2px 6px;")
         self.button.setToolTip(_oh.line('variant_options', 'Fuzzy'))
         layout = gui.variant_controls_container.layout()   # a FlowLayout: the row wraps where narrow
         self.help = layout.itemAt(layout.count() - 1).widget()   # the row's "?", last

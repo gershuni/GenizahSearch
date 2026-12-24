@@ -49,6 +49,7 @@ class FlowLayout(QLayout):
         self._items = []
         self._stretch = {}      # item -> its stretch factor, as a box layout's
         self._at_end = None     # add_at_end's widget
+        self.centred = False    # each line in the middle of the room (a page's few choices)
         if margin >= 0:
             self.setContentsMargins(margin, margin, margin, margin)
 
@@ -307,6 +308,8 @@ class FlowLayout(QLayout):
         widths, fill = self._widths(line, effective_rect, h_space), self._fill(line)
         shown = [k for k, (item, _size) in enumerate(line) if item.widget() is not None]
         lefts, x = [], effective_rect.x()
+        if self.centred and not fill:
+            x += max(0, effective_rect.width() - sum(widths) - h_space * max(0, len(shown) - 1)) // 2
         for k, (item, _size) in enumerate(line):
             if item.widget() is not None and k != shown[0]:
                 x += h_space

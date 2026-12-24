@@ -803,7 +803,7 @@ def _app_module(monkeypatch):
 class _Host(QWidget):
     """The parts of GenizahGUI the Exclude dialog's host reads, with the real methods."""
 
-    METHODS = ("open_exclude_dialog", "_excl_get", "_excl_set", "_update_exclusion_display")
+    METHODS = ("open_exclude_dialog", "_set_exclusion_sources", "_excl_get", "_excl_set", "_update_exclusion_display")
 
     def __init__(self, app):
         super().__init__()

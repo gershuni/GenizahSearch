@@ -8,8 +8,8 @@ search that found nothing, a query typed with the keyboard on the English layout
 ``words_occur`` says the corpus has the words, asked off the UI thread; not for a
 search that was not a text search, nor once another search has started or the
 search was reset; and the Hebrew, clicked, runs as if typed. In both languages:
-the Hebrew sentence glues the preposition to the word. Since v12.0.0 the line also carries
-the search's other offers under it (desktop/empty_search_offers.py, its own tests in
+the Hebrew sentence glues the preposition to the word. The search's other offers are buttons
+under the line (desktop/empty_search_offers.py, its own tests in
 tests/test_desktop_empty_search_offers.py); the catalogue's count is asked for whenever the
 catalogue is among them, "Did you mean" or not (recorded here, never run).
 """
@@ -24,7 +24,12 @@ from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QWidget
 
 import genizah_core
 import genizah_app
+from desktop import empty_search_offers as offers
+from desktop import search_idle
 from genizah_app import GenizahGUI, _SOURCE_CHOICES
+from tests.test_exclusion_surfaces import (  # noqa: F401  (fixtures)
+    _personal_state_in_tmp, search_tab, slot_errors, window,
+)
 
 pytestmark = pytest.mark.gui
 
@@ -91,19 +96,14 @@ def _record_catalog_counts(monkeypatch):
     """The catalogue's count is recorded on the window, not counted (no catalogue here)."""
     import desktop.empty_search_offers as offers
     monkeypatch.setattr(offers, 'count_catalog',
-                        lambda window, run_id, query: window.catalog_offers.append((run_id, query)))
+                        lambda win, run_id, query: win.catalog_offers.append((run_id, query)))
     monkeypatch.setattr(offers, '_passage_offered', lambda: False)
 
 
-def _did_you_mean_line(w):
-    """The line's first part: "Did you mean <Hebrew>?" (the offers follow after <br>)."""
-    return w.layout_suggestion_label.text().split('<br>')[0]
-
-
 def _offers_only(w):
-    """The line shows the offers and nothing else: no "Did you mean", no other choices."""
-    text = w.layout_suggestion_label.text()
-    return text.startswith('Search again in:') or text.startswith('חיפוש חוזר במצב:')
+    """There are offers (buttons of the page, desktop/search_idle.py) and nothing on the line: no "Did
+    you mean", no other choices."""
+    return bool(w._empty_offers['targets']) and w.layout_suggestion_label.isHidden()
 
 
 @pytest.fixture(params=["en", "he"])
@@ -117,7 +117,7 @@ def test_a_wrong_layout_query_is_offered_as_hebrew(lang):
     w.finished_zero("dcuk")
     assert w.searcher.asked == ["גבול"]
     assert not w.layout_suggestion_label.isHidden()
-    text = _did_you_mean_line(w)
+    text = w.layout_suggestion_label.text()
     assert '<a href="layout">גבול</a>' in text
     if lang == "he":
         assert text == 'האם התכוונתם ל<a href="layout">גבול</a>?'
@@ -241,12 +241,16 @@ class _ZeroResultHost:
         self._results_table_generation = 0      # on_search_finished advances it (GS-11)
         self._pause_search = SimpleNamespace(elapsed=lambda now: 1.0, state='running')
         self.export_buttons = []
+        self.last_search_query = "dcuk"
         self.offered = []
 
     def __getattr__(self, name):
         if name.startswith('__'):
             raise AttributeError(name)
         return _NoOp()
+
+    def _history_mode_index(self):
+        return 0
 
     def _offer_layout_suggestion(self):
         self.offered.append(self._layout_offer)
@@ -275,28 +279,18 @@ def test_a_stopped_search_with_no_results_offers_nothing():
     assert host.offered == []
 
 
-def test_the_line_sits_in_the_results_box():
-    """Where the rows would be: in the results table's
-    viewport, under the column headers, not in the status row."""
-    from PyQt6.QtWidgets import QTableWidget
-
-    class _Builder(QWidget):
-        _install_layout_suggestion = GenizahGUI._install_layout_suggestion
-        _take_layout_suggestion = GenizahGUI._take_layout_suggestion
-
-    host = _Builder()
-    table = QTableWidget(0, 3, host)
-    label = host._install_layout_suggestion(table)
-    assert label.parentWidget() is table.viewport()
-    assert label.isHidden()
-    host.resize(800, 400)
-    table.resize(800, 400)
-    host.show()
-    label.setText("Did you mean x?")
-    label.setVisible(True)
-    QApplication.processEvents()
-    assert label.isVisible()
-    assert label.geometry().top() == 0 and label.width() > 0
+def test_the_line_sits_in_the_results_box(search_tab):  # noqa: F811
+    """Where the rows would be: on the page in the results table's viewport
+    (desktop/search_idle.py), not in the status row."""
+    w, _panel = search_tab
+    label = w.layout_suggestion_label
+    assert w.results_table.viewport().isAncestorOf(label) and label.isHidden()
+    w.searcher, w._layout_offer, w._layout_suggestion = object(), None, "גבול"
+    w._run_seq, w._empty_offers = 1, None
+    search_idle.nothing_found(w, "dcuk", 0)
+    offers.render(w)
+    assert w.search_empty.state() == search_idle.NOTHING
+    assert not label.isHidden() and '<a href="layout">גבול</a>' in label.text()
 
 
 def test_the_window_builds_the_label_and_resets_it():

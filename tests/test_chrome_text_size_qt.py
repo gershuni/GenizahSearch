@@ -243,10 +243,10 @@ def test_the_search_and_browse_toolbars_take_no_pixel_size():
     box): Settings > Text size reached none of them. Their sizes are offsets from the program's now
     (pinned at every level in tests/test_text_fits_its_room_qt.py), and so is the note under the
     record's name, which four places write in rich text."""
-    methods = _gui_methods("create_search_tab", "create_browse_tab", "_update_domain_filter_label",
+    methods = _gui_methods("create_search_tab", "create_browse_tab",
                            "on_browse_enriched_loaded", "browse_load_all", "_browse_load_part",
                            "browse_render_page")
-    for name in ("create_search_tab", "create_browse_tab", "_update_domain_filter_label"):
+    for name in ("create_search_tab", "create_browse_tab"):
         for size in ("font-size", "setPixelSize", "setPointSize"):
             assert size not in methods[name], (name, size)
     for name in ("on_browse_enriched_loaded", "browse_load_all", "_browse_load_part", "browse_render_page"):
@@ -259,7 +259,6 @@ def test_the_search_and_browse_toolbars_take_no_pixel_size():
     for fixed in ("browse_fl_input.setFixedWidth", "combo_browse_page.setFixedWidth",
                   "combo_browse_volume.setFixedWidth", "browse_rd_shelf_input.setMaximumWidth"):
         assert fixed not in browse, fixed
-    assert "self.status_label = FittedLabel(" in search       # shortened where narrow, whole in its tooltip
     assert "browse_toolbar.fit_page_list(self.combo_browse_page)" in methods["browse_render_page"]   # its rows
 
 
@@ -1016,14 +1015,14 @@ def test_after_a_larger_text_size_every_tab_name_shows_whole():
 
 def _mode_row():
     from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit
-    from desktop.search_row1 import keep_mode_list_in_place
+    from desktop.search_row1 import fit_mode_list
     host = QWidget()
     row = QHBoxLayout(host)
     query, modes = QLineEdit(), QComboBox()
     modes.addItems(["Exact", "Advanced (&) \u00b7 Regex", "Title"])
     row.addWidget(query)
     row.addWidget(modes)
-    keep_mode_list_in_place(row, modes, query, [])
+    fit_mode_list(modes)
     return host, modes
 
 

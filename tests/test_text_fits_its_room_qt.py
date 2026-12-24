@@ -299,14 +299,17 @@ def _advanced_done(owner, _panel):
     """An Advanced search finished: the status line with the counts its composer adds
     (``_search_status_summary``: the shelfmarks the results are in, the expanded terms), its
     results' actions enabled."""
+    from desktop import search_results_line
     from genizah_core import tr
     from shared.results_count import in_shelfmarks_text
     owner.mode_combo.setCurrentIndex(owner.MODE_RESPONSA)
     owner.status_label.setText(tr("Showing {} of {} results").format(133, 133) + ", "
                                + in_shelfmarks_text(113, tr) + " "
                                + tr("(searching {} expanded terms)").format(42))
+    owner.last_results = [{}]
     for button in owner.export_buttons + [owner.btn_add_to_list]:
         button.setEnabled(True)
+    search_results_line.refresh(owner)
 
 
 def _record(owner, sid, library, shelf, title, volumes=(), part=None):
@@ -578,13 +581,12 @@ def test_every_widget_shows_its_whole_text_and_lies_inside_its_holder_at_the_lar
 #: from it, in points, and the fixed width (``width``) or greatest width (``greatest``) it had at the
 #: first level of the 9 pt base, in pixels. They kept 10 to 16 px and those widths at every level.
 _TOOLBARS = {
-    "search": {"refine_badge": (-0.75, None, None), "refine_cancel_btn": (-0.75, None, None),
-               "variant_slider_label": (-0.75, 28, None), "variant_count_label": (-1.5, 50, None),
-               "lbl_domain_filter": (-0.75, None, None), "lbl_main_exclude_status": (-0.75, None, None),
+    "search": {"refine_badge": (-0.75, None, None),
+               "variant_slider_label": (-0.75, 28, None), "variant_count_label": (0, None, None),
                "search_within_btn": (0, None, None), "local_filter_inactive_lbl_search": (-0.75, None, None),
-               "filter_chip_count_label": (-0.75, None, None), "results_placeholder": (3, None, None),
-               "_zero_result_back_btn": (0, None, None), "gap_input": (0, 50, None),
-               "tag_search_combo": (None, None, 300), "exclude_input": (None, None, 120)},
+               "results_placeholder": (3, None, None),
+               "_zero_result_back_btn": (0, None, None), "gap_input": (0, 34, None),
+               "exclude_input": (None, None, 100)},
     "browse": {"browse_go_box": (0, 160, None), "browse_find_input": (0, 120, None),
                "browse_name_lbl": (4, None, None), "browse_info_lbl": (0, None, None),
                "browse_shelf_place": (0, None, None), "local_filter_inactive_lbl_parallels": (-0.75, None, None),
@@ -918,9 +920,10 @@ def _closed(owner, panel):
 
 
 def _beside(one, other) -> bool:
-    """On the same line: their heights overlap."""
-    a, b = one.geometry(), other.geometry()
-    return one.parentWidget() is other.parentWidget() and a.top() < b.bottom() and b.top() < a.bottom()
+    """On the same line: their heights overlap, whatever holds each of them."""
+    window = one.window()
+    a, b = (widget.mapTo(window, QPoint(0, 0)).y() for widget in (one, other))
+    return a < b + other.height() - 1 and b < a + one.height() - 1
 
 
 @pytest.mark.parametrize("lang", ["en", "he"])
@@ -951,16 +954,15 @@ def test_the_wrapping_rows_keep_every_control_inside_a_narrow_window_at_the_larg
                 assert owner.query_input.width() >= least, (lang, width, owner.query_input.width(), least)
                 pane = _scroller(owner.search_row1_container, panel)     # the tab has room: the top whole
                 assert pane.verticalScrollBar().maximum() == 0, (state, lang, width, pane.height(), pane.need(width))
-            if state == "advanced, finished":            # the line cut where narrow, whole in its tooltip
+            if state == "advanced, finished":            # wrapped where narrow, never cut, the formats in sight
                 line = owner.status_label
-                assert line.shown_text() == line.text() or line.toolTip() == line.text(), (lang, width)
-                # and the formats fold into Export before it is cut to a few letters
-                assert line.shown_text() == line.text() or line.width() >= owner.search_export_row.width(), (
-                    lang, width, line.width(), owner.search_export_row.width())
+                assert line.height() >= line.heightForWidth(line.width()), (lang, width)
+                assert owner.search_export_row.isVisibleTo(panel), (lang, width)
             if state == "a long exclusion":              # cut where narrow, whole in its tooltip
-                note = owner.lbl_main_exclude_status
-                assert note.text().endswith("edition.txt)") and (
-                    note.shown_text() == note.text() or note.toolTip() == note.text()), (lang, width, note.shown_text())
+                (note,) = owner.lbl_main_exclude_status.findChildren(QAbstractButton)
+                label = note.text().removesuffix(note.SUFFIX)
+                assert label.endswith("edition.txt (113)") and (
+                    note.shown_label() == label or note.toolTip().startswith(label)), (lang, width, note.shown_label())
             if state == "a long tag":
                 tag = owner.lists_detail_tags_container.itemAt(0).widget()
                 assert tag.shown_text() == tag.text() or tag.toolTip() == tag.text(), (lang, width)
@@ -1074,11 +1076,8 @@ def test_a_short_window_keeps_its_height_and_every_control_can_be_reached_at_the
 @pytest.mark.parametrize("mode", ["pgp", "variants"])
 def test_beside_the_side_menu_the_search_modes_fit_at_the_largest_size(monkeypatch, _windows_font, mode, lang):
     """With the side menu shown (compact) in a window 800 px wide the Search tab has some 750 px.
-    PGP Tags' list of tags was fixed at its 300 px grown with the text, 750 px at this size, and the
-    Variants row (its levels, the count, the x box, Fuzzy and the "?") was one block of some 860 px
-    in English: each made the tab wider. The list's 750 px is now its greatest width: its width
-    where the row has room, less where it has not; the Variants row wraps its controls. At that room,
-    800 px and 1,400 px the tab is as wide as asked and each lies inside it."""
+    PGP Tags' list of tags takes the query box's place and width, and the Variants row wraps its
+    controls: at that room, 800 px and 1,400 px the tab is as wide as asked and each lies inside it."""
     from desktop.widgets.side_nav import SideNav
     nav = SideNav(expanded=False)
     nav.show()
@@ -1093,7 +1092,6 @@ def test_beside_the_side_menu_the_search_modes_fit_at_the_largest_size(monkeypat
         _turns()
         shown = combo if mode == "pgp" else owner.variant_controls_container
         assert shown.isVisibleTo(panel)
-        greatest = round(300 * theme.text_grown())
         for width in (room, 800, 1400):
             panel.resize(width, 900)
             _turns()
@@ -1101,10 +1099,6 @@ def test_beside_the_side_menu_the_search_modes_fit_at_the_largest_size(monkeypat
             at = shown.mapTo(panel, QPoint(0, 0)).x()
             assert 0 <= at and at + shown.width() <= width, (mode, lang, width, at, shown.width())
             assert not _off_the_window(panel) and not _outside(panel), (mode, lang, width)
-            if mode == "pgp":
-                assert combo.width() <= combo.maximumWidth() == greatest, (lang, width, combo.width())
-        if mode == "pgp":
-            assert combo.width() == greatest, (lang, combo.width())       # at 1,400 px, its old width
     finally:
         _closed(owner, panel)
 
@@ -1135,8 +1129,11 @@ def method_box(owner):
 def _rows(owner, tab):
     """Each wrapping row of *tab*, as the controls it shows."""
     if tab == "search":
-        return {"row 1": [owner.query_label, owner.query_input, owner.mode_combo.parentWidget(),
-                          owner.search_btn_box, owner.corpus_scope_combo, owner.btn_reset_search]}
+        return {"row 1": [owner.query_label, owner.query_input, owner.mode_combo, owner.corpus_scope_combo,
+                          owner.search_btn_box, owner.btn_reset_search],
+                "row 2": [owner.sources_combo, owner.gap_input, owner.text_position_combo,
+                          owner.btn_pre_search_filters, owner.exclude_input, owner.btn_main_exclude,
+                          owner.btn_query_builder, owner.btn_lab_mode_toggle]}
     if tab == "composition":
         return {"method": [owner.lbl_comp_method_caption.parentWidget(), owner.comp_corpus_scope_combo,
                            owner.btn_comp_run, owner.btn_reset_comp],

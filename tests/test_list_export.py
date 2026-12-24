@@ -16,11 +16,12 @@ import os
 
 import openpyxl
 import pytest
-from PyQt6.QtWidgets import QApplication, QLabel, QWidget
+from PyQt6.QtWidgets import QApplication, QWidget
 
 import desktop.export_save as es
 import genizah_core
 from desktop import list_export as le
+from tests.passing_messages import SaysInPassing
 
 pytestmark = pytest.mark.gui  # imports PyQt6
 
@@ -48,7 +49,7 @@ class _Lists:
         return list(ITEMS)
 
 
-class Window(QWidget):
+class Window(SaysInPassing, QWidget):
     """What the export reads from GenizahGUI, with its methods bound the way the class binds them."""
     _export_list_format = le.export_list_format
     _format_item_text = le.format_item_text
@@ -60,7 +61,6 @@ class Window(QWidget):
 
     def __init__(self, name='My list'):
         super().__init__()
-        self.status_label = QLabel(self)
         self.meta_mgr = _Meta()
         self.lists_mgr = _Lists(name)
 
@@ -161,7 +161,7 @@ def test_a_list_named_with_characters_excel_refuses_still_exports(monkeypatch, t
     assert wb.active.title == 'Notes_ T-S 12_1 _draft__'
     assert wb.active.cell(row=2, column=1).value == 'T-S 12.123'
     assert os.path.basename(offered[0]) == 'Notes_ T-S 12_1 [draft]_.xlsx'   # brackets are fine in a file name
-    assert w.status_label.text() == 'List exported successfully.'
+    assert w.passing == 'List exported successfully.'
 
 
 @pytest.mark.parametrize('fmt, ext', [('excel', 'xlsx'), ('word', 'docx'), ('json', 'json')])
@@ -180,7 +180,7 @@ def test_a_file_open_in_another_program_is_saved_after_retry(monkeypatch, tmp_pa
     w._export_list_format('L1', fmt)
     assert asked == [str(out)] and boxes == []
     assert out.exists() and out.stat().st_size > 0
-    assert w.status_label.text() == 'List exported successfully.'
+    assert w.passing == 'List exported successfully.'
 
 
 def test_a_locked_file_can_be_saved_under_another_name(monkeypatch, tmp_path, lock, boxes):
@@ -200,7 +200,7 @@ def test_cancel_on_a_locked_file_writes_nothing_and_shows_no_error(monkeypatch, 
     monkeypatch.setattr(es, 'ask_locked', lambda parent, path: es.CANCEL)
     w = Window()
     w._export_list_format('L1', 'word')
-    assert not out.exists() and boxes == [] and w.status_label.text() == ''
+    assert not out.exists() and boxes == [] and w.passing is None
 
 
 def test_the_text_file_goes_through_the_same_question(monkeypatch, tmp_path, boxes):
@@ -232,7 +232,7 @@ def test_any_other_write_error_is_shown(monkeypatch, tmp_path, boxes):
     w._export_list_format('L1', 'json')
     assert len(boxes) == 1 and boxes[0][0] == 'warning' and boxes[0][1] == 'Export Error'
     assert 'No space left on device' in boxes[0][2]
-    assert w.status_label.text() == ''
+    assert w.passing is None
 
 
 def test_a_failure_while_building_the_file_is_shown(monkeypatch, tmp_path, boxes):

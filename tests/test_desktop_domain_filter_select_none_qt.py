@@ -131,11 +131,12 @@ def test_uncategorized_counts_the_whole_result_list_not_the_loaded_rows(search_t
 
 
 @pytest.mark.parametrize('lang', ['he', 'en'])
-def test_the_label_beside_the_button_is_in_the_window_language(search_tab, monkeypatch, lang):  # noqa: F811
+def test_the_button_says_how_many_are_hidden_in_the_window_language(search_tab, monkeypatch, lang):  # noqa: F811
     monkeypatch.setattr(genizah_core, 'CURRENT_LANG', lang)
     w, _panel = search_tab
+    w.last_results = [{}]                   # a list to filter: the button shows over results only
     w._domain_exclusions = {BAVLI, 'Midrash', 'Liturgy'}
     w._update_domain_filter_label()
-    assert w.lbl_domain_filter.text() == f"[3 {tr('excluded')}]"
+    assert w.btn_domain_filter.text() == tr("Domains ({} hidden)").format(3)
     if lang == 'he':
-        assert 'excluded' not in w.lbl_domain_filter.text()
+        assert 'hidden' not in w.btn_domain_filter.text()

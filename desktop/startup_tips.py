@@ -205,7 +205,7 @@ TIPS = (
         "Is a search taking a long time? ⏸ pauses it and ▶ resumes it from the same point; **Stop** keeps everything found so far.",
         show='search:btn_search', used='pause'),
     Tip('custom_pairs',
-        "You can add your own variant pairs, such as מ=נו, on the **Search** tab of Settings (the ⚙ beside the search box).",
+        "You can add your own variant pairs, such as מ=נו, on the **Search** tab of Settings (⚙).",
         show='search_settings', used='custom_pairs'),
     Tip('flex_spacing',
         "The automatic transcription sometimes splits or joins words. To get past this, choose **Advanced** search and tick **Flex Spacing**.",

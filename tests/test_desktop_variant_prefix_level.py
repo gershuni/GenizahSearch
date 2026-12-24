@@ -117,7 +117,8 @@ class _Host:
                 SearchEngine.parse_query_syntax(None, q, responsa_mode=responsa_mode))
         self.query_input = _Text(query)
         self.mode_combo = _Combo(mode_idx)
-        self.btn_lab_mode_toggle = None
+        self.btn_lab_mode_toggle = _Check(False)
+        self.corpus_scope_combo = SimpleNamespace(currentData=lambda: 'genizah')
         self.btn_variant_basic = _Check(preset == 30)
         self.btn_variant_extended = _Check(preset == 70)
         self.btn_variant_maximum = _Check(preset == 150)
@@ -652,7 +653,7 @@ def test_the_count_preview_counts_on_its_own_and_writes_nothing_shared():
     own = copy.copy(settings)
     own.variant_pairs_count, own.variant_max_changes = 30, 1
     expected = sum(len(VariantManager(own).get_variants(t, 'variants', limit=500)) for t in (COMMON, WORD))
-    assert w.variant_count_label.setText.call_args.args[0] == f'≈{expected}'
+    assert w.variant_count_label.setText.call_args.args[0] == f'≈{expected} spellings'
     first = w._variant_preview._mgr
     w._update_variant_count_preview()
     assert w._variant_preview._mgr is first, 'typing reuses the preview manager and its cache'

@@ -341,8 +341,8 @@ def test_with_nothing_shown_the_first_opens_and_the_rest_join_it_on_the_desk(app
     assert host.loads == [sids[0]]                                          # opened in Browse, as a pick
     assert host.entered == [sids[:10]]                                      # the desk's limit, the first first
     assert taken == sids[:10]                                               # the other 5 stay chosen
-    assert "10 added to the Reading Desk" in host.status_label.text()       # the first counted too
-    assert "The Reading Desk holds up to 1,000 pages" in host.status_label.text()
+    assert "10 added to the Reading Desk" in host.said[-1]       # the first counted too
+    assert "The Reading Desk holds up to 1,000 pages" in host.said[-1]
 
 
 def test_with_nothing_shown_a_first_the_desk_could_not_hold_is_not_opened(app, svc):

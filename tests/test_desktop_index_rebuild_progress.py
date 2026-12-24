@@ -9,6 +9,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from types import SimpleNamespace  # noqa: E402
 from unittest.mock import patch  # noqa: E402
 
 import pytest  # noqa: E402
@@ -100,7 +101,8 @@ def window():
     w.btn_comp_run = QPushButton("Search", w)
     w.index_rebuild_bar = IndexRebuildBar(w)
     w.index_progress = QProgressBar(w)
-    w.status_label = QLabel(w)
+    w.said = []
+    w.statusBar = lambda: SimpleNamespace(showMessage=lambda text, _ms=0: w.said.append(text))
     w.lbl_index_format = QLabel(w)
     w.searcher = _Engine()
     w.indexer = object()
@@ -293,7 +295,7 @@ def test_a_cancelled_or_failed_build_returns_the_window_to_normal(window):
     th = _started(window, 'inplace')
     th.cancelled_signal.emit()
     assert window.btn_search.isEnabled() and window._index_build is None
-    assert window.status_label.text() == "Index rebuild cancelled. The index you had is unchanged."
+    assert window.said[-1] == "Index rebuild cancelled. The index you had is unchanged."
     th = _started(window, 'beside')
     with patch.object(QMessageBox, 'critical'):
         th.error_signal.emit("boom")

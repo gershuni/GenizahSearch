@@ -14,7 +14,7 @@ import pytest
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
 
 from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QLabel  # noqa: E402
+from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 APP = QApplication.instance() or QApplication(sys.argv)
 
@@ -26,6 +26,7 @@ from shared import passage_package as pp  # noqa: E402
 from shared.passage_corpus import iter_records  # noqa: E402
 from shared.passage_index import open_index  # noqa: E402
 from tests import passage_package_fixture as fx  # noqa: E402
+from tests.passing_messages import SaysInPassing  # noqa: E402
 from tests.test_index_download_qt import Server  # noqa: E402
 
 
@@ -56,14 +57,13 @@ def package(tmp_path_factory):
     return pkg
 
 
-class Window(QObject):
+class Window(SaysInPassing, QObject):
     """The attributes the download uses, with the window's release seam in its real shape."""
 
     _passage_release_requested = pyqtSignal(int)
 
     def __init__(self):
         super().__init__()
-        self.status_label = QLabel()
         self._passage_build_in_flight = False
         self.steps, self.released = [], []
 
@@ -142,7 +142,7 @@ def test_it_downloads_checks_and_replaces_the_index_built_here(package, built_he
     assert source['source'] == 'downloaded' and source['version'] == '2026.12.7' and source['sequence'] == 6
     assert not os.path.exists(pd.parts_dir(built_here, '2026.12.7'))            # the parts go once installed
     assert not os.path.exists(pp.staging_path(built_here))
-    assert win.status_label.text() == "The letter-level index is ready."
+    assert win.passing == "The letter-level index is ready."
     assert pd.active(win) is None
 
 

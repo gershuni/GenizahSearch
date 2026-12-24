@@ -109,12 +109,17 @@ class Group(FlowWidget):
 
     def __init__(self, *widgets, gap=2, watch=()):
         super().__init__(margin=0, h_spacing=gap, v_spacing=LINE_GAP)
-        self._watched = tuple(watch)
+        self._watched = ()
         for widget in widgets:
             self.add_widget(widget)
-        for widget in self._watched:
+        self.watch(*watch)
+
+    def watch(self, *widgets):
+        """Hidden, from now on, while every one of *widgets* is."""
+        self._watched = widgets
+        for widget in widgets:
             widget.installEventFilter(self)
-        if self._watched and not self._any_shown():
+        if widgets and not self._any_shown():
             self.setVisible(False)          # told so: a new widget is only hidden until it is placed
 
     def _any_shown(self):

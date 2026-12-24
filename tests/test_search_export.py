@@ -98,7 +98,7 @@ def test_cancel_writes_nothing(window, monkeypatch, tmp_path):  # noqa: F811 (th
     gate.append(1)
     _wait(w)
     assert not out.exists() and shown == []
-    assert w.status_label.text() == genizah_app.tr("Export cancelled")
+    assert w.statusBar().currentMessage() == genizah_app.tr("Export cancelled")
 
 
 def _gated_build(monkeypatch):

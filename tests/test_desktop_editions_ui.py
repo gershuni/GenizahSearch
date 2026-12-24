@@ -27,6 +27,7 @@ from shared.edition_search_text import SOURCE_FGP, search_text  # noqa: E402
 from shared.edition_target import keep_target, occurrence_at, resolve_mark, source_version, target_of  # noqa: E402
 from shared.editions_search import span_fingerprint  # noqa: E402
 from shared.refinement import RefinementStep  # noqa: E402
+from tests.passing_messages import SaysInPassing  # noqa: E402
 
 pytestmark = pytest.mark.gui  # Qt widgets: the gui bucket
 
@@ -405,7 +406,7 @@ def test_load_page_aligns_through_the_helper_and_keeps_the_edition_in_the_source
 
 # --- Browse ------------------------------------------------------------------------------
 
-class _Browse:
+class _Browse(SaysInPassing):
     def __init__(self, row, *items):
         self.browse_text = QTextBrowser()
         self.browse_version_combo = QComboBox()
@@ -416,7 +417,6 @@ class _Browse:
         self.browse_find_input = SimpleNamespace(text=lambda: "")
         self.current_browse_sid, self.current_browse_volume_ie, self.current_browse_p = KEY
         self.searcher = _Engine()
-        self.status_label = QLabel()
         self.txt_b_extended_info = QTextBrowser()
         self.btn_b_ext_info = QPushButton()
         self._browse_enriched_html = ""
@@ -456,7 +456,7 @@ def test_browse_opens_on_the_edition_with_its_match_marked(resolver):
 def test_browse_says_when_an_unplaced_hit_opens_on_the_first_page(resolver):
     b = _Browse(_edition_row(located=False), FGP_ITEM)
     b._on_browse_pgp_loaded(SID, [{"id": 1}], {})
-    assert b.status_label.text() == UNPLACED_NOTICE
+    assert b.passing == UNPLACED_NOTICE
 
 
 # --- Find Parallels sends the text on screen ------------------------------------------------
@@ -678,10 +678,8 @@ def _function_source(name):
 
 def test_the_choice_is_laid_out_saved_and_restored():
     tab = _function_source("create_search_tab")
-    # Line 2 (as on the website): the label and the list in one box, first on the line.
-    assert "row1.addWidget(self.corpus_scope_combo)" in tab
+    # The label and the list in one box (its place: tests/test_desktop_mode_list_place_qt.py).
     assert "_sources_layout.addWidget(self.sources_label)" in tab and "_sources_layout.addWidget(self.sources_combo)" in tab
-    assert tab.index("row2.addWidget(self.sources_box)") < tab.index("row2.addWidget(self.tag_search_combo)")
     assert "self.sources_label = QLabel(tr('Transcriptions') + ':')" in tab
     start = _function_source("start_search")
     assert "_run_sources = self._search_sources()" in start

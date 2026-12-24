@@ -149,6 +149,7 @@ def test_tag_results_advance_the_table_generation_not_the_search_one(workers):
     w._forget_responsa_notes = lambda: None
     w._emit_pgp_tag_search_telemetry = lambda *a, **k: None
     w._update_load_more_button = lambda: None
+    w.MODE_PGP_TAGS = 7
     w._launch_enrichment_workers(RESULTS, defer=False)   # a text search's badges
     w._on_tag_search_results('Bible', [], token=1)
     assert w._results_table_generation == 1

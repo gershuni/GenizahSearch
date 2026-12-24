@@ -36,6 +36,7 @@ import desktop.passage_lifecycle as pl        # noqa: E402
 import desktop.passage_local as pll           # noqa: E402
 import genizah_app                            # noqa: E402
 import genizah_core                           # noqa: E402
+from tests.passing_messages import SaysInPassing  # noqa: E402
 
 APP = genizah_app.GenizahGUI
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -102,15 +103,7 @@ def dialogs(monkeypatch):
     return shown
 
 
-class _Label:
-    def __init__(self):
-        self.text = None
-
-    def setText(self, t):
-        self.text = t
-
-
-class _Win:
+class _Win(SaysInPassing):
     _on_passage_build_finished = APP._on_passage_build_finished
     _on_passage_build_cancelled = APP._on_passage_build_cancelled
     _on_passage_build_error = APP._on_passage_build_error
@@ -120,7 +113,6 @@ class _Win:
 
     def __init__(self):
         self._close_pending = False
-        self.status_label = _Label()
         self.reloads = []
 
     def _finish_passage_build(self):
@@ -226,9 +218,9 @@ def test_a_failed_first_build_says_so_in_a_dialog(tmp_path, monkeypatch,
 
     assert dialogs == [('Build failed',
                         LOCAL_FIRST_BUILD if local else FIRST_BUILD)]
-    assert w.status_label.text is None, (
+    assert w.passing is None, (
         'the status line still claims a previous index: %r'
-        % w.status_label.text)
+        % w.passing)
     assert w.reloads == []
 
 
@@ -255,7 +247,7 @@ def test_a_failed_rebuild_keeps_saying_the_previous_index_is_in_use(
         w._on_passage_build_finished(res)
 
     assert dialogs == []
-    assert w.status_label.text == (LOCAL_PREVIOUS_IN_USE if local
+    assert w.passing == (LOCAL_PREVIOUS_IN_USE if local
                                    else PREVIOUS_IN_USE)
     assert pl.passage_available(slot), 'the restored index was not installed'
 
@@ -286,7 +278,7 @@ def test_every_first_build_status_gets_the_dialog(monkeypatch, caplog, dialogs,
     else:
         expected = LOCAL_FIRST_BUILD if local else FIRST_BUILD
     assert dialogs == [('Build failed', expected)]
-    assert w.status_label.text is None
+    assert w.passing is None
     # "Details have been written to the log": the status, and for `locked`
     # the lock file that was held.
     assert repr(status) in caplog.text
@@ -302,7 +294,7 @@ def test_a_rebuild_that_brings_back_no_index_still_has_its_old_one(
     would tell a user whose index works that it could not be built."""
     w = _finish(local, status, True, monkeypatch)
     assert dialogs == []
-    assert w.status_label.text == (LOCAL_PREVIOUS_IN_USE if local
+    assert w.passing == (LOCAL_PREVIOUS_IN_USE if local
                                    else PREVIOUS_IN_USE)
 
 
@@ -321,8 +313,8 @@ def test_a_cancel_names_an_existing_index_only_when_there_is_one(
         w._on_local_passage_build_cancelled()
     else:
         w._on_passage_build_cancelled()
-    assert 'cancelled' in w.status_label.text
-    assert ('existing index' in w.status_label.text) is in_use
+    assert 'cancelled' in w.passing
+    assert ('existing index' in w.passing) is in_use
     assert dialogs == []
 
 

@@ -241,7 +241,7 @@ def test_the_search_mode_lines_name_the_modes_both_lists_have():
 
 def test_both_apps_wire_the_search_mode_help():
     app = _read('genizah_app.py')
-    assert "row1.addWidget(_oh.wrap(self.mode_combo, 'search_tab_mode', self.open_help_center))" in app
+    assert "self.mode_box = _oh.wrap(self.mode_combo, 'search_tab_mode', self.open_help_center)" in app
     assert 'self.mode_combo.setItemData(_index, MODE_VALUES[_index])' in app
     # The old item "tooltips" set the item's DATA (never shown) and would hide the value.
     assert 'self.mode_combo.setItemData(0, tr("Exact match"))' not in app
@@ -292,7 +292,7 @@ def test_the_variant_level_lines_name_the_levels_both_apps_show():
     app = _read('genizah_app.py')
     for label in ('Basic', 'Extended', 'Maximum'):
         assert e.find(oh.DESKTOP, label).label == label
-        assert f'QPushButton("{"○◐●"[e.values().index(label.lower())]} " + tr("{label}"))' in app
+        assert f'self.btn_variant_{label.lower()} = browse_bars.flat(QPushButton(tr("{label}")))' in app
     # Both apps show x1-x3 as a "×" box with no visible name: one line for both. The web's
     # "Num Changes" heading is for screen readers only, so no line may be labelled with it.
     assert 'self.spin_max_changes.setPrefix("×")' in app

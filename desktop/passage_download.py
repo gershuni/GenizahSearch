@@ -43,6 +43,7 @@ from desktop import passage_lifecycle
 from desktop.gui_threads import _keep_until_finished
 from desktop.index_download import (CHECK, DISK_MARGIN, DOWNLOAD, UNPACK, Cancelled, DownloadError, fetch_part,
                                      offer_move_for_room)
+from desktop.search_results_line import tell
 from genizah_core import tr
 from shared import data_http
 from shared import index_package as ip
@@ -222,9 +223,7 @@ class PassageDownload(QObject):
         box(self.win if hasattr(self.win, 'isVisible') else None, tr("Letter-level index"), text)
 
     def _status(self, text: str):
-        label = getattr(self.win, 'status_label', None)
-        if label is not None:
-            label.setText(text)
+        tell(self.win, text)
 
     def start(self) -> bool:
         if self.started:

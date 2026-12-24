@@ -136,6 +136,14 @@ Curated pointers, not a listing.
   is beside what it acts on, none in a menu, and a narrow line wraps whole groups; a new one takes the
   flat role. Browse's address is three hidden fields that every way of opening a manuscript writes and
   `browse_load` reads; what the reader types is in one box (`browse_bars.go`).
+  The Search tab's controls are one card of the same parts
+  ([desktop/search_bars.py](../../desktop/search_bars.py)): the mode list keeps its place in every
+  mode, and what is on stands as chips ([desktop/search_chips.py](../../desktop/search_chips.py)).
+  What works on the results is on their own line
+  ([desktop/search_results_line.py](../../desktop/search_results_line.py)); a passing message goes to
+  the status bar (`search_results_line.tell`), never over the count. Where the table has no rows,
+  [desktop/search_idle.py](../../desktop/search_idle.py) says what to do next; what a search added by
+  itself is said in [desktop/search_hints.py](../../desktop/search_hints.py).
   [desktop/all_pages.py](../../desktop/all_pages.py) is Browse's All pages: it reads the manuscript's
   pages, puts their images beside their text, each the one the page alone shows, and keeps the two
   panes at one page; every way out of the view calls its `close`.
