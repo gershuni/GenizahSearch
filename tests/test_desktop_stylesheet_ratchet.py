@@ -34,7 +34,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 457: three more that held only a font size, in the Search and Browse toolbars.
 #: 456: Browse's two ways out of edit mode are one.
 #: 454: Browse's folio label and its filter button, in the bars of desktop/browse_bars.py.
-PINNED = 453
+#: 430: the Reading Desk is drawn in the window's own theme (desktop/reading_desk_{bar,images,puzzles}.py).
+PINNED = 430
 
 
 def _files():

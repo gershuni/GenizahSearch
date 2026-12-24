@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Reading Desk, image side (desktop): the view switcher and the image views.
 
-One frame for three views (``ReadingDeskImagePane``): the image column beside the text, its
-controls above it, and a narrow list column on the outer edge with the view switcher above it.
+One frame for three views (``ReadingDeskImagePane``): the view switcher, the image column beside the
+text with each image's controls above it, and a narrow list column on the outer edge.
 The views (rules in ``shared/reading_desk_views.py``):
 
 * One at a time -- the list is every image's thumbnail; the image column one large image.
@@ -22,20 +22,25 @@ loader sends afterwards reaches a deleted widget.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
-    QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMenu,
-    QPushButton, QScrollArea, QSizePolicy, QSlider, QToolButton, QVBoxLayout, QWidget, QWidgetAction,
+    QAbstractItemView, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel, QListView, QListWidget,
+    QListWidgetItem, QMenu, QPushButton, QScrollArea, QSlider, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
+    QToolButton, QVBoxLayout, QWidget, QWidgetAction,
 )
 from PyQt6 import sip
 
+from desktop import theme
+from desktop.browse_bars import Group, Panel, QuietLabel, flat, line
 from desktop.gui_threads import _retire_worker
 from desktop.image_loader import ImageLoaderThread
 from desktop.viewers import ZoomableScrollArea
-from desktop.widgets.icons import known, set_icon
+from desktop.widgets import ElidingButton, grow_with_text
+from desktop.widgets.flow_layout import flow_group
+from desktop.widgets.icons import set_icon
 from genizah_core import Config, get_logger, tr
 from shared.reading_desk_views import (
     VIEW_ALL, VIEW_JOIN, VIEW_ONE, image_fl_id, image_key, image_view, join_is_offered, page_label, shown_image,
@@ -43,8 +48,10 @@ from shared.reading_desk_views import (
 
 logger = get_logger(__name__)
 
-THUMB_SIZE = QSize(96, 120)
-#: The list column beside the image: the view switcher above it, the thumbnails or the puzzles in it.
+THUMB_SIZE = QSize(96, 88)
+#: What a row of the list beside the image has room for: (a picture, lines of text) (``PickedOutline``).
+ROOM_ROLE = Qt.ItemDataRole.UserRole + 1
+#: The list column beside the image, at the first level of the 9 pt base: the thumbnails or the puzzles.
 SIDE_WIDTH = 150
 #: An image is kept no larger than this on its long side. The loader asks for 2000 px wide, but
 #: its fallbacks may answer with the full-resolution scan.
@@ -53,14 +60,6 @@ IMAGE_MAX_SIDE = 3000
 #: by ImageLoaderThread), scaled to an icon at once and the full image let go.
 THUMB_LOADS_AT_ONCE = 3
 _IIIF_FULL = '/full/2000,/0/default.jpg'
-
-_BUTTON_STYLE = "color: white; background: #555; border-radius: 3px; padding: 1px 4px;"
-_SEGMENT_STYLE = (
-    "QPushButton { color: #d8f3dc; background: #1b4332; border: 1px solid #40916c; padding: 2px 4px;"
-    " font-size: 11px; }"
-    "QPushButton:checked { color: white; background: #2d6a4f; font-weight: bold; }"
-    "QPushButton:hover:!checked { background: #24543f; }"
-)
 
 
 # ---------------------------------------------------------------------------
@@ -138,20 +137,31 @@ def desk_shown_image(state: Any, image_lists: Dict[str, List[Dict[str, Any]]], d
     return shown_image(desk_images(state.entries, image_lists), state.image_shown or None, current_sys_id)
 
 
+def in_step(value: int, here: tuple, there: tuple) -> int:
+    """Where one pane is scrolled to when the other is at ``value``: the same manuscript, as far into it.
+    ``here`` and ``there``: where each manuscript begins in the pane, and its scroll bar's greatest value.
+    By their whole lengths alone, the images of one manuscript stood beside another's text. The end of
+    one is the end of the other, though the last manuscript may be too short to reach the top."""
+    (tops, most), (other_tops, other_most) = here, there
+    if value >= most:
+        return other_most if most else 0
+    if len(tops) != len(other_tops):            # a PGP document's one text beside several manuscripts
+        tops = other_tops = []
+    points = [(0, 0), *((min(a, most), min(b, other_most)) for a, b in zip(tops, other_tops)), (most, other_most)]
+    for (a, b), (next_a, next_b) in zip(points, points[1:]):
+        if a <= value < next_a:
+            return round(b + (next_b - b) * (value - a) / (next_a - a))
+    return other_most
+
+
 # ---------------------------------------------------------------------------
 # One image's controls
 # ---------------------------------------------------------------------------
 
-def _small_button(face: str, tip: str, on_click: Callable[[], Any], emoji: Optional[str] = None) -> QPushButton:
-    """*face*: a character ("+"), or a drawn icon's name, whose old symbol *emoji* is where it is
-    not ``EMOJI_OF``'s."""
-    button = QPushButton("" if known(face) else face)
-    button.setFixedWidth(28)
-    button.setStyleSheet(_BUTTON_STYLE)
-    if known(face):
-        set_icon(button, face, label=False, emoji=emoji)
-    button.setToolTip(tip)
-    button.setAccessibleName(tip)
+def _tool(icon: str, tip: str, on_click: Callable[[], Any], name: str = '') -> QPushButton:
+    """A flat icon button, *tip* its tooltip and what a screen reader says."""
+    button = flat(QPushButton(), icon, tip=tip)
+    button.setObjectName(name)
     button.clicked.connect(lambda _checked=False: on_click())
     return button
 
@@ -160,14 +170,12 @@ class ImageAdjustButton(QToolButton):
     """Brightness, contrast, gamma and invert behind one button (the controls never take the
     image's room), for one viewer."""
 
-    def __init__(self, viewer: ZoomableScrollArea, parent: Optional[QWidget] = None, *, styled: bool = True):
-        super().__init__(parent)
+    def __init__(self, viewer: ZoomableScrollArea):
+        super().__init__()
         self._viewer = viewer
         set_icon(self, "tune", label=False)
         self.setToolTip(tr("Image Adjustments"))
         self.setAccessibleName(tr("Image Adjustments"))
-        if styled:                  # else its caller gives it a role (desktop/theme.py)
-            self.setStyleSheet(_BUTTON_STYLE)
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self)
         panel = QWidget(menu)
@@ -227,68 +235,108 @@ def reset_view(viewer: ZoomableScrollArea) -> None:
         viewer._update_text_pos()
 
 
-def image_controls(viewer: ZoomableScrollArea, leading: List[QWidget], trailing: Optional[List[QWidget]] = None) -> QWidget:
-    """One row: the given widgets, then zoom, rotate, the adjustments and reset view.
-
-    The first leading label (the shelfmark, the puzzle's name) gives way when the pane is
-    narrow (cut, its tooltip whole): a long name must not decide how wide the image side is.
-    Any further label (the image's own, "1r") keeps its width."""
-    row = QWidget()
-    layout = QHBoxLayout(row)
-    layout.setContentsMargins(4, 2, 4, 2)
-    layout.setSpacing(4)
-    first_label = True
-    for widget in leading:
-        if isinstance(widget, QLabel) and first_label:
-            first_label = False
-            widget.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            widget.setMinimumWidth(24)
-            if not widget.toolTip():
-                widget.setToolTip(widget.text())
-            layout.addWidget(widget, 1)
-        else:
-            layout.addWidget(widget)
-    layout.addStretch()
-    layout.addWidget(_small_button("-", tr("Zoom out"), viewer.zoom_out))
-    layout.addWidget(_small_button("+", tr("Zoom in"), viewer.zoom_in))
-    layout.addWidget(_small_button("rotate_left", tr("Rotate Left 90"), lambda: viewer.rotate_view(-90)))
-    layout.addWidget(_small_button("rotate_right", tr("Rotate Right 90"), lambda: viewer.rotate_view(90)))
-    layout.addWidget(ImageAdjustButton(viewer, row))
-    layout.addWidget(_small_button("restart_alt", tr("Reset View"), lambda: reset_view(viewer), emoji="⟲"))
-    for widget in trailing or []:
-        layout.addWidget(widget)
-    return row
+def image_tools(viewer: ZoomableScrollArea) -> QWidget:
+    """Zoom, turn, the adjustments and reset view, of one image: beside its name, never over it."""
+    return Group(_tool("zoom_out", tr("Zoom out"), viewer.zoom_out),
+                 _tool("zoom_in", tr("Zoom in"), viewer.zoom_in),
+                 _tool("rotate_left", tr("Rotate Left 90"), lambda: viewer.rotate_view(-90)),
+                 _tool("rotate_right", tr("Rotate Right 90"), lambda: viewer.rotate_view(90)),
+                 flat(ImageAdjustButton(viewer)),
+                 _tool("restart_alt", tr("Reset View"), lambda: reset_view(viewer)), gap=0)
 
 
-def move_buttons(sys_id: str, index: int, count: int, on_move: Callable[[str, int], Any]) -> List[QPushButton]:
-    """Up and down for the fragment at ``index`` of ``count`` on the desk (the order of its
-    images, its text and what the Puzzle takes); none on a desk of one, and at either end the
-    way out is disabled. Arrows, not words: up is up in either language."""
-    if count < 2:
-        return []
-    up = _small_button("arrow_upward", tr("Move up"), lambda: on_move(sys_id, -1), emoji="▲")
-    down = _small_button("arrow_downward", tr("Move down"), lambda: on_move(sys_id, 1), emoji="▼")
-    up.setObjectName('rd-move-up')
-    down.setObjectName('rd-move-down')
-    up.setEnabled(index > 0)
-    down.setEnabled(index < count - 1)
-    return [up, down]
+def place_tools(sys_id: str, index: int, count: int, on_move: Callable[[str, int], Any],
+                on_remove: Callable[[str], Any]) -> QWidget:
+    """Up, down and Remove, for the manuscript at ``index`` of ``count`` on the desk (the order of its
+    images, its text and what the Puzzle takes). A desk of one has no up and down; at either end the way
+    out is off. Arrows, not words: up is up in either language."""
+    buttons = []
+    if count > 1:
+        up = _tool("arrow_upward", tr("Move up"), lambda: on_move(sys_id, -1), 'rd-move-up')
+        down = _tool("arrow_downward", tr("Move down"), lambda: on_move(sys_id, 1), 'rd-move-down')
+        up.setEnabled(index > 0)
+        down.setEnabled(index < count - 1)
+        buttons = [up, down]
+    return Group(*buttons, _tool("close", tr("Remove"), lambda: on_remove(sys_id), 'rd-remove'), gap=0)
 
 
-def _name_label(image: Dict[str, Any], current_sys_id: str, on_navigate: Callable[[str], Any]) -> QLabel:
-    """The fragment's shelfmark, a link to open it; marked when it is the one browsed."""
-    current = image['sys_id'] == current_sys_id
-    badge = f" <span style='background: #27ae60; color: white; font-size: 10px;'>&nbsp;{tr('Current')}&nbsp;</span>" if current else ''
-    label = QLabel(f"<a href='rd-navigate' style='color: #a7d8c0; font-weight: bold; text-decoration: none;'>"
-                   f"{_escape(image['shelfmark'])}</a>{badge}")
-    label.setTextFormat(Qt.TextFormat.RichText)
-    label.setToolTip(image['shelfmark'])
-    label.linkActivated.connect(lambda _link, sid=image['sys_id']: on_navigate(sid))
+def _name_button(sys_id: str, shelfmark: str, on_navigate: Callable[[str], Any]) -> ElidingButton:
+    """A manuscript's shelfmark, which opens it in Browse; cut where its line is narrow, whole in its
+    tooltip: a long name never makes the image side wider."""
+    button = ElidingButton(f"\u2066{shelfmark}\u2069".replace('&', '&&'))
+    button.setObjectName('rd-name')
+    button.setProperty(theme.STRONG_PROPERTY, True)
+    flat(button, tip=tr("Open it in Browse by Shelfmark"))
+    button.clicked.connect(lambda _checked=False: on_navigate(sys_id))
+    return button
+
+
+def _side_label(text: str) -> QLabel:
+    """Which image it is ("1r"), as far from its line's edge as the buttons' words."""
+    label = QLabel(text)
+    label.setContentsMargins(theme.NARROW_PADDING_H, 0, theme.NARROW_PADDING_H, 0)
     return label
 
 
-def _escape(text: str) -> str:
-    return (text or '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+class PickedOutline(QStyledItemDelegate):
+    """The thumbnail on show has a green edge, in light and dark: the list's own selection filled it, and
+    the picture's edge could not be told. A wide picture stands at the foot of its room, by its name.
+    A row's room is its ``ROOM_ROLE``, (a picture, lines of text), in the letters' size of the moment."""
+
+    def sizeHint(self, option, index):  # noqa: N802 - Qt API
+        picture, lines = index.data(ROOM_ROLE)
+        return QSize(THUMB_SIZE.width() + 24,
+                     (THUMB_SIZE.height() if picture else 0) + lines * option.fontMetrics.height() + 8)
+
+    def initStyleOption(self, option, index):  # noqa: N802 - Qt API
+        super().initStyleOption(option, index)
+        option.decorationAlignment = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom
+
+    def paint(self, painter, option, index):  # noqa: D102
+        drawn = QStyleOptionViewItem(option)
+        if drawn.state & QStyle.StateFlag.State_Selected:
+            tones = theme.shades(theme.is_dark(option.palette))
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(QColor(tones.toggle_on_border), 2))
+            painter.setBrush(QColor(tones.toggle_on_bg))
+            painter.drawRoundedRect(QRectF(option.rect).adjusted(1.5, 1.5, -1.5, -1.5), theme.RADIUS, theme.RADIUS)
+            painter.restore()
+            drawn.state &= ~QStyle.StateFlag.State_Selected
+        super().paint(painter, drawn, index)
+
+
+def picture_list(name: str) -> QListWidget:
+    """The narrow list beside the image: pictures one under another, each over its name."""
+    pictures = QListWidget()
+    pictures.setObjectName(name)
+    pictures.setViewMode(QListView.ViewMode.IconMode)
+    pictures.setFlow(QListView.Flow.TopToBottom)
+    pictures.setWrapping(False)
+    pictures.setMovement(QListView.Movement.Static)
+    pictures.setIconSize(THUMB_SIZE)
+    pictures.setSpacing(2)
+    pictures.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    pictures.setItemDelegate(PickedOutline(pictures))
+    return pictures
+
+
+def list_icon(image: Any, widget: QWidget) -> QIcon:
+    """``image`` as a picture of ``picture_list``, sharp on a scaled screen."""
+    ratio = widget.devicePixelRatioF()
+    picture = QPixmap.fromImage(image.scaled(THUMB_SIZE * ratio, Qt.AspectRatioMode.KeepAspectRatio,
+                                             Qt.TransformationMode.SmoothTransformation))
+    picture.setDevicePixelRatio(ratio)
+    return QIcon(picture)
+
+
+def said(text: str) -> QLabel:
+    """A line in the place of an image or of a puzzle."""
+    label = QLabel(text)
+    label.setWordWrap(True)
+    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    label.setMargin(20)
+    return label
 
 
 # ---------------------------------------------------------------------------
@@ -298,14 +346,16 @@ def _escape(text: str) -> str:
 class ReadingDeskImagePane(QWidget):
     """The desk's image side, in one frame for its three views:
 
-        [image controls     ] [view switcher]
-        [                   ] [list         ]
-        [ the image(s)      ] [             ]
+        [One at a time | All images | Puzzle images      6 images, Hide Image]
+        [ the shown image's name and controls ] [ list                       ]
+        [                                     ] [                            ]
+        [ the image(s)                        ] [ Add a manuscript           ]
 
     The image column lies beside the text; the narrow list column is on the outer edge (in
     Hebrew on the left, mirrored in English). The list is the thumbnails of every image in one
     at a time (choosing one shows it) and in all images (choosing one scrolls to it), and the
-    puzzles found, each with a check box, in puzzle images.
+    puzzles found, each with a check box, in puzzle images. "Add a manuscript" is under it in all
+    three: the next one's images come there. Everything is drawn in the window's own light or dark.
 
     ``image_chosen``: the reader chose another image in one at a time (``state.image_shown``
     is already set); the host shows its text. ``view_changed``: the reader chose another view
@@ -313,6 +363,7 @@ class ReadingDeskImagePane(QWidget):
     ``remove_requested``: a fragment's sys_id. ``move_requested``: a fragment's sys_id and -1
     (up) or +1 (down). ``arrange_requested``: the desk's fragments to a new puzzle.
     ``open_puzzle_requested``: a puzzle (a ``find_joins`` dict) to open in the Puzzle.
+    ``hide_requested``, ``add_requested``: Hide Image, and Add a manuscript.
     """
 
     image_chosen = pyqtSignal()
@@ -322,15 +373,17 @@ class ReadingDeskImagePane(QWidget):
     move_requested = pyqtSignal(str, int)
     arrange_requested = pyqtSignal()
     open_puzzle_requested = pyqtSignal(dict)
+    hide_requested = pyqtSignal()
+    add_requested = pyqtSignal()
 
     def __init__(self, parent: Optional[QWidget] = None, *, puzzle_options: Optional[Dict[str, Any]] = None):
         """``puzzle_options``: passed to ``PuzzleImagesView`` (stand-ins, in tests)."""
         super().__init__(parent)
         self.setObjectName('rd-image-pane')
-        self.setStyleSheet("#rd-image-pane { background: #1a1a2e; }")
         self._puzzle_options = dict(puzzle_options or {})
         self._state: Any = None
         self._image_lists: Dict[str, List[Dict[str, Any]]] = {}
+        self._pending: frozenset = frozenset()
         self._current_sys_id = ''
         self._document_desk = False
         self._loaders: List[ImageLoaderThread] = []
@@ -340,6 +393,8 @@ class ReadingDeskImagePane(QWidget):
         self._main_loader: Optional[ImageLoaderThread] = None
         self._stack_scroll: Optional[QScrollArea] = None
         self._stack_viewers: Dict[str, ZoomableScrollArea] = {}
+        self._places: Dict[str, tuple] = {}   # sys_id -> its line in the list, its card in the stack
+        self._to_reveal = ''
         self.viewers: List[ZoomableScrollArea] = []
         self.main_viewer: Optional[ZoomableScrollArea] = None
         self.strip: Optional[QListWidget] = None
@@ -349,49 +404,51 @@ class ReadingDeskImagePane(QWidget):
         # reason (an image list arriving) reuses them; choosing the view looks afresh.
         self._puzzles_found: Optional[tuple] = None
 
-        grid = QGridLayout(self)
-        grid.setContentsMargins(4, 4, 4, 4)
-        grid.setHorizontalSpacing(6)
-        grid.setVerticalSpacing(4)
-        self.head_cell = self._cell('rd-head', QHBoxLayout)
-        self.main_cell = self._cell('rd-main', QVBoxLayout)
-        self.side_cell = self._cell('rd-side', QVBoxLayout)
-        self.side_cell.setFixedWidth(SIDE_WIDTH)
+        self.head_cell = self._cell('rd-head')
+        self.main_cell = self._cell('rd-main')
+        self.side_cell = self._cell('rd-side')
 
-        switcher = QWidget()
-        switcher.setObjectName('rd-view-switcher')
-        switcher.setFixedWidth(SIDE_WIDTH)
-        buttons = QGridLayout(switcher)
-        buttons.setContentsMargins(0, 0, 0, 0)
-        buttons.setSpacing(0)
         self._view_group = QButtonGroup(self)
         self._view_group.setExclusive(True)
         self.view_buttons: Dict[str, QPushButton] = {}
-        for view, text, row, col, span in ((VIEW_ONE, "One at a time", 0, 0, 1), (VIEW_ALL, "All images", 0, 1, 1),
-                                           (VIEW_JOIN, "Puzzle images", 1, 0, 2)):
+        for view, text in ((VIEW_ONE, "One at a time"), (VIEW_ALL, "All images"), (VIEW_JOIN, "Puzzle images")):
             button = QPushButton(tr(text))
             button.setCheckable(True)
-            button.setStyleSheet(_SEGMENT_STYLE)
             button.setObjectName(f'rd-view-{view}')
-            button.setToolTip(tr(text))
-            button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             button.clicked.connect(lambda _checked=False, v=view: self._choose_view(v))
             self._view_group.addButton(button)
-            self.view_buttons[view] = button
-            buttons.addWidget(button, row, col, 1, span)
+            self.view_buttons[view] = flat(button)
+        self.count_label = QuietLabel(whole=True)
+        self.hide_button = _tool("visibility_off", tr("Hide Image"), self.hide_requested.emit)
+        self.add_button = ElidingButton(tr("Add a manuscript"))
+        set_icon(self.add_button, "library_add")
+        theme.set_role(self.add_button, theme.QUIET_ROLE)
+        self.add_button.clicked.connect(lambda _checked=False: self.add_requested.emit())
 
-        grid.addWidget(self.head_cell, 0, 0)
-        grid.addWidget(switcher, 0, 1)
-        grid.addWidget(self.main_cell, 1, 0)
-        grid.addWidget(self.side_cell, 1, 1)
+        self.side = QWidget()
+        grow_with_text(self.side, SIDE_WIDTH)
+        side = QVBoxLayout(self.side)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(4)
+        side.addWidget(self.side_cell, 1)
+        side.addWidget(self.add_button)
+        grid = QGridLayout(self)
+        grid.setContentsMargins(4, 0, 4, 0)
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(2)
+        switch = flow_group(*self.view_buttons.values(), spacing=0)
+        grid.addWidget(line(switch, after=(Group(self.count_label, self.hide_button),)), 0, 0, 1, 2)
+        grid.addWidget(self.head_cell, 1, 0)
+        grid.addWidget(self.main_cell, 2, 0)
+        grid.addWidget(self.side, 1, 1, 2, 1)
         grid.setColumnStretch(0, 1)
-        grid.setRowStretch(1, 1)
+        grid.setRowStretch(2, 1)
 
     @staticmethod
-    def _cell(name: str, layout_class) -> QWidget:
+    def _cell(name: str) -> QWidget:
         cell = QWidget()
         cell.setObjectName(name)
-        layout = layout_class(cell)
+        layout = QVBoxLayout(cell)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         return cell
@@ -411,10 +468,12 @@ class ReadingDeskImagePane(QWidget):
     # -- the host's side ----------------------------------------------------
 
     def set_desk(self, state: Any, image_lists: Dict[str, List[Dict[str, Any]]], *, current_sys_id: str = '',
-                 document_desk: bool = False) -> None:
-        """Redraw for the desk ``state`` (its entries and the reader's choices)."""
+                 document_desk: bool = False, pending: Iterable[str] = ()) -> None:
+        """Redraw for the desk ``state`` (its entries and the reader's choices). ``pending``: the
+        manuscripts whose image lists are on their way."""
         self._state = state
         self._image_lists = dict(image_lists)
+        self._pending = frozenset(pending)
         self._current_sys_id = current_sys_id or ''
         self._document_desk = bool(document_desk)
         self._rebuild()
@@ -431,6 +490,17 @@ class ReadingDeskImagePane(QWidget):
             return None
         return self._stack_scroll.verticalScrollBar()
 
+    def stack_marks(self) -> tuple:
+        """Where each manuscript begins in the all-images stack, and its scroll bar's greatest value
+        (``in_step``)."""
+        return ([card.y() for _item, card in self._places.values() if card is not None],
+                self._stack_scroll.verticalScrollBar().maximum())
+
+    def reveal(self, sys_id: str) -> None:
+        """A manuscript just added: its images brought into sight, now or once their list is here."""
+        self._to_reveal = sys_id
+        self._bring_into_sight()
+
     def shutdown(self) -> None:
         """Let every loader go (the desk is being left)."""
         self._retire_loaders()
@@ -444,8 +514,9 @@ class ReadingDeskImagePane(QWidget):
             self._sync_buttons()
             return
         self._state.image_view = view
+        self._to_reveal = ''
         self._puzzles_found = None  # entering the puzzles looks for them afresh
-        self._rebuild()
+        self._rebuild(another_view=True)
         self.view_changed.emit()
 
     def _sync_buttons(self) -> None:
@@ -463,13 +534,17 @@ class ReadingDeskImagePane(QWidget):
         self._thumb_running = 0
         self._main_loader = None
 
-    def _rebuild(self) -> None:
+    def _rebuild(self, another_view: bool = False) -> None:
+        # A redraw for something that arrived leaves the reader where they were.
+        kept = None if another_view else [area and area.verticalScrollBar().value()
+                                          for area in (self.strip, self._stack_scroll)]
         self._retire_loaders()
         if self.puzzle_view is not None and not sip.isdeleted(self.puzzle_view):
             self.puzzle_view.shutdown()
         self.puzzle_view = None
         self._stack_scroll = None
         self._stack_viewers = {}
+        self._places = {}
         self.viewers = []
         self.main_viewer = None
         self.strip = None
@@ -482,12 +557,33 @@ class ReadingDeskImagePane(QWidget):
             return
         images = desk_images(self._state.entries, self._image_lists)
         view = self.current_view()
+        self.count_label.setText(f"{len(images)} {tr('images')}")
+        self.count_label.setVisible(view != VIEW_JOIN)
         if view == VIEW_JOIN:
             self._build_puzzles()
         elif view == VIEW_ONE:
             self._build_one(images)
         else:
             self._build_all(images)
+        QTimer.singleShot(0, lambda: self._settle(kept))    # once it is laid out
+
+    def _settle(self, kept: Optional[list]) -> None:
+        if sip.isdeleted(self):
+            return
+        for area, value in zip((self.strip, self._stack_scroll), kept or ()):
+            if area is not None and value and not sip.isdeleted(area):
+                area.verticalScrollBar().setValue(value)
+        self._bring_into_sight()
+
+    def _bring_into_sight(self) -> None:
+        item, card = self._places.get(self._to_reveal) or (None, None)
+        if item is None or self.strip is None or sip.isdeleted(self.strip):
+            return
+        self.strip.scrollToItem(item, QAbstractItemView.ScrollHint.PositionAtTop)
+        if card is not None and self._stack_scroll is not None:
+            self._stack_scroll.verticalScrollBar().setValue(card.y())
+        if self._to_reveal not in self._pending:
+            self._to_reveal = ''
 
     def _load(self, url: str, on_image: Callable[[Any], None], on_failed: Callable[[], None]) -> ImageLoaderThread:
         loader = ImageLoaderThread(url)
@@ -497,46 +593,39 @@ class ReadingDeskImagePane(QWidget):
         loader.start()
         return loader
 
-    def _no_images(self) -> QLabel:
-        none = QLabel(tr("No images available"))
-        none.setStyleSheet("color: #95a5a6; padding: 20px; font-style: italic;")
-        none.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        return none
+    def _none_yet(self, sys_id: str) -> str:
+        return tr("Loading...") if sys_id in self._pending else tr("No images available")
 
-    # The list column: every image, under its fragment's name --------------------
+    # The list column: every image, under its manuscript's name ------------------
 
     def _build_strip(self, images: List[Dict[str, Any]], on_pick: Callable[[Dict[str, Any]], None]) -> QListWidget:
-        strip = QListWidget()
-        strip.setObjectName('rd-filmstrip')
-        strip.setViewMode(QListView.ViewMode.IconMode)
-        strip.setFlow(QListView.Flow.TopToBottom)
-        strip.setWrapping(False)
-        strip.setMovement(QListView.Movement.Static)
-        strip.setIconSize(THUMB_SIZE)
-        strip.setSpacing(2)
-        strip.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        strip.setStyleSheet(
-            "QListWidget { background: #111827; border: none; color: #e5e7eb; font-size: 10px; }"
-            "QListWidget::item:selected { background: #2d6a4f; border: 2px solid #52b788; }")
+        strip = picture_list('rd-filmstrip')
         strip.setAccessibleName(tr("All images"))
-        width = SIDE_WIDTH - 12
-        last_fragment = None
-        for image in images:
-            if image['frag_idx'] != last_fragment:
-                last_fragment = image['frag_idx']
-                heading = QListWidgetItem(image['shelfmark'])
-                heading.setFlags(Qt.ItemFlag.NoItemFlags)
-                heading.setToolTip(image['shelfmark'])
-                heading.setForeground(Qt.GlobalColor.lightGray)
-                heading.setSizeHint(QSize(width, 18))
-                strip.addItem(heading)
-            item = QListWidgetItem(image['label'])
-            item.setData(Qt.ItemDataRole.UserRole, image['key'])
-            item.setToolTip(f"{image['shelfmark']} {image['label']}")
-            item.setSizeHint(QSize(width, THUMB_SIZE.height() + 22))
-            item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom)
-            strip.addItem(item)
-            self._thumb_items[image['key']] = item
+        for frag_idx, entry in enumerate(self._state.entries):
+            heading = QListWidgetItem(entry.shelfmark)
+            heading.setFlags(Qt.ItemFlag.NoItemFlags)
+            heading.setToolTip(entry.shelfmark)
+            heading.setForeground(strip.palette().text())
+            font = heading.font()
+            font.setBold(True)
+            heading.setFont(font)
+            heading.setData(ROOM_ROLE, (False, 1))
+            strip.addItem(heading)
+            self._places[entry.sys_id] = (heading, None)
+            own = [image for image in images if image['frag_idx'] == frag_idx]
+            if not own:
+                nothing = QListWidgetItem(self._none_yet(entry.sys_id))
+                nothing.setFlags(Qt.ItemFlag.NoItemFlags)
+                nothing.setData(ROOM_ROLE, (False, 2))
+                strip.addItem(nothing)
+            for image in own:
+                item = QListWidgetItem(image['label'])
+                item.setData(Qt.ItemDataRole.UserRole, image['key'])
+                item.setToolTip(f"{image['shelfmark']} {image['label']}")
+                item.setData(ROOM_ROLE, (True, 1))
+                item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+                strip.addItem(item)
+                self._thumb_items[image['key']] = item
         by_key = {i['key']: i for i in images}
 
         def picked(item: QListWidgetItem) -> None:
@@ -549,49 +638,36 @@ class ReadingDeskImagePane(QWidget):
         self.strip = strip
         return strip
 
+    def _place_tools(self, frag_idx: int) -> QWidget:
+        return place_tools(self._state.entries[frag_idx].sys_id, frag_idx, len(self._state.entries),
+                           self.move_requested.emit, self.remove_requested.emit)
+
     # All images ------------------------------------------------------------
 
     def _build_all(self, images: List[Dict[str, Any]]) -> None:
-        count = QLabel(f"{len(images)} {tr('images')}")
-        count.setStyleSheet("color: #a7d8c0; font-size: 11px; padding: 0 4px;")
-        self._fill(self.head_cell, count)
+        self._fill(self.side_cell, self._build_strip(images, self._scroll_to))
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("background: #1a1a2e;")
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         container = QWidget()
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(5)
-        by_fragment: Dict[int, List[Dict[str, Any]]] = {}
-        for image in images:
-            by_fragment.setdefault(image['frag_idx'], []).append(image)
+        layout.setSpacing(4)
         for frag_idx, entry in enumerate(self._state.entries):
-            header = QWidget()
-            header.setObjectName(f"rd-img-frag-{frag_idx}")
-            header.setStyleSheet("background: #34495e;")
-            header_layout = QHBoxLayout(header)
-            header_layout.setContentsMargins(8, 4, 4, 4)
-            name = _name_label({'sys_id': entry.sys_id, 'shelfmark': entry.shelfmark}, self._current_sys_id,
-                               self.navigate_requested.emit)
-            name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            header_layout.addWidget(name, 1)
-            for button in move_buttons(entry.sys_id, frag_idx, len(self._state.entries), self.move_requested.emit):
-                header_layout.addWidget(button)
-            header_layout.addWidget(_small_button("close", tr("Remove"),
-                                                  lambda sid=entry.sys_id: self.remove_requested.emit(sid)))
-            layout.addWidget(header)
-            fragment_images = by_fragment.get(frag_idx, [])
-            if not fragment_images:
-                layout.addWidget(self._no_images())
-                continue
-            for image in fragment_images:
-                viewer = ZoomableScrollArea(always_dark=True)
+            card = Panel(line(flow_group(_name_button(entry.sys_id, entry.shelfmark, self.navigate_requested.emit)),
+                              after=(self._place_tools(frag_idx),)), card=True)
+            card.setObjectName(f"rd-img-frag-{frag_idx}")
+            layout.addWidget(card)
+            self._places[entry.sys_id] = (self._places[entry.sys_id][0], card)
+            own = [image for image in images if image['frag_idx'] == frag_idx]
+            if not own:
+                layout.addWidget(said(self._none_yet(entry.sys_id)))
+            for image in own:
+                viewer = ZoomableScrollArea()
                 viewer.setObjectName(f"rd-viewer-{frag_idx}-{image['index']}")
                 viewer.setMinimumHeight(400)
                 viewer.setMaximumHeight(600)
-                label = QLabel(f"  {_escape(image['label'])}")
-                label.setStyleSheet("color: #bdc3c7; font-size: 11px;")
-                layout.addWidget(image_controls(viewer, [label]))
+                layout.addWidget(line(flow_group(_side_label(image['label'])), after=(image_tools(viewer),)))
                 layout.addWidget(viewer)
                 self.viewers.append(viewer)
                 self._stack_viewers[image['key']] = viewer
@@ -606,7 +682,6 @@ class ReadingDeskImagePane(QWidget):
         scroll.setWidget(container)
         self._stack_scroll = scroll
         self._fill(self.main_cell, scroll)
-        self._fill(self.side_cell, self._build_strip(images, self._scroll_to))
 
     def _scroll_to(self, image: Dict[str, Any]) -> None:
         """All images: a thumbnail brings its image into view."""
@@ -622,7 +697,8 @@ class ReadingDeskImagePane(QWidget):
             self._thumb_queue.append((image['key'], image['url']))
         shown = shown_image(images, self._state.image_shown or None, self._current_sys_id)
         if shown is None:
-            self._fill(self.main_cell, self._no_images())
+            waiting = any(entry.sys_id in self._pending for entry in self._state.entries)
+            self._fill(self.main_cell, said(tr("Loading...") if waiting else tr("No images available")))
         else:
             # The shown image's own load fills its thumbnail; no second download of it.
             self._thumb_queue = [q for q in self._thumb_queue if q[0] != shown['key']]
@@ -635,15 +711,11 @@ class ReadingDeskImagePane(QWidget):
             _retire_worker(self._main_loader, 'image_loaded', 'load_failed')
             self._loaders = [w for w in self._loaders if w is not self._main_loader]
             self._main_loader = None
-        viewer = ZoomableScrollArea(always_dark=True)
+        viewer = ZoomableScrollArea()
         viewer.setObjectName('rd-viewer-shown')
-        name = _name_label(image, self._current_sys_id, self.navigate_requested.emit)
-        side = QLabel(_escape(image['label']))
-        side.setToolTip(image['label'])
-        side.setStyleSheet("color: #bdc3c7; font-size: 11px;")
-        remove = _small_button("close", tr("Remove"), lambda sid=image['sys_id']: self.remove_requested.emit(sid))
-        moves = move_buttons(image['sys_id'], image['frag_idx'], len(self._state.entries), self.move_requested.emit)
-        self._fill(self.head_cell, image_controls(viewer, [name, side], moves + [remove]))
+        name = _name_button(image['sys_id'], image['shelfmark'], self.navigate_requested.emit)
+        self._fill(self.head_cell, line(flow_group(name, _side_label(image['label']), spacing=0),
+                                        after=(image_tools(viewer), self._place_tools(image['frag_idx']))))
         self._fill(self.main_cell, viewer)
         self.main_viewer = viewer
         self.shown_key = image['key']
@@ -683,9 +755,7 @@ class ReadingDeskImagePane(QWidget):
         item = self._thumb_items.get(key)
         if item is None or image is None or image.isNull() or not item.icon().isNull():
             return
-        icon = QPixmap.fromImage(image.scaled(
-            THUMB_SIZE, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        item.setIcon(QIcon(icon))
+        item.setIcon(list_icon(image, self))
 
     # Puzzle images -----------------------------------------------------------
 

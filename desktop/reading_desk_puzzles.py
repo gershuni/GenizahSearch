@@ -27,17 +27,18 @@ import io
 from collections import OrderedDict
 from typing import Any, Callable, Dict, List, Optional
 
-from PyQt6.QtCore import QSize, QThread, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon, QImage, QPixmap
+from PyQt6.QtCore import QThread, Qt, pyqtSignal
+from PyQt6.QtGui import QImage, QPixmap
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QVBoxLayout,
-    QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidgetItem, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 from PyQt6 import sip
 
 from desktop import theme
 from desktop.gui_threads import _retire_worker
-from desktop.reading_desk_images import SIDE_WIDTH, _escape, bounded_image, image_controls
+from desktop.browse_bars import Group, flat, line
+from desktop.reading_desk_images import ROOM_ROLE, bounded_image, image_tools, list_icon, picture_list, said
+from desktop.ui_widgets import ElidingLabel
 from desktop.viewers import ZoomableScrollArea
 from genizah_core import get_logger, tr
 from shared.reading_desk_puzzles import (
@@ -300,31 +301,22 @@ class PuzzleImagesView(QWidget):
         self.new_button = QPushButton(tr('New Puzzle'))
         self.new_button.setObjectName('rd-puzzle-new')
         self.new_button.setToolTip(tr('Arrange the fragments on the desk in another puzzle: another page, or the other side'))
-        self.new_button.setStyleSheet("color: #a7d8c0; background: transparent; border: 1px solid #40916c; padding: 2px 8px;")
+        flat(self.new_button, "tool:puzzle")
         self.new_button.clicked.connect(lambda _checked=False: self.arrange_requested.emit())
         self.new_button.setVisible(False)  # until there is a puzzle to add another to
         head_layout.addWidget(self.new_button)
 
-        self.side = QListWidget(self)
-        self.side.setObjectName('rd-puzzle-list')
+        self.side = picture_list('rd-puzzle-list')     # as the thumbnails: a picture over its name
+        self.side.setParent(self)
         self.side.setAccessibleName(tr('Puzzles shown'))
         self.side.setToolTip(tr('Choose the puzzles to show.'))
-        # As the thumbnails are listed: each puzzle's picture over its name, its box beside.
-        self.side.setViewMode(QListView.ViewMode.IconMode)
-        self.side.setFlow(QListView.Flow.TopToBottom)
-        self.side.setWrapping(False)
-        self.side.setMovement(QListView.Movement.Static)
         self.side.setWordWrap(True)
-        self.side.setIconSize(QSize(96, 72))
-        self.side.setSpacing(4)
-        self.side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.side.setStyleSheet("QListWidget { background: #111827; border: none; color: #e5e7eb; font-size: 10px; }")
         self.side.itemChanged.connect(self._choose)
 
         if known is not None:
             self._draw(known)
         else:
-            self._set_content(self._message(tr('Looking for puzzles of these fragments…')))
+            self._set_content(said(tr('Looking for puzzles of these fragments…')))
 
     def begin(self) -> None:
         """Look for the puzzles (nothing to do when they were known)."""
@@ -354,13 +346,6 @@ class PuzzleImagesView(QWidget):
 
     # -- drawing -------------------------------------------------------------
 
-    def _message(self, text: str) -> QLabel:
-        label = QLabel(text)
-        label.setWordWrap(True)
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        label.setStyleSheet("color: #cbd5e1; padding: 24px 8px;")
-        return label
-
     def _set_content(self, widget: QWidget) -> None:
         if self._content is not None:
             self._layout.removeWidget(self._content)
@@ -373,6 +358,7 @@ class PuzzleImagesView(QWidget):
         """The list column and the puzzles on show."""
         self.joins = joins
         self.new_button.setVisible(bool(joins))
+        self.side.setVisible(bool(joins))
         shown_ids = {j['id'] for j in shown_joins(joins, self._state.puzzles_shown)}
         self.side.blockSignals(True)
         self.side.clear()
@@ -380,7 +366,7 @@ class PuzzleImagesView(QWidget):
             item = QListWidgetItem(join_label(join, tr))
             item.setData(Qt.ItemDataRole.UserRole, join['id'])
             item.setToolTip(join_label(join, tr))
-            item.setSizeHint(QSize(SIDE_WIDTH - 14, 72 + 46))
+            item.setData(ROOM_ROLE, (True, 3))
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             # A lone puzzle is always shown: there is nothing to choose.
             flags = Qt.ItemFlag.ItemIsEnabled | (Qt.ItemFlag.ItemIsUserCheckable if len(joins) > 1 else Qt.ItemFlag.NoItemFlags)
@@ -388,8 +374,7 @@ class PuzzleImagesView(QWidget):
             item.setCheckState(Qt.CheckState.Checked if join['id'] in shown_ids else Qt.CheckState.Unchecked)
             cached = _PICTURES.get(_picture_key(join))
             if cached is not None:
-                item.setIcon(QIcon(QPixmap.fromImage(cached[0].scaled(
-                    self.side.iconSize(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))))
+                item.setIcon(list_icon(cached[0], self.side))
             self.side.addItem(item)
         self.side.blockSignals(False)
         self._draw_shown()
@@ -412,7 +397,7 @@ class PuzzleImagesView(QWidget):
         if not joins:
             box = QWidget()
             layout = QVBoxLayout(box)
-            layout.addWidget(self._message(tr('No puzzle of these fragments yet.')))
+            layout.addWidget(said(tr('No puzzle of these fragments yet.')))
             arrange = QPushButton(tr('Arrange in Puzzle'))
             arrange.setObjectName('rd-puzzle-arrange')
             theme.set_role(arrange, theme.PRIMARY_ROLE)
@@ -423,7 +408,7 @@ class PuzzleImagesView(QWidget):
             return
         shown = shown_joins(joins, self._state.puzzles_shown)
         if not shown:
-            self._set_content(self._message(tr('Choose the puzzles to show.')))
+            self._set_content(said(tr('Choose the puzzles to show.')))
             return
         stack = QWidget()
         stack_layout = QVBoxLayout(stack)
@@ -438,7 +423,7 @@ class PuzzleImagesView(QWidget):
             scroll = QScrollArea()
             scroll.setObjectName('rd-puzzle-stack')
             scroll.setWidgetResizable(True)
-            scroll.setStyleSheet("background: #1a1a2e;")
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
             stack_layout.addStretch()
             scroll.setWidget(stack)
             self._set_content(scroll)
@@ -446,23 +431,26 @@ class PuzzleImagesView(QWidget):
 
     def _draw_puzzle(self, layout: QVBoxLayout, join: Dict[str, Any], alone: bool) -> None:
         """One puzzle: its name, the image controls and "Open in Puzzle", then its picture."""
-        viewer = ZoomableScrollArea(always_dark=True)
+        viewer = ZoomableScrollArea()
         viewer.setObjectName(f"rd-puzzle-{join['id']}")
         if alone:
             viewer.setMinimumHeight(300)
         else:
             viewer.setMinimumHeight(400)
             viewer.setMaximumHeight(600)
-        name = QLabel(f"<b style='color: #e5e7eb;'>{_escape(join_label(join, tr))}</b>")
-        name.setTextFormat(Qt.TextFormat.RichText)
+        name = ElidingLabel()                       # a long name never widens the image side
         name.setToolTip(join_label(join, tr))
-        open_button = QPushButton(tr('Open in Puzzle'))
+        name.setTextFormat(Qt.TextFormat.PlainText)
+        name.setText(join_label(join, tr))
+        name.setContentsMargins(theme.NARROW_PADDING_H, 0, theme.NARROW_PADDING_H, 0)   # as an image's name
+        font = name.font()
+        font.setBold(True)
+        name.setFont(font)
+        open_button = flat(QPushButton(tr('Open in Puzzle')), "tool:puzzle")
         open_button.setObjectName('rd-puzzle-open')
-        open_button.setStyleSheet("color: #a7d8c0; background: transparent; border: none; padding: 1px 6px;")
         open_button.clicked.connect(lambda _checked=False, j=join: self.open_requested.emit(dict(j)))
-        layout.addWidget(image_controls(viewer, [name], [open_button]))
+        layout.addWidget(line(name, after=(Group(open_button), image_tools(viewer))))
         note = QLabel()
-        note.setStyleSheet("color: #fbbf24; font-size: 11px; padding: 0 6px;")
         note.setWordWrap(True)
         note.setVisible(False)
         layout.addWidget(note)
@@ -492,8 +480,7 @@ class PuzzleImagesView(QWidget):
             item = self.side.item(i)
             if item.data(Qt.ItemDataRole.UserRole) == join['id'] and item.icon().isNull():
                 self.side.blockSignals(True)
-                item.setIcon(QIcon(QPixmap.fromImage(image.scaled(
-                    self.side.iconSize(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))))
+                item.setIcon(list_icon(image, self.side))
                 self.side.blockSignals(False)
 
     def _next_picture(self) -> None:

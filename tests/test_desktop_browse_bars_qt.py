@@ -405,7 +405,7 @@ def test_the_arrows_are_large_enough_to_press_and_named(browse):
 
 def test_words_where_an_icon_alone_is_not_understood(browse):
     w, _tab = browse
-    assert (w.btn_b_add_to_view.text(), w.btn_b_translations.text()) == (tr("Add to View"), tr("Translations"))
+    assert (w.btn_b_desk.text(), w.btn_b_translations.text()) == (tr("Reading Desk"), tr("Translations"))
     assert w.browse_find_input.placeholderText() == "" and w.browse_find_input.accessibleName()
     assert tr("Find:") in [label.text() for label in w.browse_find_input.parentWidget().findChildren(QLabel)]
     sites = w.btn_b_catalog.parentWidget()

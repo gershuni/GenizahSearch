@@ -24,13 +24,13 @@ from bisect import bisect_right
 from PyQt6 import sip
 from PyQt6.QtCore import QObject, QSize, Qt, QTimer
 from PyQt6.QtGui import QPixmap
-from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from desktop import edit_mode, theme
-from desktop.browse_bars import QuietLabel, credit_line, flat
+from desktop.browse_bars import QuietLabel, credit_line
 from desktop.gui_threads import _retire_worker
 from desktop.image_loader import ImageLoaderThread
-from desktop.reading_desk_images import ImageAdjustButton, bounded_image, full_image_url, reset_view
+from desktop.reading_desk_images import bounded_image, full_image_url, image_tools
 from desktop.viewers import ZoomableScrollArea, default_source, detect_external_provider, with_oxford_folio
 from desktop.widgets import _get_folio_image_index, _get_folio_number_from_shelfmark, text_lines_to_html
 from genizah_core import CURRENT_LANG, Config, get_logger, tr
@@ -159,12 +159,6 @@ def nli_credit(meta):
 
 # -- the images' pane ---------------------------------------------------------------------------------
 
-def _tool(icon, tip, pressed):
-    button = flat(QToolButton(), icon, tip=tip)
-    button.clicked.connect(lambda _checked=False: pressed())
-    return button
-
-
 class PageBlock(QWidget):
     """One page: its name and its image's controls, the image, and the credit under it. ``fill``
     fetches the image, ``empty`` lets it go."""
@@ -172,7 +166,7 @@ class PageBlock(QWidget):
     def __init__(self, page):
         super().__init__()
         self.page = page
-        self.viewer = self.loader = None
+        self.viewer = self.loader = self._tools = None
         self.url = self.credit = ""
         column = QVBoxLayout(self)
         column.setContentsMargins(4, 0, 4, 6)
@@ -193,7 +187,6 @@ class PageBlock(QWidget):
         self.said.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.said.setVisible(False)
         column.addWidget(self.said)
-        self._tools = []
 
     def fill(self, found):
         """*found*: the page's ``(address, credit)``, asked for now."""
@@ -202,14 +195,8 @@ class PageBlock(QWidget):
         self.url, self.credit = found()
         self.viewer = viewer = ZoomableScrollArea()
         self.layout().insertWidget(1, viewer, 1000)
-        self._tools = [_tool("zoom_out", tr("Zoom out"), viewer.zoom_out),
-                       _tool("zoom_in", tr("Zoom in"), viewer.zoom_in),
-                       _tool("rotate_left", tr("Rotate Left 90"), lambda: viewer.rotate_view(-90)),
-                       _tool("rotate_right", tr("Rotate Right 90"), lambda: viewer.rotate_view(90)),
-                       flat(ImageAdjustButton(viewer, styled=False)),
-                       _tool("restart_alt", tr("Reset View"), lambda: reset_view(viewer))]
-        for tool in self._tools:
-            self._head.addWidget(tool)
+        self._tools = image_tools(viewer)
+        self._head.addWidget(self._tools)
         self._ask(self.url)
 
     def _ask(self, url):
@@ -254,11 +241,11 @@ class PageBlock(QWidget):
 
     def empty(self):
         self._let_go()
-        for widget in [self.viewer, *self._tools]:
+        for widget in (self.viewer, self._tools):
             if widget is not None and not sip.isdeleted(widget):
                 widget.setParent(None)
                 widget.deleteLater()
-        self.viewer, self._tools = None, []
+        self.viewer = self._tools = None
         self._say("")
 
 

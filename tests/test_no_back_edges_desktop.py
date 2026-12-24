@@ -45,6 +45,7 @@ DESKTOP_MODULES = [
     "desktop/pdf_image_controller.py",
     "desktop/pdf_page_renderer.py",
     "desktop/puzzle.py",
+    "desktop/reading_desk_bar.py",       # the Reading Desk's bar, and the way in to it
     "desktop/reading_desk_images.py",    # the Reading Desk's image side, three views (GS-294)
     "desktop/reading_desk_puzzles.py",   # the Reading Desk's puzzle images (GS-294)
     "desktop/reading_desk_text.py",      # the Reading Desk's text side, a document's text once (GS-307)

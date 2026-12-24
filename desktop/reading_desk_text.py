@@ -3,51 +3,53 @@
 
 Two ways to show a desk's text:
 
-* **Per fragment** -- every fragment's text, one under another, each with its own
-  [Change version] (or, with one image on show, that image's fragment alone, and of its
-  automatic transcription that image's page alone).
+* **Per fragment** -- every fragment's text, one under another (or, with one image on show, that
+  image's fragment alone, and of its automatic transcription that image's page alone). Over each is
+  one line: its shelfmark, which opens it in Browse, and at the far end its version, which opens the
+  list of its versions (``version_menu``).
 * **The document** -- on a PGP document's desk (``shared/reading_desk_document.py``, the
   website's document mode): the document's own edition or translation, once, never another
-  document's, with a switch between Edition, Translation and By fragment (GS-307). The edition
-  on show is chosen with [Change version] or with the Version chooser above the text, whose item
-  the Cite bar credits. By fragment opens each fragment on a transcription of its own (its FGP
+  document's, with a switch between Edition, Translation and By fragment (GS-307). Its version
+  is chosen in the line over it, as a fragment's. By fragment opens each fragment on a transcription of its own (its FGP
   edition, else the automatic one): the PGP sources it lists are the document's.
 
-``genizah_app.py`` keeps the desk's state and calls in here; nothing here imports it.
+The window's Version chooser is not in sight on the desk; it holds what is on show all the same, and
+the Cite bar credits its item. ``genizah_app.py`` keeps the desk's state and calls in here; nothing here imports it.
 """
 from __future__ import annotations
 
 import html as _html_mod
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QActionGroup, QCursor
+from PyQt6.QtWidgets import QApplication, QMenu
+
+from desktop import theme
+from genizah_core import CURRENT_LANG
 from shared.reading_desk_document import (
     VIEW_FRAGMENTS, VIEW_TRANSLATION, chosen_source, document_view, source_labels, text_direction,
     view_sources, views_on_offer,
 )
 
-# The links of the document text (genizah_app.py: the text pane's anchorClicked).
+# The links of the text (genizah_app.py: _on_browse_link_clicked).
 LINK_VIEW = 'genizah://rd-doc-view/'
 LINK_SOURCE = 'genizah://rd-doc-source'
+LINK_OPEN = 'genizah://rd-navigate/'
+LINK_VERSION = 'genizah://rd-version/'
 
 _VIEW_LABELS = {'edition': 'Edition', 'translation': 'Translation', VIEW_FRAGMENTS: 'By fragment'}
 
-# The text pane's colours, light and dark: its rows (a fragment's name, the edition's attribution, a
-# page break) are drawn in the pane's own theme, never a light block on the dark one.
-_LIGHT = {'row': '#ecf0f1', 'page': '#f8f9fa', 'page_line': '#ced4da', 'muted': '#6c757d', 'empty': '#95a5a6',
-          'link': '#2980b9', 'version': '#8e44ad', 'remove': '#e74c3c', 'chosen': '#15803d'}
-_DARK = {'row': '#2a323c', 'page': '#262b31', 'page_line': '#3b434d', 'muted': '#9aa3ad', 'empty': '#8a949e',
-         'link': '#5dade2', 'version': '#c39bd3', 'remove': '#f1948a', 'chosen': '#4ade80'}
+#: A version's name in the line over its text is cut at this many letters; the list has it whole.
+VERSION_LETTERS = 48
 
 
-def theme_colours(widget=None) -> Dict[str, str]:
-    """The pane's colours for ``widget``'s theme: dark when its window is dark (the app's own test,
-    genizah_app.py), else light."""
-    try:
-        from PyQt6.QtGui import QPalette
-        dark = widget is not None and widget.palette().color(QPalette.ColorRole.Window).lightness() < 128
-    except Exception:
-        dark = False
-    return _DARK if dark else _LIGHT
+def theme_colours(widget=None) -> Dict[str, Any]:
+    """The lines' colours, those of Browse's card in ``widget``'s theme, and their letters: the
+    program's own font and size (light and the application's font without a widget)."""
+    tones = theme.shades(widget is not None and theme.is_dark(widget.palette()))
+    return {'row': tones.card_bg, 'link': tones.primary_text, 'muted': tones.muted_text,
+            'family': QApplication.font().family(), 'size': theme.text_pt()}
 
 
 # -- one fragment's texts ----------------------------------------------------------------------
@@ -79,7 +81,7 @@ def source_options(entry, tr: Callable[[str], str], pgpid: Optional[int] = None)
     """(label, key) for each text of a fragment that has one: its sources, then the automatic
     transcription (key 'v08'). ``pgpid``: ``fragment_scope``, which leaves out another document's
     PGP sources."""
-    from shared.fgp_service import source_provider
+    from shared.fgp_service import number_repeated_labels, source_provider, source_relation_kind
     options = []
     for position, src in enumerate(entry.sources or []):
         if not (src.get('content') or '').strip() or not _offered(src, pgpid):
@@ -87,16 +89,18 @@ def source_options(entry, tr: Callable[[str], str], pgpid: Optional[int] = None)
         relation = src.get('doc_relation', '') or ''
         scholar = src.get('source_scholar', 'Unknown')
         language = src.get('language', '')
-        if 'Edition' in relation:
+        if source_provider(src) == 'fgp':       # named as Browse's chooser names it
+            label = (f"FGP {language} {tr('Translation')}".replace('  ', ' ')
+                     if source_relation_kind(src) == 'translation' else tr('FGP Transcription'))
+        elif 'Edition' in relation:
             label = f"{tr('Edition')}: {scholar}"
         elif 'Translation' in relation:
             label = (f"{tr('Translation')} ({language}): {scholar}" if language
                      else f"{tr('Translation')}: {scholar}")
         else:
             label = f"{relation}: {scholar}"
-        if source_provider(src) == 'fgp':
-            label = f"FGP {label}"
         options.append((label, source_key(src, position)))
+    options = list(zip(number_repeated_labels([label for label, _key in options]), [key for _label, key in options]))
     options.append(("V0.8 (HTR)", 'v08'))
     return options
 
@@ -218,101 +222,140 @@ def document_options(state, document: Dict[str, Any], view: str,
     return items, current
 
 
-def ask_source(parent, state, document: Dict[str, Any], tr: Callable[[str], str]) -> bool:
-    """[Change version] of the document's text: the reader picks one of its editions (or
-    translations). True when the choice changed."""
-    from PyQt6.QtWidgets import QInputDialog
+def version_menu(parent, options: List[Tuple[str, Any]], current: Any, chosen: Callable[[Any], Any]):
+    """The versions of one text in a list at the pointer, the one on show marked: ``options`` as
+    (label, key), ``chosen(key)`` called for the one picked."""
+    menu = QMenu(parent)
+    menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    group = QActionGroup(menu)
+    for label, key in options:
+        action = menu.addAction(label.replace('&', '&&'))
+        action.setCheckable(True)
+        action.setChecked(key == current)
+        action.triggered.connect(lambda _on=False, one=key: chosen(one))
+        group.addAction(action)
+    menu.popup(QCursor.pos())
+    return menu
+
+
+def _ask_source(parent, state, document: Dict[str, Any], tr: Callable[[str], str], changed: Callable[[], Any]):
+    """The versions of the document's text: its editions (or translations)."""
     view = desk_view(state, document)
     sources = view_sources(document, view) if view not in (None, VIEW_FRAGMENTS) else []
     if len(sources) < 2:
-        return False
-    labels = source_labels(sources, view, tr)
+        return None
     shown = shown_source(state, document, view)
-    current = next((i for i, src in enumerate(sources) if src is shown), 0)
-    choice, ok = QInputDialog.getItem(parent, tr("Select Version"), tr("Select Version"), labels, current, False)
-    if not ok or choice not in labels:
-        return False
-    return choose_source(state, view, sources[labels.index(choice)].get('id'))
+
+    def picked(index):
+        if choose_source(state, view, sources[index].get('id')):
+            changed()
+    return version_menu(parent, [(label, i) for i, label in enumerate(source_labels(sources, view, tr))],
+                        next((i for i, src in enumerate(sources) if src is shown), 0), picked)
 
 
-def follow_link(parent, state, document: Dict[str, Any], url: str, tr: Callable[[str], str]) -> bool:
-    """A link of the document text: a view, or [Change version]. True when the text changed."""
+def follow_link(parent, state, document: Dict[str, Any], url: str, tr: Callable[[str], str],
+                changed: Callable[[], Any]) -> None:
+    """A link of the document text: a view, or its version. ``changed()`` is called when the text is
+    another one."""
     if url.startswith(LINK_VIEW):
-        return choose_view(state, url[len(LINK_VIEW):])
-    if url == LINK_SOURCE:
-        return ask_source(parent, state, document, tr)
-    return False
+        if choose_view(state, url[len(LINK_VIEW):]):
+            changed()
+    elif url == LINK_SOURCE:
+        _ask_source(parent, state, document, tr, changed)
 
 
 def _document_head(state, document: Dict[str, Any], view: str, tr: Callable[[str], str],
-                   c: Dict[str, str]) -> List[str]:
+                   c: Dict[str, Any]) -> List[str]:
     """The switch between the views, and how much of the document is on the desk."""
     parts = []
     for name in views_on_offer(document):
         label = _html_mod.escape(tr(_VIEW_LABELS[name]))
-        if name == view:
-            parts.append(f"<b style='color: {c['chosen']};'>{label}</b>")
-        else:
-            parts.append(f"<a href='{LINK_VIEW}{name}' style='color: {c['link']}; text-decoration: none;'>{label}</a>")
-    html = ["<div style='padding: 2px 10px 6px 10px;'>" + ' &nbsp;|&nbsp; '.join(parts) + "</div>"]
+        parts.append(f"<b>{label}</b>" if name == view else
+                     f"<a href='{LINK_VIEW}{name}' style='color: {c['link']}; text-decoration: none;'>{label}</a>")
+    side = 'right' if CURRENT_LANG == 'he' else 'left'
+    html = [f"<p align='{side}' style='margin-top: 2px; margin-bottom: 6px; font-family: {c['family']}; "
+            f"font-size: {c['size']:g}pt;'>" + ' &nbsp;|&nbsp; '.join(parts) + "</p>"]
     if document['fragments_on_desk'] < document['fragments_total']:
-        line = tr("{on} of this document's {total} fragments are on the desk").format(
-            on=document['fragments_on_desk'], total=document['fragments_total'])
-        html.append(f"<div style='padding: 0 10px 6px 10px; color: {c['muted']}; font-size: 11px;'>"
-                    f"{_html_mod.escape(line)}</div>")
+        html.append(_note_html(c, tr("{on} of this document's {total} fragments are on the desk").format(
+            on=document['fragments_on_desk'], total=document['fragments_total'])))
     return html
 
 
-def _document_text(state, document: Dict[str, Any], view: str, tr: Callable[[str], str], c: Dict[str, str],
+def _document_text(state, document: Dict[str, Any], view: str, tr: Callable[[str], str], c: Dict[str, Any],
                    html_parts: List[str], raw_text_parts: List[str]) -> None:
-    """The document's edition (or translation), once: its attribution, then the text."""
-    from desktop.widgets import text_lines_to_html
+    """The document's edition (or translation), once: whose it is, then the text."""
     source = shown_source(state, document, view)
     if source is None:
-        html_parts.append(f"<div style='padding: 10px; color: {c['empty']}; font-style: italic;'>"
-                          f"{_html_mod.escape(tr('No text available'))}</div>")
+        html_parts.append(_note_html(c, tr('No text available'), above=6))
         return
     sources = view_sources(document, view)
     label = source_labels(sources, view, tr)[next(i for i, s in enumerate(sources) if s is source)]
-    change = (f" <a href='{LINK_SOURCE}' style='color: {c['version']}; text-decoration: none; font-size: 11px; "
-              f"margin-left: 10px;'>[{_html_mod.escape(tr('Change version'))}]</a>") if len(sources) > 1 else ''
-    html_parts.append(
-        f"<div style='background: {c['row']}; padding: 6px 10px; border-bottom: 2px solid {c['chosen']};'>"
-        f"<span dir='auto'>{_html_mod.escape(label)}</span>{change}</div>")
-    direction = text_direction(source)
-    html_parts.append(
-        f"<div dir='{direction}' style='padding: 10px; font-family: SBL Hebrew, serif; "
-        f"font-size: 16px; line-height: 1.6;'>{text_lines_to_html(source['content'])}</div>")
+    html_parts.append(_line_html(c, f"<b>{_isolated(f'PGP {state.pgpid}')}</b>", _version_html(
+        c, label, LINK_SOURCE if len(sources) > 1 else '', tr), True))
+    html_parts.append(_text_div(source['content'], text_direction(source)))
     raw_text_parts.append(source['content'])
 
 
 # -- the text pane -----------------------------------------------------------------------------
 
-def desk_text_html(state, *, shown: Optional[Dict[str, Any]], current_sid: str,
-                   document: Dict[str, Any], tr: Callable[[str], str], theme_of=None) -> Tuple[str, List[str]]:
+def _line_html(c: Dict[str, Any], start: str, end: str, first: bool) -> str:
+    """The line over a text: *start* at the reading side, *end* at the far one, in the program's own
+    letters and size (the text under it is in the reader's). A table, whose cells Qt lays out from the
+    left in either language."""
+    left, right = (end, start) if CURRENT_LANG == 'he' else (start, end)
+    return (f"<table width='100%' cellpadding='5' cellspacing='0' style='background: {c['row']}; "
+            f"margin-top: {0 if first else 16}px; font-family: {c['family']}; font-size: {c['size']:g}pt;'>"
+            f"<tr><td align='left' valign='middle'>{left}</td><td align='right' valign='middle'>{right}</td></tr></table>")
+
+
+def text_marks(text) -> Tuple[List[int], int]:
+    """Where each text's line stands in the pane *text*, and its scroll bar's greatest value
+    (``reading_desk_images.in_step``)."""
+    document = text.document()
+    layout = document.documentLayout()
+    return ([round(layout.frameBoundingRect(frame).y()) for frame in document.rootFrame().childFrames()],
+            text.verticalScrollBar().maximum())
+
+
+def _isolated(text: str) -> str:
+    return f"\u2068{_html_mod.escape(text)}\u2069"
+
+
+def _version_html(c: Dict[str, Any], label: str, link: str, tr: Callable[[str], str]) -> str:
+    """"Version: ... \u25be", a link to the list of versions; plain words when there is one alone (*link* '')."""
+    shown = label if len(label) <= VERSION_LETTERS else label[:VERSION_LETTERS - 1].rstrip() + '\u2026'
+    said = f"{_html_mod.escape(tr('Version:'))} {_isolated(shown)}"
+    if not link:
+        return f"<span style='color: {c['muted']};'>{said}</span>"
+    return f"<a href='{link}' style='color: {c['link']}; text-decoration: none;'>{said} \u25be</a>"
+
+
+def _text_div(body: str, direction: str) -> str:
+    """A text, in the pane's own font and size, which A\u2212 and A+ change. Escaped: a PGP edition's
+    ``<...>`` added letters would vanish."""
+    from desktop.widgets import text_lines_to_html
+    return f"<div dir='{direction}'>{text_lines_to_html(body)}</div>"
+
+
+def _note_html(c: Dict[str, Any], text: str, above: int = 0) -> str:
+    side = 'right' if CURRENT_LANG == 'he' else 'left'
+    return (f"<p align='{side}' style='margin-top: {above}px; margin-bottom: 2px; color: {c['muted']}; "
+            f"font-family: {c['family']}; font-size: {c['size']:g}pt;'>{_html_mod.escape(text)}</p>")
+
+
+def desk_text_html(state, *, shown: Optional[Dict[str, Any]], document: Dict[str, Any],
+                   tr: Callable[[str], str], theme_of=None) -> Tuple[str, List[str]]:
     """The text pane's HTML, and each text's raw lines for the line-number gutter (one entry per
     text: per page of an automatic transcription, so its numbering restarts at each page).
 
     ``shown``: the image on show in "One at a time" (None in the other views); ``document``: the
     desk's PGP document (``document_desk``), or {} when it is not one; ``theme_of``: the widget
     whose theme the pane is drawn in (``theme_colours``)."""
-    c = theme_colours(theme_of)
-    from desktop.widgets import text_lines_to_html
     from shared.reading_desk_views import text_page_for_image
+    c = theme_colours(theme_of)
     view = desk_view(state, document)
     html_parts: List[str] = []
     raw_text_parts: List[str] = []
-    count = len(state.entries)
-
-    # Header bar
-    html_parts.append(
-        "<div style='background: #2c3e50; color: white; padding: 8px 12px; "
-        "margin-bottom: 10px; border-radius: 4px;'>"
-        f"<b>{tr('Reading Desk')}</b>"
-    )
-    if state.pgpid:
-        html_parts.append(f" &mdash; PGP #{state.pgpid}")
-    html_parts.append(f" ({count} {tr('fragment') if count == 1 else tr('fragments')})</div>")
 
     if view is not None:
         html_parts.extend(_document_head(state, document, view, tr, c))
@@ -320,34 +363,13 @@ def desk_text_html(state, *, shown: Optional[Dict[str, Any]], current_sid: str,
             _document_text(state, document, view, tr, c, html_parts, raw_text_parts)
             return "\n".join(html_parts), raw_text_parts
 
+    scope = fragment_scope(state, document)
+    first = True
     for idx, entry in enumerate(state.entries):
         if shown is not None and idx != shown['frag_idx']:
             continue  # one image on show: its fragment's text alone
-        sid = entry.sys_id
-        shelfmark = entry.shelfmark
-
-        # Fragment header (clickable to navigate to single view). With one image on show
-        # there is none: the fragment's name and its remove are over the image, and its
-        # version is the "Version" chooser above the text (_browse_rd_sync_version_combo).
-        if shown is None:
-            current_badge = (f" <span style='background: #27ae60; color: white; padding: 1px 6px; border-radius: 3px; "
-                             f"font-size: 10px;'>{_html_mod.escape(tr('Current'))}</span>") if sid == current_sid else ""
-            html_parts.append(
-                f"<div id='rd-text-frag-{idx}' style='background: {c['row']}; padding: 6px 10px; "
-                f"margin-top: {'0' if idx == 0 else '20'}px; border-bottom: 2px solid #3498db;'>"
-                f"<a href='genizah://rd-navigate/{sid}' style='color: {c['link']}; text-decoration: none; font-weight: bold;'>"
-                f"{shelfmark}</a>{current_badge}"
-                f" <a href='genizah://rd-remove/{sid}' style='color: {c['remove']}; text-decoration: none; font-size: 11px; margin-left: 10px;'>[{_html_mod.escape(tr('Remove'))}]</a>"
-            )
-            if entry.sources:  # version selector link
-                html_parts.append(
-                    f" <a href='genizah://rd-version/{sid}/{idx}' style='color: {c['version']}; text-decoration: none; font-size: 11px; margin-left: 10px;'>[{_html_mod.escape(tr('Change version'))}]</a>"
-                )
-            html_parts.append("</div>")
-
         # The text to show: the reader's choice, else an edition, else V0.8
-        display_text, direction, _key = entry_text(entry, fragment_scope(state, document))
-
+        display_text, direction, key = entry_text(entry, scope)
         # Fallback to V0.8 text from pages: ONE `<div>` (and ONE raw_text_parts entry) per page,
         # so the gutter restarts numbering at each page. A PGP or FGP source has no pages.
         text_pages = [p for p in entry.pages if p.get('text')] if (not display_text and entry.pages) else []
@@ -356,38 +378,25 @@ def desk_text_html(state, *, shown: Optional[Dict[str, Any]], current_sid: str,
         shown_page = text_page_for_image(shown, text_pages) if (shown is not None and text_pages) else None
         if shown is not None and text_pages:
             text_pages = [text_pages[shown_page]] if shown_page is not None else []
-        page_texts_v08 = [p.get('text', '') for p in text_pages]
 
-        def _emit_content_div(text_body, direction=direction):
-            # Escaped: a PGP edition's `<...>` added letters would vanish.
-            html_parts.append(
-                f"<div dir='{direction}' style='padding: 10px; font-family: SBL Hebrew, serif; "
-                f"font-size: 16px; line-height: 1.6;'>"
-                f"{text_lines_to_html(text_body)}</div>"
-            )
-            raw_text_parts.append(text_body)
+        name = (f"<a href='{LINK_OPEN}{entry.sys_id}' style='color: {c['link']}; text-decoration: none;'>"
+                f"<b>{_isolated(entry.shelfmark)}</b></a>")
+        if shown_page is not None and shown.get('label'):       # the page this text is of
+            name += f" <span style='color: {c['muted']};'>\u00b7 {_isolated(shown['label'])}</span>"
+        options = source_options(entry, tr, scope)
+        label = next((text for text, one in options if one == key), options[-1][0])
+        html_parts.append(_line_html(c, name, _version_html(
+            c, label, f"{LINK_VERSION}{entry.sys_id}" if len(options) > 1 else '', tr), first))
+        first = False
 
         if display_text:
-            _emit_content_div(display_text)
-        elif page_texts_v08:
-            if shown_page is not None:
-                html_parts.append(
-                    f"<div style='padding: 2px 10px; color: {c['muted']}; font-size: 11px;'>"
-                    f"{_html_mod.escape(shown.get('label') or '')}</div>"
-                )
-            for page_idx, page_text in enumerate(page_texts_v08):
-                if page_idx > 0:
-                    # Visible page separator inside the fragment, where the gutter restarts.
-                    html_parts.append(
-                        "<div style='margin: 12px 0; padding: 4px 10px; "
-                        f"background: {c['page']}; color: {c['muted']}; font-size: 11px; "
-                        f"border-top: 1px dashed {c['page_line']};'>"
-                        f"{_html_mod.escape(tr('Page'))} {page_idx + 1}</div>"
-                    )
-                _emit_content_div(page_text)
-        else:
-            html_parts.append(
-                f"<div style='padding: 10px; color: {c['empty']}; font-style: italic;'>"
-                f"{_html_mod.escape(tr('No text available'))}</div>"
-            )
+            html_parts.append(_text_div(display_text, direction))
+            raw_text_parts.append(display_text)
+        for number, page in enumerate(text_pages):
+            if number > 0:      # where the gutter restarts
+                html_parts.append(_note_html(c, f"{tr('Page')} {number + 1}", above=12))
+            html_parts.append(_text_div(page.get('text', ''), 'rtl'))
+            raw_text_parts.append(page.get('text', ''))
+        if not display_text and not text_pages:
+            html_parts.append(_note_html(c, tr('No text available'), above=6))
     return "\n".join(html_parts), raw_text_parts

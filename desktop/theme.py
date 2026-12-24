@@ -70,6 +70,8 @@ ROLES = (PRIMARY_ROLE, DANGER_ROLE, QUIET_ROLE, TOGGLE_ROLE, FLAT_ROLE)
 #: A role button that shares a fixed slot with another button (Stop beside Pause) sets this
 #: property to true: it has less padding at its sides, and its width is its code's alone.
 NARROW_PROPERTY = "narrow"
+#: A flat button whose words are bold: a name that opens what it names.
+STRONG_PROPERTY = "strong"
 #: On a button ``set_marked`` drew: true with the on look of a toggle, false with the off look.
 MARKED_PROPERTY = "marked"
 #: On a button ``set_marked`` drew with *flat*: off, it has no frame, as a flat button.
@@ -389,7 +391,7 @@ def _flat_rules(tones: Shades) -> list[str]:
     with no frame and no ground of its own at rest or disabled. A menu it opens has no arrow: the
     whole button opens it."""
     grown = FOCUS_BORDER - BORDER
-    narrow = f'[{NARROW_PROPERTY}="true"]'
+    narrow, strong = f'[{NARROW_PROPERTY}="true"]', f'[{STRONG_PROPERTY}="true"]'
     rules = []
     for kind in ("QPushButton", "QToolButton"):
         def of(state=""):
@@ -398,6 +400,7 @@ def _flat_rules(tones: Shades) -> list[str]:
             f"{of()} {{ background-color: transparent; color: {tones.quiet_text}; "
             f"border: {BORDER}px solid transparent; border-radius: {RADIUS}px; "
             f"padding: {PADDING_V}px {NARROW_PADDING_H}px; font-weight: normal; }}",
+            f"{of(strong)} {{ font-weight: bold; }}",
             f"{of(':hover')} {{ background-color: {tones.flat_hover}; }}",
             f"{of(':pressed')} {{ background-color: {tones.flat_pressed}; }}",
             f"{of(':checked')} {{ background-color: {tones.toggle_on_bg}; color: {tones.toggle_on_text}; "

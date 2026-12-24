@@ -496,18 +496,18 @@ def test_the_cursor_leaves_the_go_to_box_once_a_manuscript_is_open(browse, monke
                                     "A library Ktiv"], ids=["list", "dicts", "text"])
 def test_a_credit_in_any_of_iiifs_forms_does_not_stop_the_record(browse, credit, monkeypatch):  # noqa: F811
     """NLI's manifest gives a list for some manuscripts, and all that came after the line it is
-    written on was lost: the images, the versions, Add to View and Find joins."""
+    written on was lost: the images, the versions, the Reading Desk and Find joins."""
     from desktop import browse_bars
     from desktop.browse_bars import credit_line, show_record
     said = []
     monkeypatch.setattr(browse_bars, "show_record", lambda *a: (said.append(a[2]), show_record(*a)))
     assert credit_line(credit) == "A library Ktiv" and credit_line(None) == ""
     w = browse
-    w.btn_b_add_to_view.setEnabled(False)
+    w.btn_b_find_joins.setEnabled(False)
     w.on_browse_enriched_loaded(_SID, {"title": "a title", "physical_desc": credit, "marc": {}})
     _turns()
     assert said[0] == "a title | A library Ktiv"
-    assert w.btn_b_add_to_view.isEnabled()
+    assert w.btn_b_find_joins.isEnabled() and w.btn_b_desk.isEnabled()
 
 
 def test_a_label_has_room_for_the_whole_of_its_text():

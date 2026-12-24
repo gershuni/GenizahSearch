@@ -137,6 +137,10 @@ Curated pointers, not a listing.
   pages, puts their images beside their text, each the one the page alone shows, and keeps the two
   panes at one page; every way out of the view calls its `close`.
   [desktop/print_page.py](../../desktop/print_page.py) is Print, over a preview.
+  [desktop/reading_desk_bar.py](../../desktop/reading_desk_bar.py) is the Reading Desk's bar, in the
+  place of the card and the page bar while the desk is open, and the way in to it; the desk's image
+  side is `desktop/reading_desk_images.py` with `desktop/reading_desk_puzzles.py`, its text side
+  `desktop/reading_desk_text.py`, whose lines carry the links to a manuscript and to its versions.
   [desktop/browse_toolbar.py](../../desktop/browse_toolbar.py) keeps Browse's page and volume lists
   (as wide as their rows; the volume list shortens its row where there is less room) and its record
   line (it wraps at its words; its small note is drawn again at each level).

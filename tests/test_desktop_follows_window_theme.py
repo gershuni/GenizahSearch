@@ -413,14 +413,14 @@ def _viewer_calls(path: Path) -> list:
             and getattr(node.func, "id", getattr(node.func, "attr", None)) == "ZoomableScrollArea"]
 
 
-def test_the_reading_desk_viewers_stay_dark_and_the_others_follow_the_window():
-    """The Reading Desk's image pane is dark by design (#1a1a2e, pale labels); every other viewer
-    sits in an ordinary window."""
+def test_every_viewer_in_an_ordinary_window_follows_it():
+    """The Reading Desk's too, since it is drawn in the window's own theme: only the full-screen
+    window is dark by design."""
     def always_dark(call):
         return any(k.arg == "always_dark" and getattr(k.value, "value", None) is True
                    for k in call.keywords)
     desk = [call for name in ("reading_desk_images.py", "reading_desk_puzzles.py")
             for call in _viewer_calls(REPO / "desktop" / name)]
-    assert len(desk) == 3 and all(always_dark(call) for call in desk)
+    assert len(desk) == 3 and not any(always_dark(call) for call in desk)
     others = [call for call in _viewer_calls(REPO / "desktop" / "viewers.py") if not always_dark(call)]
     assert len(others) == 1          # ManuscriptViewerWidget: Browse and the Manuscript Viewer

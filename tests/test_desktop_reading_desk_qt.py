@@ -17,11 +17,12 @@ from PIL import Image  # noqa: E402
 from PyQt6.QtCore import Qt, QThread, pyqtSignal  # noqa: E402
 from PyQt6.QtGui import QColor, QImage  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
-    QApplication, QComboBox, QInputDialog, QLabel, QListWidget, QPushButton, QTextEdit, QWidget,
+    QApplication, QComboBox, QLabel, QListWidget, QPushButton, QTextEdit, QWidget,
 )
 
 import desktop.reading_desk_images as rdi  # noqa: E402
 import desktop.reading_desk_puzzles as rdp  # noqa: E402
+import desktop.reading_desk_text as rdt  # noqa: E402
 from shared.reading_desk_model import ReadingDeskEntry, ReadingDeskState  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
@@ -120,7 +121,7 @@ def test_choosing_a_view_keeps_it_with_the_desk_and_tells_the_host():
     assert state.image_view == 'all' and pane.stack_scroll_bar() is not None
 
 
-# -- the frame: controls above the image, the switcher above the list column ------------
+# -- the frame: the switcher over both columns, controls above the image ------------------
 
 def test_one_at_a_time_puts_the_controls_above_the_image_and_the_thumbnails_beside_it():
     state, lists = _desk(2)
@@ -128,8 +129,15 @@ def test_one_at_a_time_puts_the_controls_above_the_image_and_the_thumbnails_besi
     assert pane.head_cell.findChild(rdi.ImageAdjustButton) is not None
     assert pane.main_cell.findChild(rdi.ZoomableScrollArea) is pane.main_viewer
     assert pane.side_cell.findChild(QListWidget) is pane.strip
-    # The list column is the narrow one, as wide as the switcher above it.
-    assert pane.side_cell.maximumWidth() == rdi.SIDE_WIDTH == pane.findChild(QWidget, 'rd-view-switcher').maximumWidth()
+    # The list column is the narrow one; the switcher has the whole width over the two.
+    pane.resize(1000, 700)
+    pane.show()
+    APP.processEvents()
+    switch = [button.mapTo(pane, button.rect().topLeft()) for button in pane.view_buttons.values()]
+    assert pane.side.width() < pane.main_cell.width() / 2
+    assert all(top.y() < pane.head_cell.y() for top in switch)
+    assert switch[0].x() < pane.head_cell.x() + 20      # at the image's side, not over the list
+    pane.hide()
 
 
 def test_the_frame_stays_when_the_view_changes():
@@ -163,7 +171,8 @@ def test_the_divider_stays_where_it_is_when_the_view_changes():
     splitter.show()
     APP.processEvents()
     host = SimpleNamespace(browse_splitter=splitter, browse_viewer=viewer, browse_lists_panel=panel,
-                           browse_text=text, _browse_rd_image_scroll=None, btn_b_toggle_img=QPushButton())
+                           browse_text=text, _browse_rd_image_scroll=None, btn_b_toggle_img=QPushButton(),
+                           _browse_image_toggle=SimpleNamespace(stand_in=lambda pane=None: None))
     pane = rdi.ReadingDeskImagePane(puzzle_options={'own_lookup': lambda ids: [_own('a'), _own('b')],
                                                     'client_factory': lambda: None})
     gui._browse_rd_place_image_pane(host, pane)
@@ -214,7 +223,8 @@ def _browse(toggle_on=True, sys_id='990001'):
         browse_splitter=splitter, browse_viewer=viewer, browse_lists_panel=panel, browse_text=text,
         btn_b_toggle_img=toggle, current_browse_sid=sys_id, browse_reading_desk_active=False,
         _browse_rd_image_scroll=None, _rd_text_sync_handler=None, _rd_image_sync_handler=None,
-        _rd_sync_image_bar=None)
+        _rd_sync_image_bar=None, _browse_rd_enrich_threads={},
+        _browse_image_toggle=SimpleNamespace(stand_in=lambda pane=None: None))
     for name in ('toggle_browse_image', '_browse_show_image_side', '_set_browse_image_pane_visible',
                  '_browse_rd_disconnect_sync'):
         setattr(host, name, (lambda n: lambda *a: getattr(gui, n)(host, *a))(name))
@@ -450,7 +460,7 @@ def test_a_long_name_does_not_widen_the_image_side():
     # puzzle name cut in a narrow pane, not the pane pushed wider.
     def row_width(name):
         viewer = rdi.ZoomableScrollArea()
-        row = rdi.image_controls(viewer, [QLabel(name)], [QPushButton('Open in Puzzle')])
+        row = rdi.line(rdi.flow_group(rdi._name_button('990001', name, print)), after=(rdi.image_tools(viewer),))
         _KEEP.extend([viewer, row])
         return row.minimumSizeHint().width()
     assert row_width('T-S ' + 'NS 324.' * 30) == row_width('T-S 1')
@@ -663,7 +673,7 @@ def _host(state, lists, view):
         browse_reading_desk_state=state, browse_reading_desk_active=True, current_browse_sid='',
         browse_rd_count_label=QLabel(), browse_text=QTextEdit(), _browse_rd_document=None,
         _rd_text_sync_handler=None, _rd_image_sync_handler=None, _rd_sync_image_bar=None,
-        _browse_rd_syncing=False, _browse_rd_image_scroll=None,
+        _browse_rd_syncing=False, _browse_rd_image_scroll=None, palette=APP.palette,
     )
     host._browse_rd_image_lists = lambda: lists
     host._browse_rd_is_document = lambda: False
@@ -693,6 +703,28 @@ def _with_sources(state):
     return state
 
 
+def _links(host):
+    """The links in the desk's text."""
+    import re
+    return re.findall(r'href="([^"]+)"', host.browse_text.toHtml())
+
+
+def _picks(monkeypatch, *answers):
+    """The list of versions, answered with each of *answers* in turn (a label, or None for no choice);
+    returns what each list offered: (labels, the one marked)."""
+    asked, left = [], list(answers)
+
+    def menu(_parent, options, current, chosen):
+        by_label = dict(options)
+        asked.append(([label for label, _key in options],
+                      next((label for label, key in options if key == current), None)))
+        wanted = left.pop(0)
+        if wanted is not None:
+            chosen(by_label[wanted])
+    monkeypatch.setattr(rdt, 'version_menu', menu)
+    return asked
+
+
 def test_with_one_image_on_show_the_text_is_its_fragments_page_alone():
     state, lists = _desk(2)
     state.image_shown = '990002:1'
@@ -701,33 +733,51 @@ def test_with_one_image_on_show_the_text_is_its_fragments_page_alone():
     text = host.browse_text.toPlainText()
     assert 'text 2 verso' in text
     assert 'text 2 recto' not in text and 'text 1' not in text and 'T-S 1' not in text
+    assert 'T-S 2' in text and '2v' in text         # whose text, and of which page
 
 
-def test_the_fragment_line_is_in_the_interface_language(monkeypatch):
+def test_the_line_over_a_text_is_in_the_interface_language(monkeypatch):
     import genizah_app
+    from desktop import reading_desk_bar
     from shared.genizah_translations import TRANSLATIONS
-    monkeypatch.setattr(genizah_app, 'tr', lambda s: TRANSLATIONS.get(s, s))
+    for module in (genizah_app, reading_desk_bar):
+        monkeypatch.setattr(module, 'tr', lambda s: TRANSLATIONS.get(s, s))
     state, lists = _desk(2)
     _with_sources(state)
     gui, host = _host(state, lists, 'all')
-    host.current_browse_sid = state.entries[1].sys_id  # the fragment Browse is on: its badge
     gui._browse_rd_render_text(host)
     text = host.browse_text.toPlainText()
-    assert TRANSLATIONS['Current'] in text and '_html_mod' not in text
-    assert '[' + TRANSLATIONS['Change version'] + ']' in text and '[' + TRANSLATIONS['Remove'] + ']' in text
-    assert '[change version]' not in text and '[remove]' not in text
-    assert TRANSLATIONS['Reading Desk'] in text and '2 ' + TRANSLATIONS['fragments'] in text
+    assert text.count(TRANSLATIONS['Version:']) == 2 and 'Version:' not in text
+    assert TRANSLATIONS['Edition'] in text
+    assert host.browse_rd_count_label.text() == '2 ' + TRANSLATIONS['manuscripts']
+    state.entries.pop()
+    assert reading_desk_bar.count_text(state) == TRANSLATIONS['1 manuscript']
 
 
-def test_with_one_image_on_show_the_text_has_no_fragment_line():
-    # Its name and remove are over the image; its version is the chooser above the text.
+@pytest.mark.parametrize('view', ['one', 'all'])
+def test_the_line_over_a_text_opens_the_manuscript_and_its_versions(view):
+    # Its name opens it in Browse, in every view; its version is a link only when there is another.
     state, lists = _desk(2)
-    gui, host = _host(state, lists, 'one')
+    _with_sources(state)                                    # fragment 2 has three texts, fragment 1 one
+    state.image_shown = '990002:0'
+    gui, host = _host(state, lists, view)
     gui._browse_rd_render_text(host)
-    assert '[Change version]' not in host.browse_text.toPlainText() and '[Remove]' not in host.browse_text.toPlainText()
-    gui, host = _host(_with_sources(_desk(2)[0]), lists, 'all')
+    ours = {'genizah://rd-navigate/990002', 'genizah://rd-version/990002'}
+    assert set(_links(host)) == (ours if view == 'one' else ours | {'genizah://rd-navigate/990001'})
+
+
+def test_a_long_version_name_is_cut_in_the_line_and_whole_in_the_list(monkeypatch):
+    state, lists = _desk(2)
+    _with_sources(state)
+    long = 'A. Editor and many others ' * 6
+    state.entries[1].sources[0]['source_scholar'] = long.strip()
+    gui, host = _host(state, lists, 'all')
     gui._browse_rd_render_text(host)
-    assert '[Change version]' in host.browse_text.toPlainText() and '[Remove]' in host.browse_text.toPlainText()
+    text = host.browse_text.toPlainText()
+    assert 'Edition: A. Editor' in text and long.strip() not in text and '\u2026' in text
+    asked = _picks(monkeypatch, None)
+    gui._browse_rd_choose_version(host, '990002')
+    assert asked[0][0][0] == f'Edition: {long.strip()}' == asked[0][1]
 
 
 def test_the_version_chooser_holds_the_shown_fragments_texts():
@@ -865,15 +915,16 @@ def test_change_version_keeps_the_sources_and_shows_a_translation_beside_an_edit
     state, lists = _desk(2)
     _with_sources(state)
     gui, host = _host(state, lists, 'all')
-    answers = iter([('Translation (English): T. Ranslator', True), ('V0.8 (HTR)', True),
-                    ('Edition: A. Editor', True)])
-    monkeypatch.setattr(QInputDialog, 'getItem', staticmethod(lambda *a, **k: next(answers)))
-    gui._browse_rd_show_version_dialog(host, '990002', 1)
+    asked = _picks(monkeypatch, 'Translation (English): T. Ranslator', 'V0.8 (HTR)', 'Edition: A. Editor')
+    gui._browse_rd_choose_version(host, '990002')
     assert 'translation text 2' in host.browse_text.toPlainText()
-    gui._browse_rd_show_version_dialog(host, '990002', 1)
+    gui._browse_rd_choose_version(host, '990002')
     assert 'text 2 recto' in host.browse_text.toPlainText() and len(state.entries[1].sources) == 2
-    gui._browse_rd_show_version_dialog(host, '990002', 1)
+    gui._browse_rd_choose_version(host, '990002')
     assert 'edition text 2' in host.browse_text.toPlainText()
+    # the one on show is marked in the list each time
+    assert [marked for _labels, marked in asked] == [
+        'Edition: A. Editor', 'Translation (English): T. Ranslator', 'V0.8 (HTR)']
 
 
 def test_moving_a_fragment_reorders_the_desk_and_keeps_the_image_on_show():
@@ -926,6 +977,16 @@ def test_the_scroll_sync_binds_to_the_stack_only():
     host._browse_rd_image_scroll = pane
     gui._browse_rd_setup_sync_scroll(host)
     assert host._rd_sync_image_bar is pane.stack_scroll_bar() and host._rd_image_sync_handler is not None
+    text_moved, images_moved, text_bar = host._rd_text_sync_handler, host._rd_image_sync_handler, host.browse_text.verticalScrollBar()
+    pane.view_buttons['one'].click()
+    # The text is drawn again for the new view before the panes are bound afresh, and drawing scrolls it.
+    before = text_bar.value()
+    text_moved(3)
+    images_moved(3)
+    assert text_bar.value() == before and host._browse_rd_syncing is False
+    pane.view_buttons['all'].click()
+    text_moved(3)
+    assert pane.stack_scroll_bar() is not host._rd_sync_image_bar and pane.stack_scroll_bar().value() == 0
     pane.view_buttons['one'].click()
     # The delayed set-up after a view change finds no stack and binds nothing.
     gui._browse_rd_setup_sync_scroll(host)
@@ -999,7 +1060,8 @@ def test_the_views_switch_to_the_translation_and_to_each_fragments_own_text():
     # fragment 2 its automatic one -- never the PGP editions every fragment shares.
     assert 'fgp text 1' in text and 'text 2 recto' in text, text
     assert 'another document edition' not in text and 'own edition text' not in text
-    assert '[Change version]' in text and 'T-S 1' in text           # each fragment's own chooser
+    assert 'T-S 1' in text                                          # each fragment's own list
+    assert {'genizah://rd-version/990001', 'genizah://rd-version/990002'} <= set(_links(host))
     host._browse_rd_document_link('genizah://rd-doc-view/edition')
     assert 'own edition text' in host.browse_text.toPlainText()
 
@@ -1007,16 +1069,15 @@ def test_the_views_switch_to_the_translation_and_to_each_fragments_own_text():
 def test_change_version_of_the_document_text_picks_among_its_editions(monkeypatch):
     gui, host, state = _document_host()
     gui._browse_rd_render_text(host)
-    assert '[Change version]' in host.browse_text.toPlainText()
-    asked = []
-    monkeypatch.setattr(QInputDialog, 'getItem', staticmethod(
-        lambda *a, **k: (asked.append(a[3]), ('B. Editor', True))[1]))
+    assert 'genizah://rd-doc-source' in _links(host)
+    asked = _picks(monkeypatch, 'B. Editor')
     host._browse_rd_document_link('genizah://rd-doc-source')
-    assert asked == [['A. Editor', 'B. Editor']] and state.edition == '702'
+    assert asked == [(['A. Editor', 'B. Editor'], 'A. Editor')] and state.edition == '702'
     assert 'second edition text' in host.browse_text.toPlainText()
     gui, host, _state = _document_host(editions=(_OWN,))
     gui._browse_rd_render_text(host)
-    assert '[Change version]' not in host.browse_text.toPlainText()  # one edition: nothing to choose
+    assert 'genizah://rd-doc-source' not in _links(host)         # one edition: nothing to choose
+    assert 'Version: \u2068A. Editor' in host.browse_text.toPlainText()
 
 
 def test_the_documents_text_choices_are_kept_with_the_desk():
@@ -1051,7 +1112,7 @@ def test_the_document_is_asked_once_per_set_of_fragments_and_never_without_its_t
 
 
 def test_by_fragment_offers_this_documents_sources_and_the_fragments_own_never_another_documents(monkeypatch):
-    """By fragment on a document's desk: each fragment's chooser and [Change version] hold this
+    """By fragment on a document's desk: each fragment's chooser and list of versions hold this
     document's PGP sources and the fragment's own FGP and automatic transcriptions, never another
     document's edition, which a choice made before (kept in the session) cannot bring back either."""
     gui, host, state = _document_host(view='one')
@@ -1060,16 +1121,15 @@ def test_by_fragment_offers_this_documents_sources_and_the_fragments_own_never_a
     gui._browse_rd_render_text(host)
     combo = host.browse_version_combo
     labels = [combo.itemText(i) for i in range(combo.count())]
-    assert labels == ['Edition: A. Editor', 'FGP Edition: FGP', 'V0.8 (HTR)'], labels
-    assert combo.currentText() == 'FGP Edition: FGP'
+    assert labels == ['Edition: A. Editor', 'FGP Transcription', 'V0.8 (HTR)'], labels
+    assert combo.currentText() == 'FGP Transcription'            # named as Browse's chooser names it
     state.entries[0].chosen = 'pgp:5171'                          # another document's, chosen before
     gui._browse_rd_render_text(host)
     assert 'another document edition' not in host.browse_text.toPlainText()
     assert 'fgp text 1' in host.browse_text.toPlainText()
-    asked = []
-    monkeypatch.setattr(QInputDialog, 'getItem', staticmethod(lambda *a, **k: (asked.append(a[3]), ('', False))[1]))
-    gui._browse_rd_show_version_dialog(host, '990002', 1)
-    assert asked == [['Edition: A. Editor', 'V0.8 (HTR)']]
+    asked = _picks(monkeypatch, None)
+    gui._browse_rd_choose_version(host, '990002')
+    assert asked == [(['Edition: A. Editor', 'V0.8 (HTR)'], 'V0.8 (HTR)')]
     gui, host, state = _desk_host_all_sources()                   # a hand-built desk: every source on offer
     gui._browse_rd_render_text(host)
     combo = host.browse_version_combo
@@ -1098,19 +1158,115 @@ def _themed(dark):
 @pytest.mark.parametrize('dark', [False, True])
 def test_the_desks_rows_are_drawn_in_the_panes_theme(dark):
     """On the dark theme the attribution, the fragment names and the page breaks were light blocks
-    with light text on them: each row now takes the pane's theme."""
-    from desktop.reading_desk_text import _DARK, _LIGHT, desk_text_html
+    with light text on them: each line takes the pane's theme, in the colours of Browse's card."""
+    from desktop import theme
     gui, host, state = _document_host()
     document = host._browse_rd_document_desk()
-    html, _parts = desk_text_html(state, shown=None, current_sid='', document=document,
-                                  tr=lambda s: s, theme_of=_themed(dark))
-    ours, other = (_DARK, _LIGHT) if dark else (_LIGHT, _DARK)
-    assert f"background: {ours['row']}" in html and f"background: {other['row']}" not in html
+    html, _parts = rdt.desk_text_html(state, shown=None, document=document, tr=lambda s: s, theme_of=_themed(dark))
+    ours, other = theme.shades(dark), theme.shades(not dark)
+    assert f"background: {ours.card_bg}" in html and f"background: {other.card_bg}" not in html
     state.text_view = 'fragments'                                 # the fragments' names and page breaks
-    html, _parts = desk_text_html(state, shown=None, current_sid='', document=document,
-                                  tr=lambda s: s, theme_of=_themed(dark))
-    assert html.count(f"background: {ours['row']}") == 2 and f"background: {ours['page']}" in html
-    assert f"background: {other['row']}" not in html and f"background: {other['page']}" not in html
+    html, _parts = rdt.desk_text_html(state, shown=None, document=document, tr=lambda s: s, theme_of=_themed(dark))
+    assert html.count(f"background: {ours.card_bg}") == 2 and f"color: {ours.muted_text}" in html
+    assert f"background: {other.card_bg}" not in html and f"color: {other.muted_text}" not in html
     host.palette = _themed(dark).palette                          # and as the app draws it, in its own theme
     gui._browse_rd_render_text(host)
-    assert ours['row'] in host.browse_text.toHtml() and other['row'] not in host.browse_text.toHtml()
+    drawn = host.browse_text.toHtml()
+    assert ours.card_bg.lower() in drawn and other.card_bg.lower() not in drawn
+
+
+# -- the two sides in step, and what was added in sight ---------------------------------------------
+
+def test_the_two_sides_scroll_manuscript_by_manuscript():
+    """By their whole lengths, the images of one manuscript stood beside another's text: a long text
+    with two images, then a short one with two."""
+    text, images = ([0, 5000, 5400], 5800), ([0, 1000, 2000], 2600)
+    assert [rdi.in_step(at, text, images) for at in (0, 2500, 5000, 5200, 5400, 5800)] == [0, 500, 1000, 1500, 2000, 2600]
+    assert [rdi.in_step(at, images, text) for at in (0, 500, 1000, 2000, 2600)] == [0, 2500, 5000, 5400, 5800]
+    # the last manuscript begins past where the bar can go: both sides end together
+    assert rdi.in_step(300, ([0, 900], 300), ([0, 400], 700)) == 700
+    # one document text beside three manuscripts: by the whole length, as before
+    assert rdi.in_step(500, ([0], 1000), ([0, 100, 200], 400)) == 200
+    assert rdi.in_step(0, ([0], 0), ([0], 300)) == 0      # nothing to scroll here: the other stays at its top
+
+
+def test_the_second_manuscripts_text_brings_its_images():
+    state, lists = _desk(3)
+    for entry, lines in zip(state.entries, (300, 40, 40)):
+        entry.pages[0]['text'] = '\n'.join(['a long text'] * lines)
+    gui, host = _host(state, lists, 'all')
+    pane = _pane(state, lists)
+    host._browse_rd_image_scroll = pane
+    for widget in (pane, host.browse_text):
+        widget.resize(600, 500)
+        widget.show()
+    gui._browse_rd_render_text(host)
+    APP.processEvents()
+    gui._browse_rd_setup_sync_scroll(host)
+    (_first, second, _third), _most = rdt.text_marks(host.browse_text)
+    host.browse_text.verticalScrollBar().setValue(second)
+    assert pane.stack_scroll_bar().value() == pane.stack_marks()[0][1] > 0
+    host._browse_rd_disconnect_sync()
+    pane.hide()
+    host.browse_text.hide()
+
+
+@pytest.mark.parametrize('view', ['one', 'all'])
+def test_a_manuscript_added_is_brought_into_sight(view):
+    state, lists = _desk(6)
+    state.image_view = view
+    pane = _pane(state, lists)
+    pane.resize(700, 500)
+    pane.show()
+    APP.processEvents()
+    assert pane.strip.verticalScrollBar().value() == 0
+    pane.set_desk(state, dict(lists, **{'990005': []}), pending=['990005'])     # its images are on their way
+    pane.reveal('990005')
+    APP.processEvents()
+    texts = [pane.strip.item(i).text() for i in range(pane.strip.count())]
+    assert 'Loading...' in texts and 'No images available' not in texts
+    pane.set_desk(state, lists)                                                 # they came
+    APP.processEvents()
+    heading = next(pane.strip.item(i) for i in range(pane.strip.count()) if pane.strip.item(i).text() == 'T-S 5')
+    assert 0 <= pane.strip.visualItemRect(heading).top() < 40
+    if view == 'all':
+        assert pane.stack_scroll_bar().value() == pane.stack_marks()[0][4] > 0
+    pane.strip.verticalScrollBar().setValue(3)                                  # the reader went elsewhere
+    at = pane.strip.verticalScrollBar().value()
+    pane.set_desk(state, lists)                                                 # a later redraw moves nothing
+    APP.processEvents()
+    assert 0 < at == pane.strip.verticalScrollBar().value()
+    pane.hide()
+
+
+def test_the_thumbnails_names_have_room_when_the_letters_grow():
+    from desktop import theme
+    state, lists = _desk(2)
+    pane = _pane(state, lists)
+    pane.show()
+    try:
+        for level in (0, 3):
+            theme.set_text_level(APP, level)
+            APP.processEvents()
+            strip, line = pane.strip, pane.strip.fontMetrics().height()
+            heights = [strip.visualItemRect(strip.item(i)).height() for i in (0, 1)]
+            assert heights[0] >= line + 4 and heights[1] >= rdi.THUMB_SIZE.height() + line + 4, (level, heights, line)
+    finally:
+        theme.set_text_level(APP, 0)
+        pane.hide()
+
+
+def test_the_image_side_asks_for_the_next_manuscript_and_hides_itself():
+    state, lists = _desk(2)
+    pane = _pane(state, lists)
+    asked = []
+    pane.add_requested.connect(lambda: asked.append('add'))
+    pane.hide_requested.connect(lambda: asked.append('hide'))
+    for view in ('one', 'all', 'join'):
+        pane.view_buttons[view].click()
+        assert not pane.add_button.isHidden() and not pane.hide_button.isHidden(), view
+    pane.add_button.click()
+    pane.hide_button.click()
+    assert asked == ['add', 'hide'] and pane.hide_button.accessibleName() == 'Hide Image'
+    pane.view_buttons['all'].click()
+    assert pane.count_label.full_text == '4 images'

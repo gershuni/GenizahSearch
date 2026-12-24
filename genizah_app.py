@@ -68,7 +68,7 @@ from desktop.search_row1 import (
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
-from desktop import all_pages, browse_bars, browse_hit, browse_toolbar, edit_mode
+from desktop import all_pages, browse_bars, browse_hit, browse_toolbar, edit_mode, reading_desk_bar
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
@@ -2088,6 +2088,13 @@ def _after_startup_step(window, ready, signal_name, fn):
         once()
 
 
+def _offer_shelfmarks(win):
+    """The shelfmarks offered as one is typed, in Browse's box and the Reading Desk's."""
+    for box in (getattr(win, 'browse_go_box', None), getattr(win, 'browse_rd_shelf_input', None)):
+        if box is not None:
+            box.setCompleter(win.shelf_completer)
+
+
 def _new_shelfmark_completer(model, keys, parent):
     """A ``ShelfmarkCompleter`` over *model*: it overrides splitPath to normalize what is
     typed, and matches the rows' keys (UserRole) from their start, case aside."""
@@ -2953,8 +2960,7 @@ class GenizahGUI(QMainWindow):
         self.shelf_model = model
         self.valid_shelf_keys = keys
         self.shelf_completer = _new_shelfmark_completer(model, keys, self)
-        if hasattr(self, 'browse_go_box'):
-            self.browse_go_box.setCompleter(self.shelf_completer)
+        _offer_shelfmarks(self)
         return True
 
     # Rows put in the completer's model per event-loop turn at startup: 252,000 rows in one go
@@ -2980,8 +2986,7 @@ class GenizahGUI(QMainWindow):
             self.shelf_model = model
             self.valid_shelf_keys = keys
             self.shelf_completer = _new_shelfmark_completer(model, keys, self)
-            if hasattr(self, 'browse_go_box'):
-                self.browse_go_box.setCompleter(self.shelf_completer)
+            _offer_shelfmarks(self)
         step(0)
              
     def init_ui(self):
@@ -7401,12 +7406,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_all.clicked.connect(self.toggle_browse_view_all)
         self.btn_b_all.setEnabled(False)
         
-        # Add to View: the reading desk
-        self.btn_b_add_to_view = QPushButton(tr("Add to View"))
-        set_icon(self.btn_b_add_to_view, "library_add")
-        self.btn_b_add_to_view.setToolTip(tr("Add current manuscript to Reading Desk"))
-        self.btn_b_add_to_view.setEnabled(False)
-        self.btn_b_add_to_view.clicked.connect(self._browse_add_to_view)
+        self.btn_b_desk = reading_desk_bar.desk_button(self)    # the third beside them
         # (Several to the Reading Desk is the switch in the header of Browse's own shelf picker,
         # open_shelf_picker: one shelf button.)
 
@@ -7760,83 +7760,6 @@ class GenizahGUI(QMainWindow):
         text_layout.addWidget(browse_bars.text_head(self))
         text_layout.addWidget(self.browse_edit_bar)
 
-        # Reading Desk toolbar (hidden by default, shown when reading desk is active)
-        self.browse_rd_toolbar = QWidget()
-        self.browse_rd_toolbar.setStyleSheet(
-            "background-color: #2d6a4f; border-radius: 4px;"
-        )
-        # Without a Fixed vertical policy the QWidget expands inside text_layout
-        # and the green bar looks enormous even when the inner scroll row is short.
-        self.browse_rd_toolbar.setSizePolicy(
-            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
-        )
-        rd_outer = QVBoxLayout(self.browse_rd_toolbar)
-        rd_outer.setContentsMargins(0, 0, 0, 0)
-        rd_outer.setSpacing(0)
-
-        rd_toolbar_layout = QHBoxLayout()
-        rd_toolbar_layout.setContentsMargins(8, 2, 8, 2)
-        rd_toolbar_layout.setSpacing(6)
-
-        rd_label = QLabel(f"<b style='color: white;'>{tr('Reading Desk')}</b>")
-        rd_toolbar_layout.addWidget(rd_label)
-
-        self.browse_rd_count_label = QLabel()
-        self.browse_rd_count_label.setStyleSheet("color: #a7d8c0; font-weight: bold;")
-        rd_toolbar_layout.addWidget(self.browse_rd_count_label)
-
-        rd_toolbar_layout.addSpacing(6)
-
-        rd_shelf_label = QLabel(f"<span style='color: white;'>{tr('Shelfmark:')}</span>")
-        rd_toolbar_layout.addWidget(rd_shelf_label)
-        self.browse_rd_shelf_input = QLineEdit()
-        self.browse_rd_shelf_input.setPlaceholderText(tr("Add shelfmark..."))
-        self.browse_rd_shelf_input.setMinimumWidth(80)
-        grow_with_text(self.browse_rd_shelf_input, 180, greatest=True)
-        self.browse_rd_shelf_input.returnPressed.connect(self._browse_rd_add_by_shelfmark)
-        rd_toolbar_layout.addWidget(self.browse_rd_shelf_input)
-
-        btn_rd_add = QPushButton(tr("Add to Desk"))
-        btn_rd_add.setStyleSheet(
-            "background-color: #40916c; color: white; padding: 1px 8px; border-radius: 3px;"
-        )
-        btn_rd_add.clicked.connect(self._browse_rd_add_by_shelfmark)
-        rd_toolbar_layout.addWidget(btn_rd_add)
-
-        # Pick from the shelf (shelf tree picker, desktop hosts): the pick is added as a typed
-        # shelfmark is, through _browse_rd_add_resolved; absent without the shelf tree.
-        # Several at once (the web's desk toolbar does the same): ticking one shelfmark adds one.
-        from desktop.widgets.shelf_pick_button import ShelfPickButton
-        self.btn_rd_shelf = ShelfPickButton(self.browse_rd_toolbar, self._browse_rd_add_from_shelf,
-                                            start=self._browse_rd_shelf_start,
-                                            on_several=self._browse_rd_pick_several)
-        rd_toolbar_layout.addWidget(self.btn_rd_shelf)
-
-        rd_toolbar_layout.addSpacing(6)
-
-        btn_rd_add_from_list = QPushButton(tr("Add from List"))
-        btn_rd_add_from_list.setStyleSheet(
-            "background-color: #52b788; color: white; padding: 1px 8px; border-radius: 3px;"
-        )
-        btn_rd_add_from_list.clicked.connect(self._browse_rd_add_from_list)
-        rd_toolbar_layout.addWidget(btn_rd_add_from_list)
-
-        rd_toolbar_layout.addStretch()
-
-        btn_rd_exit = QPushButton(tr("Exit Reading Desk"))
-        btn_rd_exit.setStyleSheet(
-            "background-color: #c0392b; color: white; padding: 1px 8px; border-radius: 3px;"
-        )
-        btn_rd_exit.clicked.connect(self._browse_exit_reading_desk)
-        rd_toolbar_layout.addWidget(btn_rd_exit)
-
-        rd_scroll = _make_scrollable_row(rd_toolbar_layout)
-        rd_scroll.setStyleSheet("QScrollArea { background: transparent; } QScrollBar:horizontal { height: 6px; }")
-        rd_outer.addWidget(rd_scroll)
-
-        self.browse_rd_toolbar.hide()
-        text_layout.addWidget(self.browse_rd_toolbar)
-
         # Text display/edit widget
         self.browse_text = QTextEdit()
         self.browse_text.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -7871,6 +7794,7 @@ class GenizahGUI(QMainWindow):
             orig(event)
 
         self.browse_text.mouseReleaseEvent = _browse_text_mouse_release
+        reading_desk_bar.LinkPointer(self.browse_text)
         
         # Right: Image Viewer. Its links are in the card already.
         self.browse_viewer = ManuscriptViewerWidget()
@@ -7895,8 +7819,9 @@ class GenizahGUI(QMainWindow):
             self.browse_splitter.setContentsMargins(0, 0, 1, 0)     # the edge, and its border was cut
         self.browse_lists_panel.setVisible(False)
 
-        layout.addWidget(browse_bars.manuscript_card(self))
-        layout.addWidget(browse_bars.page_bar(self))
+        self.browse_page_parts += [browse_bars.manuscript_card(self), browse_bars.page_bar(self)]
+        for bar in (*self.browse_page_parts[-2:], reading_desk_bar.desk_bar(self)):     # one manuscript's, or the desk's
+            layout.addWidget(bar)
         layout.addWidget(self.browse_splitter, 1)
 
         # Dummy placeholders
@@ -7926,7 +7851,7 @@ class GenizahGUI(QMainWindow):
         # Keys of this tab, as in the Manuscript Viewer:
         # Ctrl+PgDown / Ctrl+PgUp or Ctrl+arrow the next / previous image, Ctrl+Shift+arrow
         # the next / previous manuscript -- the arrows mirrored in Hebrew. Each
-        # presses its button, so a disabled one does nothing. They work wherever the
+        # presses its button, so a disabled one does nothing, nor any on the Reading Desk. They work wherever the
         # cursor is while this tab is in front (a key of a hidden panel is off).
         nxt, prev = arrow_keys(CURRENT_LANG == 'he')
         self._browse_keys = []
@@ -7940,7 +7865,7 @@ class GenizahGUI(QMainWindow):
                 (f"Ctrl+Shift+{prev}", self.btn_prev_ms, self.btn_prev_ms.toolTip())):
             shortcut = QShortcut(QKeySequence(keys), panel)
             shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
-            shortcut.activated.connect(button.click)
+            shortcut.activated.connect(lambda b=button: self.browse_reading_desk_active or b.click())
             self._browse_keys.append(shortcut)
             self._browse_key_labels[button] = key_label(keys, CURRENT_LANG == 'he')
             button.setToolTip(f"{tip} ({self._browse_key_labels[button]})")
@@ -8899,7 +8824,6 @@ class GenizahGUI(QMainWindow):
         self.btn_b_view_corrections.setEnabled(True)
         self.btn_b_joins.setEnabled(True)
         self.browse_version_combo.setEnabled(True)
-        self.btn_b_add_to_view.setEnabled(True)
         self.btn_b_add_to_puzzle.setEnabled(True)
         all_pages.view(self).refresh()      # its images' lists are here
         if hasattr(self, "btn_b_find_joins"):
@@ -9019,8 +8943,8 @@ class GenizahGUI(QMainWindow):
         #    start the worker below.
         if getattr(self, '_browse_nav_rendered', False):
             self._browse_nav_rendered = False
-        elif not all_pages.is_open(self):       # drawing one page would end All pages
-            self.browse_load_page()
+        elif not all_pages.is_open(self) and not self.browse_reading_desk_active:
+            self.browse_load_page()     # one page drawn would end All pages, and cover the desk's texts
 
         # Start PGP source fetch (runs in background, populates version combo when done)
         # Disconnect old worker signals first to prevent stale results
@@ -10177,20 +10101,12 @@ class GenizahGUI(QMainWindow):
                 self.browse_load()
             return
 
-        if url_str.startswith("genizah://rd-remove/"):
-            sid = url_str.replace("genizah://rd-remove/", "")
-            if sid:
-                self._browse_rd_remove_entry(sid)
-            return
-
         if url_str.startswith("genizah://rd-doc-"):
             self._browse_rd_document_link(url_str)
             return
 
         if url_str.startswith("genizah://rd-version/"):
-            parts = url_str.replace("genizah://rd-version/", "").split("/")
-            if len(parts) >= 2:
-                self._browse_rd_show_version_dialog(parts[0], int(parts[1]))
+            self._browse_rd_choose_version(url_str.replace("genizah://rd-version/", ""))
             return
 
         # View All mode links
@@ -10285,22 +10201,7 @@ class GenizahGUI(QMainWindow):
         self.combo_browse_page.setEnabled(False)
         self.btn_b_all.setEnabled(False)
 
-        # Show reading desk toolbar
-        self.browse_rd_toolbar.show()
-
-        # Pre-populate shelfmark input with the last entry actually added, so
-        # the user sees what is currently in the desk and can tweak/press Enter
-        # to add a variant (discoverability for the Add-to-Desk workflow).
-        last_shelf = ''
-        if state.entries:
-            last_shelf = state.entries[-1].shelfmark or ''
-        if not last_shelf and self.current_browse_sid:
-            last_shelf, _ = self.meta_mgr.get_meta_for_id(self.current_browse_sid)
-            if not last_shelf or last_shelf == "Unknown":
-                last_shelf = self.current_browse_sid
-        if last_shelf:
-            self.browse_rd_shelf_input.setText(last_shelf)
-            self.browse_rd_shelf_input.selectAll()
+        reading_desk_bar.show_desk(self, True)
 
         # The image side, made ONCE per desk (redrawn on each render)
         if self._browse_rd_image_scroll is None:
@@ -10313,26 +10214,25 @@ class GenizahGUI(QMainWindow):
             pane.move_requested.connect(self._browse_rd_move_entry)
             pane.arrange_requested.connect(self._browse_rd_arrange_in_puzzle)
             pane.open_puzzle_requested.connect(self._browse_rd_open_puzzle)
+            pane.hide_requested.connect(self.btn_b_toggle_img.click)
+            pane.add_requested.connect(lambda: reading_desk_bar.ask_for_one(self))
             self._browse_rd_place_image_pane(pane)
 
-        # Initial render with V0.8 text
-        self._browse_rd_render()
-
-        # Launch background worker to fetch PGP sources
-        sys_ids = [e.sys_id for e in state.entries]
-        if sys_ids:
-            self._browse_rd_load_sources(sys_ids)
-
-        # Kick off metadata enrichment for any fragments not yet in nli_cache —
-        # reading desk image rendering reads from meta_mgr.nli_cache[sid]. Without
-        # this, fragments added straight from a list / top shelfmark / green-bar
-        # input that were never browsed previously show "No images available".
-        # Carry the current-browse volume when the sid matches the loaded ms so
-        # multi-IE fragments backfill the correct volume's images.
+        # Fetch the image lists of any fragments not yet in nli_cache -- the image side reads
+        # meta_mgr.nli_cache[sid]. Without this, fragments added straight from a list or by shelfmark
+        # that were never browsed show "No images available". Asked for before the first drawing, which
+        # says "Loading..." for these. Carry the current-browse volume when the sid matches the
+        # loaded ms so multi-IE fragments backfill the correct volume's images.
         current_vol = getattr(self, 'current_browse_volume_ie', None)
+        sys_ids = [e.sys_id for e in state.entries]
         for sid in sys_ids:
             vol = current_vol if sid == (self.current_browse_sid or '') else None
             self._browse_rd_enrich_entry(sid, volume_ie=vol)
+
+        # Initial render with V0.8 text; the PGP and FGP sources come from a background worker
+        self._browse_rd_render()
+        if sys_ids:
+            self._browse_rd_load_sources(sys_ids)
 
     def _browse_rd_place_image_pane(self, pane):
         """The desk's image side into the browse splitter, in the normal viewer's place.
@@ -10352,6 +10252,7 @@ class GenizahGUI(QMainWindow):
         self.browse_viewer.setVisible(False)
         splitter.addWidget(pane)
         self._browse_rd_image_scroll = pane
+        self._browse_image_toggle.stand_in(pane)
         index = splitter.indexOf(pane)
         splitter.setStretchFactor(index, 1)
         sizes = splitter.sizes()
@@ -10419,7 +10320,10 @@ class GenizahGUI(QMainWindow):
                 pass
             if self.browse_reading_desk_active:
                 try:
-                    self._browse_rd_render_images()
+                    if reading_desk_bar.name_entries(self):
+                        self._browse_rd_render()
+                    else:
+                        self._browse_rd_render_images()
                 except Exception as exc:
                     logger.debug("reading desk image rerender failed: %s", exc)
 
@@ -10440,6 +10344,7 @@ class GenizahGUI(QMainWindow):
                 entry.pgp_doc = pgp_doc
 
         # Re-render with PGP data now available
+        reading_desk_bar.name_entries(self)
         self._browse_rd_render()
 
     def _browse_exit_reading_desk(self):
@@ -10475,8 +10380,7 @@ class GenizahGUI(QMainWindow):
         self._browse_rd_restore_normal_view()
         self._browse_rd_release_version_combo()
 
-        # Hide reading desk toolbar
-        self.browse_rd_toolbar.hide()
+        reading_desk_bar.show_desk(self, False)
 
         # Re-enable navigation
         self.btn_b_prev.setEnabled(True)
@@ -10497,78 +10401,6 @@ class GenizahGUI(QMainWindow):
                 self._browse_show_images(sid, meta, self._browse_display_shelf(sid, meta))
             self._check_document_community_status()
             self._browse_refresh_pgp_for_page()
-
-    def _browse_add_to_view(self):
-        """Handle 'Add to View' button click -- enter reading desk or add a manuscript.
-
-        If the top shelfmark / sys_id inputs contain a value that differs from
-        the currently loaded manuscript, resolve and add that one (user typed a
-        new target without pressing Go). Otherwise fall back to the currently
-        loaded manuscript.
-        """
-        sid = None
-        shelfmark = ''
-
-        typed_sys = self.browse_sys_input.text().strip() if hasattr(self, 'browse_sys_input') else ''
-        typed_shelf = self.browse_shelf_input.text().strip() if hasattr(self, 'browse_shelf_input') else ''
-
-        if typed_sys and typed_sys != (self.current_browse_sid or ''):
-            sid = typed_sys
-        elif typed_shelf:
-            cur_shelf = ''
-            if self.current_browse_sid:
-                cur_shelf, _ = self.meta_mgr.get_meta_for_id(self.current_browse_sid)
-            if typed_shelf and typed_shelf != (cur_shelf or ''):
-                shelf_res = self.meta_mgr.resolve_system_by_shelfmark(typed_shelf)
-                resolved = shelf_res.get('sys_id')
-                if not resolved and shelf_res.get('options'):
-                    options = shelf_res['options']
-                    if len(options) == 1:
-                        resolved = options[0]['sys_id']
-                        typed_shelf = options[0].get('shelfmark', typed_shelf)
-                    else:
-                        display_options = []
-                        for idx, opt in enumerate(options):
-                            base = opt['shelfmark']
-                            title = (opt.get('title') or "").strip()
-                            if title:
-                                base = f"{base} | {title}"
-                            label = f"{idx + 1}. {base}"
-                            if len(label) > 60:
-                                label = label[:57] + "..."
-                            display_options.append(label)
-                        choice, ok = QInputDialog.getItem(
-                            self, tr("Shelfmark"), tr("Multiple shelfmarks found. Select one:"),
-                            display_options, 0, False
-                        )
-                        if not ok:
-                            return
-                        if choice in display_options:
-                            chosen_idx = display_options.index(choice)
-                            resolved = options[chosen_idx]['sys_id']
-                            typed_shelf = options[chosen_idx].get('shelfmark', typed_shelf)
-                if not resolved:
-                    QMessageBox.warning(self, tr("Not Found"), tr("Shelfmark not found: {}").format(typed_shelf))
-                    return
-                sid = resolved
-                shelfmark = typed_shelf
-
-        if not sid:
-            sid = self.current_browse_sid
-
-        if not sid:
-            return
-
-        if not shelfmark:
-            shelfmark, _ = self.meta_mgr.get_meta_for_id(sid)
-        if not shelfmark or shelfmark == "Unknown":
-            shelfmark = sid
-
-        if not self.browse_reading_desk_active:
-            frag_info = [{'sys_id': sid, 'shelfmark': shelfmark, 'sequence_order': 0}]
-            self._browse_enter_reading_desk(frag_info)
-        else:
-            self._browse_rd_add_entry(sid, shelfmark)
 
     def _browse_add_to_puzzle(self):
         """Add current browse manuscript to the puzzle canvas."""
@@ -10628,6 +10460,7 @@ class GenizahGUI(QMainWindow):
         # Check for duplicates
         existing_sids = {e.sys_id for e in state.entries}
         if sys_id in existing_sids:
+            reading_desk_bar.show_added(self, sys_id, shelfmark, new=False)
             return
 
         # Get pages from searcher
@@ -10666,14 +10499,21 @@ class GenizahGUI(QMainWindow):
 
         # Re-render immediately with V0.8 text (PGP will update when worker finishes)
         self._browse_rd_render()
+        reading_desk_bar.show_added(self, sys_id, shelfmark)
 
     def _browse_rd_add_by_shelfmark(self):
-        """Add a manuscript to the reading desk by shelfmark (toolbar input)."""
+        """Add what the bar's box names to the reading desk (a shelfmark, a system or an FL number)."""
         text = self.browse_rd_shelf_input.text().strip()
         if not text:
             return
 
-        # Resolve shelfmark to sys_id
+        found = reading_desk_bar.resolve(self, text)
+        if found:
+            self._browse_rd_add_resolved(found[0], found[1] or found[0])
+
+    def _browse_rd_resolve_shelfmark(self, text):
+        """``(sys_id, shelfmark)`` of a typed shelfmark, asking which when it names several; None when
+        it names none (said) or the question was cancelled."""
         shelf_res = self.meta_mgr.resolve_system_by_shelfmark(text)
         sid = shelf_res.get('sys_id')
 
@@ -10698,7 +10538,7 @@ class GenizahGUI(QMainWindow):
                     display_options, 0, False
                 )
                 if not ok:
-                    return
+                    return None
                 if choice in display_options:
                     chosen_idx = display_options.index(choice)
                     sid = options[chosen_idx]['sys_id']
@@ -10706,13 +10546,12 @@ class GenizahGUI(QMainWindow):
 
         if not sid:
             QMessageBox.warning(self, tr("Not Found"), tr("Shelfmark not found: {}").format(text))
-            return
-
-        self._browse_rd_add_resolved(sid, text)
+            return None
+        return sid, text
 
     def _browse_rd_add_resolved(self, sid, text):
         """Add a resolved manuscript to the reading desk, as the toolbar's box does: the typed
-        shelfmark and a pick from the shelf both end here."""
+        shelfmark, a pick from the shelf and one viewed lately all end here."""
         shelfmark, _ = self.meta_mgr.get_meta_for_id(sid)
         if not shelfmark or shelfmark == "Unknown":
             shelfmark = text
@@ -10721,14 +10560,10 @@ class GenizahGUI(QMainWindow):
         self.browse_rd_shelf_input.clear()
 
     def _browse_rd_shelf_start(self):
-        """Where the desk's picker opens: what the reader typed in the desk's box, else the place
-        of the manuscript Browse shows (the box is filled with its shelfmark when the desk opens,
-        a text the picker cannot start from: "CUL T-S AS 39.7")."""
-        box = self.browse_rd_shelf_input
-        typed = box.text().strip() if box.isModified() else ''
-        # then the last manuscript added to the desk from the shelf (the web's memory), then the
-        # place of the manuscript Browse shows
-        return typed or getattr(self, '_browse_rd_shelf_last', None) or self._browse_shelf_start(typed=False)
+        """Where the desk's picker opens: what is typed in the desk's box, then the last manuscript
+        added to the desk from the shelf (the web's memory), then the place of the one Browse shows."""
+        return (self.browse_rd_shelf_input.text().strip() or getattr(self, '_browse_rd_shelf_last', None)
+                or self._browse_shelf_start(typed=False))
 
     def _browse_rd_add_from_shelf(self, selection):
         """The shelf picker's adapter for the reading desk (``{sys_id, shelfmark, placement_id}``)."""
@@ -10857,7 +10692,7 @@ class GenizahGUI(QMainWindow):
         fits the desk's limit with what it holds (``_browse_rd_limit().take``: 30 manuscripts, 1,000
         pages) is added in the order chosen, as one batch (one source worker, one render), a progress
         window over the picker while their pages load; the rest stay chosen, and the status says which
-        limit stopped them. Without a desk, one is started with the manuscript shown, as Add to View
+        limit stopped them. Without a desk, one is started with the manuscript shown, as the way in
         does. ``opened``: new manuscripts this confirm opened already (Browse's switch opens the first
         in Browse): counted in the message. Answers the ids taken."""
         from desktop.widgets.shelf_pick_button import corpus_pick
@@ -10917,6 +10752,7 @@ class GenizahGUI(QMainWindow):
             if refusal is not None:
                 message += " · " + refusal_message(refusal, tr)
         self.status_label.setText(message)
+        reading_desk_bar.tell(self, message)       # in sight in Browse, where that line is not
         return taken
 
     def _browse_rd_preload(self, sys_ids):
@@ -11056,11 +10892,9 @@ class GenizahGUI(QMainWindow):
             vol = getattr(self, 'current_browse_volume_ie', None) if sid == current else None
             self._browse_rd_enrich_entry(sid, volume_ie=vol)
         self._browse_rd_render()
+        if self._browse_rd_image_scroll is not None:
+            self._browse_rd_image_scroll.reveal(added[0])
         return added
-
-    def _browse_rd_add_from_list(self):
-        """Show the browse lists panel so items can be added to reading desk."""
-        self.browse_set_lists_panel_visible(True)
 
     def _browse_open_joins_in_reading_desk(self):
         """Open all joined fragments in the reading desk."""
@@ -11225,12 +11059,9 @@ class GenizahGUI(QMainWindow):
         if not state.entries:
             return
         shown = self._browse_rd_shown_image()
-        count = len(state.entries)
-        self.browse_rd_count_label.setText(
-            f" ({count} {tr('fragment') if count == 1 else tr('fragments')})"
-        )
-        full_html, raw_text_parts = desk_text_html(state, shown=shown, current_sid=self.current_browse_sid or '',
-                                                   document=self._browse_rd_document_desk(), tr=tr, theme_of=self)
+        self.browse_rd_count_label.setText(reading_desk_bar.count_text(state))
+        full_html, raw_text_parts = desk_text_html(state, shown=shown, document=self._browse_rd_document_desk(),
+                                                   tr=tr, theme_of=self)
         sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None), None)  # the Reading Desk's stacked view
         # Per-fragment gutter: each text's lines are numbered 1..N on their own; the header rows
         # match no source text, so the painter skips them.
@@ -11257,10 +11088,10 @@ class GenizahGUI(QMainWindow):
         return entry_text(entry, fragment_scope(self.browse_reading_desk_state, self._browse_rd_document_desk()))
 
     def _browse_rd_sync_version_combo(self, shown):
-        """The "Version" chooser above the text, on the desk: in a document's edition (or
-        translation), the document's own; with one image on show, the texts of its fragment
-        (choosing one shows it, _browse_change_version); in the other views it is off, each
-        fragment's [change version] choosing its own."""
+        """The "Version" chooser, not in sight on the desk but read by the Cite bar, whose credit is its
+        item's: in a document's edition (or translation), the document's own; with one image on show,
+        the texts of its fragment; in the other views the automatic one, each fragment's line having
+        its own."""
         from desktop.reading_desk_text import VIEW_FRAGMENTS, desk_view, document_options
         from genizah_core import CURRENT_LANG as _lang
         combo = getattr(self, 'browse_version_combo', None)
@@ -11298,11 +11129,11 @@ class GenizahGUI(QMainWindow):
         return version_data(entry, key, _lang)
 
     def _browse_rd_document_link(self, url):
-        """A link of the desk's document text: Edition / Translation / By fragment, or
-        [Change version] of the edition on show (desktop/reading_desk_text.py::follow_link)."""
+        """A link of the desk's document text: Edition / Translation / By fragment, or the version on
+        show (desktop/reading_desk_text.py::follow_link)."""
         from desktop.reading_desk_text import follow_link
-        if follow_link(self, self.browse_reading_desk_state, self._browse_rd_document_desk(), url, tr):
-            self._browse_rd_render_text()
+        follow_link(self, self.browse_reading_desk_state, self._browse_rd_document_desk(), url, tr,
+                    self._browse_rd_render_text)
 
     def _browse_rd_release_version_combo(self):
         """The "Version" chooser given back to Browse when the desk is left: none of the desk's
@@ -11318,7 +11149,7 @@ class GenizahGUI(QMainWindow):
         combo.blockSignals(False)
 
     def _browse_rd_choose_text(self, sys_id, key):
-        """The reader chose a fragment's text (the "Version" chooser or [change version])."""
+        """The reader chose a fragment's text, in the line over it."""
         for entry in self.browse_reading_desk_state.entries:
             if entry.sys_id == sys_id:
                 entry.chosen = key or ''
@@ -11362,7 +11193,8 @@ class GenizahGUI(QMainWindow):
 
         pane = self._browse_rd_image_scroll
         pane.set_desk(state, self._browse_rd_image_lists(), current_sys_id=self.current_browse_sid or '',
-                      document_desk=self._browse_rd_is_document())
+                      document_desk=self._browse_rd_is_document(),
+                      pending=[sid for sid, t in self._browse_rd_enrich_threads.items() if not t.isFinished()])
         pane.setVisible(self.btn_b_toggle_img.isChecked())  # hidden by the image toggle stays hidden
         if text_too and pane.current_view() == VIEW_ONE:
             self._browse_rd_render_text()
@@ -11454,9 +11286,10 @@ class GenizahGUI(QMainWindow):
         self._rd_sync_image_bar = None
 
     def _browse_rd_setup_sync_scroll(self):
-        """Set up proportional scroll synchronization between the text pane and the
-        all-images stack. In the other image views there is no stack and nothing is bound
-        (this also runs from a delayed timer, which may fire after the view has changed)."""
+        """Set up scroll synchronization between the text pane and the all-images stack, manuscript
+        by manuscript (desktop/reading_desk_images.py::in_step). In the other image views there is
+        no stack and nothing is bound (this also runs from a delayed timer, which may fire after the
+        view has changed)."""
         # Disconnect only OUR sync handlers (not all valueChanged connections)
         self._browse_rd_disconnect_sync()
         pane = self._browse_rd_image_scroll
@@ -11466,19 +11299,17 @@ class GenizahGUI(QMainWindow):
         if image_bar is None:
             return
         text_bar = self.browse_text.verticalScrollBar()
+        from desktop.reading_desk_images import in_step
+        from desktop.reading_desk_text import text_marks
 
         def sync_text_to_image(value):
             if self._browse_rd_syncing:
                 return
             self._browse_rd_syncing = True
             try:
-                if sip.isdeleted(text_bar) or sip.isdeleted(image_bar):
+                if sip.isdeleted(text_bar) or pane.stack_scroll_bar() is not image_bar:  # another view since
                     return
-                text_max = text_bar.maximum()
-                image_max = image_bar.maximum()
-                if text_max > 0 and image_max > 0:
-                    ratio = value / text_max
-                    image_bar.setValue(int(ratio * image_max))
+                image_bar.setValue(in_step(value, text_marks(self.browse_text), pane.stack_marks()))
             finally:
                 self._browse_rd_syncing = False
 
@@ -11487,13 +11318,9 @@ class GenizahGUI(QMainWindow):
                 return
             self._browse_rd_syncing = True
             try:
-                if sip.isdeleted(text_bar) or sip.isdeleted(image_bar):
+                if sip.isdeleted(text_bar) or pane.stack_scroll_bar() is not image_bar:  # another view since
                     return
-                text_max = text_bar.maximum()
-                image_max = image_bar.maximum()
-                if text_max > 0 and image_max > 0:
-                    ratio = value / image_max
-                    text_bar.setValue(int(ratio * text_max))
+                text_bar.setValue(in_step(value, pane.stack_marks(), text_marks(self.browse_text)))
             finally:
                 self._browse_rd_syncing = False
 
@@ -11509,6 +11336,7 @@ class GenizahGUI(QMainWindow):
         """Hide reading desk image scroll and restore normal viewer."""
         if self._browse_rd_image_scroll is not None:
             self._browse_rd_disconnect_sync()
+            self._browse_image_toggle.stand_in()
             # Its image loaders let go before it goes (a running QThread must not be freed)
             self._browse_rd_image_scroll.shutdown()
             # Remove from splitter and destroy
@@ -11539,37 +11367,17 @@ class GenizahGUI(QMainWindow):
         else:
             self._browse_rd_render()
 
-    def _browse_rd_show_version_dialog(self, sys_id, entry_idx):
-        """Show a dialog to select PGP version source for a specific fragment."""
-        state = self.browse_reading_desk_state
-        if entry_idx < 0 or entry_idx >= len(state.entries):
+    def _browse_rd_choose_version(self, sys_id):
+        """The versions of one fragment's text, in a list at the pointer. The choice is kept on the entry
+        (``chosen``): the sources stay, so V0.8 can be left again, and a translation chosen beside an
+        edition is shown."""
+        from desktop.reading_desk_text import version_menu
+        entry = next((e for e in self.browse_reading_desk_state.entries if e.sys_id == sys_id), None)
+        if entry is None:
             return
-
-        entry = state.entries[entry_idx]
-        if not entry.sources:
-            QMessageBox.information(
-                self, tr("Version Selector"),
-                tr("No PGP sources available for this fragment.")
-            )
-            return
-
-        # The fragment's texts, the one shown first chosen. The choice is kept on the entry
-        # (``chosen``): the sources stay, so V0.8 can be left again, and a translation chosen
-        # beside an edition is shown (the sources used to be reordered, and the first edition
-        # won over the choice).
-        options = self._browse_rd_source_options(entry)
-        labels = [label for label, _key in options]
         _text, _direction, current = self._browse_rd_entry_text(entry)
-        current_index = next((i for i, (_label, key) in enumerate(options) if key == current), 0)
-        choice, ok = QInputDialog.getItem(
-            self,
-            tr("Select Version"),
-            tr("Choose a text version for {}:").format(entry.shelfmark),
-            labels, current_index, False
-        )
-        if not ok or choice not in labels:
-            return
-        self._browse_rd_choose_text(entry.sys_id, options[labels.index(choice)][1])
+        version_menu(self, self._browse_rd_source_options(entry), current,
+                     lambda key: self._browse_rd_choose_text(sys_id, key))
 
     def toggle_browse_view_all(self, checked):
         # polish (Item 2): LOCAL files use _toggle_local_browse_view_mode;
@@ -16896,7 +16704,7 @@ class GenizahGUI(QMainWindow):
         ('btn_comp_exclude', 'clicked', 'exclude', None),
         ('browse_find_input', 'textEdited', 'browse_find', None),
         ('btn_find_parallels', 'clicked', 'parallels', None),
-        ('btn_b_add_to_view', 'clicked', 'reading_desk', None),
+        ('btn_b_desk', 'clicked', 'reading_desk', None),
         ('btn_b_cite', 'clicked', 'cite', None),
         ('btn_b_open_web', 'clicked', 'website', None),
         ('btn_b_copy_web', 'clicked', 'website', None),
@@ -17449,6 +17257,7 @@ class GenizahGUI(QMainWindow):
         sync_shelf = getattr(self, '_sync_browse_shelf_place', None)
         if sync_shelf is not None:
             sync_shelf()
+        reading_desk_bar.offer(self)            # and what can be opened in the Reading Desk
         sid = getattr(self, 'current_browse_sid', None)
         if getattr(self, 'btn_b_lookalikes', None) is not None:   # and so does "Visual Similarity (N)"
             self.btn_b_lookalikes.show_for(sid)

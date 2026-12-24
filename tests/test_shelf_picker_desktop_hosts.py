@@ -140,8 +140,8 @@ def test_the_window_tells_the_buttons_when_the_tree_opens():
 
 class _Desk:
     def __init__(self, app, meta):
-        _bind(self, app.GenizahGUI, ("_browse_rd_add_by_shelfmark", "_browse_rd_add_resolved",
-                                      "_browse_rd_add_from_shelf"))
+        _bind(self, app.GenizahGUI, ("_browse_rd_add_by_shelfmark", "_browse_rd_resolve_shelfmark",
+                                      "_browse_rd_add_resolved", "_browse_rd_add_from_shelf"))
         self.meta_mgr = meta
         self.browse_rd_shelf_input = QLineEdit()
         self.added = []
@@ -161,7 +161,10 @@ def test_the_reading_desk_adds_a_pick_as_it_adds_a_typed_shelfmark(monkeypatch):
     desk._browse_rd_add_from_shelf(_sel(shelfmark="FGP's T-S AS 2.1"))
     assert desk.added == typed == [(SID, "T-S AS 2.1")]       # the catalogue's shelfmark, both ways
     assert desk.browse_rd_shelf_input.text() == ""
-    assert "ShelfPickButton" in _self_calls("genizah_app.py", "create_browse_tab")
+    from desktop import reading_desk_bar
+    import inspect
+    assert "ShelfPickButton(win, win._browse_rd_add_from_shelf, start=win._browse_rd_shelf_start" in (
+        inspect.getsource(reading_desk_bar.desk_bar))
 
 
 class _Anything:
@@ -391,17 +394,12 @@ def test_share_a_discovery_adds_a_pick_as_it_adds_a_typed_reference(monkeypatch)
 
 
 def test_the_desk_s_picker_opens_at_the_manuscript_shown_unless_something_was_typed(monkeypatch):
-    # Seen in the app: the desk fills its box with the shown manuscript's shelfmark ("CUL T-S AS
-    # 39.7"), which the picker cannot start from; it opened at the libraries.
     import genizah_app as app
     desk = _Desk(app, _Meta({}))
     _bind(desk, app.GenizahGUI, ("_browse_rd_shelf_start",))
     desk._browse_shelf_start = lambda typed=True: "inv:1:" + SID
-    desk.browse_rd_shelf_input.setText("CUL T-S AS 39.7")        # the desk's own filling
-    assert desk._browse_rd_shelf_start() == "inv:1:" + SID
-    desk.browse_rd_shelf_input.setModified(True)                 # the reader typed
+    assert desk._browse_rd_shelf_start() == "inv:1:" + SID       # the desk opens with its box empty
     desk.browse_rd_shelf_input.setText("T-S NS 5")
-    desk.browse_rd_shelf_input.setModified(True)
     assert desk._browse_rd_shelf_start() == "T-S NS 5"
 
 

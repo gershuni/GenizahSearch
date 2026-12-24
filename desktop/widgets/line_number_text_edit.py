@@ -289,13 +289,14 @@ def _normalize_block_text(s: str) -> str:
     U+2028 LINE SEPARATOR in `block.text()`. Source pages use `\n`. Map
     both to `\n`, strip Unicode directional control marks (Qt's HTML
     renderer inserts these around RTL `<div dir='rtl'>` content), and
-    strip leading/trailing whitespace on each line so an extra space
-    Qt added at a line edge does not break equality.
+    make every run of spaces one and none at a line's edges: Qt draws the
+    HTML so, and an edition's "[ 2   ]" then matched no block and its text
+    had no line numbers.
     """
     s = s.replace(" ", "\n")
     for ctl in _BIDI_CONTROLS:
         s = s.replace(ctl, "")
-    lines = [line.strip() for line in s.split("\n")]
+    lines = [" ".join(line.split()) for line in s.split("\n")]
     return "\n".join(lines).strip()
 
 

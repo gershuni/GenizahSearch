@@ -504,6 +504,8 @@ def test_the_cite_button_is_disabled_for_a_readers_own_scan():
     condition with that one exception.
     """
     fn, stub = _load_method('_sync_browse_cite_button')
+    offered = []                                # the Reading Desk's button follows the document too
+    fn.__globals__['reading_desk_bar'] = type('bar', (), {'offer': offered.append})
 
     class _Btn:
         enabled = None
@@ -519,6 +521,7 @@ def test_the_cite_button_is_disabled_for_a_readers_own_scan():
         fn(stub)
         assert stub.btn_b_cite.enabled is expected, (
             'sys_id %r gave enabled=%r' % (sid, stub.btn_b_cite.enabled))
+    assert offered == [stub] * 3
 
 
 def test_the_cite_sync_does_not_consult_the_tab_gate():

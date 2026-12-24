@@ -590,7 +590,7 @@ _TOOLBARS = {
                "browse_shelf_place": (0, None, None), "local_filter_inactive_lbl_parallels": (-0.75, None, None),
                "lbl_browse_folio": (0, None, None), "lbl_browse_page_count": (-0.75, None, None),
                "combo_browse_page": (0, None, None), "combo_browse_volume": (0, None, None),
-               "browse_rd_shelf_input": (None, None, 180)},
+               "browse_rd_shelf_input": (0, 160, None), "browse_rd_count_label": (0, None, None)},
 }
 
 

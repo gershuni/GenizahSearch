@@ -9,12 +9,15 @@ text 279 px down in a window 1,280 px wide. Now:
   the manuscripts beside it, its library, its number, its title and its place on the shelf -- and what
   is done with the whole manuscript. At its far end, the way to another one: one box that takes a
   shelfmark, a system number or an FL number, what was viewed lately, the shelf and the lists;
-* **the page bar** (``page_bar``): which page, one or all, a citation of it; at the far end, what is
+* **the page bar** (``page_bar``): which page, one, all or the Reading Desk, a citation of it; at the far end, what is
   known about it (catalogue records, bibliography, measurements, look-alikes) and its joins;
 * **the text's head** (``text_head``), in the text's pane: its version, Edit and the comments; at the
   far end Find and the size of the letters; "#" over the line numbers it shows;
 * the image's own bar is the image viewer's (``desktop/viewers.py``); ``image_toggle`` puts Hide Image
   there.
+
+While the Reading Desk is open its bar (``desktop/reading_desk_bar.py``) takes the place of the first
+two, and the text's head keeps what the desk uses (``browse_page_parts``).
 
 Every control is in sight, none in a "More" menu: a line that is too narrow wraps whole groups
 (``Group``). A frame is left to the fields, the lists, Go, what is on, and Joins when there are some;
@@ -47,6 +50,8 @@ from shared.quick_open import quick_open_target
 
 #: How many manuscripts the clock's menu shows, as the website's.
 RECENT_SHOWN = 8
+#: And how many it chooses them from: those open now, or on the desk, are left out.
+RECENT_READ = 60
 #: The room between two groups on a line, and between a line's lines.
 GROUP_GAP, LINE_GAP = 12, 3
 #: The side of an arrow to the page or the manuscript beside the one that is open: the buttons pressed
@@ -246,9 +251,8 @@ def manuscript_card(win):
     for button, icon in ((win.btn_browse_shelf, None), (win.btn_browse_by_list, "tool:lists"),
                          (win.btn_b_ext_info, None), (win.btn_find_parallels, None), (win.btn_b_catalog, None),
                          (win.btn_b_pgp, None), (win.btn_b_open_web, "open_in_new"), (win.btn_b_external_link, None),
-                         (win.btn_browse_add_to_list, None), (win.btn_b_add_to_view, None),
-                         (win.btn_b_save, "save"), (win.btn_b_copy_web, "link"),
-                         (win.btn_b_translations, None), (win.local_filter_btn_parallels, None)):
+                         (win.btn_browse_add_to_list, None), (win.btn_b_save, "save"),
+                         (win.btn_b_copy_web, "link"), (win.btn_b_translations, None), (win.local_filter_btn_parallels, None)):
         flat(button, icon)
 
     win.browse_name_lbl = ElidingLabel()
@@ -260,7 +264,7 @@ def manuscript_card(win):
     win.browse_library_lbl, win.browse_sys_lbl = QuietLabel(), QuietLabel(whole=True)
     win.browse_sys_lbl.setAccessibleName(tr("System ID"))
     win.browse_sys_input.textChanged.connect(lambda number: _show_number(win, number))
-    win.btn_b_copy_ids = _menu_button("content_copy", tr("Copy"), lambda menu: fill_copy_menu(win, menu))
+    win.btn_b_copy_ids = menu_button("content_copy", tr("Copy"), lambda menu: fill_copy_menu(win, menu))
 
     # The way to another manuscript.
     box = win.browse_go_box
@@ -270,7 +274,7 @@ def manuscript_card(win):
     box.setToolTip(f"{tr('Shelfmark')}, {tr('System ID')}, {tr('FL')}")
     grow_with_text(box, GO_WIDTH)
     box.returnPressed.connect(lambda: go(win))
-    win.btn_browse_recent = _menu_button("history", tr("Recently Viewed"), lambda menu: fill_recent_menu(win, menu))
+    win.btn_browse_recent = menu_button("history", tr("Recently Viewed"), lambda menu: fill_recent_menu(win, menu))
 
     win.browse_name_row = flow_group(win.btn_prev_ms, win.browse_name_lbl, win.btn_next_ms)
     named = flow_group(win.browse_library_lbl, win.browse_sys_lbl, win.btn_b_copy_ids, spacing=6)
@@ -293,8 +297,7 @@ def manuscript_card(win):
         after=(Group(win.btn_b_ext_info, win.btn_find_parallels, win.local_filter_btn_parallels,
                      win.local_filter_inactive_lbl_parallels),
                Group(QuietLabel(tr("Open in:"), whole=True), *sites, watch=sites),
-               Group(win.btn_browse_add_to_list, win.btn_b_add_to_view, win.btn_b_save, win.btn_b_copy_web,
-                     win.btn_b_translations, gap=0)))
+               Group(win.btn_browse_add_to_list, win.btn_b_save, win.btn_b_copy_web, win.btn_b_translations, gap=0)))
     card = Panel(corner, second, win.browse_found_view, win.txt_b_extended_info, card=True)
     win.browse_name_row.setVisible(False)            # nothing is open yet
     named.setVisible(False)
@@ -349,9 +352,14 @@ def _show_number(win, number):
     win.browse_sys_lbl.setVisible(bool(number))
 
 
-def _menu_button(icon, tip, fill):
-    """A flat icon button whose menu *fill* writes each time it opens."""
+def menu_button(icon, tip, fill, *, label=False):
+    """A flat icon button whose menu *fill* writes each time it opens. *label*: *tip* beside its icon,
+    or another text."""
     button = flat(QToolButton(), icon, tip=tip)
+    if label:
+        set_icon(button, icon, label=True)
+        button.setText(tip if label is True else label)
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     menu = QMenu(button)
     menu.aboutToShow.connect(lambda: (menu.clear(), fill(menu)))
     button.setMenu(menu)
@@ -379,20 +387,35 @@ def _copy(win, text):
     win.statusBar().showMessage(f"{tr('Copied')}: \u2066{text}\u2069", 5000)
 
 
-def fill_recent_menu(win, menu):
-    """The manuscripts opened last, without the one that is open, and the way to the whole list: the
-    website's clock."""
-    open_now = getattr(win, "current_browse_sid", None)
-    entries = [(label, item_id) for label, item_id in win._go_to_recent_items(limit=RECENT_SHOWN + 1)
-               if (win.lists_mgr.get_item(item_id) or {}).get("sys_id") != open_now][:RECENT_SHOWN]
-    for label, item_id in entries:
+def recent_entries(win, left_out):
+    """``(label, sys_id, item_id)`` of the manuscripts opened last, but those *left_out* (``left_out(sys_id)``)."""
+    entries = []
+    for label, item_id in win._go_to_recent_items(limit=RECENT_READ):
+        sid = (win.lists_mgr.get_item(item_id) or {}).get("sys_id")
+        if sid and not left_out(sid):
+            entries.append((label, sid, item_id))
+    return entries[:RECENT_SHOWN]
+
+
+def fill_with_recent(menu, entries, chosen, whole_list):
+    """*entries* (``recent_entries``) in *menu*, a press giving ``chosen(sys_id, item_id)``, and the way to
+    the whole list."""
+    for label, sid, item_id in entries:
         action = menu.addAction(label.replace("&", "&&"))
-        action.triggered.connect(lambda _checked=False, item=item_id: win._open_recent_item(item))
+        action.triggered.connect(lambda _checked=False, one=sid, item=item_id: chosen(one, item))
     if not entries:
         menu.addAction(tr("The manuscripts you open will be listed here.")).setEnabled(False)
         return
     menu.addSeparator()
-    menu.addAction(tr("The whole list")).triggered.connect(lambda _checked=False: _whole_list(win))
+    menu.addAction(tr("The whole list")).triggered.connect(lambda _checked=False: whole_list())
+
+
+def fill_recent_menu(win, menu):
+    """The manuscripts opened last, without the one that is open, and the way to the whole list: the
+    website's clock."""
+    open_now = getattr(win, "current_browse_sid", None)
+    fill_with_recent(menu, recent_entries(win, lambda sid: sid == open_now),
+                     lambda _sid, item: win._open_recent_item(item), lambda: _whole_list(win))
 
 
 def _whole_list(win):
@@ -469,10 +492,8 @@ def page_bar(win):
                               (win.btn_b_next, "chevron_left" if he else "chevron_right", tr("Next image"))):
         flat(button, icon, tip=tip, name=tip, side=ARROW_SIDE)
     flat(win.btn_b_cite, "format_quote")
-    win.btn_b_print = _menu_button("print", tr("Print / Save as PDF"), lambda menu: _fill_print_menu(win, menu))
-    set_icon(win.btn_b_print, "print", label=True)
-    win.btn_b_print.setText(tr("Print"))
-    win.btn_b_print.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    win.btn_b_print = menu_button("print", tr("Print / Save as PDF"), lambda menu: _fill_print_menu(win, menu),
+                                  label=tr("Print"))
     for button in (win.btn_b_catalog_records, win.btn_b_bibliography_fjms, win.btn_b_bibliography_nli,
                    win.btn_b_measurements, win.btn_b_lookalikes, win.btn_b_find_joins, win.btn_b_add_to_puzzle,
                    win.browse_open_file_btn, win.browse_open_file_location_btn):
@@ -486,7 +507,7 @@ def page_bar(win):
         flow_group(win.btn_b_prev, win.lbl_browse_folio, win.combo_browse_page, win.lbl_browse_page_count,
                    win.btn_b_next, spacing=2),
         win.combo_browse_volume,
-        flow_group(win.btn_b_all.page, win.btn_b_all, spacing=0),
+        flow_group(win.btn_b_all.page, win.btn_b_all, win.btn_b_desk, spacing=0),
         Group(win.btn_b_cite, win.btn_b_print, gap=0),
         Group(win.browse_open_file_btn, win.browse_open_file_location_btn,
               watch=(win.browse_open_file_btn, win.browse_open_file_location_btn)),
@@ -542,9 +563,11 @@ def text_head(win):
     # The count and the arrows between the matches come with something to find.
     win.browse_find_nav.setVisible(bool(win.browse_find_input.text()))
     win.browse_find_input.textChanged.connect(lambda text: win.browse_find_nav.setVisible(bool(text)))
+    version = flow_group(QLabel(tr("Version:")), win.browse_version_combo, win.btn_b_marks_legend)
+    edit = Group(win.btn_b_edit, win.btn_b_comment, win.btn_b_view_corrections, win.btn_b_view_comments)
+    win.browse_page_parts = [version, edit]         # one page's own: not in sight on the Reading Desk
     win.browse_text_head = head = line(
-        flow_group(QLabel(tr("Version:")), win.browse_version_combo, win.btn_b_marks_legend),
-        Group(win.btn_b_edit, win.btn_b_comment, win.btn_b_view_corrections, win.btn_b_view_comments),
+        version, edit,
         after=(Group(flow_group(QLabel(tr("Find:")), win.browse_find_input), win.browse_find_nav,
                      Group(win.btn_b_text_smaller, win.btn_b_text_larger, win.btn_b_toggle_img, gap=0), gap=4),))
     # "#" over the line numbers it shows, which are on the right in both languages: outside the line
@@ -569,12 +592,12 @@ def beside_line_numbers(win, button):
 
 class image_toggle(QObject):  # noqa: N801 - called as a function
     """Hide Image, in the image's own bar; the window's Show/Hide Image button, whose checked state is
-    the image's, is shown in the text's head while there is no such bar: the image hidden, or the
-    Reading Desk's images in its place."""
+    the image's, is shown in the text's head while there is no such bar: the image hidden, or All pages'
+    images in its place. The Reading Desk's images have a Hide Image of their own (``stand_in``)."""
 
     def __init__(self, win, viewer):
         super().__init__(viewer)
-        self.viewer, self.button = viewer, win.btn_b_toggle_img
+        self.viewer, self.button, self._pane = viewer, win.btn_b_toggle_img, None
         self.hide = flat(QPushButton(), "visibility_off", tip=tr("Hide Image"))
         self.hide.clicked.connect(self.button.click)
         viewer.add_tool(self.hide)
@@ -582,9 +605,16 @@ class image_toggle(QObject):  # noqa: N801 - called as a function
         self.button.installEventFilter(self)
         self.sync()
 
+    def stand_in(self, pane=None):
+        """*pane* is in the viewer's place, with a Hide Image of its own; None: the viewer again."""
+        self._pane = pane
+        if pane is not None:
+            pane.installEventFilter(self)
+        self.sync()
+
     def sync(self):
         self.hide.setEnabled(self.button.isEnabled())
-        wanted = self.viewer.isHidden()
+        wanted = (self._pane or self.viewer).isHidden()
         if self.button.isHidden() == wanted:
             self.button.setVisible(wanted)
 

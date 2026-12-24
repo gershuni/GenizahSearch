@@ -3769,6 +3769,9 @@ TRANSLATIONS.update({
     "Add current manuscript to Reading Desk": "הוסף את כתב היד הנוכחי לשולחן העיון",
     "Add to Desk": "הוסף לשולחן",
     "Add to Reading Desk": "הוסף לשולחן העיון",
+    "Open the Reading Desk with this manuscript, and add others beside it": "פתיחת שולחן העיון עם כתב היד הזה, והוספת כתבי יד נוספים לצידו",
+    "Add a manuscript": "הוספת כתב יד",
+    "1 manuscript": "כתב יד אחד",
     "Add them all to the Reading Desk": "הוסף את כולם לשולחן העיון",
     # Browse's shelf picker, its switch for several at once
     "Open more than one": "פתיחת כמה כתבי יד",
@@ -6258,10 +6261,10 @@ TRANSLATIONS.update({
     "Already know some witnesses? List them in **Exclude Shelfmarks**: they move to the **Excluded** group and the new finds stand out.": "כבר מכירים חלק מהעדים? רשמו אותם בחלון **החרג מספרי מדף**: הם יעברו לקבוצת **מוחרגים**, והממצאים החדשים יבלטו.",
     "Shelfmarks needn't be exact: TS NS 13 15 finds T-S NS 13.15.":
         "אין צורך להקליד מספר מדף מדויק: TS NS 13 15 מוצא את T-S NS 13.15.",
-    "**Find** on the Browse tab marks a word as you type it; **View All** puts every page of the manuscript in one scroll.":
-        "השדה **מצא** בלשונית **עיון לפי מספר מדף** מדגיש מילה תוך כדי הקלדה; הכפתור **הכל** מציג את כל עמודי כתב היד בגלילה רציפה אחת.",
-    "The **Reading Desk** shows several manuscripts side by side with their images: 👁️ **Add to View** adds the one on screen, and the 🔗 joins menu opens all joined fragments at once.":
-        "**שולחן עיון** מציג כמה כתבי יד זה לצד זה, עם התמונות שלהם: 👁️ **הוסף לתצוגה** מוסיף את כתב היד שעל המסך, ותפריט הצירופים 🔗 פותח בבת אחת את כל הקטעים שבצירוף.",
+    "**Find** on the Browse tab marks a word as you type it; **All pages** puts every page of the manuscript in one scroll.":
+        "השדה **מצא** בלשונית **עיון לפי מספר מדף** מדגיש מילה תוך כדי הקלדה; הכפתור **כל העמודים** מציג את כל עמודי כתב היד בגלילה רציפה אחת.",
+    "The **Reading Desk** shows several manuscripts side by side with their images: **Reading Desk** on the Browse tab opens it with the one on screen, and there you add others by shelfmark, from those you viewed recently, from the shelf or from a list.":
+        "**שולחן עיון** מציג כמה כתבי יד זה לצד זה, עם התמונות שלהם: הכפתור **שולחן עיון** בלשונית **עיון לפי מספר מדף** פותח אותו עם כתב היד שעל המסך, ושם מוסיפים עוד כתבי יד: לפי מספר מדף, מאלה שנצפו לאחרונה, מהמדף או מרשימה.",
     "**Cite this page** copies a ready citation for the manuscript on screen.":
         "הכפתור **צטט דף זה** מעתיק הפניה ביבליוגרפית מוכנה לכתב היד המוצג.",
     "**Open on the website** and **Copy link** lead to the same page on genizahsearch.com, handy for sharing with others.":

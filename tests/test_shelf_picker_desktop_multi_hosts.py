@@ -115,8 +115,9 @@ def test_the_several_buttons_open_the_host_s_multiple_choice_and_hide_without_th
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     app_src = (root / "genizah_app.py").read_text(encoding="utf-8")
-    assert "on_several=self._browse_rd_pick_several" in app_src                 # the desk toolbar
-    assert app_src.count("on_several=self._browse_rd_pick_several") == 1       # Browse: its picker's switch
+    bar_src = (root / "desktop/reading_desk_bar.py").read_text(encoding="utf-8")
+    assert bar_src.count("on_several=win._browse_rd_pick_several") == 1        # the desk's bar
+    assert "on_several=self._browse_rd_pick_several" not in app_src            # Browse: its picker's switch
     assert "on_several=self._lists_pick_from_shelf" in app_src
     assert "on_several=self._add_several_from_shelf" in (root / "desktop/puzzle.py").read_text(encoding="utf-8")
 
@@ -176,6 +177,10 @@ class _Desk(QWidget):
         self._shelf_selections = shelf_picker.SelectionStore()
         self.lists_mgr = None
         self.renders, self.enriched, self.entered = 0, [], []
+        self.revealed = []                                                     # brought into sight, in order
+        self._browse_rd_image_scroll = SimpleNamespace(reveal=self.revealed.append)
+        self.said = []                                                         # the window's status bar
+        self.statusBar = lambda: SimpleNamespace(showMessage=lambda text, _ms=0: self.said.append(text))
 
     def _full(self, sid):
         self.read.append((sid, self.browse_reading_desk_active, len(self.browse_reading_desk_state.entries)))
@@ -246,6 +251,8 @@ def test_the_desk_takes_up_to_thirty_with_what_it_holds_in_one_batch_and_keeps_t
     assert [w.sys_ids for w in _FakeWorker.made] == [added]                    # one source worker
     assert desk.enriched == added
     assert "29 added to the Reading Desk" in desk.status_label.text()
+    assert desk.said == [desk.status_label.text()]                             # in sight in Browse too
+    assert desk.revealed == added[:1]                                          # the first of them in sight
     assert "Up to 30 shelfmarks here" in desk.status_label.text()           # why the rest stayed
 
 
@@ -461,7 +468,7 @@ def test_the_desk_s_picker_reopens_at_the_last_manuscript_added_from_the_shelf(a
     desk = _Desk(app, active=True)
     _bind(desk, app.GenizahGUI, ("_browse_rd_shelf_start",))
     from PyQt6.QtWidgets import QLineEdit
-    desk.browse_rd_shelf_input = QLineEdit("CUL T-S AS 39.7")                  # filled when the desk opened
+    desk.browse_rd_shelf_input = QLineEdit()
     desk._browse_shelf_start = lambda typed=False: "place-of-the-shown-manuscript"
     desk._browse_rd_pick_several(svc)
     assert opened[0]["start"] == "place-of-the-shown-manuscript"               # first: the shown manuscript

@@ -107,8 +107,8 @@ def image_ground_colors(widget, always_dark: bool = False) -> tuple:
 class ZoomableScrollArea(QGraphicsView):
     """A GraphicsView that supports hand-panning and wheel-zooming.
 
-    Its ground follows the window's theme. ``always_dark`` is for the two surfaces that are dark
-    by design, their own controls drawn for it: the fullscreen window and the Reading Desk.
+    Its ground follows the window's theme. ``always_dark`` is for the surface that is dark by
+    design, its own controls drawn for it: the fullscreen window.
     """
     image_changed = pyqtSignal()        # another image, or none (desktop/word_places.py)
 

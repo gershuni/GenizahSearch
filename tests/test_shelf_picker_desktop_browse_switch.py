@@ -401,5 +401,5 @@ def test_through_the_dialog_the_rest_stay_chosen_for_the_next_confirm(app, svc):
 def test_the_separate_several_button_is_gone_from_browse():
     src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     assert "btn_b_rd_several" not in src
-    assert src.count("on_several=self._browse_rd_pick_several") == 1       # the desk toolbar's only
+    assert "on_several=self._browse_rd_pick_several" not in src            # the desk's bar has it
     assert "pick_from_shelf_or_several(" in src and src.count("switch_label=") == 1

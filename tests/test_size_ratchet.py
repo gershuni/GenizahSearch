@@ -31,8 +31,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # (file, top-level class or function, or None for the whole file) -> ceiling in lines
 CEILINGS = {
-    ("genizah_app.py", None): 37434,  # -276: Browse's rows, now desktop/browse_bars.py
-    ("genizah_app.py", "GenizahGUI"): 35118,  # -280: the same
+    ("genizah_app.py", None): 37165,  # -269: the Reading Desk's toolbar and version dialog (desktop/reading_desk_bar.py), and the calls to word_places
+    ("genizah_app.py", "GenizahGUI"): 34842,  # -276: the same
     ("web/pages/search.py", "create_search_page"): 7118,  # +3: the catalogue count after a short text search's rows (InputNotice.offer_catalogue_also)
     ("web/pages/parallels.py", "create_parallels_page"): 6506,  # +1: marked words, four one-line calls into parallels_cues
     ("web/pages/browse.py", "create_browse_page"): 5453,  # -106: the desk's viewer script to web/static/reading_desk_viewer.js

@@ -615,7 +615,7 @@ def test_the_card_names_the_list_browse_and_viewer_keys_as_bound(hebrew):
                    '("Ctrl+PgDown", self.btn_b_next,', '("Ctrl+PgUp", self.btn_b_prev,',
                    '(f"Ctrl+Shift+{nxt}", self.btn_next_ms,', '(f"Ctrl+Shift+{prev}", self.btn_prev_ms,',
                    "shortcut.setContext(Qt.ShortcutContext.WindowShortcut)",
-                   "shortcut.activated.connect(button.click)"):
+                   "shortcut.activated.connect(lambda b=button: self.browse_reading_desk_active or b.click())"):
         assert needle in browse
 
 
