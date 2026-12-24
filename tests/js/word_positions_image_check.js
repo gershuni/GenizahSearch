@@ -37,6 +37,7 @@ function page() {
   let heard, timers = [], sources = [];
   class Watcher { observe() {} disconnect() {} }
   const window = {
+    getComputedStyle: () => ({ transition: 'transform 0.2s ease-out' }),
     location: { origin: ORIGIN }, URL, innerHeight: 800, innerWidth: 1200,
     PerformanceObserver: class { constructor(fn) { heard = fn; } observe() {} takeRecords() { return []; } },
     MutationObserver: class extends Watcher { constructor(fn) { super(); sources.push(fn); } },
@@ -151,6 +152,14 @@ const checks = {
     assert.equal(p.marks(), true);
     old.fire('load');
     assert.equal(p.marks(), true);
+  },
+  'the marks move together with the image'() {
+    const p = page();
+    p.show();
+    p.record('own');
+    const laid = p.at.img.closest().children;
+    assert.equal(laid.length, 2);
+    laid.forEach((layer) => assert.equal(layer.style.transition, 'transform 0.2s ease-out'));
   },
   'an image that fails takes the switch away'() {
     const p = page();

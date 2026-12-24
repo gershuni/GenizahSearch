@@ -333,7 +333,8 @@ def test_the_adapter_covers_every_source_the_desktop_actually_emits(adapter):
     # 'V0.7' and 'V0.8' are here because they ARE combo items; the adapter sends
     # them to the HTR credit by asking the shared module's HTR_SOURCES.
     known = {'pgp_edition', 'fgp_edition', 'pgp_translation', 'fgp_translation',
-             'correction', 'user', 'header', 'original', 'V0.7', 'V0.8'}
+             'correction', 'user', 'header', 'original', 'V0.7', 'V0.8',
+             'READING_SOURCE', 'MiDRASH-Dicta'}
     unexpected = emitted - known
     assert not unexpected, (
         'genizah_app.py builds version dicts with source(s) %r that '

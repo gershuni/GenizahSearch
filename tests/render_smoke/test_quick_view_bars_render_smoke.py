@@ -148,8 +148,10 @@ def test_the_text_head_holds_the_version_and_what_is_done_with_the_text():
         inside = _inside(head)
         version = _one_by_class(user, 'qv-text-version')
         assert version in inside
-        assert _testid(user, 'version-chooser')[0] in _inside(version)
-        assert 'Source: V0.8' in {e.text for e in _inside(_one_by_class(user, 'qv-source')) if isinstance(e, ui.label)}
+        [chooser] = _testid(user, 'version-chooser')
+        assert chooser in _inside(version)
+        chooser.text = 'PGP'        # another version on screen: the chip names where the hit is
+        assert 'Source: MiDRASH-v0.8' in {e.text for e in _inside(_one_by_class(user, 'qv-source')) if isinstance(e, ui.label)}
         acts = _one_by_class(user, 'qv-text-acts')
         [copy] = _button(user, 'Copy Text')
         assert copy in _inside(acts)
@@ -183,12 +185,12 @@ def test_the_source_shows_only_where_the_chooser_names_another_version():
         chip = _one_by_class(user, 'qv-source')
         [chooser] = _testid(user, 'version-chooser')
         assert chip in _inside(_one_by_class(user, 'qv-text-version'))
-        assert chip.visible == (chooser.text.casefold() != 'v0.8'), (chooser.text, chip.visible)
-        chooser.text = 'V0.8'
+        assert chip.visible == (chooser.text.casefold() != 'midrash-v0.8'), (chooser.text, chip.visible)
+        chooser.text = 'MiDRASH-v0.8'
         assert not chip.visible, 'the chooser names the version the hit was found in: one name, once'
         chooser.text = 'PGP'
         assert chip.visible, 'another version on screen: where the hit was found shows'
-        chooser.text = 'v0.8 '
+        chooser.text = 'midrash-v0.8 '
         assert not chip.visible
 
     _run(driver)

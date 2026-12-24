@@ -129,6 +129,9 @@ _MEMBER_SNIPPET_CHARS = 300
 _SEARCH_ROW_ALLOWLIST = frozenset((
     'uid', 'sys_id', 'sort_score', 'snippet', 'match_terms', 'raw_header',
     'img', 'source',
+    # Which automatic transcriptions matched, and when the second was added
+    # (shared/new_readings.py::merge): four short strings, for the Source and the credits.
+    'reading',
     # An edition hit's excerpt, its text on the hit's page (500 characters at most): reread
     # from the edition, the excerpt would start on whatever page the edition starts on.
     'page_excerpt',
@@ -279,6 +282,14 @@ def _stored_edition(edition: Dict[str, Any]) -> Dict[str, Any]:
     return kept
 
 
+def _automatic_text(member: Dict[str, Any]) -> Dict[str, Any]:
+    """Which automatic transcription a member is: its source, and its ``reading`` where it has one."""
+    if member.get('edition'):
+        return {}
+    source = (member.get('display') or {}).get('source') or member.get('source')
+    return {k: v for k, v in (('source', source), ('reading', member.get('reading'))) if v}
+
+
 def _compact_search_result_row(row: Any) -> Tuple[Any, bool]:
     """Return an allowlist-pruned search result row plus a changed flag.
 
@@ -303,6 +314,8 @@ def _compact_search_result_row(row: Any) -> Tuple[Any, bool]:
             kept[key] = row[key]
     if synth_sys_id and not kept.get('sys_id'):
         kept['sys_id'] = synth_sys_id
+    if row.get('snippet_shown'):
+        kept['snippet'] = row['snippet_shown']      # as the page has it, points and all
 
     # Synthesize img + source from display BEFORE
     # the display dict is dropped. Top-level values (already copied into
@@ -336,8 +349,9 @@ def _compact_search_result_row(row: Any) -> Tuple[Any, bool]:
         from shared.search_serializer import public_edition
         kept['members'] = [
             {'uid': m.get('uid', ''), 'raw_header': m.get('raw_header', ''),
-             'snippet': str(m.get('snippet') or '')[:_MEMBER_SNIPPET_CHARS],
-             'edition': public_edition(m.get('edition'))}
+             'snippet': str(m.get('snippet_shown') or m.get('snippet') or '')[:_MEMBER_SNIPPET_CHARS],
+             'edition': public_edition(m.get('edition')),
+             **_automatic_text(m)}
             for m in row['members'] if isinstance(m, dict)]
     if isinstance(row.get('also_in'), list):
         # The same text in other manuscripts, folded into this result (fold_same_text).

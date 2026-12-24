@@ -1,6 +1,6 @@
 ## [Unreleased] -- Desktop: a word's place on the image on the Reading Desk and in All pages (desktop, branch `claude/word-places-desk`)
 
-Off by default with the rest of the word places (`WORD_POSITIONS_ENABLED`).
+On for whoever has the word places file, unless `WORD_POSITIONS_ENABLED` turns it off.
 
 - **The Reading Desk** ("One at a time" and "All images") **and All pages** mark a word's place on its
   own page's image, and a place's word in the text, as Browse does for one page. The same switch, beside

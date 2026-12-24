@@ -18,6 +18,7 @@ import html
 import re
 from typing import Iterable, Optional
 
+from shared.new_readings import merge_spans, pointed_spans, with_pointed  # noqa: F401 (first_hit, search_results)
 from shared.search_regex import SearchBudgetExceeded, compile as compile_search_regex, search_budget
 
 #: How a snippet shows a line break inside a hit.
@@ -91,17 +92,6 @@ def marked_html(text: str, spans, tag: str = 'mark', css_class: str = 'highlight
     return ''.join(out)
 
 
-def merge_spans(spans) -> list:
-    """*spans* in order, the overlapping and touching ones made one."""
-    merged = []
-    for start, end in sorted(s for s in spans or () if s and s[1] > s[0]):
-        if merged and start <= merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
-        else:
-            merged.append((start, end))
-    return merged
-
-
 def whole_word_spans(text: str, spans) -> list:
     """The *spans* that are whole words, by the search's own test (Exact, Variants and Fuzzy
     accept only those: search_engine._whole_word_span)."""
@@ -125,7 +115,8 @@ def phrase_marked_html(text: str, phrase: Optional[str]) -> str:
     not a word to mark there (a phrase's '.' marked every full stop on the page)."""
     if not text:
         return ''
-    spans = whole_words_first(text, phrase_spans(text, [phrase or ''], re.IGNORECASE))
+    spans = whole_words_first(text, with_pointed(
+        text, phrase_spans(text, [phrase or ''], re.IGNORECASE), [phrase or '']))
     if not spans:
         words = {w for w in (phrase or '').replace(LINE_BREAK_SIGN, ' ').split()
                  if any(c.isalnum() for c in w)}

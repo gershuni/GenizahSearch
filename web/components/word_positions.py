@@ -18,7 +18,8 @@ from typing import Any, Optional
 from nicegui import background_tasks, run, ui
 
 from web.translations import tr
-from shared.word_positions import WORD, utf16_columns
+from shared.word_positions import (ENLARGE_CORNER, ENLARGE_NO, ENLARGE_WORD, WORD, ZOOM_LEAST, ZOOM_MOST, ZOOM_STEP,
+                                   Look, utf16_columns)
 from shared.word_positions_service import (FGP, Overlay, get_word_positions_service,
                                            word_positions_enabled)
 from web.safe_storage import safe_user_get, safe_user_set
@@ -26,23 +27,30 @@ from web.safe_storage import safe_user_get, safe_user_set
 logger = logging.getLogger(__name__)
 
 SETTING = 'ui.word_places'
+LOOK_SETTING = 'ui.word_places_look'
 UNIT = 10000        # as UNIT in word_positions.js
 _JS_PATH = Path(__file__).resolve().parents[1] / 'static' / 'js' / 'word_positions.js'
 
 _STYLE = '''<style>
     .word-places {
-        position: absolute; transform-origin: center center; transition: transform 0.1s ease-out;
+        position: absolute; transform-origin: center center;
         pointer-events: none; overflow: visible;
     }
-    /* As with a highlighter pen: the paper takes the colour and the ink stays dark. A thin edge keeps
-       the place in sight on a dark image, where the colour does not show. */
-    .word-places-ink { mix-blend-mode: multiply; }
-    .word-places-ink .is-word { fill: #ffe98a; }
-    .word-places-ink .is-line { fill: #fff3c4; }
+    /* As on the desktop (desktop/word_place_mark.py). The band is a colour dodge: the paper turns lighter
+       and the ink stays dark. */
+    .word-places-band { mix-blend-mode: color-dodge; }
+    .word-places-band path { fill: #464646; }
     .word-places-edge path {
-        fill: none; stroke: #e08a00; stroke-width: var(--word-places-line, 1.5px); vector-effect: non-scaling-stroke;
+        fill: none; stroke: #c4007a; stroke-width: calc(1.75 * var(--word-places-pixel, 1px)); vector-effect: non-scaling-stroke;
     }
-    .word-places-edge .is-line { stroke-dasharray: 5 4; stroke-opacity: 0.8; }
+    .word-places-edge .is-line { stroke-dasharray: 5 4; }
+    .word-places-lens { position: absolute; pointer-events: none; max-width: none; }
+    .word-places-lens.is-word {
+        border-radius: calc(5 * var(--word-places-pixel, 1px));
+        box-shadow: 0 0 0 var(--word-places-pixel, 1px) #e58abf,
+                    0 var(--word-places-pixel, 1px) calc(9 * var(--word-places-pixel, 1px)) rgba(0, 0, 0, 0.6);
+    }
+    .word-places-lens.is-corner { border-radius: 6px; box-shadow: 0 0 0 1px #e58abf, 0 2px 12px rgba(0, 0, 0, 0.5); }
     html:not([data-word-places]) .word-places-switch { display: none !important; }
     ::highlight(word-place) { background-color: #ffd84d; color: #111827; }
     .browse-print-text-body:focus-visible { outline: 2px solid var(--primary, #2563eb); outline-offset: -2px; }
@@ -56,7 +64,7 @@ _STYLE = '''<style>
     #word-places-peek canvas { display: block; width: min(460px, calc(100vw - 32px)); height: auto; border-radius: 4px; }
     #word-places-peek mark { background: #ffd84d; color: #111827; border-radius: 3px; }
     #word-places-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    @media print { .word-places, #word-places-peek { display: none !important; } }
+    @media print { .word-places, .word-places-lens, #word-places-peek { display: none !important; } }
 </style>
 '''
 
@@ -118,6 +126,7 @@ class WordPlaces:
         self._button: Any = None
         self._tip: Any = None
         self._on = bool(safe_user_get(SETTING, True))
+        self._look = Look.of(safe_user_get(LOOK_SETTING, None))
         self._live = word_positions_enabled()
         if self._live:
             self._image = page_image(page, resolved)
@@ -133,6 +142,30 @@ class WordPlaces:
         with self._button:
             self._tip = ui.tooltip('').style('white-space: pre-line')
         self._draw_switch()
+        self._options()
+
+    def _options(self) -> None:
+        """The button beside the switch: how a word is shown on the image."""
+        name = tr('How a word is shown on the image')
+        with ui.button(icon='tune').props(f'flat round dense color=grey aria-label="{name}" aria-haspopup=true '
+                                          'data-testid="browse-word-places-look"').classes('word-places-switch'):
+            ui.tooltip(name)
+            with ui.menu(), ui.column().classes('q-pa-md gap-2'):
+                where = ui.radio({ENLARGE_NO: tr('Do not enlarge'),
+                                  ENLARGE_WORD: tr('Enlarge the word where it stands'),
+                                  ENLARGE_CORNER: tr('Enlarge it in a corner of the image')}, value=self._look.enlarge,
+                                 on_change=lambda e: self._keep(enlarge=e.value)).props('dense')
+                ui.label(tr('How many times larger'))
+                ui.slider(min=ZOOM_LEAST, max=ZOOM_MOST, step=ZOOM_STEP, value=self._look.zoom,
+                          on_change=lambda e: self._keep(zoom=e.value)).props(
+                    f'label snap markers aria-label="{tr("How many times larger")}"').classes('w-full').bind_enabled_from(where, 'value', lambda v: v != ENLARGE_NO)
+                ui.checkbox(tr('A light band along the line'), value=self._look.line,
+                            on_change=lambda e: self._keep(line=e.value)).props('dense')
+
+    def _keep(self, **choice: Any) -> None:
+        self._look = Look.of({**self._look.saved(), **choice})
+        safe_user_set(LOOK_SETTING, self._look.saved())
+        self._run(f'window.wordPositions && window.wordPositions.setLook({json.dumps(self._look.saved())})')
 
     def _draw_switch(self) -> None:
         self._button.props(f'color={"primary" if self._on else "grey"} aria-pressed={"true" if self._on else "false"}')
@@ -178,5 +211,6 @@ class WordPlaces:
         if places is not None:
             data = json.dumps(places, ensure_ascii=False, separators=(',', ':'))
             self._run('(function go(n) { if (window.wordPositions) { '
+                      f'window.wordPositions.setLook({json.dumps(self._look.saved())}); '
                       f'window.wordPositions.setOn({json.dumps(self._on)}); window.wordPositions.show({data}); '
                       '} else if (n) setTimeout(function () { go(n - 1); }, 100); })(30)')

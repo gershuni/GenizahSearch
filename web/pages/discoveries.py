@@ -946,7 +946,7 @@ def create_feed_item(item: dict, on_refresh=None):
 
                             with ui.row().classes('w-full gap-4'):
                                 with ui.column().classes('flex-1'):
-                                    ui.label(tr('Original (V0.8)')).classes('font-medium text-xs gs-muted')
+                                    ui.label(tr('Original (MiDRASH-v0.8)')).classes('font-medium text-xs gs-muted')
                                     if original_text:
                                         with ui.element('div').classes('p-3 rounded text-sm gs-soft-negative gs-stripe-negative').style(
                                             'direction: rtl; text-align: right; white-space: pre-wrap;'

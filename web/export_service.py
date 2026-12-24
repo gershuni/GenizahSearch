@@ -139,6 +139,7 @@ def _sources_cell(result: Dict[str, Any], lang: str = 'en') -> Optional[str]:
     if not isinstance(members, list) or not members:
         return None
     from shared.editions_search import source_label
+    from shared.new_readings import exported_name
     labels = []
     for m in members:
         source = source_label(m)
@@ -148,7 +149,7 @@ def _sources_cell(result: Dict[str, Any], lang: str = 'en') -> Optional[str]:
             en, he = _SOURCE_NAMES.get(source, ('Edition', None))
         name = (he or en) if lang == 'he' else en
         credit = ((m.get('edition') or {}).get('credit') or {})
-        who = credit.get(lang) or credit.get('en')
+        who = credit.get(lang) or credit.get('en') or (exported_name(m) if source == 'automatic' else '')
         label = f'{name} ({who})' if who else name
         if label not in labels:
             labels.append(label)
@@ -161,6 +162,15 @@ def _sources_cell(result: Dict[str, Any], lang: str = 'en') -> Optional[str]:
         head = 'חלקים נוספים של המסמך' if lang == 'he' else 'Other parts of this document'
         cell += f"; {head}: {', '.join(also)}"
     return cell
+
+
+def _source_cell(result: Dict[str, Any], lang: str = 'en') -> str:
+    """A result's Source: ``_sources_cell``, else the row's own text by the name readers know."""
+    from shared.new_readings import exported_name
+    from shared.transcription_credits import shown_source_name
+    display = result.get('display') if isinstance(result.get('display'), dict) else {}
+    return (_sources_cell(result, lang) or exported_name(result)
+            or shown_source_name((display or {}).get('source') or result.get('source')))
 
 
 #: The JSON export's excerpt length (shared/search_serializer.py: ``full_text[:500]``).
@@ -226,6 +236,10 @@ def _resolve_result_full_text(result: Dict[str, Any]) -> str:
     uid = result.get('uid') or ''
     if uid:
         try:
+            from shared.new_readings import result_text
+            found = result_text(result)     # the text its source and snippet are from
+            if found is not None:
+                return found or str(result.get('full_text_excerpt') or result.get('snippet') or '').replace('*', '')
             from web.state import state as web_state
             searcher = getattr(web_state, 'searcher', None)
             if searcher and hasattr(searcher, 'get_full_text_by_id'):
@@ -517,8 +531,10 @@ def add_word_source_credits(
             doc.add_paragraph(line)
 
 
-def add_word_credits(doc: Document) -> None:
-    """Add standard credits section to a Word document."""
+def add_word_credits(doc: Document, rows=()) -> None:
+    """Add standard credits section to a Word document. *rows*: the exported results, for the
+    credit of the texts they are from (MiDRASH-Dicta's, beside MiDRASH's)."""
+    from shared.transcription_credits import reading_credit_lines
     doc.add_page_break()
     doc.add_heading('Credits', 1)
     doc.add_paragraph(CREDITS_TEXT[0])
@@ -528,6 +544,8 @@ def add_word_credits(doc: Document) -> None:
     citation_p = doc.add_paragraph('Full Citation: ')
     citation_run = citation_p.add_run(CREDITS_TEXT[3].replace('Citation: ', ''))
     citation_run.italic = True
+    for line in reading_credit_lines(rows):
+        doc.add_paragraph(line)
 
 
 # ============================================================================
@@ -958,8 +976,7 @@ class ExportService:
             # expose display.img/display.source; compacted rows expose
             # top-level img/source. Either path yields non-empty cells.
             img_page = display_dict.get('img') or res.get('img') or ''
-            source_label = (_sources_cell(res, lang) or display_dict.get('source')
-                            or res.get('source') or '')
+            source_label = _source_cell(res, lang)
 
             # Snippet read after compaction.
             # _SEARCH_ROW_ALLOWLIST keeps only 'snippet' (which already
@@ -1109,6 +1126,7 @@ class ExportService:
             export_datetime=_export_dt,
             result_count=len(results),
             result_count_capped=result_count_capped,
+            rows=results,
         )
 
         # --- Default-active sheet ---
@@ -1181,9 +1199,12 @@ class ExportService:
                 except Exception:
                     sys_id_for_text = ''
             doc.add_paragraph(f"System ID: {sys_id_for_text}")
+            source = _source_cell(res)
+            if source:
+                doc.add_paragraph(f"Source: {source}")
             doc.add_paragraph("_" * 40)
 
-        add_word_credits(doc)
+        add_word_credits(doc, results)
 
         # Filename with "search" suffix
         filename = make_safe_filename(search_query, default="genizah") + "_search.docx"

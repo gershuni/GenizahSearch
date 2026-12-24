@@ -30,9 +30,9 @@ PAGE_WIDTH = 72
 VOLUME_WIDTH = 170
 #: The note under the record's name (an Oxford part's title): 11 px beside 9 pt text.
 NOTE_OFFSET = -0.75
-#: The "Version" chooser's most and least width, in average letters: 240 and 110 px at 9 pt, the
-#: Manuscript Viewer's.
-VERSION_ROOM, VERSION_LEAST = 40, 18
+#: The "Version" chooser's most and least width, in average letters: 240 and 132 px at 9 pt, the
+#: Manuscript Viewer's. The least holds "MiDRASH-Dicta" whole, in Windows' own styles too.
+VERSION_ROOM, VERSION_LEAST = 40, 22
 _ELLIPSIS = "\u2026"
 #: The item data role that holds a volume's name ("כרך 1"), its row without its page count.
 NAME_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -160,7 +160,8 @@ class VersionList(VolumeList):
 
     def _within(self, letters: int) -> QSize:
         hint = QComboBox.sizeHint(self)
-        hint.setWidth(min(hint.width(), letters * self.fontMetrics().averageCharWidth()))
+        # 4: _fit keeps a pixel free on each side of the field, which a style's own hint does not count
+        hint.setWidth(min(hint.width() + 4, letters * self.fontMetrics().averageCharWidth()))
         return hint
 
     def sizeHint(self):  # noqa: N802 - Qt API

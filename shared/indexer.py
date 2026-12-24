@@ -369,6 +369,18 @@ class Indexer:
             fields[REVERSED_WORDS_FIELD] = reversed_words(folded, self._rev_analyzer)
         return fields
 
+    def corpus_files(self):
+        """The files ``iter_corpus_pages`` reads (the build's provenance record)."""
+        return [Config.FILE_V8, Config.FILE_V7]
+
+    def create_index_at(self, db_path, browse_map_path, *, cancel=None):
+        """Build another index of the main one's kind, in a folder of its own, from the pages
+        ``iter_corpus_pages`` gives (shared/readings_data.py). The caller removes what a build
+        that fails or is cancelled leaves."""
+        start_build(db_path)
+        return self._build(db_path, browse_map_path, None, None, cancel,
+                           seams=True, reversed_field=True, seam_words=SEAM_WORDS_EACH_SIDE)
+
     def iter_corpus_pages(self, progress_callback=None):
         """Every page of the corpus files (V0.8, then V0.7) in file order, as the index
         holds it: (uid, header, source, text). A page's lines are joined by line breaks,
@@ -505,7 +517,7 @@ class Indexer:
         started = time.perf_counter()
         self.last_build = build = {'seams': None, 'reversed_field': bool(reversed_field)}
         # The files the build reads, hashed before it reads them (its provenance record).
-        inputs = input_files([Config.FILE_V8, Config.FILE_V7], Config.LIBRARIES_CSV)
+        inputs = input_files(self.corpus_files(), Config.LIBRARIES_CSV)
         self._rev_analyzer = hebword_analyzer() if reversed_field else None
         schema = build_main_schema() if reversed_field else build_main_schema(reversed_words=False)
 

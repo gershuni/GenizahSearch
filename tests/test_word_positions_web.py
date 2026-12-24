@@ -134,6 +134,8 @@ def test_the_credit_names_every_source_used():
 
 
 def test_off_adds_nothing_to_the_page(monkeypatch):
+    from shared import word_positions_service
+    monkeypatch.setattr(word_positions_service, '_on_when_unset', False)      # a desktop window sets it
     monkeypatch.delenv('WORD_POSITIONS_ENABLED', raising=False)
     assert wp.head_html() == ''
     monkeypatch.setenv('WORD_POSITIONS_ENABLED', '1')
@@ -152,3 +154,43 @@ def test_browse_calls_every_hook():
 def test_units_agree_with_the_script():
     script = (ROOT / 'web/static/js/word_positions.js').read_text(encoding='utf-8')
     assert f'var UNIT = {wp.UNIT};' in script
+
+
+def test_the_script_draws_by_the_desktops_rules():
+    """The line's band and how much a word grows: the same numbers in both apps."""
+    from shared.word_positions import growth, line_band
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node is not installed')
+    level = [[300, 10, 350, 30], [200, 14, 290, 34], [100, 18, 190, 38]]
+    bands = [(level, 1), (level + [[300, 60, 350, 80]], 0), ([[900, 10, 990, 30]] + level, 0), (level[:1], 0),
+             ([[0, 0, 20, 20], [30, 18, 50, 38]], 0)]
+    sizes = [(40, 14, 700, 2.5), (120, 60, 700, 2.5), (600, 20, 700, 4), (0, 0, 10, 2), (80, 100, 700, 1.5)]
+    done = subprocess.run(
+        [node, '-e', 'const [script, bands, sizes] = process.argv.slice(1).map((v, i) => i ? JSON.parse(v) : v);'
+                     'const W = require(script); console.log(JSON.stringify(['
+                     'bands.map((b) => W.lineBand(...b)), sizes.map((s) => W.growth(...s))]))',
+         str(ROOT / 'web/static/js/word_positions.js'), json.dumps(bands), json.dumps(sizes)],
+        capture_output=True, text=True, encoding='utf-8', timeout=60)
+    assert done.returncode == 0, done.stderr
+    drawn, grown = json.loads(done.stdout)
+    for (boxes, at), band in zip(bands, drawn):
+        assert band == pytest.approx([v for point in line_band(boxes, at) for v in point])
+    assert grown == pytest.approx([growth(*s) for s in sizes])
+    assert growth(40, 14, 700, 2.5) == 2.5 and growth(80, 100, 700, 1.5) == 1.0
+
+
+def test_the_band_leaves_out_what_is_not_on_the_words_line():
+    from shared.word_positions import line_band
+    line = [(300, 10, 350, 30), (200, 10, 290, 30)]
+    alone = line_band(line, 0)
+    assert line_band(line + [(100, 60, 190, 80)], 0) == alone               # the next line of the page
+    assert line_band([(900, 10, 990, 30)] + line, 1) == alone               # another column
+    assert min(x for x, _ in alone) < 200 and max(x for x, _ in alone) > 350
+
+
+@pytest.mark.parametrize('saved', [None, 'x', {}, {'enlarge': 'huge', 'zoom': True, 'line': 1}, {'zoom': 90}])
+def test_a_setting_that_is_no_choice_is_the_default(saved):
+    from shared.word_positions import Look
+    assert Look.of(saved) == Look() == Look('no', 2.5, True)
+    assert Look.of(Look('corner', 4.0, False).saved()) == Look('corner', 4.0, False)

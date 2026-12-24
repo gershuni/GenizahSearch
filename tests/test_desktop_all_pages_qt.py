@@ -215,7 +215,7 @@ def test_a_community_version_that_is_the_default_waits_too(opened):
     _turns()
     assert w.browse_text.toPlainText() == before and w.browse_version_combo.findText(f"{tr('by')} A", Qt.MatchFlag.MatchStartsWith) > 0
     w.btn_b_all.click()
-    assert w.browse_text.toPlainText() == "page 1" and w.browse_version_combo.currentText() == "V0.8"
+    assert w.browse_text.toPlainText() == "page 1" and w.browse_version_combo.currentText() == "MiDRASH-v0.8"
 
 
 # -- a page's image -----------------------------------------------------------------------------------

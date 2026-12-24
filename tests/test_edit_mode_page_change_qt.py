@@ -729,7 +729,7 @@ def test_a_save_keeps_the_pages_editions_and_names_the_correction(window, monkey
     combo, tip = window.combo, Qt.ItemDataRole.ToolTipRole
     combo.setItemData(1, "the team's credit", tip)               # as a Genuzot transcription has
     before = [(combo.itemText(i), combo.itemData(i, tip), combo.model().item(i).isEnabled())
-              for i in range(combo.findText("V0.8") + 1)]
+              for i in range(combo.findText("MiDRASH-v0.8") + 1)]
     window.type()
     window.save(submit=submit)
     assert _versions(combo) == ["pgp_edition", "pgp_translation", "original", "correction"]
@@ -860,23 +860,23 @@ def test_the_chooser_shows_the_version_it_names(browse, answers):
     _turns()
     assert combo.shown_text().split()[0] == "Moshe" and combo.toolTip() == combo.currentText()
     _choose(combo, "original")
-    assert combo.shown_text() == combo.currentText() == "V0.8" and combo.toolTip() == ""
+    assert combo.shown_text() == combo.currentText() == "MiDRASH-v0.8" and combo.toolTip() == ""
     answers.leave = False
     _edit_browse(browse)
     _choose(combo, "pgp_edition")
-    assert combo.currentText() == combo.shown_text() == "V0.8" and combo.toolTip() == ""
+    assert combo.currentText() == combo.shown_text() == "MiDRASH-v0.8" and combo.toolTip() == ""
     answers.leave = True
     browse.browse_navigate(1)
     browse._on_browse_pgp_loaded(_SID, [], {})
     _turns()
-    assert combo.shown_text() == combo.currentText() == "V0.8"
+    assert combo.shown_text() == combo.currentText() == "MiDRASH-v0.8"
 
 
 def test_a_short_version_is_shown_whole(browse):
     combo = browse.browse_version_combo
     browse.show()
     _turns()
-    assert combo.shown_text() == combo.currentText() == "V0.8" and combo.toolTip() == ""
+    assert combo.shown_text() == combo.currentText() == "MiDRASH-v0.8" and combo.toolTip() == ""
 
 
 # ── Signed out: the message has a Login button ───────────────────────────────────────────────────

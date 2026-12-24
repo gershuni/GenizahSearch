@@ -36,12 +36,12 @@ from __future__ import annotations
 from PyQt6.QtCore import QEvent, QObject, QRectF, Qt
 from PyQt6.QtGui import QColor, QPainter, QPalette, QPen
 from PyQt6.QtWidgets import (
-    QApplication, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QToolButton, QVBoxLayout, QWidget,
+    QApplication, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
 from desktop import edit_mode, theme
 from desktop.ui_widgets import ElidingLabel
-from desktop.widgets import grow_with_text
+from desktop.widgets import FittedLabel, grow_with_text
 from desktop.widgets.flow_layout import FlowWidget, flow_group
 from desktop.widgets.icons import set_icon
 from desktop.widgets.tab_order import chain_layouts
@@ -563,7 +563,10 @@ def text_head(win):
     # The count and the arrows between the matches come with something to find.
     win.browse_find_nav.setVisible(bool(win.browse_find_input.text()))
     win.browse_find_input.textChanged.connect(lambda text: win.browse_find_nav.setVisible(bool(text)))
-    version = flow_group(QLabel(tr("Version:")), win.browse_version_combo, win.btn_b_marks_legend)
+    # In the narrowest pane at the largest text the label gives way, not the version's name.
+    label = FittedLabel(tr("Version:"))
+    label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+    version = flow_group(label, win.browse_version_combo, win.btn_b_marks_legend)
     edit = Group(win.btn_b_edit, win.btn_b_comment, win.btn_b_view_corrections, win.btn_b_view_comments)
     win.browse_page_parts = [version, edit]         # one page's own: not in sight on the Reading Desk
     win.browse_text_head = head = line(

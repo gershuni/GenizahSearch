@@ -136,11 +136,11 @@ def column_shares(window) -> dict:
     last of all, and none below its header's width."""
     return {
         window.COL_SHELF: 0.16,
+        window.COL_SRC: 0.14,        # MiDRASH-Dicta and MiDRASH-v0.8 differ at their ends
         window.COL_TITLE: 0.08,
         window.COL_SYS_ID: 0.12,
         window.COL_LIBRARY: 0.08,
         window.COL_IMG: 0.06,
-        window.COL_SRC: 0.08,
         window.COL_DOMAIN: 0.14,
         window.COL_CHECKBOX: None,
         window.COL_PGP: None,

@@ -4,9 +4,9 @@
 The desktop's side of ``shared/word_positions_service.py``; the website's is
 ``web/components/word_positions.py`` with ``web/static/js/word_positions.js``, and both follow the
 same rules (``shared/word_positions.py``). ``WordPlaces`` watches a text pane and the image views
-beside it, which it did not make, and changes none: the word is an extra selection, the place a
-polygon laid on the image's own item, which turns and zooms with it. In Browse the pane has one text
-and one image (``show``); on the Reading Desk and in All pages it has several of each
+beside it, which it did not make, and changes none: the word is an extra selection, the place an item
+laid on the image's own, which turns and zooms with it (``desktop/word_place_mark.py``). In Browse the
+pane has one text and one image (``show``); on the Reading Desk and in All pages it has several of each
 (``show_texts``, desktop/word_places_views.py).
 
 Fail closed: the pane must have the lines of the text the places are for, and the image on screen
@@ -18,28 +18,28 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
-from math import hypot
 from typing import Any, Callable, Optional, Sequence
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QObject, QPointF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QTextCharFormat, QTextCursor
-from PyQt6.QtWidgets import QApplication, QGraphicsPathItem, QPushButton, QScrollArea, QTextEdit
+from PyQt6.QtCore import QEvent, QObject, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QImage, QTextCharFormat, QTextCursor
+from PyQt6.QtWidgets import QApplication, QPushButton, QScrollArea, QTextEdit
 
 import genizah_core  # its load/save, looked up when called (tests patch them there)
+from desktop import theme
 from desktop.browse_bars import beside_line_numbers
 from desktop.widgets.icons import set_icon
+from desktop.word_place_mark import Options, Shown, look
 from genizah_core import tr
 from shared.word_positions import WORD, Row, aspect_agrees, line_columns, marks_at, next_mark, standing, turned_round
-from shared.word_positions_service import (FGP, Overlay, file_is_here, get_word_positions_service,
+from shared.word_positions_service import (FGP, Overlay, file_is_here, get_word_positions_service, on_when_unset,
                                            word_positions_enabled)
 
 logger = logging.getLogger("genizah." + __name__)
 
 SETTING = "word_places"
 _OURS = QTextCharFormat.Property.UserProperty + 77      # tells our selection from the find box's
-_EDGE, _MARKER, _PALE_MARKER = "#e08a00", "#ffe98a", "#fff3c4"       # as on the website
-_WORD_GROUND, _WORD_INK = "#ffd84d", "#111827"
+_WORD_GROUND, _WORD_INK = "#ffd84d", "#111827"        # as on the website
 _MOVES = {Qt.Key.Key_Left: "next", Qt.Key.Key_Right: "previous", Qt.Key.Key_Up: "up",
           Qt.Key.Key_Down: "down", Qt.Key.Key_Home: "first", Qt.Key.Key_End: "last"}
 _EVENTS = {QEvent.Type.MouseMove, QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.Leave,
@@ -208,44 +208,6 @@ def find_places(service: Any, text: PaneText, wanted: Callable[[], bool] = lambd
     return found
 
 
-def rounded(points: list[QPointF]) -> QPainterPath:
-    """The outline of a place with its corners rounded (``rounded`` in word_positions.js)."""
-    after = points[1:] + points[:1]
-    area = abs(sum(p.x() * q.y() - q.x() * p.y() for p, q in zip(points, after))) / 2
-    length = sum(hypot(q.x() - p.x(), q.y() - p.y()) for p, q in zip(points, after))
-    radius = 0.6 * area / length if length else 0.0
-
-    def toward(p: QPointF, q: QPointF) -> QPointF:
-        far = hypot(q.x() - p.x(), q.y() - p.y())
-        return p + (q - p) * (min(radius / far, 0.5) if far else 0.0)
-    path = QPainterPath()
-    for i, (p, q) in enumerate(zip(points, after)):
-        start = toward(p, points[i - 1])
-        path.lineTo(start) if i else path.moveTo(start)
-        path.quadTo(p, toward(p, q))
-    path.closeSubpath()
-    return path
-
-
-class _Place(QGraphicsPathItem):
-    """A place on the image, as with a highlighter pen: the paper takes the colour and the ink stays
-    dark. A thin edge keeps it in sight on a dark image, where the colour does not show."""
-
-    def __init__(self, path: QPainterPath, word: bool, parent: Any) -> None:
-        super().__init__(path, parent)
-        pen = QPen(QColor(_EDGE), 1.5, Qt.PenStyle.SolidLine if word else Qt.PenStyle.DashLine)
-        pen.setCosmetic(True)       # the same line at every zoom
-        self.setPen(pen)
-        self.setBrush(QColor(_MARKER if word else _PALE_MARKER))
-
-    def paint(self, painter: Any, option: Any, widget: Any = None) -> None:
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
-        painter.fillPath(self.path(), self.brush())
-        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
-        painter.strokePath(self.path(), self.pen())
-
-
 class WordPlaces(QObject):
     """The places of one text pane and of the image views beside it: *viewer*'s, whose page *page*
     gives as (sys_id, volume, page), or those ``show_texts`` is told of."""
@@ -271,7 +233,8 @@ class WordPlaces(QObject):
         self._active: list[int] = []
         self._cursor, self._keys = -1, False
         self._pressed: Any = None
-        self._items: list[_Place] = []
+        self._shown = Shown()
+        self.options = Options(self, self._look_changed)
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="word-places")
         self._found.connect(self._take)
         self.button = QPushButton(tr("Words on image"))
@@ -401,7 +364,8 @@ class WordPlaces(QObject):
                 claimed.update(row[0] for row in rows)
         if credits:
             self.button.setToolTip("\n".join([tr("Show words on the image"), *credits]))
-        self.button.setVisible(bool(self._rows) or let_go)
+        for button in (self.button, self.options.button):
+            button.setVisible(bool(self._rows) or let_go)
         # An image that arrived beside another page changed nothing here: the same word stays marked.
         now = {id(row): i for i, row in enumerate(self._rows)}
         self._cursor = now.get(id(cursor), -1)
@@ -465,6 +429,12 @@ class WordPlaces(QObject):
         genizah_core.save_app_config({SETTING: self.button.isChecked()})
         self._mark([])
 
+    def _look_changed(self) -> None:
+        """Another way to show a word was chosen: the word marked now takes it."""
+        chosen = self._active
+        self._mark([])
+        self._mark(chosen)
+
     # ---- marking ----
 
     def _mark(self, chosen: list[int]) -> None:
@@ -472,11 +442,8 @@ class WordPlaces(QObject):
         if chosen == self._active:
             return
         self._active = chosen
-        for item in self._items:
-            if not sip.isdeleted(item) and item.scene() is not None:
-                item.scene().removeItem(item)
-        self._items = []
-        ours, drawn = [], set()
+        self._shown.clear()
+        ours, drawn, how = [], set(), look() if chosen else None
         for i in chosen:
             row, start, end, mark = self._rows[i]
             choice = QTextEdit.ExtraSelection()
@@ -487,14 +454,9 @@ class WordPlaces(QObject):
             ours.append(choice)
             if mark.polygon not in drawn:
                 drawn.add(mark.polygon)
-                self._items.append(self._place(mark, self._on[i]))
+                self._shown.add(self._on[i], mark, [r[3] for r in self._rows if r[0] == row], how)
         others = [s for s in self._edit.extraSelections() if not s.format.hasProperty(_OURS)]
         self._edit.setExtraSelections(others + ours)
-
-    def _place(self, mark: Any, view: Any) -> _Place:
-        size = view._pixmap
-        points = [QPointF(u * size.width(), v * size.height()) for u, v in mark.polygon]
-        return _Place(rounded(points), mark.level == WORD, view._pixmap_item)
 
     def _text_cursor(self, row: int, start: int, end: int) -> QTextCursor:
         cursor = QTextCursor(self._edit.document())
@@ -510,9 +472,9 @@ class WordPlaces(QObject):
             self._still(lambda: bar.setValue(bar.value() + rect.top() - height // 3))
 
     def _bring_image(self) -> None:
-        if not self._items:
+        if not self._shown.places:
             return
-        view, middle = self._on[self._active[0]], self._items[0].sceneBoundingRect().center()
+        view, middle = self._on[self._active[0]], self._shown.places[0].middle()
         if not view.viewport().rect().adjusted(20, 20, -20, -20).contains(view.mapFromScene(middle)):
             view.centerOn(middle)
         among = view.parentWidget()         # where it is one of several images, one under another
@@ -615,8 +577,10 @@ class WordPlaces(QObject):
 
 def browse_places(owner: Any) -> WordPlaces:
     """Browse's places, and their button beside "#", the line numbers' switch."""
+    on_when_unset()
     places = WordPlaces(owner.browse_text, owner.browse_viewer, owner._browse_page_key, owner)
-    beside_line_numbers(owner, places.button)
+    for button in (places.button, places.options.button):
+        beside_line_numbers(owner, button)
     return places
 
 
@@ -627,3 +591,26 @@ def show_browse_text(owner: Any, text: str) -> None:
     if places is not None:
         marked = getattr(owner, "browse_original_marked_text", None)
         places.show(owner.browse_original_page_text if text and text == marked else text)
+
+
+# ---- the Manuscript Viewer (desktop/result_dialog.py) ----
+
+def viewer_places(dialog: Any, row: Any) -> WordPlaces:
+    """The Manuscript Viewer's places, and their button in *row*, on the inner side of "# Lines"."""
+    on_when_unset()
+    places = WordPlaces(dialog.text_ms, dialog.ms_viewer, dialog._rd_page_key, dialog)
+    for button in (places.button, dialog.btn_rd_line_numbers):       # each is seen to be on
+        theme.set_role(button, theme.TOGGLE_ROLE, narrow=button is places.button)
+    theme.set_role(places.options.button, theme.QUIET_ROLE, narrow=True)
+    for button in (places.button, places.options.button):
+        at = row.indexOf(dialog.btn_rd_line_numbers)
+        row.insertWidget(at + 1 if at == 0 else at, button)      # "# Lines" is first in Hebrew
+    return places
+
+
+def show_viewer_text(dialog: Any, text: str) -> None:
+    """The Manuscript Viewer has drawn *text*. The page's own comes with its hits between stars."""
+    places = getattr(dialog, "rd_word_places", None)
+    if places is not None:
+        marked = getattr(dialog, "_rd_original_marked_text", None)
+        places.show(dialog.current_page_text if text and text == marked else text)

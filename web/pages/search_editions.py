@@ -107,6 +107,9 @@ def member_label(member: Dict[str, Any]) -> str:
     by its language: "English Translation (Cohen)" -- never "transcription" (decision 3)."""
     from shared.editions_search import is_translation, source_label
     edition = member.get('edition')
+    if not edition and names_automatic_texts(member):
+        from shared.new_readings import matched_texts
+        return ', '.join(matched_texts(member))
     if is_translation(edition):
         name = tr(_TRANSLATION_LANGUAGE_NAMES.get((edition or {}).get('language'), 'Translation'))
     else:
@@ -115,13 +118,58 @@ def member_label(member: Dict[str, Any]) -> str:
     return f'{name} ({credit})' if credit else name
 
 
+def names_automatic_texts(row: Dict[str, Any]) -> bool:
+    """Is this automatic row's own transcription named (MiDRASH-Dicta, MiDRASH-v0.8), there being
+    two: while the second is searched (shared/new_readings.py), or on a row that knows."""
+    from shared.new_readings import open_readings
+    if 'reading' in row:
+        return True
+    return ((row.get('display') or {}).get('source') in ('V0.8', 'V0.7') and 'metadata_only' not in row
+            and not row.get('catalogue') and open_readings() is not None)
+
+
+def matched_members(result: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The texts of the page that matched: a grouped result's members, else the row itself."""
+    return result.get('members') or [result]
+
+
+def matched_source_names(result: Dict[str, Any]) -> List[str]:
+    """Every text the result matched in, named as the version chooser names it."""
+    from shared.editions_search import is_translation
+    from shared.new_readings import matched_texts
+    from shared.transcription_credits import shown_source_name
+    names: List[str] = []
+    for m in matched_members(result):
+        edition = m.get('edition')
+        if edition and is_translation(edition):
+            fgp = 'FGP ' if str(edition.get('kind')).lower() == 'fgp' else ''
+            names.append(' '.join(f"{fgp}{edition.get('language') or ''} {tr('Translation')}".split()))
+        elif edition:
+            names.append(str(edition.get('kind') or '').upper())
+        elif names_automatic_texts(m):
+            names += matched_texts(m)
+        else:
+            names.append(shown_source_name((m.get('display') or {}).get('source')))
+    return [n for n in dict.fromkeys(names) if n]
+
+
+def shown_text_name(result: Dict[str, Any]) -> str:
+    """The text a result's own card and copy are from: "FGP edition (credit)", "MiDRASH-Dicta";
+    '' for a catalogue row."""
+    from shared.transcription_credits import READING_SOURCE, shown_source_name
+    if result.get('edition'):
+        return member_label(result)
+    source = (result.get('display') or {}).get('source')
+    return shown_source_name(source) if source in ('V0.7', 'V0.8', READING_SOURCE) else ''
+
+
 def matched_in(result: Dict[str, Any]) -> Optional[str]:
     """The card's line naming every text of the page that matched -- "Matched in: Automatic
     transcription, PGP edition (Ben-Sasson)" -- for a result found with the scholarly
-    transcriptions; None for a today's row, or a page found in its automatic transcription
-    alone."""
-    members: List[Dict[str, Any]] = result.get('members') or []
-    if not members or not any(m.get('edition') for m in members):
+    transcriptions, or while there are two automatic ones; None for any other row, or a page
+    found in its automatic transcription alone."""
+    members = matched_members(result)
+    if not any(m.get('edition') or names_automatic_texts(m) for m in members):
         return None
     labels = list(dict.fromkeys(member_label(m) for m in members))
     return f"{tr('Matched in')}: {', '.join(labels)}"
@@ -242,26 +290,63 @@ MATCHED_IN_FILTER_LABELS = {
 }
 
 
+def matched_in_filter_label(mode: Optional[str]) -> str:
+    """A filter value's name in the page's language; '' for 'all' or an unrecognized one."""
+    if mode in MATCHED_IN_FILTER_LABELS:
+        return tr(MATCHED_IN_FILTER_LABELS[mode])
+    from shared import new_readings
+    if mode not in new_readings.filter_values():
+        return ''
+    since = new_readings.filter_since(mode)
+    if since is None:
+        return tr('New results only')
+    return tr('New results since {month}').format(month=new_readings.month_name(since, get_language()))
+
+
+def _matched_in_values() -> Tuple[str, ...]:
+    """The menu's values: the kinds of text where the scholarly transcriptions are searched, and
+    the new results where a second automatic transcription is (shared/new_readings.py)."""
+    from shared.editions_search import MATCH_KINDS
+    from shared.new_readings import filter_values
+    return filter_values() + tuple(MATCH_KINDS)
+
+
+def matched_in_filter_name() -> str:
+    """The chip's name while off, by what it chooses."""
+    from shared.new_readings import filter_values
+    return tr('Matched in') + (' / ' + tr("What's new") if filter_values() else '')
+
+
+def render_reading_note(result: Dict[str, Any]) -> None:
+    """The card's line on a new result (shared/new_readings.py::is_new), with the month its text
+    was added."""
+    from nicegui import ui
+    from shared.new_readings import is_new, month_name, row_reading
+    if is_new(result):
+        reading = row_reading(result)
+        ui.label(f"{tr('New result')} · {month_name(reading['added'], get_language())}").classes(
+            'text-xs font-semibold result-new-reading').style('color: var(--q-positive);')
+
+
 def matched_in_filter_options() -> List[Tuple[str, str]]:
     """The "Matched in" menu's (value, translated label) pairs: All first, then
     shared.editions_search.MATCH_KINDS' order."""
-    from shared.editions_search import MATCH_KINDS
-    return [('all', tr('All'))] + [(k, tr(MATCHED_IN_FILTER_LABELS[k])) for k in MATCH_KINDS]
+    return [('all', tr('All'))] + [(k, matched_in_filter_label(k)) for k in _matched_in_values()]
 
 
 def matched_in_filter_chip_text(mode: Optional[str]) -> str:
     """The chip's text: "Matched in" while off ('all', None, or an unrecognized value),
     "Matched in: <kind>" once a kind is chosen."""
-    label = MATCHED_IN_FILTER_LABELS.get(mode)
-    return f"{tr('Matched in')}: {tr(label)}" if label else tr('Matched in')
+    label = matched_in_filter_label(mode)
+    return f'{matched_in_filter_name()}: {label}' if label else matched_in_filter_name()
 
 
 def matched_in_filter_count_note(mode: Optional[str]) -> str:
     """' (Automatic transcription)' / ' (Scholarly transcription)' / ' (Translation)' for the
     count line, where the "Matched in" filter picked a kind; '' for 'all' or an unrecognized
     value (as _scholarly_count_note shows "(Has/No scholarly transcription)")."""
-    label = MATCHED_IN_FILTER_LABELS.get(mode)
-    return f" ({tr(label)})" if label else ''
+    label = matched_in_filter_label(mode)
+    return f' ({label})' if label else ''
 
 
 def apply_matched_in_filter(results_list, mode: Optional[str]):
@@ -270,7 +355,7 @@ def apply_matched_in_filter(results_list, mode: Optional[str]):
     filter is not offered over (a search without editions: its chip is hidden, and a choice kept
     from an earlier search must not hide its rows)."""
     from shared.editions_search import matched_in, offers_matched_in
-    if mode not in MATCHED_IN_FILTER_LABELS or not offers_matched_in(results_list):
+    if not matched_in_filter_label(mode) or not offers_matched_in(results_list):
         return results_list
     return [r for r in results_list if matched_in(r, mode)]
 
@@ -281,8 +366,12 @@ def editions_count_suffix(search_state) -> str:
     many matched in a translation (decision 4), and a note when they could not be searched
     this time."""
     from shared.editions_search import results_summary
+    from shared.new_readings import is_new
     rows = search_state.results or []
     parts = []
+    new = sum(1 for r in rows if isinstance(r, dict) and is_new(r))
+    if new:
+        parts.append(f"{new} {tr('new')}")
     if any(isinstance(r, dict) and 'members' in r for r in rows):
         summary = results_summary(rows)
         if summary['with_edition']:

@@ -362,6 +362,8 @@ class EditionsIndex(QObject):
     Nothing happens at construction: :meth:`check` starts the first pass."""
 
     PROMOTE_RETRY_MS = 1000
+    WORKER = EditionsIndexWorker
+    NAME = "Scholarly transcriptions' index"        # in the log
     #: A promotion whose renames all failed is tried again this much later, this many times;
     #: then the editions stay unavailable and the next start puts the kept build in place.
     PROMOTE_LATER_MS = 10_000
@@ -380,6 +382,7 @@ class EditionsIndex(QObject):
         #: generation that newly holds the translations offers them while the window stays
         #: open, not only at the next restart.
         self._on_ready = on_ready
+        self._follower: Optional["EditionsIndex"] = None     # follow()
         self._worker: Optional[EditionsIndexWorker] = None
         self._pending: Optional[str] = None      # a built generation waiting to be promoted
         self._again = False                       # check again when the running pass ends
@@ -393,12 +396,30 @@ class EditionsIndex(QObject):
 
     # --- what the main window calls ------------------------------------------------------
 
+    def _engine_now(self):
+        """The engine whose index this keeps, at the time of the step."""
+        return self._engine()
+
+    @staticmethod
+    def _discard(leaf) -> None:
+        """Close what a pass opened and is not installed."""
+        leaf.close_index()
+
+    def follow(self, other: "EditionsIndex") -> None:
+        """*other*, another index of the same engine (desktop/readings_index.py), is suspended,
+        resumed and closed with this one, and is busy for those who wait for this one."""
+        self._follower = other
+
+    def passing(self) -> bool:
+        """A pass of its own runs, or a build of its own waits to be put in place."""
+        return self._worker is not None or self._pending is not None
+
     def live_dir(self) -> str:
         return self._live_dir or default_generation_dir()
 
     def busy(self) -> bool:
         """A pass is running (the main index's install waits for it)."""
-        return self._worker is not None
+        return self._worker is not None or (self._follower is not None and self._follower.busy())
 
     def check(self) -> None:
         """Start a check pass, or one more after the running pass or the waiting promotion."""
@@ -407,7 +428,7 @@ class EditionsIndex(QObject):
         if self._suspended or self._worker is not None or self._pending is not None:
             self._again = True
             return
-        engine = self._engine()
+        engine = self._engine_now()
         if engine is None or not hasattr(engine, "install_editions"):
             return
         self._again = False
@@ -423,12 +444,14 @@ class EditionsIndex(QObject):
         open). A running check stops; a built generation waiting for its promotion is
         dropped (the next check finds whether it is still current). Nothing starts until
         :meth:`resume` has been called for every reason given."""
+        if self._follower is not None:
+            self._follower.suspend(reason)
         self._waiting_for.add(reason)
         self._later = None                    # resume() checks, which finds the kept build
         # The main index's reopen at the end of its build must not reopen, on the UI thread,
         # the generation being made stale: the child open now keeps serving until then, and
         # resume() installs one checked in the background.
-        engine = self._engine()
+        engine = self._engine_now()
         hold = getattr(engine, "set_editions_reopen", None)
         if callable(hold):
             hold(False)
@@ -444,6 +467,8 @@ class EditionsIndex(QObject):
         open now -- built from the inputs just replaced -- is closed (:meth:`_retire_when_idle`),
         and the editions are checked against what is there now. Also when the start was
         missed (a lifecycle made after the build began)."""
+        if self._follower is not None:
+            self._follower.resume(reason)
         self._waiting_for.discard(reason)
         if self._waiting_for - {RETIRING}:
             return
@@ -459,7 +484,7 @@ class EditionsIndex(QObject):
             return                             # closed, or a second timer of one retirement
         if self._waiting_for - {RETIRING}:
             return                             # suspended again: its resume retires
-        engine = self._engine()
+        engine = self._engine_now()
         ready = getattr(engine, "editions_ready", None)
         if callable(ready) and ready():
             if self._worker is not None or self._readers_busy():
@@ -473,6 +498,8 @@ class EditionsIndex(QObject):
 
     def close(self) -> None:
         """At exit: stop the running pass; install nothing more."""
+        if self._follower is not None:
+            self._follower.close()
         self._closed = True
         self._pending = None
         self._again = False
@@ -500,7 +527,7 @@ class EditionsIndex(QObject):
         before = getattr(engine, "_load_browse_map", None) if task == "check" else None
         ready = getattr(engine, "editions_ready", None)
         installed = self.build_id if (callable(ready) and ready()) else None
-        worker = EditionsIndexWorker(task, live_dir=self.live_dir(), meta_mgr=engine.meta_mgr,
+        worker = self.WORKER(task, live_dir=self.live_dir(), meta_mgr=engine.meta_mgr,
                                      var_mgr=engine.var_mgr, inputs=self._inputs, before_stamp=before,
                                      installed_build=installed)
         worker.finished.connect(self._on_finished)
@@ -519,19 +546,19 @@ class EditionsIndex(QObject):
         leaf = result.get("leaf")
         if self._closed:
             if leaf is not None:
-                leaf.close_index()
+                self._discard(leaf)
             return
         if kind == CURRENT:
             self.status = "ready"
             self._notify_ready()
         elif kind == OPENED:
-            engine = self._engine()
+            engine = self._engine_now()
             if engine is None or not hasattr(engine, "install_editions"):
-                leaf.close_index()
+                self._discard(leaf)
             elif self._suspended:
                 # Opened by a pass that began before an input was being replaced: it is
                 # about to be stale. Not installed; resume() checks again.
-                leaf.close_index()
+                self._discard(leaf)
                 self.status = "suspended"
                 self._again = True
             else:
@@ -539,7 +566,7 @@ class EditionsIndex(QObject):
                 self.build_id = result.get("build_id")
                 self.status = "ready"
                 self._promotion_tries = 0
-                LOGGER.info("Scholarly transcriptions' index open (%s)", result.get("path"))
+                LOGGER.info("%s open (%s)", self.NAME, result.get("path"))
                 self._notify_ready()
         elif kind == BUILT:
             self._pending = result.get("path")
@@ -551,7 +578,7 @@ class EditionsIndex(QObject):
         else:
             self.status = kind or FAILED
             log = LOGGER.info if kind in (UNAVAILABLE, CANCELLED, INPUTS_CHANGED) else LOGGER.warning
-            log("Scholarly transcriptions' index: %s (%s)", self.status, self.reason)
+            log("%s: %s (%s)", self.NAME, self.status, self.reason)
             if result.get("again"):
                 self._again = True
             if result.get("retry_promotion") and not self._suspended:
@@ -584,7 +611,7 @@ class EditionsIndex(QObject):
             self._pending = None
             self._again = True
             return
-        engine = self._engine()
+        engine = self._engine_now()
         if engine is None or not hasattr(engine, "close_editions"):
             self._pending = None
             return

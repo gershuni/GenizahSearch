@@ -18,6 +18,7 @@ from typing import Any, Optional, List, Set
 from datetime import datetime
 
 from nicegui import app
+from shared import new_readings
 from web.safe_storage import safe_user_get, safe_user_set, safe_user_pop
 from web.translations import tr, get_language
 from web.services import BrowsePage
@@ -326,6 +327,7 @@ _SEARCH_SNAPSHOT_KEYS = (
     'search_refinement_chain', 'search_results',
     'search_all_terms_filter', 'search_result_count_capped', 'search_result_partial',
     'search_last_variant_settings', 'search_last_run', 'search_editions_skipped',
+    'search_readings',
 )
 
 # Filter keys cleared by clear_search_snapshot (read/written by filter_panel).
@@ -566,6 +568,7 @@ def search_run_snapshot(state: 'SearchUIState', *, with_results: bool = True) ->
         # The Responsa guard's downgrade: with no rows, no first row carries it.
         'responsa_warning': state.responsa_warning,
         'editions_skipped': bool(getattr(state, 'editions_skipped', False)),
+        'readings': new_readings.stamp(),
         **_post_filters(state),
     }
 
@@ -579,7 +582,19 @@ def get_search_active_snapshot(stamp: Optional[str] = None) -> dict:
     raw = run.snapshot
     if not isinstance(raw, dict) or raw.get('version') != _SEARCH_RUN_SNAPSHOT_VERSION:
         return {}
+    if not new_readings.restorable(raw.get('results'), raw.get('readings')):
+        return {}       # the search runs again
     return raw
+
+
+def drop_results_of_other_readings() -> None:
+    """Forget this visitor's saved results that name a second automatic transcription no longer
+    served (shared/new_readings.py::restorable); the search runs again."""
+    if new_readings.restorable(safe_user_get('search_results', []), safe_user_get('search_readings')):
+        return
+    for key, empty in (('search_results', []), ('search_last_run', None), ('search_refinement_chain', []),
+                       ('search_result_count_capped', False), ('search_result_partial', False)):
+        safe_user_set(key, empty)
 
 
 def live_search_run(stamp: Optional[str]) -> Optional['search_runs.SearchRun']:
@@ -658,7 +673,7 @@ def restore_search_active_snapshot(state: 'SearchUIState', stamp: Optional[str] 
 # under its own filters, not those another tab set since.
 _PGP_FILTER_STATES = ('all', 'only_pgp', 'hide_pgp')
 SCHOLARLY_FILTER_STATES = ('all', 'only_scholarly', 'hide_scholarly')
-MATCHED_IN_FILTER_STATES = ('all', 'automatic', 'scholarly', 'translation')
+MATCHED_IN_FILTER_STATES = ('all', 'automatic', 'scholarly', 'translation', *new_readings.filter_values())
 
 
 def _post_filters(state: 'SearchUIState') -> dict:
@@ -850,6 +865,7 @@ def persist_search_snapshot(state: 'SearchUIState') -> None:
         safe_user_set('search_result_partial', bool(
             state.result_partial and len(state.results or []) <= _SEARCH_ACTIVE_USER_FALLBACK_LIMIT))
         safe_user_set('search_editions_skipped', bool(getattr(state, 'editions_skipped', False)))
+        safe_user_set('search_readings', new_readings.stamp())
         safe_user_set('search_printed_filter', state.printed_filter)
         safe_user_set('domain_exclusions', list(state.domain_exclusions or []))
         # refinement_chain (list[RefinementStep] -> list[dict])
@@ -1059,4 +1075,4 @@ def matched_in_filter_counts(state: SearchUIState) -> dict:
     rows = state.results or []
     if not offers_matched_in(rows):
         return {}
-    return {kind: sum(1 for r in rows if matched_in(r, kind)) for kind in MATCH_KINDS}
+    return {kind: sum(1 for r in rows if matched_in(r, kind)) for kind in (*MATCH_KINDS, *new_readings.filter_values())}

@@ -15,6 +15,7 @@ from nicegui import run, ui
 from web.translations import tr, get_language
 from web.supabase_client import get_corrections
 from web.auth_state import GlobalAuthState
+from shared.transcription_credits import MIDRASH_V08_NAME, shown_source_name
 from shared.corrections_service import get_pending_corrections_for_page
 from web.supabase_client import get_user_client
 from shared.fgp_service import (
@@ -153,6 +154,23 @@ def decision_for_version(sources, version):
     return None
 
 
+def reading_leads(reading, original_text, decision, pgp_transcription, must_contain) -> bool:
+    """Does the page open on its second automatic transcription (shared/new_readings.py)?
+    *decision*: choose_default_source's, or None where the page has no scholarly sources."""
+    if not reading:
+        return False
+    from shared.new_readings import is_default, only_inside_words
+    decision = decision or {}
+    edition = bool(decision.get('eligible') and decision.get('source'))
+    if not edition and not decision:
+        edition = bool((pgp_transcription or {}).get('content'))
+    has_phrase = bool(decision.get('must_contain_matched')) and (
+        decision.get('reason') == 'search_hit'      # that edition's own result was opened
+        or not only_inside_words((decision.get('source') or {}).get('content'), reading, must_contain))
+    return is_default(reading, original_text or '', edition_leads=edition,
+                      edition_has_phrase=has_phrase, phrase=must_contain)
+
+
 def create_version_selector(
     document_id: str,
     page_number: int,
@@ -165,6 +183,7 @@ def create_version_selector(
     must_contain: Optional[str] = None,
     prefer_version: Optional[str] = None,
     reader_choice: Optional[Dict[str, Any]] = None,
+    reading: Optional[Dict[str, Any]] = None,
 ):
     """Create a version selector dropdown.
 
@@ -194,6 +213,8 @@ def create_version_selector(
             (``{'text', 'info'}``, *info* as ``on_version_change`` gave it, with its ``label`` and
             ``label_color``): a redraw of the same page (Quick View's full screen, a late page count)
             names it, and applies no default over it.
+        reading: the page's second automatic transcription (``{'text', 'batch', 'added'}``,
+            shared/new_readings.py): the default ahead of V0.8, after a scholarly edition.
     """
     container = ui.row().classes('items-center gap-2')
     # The default is applied from a task started below, which has no page of
@@ -245,7 +266,7 @@ def create_version_selector(
         # The version shown, and the chooser: its name opens the list of versions (a separate "Version History" button beside a plain name was
         # misleading). ``.text`` and
         # ``.style`` below name and colour the version shown, as they did the label.
-        version_label = ui.button('V0.8').props(
+        version_label = ui.button(MIDRASH_V08_NAME).props(
             f'flat dense no-caps size={size} icon-right=arrow_drop_down data-testid="version-chooser"'
         ).classes('text-xs font-medium gs-version-chooser').style(
             'color: var(--text-secondary);'
@@ -269,6 +290,22 @@ def create_version_selector(
             ).style(f'color: {_FGP_COLOR};').tooltip(_marks_lab['button_tooltip'])
             marks_button.set_visibility(False)
 
+        def _show_correction(version):
+            user_info = version.get('user', {})
+            user_name = user_info.get('full_name') or user_info.get('username') or 'User'
+            version_label.text = f"{tr('by')} {user_name}"
+            if on_version_change:
+                on_version_change(version.get('content', original_text), {
+                    'source': 'user', 'version_id': version.get('id'), 'author': user_name, 'is_default': True
+                })
+
+        def show_reading(default=False):
+            from shared.new_readings import SOURCE, version_info
+            version_label.text = SOURCE
+            version_label.style('color: var(--text-secondary);')
+            if on_version_change:
+                on_version_change(reading['text'], version_info(reading, default))
+
         async def load_and_apply_latest():
             """Load versions and apply the latest/default one.
 
@@ -281,6 +318,7 @@ def create_version_selector(
             ``must_contain`` search-scoped override). This
             function only renders the returned decision.
             """
+            decision = None
             if all_sources:
                 decision = decision_for_version(all_sources, prefer_version) or choose_default_source(
                     all_sources, original_text,
@@ -288,6 +326,18 @@ def create_version_selector(
                     must_contain=must_contain,
                 )
                 _note = bool(decision.get('must_contain_matched'))
+            if reading_leads(reading, original_text, decision, pgp_transcription, must_contain):
+                if not must_contain:
+                    # A reader's approved correction still comes first, as it does before V0.8.
+                    corrected = await fetch_page_versions_async(document_id, page_number)
+                    if corrected is None or container.is_deleted:
+                        return
+                    if corrected.get('current_default'):
+                        _show_correction(corrected['current_default'])
+                        return
+                show_reading(default=True)
+                return
+            if all_sources:
                 if decision['eligible'] and decision.get('source') is not None:
                     src = decision['source']
                     if decision.get('provider') == 'pgp':
@@ -387,7 +437,7 @@ def create_version_selector(
                     # re-apply the PGP edition on top of this decision (the
                     # live check on Heid. Hebr. 18 fol. 1v showed the
                     # Arabic PGP text under a V0.8 badge for exactly that reason).
-                    version_label.text = 'V0.8'
+                    version_label.text = MIDRASH_V08_NAME
                     if _note:
                         _note_search()
                     if on_version_change:
@@ -423,15 +473,9 @@ def create_version_selector(
             current_default = versions_data.get('current_default')
 
             if current_default:
-                user_info = current_default.get('user', {})
-                user_name = user_info.get('full_name') or user_info.get('username') or 'User'
-                version_label.text = f"{tr('by')} {user_name}"
-                if on_version_change:
-                    on_version_change(current_default.get('content', original_text), {
-                        'source': 'user', 'version_id': current_default.get('id'), 'author': user_name, 'is_default': True
-                    })
+                _show_correction(current_default)
             else:
-                version_label.text = 'V0.8'
+                version_label.text = MIDRASH_V08_NAME
 
         async def _safe_load():
             if container.is_deleted:
@@ -680,19 +724,28 @@ def create_version_selector(
                                         )
                                         # Demoted (partial) FGP edition.
                                         if _fgp_demoted and not _is_trans:
-                                            ui.label(tr('shorter than V0.8')).classes(
+                                            ui.label(tr('shorter than MiDRASH-v0.8')).classes(
                                                 'text-xs italic'
                                             ).style('color: var(--text-muted);')
                         ui.separator()
 
+                    if reading:
+                        from shared.new_readings import SOURCE, month_name
+                        _added = month_name(reading['added'], get_language())
+
+                        def select_reading():
+                            menu.close()
+                            show_reading()
+                        ui.menu_item(f'{SOURCE} ({_added})', on_click=select_reading).classes('text-sm')
+
                     # Original V0.8
                     def select_original():
-                        version_label.text = 'V0.8'
+                        version_label.text = MIDRASH_V08_NAME
                         version_label.style('color: var(--text-secondary);')
                         menu.close()
                         if on_version_change:
                             on_version_change(original_text, {'source': 'V0.8', 'is_original': True})
-                    ui.menu_item(f"V0.8 ({tr('Original')})", on_click=select_original).classes('text-sm')
+                    ui.menu_item(f"{MIDRASH_V08_NAME} ({tr('Original')})", on_click=select_original).classes('text-sm')
 
                     # User corrections
                     if corrections:
@@ -758,7 +811,7 @@ def create_version_selector(
                                                 'text-xs'
                                             ).style('color: var(--text-muted);')
 
-                    if not corrections and not pending_corrections:
+                    if not corrections and not pending_corrections and not reading:
                         ui.separator()
                         ui.menu_item(tr('No other versions')).props('disable').classes('text-sm')
 
@@ -774,9 +827,9 @@ def create_version_badge(source: str = 'original', author: str = None):
     elif source == 'fgp':
         return ui.badge('FGP').props('color=deep-purple').classes('text-xs')
     elif source in ('original', 'V0.8'):
-        return ui.badge('V0.8').props('color=grey').classes('text-xs')
+        return ui.badge(MIDRASH_V08_NAME).props('color=grey').classes('text-xs')
     elif source == 'V0.7':
-        return ui.badge('V0.7').props('color=grey-7').classes('text-xs')
+        return ui.badge(shown_source_name('V0.7')).props('color=grey-7').classes('text-xs')
     else:
         label = f"{tr('by')} {author}" if author else tr('User correction')
         return ui.badge(label).props('color=blue').classes('text-xs')

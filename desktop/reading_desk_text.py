@@ -27,6 +27,7 @@ from PyQt6.QtWidgets import QApplication, QMenu
 
 from desktop import theme
 from genizah_core import CURRENT_LANG
+from shared.transcription_credits import MIDRASH_V08_NAME
 from shared.reading_desk_document import (
     VIEW_FRAGMENTS, VIEW_TRANSLATION, chosen_source, document_view, source_labels, text_direction,
     view_sources, views_on_offer,
@@ -101,7 +102,7 @@ def source_options(entry, tr: Callable[[str], str], pgpid: Optional[int] = None)
             label = f"{relation}: {scholar}"
         options.append((label, source_key(src, position)))
     options = list(zip(number_repeated_labels([label for label, _key in options]), [key for _label, key in options]))
-    options.append(("V0.8 (HTR)", 'v08'))
+    options.append((f"{MIDRASH_V08_NAME} (HTR)", 'v08'))
     return options
 
 

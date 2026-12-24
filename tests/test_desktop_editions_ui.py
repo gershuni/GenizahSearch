@@ -722,8 +722,8 @@ def test_the_choice_strings_are_translated():
 
 def test_the_src_cell_names_every_text_that_matched():
     text, tip = genizah_app._result_sources_cell(_edition_row())
-    assert text == "FGP, V0.8"
-    assert tip == "Matched in: FGP edition (Team Five), Automatic transcription"
+    assert text == "FGP, MiDRASH-v0.8"
+    assert tip == "Matched in: FGP edition (Team Five), Automatic transcription (MiDRASH-v0.8)"
     assert genizah_app._result_sources_cell({"display": {"source": "V0.8"}}) is None
 
 
@@ -857,14 +857,16 @@ def test_lists_add_a_located_hits_page_and_an_unplaced_hits_manuscript():
 
 def test_exports_name_every_text_that_matched():
     row = _edition_row()
-    assert genizah_app._export_source_label(row) == "FGP edition (Team Five), Automatic transcription"
-    assert genizah_app._export_source_label({"display": {"source": "V0.7"}}) == "V0.7"
+    assert genizah_app._export_source_label(row) == "FGP edition (Team Five), Automatic transcription (MiDRASH-v0.8)"
+    assert genizah_app._export_source_label({"display": {"source": "V0.7"}}) == "MiDRASH-v0.7"
     data, _local = genizah_app._build_export_data_row(row)
-    assert data[5] == "FGP edition (Team Five), Automatic transcription"
+    assert data[5] == "FGP edition (Team Five), Automatic transcription (MiDRASH-v0.8)"
     docx_row = genizah_app._export_row_with_sources(row)
     assert docx_row["display"]["source"] == data[5] and row["display"]["source"] == "FGP"
     plain = {"display": {"source": "V0.8"}}
-    assert genizah_app._export_row_with_sources(plain) is plain
+    assert genizah_app._export_row_with_sources(plain)["display"]["source"] == "MiDRASH-v0.8"
+    local = {"display": {"source": "LOCAL"}}
+    assert plain["display"]["source"] == "V0.8" and genizah_app._export_row_with_sources(local) is local
 
 
 def test_every_export_writer_gets_the_matched_texts():
@@ -893,7 +895,7 @@ def test_the_xlsx_source_column_names_every_text_that_matched(monkeypatch):
     sheet = load_workbook(io.BytesIO(content)).worksheets[0]
     rows = [[c.value for c in r] for r in sheet.iter_rows()]
     header_row = next(i for i, r in enumerate(rows) if "Source" in r)
-    assert rows[header_row + 1][rows[header_row].index("Source")] == "FGP edition (Team Five), Automatic transcription"
+    assert rows[header_row + 1][rows[header_row].index("Source")] == "FGP edition (Team Five), Automatic transcription (MiDRASH-v0.8)"
 
 
 def test_the_session_keeps_members_light():

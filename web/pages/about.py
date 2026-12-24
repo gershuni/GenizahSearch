@@ -18,9 +18,11 @@ once opened it came from Wikimedia Commons, and went with the banner (2026-12).
 """
 
 import hashlib
+import html
 from pathlib import Path
 
 from nicegui import ui
+from shared.transcription_credits import served_reading_lines
 from web.translations import get_language, tr
 from web.random_fragment import navigate_random_fragment
 from web.discovery_assets import discovery_available
@@ -47,6 +49,11 @@ SCHECHTER_SOURCE = ('https://commons.wikimedia.org/wiki/'
 _STATIC_DIR = Path(__file__).resolve().parent.parent / 'static'
 SCHECHTER_FILES = {728: 'about/schechter-1898-728.jpg', 1456: 'about/schechter-1898-1456.jpg'}
 SCHECHTER_SIZE = (1456, 1285)   # the larger copy's width and height: the figure's aspect ratio
+
+
+def _reading_note(lang: str) -> str:
+    """MiDRASH-Dicta's credit in the "please cite" note, while it is served."""
+    return ''.join(f'<p>{html.escape(line)}</p>' for line in served_reading_lines(lang))
 
 
 def _static_url(name: str) -> str:
@@ -444,9 +451,10 @@ def _create_hebrew_content():
                 להשתמש בהם כדי לקבל מענקים נוספים, לשפר את התמלולים ולהרחיב את העבודה
                 לכתבי יד עבריים נוספים. הכפתור "כיצד לצטט" שבכל עמוד נותן את הציטוט המלא, מוכן להעתקה.
             </p>
+            {reading}
             </div>
         </aside>
-        ''')
+        '''.replace('{reading}', _reading_note('he')))
 
         # Disclaimer
         _html('''
@@ -595,9 +603,10 @@ def _create_english_content():
                 the Genizah transcriptions and expand their work to other Hebrew manuscripts.
                 The "How to cite" button on every page gives the full citation, ready to copy.
             </p>
+            {reading}
             </div>
         </aside>
-        ''')
+        '''.replace('{reading}', _reading_note('en')))
 
         # Disclaimer
         _html('''

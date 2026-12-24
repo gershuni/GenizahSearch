@@ -19,6 +19,7 @@ from shared.snippet_hit import snippet_hit_span
 def init_state(window) -> None:
     """The window's Browse hit state before any result has opened Browse."""
     window.browse_hit_snippet = None   # the result's snippet: where its hit stands (shared/snippet_hit.py)
+    window.browse_hit_found_in = None   # which automatic text a second one's result was found in
     window.browse_hit_crossing = False  # ... and whether the hit runs on to the next page
     window.browse_hit_page_uid = None   # ... and the page it stands on (result_hit_page)
     window.browse_page_uid = None       # the page Browse draws (claim_hit_folio)
@@ -109,6 +110,15 @@ def reveal_hit(window, exact=None) -> None:
                           getattr(window, 'browse_hit_snippet', None) if on_page else None,
                           on_page and getattr(window, 'browse_hit_crossing', False),
                           exact=exact)
+
+
+def reading_page(window) -> dict:
+    """The page Browse draws and the search it shows, for its second automatic transcription
+    (desktop/readings_view.py::set_page)."""
+    return {'uid': getattr(window, 'browse_page_uid', None), 'snippet': getattr(window, 'browse_hit_snippet', None),
+            'pattern': window.browse_highlight_pattern, 'found': getattr(window, 'browse_hit_found_in', None),
+            'on_hit': _on_hit_folio(window) and on_hit_page(window)
+            and getattr(window, '_browse_edition_target', None) is None}
 
 
 def hit_text(window):

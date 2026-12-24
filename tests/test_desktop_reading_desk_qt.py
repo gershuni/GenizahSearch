@@ -788,7 +788,7 @@ def test_the_version_chooser_holds_the_shown_fragments_texts():
     gui._browse_rd_render_text(host)
     combo = host.browse_version_combo
     labels = [combo.itemText(i) for i in range(combo.count())]
-    assert labels == ['Edition: A. Editor', 'Translation (English): T. Ranslator', 'V0.8 (HTR)']
+    assert labels == ['Edition: A. Editor', 'Translation (English): T. Ranslator', 'MiDRASH-v0.8 (HTR)']
     assert combo.isEnabled() and combo.currentIndex() == 0
     assert 'edition text 2' in host.browse_text.toPlainText()
     combo.setCurrentIndex(1)  # the reader chooses the translation
@@ -915,7 +915,7 @@ def test_change_version_keeps_the_sources_and_shows_a_translation_beside_an_edit
     state, lists = _desk(2)
     _with_sources(state)
     gui, host = _host(state, lists, 'all')
-    asked = _picks(monkeypatch, 'Translation (English): T. Ranslator', 'V0.8 (HTR)', 'Edition: A. Editor')
+    asked = _picks(monkeypatch, 'Translation (English): T. Ranslator', 'MiDRASH-v0.8 (HTR)', 'Edition: A. Editor')
     gui._browse_rd_choose_version(host, '990002')
     assert 'translation text 2' in host.browse_text.toPlainText()
     gui._browse_rd_choose_version(host, '990002')
@@ -924,7 +924,7 @@ def test_change_version_keeps_the_sources_and_shows_a_translation_beside_an_edit
     assert 'edition text 2' in host.browse_text.toPlainText()
     # the one on show is marked in the list each time
     assert [marked for _labels, marked in asked] == [
-        'Edition: A. Editor', 'Translation (English): T. Ranslator', 'V0.8 (HTR)']
+        'Edition: A. Editor', 'Translation (English): T. Ranslator', 'MiDRASH-v0.8 (HTR)']
 
 
 def test_moving_a_fragment_reorders_the_desk_and_keeps_the_image_on_show():
@@ -1121,7 +1121,7 @@ def test_by_fragment_offers_this_documents_sources_and_the_fragments_own_never_a
     gui._browse_rd_render_text(host)
     combo = host.browse_version_combo
     labels = [combo.itemText(i) for i in range(combo.count())]
-    assert labels == ['Edition: A. Editor', 'FGP Transcription', 'V0.8 (HTR)'], labels
+    assert labels == ['Edition: A. Editor', 'FGP Transcription', 'MiDRASH-v0.8 (HTR)'], labels
     assert combo.currentText() == 'FGP Transcription'            # named as Browse's chooser names it
     state.entries[0].chosen = 'pgp:5171'                          # another document's, chosen before
     gui._browse_rd_render_text(host)
@@ -1129,7 +1129,7 @@ def test_by_fragment_offers_this_documents_sources_and_the_fragments_own_never_a
     assert 'fgp text 1' in host.browse_text.toPlainText()
     asked = _picks(monkeypatch, None)
     gui._browse_rd_choose_version(host, '990002')
-    assert asked == [(['Edition: A. Editor', 'V0.8 (HTR)'], 'V0.8 (HTR)')]
+    assert asked == [(['Edition: A. Editor', 'MiDRASH-v0.8 (HTR)'], 'MiDRASH-v0.8 (HTR)')]
     gui, host, state = _desk_host_all_sources()                   # a hand-built desk: every source on offer
     gui._browse_rd_render_text(host)
     combo = host.browse_version_combo

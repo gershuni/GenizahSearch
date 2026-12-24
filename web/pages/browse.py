@@ -25,7 +25,9 @@ from urllib.parse import quote
 from shared.fgp_service import (
     number_repeated_labels, source_provider, source_relation_kind,
 )
-from shared.transcription_credits import resolve_transcription_credit
+from shared.transcription_credits import MIDRASH_V08_NAME, resolve_transcription_credit, shown_source_name
+from shared.new_readings import version_info as reading_info
+from web.components.version_selector import reading_leads
 from shared.shelfmark_tree_limits import desk_pages_function, limit_for, refusal_message
 from shared.export_utils import GENIZAHSEARCH_URL
 from shared.heading_shelfmark import record_heading
@@ -4698,7 +4700,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 source_options[k] = numbered
 
                                         # Always add V0.8 as fallback
-                                        source_options['v08'] = 'V0.8 (HTR)'
+                                        source_options['v08'] = f'{MIDRASH_V08_NAME} (HTR)'
 
                                         # Default selection: first PGP edition if available, else first translation, else V0.8
                                         # "By fragment" beside a document's edition opens on what the
@@ -6068,7 +6070,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 elif source == 'user' and author:
                                     ui.notify(f"{tr('Showing version by')} {author}", type='info')
                                 elif source in ('V0.7', 'V0.8'):
-                                    ui.notify(f"{tr('Showing')} {source}", type='info')
+                                    ui.notify(f"{tr('Showing')} {shown_source_name(source)}", type='info')
 
                             # Version selector placeholder (populated by enrichment Phase B). A page without
                             # an automatic transcription gets it too, with empty text, so an edition of the
@@ -6156,11 +6158,16 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             must_contain=_search_scope_phrase(page),
                                             # A scholarly transcription's hit: that edition.
                                             prefer_version=target_version_for(state, page),
+                                            reading=page.reading,
                                         )
                                         _note_stale_edition(state)
                                     reading.place_chooser(_chooser, version_slot)  # in the reading mode's bar
                             # Initial render
-                            render_text_content(page.text if page.text else None, reveal=True)
+                            if reading_leads(page.reading, page.text, None, None, _search_scope_phrase(page)):
+                                # until the chooser is in, and an edition of the page with it
+                                handle_version_change(page.reading['text'], reading_info(page.reading, default=True))
+                            else:
+                                render_text_content(page.text if page.text else None, reveal=True)
 
                 # Comments section - below panels
                 from web.components import create_notes_panel

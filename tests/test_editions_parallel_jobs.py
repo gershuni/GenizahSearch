@@ -39,6 +39,8 @@ if ('edfail' in query and leg == 'editions') or ('mainfail' in query and leg == 
 if leg == 'main':
     value = {'rows': [{'uid': 'P1', 'display': {'shelfmark': 'A'}}, {'uid': 'P2', 'display': {'shelfmark': 'B'}}],
              'leg': {'warning': None}}
+    if 'newly' in query:
+        value['rows'][0]['reading'] = {'batch': '1', 'added': '2026-11', 'in': 'new'}
 elif leg == 'editions':
     value = {'rows': [{'uid': 'ED:fgp:1', 'group_key': 'P2', 'display': {'shelfmark': 'B'},
                        'edition': {'kind': 'fgp', 'uid': 'ED:fgp:1'}}], 'leg': {'warning': None}}
@@ -64,6 +66,8 @@ if 'early' in query:
         (Path(os.environ['GENIZAH_TEST_PID_DIR']) / 'shown').touch()
         time.sleep(0.5)
 cutoff = {'capped': 'capped' in query and leg == 'editions', 'interrupted': False}
+if 'swallowed' in query and leg == 'editions':
+    cutoff['failed'] = True
 out = {'value': value, 'downgrade': None, 'cascade': None, 'cutoff': cutoff, 'time_limit': False,
        'payload': request, 'editions_unavailable': 'edunavailable' in query}
 (root / 'output.pkl').write_bytes(pickle.dumps(out))
@@ -237,6 +241,14 @@ def test_a_failed_main_worker_fails_the_search_and_stops_the_editions(queues):
 def test_the_cut_off_of_either_leg_is_the_searchs(queues):
     _engine().execute_search('capped', 'literal', 0, sources='all')
     assert consume_last_search_cutoff()['capped'] is True
+
+
+@pytest.mark.parametrize('query, new', [('newly', True), ('newly capped', False), ('newly edfail', False),
+                                        ('newly swallowed', False)])
+def test_a_result_is_new_only_when_the_editions_were_searched_to_the_end(queues, query, new):
+    from shared.new_readings import is_new
+    rows = _engine().execute_search(query, 'literal', 0, sources='all')
+    assert [is_new(r) for r in rows if r['uid'] == 'P1'] == [new]
 
 
 def test_stop_ends_both_workers(queues):

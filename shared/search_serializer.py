@@ -543,6 +543,7 @@ def _serialize_item(
         out['catalogue_field'] = catalogue.get('field', '')
         out['automatic_translation'] = bool(catalogue.get('automatic'))
         out['near_spelling'] = bool(catalogue.get('near'))
+    out.update(_automatic_texts(result))
     if 'members' in result:
         # A search that read the scholarly editions: one result per
         # page. The fields above are the best member's; these say what else matched.
@@ -596,7 +597,15 @@ def _serialize_member(member: dict, meta_mgr: Any) -> dict:
         'snippet': remove_highlight_markers(snippet_raw),
         'match_terms': _extract_match_terms(snippet_raw),
         'edition': public_edition(member.get('edition')),
+        **_automatic_texts(member),
     }
+
+
+def _automatic_texts(row: dict) -> dict:
+    """Which automatic transcriptions matched, by name, on a row that knows (the search page's
+    rows, shared/new_readings.py::merge); nothing on the API's, which search one."""
+    from shared.new_readings import matched_texts
+    return {'automatic_texts': matched_texts(row)} if row.get('reading') and not row.get('edition') else {}
 
 
 def _utc_iso_now() -> str:

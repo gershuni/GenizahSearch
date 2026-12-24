@@ -3037,6 +3037,7 @@ def init_api_routes(app_override=None):
         from shared.search_serializer import (
             serialize_search_payload, build_search_filename,
         )
+        from shared.export_dossier import credits_lines
         from web.export_state import get_search_export
 
         session_payload = get_search_export()
@@ -3072,6 +3073,7 @@ def init_api_routes(app_override=None):
                 # session payload already has up-to-date domains.
                 result_domains=session_payload.get('result_domains') or {},
             )
+            payload['credits'] = credits_lines('en', rows=_results)
             filename = build_search_filename()
             if _sel and len(_results) < len(all_results):
                 root, _, ext = filename.rpartition('.')
@@ -3099,6 +3101,7 @@ def init_api_routes(app_override=None):
         from shared.search_serializer import (
             serialize_parallels_payload, build_parallels_filename,
         )
+        from shared.export_dossier import credits_lines
         from web.export_state import get_parallels_export, parallels_stage_groups
 
         session_payload = get_parallels_export() or {}
@@ -3149,6 +3152,7 @@ def init_api_routes(app_override=None):
                     'found_only': found['results'], 'found_only_filtered': found['filtered'],
                     'further': further['results'], 'further_filtered': further['filtered'],
                 }
+            payload['credits'] = credits_lines('en')     # it searches MiDRASH's transcriptions alone
             filename = build_parallels_filename()
             return JSONResponse(
                 payload,

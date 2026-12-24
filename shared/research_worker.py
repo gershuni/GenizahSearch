@@ -338,7 +338,7 @@ def run_query(root, payload, report, *, native_matching=False, meta=None, done=N
         from shared.lab_engine import LabEngine
         from shared.search_engine import (SearchEngine, _consume_last_responsa_downgrade,
                                           _consume_last_responsa_downgrade_meta, consume_editions_unavailable,
-                                          consume_last_search_cutoff)
+                                          consume_last_search_cutoff, peek_search_cutoff)
         from shared.search_regex import isolated_matching
 
         if meta is None:
@@ -400,7 +400,10 @@ def run_query(root, payload, report, *, native_matching=False, meta=None, done=N
             # drives a chunk progress bar); it is stopped through `checkpoint`.
             arguments['checkpoint'] = arguments['progress_callback']
         editions_file = payload.get('editions_file')
-        previews = payload.get('preview') and kind == 'search' and (
+        from shared import new_readings
+        readings = new_readings.reads_new(payload)
+        # Rows shown early are the start of the final list; the readings' rows change it.
+        previews = payload.get('preview') and not readings and kind == 'search' and (
             payload['method'] == 'execute_search'
             or (payload['method'] == 'execute_search_leg' and arguments.get('leg') == 'main' and editions_file))
         if previews:
@@ -418,6 +421,10 @@ def run_query(root, payload, report, *, native_matching=False, meta=None, done=N
         write_progress(root, {'status': 'Preparing search', 'progress': (0, 0)})
         with isolated_matching(native=native_matching):
             value = getattr(engine, payload['method'])(**arguments)
+            cut = peek_search_cutoff() if readings else {}
+            if readings and not cut.get('interrupted'):
+                value = new_readings.search_beside_or_alone(meta, variants, payload['method'], arguments, value,
+                                                            capped=bool(cut.get('capped') or cut.get('failed')))
         # 'cutoff': the search reached its candidate limit, or was stopped (D8);
         # the web shows such a count as "N+" and completes the step before a
         # combination relies on it.

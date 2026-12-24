@@ -325,6 +325,7 @@ def test_an_api_variant_level_queues_what_the_search_page_queues(server, mode, p
     same level by name -- as its own background job and through the MCP/GPT facade's
     job (synchronously it is refused). Every worker gets the same engine mode and
     settings."""
+    server.monkeypatch.setenv('SEARCH_API_CACHE_TTL', '0')      # the same search again: each must run
     body = {'query': WORD, 'search_mode': mode}
 
     async def driver(a, b):
@@ -353,6 +354,7 @@ def test_an_api_fuzzy_search_queues_two_changes_like_the_search_page(server):
     """Fuzzy used to bind only variant_max_changes=2; it now takes default_search's full
     settings. The worker must still get x2 on Basic's pairs, synchronously and as a job."""
     from web.variant_preferences import WEBSITE_DEFAULTS
+    server.monkeypatch.setenv('SEARCH_API_CACHE_TTL', '0')      # the same search again: each must run
     body = {'query': WORD, 'search_mode': 'fuzzy'}
 
     async def driver(a, b):

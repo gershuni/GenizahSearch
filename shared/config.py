@@ -202,6 +202,10 @@ class Config:
     VARIANT_GEN_LIMIT = 8000
     REGEX_VARIANTS_LIMIT = 8000
     WORD_TOKEN_PATTERN = r"[\w֐-׿\']+"
+    # A word a query's gap may pass over: never the break of a reading's search text
+    # (shared/new_readings.py::BREAK_WORD), or a phrase would be found across a lacuna.
+    NOT_A_BREAK = r"(?!xbreakx\b)"
+    GAP_WORD_PATTERN = NOT_A_BREAK + WORD_TOKEN_PATTERN
     # Responsa: the most terms one query's lookup may hold, counted as they are made
     # (shared/responsa_match.py::expand_under_guard). Measured on the local
     # index: 1,200 scored terms 0.6-0.8 s, 4,800 2.9-3.7 s, 9,600 5.5-6.0 s. It was

@@ -57,6 +57,8 @@ if _CORE_IMPORT_ERROR:
 from shared.responsa import _MAX_GAP_TOKEN
 from shared.search_engine import PHASE_LOCAL_SEARCH, MAX_WORD_GAP, _validate_word_gap, clean_query as clean_search_query
 from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
+from shared.new_readings import exported_name, is_new, month_name, result_text, row_reading
+from shared.transcription_credits import MIDRASH_V08_NAME, READING_SOURCE, shown_source_name
 from desktop.startup_work import StartupWork, shelfmark_completer_rows
 from desktop.search_scope import (COMPOSITION, SEARCH, TABS, scope_of, scope_property, scope_rows,
                                   tab_for_index)
@@ -68,7 +70,7 @@ from desktop.search_row1 import (
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
-from desktop import all_pages, browse_bars, browse_hit, browse_toolbar, edit_mode, reading_desk_bar
+from desktop import all_pages, browse_bars, browse_hit, browse_toolbar, edit_mode, reading_desk_bar, readings_view
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
@@ -89,6 +91,7 @@ from desktop import data_location_gate
 from desktop import data_move_ask
 from desktop.qthread_exit import destroy_windows_at_exit, settle_running_threads
 from desktop.editions_index import EditionsIndex
+from desktop.readings_index import ReadingsIndex
 from desktop.data_update import SidecarUpdateThread, offer_data_update
 from desktop import crash_log, export_save, list_export, lists_look
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
@@ -995,6 +998,8 @@ def _page_text_for_export(res, fetcher=None):
     *fetcher*: ``uid -> str``, or None.
     """
     uid = res.get('uid', '')
+    if (res.get('display') or {}).get('source') == READING_SOURCE:    # not in the main index
+        return res.get('full_text') or result_text(res) or ''
 
     def _fetch():
         if fetcher is None or not uid:
@@ -1386,6 +1391,7 @@ def _build_search_results_xlsx_bytes(
         result_count_capped=result_count_capped,
         local_only=local_only,  # omit MiDRASH credit for LOCAL-only
         app_name="Dicta Genizah Search Pro",  # desktop product name on the credit header
+        rows=results or (),
     )
 
     # --- Column widths ---
@@ -1920,7 +1926,7 @@ def _match_member_label(member, cut=True):
         label = tr(_TRANSLATION_LABEL_BY_LANGUAGE.get(edition.get('language'), "Translation"))
     else:
         label = tr(_MATCH_SOURCE_NAMES.get(source_label(member), "Automatic transcription"))
-    credit = _edition_credit(edition, cut=cut)
+    credit = _edition_credit(edition, cut=cut) if edition else exported_name(member)
     return f"{label} ({credit})" if credit else label
 
 
@@ -1933,13 +1939,14 @@ def _export_source_label(res):
         cell = ', '.join(dict.fromkeys(_match_member_label(m, cut=False) for m in members))
         also_in = _also_in_text(res)
         return f"{cell}; {also_in}" if also_in else cell
-    return ((res or {}).get('display') or {}).get('source', '') or ''
+    return exported_name(res or {}) or shown_source_name(((res or {}).get('display') or {}).get('source'))
 
 
 def _export_row_with_sources(res):
     """*res* for a writer that reads the row's display source (shared/docx_export.py): a
-    result grouped by page carries every matched text there; any other row is *res* itself."""
-    if not (res or {}).get('members'):
+    result grouped by page carries every matched text there, an automatic one its name; any
+    other row is *res* itself."""
+    if not (res or {}).get('members') and not exported_name(res or {}):
         return res
     out = dict(res)
     out['display'] = dict(res.get('display') or {}, source=_export_source_label(res))
@@ -1949,7 +1956,7 @@ def _export_row_with_sources(res):
 def _result_sources_cell(res):
     """``(text, tooltip)`` of the Src cell of a result grouped by page (a search with the
     scholarly transcriptions), or None for any other row. The text
-    names every source that matched, short (``V0.8, FGP``); the tooltip says them in full
+    names every source that matched, short (``MiDRASH-v0.8, FGP``); the tooltip says them in full
     ("Matched in: Automatic transcription, FGP edition (credit)")."""
     members = res.get('members')
     if not members:
@@ -1958,13 +1965,17 @@ def _result_sources_cell(res):
     for member in members:
         edition = member.get('edition')
         code = (edition.get('kind') or '').upper() if edition else \
-            str((member.get('display') or {}).get('source') or '')
+            exported_name(member) or str((member.get('display') or {}).get('source') or '')
         if code and code not in codes:
             codes.append(code)
         label = _match_member_label(member)
         if label not in labels:
             labels.append(label)
     tooltip = f"{tr('Matched in')}: {', '.join(labels)}"
+    if is_new(res):          # only the second automatic transcription has it (shared/new_readings.py)
+        from genizah_core import CURRENT_LANG as lang
+        codes.insert(0, tr("New result"))
+        tooltip += f"\n{tr('New result')} \u00b7 {month_name(row_reading(res)['added'], lang)}"
     also_in = _also_in_text(res)
     return ', '.join(codes), f"{tooltip}\n{also_in}" if also_in else tooltip
 
@@ -2030,7 +2041,7 @@ def _session_rows(rows):
         light['members'] = [
             {'uid': m.get('uid', ''), 'raw_header': m.get('raw_header', ''),
              'display': {k: v for k, v in (m.get('display') or {}).items() if k in _SESSION_MEMBER_DISPLAY_KEYS},
-             'edition': m.get('edition')}
+             'edition': m.get('edition'), **({'reading': m['reading']} if m.get('reading') else {})}
             for m in members if isinstance(m, dict)]
         out.append(light)
     return out
@@ -2549,6 +2560,8 @@ class GenizahGUI(QMainWindow):
             try:
                 self._editions_index = EditionsIndex(lambda: self.searcher, readers_busy=self._index_readers_busy,
                                                      on_ready=self._refresh_sources_combo, parent=self)
+                self._readings_index = ReadingsIndex(lambda: self.searcher, readers_busy=self._index_readers_busy,
+                                                     leader=self._editions_index, parent=self)
             except Exception:
                 logger.exception("The scholarly transcriptions' index could not be set up; "
                                  "searches read the automatic transcriptions")
@@ -2683,6 +2696,7 @@ class GenizahGUI(QMainWindow):
             # above has settled (a main-index build started above makes this wait for its end).
             if self._editions_index is not None:
                 QTimer.singleShot(self._EDITIONS_CHECK_DELAY_MS, self._editions_index.check)
+                QTimer.singleShot(self._EDITIONS_CHECK_DELAY_MS + 100, self._readings_index.check)
 
         except Exception as e:
             QMessageBox.critical(self, tr("Fatal Error"), tr("Failed to finalize initialization:\n{}").format(e))
@@ -4701,7 +4715,7 @@ class GenizahGUI(QMainWindow):
                 self._browse_display_version_text(content)
             return
 
-        if source in ("pgp_edition", "fgp_edition"):
+        if source in ("pgp_edition", "fgp_edition", READING_SOURCE):
             prefix = 'fgp' if source == 'fgp_edition' else 'pgp'
             # Edition content is stored directly in version_data
             content = version_data.get('content', '')
@@ -4795,6 +4809,9 @@ class GenizahGUI(QMainWindow):
         would otherwise be taken for marked text and never highlighted.
         """
         pattern = getattr(self, 'browse_highlight_pattern', None)
+        reading = readings_view.marked(getattr(self, 'browse_version_combo', None), text)
+        if reading is not None:
+            return reading
         # The page's own marked copy: its marks include the result's spans (mark_hits).
         if not text or text == getattr(self, 'browse_original_marked_text', None):
             return text
@@ -5043,7 +5060,7 @@ class GenizahGUI(QMainWindow):
                 language = fsrc.get('language') or ''
                 label = f"  {base_label}"
                 if _fgp_demoted and not is_trans:
-                    label = f"{label} · {tr('shorter than V0.8')}"
+                    label = f"{label} · {tr('shorter than MiDRASH-v0.8')}"
                 _credit = pick_fgp_credit(fsrc, _fgp_lang)
                 # No folio suffix: the combo is filtered to the displayed image's
                 # folio, so the folio only routes placement (it's not shown).
@@ -5069,8 +5086,8 @@ class GenizahGUI(QMainWindow):
         combo.addItem("─────────────", {"source": "header"})
         combo.model().item(combo.count() - 1).setEnabled(False)
 
-        # === HTR V0.8 (always present) ===
-        combo.addItem("V0.8", {"source": "original"})
+        # === The automatic transcriptions (V0.8 always present) ===
+        readings_view.add_automatic(combo)
 
         combo.blockSignals(False)
         return True
@@ -5116,6 +5133,7 @@ class GenizahGUI(QMainWindow):
         """
         from shared.fgp_service import choose_default_source
         _sid = sys_id
+        must_contain = must_contain or readings_view.phrase(combo)
         decision = choose_default_source(
             sources,
             htr_text or '',
@@ -5127,6 +5145,9 @@ class GenizahGUI(QMainWindow):
             if decision.get('must_contain_matched') else ''
         )
 
+        reading = readings_view.leads(combo, htr_text, decision, must_contain)
+        if reading:
+            return reading
         if decision['eligible'] and decision.get('source') is not None:
             # Select the SAME source the shared policy chose (parity with web)
             # by source_id; fall back to the first item of that provider's kind.
@@ -5185,8 +5206,10 @@ class GenizahGUI(QMainWindow):
         self._update_browse_pgp_button(None)
         self._browse_enriched_html = ''
         self.browse_version_combo.blockSignals(True)
+        named = self.browse_version_combo.currentData()
         self.browse_version_combo.clear()
-        self.browse_version_combo.addItem("V0.8", {"source": "original"})
+        readings_view.add_automatic(self.browse_version_combo)
+        edit_mode.choose(self.browse_version_combo, named)
         self.browse_version_combo.blockSignals(False)
 
         # Force fresh server availability check (500ms timeout) to prevent UI freeze
@@ -5217,7 +5240,7 @@ class GenizahGUI(QMainWindow):
             for ver in v07_versions:
                 ver_id = ver.get('id')
                 is_default = ver.get('is_current_default', False)
-                label = 'V0.7'
+                label = shown_source_name('V0.7')
                 if is_default:
                     label += f" ({tr('Default')})"
                 self.browse_version_combo.addItem(label, {
@@ -7613,7 +7636,7 @@ class GenizahGUI(QMainWindow):
         # The version selector and the community's buttons (browse_bars.text_head)
         self.browse_version_combo = browse_toolbar.VersionList()     # short: a reference is long
         self.browse_version_combo.blockSignals(True)
-        self.browse_version_combo.addItem("V0.8", {"source": "original"})
+        self.browse_version_combo.addItem(MIDRASH_V08_NAME, {"source": "original"})
         self.browse_version_combo.setEnabled(False)
         self.browse_version_combo.blockSignals(False)
         self.browse_version_combo.currentIndexChanged.connect(self._browse_change_version)
@@ -11109,7 +11132,7 @@ class GenizahGUI(QMainWindow):
             combo.setCurrentIndex(current)
             combo.setEnabled(combo.count() > 1)
         elif entry is None:
-            combo.addItem("V0.8", {"source": "original", "desk": True, "key": "v08"})
+            combo.addItem(MIDRASH_V08_NAME, {"source": "original", "desk": True, "key": "v08"})
             combo.setEnabled(False)
         else:
             _text, _direction, current = self._browse_rd_entry_text(entry)
@@ -11143,7 +11166,7 @@ class GenizahGUI(QMainWindow):
             return
         combo.blockSignals(True)
         combo.clear()
-        combo.addItem("V0.8", {"source": "original"})
+        combo.addItem(MIDRASH_V08_NAME, {"source": "original"})
         combo.setEnabled(False)
         combo.blockSignals(False)
 
@@ -17067,7 +17090,7 @@ class GenizahGUI(QMainWindow):
         the Browse tab's url to the dialog's manuscript. Defaults to the Browse
         tab's, so existing callers are unchanged.
         """
-        from shared.transcription_credits import HTR_SOURCES
+        from shared.transcription_credits import HTR_SOURCES, READING_SOURCE
 
         data = version_data or {}
         source = data.get('source')
@@ -17085,6 +17108,8 @@ class GenizahGUI(QMainWindow):
         # disagree about what counts as the automatic text.
         if source == 'header' or source in HTR_SOURCES:
             return None
+        if source == READING_SOURCE:        # MiDRASH-Dicta, with the month its text was added
+            return {'source': source, 'added': data['added']}
 
         # Per-DOCUMENT, not per-item: `_populate_pgp_combo` does not thread the
         # PGP URL into each edition's item data, it is fetched once per surface.
@@ -17675,7 +17700,7 @@ class GenizahGUI(QMainWindow):
         filepath = os.path.join(base_dir, f"{filename}.txt")
         return self._get_unique_filepath(filepath)
 
-    def _get_credit_header(self, local_only=False):
+    def _get_credit_header(self, local_only=False, rows=()):
         """The credit block heading the desktop's Word, text and CSV exports
         and the Composition Search workbook: the same lines as the search
         workbook's Credits and Info sheet (`shared.export_dossier.
@@ -17688,7 +17713,7 @@ class GenizahGUI(QMainWindow):
         from shared.export_dossier import credits_lines
         from shared.export_utils import DESKTOP_APP_NAME
         lines = credits_lines('he' if CURRENT_LANG == 'he' else 'en',
-                              local_only=local_only, app_name=DESKTOP_APP_NAME)
+                              local_only=local_only, app_name=DESKTOP_APP_NAME, rows=rows)
         return "\n".join(lines) + "\n" + "=" * 80 + "\n\n"
 
     def _show_export_saved_dialog(self, path, count=None):
@@ -23843,7 +23868,7 @@ class GenizahGUI(QMainWindow):
                 src_item.setForeground(QColor("#3498db"))
                 self.results_table.setItem(row_idx, self.COL_SRC, src_item)
             else:
-                self.results_table.setItem(row_idx, self.COL_SRC, QTableWidgetItem(source_val))
+                self.results_table.setItem(row_idx, self.COL_SRC, QTableWidgetItem(shown_source_name(source_val)))
             # PGP badge (clickable when we know this manuscript's PGP url)
             self._write_pgp_badge_cell(row_idx, sid)
 
@@ -24179,7 +24204,7 @@ class GenizahGUI(QMainWindow):
         # ...or when a scholarly transcription matched (results grouped by page).
         edition_match = any(r.get('edition_match') for r in (self.last_results or []))
         self.results_table.setColumnHidden(self.COL_SRC,
-                                           not (row_sources & {'V0.7', 'LOCAL'} or edition_match))
+                                           not (row_sources & {'V0.7', 'LOCAL', READING_SOURCE} or edition_match))
         _pt.append(('setup', time.perf_counter()))
         # update LOCAL filter button visibility after search results land.
         self._update_local_filter_visibility_search()
@@ -27053,6 +27078,7 @@ class GenizahGUI(QMainWindow):
         self.browse_highlight_pattern = res.get('highlight_pattern') if isinstance(res, dict) else None
         # The result's hit, whichever folio the viewer's row follows (browse_hit.on_hit_page).
         self.browse_hit_snippet, self.browse_hit_crossing, self.browse_hit_page_uid = result_hit(res)
+        self.browse_hit_found_in = row_reading(res).get('in') if isinstance(res, dict) else None
         # A catalogue search's result: Browse shows where the search found the manuscript, for as
         # long as it shows that manuscript (_update_browse_found).
         self._browse_catalogue_row = res if isinstance(res, dict) and res.get('catalogue') else None
@@ -27837,7 +27863,7 @@ class GenizahGUI(QMainWindow):
     def send_result_to_composition(self, res, source_text=None, title=None):
         if not source_text:
             if not res.get('full_text'):
-                res['full_text'] = self.searcher.get_full_text_by_id(res.get('uid', '')) or res.get('text', '')
+                res['full_text'] = result_text(res) or self.searcher.get_full_text_by_id(res.get('uid', '')) or res.get('text', '')
             source_text = res.get('full_text') or res.get('text', '')
         self.comp_text_area.setPlainText(source_text)
         if title:
@@ -27965,7 +27991,7 @@ class GenizahGUI(QMainWindow):
         lab = self.btn_lab_mode_toggle.isChecked()
         return ExportJob(
             fmt=fmt, results=list(results), selected=selected, meta=meta, lang=CURRENT_LANG,
-            credit_text=self._get_credit_header(local_only=bool(local) and local == len(results)),
+            credit_text=self._get_credit_header(local_only=bool(local) and local == len(results), rows=results),
             search_query=re.sub(r'^(\\?\\?\\?|\\?\\?|\\?|=|~|/|\\$|#)\\s*', '', self.last_search_query or ""),
             search_mode=self.mode_combo.currentText(), search_gap=self.gap_input.text(),
             lab_mode_on=lab, deep_scan_on=lab and self.chk_lab_deep.isChecked(),
@@ -31247,7 +31273,7 @@ class GenizahGUI(QMainWindow):
                     ms_node.setText(self.comp_col_src, 'LOCAL')
                     ms_node.setForeground(self.comp_col_src, QColor("#3498db"))
                 else:
-                    ms_node.setText(self.comp_col_src, _src_val)
+                    ms_node.setText(self.comp_col_src, shown_source_name(_src_val))
 
                 pages = ms_item.get('pages', [])
                 folios = ms_item.get('folios', [])
@@ -31304,7 +31330,7 @@ class GenizahGUI(QMainWindow):
                     ms_node.setText(self.comp_col_src, 'LOCAL')
                     ms_node.setForeground(self.comp_col_src, QColor("#3498db"))
                 else:
-                    ms_node.setText(self.comp_col_src, _src_val)
+                    ms_node.setText(self.comp_col_src, shown_source_name(_src_val))
 
                 pages = ms_item.get('pages', [])
                 if len(pages) == 1:
@@ -31353,7 +31379,7 @@ class GenizahGUI(QMainWindow):
                     node.setText(self.comp_col_src, 'LOCAL')
                     node.setForeground(self.comp_col_src, QColor("#3498db"))
                 else:
-                    node.setText(self.comp_col_src, _src_val)
+                    node.setText(self.comp_col_src, shown_source_name(_src_val))
                 self._set_comp_node_previews(node, ms_item.get('source_ctx', ''), ms_item.get('text', ''), ms_item.get('highlight_pattern'), defer_widgets=True)
 
             _collect_id(ms_item)
@@ -33285,8 +33311,13 @@ class GenizahGUI(QMainWindow):
         self.browse_original_marked_text = page_text
         # As V0.8, its search hits marked -- unless it is the page being edited, on screen already.
         if not edit_mode.page_drawn(self, (self.current_browse_sid, self.current_browse_p,
-                                           pd.get('uid') or self.current_browse_internal_idx)):
-            self._browse_display_version_text(page_text)
+                                           pd.get('uid') or self.current_browse_internal_idx),
+                                    **browse_hit.reading_page(self)):
+            reading = readings_view.leads(self.browse_version_combo, pd['text'], must_contain=browse_hit.hit_text(self))
+            if reading:                    # its scholarly sources, when they arrive, may still lead
+                self._browse_load_version(reading)
+            else:
+                self._browse_display_version_text(page_text)
 
         full_header = pd.get('full_header', '')
         _, _, shelf, title = self._get_meta_for_header(full_header)

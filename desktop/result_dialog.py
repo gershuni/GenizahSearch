@@ -24,6 +24,7 @@ from desktop.corrections_ui import (
     CommentDialog, CommentsViewerDialog, CorrectionsViewerDialog, JoinsDialog, signed_in,
 )
 from desktop.widgets import (
+    grow_with_text,
     text_has_pattern_markers,
     show_list_state,
     FindNavigator, LibraryLinkButton, apply_find_highlight, mark_pattern_hits, markers_to_bold_html, text_lines_to_html,
@@ -46,7 +47,7 @@ from desktop.widgets.icons import describe_version, set_icon, status_icon, witho
 from desktop.image_loader import ImageLoaderThread
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
 from desktop.visual_similarity_button import VisualSimilarityButton, shelfmark_of
-from desktop import edit_mode, startup_tips
+from desktop import edit_mode, readings_view, startup_tips, word_places
 from desktop import passage_cues_view as _pcv  # marked words (*word*): their highlight
 from desktop.widgets.flow_layout import FlowWidget
 from desktop.widgets.overflow_row import (
@@ -54,6 +55,8 @@ from desktop.widgets.overflow_row import (
 )
 from desktop.widgets.side_nav import LayoutProofShortcuts
 from desktop.shortcuts_dialog import arrow_keys, key_label
+from shared.new_readings import result_text, row_reading
+from shared.transcription_credits import MIDRASH_V08_NAME, READING_SOURCE, shown_source_name
 from shared.catalog_text_rows import FOUND_HEADING
 from shared.codicological import bodleian_cache_needs_refresh
 from shared.synthetic_sys_id import is_synthetic_sys_id
@@ -781,14 +784,14 @@ class ResultDialog(QDialog):
         # Version selector
         community_row.add(QLabel(tr("Version:")), PINNED)
         self.rd_version_combo = QComboBox()
-        self.rd_version_combo.addItem("V0.8", {"source": "original"})
-        # Up to 240 px for PGP scholar names, but allowed to give way on a
-        # narrow screen (it was a fixed 240).
+        self.rd_version_combo.addItem(MIDRASH_V08_NAME, {"source": "original"})
+        # Up to 240 px, grown with the text, for PGP scholar names, but allowed to give way on a
+        # narrow screen (it was a fixed 240) down to the automatic transcription's own name.
         self.rd_version_combo.setMinimumWidth(110)
-        self.rd_version_combo.setMaximumWidth(240)
+        grow_with_text(self.rd_version_combo, 240, greatest=True)
         self.rd_version_combo.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.rd_version_combo.setMinimumContentsLength(8)
+        self.rd_version_combo.setMinimumContentsLength(len(MIDRASH_V08_NAME))
         self.rd_version_combo.setEnabled(False)
         self.rd_version_combo.currentIndexChanged.connect(self._rd_change_version)
         community_row.add(self.rd_version_combo, PINNED)
@@ -1058,6 +1061,7 @@ class ResultDialog(QDialog):
         ext_layout.addWidget(self.lbl_ext_attr)
         ext_layout.addWidget(self.txt_ext_meta)
         ext_layout.addWidget(self.ms_viewer, 1)
+        self.rd_word_places = word_places.viewer_places(self, ms_find_row)
 
         self.main_splitter.addWidget(self.external_pane)
         # The text toggle follows the image pane, whichever of the many code paths
@@ -1802,8 +1806,12 @@ class ResultDialog(QDialog):
         # Fetch versions and corrections using shared method
         self._rd_refresh_versions(select_latest=True)
 
-    def _rd_forget_versions(self):
-        """Another page or result: the chooser has its V0.8 alone until its own versions arrive."""
+    def _rd_forget_versions(self, uid=None):
+        """Another page (*uid*) or result: the chooser has its automatic transcriptions alone until
+        its own versions arrive."""
+        data = getattr(self, 'data', None) or {}
+        readings_view.set_result_page(self.rd_version_combo, uid, getattr(self, '_rd_reading_row', None) or data,
+                                      data.get('highlight_pattern'))
         self._rd_cached_corrections, self._rd_versions_cache = [], {}
         edit_mode.only_v08(self.rd_version_combo)
 
@@ -1835,7 +1843,8 @@ class ResultDialog(QDialog):
         # Reset version combo
         self.rd_version_combo.blockSignals(True)
         self.rd_version_combo.clear()
-        self.rd_version_combo.addItem("V0.8", {"source": "original"})
+        readings_view.add_automatic(self.rd_version_combo)
+        edit_mode.choose(self.rd_version_combo)
 
         new_user_idx = -1  # Track user's own correction/version
         users_with_versions = set()  # Track users who have versions (to avoid duplicate corrections)
@@ -1868,7 +1877,7 @@ class ResultDialog(QDialog):
                 if ver.get('source') == 'V0.7':
                     ver_id = ver.get('id')
                     is_default = ver.get('is_current_default', False)
-                    label = 'V0.7'
+                    label = shown_source_name('V0.7')
                     if is_default:
                         label += f" ({tr('Default')})"
                     self.rd_version_combo.addItem(label, {
@@ -2004,7 +2013,7 @@ class ResultDialog(QDialog):
         self._rd_cached_corrections = []
         for i in range(self.rd_version_combo.count()):
             item_data = self.rd_version_combo.itemData(i)
-            if item_data and item_data.get('source') not in ('original', 'header', None):
+            if item_data and item_data.get('source') not in ('original', 'header', READING_SOURCE, None):
                 self._rd_cached_corrections.append(
                     (self.rd_version_combo.itemIcon(i), self.rd_version_combo.itemText(i), item_data))
 
@@ -2069,7 +2078,7 @@ class ResultDialog(QDialog):
                 self._rd_display_text(marked)
             elif hasattr(self, '_rd_original_text'):
                 self._rd_display_text(self._rd_original_text)
-        elif source in ("pgp_edition", "fgp_edition"):
+        elif source in ("pgp_edition", "fgp_edition", READING_SOURCE):
             prefix = 'fgp' if source == 'fgp_edition' else 'pgp'
             # Edition content is stored directly in version_data
             content = version_data.get('content', '')
@@ -2116,7 +2125,7 @@ class ResultDialog(QDialog):
     #: What makes a result row a scholarly-transcription hit grouped by page: a copy that
     #: follows another folio drops them.
     _EDITION_ROW_KEYS = ('edition', 'members', 'sources', 'edition_match', 'page_identified',
-                         'group_key', 'edition_uid')
+                         'group_key', 'edition_uid', 'reading')
 
     def _rd_align_data_with_page(self, page_data):
         """Keep the dialog's row aligned with the folio shown -- its header, uid, text and
@@ -2133,9 +2142,16 @@ class ResultDialog(QDialog):
             # The hit's own folio (again): the edition's identity, as the chooser shows it.
             self.data = row
             return
-        if self.data.get('edition'):
+        # The same for a page with a second automatic transcription (shared/new_readings.py).
+        row = getattr(self, '_rd_reading_row', None)
+        if row is not None and page_data.get('uid') == row.get('uid'):
+            self.data = row
+            return
+        if self.data.get('edition') or self.data is row:
             self.data = {k: v for k, v in self.data.items() if k not in self._EDITION_ROW_KEYS}
             self.data['display'] = dict(self.data.get('display') or {})
+            if self.data['display'].get('source') == READING_SOURCE:
+                self.data['display']['source'] = 'V0.8'
         self.data['raw_header'] = page_data.get('full_header', self.data.get('raw_header', ''))
         # The page the row was found on, before the row follows another (_page_hit).
         self.data.setdefault('hit_page_uid', self.data.get('uid'))
@@ -2183,6 +2199,9 @@ class ResultDialog(QDialog):
         would otherwise be taken for marked text and never highlighted.
         """
         pattern_str = (getattr(self, 'data', None) or {}).get('highlight_pattern')
+        reading = readings_view.marked(getattr(self, 'rd_version_combo', None), text)
+        if reading is not None:
+            return reading
         # The page's own marked copy (load_page): its marks include the result's spans, which
         # re-marking from the pattern alone would erase -- a hit that runs on to the next page.
         if not text or text == getattr(self, '_rd_original_marked_text', None):
@@ -2194,11 +2213,12 @@ class ResultDialog(QDialog):
     def _rd_display_text(self, text):
         """Display text in the manuscript viewer; an empty text empties it."""
         if text is not None:
-            text = self._mark_search_hits(text)
+            shown, text = text, self._mark_search_hits(text)
             # Route through gutter helper (source_text = raw `text`)
             apply_line_numbered_text(
                 self.text_ms, self._htmlify(text), source_text=text, is_html=True,
             )
+            word_places.show_viewer_text(self, shown)
             # V0.8 or a correction: not a Genuzot transcription, so no legend "?".
             sync_marks_legend_button(getattr(self, 'btn_rd_marks_legend', None), None)
             # Another version in the pane: its hit in sight, as load_page does for the page.
@@ -2222,7 +2242,7 @@ class ResultDialog(QDialog):
         exact = (target.marked(text, self.rd_version_combo.currentData(), self._rd_page_key())
                  if target and hasattr(self, 'rd_version_combo') else None)
         exact_at = exact_hit_at(text, exact) if exact is not None else None
-        text = exact if exact is not None else self._mark_search_hits(text)
+        shown, text = text, exact if exact is not None else self._mark_search_hits(text)
         # Escaped, as _htmlify does: editions carry `<...>` marks that setHtml
         # would drop with their contents.
         html_text = text_lines_to_html(text)
@@ -2243,6 +2263,7 @@ class ResultDialog(QDialog):
             source_text=text,
             is_html=True,
         )
+        word_places.show_viewer_text(self, shown)
         self._refresh_find_highlights()
         # The chooser's current item is what is on screen (every caller selects
         # it first), so it decides the legend "?".
@@ -2298,9 +2319,10 @@ class ResultDialog(QDialog):
         # Pass THIS dialog's context (sys_id + V0.8 text) so the coverage
         # check uses the dialog's manuscript, not the Browse tab's.
         editing = getattr(self, '_rd_edit_mode', False)
+        reading_shown = readings_view.on_screen(self.rd_version_combo)     # not the page's V0.8
         has_pgp = parent._populate_pgp_combo(
             self.rd_version_combo, sources, pgp_doc,
-            htr_text=self._rd_original_text if editing else self.text_ms.toPlainText(),
+            htr_text=self._rd_original_text if editing or reading_shown else self.text_ms.toPlainText(),
             sys_id=self.current_sys_id)
 
         if has_pgp:
@@ -2313,7 +2335,7 @@ class ResultDialog(QDialog):
 
             # Store original V0.8 text (always refresh from current display)
             current_text = self.text_ms.toPlainText()
-            if current_text:
+            if current_text and not reading_shown:
                 self._rd_original_text = current_text
 
             # Auto-select first PGP edition and display it (dialog's own context).
@@ -3027,7 +3049,7 @@ class ResultDialog(QDialog):
         if not data.get('full_text'):
             uid = data.get('uid')
             if uid:
-                data['full_text'] = self.searcher.get_full_text_by_id(uid) or data.get('text', '')
+                data['full_text'] = result_text(data) or self.searcher.get_full_text_by_id(uid) or data.get('text', '')
             else:
                 # Tag search results: get full text by sys_id from display dict
                 sid = data.get('display', {}).get('id', '')
@@ -3037,6 +3059,9 @@ class ResultDialog(QDialog):
                 else:
                     data['full_text'] = data.get('text', '')
         self.data = data
+        # A result on a page with a second automatic transcription: the row, unchanged, while its
+        # own page shows (_rd_align_data_with_page).
+        self._rd_reading_row = data if row_reading(data) and not data.get('edition') else None
         self._rd_forget_versions()
         self.current_page_text = data['full_text']      # until its page is found
         # A hit in a scholarly transcription opens on that edition, its match marked
@@ -3525,7 +3550,7 @@ class ResultDialog(QDialog):
             )
             
         if not page_data: return
-        self._rd_forget_versions()
+        self._rd_forget_versions(page_data.get('uid'))
 
         # --- UPDATE STATE ---
         new_sys = page_data.get('sys_id', self.current_sys_id)
@@ -3628,12 +3653,19 @@ class ResultDialog(QDialog):
         apply_line_numbered_text(
             self.text_ms, self._htmlify(raw_text), source_text=raw_text, is_html=True,
         )
+        word_places.show_viewer_text(self, raw_text)
         sync_marks_legend_button(self.btn_rd_marks_legend, None)  # V0.8 on screen
         self._refresh_find_highlights()
         self._scroll_to_first_highlight(self.text_ms, pattern_str, _page_hit(self))
 
         # Load versions for this page
         self._rd_load_versions()
+        # ... which opens on its second automatic transcription, unless a reader's version is
+        # shown; its scholarly sources, when they arrive, may still lead (_on_rd_pgp_loaded).
+        if (self.rd_version_combo.currentData() or {}).get('source') == 'original':
+            reading = readings_view.leads(self.rd_version_combo, clean_text, must_contain=self._rd_search_match_text)
+            if reading:
+                self._rd_load_version_content(reading)
 
         # Start PGP source fetch for this page (runs in background)
         # Reset PGP and enriched data flags for new result
@@ -4546,6 +4578,12 @@ class ResultDialog(QDialog):
             self.cancel_image_thread()
         except Exception:  # noqa: BLE001
             logger.exception("ResultDialog: could not stop the image loaders")
+
+        try:
+            if getattr(self, 'rd_word_places', None) is not None:
+                self.rd_word_places.stop()
+        except Exception:  # noqa: BLE001
+            logger.exception("ResultDialog: could not stop the word places")
 
         # Stop manuscript viewer image threads (sets its _closing flag, so
         # a late loader result is dropped instead of drawn)

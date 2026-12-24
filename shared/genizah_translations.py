@@ -1132,6 +1132,7 @@ TRANSLATIONS = {
     "Correction": "תיקון",
     "Corrected:": "מתוקן:",
     "Source:": "מקור:",
+    "Also found in:": "נמצא גם ב:",
 
     # ==================== Voting ====================
     "Community Rating": "דירוג קהילה",
@@ -2125,6 +2126,11 @@ TRANSLATIONS = {
     "Automatic": "אוטומטיים",
     "Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), or both": "חיפוש בתעתיקים האוטומטיים, בתעתיקים המדעיים (FGP ו-PGP) או בשניהם",
     "Matched in": "מקורות ההתאמה",
+    "What's new": "מה חדש",
+    "New results only": "תוצאות חדשות בלבד",
+    "New results since {month}": "תוצאות חדשות מ{month}",
+    "New result": "תוצאה חדשה",
+    "new": "חדשות",
     "Automatic transcription": "תעתיק אוטומטי",
     "FGP edition": "מהדורת FGP",
     "PGP edition": "מהדורת PGP",
@@ -3166,6 +3172,12 @@ TRANSLATIONS = {
     # Line-number gutter
     "Toggle line numbers": "הצג/הסתר מספרי שורות",
     "Show words on the image": "הצגת מקום המילים בתמונה",
+    "How a word is shown on the image": "איך מילה מוצגת בתמונה",
+    "Enlarge the word where it stands": "הגדלת המילה במקומה",
+    "Enlarge it in a corner of the image": "הגדלת המילה בפינת התמונה",
+    "Do not enlarge": "ללא הגדלה",
+    "How many times larger": "פי כמה להגדיל",
+    "A light band along the line": "פס בהיר לאורך השורה",
     "Words on image": "מילים בתמונה",
     "The word on the image": "המילה בתמונה",
     "Text: the arrow keys show each word on the image": "הטקסט: מקשי החיצים מראים כל מילה בתמונה",
@@ -3448,7 +3460,7 @@ TRANSLATIONS = {
     "Join forked to local workspace. Open Fragment Puzzle to view it.": "הצירוף הועתק לסביבת העבודה המקומית. פתחו פאזל קטעים לצפייה.",
     "Loading feed...": "טוען פיד...",
     "Unpublishing...": "מבטל פרסום...",
-    "Original (V0.8)": "מקור (V0.8)",
+    "Original (MiDRASH-v0.8)": "מקור (MiDRASH-v0.8)",
     "This will make your puzzle join visible to all users.\n\nPublish now?":
         "פעולה זו תהפוך את צירוף הפאזל שלך לנראה לכל המשתמשים.\n\nלפרסם עכשיו?",
     "(no original text)": "(אין טקסט מקורי)",
@@ -4282,6 +4294,12 @@ TRANSLATIONS.update({
     "NLI Crossref": "קישורים לספרייה הלאומית",
     "National Library of Israel record links": "קישורים לרשומות הספרייה הלאומית",
     "FGP transcriptions": "תעתיקי FGP",
+    "Word places on the images": "מיקומי המילים בתמונות",
+    "On Browse, point at a word to see it on the image, or at the image to find its word":
+        "בעיון: הצבעה על מילה מסמנת אותה בתמונה, והצבעה על התמונה מסמנת את המילה בטקסט",
+    "New automatic readings (MiDRASH-Dicta)": "תעתיקים אוטומטיים חדשים (MiDRASH-Dicta)",
+    "Newer automatic transcriptions, searched and shown beside MiDRASH-v0.8":
+        "תעתיקים אוטומטיים חדשים יותר, לחיפוש ולתצוגה לצד MiDRASH-v0.8",
     "Friedberg Genizah Project transcriptions and the scholarly transcriptions search":
         "תעתיקי פרויקט הגניזה של פרידברג והחיפוש בתעתיקים המדעיים",
     "Catalogue text": "טקסט הקטלוג",
@@ -5288,8 +5306,8 @@ TRANSLATIONS.update({
     # Version-menu hint on an FGP edition demoted below V0.8 for low folio
     # coverage (a partial/selected excerpt). Phrased against the V0.8 baseline,
     # not "partial", since the HTR baseline is imperfect.
-    "shorter than V0.8":
-        "קצר מ-V0.8",
+    "shorter than MiDRASH-v0.8":
+        "קצר מ־MiDRASH-v0.8",
 })
 
 # === Generic NLI image credit ===

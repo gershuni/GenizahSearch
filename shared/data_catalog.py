@@ -133,6 +133,17 @@ SPECS: Tuple[ArtifactSpec, ...] = (
                  'Friedberg Genizah Project transcriptions and the scholarly transcriptions search',
                  subdir='fgp_data', version_tables=('fgp_meta', 'meta'),
                  reset='shared.fgp_service:reset_fgp_service', recommended=True),
+    # Recommended (offered to every reader at the start) once the update list offers it: before that
+    # each start would name it as missing.
+    ArtifactSpec('readings.db', 'New automatic readings (MiDRASH-Dicta)',
+                 'Newer automatic transcriptions, searched and shown beside MiDRASH-v0.8',
+                 subdir='readings_data', version_tables=('meta',), check='shared.readings_data:_validate',
+                 reset='shared.new_readings:close_installed'),
+    # As readings.db: recommended once the update list offers it.
+    ArtifactSpec('word_positions.db', 'Word places on the images',
+                 'On Browse, point at a word to see it on the image, or at the image to find its word',
+                 subdir='word_positions_data', check='shared.word_positions_service:_validate',
+                 reset='shared.word_positions_service:reset_word_positions_service'),
     ArtifactSpec('catalog_text.db', 'Catalogue text', 'Catalog mode: search in catalogue descriptions',
                  subdir='catalog_data', check='shared.catalog_text_service:_validate',
                  reset='shared.catalog_text_service:reset_catalog_text_service', recommended=True),

@@ -64,7 +64,7 @@ from typing import Optional
 from nicegui import run, ui
 
 from shared.catalog_criteria import criteria_token
-from shared.export_dossier import build_image_url_for_row
+from shared.export_dossier import build_image_url_for_row, credits_lines, sheet_titles
 from shared.fjms_service import get_fjms_service
 from shared.fragment_details import fetch_fragment_details
 from shared.responsa_match import ResponsaQueryRefused
@@ -545,6 +545,34 @@ async def _enrich_candidates(sys_ids: list) -> dict:
     except Exception as e:
         logger.debug('Enrichment batch failed', exc_info=True)
         raise CatalogueUnavailable('the enrichment batch failed') from e
+
+
+def _candidates_csv(headers: list, rows: list) -> bytes:
+    """The candidates as CSV, the credits after them. The pages' texts are MiDRASH's."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(headers)
+    writer.writerows(rows)
+    writer.writerow([])
+    writer.writerows([line] for line in credits_lines('he' if is_rtl() else 'en'))
+    return buf.getvalue().encode('utf-8-sig')
+
+
+def _candidates_xlsx(headers: list, rows: list) -> bytes:
+    """The candidates as a workbook, with the credits on a sheet of their own."""
+    import openpyxl  # noqa: PLC0415 (late import, avoids optional-dep cost at module load)
+    lang = 'he' if is_rtl() else 'en'
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = tr('Candidates')
+    for row in (headers, *rows):
+        ws.append(row)
+    credits = wb.create_sheet(sheet_titles(lang)['credits_info'])
+    for line in credits_lines(lang):
+        credits.append([line])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
 
 
 # ---------------------------------------------------------------------------
@@ -2622,25 +2650,11 @@ def create_joins_lab_page(
             filename_base = f'joins_lab_candidates_{datetime.now().strftime("%Y%m%d_%H%M%S")}'
 
             if fmt == 'csv':
-                buf = io.StringIO()
-                writer = csv.writer(buf)
-                writer.writerow(headers)
-                writer.writerows(data_rows)
-                content = buf.getvalue().encode('utf-8-sig')
+                content = _candidates_csv(headers, data_rows)
                 filename = filename_base + '.csv'
                 media_type = 'text/csv'
             else:
-                # XLSX via openpyxl (already a dependency — web/export_service.py uses it)
-                import openpyxl  # noqa: PLC0415 (late import, avoids optional-dep cost at module load)
-                wb = openpyxl.Workbook()
-                ws = wb.active
-                ws.title = tr('Candidates')
-                ws.append(headers)
-                for row in data_rows:
-                    ws.append(row)
-                xlsx_buf = io.BytesIO()
-                wb.save(xlsx_buf)
-                content = xlsx_buf.getvalue()
+                content = _candidates_xlsx(headers, data_rows)
                 filename = filename_base + '.xlsx'
                 media_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 

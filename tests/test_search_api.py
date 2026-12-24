@@ -888,10 +888,11 @@ def test_old_mode_field_rejected_with_helpful_message(client, populated_state, c
     assert "unknown field 'mode'" in msg, msg
 
 
-def test_a_cut_off_search_says_so(client, populated_state, clean_env):
+def test_a_cut_off_search_says_so(client, populated_state, clean_env, monkeypatch):
     """When the engine reads its candidate limit, `total` counts only the
     matches it reached; the response says more exist (results_cut_off)."""
     from shared.search_engine import _note_search_cutoff
+    monkeypatch.setenv('SEARCH_API_CACHE_TTL', '0')     # the same search twice: both must run
     searcher, _meta = populated_state
     rows = searcher.execute_search.return_value
 

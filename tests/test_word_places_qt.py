@@ -15,7 +15,9 @@ import pytest
 from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
 from PyQt6.QtGui import QFocusEvent, QMouseEvent, QPixmap
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QTextEdit
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QSlider, QTextEdit
+
+from tests.test_edit_mode_page_change_qt import answers, viewer as result_viewer  # noqa: F401  (fixtures)
 
 pytestmark = pytest.mark.gui
 
@@ -32,6 +34,8 @@ def _own_settings(monkeypatch):
     monkeypatch.setattr(genizah_core, "save_app_config", kept.update)
     monkeypatch.setenv("WORD_POSITIONS_ENABLED", "1")
     from desktop import word_places
+    from shared import word_positions_service
+    monkeypatch.setattr(word_positions_service, "_on_when_unset", False)     # a Browse tab sets it for the process
     monkeypatch.setattr(word_places, "file_is_here", lambda: True)      # the fixtures' service has no file
     return kept
 
@@ -150,24 +154,130 @@ def test_a_place_on_the_turned_and_zoomed_image_marks_its_word(made, turn, zoom)
         made.places._mark([])
         _event(made.view.viewport(), QEvent.Type.MouseMove, at)
         assert _marked_text(made) == [word]
-        (item,) = made.places._items
-        assert item.contains(item.mapFromScene(made.view.mapToScene(at)))
+        (item,) = made.places._shown.places
+        assert item.path.contains(item.mapFromScene(made.view.mapToScene(at)))
 
 
-def test_the_paper_takes_the_colour_and_the_ink_stays_dark(made):
+def _drawn(made, look, i=0, scale=1.0):
+    """The image pane with mark *i* shown as *look*, and without it."""
+    made.view.resetTransform()
+    made.view.scale(scale, scale)
+    made.places._mark([])
+    before = made.view.grab().toImage()
+    made.places._mark([i])
+    return made.view.grab().toImage(), before
+
+
+def _look(monkeypatch, **choice):
+    from desktop import word_place_mark, word_places
+    from shared.word_positions import Look
+    for module in (word_place_mark, word_places):
+        monkeypatch.setattr(module, "look", lambda: Look(**choice))
+
+
+def test_the_band_lightens_the_paper_and_keeps_the_ink(made, monkeypatch):
     from PyQt6.QtGui import QColor, QImage, QPainter
-    from desktop.word_places import _MARKER, _Place, rounded
-    place = _Place(rounded([QPointF(20, 20), QPointF(20, 60), QPointF(120, 60), QPointF(120, 20)]), True, None)
-    image = QImage(140, 80, QImage.Format.Format_ARGB32_Premultiplied)
-    image.fill(QColor("white"))
+    from shared.word_positions import ENLARGE_NO
+    _look(monkeypatch, enlarge=ENLARGE_NO)
+    made.places._mark([0])
+    (place,) = made.places._shown.places
+    image = QImage(800, 400, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor("#a58a6c"))
     painter = QPainter(image)
-    painter.fillRect(60, 30, 10, 20, QColor("#201810"))
+    painter.fillRect(600, 50, 20, 20, QColor("#1c1510"))            # between the line's two words
     place.paint(painter, None)
     painter.end()
-    assert image.pixelColor(40, 40) == QColor(_MARKER)
-    assert image.pixelColor(65, 40).lightness() <= QColor("#201810").lightness()
-    assert image.pixelColor(20, 20) == QColor("white"), "the corner is rounded"
-    assert image.pixelColor(10, 40) == QColor("white")
+    ink, paper, outside = (image.pixelColor(x, y).lightness() for x, y in ((610, 60), (570, 60), (610, 200)))
+    assert paper > outside + 25
+    assert ink < QColor("#1c1510").lightness() + 12
+    assert outside == QColor("#a58a6c").lightness()
+
+
+def test_a_small_word_grows_in_its_place_and_a_large_one_less(made, monkeypatch):
+    _look(monkeypatch, enlarge="word", zoom=3.0)
+    made.places._mark([0])
+    (place,) = made.places._shown.places
+    small, times = place.grown(0.3)
+    assert times == 3.0 and small.contains(place.word.center())
+    _, less = place.grown(1.8)
+    assert 1.15 <= less < 3.0
+    assert place.grown(6.0) is None                         # large already: only its border
+    assert place._all.contains(small), "the image's edge does not cut it"
+
+
+def test_an_enlarged_word_at_the_images_edge_stays_on_the_image(made, monkeypatch):
+    _look(monkeypatch, enlarge="word")
+    from shared.word_positions import WORD, Mark
+    from shared.word_positions_service import Overlay
+    made.service.found = [Overlay("nli", "kraken", 2.0, (Mark(0, 3, WORD, _box(0.93, 0.0, 0.07, 0.05)),))]
+    made.draw("another text\n\n")
+    made.draw()
+    made.places._mark([0])
+    (place,) = made.places._shown.places
+    there, times = place.grown(1.0)
+    assert times > 2 and place._all.contains(there)
+
+
+def test_each_choice_draws_what_it_says(made, monkeypatch):
+    from desktop.word_place_mark import ALONE
+    from shared.word_positions import ENLARGE_CORNER, ENLARGE_NO
+
+    def border(image):
+        return sum(image.pixelColor(x, y) == ALONE for x in range(image.width()) for y in range(0, image.height(), 3))
+    _look(monkeypatch, enlarge=ENLARGE_NO)
+    with_mark, without = _drawn(made, None)
+    assert border(with_mark) > 5 > border(without)
+    assert made.places._shown.corner is None and made.places._shown.places[0].grown(0.5) is None
+    _look(monkeypatch, enlarge=ENLARGE_CORNER)
+    _drawn(made, None)
+    corner = made.places._shown.corner
+    assert corner.isVisible() and made.places._shown.places[0].grown(0.5) is None
+    word = made.view.mapFromScene(made.places._shown.places[0].middle())
+    assert not corner.geometry().contains(word)
+    made.places._mark([])
+    assert corner.isHidden() and made.places._shown.corner is None
+    _look(monkeypatch, enlarge="word", line=False)
+    made.places._mark([0])
+    assert made.places._shown.places[0].band is None and made.places._shown.places[0].grown(0.5)
+
+
+def test_the_band_runs_along_the_words_own_line(made):
+    made.places._mark([0])
+    band = made.places._shown.places[0].band.boundingRect()
+    assert band.left() < 0.4 * 800 and band.right() > 0.9 * 800         # both words of the first line
+    assert band.bottom() < 0.3 * 400                                    # and not the next line's
+
+
+def test_a_word_beside_it_from_another_line_of_the_text_is_not_in_the_band(made):
+    from shared.word_positions import WORD, Mark
+    from shared.word_positions_service import Overlay
+    made.service.found = [Overlay("nli", "kraken", 2.0, (
+        Mark(5, 8, WORD, _box(0.7, 0.1, 0.1, 0.1)), Mark(9, 12, WORD, _box(0.5, 0.1, 0.1, 0.1))))]
+    made.draw("another text\n\n")
+    made.draw()
+    made.places._mark([0])
+    assert made.places._shown.places[0].band.boundingRect().left() > 0.65 * 800
+
+
+def test_the_choices_are_kept_and_the_marked_word_takes_them(made, _own_settings):
+    from desktop.word_place_mark import look
+    from shared.word_positions import ENLARGE_CORNER
+    made.places._mark([0])
+    menu = made.places.options.menu()
+    where = [a for a in menu.actions() if a.actionGroup()]
+    assert [a.isChecked() for a in where] == [True, False, False]
+    assert not menu.findChild(QSlider).isEnabled()              # nothing to enlarge yet
+    where[2].trigger()
+    assert look().enlarge == ENLARGE_CORNER and made.places._shown.corner is not None
+    menu = made.places.options.menu()
+    slider = menu.findChild(QSlider)
+    assert slider.isEnabled()
+    slider.setValue(slider.maximum())
+    menu.actions()[-1].trigger()
+    assert (look().zoom, look().line, look().enlarge) == (4.0, False, ENLARGE_CORNER)
+    again = made.places.options.menu()
+    assert [a.isChecked() for a in again.actions() if a.actionGroup()] == [False, False, True]
+    assert again.findChild(QSlider).value() == slider.maximum() and not again.actions()[-1].isChecked()
 
 
 def test_the_places_turn_with_an_image_that_is_upside_down(made):
@@ -211,9 +321,9 @@ def test_a_word_without_a_place_clears_the_mark_and_a_gap_keeps_it(made):
     _event(made.edit.viewport(), QEvent.Type.MouseMove, QPoint(beyond.left() - 3, beyond.center().y()))
     assert _marked_text(made) == []
     _event(made.edit.viewport(), QEvent.Type.MouseMove, first)
-    assert made.places._items
+    assert made.places._shown.places
     _APP.sendEvent(made.edit.viewport(), QEvent(QEvent.Type.Leave))
-    assert not made.places._items and not _marked_text(made)
+    assert not made.places._shown.places and not _marked_text(made)
 
 
 def test_the_find_boxs_marks_stay(made):
@@ -309,6 +419,35 @@ def test_off_by_default_nothing_is_asked(made, monkeypatch):
     made.draw("אחר")
     made.draw()
     assert len(made.service.asked) == before and made.places.button.isHidden()
+
+
+def test_without_the_file_no_worker_is_started(made, monkeypatch, tmp_path):
+    from desktop import word_places
+    from shared import word_positions_service as wps
+    monkeypatch.setattr(word_places, "file_is_here", wps.file_is_here)
+    monkeypatch.setenv(wps.ENV_DB_PATH, str(tmp_path / "absent.db"))
+    places, started = made.places, []
+    monkeypatch.setattr(places._pool, "submit", started.append)
+    places.show("a text")
+    assert started == []
+    (tmp_path / "absent.db").write_bytes(b"x")       # downloaded while the program runs
+    places.show("a text")
+    assert len(started) == 1
+
+
+def test_the_program_shows_them_to_whoever_has_the_file_unless_switched_off(monkeypatch):
+    from desktop import word_places
+    from shared import word_positions_service as wps
+    monkeypatch.setattr(wps, "_on_when_unset", False)
+    monkeypatch.setattr(word_places, "WordPlaces", lambda *a: SimpleNamespace(button=None, options=SimpleNamespace(button=None)))
+    monkeypatch.delenv("WORD_POSITIONS_ENABLED")
+    assert not wps.word_positions_enabled()               # the website's default
+    owner = SimpleNamespace(browse_text=None, browse_viewer=None, _browse_page_key=None)
+    monkeypatch.setattr(word_places, "beside_line_numbers", lambda *a: None)
+    word_places.browse_places(owner)
+    assert wps.word_positions_enabled()
+    monkeypatch.setenv("WORD_POSITIONS_ENABLED", "0")
+    assert not wps.word_positions_enabled()
 
 
 def test_the_keyboard_walks_the_words(made):
@@ -481,8 +620,115 @@ def test_the_button_is_beside_the_line_numbers_switch(monkeypatch, request, lang
     from desktop import browse_bars
     monkeypatch.setattr(browse_bars, "CURRENT_LANG", lang)
     w, _ = request.getfixturevalue("browse")
-    button, lines = w.browse_word_places.button, w.btn_b_line_numbers
-    assert button.isHidden() and button.parentWidget() is lines.parentWidget()
+    places, lines = w.browse_word_places, w.btn_b_line_numbers
     row = lines.parentWidget().layout()
-    inner, edge = (1, 0) if lang == "he" else (row.count() - 2, row.count() - 1)
-    assert (row.indexOf(button), row.indexOf(lines)) == (inner, edge)
+    in_order = [places.button, places.options.button, lines]
+    for button in in_order[:2]:
+        assert button.isHidden() and button.parentWidget() is lines.parentWidget()
+    last = row.count() - 1
+    assert [row.indexOf(b) for b in in_order] == ([2, 1, 0] if lang == "he" else [last - 2, last - 1, last])
+
+
+# ---- the Manuscript Viewer ----
+
+@pytest.fixture
+def dialog(monkeypatch, request):
+    """The real Manuscript Viewer on a page whose text is TEXT, with that page's image on screen."""
+    from desktop import word_places
+    service = _Service([_overlay()])
+    monkeypatch.setattr(word_places, "get_word_positions_service", lambda: service)
+    dlg = request.getfixturevalue("result_viewer")
+    dlg.texts[2] = TEXT
+    dlg.load_page(offset=1)
+    image = dlg.ms_viewer
+    image.active_list = image.images_nli = [{"url": "", "fl_id": str(n)} for n in range(3)]
+    image.images_ext, image.current_idx, image.current_source, image.external_provider = [], 1, "nli", ""
+    image._current_meta = {"sys_id": dlg.current_sys_id}
+    image.scroll_area.set_image(_pixmap())
+    QTest.qWait(80)
+    return dlg, service
+
+
+def _pages_asked(service):
+    return [(asked[2], asked[3]) for asked in service.asked]
+
+
+def test_the_viewer_shows_the_words_of_its_page(dialog):
+    dlg, service = dialog
+    assert (dlg.current_sys_id, None, 2, TEXT) in service.asked
+    places = dlg.rd_word_places
+    assert len(places._rows) == 4 and not places.button.isHidden()
+    places._mark([0])
+    assert len(places._shown.places) == 1 and dlg.text_ms.extraSelections()
+
+
+def test_the_viewer_asks_without_the_searchs_stars(dialog):
+    """At the page, at a version chosen, and back at the automatic text."""
+    dlg, service = dialog
+    word = TEXT.split()[0]
+    dlg.data["highlight_pattern"] = word
+    for draw in (lambda: dlg.load_page(target=2),
+                 lambda: dlg._rd_display_text(dlg._rd_original_marked_text),
+                 lambda: dlg._rd_display_text(TEXT),
+                 lambda: dlg._rd_display_pgp_text(TEXT)):
+        dlg.rd_word_places.show("")             # a text the pane still has is not asked for again
+        del service.asked[:]
+        draw()
+        QTest.qWait(80)
+        assert set(_pages_asked(service)) == {(2, TEXT)}
+        assert dlg.rd_word_places._rows and "*" not in dlg.text_ms.toPlainText()
+    assert dlg._rd_original_marked_text != TEXT                     # the page was marked
+    edition = word + " במהדורה"
+    for draw in (dlg._rd_display_text, dlg._rd_display_pgp_text):
+        dlg.rd_word_places.show("")
+        del service.asked[:]
+        draw(edition)
+        QTest.qWait(80)
+        assert _pages_asked(service) == [(2, edition)]
+
+
+def test_another_page_of_the_viewer_has_no_places_of_the_last(dialog):
+    dlg, _service = dialog
+    dlg.load_page(offset=1)
+    QTest.qWait(80)
+    assert dlg.rd_word_places._rows == [] and dlg.rd_word_places.button.isHidden()
+
+
+def test_a_text_being_edited_in_the_viewer_marks_nothing(dialog):
+    dlg, _service = dialog
+    assert dlg.rd_word_places._ready()
+    dlg._rd_toggle_edit_mode()
+    assert dlg._rd_edit_mode and not dlg.rd_word_places._ready()
+
+
+def test_closing_the_viewer_stops_its_worker(dialog):
+    dlg, _service = dialog
+    dlg.close()
+    with pytest.raises(RuntimeError):
+        dlg.rd_word_places._pool.submit(int)
+
+
+@pytest.mark.parametrize("lang", ["he", "en"])
+def test_the_viewers_button_is_beside_the_line_numbers_switch(monkeypatch, request, lang):
+    import genizah_core
+    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
+    dlg = request.getfixturevalue("result_viewer")
+    places, lines = dlg.rd_word_places, dlg.btn_rd_line_numbers
+    row = next(layout for layout in dlg.findChildren(QHBoxLayout) if layout.indexOf(lines) >= 0)
+    in_order, last = [places.button, places.options.button, lines], row.count() - 1
+    assert [row.indexOf(b) for b in in_order] == ([2, 1, 0] if lang == "he" else [last - 2, last - 1, last])
+
+
+def test_the_viewers_two_switches_show_that_they_are_on(request):
+    """In the green the other switches have, and without it when off."""
+    from desktop import theme
+    dlg = request.getfixturevalue("result_viewer")
+    for button in (dlg.rd_word_places.button, dlg.btn_rd_line_numbers):
+        button.show()
+        button.resize(60, 30)
+        ground = {}
+        for on in (True, False):
+            button.setChecked(on)
+            ground[on] = button.grab().toImage().pixelColor(8, 15).name()
+        assert ground[True] in {theme.shades(dark).toggle_on_bg.lower() for dark in (False, True)}
+        assert ground[True] != ground[False]

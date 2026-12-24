@@ -59,8 +59,19 @@ _TABLES = {
 }
 
 
+#: What an unset switch means: off on the website; on in the desktop, whose reader has the file only by
+#: choosing its download (desktop/word_places.py::browse_places).
+_on_when_unset = False
+
+
+def on_when_unset() -> None:
+    global _on_when_unset
+    _on_when_unset = True
+
+
 def word_positions_enabled() -> bool:
-    return os.environ.get(ENV_ENABLED, "false").strip().lower() in ("1", "true", "yes", "on")
+    chosen = os.environ.get(ENV_ENABLED, "").strip().lower()
+    return chosen in ("1", "true", "yes", "on") if chosen else _on_when_unset
 
 
 def text_hash(text: str) -> str:
@@ -285,7 +296,7 @@ def peek_word_positions_service() -> Optional[WordPositionsService]:
 
 
 def reset_word_positions_service() -> None:
-    """For tests."""
+    """Close the file, so that a downloaded one can take its place (shared/data_catalog.py)."""
     global _service
     with _lock:
         if _service is not None:

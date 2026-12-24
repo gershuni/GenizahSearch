@@ -37,6 +37,8 @@ FIST_DB_BACKUP/
 # FGP transcription archive (local sidecar).
 # Large (~1.5 GB, 48K files); never committed. Manifest lives inside.
 fgp_data/
+# The newer automatic readings (shared/readings_data.py): a downloaded sidecar.
+readings_data/
 
 # Build artifacts
 dist/

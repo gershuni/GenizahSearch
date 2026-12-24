@@ -300,7 +300,7 @@ def test_exports_keep_what_matched_and_read_the_edition(web):
     kept, _changed = _compact_search_result_row(row)
     assert kept['sources'] == row['sources']
     assert {m['uid'] for m in kept['members']} == {m['uid'] for m in row['members']}
-    assert all(set(m) == {'uid', 'raw_header', 'snippet', 'edition'} for m in kept['members'])
+    assert all(set(m) - {'source'} == {'uid', 'raw_header', 'snippet', 'edition'} for m in kept['members'])
     cell = _sources_cell(kept)
     # An edition hit with no page named keeps saying so in the export.
     loose = next(r for r in _rows(web) if r.get('page_identified') is False)

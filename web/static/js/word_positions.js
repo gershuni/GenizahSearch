@@ -3,7 +3,9 @@
  * window.wordPositions.show(payload): the places of the text now shown (web/components/word_positions.py).
  * A pointer over a word marks its place on the image; over the image, the word in the text. Nothing is
  * added to the text or to the image: the word is marked with a CSS highlight over a Range, the place with
- * one <svg> laid over the image that takes the image's own transform (manuscript_viewer.js moves it).
+ * what is laid over the image and takes its own transform (manuscript_viewer.js moves it): a light band along
+ * the line, a thin border, and the word enlarged, there or in a corner. The reader chooses (setLook); the
+ * desktop draws the same (desktop/word_place_mark.py).
  *
  * Fail closed: the text on the page must have the payload's lines, and the image that loaded must be the
  * page's, from a provider the payload has places for, in the proportions they were made for. The viewer
@@ -203,6 +205,38 @@
     });
   }
 
+  // ---- how a place is shown: as shared/word_positions.py::growth and line_band, which say why ----
+
+  function growth(width, height, room, zoom) {
+    if (!(width > 0 && height > 0)) return 1;
+    var times = Math.min(zoom, zoom * 36 / height, 0.95 * room / width);
+    return times >= 1.15 ? times : 1;
+  }
+
+  function lineBand(boxes, at) {
+    var line = [boxes[at]];
+    [1, -1].forEach(function (way) {
+      for (var last = boxes[at], i = at + way; i >= 0 && i < boxes.length; i += way) {
+        var b = boxes[i], tall = Math.max(last[3] - last[1], b[3] - b[1]);
+        if (Math.abs(b[1] + b[3] - last[1] - last[3]) > tall || Math.max(b[0] - last[2], last[0] - b[2]) > 5 * tall) break;
+        line.push(b);
+        last = b;
+      }
+    });
+    var n = line.length, x0 = 0, y0 = 0, spread = 0, both = 0;
+    line.forEach(function (b) { x0 += (b[0] + b[2]) / 2 / n; y0 += (b[1] + b[3]) / 2 / n; });
+    line.forEach(function (b) {
+      var dx = (b[0] + b[2]) / 2 - x0;
+      spread += dx * dx; both += dx * ((b[1] + b[3]) / 2 - y0);
+    });
+    var slope = n > 1 && spread ? Math.max(-0.3, Math.min(0.3, both / spread)) : 0;
+    var half = 0.55 * line.map(function (b) { return b[3] - b[1]; }).sort(function (a, b) { return a - b; })[Math.floor(n / 2)];
+    var left = Math.min.apply(null, line.map(function (b) { return b[0]; })) - half / 2;
+    var right = Math.max.apply(null, line.map(function (b) { return b[2]; })) + half / 2;
+    var a = y0 + slope * (left - x0), z = y0 + slope * (right - x0);
+    return [left, a - half, right, z - half, right, z + half, left, a + half];
+  }
+
   // What the website said of each image, kept for the load it said it of. The record comes just before or
   // after the load; an image the page still has in memory is shown again without one. So a record counts
   // at once for one load, and for a later one only when no new record comes (settle).
@@ -219,7 +253,7 @@
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { providerOf: providerOf, saidOf: saidOf, Records: Records, aspectAgrees: aspectAgrees, standing: standing, turnedRound: turnedRound, toFraction: toFraction,
-                       fromFraction: fromFraction, inside: inside, rounded: rounded, marksAt: marksAt, step: step, UNIT: UNIT };
+                       fromFraction: fromFraction, inside: inside, rounded: rounded, growth: growth, lineBand: lineBand, marksAt: marksAt, step: step, UNIT: UNIT };
   }
   if (typeof document === 'undefined') return;
 
@@ -227,7 +261,8 @@
 
   var S = { payload: null, on: true, marks: [], lines: [], nodes: null, text: null, img: null, layers: [],
             active: [], cursor: -1, wait: null, watchText: null, watchImage: null, sizes: null, peeking: null,
-            unsure: true, seen: null, settling: null };
+            unsure: true, seen: null, settling: null,
+            look: { enlarge: 'no', zoom: 2.5, line: true }, lens: null, drawnAt: '' };
 
   function textLines(root) {
     var lines = [], nodes = new Map();
@@ -385,10 +420,10 @@
   function ready() { return !!(S.on && S.marks.length && S.nodes); }
 
   function layOver() {
-    if (!S.img || !S.img.isConnected || !S.marks.length) { S.layers.forEach(function (svg) { svg.remove(); }); return; }
-    var host = S.img.closest('.image-container'), box = pictureBox(), line = 1.5 / turnAndScale().scale + 'px';
+    if (!S.img || !S.img.isConnected || !S.marks.length) { S.layers.forEach(function (svg) { svg.remove(); }); dropLens(); return; }
+    var host = S.img.closest('.image-container'), box = pictureBox(), timing = getComputedStyle(S.img).transition, pixel = 1 / turnAndScale().scale + 'px';
     if (!S.layers.length) {
-      S.layers = ['ink', 'edge'].map(function (name) {
+      S.layers = ['band', 'edge'].map(function (name) {
         var svg = document.createElementNS(SVG, 'svg');
         svg.setAttribute('class', 'word-places word-places-' + name);
         svg.setAttribute('viewBox', '0 0 ' + UNIT + ' ' + UNIT);
@@ -401,9 +436,18 @@
       if (svg.parentNode !== host) host.appendChild(svg);
       svg.style.left = box.left + 'px'; svg.style.top = box.top + 'px';
       svg.style.width = box.width + 'px'; svg.style.height = box.height + 'px';
+      svg.style.transition = timing;             // together with the image, never ahead of it
       svg.style.transform = S.img.style.transform;
-      svg.style.setProperty('--word-places-line', line);
+      svg.style.setProperty('--word-places-pixel', pixel);
     });
+    // Moving the image moves what is on it; another size or turn is drawn anew.
+    if (S.lens && S.lens.classList.contains('is-word')) S.lens.style.transform = S.img.style.transform;
+    if (S.active.length && S.drawnAt !== sizeNow()) draw();
+  }
+
+  function sizeNow() {
+    var box = pictureBox(), t = turnAndScale();
+    return [box.left, box.top, box.width, box.height, t.scale, t.rotation, S.img.style.filter].join(' ');
   }
 
   function pathOf(polygon) {
@@ -414,22 +458,118 @@
     }).join('') + 'Z';
   }
 
-  function mark(list) {
-    if (list.length === S.active.length && list.every(function (v, i) { return v === S.active[i]; })) return;
-    S.active = list;
+  function dropLens() { if (S.lens) S.lens.remove(); S.lens = null; }
+
+  function shape(layer, d, kind) {
+    var path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', kind);
+    S.layers[layer].appendChild(path);
+  }
+
+  // The marked words on the image, as the reader chose.
+  function draw() {
     var drawn = {};
     S.layers.forEach(function (svg) { svg.replaceChildren(); });
-    list.forEach(function (i) {
+    dropLens();
+    if (!S.active.length || !S.layers.length) return;
+    S.drawnAt = sizeNow();
+    S.active.forEach(function (i) {
       var m = S.marks[i];
       if (!m || drawn[m.key]) return;
       drawn[m.key] = true;
-      S.layers.forEach(function (svg) {
-        var shape = document.createElementNS(SVG, 'path');
-        shape.setAttribute('d', pathOf(m.p));
-        shape.setAttribute('class', m.word ? 'is-word' : 'is-line');
-        svg.appendChild(shape);
-      });
+      if (S.look.line) shape(0, m.word ? bandOf(m) : pathOf(m.p), 'is-band');
+      if (S.look.enlarge === 'word' && !S.lens && enlarge(m)) return;
+      shape(1, pathOf(m.p), m.word ? 'is-word' : 'is-line');
+      if (S.look.enlarge === 'corner' && !S.lens) corner(m);
     });
+  }
+
+  function bandOf(m) {
+    var w = S.img.naturalWidth, h = S.img.naturalHeight;
+    var line = S.marks.filter(function (o) { return o.word && o.line === m.line; });
+    var band = lineBand(line.map(function (o) {
+      var b = box(o);
+      return [b[0] / UNIT * w, b[1] / UNIT * h, b[2] / UNIT * w, b[3] / UNIT * h];
+    }), line.indexOf(m));
+    return pathOf(band.map(function (v, k) { return v / (k % 2 ? h : w) * UNIT; }));
+  }
+
+  function canvas(kind, width, height, sharp) {
+    var el = document.createElement('canvas');
+    el.className = 'word-places-lens ' + kind;
+    el.setAttribute('aria-hidden', 'true');
+    el.width = Math.max(1, Math.round(width * sharp)); el.height = Math.max(1, Math.round(height * sharp));
+    el.style.width = width + 'px'; el.style.height = height + 'px';
+    el.style.filter = S.img.style.filter;         // the reader's brightness and contrast
+    S.lens = el;
+    return el;
+  }
+
+  // The word enlarged where it stands, inside the image; false where growing would hardly show.
+  function enlarge(m) {
+    var b = box(m), pic = pictureBox(), t = turnAndScale();
+    var x = b[0] / UNIT * pic.width, y = b[1] / UNIT * pic.height;
+    var w = (b[2] - b[0]) / UNIT * pic.width, h = (b[3] - b[1]) / UNIT * pic.height, room = 0.12 * h;
+    var times = growth(w * t.scale, h * t.scale, pic.width * t.scale, S.look.zoom);
+    if (times === 1) return false;
+    var width = (w + 2 * room) * times, height = (h + 2 * room) * times;
+    var left = Math.max(0, Math.min(pic.width - width, x + w / 2 - width / 2));
+    var top = Math.max(0, Math.min(pic.height - height, y + h / 2 - height / 2));
+    var el = canvas('is-word', width, height, t.scale * (window.devicePixelRatio || 1)), pen = el.getContext('2d');
+    var k = S.img.naturalWidth / pic.width;
+    pen.fillStyle = '#fff'; pen.fillRect(0, 0, el.width, el.height);
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(S.img, (x - room) * k, (y - room) * k, (w + 2 * room) * k, (h + 2 * room) * k, 0, 0, el.width, el.height);
+    el.style.left = pic.left + left + 'px'; el.style.top = pic.top + top + 'px';
+    el.style.transformOrigin = (pic.width / 2 - left) + 'px ' + (pic.height / 2 - top) + 'px';
+    el.style.transition = getComputedStyle(S.img).transition;
+    el.style.transform = S.img.style.transform;
+    el.style.setProperty('--word-places-pixel', 1 / t.scale + 'px');
+    S.img.closest('.image-container').appendChild(el);
+    return true;
+  }
+
+  // The word and what is round it, enlarged, in the top corner of the image's window it is not in.
+  function corner(m) {
+    var host = S.img.closest('.image-container'), pic = pictureBox(), t = turnAndScale(), b = box(m);
+    var W = S.img.naturalWidth, H = S.img.naturalHeight, zoom = t.scale * S.look.zoom;
+    var wide = (b[2] - b[0]) / UNIT * pic.width * zoom, high = (b[3] - b[1]) / UNIT * pic.height * zoom;
+    var width = Math.min(Math.max(300, wide + 60), 0.6 * host.clientWidth);
+    var height = Math.min(Math.max(110, high * 2.2), 0.4 * host.clientHeight);
+    var u = (b[0] + b[2]) / 2 / UNIT, v = (b[1] + b[3]) / 2 / UNIT, sharp = window.devicePixelRatio || 1;
+    var at = fromFraction(u, v, centreOnScreen(), pic.width, pic.height, t.rotation, t.scale), frame = host.getBoundingClientRect();
+    var el = canvas('is-corner', width, height, sharp), pen = el.getContext('2d'), k = zoom * pic.width / W;
+    pen.fillStyle = '#222'; pen.fillRect(0, 0, el.width, el.height);
+    pen.imageSmoothingQuality = 'high';
+    pen.scale(sharp, sharp);
+    pen.translate(width / 2, height / 2);
+    pen.rotate(t.rotation * Math.PI / 180);
+    pen.scale(k, k);
+    pen.translate(-u * W, -v * H);
+    pen.drawImage(S.img, 0, 0);
+    outline(pen, m, 1.75 / k);
+    el.style.top = '10px';
+    el.style[at[0] - frame.left > frame.width / 2 ? 'left' : 'right'] = '10px';
+    host.appendChild(el);
+  }
+
+  function outline(pen, m, width) {
+    pen.beginPath();
+    rounded(m.p, S.img.naturalWidth, S.img.naturalHeight).forEach(function (c, i) {
+      pen[i ? 'lineTo' : 'moveTo'](c[0][0], c[0][1]);
+      pen.quadraticCurveTo(c[1][0], c[1][1], c[2][0], c[2][1]);
+    });
+    pen.closePath();
+    pen.lineWidth = width; pen.strokeStyle = '#c4007a';
+    if (!m.word) pen.setLineDash([3 * width, 2 * width]);
+    pen.stroke();
+  }
+
+  function mark(list) {
+    if (list.length === S.active.length && list.every(function (v, i) { return v === S.active[i]; })) return;
+    S.active = list;
+    draw();
     var ranges = list.map(function (i) { return S.marks[i] && rangeOf(S.marks[i]); }).filter(Boolean);
     if (window.CSS && CSS.highlights && window.Highlight) {
       if (ranges.length) CSS.highlights.set('word-place', new Highlight(...ranges));
@@ -493,16 +633,7 @@
       g.scale(k, k);
       g.drawImage(S.img, cx - cw / 2, cy - ch / 2, cw, ch, -cw / 2, -ch / 2, cw, ch);
       g.translate(-cx, -cy);
-      g.beginPath();
-      rounded(m.p, W, H).forEach(function (c, i) {
-        g[i ? 'lineTo' : 'moveTo'](c[0][0], c[0][1]);
-        g.quadraticCurveTo(c[1][0], c[1][1], c[2][0], c[2][1]);
-      });
-      g.closePath();
-      g.globalCompositeOperation = 'multiply'; g.fillStyle = m.word ? '#ffe98a' : '#fff3c4'; g.fill();
-      g.globalCompositeOperation = 'source-over'; g.lineWidth = 1.5 / k; g.strokeStyle = '#e08a00';
-      if (!m.word) g.setLineDash([5 / k, 4 / k]);
-      g.stroke();
+      outline(g, m, 1.75 * (window.devicePixelRatio || 1) / k);
       canvas.setAttribute('role', 'img');
       canvas.setAttribute('aria-label', S.payload.peek);
       el.appendChild(canvas);
@@ -607,6 +738,7 @@
     mark([]);
     S.payload = null; S.marks = []; S.lines = []; S.nodes = null; S.cursor = -1;
     S.layers.forEach(function (svg) { svg.remove(); });
+    dropLens();
     document.documentElement.removeAttribute('data-word-places');
   }
 
@@ -638,6 +770,7 @@
   window.wordPositions = {
     show: function (payload) { show(payload, 0); },
     clear: clear,
+    setLook: function (look) { S.look = look; if (S.active.length) draw(); },
     setOn: function (on) { S.on = !!on; mark([]); readImage(); }
   };
 })();

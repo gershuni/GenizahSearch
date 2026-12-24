@@ -582,3 +582,67 @@ def next_mark(rows: Sequence[Row], at: int, move: str) -> int:
     if goal is None:
         return at
     return min((i for i, r in enumerate(rows) if r[0] == goal), key=lambda i: abs(rows[i][1] - here[1]))
+
+
+# --------------------------------------------------------------------------- how a place is shown
+
+ENLARGE_NO, ENLARGE_WORD, ENLARGE_CORNER = "no", "word", "corner"
+ZOOM_LEAST, ZOOM_MOST, ZOOM_STEP = 1.5, 4.0, 0.5
+_TALL = 36.0            # a word this tall on the screen, in pixels, is as large as it need be before it grows
+
+
+@dataclass(frozen=True)
+class Look:
+    """The reader's choices: where the word is enlarged, how much, and whether its line has a band."""
+    enlarge: str = ENLARGE_NO
+    zoom: float = 2.5
+    line: bool = True
+
+    @classmethod
+    def of(cls, saved: Any) -> "Look":
+        """From the settings, where anything may stand: what is not a choice is the default."""
+        saved = saved if isinstance(saved, dict) else {}
+        enlarge, zoom, line = saved.get("enlarge"), saved.get("zoom"), saved.get("line")
+        known = isinstance(zoom, (int, float)) and not isinstance(zoom, bool) and ZOOM_LEAST <= zoom <= ZOOM_MOST
+        return cls(enlarge if enlarge in (ENLARGE_NO, ENLARGE_WORD, ENLARGE_CORNER) else cls.enlarge,
+                   float(zoom) if known else cls.zoom, line if isinstance(line, bool) else cls.line)
+
+    def saved(self) -> dict[str, Any]:
+        return {"enlarge": self.enlarge, "zoom": self.zoom, "line": self.line}
+
+
+def growth(width: float, height: float, room: float, zoom: float) -> float:
+    """How many times larger a word is drawn in its place. *width*, *height*: its size on the screen;
+    *room*: the width there is. A word already large grows less, so that it hides less; 1.0 where
+    growing would hardly show."""
+    if not (width > 0 and height > 0):
+        return 1.0
+    times = min(zoom, zoom * _TALL / height, 0.95 * room / width)
+    return times if times >= 1.15 else 1.0
+
+
+def line_band(boxes: Sequence[Sequence[float]], at: int) -> Polygon:
+    """The band along the line of the image that word *at* is on. *boxes*: (left, top, right, bottom),
+    in pixels, of the words of its line of text, in their order there. The band goes on from the word
+    to its neighbours for as long as they stand beside one another: a line of the text may be
+    written on two lines of the page, or across two columns."""
+    line = [boxes[at]]
+    for way in (range(at + 1, len(boxes)), range(at - 1, -1, -1)):
+        last = boxes[at]
+        for i in way:
+            box = boxes[i]
+            tall = max(last[3] - last[1], box[3] - box[1])
+            if abs(box[1] + box[3] - last[1] - last[3]) > tall or max(box[0] - last[2], last[0] - box[2]) > 5 * tall:
+                break
+            line.append(box)
+            last = box
+    n = len(line)
+    xs, ys = [(b[0] + b[2]) / 2 for b in line], [(b[1] + b[3]) / 2 for b in line]
+    x0, y0 = sum(xs) / n, sum(ys) / n
+    spread = sum((x - x0) ** 2 for x in xs)
+    slope = sum((x - x0) * (y - y0) for x, y in zip(xs, ys)) / spread if spread else 0.0
+    slope = max(-0.3, min(0.3, slope))
+    half = 0.55 * sorted(b[3] - b[1] for b in line)[n // 2]
+    left, right = min(b[0] for b in line) - half / 2, max(b[2] for b in line) + half / 2
+    a, b = y0 + slope * (left - x0), y0 + slope * (right - x0)
+    return (left, a - half), (right, b - half), (right, b + half), (left, a + half)

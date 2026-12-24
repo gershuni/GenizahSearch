@@ -21,8 +21,8 @@ from web.components import midrash_link
 from web.pages.browse_editions import keep_target
 from shared.edition_target import parallels_text
 from web.parallels_handoff import open_parallels
-from web.components.version_selector import decision_for_version
-from web.pages.search_editions import (browse_url as editions_browse_url, edition_text, matched_in,
+from web.components.version_selector import decision_for_version, reading_leads
+from web.pages.search_editions import (render_reading_note, matched_members, matched_source_names, browse_url as editions_browse_url, edition_text, matched_in,
                                        member_label, page_not_identified, snippet_is_ltr)
 from web.translations import tr, is_rtl, get_language, in_visitor_language
 from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
@@ -63,9 +63,11 @@ from urllib.parse import quote
 from web.tool_icons import tool_icon
 from web.pages import quick_view_bars as qv, search_badge_menus
 from web.clipboard import copy_text_to_clipboard
+from shared.new_readings import as_written, found_in, has_points, result_text
+from shared.transcription_credits import shown_source_name
 from shared.snippet_hit import snippet_hit_span, snippet_marks_hit
 from web.first_hit import place_hit_anchor, reveal_first_hit_js
-from web.hit_marks import marked_html, merge_spans, pattern_spans, phrase_spans
+from web.hit_marks import marked_html, merge_spans, pattern_spans, phrase_spans, with_pointed
 import logging
 import re
 from shared.search_regex import compile as compile_search_regex, SearchBudgetExceeded, search_budget
@@ -82,13 +84,25 @@ logger = logging.getLogger(__name__)
 _HL_START, _HL_END = '\x01', '\x02'
 
 
-def highlight_full_text_html(text, pattern):
+def highlight_full_text_html(text, pattern, phrases=()):
     """(html, stopped): *text* HTML-escaped, every match of *pattern* in a highlight span.
 
     The pattern runs over the RAW text and the result is escaped around the marks: run
     over escaped text, ``"`` and ``'`` were ``&quot;`` / ``&#x27;`` when matched, so the
     mark-tolerant pattern for ``רת`` never marked ``ר"ת`` -- *stopped*:
-    the highlighting hit its time limit; the text is then shown unmarked."""
+    the highlighting hit its time limit; the text is then shown unmarked. Where the pattern marks
+    nothing or is stopped, and in a text with points, which it does not see past, the result's own
+    matched *phrases* are marked (web/hit_marks.py)."""
+    html_text, stopped = _pattern_marked_html(text, pattern)
+    raw = text.replace(_HL_START, '').replace(_HL_END, '')
+    if phrases and ('"highlight-match"' not in html_text or has_points(raw)):
+        spans = with_pointed(raw, pattern_spans(raw, pattern), phrases)
+        if spans:
+            return marked_html(raw, spans, 'span'), False
+    return html_text, stopped
+
+
+def _pattern_marked_html(text, pattern):
     raw = text.replace(_HL_START, '').replace(_HL_END, '')
     if not pattern:
         return html.escape(raw), False
@@ -318,18 +332,29 @@ def _quick_view_hit_index(results, hit):
     return None
 
 
-def _source_chip_follows(chip, chooser_box, source: str) -> None:
-    """Quick View's source chip (the version the search found the hit in) shows only while the chooser
-    beside it names another version: the same name twice read as a doubled label ("V0.8  V0.8",
-    owner's UAT, 2026-12-22). It follows the chooser's name as the reader or its default changes it.
-    No chooser (none drawn, or no chip): nothing to follow, the chip stays."""
+def source_chip_text(sources, shown) -> str:
+    """Quick View's source chip while the chooser beside it names *shown*: every version the search
+    found the hit in, or the others where *shown* is one of them; '' with no other to name (the
+    same name twice read as a doubled label, owner's UAT, 2026-12-22)."""
+    now = (shown or '').strip().casefold()
+    others = [s for s in sources if s.casefold() != now]
+    return f"{tr('Source:') if len(others) == len(sources) else tr('Also found in:')} {', '.join(others)}" if others else ''
+
+
+def _source_chip_follows(chip, label, chooser_box, sources) -> None:
+    """The chip follows the chooser's name as the reader or its default changes it. No chooser
+    (none drawn, or no chip): nothing to follow, the chip stays."""
     if chip is None or chooser_box is None:
         return
     chooser = next((e for e in chooser_box.descendants() if e.props.get('data-testid') == 'version-chooser'), None)
     if chooser is None:
         return
-    found_in = (source or '').strip().casefold()
-    chip.bind_visibility_from(chooser, 'text', backward=lambda shown: (shown or '').strip().casefold() != found_in)
+    lang_text = {}
+
+    def text(shown):
+        return lang_text.setdefault(shown, source_chip_text(sources, shown))
+    label.bind_text_from(chooser, 'text', backward=text)
+    chip.bind_visibility_from(chooser, 'text', backward=lambda shown: bool(text(shown)))
 
 
 def _quick_view_text_is_rtl(version_info, text) -> bool:
@@ -834,7 +859,7 @@ def _apply_highlight_marks(text: str, terms: list, pattern: str | None = None,
     if not text:
         return ''
     hit = snippet_hit_span(text, snippet, crossing)
-    spans = pattern_spans(text, pattern) or phrase_spans(text, terms or [])
+    spans = with_pointed(text, pattern_spans(text, pattern) or phrase_spans(text, terms or []), terms)
     marked = marked_html(text, merge_spans([*spans, hit] if hit else spans), 'mark', 'highlight-match')
     if hit:
         marked = place_hit_anchor(marked, hit[0])
@@ -1325,7 +1350,7 @@ def _render_matched_in(result):
     with ui.row().classes('items-center gap-1 text-xs flex-wrap result-matched-in').style(
             'color: var(--text-tertiary);'):
         ui.label(f"{tr('Matched in')}:")
-        members = result.get('members') or []
+        members = matched_members(result)
         for i, member in enumerate(members):
             label = member_label(member) + (',' if i < len(members) - 1 else '')
             url = editions_browse_url(member, state.meta_mgr) if member.get('edition') else None
@@ -1698,7 +1723,8 @@ def create_result_card(search_state, refs, index, result):
         if snippet:
             if search_state.refinement_chain:
                 snippet = enrich_snippet_with_chain_terms(snippet, search_state.refinement_chain, refs.query_input.value)
-            snippet_html = SearchEngine.format_snippet(snippet)
+            snippet_html = SearchEngine.format_snippet(
+                as_written(snippet, result['snippet_shown'].replace('*', '')) if result.get('snippet_shown') else snippet)
             # A catalogue record may be English: its own direction (dir=auto), not the
             # transcriptions' right-to-left. A result led by a non-Hebrew translation (its
             # snippet is the translation's own text, decision 3) reads the same way; a Hebrew
@@ -1716,6 +1742,7 @@ def create_result_card(search_state, refs, index, result):
             with _snippet_box:
                 ui.html(snippet_html, sanitize=False)
         _render_catalogue_source(result)
+        render_reading_note(result)
         _render_matched_in(result)
 
         # === Inline accordion expansion (image + full text only) ===
@@ -1818,7 +1845,8 @@ def create_result_card(search_state, refs, index, result):
                 text_col.clear()
                 with text_col:
                     if text:
-                        escaped, stopped = highlight_full_text_html(text, pattern)
+                        escaped, stopped = highlight_full_text_html(
+                            text, pattern, _SNIPPET_MATCH_RE.findall(snippet or ''))
                         if stopped:
                             ui.label('ההדגשה הופסקה מפני שחרגה ממגבלת הזמן.' if is_rtl()
                                      else 'Highlighting stopped because it exceeded the time limit.')
@@ -1864,17 +1892,22 @@ def create_result_card(search_state, refs, index, result):
                         except (ValueError, TypeError):
                             p_num = 1
                         from web.services import get_service
-                        if r.get('edition'):
+                        found_text = None if r.get('edition') else await run.io_bound(result_text, r)
+                        if found_text == '':        # its text cannot be read now: no other under its name
+                            _render_full_text(tc, (r.get('snippet_shown') or r.get('snippet') or '').replace('*', ''), hp)
+                            return
+                        if r.get('edition') or found_text:
                             from types import SimpleNamespace
-                            _ed_text = await run.io_bound(edition_text, r)
+                            _ed_text = found_text or await run.io_bound(edition_text, r)
                             page_data = SimpleNamespace(text=_ed_text) if _ed_text else None
                         else:
                             page_data = await run.io_bound(in_visitor_language(
                                 lambda: get_service().get_browse_page(sid, p_num=p_num)
                             ))
-                        if page_data and page_data.text:
-                            r['full_text'] = page_data.text
-                            _render_full_text(tc, page_data.text, hp)
+                        _text = page_data.text if page_data else None
+                        if _text:
+                            r['full_text'] = _text
+                            _render_full_text(tc, _text, hp)
                         else:
                             logger.warning("Lazy load: no page data for sys_id=%s p_num=%d", sid, p_num)
                             _render_full_text(tc, '', hp)  # shows "Full text not available"
@@ -2972,6 +3005,10 @@ def open_advanced_dialog(search_state, refs, index, result):
             display_text = pgp_transcription['content']
         else:
             display_text = current_text or snippet_text
+        reading = found_in(getattr(page, 'reading', None), result)
+        if reading_leads(reading, current_text, all_sources and _dec, pgp_transcription,
+                         _hit_scope_phrase(snippet, adv_state, page)):
+            display_text = reading['text']
         # A redraw of the page the reader chose a version on (full screen, a late page count):
         # that version, not the default again (version_selector's reader_choice).
         reader_choice = adv_state.reader_choice
@@ -3698,7 +3735,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                     from web.components.blau_panel import HINT_ROW_CLASS
                                     dict_hint_row = ui.row().classes(f'w-full items-center no-wrap {HINT_ROW_CLASS}')
 
-                                source_chip = None
+                                source_chip = source_chip_label = None
                                 with version_g:
                                     # the result's source, the version the search found the hit in (it was a
                                     # chip under the shelfmark); beside the chooser only where it is not the
@@ -3708,7 +3745,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                                         with ui.element('div').classes(
                                                 'flex items-center gap-1 px-2 py-0.5 rounded-full qv-source') as source_chip:
                                             ui.icon('source').classes('text-xs')
-                                            ui.label(f"{tr('Source:')} {source}").classes('text-xs font-medium')
+                                            source_chip_label = ui.label(source_chip_text(
+                                                matched_source_names(result), '')).classes('text-xs font-medium')
 
                                 with lines_g:
                                     def _toggle_quick_view_line_numbers():
@@ -3780,7 +3818,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                         elif source == 'user' and version_info.get('author'):
                                             ui.notify(f"{tr('Showing version by')} {version_info.get('author')}", type='info')
                                         elif source in ('V0.7', 'V0.8'):
-                                            ui.notify(f"{tr('Showing')} {source}", type='info')
+                                            ui.notify(f"{tr('Showing')} {shown_source_name(source)}", type='info')
 
                                     with version_g:
                                         _chooser_box = create_version_selector(
@@ -3800,8 +3838,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                                             must_contain=_hit_scope_phrase(snippet, adv_state, page),
                                             prefer_version=_hit_scope_version(result, adv_state, page),
                                             reader_choice=adv_state.reader_choice,
+                                            reading=reading,
                                         )
-                                    _source_chip_follows(source_chip, _chooser_box, source)
+                                    _source_chip_follows(source_chip, source_chip_label, _chooser_box, matched_source_names(result))
 
                                     with acts_g:
                                         create_comment_button(

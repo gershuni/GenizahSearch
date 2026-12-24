@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from web.hit_marks import LINE_BREAK_SIGN, phrase_spans, whole_word_spans, whole_words_first
+from web.hit_marks import LINE_BREAK_SIGN, phrase_spans, whole_word_spans, whole_words_first, with_pointed
 
 #: The empty element that stands at the start of the first occurrence of the phrase.
 HIT_ANCHOR_ATTR = 'data-first-hit'
@@ -47,7 +47,7 @@ def first_hit_offset(text: str, phrase: Optional[str]) -> Optional[int]:
     words = phrase.replace(LINE_BREAK_SIGN, ' ').split()
 
     def _first(run, strict=False):
-        spans = phrase_spans(text, [' '.join(run)], re.IGNORECASE)
+        spans = with_pointed(text, phrase_spans(text, [' '.join(run)], re.IGNORECASE), [' '.join(run)])
         kept = whole_word_spans(text, spans) if strict else whole_words_first(text, spans)
         return kept[0][0] if kept else None
     if not words:

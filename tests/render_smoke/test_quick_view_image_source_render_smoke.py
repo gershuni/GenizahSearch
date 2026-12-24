@@ -102,7 +102,7 @@ def test_library_images_that_come_late_redraw_the_image():
                 patch.object(search_results, 'QUICK_VIEW_EXTERNAL_WAIT_S', 0.2), \
                 patch('shared.nli_circuit_breaker.is_open', return_value=False):
             await user.open(f'{PAGE}?case=hit')
-            await _wait_until(lambda: 'adv-zoomable-image' in _html(user) and _version_label(user) == 'V0.8')
+            await _wait_until(lambda: 'adv-zoomable-image' in _html(user) and _version_label(user) == 'MiDRASH-v0.8')
             assert _shows(user, f'/api/nli_image_by_sysid/{SID}?page=1'), _html(user)[:500]
             image, chooser = _image_element(user), _version_label(user)
             await _wait_until(lambda: _shows(user, f'/api/cambridge_image/{SID}'))

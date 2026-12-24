@@ -3160,6 +3160,9 @@ html:not([dir="rtl"]) .qv-text-card:has(:is(.line-numbered-text, .transcription-
     .q-layout:has(.q-header--hidden) .results-sticky,
     .q-layout:has(.q-header--hidden) .results-top-row { top: 0; }
 }
+/* The Filter Results panel opens under the bar; taller than the window has room for (its
+   measurements open), it scrolls inside. */
+.results-filters-panel { flex-wrap: nowrap; max-height: calc(100vh - 240px); min-height: 120px; overflow-y: auto; }
 /* The bar's last row (web/pages/search_words_bar.py): the page numbers, and between them and the
    count of the page the words of the search shown, from the moment the form is scrolled away
    (`search-form-away`, `search-count-away` on <html>). Hidden words keep their room, so nothing

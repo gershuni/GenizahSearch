@@ -21,6 +21,7 @@ from genizah_core import (
 from shared.synthetic_sys_id import is_synthetic_sys_id  # noqa: F401  Imported as a defensive marker. Synthetic-aware page-count plumbing flows through web/pages/browse_enrichment.py (cambridge_images population) — NOT through this file. get_cambridge_manifest_with_bridge returns a single manifest URL string, not a dict with canvases.
 from web.state import state
 from shared.sys_id_patterns import CORPUS_SYS_ID_PATTERN
+from shared.new_readings import reading_for
 from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
 
 # Library-specific attribution: (english, hebrew) tuples.
@@ -136,6 +137,7 @@ class BrowsePage:
     bodleian_links: Dict[str, str] = field(default_factory=dict)  # recto, verso, volume as catalogued
     katz_component_links: List[Dict[str, str]] = field(default_factory=list)
     metadata_only: bool = False
+    reading: Optional[Dict] = None  # the page's second automatic transcription (shared/new_readings.py)
 
 @dataclass
 class ManuscriptPageIds:
@@ -656,6 +658,7 @@ class GenizahService:
             return BrowsePage(
                 uid=result.get('uid', ''),
                 metadata_only=result.get('metadata_only', False),
+                reading=reading_for(result.get('uid')),
                 p_num=result.get('p_num', 0),
                 text=result.get('text', ''),
                 full_header=result.get('full_header', ''),
@@ -835,6 +838,7 @@ class GenizahService:
                 current_idx=result.get('current_idx', 0),
                 sys_id=actual_sys_id,
                 fl_id=fl_id_parsed,
+                reading=reading_for(result.get('uid')),
                 shelfmark=shelfmark or '',
                 title=title or '',
                 internal_index=result.get('internal_index', 0),

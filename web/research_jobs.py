@@ -901,6 +901,13 @@ class IsolatedEngine:
                 legs = [w.result['value'] if w.result is not None else None for w in waiting]
                 value, _ = SearchEngine.merge_search_legs(
                     legs[0], legs[1] if len(legs) > 1 else None, ids_only=bool(arguments.get('ids_only')))
+                # Not searched to the end, an edition may hold what only the reading was found to
+                # have. (The main leg's own limit: shared/new_readings.py::merge.)
+                editions_cut = ((waiting[1].result if len(waiting) > 1 else None) or {}).get('cutoff') or {}
+                if (_editions_skipped.value or any(editions_cut.get(k) for k in ('capped', 'limited', 'failed'))
+                        or any((r.get('cutoff') or {}).get('interrupted') or r.get('time_limit') for r in results)):
+                    from shared.new_readings import not_known_new
+                    not_known_new(value)
                 if shown and len(legs) > 1 and legs[1] is not None and not any(
                         (r.get('cutoff') or {}).get('interrupted') for r in results):
                     from shared.editions_preview import check_preview

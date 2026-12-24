@@ -214,11 +214,11 @@ def test_each_page_has_its_words_on_its_own_image(pages, opened):  # noqa: F811
     assert _words(places) == ["word1", "other1", "shared", "word2", "other2", "shared"]
     first, second = (all_pages.view(w).pane.blocks[n].viewer for n in (0, 1))
     _event(w.browse_text.viewport(), QEvent.Type.MouseMove, _over(places, 0))
-    assert _marked(places) == ["word1"] and [item.scene() for item in places._items] == [first.scene]
+    assert _marked(places) == ["word1"] and [item.scene() for item in places._shown.places] == [first.scene]
     # From the image: the same words, on the second page.
     middle = second.mapFromScene(second._pixmap_item.mapToScene(QPointF(0.5 * 800, 0.035 * 400)))
     _event(second.viewport(), QEvent.Type.MouseMove, middle)
-    assert _marked(places) == ["word2"] and [item.scene() for item in places._items] == [second.scene]
+    assert _marked(places) == ["word2"] and [item.scene() for item in places._shown.places] == [second.scene]
 
 
 def test_an_image_let_go_takes_its_places_and_brings_them_back(pages, opened):  # noqa: F811
@@ -324,7 +324,7 @@ def test_the_desks_words_are_on_their_own_manuscripts_images(two):
     _event(w.browse_text.viewport(), QEvent.Type.MouseMove, _over(places, 4))
     viewer = w._browse_rd_image_scroll.viewer_of(f"{OTHER}#0") or w._browse_rd_image_scroll._stack_viewers[
         next(k for k in w._browse_rd_image_scroll._stack_viewers if k.startswith(OTHER))]
-    assert _marked(places) == ["2w1"] and [item.scene() for item in places._items] == [viewer.scene]
+    assert _marked(places) == ["2w1"] and [item.scene() for item in places._shown.places] == [viewer.scene]
 
 
 def test_the_desk_drawn_again_asks_nothing_again(two):

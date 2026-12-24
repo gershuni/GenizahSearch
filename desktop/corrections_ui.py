@@ -30,6 +30,7 @@ from desktop.corrections_client import (
 )
 from desktop.supabase_corrections_client import CHECK_EMAIL_MESSAGE
 from desktop import theme
+from shared.transcription_credits import MIDRASH_V08_NAME
 from desktop.widgets.icons import IconLabel, set_icon, set_row_icon
 from shared.shelfmark_tree_limits import JOIN_MAX_ITEMS, limit_for
 
@@ -737,7 +738,7 @@ class CorrectionDetailDialog(QDialog):
         # Use V0.8 text if provided, otherwise fall back to stored original_text
         if self.original_v08_text:
             original_text = self.original_v08_text
-            version_label = "V0.8"
+            version_label = MIDRASH_V08_NAME
         else:
             original_text = c.original_text
             version_label = tr("Original")

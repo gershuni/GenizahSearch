@@ -106,6 +106,8 @@ EXTRACTED_MODULES = [
     "shared/editions_indexer.py",        # editions search: the editions index builder
     "shared/tantivy_commit.py",          # an index commit Windows refused, tried again
     "shared/editions_search.py",         # editions search: switch, source choice, grouping
+    "shared/new_readings.py",            # the second automatic transcription, in dated batches (preview)
+    "shared/readings_data.py",           # its data file, and the index the desktop builds from it
     "shared/editions_preview.py",        # editions search: the first grouped rows while it runs
     "shared/gc_pause.py",                # the collector paused while many rows are made
     "shared/edition_target.py",          # editions search: opening a hit on its edition

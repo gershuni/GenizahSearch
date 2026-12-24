@@ -14,6 +14,7 @@ import html
 import logging
 
 from nicegui import run, ui
+from shared.transcription_credits import served_reading_lines
 from web.state import state
 from web.supabase_client import get_user_client
 from web.auth_state import GlobalAuthState
@@ -747,6 +748,9 @@ def create_page():
                             new_tab=True).classes('gs-home-cite').style('color: var(--primary-600); text-decoration: none;')
                     # License
                     ui.label(tr('Licensed under CC BY 4.0'))
+                    # MiDRASH-Dicta, while it is served
+                    for _line in served_reading_lines(get_language()):
+                        ui.label(_line)     # not gs-home-cite, whose left-to-right scrambles the Hebrew
                 with ui.column().classes('gap-1'):
                     # The other sources, as README.md's "Credits & Data" lists them.
                     ui.label(tr('Catalogue data, images and texts')).classes('gs-home-ref-sub')

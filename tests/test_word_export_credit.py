@@ -253,19 +253,21 @@ def test_the_browse_export_uses_the_sibling_not_the_shared_credit():
 
 def test_the_other_two_exports_still_use_the_unconditional_credit():
     """Search results and parallels list MANY manuscripts; there is no single
-    "source on screen" for them, so their credit must not change."""
+    "source on screen" for them, so MiDRASH is credited always. A search's rows can add
+    MiDRASH-Dicta's line to it (tests/test_readings_credits.py)."""
     src = EXPORT_SERVICE.read_text(encoding='utf-8')
-    for fn in ('export_search_results_word', 'export_parallels_word'):
+    for fn, call in (('export_search_results_word', 'add_word_credits(doc, results)'),
+                     ('export_parallels_word', 'add_word_credits(doc)')):
         assert 'def %s' % fn in src
         body = src.split('def %s' % fn, 1)[1].split('\n    def ', 1)[0]
-        assert 'add_word_credits(doc)' in body, (
+        assert call in body, (
             '%s no longer prints the shared credit block' % fn)
 
 
 def test_the_shared_credit_function_kept_its_signature():
     """Three callers and an existing test assert `CREDITS_TEXT`'s shape."""
     src = EXPORT_SERVICE.read_text(encoding='utf-8')
-    assert 'def add_word_credits(doc: Document) -> None:' in src, (
+    assert re.search(r'def add_word_credits\(doc: Document(, rows=\(\))?\) -> None:', src), (
         'add_word_credits changed shape; its other two callers and '
         'tests/test_export_service.py::TestCreditsText depend on it')
     assert list(MIDRASH_CREDIT_LINES), 'the canonical citation rows are gone'

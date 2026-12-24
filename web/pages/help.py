@@ -9,6 +9,7 @@ Based on the desktop Help.html but adapted for the web application.
 from typing import Mapping
 
 from nicegui import ui
+from shared.transcription_credits import served_reading_lines
 from web.translations import get_language
 from web import video_tour
 from web.feature_flags import WEB_PUZZLE_ENABLED
@@ -30,6 +31,11 @@ from shared.discovery_band_labels import (
     DRAW_SIZE_LABEL,
 )
 
+
+
+def _reading_note(lang: str) -> str:
+    """MiDRASH-Dicta's credit under MiDRASH's citation, while it is served."""
+    return ''.join(f'\n**{line.partition(":")[0]}:**{line.partition(":")[2]}\n' for line in served_reading_lines(lang))
 
 
 def _md(content: str = '', *, extras=None, **kwargs):
@@ -850,6 +856,61 @@ def _editions_served() -> bool:
     return served_to(GlobalAuthState.is_editor())
 
 
+def _readings_served() -> bool:
+    """MiDRASH-Dicta is searched and shown (shared/new_readings.py): only then does Help
+    describe it."""
+    from shared.new_readings import open_readings
+    return open_readings() is not None
+
+
+def _word_places_served() -> bool:
+    """A word's place on the image is served (shared/word_positions_service.py): only then
+    does Help describe it."""
+    from shared.word_positions_service import get_word_positions_service
+    return get_word_positions_service().is_available()
+
+
+#: The two automatic transcriptions, under Search, while the second is served.
+_READINGS_HELP = {
+    'en': ('The automatic transcriptions: MiDRASH-v0.8 and MiDRASH-Dicta', """
+The automatic transcription of the MiDRASH project is named **MiDRASH-v0.8**. **MiDRASH-Dicta** is a newer automatic transcription, MiDRASH's as improved by Dicta with Gemini 3.8 Flash. It is added in batches, so not every page has it yet. Both are machine readings and may contain errors: check them against the image.
+
+- **Searching:** a page that has both is searched in both and is still one result; its card names the text that matched. Parallels Search reads MiDRASH-v0.8 only.
+- **Reading:** a page that has it opens on MiDRASH-Dicta, unless a scholarly edition comes first, and the version chooser has both. **All pages** shows MiDRASH-v0.8.
+- **What is new:** a result found in MiDRASH-Dicta alone, and not in MiDRASH-v0.8 or in a scholarly transcription, is marked **New result**, with the month its text was added. **Matched in / What's new**, beside the count of results, shows **New results only**, or **New results since** a month: those added in that month or later.
+- **Credit:** citations, copies, prints and exports name MiDRASH and Dicta where the text is theirs.
+"""),
+    'he': ('התעתיקים האוטומטיים: MiDRASH-v0.8 ו-MiDRASH-Dicta', """
+התעתיק האוטומטי של פרויקט מדרש נקרא **MiDRASH-v0.8**. לצדו יש תעתיק אוטומטי חדש יותר, **MiDRASH-Dicta**: התעתיק של מדרש בשיפורים של דיקטה באמצעות Gemini 3.8 Flash. הוא נוסף במקבצים, ולכן עדיין אינו קיים לכל עמוד. שניהם קריאה של מחשב ועלולות להיות בהם טעויות: בדקו אותם מול התמונה.
+
+- **חיפוש:** עמוד שיש לו שני התעתיקים נבדק בשניהם, והוא עדיין תוצאה אחת; הכרטיס שלה מציין באיזה טקסט נמצאה ההתאמה. חיפוש מקבילות קורא את MiDRASH-v0.8 בלבד.
+- **קריאה:** עמוד שיש לו התעתיק החדש נפתח על MiDRASH-Dicta, אלא אם מהדורה מדעית קודמת לו, ובבורר הגרסאות יש את שניהם. **כל העמודים** מציג את MiDRASH-v0.8.
+- **מה חדש:** תוצאה שנמצאה רק ב-MiDRASH-Dicta, ולא ב-MiDRASH-v0.8 או בתעתיק מדעי, מסומנת **תוצאה חדשה**, עם החודש שבו נוסף הטקסט שלה. **מקורות ההתאמה / מה חדש**, ליד מספר התוצאות, מציג **תוצאות חדשות בלבד**, או **תוצאות חדשות מ**חודש מסוים: אלה שנוספו בחודש הזה או אחריו.
+- **ייחוס:** ציטוטים, העתקות, הדפסות וקובצי ייצוא מציינים את מדרש ואת דיקטה כשהטקסט שלהם.
+"""),
+}
+
+
+def _render_readings_help(lang: str) -> None:
+    if not _readings_served():
+        return
+    title, body = _READINGS_HELP[lang]
+    rtl = ' direction: rtl; text-align: right;' if lang == 'he' else ''
+    h3(title, classes='text-lg font-semibold mb-2 mt-2', style='color: var(--text-primary);' + rtl)
+    _md(body, extras=['rtl'] if rtl else None).style('color: var(--text-secondary);' + rtl).classes('mb-4')
+
+
+#: A word's place on the image: a bullet of "Browse by Shelfmark".
+_WORD_PLACES_HELP = {
+    'en': "- **Words on the image:** Point at a word of the text to see its place on the image, or at the image to find the word in the text; a click brings the other side to it. On a phone, tap. A word that could not be placed is shown by its line. The button **Show words on the image**, beside the line numbers' button, turns this on and off, and appears only where the page's words have places. The sliders button beside it chooses how a word is shown: **Do not enlarge**, **Enlarge the word where it stands** or **Enlarge it in a corner of the image**, how many times larger, and **A light band along the line**. From the keyboard, Tab into the text and walk its words with the arrow keys\n",
+    'he': "- **מילים בתמונה:** הצביעו על מילה בטקסט כדי לראות את מקומה בתמונה, או על התמונה כדי למצוא את המילה בטקסט; לחיצה מביאה אליה את הצד השני. בטלפון: הקישו. מילה שמקומה המדויק לא נמצא מוצגת לפי השורה שלה. הכפתור **הצגת מקום המילים בתמונה**, ליד כפתור מספרי השורות, מפעיל ומכבה את הסימון, ומופיע רק כשידועים מקומות המילים בעמוד. כפתור פסי הכוונון שלידו קובע איך מילה מוצגת: **ללא הגדלה**, **הגדלת המילה במקומה** או **הגדלת המילה בפינת התמונה**, פי כמה להגדיל, ו**פס בהיר לאורך השורה**. במקלדת: עברו לטקסט ב-Tab, ומקשי החיצים עוברים בין המילים\n",
+}
+
+
+def _word_places_bullet(lang: str) -> str:
+    return _WORD_PLACES_HELP[lang] if _word_places_served() else ''
+
+
 def _catalog_served() -> bool:
     """The catalogue text search is served (web/catalog_assets.py): only then does Help
     describe the Catalog mode and its % sign."""
@@ -1240,7 +1301,7 @@ some of the reading errors from the MiDRASH project's decoding algorithm.
 
 > Stoekl Ben Ezra, D., Bambaci, L., Kiessling, B., Lapin, H., Ezer, N., Lolli, E., Rustow, M., Dershowitz, N., Kurar Barakat, B., Gogawale, S., Shmidman, A., Lavee, M., Siew, T., Raziel Kretzmer, V., Vasyutinsky Shapira, D., Olszowy-Schlanger, J., & Gila, Y. (2025). MiDRASH Automatic Transcriptions of the Cairo Geniza Fragments [Data set]. Zenodo.
 > https://doi.org/10.5281/zenodo.17734473
-
+{reading}
 The site fetches metadata and images from:
 - **National Library of Israel**
 - **Bodleian Library** at Oxford
@@ -1249,7 +1310,7 @@ The site fetches metadata and images from:
 *Note:* Some library servers may block access from non-home networks (e.g., mobile hotspots).
 
 **New to the site?** **[Start Here](/start)** in the menu offers guided starting points: manuscripts to browse, prepared searches to try, and a way into the research tools.
-        ''').style('color: var(--text-secondary);')
+        '''.replace('{reading}', _reading_note('en'))).style('color: var(--text-secondary);')
 
     _render_shortcuts_help('en')
 
@@ -1307,6 +1368,8 @@ A query in English letters is searched as typed, like any other, in the transcri
 
 Each page is one result. Its card says where the search matched — the automatic transcription, an FGP edition, a PGP edition, with whom to credit — and each edition opens with the match marked in it. When an edition's page could not be identified, the result says so, and the edition is shown with the page the manuscript opens on. Points and signs in an edition do not stop a match: a pointed word is found by its plain spelling. Search Within keeps the choice of the search it narrows.
             ''').style('color: var(--text-secondary);').classes('mb-4')
+
+        _render_readings_help('en')
 
         h3('Text Position (for join detection)', classes='text-lg font-semibold mb-2 mt-2', style='color: var(--text-primary);')
         _md('''
@@ -1862,7 +1925,7 @@ This page enables convenient continuous reading of a full manuscript, synchroniz
 - **Edit & Comment:** Submit corrections or add scholarly comments for the benefit of the entire research community, or for yourself (requires login)
 - **PGP Info:** If Princeton Geniza Project data is available, an information panel is displayed with transcriptions, description, tags, and dating (see [PGP Data](#help-pgp) above)
 - **Volume Selector:** Manuscripts with multiple microfilm scans (~1.5% of the collection) show a volume dropdown. Each volume shows its own images and transcription, and page navigation stays within the chosen volume
-''' + _dictionary_bullets('en')).style('color: var(--text-secondary);')
+''' + _word_places_bullet('en') + _dictionary_bullets('en')).style('color: var(--text-secondary);')
 
     # === Pick from the shelf (where the shelf tree is served) ===
     _render_shelf_help('en')
@@ -2086,7 +2149,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
 > Stoekl Ben Ezra, D., Bambaci, L., Kiessling, B., Lapin, H., Ezer, N., Lolli, E., Rustow, M., Dershowitz, N., Kurar Barakat, B., Gogawale, S., Shmidman, A., Lavee, M., Siew, T., Raziel Kretzmer, V., Vasyutinsky Shapira, D., Olszowy-Schlanger, J., & Gila, Y. (2025). MiDRASH Automatic Transcriptions of the Cairo Geniza Fragments [Data set]. Zenodo.
 > https://doi.org/10.5281/zenodo.17734473
-
+{reading}
 האתר מושך מידע ותמונות מ:
 - **הספרייה הלאומית של ישראל**
 - **ספריית הבודליאנה** באוקספורד
@@ -2095,7 +2158,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 *הערה:* חלק משרתי הספריות עשויים לחסום גישה מרשתות שאינן ביתיות (למשל, נקודה חמה מטלפון נייד).
 
 **חדשים באתר?** בעמוד **[התחילו כאן](/start)** שבתפריט תמצאו נקודות פתיחה מודרכות: כתבי יד לעיון, חיפושים מוכנים לניסיון וכניסה לכלי המחקר.
-        ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
+        '''.replace('{reading}', _reading_note('he')), extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
     _render_shortcuts_help('he')
 
@@ -2154,6 +2217,8 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
 כל עמוד הוא תוצאה אחת. הכרטיס שלה מציין היכן נמצאה ההתאמה — בתעתיק האוטומטי, במהדורת FGP או במהדורת PGP, יחד עם מי שיש לזקוף לזכותו את התעתיק — וכל מהדורה נפתחת כשההתאמה מסומנת בה. כשלא ניתן היה לזהות את העמוד של מהדורה, התוצאה אומרת זאת, והמהדורה מוצגת לצד העמוד שבו נפתח כתב היד. ניקוד וסימנים במהדורה אינם מונעים התאמה: מילה מנוקדת נמצאת לפי כתיבה ללא ניקוד. חיפוש בתוך התוצאות שומר על הבחירה של החיפוש שהוא מצמצם.
             ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
+
+        _render_readings_help('he')
 
         h3('מיקום בטקסט (לאיתור צירופים)', classes='text-lg font-semibold mb-2 mt-2', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
@@ -2677,7 +2742,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - **עריכה והערות:** הגישו תיקונים או הוסיפו הערות מחקריות לטובת כלל קהילת החוקרים, או לעצמכם (דורש התחברות)
 - **מידע PGP:** אם קיים מידע מפרויקט הגניזה של פרינסטון, יוצג פאנל מידע עם תעתוקים, תיאור, תגיות ותיארוך (ראו [מידע PGP](#help-pgp) לעיל)
 - **בורר כרכים:** בכתבי יד שיש להם כמה סריקות מיקרופילם (כ-1.5% מהאוסף) מופיע תפריט לבחירת כרך. לכל כרך מוצגות התמונות והתעתוק שלו, וניווט העמודים נשאר בתוך הכרך שנבחר
-''' + _dictionary_bullets('he'), extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
+''' + _word_places_bullet('he') + _dictionary_bullets('he'), extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
     # === Pick from the shelf (where the shelf tree is served) ===
     _render_shelf_help('he')

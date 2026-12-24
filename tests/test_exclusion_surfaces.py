@@ -2917,9 +2917,9 @@ def test_a_result_grouped_by_page_names_every_text_that_matched_in_src(window, e
     w = window
     _search(w, [_grouped(A, 1), _res(B, 1)])
     item = w.results_table.item(_row_of(w, A)[0], w.COL_SRC)
-    assert item.text() == "FGP, V0.8"
-    assert item.toolTip() == "Matched in: FGP edition (Team Seven), Automatic transcription"
-    assert w.results_table.item(_row_of(w, B)[0], w.COL_SRC).text() == "V0.8"
+    assert item.text() == "FGP, MiDRASH-v0.8"
+    assert item.toolTip() == "Matched in: FGP edition (Team Seven), Automatic transcription (MiDRASH-v0.8)"
+    assert w.results_table.item(_row_of(w, B)[0], w.COL_SRC).text() == "MiDRASH-v0.8"
     assert not w.results_table.isColumnHidden(w.COL_SRC)          # shown for an edition match
 
 

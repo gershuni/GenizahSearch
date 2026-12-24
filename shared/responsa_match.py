@@ -734,7 +734,7 @@ def _separator(gap_val, flex):
     """The text between two words: non-word characters, with up to *gap_val* words."""
     if gap_val == 0:
         return r'[^\w֐-׿\']*' if flex else r'[^\w֐-׿\']+'
-    return rf'(?:[^\w֐-׿\']+{Config.WORD_TOKEN_PATTERN}){{0,{gap_val}}}[^\w֐-׿\']+'
+    return rf'(?:[^\w֐-׿\']+{Config.GAP_WORD_PATTERN}){{0,{gap_val}}}[^\w֐-׿\']+'
 
 
 @dataclass
@@ -1383,7 +1383,7 @@ def _line_word_separator(gap, flex=False):
     spacing and no gap, none at all (שלוםעולם, as _separator)."""
     if not gap:
         return r'[^\S\n]*' if flex else r'[^\S\n]+'
-    return r'(?:[^\S\n]+\S+){0,' + str(int(gap)) + r'}[^\S\n]+'
+    return r'(?:[^\S\n]+' + Config.NOT_A_BREAK + r'\S+){0,' + str(int(gap)) + r'}[^\S\n]+'
 
 
 def _line_flex_pattern(word):

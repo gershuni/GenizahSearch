@@ -24,10 +24,13 @@ from desktop.widgets.icons import describe_version
 from desktop.widgets.line_ends import LineEnds
 from desktop.widgets.line_number_text_edit import apply_line_numbered_text
 from genizah_core import tr
+from desktop import readings_view
+from shared.new_readings import SOURCE as READING_SOURCE
 
 V08 = {"source": "original"}
 #: Not a correction or a reader's version: rebuilt for each page from its sources.
-_NOT_OWN = ("original", "header", "pgp_edition", "pgp_translation", "fgp_edition", "fgp_translation", None)
+_NOT_OWN = ("original", "header", "pgp_edition", "pgp_translation", "fgp_edition", "fgp_translation",
+            READING_SOURCE, None)
 
 
 # ── Edit mode ────────────────────────────────────────────────────────────────────────────────────
@@ -159,12 +162,13 @@ def put_back(control, setter, value):
 # ── The "Version" chooser ────────────────────────────────────────────────────────────────────────
 
 def only_v08(combo):
-    """*combo* with the page's automatic transcription alone, until the page's versions arrive."""
+    """*combo* with the page's automatic transcriptions alone, until the page's versions arrive."""
     was = combo.blockSignals(True)
     combo.clear()
-    combo.addItem("V0.8", dict(V08))
+    readings_view.add_automatic(combo)
+    choose(combo)
     combo.setToolTip("")
-    combo.setEnabled(False)
+    combo.setEnabled(combo.count() > 1)
     combo.blockSignals(was)
 
 
@@ -230,10 +234,11 @@ def _is_page(held, page):
     return bool(held and page) and held[:2] == page[:2] and held[2] in (None, page[2])
 
 
-def page_drawn(win, page):
+def page_drawn(win, page, **reading):
     """Browse is about to draw *page* (None: a message that there is none) as V0.8. The chooser is
     emptied for another page and names V0.8. True when *page* is the one being edited: it is on
-    screen, with what the reader typed, and neither it nor the chooser is touched."""
+    screen, with what the reader typed, and neither it nor the chooser is touched. *reading*: the page
+    and the search for its second automatic transcription (readings_view.set_page)."""
     held = getattr(win, "_browse_versions_page", None)
     same = _is_page(held, page)
     if same and getattr(win, "browse_edit_mode", False):
@@ -242,7 +247,9 @@ def page_drawn(win, page):
     if combo is None or getattr(win, "browse_reading_desk_active", False):       # the desk's chooser
         return False
     win._browse_versions_page = page
+    readings_view.set_page(combo, **(reading or {"uid": None}))
     if same:
+        readings_view.offer(combo)
         choose(combo, V08)
         return False
     kept = win.__dict__.setdefault("_browse_own_versions", {})
@@ -263,6 +270,7 @@ def versions_fetched_for(win, sys_id, page_num):
     if held and held[:2] == (sys_id, page_num):
         return win.browse_original_page_text
     win._browse_versions_page = (sys_id, page_num, None)
+    readings_view.set_page(win.browse_version_combo, None)
     return None
 
 

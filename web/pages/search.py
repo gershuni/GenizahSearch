@@ -43,7 +43,7 @@ from web.pages.search_state import (
     delete_search_history_entry, clear_search_history,
     domain_display_name,
     persist_search_snapshot, clear_search_snapshot, clear_search_filters,
-    get_search_active_snapshot, restore_search_snapshot, responsa_note_of,
+    get_search_active_snapshot, drop_results_of_other_readings, restore_search_snapshot, responsa_note_of,
     compact_result_rows, preview_shows_final_rows, engine_mode,
     run_filter_state, apply_run_filter_state, save_post_filters_with_run,
     live_search_run, start_search_run, url_stamp_of, apply_run_start_snapshot, save_search_run,
@@ -55,6 +55,7 @@ from shared.search_box_input import TEXT_MODES, search_box_input_kind
 from shared.search_mode_examples import mode_lead, mode_placeholder
 from web.catalog_assets import CATALOG_TRANSLATIONS_TOOLTIP, NEAR_SPELLINGS_MODES, catalog_available
 from shared.near_spellings import near_spellings_tooltip
+from shared.new_readings import result_text
 from web.home_query import home_query_target
 from web.pages.search_results import (
     toggle_expansion as _toggle_expansion,
@@ -100,10 +101,10 @@ from web.pages.search_helpers import tag_result_shelfmark
 from web.search_load_control import enrichment_batch_slot
 from web.research_jobs import (ResearchJobError, consume_editions_skipped, consume_time_limit_stop,
                                 run_research_call, shared_time_limit, with_request_settings)
-from web.pages.search_editions import (MATCHED_IN_FILTER_LABELS, NARROWED_CLASS, NO_SOURCES_MODES,
+from web.pages.search_editions import (matched_in_filter_label, NARROWED_CLASS, NO_SOURCES_MODES,
                                        SEARCH_ALL_SOURCES, apply_matched_in_filter,
                                        drop_source_choice, edition_text, editions_count_suffix,
-                                       matched_in_filter_count_note,
+                                       matched_in_filter_count_note, shown_text_name,
                                        source_choices, sources_notice, sources_tooltip)
 from web.pages.search_input_notice import InputNotice
 from web.pages.search_badge_menus import BadgeFilters, domain_filter_text, split_by_domains
@@ -313,6 +314,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     retire_old_saved_filters('search', run_key='search_last_run', reset={
         'search_results': [], 'search_last_run': None, 'search_refinement_chain': [],
         'search_result_count_capped': False, 'search_result_partial': False})
+    drop_results_of_other_readings()
     _saved_active_snapshot = get_search_active_snapshot(initial_run)
     _saved_results = (
         _saved_active_snapshot.get('results', [])
@@ -2696,11 +2698,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
             _update_vs_strip()
 
-            # Filters Panel (initially hidden)
+            # Filters Panel (initially hidden), in the bar that stays while the list scrolls: its
+            # button is there too, and the panel opens under it wherever the reader is.
             filters_visible = {'value': False}
-            filters_panel = ui.column().classes('w-full px-4 py-3 gap-3').style(
-                'background: var(--bg-tertiary); border-bottom: 1px solid var(--border-light);'
-            )
+            with results_sticky:
+                filters_panel = ui.column().classes('w-full px-4 py-3 gap-3 results-filters-panel').style(
+                    'background: var(--bg-tertiary); border-bottom: 1px solid var(--border-light);'
+                )
+            filters_panel.move(results_sticky, target_index=1)      # under the buttons, over the page numbers
             filters_panel.set_visibility(False)
             with filters_panel:
                 with ui.row().classes('w-full gap-2 items-center'):
@@ -3318,14 +3323,15 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             display = res.get('display', {})
             shelfmark = (display.get('shelfmark', '') or '').lower()
             title = (display.get('title', '') or '').lower()
-            snippet = (res.get('snippet', '') or '').lower()
+            # Without the hit's * marks: words pasted from the card, as it shows them, are found too.
+            snippets = [(res.get(k) or '').lower().replace('*', '') for k in ('snippet', 'snippet_shown')]
 
             # All filters must match
             if shelfmark_filter and shelfmark_filter not in shelfmark:
                 continue
             if title_filter and not title_matches(title, title_filter, title_box.mode):  # shared/title_filter.py
                 continue
-            if snippet_filter and snippet_filter not in snippet:
+            if snippet_filter and not any(snippet_filter in s for s in snippets):
                 continue
 
             filtered.append(res)
@@ -3782,13 +3788,17 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 full_text = _ed_texts.get(id(res), '')
             elif not full_text and res.get('uid') and state.searcher:
                 try:
-                    full_text = state.searcher.get_full_text_by_id(res.get('uid')) or ''
+                    full_text = await run.io_bound(result_text, res)
+                    if full_text is None:       # '': its text cannot be read now, and gets no substitute
+                        full_text = state.searcher.get_full_text_by_id(res.get('uid')) or ''
                 except Exception:
                     full_text = ''
             snippet = res.get('snippet', '').replace('*', '')
             text = full_text or res.get('full_text_excerpt', '') or snippet
 
-            compiled_text.append(f"=== {i}. {shelfmark} ===\n{text}\n")
+            source = shown_text_name(res)      # whose text it is, as the version chooser names it
+            head = f"{shelfmark} ({source})" if source else shelfmark
+            compiled_text.append(f"=== {i}. {head} ===\n{text}\n")
 
         final_text = '\n'.join(compiled_text)
         await copy_text_to_clipboard(
@@ -4795,7 +4805,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         if search_state.scholarly_filter != 'all' and search_state.scholarly_checked:
             count_parts.append(tr('Has scholarly transcription') if search_state.scholarly_filter == 'only_scholarly' else tr('No scholarly transcription'))
         if search_state.matched_in_filter != 'all':
-            count_parts.append(tr(MATCHED_IN_FILTER_LABELS[search_state.matched_in_filter]))
+            count_parts.append(matched_in_filter_label(search_state.matched_in_filter))
         if search_state.library_filter:
             count_parts.append(tr('Library filter'))
         if count_parts:
@@ -5262,7 +5272,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             if search_state.scholarly_filter != 'all' and search_state.scholarly_checked:
                 count_parts.append(tr('Has scholarly transcription') if search_state.scholarly_filter == 'only_scholarly' else tr('No scholarly transcription'))
             if search_state.matched_in_filter != 'all':
-                count_parts.append(tr(MATCHED_IN_FILTER_LABELS[search_state.matched_in_filter]))
+                count_parts.append(matched_in_filter_label(search_state.matched_in_filter))
             if search_state.library_filter:  # Indicator in the library-active branch
                 count_parts.append(tr('Library filter'))
             results_count.text = f"{showing} {tr('of')} {_results_text(search_state.results)} ({', '.join(count_parts)}){_downgrade_suffix()}"
@@ -5313,7 +5323,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         if search_state.scholarly_filter != 'all' and search_state.scholarly_checked:
             count_parts.append(tr('Has scholarly transcription') if search_state.scholarly_filter == 'only_scholarly' else tr('No scholarly transcription'))
         if search_state.matched_in_filter != 'all':
-            count_parts.append(tr(MATCHED_IN_FILTER_LABELS[search_state.matched_in_filter]))
+            count_parts.append(matched_in_filter_label(search_state.matched_in_filter))
         if search_state.library_filter:
             count_parts.append(tr('Library filter'))
         if count_parts:

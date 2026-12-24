@@ -37,6 +37,7 @@ from shared.dictionary_switch import OFF, read_switch, serves
 from shared.edition_search_text import CLEANER_VERSION, SOURCE_FGP, SOURCE_PGP, search_text
 from shared.editions_indexer import (DB_DIRNAME, REQUIRED_FIELDS, UID_PREFIX, default_generation_dir,
                                      edition_header, read_generation)
+from shared.new_readings import FILTER_NEW, filter_since, is_new
 from shared.thread_local_db import sqlite_file_uri
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -909,6 +910,8 @@ def matched_in(row: Dict[str, Any], kind: Optional[str]) -> bool:
     """Does *row* pass the "Matched in" filter set to *kind* (None or ``all``: every row)?"""
     if not kind or kind == "all":
         return True
+    if kind.partition(":")[0] == FILTER_NEW:
+        return is_new(row, filter_since(kind))
     return kind in matched_kinds(row)
 
 

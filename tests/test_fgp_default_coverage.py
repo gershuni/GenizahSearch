@@ -532,7 +532,7 @@ class TestWiring:
     def test_web_version_selector_uses_policy(self):
         src = _read("web/components/version_selector.py")
         assert "choose_default_source" in src
-        assert "shorter than V0.8" in src  # demotion hint
+        assert "shorter than MiDRASH-v0.8" in src  # demotion hint
         assert "full_original_text" in src  # whole-MS baseline plumbed in
 
     def test_web_version_selector_honors_v08_must_contain_before_legacy_pgp_fallback(self):
@@ -568,7 +568,7 @@ class TestWiring:
     def test_desktop_uses_policy(self):
         src = _read("genizah_app.py")
         assert "choose_default_source" in src
-        assert "shorter than V0.8" in src
+        assert "shorter than MiDRASH-v0.8" in src
 
     def test_desktop_selector_methods_are_context_parametrized(self):
         # Regression guard: the shared desktop selector helpers must
@@ -591,4 +591,4 @@ class TestWiring:
     def test_hint_is_translated(self):
         from shared import genizah_translations as t
 
-        assert t.TRANSLATIONS.get("shorter than V0.8")
+        assert t.TRANSLATIONS.get("shorter than MiDRASH-v0.8")

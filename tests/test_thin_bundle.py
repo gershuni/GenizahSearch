@@ -309,6 +309,9 @@ def _expected_downloaded(tmp_path):
     editions = os.path.join(root, EDITIONS_DIRNAME)
     index |= {rel(editions), rel(editions_index.staged_dir(editions)),
               rel(editions + editions_index.PREVIOUS_SUFFIX), rel(editions_index.inputs_cache_path(editions))}
+    readings = os.path.join(root, 'Readings')      # desktop/readings_index.py: the same lifecycle
+    index |= {rel(readings), rel(editions_index.staged_dir(readings)), rel(readings + editions_index.PREVIOUS_SUFFIX),
+              rel(readings) + '.research-lease.sqlite3'}
     before = set(os.listdir(root))
     with index_leases([editions]):
         pass
@@ -694,7 +697,7 @@ def _published(artifacts, sequence=5, key=(KEY_ID, KEY)):
 
 def test_the_first_run_set_is_the_index_and_every_database_but_visual_similarity(ctb):
     assert {s.name for s in dc.SPECS if ctb.recommended(s)} == \
-        {s.name for s in dc.SPECS if s.kind != dc.FILE} - {'visual_similarity.db'}
+        {s.name for s in dc.SPECS if s.kind != dc.FILE} - {'visual_similarity.db', 'readings.db', 'word_positions.db'}
 
 
 OFFLINE_PACK = ['GenizahSearch-data-5-index-1of2.zip', 'GenizahSearch-data-5-index-2of2.zip',

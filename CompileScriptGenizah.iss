@@ -201,6 +201,10 @@ begin
   AddDownloaded(DataDir + 'nli_data\nli_crossref.db.tmp');
   AddDownloaded(DataDir + 'fgp_data\fgp_transcriptions.db');
   AddDownloaded(DataDir + 'fgp_data\fgp_transcriptions.db.tmp');
+  AddDownloaded(DataDir + 'readings_data\readings.db');
+  AddDownloaded(DataDir + 'readings_data\readings.db.tmp');
+  AddDownloaded(DataDir + 'word_positions_data\word_positions.db');
+  AddDownloaded(DataDir + 'word_positions_data\word_positions.db.tmp');
   AddDownloaded(DataDir + 'catalog_data\catalog_text.db');
   AddDownloaded(DataDir + 'catalog_data\catalog_text.db.tmp');
   AddDownloaded(DataDir + 'shelfmark_tree_data\shelfmark_tree.db');
@@ -233,11 +237,18 @@ begin
   AddDownloaded(IndexDir + 'Editions.prev');
   AddDownloaded(IndexDir + 'Editions.inputs.json');
   AddDownloaded(IndexDir + 'Editions.research-lease.sqlite3');
+  // The newer automatic readings' index, built here from readings.db (desktop/readings_index.py).
+  AddDownloaded(IndexDir + 'Readings');
+  AddDownloaded(IndexDir + 'Readings.new');
+  AddDownloaded(IndexDir + 'Readings.prev');
+  AddDownloaded(IndexDir + 'Readings.research-lease.sqlite3');
   // Folders the deletion may leave empty: removed only when empty.
   AddFolder(DataDir + 'pgp_data');
   AddFolder(DataDir + 'fist_data');
   AddFolder(DataDir + 'nli_data');
   AddFolder(DataDir + 'fgp_data');
+  AddFolder(DataDir + 'readings_data');
+  AddFolder(DataDir + 'word_positions_data');
   AddFolder(DataDir + 'catalog_data');
   AddFolder(DataDir + 'shelfmark_tree_data');
   AddFolder(DataDir + 'corpus');

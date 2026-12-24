@@ -108,7 +108,8 @@ DESKTOP_MODULES = [
     "desktop/startup_tips.py",           # one tip at each start
     "desktop/marks_legend.py",           # the Genuzot marks legend "?" (GS-274)
     "desktop/visual_similarity_button.py",  # "Visual Similarity (N)" in Browse and the viewer
-    "desktop/word_places.py",  # Browse: a word's place on the image, and the word at a place
+    "desktop/word_place_mark.py",  # how a marked word is drawn on the image, and the reader's choices of it
+    "desktop/word_places.py",  # Browse and the Manuscript Viewer: a word's place on the image, and the word at a place
     "desktop/word_places_views.py",  # the same on the Reading Desk and in All pages
     "desktop/help_button.py",            # the "?" opening Help at a section; F1 in a window of its own
     "desktop/version_history.py",        # What's New in every version + update notes
@@ -141,6 +142,9 @@ DESKTOP_MODULES = [
     "desktop/export_save.py",
     # the scholarly transcriptions' index, built and promoted in the background.
     "desktop/editions_index.py",
+    # MiDRASH-Dicta: its index, and its text in the version choosers.
+    "desktop/readings_index.py",
+    "desktop/readings_view.py",
     # a search hit opens on its scholarly transcription, its match marked.
     "desktop/edition_view.py",
     # Browse's search hit: the folio a result opened on, its hit scrolled to, kept out of

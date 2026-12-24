@@ -42,6 +42,9 @@ def test_filter_results_opens_its_panel_and_the_exports_are_one_menu():
         seen['closed'] = state(a, btn)
         _fire(a, btn, 'click')
         seen['open'] = state(a, btn)
+        with a._client:     # opened far down the list, it is in the bar that stays, under its button
+            seen['bar'] = [' '.join(e.classes) for e in _filters_panel(a).parent_slot.parent.default_slot.children]
+            seen['bar_stays'] = 'results-sticky' in _filters_panel(a).parent_slot.parent.classes
         _fire(a, btn, 'click')
         seen['closed_again'] = state(a, btn)
         export = _element(a, ui.button, lambda e: 'results-export-btn' in e.classes)
@@ -56,6 +59,8 @@ def test_filter_results_opens_its_panel_and_the_exports_are_one_menu():
     assert seen['tooltip_label'] == 'Filter Results'
     assert seen['closed'] == (False, True, None), seen
     assert seen['open'] == (True, False, 'primary'), seen
+    assert seen['bar_stays'] and [k for c in seen['bar'] for k in c.split() if k.startswith('results-')] == [
+        'results-header', 'results-filters-panel', 'results-top-row'], seen['bar']
     assert seen['closed_again'] == (False, True, None), seen
     assert seen['export_label'] == 'Export'
     assert seen['more_menu'] is False

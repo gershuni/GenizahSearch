@@ -307,7 +307,7 @@ def test_a_version_is_chosen_from_a_list_at_the_line(desk):
     w._on_browse_link_clicked(QUrl(f"genizah://rd-version/{_SID}"))
     menu = next(m for m in w.findChildren(QMenu) if m.isVisible())
     actions = menu.actions()
-    assert [(a.text(), a.isChecked()) for a in actions] == [(f"{tr('Edition')}: A. && B.", True), ("V0.8 (HTR)", False)]
+    assert [(a.text(), a.isChecked()) for a in actions] == [(f"{tr('Edition')}: A. && B.", True), ("MiDRASH-v0.8 (HTR)", False)]
     actions[1].trigger()
     menu.close()
     assert "T-S 1 page 1" in w.browse_text.toPlainText() and "the edition" not in w.browse_text.toPlainText()

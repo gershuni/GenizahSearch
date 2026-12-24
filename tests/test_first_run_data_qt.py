@@ -116,6 +116,8 @@ def every_offer(letter=False):
     if letter:
         offers[dc.LETTER_LEVEL_NAME] = offer(dc.LETTER_LEVEL_NAME, 60 * MB, 120 * MB)
     offers.update({n: offer(n, 10 * MB, 20 * MB) for n in DATABASES})
+    offers['readings.db'] = offer('readings.db', 40 * MB, 60 * MB)
+    offers['word_positions.db'] = offer('word_positions.db', 40 * MB, 60 * MB)
     offers['visual_similarity.db'] = offer('visual_similarity.db', 50 * MB, 60 * MB)
     offers[dc.CORPUS_NAME] = offer(dc.CORPUS_NAME, 30 * MB, 90 * MB)
     return offers
@@ -346,7 +348,7 @@ def test_only_missing_items_are_listed_and_one_not_offered_is_named(disk):
     offers = every_offer()
     del offers['fgp_transcriptions.db']                       # not published, or not for this version
     b = box_for(disk, verified(offers), index_absent=False)
-    assert [it.name for it in b.items] == ['pgp.db', 'visual_similarity.db', dc.CORPUS_NAME]
+    assert [it.name for it in b.items] == ['pgp.db', 'visual_similarity.db', 'readings.db', 'word_positions.db', dc.CORPUS_NAME]
     assert shown(b.not_offered_label)
     assert b.not_offered_label.text() == ("The update list does not offer these now: Letter-level index, "
                                           "FGP transcriptions.")
@@ -611,7 +613,9 @@ def fakes(monkeypatch):
 def test_download_starts_one_run_with_the_ticked_databases_and_one_index_download(disk, fakes):
     runs, downloads, listed, restarts = fakes
     b = box_for(disk, verified())
-    b.checks['visual_similarity.db'].setChecked(True)         # a non-recommended item ticked
+    b.checks['visual_similarity.db'].setChecked(True)         # the non-recommended items ticked
+    b.checks['readings.db'].setChecked(True)
+    b.checks['word_positions.db'].setChecked(True)
     b.btn_download.click()
     assert b.choice == fr.DOWNLOAD
     assert fr.act(b.win, b) == fr.DOWNLOAD

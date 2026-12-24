@@ -137,6 +137,12 @@ def _consume_last_responsa_downgrade() -> Optional[str]:
 _LAST_SEARCH_CUTOFF = threading.local()
 
 
+def _note_search_failure() -> None:
+    """A part of the search failed and was passed over (logged): what it returns may lack results,
+    so what it lacks is no proof of absence (shared/new_readings.py)."""
+    _LAST_SEARCH_CUTOFF.value = {**peek_search_cutoff(), 'failed': True}
+
+
 def _note_search_cutoff(capped=False, interrupted=False, partial=False) -> None:
     """Add to the current search's cut-off signal (any part of it can say so).
     *partial*: matches across pages were left out by the search's own rule (a star
@@ -150,6 +156,8 @@ def _note_search_cutoff(capped=False, interrupted=False, partial=False) -> None:
         # 'limited': a candidate limit cut it too, which reading every candidate completes.
         value['partial'] = True
         value['limited'] = bool(cur.get('limited', cur['capped'] and not cur.get('partial')) or capped)
+    if cur.get('failed'):
+        value['failed'] = True      # _note_search_failure
     _LAST_SEARCH_CUTOFF.value = value
 
 
@@ -218,6 +226,11 @@ def consume_last_search_cutoff() -> dict:
     value = getattr(_LAST_SEARCH_CUTOFF, 'value', None)
     _LAST_SEARCH_CUTOFF.value = None
     return value or {'capped': False, 'interrupted': False}
+
+
+def peek_search_cutoff() -> dict:
+    """The cut-off signal so far (consume_last_search_cutoff), left in place."""
+    return dict(getattr(_LAST_SEARCH_CUTOFF, 'value', None) or {'capped': False, 'interrupted': False})
 
 
 _EDITIONS_UNAVAILABLE = threading.local()
@@ -1103,7 +1116,7 @@ def _gap_separator(max_gap):
         # Flexible separator (any non-word char)
         return _SEPARATOR_CLASS + '+'
     # Gap logic
-    return rf'(?:{_SEPARATOR_CLASS}+{Config.WORD_TOKEN_PATTERN}){{0,{max_gap}}}{_SEPARATOR_CLASS}+'
+    return rf'(?:{_SEPARATOR_CLASS}+{Config.GAP_WORD_PATTERN}){{0,{max_gap}}}{_SEPARATOR_CLASS}+'
 
 
 # _add_bracket_variants of a bare word, as (before, after) around it.
@@ -1290,7 +1303,7 @@ _FUZZY_FOLD_RE = re.compile(_FUZZY_INSERTER[:-1])
 _FUZZY_HELD_CHARS = frozenset(ch for ch in map(chr, range(0x2100)) if _FUZZY_FOLD_RE.match(ch))
 # Between the words of a phrase: Exact's separator, and Exact's gap words.
 _PHRASE_SEP_RE = re.compile(_gap_separator(0))
-_GAP_WORD_RE = re.compile(Config.WORD_TOKEN_PATTERN)
+_GAP_WORD_RE = re.compile(Config.GAP_WORD_PATTERN)
 
 
 class _Span:
@@ -1623,6 +1636,7 @@ class SearchEngine:
         self._index_path = index_path
         self._edition_leaf = bool(edition_leaf)
         self._editions = None
+        self._readings = None           # the readings' index (install_readings: the desktop)
         self._editions_dir = None
         self._editions_wanted = False
         self._edition_generation = {}
@@ -1728,6 +1742,31 @@ class SearchEngine:
         self._editions_wanted = True      # reload_index reopens it
         self._editions = child
         return child is not None
+
+    def install_readings(self, child):
+        """The desktop's second automatic transcription (shared/new_readings.py): *child*, an engine
+        on its index, is searched beside this one's (``_main_leg``) until another, or None, takes
+        its place. On the thread that owns the engine, as install_editions."""
+        before, self._readings = self._readings, child
+        if before is not None:
+            before.close_index()
+
+    def _main_leg(self, query_str, mode, gap, *, _leg=None, preview_callback=None, _feed=None, **args):
+        """The main index's leg of a search, with the readings' results joined in where their index
+        is open. No early rows then: they are the start of the finished list, which the readings'
+        rows change."""
+        child = getattr(self, '_readings', None)
+        if (child is None or child.searcher is None or mode in ('Title', 'Shelfmark')
+                or args.get('corpus_scope') == 'local' or args.get('max_rows')):
+            return self._execute_search_leg(query_str, mode, gap, _leg=_leg, preview_callback=preview_callback,
+                                            _feed=_feed, **args)
+        from shared.new_readings import join_in_process
+        rows = self._execute_search_leg(query_str, mode, gap, _leg=_leg, **args)
+        if child.var_mgr is not self.var_mgr:       # as _editions_for_request
+            child = copy.copy(child)
+            child.var_mgr = self.var_mgr
+        own = {k: v for k, v in args.items() if k not in ('metadata_sys_ids', 'near_spellings', 'max_rows')}
+        return join_in_process(child, rows, query_str, mode, gap, own, grouped=_leg is not None)
 
     def detach_editions(self):
         """Close the editions child for good: reload_index no longer reopens it."""
@@ -4181,6 +4220,7 @@ class SearchEngine:
             raise
         except Exception as e:
             LOGGER.warning("Line-break search query failed: %s", e)
+            _note_search_failure()
             return []
 
         total_hits = len(hits)
@@ -4361,6 +4401,7 @@ class SearchEngine:
                     raise
                 except Exception as e:
                     LOGGER.warning("Line-break search: failed to process hit %s: %s", i, e)
+                    _note_search_failure()
         except InterruptedError:
             was_interrupted = True
             _note_search_cutoff(interrupted=True)
@@ -4652,9 +4693,9 @@ class SearchEngine:
                            and corpus_scope != 'local')
             if reads_main(sources) or mode in ('Title', 'Shelfmark') or corpus_scope == 'local':
                 near = mode == 'Title' and bool((catalog_options or {}).get('near_spellings'))
-                rows = self._execute_search_leg(query_str, mode, gap, preview_callback=preview_callback,
-                                                metadata_sys_ids=metadata_sys_ids, near_spellings=near,
-                                                max_rows=max_rows, **args)
+                rows = self._main_leg(query_str, mode, gap, preview_callback=preview_callback,
+                                      metadata_sys_ids=metadata_sys_ids, near_spellings=near,
+                                      max_rows=max_rows, **args)
                 _EDITIONS_UNAVAILABLE.value = unavailable
                 return rows
             # Editions only, and no editions index open: nothing is searched.
@@ -4678,7 +4719,7 @@ class SearchEngine:
                 and not exclude_words and not ids_only):
             return self._previewed_grouped_rows(query_str, mode, gap, editions, preview_callback, args, edition_args)
         if sources == SOURCES_ALL:
-            main_rows = self._execute_search_leg(query_str, mode, gap, _leg=main_leg, **args)
+            main_rows = self._main_leg(query_str, mode, gap, _leg=main_leg, **args)
         if not _search_interrupted():
             if phase_callback is not None:
                 phase_callback(PHASE_EDITIONS_SEARCH)
@@ -4701,8 +4742,8 @@ class SearchEngine:
             shown[:] = [r['uid'] for r in rows]
             preview_callback(rows)
         if not _search_interrupted():
-            main_rows = self._execute_search_leg(query_str, mode, gap, _leg=main_leg,
-                                                 _feed=PreviewFeed(preview, edition_rows), **args)
+            main_rows = self._main_leg(query_str, mode, gap, _leg=main_leg,
+                                       _feed=PreviewFeed(preview, edition_rows), **args)
         rows = self._grouped_rows(main_rows, edition_rows, main_leg, editions_leg, False)
         if not _search_interrupted():
             check_preview(shown, rows)
@@ -4765,6 +4806,11 @@ class SearchEngine:
         rows, warning = _group_legs(main_rows, edition_rows, main_leg, editions_leg, ids_only)
         if warning:
             _set_last_responsa_downgrade(warning)
+        if getattr(self, '_readings', None) is not None:
+            cut = peek_search_cutoff()
+            if any(cut.get(k) for k in ('capped', 'limited', 'failed', 'interrupted')):
+                from shared.new_readings import not_known_new
+                not_known_new(rows)     # a text not searched to the end may have it (as the website)
         return rows
 
     @bounded_search
@@ -5326,6 +5372,7 @@ class SearchEngine:
                     _tr("Line/position search requires a rebuilt index. Please rebuild the index from Settings to use this feature.")
                 ) from e
             LOGGER.warning("Search query failed to parse/execute for pattern %s: %s", t_query_str, e)
+            _note_search_failure()
             return []
 
         tantivy_elapsed_ms = (time.perf_counter() - tantivy_started) * 1000.0
@@ -5923,6 +5970,7 @@ class SearchEngine:
                     raise
                 except Exception as e:
                     LOGGER.warning("Failed to materialize search hit at position %s: %s", i, e)
+                    _note_search_failure()
         except InterruptedError:
             was_interrupted = True
             if _reading is not None:

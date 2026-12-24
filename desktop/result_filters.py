@@ -14,7 +14,9 @@ from __future__ import annotations
 
 from PyQt6.QtWidgets import QComboBox, QLabel
 
+import genizah_core
 from genizah_core import tr
+from shared import new_readings
 from shared.editions_search import MATCH_KINDS, matched_in, offers_matched_in
 
 #: The "Matched in" filter's values and labels: which kind of text a result matched in --
@@ -27,13 +29,64 @@ MATCHED_IN_LABELS = dict(MATCHED_IN_CHOICES)
 MATCHED_IN_KEYS = frozenset(MATCHED_IN_LABELS)
 
 
+def _known(choice):
+    """Is *choice* a value of the filter: one of the kinds, or the new results of the second automatic
+    transcription (shared/new_readings.py), "new" or "new:2026-12"?"""
+    if choice in MATCHED_IN_KEYS or choice == new_readings.FILTER_NEW:
+        return True
+    try:
+        return str(choice).startswith(new_readings.FILTER_NEW + ':') and bool(
+            new_readings.month_name(new_readings.filter_since(str(choice)), 'en'))
+    except ValueError:
+        return False
+
+
+def _label(key):
+    if key in MATCHED_IN_LABELS:
+        return tr(MATCHED_IN_LABELS[key])
+    since = new_readings.filter_since(key)
+    if since is None:
+        return tr("New results only")
+    return tr("New results since {month}").format(month=new_readings.month_name(since, genizah_core.CURRENT_LANG))
+
+
+def _choices(window):
+    """The combo's values now: All, the new results where there is a second automatic transcription
+    (open, or in the results: a restored search's), the kinds."""
+    new = new_readings.filter_values(new_readings.row_months(getattr(window, 'last_results', None) or ()))
+    return ['all', *new, *(key for key, _label_ in MATCHED_IN_CHOICES if key != 'all')]
+
+
+def _offer_choices(window):
+    """Put ``_choices`` in the combo when they are others than it holds, keeping the one chosen."""
+    combo = getattr(window, 'matched_in_combo', None)
+    if combo is None:
+        return
+    keys, chosen = _choices(window), getattr(window, '_matched_in_state_search', 'all')
+    if keys != [combo.itemData(i) for i in range(combo.count())]:
+        combo.blockSignals(True)
+        combo.clear()
+        for key in keys:
+            combo.addItem(_label(key), key)
+        combo.blockSignals(False)
+        window.lbl_matched_in.setText((tr("Matched in") + (" / " + tr("What's new") if len(keys) > len(MATCHED_IN_KEYS)
+                                                           else "")) + ":")
+    at = combo.findData(chosen)
+    if at < 0:                       # a month no batch was added in: nothing is hidden behind it
+        window._matched_in_state_search, at = 'all', 0
+    if at != combo.currentIndex():
+        combo.blockSignals(True)
+        combo.setCurrentIndex(at)
+        combo.blockSignals(False)
+
+
 def restore_matched_in_choice(window, choice):
     """Put a saved "Matched in" choice in place (session JSON) on *window*, without saving it
     again, and show/hide the control to match its current results. Anything but a known value
     (an older file, a damaged one, or New's reset) falls back to 'all' -- never left on a row
     the combo does not offer. A function, not a method: restore_sources_choice's pattern
     (desktop/search_sources.py)."""
-    window._matched_in_state_search = choice if choice in MATCHED_IN_KEYS else 'all'
+    window._matched_in_state_search = choice if _known(choice) else 'all'
     combo = getattr(window, 'matched_in_combo', None)
     if combo is not None:
         idx = combo.findData(window._matched_in_state_search)
@@ -66,8 +119,8 @@ def add_matched_in_filter(window, row):
 def matched_in_status_note(choice):
     """' (Automatic transcription)' etc. on the results line while the filter narrows them,
     else ''."""
-    if choice not in (None, 'all') and choice in MATCHED_IN_LABELS:
-        return f" ({tr(MATCHED_IN_LABELS[choice])})"
+    if choice not in (None, 'all') and _known(choice):
+        return f" ({_label(choice)})"
     return ''
 
 
@@ -82,7 +135,7 @@ def on_matched_in_changed(window, _index=None):
     """Apply the chosen "Matched in" filter to the shown results, and remember it."""
     combo = getattr(window, 'matched_in_combo', None)
     choice = combo.currentData() if combo is not None else None
-    window._matched_in_state_search = choice if choice in MATCHED_IN_KEYS else 'all'
+    window._matched_in_state_search = choice if _known(choice) else 'all'
     window._apply_results_table_filters()
     window._schedule_session_save()
 
@@ -91,6 +144,8 @@ def update_matched_in_visibility(window):
     """Show/hide the "Matched in" filter based on whether the results offer it (a search
     that read the scholarly editions, grouped by page: shared.editions_search.offers_matched_in)."""
     shown = offers_matched_in(getattr(window, 'last_results', None) or [])
+    if shown:
+        _offer_choices(window)
     window._refresh_matched_in_counts()
     for name in ('lbl_matched_in', 'matched_in_combo'):
         widget = getattr(window, name, None)
@@ -105,7 +160,8 @@ def matched_in_counts(window):
     filters. Each row's own 'sources'/'members' decide its kinds; nothing here is fetched
     asynchronously, so a count is never partial once there are results to count."""
     results = getattr(window, 'last_results', None) or []
-    return {kind: sum(1 for r in results if matched_in(r, kind)) for kind in MATCH_KINDS}
+    return {kind: sum(1 for r in results if matched_in(r, kind)) 
+            for kind in (*MATCH_KINDS, *(k for k in _choices(window) if k.startswith(new_readings.FILTER_NEW)))}
 
 
 def refresh_matched_in_counts(window):
@@ -119,11 +175,10 @@ def refresh_matched_in_counts(window):
     counts = window._matched_in_counts()
     for i in range(combo.count()):
         key = combo.itemData(i)
-        label = MATCHED_IN_LABELS.get(key, key)
         if key in (None, 'all'):
-            combo.setItemText(i, tr(label))
+            combo.setItemText(i, tr(MATCHED_IN_LABELS['all']))
         else:
-            combo.setItemText(i, f"{tr(label)} ({counts.get(key, 0)})")
+            combo.setItemText(i, f"{_label(key)} ({counts.get(key, 0)})")
 
 
 # -- The Printed filter's counts ------------------------------------

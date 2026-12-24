@@ -57,6 +57,7 @@ from shared.export_utils import (
     site_name,
 )
 from shared.fgp_service import FGP_ATTRIBUTION
+from shared.new_readings import SOURCE as READING_SOURCE, month_name, named_months, open_readings
 
 
 # ---------------------------------------------------------------------------
@@ -85,7 +86,19 @@ from shared.fgp_service import FGP_ATTRIBUTION
 # HTR text, so it must resolve to the MiDRASH credit rather than to nothing.
 HTR_SOURCES = (None, '', 'original', 'V0.7', 'V0.8')
 
+#: What readers see for the automatic transcriptions. The stored values stay 'V0.8' / 'V0.7'.
+MIDRASH_V08_NAME = 'MiDRASH-v0.8'
+_SOURCE_NAMES = {'V0.8': MIDRASH_V08_NAME, 'original': MIDRASH_V08_NAME, 'V0.7': 'MiDRASH-v0.7'}
+
+
+def shown_source_name(source: Optional[str]) -> str:
+    """A result's or a version's ``source`` as a reader sees it; any other value unchanged."""
+    return _SOURCE_NAMES.get(source or '', source or '')
+
+
 KIND_HTR = 'htr'
+# MiDRASH-Dicta (shared/new_readings.py): MiDRASH's transcriptions, revised by Dicta.
+KIND_READING = 'reading'
 KIND_FGP = 'fgp'
 KIND_PGP = 'pgp'
 KIND_TRANSLATION = 'translation'
@@ -107,6 +120,11 @@ KIND_NONE = 'none'
 # Hebrew wants "תרגום לעברית". Each language owns its own word order.
 _LABELS_EN: Dict[str, str] = {
     'htr_heading': "Transcription: automatic (MiDRASH)",
+    'reading_heading': "Transcription: automatic (%s, {month})" % READING_SOURCE,
+    'reading_basis': ("Based on MiDRASH Automatic Transcriptions (CC BY 4.0), revised by Dicta against "
+                      "the manuscript images using Gemini 3.8 Flash"),
+    'reading_inline': ("the automatic transcription %s ({month}), revised by Dicta against the manuscript "
+                       "images using Gemini 3.8 Flash, based on MiDRASH's transcriptions (CC BY 4.0)," % READING_SOURCE),
     'fgp_heading': "Transcription: Friedberg Genizah Project",
     'pgp_heading': "Transcription: Princeton Geniza Project",
     'translation_heading': "Translation",
@@ -145,6 +163,11 @@ _LABELS_EN: Dict[str, str] = {
 
 _LABELS_HE: Dict[str, str] = {
     'htr_heading': "תעתיק אוטומטי (MiDRASH)",
+    'reading_heading': "תעתיק אוטומטי (%s, {month})" % READING_SOURCE,
+    'reading_basis': ("מבוסס על התעתיקים האוטומטיים של MiDRASH ‏(CC BY 4.0), בעיבוד דיקטה מול צילומי "
+                      "כתבי היד באמצעות Gemini 3.8 Flash"),
+    'reading_inline': ("התעתיק האוטומטי %s ({month}), בעיבוד דיקטה מול צילומי כתבי היד באמצעות "
+                       "Gemini 3.8 Flash, שמקורו בתעתיקי MiDRASH ‏(CC BY 4.0)," % READING_SOURCE),
     'fgp_heading': "תעתיק: פרויקט הגניזה של פרידברג",
     'pgp_heading': "תעתיק: פרויקט הגניזה של פרינסטון",
     'translation_heading': "תרגום",
@@ -229,7 +252,7 @@ class TranscriptionCredit:
     citation_lines: List[str] = field(default_factory=list)
     site_lines: List[str] = field(default_factory=list)
     #: True when `citation_lines` carries the MiDRASH citation. Lets a caller
-    #: assert the rule (MiDRASH is credited only for HTR) without string-matching.
+    #: assert the rule (MiDRASH is credited only for HTR and the text made from it) without string-matching.
     credits_midrash: bool = False
 
     def all_lines(self) -> List[str]:
@@ -270,12 +293,23 @@ def resolve_transcription_credit(
     source = info.get('source')
     labels = _labels(lang)
 
+    # --- MiDRASH-Dicta: made from MiDRASH's transcriptions, so MiDRASH is cited, and the
+    # change to its text stated (CC BY 4.0 asks for both). ---------
+    if source == READING_SOURCE:
+        return TranscriptionCredit(
+            kind=KIND_READING,
+            heading=labels['reading_heading'].format(month=month_name(info['added'], lang)),
+            citation_lines=[labels['reading_basis'], *MIDRASH_CREDIT_LINES],
+            site_lines=_site_lines(lang),
+            credits_midrash=True,
+        )
+
     if source not in HTR_SOURCES and source not in (
         KIND_FGP, KIND_PGP, KIND_TRANSLATION, KIND_USER, KIND_PENDING,
     ):
         source = None  # unknown → treat as the plain HTR text (see docstring)
 
-    # --- The automatic transcription: the ONE case MiDRASH is owed. ---------
+    # --- The automatic transcription as MiDRASH published it. ---------
     if source in HTR_SOURCES:
         return TranscriptionCredit(
             kind=KIND_HTR,
@@ -387,6 +421,24 @@ def resolve_transcription_credit(
         )
 
     raise AssertionError('unreachable: source %r escaped every branch' % (source,))
+
+
+def reading_credit_lines(rows, *, lang: str = 'en') -> List[str]:
+    """What an export of many results adds to MiDRASH's citation when some of *rows* are from
+    MiDRASH-Dicta: its name, when it was added, and what Dicta changed. [] when none is."""
+    return _reading_lines(named_months(rows), lang)
+
+
+def served_reading_lines(lang: str = 'en') -> List[str]:
+    """The same line for the site's own pages (Home, About, Help), naming every batch served;
+    [] while none is."""
+    readings = open_readings()
+    return _reading_lines(sorted(b['added'] for b in readings.batches.values()), lang) if readings else []
+
+
+def _reading_lines(added: List[str], lang: str) -> List[str]:
+    months = list(dict.fromkeys(month_name(a, lang) for a in added))
+    return ['%s (%s): %s' % (READING_SOURCE, ', '.join(months), _labels(lang)['reading_basis'])] if months else []
 
 
 # ---------------------------------------------------------------------------
@@ -505,6 +557,10 @@ def _source_clause(version_info, lang: str) -> str:
 
     if credit.kind == KIND_HTR:
         return MIDRASH_INLINE_CITATION
+
+    if credit.kind == KIND_READING:
+        lead = labels['reading_inline'].format(month=month_name(info['added'], lang))
+        return '%s %s' % (lead, MIDRASH_INLINE_CITATION)
 
     if credit.kind in (KIND_USER, KIND_PENDING):
         # A correction is an edit OF the automatic transcription, so the clause

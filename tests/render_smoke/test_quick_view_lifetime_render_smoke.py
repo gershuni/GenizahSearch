@@ -592,7 +592,7 @@ def _edition_on_screen(user):
 def _v08_items(user):
     """The chooser menu's V0.8 items (a menu item's text is in its section, ui.item_section)."""
     return [e for e in qv._elements(user) if isinstance(e, ui.menu_item) and not e.is_deleted
-            and any('V0.8' in (getattr(d, 'text', '') or '') for d in e.descendants())]
+            and any('MiDRASH-v0.8' in (getattr(d, 'text', '') or '') for d in e.descendants())]
 
 
 async def _choose_v08(user):
@@ -603,7 +603,7 @@ async def _choose_v08(user):
     await qv._wait_until(lambda: _v08_items(user))
     qv._click(user, _v08_items(user)[0])
     await qv._wait_until(lambda: not _edition_on_screen(user) and 'TEXT OF T-S A 1' in qv._html(user))
-    assert qv._version_label(user) == 'V0.8' and 'TEXT OF T-S A 1' in qv._html(user)
+    assert qv._version_label(user) == 'MiDRASH-v0.8' and 'TEXT OF T-S A 1' in qv._html(user)
 
 
 def test_a_version_chosen_stays_through_full_screen_and_back_and_goes_with_its_page():
@@ -617,7 +617,7 @@ def test_a_version_chosen_stays_through_full_screen_and_back_and_goes_with_its_p
         [exit_button] = qv._button(user, 'Exit Fullscreen')   # the header's, while it is on
         qv._click(user, exit_button)
         await asyncio.sleep(0.5)               # past the chooser's own default (0.1 s)
-        assert qv._version_label(user) == 'V0.8', qv._version_label(user)
+        assert qv._version_label(user) == 'MiDRASH-v0.8', qv._version_label(user)
         assert 'TEXT OF T-S A 1' in qv._html(user) and not _edition_on_screen(user), \
             'leaving full screen put the default version back'
         # Another result and back: the choice was that visit's, the default again.
@@ -662,7 +662,7 @@ def test_a_version_chosen_stays_when_the_page_count_comes_late():
             await qv._wait_until(lambda: qv._page_shown(user) == 'Page 1/3', timeout=4)
             assert qv._page_shown(user) == 'Page 1/3', qv._page_shown(user)
             await asyncio.sleep(0.3)
-            assert qv._version_label(user) == 'V0.8', qv._version_label(user)
+            assert qv._version_label(user) == 'MiDRASH-v0.8', qv._version_label(user)
             assert not _edition_on_screen(user), 'the late page count put the default version back'
 
     _run(_with_edition(body), service=_NoCount())
@@ -678,7 +678,7 @@ def test_a_version_chosen_over_the_v08_default_is_named_after_a_redraw():
                    AsyncMock(return_value=([correction], []))):
             await _open(user)
             await asyncio.sleep(0.3)
-            assert qv._version_label(user) == 'V0.8', 'the control: V0.8 first'
+            assert qv._version_label(user) == 'MiDRASH-v0.8', 'the control: V0.8 first'
             qv._click(user, qv._history_buttons(user)[0])
 
             def correction_item():
@@ -688,7 +688,7 @@ def test_a_version_chosen_over_the_v08_default_is_named_after_a_redraw():
             qv._click(user, correction_item()[0])
             await qv._wait_until(lambda: 'CORRECTED TEXT' in qv._html(user))
             label = qv._version_label(user)
-            assert label.endswith('Reader') and label != 'V0.8', label
+            assert label.endswith('Reader') and label != 'MiDRASH-v0.8', label
             qv._click(user, qv._button(user, 'Fullscreen')[0])
             await asyncio.sleep(0.2)
             assert 'CORRECTED TEXT' in qv._html(user), "full screen's text panel went back to V0.8"

@@ -272,9 +272,9 @@ def _assert_reading_view(user):
 def test_paging_to_a_page_without_automatic_text_shows_its_edition_and_the_chooser():
     async def driver(user):
         await user.open(f'{PAGE}?case=hit')
-        await _wait_until(lambda: _version_label(user) == 'V0.8' and 'שנייה' in _html(user))
+        await _wait_until(lambda: _version_label(user) == 'MiDRASH-v0.8' and 'שנייה' in _html(user))
         # The hit's own page: its automatic text, as before.
-        assert _version_label(user) == 'V0.8' and 'שנייה' in _html(user) and 'מְשוך' not in _html(user)
+        assert _version_label(user) == 'MiDRASH-v0.8' and 'שנייה' in _html(user) and 'מְשוך' not in _html(user)
         _assert_reading_view(user)
 
         [previous] = _button(user, 'Previous Page')
@@ -332,14 +332,14 @@ def test_a_page_with_no_text_and_no_edition_says_so_not_the_hits_snippet():
     # The result's snippet is the hit page's text; on another page it is not that page's (Browse: "No text available").
     async def driver(user):
         await user.open(f'{PAGE}?case=no-edition')
-        await _wait_until(lambda: _version_label(user) == 'V0.8' and 'שנייה' in _html(user))
+        await _wait_until(lambda: _version_label(user) == 'MiDRASH-v0.8' and 'שנייה' in _html(user))
         [previous] = _button(user, 'Previous Page')
         _click(user, previous)
         await _wait_until(lambda: 'No text available' in _labels(user))
         await asyncio.sleep(0.3)  # past the chooser's deferred default
         assert 'No text available' in _labels(user)
         assert 'שנייה' not in _html(user)
-        assert _version_label(user) == 'V0.8'
+        assert _version_label(user) == 'MiDRASH-v0.8'
         _assert_reading_view(user)
         # Its Copy copies what is on screen, nothing ("No text to copy"): not the hit's snippet, which
         # it used to fall back to.
@@ -398,7 +398,7 @@ def test_a_load_overtaken_by_the_next_result_does_not_render_over_it():
             await _wait_until(lambda: _button(user, 'Next'))
             [next_result] = _button(user, 'Next')
             _click(user, next_result)
-            await _wait_until(lambda: _version_label(user) == 'V0.8' and 'שנייה' in _html(user))
+            await _wait_until(lambda: _version_label(user) == 'MiDRASH-v0.8' and 'שנייה' in _html(user))
             assert not MEDIUM_COUNT_DONE.is_set(), 'result 2 did not render first'
             await _wait_until(MEDIUM_COUNT_DONE.is_set, timeout=10)
             await asyncio.sleep(0.3)  # past result 1's load resuming
