@@ -346,26 +346,3 @@ def test_a_text_with_runs_of_spaces_has_its_line_numbers(desk):
             blocks.append(block.text())
         block = block.next()
     assert len(blocks) == 1 and blocks[0].split("\u2028")[0].strip().endswith("a") and "d" in blocks[0]
-
-
-def test_a_words_place_on_browses_own_image_waits_for_browse(desk, monkeypatch):
-    """The places are of Browse's page and its image: none on the desk, and they are back after it."""
-    from PyQt6.QtGui import QPixmap
-
-    from shared.word_positions import WORD, Mark
-    from shared.word_positions_service import Overlay
-    w, places = desk, desk.browse_word_places
-    monkeypatch.setattr(places, "_provider", lambda: "nli")
-    image = QPixmap(800, 400)
-    image.fill(Qt.GlobalColor.white)
-    w.browse_viewer.scroll_area.set_image(image)
-
-    def found():
-        box = ((0.1, 0.1), (0.4, 0.1), (0.4, 0.2), (0.1, 0.2))
-        places._take(places._asked, [Overlay("nli", "kraken", 2.0, (Mark(0, 4, WORD, box),))])
-        return bool(places._rows), not places.button.isHidden()
-    assert found() == (True, True)
-    w._browse_enter_reading_desk([{"sys_id": _SID, "shelfmark": "T-S 1", "sequence_order": 1}])
-    assert found() == (False, False)
-    w._browse_exit_reading_desk()
-    assert found() == (True, True)

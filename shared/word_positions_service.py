@@ -79,6 +79,11 @@ def default_sidecar_path() -> str:
     return str(Path(__file__).resolve().parents[1] / SIDECAR_DIR / SIDECAR_FILENAME)
 
 
+def file_is_here() -> bool:
+    """Whether there is a file to ask at all: without one the desktop starts no worker for it."""
+    return os.path.isfile(default_sidecar_path())
+
+
 @dataclass(frozen=True)
 class Overlay:
     """The shown text's places on one provider's image of the page, as fractions of that image."""

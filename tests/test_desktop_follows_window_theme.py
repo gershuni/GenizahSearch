@@ -421,6 +421,6 @@ def test_every_viewer_in_an_ordinary_window_follows_it():
                    for k in call.keywords)
     desk = [call for name in ("reading_desk_images.py", "reading_desk_puzzles.py")
             for call in _viewer_calls(REPO / "desktop" / name)]
-    assert len(desk) == 3 and not any(always_dark(call) for call in desk)
+    assert len(desk) == 2 and not any(always_dark(call) for call in desk)
     others = [call for call in _viewer_calls(REPO / "desktop" / "viewers.py") if not always_dark(call)]
     assert len(others) == 1          # ManuscriptViewerWidget: Browse and the Manuscript Viewer

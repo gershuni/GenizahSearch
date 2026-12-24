@@ -66,17 +66,20 @@ _IIIF_FULL = '/full/2000,/0/default.jpg'
 # The desk's images
 # ---------------------------------------------------------------------------
 
-def fragment_image_list(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The images of one fragment, from its metadata cache entry (``meta_mgr.nli_cache``):
-    the library's own images when they number as many as NLI's, else NLI's; with neither,
-    the image of the fragment's FL id. Each a dict with ``label`` and ``url``."""
-    meta = meta or {}
+def shows_library_images(meta: Dict[str, Any]) -> bool:
+    """The desk shows a fragment's library's own images, not NLI's: when they number as many as
+    NLI's, or NLI has none."""
     images_nli = meta.get('images_nli') or []
     images_ext = meta.get('images_ext') or []
-    if images_ext and images_nli and len(images_ext) != len(images_nli):
-        image_list = images_nli
-    else:
-        image_list = images_ext or images_nli
+    return bool(images_ext) and (not images_nli or len(images_ext) == len(images_nli))
+
+
+def fragment_image_list(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The images of one fragment, from its metadata cache entry (``meta_mgr.nli_cache``):
+    the library's own (``shows_library_images``), else NLI's; with neither, the image of the
+    fragment's FL id. Each a dict with ``label`` and ``url``."""
+    meta = meta or {}
+    image_list = meta.get('images_ext' if shows_library_images(meta) else 'images_nli') or []
     if image_list:
         return list(image_list)
     fl_ids = meta.get('fl_ids') or []
@@ -367,6 +370,7 @@ class ReadingDeskImagePane(QWidget):
     """
 
     image_chosen = pyqtSignal()
+    images_changed = pyqtSignal()  # an image arrived, or the images were drawn anew
     view_changed = pyqtSignal()
     navigate_requested = pyqtSignal(str)
     remove_requested = pyqtSignal(str)
@@ -478,6 +482,19 @@ class ReadingDeskImagePane(QWidget):
         self._document_desk = bool(document_desk)
         self._rebuild()
 
+    def viewer_of(self, key: str) -> Optional[ZoomableScrollArea]:
+        """The large image ``key`` (``image_key``), while it is on show."""
+        if self.main_viewer is not None and self.shown_key == key:
+            return self.main_viewer
+        return self._stack_viewers.get(key)
+
+    def _viewer(self, name: str) -> ZoomableScrollArea:
+        """A large image's view."""
+        viewer = ZoomableScrollArea()
+        viewer.setObjectName(name)
+        viewer.image_changed.connect(self.images_changed)
+        return viewer
+
     def current_view(self) -> str:
         if self._state is None:
             return VIEW_ALL
@@ -565,6 +582,7 @@ class ReadingDeskImagePane(QWidget):
             self._build_one(images)
         else:
             self._build_all(images)
+        self.images_changed.emit()      # those that were here are gone
         QTimer.singleShot(0, lambda: self._settle(kept))    # once it is laid out
 
     def _settle(self, kept: Optional[list]) -> None:
@@ -663,8 +681,7 @@ class ReadingDeskImagePane(QWidget):
             if not own:
                 layout.addWidget(said(self._none_yet(entry.sys_id)))
             for image in own:
-                viewer = ZoomableScrollArea()
-                viewer.setObjectName(f"rd-viewer-{frag_idx}-{image['index']}")
+                viewer = self._viewer(f"rd-viewer-{frag_idx}-{image['index']}")
                 viewer.setMinimumHeight(400)
                 viewer.setMaximumHeight(600)
                 layout.addWidget(line(flow_group(_side_label(image['label'])), after=(image_tools(viewer),)))
@@ -711,8 +728,7 @@ class ReadingDeskImagePane(QWidget):
             _retire_worker(self._main_loader, 'image_loaded', 'load_failed')
             self._loaders = [w for w in self._loaders if w is not self._main_loader]
             self._main_loader = None
-        viewer = ZoomableScrollArea()
-        viewer.setObjectName('rd-viewer-shown')
+        viewer = self._viewer('rd-viewer-shown')
         name = _name_button(image['sys_id'], image['shelfmark'], self.navigate_requested.emit)
         self._fill(self.head_cell, line(flow_group(name, _side_label(image['label']), spacing=0),
                                         after=(image_tools(viewer), self._place_tools(image['frag_idx']))))

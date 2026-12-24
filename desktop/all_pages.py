@@ -22,18 +22,19 @@ import re
 from bisect import bisect_right
 
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, QSize, Qt, QTimer
+from PyQt6.QtCore import QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from desktop import edit_mode, theme
+from desktop import edit_mode, theme, word_places_views
 from desktop.browse_bars import QuietLabel, credit_line
 from desktop.gui_threads import _retire_worker
 from desktop.image_loader import ImageLoaderThread
 from desktop.reading_desk_images import bounded_image, full_image_url, image_tools
 from desktop.viewers import ZoomableScrollArea, default_source, detect_external_provider, with_oxford_folio
 from desktop.widgets import _get_folio_image_index, _get_folio_number_from_shelfmark, text_lines_to_html
-from genizah_core import CURRENT_LANG, Config, get_logger, tr
+from desktop.word_places import page_index
+from genizah_core import CURRENT_LANG, Config, get_logger, resolve_volume_suffix, tr
 
 logger = get_logger(__name__)
 
@@ -109,21 +110,28 @@ def nli_url(fl_id):
 
 
 def page_image(win, page):
-    """``(address, credit)`` of the image Browse shows for *page* alone: the library's own where Browse
-    shows that, else NLI's, by the page's own FL number where NLI still lists it. ('', '') for none."""
+    """``(address, credit)`` of the image Browse shows for *page* alone (``chosen_image``)."""
+    return chosen_image(win, page)[:2]
+
+
+def chosen_image(win, page):
+    """``(address, credit, whose)`` of the image Browse shows for *page* alone: the library's own where
+    Browse shows that, else NLI's, by the page's own FL number where NLI still lists it. ('', '', None)
+    for none. *whose* list it is in ("nli" or a library), for the words' places (desktop/word_places.py):
+    None where it is not known to be this page's."""
     meta = win.meta_mgr.nli_cache.get(page["sid"]) or {}
     fl_id, at = page["fl_id"], max(0, int(page["p_num"] or 1) - 1)
     listed = meta.get("images_nli") or []
     known = next((image for image in listed if fl_id and image.get("fl_id") == fl_id), None)
     if page["image"] and page["image"].get("full_url"):
         from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
-        return full_image_url(page["image"]["full_url"]), tr(OXFORD_IMAGE_CREDIT_EN)
+        return full_image_url(page["image"]["full_url"]), tr(OXFORD_IMAGE_CREDIT_EN), None
     if meta.get("external_provider") == "katz":
         scans = meta.get("images_ext") or []
         shown = next((scan for scan in scans if fl_id and scan.get("fl_id") == fl_id), None)
         shown = shown or (scans[at] if at < len(scans) else None)
         if shown:
-            return full_image_url(shown.get("url")), library_credit(meta)
+            return full_image_url(shown.get("url")), library_credit(meta), "katz"
     elif meta:
         shown, index, folio = win._browse_image_choice(page["sid"], meta, page["shelf"], page["p_num"], page["ie"])
         ext, index = with_oxford_folio(shown, list(shown.get("images_ext") or []), folio, index)
@@ -133,11 +141,16 @@ def page_image(win, page):
                 index = _get_folio_image_index({"images_ext": ext}, folio, side_offset=at % 2)
             if 0 <= index < len(ext):
                 own = not ext[index].get("is_nli_fallback")
-                return full_image_url(ext[index].get("url")), library_credit(shown) if own else nli_credit(meta)
+                whose = provider if page_index(page["sid"], at + 1, ext, provider) == index else None
+                # A later volume's pages are counted from the first volume's images there.
+                whose = whose if resolve_volume_suffix(page["sid"], page["ie"]) <= 1 else None
+                return (full_image_url(ext[index].get("url")),
+                        library_credit(shown) if own else nli_credit(meta), whose)
         elif known is None and _volume_on_screen(win, page) and at < len(nli):
             known = nli[at]
+    in_place = known is not None and at < len(listed) and listed[at] is known and _volume_on_screen(win, page)
     url = full_image_url(known.get("url")) if known else nli_url(fl_id)
-    return url, nli_credit(meta) if url else ""
+    return url, nli_credit(meta) if url else "", "nli" if in_place else None
 
 
 def _volume_on_screen(win, page):
@@ -162,6 +175,8 @@ def nli_credit(meta):
 class PageBlock(QWidget):
     """One page: its name and its image's controls, the image, and the credit under it. ``fill``
     fetches the image, ``empty`` lets it go."""
+
+    image_changed = pyqtSignal()
 
     def __init__(self, page):
         super().__init__()
@@ -194,6 +209,7 @@ class PageBlock(QWidget):
             return
         self.url, self.credit = found()
         self.viewer = viewer = ZoomableScrollArea()
+        viewer.image_changed.connect(self.image_changed)
         self.layout().insertWidget(1, viewer, 1000)
         self._tools = image_tools(viewer)
         self._head.addWidget(self._tools)
@@ -247,10 +263,13 @@ class PageBlock(QWidget):
                 widget.deleteLater()
         self.viewer = self._tools = None
         self._say("")
+        self.image_changed.emit()
 
 
 class ImagePane(QScrollArea):
     """The pages' images one under another, each as high as the pane."""
+
+    images_changed = pyqtSignal()       # an image arrived, or was let go
 
     def __init__(self, pages, found):
         """*found*: ``found(page)``, a page's ``(address, credit)``."""
@@ -266,6 +285,7 @@ class ImagePane(QScrollArea):
         column.setSpacing(0)
         self.blocks = [PageBlock(page) for page in pages]
         for block in self.blocks:
+            block.image_changed.connect(self.images_changed)
             column.addWidget(block)
         self.setWidget(holder)
         self._still = QTimer(self)
@@ -370,6 +390,7 @@ class AllPages(QObject):
         edit_mode.choose(win.browse_version_combo)
         win.browse_version_combo.hold(True)
         self._offer_edit()
+        word_places_views.show_all_pages(win, self)
         self.go(at)
         QTimer.singleShot(0, lambda: self.pane is pane and self.go(at))     # once the panes are laid out
 
@@ -398,6 +419,7 @@ class AllPages(QObject):
         """The manuscript's record has arrived, and with it the libraries' lists of its images."""
         if self.pane is not None:
             self.pane.refresh()
+            self.pane.images_changed.emit()     # and whose each image is
 
     def show_images(self, shown):
         """The image toggle. Shown again, the images are at the page the text is on."""
@@ -442,12 +464,16 @@ class AllPages(QObject):
         if index < len(tops):
             self.win.browse_text.verticalScrollBar().setValue(int(tops[index]) if index else 0)
 
-    def _follow(self, move, index):
+    def still(self, move):
+        """*move* one pane, the other staying where it is."""
         self._moving = True
         try:
-            move(index)
+            move()
         finally:
             self._moving = False
+
+    def _follow(self, move, index):
+        self.still(lambda: move(index))
 
     def go(self, index):
         """Page *index* on top in both panes."""

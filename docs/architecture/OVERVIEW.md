@@ -108,7 +108,9 @@ Curated pointers, not a listing.
   with positions and [shared/word_positions_service.py](../../shared/word_positions_service.py)
   serves them: Browse marks a word's place on the image and the word at a place
   ([web/components/word_positions.py](../../web/components/word_positions.py) with
-  `web/static/js/word_positions.js`; [desktop/word_places.py](../../desktop/word_places.py)).
+  `web/static/js/word_positions.js`; [desktop/word_places.py](../../desktop/word_places.py)); the
+  desktop does the same where the pane has several texts and images, on the Reading Desk and in All
+  pages ([desktop/word_places_views.py](../../desktop/word_places_views.py)).
   [shared/bodleian_images.py](../../shared/bodleian_images.py) is the one client of the Bodleian's
   image host (GS-255): only the web server asks it, named, rate-capped and with a copy on disk;
   pages load `/api/bodleian_image/...` (`web/services.py::get_oxford_image_src`) and the desktop

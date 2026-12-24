@@ -31,6 +31,8 @@ def _own_settings(monkeypatch):
     monkeypatch.setattr(genizah_core, "load_app_config", lambda: dict(kept))
     monkeypatch.setattr(genizah_core, "save_app_config", kept.update)
     monkeypatch.setenv("WORD_POSITIONS_ENABLED", "1")
+    from desktop import word_places
+    monkeypatch.setattr(word_places, "file_is_here", lambda: True)      # the fixtures' service has no file
     return kept
 
 
@@ -176,6 +178,8 @@ def test_the_places_turn_with_an_image_that_is_upside_down(made):
               _box(0.5, 0.3, 0.15, 0.08), _box(0.75, 0.5, 0.15, 0.08)]
     marks = tuple(Mark(at, at + 3, WORD, place) for at, place in zip((0, 5, 9, 13, 17), places))
     made.service.found = [Overlay("nli", "kraken", 2.0, marks)]
+    made.draw("אחר")
+    made.draw()
 
     def image(drawn):
         pixmap = _pixmap()
@@ -186,7 +190,7 @@ def test_the_places_turn_with_an_image_that_is_upside_down(made):
                 painter.fillRect(u, round(min(y, y1) * 400), 4, round(abs(y1 - y) * 400), QColor("#333333"))
         painter.end()
         made.view.set_image(pixmap)
-        made.draw()
+        QTest.qWait(20)
         return tuple(row[3] for row in made.places._rows)
     upside_down = turned_round(marks)
     assert image(marks) == marks
@@ -249,12 +253,43 @@ def test_nothing_on_another_image_page_text_or_shape(made):
 
 
 def test_the_answer_for_a_page_already_left_is_dropped(made):
-    asked = made.places._asked
+    from desktop.word_places import Placed
+    left = made.places._texts[0]
     made.page[2] = 1
     made.places.show("אחר")
     QTest.qWait(60)
-    made.places._take(asked, [_overlay()])
-    assert not made.places._overlays and not made.places._rows
+    made.places._take(left, [Placed(left.pages[0], TEXT, {"nli": _overlay()}, range(3))])
+    assert not any(text.placed for text in made.places._texts) and not made.places._rows
+
+
+def test_the_same_text_drawn_again_is_not_looked_up_again(made):
+    """Browse draws a page more than once as it opens; while the program starts, a lookup is slow."""
+    before = len(made.service.asked)
+    for _n in range(3):
+        made.draw()
+        assert made.places._rows and made.places.button.isVisible()
+    assert len(made.service.asked) == before
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, _over_word(made, 0))
+    assert made.places._active == [0]
+    made.page[2] = 1        # the same words on another page are another question
+    made.draw()
+    assert len(made.service.asked) == before + 1
+
+
+def test_a_text_drawn_again_while_it_is_looked_up_keeps_its_answer(made):
+    made.draw("אחר")
+    before = len(made.service.asked)
+    for _n in range(3):     # faster than the answer
+        made.edit.setHtml(made.edit.toHtml())
+        made.places.show(TEXT)
+    made.draw()
+    assert made.places._rows and len(made.service.asked) == before + 1
+
+
+def test_the_switch_says_what_it_is(made):
+    """Off, it is the only sign that there is something to turn on."""
+    from genizah_core import tr
+    assert made.places.button.text() == tr("Words on image") and not made.places.button.icon().isNull()
 
 
 def test_the_switch_is_kept_and_editing_shows_nothing(made, _own_settings):
@@ -271,6 +306,7 @@ def test_the_switch_is_kept_and_editing_shows_nothing(made, _own_settings):
 def test_off_by_default_nothing_is_asked(made, monkeypatch):
     monkeypatch.delenv("WORD_POSITIONS_ENABLED")
     before = len(made.service.asked)
+    made.draw("אחר")
     made.draw()
     assert len(made.service.asked) == before and made.places.button.isHidden()
 

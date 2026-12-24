@@ -282,7 +282,7 @@ def _document_head(state, document: Dict[str, Any], view: str, tr: Callable[[str
 
 
 def _document_text(state, document: Dict[str, Any], view: str, tr: Callable[[str], str], c: Dict[str, Any],
-                   html_parts: List[str], raw_text_parts: List[str]) -> None:
+                   html_parts: List[str], raw_text_parts: List[str], texts: List[tuple]) -> None:
     """The document's edition (or translation), once: whose it is, then the text."""
     source = shown_source(state, document, view)
     if source is None:
@@ -294,6 +294,7 @@ def _document_text(state, document: Dict[str, Any], view: str, tr: Callable[[str
         c, label, LINK_SOURCE if len(sources) > 1 else '', tr), True))
     html_parts.append(_text_div(source['content'], text_direction(source)))
     raw_text_parts.append(source['content'])
+    texts.append((None, None, source))
 
 
 # -- the text pane -----------------------------------------------------------------------------
@@ -343,24 +344,27 @@ def _note_html(c: Dict[str, Any], text: str, above: int = 0) -> str:
             f"font-family: {c['family']}; font-size: {c['size']:g}pt;'>{_html_mod.escape(text)}</p>")
 
 
-def desk_text_html(state, *, shown: Optional[Dict[str, Any]], document: Dict[str, Any],
-                   tr: Callable[[str], str], theme_of=None) -> Tuple[str, List[str]]:
+def desk_text_html(state, *, shown: Optional[Dict[str, Any]], document: Dict[str, Any], tr: Callable[[str], str],
+                   theme_of=None, texts: Optional[List[tuple]] = None) -> Tuple[str, List[str]]:
     """The text pane's HTML, and each text's raw lines for the line-number gutter (one entry per
     text: per page of an automatic transcription, so its numbering restarts at each page).
 
     ``shown``: the image on show in "One at a time" (None in the other views); ``document``: the
     desk's PGP document (``document_desk``), or {} when it is not one; ``theme_of``: the widget
-    whose theme the pane is drawn in (``theme_colours``)."""
+    whose theme the pane is drawn in (``theme_colours``). ``texts``: a list that gets what each of
+    those texts is, (its fragment's entry, None for the document's; the page of an automatic
+    transcription; the source)."""
     from shared.reading_desk_views import text_page_for_image
     c = theme_colours(theme_of)
     view = desk_view(state, document)
     html_parts: List[str] = []
     raw_text_parts: List[str] = []
+    texts = [] if texts is None else texts
 
     if view is not None:
         html_parts.extend(_document_head(state, document, view, tr, c))
         if view != VIEW_FRAGMENTS:
-            _document_text(state, document, view, tr, c, html_parts, raw_text_parts)
+            _document_text(state, document, view, tr, c, html_parts, raw_text_parts, texts)
             return "\n".join(html_parts), raw_text_parts
 
     scope = fragment_scope(state, document)
@@ -392,11 +396,14 @@ def desk_text_html(state, *, shown: Optional[Dict[str, Any]], document: Dict[str
         if display_text:
             html_parts.append(_text_div(display_text, direction))
             raw_text_parts.append(display_text)
+            texts.append((entry, None, next((src for position, src in enumerate(entry.sources or [])
+                                             if source_key(src, position) == key), None)))
         for number, page in enumerate(text_pages):
             if number > 0:      # where the gutter restarts
                 html_parts.append(_note_html(c, f"{tr('Page')} {number + 1}", above=12))
             html_parts.append(_text_div(page.get('text', ''), 'rtl'))
             raw_text_parts.append(page.get('text', ''))
+            texts.append((entry, page, None))
         if not display_text and not text_pages:
             html_parts.append(_note_html(c, tr('No text available'), above=6))
     return "\n".join(html_parts), raw_text_parts

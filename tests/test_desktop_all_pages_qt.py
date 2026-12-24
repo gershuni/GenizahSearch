@@ -218,27 +218,6 @@ def test_a_community_version_that_is_the_default_waits_too(opened):
     assert w.browse_text.toPlainText() == "page 1" and w.browse_version_combo.currentText() == "V0.8"
 
 
-def test_a_words_place_is_on_browses_own_image(opened, monkeypatch):
-    """The places are one page's, and so is their button: none here, and they are back after it."""
-    from shared.word_positions import WORD, Mark
-    from shared.word_positions_service import Overlay
-    w, places = opened, opened.browse_word_places
-    box = ((0.1, 0.1), (0.4, 0.1), (0.4, 0.2), (0.1, 0.2))
-    monkeypatch.setattr(places, "_provider", lambda: "nli")
-    image = QPixmap(800, 400)
-    image.fill(Qt.GlobalColor.white)
-    w.browse_viewer.scroll_area.set_image(image)
-
-    def found():
-        places._take(places._asked, [Overlay("nli", "kraken", 2.0, (Mark(0, 4, WORD, box),))])
-        return bool(places._rows), not places.button.isHidden()
-    assert found() == (False, False)
-    w.btn_b_all.click()
-    assert found() == (True, True)
-    w.btn_b_all.click()
-    assert (bool(places._rows), not places.button.isHidden()) == (False, False)
-
-
 # -- a page's image -----------------------------------------------------------------------------------
 
 def _window(meta, sid=_SID, images=(), volume=None, choice=None):

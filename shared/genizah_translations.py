@@ -3166,6 +3166,7 @@ TRANSLATIONS = {
     # Line-number gutter
     "Toggle line numbers": "הצג/הסתר מספרי שורות",
     "Show words on the image": "הצגת מקום המילים בתמונה",
+    "Words on image": "מילים בתמונה",
     "The word on the image": "המילה בתמונה",
     "Text: the arrow keys show each word on the image": "הטקסט: מקשי החיצים מראים כל מילה בתמונה",
     "Word places: Friedberg Genizah Project": "מקום המילים: פרויקט הגניזה של פרידברג",

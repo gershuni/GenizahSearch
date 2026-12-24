@@ -141,7 +141,7 @@ from desktop.title_helpers import (
 from desktop.image_loader import ImageLoaderThread
 from desktop.result_dialog import (ResultDialog, reading_text_size,
                                    TEXT_PT_DEFAULT, TEXT_PT_MAX, TEXT_PT_MIN, TEXT_PT_STEP)
-from desktop import comp_view_filter as _cvf, word_places
+from desktop import comp_view_filter as _cvf, word_places, word_places_views
 from desktop.dialogs_scholarly import FjmsBibliographyDialog, FjmsCatalogDialog, FjmsMeasurementsDialog, NliBibliographyDialog  # noqa: F401
 from desktop.dialogs_filter import ExcludeDialog, DomainFilterDialog, PreSearchFilterDialog, LibraryFilterDialog, library_apply_selection  # noqa: F401
 from desktop.viewers import ZoomableScrollArea, FullscreenImageWindow, ManuscriptViewerWidget, _make_scrollable_row, _generate_oxford_dynamic_url  # noqa: F401
@@ -11061,13 +11061,12 @@ class GenizahGUI(QMainWindow):
         shown = self._browse_rd_shown_image()
         self.browse_rd_count_label.setText(reading_desk_bar.count_text(state))
         full_html, raw_text_parts = desk_text_html(state, shown=shown, document=self._browse_rd_document_desk(),
-                                                   tr=tr, theme_of=self)
+                                                   tr=tr, theme_of=self, texts=(texts := []))
         sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None), None)  # the Reading Desk's stacked view
         # Per-fragment gutter: each text's lines are numbered 1..N on their own; the header rows
         # match no source text, so the painter skips them.
-        apply_line_numbered_text(
-            self.browse_text, full_html, pages=raw_text_parts, is_html=True,
-        )
+        apply_line_numbered_text(self.browse_text, full_html, pages=raw_text_parts, is_html=True)
+        word_places_views.show_desk(self, texts)
         self._browse_rd_sync_version_combo(shown)
 
     @staticmethod
