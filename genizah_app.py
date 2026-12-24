@@ -701,12 +701,6 @@ class _CatalogRefreshWorker(QThread):
             from shared.fjms_service import get_fjms_service
             fjms = get_fjms_service(thread_safe=True)
             result = {}
-            if self._refresh_authors:
-                result['authors'] = fjms.get_browse_authors(domain=self._domain)
-            if self._refresh_works:
-                result['works'] = fjms.get_browse_works(
-                    domain=self._domain, author=self._author,
-                )
             # Availability filters (desktop parity): resolve the
             # corpus-wide sets (cached) only when a filter is active, so the
             # count + pagination apply to the FULL filtered set.
@@ -723,9 +717,7 @@ class _CatalogRefreshWorker(QThread):
             if self._library_filter:
                 from shared.fjms_service import resolve_library_sys_ids
                 library_sys_ids = resolve_library_sys_ids(self._library_filter, self._meta_mgr)
-            result['data'] = fjms.get_browse_results(
-                domain=self._domain, author=self._author, work=self._work,
-                offset=self._offset, limit=self._limit,
+            filters = dict(
                 text_all=self._text_all, text_any=self._text_any,
                 text_not=self._text_not,
                 pgp_filter=(self._pgp_filter if pgp_active else None),
@@ -740,6 +732,15 @@ class _CatalogRefreshWorker(QThread):
                 # libraries.csv; raises rather than list part of it (rule 9).
                 universe=_catalog_corpus_ids(self._meta_mgr),
             )
+            # The same filters for the names beside the list, so that a name's number is what it lists.
+            if self._refresh_authors:
+                result['authors'] = fjms.get_browse_authors(self._domain, chosen=self._author, **filters)
+            if self._refresh_works:
+                result['works'] = fjms.get_browse_works(
+                    self._domain, self._author, chosen=self._work, **filters)
+            result['data'] = fjms.get_browse_results(
+                domain=self._domain, author=self._author, work=self._work,
+                offset=self._offset, limit=self._limit, **filters)
             self.done.emit(result)
         except Exception:
             # Rule 9: a list that could not be read is an error, never "no results".
@@ -11595,54 +11596,6 @@ class GenizahGUI(QMainWindow):
 
     # --- Catalog Browse: Refresh & Data Methods ---
 
-    def _catalog_filter_authors(self):
-        """Filter author list widget based on current text input."""
-        search_text = self.catalog_author_input.text().strip().lower()
-        self.catalog_author_list.clear()
-        shown = 0
-        for entry in self._catalog_authors_cache:
-            # v5+: person_id, eng_desc, heb_desc; legacy: eng_desc=AuthorText
-            eng = entry.get("eng_desc", "")
-            heb = entry.get("heb_desc", "")
-            person_id = entry.get("person_id")
-            count = entry["count"]
-            display = heb if CURRENT_LANG == 'he' and heb else eng
-            if not display:
-                display = eng or heb or "?"
-            if search_text and search_text not in eng.lower() and search_text not in heb.lower():
-                continue
-            item = QListWidgetItem(f"{display}  ({count:,})")
-            # Store person_id (or eng_desc for legacy) for query
-            item.setData(Qt.ItemDataRole.UserRole, str(person_id) if person_id is not None else eng)
-            self.catalog_author_list.addItem(item)
-            shown += 1
-            if shown >= 50:
-                break
-
-    def _catalog_filter_works(self):
-        """Filter works list widget based on current text input."""
-        search_text = self.catalog_work_input.text().strip().lower()
-        self.catalog_work_list.clear()
-        shown = 0
-        for entry in self._catalog_works_cache:
-            # v5+: title_id, org_title, eng_title; legacy: org_title=Title, eng_title=TitleHeb
-            org = entry.get("org_title", "")
-            eng = entry.get("eng_title", "")
-            title_id = entry.get("title_id")
-            count = entry["count"]
-            display = org if CURRENT_LANG == 'he' and org else eng
-            if not display:
-                display = eng or org or "?"
-            if search_text and search_text not in org.lower() and search_text not in eng.lower():
-                continue
-            item = QListWidgetItem(f"{display}  ({count:,})")
-            # Store title_id (or org_title for legacy) for query
-            item.setData(Qt.ItemDataRole.UserRole, str(title_id) if title_id is not None else org)
-            self.catalog_work_list.addItem(item)
-            shown += 1
-            if shown >= 50:
-                break
-
     # --- Catalog Browse: Selection Handlers ---
 
     def _catalog_on_domain_select(self, item):
@@ -11655,10 +11608,11 @@ class GenizahGUI(QMainWindow):
         self._catalog_current_work = None
         self.catalog_author_input.clear()
         self.catalog_work_input.clear()
-        self._catalog_list_again(authors=True, works=True)
+        self._catalog_list_again()
 
-    def _catalog_list_again(self, authors=False, works=False):
-        """List from the first page, after a filter changed; *authors*, *works*: their lists too."""
+    def _catalog_list_again(self, authors=True, works=True):
+        """List from the first page, after a filter changed. The authors and the works are those the
+        filters leave: *authors* is False after a choice in their own list or the works', *works* in the works'."""
         self._catalog_current_page = 0
         self._catalog_start_async_refresh(refresh_authors=authors, refresh_works=works)
 
@@ -11721,12 +11675,12 @@ class GenizahGUI(QMainWindow):
         # Update authors sidebar if refreshed
         if 'authors' in result:
             self._catalog_authors_cache = result['authors']
-            self._catalog_filter_authors()
+            catalog_browse.fill_names(self, 'author')
 
         # Update works sidebar if refreshed
         if 'works' in result:
             self._catalog_works_cache = result['works']
-            self._catalog_filter_works()
+            catalog_browse.fill_names(self, 'work')
 
         # Always render results
         data = result.get('data', {})
@@ -11798,7 +11752,7 @@ class GenizahGUI(QMainWindow):
         self._catalog_current_author = author
         self._catalog_current_work = None
         self.catalog_work_input.clear()
-        self._catalog_list_again(works=True)
+        self._catalog_list_again(authors=False)
 
     def _catalog_on_work_select(self, item):
         """Handle work list item click."""
@@ -11808,7 +11762,7 @@ class GenizahGUI(QMainWindow):
             text = item.text()
             work_title = text.rsplit("  (", 1)[0].strip()
         self._catalog_current_work = work_title
-        self._catalog_list_again()
+        self._catalog_list_again(authors=False, works=False)
 
     def _catalog_text_terms(self, mode):
         """The words that must all ('all', 'phrase'), at least one ('any') or not ('not') be there."""
@@ -11890,8 +11844,6 @@ class GenizahGUI(QMainWindow):
           _catalog_remove_filter("library") — clear all selected library codes.
           _catalog_remove_filter("library", library_code="CUL") — remove one code.
         """
-        refresh_authors = False
-        refresh_works = False
         if filter_type == "all":
             self._catalog_current_domain = None
             self._catalog_current_author = None
@@ -11909,8 +11861,6 @@ class GenizahGUI(QMainWindow):
             # Clear library filter (reset mode too).
             self._catalog_library_filter = []
             self._catalog_library_mode = 'hide'
-            refresh_authors = True
-            refresh_works = True
         elif filter_type == "pgp":
             self._catalog_pgp_filter = 'all'
         elif filter_type == "editions":
@@ -11930,13 +11880,10 @@ class GenizahGUI(QMainWindow):
             self.catalog_domain_tree.clearSelection()
             self.catalog_author_input.clear()
             self.catalog_work_input.clear()
-            refresh_authors = True
-            refresh_works = True
         elif filter_type == "author":
             self._catalog_current_author = None
             self._catalog_current_work = None
             self.catalog_work_input.clear()
-            refresh_works = True
         elif filter_type == "work":
             self._catalog_current_work = None
         elif filter_type == "text":
@@ -11944,7 +11891,7 @@ class GenizahGUI(QMainWindow):
             self._catalog_text_any.clear()
             self._catalog_text_not.clear()
             self._catalog_text_input.clear()
-        self._catalog_list_again(authors=refresh_authors, works=refresh_works)
+        self._catalog_list_again()
 
     def _catalog_open_criteria_dialog(self):
         """Manuscript features: choose criteria, then list the manuscripts that have them."""
@@ -11969,26 +11916,6 @@ class GenizahGUI(QMainWindow):
     def _catalog_remove_criterion(self, key):
         """Remove one manuscript feature (its chip)."""
         self._catalog_set_criteria({k: v for k, v in self._catalog_criteria.items() if k != key})
-
-    def _resolve_catalog_author_display(self, author_val):
-        """Resolve author value to display name from cached authors list."""
-        for a in self._catalog_authors_cache:
-            key = str(a.get('person_id')) if a.get('person_id') is not None else a.get('eng_desc', '')
-            if key == author_val:
-                if CURRENT_LANG == 'he':
-                    return a.get('heb_desc', '') or a.get('eng_desc', '') or "?"      # as in the list
-                return a.get('eng_desc', '') or a.get('heb_desc', '') or "?"
-        return author_val
-
-    def _resolve_catalog_work_display(self, work_val):
-        """Resolve work value to display name from cached works list."""
-        for w in self._catalog_works_cache:
-            key = str(w.get('title_id')) if w.get('title_id') is not None else w.get('org_title', '')
-            if key == work_val:
-                if CURRENT_LANG == 'he':
-                    return w.get('org_title', '') or w.get('eng_title', '') or "?"
-                return w.get('eng_title', '') or w.get('org_title', '') or "?"
-        return work_val
 
     def _catalog_update_chips(self):
         """What is on, said by the filters' buttons and the chips."""

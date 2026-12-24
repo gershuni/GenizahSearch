@@ -2443,9 +2443,10 @@ class FjmsService:
 
     # ── Catalog Browse Methods ────────────────────────────────────
 
-    def get_browse_authors(self, domain: str = None) -> list[dict]:
+    def get_browse_authors(self, domain: str = None, chosen=None, **filters) -> list[dict]:
         """
-        Get unique authors from the catalog with manuscript counts.
+        Get unique authors from the catalog, each with the number of manuscripts
+        that ``get_browse_results`` lists for them under the same filters.
 
         With v5+ sidecar (genizah_persons/genizah_titles tables), uses the
         structured FK path: catalog.GenizahTitleId -> genizah_titles.AuthorId
@@ -2456,6 +2457,10 @@ class FjmsService:
         Args:
             domain: Optional domain filter. If provided, only include manuscripts
                     that have this domain (matches Domain OR ParentDomain).
+            chosen: The author already chosen (person_id, or AuthorText): kept in
+                    the list, with 0, where the filters leave nothing of theirs.
+            filters: The listing's other filters, by the names that
+                    ``get_browse_results`` gives them (``_browse_where``).
 
         Returns:
             List of dicts with keys: person_id (int), eng_desc (str),
@@ -2467,70 +2472,87 @@ class FjmsService:
         if self._conn is None:
             return []
 
-        # Return cached result for unfiltered query
-        if domain is None and self._authors_cache is not None:
-            return self._authors_cache
-
         try:
-            result = self._query_browse_authors(domain)
-
-            if domain is None:
-                with self._authors_lock:
-                    if self._authors_cache is not None:
-                        return self._authors_cache
-                    self._authors_cache = result
-            return result
+            if domain is None and not self._browse_narrowed(filters):
+                if self._authors_cache is None:
+                    result = self._query_browse_authors()
+                    with self._authors_lock:
+                        if self._authors_cache is None:
+                            self._authors_cache = result
+                return self._less_outside(self._authors_cache, self._query_browse_authors, filters)
+            where, params, _matched, _library = self._browse_where(domain=domain, **filters)
+            return self._keep_chosen(self._query_browse_authors(where, params), chosen,
+                                     "person_id", "eng_desc", self.get_browse_authors)
         except Exception as e:
             logger.error(f"FjmsService.get_browse_authors error: {e}")
             return []
 
-    def _query_browse_authors(self, domain: str = None) -> list[dict]:
-        """Execute the browse authors query."""
-        if self._has_persons_titles:
-            return self._query_browse_authors_v5(domain)
-        return self._query_browse_authors_legacy(domain)
+    @staticmethod
+    def _browse_narrowed(filters) -> bool:
+        """Whether *filters* (of ``_browse_where``) leave anything out of the whole list."""
+        return any(value for name, value in filters.items()
+                   if name not in ("universe", "library_mode", "include_undated"))
 
-    def _query_browse_authors_v5(self, domain: str = None) -> list[dict]:
+    @staticmethod
+    def _keep_chosen(rows, chosen, number, text, whole) -> list[dict]:
+        """*rows* with the *chosen* one among them, so that it still has a name to
+        show: its row of the *whole* list, with 0, where the filters left none."""
+        def is_chosen(row):
+            return str(row[text] if row[number] is None else row[number]) == str(chosen)
+
+        if chosen is None or any(map(is_chosen, rows)):
+            return rows
+        return rows + [{**row, "count": 0} for row in whole() if is_chosen(row)]
+
+    def _less_outside(self, rows, query, filters) -> list[dict]:
+        """The whole list's *rows* without the catalogue's manuscripts that are
+        not in the corpus (``_browse_universe_condition``): no listing has them."""
+        universe = _resolve_universe(filters.get("universe"))
+        outside = sorted(self.catalogued_ids() - universe) if universe is not None else []
+        if not outside:
+            return rows
+
+        def name(row):
+            return tuple(value for key, value in row.items() if key != "count")
+
+        less = {name(row): row["count"] for row in
+                query(f" WHERE c.AlmaId IN ({','.join('?' * len(outside))})", outside)}
+        rows = [{**row, "count": row["count"] - less.get(name(row), 0)} for row in rows]
+        return sorted((row for row in rows if row["count"]), key=lambda row: -row["count"])
+
+    def _query_browse_authors(self, where: str = "", params=()) -> list[dict]:
+        """The authors of the catalogue's rows ``c`` that *where* keeps."""
+        if self._has_persons_titles:
+            return self._query_browse_authors_v5(where, params)
+        return self._query_browse_authors_legacy(where, params)
+
+    def _query_browse_authors_v5(self, where: str = "", params=()) -> list[dict]:
         """v5+ query: structured FK path through genizah_persons.
 
-        Optimization: pre-dedup catalog rows in a CTE so COUNT(*) replaces
-        the expensive COUNT(DISTINCT AlmaId). Domain filter uses IN+UNION
-        subquery for proper index utilization (30s -> 0.3s).
+        A row is an author's by its title or by its own Author, as in the
+        listing's condition (``_build_browse_conditions``); UNION keeps a
+        manuscript once for each author, however many rows and titles it has.
+        ``+c.AlmaId`` keeps DISTINCT from walking the whole AlmaId index, row
+        by row: 0.4 s in place of 1.7 s with a library chosen.
         """
-        params = []
-        if domain is not None:
-            domain_filter = (
-                "AlmaId IN ("
-                "SELECT AlmaId FROM domains WHERE Domain = ? "
-                "UNION SELECT AlmaId FROM domains WHERE ParentDomain = ?)"
-            )
-            params = [domain, domain]
-            cte = f"WITH dc AS (SELECT DISTINCT AlmaId, GenizahTitleId, Author FROM catalog WHERE {domain_filter})"
-        else:
-            cte = "WITH dc AS (SELECT DISTINCT AlmaId, GenizahTitleId, Author FROM catalog)"
-
-        # Path 1: catalog -> genizah_titles -> genizah_persons (via GenizahTitleId)
-        # Path 2: catalog.Author -> genizah_persons (direct FK, for records without GenizahTitleId)
         sql = f"""
-            {cte}
-            SELECT person_id, eng_desc, heb_desc, SUM(cnt) as count FROM (
-                SELECT gp.GenizahPersonId as person_id, gp.EngDesc as eng_desc,
-                       gp.HebDesc as heb_desc, COUNT(*) as cnt
-                FROM dc
-                INNER JOIN genizah_titles gt ON dc.GenizahTitleId = gt.GenizahTitleId
-                INNER JOIN genizah_persons gp ON gt.AuthorId = gp.GenizahPersonId
-                WHERE gp.GenizahPersonId > 0
-                GROUP BY gp.GenizahPersonId, gp.EngDesc, gp.HebDesc
-                UNION ALL
-                SELECT gp.GenizahPersonId as person_id, gp.EngDesc as eng_desc,
-                       gp.HebDesc as heb_desc, COUNT(*) as cnt
-                FROM dc
-                INNER JOIN genizah_persons gp ON dc.Author = gp.GenizahPersonId
-                WHERE dc.GenizahTitleId IS NULL AND dc.Author IS NOT NULL AND dc.Author > 0
-                GROUP BY gp.GenizahPersonId, gp.EngDesc, gp.HebDesc
-            ) grouped
-            GROUP BY person_id, eng_desc, heb_desc
-            ORDER BY count DESC
+            WITH dc AS (
+                SELECT DISTINCT +c.AlmaId AS AlmaId, c.GenizahTitleId, c.Author
+                FROM catalog c{where}{" AND" if where else " WHERE"}
+                    (c.GenizahTitleId IS NOT NULL OR c.Author > 0)
+            ), who AS (
+                SELECT gt.AuthorId AS person_id, dc.AlmaId
+                FROM dc INNER JOIN genizah_titles gt ON dc.GenizahTitleId = gt.GenizahTitleId
+                WHERE gt.AuthorId > 0
+                UNION
+                SELECT Author, AlmaId FROM dc WHERE Author > 0
+            ), numbers AS (
+                SELECT person_id, COUNT(*) AS count FROM who GROUP BY person_id
+            )
+            SELECT gp.GenizahPersonId AS person_id, gp.EngDesc AS eng_desc,
+                   gp.HebDesc AS heb_desc, numbers.count AS count
+            FROM numbers INNER JOIN genizah_persons gp ON gp.GenizahPersonId = numbers.person_id
+            ORDER BY count DESC, person_id
         """
         cursor = self._conn.execute(sql, params)
         return [
@@ -2543,26 +2565,15 @@ class FjmsService:
             for row in cursor
         ]
 
-    def _query_browse_authors_legacy(self, domain: str = None) -> list[dict]:
+    def _query_browse_authors_legacy(self, where: str = "", params=()) -> list[dict]:
         """Legacy query: sparse AuthorText column."""
-        if domain is None:
-            cursor = self._conn.execute(
-                "SELECT AuthorText, COUNT(DISTINCT AlmaId) as count "
-                "FROM catalog "
-                "WHERE AuthorText IS NOT NULL AND AuthorText != '' "
-                "GROUP BY AuthorText ORDER BY count DESC"
-            )
-        else:
-            cursor = self._conn.execute(
-                "SELECT AuthorText, COUNT(DISTINCT AlmaId) as count "
-                "FROM catalog "
-                "WHERE AuthorText IS NOT NULL AND AuthorText != '' "
-                "  AND AlmaId IN ("
-                "    SELECT AlmaId FROM domains WHERE Domain = ? "
-                "    UNION SELECT AlmaId FROM domains WHERE ParentDomain = ?) "
-                "GROUP BY AuthorText ORDER BY count DESC",
-                (domain, domain),
-            )
+        cursor = self._conn.execute(
+            "SELECT c.AuthorText AS AuthorText, COUNT(DISTINCT c.AlmaId) as count "
+            f"FROM catalog c{where}{' AND' if where else ' WHERE'} "
+            "c.AuthorText IS NOT NULL AND c.AuthorText != '' "
+            "GROUP BY c.AuthorText ORDER BY count DESC",
+            params,
+        )
         return [
             {
                 "person_id": None,
@@ -2573,9 +2584,10 @@ class FjmsService:
             for row in cursor
         ]
 
-    def get_browse_works(self, domain: str = None, author: str = None) -> list[dict]:
+    def get_browse_works(self, domain: str = None, author: str = None, chosen=None, **filters) -> list[dict]:
         """
-        Get unique works from the catalog with manuscript counts.
+        Get unique works from the catalog, each with the number of manuscripts
+        that ``get_browse_results`` lists for them under the same filters.
 
         With v5+ sidecar, uses genizah_titles for structured title lookup.
         Falls back to sparse Title/TitleHeb for pre-v5 sidecars.
@@ -2585,6 +2597,7 @@ class FjmsService:
                     that have this domain (matches Domain OR ParentDomain).
             author: Optional author filter. For v5+: person_id (int or str digit).
                     For legacy: AuthorText string.
+            chosen, filters: As ``get_browse_authors``.
 
         Returns:
             List of dicts with keys: title_id (int), org_title (str),
@@ -2596,72 +2609,44 @@ class FjmsService:
         if self._conn is None:
             return []
 
-        # Return cached result for unfiltered query
-        if domain is None and author is None and self._works_cache is not None:
-            return self._works_cache
-
         try:
-            result = self._query_browse_works(domain, author)
-
-            if domain is None and author is None:
-                with self._works_lock:
-                    if self._works_cache is not None:
-                        return self._works_cache
-                    self._works_cache = result
-            return result
+            if domain is None and author is None and not self._browse_narrowed(filters):
+                if self._works_cache is None:
+                    result = self._query_browse_works()
+                    with self._works_lock:
+                        if self._works_cache is None:
+                            self._works_cache = result
+                return self._less_outside(self._works_cache, self._query_browse_works, filters)
+            where, params, _matched, _library = self._browse_where(domain=domain, author=author, **filters)
+            return self._keep_chosen(self._query_browse_works(where, params), chosen,
+                                     "title_id", "org_title", self.get_browse_works)
         except Exception as e:
             logger.error(f"FjmsService.get_browse_works error: {e}")
             return []
 
-    def _query_browse_works(self, domain: str = None, author=None) -> list[dict]:
-        """Execute the browse works query."""
+    def _query_browse_works(self, where: str = "", params=()) -> list[dict]:
+        """The works of the catalogue's rows ``c`` that *where* keeps."""
         if self._has_persons_titles:
-            return self._query_browse_works_v5(domain, author)
-        return self._query_browse_works_legacy(domain, author)
+            return self._query_browse_works_v5(where, params)
+        return self._query_browse_works_legacy(where, params)
 
-    def _query_browse_works_v5(self, domain: str = None, author=None) -> list[dict]:
-        """v5+ query: structured genizah_titles lookup.
-
-        Optimization: pre-dedup catalog in CTE, use COUNT(*), IN+UNION for domain.
-        """
-        cte_conditions = []
-        cte_params = []
-
-        if domain is not None:
-            cte_conditions.append(
-                "AlmaId IN ("
-                "SELECT AlmaId FROM domains WHERE Domain = ? "
-                "UNION SELECT AlmaId FROM domains WHERE ParentDomain = ?)"
-            )
-            cte_params.extend([domain, domain])
-
-        if author is not None:
-            try:
-                person_id = int(author)
-                cte_conditions.append(
-                    "(GenizahTitleId IN ("
-                    "  SELECT gt.GenizahTitleId FROM genizah_titles gt WHERE gt.AuthorId = ?"
-                    ") OR Author = ?)"
-                )
-                cte_params.extend([person_id, person_id])
-            except (ValueError, TypeError):
-                cte_conditions.append("AuthorText = ?")
-                cte_params.append(author)
-
-        cte_where = (" WHERE " + " AND ".join(cte_conditions)) if cte_conditions else ""
+    def _query_browse_works_v5(self, where: str = "", params=()) -> list[dict]:
+        """v5+ query: structured genizah_titles lookup, over distinct
+        (manuscript, title) rows so that COUNT(*) counts manuscripts
+        (``+c.AlmaId``: as for the authors)."""
         sql = f"""
             WITH dc AS (
-                SELECT DISTINCT AlmaId, GenizahTitleId FROM catalog{cte_where}
+                SELECT DISTINCT +c.AlmaId AS AlmaId, c.GenizahTitleId
+                FROM catalog c{where}{" AND" if where else " WHERE"} c.GenizahTitleId > 0
             )
             SELECT gt.GenizahTitleId as title_id, gt.OrgTitle as org_title,
                    gt.EngTitle as eng_title, COUNT(*) as count
             FROM dc
             INNER JOIN genizah_titles gt ON dc.GenizahTitleId = gt.GenizahTitleId
-            WHERE gt.GenizahTitleId > 0
             GROUP BY gt.GenizahTitleId, gt.OrgTitle, gt.EngTitle
             ORDER BY count DESC
         """
-        cursor = self._conn.execute(sql, cte_params)
+        cursor = self._conn.execute(sql, params)
         return [
             {
                 "title_id": row["title_id"],
@@ -2672,34 +2657,16 @@ class FjmsService:
             for row in cursor
         ]
 
-    def _query_browse_works_legacy(self, domain: str = None, author=None) -> list[dict]:
+    def _query_browse_works_legacy(self, where: str = "", params=()) -> list[dict]:
         """Legacy query: sparse Title/TitleHeb columns."""
-        conditions = [
-            "(Title IS NOT NULL AND Title != '' "
-            "OR TitleHeb IS NOT NULL AND TitleHeb != '')"
-        ]
-        params = []
-
-        if domain is not None:
-            conditions.append(
-                "AlmaId IN ("
-                "SELECT AlmaId FROM domains WHERE Domain = ? "
-                "UNION SELECT AlmaId FROM domains WHERE ParentDomain = ?)"
-            )
-            params.extend([domain, domain])
-
-        if author is not None:
-            conditions.append("AuthorText = ?")
-            params.append(author)
-
-        where = " AND ".join(conditions)
-        sql = (
-            f"SELECT Title, TitleHeb, COUNT(DISTINCT AlmaId) as count "
-            f"FROM catalog "
-            f"WHERE {where} "
-            f"GROUP BY Title, TitleHeb ORDER BY count DESC"
+        cursor = self._conn.execute(
+            "SELECT c.Title AS Title, c.TitleHeb AS TitleHeb, COUNT(DISTINCT c.AlmaId) as count "
+            f"FROM catalog c{where}{' AND' if where else ' WHERE'} "
+            "(c.Title IS NOT NULL AND c.Title != '' "
+            "OR c.TitleHeb IS NOT NULL AND c.TitleHeb != '') "
+            "GROUP BY c.Title, c.TitleHeb ORDER BY count DESC",
+            params,
         )
-        cursor = self._conn.execute(sql, params)
         return [
             {
                 "title_id": None,
@@ -2755,10 +2722,11 @@ class FjmsService:
             return True
         try:
             self._conn.execute(f'DROP TABLE IF EXISTS "{name}"')
-            self._conn.execute(f'CREATE TEMP TABLE "{name}" (AlmaId TEXT PRIMARY KEY)')
+            # In order and in the key's own tree: half the time for a large library.
+            self._conn.execute(f'CREATE TEMP TABLE "{name}" (AlmaId TEXT PRIMARY KEY) WITHOUT ROWID')
             self._conn.executemany(
                 f'INSERT OR IGNORE INTO "{name}" (AlmaId) VALUES (?)',
-                [(s,) for s in sys_ids if s],
+                [(s,) for s in sorted(filter(None, sys_ids))],
             )
             reg[name] = token
             return True
@@ -2940,6 +2908,61 @@ class FjmsService:
 
         return conditions, params
 
+    def _browse_where(self, *, criteria=None, universe=None, library_codes=None,
+                      library_sys_ids=None, library_mode='show_only', **filters):
+        """The WHERE of a browse listing over ``catalog c``, for the listing, its
+        library counts and the author and work lists: one, so that a number
+        beside a name is the number of manuscripts listed under it.
+
+        Returns:
+            ``(where, params, matched, library_active)``: the text ('' without a
+            filter), its parameters, the sys_ids that have the *criteria* (None
+            without criteria), and whether the library filter is applied.
+        """
+        universe = _resolve_universe(universe)
+        conditions, params = self._build_browse_conditions(**filters)
+        matched = self._browse_criteria_condition(criteria, universe, conditions)
+        self._browse_universe_condition(universe, conditions)
+
+        # Library filter.  The token is CONTENT-derived from the
+        # selection (not len) so that two same-size-but-different library
+        # selections on the same thread correctly rebuild the TEMP table and
+        # return distinct result sets.
+        library_active = False
+        if library_codes and library_sys_ids:
+            # Content-derived token:
+            # same-size but different selections get different tokens.
+            # Use the sorted tuple directly (not hash()) to eliminate the
+            # hash-collision class entirely.
+            _lib_token = tuple(sorted(library_codes))
+            if self._ensure_filter_temp(
+                "_browse_filter_library", library_sys_ids, _lib_token
+            ):
+                library_active = True
+                # Dual-mode: 'hide' flips to NOT EXISTS so the
+                # total and pagination are over the denylist-excluded set.
+                # Any unrecognised mode falls back to 'show_only' (fail-safe).
+                _exists_kw = "NOT EXISTS" if library_mode == "hide" else "EXISTS"
+                conditions.append(
+                    f'{_exists_kw} (SELECT 1 FROM "_browse_filter_library" t '
+                    "WHERE t.AlmaId = c.AlmaId)"
+                )
+        elif library_codes and not library_sys_ids:
+            # Selected-but-resolved-to-empty: fail open rather than returning 0
+            # results. This path is reached when all selected codes were invalid
+            # or the csv_bank was not yet loaded.
+            logger.warning(
+                "library filter selected (%d code(s): %s) but resolved to an "
+                "empty sys_id set — skipping filter (fail-open). "
+                "Check that library_codes are valid LIBRARY_CODES keys and that "
+                "csv_bank is fully loaded before asking for the list.",
+                len(library_codes),
+                library_codes,
+            )
+
+        where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+        return where, params, matched, library_active
+
     def get_browse_results(
         self,
         domain: str = None,
@@ -3038,8 +3061,7 @@ class FjmsService:
         universe = _resolve_universe(universe)
 
         try:
-            # Build shared non-library conditions (domain/author/work/date/text/pgp/editions)
-            conditions, params = self._build_browse_conditions(
+            where, params, matched, library_active = self._browse_where(
                 domain=domain,
                 author=author,
                 work=work,
@@ -3053,47 +3075,12 @@ class FjmsService:
                 pgp_sys_ids=pgp_sys_ids,
                 editions_filter=editions_filter,
                 edition_sys_ids=edition_sys_ids,
+                criteria=criteria,
+                universe=universe,
+                library_codes=library_codes,
+                library_sys_ids=library_sys_ids,
+                library_mode=library_mode,
             )
-            matched = self._browse_criteria_condition(criteria, universe, conditions)
-            self._browse_universe_condition(universe, conditions)
-
-            # Library filter.  The token is CONTENT-derived from the
-            # selection (not len) so that two same-size-but-different library
-            # selections on the same thread correctly rebuild the TEMP table and
-            # return distinct result sets.
-            library_active = False
-            if library_codes and library_sys_ids:
-                # Content-derived token:
-                # same-size but different selections get different tokens.
-                # Use the sorted tuple directly (not hash()) to eliminate the
-                # hash-collision class entirely.
-                _lib_token = tuple(sorted(library_codes))
-                if self._ensure_filter_temp(
-                    "_browse_filter_library", library_sys_ids, _lib_token
-                ):
-                    library_active = True
-                    # Dual-mode: 'hide' flips to NOT EXISTS so the
-                    # total and pagination are over the denylist-excluded set.
-                    # Any unrecognised mode falls back to 'show_only' (fail-safe).
-                    _exists_kw = "NOT EXISTS" if library_mode == "hide" else "EXISTS"
-                    conditions.append(
-                        f'{_exists_kw} (SELECT 1 FROM "_browse_filter_library" t '
-                        "WHERE t.AlmaId = c.AlmaId)"
-                    )
-            elif library_codes and not library_sys_ids:
-                # Selected-but-resolved-to-empty: fail open rather than returning 0
-                # results. This path is reached when all selected codes were invalid
-                # or the csv_bank was not yet loaded.
-                logger.warning(
-                    "library filter selected (%d code(s): %s) but resolved to an "
-                    "empty sys_id set — skipping filter (fail-open). "
-                    "Check that library_codes are valid LIBRARY_CODES keys and that "
-                    "csv_bank is fully loaded before calling get_browse_results.",
-                    len(library_codes),
-                    library_codes,
-                )
-
-            where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
 
             # Count query
             count_sql = (
@@ -3157,8 +3144,11 @@ class FjmsService:
                                             if row["SpanFrom"] else None),
                     "textual_frame_heb": row["TextualFrameHeb"] or "",
                     "textual_frame_eng": row["TextualFrameEng"] or "",
-                    "domains": list({d["domain"] for d in dom_info}),
-                    "domains_heb": list({d["domain_heb"] for d in dom_info if d.get("domain_heb")}),
+                    # Each name once, in the catalogue's order: a set's order
+                    # is another one at each start of the program.
+                    "domains": list(dict.fromkeys(d["domain"] for d in dom_info)),
+                    "domains_heb": list(dict.fromkeys(
+                        d["domain_heb"] for d in dom_info if d.get("domain_heb"))),
                     "catalogued": True,
                 })
 
@@ -3323,9 +3313,8 @@ class FjmsService:
         universe = _resolve_universe(universe)
 
         try:
-            # Reuse the shared condition-builders (domain/author/work/date/text/pgp/editions).
-            # The library filter (_browse_filter_library) is intentionally NOT included here.
-            conditions, params = self._build_browse_conditions(
+            # The library filter is intentionally NOT included here.
+            where, params, matched, _library = self._browse_where(
                 domain=domain,
                 author=author,
                 work=work,
@@ -3339,10 +3328,9 @@ class FjmsService:
                 pgp_sys_ids=pgp_sys_ids,
                 editions_filter=editions_filter,
                 edition_sys_ids=edition_sys_ids,
+                criteria=criteria,
+                universe=universe,
             )
-            matched = self._browse_criteria_condition(criteria, universe, conditions)
-            self._browse_universe_condition(universe, conditions)
-            where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
 
             # Single SQL-bounded DISTINCT query — mirrors COUNT(DISTINCT c.AlmaId)
             # from get_browse_results so a manuscript with multiple catalog rows
@@ -3463,7 +3451,9 @@ class FjmsService:
             return self._db_path + ".browse_cache.json"
         return None
 
-    _BROWSE_CACHE_VERSION = 2  # Bump when hierarchy format changes (v2: 3-level nesting + canonical ordering)
+    # Bump when the hierarchy's format or a number's meaning changes (v2: 3-level
+    # nesting + canonical ordering; v3: an author's number counts manuscripts).
+    _BROWSE_CACHE_VERSION = 3
 
     def _load_browse_cache(self) -> bool:
         """Load cached browse data from disk. Returns True if loaded successfully."""

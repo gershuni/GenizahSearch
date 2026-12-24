@@ -327,6 +327,122 @@ def test_a_lists_names_are_at_one_side_and_its_numbers_at_the_other(tab, asked, 
 
 # -- the results ------------------------------------------------------------------------------
 
+AUTHORS = [{"person_id": 10, "eng_desc": "Moses b. Maimon", "heb_desc": "משה בן מימון", "count": 6},
+           {"person_id": 20, "eng_desc": "Saadiah Gaon", "heb_desc": "סעדיה גאון", "count": 4}]
+WORKS = [{"title_id": 100, "eng_title": "Mishneh Torah", "org_title": "משנה תורה", "count": 5}]
+
+
+def test_the_authors_and_the_works_are_those_the_filters_leave(tab, asked):
+    """Every filter reads both lists again; a choice in one of them leaves what it was chosen from."""
+    tab._catalog_list_again()
+    _answer(asked, authors=AUTHORS, works=WORKS)
+    lists = lambda: (asked[-1]["refresh_authors"], asked[-1]["refresh_works"])      # noqa: E731
+
+    _menu(tab._catalog_pgp_filter_btn)["With a record"].trigger()
+    assert lists() == (True, True)
+    _answer(asked, authors=AUTHORS, works=WORKS)
+    tab._catalog_text_input.setText("ketubba")
+    tab._catalog_text_input.returnPressed.emit()
+    assert lists() == (True, True)
+    _answer(asked, authors=AUTHORS, works=WORKS)
+    tab.catalog_author_list.itemClicked.emit(tab.catalog_author_list.item(1))
+    assert asked[-1]["author"] == "20" and lists() == (False, True)
+    _answer(asked, works=WORKS)
+    tab.catalog_work_list.itemClicked.emit(tab.catalog_work_list.item(0))
+    assert asked[-1]["work"] == "100" and lists() == (False, False)
+    _answer(asked)
+    tab._catalog_next_btn.setEnabled(True)
+    tab._catalog_next_btn.click()
+    assert lists() == (False, False)                                    # another page of the same list
+    _answer(asked)
+    _chip(tab, "ketubba").click()
+    assert lists() == (True, True)
+
+
+def test_the_chosen_author_keeps_a_name_and_its_mark_when_the_lists_change(tab, asked):
+    tab._catalog_list_again()
+    _answer(asked, authors=AUTHORS, works=WORKS)
+    tab.catalog_author_list.itemClicked.emit(tab.catalog_author_list.item(1))
+    _answer(asked, works=WORKS)
+    tab._catalog_list_again()
+    _answer(asked, authors=[AUTHORS[0], {**AUTHORS[1], "count": 0}], works=[])
+    assert tab.catalog_author_list.currentItem().text() == "Saadiah Gaon  (0)"
+    assert tab.catalog_author_list.count() == 2                         # once
+    assert ("Author: Saadiah Gaon", False) in _chips(tab)
+    _chip(tab, "Saadiah").click()
+    _answer(asked, authors=AUTHORS, works=WORKS)
+    assert tab.catalog_author_list.currentItem() is None and not tab.catalog_author_list.selectedItems()
+
+
+@pytest.mark.parametrize("count", [0, 1])
+def test_the_chosen_author_has_a_place_past_the_most_names_a_list_shows(tab, asked, count):
+    most = catalog_browse.NAMES_MOST
+    tab._catalog_list_again()
+    _answer(asked, authors=AUTHORS, works=WORKS)
+    tab.catalog_author_list.itemClicked.emit(tab.catalog_author_list.item(1))
+    _answer(asked, works=WORKS)
+    others = [{"person_id": 1000 + i, "eng_desc": f"Other {i}", "heb_desc": "", "count": 9} for i in range(most + 5)]
+    tab._catalog_list_again()
+    _answer(asked, authors=[*others, {**AUTHORS[1], "count": count}, AUTHORS[0]], works=[])
+    names = tab.catalog_author_list
+    _turns()
+    assert names.count() == most and names.item(most - 2).text() == f"Other {most - 2}  (9)"
+    assert names.currentItem() is names.item(most - 1) and names.currentItem().text() == f"Saadiah Gaon  ({count})"
+    assert names.viewport().rect().contains(names.visualItemRect(names.currentItem()).center())
+    tab.catalog_author_input.setText("other")
+    tab._catalog_author_timer.timeout.emit()
+    assert names.count() == most and names.currentItem() is None       # the box finds what is typed, no other name
+
+
+def test_the_box_over_a_list_finds_a_name_in_either_language(tab, asked):
+    tab._catalog_list_again()
+    _answer(asked, authors=AUTHORS, works=WORKS)
+    names = lambda view: [view.item(i).text() for i in range(view.count())]         # noqa: E731
+    for typed, found in (("סעדיה", ["Saadiah Gaon  (4)"]), ("moses", ["Moses b. Maimon  (6)"]), ("rashi", [])):
+        tab.catalog_author_input.setText(typed)
+        tab._catalog_author_timer.timeout.emit()
+        assert names(tab.catalog_author_list) == found
+    tab.catalog_work_input.setText("משנה")
+    tab._catalog_work_timer.timeout.emit()
+    assert names(tab.catalog_work_list) == ["Mishneh Torah  (5)"]
+
+
+def test_the_lists_and_the_table_are_asked_with_the_same_filters(monkeypatch):
+    """The worker itself: one set of filters for the authors, the works and the manuscripts."""
+    said, got = {}, []
+
+    class _Service:
+        def get_browse_authors(self, domain=None, chosen=None, **filters):
+            said["authors"] = (domain, chosen, filters)
+            return AUTHORS
+
+        def get_browse_works(self, domain=None, author=None, chosen=None, **filters):
+            said["works"] = (domain, author, chosen, filters)
+            return WORKS
+
+        def get_browse_results(self, domain, author, work, offset, limit, **filters):
+            said["table"] = (domain, author, work, offset, limit, filters)
+            return {"results": [], "total": 0}
+
+    monkeypatch.setattr("shared.fjms_service.get_fjms_service", lambda **_k: _Service())
+    monkeypatch.setattr("shared.fjms_service.resolve_library_sys_ids", lambda codes, _meta: {"L", *codes})
+    monkeypatch.setattr(genizah_app, "_get_catalog_filter_sets", lambda: ({"P"}, {"E"}))
+    monkeypatch.setattr(genizah_app, "_catalog_corpus_ids", lambda _meta: frozenset({"P", "E"}))
+    worker = genizah_app._CatalogRefreshWorker(
+        None, "Bible", "20", "100", 50, 50, text_all=["a"], text_any=["b"], text_not=["c"], pgp_filter="has_pgp",
+        editions_filter="no_edition", library_filter=["CUL"], library_mode="hide", criteria={"material": ["Paper"]})
+    worker.done.connect(got.append)
+    worker.run()
+    assert got == [{"authors": AUTHORS, "works": WORKS, "data": {"results": [], "total": 0}}]
+    filters = said["table"][-1]
+    assert filters == dict(text_all=["a"], text_any=["b"], text_not=["c"], pgp_filter="has_pgp", pgp_sys_ids={"P"},
+                           editions_filter="no_edition", edition_sys_ids={"E"}, library_codes=["CUL"],
+                           library_sys_ids={"L", "CUL"}, library_mode="hide", criteria={"material": ["Paper"]},
+                           universe=frozenset({"P", "E"}))
+    assert said["table"][:-1] == ("Bible", "20", "100", 50, 50)
+    assert said["authors"] == ("Bible", "20", filters) and said["works"] == ("Bible", "20", "100", filters)
+
+
 def _line(w):
     return w._catalog_count_label.text(), w._catalog_page_label.text().strip("\u2066\u2069")
 

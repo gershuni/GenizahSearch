@@ -7,7 +7,8 @@
   something is on, a chip for each thing that is, and the way to clear them all (``show_filters``).
 * **The column** (``_column``) is what a manuscript is: its domain, author and work, all three in
   sight, the borders between them the user's to move. A list has the names at one side and how many
-  manuscripts each has at the other (``Counted``).
+  manuscripts each has at the other (``Counted``). The authors and works are those the other filters
+  leave, each with the number of manuscripts it lists; a domain's number is the whole catalogue's.
 * **The results** (``_results``): one line that says how many shelfmarks there are, which of them the
   page shows with the arrows to the pages beside it, and what is done with all of them; then the
   table, a row's two buttons always in sight.
@@ -23,8 +24,8 @@ from __future__ import annotations
 from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer
 from PyQt6.QtGui import QActionGroup, QPalette
 from PyQt6.QtWidgets import (
-    QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QMenu, QPushButton, QSplitter, QStyle,
-    QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTreeWidget, QVBoxLayout, QWidget,
+    QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton,
+    QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTreeWidget, QVBoxLayout, QWidget,
 )
 
 from desktop.browse_bars import GROUP_GAP, LINE_GAP, Group, Panel, QuietLabel, flat, line
@@ -47,6 +48,8 @@ EDITION_STATES = (("all", "Scholarly transcription: all"), ("has_edition", "Scho
 #: The column and the results at first, and the column's three parts.
 SIDES, PARTS = (300, 940), (310, 150, 150)
 COLUMN_LEAST = 220
+#: How many authors or works are listed; the box over them finds the others.
+NAMES_MOST = 50
 #: A word's or a name's letters on its chip; the tooltip has it whole. How many libraries a chip names.
 CHIP_LETTERS, CHIP_LIBRARIES = 32, 3
 #: The side of an arrow to the page beside this one.
@@ -286,15 +289,15 @@ def _column(window):
     _plain(tree)
 
     boxes = []
-    for hint, name, chosen, narrow in (
-            (tr("Find an author"), tr("Author"), w._catalog_on_author_select, w._catalog_filter_authors),
-            (tr("Find a work"), tr("Work / Title"), w._catalog_on_work_select, w._catalog_filter_works)):
+    for kind, hint, name, chosen in (
+            ("author", tr("Find an author"), tr("Author"), w._catalog_on_author_select),
+            ("work", tr("Find a work"), tr("Work / Title"), w._catalog_on_work_select)):
         box, names, wait = QLineEdit(), QListWidget(), QTimer()
         box.setPlaceholderText(hint)
         box.setAccessibleName(hint)
         wait.setSingleShot(True)
         wait.setInterval(300)
-        wait.timeout.connect(narrow)
+        wait.timeout.connect(lambda k=kind: fill_names(w, k))
         box.textChanged.connect(lambda _text, t=wait: t.start())
         names.setItemDelegate(Counted(names))
         names.setAccessibleName(name)
@@ -313,6 +316,42 @@ def _column(window):
     parts.setSizes(list(PARTS))
     parts.setMinimumWidth(COLUMN_LEAST)
     return parts
+
+
+def _names(window, kind):
+    """``(what a choice is asked by, name, the name in both languages, manuscripts)`` for each author
+    or work the filters leave. A file from before the numbered names is asked by the name itself."""
+    author = kind == "author"
+    number, english, hebrew = (("person_id", "eng_desc", "heb_desc") if author
+                               else ("title_id", "eng_title", "org_title"))
+    for row in window._catalog_authors_cache if author else window._catalog_works_cache:
+        eng, heb = row.get(english, ""), row.get(hebrew, "")
+        key = (eng if author else heb) if row.get(number) is None else str(row[number])
+        yield key, (heb or eng if CURRENT_LANG == "he" else eng or heb) or "?", (eng, heb), row["count"]
+
+
+def fill_names(window, kind):
+    """List the authors or the works whose name has what is typed over them, the chosen one marked:
+    it has a place also where more than ``NAMES_MOST`` others have more manuscripts."""
+    w, author = window, kind == "author"
+    names, box = ((w.catalog_author_list, w.catalog_author_input) if author
+                  else (w.catalog_work_list, w.catalog_work_input))
+    chosen, typed = w._catalog_current_author if author else w._catalog_current_work, box.text().strip().lower()
+    names.clear()
+    rows = [(key, name, count) for key, name, both, count in _names(w, kind)
+            if not typed or any(typed in one.lower() for one in both)]
+    rows, more = rows[:NAMES_MOST], [row for row in rows[NAMES_MOST:] if chosen and row[0] == chosen]
+    for key, name, count in rows[:NAMES_MOST - len(more)] + more:
+        item = QListWidgetItem(f"{name}  ({count:,})")
+        item.setData(Qt.ItemDataRole.UserRole, key)
+        names.addItem(item)
+        if chosen and key == chosen:
+            names.setCurrentItem(item)
+
+
+def name_of(window, kind, key):
+    """The author's or the work's name, by what it is asked by."""
+    return next((name for one, name, _both, _count in _names(window, kind) if one == key), key)
 
 
 def _plain(view):
@@ -488,9 +527,9 @@ def _on(window):
     if w._catalog_current_domain:
         yield named("domain", tr("Domain"), domain_name(w, w._catalog_current_domain))
     if w._catalog_current_author:
-        yield named("author", tr("Author"), w._resolve_catalog_author_display(w._catalog_current_author))
+        yield named("author", tr("Author"), name_of(w, "author", w._catalog_current_author))
     if w._catalog_current_work:
-        yield named("work", tr("Work / Title"), w._resolve_catalog_work_display(w._catalog_current_work))
+        yield named("work", tr("Work / Title"), name_of(w, "work", w._catalog_current_work))
     for mode, words in ((ALL_WORDS, w._catalog_text_all), (ANY_WORD, w._catalog_text_any),
                         (WITHOUT, w._catalog_text_not)):
         for word in words:
