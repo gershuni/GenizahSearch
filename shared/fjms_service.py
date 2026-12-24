@@ -19,12 +19,15 @@ so concurrent NiceGUI run.io_bound() calls each get their own connection.
 """
 
 import copy
+import itertools
 import json
 import logging
+import operator
 import os
 import re
 import sqlite3
 import threading
+from collections import Counter
 from pathlib import Path
 from typing import Optional
 
@@ -918,6 +921,7 @@ class FjmsService:
         self._db_path: Optional[str] = None
         self._hierarchy_cache: Optional[dict] = None
         self._hierarchy_lock = threading.Lock()
+        self._domain_parts_cache: Optional[dict] = None
         self._authors_cache: Optional[list] = None
         self._authors_lock = threading.Lock()
         self._works_cache: Optional[list] = None
@@ -1167,7 +1171,7 @@ class FjmsService:
         """
         Get all manuscript IDs classified under a domain.
 
-        Matches both direct domain assignments and parent domain references,
+        Those of every domain under it are among them (``_domains_rows``),
         enabling domain-based search filtering via set intersection.
 
         Args:
@@ -1179,12 +1183,7 @@ class FjmsService:
         if self._conn is None:
             return set()
         try:
-            cursor = self._conn.execute(
-                "SELECT DISTINCT AlmaId FROM domains "
-                "WHERE Domain = ? OR ParentDomain = ?",
-                (domain, domain),
-            )
-            return {row["AlmaId"] for row in cursor}
+            return {row["AlmaId"] for row in self._conn.execute(*self._domains_rows([domain]))}
         except Exception as e:
             logger.error(f"FjmsService.get_manuscripts_by_domain error for {domain}: {e}")
             return set()
@@ -1305,7 +1304,7 @@ class FjmsService:
             domain: Legacy single domain (auto-converts to domains=[domain]).
             author: Legacy single author.
             work: Legacy single work.
-            domains: Multiple domains to include (matches Domain OR ParentDomain).
+            domains: Multiple domains to include, each with all that stands under it (``_domains_rows``).
             domains_exclude: Multiple domains to exclude.
             authors: Multiple author IDs or names to include.
             authors_exclude: Multiple author IDs or names to exclude.
@@ -1413,53 +1412,15 @@ class FjmsService:
 
             # Domain include filter (handles qualified names like "Other (Bible)")
             if domains:
-                bare, qualified = [], []
-                for d in domains:
-                    dom, par = unqualify_domain_name(d)
-                    if par:
-                        qualified.append((dom, par))
-                    else:
-                        bare.append(dom)
-                parts = []
-                if bare:
-                    ph = ','.join('?' * len(bare))
-                    parts.append(
-                        f"SELECT AlmaId FROM domains WHERE Domain IN ({ph}) "
-                        f"UNION SELECT AlmaId FROM domains WHERE ParentDomain IN ({ph})"
-                    )
-                    params.extend(bare)
-                    params.extend(bare)
-                for dom, par in qualified:
-                    parts.append(
-                        "SELECT AlmaId FROM domains WHERE Domain = ? AND ParentDomain = ?"
-                    )
-                    params.extend([dom, par])
-                conditions.append(f"c.AlmaId IN ({' UNION '.join(parts)})")
+                rows, names = self._domains_rows(domains)
+                conditions.append(f"c.AlmaId IN ({rows})")
+                params.extend(names)
 
             # Domain exclude filter (handles qualified names)
             if domains_exclude:
-                bare, qualified = [], []
-                for d in domains_exclude:
-                    dom, par = unqualify_domain_name(d)
-                    if par:
-                        qualified.append((dom, par))
-                    else:
-                        bare.append(dom)
-                parts = []
-                if bare:
-                    ph = ','.join('?' * len(bare))
-                    parts.append(
-                        f"SELECT AlmaId FROM domains WHERE Domain IN ({ph}) "
-                        f"UNION SELECT AlmaId FROM domains WHERE ParentDomain IN ({ph})"
-                    )
-                    params.extend(bare)
-                    params.extend(bare)
-                for dom, par in qualified:
-                    parts.append(
-                        "SELECT AlmaId FROM domains WHERE Domain = ? AND ParentDomain = ?"
-                    )
-                    params.extend([dom, par])
-                conditions.append(f"c.AlmaId NOT IN ({' UNION '.join(parts)})")
+                rows, names = self._domains_rows(domains_exclude)
+                conditions.append(f"c.AlmaId NOT IN ({rows})")
+                params.extend(names)
 
             # Author include filter (multi)
             if authors:
@@ -2275,22 +2236,101 @@ class FjmsService:
                 return {}
         return self._domain_translations_cache
 
-    def get_domain_hierarchy(self) -> dict:
+    def _domain_parts(self) -> dict:
+        """``{domain: the domains right under it}`` in the catalogue, read once."""
+        if self._domain_parts_cache is None:
+            parts: dict = {}
+            for domain, parent in self._conn.execute(
+                    "SELECT DISTINCT Domain, ParentDomain FROM domains WHERE ParentDomain != ''"):
+                if parent != domain:
+                    parts.setdefault(parent, []).append(domain)
+            self._domain_parts_cache = parts
+        return self._domain_parts_cache
+
+    def _domains_rows(self, names) -> tuple[str, list]:
+        """``(SELECT, parameters)`` of the manuscripts that the domains *names* list: a domain
+        lists what stands under it in the tree, at any depth, by its own record or by one of a
+        part's. "Other", which stands under several, is asked for with its parent
+        (``qualify_domain_name``); the bare name is all of them."""
+        bare, selects, params = set(), [], []
+        for name in names:
+            domain, parent = unqualify_domain_name(name)
+            if parent:
+                selects.append("SELECT AlmaId FROM domains WHERE Domain = ? AND ParentDomain = ?")
+                params += [domain, parent]
+            else:
+                bare |= _domain_hierarchy.names_under(domain, self._domain_parts(), AMBIGUOUS_CHILD_DOMAINS)
+        if bare:
+            marks = ','.join('?' * len(bare))
+            selects.append(f"SELECT AlmaId FROM domains WHERE Domain IN ({marks}) "
+                           f"UNION SELECT AlmaId FROM domains WHERE ParentDomain IN ({marks})")
+            params += sorted(bare) * 2
+        return " UNION ".join(selects), params
+
+    def domain_numbers(self, sys_ids=None) -> dict:
+        """``{domain: how many catalogued manuscripts it lists}`` (``_domains_rows``), "Other"
+        by its qualified names; of the manuscripts *sys_ids* only, when given."""
+        parts = self._domain_parts()
+        where, params = "", []
+        if sys_ids is not None:
+            where, params = " AND AlmaId IN (SELECT value FROM json_each(?))", [json.dumps(sorted(sys_ids))]
+        rows = self._conn.execute(
+            "SELECT AlmaId, Domain, ParentDomain FROM domains "
+            f"WHERE AlmaId IN (SELECT AlmaId FROM catalog){where} ORDER BY AlmaId", params)
+        lists: dict = {}        # {(Domain, ParentDomain): the domains that such a record puts it in}
+        numbers: Counter = Counter()
+        above: dict = {}
+        for domain in {*parts, *(part for below in parts.values() for part in below)}:
+            for name in _domain_hierarchy.names_under(domain, parts, AMBIGUOUS_CHILD_DOMAINS):
+                above.setdefault(name, {name}).add(domain)
+
+        def listing(record):
+            if record not in lists:
+                domain, parent = record
+                lists[record] = {qualify_domain_name(domain, parent), *above.get(domain, ()), *above.get(parent, ())}
+            return lists[record]
+
+        for _sys_id, records in itertools.groupby(rows, key=operator.itemgetter(0)):
+            numbers.update(set().union(*(listing((row[1], row[2])) for row in records)))
+        return numbers
+
+    def get_domain_hierarchy(self, universe=None) -> dict:
         """
         Get domain hierarchy with counts, grouped by parent domain.
 
         Results are cached in memory after first computation (hierarchy is static).
         Thread-safe via double-checked locking.
 
+        Args:
+            universe: The corpus (or a callable), as for ``get_browse_results``:
+                the catalogue's manuscripts that are not in it are not counted.
+
         Returns:
             Dict mapping parent_domain -> {
                 'parent_domain_heb': str,
-                'count': int,  # total manuscripts under this parent (including children)
+                'count': int,  # the manuscripts that choosing the domain lists
                 'children': [{'domain': str, 'domain_heb': str, 'count': int}, ...]
             }
-            Sorted by parent count descending, children by count descending within each parent.
+            A child with domains under it has 'children' of its own.
+            In the canonical FJMS order, then by count descending.
             Returns {} if conn is None.
         """
+        whole = self._whole_domain_hierarchy()
+        universe = _resolve_universe(universe) if whole else None
+        outside = self.catalogued_ids() - universe if universe is not None else ()
+        if not outside:
+            return whole
+        less = self.domain_numbers(outside)
+
+        def lower(row, name):
+            row = {**row, 'count': row['count'] - less[name]}
+            if 'children' in row:
+                row['children'] = [lower(part, qualify_domain_name(part['domain'], name)) for part in row['children']]
+            return row
+        return {name: lower(row, name) for name, row in whole.items()}
+
+    def _whole_domain_hierarchy(self) -> dict:
+        """The hierarchy with every catalogued manuscript counted."""
         # Fast path: return cached result
         if self._hierarchy_cache is not None:
             return self._hierarchy_cache
@@ -2305,138 +2345,18 @@ class FjmsService:
                 return self._hierarchy_cache
 
             try:
-                # COUNT(*) is correct per (Domain, ParentDomain) group — no
-                # duplicate AlmaIds within a group. Cross-group overlap (e.g.,
-                # Piyyut with NULL parent AND "Piyut..." parent) is handled
-                # by the dedup step below which queries true DISTINCT counts.
-                cursor = self._conn.execute(
-                    "SELECT Domain, DomainHeb, ParentDomain, ParentDomainHeb, "
-                    "COUNT(*) as count "
-                    "FROM domains GROUP BY Domain, ParentDomain ORDER BY count DESC"
-                )
-                rows = cursor.fetchall()
-
-                # Build hierarchy: map parent -> {parent_domain_heb, count, children[]}
-                hierarchy = {}
-                parent_counts = {}  # Track total counts per parent
-
-                for row in rows:
-                    domain = row["Domain"]
-                    domain_heb = row["DomainHeb"]
-                    parent = row["ParentDomain"]
-                    parent_heb = row["ParentDomainHeb"]
-                    count = row["count"]
-
-                    # If this domain HAS a parent (not a root domain)
-                    if parent and parent != domain:
-                        if parent not in hierarchy:
-                            hierarchy[parent] = {
-                                'parent_domain_heb': parent_heb,
-                                'count': 0,
-                                'children': []
-                            }
-                        hierarchy[parent]['children'].append({
-                            'domain': domain,
-                            'domain_heb': domain_heb,
-                            'count': count
-                        })
-                        hierarchy[parent]['count'] += count
-                        parent_counts[parent] = parent_counts.get(parent, 0) + count
-                    else:
-                        # Root-level domain (Domain == ParentDomain or no parent)
-                        if domain not in hierarchy:
-                            hierarchy[domain] = {
-                                'parent_domain_heb': domain_heb,
-                                'count': count,
-                                'children': []
-                            }
-                        else:
-                            # Already exists as parent, just update count
-                            hierarchy[domain]['count'] += count
-                        parent_counts[domain] = parent_counts.get(domain, 0) + count
-
-                # Deduplicate & nest: if a domain appears as both a child and a
-                # standalone root (e.g., "Piyyut" with ParentDomain=NULL AND
-                # ParentDomain="Piyut and its Interpretation"), fix the child's
-                # count and nest any sub-sub-domains under it (3-level hierarchy).
-                child_domains = set()
-                for info in hierarchy.values():
-                    for child in info.get('children', []):
-                        child_domains.add(child['domain'])
-                for child_name in child_domains:
-                    if child_name in hierarchy:
-                        # Query the true distinct count for this domain
-                        try:
-                            dc = self._conn.execute(
-                                "SELECT COUNT(DISTINCT AlmaId) FROM domains WHERE Domain = ?",
-                                (child_name,)
-                            ).fetchone()[0]
-                        except Exception:
-                            dc = hierarchy[child_name].get('count', 0)  # Count extraction failed; use default
-                        # Set the child entry's count and nest sub-sub-domains
-                        orphan_children = hierarchy[child_name].get('children', [])
-                        for info in hierarchy.values():
-                            for child in info.get('children', []):
-                                if child['domain'] == child_name:
-                                    child['count'] = dc
-                                    if orphan_children:
-                                        child['children'] = orphan_children
-                                    break
-                        del hierarchy[child_name]
-
-                # Merge duplicate children (e.g., two "Other" entries at same level)
-                for parent_name, info in hierarchy.items():
-                    seen = {}
-                    merged = []
-                    for child in info.get('children', []):
-                        key = child['domain']
-                        if key in seen:
-                            seen[key]['count'] += child['count']
-                        else:
-                            seen[key] = child
-                            merged.append(child)
-                    info['children'] = merged
-
-                # Sort children and sub-children using canonical FJMS ordering
-                fallback_pos = 9999
-                for parent_name, info in hierarchy.items():
-                    child_idx = _FJMS_CHILD_IDX.get(parent_name, {})
-                    info['children'].sort(
-                        key=lambda x: (
-                            child_idx.get(x['domain'], fallback_pos),
-                            -x['count'],
-                        )
-                    )
-                    # Sort sub-sub-domains (third level)
-                    for child in info['children']:
-                        subchildren = child.get('children', [])
-                        if subchildren:
-                            sc_idx = _FJMS_SUBCHILD_IDX.get(child['domain'], {})
-                            subchildren.sort(
-                                key=lambda x: (
-                                    sc_idx.get(x['domain'], fallback_pos),
-                                    -x['count'],
-                                )
-                            )
-
-                # Recalculate parent counts: use sum of children's distinct counts
-                # (fast approximation — avoids 25 slow DISTINCT queries at ~100ms each)
-                for parent_name, info in hierarchy.items():
-                    child_total = sum(c['count'] for c in info.get('children', []))
-                    own_count = info.get('count', 0)
-                    info['count'] = max(own_count, child_total)
-                    parent_counts[parent_name] = info['count']
-
-                # Sort parents using canonical FJMS ordering (fallback: count desc)
-                result = dict(sorted(
-                    hierarchy.items(),
-                    key=lambda x: (
-                        _FJMS_PARENT_IDX.get(x[0], fallback_pos),
-                        -parent_counts.get(x[0], 0),
-                    )
-                ))
-                self._hierarchy_cache = result
-                return result
+                hebrew: dict = {}       # as the records under a parent say it, where they do
+                for row in self._conn.execute(
+                        "SELECT DISTINCT Domain, DomainHeb, ParentDomain, ParentDomainHeb FROM domains "
+                        "ORDER BY ParentDomain IS NULL"):
+                    hebrew[row["Domain"]] = hebrew.get(row["Domain"]) or row["DomainHeb"]
+                    if row["ParentDomain"]:
+                        hebrew[row["ParentDomain"]] = hebrew.get(row["ParentDomain"]) or row["ParentDomainHeb"]
+                numbers = self.domain_numbers()
+                self._hierarchy_cache = _domain_hierarchy.domain_tree(
+                    self._domain_parts(), hebrew,
+                    lambda domain, parent: numbers[qualify_domain_name(domain, parent)])
+                return self._hierarchy_cache
             except Exception as e:
                 logger.error(f"FjmsService.get_domain_hierarchy error: {e}")
                 return {}
@@ -2768,12 +2688,9 @@ class FjmsService:
         params = []
 
         if domain is not None:
-            conditions.append(
-                "c.AlmaId IN ("
-                "SELECT AlmaId FROM domains WHERE Domain = ? "
-                "UNION SELECT AlmaId FROM domains WHERE ParentDomain = ?)"
-            )
-            params.extend([domain, domain])
+            rows, names = self._domains_rows([domain])
+            conditions.append(f"c.AlmaId IN ({rows})")
+            params.extend(names)
 
         if author is not None:
             if self._has_persons_titles and _is_int(author):
@@ -3452,8 +3369,9 @@ class FjmsService:
         return None
 
     # Bump when the hierarchy's format or a number's meaning changes (v2: 3-level
-    # nesting + canonical ordering; v3: an author's number counts manuscripts).
-    _BROWSE_CACHE_VERSION = 3
+    # nesting + canonical ordering; v3: an author's number counts manuscripts;
+    # v4: a domain's too, those of everything under it).
+    _BROWSE_CACHE_VERSION = 4
 
     def _load_browse_cache(self) -> bool:
         """Load cached browse data from disk. Returns True if loaded successfully."""

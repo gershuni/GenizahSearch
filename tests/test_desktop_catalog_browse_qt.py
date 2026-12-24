@@ -287,6 +287,59 @@ def test_a_domains_chip_has_the_trees_name_for_it(tab, asked, monkeypatch):
     assert tree.currentItem().data(0, Qt.ItemDataRole.UserRole) == "Private"
 
 
+def test_other_is_asked_for_and_named_with_the_domain_it_stands_under(tab, asked):
+    """It stands under fifteen domains: a click on any of them listed all of them."""
+    other = lambda n: {"domain": "Other", "domain_heb": "", "count": n}                 # noqa: E731
+    tab._catalog_render_tree({
+        "Kabbalah": {"parent_domain_heb": "", "count": 2540, "children": [other(10)]},
+        "Rabbinic": {"parent_domain_heb": "", "count": 1857, "children": [
+            {"domain": "Midrash", "domain_heb": "", "count": 1857, "children": [other(3)]}, other(5)]}}, 0)
+    tree = tab.catalog_domain_tree
+    rabbinic = tree.topLevelItem(1)
+    for item, key in ((tree.topLevelItem(0).child(0), "Other (Kabbalah)"), (rabbinic.child(1), "Other (Rabbinic)"),
+                      (rabbinic.child(0).child(0), "Other (Midrash)"), (rabbinic.child(0), "Midrash")):
+        tab._catalog_on_domain_select(item)
+        assert asked[-1]["domain"] == key and _chips(tab) == [(f"Domain: {key}", False)]
+        assert item.text(0) in ("Other", "Midrash")
+
+
+def test_the_trees_numbers_leave_out_what_no_list_shows(tab, asked):
+    """The catalogue has a manuscript that the corpus has not."""
+    tab._catalog_render_tree(_TREE, 5)
+    tree = tab.catalog_domain_tree
+    numbers = lambda: (tree.topLevelItem(0).text(1), tree.topLevelItem(0).child(0).text(1))    # noqa: E731
+    assert numbers() == ("28,276", "12,562")
+    tab._catalog_add_uncatalogued_entry(0, {"Documentary": 1, "Letters": 1000, "Not in the tree": 3})
+    assert numbers() == ("28,275", "11,562") and tree.topLevelItemCount() == 2          # no entry for none
+    tab._catalog_add_uncatalogued_entry(7)
+    assert numbers() == ("28,275", "11,562") and tree.topLevelItem(2).text(1) == "7"
+
+
+def test_the_numbers_of_the_domains_come_from_the_corpus_off_the_ui_thread(monkeypatch):
+    class _Service:
+        def catalogued_ids(self):
+            return frozenset({"1", "2", "OUT"})
+
+        def domain_numbers(self, sys_ids):
+            return {"Letters": len(sys_ids)} if sys_ids == {"OUT"} else {}
+    monkeypatch.setattr(fjms_service, "get_fjms_service", lambda thread_safe=False: _Service())
+    said = []
+    worker = genizah_app._CatalogUncataloguedWorker(
+        SimpleNamespace(corpus_sys_ids=lambda: frozenset({"1", "2", "3", "4"})))
+    worker.counted.connect(lambda *args: said.append(args))
+    worker.run()
+    assert said == [(2, {"Letters": 1})]
+
+
+def test_browses_line_of_domains_leads_to_the_one_it_names(monkeypatch):
+    service = SimpleNamespace(is_available=lambda: True, get_domains=lambda sys_id: [
+        {"domain": "Other", "domain_heb": "", "parent_domain": "Kabbalah"},
+        {"domain": "Letters", "domain_heb": "", "parent_domain": "Documentary"}])
+    monkeypatch.setattr(fjms_service, "get_fjms_service", lambda thread_safe=False: service)
+    html = GenizahGUI._build_fjms_domain_html(SimpleNamespace(), "990001", "black")
+    assert "href='domain:Other (Kabbalah)'" in html and "href='domain:Letters'" in html
+
+
 def test_a_number_that_is_no_domain_cannot_be_chosen(tab, asked):
     tab._catalog_render_tree(_TREE, 5)
     item = tab.catalog_domain_tree.topLevelItem(1)

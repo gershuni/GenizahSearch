@@ -122,11 +122,13 @@ def test_a_rows_domains_are_in_the_catalogues_order_each_once(svc):
     assert row["domains_heb"] == [f"עברית {name}" for name in ORDER]
 
 
-def test_numbers_kept_from_before_are_counted_again(svc):
+@pytest.mark.parametrize("version", [2, 3])
+def test_numbers_kept_from_before_are_counted_again(svc, version):
     """The lists are kept in a file beside the catalogue; one with the former numbers is not read."""
-    old = {"version": 2, "hierarchy": {}, "unclassified": 0, "works": [],
+    old = {"version": version, "hierarchy": {"Bible": {"count": 99, "children": []}}, "unclassified": 0, "works": [],
            "authors": [{"person_id": MAIMONIDES, "eng_desc": "", "heb_desc": "", "count": 99}]}
     with open(svc._browse_cache_path(), "w", encoding="utf-8") as f:
         json.dump(old, f)
     svc.pre_warm_caches()
     assert svc.get_browse_authors()[0]["count"] == 4
+    assert svc.get_domain_hierarchy()["Bible"]["count"] == 2

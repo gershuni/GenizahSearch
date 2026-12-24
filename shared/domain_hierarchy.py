@@ -168,6 +168,42 @@ def _parent_map() -> dict:
 FJMS_PARENT_OF = _parent_map()
 
 
+def names_under(domain: str, parts: dict, shared=frozenset()) -> set:
+    """*domain* and every domain under it, at any depth of *parts* ``{domain: the domains right
+    under it}``, but none of the *shared* names: one that stands under several domains ("Other")
+    is another domain under each, and is found by its parent."""
+    found, waiting = set(), [domain]
+    while waiting:
+        name = waiting.pop()
+        if name not in found:
+            found.add(name)
+            waiting.extend(part for part in parts.get(name, ()) if part not in shared)
+    return found
+
+
+def domain_tree(parts: dict, hebrew: dict, number) -> dict:
+    """The catalogue's domains, ``{name: Hebrew name}``, as ``FjmsService.get_domain_hierarchy``
+    gives them: under each its *parts*, in the canonical order, with ``number(domain, parent)``."""
+    order = [FJMS_CHILD_IDX, FJMS_SUBCHILD_IDX]
+
+    def under(domain, level, above):
+        rows = []
+        for part in parts.get(domain, ()):
+            if part not in above:
+                row = {'domain': part, 'domain_heb': hebrew.get(part), 'count': number(part, domain)}
+                if deeper := under(part, level + 1, {*above, part}):
+                    row['children'] = deeper
+                rows.append(row)
+        places = order[level].get(domain, {}) if level < len(order) else {}
+        return sorted(rows, key=lambda row: (places.get(row['domain'], 9999), -row['count'], row['domain']))
+
+    parented = {part for below in parts.values() for part in below}
+    tops = [(name, number(name, None)) for name in hebrew if name not in parented]
+    tops.sort(key=lambda top: (FJMS_PARENT_IDX.get(top[0], 9999), -top[1], top[0]))
+    return {name: {'parent_domain_heb': hebrew.get(name), 'count': count, 'children': under(name, 0, {name})}
+            for name, count in tops}
+
+
 def domain_sort_key(value: str) -> tuple:
     """Return a domain's canonical ``/catalog-browse`` hierarchy position."""
     text = str(value or "").strip()

@@ -903,9 +903,10 @@ class _CatalogHandoffWorker(QThread):
 class _CatalogUncataloguedWorker(QThread):
     """How many corpus manuscripts have no catalogue record, for the
     domain tree's "No catalogue record" entry: waits for libraries.csv off the
-    UI thread. Emits the number; nothing when it cannot be read (no entry)."""
+    UI thread. Emits the number, and how many of each domain's manuscripts are not in the
+    corpus, so in no list; nothing when it cannot be read (no entry)."""
 
-    counted = pyqtSignal(int)
+    counted = pyqtSignal(int, object)
 
     def __init__(self, meta_mgr, parent=None):
         super().__init__(parent)
@@ -914,8 +915,9 @@ class _CatalogUncataloguedWorker(QThread):
     def run(self):
         try:
             from shared.fjms_service import get_fjms_service
-            corpus = self._meta_mgr.corpus_sys_ids()
-            self.counted.emit(len(corpus - get_fjms_service(thread_safe=True).catalogued_ids()))
+            fjms, corpus = get_fjms_service(thread_safe=True), self._meta_mgr.corpus_sys_ids()
+            catalogued = fjms.catalogued_ids()
+            self.counted.emit(len(corpus - catalogued), dict(fjms.domain_numbers(catalogued - corpus)))
         except Exception as exc:
             logger.info("Catalog tab: no 'No catalogue record' count (%s)", exc)
 
@@ -8965,7 +8967,7 @@ class GenizahGUI(QMainWindow):
 
     def _build_fjms_domain_html(self, sys_id, text_color):
         """Build HTML for FJMS domain classifications in extended info."""
-        from shared.fjms_service import get_fjms_service
+        from shared.fjms_service import get_fjms_service, qualify_domain_name
         fjms = get_fjms_service()
         if not fjms.is_available():
             return ""
@@ -8999,7 +9001,7 @@ class GenizahGUI(QMainWindow):
             display_name = dom.get('domain_heb', domain_name) if CURRENT_LANG == 'he' else domain_name
             # Clickable link that navigates to search with domain filter
             links.append(
-                f"<a href='domain:{domain_name}' style='color: #9b59b6; "
+                f"<a href='domain:{qualify_domain_name(domain_name, dom.get('parent_domain'))}' style='color: #9b59b6; "
                 f"text-decoration: underline;'>{display_name}</a>"
             )
         html += ", ".join(links)
@@ -12122,6 +12124,7 @@ class GenizahGUI(QMainWindow):
     def _catalog_render_tree(self, hierarchy: dict, unclassified_count: int):
         """Render tree from pre-fetched data (runs on main thread via signal)."""
         from PyQt6 import sip
+        from shared.fjms_service import qualify_domain_name
         if sip.isdeleted(self.catalog_domain_tree):
             return
 
@@ -12144,7 +12147,7 @@ class GenizahGUI(QMainWindow):
                 child_display = child_heb if CURRENT_LANG == 'he' else child_name
 
                 child_item = QTreeWidgetItem([child_display, f"{child_count:,}"])
-                child_item.setData(0, Qt.ItemDataRole.UserRole, child_name)
+                child_item.setData(0, Qt.ItemDataRole.UserRole, qualify_domain_name(child_name, parent_name))
                 parent_item.addChild(child_item)
 
                 for subchild in child.get('children', []):
@@ -12154,7 +12157,7 @@ class GenizahGUI(QMainWindow):
                     sc_display = sc_heb if CURRENT_LANG == 'he' else sc_name
 
                     sc_item = QTreeWidgetItem([sc_display, f"{sc_count:,}"])
-                    sc_item.setData(0, Qt.ItemDataRole.UserRole, sc_name)
+                    sc_item.setData(0, Qt.ItemDataRole.UserRole, qualify_domain_name(sc_name, child_name))
                     child_item.addChild(sc_item)
 
         if unclassified_count > 0:
@@ -12176,11 +12179,15 @@ class GenizahGUI(QMainWindow):
         self.catalog_domain_tree.setUpdatesEnabled(True)
         self._catalog_update_chips()                 # a domain's chip takes its name from the tree
 
-    def _catalog_add_uncatalogued_entry(self, count):
-        """The domain tree's "No catalogue record (N)" entry, after "Unclassified"."""
+    def _catalog_add_uncatalogued_entry(self, count, outside=None):
+        """The domain tree's "No catalogue record (N)" entry, after "Unclassified"; the domains'
+        numbers without the manuscripts *outside* the corpus."""
         from PyQt6 import sip
         tree = getattr(self, 'catalog_domain_tree', None)
-        if tree is None or sip.isdeleted(tree) or count <= 0:
+        if tree is None or sip.isdeleted(tree):
+            return
+        catalog_browse.lower_numbers(self, outside or {})
+        if count <= 0:
             return
         for i in range(tree.topLevelItemCount()):
             if tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole) == "__uncatalogued__":

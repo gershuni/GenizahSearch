@@ -36,6 +36,7 @@ from desktop.widgets import ElidingButton, FittedLabel
 from desktop.widgets.flow_layout import CappedScroll, FlowText, FlowWidget
 from desktop.widgets.icons import icon
 from genizah_core import CURRENT_LANG, tr
+from shared.fjms_service import unqualify_domain_name
 from shared.title_filter import ALL_WORDS, ANY_WORD, MODE_LABELS, PHRASE, WORD_MODES_HINT, title_terms
 
 #: How the words of the catalogue's description are read, and the window's list of each.
@@ -572,7 +573,17 @@ def _domain_item(window, key):
 def domain_name(window, key):
     """The domain's name as the tree shows it, in the program's language; its key until the tree has it."""
     item = _domain_item(window, key)
-    return key if item is None else item.text(0)
+    if item is None:
+        return key
+    # "Other" stands under several domains: said with its own
+    return f"{item.text(0)} ({item.parent().text(0)})" if unqualify_domain_name(key)[1] else item.text(0)
+
+
+def lower_numbers(window, less):
+    """The tree's numbers without *less* ``{domain: manuscripts}``."""
+    for key, number in less.items():
+        if (item := _domain_item(window, key)) is not None:
+            item.setText(1, f"{int(item.text(1).replace(',', '')) - number:,}")
 
 
 def select_domain(window, key):
