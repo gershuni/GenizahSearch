@@ -399,39 +399,18 @@ def test_ast_catalog_dialog_fjms_instance_method():
 
 
 # ---------------------------------------------------------------------------
-# (15) AST: button references real pluralized keys
+# (15) The button says the state
 # ---------------------------------------------------------------------------
 
-def test_ast_catalog_btn_three_state_pluralized_keys():
-    """_update_library_filter_btn in catalog_browse.py must reference the REAL
-    pluralized template keys (NOT an invented 'Filter by library (shown/total)').
-
-    Mirrors test_dual_mode_library_filter.py:test_ast_update_library_btn_three_states.
-    """
+def test_catalog_btn_says_which_libraries():
+    """The button says the libraries' state, "Library: 2 left out", and the page
+    gives it the selection and its mode."""
+    from unittest.mock import patch
+    from web.pages.catalog_filters import library_words
+    with patch('web.pages.catalog_filters.tr', lambda s: s):
+        assert library_words([], 'hide') == 'Library: all'
+        assert library_words(['CUL', 'JTS'], 'hide') == 'Library: 2 left out'
+        assert library_words(['CUL', 'JTS', 'BL'], 'show_only') == 'Library: only 3'
     source = CATALOG_BROWSE_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, '_update_library_filter_btn', max_lines=120)
-    assert fn_src, "_update_library_filter_btn not found in catalog_browse.py"
-
-    assert "Showing {shown}/{total} library" in fn_src, (
-        "_update_library_filter_btn must reference 'Showing {shown}/{total} library' "
-        "template key."
-    )
-    assert "Showing {shown}/{total} libraries" in fn_src, (
-        "_update_library_filter_btn must reference 'Showing {shown}/{total} libraries' "
-        "template key."
-    )
-    assert "Hiding {n} library" in fn_src, (
-        "_update_library_filter_btn must reference 'Hiding {n} library' "
-        "template key."
-    )
-    assert "Hiding {n} libraries" in fn_src, (
-        "_update_library_filter_btn must reference 'Hiding {n} libraries' "
-        "template key."
-    )
-    assert "tr('Filter by library')" in fn_src or 'tr("Filter by library")' in fn_src, (
-        "_update_library_filter_btn must have tr('Filter by library') for the neutral label."
-    )
-    assert 'library_mode' in fn_src or 'current_library_mode' in fn_src, (
-        "_update_library_filter_btn must read library_mode (or current_library_mode) "
-        "to determine the active state."
-    )
+    assert "library_words(codes, current_library_mode['value'])" in fn_src

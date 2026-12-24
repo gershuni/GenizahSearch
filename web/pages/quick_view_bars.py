@@ -74,3 +74,33 @@ def drop_if_empty(element) -> None:
     """A group with nothing drawn in it goes: an empty one still takes the row's gap."""
     if not list(element.default_slot.children):
         element.delete()
+
+
+# The image viewer of the window, for the head of a page that opens it (a script added when the window
+# opens would not run).
+_VIEWER_HEAD = '''<script src="/static/manuscript_viewer.js"></script>
+<script>
+// Create advanced viewer via shared factory
+window.advViewer = createManuscriptViewer({
+    imageSelector: '.adv-zoomable-image',
+    containerSelector: '.adv-image-container',
+    zoomLabelSelector: '.adv-zoom-label',
+    gammaFilterId: 'gamma-adv'
+});
+</script>
+<svg style="position:absolute;width:0;height:0"><filter id="gamma-adv"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="1.0"/><feFuncG type="gamma" amplitude="1" exponent="1.0"/><feFuncB type="gamma" amplitude="1" exponent="1.0"/></feComponentTransfer></filter></svg>
+<style>
+.adv-image-container { position: relative; background: #1a1a1a; border-radius: 8px; overflow: hidden; min-height: 400px; display: flex; align-items: center; justify-content: center; }
+.adv-zoomable-image { max-width: 100%; max-height: 100%; object-fit: contain; cursor: grab; transform-origin: center center; transition: transform 0.1s ease-out; }
+.adv-zoomable-image:active { cursor: grabbing; }
+</style>
+'''
+
+
+def viewer_head_html() -> str:
+    """The viewer's script and styles, the script's address with its version as on /browse: an
+    unversioned copy was kept 4 hours. And the word places' (web/components/word_positions.py)."""
+    from web.components import word_positions
+    from web.pages.browse import _viewer_js_version
+    return _VIEWER_HEAD.replace('/static/manuscript_viewer.js"',
+                                f'/static/manuscript_viewer.js?v={_viewer_js_version()}"', 1) + word_positions.head_html()

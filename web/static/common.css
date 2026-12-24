@@ -576,9 +576,6 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
     background: var(--bg-card) !important;
     color: var(--text-secondary) !important;
 }
-.catalog-browse-table .catalog-detail-row td {
-    white-space: normal !important;
-}
 
 /* ========================================================================
    NiceGUI's notices: "Connection lost" (#popup) and "Message too long"
@@ -3354,22 +3351,334 @@ html:has(.search-shell) { scroll-padding-top: 192px; }
     .density-comfortable .result-actions { opacity: 1; }
 }
 
-/* Catalog browse: the sidebar stacks above the results and is hidden until the
-   Filters button (web/pages/catalog_browse.py) opens it; the table keeps its
-   columns and scrolls sideways. */
-@media (max-width: 768px) {
-    .catalog-layout { flex-wrap: wrap !important; }
-    .catalog-sidebar {
-        display: none; width: 100% !important; min-width: 0 !important;
-        padding: 0 0 8px 0 !important; position: static !important;
-    }
-    .catalog-sidebar.is-open { display: flex; }
-    .catalog-sidebar > .q-scrollarea { height: min(60vh, 480px) !important; }
-    .catalog-browse-table .q-table__middle { overflow-x: auto; }
-    .catalog-browse-table table { min-width: 640px; }
+/* A button that says what is chosen and opens the choices (web/components/choice.py). */
+.gs-choice.q-btn { color: var(--text-primary); padding: 4px 2px 4px 6px; font-weight: 400; }
+.gs-choice.q-btn.is-on { color: var(--primary-700); font-weight: 600; }
+.gs-choice .q-btn__content { flex-wrap: nowrap; white-space: nowrap; }
+.gs-choice .q-icon.on-right { margin-inline-start: 0; margin-inline-end: 0; }
+[dir="rtl"] .gs-choice.q-btn { padding: 4px 6px 4px 2px; }
+.gs-choice-menu .q-item { min-height: 38px; color: var(--text-primary); }
+.gs-choice-menu .q-item.is-chosen { color: var(--primary-700); font-weight: 600; background: var(--bg-active); }
+
+/* Browse by Identification (web/pages/catalog_browse.py, catalog_filters.py): a card of filters over
+   the list, the domain, author and work in a column beside it, and one line over the table. */
+.cat-page { display: flex; flex-direction: column; width: 100%; min-width: 0; gap: 10px; --cat-on: #1d4ed8; --cat-out: #b42318; }
+[data-theme="dark"] .cat-page { --cat-on: #bfdbfe; --cat-out: #fecaca; }
+.cat-title { font-size: 1.5rem; line-height: 1.3; font-weight: 700; margin: 0; }
+.cat-card {
+    background: color-mix(in srgb, var(--primary-600) 8%, var(--bg-card));
+    border: 1px solid color-mix(in srgb, var(--primary-600) 35%, var(--bg-card));
+    border-radius: 8px; padding: 8px 12px; color: var(--text-primary);
 }
-@media (min-width: 769px) {
-    .catalog-filters-toggle { display: none !important; }
+.cat-card-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.nicegui-content:has(.cat-page) { padding-top: 0; }
+.main-content:has(> .cat-page) { padding-top: 4px; }
+.cat-words { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 372px; max-width: 480px; }
+.cat-words-name { white-space: nowrap; }
+.cat-card .q-field__control, .cat-find .q-field__control { background: var(--bg-card); }
+.cat-card .q-field--dense .q-field__control, .cat-card .q-field--dense .q-field__marginal { height: 34px; min-height: 34px; }
+.cat-card .q-field--dense .q-field__native { min-height: 34px; padding-block: 0; }
+.cat-mode { width: 140px; flex: none; }
+.cat-words .q-field__control { padding-inline: 9px; }
+.cat-words-box { flex: 1 1 0; min-width: 0; }
+.cat-hint { font-size: .8125rem; color: var(--text-secondary); margin-top: 4px; }
+.cat-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+.cat-chip.q-btn {
+    color: var(--cat-on); background: color-mix(in srgb, var(--cat-on) 10%, var(--bg-card)) !important;
+    border: 1px solid color-mix(in srgb, var(--cat-on) 38%, var(--bg-card));
+    border-radius: 14px; padding: 1px 10px; min-height: 26px; font-weight: 400; font-size: .8125rem; max-width: 100%;
+}
+.cat-chip.q-btn.is-out { --cat-on: var(--cat-out); }
+.cat-chip .q-btn__content { flex-wrap: nowrap; }
+.cat-chip .q-btn__content .block { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-chip .q-icon { font-size: 14px; }
+.cat-chip .q-icon.on-right { margin-inline: 6px 0; }
+.cat-clear.q-btn { color: var(--text-primary); font-size: .8125rem; font-weight: 400; min-height: 26px; }
+.cat-clear .q-icon { font-size: 16px; }
+.catalog-layout { display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
+.catalog-sidebar {
+    flex: 0 0 270px; width: 270px; display: flex; flex-direction: column; position: sticky; top: 72px;
+    /* what is left of the screen under the card, above the citation button: author and work in sight */
+    height: calc(100vh - 304px); min-height: 400px;
+}
+.catalog-main { flex: 1 1 0; min-width: 0; container: cat-main / inline-size; }
+.cat-part { font-weight: 700; color: var(--text-primary); margin: 0 0 4px; line-height: 32px; }
+.cat-tree-box + .cat-part, .cat-find + .cat-part { line-height: 1.4; margin-top: 10px; }
+.cat-tree-box {
+    flex: 1 1 auto; min-height: 120px; overflow-y: auto; background: var(--bg-card);
+    border: 1px solid var(--border-medium); border-radius: 6px; padding: 4px 0;
+}
+.cat-tree { color: var(--text-primary); font-size: .875rem; }
+.cat-tree .q-tree__node { padding: 0; }
+.cat-tree .q-tree__node-header { margin: 0; padding: 3px 10px; border-radius: 0; min-height: 28px; }
+.cat-tree .q-tree__children { padding-inline-start: 16px; padding-left: 0; }
+[dir="ltr"] .cat-tree .q-tree__children { padding-left: 16px; }
+.cat-tree .q-tree__node--child > .q-tree__node-header { padding-inline-start: 28px; }
+.cat-tree .q-tree__node-header-content { gap: 8px; flex-wrap: nowrap; min-width: 0; }
+.cat-tree .q-tree__node--selected, .cat-tree .q-tree__node-header:has(.q-tree__node--selected) {
+    color: var(--text-primary); background: color-mix(in srgb, var(--primary-600) 18%, var(--bg-card)); font-weight: 600;
+}
+.cat-tree .q-tree__arrow { color: var(--text-tertiary); font-size: 18px; margin-inline-end: 0; }
+[dir="rtl"] .cat-tree .q-tree__arrow--rotate { transform: rotate(-90deg); }
+.cat-tree .q-tree__node-header .q-tree__node-header-content { color: inherit; }
+.cat-tree-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-tree-count { flex: none; color: var(--text-tertiary); font-weight: 400; }
+.cat-tree-rest { padding: 4px 10px 4px 10px; font-size: .8125rem; color: var(--text-tertiary); }
+.cat-find { width: 100%; }
+.cat-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; margin-bottom: 4px; scroll-margin-top: 72px; }
+.cat-count { font-weight: 700; color: var(--text-primary); }
+.cat-pages { display: flex; align-items: center; gap: 2px; color: var(--text-secondary); }
+.cat-grow { flex: 1 1 0; }
+.cat-act.q-btn, .cat-filters-button.q-btn { color: var(--primary-700); }
+.cat-wide-only .q-btn.disabled { pointer-events: none; }
+.cat-list { min-width: 0; }
+.cat-all { line-height: 0; }
+/* The boxes that tick a manuscript, the page's one and the window's. */
+.cat-tick, .cat-tick-all { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--primary-600); cursor: pointer; }
+/* The three views, side by side; the images' two size buttons after them. */
+.cat-views { display: inline-flex; border: 1px solid var(--border-medium); border-radius: 8px; overflow: hidden; background: var(--bg-card); }
+.cat-view.q-btn { border-radius: 0; min-height: 30px; padding: 2px 9px; font-weight: 400; font-size: .8125rem; color: var(--text-primary); }
+.cat-view.q-btn + .cat-view.q-btn { border-inline-start: 1px solid var(--border-light); }
+.cat-view .q-icon { font-size: 18px; }
+.cat-view .q-icon.on-left { margin-inline: 0 5px; }
+.cat-view.q-btn.is-on { background: var(--primary-ground) !important; color: #fff; }
+.cat-sizes { display: inline-flex; color: var(--primary-700); }
+/* The manuscripts ticked: a line under the list's, in sight as the list scrolls. */
+.cat-sel {
+    display: flex; align-items: center; gap: 4px 14px; min-height: 40px; padding: 2px 12px; margin-bottom: 8px; border-radius: 8px;
+    background: var(--primary-ground); color: #fff; position: sticky; top: 72px; z-index: 5;
+}
+.cat-sel-count { font-weight: 700; white-space: nowrap; }
+.cat-sel .q-btn { color: #fff; }
+.cat-sel .q-btn__content { flex-wrap: nowrap; white-space: nowrap; }
+.cat-sel-act .q-icon { font-size: 20px; }
+/* Image and text: a card for each manuscript. */
+.cat-item {
+    display: flex; gap: 12px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
+    background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 10px;
+}
+.cat-item:hover, .cat-tile:hover { border-color: var(--border-dark, var(--border-medium)); }
+.cat-item:has(.cat-tick:checked), .cat-tile:has(.cat-tick:checked) { border-color: var(--primary-600); box-shadow: 0 0 0 1px var(--primary-600); }
+.cat-item.is-last, .cat-tile.is-last, .cat-row.is-last td { background: color-mix(in srgb, var(--primary-600) 14%, var(--bg-card)) !important; }
+.cat-im { display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--bg-tertiary); color: var(--text-tertiary); }
+.cat-im img { width: 100%; height: 100%; object-fit: cover; object-position: center 12%; opacity: 0; transition: opacity .2s; }
+.cat-im.stp-loaded img { opacity: 1; }
+.cat-im.stp-noimg img, .cat-im .cat-im-none { display: none; }
+.cat-im.stp-noimg .cat-im-none { display: block; font-size: 26px; }
+.cat-item .cat-im { width: 92px; height: 104px; border-radius: 6px; flex: none; }
+.cat-bd { flex: 1 1 0; min-width: 0; }
+.cat-head { display: flex; align-items: flex-start; gap: 8px; }
+.cat-badges { display: flex; flex-wrap: wrap; gap: 4px 6px; padding-top: 3px; min-width: 0; }
+.cat-sm, .cat-badge, .cat-icons button, .cat-strip-item button { font: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.cat-sm { color: var(--primary-700); font-size: 1rem; font-weight: 700; text-align: start; white-space: nowrap; }
+.cat-sm:hover { text-decoration: underline; }
+.cat-badge {
+    --of: var(--text-secondary); font-size: .75rem; line-height: 1.5; border-radius: 5px; padding: 0 7px; white-space: nowrap;
+    color: var(--of); background: color-mix(in srgb, var(--of) 14%, var(--bg-card)); cursor: inherit;
+}
+.cat-badge.is-library { --of: #047857; }
+.cat-badge.is-domain { --of: #6d28d9; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.cat-badge.is-printed { --of: #b91c1c; }
+[data-theme="dark"] .cat-badge.is-library { --of: #6ee7b7; }
+[data-theme="dark"] .cat-badge.is-domain { --of: #c4b5fd; }
+[data-theme="dark"] .cat-badge.is-printed { --of: #fca5a5; }
+button.cat-badge { cursor: pointer; }
+button.cat-badge:hover { box-shadow: inset 0 0 0 1px var(--of); }
+.cat-icons { margin-inline-start: auto; display: flex; gap: 2px; flex: none; }
+.cat-icons > * { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); }
+.cat-icons > *:hover { background: var(--bg-hover); color: var(--primary-700); }
+.cat-icons .q-icon { font-size: 19px; }
+.cat-about {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    margin: 3px 0 5px; line-height: 1.45; color: var(--text-primary); text-align: start;
+}
+.cat-about b { font-weight: 600; }
+.cat-about.is-none { color: var(--text-tertiary); }
+.cat-text {
+    background: var(--bg-tertiary); border-radius: 6px; padding: 3px 10px; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; text-align: right; color: var(--text-primary);
+}
+/* Images: how many across is the size chosen, fewer where there is no room. */
+.cat-grid { --across: 5; --tall: 172px; display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 10px; }
+.cat-grid.is-s { --across: 7; --tall: 118px; }
+.cat-grid.is-l { --across: 3; --tall: 320px; }
+.cat-grid.is-xl { --across: 2; --tall: 520px; }
+.cat-tile { position: relative; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 10px; overflow: hidden; cursor: pointer; }
+.cat-tile .cat-im { height: var(--tall); }
+.cat-grid:is(.is-l, .is-xl) .cat-im img { object-fit: contain; }
+.cat-tile > .cat-tick, .cat-strip-item > .cat-tick { position: absolute; top: 8px; inset-inline-start: 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bg-card) 75%, transparent); border-radius: 3px; }
+.cat-cap { padding: 6px 9px 8px; line-height: 1.35; }
+.cat-cap .cat-sm { font-size: .875rem; white-space: normal; }
+.cat-lib { font-size: .8125rem; color: var(--text-secondary); }
+.cat-cap .cat-about { font-size: .78125rem; margin: 2px 0 0; color: var(--text-secondary); }
+@container cat-main (max-width: 760px) { .cat-grid:is(.is-s, .is-m) { --across: 4; } .cat-grid.is-l { --across: 2; } }
+/* The window: its box to select, and the strip of the manuscripts around this one. */
+.cat-win-tick { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; margin-inline-start: 14px; font-size: .875rem; line-height: 0; }
+.cat-win-count { font-size: .875rem; opacity: .85; }
+.cat-strip {
+    flex: none; width: 100%; display: flex; align-items: center; gap: 6px; padding: 6px 8px; min-width: 0;
+    background: var(--bg-card); border-top: 1px solid var(--border-light); color: var(--primary-700);
+}
+.cat-strip-row { flex: 1 1 0; min-width: 0; display: flex; gap: 10px; overflow-x: auto; padding: 4px; scrollbar-width: thin; }
+.cat-strip-item { position: relative; flex: none; width: 104px; }
+.cat-strip-item button { width: 100%; color: var(--text-secondary); font-size: .75rem; line-height: 1.3; }
+.cat-strip-item bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-strip-item .cat-im { height: 72px; border-radius: 6px; margin-bottom: 3px; border: 1px solid var(--border-light); }
+.cat-strip-item > .cat-tick { width: 16px; height: 16px; top: 5px; inset-inline-start: 5px; }
+.cat-strip-item.is-now .cat-im { outline: 3px solid var(--primary-600); outline-offset: 0; }
+.cat-strip-item.is-now button { color: var(--primary-700); font-weight: 700; }
+.qv-fullscreen .cat-strip { display: none; }
+/* a notice stands over the strip, not on it */
+body:has(.cat-strip) .q-notifications__list--bottom { margin-bottom: 140px; }
+.cat-row .cat-tick { vertical-align: middle; margin-inline-end: 4px; }
+/* The start page: the subjects with a piece of a manuscript each, then three panels. */
+.cat-start { color: var(--text-primary); }
+.cat-start-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 14px 0 10px; }
+.cat-start-title { font-size: 1.1875rem; font-weight: 600; line-height: 1.3; }
+.cat-start-hint { color: var(--text-secondary); }
+.cat-start a { text-decoration: none; color: inherit; }
+.cat-start a.cat-start-go, .cat-start .cat-start-link { color: var(--primary-700); font-weight: 500; }
+.cat-start a.cat-start-go { margin-inline-start: auto; }
+.cat-start a.cat-start-go:hover, .cat-start a.cat-start-link:hover { text-decoration: underline; }
+.cat-start-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.cat-start-tile { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 10px; overflow: hidden; min-width: 0; }
+.cat-start-tile:hover, .cat-start-tile:focus-visible { border-color: var(--primary-600); box-shadow: 0 0 0 1px var(--primary-600); }
+.cat-start-pic { height: 96px; position: relative; overflow: hidden; background: var(--bg-tertiary); direction: ltr; }
+.cat-start-pic img { position: absolute; top: 0; left: 0; width: var(--wide); max-width: none; height: auto; }
+.cat-start-words { padding: 7px 10px 8px; line-height: 1.3; min-width: 0; }
+.cat-start-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-start-tile .cat-start-name { font-weight: 600; }
+.cat-start-count { color: var(--text-secondary); font-size: .8125rem; min-height: 1.3em; }
+.cat-start-all { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 6px; }
+.cat-start-all .q-btn { padding: 0 2px; min-height: 28px; }
+.cat-start-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 8px; padding-bottom: 48px; }
+.cat-start-panel { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.cat-start-panel-head { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; }
+.cat-start-panel-head .q-icon { color: var(--primary-700); font-size: 20px; }
+.cat-start-panel .cat-find { margin-bottom: 4px; }
+.cat-start-panel .cat-find .q-field__control { min-height: 34px; height: 34px; }
+.cat-start-panel .cat-find .q-field__marginal { height: 34px; }
+.cat-start-row { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-top: 1px solid var(--border-light); border-radius: 4px; }
+.cat-start-row:first-of-type { border-top-color: transparent; }
+.cat-start-row:hover, .cat-start-row:focus-visible { background: var(--bg-hover); }
+.cat-start-row .cat-start-name { flex: 1 1 0; min-width: 0; text-align: start; }
+.cat-start-row .q-icon { font-size: 17px; color: var(--text-secondary); }
+.cat-subjects { width: 460px; max-width: 94vw; height: 80vh; padding: 12px 16px 16px; flex-wrap: nowrap; gap: 6px; }
+.cat-subjects-head { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.cat-subjects .cat-tree-box { width: 100%; }
+@media (max-width: 1240px) { .cat-start-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cat-menu .q-item__label--caption { color: var(--text-secondary); max-width: 260px; }
+.cat-menu-icon { min-width: 0; padding-inline-end: 12px; color: var(--primary-700); }
+.cat-phone-only { display: none !important; }
+/* Quasar's white ground under the cells showed between them in the dark theme, where a column's width
+   is a fraction of a pixel. */
+.catalog-browse-table.q-table--bordered { border-color: var(--border-light); background: var(--bg-card); }
+.catalog-browse-table .q-table tbody tr td, .catalog-browse-table .q-table thead tr th { border-color: var(--border-light); }
+.catalog-browse-table .cat-cell-second { display: none; }
+.catalog-browse-table .cat-cell-actions { white-space: nowrap; }
+.catalog-browse-table .cat-cell-actions .q-btn { color: var(--text-tertiary); }
+
+/* On a phone: the chips, the line with the count and Filters, and the manuscripts as cards. Filters
+   opens the card's controls and the column between the line and the list. The card, the layout and the
+   list's box give up their boxes (display: contents), so their parts are ordered as one column. */
+@media (max-width: 768px) {
+    .cat-page { gap: 8px; }
+    .cat-title { font-size: 1.25rem; }
+    .cat-card, .catalog-layout, .catalog-main { display: contents; }
+    .cat-chips { order: 1; margin: 0; }
+    .cat-line { order: 2; margin: 0; flex-wrap: nowrap; }
+    /* a count in the thousands left no room for the arrows too; the page buttons are at the list's foot */
+    .cat-line .cat-pages { display: none; }
+    .cat-count, .cat-filters-button .q-btn__content { white-space: nowrap; flex-wrap: nowrap; }
+    .cat-card-line { order: 3; color: var(--text-primary); }
+    .cat-hint { order: 3; margin: 0; }
+    .catalog-sidebar { order: 4; position: static; width: 100%; height: auto; min-height: 0; flex: none; }
+    .cat-list { order: 5; }
+    .cat-foot { order: 6; }
+    .cat-page:not(.is-open, .is-start) > .cat-card > .cat-card-line, .cat-page:not(.is-open) > .cat-card > .cat-hint,
+    .cat-page:not(.is-open) .catalog-sidebar { display: none !important; }
+    .cat-words { flex: 1 1 100%; flex-wrap: wrap; }
+    .cat-words-name { flex: 1 1 100%; }
+    .cat-words-box { flex: 1 1 0; }
+    .cat-tree-box { flex: none; height: 44vh; }
+    .cat-filters-close { margin-top: 12px; }
+    .cat-wide-only { display: none; }
+    .cat-phone-only { display: inline-flex !important; }
+    .catalog-browse-table.q-table--bordered { border: 0; background: transparent !important; box-shadow: none; }
+    .catalog-browse-table .q-table, .catalog-browse-table .q-table tbody { display: block; }
+    .catalog-browse-table .q-table thead { display: none; }
+    .catalog-browse-table .q-table__middle { overflow: visible; }
+    .catalog-browse-table .q-table tr.cat-row {
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 9px 12px; margin-top: 8px; height: auto;
+        background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 8px;
+    }
+    .catalog-browse-table .q-table tr.cat-row td {
+        display: none; height: auto; padding: 0; border: 0; background: transparent !important; width: auto !important;
+    }
+    .catalog-browse-table .q-table tr.cat-row td:is(.cat-cell-actions, .cat-cell-shelfmark) { display: block; }
+    .catalog-browse-table .q-table tr.cat-row td.cat-cell-shelfmark { font-weight: 700; font-size: .9375rem; }
+    .catalog-browse-table .cat-cell-actions .q-btn { display: none; }     /* the box stays; a press opens the row */
+    .catalog-browse-table .q-table tr.cat-row td.cat-cell-library { display: block; color: var(--text-tertiary) !important; }
+    .catalog-browse-table .q-table tr.cat-row td.cat-cell-second {
+        display: block; flex: 1 1 100%; color: var(--text-secondary) !important;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    /* the start page: the box for words, the subjects two across, the panels under each other */
+    .cat-page.is-start .cat-card-line > :not(.cat-words) { display: none; }
+    .cat-page.is-start .cat-card-line { order: 0; }
+    .cat-page.is-start .cat-start { order: 3; }
+    .cat-start-lead { margin: 4px 0 10px; }
+    .cat-start a.cat-start-go { margin: 0; }
+    .cat-start-tiles { grid-template-columns: 1fr 1fr; gap: 9px; }
+    .cat-start-tile { display: flex; }
+    .cat-start-pic { width: 52px; height: 54px; flex: none; }
+    .cat-start-pic img { width: calc(var(--wide) * 2.2); }
+    .cat-start-words { padding: 6px 8px; font-size: .84375rem; }
+    .cat-start-panels { grid-template-columns: 1fr; }
+    /* the list's cards, and what is ticked over the foot of the screen, above the menu */
+    .cat-item { padding: 9px; gap: 10px; }
+    .cat-item .cat-im { width: 76px; height: 96px; }
+    .cat-sm, .cat-badge { min-height: 0; }
+    .cat-item .cat-icons, .cat-item .cat-badge:not(.is-library) { display: none; }
+    .cat-text { padding: 2px 8px; }
+    .cat-grid, .cat-grid.is-s { --across: 2; --tall: 150px; }
+    .cat-grid:is(.is-l, .is-xl) { --across: 1; --tall: 380px; }
+    .cat-views, .cat-sizes { display: none; }
+    .cat-sel {
+        position: fixed; inset-inline: 8px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); top: auto; margin: 0; z-index: 2001;
+        border-radius: 12px; min-height: 50px; gap: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+    }
+    .cat-strip { display: none; }
+    body:has(.cat-strip) .q-notifications__list--bottom { margin-bottom: 0; }
+    /* the window's header in one line: the place, the box alone, the arrows */
+    .qv-head:has(.cat-win-tick) { flex-wrap: nowrap; padding-inline: 8px; gap: 4px; }
+    .qv-head:has(.cat-win-tick) > * { flex-wrap: nowrap; gap: 4px; min-width: 0; }
+    .qv-head:has(.cat-win-tick) > :last-child { flex: none; }
+    .qv-head:has(.cat-win-tick) .nicegui-separator { display: none; }
+    .qv-head .cat-win-tick { margin-inline-start: 4px; }
+    .cat-win-words, .cat-win-count { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1100px) {
+    .catalog-layout { gap: 12px; }
+    .catalog-sidebar { flex-basis: 216px; width: 216px; }
+}
+/* No room for every word in the line: the views and what is done with the ticked as icons, then the
+   two searches; the words are in the tooltips. (No display: none, which loses to Quasar's .block.) */
+@container cat-main (max-width: 880px) {      /* the images' two size buttons are in the line too */
+    .cat-line:has(.cat-sizes:not(.hidden)) .cat-view .block { font-size: 0; width: 0; overflow: hidden; }
+    .cat-line:has(.cat-sizes:not(.hidden)) .cat-view .q-icon.on-left { margin: 0 !important; }
+}
+@container cat-main (max-width: 780px) {
+    .cat-view .block { font-size: 0; width: 0; overflow: hidden; }
+    .cat-view .q-icon.on-left { margin: 0 !important; }
+}
+@container cat-main (max-width: 700px) {
+    .cat-sel-act .block { font-size: 0; width: 0; overflow: hidden; }
+    .cat-sel-act .q-icon.on-left { margin: 0; }
+}
+@container cat-main (max-width: 620px) {
+    .cat-act .q-btn__content .block { font-size: 0; width: 0; overflow: hidden; }
+    .cat-act .q-icon.on-left { margin: 0; }
 }
 
 /* Joins Lab: under 1024px the anchor pane (image, transcription, known

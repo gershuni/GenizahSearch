@@ -903,8 +903,8 @@ def _render_readings_help(lang: str) -> None:
 
 #: A word's place on the image: a bullet of "Browse by Shelfmark".
 _WORD_PLACES_HELP = {
-    'en': "- **Words on the image:** Point at a word of the text to see its place on the image, or at the image to find the word in the text; a click brings the other side to it. On a phone, tap. A word that could not be placed is shown by its line. The button **Show words on the image**, beside the line numbers' button, turns this on and off, and appears only where the page's words have places. The sliders button beside it chooses how a word is shown: **Do not enlarge**, **Enlarge the word where it stands** or **Enlarge it in a corner of the image**, how many times larger, and **A light band along the line**. From the keyboard, Tab into the text and walk its words with the arrow keys\n",
-    'he': "- **מילים בתמונה:** הצביעו על מילה בטקסט כדי לראות את מקומה בתמונה, או על התמונה כדי למצוא את המילה בטקסט; לחיצה מביאה אליה את הצד השני. בטלפון: הקישו. מילה שמקומה המדויק לא נמצא מוצגת לפי השורה שלה. הכפתור **הצגת מקום המילים בתמונה**, ליד כפתור מספרי השורות, מפעיל ומכבה את הסימון, ומופיע רק כשידועים מקומות המילים בעמוד. כפתור פסי הכוונון שלידו קובע איך מילה מוצגת: **ללא הגדלה**, **הגדלת המילה במקומה** או **הגדלת המילה בפינת התמונה**, פי כמה להגדיל, ו**פס בהיר לאורך השורה**. במקלדת: עברו לטקסט ב-Tab, ומקשי החיצים עוברים בין המילים\n",
+    'en': "- **Words on the image** (in Quick View too): Point at a word of the text to see its place on the image, or at the image to find the word in the text; a click brings the other side to it. On a phone, tap. A word that could not be placed is shown by its line. The button **Show words on the image**, beside the line numbers' button, turns this on and off, and appears only where the page's words have places. The sliders button beside it chooses how a word is shown: **Do not enlarge**, **Enlarge the word where it stands** or **Enlarge it in a corner of the image**, how many times larger, and **A light band along the line**. From the keyboard, Tab into the text and walk its words with the arrow keys\n",
+    'he': "- **מילים בתמונה** (גם במבט המהיר): הצביעו על מילה בטקסט כדי לראות את מקומה בתמונה, או על התמונה כדי למצוא את המילה בטקסט; לחיצה מביאה אליה את הצד השני. בטלפון: הקישו. מילה שמקומה המדויק לא נמצא מוצגת לפי השורה שלה. הכפתור **הצגת מקום המילים בתמונה**, ליד כפתור מספרי השורות, מפעיל ומכבה את הסימון, ומופיע רק כשידועים מקומות המילים בעמוד. כפתור פסי הכוונון שלידו קובע איך מילה מוצגת: **ללא הגדלה**, **הגדלת המילה במקומה** או **הגדלת המילה בפינת התמונה**, פי כמה להגדיל, ו**פס בהיר לאורך השורה**. במקלדת: עברו לטקסט ב-Tab, ומקשי החיצים עוברים בין המילים\n",
 }
 
 
@@ -1906,19 +1906,30 @@ This page enables convenient continuous reading of a full manuscript, synchroniz
             h2('Browse by Identification', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
-Browse the scholarly catalog by domain classification, author, or work title.
+See the manuscripts by what they are, as the scholarly catalogue describes them: by domain, author or work.
 
-**Domain Hierarchy:** The left panel shows the domain tree (e.g., Bible > Torah > Genesis). Click a domain to see all manuscripts classified under it. Counts show how many manuscripts belong to each category.
+**Where to start:** The page opens with subjects, works, authors and unusual manuscripts to choose from, each with how many manuscripts it has. **All the subjects** opens the whole tree of domains, and **Back to your last list** opens the list you left. You can also type words from the catalogue's description in the card at the top.
 
-**Author & Work Filters:** Use the search dropdowns to filter by author name or work title. Filters combine — selecting a domain and an author shows only manuscripts matching both.
+**Domain, Author, Work:** On a list, these are in the column beside it. Press a domain to see its manuscripts, and again to let it go; the arrow beside it opens the domains under it. The number is how many manuscripts the domain has. Under the tree, type part of a name to find an author or a work.
 
-**Catalog description:** Type keywords to search across catalog titles, descriptions, and domain names. Choose ALL (all terms must match), ANY (any term matches), or NOT (exclude matching terms). Add multiple terms as color-coded tags.
+**The card over the list** narrows any list. Each button says what it is set to:
+- **Catalog description:** the words of the catalogue's description. Exact phrase looks for what you typed as it is. All words, Any of the words and Without the words read each word by itself, or what stands between commas.
+- **Library:** only the libraries you mark, or all but those you leave out
+- **PGP:** with or without a record in the Princeton Geniza Project
+- **Scholarly transcription:** with or without one
+- **Manuscript features:** the script, period, size and more
 
-**Features:**
-- **Filter tags:** Active filters appear as removable tags above the results
-- **Pagination:** Results display 50 per page with navigation controls
-- **Deep linking:** The URL updates with your filter selections for bookmarking and sharing
-- **Cross-links:** Domain and author labels on the Browse by Shelfmark page link directly here with the appropriate filter pre-set
+Everything that is on has a chip under them; press a chip to remove it. A red chip leaves manuscripts out.
+
+**The list:** The line over it says how many shelfmarks there are, its arrows turn the pages, and three buttons choose how the list looks: **Image and text**, **Images** (with buttons for smaller and larger images) or **Table**. The shelf opens a manuscript in Browse by Shelfmark, and the star adds it to a list. Press a library or a domain on a manuscript to see only what belongs to it. **Search in these** and **Parallels** search only in the manuscripts of the list; when a filter does not apply there, the button's tooltip says which.
+
+**One after another:** Press a manuscript to look at it in a window, its text and its image side by side. The arrows there, or the arrow keys, go to the next one and the previous one, and the strip at the foot shows the ones around it.
+
+**Several at once:** Mark the boxes of the manuscripts you want, or the box over the list for the whole page. The marks stay as you turn the pages. A bar then offers what to do with them: **Side by side** opens them in the Reading Desk, **Go through them** shows them one by one in the window, **Add to List** and **Puzzle** take them there, and **Excel** gives a file with their details.
+
+On a phone, the Filters button opens the filters; the two searches and the three looks of the list are in the ⋮ menu.
+
+The page's address keeps your choices, so you can save it or share it. Libraries you left out are not in it.
         ''').style('color: var(--text-secondary);')
 
     if discovery_available():
@@ -2691,19 +2702,30 @@ def _create_hebrew_content(precision=None, band_counts=None):
             h2('עיון לפי זיהוי', classes='text-xl font-bold', style='color: var(--text-primary);')
 
         _md('''
-עיון בקטלוג המדעי לפי סיווג תחום, מחבר או כותרת יצירה.
+כתבי היד לפי מה שהם, כפי שהקטלוג המדעי מתאר אותם: לפי תחום, מחבר או חיבור.
 
-**היררכיית תחומים:** הפאנל השמאלי מציג את עץ התחומים (למשל: מקרא > תורה > בראשית). לחצו על תחום כדי לראות את כל כתבי היד המסווגים תחתיו. המספרים מראים כמה כתבי יד שייכים לכל קטגוריה.
+**מאיפה מתחילים:** הדף נפתח בתחומים, בחיבורים, במחברים ובכתבי יד מיוחדים שאפשר לבחור מהם, וליד כל אחד מספר כתבי היד שלו. **כל התחומים** פותח את עץ התחומים כולו, ו**חזרה לרשימה האחרונה** פותח את הרשימה שיצאתם ממנה. אפשר גם להקליד מילים מתיאור הקטלוג בכרטיס שבראש הדף.
 
-**סינון לפי מחבר ויצירה:** השתמשו בתפריטי החיפוש לסינון לפי שם מחבר או כותרת יצירה. המסננים משתלבים — בחירת תחום ומחבר מציגה רק כתבי יד התואמים לשניהם.
+**תחום, מחבר, חיבור:** ברשימה, אלה נמצאים בטור שלידה. לחיצה על תחום מציגה את כתבי היד שלו, ולחיצה נוספת מבטלת את הבחירה; החץ שלידו פותח את התחומים שתחתיו. המספר הוא מספר כתבי היד בתחום. מתחת לעץ אפשר להקליד חלק משם כדי למצוא מחבר או חיבור.
 
-**תיאור בקטלוג:** הקלידו מילות מפתח לחיפוש בכותרות, תיאורים ושמות תחומים. בחרו **כל** (כל המונחים), **אחד מ-** (די במונח אחד) או **ללא** (בלי המונח). הוסיפו מספר מונחים כתגיות צבעוניות.
+**הכרטיס שמעל הרשימה** מצמצם כל רשימה. על כל כפתור כתוב מה נבחר בו:
+- **תיאור בקטלוג:** המילים שבתיאור הקטלוגי. "ביטוי מדויק" מוצא את מה שהקלדתם כמו שהוא. "כל המילים", "אחת המילים" ו"בלי המילים" מתייחסים לכל מילה בנפרד, או למה שבין הפסיקים.
+- **ספרייה:** רק הספריות שסימנתם, או הכול חוץ מהן
+- **PGP:** עם רשומה בפרויקט הגניזה של פרינסטון או בלעדיה
+- **תעתיק מדעי:** עם תעתיק או בלעדיו
+- **מאפייני כתב היד:** סוג הכתב, התקופה, המידות ועוד
 
-**תכונות:**
-- **תגיות של מסננים:** מסננים פעילים מופיעים כתגיות ניתנות להסרה מעל התוצאות
-- **דפדוף:** התוצאות מוצגות 50 בעמוד עם פקדי ניווט
-- **קישור קבוע:** כתובת הדף משקפת את המסננים שבחרתם, כך שאפשר לשמור אותה או לשתף אותה
-- **קישורים צולבים:** תוויות תחום ומחבר בעמוד עיון לפי מספר מדף מקשרות ישירות לכאן עם המסנן המתאים
+לכל מסנן פעיל יש תגית מתחתיהם; לחיצה על התגית מסירה אותו. תגית אדומה מוציאה כתבי יד מהרשימה.
+
+**הרשימה:** בשורה שמעליה כתוב כמה מספרי מדף יש בה, החצים שם מעבירים בין העמודים, ושלושה כפתורים קובעים איך הרשימה נראית: **תמונה וטקסט**, **תמונות** (עם כפתורים להקטנה ולהגדלה) או **טבלה**. המדף פותח את כתב היד בעיון לפי מספר מדף, והכוכב מוסיף אותו לרשימה שלכם. לחיצה על ספרייה או על תחום שליד כתב יד מציגה רק את מה ששייך אליהם. **חיפוש באלה** ו**מקבילות** מחפשים רק בכתבי היד שברשימה; אם מסנן כלשהו לא חל שם, כתוב איזה כשעומדים על הכפתור.
+
+**אחד אחרי השני:** לחיצה על כתב יד פותחת אותו בחלון, הטקסט והתמונה זה לצד זה. החצים שם, או מקשי החיצים, מעבירים לכתב היד הבא ולקודם, והרצועה שלמטה מראה את אלה שסביבו.
+
+**כמה יחד:** סמנו את התיבות של כתבי היד הרצויים, או את התיבה שמעל הרשימה כדי לסמן את כל העמוד. הסימונים נשמרים כשעוברים עמוד. אז מופיע פס עם מה שאפשר לעשות בהם: **זה לצד זה** פותח אותם בשולחן הקריאה, **דפדוף בנבחרים** מציג אותם בחלון אחד אחרי השני, **הוספה לרשימה** ו**פאזל** מעבירים אותם לשם, ו**Excel** נותן קובץ עם הפרטים שלהם.
+
+בטלפון, הכפתור "סינון" פותח את המסננים; שני החיפושים ושלוש התצוגות של הרשימה נמצאים בתפריט ⋮.
+
+כתובת הדף שומרת את הבחירות, ולכן אפשר לשמור אותה או לשתף אותה. ספריות שהוצאתם מהרשימה אינן בכתובת.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
     if discovery_available():

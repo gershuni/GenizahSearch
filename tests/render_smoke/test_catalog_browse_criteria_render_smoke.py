@@ -5,17 +5,14 @@ The page runs on a real FjmsService over the small sidecar of
 tests/criteria_sidecar.py, so what reaches the list is what the shared
 matcher answers. Checked: the address (D8) in and out, unknown and malformed
 parameters named in a notice, a 5.0.0 file dropping what it cannot answer
-(rule 9) from the address and from the saved session, saved dates read in as
-the period of copy (D18), chip removal reaching the saved filters, the panel
+(rule 9) from the address, chip removal reaching the address, the panel
 itself, the handoff, and the tree's "No catalogue record" line.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import os
-import re
 import sys
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -130,11 +127,10 @@ def test_the_address_reaches_the_list_the_chips_and_the_handoff(sidecar):
         text = _page_text(user)
         assert 'Style: Square' in text, text
         assert 'Period: 1000–1200, or not recorded' in text, text
-        assert await _until(lambda: 'Parallel search in these results' in _page_text(user))
-        user.find(kind=ui.button, content='Search in these results').click()
+        user.find(marker='catalog-search-in-results').click()
         await asyncio.sleep(0.1)
         assert handed['incoming_filters']['criteria'] == _WANTED, handed
-        user.find(kind=ui.button, content='Parallel search in these results').click()
+        user.find(marker='catalog-parallels-in-results').click()
         await asyncio.sleep(0.1)
         assert handed['incoming_filters']['criteria'] == _WANTED, handed
         assert went == ['/search?from_browse=1', '/parallels'], went
@@ -162,10 +158,10 @@ def test_the_address_written_back_is_the_d8_form(sidecar):
         _run_with(_patched(fake), driver)
 
 
-def test_a_result_badges_address_is_the_page_and_the_saved_visit_stays_out(sidecar):
+def test_a_result_badges_address_is_the_page_and_is_not_saved(sidecar):
     """The address a badge on Search opens (web/pages/search_badge_menus.py::catalogue_address)
-    shows that library, PGP or edition, not narrowed by the filters of the last visit; it keeps
-    them in the address, and does not save them over the reader's own."""
+    shows that library, PGP or edition; it keeps them in the address, and does not save them over
+    the reader's own."""
     fake = _Recording(sidecar)
     asked, urls, saved = [], [], []
     real_results, real_js = fake.get_browse_results, Client.run_javascript
@@ -181,7 +177,6 @@ def test_a_result_badges_address_is_the_page_and_the_saved_visit_stays_out(sidec
     fake.get_browse_results = results
 
     async def driver(user: User) -> None:
-        _session_rules(user, {'domain': 'Liturgy', 'criteria': {'style': {'values': ['Square'], 'mode': 'only'}}})
         await user.open('/catalog-browse?library=CUL&pgp=yes&editions=no')
         assert await _until(lambda: urls), asked
         last = asked[-1]
@@ -230,89 +225,50 @@ def test_a_5_0_0_file_drops_what_it_cannot_answer_from_the_address(old_sidecar):
     _run_with(_patched(fake), driver)
 
 
-def _session_rules(user, saved):
-    user.javascript_rules[re.compile(r".*sessionStorage\.getItem\('catalog_browse_filters'\)")] = (
-        lambda _: json.dumps(saved))
-
-
-def test_saved_dates_are_read_in_as_the_period_of_copy(sidecar):
+def test_a_malformed_address_opens_the_start_page_and_says_so(sidecar):
+    """Nothing in ?columns=oops chooses a list: the start page, under the notice."""
     fake = _Recording(sidecar)
 
     async def driver(user: User) -> None:
-        _session_rules(user, {'date_from': 1000, 'date_to': 1200, 'undated': True,
-                              'traits': {'script_places': ['Spanish']}})
-        await user.open('/catalog-browse')
-        assert await _until(lambda: fake.result_criteria and fake.result_criteria[-1])
-        assert fake.result_criteria[-1] == {
-            'period': {'min': 1000, 'max': 1200, 'not_recorded': True}}, fake.result_criteria
-
-    _run_with(_patched(fake), driver)
-
-
-def test_a_5_0_0_file_drops_what_it_cannot_answer_from_the_session(old_sidecar):
-    fake = _Recording(old_sidecar)
-
-    async def driver(user: User) -> None:
-        _session_rules(user, {'criteria': {'columns': {'min': 2, 'max': 2},
-                                           'region': {'values': ['Spanish']}}})
-        await user.open('/catalog-browse')
-        assert await _until(lambda: fake.result_criteria and fake.result_criteria[-1])
-        assert fake.result_criteria[-1] == {'region': {'values': ['Spanish'], 'mode': 'only'}}
-        assert any('Some criteria were removed' in n for n in _notices(user)), _notices(user)
-
-    _run_with(_patched(fake), driver)
-
-
-def test_a_malformed_address_does_not_bring_back_the_saved_session(sidecar):
-    """?columns=oops alone restored the visitor's saved
-    criteria under the notice that the address was not understood."""
-    fake = _Recording(sidecar)
-
-    async def driver(user: User) -> None:
-        _session_rules(user, {'criteria': {'region': {'values': ['Spanish']}}})
         await user.open('/catalog-browse?columns=oops')
-        assert await _until(lambda: fake.result_criteria)
-        await asyncio.sleep(0.3)
-        assert not any(fake.result_criteria), fake.result_criteria
+        assert await _until(lambda: _notices(user))
         assert any('columns' in n for n in _notices(user)), _notices(user)
+        await user.should_see(marker='catalog-start')
+        assert not fake.result_criteria, fake.result_criteria
 
     _run_with(_patched(fake), driver)
 
 
-def _chip_close_button(user: User, chip_text: str):
+def _chip(user: User, chip_text: str):
+    """The chip of a filter: one button, and a press takes the filter away."""
     for element in list(user._client.elements.values()):
-        if not isinstance(element, ui.button) or element.props.get('icon') != 'close':
-            continue
-        row = element.parent_slot.parent
-        if any(isinstance(c, ui.label) and c.text.startswith(chip_text)
-               for c in row.default_slot.children):
+        if isinstance(element, ui.button) and 'catalog-chip' in element._markers and element.text.startswith(chip_text):
             return element
     raise AssertionError(f'no chip {chip_text!r}')
 
 
-def test_removing_a_chip_updates_the_list_and_the_saved_filters(sidecar):
-    """A chip's remove button deletes itself when the chips are redrawn; the
-    saved filters must still be written (through the page's client)."""
+def test_removing_a_chip_updates_the_list_and_the_address(sidecar):
+    """A chip deletes itself when the chips are redrawn; the address must still be written
+    (through the page's client), and with it the way back that the start page offers."""
     fake = _Recording(sidecar)
-    saved = []
-    _set_item = re.compile(r"sessionStorage\.setItem\('catalog_browse_filters', (.*)\)$", re.S)
+    written = []
     real = Client.run_javascript
 
     def recording(self, code, *args, **kwargs):
-        match = _set_item.match(code)
-        if match:
-            saved.append(json.loads(json.loads(match.group(1))))
+        if code.startswith('history.replaceState'):
+            written.append(code)
         return real(self, code, *args, **kwargs)
 
     async def driver(user: User) -> None:
         await user.open(_ADDRESS)
-        assert await _until(lambda: saved and saved[-1]['criteria'] == _WANTED), saved
+        assert await _until(lambda: written and 'region=' in written[-1]), written
         assert await _until(lambda: 'Region: all except Oriental' in _page_text(user))
         with user._client:
-            button = _chip_close_button(user, 'Region:')
+            button = _chip(user, 'Region:')
         UserInteraction(user, {button}, None).click()
         expected = {k: v for k, v in _WANTED.items() if k != 'region'}
-        assert await _until(lambda: saved[-1]['criteria'] == expected), saved[-1]
+        assert await _until(lambda: 'region=' not in written[-1]), written[-1]
+        assert 'style=' in written[-1] and 'localStorage' in written[-1], written[-1]
         assert fake.result_criteria[-1] == expected
         assert await _until(lambda: 'Region:' not in _page_text(user))
 
@@ -324,7 +280,7 @@ def test_the_panel_ticks_a_value_counts_and_applies(sidecar):
     fake = _Recording(sidecar)
 
     async def driver(user: User) -> None:
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         assert await _until(lambda: fake.result_criteria)
         user.find(marker='catalog-criteria-button').click()
         assert await _until(lambda: 'Physical status' in _page_text(user))
@@ -347,8 +303,7 @@ def test_the_panel_ticks_a_value_counts_and_applies(sidecar):
             'style': {'values': ['Square'], 'mode': 'only'},
             'region': {'values': ['Oriental'], 'mode': 'except'}}), fake.result_criteria
         assert await _until(lambda: 'Region: all except Oriental' in _page_text(user))
-        badge = user.find(marker='catalog-criteria-badge').elements.pop()
-        assert badge.text == '2' and badge.visible
+        assert user.find(marker='catalog-criteria-button').elements.pop().text == 'Manuscript features (2)'
 
     _run_with(_patched(fake), driver)
 
@@ -357,7 +312,7 @@ def test_the_panel_disables_what_a_5_0_0_file_cannot_answer(old_sidecar):
     fake = _Recording(old_sidecar)
 
     async def driver(user: User) -> None:
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         assert await _until(lambda: fake.result_criteria)
         user.find(marker='catalog-criteria-button').click()
         assert await _until(lambda: 'Period of copy' in _page_text(user))
@@ -374,7 +329,7 @@ def test_the_century_buttons_set_their_centuries(sidecar):
     fake = _Recording(sidecar)
 
     async def driver(user: User) -> None:
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         assert await _until(lambda: fake.result_criteria)
         user.find(marker='catalog-criteria-button').click()
         assert await _until(lambda: 'Period of copy' in _page_text(user))
@@ -394,7 +349,7 @@ def test_the_tree_counts_the_uncatalogued_manuscripts(sidecar):
     fake = _Recording(sidecar)
 
     async def driver(user: User) -> None:
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         assert await _until(lambda: 'No catalogue record (2)' in _page_text(user)), _page_text(user)
 
     _run_with(_patched(fake), driver)
@@ -442,7 +397,7 @@ def test_apply_survives_the_dialog_being_deleted_while_the_list_refreshes(sideca
                 control._closed(self)
 
     async def driver(user: User) -> None:
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         assert await _until(lambda: fake.result_criteria)
         user.find(marker='catalog-criteria-button').click()
         assert await _until(lambda: 'Physical status' in _page_text(user))
@@ -463,7 +418,7 @@ def test_a_ticked_value_the_new_source_lacks_stays_in_view(sidecar):
     fake = _Recording(sidecar)
 
     async def driver(user: User) -> None:
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         assert await _until(lambda: fake.result_criteria)
         user.find(marker='catalog-criteria-button').click()
         assert await _until(lambda: 'Physical status' in _page_text(user))
@@ -484,7 +439,7 @@ def test_two_quick_clicks_open_one_panel(sidecar):
     fake = _Recording(sidecar)
 
     async def driver(user: User) -> None:
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         assert await _until(lambda: fake.result_criteria)
         control = next(c for c in _controls() if c._client is user._client)
         await asyncio.gather(control.open(), control.open())

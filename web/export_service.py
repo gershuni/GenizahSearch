@@ -643,6 +643,25 @@ def save_workbook_to_bytes(wb) -> bytes:
     return stream.read()
 
 
+def manuscripts_excel(rows: List[Dict[str, Any]], say, *, hebrew: bool) -> bytes:
+    """The manuscripts chosen in Browse by Identification (``web/pages/catalog_rows.py``'s rows), one
+    line each, with the credits. ``say``: the page's ``tr``, for the names of the columns."""
+    columns = (('Shelfmark', 'shelfmark', 24, 'ltr'), ('Library', 'library', 12, 'ltr'),
+               ('System ID', 'sys_id', 22, 'ltr'), ('Domain', 'domain', 36, ''), ('Identification', 'identification', 40, ''),
+               ('Date', 'date', 14, 'ltr'), ('Description', 'about', 80, ''), ('Text', 'text', 60, 'rtl'),
+               ('Link', 'link', 50, 'ltr'))
+    wb, ws = create_excel_workbook(say('Shelfmarks'), rtl_sheet=hebrew)
+    style_excel_header(ws, [say(name) for name, *_rest in columns])
+    for row in rows:
+        row = {**row, 'link': f'https://genizahsearch.com/browse?sys_id={row["sys_id"]}'}
+        ws.append([sanitize_text_for_excel(row[key]) for _name, key, _width, _align in columns])
+        for col, (_name, _key, _width, align) in enumerate(columns, 1):
+            ws.cell(row=ws.max_row, column=col).alignment = get_cell_alignment(align or ('rtl' if hebrew else 'ltr'))
+    set_excel_column_widths(ws, {chr(ord('A') + i): width for i, (_n, _k, width, _a) in enumerate(columns)})
+    add_excel_credits(ws)
+    return save_workbook_to_bytes(wb)
+
+
 def save_document_to_bytes(doc: Document) -> bytes:
     """Save Word document to a bytes buffer and return the content."""
     stream = io.BytesIO()

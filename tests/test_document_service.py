@@ -551,6 +551,25 @@ class TestBatchLookup:
         result = pgp_service.get_sys_ids_with_transcriptions([])
         assert result == set()
 
+    def test_get_descriptions_for_sys_ids(self, tmp_path, monkeypatch):
+        """The first document's description (by its number), and only of those that have one."""
+        import sqlite3
+        import threading
+        service = PgpService.__new__(PgpService)
+        conn = sqlite3.connect(':memory:')
+        conn.row_factory = sqlite3.Row
+        conn.executescript("""
+            CREATE TABLE documents (pgpid INTEGER PRIMARY KEY, description TEXT);
+            CREATE TABLE document_fragments (document_id INTEGER, sys_id TEXT);
+            INSERT INTO documents VALUES (5, 'the later one'), (2, 'Letter from Fustat.'), (7, ''), (8, NULL);
+            INSERT INTO document_fragments VALUES (5, 'a'), (2, 'a'), (7, 'b'), (8, 'c'), (5, 'd');""")
+        service._conn, service._lock = conn, threading.Lock()
+        many = ['a', 'b', 'c', 'unknown'] + [f'x{i}' for i in range(1200)] + ['d']       # past SQLite's variables
+        assert service.get_descriptions_for_sys_ids(many) == {'a': 'Letter from Fustat.', 'd': 'the later one'}
+        assert service.get_descriptions_for_sys_ids([]) == {}
+        service._conn = None
+        assert service.get_descriptions_for_sys_ids(['a']) == {}
+
     def test_get_all_joined_sys_ids(self, pgp_service):
         """The fragments of documents of several fragments; a one-fragment document is no join."""
         assert pgp_service.get_all_joined_sys_ids() == {'003072766', '003072767', '003072768'}

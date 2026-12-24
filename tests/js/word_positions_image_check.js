@@ -32,7 +32,7 @@ function page() {
   });
   const at = { img: picture(HERE) };
   const plain = { firstChild: { nodeType: 3, data: 'אב גד', nextSibling: null } };
-  const text = element({ querySelectorAll: () => [], querySelector: (s) => (s === '.transcription-text' ? plain : null) });
+  const text = element({ querySelectorAll: () => [], querySelector: (s) => (s.startsWith('.transcription-text') ? plain : null) });
   const root = { on: false, toggleAttribute(_n, on) { this.on = on; }, removeAttribute() { this.on = false; } };
   let heard, timers = [], sources = [];
   class Watcher { observe() {} disconnect() {} }

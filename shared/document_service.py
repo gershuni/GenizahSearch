@@ -525,6 +525,24 @@ class PgpService:
             logger.error(f"Error batch checking transcriptions: {e}")
             return set()
 
+    def get_descriptions_for_sys_ids(self, sys_ids: List[str]) -> Dict[str, str]:
+        """What PGP says each of these manuscripts is: ``{sys_id: description}``, whole, for those
+        a PGP document describes. A manuscript of several documents gets the first one's (the order
+        of ``get_document_for_fragment``). Raises when the query fails."""
+        found: Dict[str, str] = {}
+        sys_ids = list(sys_ids or [])
+        if not self._conn:
+            return found
+        for i in range(0, len(sys_ids), 500):       # stay under the SQLite variable limit (999)
+            batch = sys_ids[i:i + 500]
+            for row in self._conn.execute(
+                    "SELECT f.sys_id, d.description FROM document_fragments f "
+                    "JOIN documents d ON d.pgpid = f.document_id "
+                    f"WHERE f.sys_id IN ({','.join('?' * len(batch))}) AND d.description <> '' "
+                    "ORDER BY f.document_id", batch):
+                found.setdefault(row['sys_id'], row['description'])
+        return found
+
     def get_sys_ids_with_pgp_text(self, sys_ids: List[str]) -> Set[str]:
         """Batch check which sys_ids have actual readable PGP transcription OR
         translation TEXT.

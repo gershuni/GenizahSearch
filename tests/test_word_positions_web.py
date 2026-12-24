@@ -151,6 +151,57 @@ def test_browse_calls_every_hook():
         assert source.count(hook) == 1, hook
 
 
+def test_quick_view_calls_every_hook():
+    """In the search and in Browse by Identification's window, which is Quick View too: its text and
+    image, in both layouts, and the dialog's end."""
+    source = (ROOT / 'web/pages/search_results.py').read_text(encoding='utf-8')
+    draws = source[source.index('def render_text_section('):]
+    assert draws.index('word_places.show(source_text)') < draws.index('_reveal_first_match(text_content_container')
+    for hook, times in (('word_positions.WordPlaces(', 1), ('_word_places(text_content_container)', 1),
+                        ('_word_places(_fs_text, display_text)', 1), ('word_places.switch()', 1),
+                        ('word_places.image(chosen)', 1), (' _drop_word_places()\n', 3)):
+        assert source.count(hook) == times, hook
+    from web.pages.quick_view_bars import viewer_head_html
+    assert 'word_positions.js' not in viewer_head_html()      # off, as in the tests
+    window = (ROOT / 'web/pages/catalog_window.py').read_text(encoding='utf-8')
+    search = (ROOT / 'web/pages/search.py').read_text(encoding='utf-8')
+    assert 'viewer_head_html()' in window and 'viewer_head_html()' in search
+
+
+def _sent(monkeypatch, where):
+    """What the page is told when a text with places is shown in a pane."""
+    import asyncio
+    from types import SimpleNamespace
+    told = []
+
+    class Client:
+        run_javascript = staticmethod(told.append)
+        __enter__ = __exit__ = lambda self, *_a: None
+
+    async def here(find):
+        return find()
+    monkeypatch.setattr(wp.run, 'io_bound', here)
+    monkeypatch.setattr(wp, 'get_word_positions_service', lambda: SimpleNamespace(overlays=lambda *_a: ['one']))
+    monkeypatch.setattr(wp, 'payload', lambda *_a: {'lines': [5], 'images': {}})
+    monkeypatch.setattr(wp, 'safe_user_get', lambda _key, default=None: default)
+    pane = SimpleNamespace(html_id='c7', client=Client(), is_deleted=False, props=lambda *_a, **_k: None)
+    places = wp.WordPlaces(SimpleNamespace(sys_id='1', volume_ie='IE2', p_num=1), {}, pane, where)
+    places._image = {}
+    asyncio.run(places._find(places._asked, 'a text'))
+    return json.loads(re.search(r'wordPositions\.show\((\{.*?\})\); ', told[-1]).group(1))
+
+
+def test_quick_views_panes_go_with_the_places(monkeypatch):
+    """The script is told where Quick View draws; Browse's places say nothing of it."""
+    assert 'where' not in _sent(monkeypatch, None)
+    assert _sent(monkeypatch, wp.QUICK_VIEW)['where'] == {
+        'text': '#c7', 'image': '.adv-image-container img.adv-zoomable-image', 'frame': '.adv-image-container',
+        'viewer': 'advViewer'}
+    script = (ROOT / 'web/static/js/word_positions.js').read_text(encoding='utf-8')
+    assert "closest('.image-container')" not in script and 'window.manuscriptViewer' not in script
+    assert all(f'S.where.{key}' in script for key in ('text', 'image', 'frame', 'viewer'))
+
+
 def test_units_agree_with_the_script():
     script = (ROOT / 'web/static/js/word_positions.js').read_text(encoding='utf-8')
     assert f'var UNIT = {wp.UNIT};' in script

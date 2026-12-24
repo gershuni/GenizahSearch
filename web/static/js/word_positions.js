@@ -15,8 +15,9 @@
   'use strict';
   var UNIT = 10000;                 // the payload's image coordinates: ten-thousandths of width and height
   var ASPECT_TOLERANCE = 0.015;     // as shared/word_positions.py::aspect_agrees
-  var TEXT = '.browse-print-text-body';
-  var IMAGE = '.image-container img.zoomable-image';
+  // Browse's text and image, unless the payload names others (`where`: Quick View's).
+  var BROWSE = { text: '.browse-print-text-body', image: '.image-container img.zoomable-image', frame: '.image-container',
+                 viewer: 'manuscriptViewer' };
   var SVG = 'http://www.w3.org/2000/svg';
 
   // ---- pure parts (tests/js/word_positions_check.js) ----
@@ -261,7 +262,7 @@
 
   var S = { payload: null, on: true, marks: [], lines: [], nodes: null, text: null, img: null, layers: [],
             active: [], cursor: -1, wait: null, watchText: null, watchImage: null, sizes: null, peeking: null,
-            unsure: true, seen: null, settling: null,
+            unsure: true, seen: null, settling: null, where: BROWSE,
             look: { enlarge: 'no', zoom: 2.5, line: true }, lens: null, drawnAt: '' };
 
   function textLines(root) {
@@ -282,7 +283,7 @@
     var rows = root.querySelectorAll('.line-numbered-body-row');
     if (rows.length) rows.forEach(function (row) { lines.push({ length: 0, parts: [] }); walk(row); });
     else {
-      var plain = root.querySelector('.transcription-text');
+      var plain = root.querySelector('.transcription-text, .word-places-text');
       if (plain) { lines.push({ length: 0, parts: [] }); walk(plain); }
     }
     return { lines: lines, nodes: nodes };
@@ -421,7 +422,7 @@
 
   function layOver() {
     if (!S.img || !S.img.isConnected || !S.marks.length) { S.layers.forEach(function (svg) { svg.remove(); }); dropLens(); return; }
-    var host = S.img.closest('.image-container'), box = pictureBox(), timing = getComputedStyle(S.img).transition, pixel = 1 / turnAndScale().scale + 'px';
+    var host = S.img.closest(S.where.frame), box = pictureBox(), timing = getComputedStyle(S.img).transition, pixel = 1 / turnAndScale().scale + 'px';
     if (!S.layers.length) {
       S.layers = ['band', 'edge'].map(function (name) {
         var svg = document.createElementNS(SVG, 'svg');
@@ -472,7 +473,7 @@
     var drawn = {};
     S.layers.forEach(function (svg) { svg.replaceChildren(); });
     dropLens();
-    if (!S.active.length || !S.layers.length) return;
+    if (!S.active.length || !S.layers.length || !S.img.offsetWidth) return;      // a phone's other tab: no size
     S.drawnAt = sizeNow();
     S.active.forEach(function (i) {
       var m = S.marks[i];
@@ -526,13 +527,13 @@
     el.style.transition = getComputedStyle(S.img).transition;
     el.style.transform = S.img.style.transform;
     el.style.setProperty('--word-places-pixel', 1 / t.scale + 'px');
-    S.img.closest('.image-container').appendChild(el);
+    S.img.closest(S.where.frame).appendChild(el);
     return true;
   }
 
   // The word and what is round it, enlarged, in the top corner of the image's window it is not in.
   function corner(m) {
-    var host = S.img.closest('.image-container'), pic = pictureBox(), t = turnAndScale(), b = box(m);
+    var host = S.img.closest(S.where.frame), pic = pictureBox(), t = turnAndScale(), b = box(m);
     var W = S.img.naturalWidth, H = S.img.naturalHeight, zoom = t.scale * S.look.zoom;
     var wide = (b[2] - b[0]) / UNIT * pic.width * zoom, high = (b[3] - b[1]) / UNIT * pic.height * zoom;
     var width = Math.min(Math.max(300, wide + 60), 0.6 * host.clientWidth);
@@ -580,9 +581,9 @@
 
   // Zoomed in, the word's place may be out of the image's window: it is brought there.
   function bringImage(i) {
-    var viewer = window.manuscriptViewer, m = S.marks[i];
+    var viewer = window[S.where.viewer], m = S.marks[i];
     if (!m || !S.img || !viewer || viewer.el !== S.img) return;
-    var host = S.img.closest('.image-container').getBoundingClientRect(), box = pictureBox(), t = turnAndScale(), u = 0, v = 0;
+    var host = S.img.closest(S.where.frame).getBoundingClientRect(), box = pictureBox(), t = turnAndScale(), u = 0, v = 0;
     for (var k = 0; k < m.p.length; k += 2) { u += m.p[k]; v += m.p[k + 1]; }
     var n = m.p.length / 2 * UNIT, c = centreOnScreen();
     var at = fromFraction(u / n, v / n, c, box.width, box.height, t.rotation, t.scale);
@@ -594,7 +595,8 @@
   }
 
   function bringText(i) {
-    var range = S.marks[i] && rangeOf(S.marks[i]), pane = S.text && S.text.querySelector('.q-scrollarea__container');
+    var range = S.marks[i] && rangeOf(S.marks[i]), scroller = '.q-scrollarea__container';
+    var pane = S.text && (S.text.querySelector(scroller) || S.text.closest(scroller));
     if (!range || !pane || pane.scrollHeight <= pane.clientHeight + 1) return;
     var r = range.getBoundingClientRect(), p = pane.getBoundingClientRect();
     if (r.top < p.top + 8 || r.bottom > p.bottom - 8) pane.scrollTop += r.top - p.top - p.height / 3;
@@ -653,7 +655,7 @@
     mark(i < 0 ? [] : [i]);
     if (i < 0) return;
     if (bring) bringImage(i);
-    if (bring && !onScreen(S.img.closest('.image-container').getBoundingClientRect())) peek('text', i); else peek(null);
+    if (bring && !onScreen(S.img.closest(S.where.frame).getBoundingClientRect())) peek('text', i); else peek(null);
   }
 
   function atImage(event) {
@@ -662,7 +664,7 @@
     return marksAt(S.marks, at[0], at[1]);
   }
 
-  function dragging() { return !!(window.manuscriptViewer && window.manuscriptViewer.state.isDragging); }
+  function dragging() { var viewer = window[S.where.viewer]; return !!(viewer && viewer.state.isDragging); }
 
   var pressed = null;
   document.addEventListener('pointermove', function (event) {
@@ -712,7 +714,7 @@
   // Once the reader has scrolled to the other pane, the strip has nothing to add.
   document.addEventListener('scroll', function () {
     if (!S.peeking || !S.active.length) return;
-    var there = S.peeking === 'text' ? S.img.closest('.image-container') : rangeOf(S.marks[S.active[0]]);
+    var there = S.peeking === 'text' ? S.img.closest(S.where.frame) : rangeOf(S.marks[S.active[0]]);
     var r = there && there.getBoundingClientRect(), middle = r && (r.top + r.bottom) / 2;
     if (r && middle > 60 && middle < window.innerHeight * 0.75) peek(null);
   }, { passive: true, capture: true });
@@ -730,7 +732,7 @@
     S.watchImage.observe(S.img, { attributes: true, attributeFilter: ['style', 'src'] });
     S.img.addEventListener('load', loaded);
     S.img.addEventListener('error', settle);
-    if (window.ResizeObserver) { S.sizes = new ResizeObserver(layOver); S.sizes.observe(S.img); S.sizes.observe(S.img.closest('.image-container')); }
+    if (window.ResizeObserver) { S.sizes = new ResizeObserver(layOver); S.sizes.observe(S.img); S.sizes.observe(S.img.closest(S.where.frame)); }
   }
 
   function clear() {
@@ -751,9 +753,10 @@
         });
       });
       S.payload = payload;
+      S.where = payload.where || BROWSE;
     }
-    S.text = document.querySelector(TEXT);
-    var img = document.querySelector(IMAGE);
+    S.text = document.querySelector(S.where.text);
+    var img = document.querySelector(S.where.image);
     if (!S.text || !img) {          // the page is still being drawn, or it has no image
       if ((tries || 0) < 20) S.wait = setTimeout(function () { show(payload, (tries || 0) + 1); }, 150);
       return;

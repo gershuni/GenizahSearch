@@ -329,6 +329,64 @@ def show_add_to_list_dialog(
     return dialog
 
 
+def show_add_many_to_list_dialog(sys_ids: list, lists_mgr, on_success: Optional[Callable] = None):
+    """Add several items to one personal list: one the reader has, or a new one named here.
+
+    The write and its notice are the search page's (``web/pages/search.py::_bulk_add_items``)."""
+    if not require_login_for_lists():
+        return None
+    if not lists_mgr:
+        ui.notify(tr('Lists manager not available'), type='warning')
+        return None
+    from web.user_lists import localize_list_name
+    new = '__new__'
+    mine = {lid: localize_list_name(lst) for lid, lst in lists_mgr.data.get('lists', {}).items() if not lst.get('is_system')}
+    adding = {'busy': False}        # one at a time: a second press would add them twice
+
+    with ui.dialog() as dialog, ui.card().classes('p-6 min-w-96'):
+        h3(tr('Add Selected to List'), classes='text-xl font-bold mb-2')
+        ui.label(tr('1 shelfmark') if len(sys_ids) == 1 else tr('{} shelfmarks').format(f'{len(sys_ids):,}')).style(
+            'color: var(--text-secondary);')
+        where = ui.select({**mine, new: f"+ {tr('Create new list')}"}, label=tr('Select List'),
+                          value=next(iter(mine), new)).classes('w-full').props('outlined').mark('add-many-list')
+        name = ui.input(label=tr('List Name')).classes('w-full').props('outlined').mark('add-many-name')
+        name.bind_visibility_from(where, 'value', value=new)
+
+        async def add():
+            if adding['busy']:
+                return
+            adding['busy'], added = True, False
+            try:
+                if not GlobalAuthState.is_logged_in():       # the session ended while the window was open
+                    ui.notify(tr('Please log in to access lists'), type='warning')
+                    return
+                list_id = where.value
+                if list_id == new:
+                    if not (name.value or '').strip():
+                        ui.notify(tr('Please enter a list name'), type='warning')
+                        return
+                    list_id = await lists_mgr.create_list(name.value.strip())
+                    if not list_id:
+                        ui.notify(tr('Failed to create list'), type='negative')
+                        return
+                    # a try again adds to it, and does not make another
+                    where.set_options({list_id: name.value.strip(), **where.options}, value=list_id)
+                from web.pages.search import _bulk_add_items
+                if await _bulk_add_items(lists_mgr, sys_ids, list_id):
+                    added = True
+                    dialog.close()
+                    if on_success:
+                        on_success()
+            finally:
+                adding['busy'] = added      # added: the press that came as the window closed does nothing
+
+        with ui.row().classes('w-full justify-end gap-2 mt-4'):
+            ui.button(tr('Cancel'), on_click=dialog.close).props('flat')
+            ui.button(tr('Add'), on_click=add).classes('btn-primary').mark('add-many-add')
+    dialog.open()
+    return dialog
+
+
 def create_add_to_list_button(
     sys_id: str,
     shelfmark: str,

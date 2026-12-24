@@ -99,6 +99,7 @@ EXTRACTED_MODULES = [
     "shared/shelfmark_tree_details.py",  # the picker's details pane, both apps
     "shared/shelfmark_tree_signs.py",    # the signs on the picker's rows, both apps
     "shared/shelfmark_tree_rows.py",  # the picker's table and thumbnail views, both apps
+    "shared/catalog_start.py",        # Browse by Identification's first choices, both apps
     "shared/background_work.py",      # startup builds give way to searches
     "shared/results_count.py",        # the results count's wording, both apps
     "shared/fuzzy_profiles.py",       # the recall harness's candidate Fuzzy variants (off by default)

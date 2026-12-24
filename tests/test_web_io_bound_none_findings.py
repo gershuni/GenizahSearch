@@ -578,8 +578,8 @@ def test_parallels_an_interrupted_show_only_lookup_never_searches_every_library(
 
 def test_catalog_an_interrupted_results_fetch_stops_the_spinner(server):  # noqa: F811
     """Finding 4. The results fetch gave no answer: the spinner (and the top
-    loading bar) must stop, not turn forever. Driven from the transcriptions
-    filter button: the page's first load runs in a task without the page's
+    loading bar) must stop, not turn forever. Driven from the transcription
+    filter's menu: the page's first load runs in a task without the page's
     slot, where its first ui.run_javascript raises before any fetch."""
     from nicegui import events, ui
     seen = _io_bound_returning_none_for(server.monkeypatch, '_fetch_results_blocking',
@@ -588,12 +588,12 @@ def test_catalog_an_interrupted_results_fetch_stops_the_spinner(server):  # noqa
 
     async def driver(a, b):
         await a.open('/catalog-browse?domain=Liturgy')
-        button = _element(a, ui.button, lambda e: e.text == 'Filter Scholarly Transcriptions')
+        entry = _element(a, ui.menu_item, lambda e: 'catalog-editions-has_edition' in e._markers)
         with a._client:
-            for listener in button._event_listeners.values():
+            for listener in list(entry._event_listeners.values()):
                 if listener.type == 'click':
                     events.handle_event(listener.handler, events.GenericEventArguments(
-                        sender=button, client=a._client, args={}))
+                        sender=entry, client=a._client, args={}))
         await _wait_for(lambda: '_fetch_results_blocking' in seen)
         await asyncio.sleep(0.5)
         with a._client:

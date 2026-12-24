@@ -15,6 +15,7 @@ app can name it without the network, its thumbnail's address. The sources are ba
 - title: the app's catalogue row (``libraries.csv``, as the rows' tooltips have it);
 - snippet: ``snippet`` of the first pages the text index holds (read one at a time, at most
   ``SNIPPET_PAGES`` a manuscript);
+- description: what the Princeton Geniza Project says the manuscript is (English), its start;
 - pages: the text index's count (``SearchEngine.page_count``: the browse map, no text read);
 - printed and domains: FJMS (``get_printed_sys_ids``, ``get_domains_for_sys_ids``), the domains named
   as the details pane names them (``shared.fragment_details.domain_labels``);
@@ -33,6 +34,7 @@ Pure: no Qt, no NiceGUI.
 from __future__ import annotations
 
 import logging
+import re
 from itertools import islice
 from typing import Any, Callable, Iterable, Mapping, Optional
 
@@ -79,7 +81,38 @@ SNIPPET_CHARS = 160
 LINE_MARK = ' ‖ '
 
 #: The fields of a row's details; None is "not known".
-FIELDS = ('title', 'snippet', 'domains', 'pages', 'printed', 'pgp', 'edition', 'thumb')
+FIELDS = ('title', 'snippet', 'description', 'domains', 'pages', 'printed', 'pgp', 'edition', 'thumb')
+#: How much of a description a row keeps (it shows two lines of it).
+DESCRIPTION_CHARS = 360
+
+_HEBREW, _LATIN = re.compile('[\u05d0-\u05ea]'), re.compile('[A-Za-z]')
+
+
+def catalogue_line(title: str, hebrew: bool) -> str:
+    """The most specific part of a catalogue title, in the reader's language. The catalogue joins
+    its subjects, an English description and a Hebrew one with " ; " ("פיוט;תפילה וברכות. ; Liturgy
+    and Brakhot ; תפילה וברכות"): Hebrew takes its last Hebrew part, English its first English part
+    (else the Hebrew); a title of one part is that part. Empty for no title."""
+    parts = [p.strip(' .;') for p in (title or '').split(' ; ')]
+    parts = [p for p in parts if p]
+    if not parts:
+        return ''
+    if not hebrew:
+        latin = [p for p in parts if _LATIN.search(p) and not _HEBREW.search(p)]
+        if latin:
+            return latin[0]
+    in_hebrew = [p for p in parts if _HEBREW.search(p)]
+    return in_hebrew[-1] if in_hebrew else parts[-1]
+
+
+def about(details: Mapping, lang: str) -> str:
+    """The line that says what a manuscript is, of what ``row_details`` found: in Hebrew the
+    catalogue's Hebrew line, in English PGP's description, each the other's stand-in."""
+    title, described = details.get('title') or '', details.get('description') or ''
+    line = catalogue_line(title, lang == 'he')
+    if lang == 'he':
+        return line if _HEBREW.search(line) else described or line
+    return described or line
 
 
 def normal_view(value: Any) -> str:
@@ -123,9 +156,14 @@ def _one_line(text: str) -> str:
     line = LINE_MARK.join(x for x in lines if x)
     if len(line) <= SNIPPET_CHARS:
         return line
-    cut = line[:SNIPPET_CHARS]
+    return _cut(line, SNIPPET_CHARS).rstrip(' ‖') + '…'
+
+
+def _cut(line: str, chars: int) -> str:
+    """The first ``chars`` of a longer line, to a space where there is one near."""
+    cut = line[:chars]
     space = cut.rfind(' ')
-    return (cut[:space] if space > SNIPPET_CHARS * 2 // 3 else cut).rstrip(' ‖') + '…'
+    return cut[:space] if space > chars * 2 // 3 else cut
 
 
 def snippet(page_texts: Iterable[str], pages: Optional[int] = None) -> str:
@@ -188,6 +226,12 @@ def _pgp(ids: list) -> Optional[set]:
     return set(get_sys_ids_with_transcriptions(ids) or ())
 
 
+def _descriptions(ids: list) -> Optional[dict]:
+    from shared.document_service import get_pgp_service
+    pgp = get_pgp_service()
+    return pgp.get_descriptions_for_sys_ids(ids) if pgp.is_available() else None
+
+
 def _pgp_editions(ids: list) -> set:
     from shared.document_service import get_sys_ids_with_editions
     return set(get_sys_ids_with_editions(ids, strict=True) or ())
@@ -215,8 +259,9 @@ def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = Non
                 page_count: Optional[Callable[[str], int]] = None,
                 page_texts: Optional[Callable[[str], Iterable[str]]] = None,
                 thumb_of: Optional[Callable[[str], str]] = None) -> dict:
-    """``{sys_id: {title, snippet, domains, pages, printed, pgp, edition, thumb}}`` for a page of
-    shelfmarks (each id once): ``title`` and ``snippet`` text, ``domains`` the names in ``lang``,
+    """``{sys_id: {title, snippet, description, domains, pages, printed, pgp, edition, thumb}}`` for a
+    page of shelfmarks (each id once): ``title``, ``snippet`` and ``description`` text (the last ''
+    where PGP has none, shortened to ``DESCRIPTION_CHARS``), ``domains`` the names in ``lang``,
     ``pages`` an int, ``printed``, ``pgp`` and ``edition`` booleans, ``thumb`` the image's address
     (``thumb_of(sys_id)``: only an app that names it without the network passes one). A field is None
     when its source is missing or failed. See the module docstring for the sources."""
@@ -233,7 +278,7 @@ def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = Non
     except Exception as exc:   # noqa: BLE001 -- the titles stay unknown
         logger.debug("shelf rows: no titles: %s", exc)
     printed, domains, pgp = _call('_printed', ids), _call('_domains', ids), _call('_pgp', ids)
-    editions = [_call(name, ids) for name in EDITION_SOURCES]
+    editions, described = [_call(name, ids) for name in EDITION_SOURCES], _call('_descriptions', ids)
     if domains is not None:
         from shared.fragment_details import domain_labels
     for sid in ids:
@@ -244,6 +289,9 @@ def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = Non
             row['domains'] = domain_labels(domains.get(sid) or [], hebrew=lang == 'he')
         if pgp is not None:
             row['pgp'] = sid in pgp
+        if described is not None:
+            line = ' '.join((described.get(sid) or '').split())
+            row['description'] = line if len(line) <= DESCRIPTION_CHARS else _cut(line, DESCRIPTION_CHARS) + '…'
         if any(found is not None and sid in found for found in editions):
             row['edition'] = True
         elif all(found is not None for found in editions):

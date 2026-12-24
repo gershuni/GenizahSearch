@@ -3284,12 +3284,14 @@ def catalog_browse_page_route(
             initial_author=author,
             initial_work=work,
             initial_page=page,
+            initial_text_phrases=_request.query_params.getlist('text_phrase') if _request is not None else [],
             initial_text_all=text_all,
             initial_text_any=text_any,
             initial_text_not=text_not,
             initial_criteria=_criteria,
             address_problems=_dropped + _unread,
             initial_availability=_availability,
+            whole_list='all' in _query,
         )
 
 @ui.page('/lists', title='My Lists | הרשימות שלי — Dicta Genizah Search')
@@ -3960,6 +3962,9 @@ async def initialize_engine():
                 from web.components.criteria_panel import prewarm_criteria
                 if fjms.is_available() and prewarm_criteria(fjms, getattr(state, 'meta_mgr', None)):
                     print("[init] Manuscript features counts pre-warmed (background).", flush=True)
+                from web.pages.catalog_filters import prewarm_domains
+                if fjms.is_available() and getattr(state, 'meta_mgr', None) is not None:
+                    prewarm_domains(fjms, state.meta_mgr)
             except Exception as e:
                 print(f"[init] Manuscript features pre-warm failed (non-fatal): {e}", flush=True)
 

@@ -3659,7 +3659,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     ui.label(date_rationale).classes('text-sm').style('color: var(--text-tertiary); font-style: italic; font-size: 0.75rem;')
 
                     # === FJMS Catalog Metadata (pre-fetched in load_page) ===
-                    from shared.fjms_service import merge_catalog_records, parse_textual_frame
+                    from shared.fjms_service import merge_catalog_records, parse_textual_frame, qualify_domain_name
                     fjms_data = state.fjms_data or {}
                     catalog_records = fjms_data.get('catalog_records')
                     if catalog_records:
@@ -3765,7 +3765,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     display_name = dom['domain_heb'] if lang == 'he' else dom['domain']
                                     ui.link(
                                         display_name,
-                                        f'/catalog-browse?domain={quote(dom["domain"])}'
+                                        f'/catalog-browse?domain={quote(qualify_domain_name(dom["domain"], parent))}'
                                     ).classes('text-sm').style('color: var(--primary-600);')
 
                     # === Catalog Cross-References ===

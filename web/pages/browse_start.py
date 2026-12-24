@@ -26,13 +26,13 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional
 
 from nicegui import background_tasks, ui
 
 from shared.search_mode_examples import SHELFMARK_EXAMPLES
+from shared.shelfmark_tree_rows import catalogue_line
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.translations import is_rtl, tr
 from web.verbatim import PROPS as VERBATIM_PROPS
@@ -69,8 +69,6 @@ RECENT_MENU_SHOWN = 8
 COLLECTIONS_SHOWN = 7
 GUEST_RECENT_KEY = 'gs-browse-recent'
 GUEST_RECENT_KEPT = 12
-_HEBREW = re.compile('[\u05d0-\u05ea]')
-_LATIN = re.compile('[A-Za-z]')
 
 
 @dataclass
@@ -133,23 +131,6 @@ def guest_sys_ids(raw) -> list:
         if CORPUS_SYS_ID_RE.fullmatch(value) and value not in out:
             out.append(value)
     return out
-
-
-def catalogue_line(title: str, hebrew: bool) -> str:
-    """The most specific part of a catalogue title, in the reader's language. The catalogue joins
-    its subjects, an English description and a Hebrew one with " ; " ("פיוט;תפילה וברכות. ; Liturgy
-    and Brakhot ; תפילה וברכות"): Hebrew takes its last Hebrew part, English its first English part
-    (else the Hebrew); a title of one part is that part. Empty for no title."""
-    parts = [p.strip(' .;') for p in (title or '').split(' ; ')]
-    parts = [p for p in parts if p]
-    if not parts:
-        return ''
-    if not hebrew:
-        latin = [p for p in parts if _LATIN.search(p) and not _HEBREW.search(p)]
-        if latin:
-            return latin[0]
-    in_hebrew = [p for p in parts if _HEBREW.search(p)]
-    return in_hebrew[-1] if in_hebrew else parts[-1]
 
 
 # --- the libraries ---------------------------------------------------------------------------------

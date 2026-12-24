@@ -25,6 +25,7 @@ from shared.catalog_criteria import (
     BY_KEY, CRITERIA, NEW_TABLE_KEYS, SECTIONS, clean_criteria,
     criterion_label, section_label, value_label,
 )
+from web.components.choice import choice_button, say
 from web.components.toggle_button import set_btn_on
 from web.translations import get_language, is_rtl, tr
 
@@ -148,10 +149,12 @@ class CriteriaControl:
             recorded" and "all except" are read (D20), as the desktop
             CriteriaDialog's ``within``. The value lists and coverage stay
             on the corpus (their caches are per universe).
+        plain: the button for a line of ``web/components/choice.py`` buttons: it ends with an
+            arrow and counts in its words, "Manuscript features (2)", with no badge.
     """
 
     def __init__(self, *, get_criteria, on_apply, fjms, universe, mark: str = 'criteria',
-                 show_chips: bool = True, on_chips=None, within=None):
+                 show_chips: bool = True, on_chips=None, within=None, plain: bool = False):
         self._get_criteria = get_criteria
         self._on_apply = on_apply
         self._fjms = fjms
@@ -160,6 +163,7 @@ class CriteriaControl:
         self._mark = mark
         self._show_chips = show_chips
         self._on_chips = on_chips
+        self._plain = plain
         self.chips = []
         self._lang = get_language()
         self._rtl = is_rtl()
@@ -187,28 +191,36 @@ class CriteriaControl:
         """Draw the button and the chip row in the current container."""
         ui.add_css(_PANEL_CSS)
         self._client = ui.context.client
-        self._root = ui.column().classes('w-full gap-1').mark(f'{self._mark}-control')
+        self._root = ui.column().classes('gap-1' if self._plain else 'w-full gap-1').mark(f'{self._mark}-control')
         with self._root:
-            with ui.row().classes('items-center gap-2'):
-                self.button = ui.button(
-                    tr('Manuscript features'), icon='tune', on_click=self.open,
-                ).props('outline dense no-caps color=primary').classes('text-sm').mark(
-                    f'{self._mark}-button')
-                with self.button:
-                    self.badge = ui.badge('', color='primary').props('floating').mark(
-                        f'{self._mark}-badge')
+            if self._plain:
+                self.button = choice_button(self.open, mark=f'{self._mark}-button')
+            else:
+                self._button_with_badge()
             if self._show_chips:
                 self.chips_row = ui.row().classes('w-full gap-1 flex-wrap items-center').mark(
                     f'{self._mark}-chips')
         self.refresh()
         return self
 
+    def _button_with_badge(self):
+        with ui.row().classes('items-center gap-2'):
+            self.button = ui.button(
+                tr('Manuscript features'), icon='tune', on_click=self.open,
+            ).props('outline dense no-caps color=primary').classes('text-sm').mark(
+                f'{self._mark}-button')
+            with self.button:
+                self.badge = ui.badge('', color='primary').props('floating').mark(
+                    f'{self._mark}-badge')
+
     def refresh(self):
         """Redraw the badge now and the chips as soon as their text is read
         (Hebrew value labels come from the sidecar: off the event loop)."""
         criteria = clean_criteria(self._get_criteria(), strict=False)[0]
+        n = len(criteria)
+        if self._plain and self.button is not None:
+            say(self.button, tr('Manuscript features') + (f' ({n})' if n else ''), n > 0)
         if self.badge is not None:
-            n = len(criteria)
             self.badge.set_text(str(n))
             self.badge.set_visibility(n > 0)
         self._chip_gen += 1

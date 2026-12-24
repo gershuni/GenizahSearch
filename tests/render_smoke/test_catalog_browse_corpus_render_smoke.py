@@ -59,7 +59,7 @@ def test_the_page_lists_the_corpus_and_marks_uncatalogued_rows():
     fake = _CorpusFjms()
 
     async def driver(user):
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         await _wait_for(user, 'No catalogue record')
         assert fake.universes and fake.universes[-1] == frozenset({_UNCATALOGUED}), fake.universes
         assert fake.facet_universes[-1] == frozenset({_UNCATALOGUED}), fake.facet_universes
@@ -83,7 +83,7 @@ class _SpanFjms(_CorpusFjms):
 
 def test_the_date_column_shows_the_copy_span():
     async def driver(user):
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         await _wait_for(user, 'Older row')
         text = _page_text(user)
         assert '944–1100' in text, text
@@ -107,7 +107,7 @@ class _FailingFjms(_FakeFjms):
 @pytest.mark.parametrize('reason', ['query_failed', 'corpus_unavailable', 'sidecar_unavailable'])
 def test_a_list_that_cannot_be_read_is_an_error_not_no_matches(reason):
     async def driver(user):
-        await user.open('/catalog-browse')
+        await user.open('/catalog-browse?all=1')
         await _wait_for(user, 'could not be listed')
         text = _page_text(user)
         assert 'The catalog could not be listed. Try again in a moment.' in text, text

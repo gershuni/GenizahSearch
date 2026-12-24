@@ -339,14 +339,25 @@ def test_common_css_names_every_class_the_pages_set():
             assert f'.{cls}' in css, f'common.css has no rule for .{cls}'
 
 
-def test_catalog_browse_stacks_its_sidebar_under_768px():
+def test_catalog_browse_opens_its_filters_from_one_button_under_768px():
+    """The card's controls and the column are away until the line's Filters button opens them; the
+    rows are cards. Every class the rules name is one the page sets."""
     rules = _phone_rules(_read('web/static/common.css'), max_width=768)
-    src = _read('web/pages/catalog_browse.py')
-    for cls in ('catalog-layout', 'catalog-sidebar', 'catalog-filters-toggle'):
+    src = ''.join(_read(f'web/pages/catalog_{part}.py') for part in ('browse', 'filters', 'rows', 'start', 'chosen', 'window'))
+    for cls in ('cat-page', 'cat-card', 'cat-card-line', 'cat-hint', 'cat-chips', 'cat-line', 'cat-list', 'cat-foot',
+                'cat-row', 'cat-cell-second', 'cat-wide-only', 'cat-phone-only', 'catalog-layout', 'catalog-main',
+                'catalog-sidebar', 'cat-start', 'cat-start-tiles', 'cat-start-panels', 'cat-item', 'cat-grid', 'cat-views',
+                'cat-sizes', 'cat-sel', 'cat-strip', 'cat-win-tick', 'cat-win-count'):
         assert cls in src, cls
-    assert '.catalog-layout { flex-wrap: wrap !important; }' in rules
-    assert '.catalog-sidebar.is-open { display: flex; }' in rules
-    assert "classes(toggle='is-open')" in src
+        assert f'.{cls}' in rules, cls
+    assert '.cat-page:not(.is-open) .catalog-sidebar { display: none !important; }' in rules
+    assert "page_root.classes(toggle='is-open')" in src
+    assert '.catalog-browse-table .q-table thead { display: none; }' in rules
+    # A row's box to select it is in the actions cell, which stays; its buttons go (a press opens the row).
+    assert '.catalog-browse-table .q-table tr.cat-row td:is(.cat-cell-actions, .cat-cell-shelfmark) { display: block; }' in rules
+    assert '.catalog-browse-table .cat-cell-actions .q-btn { display: none; }' in rules
+    # The start page shows its words box without a press: the filters' button is on a list only.
+    assert '.cat-page:not(.is-open, .is-start) > .cat-card > .cat-card-line' in rules
 
 
 BROWSE_HOOKS = ['browse-page-title', 'browse-lookup-card', 'browse-lookup-icon', 'browse-header-center',

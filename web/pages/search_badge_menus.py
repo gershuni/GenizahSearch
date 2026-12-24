@@ -213,12 +213,11 @@ def page_without_transcription(state, uid: Optional[str]) -> bool:
 
 def catalogue_address(kind: str, value: str = '') -> Optional[str]:
     """Browse by Identification with the badge's manuscripts, or None where it cannot list them:
-    it has no filter for printed material, and no address for an "Other" of one parent."""
-    from shared.fjms_service import unqualify_domain_name
+    it has no filter for printed material."""
     if kind == 'library':
         return f'/catalog-browse?library={quote(value, safe="")}'
     if kind == 'domain':
-        return None if unqualify_domain_name(value)[1] else f'/catalog-browse?domain={quote(value, safe="")}'
+        return f'/catalog-browse?domain={quote(value, safe="")}'
     return {'pgp': '/catalog-browse?pgp=yes', 'scholarly': '/catalog-browse?editions=yes'}.get(kind)
 
 

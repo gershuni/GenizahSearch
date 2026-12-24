@@ -143,7 +143,7 @@ def _domains():
 
 @pytest.fixture
 def sources(monkeypatch):
-    calls = {'printed': [], 'domains': [], 'pgp': [], 'pgp_editions': [], 'fgp_editions': []}
+    calls = {'printed': [], 'domains': [], 'pgp': [], 'pgp_editions': [], 'fgp_editions': [], 'descriptions': []}
 
     def source(key, answer):
         def fn(ids):
@@ -155,6 +155,7 @@ def sources(monkeypatch):
     monkeypatch.setattr(rows, '_pgp', source('pgp', {'1', '9'}))
     monkeypatch.setattr(rows, '_pgp_editions', source('pgp_editions', {'3'}))
     monkeypatch.setattr(rows, '_fgp_editions', source('fgp_editions', set()))
+    monkeypatch.setattr(rows, '_descriptions', source('descriptions', {'1': 'A letter\n from  Fustat.', '3': 'word ' * 100}))
     return calls
 
 
@@ -173,6 +174,8 @@ def test_every_field_from_its_source_in_one_batch_each(sources):
     assert [got[s]['edition'] for s in '123'] == [False, False, True]
     assert got['1']['domains'] == ['Letters', 'Bible'] and got['2']['domains'] == []
     assert got['3']['thumb'] == '/img/3'
+    assert got['1']['description'] == 'A letter from Fustat.' and got['2']['description'] == ''
+    assert got['3']['description'].endswith('word…') and len(got['3']['description']) <= rows.DESCRIPTION_CHARS + 1
     assert sources == dict.fromkeys(sources, [['1', '2', '3']])   # each source asked once, for the page
 
 
@@ -276,3 +279,23 @@ def test_the_real_sources_tell_a_missing_sidecar_from_none(monkeypatch, availabl
         assert [got[s]['pgp'] for s in '12'] == [True, False]
     else:
         assert all(got[s][k] is None for s in '12' for k in ('printed', 'domains', 'pgp'))
+
+
+# -- the line that says what a manuscript is -----------------------------------------------------
+
+@pytest.mark.parametrize('title, hebrew, english', [
+    ('פיוט;תפילה וברכות. ; Liturgy and Brakhot ; תפילה וברכות', 'תפילה וברכות', 'Liturgy and Brakhot'),
+    ('מכתב.', 'מכתב', 'מכתב'),
+    ('Letter ; ', 'Letter', 'Letter'),
+    ('', '', ''), (None, '', ''),
+])
+def test_the_catalogues_line_is_its_most_specific_part_in_the_readers_language(title, hebrew, english):
+    assert (rows.catalogue_line(title, True), rows.catalogue_line(title, False)) == (hebrew, english)
+
+
+def test_what_a_manuscript_is_in_each_language_with_the_other_as_a_stand_in():
+    both = {'title': 'מכתב ; Letter ; מכתב מפוסטאט', 'description': 'Letter from Fustat.'}
+    assert rows.about(both, 'he') == 'מכתב מפוסטאט' and rows.about(both, 'en') == 'Letter from Fustat.'
+    assert rows.about({'title': 'Letter', 'description': 'Letter from Fustat.'}, 'he') == 'Letter from Fustat.'
+    assert rows.about({'title': 'מכתב', 'description': None}, 'en') == 'מכתב'
+    assert rows.about({}, 'he') == rows.about({}, 'en') == ''

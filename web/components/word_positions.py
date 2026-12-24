@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Browse: a word of the text shows its place on the image, and a place its word.
+"""Browse and Quick View: a word of the text shows its place on the image, and a place its word.
 
 One ``WordPlaces`` for each drawing of the text pane. ``show(text)`` finds the shown text's places off
 the event loop (``shared/word_positions_service.py``) and hands them to
@@ -31,6 +31,9 @@ LOOK_SETTING = 'ui.word_places_look'
 UNIT = 10000        # as UNIT in word_positions.js
 _JS_PATH = Path(__file__).resolve().parents[1] / 'static' / 'js' / 'word_positions.js'
 
+#: Quick View's text and image, for the script (Browse's are its own default); the text is the pane.
+QUICK_VIEW = {'image': '.adv-image-container img.adv-zoomable-image', 'frame': '.adv-image-container', 'viewer': 'advViewer'}
+
 _STYLE = '''<style>
     .word-places {
         position: absolute; transform-origin: center center;
@@ -53,9 +56,9 @@ _STYLE = '''<style>
     .word-places-lens.is-corner { border-radius: 6px; box-shadow: 0 0 0 1px #e58abf, 0 2px 12px rgba(0, 0, 0, 0.5); }
     html:not([data-word-places]) .word-places-switch { display: none !important; }
     ::highlight(word-place) { background-color: #ffd84d; color: #111827; }
-    .browse-print-text-body:focus-visible { outline: 2px solid var(--primary, #2563eb); outline-offset: -2px; }
+    .word-places-pane:focus-visible { outline: 2px solid var(--primary, #2563eb); outline-offset: -2px; }
     #word-places-peek {
-        position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 3000;
+        position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 7000;
         max-width: calc(100vw - 16px); padding: 8px; border-radius: 8px; cursor: pointer;
         background: #1f2937; color: #f9fafb; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
         font: 1.25rem/1.6 'David', 'Frank Ruehl', 'Noto Sans Hebrew', serif;
@@ -118,9 +121,13 @@ def credit(overlays: list[Overlay]) -> str:
 class WordPlaces:
     """The places of one drawn text pane. Every method does nothing while the feature is off."""
 
-    def __init__(self, page: Any, resolved: dict[str, Any], pane: Any):
+    def __init__(self, page: Any, resolved: dict[str, Any], pane: Any, where: Optional[dict[str, str]] = None):
+        """*pane*: what holds the text; *where*: the image beside it (``QUICK_VIEW``), Browse's with none."""
         self._page = (page.sys_id, page.volume_ie, page.p_num)
+        self._of = page
         self._pane = pane
+        self._where = {**where, 'text': f'#{pane.html_id}'} if where else None
+        self._text = ''
         self._client = pane.client
         self._asked = 0
         self._button: Any = None
@@ -130,6 +137,7 @@ class WordPlaces:
         self._live = word_positions_enabled()
         if self._live:
             self._image = page_image(page, resolved)
+            pane.classes('word-places-pane')
             with pane.parent_slot.parent:
                 ui.element('div').props('id=word-places-said aria-live=polite')
 
@@ -186,9 +194,21 @@ class WordPlaces:
         """The pane shows *text* now."""
         if not self._live:
             return
-        self._asked += 1
-        self._run('window.wordPositions && window.wordPositions.clear()')
-        background_tasks.create(self._find(self._asked, text or ''), name='browse-word-places')
+        self._text = text or ''
+        self.clear()
+        background_tasks.create(self._find(self._asked, self._text), name='browse-word-places')
+
+    def image(self, resolved: dict[str, Any]) -> None:
+        """Another image of the page took the first one's place."""
+        if self._live:
+            self._image = page_image(self._of, resolved)
+            self.show(self._text)
+
+    def clear(self) -> None:
+        """No places, until a text is shown."""
+        if self._live:
+            self._asked += 1
+            self._run('window.wordPositions && window.wordPositions.clear()')
 
     async def _find(self, asked: int, text: str) -> None:
         sys_id, volume_ie, p_num = self._page
@@ -209,6 +229,8 @@ class WordPlaces:
             else:
                 self._pane.props(remove='tabindex role aria-label')
         if places is not None:
+            if self._where:
+                places['where'] = self._where
             data = json.dumps(places, ensure_ascii=False, separators=(',', ':'))
             self._run('(function go(n) { if (window.wordPositions) { '
                       f'window.wordPositions.setLook({json.dumps(self._look.saved())}); '

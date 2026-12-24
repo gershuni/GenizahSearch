@@ -551,26 +551,6 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     # AdvancedViewState is now imported from search_state.py
 
-    # === VIEWER_STYLES for Advanced View image handling (must be at page level) ===
-    ADVANCED_VIEWER_STYLES = '''
-    <script src="/static/manuscript_viewer.js"></script>
-    <script>
-    // Create advanced viewer via shared factory
-    window.advViewer = createManuscriptViewer({
-        imageSelector: '.adv-zoomable-image',
-        containerSelector: '.adv-image-container',
-        zoomLabelSelector: '.adv-zoom-label',
-        gammaFilterId: 'gamma-adv'
-    });
-    </script>
-    <svg style="position:absolute;width:0;height:0"><filter id="gamma-adv"><feComponentTransfer><feFuncR type="gamma" amplitude="1" exponent="1.0"/><feFuncG type="gamma" amplitude="1" exponent="1.0"/><feFuncB type="gamma" amplitude="1" exponent="1.0"/></feComponentTransfer></filter></svg>
-    <style>
-    .adv-image-container { position: relative; background: #1a1a1a; border-radius: 8px; overflow: hidden; min-height: 400px; display: flex; align-items: center; justify-content: center; }
-    .adv-zoomable-image { max-width: 100%; max-height: 100%; object-fit: contain; cursor: grab; transform-origin: center center; transition: transform 0.1s ease-out; }
-    .adv-zoomable-image:active { cursor: grabbing; }
-    </style>
-    '''
-
     # Restore previous results (transcription lookup deferred to after UI renders)
     if restore_saved_results:
         try:
@@ -586,10 +566,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     # === UI Layout ===
     # Add Advanced View image handler JavaScript at page level (must be outside dialog)
-    # Versioned as on /browse (_viewer_js_version): an unversioned copy was kept 4 hours.
-    from web.pages.browse import _viewer_js_version
-    ui.add_head_html(ADVANCED_VIEWER_STYLES.replace(
-        '/static/manuscript_viewer.js"', f'/static/manuscript_viewer.js?v={_viewer_js_version()}"', 1))
+    from web.pages.quick_view_bars import viewer_head_html
+    ui.add_head_html(viewer_head_html())
 
     # The dictionary lookup in Quick View (web/components/dictionary_lookup.py), as on /browse:
     # which dictionaries are served is decided once per page build, and the click script is in

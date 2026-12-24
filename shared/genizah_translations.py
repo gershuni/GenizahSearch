@@ -8456,6 +8456,76 @@ TRANSLATIONS.update({
     "Stop leaving them out": "ביטול ההחרגה",
 })
 
+# The website's Browse by Identification (web/pages/catalog_browse.py, catalog_filters.py); the
+# desktop's own words for the same things are used wherever there are any.
+TRANSLATIONS.update({
+    "Not applied there: {}": "לא חל שם: {}",
+    "Choose a domain, author, work, library, words or manuscript features first":
+        "בחרו קודם תחום, מחבר, חיבור, ספרייה, מילים או מאפיינים",
+    "Choose a domain, author, work, words or manuscript features first":
+        "בחרו קודם תחום, מחבר, חיבור, מילים או מאפיינים",
+    "Show the list": "הצגת הרשימה",
+    "Remove filter": "הסרת המסנן",
+    "Search in these": "חיפוש באלה",
+})
+
+# Browse by Identification's start page (shared/catalog_start.py names the choices), the list's views,
+# the manuscripts selected and the window that goes through them
+TRANSLATIONS.update({
+    "What are you looking for?": "מה מחפשים?",
+    "Choose a subject, a work or an author, or type words from the catalogue description":
+        "בחרו תחום, חיבור או מחבר, או כתבו מילים מתיאור הקטלוג",
+    "Back to your last list": "חזרה לרשימה האחרונה",
+    "Back to your last list: {}": "חזרה לרשימה האחרונה: {}",
+    "All the subjects": "כל התחומים",
+    "All the shelfmarks": "כל מספרי המדף",
+    "All {} shelfmarks": "כל {} מספרי המדף",
+    "Works": "חיבורים",
+    "Out of the ordinary": "כתבי יד מיוחדים",
+    "Bible and translations": "מקרא ותרגומים",
+    "Talmud and Midrash": "תלמוד ומדרש",
+    "Halakha": "הלכה",
+    "Prayers and blessings": "תפילה וברכות",
+    "Piyyut": "פיוט",
+    "Hebrew grammar": "חכמת הלשון",
+    "Letters": "מכתבים",
+    "Legal documents": "שטרות",
+    "Medicine": "רפואה",
+    "Magic and amulets": "מאגיה וקמיעות",
+    "Philosophy and ethics": "הגות ומוסר",
+    "Writing exercises": "תרגילי כתיבה",
+    "Mishneh Torah": "משנה תורה",
+    "Hilkhot ha-Rif": 'הלכות הרי"ף',
+    "Tafsir of Saadiah Gaon": 'תפסיר רס"ג',
+    "Halakhot Gedolot": "הלכות גדולות",
+    "Guide for the Perplexed (Arabic)": "דלאלה אלחאירין (מורה נבוכים)",
+    "Maimonides": 'משה בן מימון (רמב"ם)',
+    "Saadiah Gaon": "סעדיה גאון",
+    "Isaac Alfasi (Rif)": 'יצחק אלפסי (רי"ף)',
+    "Japheth b. Eli": "יפת בן עלי הלוי",
+    "Samuel b. Hofni Gaon": "שמואל בן חפני גאון",
+    "With illustrations": "עם איורים",
+    "Babylonian vocalization": "ניקוד בבלי",
+    "Dated before the year 1000": "מתוארכים לפני שנת 1000",
+    "With a colophon": "עם קולופון",
+    "Palestinian vocalization": "ניקוד ארץ־ישראלי",
+    "Palimpsests": "פלימפססטים",
+    "Image and text": "תמונה וטקסט",
+    "Select {}": "בחירת {}",
+    "Select this one": "בחירה",
+    "Select all on this page": "בחירת כל מה שבעמוד",
+    "{n} selected": "נבחרו {n}",
+    "({n} selected)": "(נבחרו {n})",
+    "Side by side": "זה לצד זה",
+    "Go through them": "דפדוף בנבחרים",
+    "To list": "לרשימה",
+    "Only this library": "רק הספרייה הזאת",
+    "Only this domain": "רק התחום הזה",
+    "{n} of {total} shelfmarks": "{n} מתוך {total} מספרי מדף",
+    "{n} of {total} selected": "{n} מתוך {total} שנבחרו",
+    "Link": "קישור",
+})
+
 # The desktop's Browse by Identification (desktop/catalog_browse.py)
 TRANSLATIONS.update({
     "Without the words": "בלי המילים",

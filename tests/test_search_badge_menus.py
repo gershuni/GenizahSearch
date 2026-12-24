@@ -124,7 +124,7 @@ def test_the_domain_menu_offers_only_what_would_change_something():
 def test_the_domain_filter_says_which_domain_it_shows_and_else_how_many_it_hides():
     state = _state()
     state.domain_exclusions = menus.only_domain(state, 'Piyyut')
-    assert 'Piyyut' in menus.domain_filter_text(state) and str(len(state.domain_exclusions)) not in \
+    assert menus.domain_display_name(state, 'Piyyut') in menus.domain_filter_text(state) and str(len(state.domain_exclusions)) not in \
         menus.domain_filter_text(state)
     state.domain_exclusions = {'Piyyut', 'Letters'}
     assert menus.shown_domain(state) is None
@@ -194,8 +194,8 @@ def test_what_each_badge_opens_browse_by_identification_with():
     assert menus.catalogue_address('library', 'CUL') == '/catalog-browse?library=CUL'
     assert menus.catalogue_address('domain', 'Bible: Texts & more') == \
         '/catalog-browse?domain=Bible%3A%20Texts%20%26%20more'
-    # The catalogue page has no address for one parent's "Other", and no filter for prints.
-    assert menus.catalogue_address('domain', 'Other (Bible)') is None
+    # An "Other" is the one of its own domain; there is no filter for prints.
+    assert menus.catalogue_address('domain', 'Other (Bible)') == '/catalog-browse?domain=Other%20%28Bible%29'
     assert menus.catalogue_address('printed') is None
 
 

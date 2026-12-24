@@ -1,17 +1,17 @@
-"""/catalog-browse loads its first page of results with no filter picked.
+"""/catalog-browse loads the whole list's first page (``?all=1``), with no filter picked.
 
 The first load runs in a task started with ``asyncio.ensure_future``. NiceGUI
 keeps the current page per asyncio task, so that task starts with none, and
 until 2026-10-20 its first ``ui.run_javascript`` raised "slot stack ... empty"
 -- swallowed by a bare ``except Exception: pass`` -- leaving the page with no
 results until a filter was picked (confirmed on the live site 2026-10-07).
+An address with nothing chosen is the start page: test_catalog_browse_start_render_smoke.py.
 """
 
 from __future__ import annotations
 
 import asyncio
 import os
-import re
 import threading
 from contextlib import asynccontextmanager
 from unittest.mock import patch
@@ -43,10 +43,10 @@ class _FakeFjms:
     def get_unclassified_count(self):
         return 0
 
-    def get_browse_authors(self, domain=None):
+    def get_browse_authors(self, domain=None, **_filters):
         return []
 
-    def get_browse_works(self, domain=None, author=None):
+    def get_browse_works(self, domain=None, author=None, **_filters):
         return []
 
     def get_browse_library_facets(self, *args, **kwargs):
@@ -103,39 +103,22 @@ def _page_text(user) -> str:
         for element in user._client.elements.values():
             if isinstance(element, ui.table):
                 parts.extend(str(row) for row in element.rows)
-            text = getattr(element, 'text', None)
-            if isinstance(text, str):
-                parts.append(text)
+            for text in (getattr(element, 'text', None), getattr(element, 'content', None)):
+                if isinstance(text, str):        # (content: a ui.html, as the list's rows are)
+                    parts.append(text)
         return '\n'.join(parts)
 
 
-def _assert_first_page_loads(answer_session_storage: bool, wait_s: float):
+def test_first_page_of_results_loads_without_a_filter():
     fake = _FakeFjms()
 
     async def driver(user: User) -> None:
-        if answer_session_storage:
-            user.javascript_rules[re.compile(r".*sessionStorage\.getItem\('catalog_browse_filters'\)")] = (
-                lambda _: None
-            )
-        await user.open('/catalog-browse')
-        deadline = asyncio.get_running_loop().time() + wait_s
-        while _TITLE not in _page_text(user) and asyncio.get_running_loop().time() < deadline:
-            await asyncio.sleep(0.05)
+        await user.open('/catalog-browse?all=1')
+        assert await _until(lambda: _TITLE in _page_text(user)), 'the first page of results was never drawn'
         assert fake.browse_calls >= 1, 'the initial load never asked for results'
-        assert _TITLE in _page_text(user), 'the first page of results was never drawn'
 
     with patch.object(catalog_browse, 'get_fjms_service', return_value=fake):
         _run(driver)
-
-
-def test_first_page_of_results_loads_without_a_filter():
-    _assert_first_page_loads(answer_session_storage=True, wait_s=5.0)
-
-
-def test_first_page_loads_when_the_saved_filter_read_times_out():
-    # The restore waits 2 s for sessionStorage; a browser that does not answer
-    # gets the unfiltered first page, not an empty one.
-    _assert_first_page_loads(answer_session_storage=False, wait_s=8.0)
 
 
 class _SlowNames(_FakeFjms):
@@ -147,12 +130,12 @@ class _SlowNames(_FakeFjms):
         self.asked = []
         self.names_out = threading.Event()
 
-    def get_browse_authors(self, domain=None):
+    def get_browse_authors(self, domain=None, **_filters):
         self.asked.append('authors')
         self.names_out.wait(5)
         return [{'person_id': 7, 'eng_desc': 'Maimonides', 'heb_desc': 'רמב"ם', 'count': 3}]
 
-    def get_browse_works(self, domain=None, author=None):
+    def get_browse_works(self, domain=None, author=None, **_filters):
         self.asked.append('works')
         return []
 
@@ -168,7 +151,6 @@ def _spinners(user):
 
 def _open(address, fake, watch):
     async def driver(user: User) -> None:
-        user.javascript_rules[re.compile(r".*sessionStorage\.getItem\('catalog_browse_filters'\)")] = lambda _: None
         await user.open(address)
         await watch(user)
 
@@ -194,7 +176,7 @@ def test_the_page_says_it_is_loading_until_its_list_is_drawn_and_the_names_do_no
         seen['drawn'] = await _until(lambda: _TITLE in _page_text(user))
         seen['asked'], seen['then'] = list(fake.asked), _spinners(user)
 
-    _open('/catalog-browse', fake, watch)
+    _open('/catalog-browse?all=1', fake, watch)
     assert True in seen['opened'], 'the page opened with no sign that it is loading'
     assert seen['drawn'], 'the list waited for the authors'
     assert seen['asked'][0] == 'list'

@@ -40,6 +40,13 @@ def tool_icon(name: str) -> str:
     return '&&'.join(f'{d}@@{_FILL if filled else _LINE}' for d, filled in paths) + f'|{_VIEW_BOX}'
 
 
+def tool_icon_html(name: str) -> str:
+    """The same icon as HTML, for the rows a page writes itself: only Quasar's own component reads
+    the string of ``tool_icon``."""
+    paths = ''.join(f'<path d="{d}" style="{_FILL if filled else _LINE}"/>' for d, filled in DRAWINGS[name])
+    return f'<i class="q-icon notranslate" aria-hidden="true"><svg viewBox="{_VIEW_BOX}">{paths}</svg></i>'
+
+
 # The header's mark: the app icon's fragment, 84 px square for a 28 px place on a 3x screen. Its
 # address carries the file's content hash, so /static answers it as immutable
 # (web/framework_patches.py::versioned_static_cache_control) and a new picture is a new address.

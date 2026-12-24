@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """
-Catalog Browse page for GenizahSearch web application.
+Browse by Identification (/catalog-browse): the catalogue's manuscripts by what they are.
 
-Features:
-- Collapsible domain tree navigation (FJMS domain hierarchy)
-- Author search-as-you-type with cross-filtering
-- Work/title search-as-you-type with cross-filtering
-- Combined multi-axis filtering with removable chips
-- Paginated results table with inline expandable detail rows
-- Collapsible sidebar
-- Deep linking via URL query params
-- RTL Hebrew support
+An address with nothing chosen is the start page (``web/pages/catalog_start.py``): the card of
+filters, and what to begin with. Whatever is chosen there goes to a list, an address of its own.
+
+A list has the card over it, which narrows it (the words of the description, library, PGP, scholarly
+transcription, manuscript features), and beside it the column: the domain, author and work
+(``catalog_filters.py``). The manuscripts themselves, in three views, with a box to tick each, are
+``catalog_rows.py``; what is done with the ticked ones ``catalog_chosen.py``; the window that goes
+through them ``catalog_window.py``. Here are the filters, the address they live in, and what is read.
+A list whose last filter is taken away goes back to the start page; ``?all=1`` is the whole list.
 """
 
 from nicegui import ui, run
@@ -18,11 +18,18 @@ from web.safe_storage import safe_user_get, safe_user_set
 from web.language_address import PARAM as LANGUAGE_PARAM
 from web.translations import tr, is_rtl, get_language
 from web.components.typography import h1
-from shared.catalog_criteria import (
-    clean_criteria, criteria_from_params, criteria_to_params, period_from_dates,
-)
+from shared.catalog_criteria import clean_criteria, criteria_from_params, criteria_to_params
 from shared.fjms_service import get_fjms_service, resolve_library_sys_ids
+from web.components.choice import Choice, choice_button, say
 from web.components.criteria_panel import CriteriaControl, drop_unsupported
+from web.feature_flags import WEB_PUZZLE_ENABLED
+from web.pages import catalog_chosen, catalog_start, catalog_window
+from web.pages.catalog_filters import (
+    Chip, EDITION_STATES, PGP_STATES, TEXT_MODES, DomainTree, ResultsLine, add_words, domains_now,
+    draw_chips, library_chip, library_words, list_name, named_chip, state_chip, word_chips,
+)
+from web.pages.catalog_rows import ManuscriptList, ViewSwitch, name_domains, read_rows
+from shared.title_filter import PHRASE, WORD_MODES_HINT
 from shared.browse_map_utils import LIBRARY_CODES, get_library_display, sanitize_library_codes, library_codes_with_manuscripts
 
 import asyncio
@@ -35,8 +42,8 @@ PAGE_SIZE = 50
 
 # The page's own address parameters; every other one is a criterion
 # (shared/catalog_criteria.py) or is reported as not understood.
-_PAGE_PARAMS = frozenset({'domain', 'author', 'work', 'page', 'text_all', 'text_any', 'text_not',
-                          'library', 'pgp', 'editions', LANGUAGE_PARAM})
+_PAGE_PARAMS = frozenset({'domain', 'author', 'work', 'page', 'text_phrase', 'text_all', 'text_any',
+                          'text_not', 'library', 'pgp', 'editions', 'all', LANGUAGE_PARAM})
 # Parameters that links from elsewhere add (analytics), never reported.
 _IGNORED_PARAM_PREFIXES = ('utm_', 'fbclid', 'gclid', 'ref', '_')
 
@@ -94,6 +101,18 @@ def availability_to_query(libraries, library_mode, pgp_state, editions_state) ->
         query.append(f"library={quote(','.join(libraries), safe=',')}")
     for name, words, state in (('pgp', _PGP_WORDS, pgp_state), ('editions', _EDITION_WORDS, editions_state)):
         query.extend(f'{name}={word}' for word, meant in words.items() if meant == state)
+    return query
+
+
+def words_to_query(words, phrases) -> list:
+    """The address parameters of the description's words: ``text_phrase`` once for each phrase, which
+    may hold a comma; ``text_all``, ``text_any`` and ``text_not`` with commas between the words."""
+    from urllib.parse import quote
+    query = [f"text_phrase={quote(phrase, safe='')}" for phrase in phrases]
+    for name, terms in (('text_all', [t for t in words['all'] if t not in phrases]),
+                        ('text_any', words['any']), ('text_not', words['not'])):
+        if terms:
+            query.append(f"{name}={quote(','.join(terms), safe='')}")
     return query
 
 
@@ -168,20 +187,24 @@ def create_catalog_browse_page(
     initial_author: str = None,
     initial_work: str = None,
     initial_page: int = None,
+    initial_text_phrases: list = None,
     initial_text_all: str = None,
     initial_text_any: str = None,
     initial_text_not: str = None,
     initial_criteria: dict = None,
     address_problems: list = None,
     initial_availability: dict = None,
+    whole_list: bool = False,
 ):
-    """Create the catalog browse page with domain tree, author/work search, and results.
+    """Create the page: the start page when the address chooses nothing, else the list it describes
+    (``whole_list``: every manuscript, the address's ``all=1``).
 
     ``initial_criteria``: the catalogue criteria of the address
     (``criteria_from_address``); ``address_problems`` the parameters it
     dropped, which the page names in a notice. ``initial_availability``: its library, PGP and
     scholarly transcription filters (``availability_from_address``), which for this page come
-    before the reader's saved ones and are not saved over them."""
+    before the reader's saved ones and are not saved over them. ``initial_text_phrases``: its
+    ``text_phrase`` parameters, each a phrase of the catalogue's description."""
 
     fjms = get_fjms_service(thread_safe=True)
     lang = get_language()
@@ -192,20 +215,28 @@ def create_catalog_browse_page(
     # saved filters kept the removed filter. The page's own client never goes.
     page_client = ui.context.client
 
+    # Nothing chosen: the start page. Parameters that were not understood choose nothing.
+    starting = not (whole_list or (initial_page or 1) > 1 or any([
+        initial_domain, initial_author, initial_work, initial_text_phrases, initial_text_all, initial_text_any,
+        initial_text_not, initial_criteria, initial_availability]))
+
     # ── State ──────────────────────────────────────────────────────
-    current_domain = {'value': initial_domain, 'display': initial_domain}
+    current_domain = {'value': initial_domain}
     current_author = {'value': initial_author}
     current_work = {'value': initial_work}
     # Parse comma-separated text filter URL params
     _parse_csv = lambda s: [t.strip() for t in s.split(',') if t.strip()] if s else []
-    current_text_all = {'value': _parse_csv(initial_text_all)}  # AND terms
+    current_text_phrases = {'value': [p.strip() for p in initial_text_phrases or [] if p.strip()]}
+    # AND terms, the phrases among them (catalog_filters.add_words)
+    current_text_all = {'value': list(dict.fromkeys(current_text_phrases['value'] + _parse_csv(initial_text_all)))}
     current_text_any = {'value': _parse_csv(initial_text_any)}  # OR terms
     current_text_not = {'value': _parse_csv(initial_text_not)}  # NOT terms
+    description_words = {'all': current_text_all['value'], 'any': current_text_any['value'],
+                         'not': current_text_not['value']}
     current_page = {'value': (initial_page or 1)}
     # Catalogue criteria (shared/catalog_criteria.py): the "Manuscript
     # features" panel, the period of copy among them.
     current_criteria = {'value': clean_criteria(initial_criteria, strict=False)[0]}
-    sidebar_visible = {'value': True}
     # Availability filters — 3-state, persisted via safe_storage.
     # Clamp persisted values to the known set so a stale/corrupted entry degrades
     # to 'all' instead of crashing or filtering unexpectedly.
@@ -261,19 +292,19 @@ def create_catalog_browse_page(
     works_list = {'data': []}
 
     # UI element references (assigned during layout build)
-    results_container = {'ref': None}
+    listed = {'ref': None}          # the manuscripts (catalog_rows.ManuscriptList); None on the start page
+    list_total = {'value': 0}
+    start_page = {'ref': None}      # catalog_start.StartPage; None on a list
     chips_container = {'ref': None}
     pagination_container = {'ref': None}
     author_select_ref = {'ref': None}
     work_select_ref = {'ref': None}
-    loading_spinner = {'ref': None}
-    sidebar_ref = {'ref': None}
-    sidebar_toggle_ref = {'ref': None}
+    results_line = {'ref': None}
+    domain_tree = {'ref': None}
     text_mode_ref = {'ref': None}
     text_input_ref = {'ref': None}
-    pgp_filter_btn_ref = {'ref': None}
-    editions_filter_btn_ref = {'ref': None}
-    library_filter_btn_ref = {'ref': None}  # GAP-E: button opens _open_library_filter_dialog()
+    availability_choices = []       # the PGP and the transcription button (web/components/choice.py)
+    library_filter_btn_ref = {'ref': None}  # opens _open_library_filter_dialog()
     criteria_control = {'ref': None}
     uncatalogued_label_ref = {'ref': None}
 
@@ -291,79 +322,107 @@ def create_catalog_browse_page(
         ui.notify(tr('Some parts of the address were not understood and were ignored: {names}')
                   .format(names=', '.join(address_problems)), type='warning')
 
-    # ── Deep linking helper ────────────────────────────────────────
-    def update_url():
-        """Update browser URL with current filter state (no page reload)."""
+    # ── The address ────────────────────────────────────────────────
+    def list_query() -> str:
+        """The list of these filters, as its address after the path."""
         from urllib.parse import quote
-        params = []
-        if current_domain['value']:
-            params.append(f"domain={quote(str(current_domain['value']), safe='')}")
-        if current_author['value']:
-            params.append(f"author={quote(str(current_author['value']), safe='')}")
-        if current_work['value']:
-            params.append(f"work={quote(str(current_work['value']), safe='')}")
-        if current_text_all['value']:
-            params.append(f"text_all={quote(','.join(current_text_all['value']), safe='')}")
-        if current_text_any['value']:
-            params.append(f"text_any={quote(','.join(current_text_any['value']), safe='')}")
-        if current_text_not['value']:
-            params.append(f"text_not={quote(','.join(current_text_not['value']), safe='')}")
+        params = [f"{name}={quote(str(chosen['value']), safe='')}" for name, chosen in (
+            ('domain', current_domain), ('author', current_author), ('work', current_work)) if chosen['value']]
+        params.extend(words_to_query(description_words, current_text_phrases['value']))
         params.extend(availability_to_query(current_library_filter['value'], current_library_mode['value'],
                                             current_pgp_filter['value'], current_editions_filter['value']))
         params.extend(criteria_to_query(current_criteria['value']))
-        if current_page['value'] and current_page['value'] > 1:
+        if current_page['value'] > 1:
             params.append(f"page={current_page['value']}")
-        qs = '?' + '&'.join(params) if params else ''
-        page_client.run_javascript(
-            f"history.replaceState(null, '', '/catalog-browse{qs}')"
-        )
-        # Persist filter state in sessionStorage for same-session return visits
-        import json as _json
-        state = _json.dumps({
-            'domain': current_domain['value'],
-            'domain_display': current_domain.get('display'),
-            'author': current_author['value'],
-            'work': current_work['value'],
-            'text_all': current_text_all['value'],
-            'text_any': current_text_any['value'],
-            'text_not': current_text_not['value'],
-            'criteria': current_criteria['value'],
-        })
-        page_client.run_javascript(
-            f"sessionStorage.setItem('catalog_browse_filters', {_json.dumps(state)})"
-        )
+        return '?' + ('&'.join(params) or catalog_start.WHOLE_LIST)
 
-    # ── Sidebar toggle ─────────────────────────────────────────────
-    def toggle_sidebar():
-        sidebar_visible['value'] = not sidebar_visible['value']
-        if sidebar_ref['ref']:
-            sidebar_ref['ref'].set_visibility(sidebar_visible['value'])
-        if sidebar_toggle_ref['ref']:
-            icon = 'chevron_left' if sidebar_visible['value'] else 'chevron_right'
-            if rtl:
-                icon = 'chevron_right' if sidebar_visible['value'] else 'chevron_left'
-            sidebar_toggle_ref['ref'].props(f'icon={icon}')
+    def update_url():
+        """The browser's address says the list shown (no reload), and the start page's way back to
+        it is kept in this browser."""
+        query = list_query()
+        script = f"history.replaceState(null, '', '{catalog_start.PATH}{query}');"
+        chips = _chips()
+        if chips:
+            script += catalog_start.remember_js(query, list_name(chips), lang)
+        page_client.run_javascript(script)
+
+    def _anything_on() -> bool:
+        return _has_active_filters() or current_pgp_filter['value'] != 'all' or current_editions_filter['value'] != 'all'
+
+    async def filters_changed(*, chose: bool = True):
+        """A choice made (``chose``) or taken back. A list is read again from its first page, and
+        the authors and the works it can still be narrowed to; with nothing left on, the start page.
+        The start page goes to the list of what was chosen, and counts again what a choice taken
+        back leaves."""
+        current_page['value'] = 1
+        if starting:
+            if chose:
+                ui.navigate.to(catalog_start.PATH + list_query())
+                return
+            show_filters()
+            await show_numbers()
+        elif not _anything_on():
+            ui.navigate.to(catalog_start.PATH)
+            return
+        else:
+            await refresh_results()
+        await fetch_authors()
+        await fetch_works()
 
     # ── Data fetch helpers ─────────────────────────────────────────
+    def _narrowing() -> dict:
+        """The filters that are on, but for the domain, the author and the work. Copies: a chip's
+        removal changes the lists while a thread reads them."""
+        return {
+            'text_all': list(current_text_all['value']) or None,
+            'text_any': list(current_text_any['value']) or None,
+            'text_not': list(current_text_not['value']) or None,
+            'pgp_state': current_pgp_filter['value'], 'ed_state': current_editions_filter['value'],
+            'library_codes': list(current_library_filter['value']) or None,
+            'library_mode': current_library_mode['value'],
+            'criteria': dict(current_criteria['value']) or None,
+        }
+
+    def _narrowing_blocking(pgp_state, ed_state, library_codes, library_mode, **filters) -> dict:
+        """``_narrowing()`` as the catalogue's service takes it. The whole corpus is with it, the
+        manuscripts with no catalogue record too: waits for libraries.csv, and raises
+        FilterUnavailable rather than list part of it."""
+        from web.state import state as _state
+        return {**filters, **_availability_blocking(pgp_state, ed_state, library_codes, library_mode),
+                'universe': _corpus_sys_ids(_state)}
+
+    async def _names_of(kept: dict, read, *chosen):
+        """The authors or the works that the filters leave, each with the number that choosing it
+        lists: into *kept*, and True, when they are other than those it has. ``read(*chosen,
+        **filters)``; *chosen*: the choices that they follow, and last the one made among them."""
+        *follow, own = chosen
+        kept['asking'] = asked = (follow, _narrowing())
+        if asked == kept.get('asked'):
+            return False
+
+        def names_blocking():
+            return read(*follow, chosen=own, **_narrowing_blocking(**asked[1]))
+
+        try:
+            data = await run.io_bound(names_blocking)
+        except Exception:
+            logger.warning('catalog_browse: the names to choose from were not read', exc_info=True)
+            return False
+        if data is None or kept['asking'] != asked:
+            return False    # cancelled, app stopping, or asked again since: keep the list
+        kept.update(data=data, asked=asked)
+        return True
+
     async def fetch_authors():
-        """Fetch authors list (optionally filtered by current domain)."""
-        asked = current_domain['value']
-        data = await run.io_bound(fjms.get_browse_authors, asked)
-        if data is None or asked != current_domain['value']:
-            return None  # cancelled, app stopping, or another domain picked since: keep the list
-        authors_list['data'] = data
-        _update_author_options()
-        return data
+        """The authors to choose from, under the filters that are on."""
+        if await _names_of(authors_list, fjms.get_browse_authors, current_domain['value'], current_author['value']):
+            _update_author_options()
 
     async def fetch_works():
-        """Fetch works list (optionally filtered by current domain + author)."""
-        asked = (current_domain['value'], current_author['value'])
-        data = await run.io_bound(fjms.get_browse_works, *asked)
-        if data is None or asked != (current_domain['value'], current_author['value']):
-            return None  # cancelled, app stopping, or another choice made since: keep the list
-        works_list['data'] = data
-        _update_work_options()
-        return data
+        """The works to choose from, under the filters that are on and the author chosen."""
+        if await _names_of(works_list, fjms.get_browse_works, current_domain['value'], current_author['value'],
+                           current_work['value']):
+            _update_work_options()
 
     def _update_author_options():
         """Update the author select options from cached data."""
@@ -401,42 +460,25 @@ def create_catalog_browse_page(
         sel.options = options
         sel.update()
 
-    def _fetch_results_blocking(
-        offset, domain, author, work,
-        text_all, text_any, text_not, pgp_state, ed_state, library_codes, library_mode,
-        criteria=None,
-    ):
-        """Blocking browse fetch (runs in io_bound). Resolves the corpus-wide
-        PGP/edition sets (cached) and the selected-library sys_id set only when the
-        respective filter is active.  All resolution runs here — off the async event
-        loop — so the count + pagination apply to the FULL filtered set.
-        """
-        pgp_ids = ed_ids = None
-        if pgp_state in ('has_pgp', 'no_pgp') or ed_state in ('has_edition', 'no_edition'):
-            pgp_ids, ed_ids = _get_filter_sets()
-        # Resolve library codes → sys_id set inside io_bound (O(255K)).
-        # Fail-open: empty selection passes None for both args (never set()).
+    def _fetch_results_blocking(offset, domain, author, work, narrowing):
+        """Blocking browse fetch (runs in io_bound), so the count and the pages are of the FULL
+        filtered set, the manuscripts with no catalogue record after the catalogued ones."""
+        return fjms.get_browse_results(domain, author, work, offset, PAGE_SIZE, **_narrowing_blocking(**narrowing))
+
+    def _availability_blocking(pgp_state, ed_state, library_codes, library_mode) -> dict:
+        """What get_browse_results is asked for the PGP, transcription and library filters. Resolves
+        the corpus-wide PGP/edition sets (cached) and the selected libraries' sys_ids (O(255K)) only
+        for a filter that is on: call it off the event loop."""
         from web.state import state as _state
-        lib_sys_ids = None
-        if library_codes:
-            resolved = resolve_library_sys_ids(library_codes, _state.meta_mgr)
-            lib_sys_ids = resolved if resolved else None  # empty set → None (fail-open)
-        return fjms.get_browse_results(
-            domain, author, work, offset, PAGE_SIZE,
-            text_all=text_all, text_any=text_any, text_not=text_not,
-            pgp_filter=(pgp_state if pgp_state in ('has_pgp', 'no_pgp') else None),
-            pgp_sys_ids=(pgp_ids if pgp_state in ('has_pgp', 'no_pgp') else None),
-            editions_filter=(ed_state if ed_state in ('has_edition', 'no_edition') else None),
-            edition_sys_ids=(ed_ids if ed_state in ('has_edition', 'no_edition') else None),
-            library_codes=(library_codes or None),
-            library_sys_ids=lib_sys_ids,
-            library_mode=library_mode,
-            criteria=criteria,
-            # The whole corpus, the manuscripts with no catalogue record
-            # after the catalogued ones. Waits for libraries.csv; raises
-            # FilterUnavailable rather than list part of it.
-            universe=_corpus_sys_ids(_state),
-        )
+        pgp_on, ed_on = pgp_state in ('has_pgp', 'no_pgp'), ed_state in ('has_edition', 'no_edition')
+        pgp_ids, ed_ids = _get_filter_sets() if pgp_on or ed_on else (None, None)
+        # An empty set passes None (fail-open), never set().
+        lib_sys_ids = (resolve_library_sys_ids(library_codes, _state.meta_mgr) or None) if library_codes else None
+        return {
+            'pgp_filter': pgp_state if pgp_on else None, 'pgp_sys_ids': pgp_ids if pgp_on else None,
+            'editions_filter': ed_state if ed_on else None, 'edition_sys_ids': ed_ids if ed_on else None,
+            'library_codes': library_codes or None, 'library_sys_ids': lib_sys_ids, 'library_mode': library_mode,
+        }
 
     async def fetch_results():
         """Fetch paginated browse results for current filters."""
@@ -447,17 +489,7 @@ def create_catalog_browse_page(
             current_domain['value'],
             current_author['value'],
             current_work['value'],
-            current_text_all['value'] or None,
-            current_text_any['value'] or None,
-            current_text_not['value'] or None,
-            current_pgp_filter['value'],
-            current_editions_filter['value'],
-            # Pass a COPY of the current library selection (empty list = no filter).
-            # Snapshot so chip removal mutating the list cannot race the io_bound resolver.
-            list(current_library_filter['value']) or None,
-            current_library_mode['value'],
-            # A copy, for the same reason as the library selection above.
-            dict(current_criteria['value']),
+            _narrowing(),
         )
         return data
 
@@ -501,79 +533,13 @@ def create_catalog_browse_page(
             logger.warning("catalog_browse: facet fetch failed: %s", e)
             return {}
 
-    # ── Resolve shelfmark / library / catalog count / snippet ────────
-    def _resolve_all(result_list):
-        """Batch resolve shelfmarks, libraries, catalog counts, snippets, printed status. Runs in io_bound."""
+    def _read_rows_blocking(results, chosen_domain):
+        """What the list says of each of *results* (catalog_rows.read_rows). Runs in io_bound."""
+        from web.components.shelfmark_tree_picker import _page_count, _page_texts
         from web.state import state
-
-        sys_ids = [r.get('sys_id', '') for r in result_list]
-
-        # Batch fetch printed status
-        printed_ids = set()
-        try:
-            valid_ids = [s for s in sys_ids if s]
-            if valid_ids:
-                printed_ids = fjms.get_printed_sys_ids(valid_ids) if fjms.is_available() else set()
-        except Exception as e:
-            logger.debug(f"Printed status batch failed: {e}")
-
-        # Batch fetch catalog record counts
-        catalog_count_map = {}
-        try:
-            for sid in sys_ids:
-                if sid:
-                    recs = fjms.get_catalog_records(sid)
-                    if recs:
-                        catalog_count_map[sid] = len(recs)
-        except Exception as e:
-            logger.debug(f"Catalog count batch failed: {e}")
-
-        # Fetch text snippets from middle page of each manuscript
-        snippet_map = {}
-        try:
-            if state.searcher:
-                for sid in sys_ids:
-                    if not sid:
-                        continue
-                    try:
-                        page1 = state.searcher.get_browse_page(sid, p_num=1)
-                        if not page1:
-                            continue
-                        total_pages = page1.get('total_pages', 1)
-                        mid_page = max(1, total_pages // 2)
-                        snippet_page = state.searcher.get_browse_page(sid, p_num=mid_page)
-                        if not snippet_page:
-                            snippet_page = page1
-                        text = (snippet_page.get('text') or '').strip()
-                        if text:
-                            if len(text) > 200:
-                                text = text[:200] + '...'
-                            snippet_map[sid] = text
-                    except Exception:
-                        pass  # Browse enrichment failed; continue with available data
-        except Exception as e:
-            logger.debug(f"Snippet fetch failed: {e}")
-
-        resolved = []
-        for r in result_list:
-            sid = r.get('sys_id', '')
-            shelfmark = ''
-            library_code = ''
-            try:
-                if state.meta_mgr:
-                    sm, _title = state.meta_mgr.get_meta_for_id(sid)
-                    shelfmark = sm or ''
-                    library_code = state.meta_mgr.get_library_for_id(sid) or ''
-            except Exception:
-                pass  # Enrichment failed for this item; continue with available data
-            resolved.append({
-                'shelfmark': shelfmark,
-                'library_code': library_code,
-                'catalog_count': catalog_count_map.get(sid, 0),
-                'snippet': snippet_map.get(sid, ''),
-                'is_printed': sid in printed_ids,
-            })
-        return resolved
+        name_domains(results, fjms)
+        return read_rows(results, lang, domain_name=domain_tree['ref'].name, chosen_domain=chosen_domain,
+                         meta_mgr=state.meta_mgr, page_count=_page_count(), page_texts=_page_texts())
 
     # ── Refresh results table ──────────────────────────────────────
     async def refresh_results():
@@ -581,8 +547,8 @@ def create_catalog_browse_page(
         refresh_serial['value'] += 1
         this_refresh = refresh_serial['value']
         ui.run_javascript('window.__showLoadingBar && window.__showLoadingBar()')
-        if loading_spinner['ref']:
-            loading_spinner['ref'].set_visibility(True)
+        results_line['ref'].busy(True)
+        show_filters()     # the choice is on its button and its chip at once, before the list is read
 
         try:
             data = await fetch_results()
@@ -597,8 +563,7 @@ def create_catalog_browse_page(
             return  # superseded: the newer refresh owns the indicators
 
         def loaded():
-            if loading_spinner['ref']:
-                loading_spinner['ref'].set_visibility(False)
+            results_line['ref'].busy(False)
             ui.run_javascript('window.__hideLoadingBar && window.__hideLoadingBar()')
 
         if data is None:
@@ -617,9 +582,9 @@ def create_catalog_browse_page(
                 current_domain['value'],
                 current_author['value'],
                 current_work['value'],
-                current_text_all['value'] or None,
-                current_text_any['value'] or None,
-                current_text_not['value'] or None,
+                list(current_text_all['value']) or None,
+                list(current_text_any['value']) or None,
+                list(current_text_not['value']) or None,
                 current_pgp_filter['value'],
                 current_editions_filter['value'],
                 dict(current_criteria['value']),
@@ -633,252 +598,73 @@ def create_catalog_browse_page(
         if this_refresh != refresh_serial['value']:
             return
 
-        # Batch resolve shelfmarks via io_bound
-        resolved_meta = await run.io_bound(_resolve_all, results)
+        rows = await run.io_bound(_read_rows_blocking, results, current_domain['value'])
         if this_refresh != refresh_serial['value']:
             return  # superseded
-        if resolved_meta is None:
+        if rows is None:
             # Cancelled or app stopping: these results still replace the previous
-            # ones, without the shelfmark/detail lookup (rows show their sys_id).
-            resolved_meta = [{'shelfmark': '', 'library_code': '', 'catalog_count': 0,
-                              'snippet': '', 'is_printed': False} for _ in results]
+            # ones, by what they say themselves (the rows show their sys_id).
+            rows = read_rows(results, lang, domain_name=domain_tree['ref'].name, bare=True)
 
         loaded()   # the shelfmarks and the counts are read too: the list is drawn now
-        # Build table rows with resolved shelfmarks + detail data
-        rows = []
-        for i, r in enumerate(results):
-            sid = r.get('sys_id', '')
-            meta = resolved_meta[i]
-            shelfmark = meta['shelfmark']
-            library_code = meta['library_code']
-
-            # Domain display
-            if lang == 'he':
-                domain_display = ', '.join(r.get('domains_heb', []) or r.get('domains', []))
-            else:
-                domain_display = ', '.join(r.get('domains', []))
-
-            # Identification (author + title)
-            author = r.get('author', '')
-            if lang == 'he':
-                title = r.get('title_heb', '') or r.get('title', '')
-            else:
-                title = r.get('title', '') or r.get('title_heb', '')
-            identification = f"{author} - {title}" if author and title else (author or title)
-            if r.get('catalogued') is False:
-                identification = tr("No catalogue record")
-
-            # The copy span over the records ('944–1100'); a row from
-            # before the span existed keeps its start year.
-            date_val = r['copy_span'] if 'copy_span' in r else r.get('copy_date', '')
-
-            # Textual frame for detail
-            textual_frame = r.get('textual_frame_heb', '') if lang == 'he' else r.get('textual_frame_eng', '')
-            if not textual_frame:
-                textual_frame = r.get('textual_frame_eng', '') or r.get('textual_frame_heb', '')
-
-            # Gap-fill empty fields from FJMS translations when toggle is on
-            # Class A wrapper collapsed — safe_user_get absorbs prune-race AssertionError.
-            _show_cat_trans = safe_user_get('show_translations', False)
-            _is_translated_title = False
-            if _show_cat_trans:
-                alma_id = r.get('alma_id', '')
-                if alma_id:
-                    try:
-                        from shared.translation_service import TranslationService
-                        _tsvc_cat = TranslationService(thread_safe=True)
-                        if _tsvc_cat.fjms_available():
-                            _fjms_trans = _tsvc_cat.get_fjms_translations_batch([alma_id])
-                            _trans_fields = _fjms_trans.get(alma_id, {})
-                            # Fill empty title from translations (values are (text, direction) tuples)
-                            _title_entry = _trans_fields.get('Title')
-                            _titleheb_entry = _trans_fields.get('TitleHeb')
-                            if not title and _title_entry:
-                                title = _title_entry[0] if isinstance(_title_entry, tuple) else _title_entry
-                                identification = f"{author} - {title}" if author and title else (author or title)
-                                _is_translated_title = True
-                            elif not title and _titleheb_entry:
-                                title = _titleheb_entry[0] if isinstance(_titleheb_entry, tuple) else _titleheb_entry
-                                identification = f"{author} - {title}" if author and title else (author or title)
-                                _is_translated_title = True
-                        _tsvc_cat.close()
-                    except Exception:
-                        pass  # Translation lookup failed; continue without translation
-
-            rows.append({
-                'sys_id': sid,
-                'shelfmark': shelfmark or sid,
-                'library': library_code,
-                'domain': domain_display,
-                'identification': identification,
-                'date': date_val,
-                # Detail fields (used in expanded row)
-                '_author': author,
-                '_title': title,
-                '_textual_frame': textual_frame,
-                '_catalog_count': meta['catalog_count'],
-                '_snippet': meta['snippet'],
-                '_is_printed': meta.get('is_printed', False),
-            })
-
-        render_results_table(rows, total, error=data.get('error'))
+        list_total['value'] = total
+        first = (current_page['value'] - 1) * PAGE_SIZE + 1
+        results_line['ref'].found(first, min(first + PAGE_SIZE - 1, total), 0 if data.get('error') else total)
+        if data.get('error'):
+            listed['ref'].say('error_outline', data['error'], retry=refresh_results)
+        elif not rows:
+            listed['ref'].say('search_off', tr('No shelfmarks match the current filters'))
+        else:
+            listed['ref'].show(rows)
         render_pagination(total)
-        render_chips()
-        _update_search_buttons()
         update_url()
 
-    # ── Render: Results table with inline expandable detail ────────
-    def render_results_table(rows, total, error=None):
-        """Render the results table with expandable detail rows; ``error``
-        replaces the table when the list could not be read."""
-        container = results_container['ref']
-        if not container:
-            return
-        container.clear()
+    # ── The rows pressed, and the window that goes through them ────
+    def row_pressed(act, row, value):
+        if act == 'star':
+            from web.components.add_to_list_dialog import show_add_to_list_dialog
+            from web.state import state
+            show_add_to_list_dialog(row['sys_id'], row['shelfmark'], state.lists_mgr,
+                                    on_success=lambda: listed['ref'].starred(row['sys_id']))
+        elif act == 'library':
+            if (current_library_filter['value'], current_library_mode['value']) != ([value], 'show_only'):
+                current_library_filter['value'], current_library_mode['value'] = [value], 'show_only'
+                return filters_changed()
+        elif act == 'domain':
+            if value != current_domain['value']:
+                return on_domain_selected(value)
+        else:
+            open_window(row)
+        return None
 
-        with container:
-            if error:
-                with ui.column().classes('w-full items-center py-12'):
-                    ui.icon('error_outline').classes('text-5xl mb-4').style('color: var(--text-muted)')
-                    ui.label(error).classes('text-lg').style('color: var(--text-secondary)')
-                return
-            if not rows:
-                with ui.column().classes('w-full items-center py-12'):
-                    ui.icon('search_off').classes('text-5xl mb-4').style('color: var(--text-muted)')
-                    ui.label(tr('No shelfmarks match the current filters')).classes(
-                        'text-lg'
-                    ).style('color: var(--text-secondary)')
-                return
+    def open_window(row):
+        """The window on *row*, going through the whole list."""
+        rows = listed['ref'].rows
 
-            # Count label
-            page_num = current_page['value']
-            start = (page_num - 1) * PAGE_SIZE + 1
-            end = min(page_num * PAGE_SIZE, total)
-            count_text = f"{tr('Showing')} {start}-{end} {tr('of')} {total:,} {tr('shelfmarks')}"
-            ui.label(count_text).classes('text-sm mb-1').style('color: var(--text-muted)')
+        def place(idx):
+            at = (current_page['value'] - 1) * PAGE_SIZE + idx + 1
+            return tr('{n} of {total} shelfmarks').format(n=f'{at:,}', total=f"{list_total['value']:,}")
 
-            # Text filter summary sentence
-            summary = _build_text_filter_summary()
-            if summary:
-                ui.markdown(summary).classes('text-xs mb-2').style('color: var(--text-muted)')
+        def more(direction):
+            return current_page['value'] > 1 if direction < 0 else current_page['value'] * PAGE_SIZE < list_total['value']
 
-            # Translated labels for the Vue template
-            lbl_author = tr('Author')
-            lbl_title = tr('Work / Title')
-            lbl_domain = tr('Domain')
-            lbl_date = tr('Date')
-            lbl_desc = tr('Description')
-            lbl_browse = tr('Browse')
-            lbl_catalog = tr('Catalog')
-            lbl_snippet = tr('Text Preview')
-            lbl_printed = '\u05d3\u05e4\u05d5\u05e1' if lang == 'he' else 'Printed'
+        async def turn_list(direction):
+            await _in_page(turn(direction))
+            return listed['ref'].rows
 
-            # Table columns with percentage widths (required for table-layout: fixed)
-            _col_style = 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap'
-            columns = [
-                {'name': 'shelfmark', 'label': tr('Shelfmark'), 'field': 'shelfmark', 'align': 'left', 'sortable': True, 'style': f'width: 22%; {_col_style}', 'headerStyle': 'width: 22%'},
-                {'name': 'library', 'label': tr('Library'), 'field': 'library', 'align': 'left', 'sortable': True, 'style': f'width: 10%; {_col_style}', 'headerStyle': 'width: 10%'},
-                {'name': 'domain', 'label': tr('Domain'), 'field': 'domain', 'align': 'left', 'sortable': True, 'style': f'width: 22%; {_col_style}', 'headerStyle': 'width: 22%'},
-                {'name': 'identification', 'label': tr('Identification'), 'field': 'identification', 'align': 'left', 'sortable': True, 'style': f'width: 36%; {_col_style}', 'headerStyle': 'width: 36%'},
-                {'name': 'date', 'label': tr('Date'), 'field': 'date', 'align': 'left', 'sortable': True, 'style': f'width: 10%; {_col_style}', 'headerStyle': 'width: 10%'},
-            ]
-            table = ui.table(
-                columns=columns,
-                rows=rows,
-                row_key='sys_id',
-            ).classes('w-full catalog-browse-table').props('flat bordered dense')
+        catalog_window.WindowHost(listed['ref'], rows, place=place, more=more, turn=turn_list,
+                                  dictionaries=dictionaries).open(rows.index(row))
 
-            # Catalog dialog handler via NiceGUI event on table
-            async def on_catalog_event(e):
-                """Open catalog dialog triggered from Vue slot."""
-                args = e.args if hasattr(e, 'args') else {}
-                sid = args.get('sys_id', '') if isinstance(args, dict) else ''
-                sm = args.get('shelfmark', '') if isinstance(args, dict) else ''
-                if sid:
-                    from web.components.catalog_dialog import show_catalog_dialog
-                    show_catalog_dialog(sid, sm, fjms)
-            table.on('catalogClick', on_catalog_event)
+    def go_through_chosen():
+        """The window on the ticked ones alone, in the order they were ticked."""
+        rows = list(listed['ref'].chosen.values())
+        if rows:
+            catalog_window.WindowHost(
+                listed['ref'], rows, dictionaries=dictionaries,
+                place=lambda idx: tr('{n} of {total} selected').format(n=f'{idx + 1:,}', total=f'{len(rows):,}')).open(0)
 
-            # Browse navigation handler via NiceGUI event on table
-            def on_browse_event(e):
-                """Navigate to browse page triggered from Vue slot."""
-                args = e.args if hasattr(e, 'args') else {}
-                sid = args.get('sys_id', '') if isinstance(args, dict) else ''
-                if sid:
-                    ui.navigate.to(f'/browse?sys_id={sid}')
-            table.on('browseClick', on_browse_event)
-
-            # Body slot: single-expand with simple toggle, thumbnails via API
-            table.add_slot('body', f'''
-                <q-tr :props="props" @click="(e) => {{
-                    const detail = e.currentTarget.nextElementSibling;
-                    const tbody = e.currentTarget.closest('tbody');
-                    const wasVisible = detail.style.display !== 'none';
-                    tbody.querySelectorAll('.catalog-detail-row').forEach(tr => {{ tr.style.display = 'none'; }});
-                    if (!wasVisible) detail.style.display = '';
-                }}" class="cursor-pointer">
-                    <q-td v-for="col in props.cols" :key="col.name" :props="props"
-                        :title="col.value">
-                        <span>{{{{ col.value }}}}</span>
-                        <q-badge v-if="col.name === 'shelfmark' && props.row._is_printed"
-                            color="red-2" text-color="red-10" class="q-ml-xs" dense>{lbl_printed}</q-badge>
-                    </q-td>
-                </q-tr>
-                <q-tr :props="props" class="catalog-detail-row" style="display: none;">
-                    <q-td colspan="100%" style="padding: 0;">
-                        <div class="q-pa-md" style="background: var(--bg-tertiary); border-left: 4px solid var(--primary-600);">
-                            <div class="row q-col-gutter-md">
-                                <div class="col-auto">
-                                    <img :src="'/api/nli_image_by_sysid/' + props.row.sys_id + '?page=0'"
-                                        style="max-height: 120px; max-width: 100px; object-fit: contain; border-radius: 4px; border: 1px solid var(--border-light);"
-                                        @error="$event.target.style.display='none'" />
-                                </div>
-                                <div class="col">
-                                    <div v-if="props.row._author" class="row items-start q-mb-xs">
-                                        <div class="text-caption text-weight-bold text-uppercase" style="min-width: 80px; color: var(--text-tertiary);">{lbl_author}</div>
-                                        <div class="text-body2" style="color: var(--text-primary);">{{{{ props.row._author }}}}</div>
-                                    </div>
-                                    <div v-if="props.row._title" class="row items-start q-mb-xs">
-                                        <div class="text-caption text-weight-bold text-uppercase" style="min-width: 80px; color: var(--text-tertiary);">{lbl_title}</div>
-                                        <div class="text-body2" style="color: var(--text-primary);">{{{{ props.row._title }}}}</div>
-                                    </div>
-                                    <div v-if="props.row.domain" class="row items-start q-mb-xs">
-                                        <div class="text-caption text-weight-bold text-uppercase" style="min-width: 80px; color: var(--text-tertiary);">{lbl_domain}</div>
-                                        <div class="text-body2" style="color: var(--text-primary);">{{{{ props.row.domain }}}}</div>
-                                    </div>
-                                    <div v-if="props.row.date" class="row items-start q-mb-xs">
-                                        <div class="text-caption text-weight-bold text-uppercase" style="min-width: 80px; color: var(--text-tertiary);">{lbl_date}</div>
-                                        <div class="text-body2" style="color: var(--text-primary);">{{{{ props.row.date }}}}</div>
-                                    </div>
-                                    <div v-if="props.row._is_printed" class="row items-start q-mb-xs">
-                                        <div class="text-caption text-weight-bold text-uppercase" style="min-width: 80px; color: var(--text-tertiary);">Material</div>
-                                        <q-badge color="red-2" text-color="red-10" dense>{lbl_printed}</q-badge>
-                                    </div>
-                                    <div v-if="props.row._textual_frame" class="row items-start q-mb-xs">
-                                        <div class="text-caption text-weight-bold text-uppercase" style="min-width: 80px; color: var(--text-tertiary);">{lbl_desc}</div>
-                                        <div class="text-body2" style="color: var(--text-primary);">{{{{ props.row._textual_frame }}}}</div>
-                                    </div>
-                                    <div v-if="props.row._snippet" class="q-mt-sm" style="direction: rtl; color: var(--text-secondary); font-size: 0.85em; max-height: 60px; overflow: hidden; line-height: 1.4; opacity: 0.8;">
-                                        {{{{ props.row._snippet }}}}
-                                    </div>
-                                </div>
-                                <div class="col-auto self-start">
-                                    <div class="column q-gutter-xs">
-                                        <q-btn flat dense color="primary" size="sm" icon="open_in_new"
-                                            label="{lbl_browse}"
-                                            @click.stop="$parent.$emit('browseClick', {{sys_id: props.row.sys_id}})" />
-                                        <q-btn v-if="props.row._catalog_count"
-                                            flat dense size="sm" icon="library_books"
-                                            :label="'{lbl_catalog} (' + props.row._catalog_count + ')'"
-                                            style="color: var(--primary-700);"
-                                            @click.stop="$parent.$emit('catalogClick', {{sys_id: props.row.sys_id, shelfmark: props.row.shelfmark}})" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </q-td>
-                </q-tr>
-            ''')
+    def chosen_rows() -> list:
+        return list(listed['ref'].chosen.values())
 
     # ── Render: Pagination ─────────────────────────────────────────
     def render_pagination(total):
@@ -903,7 +689,7 @@ def create_catalog_browse_page(
                 prev_btn = ui.button(
                     tr('Previous'),
                     icon=prev_icon,
-                    on_click=lambda: go_to_page(page_num - 1),
+                    on_click=lambda: _in_page(turn_from_foot(-1)),
                 ).props('flat')
                 if page_num <= 1:
                     prev_btn.props('disable')
@@ -915,15 +701,26 @@ def create_catalog_browse_page(
                 next_btn = ui.button(
                     tr('Next'),
                     icon=next_icon,
-                    on_click=lambda: go_to_page(page_num + 1),
+                    on_click=lambda: _in_page(turn_from_foot(1)),
                 ).props('flat')
                 if page_num >= total_pages:
                     next_btn.props('disable')
 
-    async def go_to_page(page_num):
-        """Navigate to a specific page."""
-        current_page['value'] = max(1, page_num)
+    async def turn(by):
+        """Show the page *by* pages from this one."""
+        current_page['value'] = max(1, current_page['value'] + by)
         await refresh_results()
+
+    async def turn_from_foot(by):
+        """The same from the buttons under the list, which then begins at its top."""
+        await turn(by)
+        page_client.run_javascript("document.querySelector('.cat-line')?.scrollIntoView({block: 'start'})")
+
+    async def _in_page(work):
+        """Await *work* in the page's own place: the button pressed (a chip, a page button under the
+        list) is drawn again meanwhile, and a ui call made in a deleted button's place raises."""
+        with page_client:
+            await work
 
     def _resolve_author_display(author_val):
         """Resolve author value to display name from cached authors list."""
@@ -945,98 +742,46 @@ def create_catalog_browse_page(
                 return w.get('eng_title', '') or w.get('org_title', '')
         return work_val
 
-    # ── Render: Filter chips ───────────────────────────────────────
-    def render_chips():
-        """Render active filter chips above results."""
-        container = chips_container['ref']
-        if not container:
-            return
-        container.clear()
+    # ── The filters that are on ────────────────────────────────────
+    def _chips() -> list:
+        """A chip for each filter that is on, in the order of the page."""
+        def clear(kind):
+            return lambda: _in_page(clear_filter(kind))
 
-        has_filters = any([
-            current_domain['value'],
-            current_author['value'],
-            current_work['value'],
-            current_text_all['value'],
-            current_text_any['value'],
-            current_text_not['value'],
-            current_pgp_filter['value'] != 'all',
-            current_editions_filter['value'] != 'all',
-            bool(current_criteria['value']),
-            # Library filter has NO chip — its state
-            # lives on the library filter button (red + "shown/total"), so it must
-            # NOT force the chip bar to appear.
-        ])
+        chips = []
+        if current_domain['value']:
+            chips.append(named_chip(tr('Domain'), domain_tree['ref'].name(current_domain['value']), clear('domain')))
+        if current_author['value']:
+            chips.append(named_chip(tr('Author'), _resolve_author_display(current_author['value']), clear('author')))
+        if current_work['value']:
+            chips.append(named_chip(tr('Work / Title'), _resolve_work_display(current_work['value']), clear('work')))
+        chips += word_chips(description_words, current_text_phrases['value'],
+                            lambda kept_in, term: _in_page(remove_text_term(kept_in, term)))
+        if current_library_filter['value']:
+            chips.append(library_chip(current_library_filter['value'], current_library_mode['value'], clear('library')))
+        if current_pgp_filter['value'] != 'all':
+            chips.append(state_chip(PGP_STATES, current_pgp_filter['value'], clear('pgp')))
+        if current_editions_filter['value'] != 'all':
+            chips.append(state_chip(EDITION_STATES, current_editions_filter['value'], clear('editions')))
+        control = criteria_control['ref']
+        for key, text in control.chips if control is not None else ():
+            chips.append(Chip(text, lambda k=key: _in_page(control.remove(k))))
+        return chips
 
-        if not has_filters:
-            return
-
-        with container:
-            with ui.row().classes('w-full items-center gap-2 flex-wrap py-2'):
-                if current_domain['value']:
-                    domain_label = current_domain.get('display') or current_domain['value']
-                    _make_chip(
-                        f"{tr('Domain')}: {domain_label}",
-                        lambda: clear_filter('domain'),
-                    )
-                if current_author['value']:
-                    author_display = _resolve_author_display(current_author['value'])
-                    _make_chip(
-                        f"{tr('Author')}: {author_display}",
-                        lambda: clear_filter('author'),
-                    )
-                if current_work['value']:
-                    work_display = _resolve_work_display(current_work['value'])
-                    _make_chip(
-                        f"{tr('Work / Title')}: {work_display}",
-                        lambda: clear_filter('work'),
-                    )
-
-                if current_pgp_filter['value'] != 'all':
-                    pgp_label = tr('Has PGP') if current_pgp_filter['value'] == 'has_pgp' else tr('No PGP')
-                    _make_chip(
-                        pgp_label,
-                        lambda: clear_filter('pgp'),
-                        color='green' if current_pgp_filter['value'] == 'has_pgp' else 'red',
-                    )
-                if current_editions_filter['value'] != 'all':
-                    ed_label = tr('Has Scholarly Transcription') if current_editions_filter['value'] == 'has_edition' else tr('No Scholarly Transcription')
-                    _make_chip(
-                        ed_label,
-                        lambda: clear_filter('editions'),
-                        color='green' if current_editions_filter['value'] == 'has_edition' else 'red',
-                    )
-
-                # NO per-library chips — the library
-                # filter state is shown on the library filter button itself
-                # (red + "Filter Libraries (shown/total)"). See _update_library_filter_btn.
-
-
-                for t in current_text_all['value']:
-                    _make_chip(
-                        f"ALL: {t}",
-                        lambda term=t: remove_text_term('all', term),
-                        color='blue',
-                    )
-                for t in current_text_any['value']:
-                    _make_chip(
-                        f"ANY: {t}",
-                        lambda term=t: remove_text_term('any', term),
-                        color='green',
-                    )
-                for t in current_text_not['value']:
-                    _make_chip(
-                        f"NOT: {t}",
-                        lambda term=t: remove_text_term('not', term),
-                        color='red',
-                    )
-
-                # The criteria chips are drawn under the "Manuscript features"
-                # button (criteria_panel.CriteriaControl), one per criterion.
-
-                ui.button(tr('Clear All'), on_click=clear_all_filters).props(
-                    'flat dense size=sm color=red'
-                )
+    def show_filters():
+        """The buttons, the chips and the domain tree say the filters; the searches in these results
+        are for a list they can take."""
+        if chips_container['ref'] is None:
+            return      # the features' button, while the page is being built
+        for choice in availability_choices:
+            choice.say()
+        _update_library_filter_btn()
+        chips = _chips()
+        draw_chips(chips_container['ref'], chips, lambda: _in_page(clear_all_filters()))
+        if not starting:
+            domain_tree['ref'].show(current_domain['value'])
+            results_line['ref'].filters_on(len(chips))
+            _update_search_buttons()
 
     async def on_criteria_applied(criteria):
         """The panel's Apply, or a criteria chip removed: list by the new criteria."""
@@ -1044,59 +789,19 @@ def create_catalog_browse_page(
         if criteria == current_criteria['value']:
             return
         current_criteria['value'] = criteria
-        current_page['value'] = 1
-        await refresh_results()
-
-    def _build_text_filter_summary() -> str:
-        """Build a human-readable summary of active text filters."""
-        parts = []
-        if current_text_all['value']:
-            bold_terms = ' **&** '.join(f'**{t}**' for t in current_text_all['value'])
-            parts.append(f"{tr('containing')} {bold_terms}")
-        if current_text_any['value']:
-            bold_terms = f' **{tr("or")}** '.join(f'**{t}**' for t in current_text_any['value'])
-            parts.append(f"{tr('at least one of')} {bold_terms}")
-        if current_text_not['value']:
-            bold_terms = ', '.join(f'**{t}**' for t in current_text_not['value'])
-            parts.append(f"{tr('excluding')} {bold_terms}")
-        if not parts:
-            return ''
-        return ', '.join(parts)
-
-    def _make_chip(text: str, on_remove, color: str = 'primary'):
-        """Create a removable filter chip using button-style to avoid q-chip slot issues.
-
-        q-chip 'remove' event fires from the chip's slot context which gets destroyed
-        when render_chips() clears the container. Using on_click on a button avoids this
-        because NiceGUI processes the click through its normal event pipeline.
-        """
-        _bg = {'primary': 'bg-blue-600', 'blue': 'bg-blue-600',
-               'green': 'bg-green-600', 'red': 'bg-red-600'}.get(color, 'bg-blue-600')
-        with ui.row().classes(f'{_bg} text-white rounded-full px-3 py-0.5 items-center gap-1 text-sm'):
-            ui.label(text)
-            ui.button(icon='close', on_click=on_remove).props(
-                'flat round dense size=xs color=white'
-            ).classes('ml-1')
+        await filters_changed(chose=bool(criteria))
 
     # ── Filter change handlers ─────────────────────────────────────
-    async def on_domain_selected(domain_name: str, display_name: str = None):
-        """Handle domain selection from tree."""
-        if current_domain['value'] == domain_name:
-            current_domain['value'] = None
-            current_domain['display'] = None
-        else:
-            current_domain['value'] = domain_name
-            current_domain['display'] = display_name or domain_name
-        current_page['value'] = 1
+    async def on_domain_selected(domain_name):
+        """A domain chosen in the tree; None: the choice taken back."""
+        current_domain['value'] = domain_name
         if author_select_ref['ref']:
             author_select_ref['ref'].value = None
         if work_select_ref['ref']:
             work_select_ref['ref'].value = None
         current_author['value'] = None
         current_work['value'] = None
-        await fetch_authors()
-        await fetch_works()
-        await refresh_results()
+        await filters_changed()
 
     async def on_author_selected(e):
         """Handle author selection from select."""
@@ -1107,12 +812,10 @@ def create_catalog_browse_page(
             current_author['value'] = val.strip()
         else:
             current_author['value'] = None
-        current_page['value'] = 1
         if work_select_ref['ref']:
             work_select_ref['ref'].value = None
         current_work['value'] = None
-        await fetch_works()
-        await refresh_results()
+        await filters_changed()
 
     async def on_work_selected(e):
         """Handle work/title selection from select."""
@@ -1123,65 +826,19 @@ def create_catalog_browse_page(
             current_work['value'] = val.strip()
         else:
             current_work['value'] = None
-        current_page['value'] = 1
-        await refresh_results()
+        await filters_changed()
 
     # ── Availability filters (PGP / Editions) ───────────
-    _PGP_STATES = ('all', 'has_pgp', 'no_pgp')
-    _ED_STATES = ('all', 'has_edition', 'no_edition')
-
-    def _next_state(val, states):
-        """Cycle to the next 3-state value; a corrupted/unknown value normalizes
-        to the first state ('all') rather than raising (audit #12 lesson)."""
-        idx = states.index(val) if val in states else -1
-        return states[(idx + 1) % len(states)]
-
-    def _update_pgp_filter_btn():
-        btn = pgp_filter_btn_ref['ref']
-        if not btn:
-            return
-        st = current_pgp_filter['value']
-        btn.props(remove='color')
-        if st == 'has_pgp':
-            btn.text = tr('Has PGP')
-            btn.props('outline dense no-caps color=green')
-        elif st == 'no_pgp':
-            btn.text = tr('No PGP')
-            btn.props('outline dense no-caps color=red')
-        else:
-            btn.text = tr('Filter PGP')
-            btn.props('outline dense no-caps color=primary')
-
-    def _update_editions_filter_btn():
-        btn = editions_filter_btn_ref['ref']
-        if not btn:
-            return
-        st = current_editions_filter['value']
-        btn.props(remove='color')
-        if st == 'has_edition':
-            btn.text = tr('Has Scholarly Transcription')
-            btn.props('outline dense no-caps color=green')
-        elif st == 'no_edition':
-            btn.text = tr('No Scholarly Transcription')
-            btn.props('outline dense no-caps color=red')
-        else:
-            btn.text = tr('Filter Scholarly Transcriptions')
-            btn.props('outline dense no-caps color=primary')
-
-    async def _toggle_pgp_filter():
-        current_pgp_filter['value'] = _next_state(current_pgp_filter['value'], _PGP_STATES)
+    async def choose_pgp(state):
+        current_pgp_filter['value'] = state
         # safe_user_set absorbs the prune-race AssertionError.
-        safe_user_set('catalog_pgp_filter', current_pgp_filter['value'])
-        _update_pgp_filter_btn()
-        current_page['value'] = 1
-        await refresh_results()
+        safe_user_set('catalog_pgp_filter', state)
+        await filters_changed(chose=state != 'all')
 
-    async def _toggle_editions_filter():
-        current_editions_filter['value'] = _next_state(current_editions_filter['value'], _ED_STATES)
-        safe_user_set('catalog_editions_filter', current_editions_filter['value'])
-        _update_editions_filter_btn()
-        current_page['value'] = 1
-        await refresh_results()
+    async def choose_editions(state):
+        current_editions_filter['value'] = state
+        safe_user_set('catalog_editions_filter', state)
+        await filters_changed(chose=state != 'all')
 
     # ── Library filter helpers ─────────────────────────────────────
     # The ui.select(multiple=True) was replaced with a button +
@@ -1190,43 +847,9 @@ def create_catalog_browse_page(
     # strict subset ⇒ that subset; zero-checked ⇒ Apply guarded (FINDING 1).
 
     def _update_library_filter_btn():
-        """Sync the library filter button: 3-state label, count, and colour.
-
-        Three states keyed on current_library_mode + active-ness:
-          Neutral:          tr('Filter by library') — outline primary.
-          Show-only active: 'Showing {shown}/{total} library/libraries' — filled negative/red.
-          Hide active:      'Hiding {n} library/libraries' — filled deep-orange.
-
-        Uses the REAL pluralized template keys (VERIFIED genizah_translations.py).
-        """
-        btn = library_filter_btn_ref['ref']
-        if not btn:
-            return
-        codes = set(current_library_filter['value'])
-        mode = current_library_mode['value']
-
-        if mode == 'show_only' and codes:
-            # Show-only active: total = selectable-universe (manuscripts present, no LOCAL).
-            # Matches parallels.py:1510 — must NOT use static LIBRARY_CODES.
-            total = len([c for c in library_codes_with_manuscripts() if c != 'LOCAL'])
-            shown = len(codes)
-            _lib_btn_key = ('Showing {shown}/{total} library' if total == 1
-                            else 'Showing {shown}/{total} libraries')
-            btn.text = tr(_lib_btn_key).format(shown=shown, total=total)
-            btn.props(remove='color outline')
-            btn.props('dense no-caps color=negative')
-        elif mode == 'hide' and codes:
-            # Hide active: show count of hidden libraries.
-            _n = len(codes)
-            _lib_btn_key = ('Hiding {n} library' if _n == 1 else 'Hiding {n} libraries')
-            btn.text = tr(_lib_btn_key).format(n=_n)
-            btn.props(remove='color outline')
-            btn.props('dense no-caps color=deep-orange')
-        else:
-            # Neutral: no active filter (empty codes in either mode).
-            btn.text = tr('Filter by library')
-            btn.props(remove='color')
-            btn.props('outline dense no-caps color=primary')
+        """What the library button says of the selection (catalog_filters.library_words)."""
+        codes = current_library_filter['value']
+        say(library_filter_btn_ref['ref'], library_words(codes, current_library_mode['value']), bool(codes))
 
     def _library_apply_selection(checked_codes, all_codes):
         """Pure mapping helper: maps the checked set to the filter value.
@@ -1454,12 +1077,8 @@ def create_catalog_browse_page(
                                 'mode': current_library_mode['value'],
                                 'codes': current_library_filter['value'],
                             })
-                            _update_library_filter_btn()
-                            current_page['value'] = 1
-                            await refresh_results()
-                            render_chips()
-                            _update_search_buttons()
                             dialog.close()
+                            await _in_page(filters_changed(chose=bool(current_library_filter['value'])))
 
                         apply_btn = ui.button(
                             tr('Apply'), on_click=apply_catalog_library_filter
@@ -1471,46 +1090,25 @@ def create_catalog_browse_page(
         # Initialize Apply disabled-state from current checked count + mode.
         ui.run_javascript(f'catLibFilterUpdateApply("{container_id}")')
 
-    # clear_library_code() was removed along with the
-    # per-library chips. The Apply dialog (Show-only/Hide toggle + Select All / Select None / Apply)
-    # is now the sole way to change the catalog library filter; the button shows the state.
-
     async def add_text_term():
-        """Add a text term from the input with the current mode."""
+        """Filter by the words in the box, read as the list beside it says."""
         inp = text_input_ref['ref']
-        mode_sel = text_mode_ref['ref']
-        if not inp or not inp.value or not inp.value.strip():
+        if not add_words(inp.value, text_mode_ref['ref'].value, description_words, current_text_phrases['value']):
             return
-        term = inp.value.strip()
-        mode = (mode_sel.value if mode_sel else 'all').lower()
-        target = current_text_all if mode == 'all' else (
-            current_text_any if mode == 'any' else current_text_not
-        )
-        if term not in target['value']:
-            target['value'].append(term)
         inp.value = ''
-        current_page['value'] = 1
-        await refresh_results()
+        await filters_changed()
 
-    async def remove_text_term(mode: str, term: str):
-        """Remove a text term and refresh.
-
-        Called via call_soon deferral from chip remove events so the chip's
-        slot is no longer active when we clear/rebuild the container.
-        """
-        target = current_text_all if mode == 'all' else (
-            current_text_any if mode == 'any' else current_text_not
-        )
-        if term in target['value']:
-            target['value'].remove(term)
-        current_page['value'] = 1
-        await refresh_results()
+    async def remove_text_term(kept_in: str, term: str):
+        """Take one of the description's words away and list again."""
+        for terms in (description_words[kept_in], *([current_text_phrases['value']] if kept_in == 'all' else [])):
+            if term in terms:
+                terms.remove(term)
+        await filters_changed(chose=False)
 
     async def clear_filter(filter_name: str):
         """Clear a specific filter and refresh."""
         if filter_name == 'domain':
             current_domain['value'] = None
-            current_domain['display'] = None
         elif filter_name == 'author':
             current_author['value'] = None
             if author_select_ref['ref']:
@@ -1519,39 +1117,27 @@ def create_catalog_browse_page(
             current_work['value'] = None
             if work_select_ref['ref']:
                 work_select_ref['ref'].value = None
-        elif filter_name == 'text':
-            current_text_all['value'] = []
-            current_text_any['value'] = []
-            current_text_not['value'] = []
         elif filter_name == 'pgp':
             current_pgp_filter['value'] = 'all'
             safe_user_set('catalog_pgp_filter', 'all')
-            _update_pgp_filter_btn()
         elif filter_name == 'editions':
             current_editions_filter['value'] = 'all'
             safe_user_set('catalog_editions_filter', 'all')
-            _update_editions_filter_btn()
         elif filter_name == 'library':
             # Clear library filter — reset to neutral hide/[].
             # Persist dict shape (NEVER a bare list).
             current_library_filter['value'] = []
             current_library_mode['value'] = 'hide'
             safe_user_set('catalog_library_filter', {'mode': 'hide', 'codes': []})
-            _update_library_filter_btn()
-        current_page['value'] = 1
-        await fetch_authors()
-        await fetch_works()
-        await refresh_results()
+        await filters_changed(chose=False)
 
     async def clear_all_filters():
         """Clear all filters and refresh."""
         current_domain['value'] = None
-        current_domain['display'] = None
         current_author['value'] = None
         current_work['value'] = None
-        current_text_all['value'] = []
-        current_text_any['value'] = []
-        current_text_not['value'] = []
+        for terms in (*description_words.values(), current_text_phrases['value']):
+            terms.clear()
         current_pgp_filter['value'] = 'all'
         current_editions_filter['value'] = 'all'
         current_library_filter['value'] = []
@@ -1563,24 +1149,11 @@ def create_catalog_browse_page(
         safe_user_set('catalog_editions_filter', 'all')
         # Persist dict shape — NEVER a bare list.
         safe_user_set('catalog_library_filter', {'mode': 'hide', 'codes': []})
-        _update_pgp_filter_btn()
-        _update_editions_filter_btn()
-        _update_library_filter_btn()
-        current_page['value'] = 1
-        if author_select_ref['ref']:
-            author_select_ref['ref'].value = None
-        if work_select_ref['ref']:
-            work_select_ref['ref'].value = None
         if text_input_ref['ref']:
             text_input_ref['ref'].value = ''
-        await fetch_authors()
-        await fetch_works()
-        await refresh_results()
+        await filters_changed(chose=False)
 
     # ── Browse-to-search navigation (Path B) ─────────────────────
-    search_btn_ref = {'ref': None}
-    parallels_btn_ref = {'ref': None}
-
     def _has_active_filters() -> bool:
         """Return True if any browse filter is currently active."""
         return any([
@@ -1651,21 +1224,22 @@ def create_catalog_browse_page(
         return incoming
 
     def _update_search_buttons():
-        """Enable/disable browse-to-search buttons based on active filters."""
+        """Whether each search can take this list, and what its tooltip says: what to choose first,
+        or which of the filters that are on it does not apply."""
+        line = results_line['ref']
+        beside = [name for name, on in (('PGP', current_pgp_filter['value'] != 'all'),
+                                        (tr('Scholarly transcription'), current_editions_filter['value'] != 'all')) if on]
         active = _has_active_filters()
-        if search_btn_ref['ref']:
-            if active:
-                search_btn_ref['ref'].props(remove='disable')
-            else:
-                search_btn_ref['ref'].props('disable')
+        line.allow('search', active, tr('Not applied there: {}').format(', '.join(beside)) if active and beside else
+                   '' if active else tr('Choose a domain, author, work, library, words or manuscript features first'))
         # Parallels can't apply a library filter, so a
         # library-ONLY selection must not enable it (would yield unscoped parallels).
         parallels_active = _has_active_filters_excluding_library()
-        if parallels_btn_ref['ref']:
-            if parallels_active:
-                parallels_btn_ref['ref'].props(remove='disable')
-            else:
-                parallels_btn_ref['ref'].props('disable')
+        if current_library_filter['value']:
+            beside.insert(0, tr('Library'))
+        line.allow('parallels', parallels_active,
+                   tr('Not applied there: {}').format(', '.join(beside)) if parallels_active and beside else
+                   '' if parallels_active else tr('Choose a domain, author, work, words or manuscript features first'))
 
     def _search_in_results():
         """Navigate to search page with all active browse filters pre-populated."""
@@ -1679,15 +1253,12 @@ def create_catalog_browse_page(
     def _parallels_in_results():
         """Navigate to parallels page with all active browse filters pre-populated.
 
-        Parallels cannot apply a library filter — strip it
-        from the handoff (include_library=False) so it is not silently dropped, and tell
-        the user if they had a library selection that won't carry over.
+        Parallels cannot apply a library filter — strip it from the handoff
+        (include_library=False); the button's tooltip says so (_update_search_buttons).
         """
         incoming = _build_incoming_filters(include_library=False)
         if not incoming:
             return
-        if current_library_filter['value']:
-            ui.notify(tr('Library filter is not applied to parallel search'), type='info')
         # Class N/A — bare write, no wrapper. safe_user_set absorbs prune-race.
         safe_user_set('incoming_filters', incoming)
         ui.navigate.to('/parallels')
@@ -1768,344 +1339,171 @@ def create_catalog_browse_page(
 
     dir_attr = 'rtl' if rtl else 'ltr'
 
-    with ui.column().classes('w-full max-w-full gap-0').style(f'direction: {dir_attr}'):
+    def toggle_filters():
+        """A phone's Filters button: the card and the column under it, or away again."""
+        page_root.classes(toggle='is-open')
+        domain_tree['ref'].bring_into_view()
 
-        # ── Page Header ────────────────────────────────────────────
-        with ui.column().classes('w-full mb-4'):
-            h1(tr('Browse by Identification'), classes='text-3xl font-bold mb-6 text-center', style='color: var(--primary-700)')
-            ui.label(
-                tr(
-                    'Browse the manuscript corpus by scholarly domain classifications, '
-                    'author attributions, and work identifications.'
-                )
-            ).style('color: var(--text-secondary)')
+    def find_box(name, hint_text, on_chosen, ref, value=None):
+        """The box to find an author or a work in; its names come after the page (fetch_authors)."""
+        ref['ref'] = ui.select(options={}, with_input=True, on_change=on_chosen).props(
+            f'dense outlined clearable use-input input-debounce=300 placeholder="{tr(hint_text)}" '
+            f'aria-label="{tr(name)}"').classes('cat-find').mark(f'catalog-find-{name.split()[0].lower()}')
+        if value:
+            ref['ref'].value = value
 
-        # ── Active Filter Chips ────────────────────────────────────
-        chips_container['ref'] = ui.column().classes('w-full')
+    def open_subjects():
+        """The start page's whole tree of domains."""
+        def chosen(domain):
+            if domain:
+                current_domain['value'] = domain
+                return filters_changed()
 
-        # ── Browse-to-Search buttons ─────────────────────────────
-        with ui.row().classes('w-full items-center gap-2 py-1'):
-            sb = ui.button(
-                tr('Search in these results'),
-                icon='search',
-                on_click=_search_in_results,
-            ).props('flat dense no-caps disable color=primary').classes('text-sm')
-            search_btn_ref['ref'] = sb
+        with page_client.layout, ui.dialog() as dialog, ui.card().classes('cat-subjects'):
+            with ui.element('div').classes('cat-subjects-head'):
+                ui.label(tr('All the subjects')).classes('cat-part')
+                ui.button(icon='close', on_click=dialog.close).props(f'flat round dense aria-label="{tr("Close")}"')
+            with ui.element('div').classes('cat-tree-box'):
+                DomainTree(domains_now(fjms), lang, chosen, rtl=rtl)
+        dialog.on('hide', dialog.delete)
+        dialog.open()
 
-            pb = ui.button(
-                tr('Parallel search in these results'),
-                icon='compare_arrows',
-                on_click=_parallels_in_results,
-            ).props('flat dense no-caps disable color=secondary').classes('text-sm')
-            parallels_btn_ref['ref'] = pb
+    dictionaries = None if starting else catalog_window.prepare_page()
 
-            # Narrow screens: the sidebar is hidden under 768px and this button
-            # shows it (common.css `.catalog-sidebar`); wider screens never see
-            # the button. Before this the 280px sidebar left the results about
-            # 60px wide on a phone.
-            ui.button(
-                tr('Filters'), icon='tune',
-                on_click=lambda: sidebar_ref['ref'].classes(toggle='is-open'),
-            ).props(f'flat dense no-caps color=primary aria-label="{tr("Filters")}"').classes(
-                'text-sm catalog-filters-toggle'
-            )
+    with ui.element('div').classes('cat-page' + (' is-start' if starting else '')).style(
+            f'direction: {dir_attr}') as page_root:
+        h1(tr('Browse by Identification'), classes='cat-title', style='color: var(--primary-700)')
 
-        # ── Two-column layout ──────────────────────────────────────
-        with ui.row().classes('w-full gap-0 flex-nowrap items-start catalog-layout'):
+        # ── The card: what narrows any list, and what is on ────────
+        with ui.element('div').classes('cat-card'):
+            with ui.element('div').classes('cat-card-line'):
+                with ui.element('div').classes('cat-words'):
+                    ui.label(f"{tr('Catalog description')}:").classes('cat-words-name')
+                    text_mode_ref['ref'] = ui.select(
+                        {mode: tr(name) for mode, name in TEXT_MODES.items()}, value=PHRASE,
+                        on_change=lambda e: hint.set_text(tr(WORD_MODES_HINT) if e.value != PHRASE else ''),
+                    ).props(f'dense outlined options-dense aria-label="{tr("Catalog description")}"').classes(
+                        'cat-mode').mark('catalog-words-mode')
+                    with ui.input(placeholder=tr('For example ketubba')).props(
+                            f'dense outlined aria-label="{tr("Catalog description")}"').classes(
+                            'cat-words-box').mark('catalog-words') as words_box:
+                        with words_box.add_slot('append'):
+                            ui.button(icon='search', on_click=add_text_term).props(
+                                f'flat round dense size=sm aria-label="{tr("Search")}"')
+                    words_box.on('keydown.enter', add_text_term)
+                    text_input_ref['ref'] = words_box
+                # Button opens a checkbox dialog (_open_library_filter_dialog)
+                library_filter_btn_ref['ref'] = choice_button(_open_library_filter_dialog, mark='catalog-library')
+                availability_choices += [
+                    Choice(PGP_STATES, get=lambda: current_pgp_filter['value'], choose=choose_pgp, mark='catalog-pgp'),
+                    Choice(EDITION_STATES, get=lambda: current_editions_filter['value'], choose=choose_editions,
+                           mark='catalog-editions'),
+                ]
+                # Manuscript features: the period of copy, script, size and the
+                # rest of the catalogue criteria, in one panel.
+                criteria_control['ref'] = CriteriaControl(
+                    get_criteria=lambda: current_criteria['value'],
+                    on_apply=on_criteria_applied,
+                    fjms=lambda: fjms,
+                    universe=lambda: _corpus_sys_ids(_app_state_for_universe()),
+                    mark='catalog-criteria', plain=True,
+                    show_chips=False, on_chips=lambda _chips: show_filters(),
+                ).build()
+            hint = ui.label('').classes('cat-hint')
+            hint.bind_visibility_from(hint, 'text')
+            chips = ui.element('div').classes('cat-chips')
 
-            # ── Sidebar ────────────────────────────────────────────
-            sidebar_col = ui.column().classes(
-                'w-72 min-w-[280px] shrink-0 pr-4 catalog-sidebar'
-            ).style('position: sticky; top: 70px; align-self: flex-start;')
-            sidebar_ref['ref'] = sidebar_col
-
-            with sidebar_col:
-              with ui.scroll_area().classes('w-full').style(
-                  'height: calc(100vh - 200px);'
-              ).props('visible'):
-
-                # Domain Tree Card
-                with ui.card().classes('w-full p-4'):
-                    ui.label(tr('Domain')).classes(
-                        'text-sm font-bold uppercase tracking-wide mb-2'
-                    ).style('color: var(--text-secondary)')
-                    hierarchy = fjms.get_domain_hierarchy()
-                    unclassified_count = fjms.get_unclassified_count()
-
-                    with ui.scroll_area().classes('w-full').style('max-height: 400px;'):
-                        for parent_name, info in hierarchy.items():
-                            parent_display = (
-                                info.get('parent_domain_heb', parent_name)
-                                if lang == 'he' else parent_name
-                            )
-                            parent_count = info.get('count', 0)
-                            children = info.get('children', [])
-
-                            if children:
-                                with ui.expansion(
-                                    f"{parent_display} ({parent_count:,})",
-                                ).classes('w-full') as exp:
-                                    exp.on(
-                                        'click',
-                                        lambda e, pn=parent_name, pd=parent_display: on_domain_selected(pn, pd),
-                                    )
-                                    for child in children:
-                                        child_display = (
-                                            child.get('domain_heb', child['domain'])
-                                            if lang == 'he' else child['domain']
-                                        )
-                                        child_count = child.get('count', 0)
-                                        subchildren = child.get('children', [])
-
-                                        if subchildren:
-                                            # Sub-domain with sub-sub-domains: nested expansion
-                                            with ui.expansion(
-                                                f"{child_display} ({child_count:,})",
-                                            ).classes('w-full').props('dense') as sub_exp:
-                                                sub_exp.on(
-                                                    'click',
-                                                    lambda e, cn=child['domain'], cd=child_display: on_domain_selected(cn, cd),
-                                                )
-                                                for sc in subchildren:
-                                                    sc_display = (
-                                                        sc.get('domain_heb', sc['domain'])
-                                                        if lang == 'he' else sc['domain']
-                                                    )
-                                                    sc_count = sc.get('count', 0)
-                                                    ui.button(
-                                                        f"{sc_display} ({sc_count:,})",
-                                                        on_click=lambda e, sn=sc['domain'], sd=sc_display: on_domain_selected(sn, sd),
-                                                    ).props('flat dense align=left no-caps').classes(
-                                                        'w-full text-left text-sm pl-4'
-                                                    )
-                                        else:
-                                            ui.button(
-                                                f"{child_display} ({child_count:,})",
-                                                on_click=lambda e, cn=child['domain'], cd=child_display: on_domain_selected(cn, cd),
-                                            ).props('flat dense align=left no-caps').classes(
-                                                'w-full text-left text-sm'
-                                            )
-                            else:
-                                ui.button(
-                                    f"{parent_display} ({parent_count:,})",
-                                    on_click=lambda e, pn=parent_name, pd=parent_display: on_domain_selected(pn, pd),
-                                ).props('flat dense align=left no-caps').classes(
-                                    'w-full text-left text-sm'
-                                )
-
-                        # Unclassified bucket
+        if starting:
+            start_page['ref'] = catalog_start.StartPage(
+                on_subjects=open_subjects,
+                find_author=lambda: find_box('Author', 'Find an author', on_author_selected, author_select_ref),
+                find_work=lambda: find_box('Work / Title', 'Find a work', on_work_selected, work_select_ref))
+        else:
+            with ui.element('div').classes('catalog-layout'):
+                # ── The column: what a manuscript is ───────────────────
+                with ui.element('div').classes('catalog-sidebar'):
+                    ui.label(tr('Domain')).classes('cat-part')
+                    with ui.element('div').classes('cat-tree-box'):
+                        domain_tree['ref'] = DomainTree(domains_now(fjms), lang, on_domain_selected, rtl=rtl)
+                        unclassified_count = fjms.get_unclassified_count()
                         if unclassified_count > 0:
-                            ui.separator().classes('my-2')
-                            ui.label(
-                                f"{tr('Unclassified')} ({unclassified_count:,})"
-                            ).classes('text-sm pl-2 py-1').style('color: var(--text-muted)')
+                            ui.label(f"{tr('Unclassified')} ({unclassified_count:,})").classes('cat-tree-rest')
                         # The corpus manuscripts with no catalogue record, so
                         # that the tree adds up to the list's total; counted once
                         # the corpus list is loaded (_load_uncatalogued_count).
-                        uncatalogued_label_ref['ref'] = ui.label('').classes(
-                            'text-sm pl-2 py-1').style('color: var(--text-muted)').mark(
+                        uncatalogued_label_ref['ref'] = ui.label('').classes('cat-tree-rest').mark(
                             'catalog-uncatalogued-count')
                         uncatalogued_label_ref['ref'].set_visibility(False)
 
-                # Availability Filter Card (PGP / Editions)
-                with ui.card().classes('w-full p-4 mt-2'):
-                    ui.label(tr('Filter by availability')).classes(
-                        'text-sm font-bold uppercase tracking-wide mb-2'
-                    ).style('color: var(--text-secondary)')
-                    with ui.row().classes('w-full flex-wrap gap-2'):
-                        pgp_btn = ui.button(
-                            tr('Filter PGP'),
-                            on_click=lambda: _toggle_pgp_filter(),
-                        ).props('outline dense no-caps color=primary').classes('text-sm')
-                        pgp_btn.tooltip(tr('Filter by PGP information'))
-                        pgp_filter_btn_ref['ref'] = pgp_btn
+                    for name, hint_text, on_chosen, first_value, ref in (
+                            ('Author', 'Find an author', on_author_selected, initial_author, author_select_ref),
+                            ('Work / Title', 'Find a work', on_work_selected, initial_work, work_select_ref)):
+                        ui.label(tr(name)).classes('cat-part')
+                        find_box(name, hint_text, on_chosen, ref, first_value)
+                    ui.button(tr('Show the list'), icon='expand_less', on_click=toggle_filters).props(
+                        'outline dense no-caps').classes('cat-phone-only cat-filters-close')
 
-                        ed_btn = ui.button(
-                            tr('Filter Scholarly Transcriptions'),
-                            on_click=lambda: _toggle_editions_filter(),
-                        ).props('outline dense no-caps color=primary').classes('text-sm')
-                        ed_btn.tooltip(
-                            tr('Filter by scholarly transcription (PGP or FGP edition)')
-                        )
-                        editions_filter_btn_ref['ref'] = ed_btn
-                    _update_pgp_filter_btn()
-                    _update_editions_filter_btn()
-
-                # Library Filter Card (checkbox dialog replaces ui.select)
-                with ui.card().classes('w-full p-4 mt-2'):
-                    ui.label(tr('Filter by library')).classes(
-                        'text-sm font-bold uppercase tracking-wide mb-2'
-                    ).style('color: var(--text-secondary)')
-                    # EN/HE display; plain list, no per-library counts.
-                    # Button opens a checkbox dialog (_open_library_filter_dialog)
-                    # instead of the old ui.select(multiple=True).  The dialog uses the
-                    # same HTML+JS readback pattern as the web-search library dialog.
-                    lib_btn = ui.button(
-                        tr('Filter by library'),
-                        on_click=lambda: _open_library_filter_dialog(),
-                    ).props('outline dense no-caps color=primary').classes('w-full text-sm')
-                    lib_btn.tooltip(tr('Filter results by library'))
-                    library_filter_btn_ref['ref'] = lib_btn
-                    _update_library_filter_btn()
-
-                # Author Search Card
-                with ui.card().classes('w-full p-4 mt-2'):
-                    ui.label(tr('Author')).classes(
-                        'text-sm font-bold uppercase tracking-wide mb-2'
-                    ).style('color: var(--text-secondary)')
-                    author_sel = ui.select(
-                        options={},
-                        with_input=True,
-                        on_change=on_author_selected,
-                        label=tr('Search authors...'),
-                    ).props('dense outlined clearable use-input input-debounce=300').classes('w-full')
-                    if initial_author:
-                        author_sel.value = initial_author
-                    author_select_ref['ref'] = author_sel
-
-                # Work/Title Search Card
-                with ui.card().classes('w-full p-4 mt-2'):
-                    ui.label(tr('Work / Title')).classes(
-                        'text-sm font-bold uppercase tracking-wide mb-2'
-                    ).style('color: var(--text-secondary)')
-                    work_sel = ui.select(
-                        options={},
-                        with_input=True,
-                        on_change=on_work_selected,
-                        label=tr('Search works...'),
-                    ).props('dense outlined clearable use-input input-debounce=300').classes('w-full')
-                    if initial_work:
-                        work_sel.value = initial_work
-                    work_select_ref['ref'] = work_sel
-
-                # Manuscript features: the period of copy, script, size and the
-                # rest of the catalogue criteria, in one panel.
-                with ui.card().classes('w-full p-4 mt-2').mark('catalog-criteria-card'):
-                    criteria_control['ref'] = CriteriaControl(
-                        get_criteria=lambda: current_criteria['value'],
-                        on_apply=on_criteria_applied,
-                        fjms=lambda: fjms,
-                        universe=lambda: _corpus_sys_ids(_app_state_for_universe()),
-                        mark='catalog-criteria',
-                    ).build()
-
-                # Catalog description (text) filter card
-                with ui.card().classes('w-full p-4 mt-2'):
-                    ui.label(tr('Catalog description')).classes(
-                        'text-sm font-bold uppercase tracking-wide mb-2'
-                    ).style('color: var(--text-secondary)')
-
-                    _mode_options = {
-                        'all': tr('ALL'),
-                        'any': tr('ANY'),
-                        'not': tr('NOT'),
-                    }
-                    _mode_tooltips = {
-                        'all': tr('Must contain ALL terms'),
-                        'any': tr('Must contain at least ONE term'),
-                        'not': tr('Must NOT contain the term'),
-                    }
-
-                    with ui.row().classes('w-full items-center gap-1'):
-                        mode_sel = ui.select(
-                            options=_mode_options,
-                            value='all',
-                        ).props('dense outlined').classes('').style(
-                            'width: 90px; min-width: 90px'
-                        ).tooltip(_mode_tooltips['all'])
-                        text_mode_ref['ref'] = mode_sel
-
-                        def _update_mode_tooltip(e):
-                            sel = text_mode_ref['ref']
-                            if sel and e.value in _mode_tooltips:
-                                sel.tooltip(_mode_tooltips[e.value])
-
-                        mode_sel.on('update:model-value', _update_mode_tooltip)
-
-                        txt_input = ui.input(
-                            placeholder=tr('Type term, press Enter'),
-                        ).props('dense outlined').classes('flex-1').style('min-width: 0')
-                        txt_input.on('keydown.enter', lambda _: add_text_term())
-                        text_input_ref['ref'] = txt_input
-
-            # ── Sidebar toggle button ──────────────────────────────
-            toggle_icon = 'chevron_left' if not rtl else 'chevron_right'
-            toggle_btn = ui.button(
-                icon=toggle_icon,
-                on_click=toggle_sidebar,
-            ).props('flat dense round size=sm').classes(
-                'self-start mt-1'
-            ).tooltip(tr('Toggle sidebar'))
-            sidebar_toggle_ref['ref'] = toggle_btn
-
-            # ── Main content area ──────────────────────────────────
-            with ui.column().classes('flex-grow min-w-0'):
-                loading_spinner['ref'] = ui.spinner('dots', size='lg').classes('self-center my-8')  # until the first list
-
-                results_container['ref'] = ui.column().classes('w-full')
-                pagination_container['ref'] = ui.column().classes('w-full')
+                # ── The list ───────────────────────────────────────────
+                with ui.element('div').classes('catalog-main'):
+                    listed['ref'] = ManuscriptList(
+                        on_press=row_pressed, on_chosen=lambda: selection.show(len(listed['ref'].chosen)))
+                    views = {}
+                    results_line['ref'] = ResultsLine(
+                        rtl=rtl, on_turn=turn, on_search=_search_in_results, on_parallels=_parallels_in_results,
+                        on_filters=toggle_filters, on_all=listed['ref'].tick_page,
+                        draw_views=lambda: views.update(switch=ViewSwitch(listed['ref'])))
+                    with results_line['ref'].menu:
+                        ui.separator()
+                        views['switch'].menu_entries()
+                    selection = catalog_chosen.SelectionBar([
+                        ('desk', 'Side by side', 'Side by side', 'view_column',
+                         lambda: catalog_chosen.side_by_side(chosen_rows(), page_root)),
+                        ('window', 'Go through them', '', 'slideshow', go_through_chosen),
+                        ('list', 'Add to List', 'To list', 'star_border',
+                         lambda: catalog_chosen.to_list(chosen_rows(), listed['ref'].starred)),
+                        *([('puzzle', 'Puzzle', '', 'extension', lambda: catalog_chosen.to_puzzle(chosen_rows()))]
+                          if WEB_PUZZLE_ENABLED else []),
+                        ('excel', 'Excel', '', 'download', lambda: catalog_chosen.to_excel(chosen_rows(), page_root)),
+                    ], on_clear=listed['ref'].clear)
+                    listed['ref'].build()
+                    pagination_container['ref'] = ui.element('div').classes('cat-foot')
+    chips_container['ref'] = chips
+    show_filters()
 
     # ── Initial data load ──────────────────────────────────────────
-    # A parameter dropped as not understood still makes the address the
-    # page's state: the saved session does not come back under its notice
-    # (?columns=oops restored the saved criteria).
-    _has_url_params = any([
-        initial_domain, initial_author, initial_work,
-        initial_text_all, initial_text_any, initial_text_not,
-        initial_criteria, address_problems, initial_availability,
-    ])
+    def _numbers_key() -> tuple:
+        """The filters the start page's numbers are of: the reader's own saved ones."""
+        return (current_library_mode['value'], tuple(sorted(current_library_filter['value'])),
+                current_pgp_filter['value'], current_editions_filter['value'])
 
-    async def _restore_session_filters():
-        """Restore filters from sessionStorage if no URL params were provided."""
-        if _has_url_params:
-            return False
-        import json as _json
-        raw = await ui.run_javascript(
-            "sessionStorage.getItem('catalog_browse_filters')", timeout=2.0
-        )
-        if not raw:
-            return False
+    def _numbers_blocking(key):
+        from web.state import state as _state
+        library_mode, libraries, pgp_state, ed_state = key
+        return catalog_start.read_numbers(
+            key, fjms, _availability_blocking(pgp_state, ed_state, list(libraries), library_mode), _corpus_sys_ids(_state))
+
+    async def show_numbers():
+        """How many each of the start page's choices lists."""
+        key = _numbers_key()
+        found = catalog_start.numbers_now(key)
+        if found is None:
+            try:
+                found = await run.io_bound(_numbers_blocking, key)
+            except Exception:
+                logger.warning('catalog_browse: the start page has no numbers', exc_info=True)
+        if found is not None and key == _numbers_key():
+            start_page['ref'].show(found)
+
+    async def _load_start_page():
         try:
-            state = _json.loads(raw)
-        except (ValueError, TypeError):
-            return False
-        restored = False
-        if state.get('domain'):
-            current_domain['value'] = state['domain']
-            current_domain['display'] = state.get('domain_display') or state['domain']
-            restored = True
-        if state.get('author'):
-            current_author['value'] = state['author']
-            if author_select_ref['ref']:
-                author_select_ref['ref'].value = state['author']
-            restored = True
-        if state.get('work'):
-            current_work['value'] = state['work']
-            if work_select_ref['ref']:
-                work_select_ref['ref'].value = state['work']
-            restored = True
-        if state.get('text_all'):
-            current_text_all['value'] = state['text_all']
-            restored = True
-        if state.get('text_any'):
-            current_text_any['value'] = state['text_any']
-            restored = True
-        if state.get('text_not'):
-            current_text_not['value'] = state['text_not']
-            restored = True
-        # Criteria; a session saved before them keeps its dates as the
-        # period of copy. Its 'traits' (2.2) never shipped: not read.
-        criteria = clean_criteria(state.get('criteria'), strict=False)[0]
-        if 'period' not in criteria:
-            criteria.update(period_from_dates(state.get('date_from'), state.get('date_to'),
-                                              bool(state.get('undated'))))
-        criteria = _drop_unavailable_criteria(criteria)
-        if criteria:
-            current_criteria['value'] = criteria
-            if criteria_control['ref'] is not None:
-                criteria_control['ref'].refresh()
-            restored = True
-        return restored
+            start_page['ref'].show_last(catalog_start.read_last(
+                await ui.run_javascript(catalog_start.LAST_JS, timeout=2.0), lang))
+        except Exception:       # a browser that does not answer in time: no way back
+            logger.info('catalog_browse: the last list was not read', exc_info=True)
+        initial_load_complete['value'] = True
+        await show_numbers()
+        await fetch_authors()
+        await fetch_works()
 
     def _uncatalogued_count_blocking():
         """How many corpus manuscripts have no catalogue record."""
@@ -2131,13 +1529,10 @@ def create_catalog_browse_page(
 
     async def initial_load():
         """Load initial data and fetch results on page open."""
+        if starting:
+            await _load_start_page()
+            return
         try:
-            try:
-                await _restore_session_filters()
-            except Exception:
-                # A browser that does not answer in time gets the unfiltered
-                # first page rather than no page at all.
-                logger.warning("catalog_browse: filter restore failed", exc_info=True)
             # The list first: reading every author and work for the two selectors takes seconds
             # on the first visit after a start. A chosen author or work needs their names.
             named = bool(current_author['value'] or current_work['value'])

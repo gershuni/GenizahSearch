@@ -17,7 +17,7 @@ from web.safe_storage import safe_user_get as _safe_get
 from web.state import state
 from web.pages.search_helpers import selection_key
 from web.pages.search_empty_state import render_empty_state
-from web.components import midrash_link
+from web.components import midrash_link, word_positions
 from web.pages.browse_editions import keep_target
 from shared.edition_target import parallels_text
 from web.parallels_handoff import open_parallels
@@ -1936,11 +1936,14 @@ def reopen_quick_view(search_state, refs, value) -> None:
     timer = ui.timer(QUICK_VIEW_RETURN_POLL_S, look)
 
 
-def open_advanced_dialog(search_state, refs, index, result):
+def open_advanced_dialog(search_state, refs, index, result, host=None):
     """Open an enhanced Advanced View dialog with in-place navigation and IIIF image viewer.
 
     When index is None, operates in standalone mode: wraps the single result in a list,
     uses index=0, and disables navigation. This is used for excluded results and tag search.
+
+    ``host``: another page's list to go through (web/pages/catalog_window.py::WindowHost): what the
+    header says, what is added to it and under the panes, and the way past the list's ends.
     """
     standalone = (index is None)
     # A way back to Quick View still waiting (reopen_quick_view) is overtaken.
@@ -1959,6 +1962,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         'shelfmark': display.get('shelfmark', '')[:80],
         'sys_id': display.get('id', ''),
         'result_index': index if not standalone else 0,
+        **({'surface': host.surface} if host is not None else {}),
     })
 
     service = get_service()
@@ -1995,6 +1999,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                         adv_state.result_label = ui.label(
                             f"{tr('Result')} {index + 1} / {len(adv_state.results)}"
                         ).classes('text-sm font-medium')
+                    if host is not None:
+                        host.draw_head()
 
                 # Center: Score badge (will be updated in-place)
                 adv_state.score_badge = ui.element('div').classes('flex items-center gap-2')
@@ -2064,6 +2070,8 @@ def open_advanced_dialog(search_state, refs, index, result):
             # card beside the scroll area. Not inside it: Quasar's scroll area has `contain: strict`,
             # which clips a fixed child and places it against the area, while the click script
             # places the popover in window coordinates. It outlives `render_content`, which hides it.
+            if host is not None:
+                host.draw_foot(go=lambda idx: _go_to(idx), step=lambda by: navigate_result(by))
             dictionaries = getattr(search_state, 'dictionaries', None)
             dict_popover = dictionaries.popover() if dictionaries is not None and dictionaries.on else None
 
@@ -2098,9 +2106,12 @@ def open_advanced_dialog(search_state, refs, index, result):
         # Nothing deletes the dialog with a result card any more: it goes with its holder (and the
         # holder's canary, which keeps the dialog object alive), once closed.
         adv_state.closed = True
+        _drop_word_places()
         for element in (dialog, qv_holder):
             if not element.is_deleted:
                 element.delete()
+        if host is not None:
+            host.closed()
     dialog.on('hide', _closed)
 
     def _dialog_gone() -> bool:
@@ -2111,9 +2122,10 @@ def open_advanced_dialog(search_state, refs, index, result):
         idx, results = adv_state.current_result_idx, adv_state.results
         if adv_state.result_label is None or adv_state.result_label.is_deleted or not 0 <= idx < len(results):
             return
-        adv_state.result_label.set_text(_quick_view_result_label(idx, len(results), results[idx]))
-        adv_state.prev_btn.set_enabled(idx > 0)
-        adv_state.next_btn.set_enabled(idx < len(results) - 1)
+        adv_state.result_label.set_text(host.label(idx) if host is not None else
+                                        _quick_view_result_label(idx, len(results), results[idx]))
+        adv_state.prev_btn.set_enabled(idx > 0 or (host is not None and host.more(-1)))
+        adv_state.next_btn.set_enabled(idx < len(results) - 1 or (host is not None and host.more(1)))
 
     def _follow_result_list():
         """The search redraws its list while Quick View is open (rows coming in, its enrichment):
@@ -2143,6 +2155,24 @@ def open_advanced_dialog(search_state, refs, index, result):
             # A different hit owns a different page: let it claim the scope.
             adv_state.hit_scope = None
             load_result(new_idx)
+        elif host is not None and host.more(direction):
+            return _turn_host_list(direction)
+
+    def _go_to(idx: int):
+        """The result at *idx*, chosen by the host's strip."""
+        if idx != adv_state.current_result_idx and not _dialog_gone():
+            return navigate_result(idx - adv_state.current_result_idx)
+
+    async def _turn_host_list(direction: int):
+        """Past the end of what the host has listed: its next page and that one's first (or the
+        page before and its last)."""
+        results = await host.turn(direction)
+        if not results or _dialog_gone():
+            return
+        adv_state.results = results
+        adv_state.current_result_idx = 0 if direction > 0 else len(results) - 1
+        adv_state.travel = 1 if direction > 0 else -1
+        load_result(adv_state.current_result_idx)
 
     async def count_pages_without_text(page):
         """A manuscript without any automatic text comes with no page count (0): "Page 1/0", and no
@@ -2212,6 +2242,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                                               credit_falls_back_to_nli=bool(credit), rotation=adv_state.rotation,
                                               page=img_args.get('page'))
         adv_state.image_choice = (sys_id, page_idx, img_args, new_url)
+        if adv_state.word_places is not None:
+            adv_state.word_places.image(chosen)
         # A new image to try: its credit back in sight, if the last image's failure hid it (manuscript_viewer.js
         # sets `hidden` in the browser, where it is taken off too).
         unhide = ''
@@ -2259,9 +2291,16 @@ def open_advanced_dialog(search_state, refs, index, result):
                 slider.value = neutral
         ui.run_javascript('if(window.advViewer) window.advViewer.reset()')
 
+    def _drop_word_places():
+        """The text or the image is about to be another."""
+        if adv_state.word_places is not None:
+            adv_state.word_places.clear()
+            adv_state.word_places = None
+
     def load_result(idx: int):
         """Load a result into the dialog, updating UI in-place."""
         _dict_hide()
+        _drop_word_places()
         # A new load: what an earlier one still has on the way is dropped when it comes.
         adv_state.result_seq += 1
         adv_state.page_seq += 1
@@ -2281,12 +2320,10 @@ def open_advanced_dialog(search_state, refs, index, result):
         adv_state.crossref_data = None
         adv_state.rotation = 0  # another manuscript starts upright
 
-        # Update header label
-        adv_state.result_label.set_text(_quick_view_result_label(idx, len(adv_state.results), result))
-
-        # Update navigation button states
-        adv_state.prev_btn.set_enabled(idx > 0)
-        adv_state.next_btn.set_enabled(idx < len(adv_state.results) - 1)
+        # Update header label and navigation button states
+        _update_result_nav()
+        if host is not None:
+            host.shown(idx)
 
         # Update score badge
         adv_state.score_badge.clear()
@@ -2692,6 +2729,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         # This drawing's result and page: a control drawn now and used after the reader moved on (or
         # closed Quick View) changes nothing (handle_version_change).
         drawn_for = (adv_state.result_seq, adv_state.page_seq)
+        _drop_word_places()
         adv_state.content_container.clear()
         adv_state.image_el = adv_state.image_credit_el = None  # set again below when drawn
 
@@ -2864,6 +2902,15 @@ def open_advanced_dialog(search_state, refs, index, result):
         has_image = bool(img_url)
         image_source = _img.get('active_source', 'nli')
         adv_state.image_choice = (sys_id, page_idx, _img_args, img_url)
+
+        def _word_places(pane, text=None):
+            """A word of the text in *pane* and its place on the image beside it, as on Browse;
+            *text*: what the pane has already (else ``render_text_section`` says)."""
+            if page is not None and has_image and (adv_state.is_fullscreen or adv_state.show_image_panel):
+                adv_state.word_places = word_positions.WordPlaces(page, _img, pane, word_positions.QUICK_VIEW)
+                if text:
+                    adv_state.word_places.show(text)
+
         _ext_images = adv_state.external_images or {}
         _own_credit, _nli_credit = (quick_view_credits(_ext_images, library_code)
                                     if _ext_images.get('sys_id') == sys_id else ('', ''))
@@ -3154,8 +3201,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 if dict_popover is not None:
                                     dictionaries.mark_pane(_fs_text)
                                 if text_html:
-                                    ui.html(text_html, sanitize=False)
+                                    ui.html(text_html, sanitize=False).classes('word-places-text')
                                     _reveal_first_match(_fs_text, text_html)
+                                    _word_places(_fs_text, display_text)
                                 else:
                                     ui.label(tr('No text available')).style('color: var(--text-muted);')
 
@@ -3294,10 +3342,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                                         ).tooltip(tr('Show original title')).on(
                                             'click.stop', _make_ib_toggle(_ib_lbl, _adv_orig, _adv_t_short, _ib_st, _adv_dir)
                                         )
-                                else:
+                                else:       # one title: its own letters say which way it runs
                                     ui.label(_adv_t_short).classes(
                                         'text-xs truncate'
-                                    ).props('dir="auto"').style(f'color: var(--text-muted); direction: {_adv_dir}; unicode-bidi: isolate; max-width: 350px;')
+                                    ).props('dir="auto"').style('color: var(--text-muted); unicode-bidi: isolate; max-width: 350px;')
 
                         qv.drop_if_empty(_sub)
                         ui.element('div').classes('qv-ms-grow')
@@ -3571,6 +3619,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                                     ui.label(tr('No text available')).classes('p-6').style('color: var(--text-muted);')
                         text_content_container.update()
                         # Drawn anew, the pane is back at its top: the first match in sight instead.
+                        if adv_state.word_places is not None:
+                            adv_state.word_places.show(source_text)
                         _reveal_first_match(text_content_container, html_to_render)
 
                     # Page Text Section with inline editing. Built on a page with a reading view
@@ -3682,6 +3732,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 if dict_popover is not None:
                                     dict_pane_on = dictionaries.mark_pane(text_content_container)
 
+                                # A word of the text and its place on the image, as on Browse
+                                _word_places(text_content_container)
+
                                 # Initial render (use highlighted HTML)
                                 render_text_section(text_html)
 
@@ -3754,6 +3807,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                                             size='sm'
                                         ).classes(qv.ICON_COLLAPSE).props('no-caps')
 
+                                    if adv_state.word_places is not None:
+                                        with display_g:
+                                            adv_state.word_places.switch()
                                     # The dictionary switch, its hint and the "type a word" button, as in Browse.
                                     if dict_popover is not None:
                                         with display_g:

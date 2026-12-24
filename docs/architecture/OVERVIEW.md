@@ -106,7 +106,7 @@ Curated pointers, not a listing.
   its hit scrolled to and the transcription chosen to hold it.
   [shared/word_positions.py](../../shared/word_positions.py) matches the text on show to a reading
   with positions and [shared/word_positions_service.py](../../shared/word_positions_service.py)
-  serves them: Browse marks a word's place on the image and the word at a place
+  serves them: Browse, and the website's Quick View, mark a word's place on the image and the word at a place
   ([web/components/word_positions.py](../../web/components/word_positions.py) with
   `web/static/js/word_positions.js`; [desktop/word_places.py](../../desktop/word_places.py), the mark and its options
   [desktop/word_place_mark.py](../../desktop/word_place_mark.py)); the desktop does the same where the pane has
@@ -195,6 +195,12 @@ Curated pointers, not a listing.
   `shared/puzzle_image_ids.py` (a saved fragment's NLI image found again after NLI renumbered
   its ids), `shared/background_removal.py`; web page `web/pages/puzzle.py`; desktop
   `desktop/puzzle.py` and `desktop/join_workbench.py`.
+- **The website's Browse by Identification.** `web/pages/catalog_browse.py` (the page, its filters and
+  its address), `catalog_start.py` (what it opens with; the choices and their numbers are
+  [shared/catalog_start.py](../../shared/catalog_start.py), for both apps), `catalog_filters.py` (the chips,
+  the tree of domains, the line over the list), `catalog_rows.py` (the list's three looks and the ticks),
+  `catalog_chosen.py` (what is done with the ticked ones) and `catalog_window.py` (Quick View going
+  through the list: `search_results.py::open_advanced_dialog` with a `host`).
 - **The website's Joins Lab.** `web/pages/joins_lab.py` (the page), `joins_ways.py`, `joins_fill.py`,
   `joins_sentence.py`, `joins_start.py`; `web/components/joins_fragment_panel.py`, `joins_builder.py`,
   `joins_simple.py`, `joins_live.py`, `candidate_cards.py`, `candidate_grid.py`, `compare_modal.py`.
