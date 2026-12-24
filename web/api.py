@@ -318,6 +318,12 @@ def _image_cache_headers(route):
     ``no-store``, so a passing outage is never kept. A 204 (synthetic sys_id) is left
     as it was. A route's own ``no-store`` stands: an image made under a provisional
     Cambridge decision (shared/cudl_identity.py) must not be kept by the browser either.
+
+    ``Server-Timing: page-image`` says that the image is the page's that the address names:
+    ``own``, or ``nli`` for NLI's in place of Cambridge's. A page can read it of an image it
+    shows (word_positions.js). A stand-in, which is ``no-store``, has none; nor has an image
+    chosen by position alone (``X-Image-By-Position``), or ``oxford_image``, which answers a
+    page it lacks with another leaf.
     """
     @functools.wraps(route)
     def _wrapped(*args, **kwargs):
@@ -330,6 +336,10 @@ def _image_cache_headers(route):
             response.headers['Cache-Control'] = f'public, max-age={IMAGE_HTTP_MAX_AGE}'
         else:
             response.headers['Cache-Control'] = 'no-store'
+        by_position = 'x-image-by-position' in response.headers or route.__name__ == 'oxford_image'
+        if response.status_code == 200 and is_image and not route_no_store and not by_position:
+            whose = response.headers.get('x-image-fallback-source', 'own')
+            response.headers['Server-Timing'] = f'page-image;desc="{whose}"'
         return response
     return _wrapped
 
@@ -1603,9 +1613,8 @@ def init_api_routes(app_override=None):
                                headers=headers, timeout=IMAGE_TIMEOUT, verify=True)
             if resp.status_code == 200 and 'image' in resp.headers.get('Content-Type', ''):
                 content_type = resp.headers.get('Content-Type', 'image/jpeg')
-                extra_headers = {}
-                if matched_folio_side:
-                    extra_headers["X-Folio-Matched"] = matched_folio_side
+                extra_headers = ({"X-Folio-Matched": matched_folio_side} if matched_folio_side
+                                 else {"X-Image-By-Position": "1"})
                 if cacheable:
                     _cambridge_image_cache.set(cache_key, (resp.content, content_type, extra_headers))
                 resp_headers = _base_headers()

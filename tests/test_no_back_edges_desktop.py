@@ -104,6 +104,7 @@ DESKTOP_MODULES = [
     "desktop/startup_tips.py",           # one tip at each start
     "desktop/marks_legend.py",           # the Genuzot marks legend "?" (GS-274)
     "desktop/visual_similarity_button.py",  # "Visual Similarity (N)" in Browse and the viewer
+    "desktop/word_places.py",  # Browse: a word's place on the image, and the word at a place
     "desktop/help_button.py",            # the "?" opening Help at a section; F1 in a window of its own
     "desktop/version_history.py",        # What's New in every version + update notes
     "desktop/search_scope.py",           # Focus Search, one scope per tab (GS-13)

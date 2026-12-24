@@ -90,6 +90,8 @@ EXTRACTED_MODULES = [
     "shared/catalog_text_rows.py",       # catalogue text search result rows
     "shared/near_spellings.py",          # catalogue near spellings
     "shared/shelfmark_tree_service.py",  # shelf tree sidecar reader
+    "shared/word_positions.py",  # a transcription's words matched to their places on the photograph
+    "shared/word_positions_service.py",  # word positions sidecar reader
     "shared/shelfmark_tree_view.py",     # shelf tree names, starts, places for both apps
     "shared/shelfmark_tree_columns.py",  # the picker columns both apps draw
     "shared/shelfmark_tree_selection.py",  # the picker's multiple choice, both apps

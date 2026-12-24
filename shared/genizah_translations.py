@@ -3165,6 +3165,11 @@ TRANSLATIONS = {
 
     # Line-number gutter
     "Toggle line numbers": "הצג/הסתר מספרי שורות",
+    "Show words on the image": "הצגת מקום המילים בתמונה",
+    "The word on the image": "המילה בתמונה",
+    "Text: the arrow keys show each word on the image": "הטקסט: מקשי החיצים מראים כל מילה בתמונה",
+    "Word places: Friedberg Genizah Project": "מקום המילים: פרויקט הגניזה של פרידברג",
+    "Word places: Kraken, with the PP-OCRv6 model": "מקום המילים: Kraken, במודל PP-OCRv6",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",
 

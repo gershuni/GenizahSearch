@@ -108,6 +108,8 @@ class ZoomableScrollArea(QGraphicsView):
     Its ground follows the window's theme. ``always_dark`` is for the two surfaces that are dark
     by design, their own controls drawn for it: the fullscreen window and the Reading Desk.
     """
+    image_changed = pyqtSignal()        # another image, or none (desktop/word_places.py)
+
     def __init__(self, parent=None, always_dark=False):
         super().__init__(parent)
         self._always_dark = always_dark
@@ -236,6 +238,7 @@ class ZoomableScrollArea(QGraphicsView):
         if not pixmap or pixmap.isNull():
             self._pixmap_item.setVisible(False)
             self.set_status_message(tr("No Image"))
+            self.image_changed.emit()
             return
 
         self._msg_item.setVisible(False)
@@ -255,6 +258,7 @@ class ZoomableScrollArea(QGraphicsView):
 
         if not self._apply_fit_to_viewport():
              self.centerOn(self._pixmap_item)
+        self.image_changed.emit()
 
     def _sync_scene_rect(self):
         """The view scrolls over the image alone. The scene's own rect only grows (every image
@@ -775,6 +779,7 @@ class ManuscriptViewerWidget(QWidget):
         self.images_ext = []
         self.active_list = []
         self.current_idx = 0
+        self.katz_place = None  # (manuscript, page, the index of its image), from set_katz_page
         # Defined here, not first assigned in load_images: the attribution helper
         # reads it on the very first load -- an unset
         # attribute raised AttributeError before any image could appear.
@@ -1151,6 +1156,7 @@ class ManuscriptViewerWidget(QWidget):
             # (web/components/image_resolution.py); tests/test_katz_pairing_by_place.py.
             match = page_num - 1
         if match is not None:
+            self.katz_place = (meta.get('sys_id'), page_num, match)
             if getattr(self, '_current_meta', None) is meta:
                 self.set_page(match)  # preserve the reader's selected source
             else:
@@ -1163,6 +1169,7 @@ class ManuscriptViewerWidget(QWidget):
         nli = meta.get('images_nli') or []
         idx = next((i for i, image in enumerate(nli) if fl_id and image.get('fl_id') == fl_id),
                    max(0, (page_num or 1) - 1))
+        self.katz_place = (meta.get('sys_id'), page_num, idx)
         self.load_images({**meta, 'external_provider': '', 'images_ext': [], 'images_nli': nli}, idx)
 
     def load_images(self, meta, initial_idx=0, target_folio=None):

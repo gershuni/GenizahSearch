@@ -282,6 +282,9 @@ catalog_data/
 # scripts/build_shelfmark_tree.py from the FGP dump (fist_data/FIST.db) and libraries.csv; never committed.
 shelfmark_tree_data/
 
+# Word positions sidecar (each word's place on the photograph): word_positions.db is derived; never committed.
+word_positions_data/
+
 # Private material lives in the private repository checked out BESIDE this one, never here.
 .planning/
 GenizahSearch-private/

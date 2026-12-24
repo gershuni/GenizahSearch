@@ -76,6 +76,7 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
 
 # Promoted to web/components/typography.py.
 # Re-export the old private name so existing call sites and tests keep working unchanged.
+from web.components import word_positions  # a word's place on the image
 from web.components.typography import render_line_numbered_html as _render_line_numbered_html
 from web.verbatim import ATTR as VERBATIM_ATTR, verbatim
 from web.clipboard import copy_text_to_clipboard
@@ -1484,6 +1485,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     ui.add_head_html(VIEWER_STYLES)
     ui.add_head_html(browse_reading.head_html())
     ui.add_head_html(text_size_head(text_size_now()))  # the visitor's text size (A- A+)
+    ui.add_head_html(word_positions.head_html())
 
     def update_search_error():
         """Update the inline search error display below the search bar."""
@@ -5940,6 +5942,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # pane's words are looked up; unmarked, a click on
                             # a word does nothing.
                             blau_lookup_on = dictionaries.mark_pane(text_container)
+                            word_places = word_positions.WordPlaces(page, _img_result, text_container)
                             # 'translation': the text shown is a translation (the chooser's version_info),
                             # which a browser may translate; a transcription it must leave alone.
                             current_text = {'value': page.text, 'translation': False}
@@ -5991,6 +5994,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 """Render text content with optional highlighting + optional line-number gutter.
                                 *reveal*: a new text (the page's, another version): its first hit in sight.
                                 The line numbers' button leaves the reader where they were."""
+                                word_places.show(text)
                                 shown = text_view['html']
                                 if text and shown is not None and not shown.is_deleted:
                                     text_html = _text_html(text)
@@ -6127,6 +6131,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         on_click=_toggle_line_numbers,
                                     ).props(f'flat round dense aria-label="{tr("Toggle line numbers")}"').tooltip(tr('Toggle line numbers'))
                                 with text_display_row:
+                                    word_places.switch()
                                     text_size_buttons()
                                     if dict_on:
                                         # The switch, the hint and the "type a word" button

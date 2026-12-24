@@ -84,7 +84,7 @@ EMOJI_OF = {
     "lock": "\U0001F512", "note_add": "\U0001F4C4", "publish": "\U0001F310",
     "crop": "\u2702", "palette": "\U0001F3A8", "flip_to_front": "\u2B06", "flip_to_back": "\u2B07",
     "download": "\u2B07", "refresh": "\u21BB", "sell": "\U0001F3F7", "warning": "\u26A0",
-    "brightness_6": "\u2600", "contrast": "\u25D0", "arrow_downward": "\u25BC",
+    "highlight_alt": "\u25AD", "brightness_6": "\u2600", "contrast": "\u25D0", "arrow_downward": "\u25BC",
 }
 #: A correction's status, as an icon and its own colour (the website's: version_selector.py,
 #: corrections.py); none for the ink. Anything else is an empty circle.

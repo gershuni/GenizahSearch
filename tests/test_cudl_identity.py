@@ -653,7 +653,15 @@ def test_an_image_made_under_a_provisional_decision_is_kept_by_no_cache(tmp_path
         final.nli_cache = {sid: final.new}
         monkeypatch.setattr(state, "meta_mgr", final)
         # Same page: the provisional answer was not kept in memory either.
-        got = client.get(f"/api/cambridge_image/{sid}", params={"page": 0})
-        assert got.status_code == 200 and "max-age" in got.headers["cache-control"]
+        # The page's canvas chosen by position alone is never said to be the page's own, nor
+        # when it is answered from memory; one matched by leaf and side is.
+        import shared.nli_crossref_service as ncs
+        for width, found, said in ((2000, {"degraded": True}, None),
+                                   (300, {"canvas_index": 0, "folio_num": 1, "side": "r"}, 'page-image;desc="own"')):
+            monkeypatch.setattr(ncs, "resolve_cambridge_canvas_for_page", lambda *a, _found=found, **k: _found)
+            for _from_memory in (False, True):
+                got = client.get(f"/api/cambridge_image/{sid}", params={"page": 0, "width": width})
+                assert got.status_code == 200 and "max-age" in got.headers["cache-control"]
+                assert got.headers.get("server-timing") == said
     finally:
         pis.reset_puzzle_image_service()

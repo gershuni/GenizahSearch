@@ -1,0 +1,445 @@
+# -*- coding: utf-8 -*-
+"""Desktop Browse: a word of the text and its place on the image (desktop/word_places.py).
+
+A real text pane and the real image view, with a service that answers as the position file would;
+and the real Browse tab for the places it is called from.
+"""
+from __future__ import annotations
+
+import os
+from types import SimpleNamespace
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt6.QtGui import QFocusEvent, QMouseEvent, QPixmap
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QTextEdit
+
+pytestmark = pytest.mark.gui
+
+_APP = QApplication.instance() or QApplication([])
+SID = "990000000010205171"
+TEXT = "אבג  דהו\nזחט יכל\nמנס"
+
+
+@pytest.fixture(autouse=True)
+def _own_settings(monkeypatch):
+    import genizah_core
+    kept = {}
+    monkeypatch.setattr(genizah_core, "load_app_config", lambda: dict(kept))
+    monkeypatch.setattr(genizah_core, "save_app_config", kept.update)
+    monkeypatch.setenv("WORD_POSITIONS_ENABLED", "1")
+    return kept
+
+
+def _box(x, y, w, h):
+    return ((x, y), (x + w, y), (x + w, y + h), (x, y + h))
+
+
+def _overlay(provider="nli", aspect=2.0):
+    from shared.word_positions import LINE, WORD, Mark
+    from shared.word_positions_service import Overlay
+    line = _box(0.1, 0.7, 0.8, 0.1)
+    return Overlay(provider, "kraken", aspect, (
+        Mark(0, 3, WORD, _box(0.7, 0.1, 0.2, 0.1)), Mark(5, 8, WORD, _box(0.4, 0.1, 0.2, 0.1)),
+        Mark(9, 12, WORD, _box(0.7, 0.4, 0.2, 0.1)), Mark(17, 20, LINE, line)))
+
+
+class _Service:
+    def __init__(self, found):
+        self.found, self.asked = found, []
+
+    def overlays(self, *asked):
+        self.asked.append(asked)
+        return self.found if asked[3] == TEXT else []
+
+
+def _viewer(count=2):
+    from desktop.viewers import ManuscriptViewerWidget
+    viewer = ManuscriptViewerWidget()
+    viewer.active_list = viewer.images_nli = [{"url": "", "fl_id": str(n)} for n in range(count)]
+    viewer.images_ext = []
+    viewer.current_idx, viewer.current_source, viewer.external_provider = 1, "nli", ""
+    viewer._current_meta = {"sys_id": SID}
+    return viewer
+
+
+def _pixmap(width=800, height=400):
+    pixmap = QPixmap(width, height)
+    pixmap.fill(Qt.GlobalColor.white)
+    return pixmap
+
+
+@pytest.fixture
+def made(monkeypatch):
+    from desktop import word_places
+    from desktop.widgets import text_lines_to_html
+    service = _Service([_overlay()])
+    monkeypatch.setattr(word_places, "get_word_positions_service", lambda: service)
+    edit, viewer = QTextEdit(), _viewer()
+    edit.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    edit.setReadOnly(True)
+    page = [SID, None, 2]
+    places = word_places.WordPlaces(edit, viewer, lambda: tuple(page))
+    edit.resize(500, 300)
+    viewer.resize(900, 700)
+    edit.show()
+    viewer.show()
+
+    def draw(text=TEXT):
+        edit.setHtml(f"<div dir='rtl'>{text_lines_to_html(text)}</div>")
+        places.show(text)
+        asked = len(service.asked)
+        QTest.qWait(60)
+        return asked
+    viewer.scroll_area.set_image(_pixmap())
+    draw()
+    yield SimpleNamespace(edit=edit, viewer=viewer, view=viewer.scroll_area, places=places, page=page,
+                          service=service, draw=draw)
+    places.stop()
+    viewer.stop_threads()
+    edit.close()
+    viewer.close()
+
+
+def _event(widget, kind, pos, button=Qt.MouseButton.NoButton):
+    held = button if kind == QEvent.Type.MouseButtonPress else Qt.MouseButton.NoButton
+    _APP.sendEvent(widget, QMouseEvent(kind, QPointF(pos), QPointF(widget.mapToGlobal(pos)), button, held,
+                                       Qt.KeyboardModifier.NoModifier))
+
+
+def _over_word(m, i):
+    row, start, end, _ = m.places._rows[i]
+    a, b = (m.edit.cursorRect(m.places._text_cursor(row, at, at)) for at in (start, end))
+    return QPoint((a.left() + b.left()) // 2, a.center().y())
+
+
+def _over_place(m, i, dy=0.0):
+    polygon = m.places._rows[i][3].polygon
+    u, v = (sum(p[k] for p in polygon) / len(polygon) for k in (0, 1))
+    size = m.view._pixmap
+    return m.view.mapFromScene(m.view._pixmap_item.mapToScene(QPointF(u * size.width(), (v + dy) * size.height())))
+
+
+def _marked_text(m):
+    from desktop.word_places import _OURS
+    return [s.cursor.selectedText() for s in m.edit.extraSelections() if s.format.hasProperty(_OURS)]
+
+
+def test_the_pane_drops_spaces_and_the_words_are_still_the_right_ones(made):
+    assert made.edit.toPlainText() == "אבג דהו\nזחט יכל\nמנס"
+    seen = []
+    for i in range(3):
+        _event(made.edit.viewport(), QEvent.Type.MouseMove, _over_word(made, i))
+        seen += _marked_text(made)
+    assert seen == ["אבג", "דהו", "זחט"]
+
+
+@pytest.mark.parametrize("turn, zoom", [(0, 1), (90, 1.5), (180, 1), (270, 2), (33, 1.2)])
+def test_a_place_on_the_turned_and_zoomed_image_marks_its_word(made, turn, zoom):
+    made.viewer.slider_rotation.setValue(turn)
+    made.view.scale(zoom, zoom)
+    for i, word in enumerate(("אבג", "דהו", "זחט", "מנס")):
+        made.places._mark([i])
+        made.places._bring_image()
+        at = _over_place(made, i)
+        made.places._mark([])
+        _event(made.view.viewport(), QEvent.Type.MouseMove, at)
+        assert _marked_text(made) == [word]
+        (item,) = made.places._items
+        assert item.contains(item.mapFromScene(made.view.mapToScene(at)))
+
+
+def test_the_paper_takes_the_colour_and_the_ink_stays_dark(made):
+    from PyQt6.QtGui import QColor, QImage, QPainter
+    from desktop.word_places import _MARKER, _Place, rounded
+    place = _Place(rounded([QPointF(20, 20), QPointF(20, 60), QPointF(120, 60), QPointF(120, 20)]), True, None)
+    image = QImage(140, 80, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor("white"))
+    painter = QPainter(image)
+    painter.fillRect(60, 30, 10, 20, QColor("#201810"))
+    place.paint(painter, None)
+    painter.end()
+    assert image.pixelColor(40, 40) == QColor(_MARKER)
+    assert image.pixelColor(65, 40).lightness() <= QColor("#201810").lightness()
+    assert image.pixelColor(20, 20) == QColor("white"), "the corner is rounded"
+    assert image.pixelColor(10, 40) == QColor("white")
+
+
+def test_the_places_turn_with_an_image_that_is_upside_down(made):
+    from PyQt6.QtGui import QColor, QPainter
+    from shared.word_positions import WORD, Mark, turned_round
+    from shared.word_positions_service import Overlay
+    places = [_box(0.75, 0.1, 0.15, 0.08), _box(0.5, 0.1, 0.15, 0.08), _box(0.75, 0.3, 0.15, 0.08),
+              _box(0.5, 0.3, 0.15, 0.08), _box(0.75, 0.5, 0.15, 0.08)]
+    marks = tuple(Mark(at, at + 3, WORD, place) for at, place in zip((0, 5, 9, 13, 17), places))
+    made.service.found = [Overlay("nli", "kraken", 2.0, marks)]
+
+    def image(drawn):
+        pixmap = _pixmap()
+        painter = QPainter(pixmap)
+        for m in drawn:
+            (x, y), (x1, y1) = m.polygon[0], m.polygon[2]
+            for u in range(round(min(x, x1) * 800), round(max(x, x1) * 800), 6):
+                painter.fillRect(u, round(min(y, y1) * 400), 4, round(abs(y1 - y) * 400), QColor("#333333"))
+        painter.end()
+        made.view.set_image(pixmap)
+        made.draw()
+        return tuple(row[3] for row in made.places._rows)
+    upside_down = turned_round(marks)
+    assert image(marks) == marks
+    assert image(upside_down) == upside_down
+    assert image(marks[:3] + upside_down[:3]) == () and made.places.button.isHidden()
+
+
+def test_a_word_without_a_place_clears_the_mark_and_a_gap_keeps_it(made):
+    first, second = _over_word(made, 0), _over_word(made, 1)
+    row, _start, end, _ = made.places._rows[0]
+    space = made.edit.cursorRect(made.places._text_cursor(row, end, end + 1))
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, first)
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, QPoint(space.left() + 1, second.y()))
+    assert _marked_text(made) == ["אבג"]
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, _over_word(made, 2))
+    row, _start, end, _ = made.places._rows[2]
+    beyond = made.edit.cursorRect(made.places._text_cursor(row, end + 2, end + 2))
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, QPoint(beyond.left() - 3, beyond.center().y()))
+    assert _marked_text(made) == []
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, first)
+    assert made.places._items
+    _APP.sendEvent(made.edit.viewport(), QEvent(QEvent.Type.Leave))
+    assert not made.places._items and not _marked_text(made)
+
+
+def test_the_find_boxs_marks_stay(made):
+    find = QTextEdit.ExtraSelection()
+    find.cursor = made.places._text_cursor(1, 0, 3)
+    made.edit.setExtraSelections([find])
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, _over_word(made, 0))
+    assert len(made.edit.extraSelections()) == 2
+    made.places._mark([])
+    assert [s.cursor.selectedText() for s in made.edit.extraSelections()] == ["זחט"]
+
+
+def test_nothing_on_another_image_page_text_or_shape(made):
+    def on():
+        return bool(made.places._rows), not made.places.button.isHidden()
+
+    assert on() == (True, True)
+    made.viewer.current_idx = 0
+    made.view.set_image(_pixmap())
+    assert on() == (False, False)
+    made.viewer.current_idx = 1
+    made.view.set_image(_pixmap(800, 460))
+    assert on() == (False, False)
+    made.view.set_image(_pixmap(400, 200))       # the preview, before the sharp image
+    assert on() == (True, True)
+    made.view.set_image(None)
+    assert on() == (False, False)
+    made.view.set_image(_pixmap())
+    made.viewer._current_meta = {"sys_id": "990000000020205171"}
+    made.view.set_image(_pixmap())
+    assert on() == (False, False)
+    made.viewer._current_meta = {"sys_id": SID}
+    made.view.set_image(_pixmap())
+    assert on() == (True, True)
+    made.edit.setPlainText("אבג דהו\nזחט יכל\nמנס\n\nנוסף")      # View All, drawn by something else
+    assert on() == (False, False)
+
+
+def test_the_answer_for_a_page_already_left_is_dropped(made):
+    asked = made.places._asked
+    made.page[2] = 1
+    made.places.show("אחר")
+    QTest.qWait(60)
+    made.places._take(asked, [_overlay()])
+    assert not made.places._overlays and not made.places._rows
+
+
+def test_the_switch_is_kept_and_editing_shows_nothing(made, _own_settings):
+    made.places.button.click()
+    assert _own_settings == {"word_places": False}
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, _over_word(made, 0))
+    assert not made.places._active
+    made.places.button.click()
+    made.edit.setReadOnly(False)
+    _event(made.edit.viewport(), QEvent.Type.MouseMove, _over_word(made, 0))
+    assert not made.places._active
+
+
+def test_off_by_default_nothing_is_asked(made, monkeypatch):
+    monkeypatch.delenv("WORD_POSITIONS_ENABLED")
+    before = len(made.service.asked)
+    made.draw()
+    assert len(made.service.asked) == before and made.places.button.isHidden()
+
+
+def test_the_keyboard_walks_the_words(made):
+    def focus(kind, reason):
+        _APP.sendEvent(made.edit, QFocusEvent(kind, reason))
+
+    focus(QEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason)
+    QTest.keyClick(made.edit, Qt.Key.Key_Left)
+    assert not made.places._active, "the arrows are the pane's own after a click"
+    focus(QEvent.Type.FocusIn, Qt.FocusReason.TabFocusReason)
+    seen = []
+    for key in (Qt.Key.Key_Left, Qt.Key.Key_Left, Qt.Key.Key_Down, Qt.Key.Key_End, Qt.Key.Key_Home):
+        QTest.keyClick(made.edit, key)
+        seen += _marked_text(made)
+    assert seen == ["אבג", "דהו", "זחט", "מנס", "אבג"]
+    QTest.keyClick(made.edit, Qt.Key.Key_Escape)
+    assert not made.places._active
+
+
+def test_a_click_brings_the_other_pane_to_the_word(made):
+    font = made.edit.font()
+    font.setPointSize(40)
+    made.edit.setFont(font)
+    made.edit.resize(500, 100)
+    QTest.qWait(10)
+    at = _over_place(made, 3)
+    for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+        _event(made.view.viewport(), kind, at, Qt.MouseButton.LeftButton)
+    row = made.edit.cursorRect(made.places._text_cursor(2, 0, 3))
+    assert 0 <= row.top() < made.edit.viewport().height()
+    assert made.edit.verticalScrollBar().value() > 0
+
+
+def test_the_panes_can_be_destroyed_in_either_order(made, monkeypatch):
+    """An error inside an event filter stops the process, so none may escape while a pane goes."""
+    from PyQt6 import sip
+    from desktop.word_places import WordPlaces
+    raised, real = [], WordPlaces.eventFilter
+
+    def watched(self, *args):
+        try:
+            return real(self, *args)
+        except Exception as error:
+            raised.append(error)
+            return False
+    monkeypatch.setattr(WordPlaces, "eventFilter", watched)
+    for first in ("edit", "viewer"):
+        edit, viewer = QTextEdit(), _viewer()
+        places = WordPlaces(edit, viewer, lambda: (SID, None, 2))
+        edit.show()
+        viewer.show()
+        sip.delete(edit if first == "edit" else viewer)
+        for widget in (edit, viewer):
+            if not sip.isdeleted(widget):
+                port = widget.viewport() if widget is edit else widget.scroll_area.viewport()
+                _event(port, QEvent.Type.MouseMove, QPoint(9, 9))
+                viewer.stop_threads() if widget is viewer else None
+                sip.delete(widget)
+        places.stop() if not sip.isdeleted(places) else None
+    assert not raised
+
+
+def test_cambridges_own_image_is_the_pages_by_leaf_and_side(monkeypatch):
+    from desktop.word_places import shown_provider
+    from shared import nli_crossref_service as crossref
+    viewer = _viewer()
+    viewer.images_ext = viewer.active_list = [{"url": "", "folio_num": n} for n in range(4)]
+    viewer.current_source, viewer.external_provider, viewer.current_idx = "ext", "cambridge", 3
+    for answer, shown in (({"canvas_index": 3}, "cambridge"), ({"canvas_index": 1}, None), (None, None),
+                          ({"degraded": True}, None)):      # by position alone: another leaf's, for all we know
+        monkeypatch.setattr(crossref, "resolve_cambridge_canvas_for_page", lambda *_a, _r=answer: _r)
+        assert shown_provider(viewer, SID, 2) == shown
+    monkeypatch.setattr(crossref, "resolve_cambridge_canvas_for_page", lambda *_a: {"degraded": True})
+    assert shown_provider(viewer, SID, 4) is None, "at the page's own place, and still not known to be its image"
+    viewer.active_list[3]["is_nli_fallback"] = True
+    monkeypatch.setattr(crossref, "resolve_cambridge_canvas_for_page", lambda *_a: {"canvas_index": 3})
+    assert shown_provider(viewer, SID, 2) is None
+    assert shown_provider(viewer, SID, 4) is None, "an image put in for another page"
+    viewer.close()
+
+
+def test_a_katz_pages_image_is_the_scan_chosen_for_it():
+    """By its id, not its place; NLI's list goes with the scans. Turning only the image leaves it."""
+    from desktop.word_places import shown_provider
+    viewer = _viewer()
+    meta = {"sys_id": SID, "external_provider": "katz",
+            "images_ext": [{"url": "", "fl_id": str(n)} for n in (10, 20, 30, 40)],
+            "images_nli": [{"url": "", "fl_id": str(n)} for n in (10, 20, 30, 40)]}
+    assert viewer.katz_place is None
+    seen = []
+    viewer.set_page = lambda index, _set=viewer.set_page: (seen.append(viewer.katz_place), _set(index))
+    viewer.set_katz_page(meta, "40", 2)
+    assert viewer.current_idx == 3 and shown_provider(viewer, SID, 2) == "katz"
+    assert seen and set(seen) == {(SID, 2, 3)}, "known before the image is drawn"
+    assert shown_provider(viewer, SID, 4) is None, "the scan at the place of page 4 is page 2's"
+    viewer.current_idx = 1
+    assert shown_provider(viewer, SID, 2) is None
+    viewer.current_idx, viewer.current_source, viewer.active_list = 3, "nli", viewer.images_nli
+    assert shown_provider(viewer, SID, 2) == "nli"
+    viewer.set_katz_page(meta, "99", 9)     # no scan of it: NLI's own list
+    assert viewer.external_provider != "katz" and shown_provider(viewer, SID, 9) is None
+    viewer.set_katz_page({**meta, "images_ext": []}, "30", 1)
+    assert viewer.current_idx == 2 and shown_provider(viewer, SID, 1) == "nli"
+    viewer.load_images({**meta, "sys_id": "990000000020205171", "external_provider": "", "images_ext": []}, 1)
+    assert shown_provider(viewer, "990000000020205171", 2) == "nli", "another manuscript's place says nothing of it"
+    viewer.close()
+
+
+def test_a_place_in_oxfords_list_is_no_page():
+    from desktop.word_places import shown_provider
+    viewer = _viewer()
+    viewer.current_source, viewer.external_provider = "ext", "oxford"
+    assert viewer.current_idx == 1 and shown_provider(viewer, SID, 2) is None
+    viewer.external_provider = "jts"
+    assert shown_provider(viewer, SID, 2) == "jts"
+    viewer.close()
+
+
+@pytest.mark.parametrize("raw, shown, columns", [
+    ("אב  ג ", "אב ג", [0, 1, 2, 3, 3, 4, 4]), (" אב", "אב", [0, 0, 1, 2]), ("𐤀ב", "𐤀ב", [0, 2, 3]),
+    ("אב", "אבג", None), ("אבג", "אב", None), ("אב", "אג", None), ("שׁב", "שב", None), ("", "", [0])])
+def test_a_line_of_the_text_in_the_panes_own_columns(raw, shown, columns):
+    from desktop.word_places import shown_columns
+    assert shown_columns(raw, shown) == columns
+
+
+# ── the real Browse tab ──────────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def browse(monkeypatch):
+    import genizah_app as app
+    from desktop import word_places
+    from PyQt6.QtWidgets import QMainWindow
+    service = _Service([_overlay()])
+    monkeypatch.setattr(word_places, "get_word_positions_service", lambda: service)
+    w = app.GenizahGUI.__new__(app.GenizahGUI)
+    QMainWindow.__init__(w)
+    w._local_filter_state_parallels = "all"
+    w.current_browse_sid, w.current_browse_p, w.current_browse_volume_ie = SID, 2, "IE7"
+    w.browse_highlight_data, w.browse_highlight_pattern = [], None
+    w.setCentralWidget(w.create_browse_tab())
+    yield w, service
+    w.browse_word_places.stop()
+    w._pdf_render_worker.stop()
+    w.browse_viewer.stop_threads()
+    w.close()
+
+
+def test_browse_asks_for_the_text_it_shows(browse):
+    w, service = browse
+    w._browse_display_version_text(TEXT)
+    w._browse_display_pgp_text("מהדורה")
+    QTest.qWait(80)
+    assert service.asked == [(SID, "IE7", 2, TEXT), (SID, "IE7", 2, "מהדורה")]
+
+
+def test_browse_asks_for_the_page_without_the_searchs_stars(browse):
+    w, service = browse
+    w.browse_original_page_text, w.browse_original_marked_text = TEXT, TEXT.replace("זחט", "*זחט*")
+    w.browse_highlight_pattern = "זחט"
+    w._browse_display_version_text(w.browse_original_marked_text)
+    QTest.qWait(80)
+    assert service.asked == [(SID, "IE7", 2, TEXT)]
+    assert "*" not in w.browse_text.toPlainText()
+
+
+def test_the_button_is_beside_the_line_numbers_switch(browse):
+    w, _ = browse
+    button, lines = w.browse_word_places.button, w.btn_b_line_numbers
+    assert button.isHidden() and button.parentWidget() is lines.parentWidget()

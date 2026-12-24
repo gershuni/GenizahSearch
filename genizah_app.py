@@ -141,7 +141,7 @@ from desktop.title_helpers import (
 from desktop.image_loader import ImageLoaderThread
 from desktop.result_dialog import (ResultDialog, reading_text_size,
                                    TEXT_PT_DEFAULT, TEXT_PT_MAX, TEXT_PT_MIN, TEXT_PT_STEP)
-from desktop import comp_view_filter as _cvf
+from desktop import comp_view_filter as _cvf, word_places
 from desktop.dialogs_scholarly import FjmsBibliographyDialog, FjmsCatalogDialog, FjmsMeasurementsDialog, NliBibliographyDialog  # noqa: F401
 from desktop.dialogs_filter import ExcludeDialog, DomainFilterDialog, PreSearchFilterDialog, LibraryFilterDialog, library_apply_selection  # noqa: F401
 from desktop.viewers import ZoomableScrollArea, FullscreenImageWindow, ManuscriptViewerWidget, _make_scrollable_row, _generate_oxford_dynamic_url  # noqa: F401
@@ -4821,7 +4821,8 @@ class GenizahGUI(QMainWindow):
 
     def _browse_display_version_text(self, text):
         """Display V0.8 or a correction in the browse text area; an empty text empties it."""
-        text = self._browse_mark_search_hits(text or '')
+        shown = text or ''
+        text = self._browse_mark_search_hits(shown)
         # Escaped: a correction can carry `<...>`, which setHtml would drop.
         browse_html_text = text_lines_to_html(text)
         # V0.8 or a correction: not a Genuzot transcription, so no legend "?".
@@ -4840,6 +4841,7 @@ class GenizahGUI(QMainWindow):
             is_html=True,
         )
         apply_find_highlight(self.browse_text, self.browse_find_input.text().strip())
+        word_places.show_browse_text(self, shown)
         self._browse_reveal_hit()
 
     def _browse_reveal_hit(self, exact=None):
@@ -8006,6 +8008,7 @@ class GenizahGUI(QMainWindow):
         
         # Right: Image Viewer
         self.browse_viewer = ManuscriptViewerWidget()
+        self.browse_word_places = word_places.browse_places(self, browse_find_row)
 
         # single shared on-demand PDF page render worker (4-doc LRU),
         # reused by ResultDialog + Browse. Started here, stopped in closeEvent.
@@ -10230,6 +10233,7 @@ class GenizahGUI(QMainWindow):
         """Display PGP edition/translation text with proper directionality."""
         if not text:
             return
+        shown = text
         direction = 'rtl' if is_rtl else 'ltr'
         layout_dir = Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight
         self.browse_text.setLayoutDirection(layout_dir)
@@ -10261,6 +10265,7 @@ class GenizahGUI(QMainWindow):
             is_html=True,
         )
         apply_find_highlight(self.browse_text, self.browse_find_input.text().strip())
+        word_places.show_browse_text(self, shown)
         # The chooser's current item is what is on screen (every caller selects
         # it first), so it decides the legend "?".
         sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None),
@@ -37013,6 +37018,8 @@ class GenizahGUI(QMainWindow):
             # Stop browse tab viewer image threads
             if getattr(self, 'browse_viewer', None):
                 self.browse_viewer.stop_threads()
+            if getattr(self, 'browse_word_places', None) is not None:
+                self.browse_word_places.stop()
             if getattr(self, '_browse_prefetch', None) is not None:
                 self._browse_prefetch.stop()
             # Stop browse thumbnail threads

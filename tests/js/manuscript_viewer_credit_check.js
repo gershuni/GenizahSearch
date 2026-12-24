@@ -213,6 +213,16 @@ const checks = {
             { src: `/api/nli_image_by_sysid/${SYS}?page=1` });
         await page.sandbox.handleImageError(page.img, SYS, 1, true, null);
         assert.equal(page.img.src, '/api/bodleian_image/full/MS_HEB_f_43_2b.jpg');
+        assert.deepEqual([page.img.dataset.turnedTo, page.img.dataset.turnedToOf], [page.img.src, 'oxford']);
+    },
+    async 'the image says whose it is after each fallback to NLI'() {
+        const page = makePage({}, { src: `/api/cambridge_image/${SYS}?page=0` });
+        await page.sandbox.handleImageError(page.img, SYS, 0, false, null);
+        assert.equal(page.img.src, 'https://iiif.nli.org.il/IIIFv21/FL167042239/full/2000,/0/default.jpg');
+        assert.deepEqual([page.img.dataset.turnedTo, page.img.dataset.turnedToOf], [page.img.src, 'nli']);
+        await page.sandbox.handleImageError(page.img, SYS, 0, false, null);
+        assert.equal(page.img.src, `/api/nli_image_by_sysid/${SYS}?page=0&suffix=1`);
+        assert.deepEqual([page.img.dataset.turnedTo, page.img.dataset.turnedToOf], [page.img.src, 'nli']);
     },
     async 'a failed website Bodleian image is not retried at the Bodleian'() {
         const page = makePage({ oxfordDirect: 'https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_f_43_2b.jpg' },

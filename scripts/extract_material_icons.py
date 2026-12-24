@@ -32,7 +32,7 @@ NAMES = (
     "brightness_6", "cancel", "check_circle", "close", "comment", "compare", "compare_arrows",
     "content_copy", "contrast", "crop", "delete", "description", "download", "edit", "edit_note",
     "explore", "fact_check", "flip_to_back", "flip_to_front", "folder", "format_quote", "fullscreen",
-    "help_center", "help_outline", "history", "home", "hourglass_top", "image", "info", "invert_colors",
+    "help_center", "help_outline", "highlight_alt", "history", "home", "hourglass_top", "image", "info", "invert_colors",
     "keyboard", "language", "library_add", "lightbulb", "link", "lock", "menu", "menu_book",
     "new_releases", "note", "note_add", "open_in_new", "palette", "pause", "play_arrow",
     "publish", "push_pin", "radio_button_unchecked", "refresh", "restart_alt", "rotate_left",

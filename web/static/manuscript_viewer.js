@@ -168,6 +168,13 @@ async function probeFailedImage(src) {
     }
 }
 
+// Whose image of the page it is stays on the <img>, for the places of its words (word_positions.js).
+function turnTo(img, src, whose) {
+    img.dataset.turnedTo = src;
+    img.dataset.turnedToOf = whose;
+    img.src = src;
+}
+
 async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
     const currentSrc = img.src || '';
     const isOxfordApiUrl = currentSrc.includes('/api/oxford_image/') || currentSrc.includes('/api/bodleian_image/');
@@ -193,7 +200,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
         img.dataset.triedOxford = 'true';
         const oxfordUrl = exactOxfordSrc || `/api/oxford_image/${sysId}?page=${pageIdx || 0}`;
         console.log(`Trying Oxford API: ${oxfordUrl}`);
-        img.src = oxfordUrl;
+        turnTo(img, oxfordUrl, 'oxford');
         img.onload = function() {
             console.log('Oxford API image loaded');
             // The reverse fallback: the page was explicitly showing NLI, that image
@@ -221,7 +228,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
         if (flIds[idx]) {
             const newUrl = `${NLI_IIIF_BASE}/FL${flIds[idx]}/full/2000,/0/default.jpg`;
             console.log(`Trying FL ID from manifest: ${flIds[idx]}`);
-            img.src = newUrl;
+            turnTo(img, newUrl, 'nli');
             img.onload = function() {
                 console.log('Manifest-based image loaded, initializing viewer');
                 if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli', img);
@@ -242,7 +249,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
         const proxyUrl = matchedFl ? `/api/nli_image/${matchedFl}`
                                    : `/api/nli_image_by_sysid/${sysId}?page=${pageIdx || 0}&suffix=${suffix}`;
         console.log(`Trying server-side NLI proxy: ${proxyUrl}`);
-        img.src = proxyUrl;
+        turnTo(img, proxyUrl, 'nli');
         img.onload = function() {
             console.log('Server proxy image loaded');
             if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli', img);
