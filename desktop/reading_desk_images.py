@@ -59,6 +59,10 @@ IMAGE_MAX_SIDE = 3000
 #: Thumbnails loaded at once. Each is the same 2000 px image the large view shows (disk-cached
 #: by ImageLoaderThread), scaled to an icon at once and the full image let go.
 THUMB_LOADS_AT_ONCE = 3
+#: All images: how long the scroll bar is still before the images now in sight are fetched, in ms.
+STILL = 120
+#: All images: the least height of one, in pixels.
+STACK_IMAGE_HEIGHT = 400
 _IIIF_FULL = '/full/2000,/0/default.jpg'
 
 
@@ -397,6 +401,12 @@ class ReadingDeskImagePane(QWidget):
         self._main_loader: Optional[ImageLoaderThread] = None
         self._stack_scroll: Optional[QScrollArea] = None
         self._stack_viewers: Dict[str, ZoomableScrollArea] = {}
+        self._slots: Dict[str, QWidget] = {}                # all images: each one's room in the stack
+        self._waiting: Dict[str, Dict[str, Any]] = {}       # those not yet in sight, their rooms empty
+        self._still = QTimer(self)
+        self._still.setSingleShot(True)
+        self._still.setInterval(STILL)
+        self._still.timeout.connect(self._fill_in_sight)
         self._places: Dict[str, tuple] = {}   # sys_id -> its line in the list, its card in the stack
         self._to_reveal = ''
         self.viewers: List[ZoomableScrollArea] = []
@@ -520,6 +530,8 @@ class ReadingDeskImagePane(QWidget):
 
     def shutdown(self) -> None:
         """Let every loader go (the desk is being left)."""
+        self._still.stop()
+        self._waiting = {}
         self._retire_loaders()
         if self.puzzle_view is not None and not sip.isdeleted(self.puzzle_view):
             self.puzzle_view.shutdown()
@@ -561,6 +573,8 @@ class ReadingDeskImagePane(QWidget):
         self.puzzle_view = None
         self._stack_scroll = None
         self._stack_viewers = {}
+        self._slots = {}
+        self._waiting = {}
         self._places = {}
         self.viewers = []
         self.main_viewer = None
@@ -592,6 +606,7 @@ class ReadingDeskImagePane(QWidget):
             if area is not None and value and not sip.isdeleted(area):
                 area.verticalScrollBar().setValue(value)
         self._bring_into_sight()
+        self._fill_in_sight()
 
     def _bring_into_sight(self) -> None:
         item, card = self._places.get(self._to_reveal) or (None, None)
@@ -671,6 +686,8 @@ class ReadingDeskImagePane(QWidget):
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
+        # The height of an image's line of controls, for the images that have none yet.
+        room = max(b.sizeHint().height() for b in (self.hide_button, flat(QToolButton(), "tune")))
         for frag_idx, entry in enumerate(self._state.entries):
             card = Panel(line(flow_group(_name_button(entry.sys_id, entry.shelfmark, self.navigate_requested.emit)),
                               after=(self._place_tools(frag_idx),)), card=True)
@@ -681,30 +698,67 @@ class ReadingDeskImagePane(QWidget):
             if not own:
                 layout.addWidget(said(self._none_yet(entry.sys_id)))
             for image in own:
-                viewer = self._viewer(f"rd-viewer-{frag_idx}-{image['index']}")
-                viewer.setMinimumHeight(400)
-                viewer.setMaximumHeight(600)
-                layout.addWidget(line(flow_group(_side_label(image['label'])), after=(image_tools(viewer),)))
-                layout.addWidget(viewer)
-                self.viewers.append(viewer)
-                self._stack_viewers[image['key']] = viewer
-                viewer.set_status_message(tr("Loading..."))
-
-                def loaded(img: Any, v=viewer, key=image['key']) -> None:
-                    v.set_image(QPixmap.fromImage(img))
-                    self._set_thumb(key, img)  # the list's thumbnail, from the same image
-
-                self._load(image['url'], loaded, lambda v=viewer: v.set_status_message(tr("No Image")))
+                slot = QWidget()
+                slot.setMinimumHeight(room + container.layout().spacing() + STACK_IMAGE_HEIGHT)
+                layout.addWidget(slot)
+                self._slots[image['key']] = slot
+                self._waiting[image['key']] = image
+                self._thumb_queue.append((image['key'], image['url']))
         layout.addStretch()
         scroll.setWidget(container)
+        # Its range changes as it is laid out and as the window does.
+        scroll.verticalScrollBar().valueChanged.connect(lambda _value: self._still.start())
+        scroll.verticalScrollBar().rangeChanged.connect(lambda _least, _most: self._still.start())
         self._stack_scroll = scroll
         self._fill(self.main_cell, scroll)
 
+    def _fill_slot(self, image: Dict[str, Any]) -> None:
+        """All images: one of them in its room, with its controls; its thumbnail in the list is of the
+        same image."""
+        key, slot = image['key'], self._slots[image['key']]
+        viewer = self._viewer(f"rd-viewer-{image['frag_idx']}-{image['index']}")
+        viewer.setMinimumHeight(STACK_IMAGE_HEIGHT)
+        viewer.setMaximumHeight(600)
+        column = QVBoxLayout(slot)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(slot.parentWidget().layout().spacing())
+        column.addWidget(line(flow_group(_side_label(image['label'])), after=(image_tools(viewer),)))
+        column.addWidget(viewer)
+        slot.setMinimumHeight(0)            # its content's, which grows with the letters
+        self.viewers.append(viewer)
+        self._stack_viewers[key] = viewer
+        viewer.set_status_message(tr("Loading..."))
+        self._thumb_queue = [q for q in self._thumb_queue if q[0] != key]
+
+        def loaded(img: Any) -> None:
+            viewer.set_image(QPixmap.fromImage(img))
+            self._set_thumb(key, img)
+
+        self._load(image['url'], loaded, lambda: viewer.set_status_message(tr("No Image")))
+
+    def _fill_in_sight(self) -> None:
+        """All images: those in sight and a window's height around them; then the list's thumbnails.
+        A desk may hold hundreds, and all of them at once held the window up for most of a minute."""
+        area = self._stack_scroll
+        if area is not None and not sip.isdeleted(area) and self._waiting:
+            # In a narrow pane the controls stand under the image's name: the empty rooms are as high.
+            filled = next((slot for key, slot in self._slots.items() if key not in self._waiting), None)
+            high = filled.height() if filled is not None else 0
+            for key in self._waiting if high > STACK_IMAGE_HEIGHT else ():
+                self._slots[key].setMinimumHeight(high)
+            area.widget().layout().activate()
+            height = area.viewport().height()
+            least, most = area.verticalScrollBar().value() - height, area.verticalScrollBar().value() + 2 * height
+            for key in [key for key in self._waiting if self._slots[key].y() < most
+                        and self._slots[key].geometry().bottom() > least]:
+                self._fill_slot(self._waiting.pop(key))
+        self._next_thumbs()
+
     def _scroll_to(self, image: Dict[str, Any]) -> None:
         """All images: a thumbnail brings its image into view."""
-        viewer = self._stack_viewers.get(image['key'])
-        if viewer is not None and self._stack_scroll is not None and not sip.isdeleted(viewer):
-            self._stack_scroll.ensureWidgetVisible(viewer, 0, 0)
+        slot = self._slots.get(image['key'])
+        if slot is not None and self._stack_scroll is not None and not sip.isdeleted(slot):
+            self._stack_scroll.ensureWidgetVisible(slot, 0, 0)
 
     # One at a time -----------------------------------------------------------
 

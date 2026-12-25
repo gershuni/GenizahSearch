@@ -236,6 +236,37 @@ def test_paints_one_position_per_source_line_for_br_separated_html(textedit, qap
     )
 
 
+@pytest.mark.parametrize("by_page", [True, False, "one page"])
+def test_only_the_lines_near_those_in_sight_are_placed_and_all_are_counted(textedit, qapp, by_page):
+    """A desk of three manuscripts has hundreds of pages: placing each line of them at every paint took
+    over a second. What is in sight has the same numbers at the same heights."""
+    pages = ["\n".join(f"{page} {n}" for n in range(1, 9)) for page in range(60)]
+    if by_page:
+        html = "".join(f"<div style='line-height:150%'>{p}</div>".replace("\n", "<br>") for p in pages)
+        apply_line_numbered_text(textedit, html, pages=pages, is_html=True)
+    else:
+        html = "".join(f"<p>{p}</p>".replace("\n", "<br>") for p in pages)
+        apply_line_numbered_text(textedit, html, source_text="\n".join(pages), is_html=True)
+    textedit.resize(300, 260)
+    textedit.show()
+    qapp.processEvents()
+    area, high = textedit._line_number_area, textedit.viewport().height()
+    assert area._per_page_mode is bool(by_page)
+    block = textedit.document().firstBlock()
+    while by_page == "one page" and block.isValid():         # a page of many paragraphs
+        block.setUserState(0)
+        block = block.next()
+    bar = textedit.verticalScrollBar()
+    for value in (0, bar.maximum() // 3, bar.maximum()):
+        bar.setValue(value)
+        qapp.processEvents()
+        every, near = area._compute_line_positions(), area._compute_line_positions(high)
+        sight = [line for line in every if line[0] + line[1] > 0 and line[0] < high]
+        assert len(every) == 480 and len(sight) > 4
+        assert [line for line in near if line[0] + line[1] > 0 and line[0] < high] == sight
+        assert len(near) < 120
+
+
 def test_clipboard_isolation_invariant(textedit):
     """Test 3: toPlainText() of the body returns NO gutter digits.
 

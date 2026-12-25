@@ -122,8 +122,24 @@ class LineNumberArea(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(self.gutter_width(), 0)
 
-    def _compute_line_positions(self) -> list[tuple[int, int, int]]:
-        """Return [(y_in_viewport, height, number), ...] for each numbered line.
+    def _out_of_sight(self, high: int):
+        """Says of a block whether it is all more than a window's height above or below the *high* px in
+        sight: such a block is counted, and its lines are not placed. Placing every line at each paint took
+        over a second in a text of hundreds of pages."""
+        body = self._body
+        bar, layout = getattr(body, "verticalScrollBar", None), body.document().documentLayout()
+        if bar is None or layout is None:
+            return lambda block: False
+        top = bar().value()
+
+        def out(block) -> bool:
+            place = layout.blockBoundingRect(block)
+            return place.bottom() < top - high or place.top() > top + 2 * high
+        return out
+
+    def _compute_line_positions(self, high: Optional[int] = None) -> list[tuple[int, int, int]]:
+        """Return [(y_in_viewport, height, number), ...] for each numbered line; with *high*, for those
+        near the *high* px in sight (`_out_of_sight`).
 
         Uses `body.cursorRect(cursor)` to get the y-position of every visual
         line — this respects CSS line-height and font-size from the rendered
@@ -143,6 +159,7 @@ class LineNumberArea(QWidget):
         body = self._body
         doc = body.document()
         positions: list[tuple[int, int, int]] = []
+        out = self._out_of_sight(high) if high else (lambda block: False)
 
         # We walk SOURCE-LINE segments (block.text() split by U+2028, Qt's
         # representation of `<br>`), NOT visual lines. This is the key
@@ -167,6 +184,9 @@ class LineNumberArea(QWidget):
                     line_in_page = 0
                 segments = block.text().split(" ")
                 offset_in_block = 0
+                if out(block):
+                    line_in_page += len(segments)
+                    segments = ()
                 for segment in segments:
                     cursor = QTextCursor(doc)
                     cursor.setPosition(block.position() + offset_in_block)
@@ -185,6 +205,9 @@ class LineNumberArea(QWidget):
         while block.isValid() and line_no < self._line_count:
             segments = block.text().split(" ")
             offset_in_block = 0
+            if out(block):
+                line_no += len(segments)
+                segments = ()
             for segment in segments:
                 if line_no >= self._line_count:
                     break
@@ -215,7 +238,7 @@ class LineNumberArea(QWidget):
             body.viewport().height() if hasattr(body, "viewport") else self.height()
         )
 
-        for y, h, number in self._compute_line_positions():
+        for y, h, number in self._compute_line_positions(viewport_height):
             if y + h > 0 and y < viewport_height:
                 # AlignVCenter — cursorRect's height includes the CSS line-
                 # spacing leading, so centering vertically anchors the (small)

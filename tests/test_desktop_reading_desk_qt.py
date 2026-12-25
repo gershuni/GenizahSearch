@@ -7,6 +7,7 @@ methods in genizah_app.py).
 Image loaders are replaced by fakes that never start a thread; a test delivers what a loader
 would send. Nothing here reaches the network, joins.db or the image cache.
 """
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -83,6 +84,15 @@ def _desk(fragments=2):
                    {'p_num': 2, 'text': f'text {n} verso', 'fl_id': f'{n}02'}]))
         lists[sid] = [dict(_nli(f'{n}01'), label=f'{n}r'), dict(_nli(f'{n}02'), label=f'{n}v')]
     return state, lists
+
+
+def _wait(there, seconds=5):
+    """The events run until *there* says so: the images are fetched once the pane is laid out."""
+    end = time.monotonic() + seconds
+    while not there() and time.monotonic() < end:
+        APP.processEvents()
+        time.sleep(0.005)
+    assert there()
 
 
 def _pane(state, lists, **kw):
@@ -352,14 +362,63 @@ def test_in_all_images_a_thumbnail_scrolls_to_its_image():
 def test_all_images_draws_a_viewer_per_image_with_its_controls():
     state, lists = _desk(2)
     pane = _pane(state, lists, document_desk=False)
-    assert len(pane.viewers) == 4
-    assert [loader.url for loader in FakeLoader.made] == [
+    pane.show()
+    pane.resize(600, 2600)              # all four in sight
+    _wait(lambda: len(pane.viewers) == 4)
+    assert [loader.url for loader in pane._loaders] == [
         'https://iiif.nli.org.il/IIIFv21/FL101/full/2000,/0/default.jpg',
         'https://iiif.nli.org.il/IIIFv21/FL102/full/2000,/0/default.jpg',
         'https://iiif.nli.org.il/IIIFv21/FL201/full/2000,/0/default.jpg',
         'https://iiif.nli.org.il/IIIFv21/FL202/full/2000,/0/default.jpg']
-    FakeLoader.made[0].image_loaded.emit(_image())
+    pane._loaders[0].image_loaded.emit(_image())
     assert pane.viewers[0]._pixmap is not None and not pane.viewers[0]._pixmap.isNull()
+    tools = [b for b in pane.findChildren(rdi.ImageAdjustButton)]
+    assert len(tools) == 4              # each its own adjustments
+    pane.hide()
+
+
+def test_all_images_fetches_what_is_in_sight_and_the_rest_as_it_is_reached():
+    """A desk of three manuscripts may have 130 images."""
+    state, lists = _desk(12)
+    long = 'n' * (170 // QLabel().fontMetrics().horizontalAdvance('n'))      # beside the controls in 420 px, not in 310
+    for n, one in enumerate(lists.values(), 10):
+        for image in one:
+            image['label'] = f'{long} {n}'
+    pane = _pane(state, lists, document_desk=False)
+    pane.show()
+    _wait(lambda: len(pane._loaders) >= 4)
+    APP.processEvents()
+
+    def fetched():
+        return list(pane._stack_viewers)
+    first = fetched()
+    assert first and len(first) <= 6 and first == list(pane._slots)[:len(first)], first
+    # The list's thumbnails: those of the images shown come with them, the rest a few at a time.
+    assert len(pane._loaders) == len(first) + rdi.THUMB_LOADS_AT_ONCE
+    assert len({loader.url for loader in pane._loaders}) == len(pane._loaders)
+    pane._loaders[-1].image_loaded.emit(_image())
+    assert len(pane._loaders) == len(first) + rdi.THUMB_LOADS_AT_ONCE + 1
+    # The bar at its end: the last are fetched, and not those passed over on the way.
+    bar = pane.stack_scroll_bar()
+    _wait(lambda: not pane._still.isActive())
+    was, high = len(pane._waiting), bar.maximum()
+    bar.setValue(high)
+    _wait(lambda: '9900012:1' in fetched())
+    _wait(lambda: not pane._still.isActive())
+    assert len({slot.height() for slot in pane._slots.values()}) == 1
+    assert '990006:0' in pane._waiting and was - len(pane._waiting) <= 6
+    assert bar.maximum() == high                    # the controls that came with them moved nothing
+    # A pane so narrow that the controls stand under the image's name: the empty rooms are as high.
+    pane.resize(330, 700)
+    _wait(lambda: bar.maximum() > high and not pane._still.isActive()
+          and len({slot.height() for slot in pane._slots.values()}) == 1)
+    # Leaving the desk lets the rest go.
+    had = list(pane._loaders)
+    pane.shutdown()
+    bar.setValue(high // 2)
+    pane._fill_in_sight()
+    assert not pane._loaders and all(loader.cancelled for loader in had)
+    pane.hide()
 
 
 def test_a_fragment_without_images_says_so():
@@ -367,7 +426,7 @@ def test_a_fragment_without_images_says_so():
     lists['990002'] = []
     pane = _pane(state, lists, document_desk=False)
     texts = [w.text() for w in pane.findChildren(QLabel)]
-    assert 'No images available' in texts and len(pane.viewers) == 2
+    assert 'No images available' in texts and list(pane._slots) == ['990001:0', '990001:1']
 
 
 # -- one at a time ----------------------------------------------------------------
@@ -430,8 +489,10 @@ def test_a_redraw_lets_every_loader_go():
 def test_shutdown_lets_every_loader_go():
     state, lists = _desk(2)
     pane = _pane(state, lists, document_desk=False)
+    _wait(lambda: pane._loaders)
+    had = list(pane._loaders)
     pane.shutdown()
-    assert FakeLoader.made and all(loader.cancelled for loader in FakeLoader.made)
+    assert not pane._loaders and all(loader.cancelled for loader in had)
 
 
 def test_an_oversized_image_is_kept_at_a_bounded_size():
