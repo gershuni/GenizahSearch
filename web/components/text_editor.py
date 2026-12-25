@@ -93,10 +93,11 @@ def create_edit_text_dialog(
     original_text: str,
     shelfmark: str = "",
     on_save: Optional[Callable] = None,
-    image_url: Optional[str] = None
+    image_url: Optional[str] = None,
+    ie_id: Optional[str] = None,
 ):
     """
-    Create an enhanced text editing dialog.
+    Create an enhanced text editing dialog. *ie_id*: the volume *page_number* is in, where it is known.
 
     Args:
         document_id: System ID of the document
@@ -389,7 +390,8 @@ def create_edit_text_dialog(
                             original_text=original_text,
                             corrected_text=text,
                             notes=notes if notes else '',
-                            status=status
+                            status=status,
+                            ie_id=ie_id
                         )
 
                         submit_btn.props(remove='loading')
@@ -497,7 +499,8 @@ def create_edit_button(
     shelfmark: str = "",
     on_save: Optional[Callable] = None,
     size: str = "sm",
-    image_url: Optional[str] = None
+    image_url: Optional[str] = None,
+    ie_id: Optional[str] = None,
 ):
     """
     Create an edit text button that opens the edit dialog.
@@ -524,7 +527,8 @@ def create_edit_button(
             original_text=original_text,
             shelfmark=shelfmark,
             on_save=on_save,
-            image_url=image_url
+            image_url=image_url,
+            ie_id=ie_id
         )
         dialog.open()
 

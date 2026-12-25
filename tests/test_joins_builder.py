@@ -244,15 +244,14 @@ class TestBuilderStateRoundTrip:
 
     def test_lines_are_not_replaced_by_what_fuzzy_was_asked(self):
         """Fuzzy tried in between keeps its own text in the form; the lines are what is saved, and come back whole."""
-        from nicegui import ElementFilter
         from web.components.joins_builder import SEARCH_TYPES
         handle = _make_builder()
         lines = [{'words': [{'term': term, 'mods': {}, 'gap_to_next_word': 0}], 'line_start': False, 'line_end': False,
                   'gap_to_next_line': 0} for term in ('aa', 'bb')]
         handle['set_state']({'search_type': 'exact', 'variants_on': False, 'single_text': '',
                              'text_position': 'anywhere', 'lines_state': lines})
-        with handle['container']:
-            matching = next(iter(ElementFilter(marker='joins-matching', local_scope=True)))
+        # downwards only: what stands above the container is not kept, and may be gone by now
+        matching = next(e for e in handle['container'].descendants() if 'joins-matching' in e._markers)
         buttons = dict(zip(SEARCH_TYPES, matching.default_slot.children))
         for kind in ('fuzzy', 'exact'):
             for listener in list(buttons[kind]._event_listeners.values()):

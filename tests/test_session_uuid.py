@@ -164,6 +164,27 @@ def test_ensure_session_uuid_returns_false_on_assertion():
 # storage is added without one of these wiring patterns.
 # ---------------------------------------------------------------------------
 
+def _mints(name, functions, seen=()):
+    """Whether function *name* calls create_layout() or ensure_session_uuid(), itself or through the
+    module's own *functions* it calls (the pages of one module share a head-and-layout helper)."""
+    import ast
+    called = {n.func.id for n in ast.walk(functions[name])
+              if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    return bool(called & {'create_layout', 'ensure_session_uuid'}) or any(
+        _mints(other, functions, (*seen, name)) for other in called & functions.keys() - {name, *seen})
+
+
+def test_the_uuid_guard_follows_helpers_and_can_fail():
+    import ast
+    source = ('def helper():\n    return create_layout()\n'
+              'def through():\n    helper()\n'
+              'def bare():\n    helper_two()\n'
+              'def helper_two():\n    bare()\n'
+              'def named_only():\n    x = create_layout\n')
+    functions = {n.name: n for n in ast.parse(source).body}
+    assert [name for name in functions if _mints(name, functions)] == ['helper', 'through']
+
+
 def test_every_ui_page_handler_mints_uuid():
     """Every @ui.page handler in web/main.py either calls create_layout()
     (which calls ensure_session_uuid()) OR calls ensure_session_uuid() directly.
@@ -178,6 +199,7 @@ def test_every_ui_page_handler_mints_uuid():
     source = (repo_root / 'web' / 'main.py').read_text(encoding='utf-8')
     tree = ast.parse(source)
     EXEMPT_ROUTES = {'/privacy-extension'}
+    functions = {n.name: n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
     failures = []
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -199,11 +221,8 @@ def test_every_ui_page_handler_mints_uuid():
             continue
         if page_path in EXEMPT_ROUTES:
             continue
-        # Walk the function body for create_layout() or ensure_session_uuid() call
-        body_source = ast.unparse(node)
-        has_layout = 'create_layout(' in body_source
-        has_ensure = 'ensure_session_uuid(' in body_source
-        if not (has_layout or has_ensure):
+        # The body calls create_layout() or ensure_session_uuid(), or a function of this module that does
+        if not _mints(node.name, functions):
             failures.append(f"{page_path} (line {node.lineno}): no create_layout() or ensure_session_uuid() call")
     assert not failures, (
         "The following @ui.page handlers in web/main.py do NOT wire ensure_session_uuid():" + chr(10)

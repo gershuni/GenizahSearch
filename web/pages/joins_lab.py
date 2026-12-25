@@ -1732,7 +1732,7 @@ def create_joins_lab_page(
     # (populated when an anchor loads)
     # -----------------------------------------------------------------------
     with anchor_pane:
-        panel = FragmentPanel(on_change=lambda: _on_change_anchor())
+        panel = FragmentPanel(on_change=lambda: _on_change_anchor(), on_write=lambda: _on_comment_or_ask())
         anchor_viewer_container = panel.image_host.classes('anchor-viewer-container')
         known_joins_container = panel.joins_host
 
@@ -2221,6 +2221,18 @@ def create_joins_lab_page(
             'created_at': datetime.now(tz=timezone.utc).isoformat(),
         })
         ui.navigate.to('/puzzle')
+
+    def _on_comment_or_ask() -> None:
+        """A comment on the fragment, or a question about it with the fragments marked as fitting."""
+        from web.components.comment_dialog import create_comment_dialog
+        from web.pages.community_parts import describe
+        anchor_sys_id = _anchor_state.get('sys_id') or ''
+        if not anchor_sys_id:
+            return
+        fitting = [sid for sid, verdict in _triage.items() if verdict == 'yes']
+        create_comment_dialog(
+            anchor_sys_id, _anchor_state.get('page'), _anchor_state.get('shelfmark') or anchor_sys_id,
+            others=[(sid, describe(sid)[0] or sid) for sid in fitting]).open()
 
     def _on_add_candidate_to_puzzle_click(candidate_sys_id: str) -> None:
         """Stage ANCHOR + this ONE candidate into the puzzle.

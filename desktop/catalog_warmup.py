@@ -16,7 +16,7 @@ from PyQt6.QtCore import QThread
 
 from shared.catalog_criteria import CRITERIA
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("genizah." + __name__)
 
 
 def warm_criteria_labels(fjms):

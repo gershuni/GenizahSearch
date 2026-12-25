@@ -1376,7 +1376,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-104
 
-**Web small gaps: 700px Sefaria dialog, sidebar saved closed, My Edits vote stub ((a) 0-result 'Ready to search' and stale zero-result flag fixed 2026-12-05)** · P3 · Website · ❌ Partly fixed · opened 2026-10-06
+**Web small gaps: 700px Sefaria dialog, sidebar saved closed ((a) 0-result 'Ready to search' and stale zero-result flag fixed 2026-12-05)** · P3 · Website · ❌ Partly fixed · opened 2026-10-06
 
 Where: `web/pages/parallels.py:4141`; `web/main.py::toggle_drawer`; `web/pages/corrections.py:450`
 
@@ -1392,6 +1392,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 *Fixed 2026-12-05 (branch `claude/search-query-clean-empty-state`):* **(a)** in full. A search that finished and found nothing now says so in the results area -- "No results for <query> in <mode>." (the query bidi-isolated) -- with the other Transcriptions choices when it read fewer than all and one-click re-runs of the same query in Variants, Fuzzy and the catalogue (the catalogue only where it is served and ready; its count, already looked up, is written onto its button): one empty state, `web/pages/search_empty_state.py`. Rows every filter hides say so too. "Ready to search." stays for a page where no search has finished. `_clear_refinement_chain` and `_exit_refine_mode` now clear `_zero_result_refine`, and the zero-in-scope state shows only while a chain exists. Tests: `tests/test_search_empty_state.py`. **Still open:** (b), (c), (d) as above.
 
 *Recheck 2026-12-10:* (b)-(d) still open; the Sefaria dialog is at `parallels.py:4141`, the drawer at `main.py:2327-2330`.
+
+*Fixed 2026-12-24 (branch `claude/community-tab-redesign-972c0d`):* **(d)**: the thumbs that did nothing are gone from My Edits. **Still open:** (b), (c).
 
 ## GS-105
 
@@ -4729,3 +4731,54 @@ Then, only where the catalogue is served and ready:
 
 Where the catalogue isn't served, Title stays. Unchanged: the public API and MCP
 (`search_mode='title'` is documented), and the desktop, whose Title also searches My Library.
+
+## GS-338
+
+**An identification a reader posted, once approved, becomes part of the manuscript's record** · Ideas and extensions · Accounts and community · ❌ Open · opened 2026-12-24
+
+Where: `web/community_feed.py`; `web/pages/community_post.py`; `web/components/readers_line.py`; `discoveries` table
+
+Kept for later (2026-12-24); not scheduled.
+
+**Today.** A reader posts an identification on the Community page, naming the manuscript and often the
+image. Browse names it in a "From readers" line above the page. The manuscript's own record does not
+change: its title stays "Unidentified", and the search by title, Browse by Identification and the
+exports do not know of it.
+
+**The idea.** An editor approves the post, and the identification then stands in the record, always
+marked as a reader's, with the reader's name and a link to the post. The library's own title is never
+replaced.
+
+**To settle first.**
+- What is approved: the post has free text only. Approving needs the work itself (from the list of works
+  that Browse by Identification uses, or free text when it is not there), the images it covers, and how sure it is.
+- Where it is kept: an approved identification as a row of its own in Supabase, pointing at the post, so
+  that taking it back leaves the post alone. A post without the reader's name gives none in the record.
+- Where it shows, in this order: the record on Browse, the manuscript's public page, Browse by
+  Identification, the title search, the exports, the desktop app. The search and Browse by Identification
+  read built files, so they would learn of it at the next build.
+- It is a reader's claim: it must not count as evidence in the computed identifications.
+- The reader is told when it is approved (the email notice, if they asked for it).
+
+## GS-339
+
+**An email to a reader when their post is answered or their correction reviewed** · Ideas and extensions · Accounts and community · ❌ Open · opened 2026-12-24
+
+Where: `web/community_notices.py`; `web/components/user_menu.py`
+
+Put off (2026-12-24): the notices in the account menu come first.
+
+**Today.** The account menu tells a signed-in reader of answers and of reviewed corrections. Someone who
+does not come back to the site does not learn of them.
+
+**The idea.** A reader can ask for an email about the same things, off until they ask, with a link in each
+email that stops them.
+
+**To settle first.**
+- A mail service: none is set up for the site.
+- Where the choice is kept: a new column or table, with its grants and row rules.
+- What sends it: a part of the server with rights of its own, since one reader's connection cannot read
+  another reader's address.
+- One email for several answers of a day, and none for the reader's own.
+- With it, what a reader has seen could move from the session to the database, so that a notice seen on
+  one device is not new on another.

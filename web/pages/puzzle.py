@@ -3647,6 +3647,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             # UNPUBLISH flow
             try:
                 from shared.puzzle_publish_service import unpublish_join
+                from web.community_feed import forget
                 from web.supabase_client import get_user_client
                 client = get_user_client()
                 # unpublish_join answers None when it is done: only INTERRUPTED
@@ -3656,6 +3657,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     ui.notify(tr('The change could not be saved. Check your connection and try again.'),
                               type='negative')
                     return
+                forget()  # the Community page reads again
                 doc_state['is_published'] = False
                 publish_btn.props('flat')
                 publish_btn.props(remove='color')
@@ -3680,6 +3682,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 try:
                     from shared.puzzle_publish_service import publish_join
                     from shared.puzzle_image_service import get_puzzle_image_service
+                    from web.community_feed import forget
                     from web.supabase_client import get_user_client
 
                     doc = await run.io_bound(joins.load_document, doc_state['current_doc_id'])
@@ -3693,6 +3696,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     img_svc = get_puzzle_image_service().for_browser(image_browser_key)
                     client = get_user_client()
                     published_id = await run.io_bound(publish_join, client, user_id, doc, img_svc)
+                    forget()  # the Community page reads again
                     if published_id is None:
                         return  # cancelled or app stopping: never a /puzzle?doc=None link
                     doc_state['is_published'] = True
@@ -3819,6 +3823,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     # Auto-unpublish from Supabase if published
                     try:
                         from shared.puzzle_publish_service import unpublish_join
+                        from web.community_feed import forget
                         from web.supabase_client import get_user_client
                         from web.auth_state import GlobalAuthState
                         if GlobalAuthState.is_logged_in():
@@ -3829,6 +3834,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                                 # A published copy may still be up: keep the saved one too.
                                 _not_confirmed()
                                 return
+                            forget()
                     except Exception:
                         pass  # Not published or not logged in — fine
                     deleted = await io_bound_result.io_bound(joins.delete_document, doc_id)
@@ -4515,6 +4521,23 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             publish_btn = ui.button(icon='publish', on_click=toggle_publish).props(
                 'dense flat dark round size=sm'
             ).tooltip(tr('Publish to Community'))
+
+            def ask_or_share():
+                """A question or a finding about the fragments on the canvas, on the Community page."""
+                from web.components.comment_dialog import create_comment_dialog
+                from web.pages.community_parts import describe
+                laid = []
+                for key, meta in puzzle_meta.items():
+                    sys_id = meta.get('sys_id') or key.split(',', 1)[0]
+                    laid.append((sys_id, describe(sys_id)[0] or meta.get('shelfmark') or ''))
+                if not laid:
+                    ui.notify(tr('Add a fragment first'), type='info')
+                    return
+                create_comment_dialog(laid[0][0], None, laid[0][1], others=laid[1:], can_comment=False).open()
+
+            ui.button(icon='comment', on_click=ask_or_share).props(
+                f'dense flat dark round size=sm aria-label="{tr("Ask or share with the community")}"'
+            ).tooltip(tr('Ask or share with the community'))
 
             async def _open_joins_dialog():
                 await refresh_docs_list()

@@ -32,7 +32,7 @@ from web.crawler_visibility import (
     should_mark_noindex,
 )
 from web.safe_storage import ensure_session_uuid, safe_user_get, safe_user_set, safe_user_pop
-from web.auth_state import GlobalAuthState
+from web.auth_state import GlobalAuthState, take_return
 from web.client_nav import make_link
 from web.perf_watch import SlowRequestTimingMiddleware, start_event_loop_lag_monitor
 from web.log_levels import quiet_request_loggers
@@ -3566,23 +3566,85 @@ async def corrections_page_route():
         from web.pages.corrections import create_corrections_page
         await create_corrections_page()
 
-@ui.page('/discoveries', title='Discoveries Center | Dicta Genizah Search')
-def discoveries_page_route():
+def _community_page(path: str, name: str, description: str | None = None, noindex: bool = False):
+    """The head and the layout of a Community page (web/pages/community*.py); returns its content column.
+    *name* is its title, in the page's language already."""
     safe_user_set('current_page', '/discoveries')
-    ui.add_head_html(page_meta(
-        '/discoveries',
-        title='Discoveries Center | Dicta Genizah Search',
-        description='Community-published Cairo Genizah discoveries: fragment joins, new identifications, and scholarly findings shared by researchers.',
-    ))
+    lang = _resolve_ui_language()
+    title = titled(lang, name)
+    ui.page_title(title)
+    ui.add_head_html(page_meta(path, title=title, description=description, noindex=noindex, lang=lang))
     ui.add_head_html(ANALYTICS_SCRIPT)
     ui.add_head_html(POSTHOG_SCRIPT)
     ui.add_head_html(COMMON_STYLES)
     ui.add_head_html(apply_theme_immediately())
+    return create_layout()
 
-    content = create_layout()
-    with content:
-        from web.pages.discoveries import create_discoveries_page
-        create_discoveries_page()
+
+@ui.page('/discoveries', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
+async def discoveries_page_route(show: str = ''):
+    lang = _resolve_ui_language()
+    with _community_page('/discoveries', tr_in(lang, 'Community'), tr_in(
+            lang, 'What readers of the Cairo Genizah found, asked and joined: identifications, questions, '
+                  'joins, corrected readings and notes on manuscripts.')):
+        from web.pages.community import create_community_page
+        await create_community_page(show)
+
+
+# Before the post's own address, whose id is a number
+@ui.page('/discoveries/share', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
+def community_share_route(kind: str = '', sys_id: str = '', page: int | None = None):
+    with _community_page('/discoveries/share', tr_in(_resolve_ui_language(), 'Share with the community'), noindex=True):
+        from web.pages.community_share import create_share_page
+        create_share_page(kind, sys_id, page)
+
+
+@ui.page('/discoveries/correction/{correction_id}', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
+async def community_correction_route(correction_id: int):
+    from web.client_guard import show_load_error
+    from web.community_feed import find_correction
+    from web.pages.community import one_now
+    from web.pages.community_post import create_correction_page, create_missing_page
+    found, answered = await one_now(find_correction, correction_id)
+    name = tr_in(_resolve_ui_language(), 'Corrected readings')
+    with _community_page(found.url if found else f'/discoveries/correction/{correction_id}',
+                         f'{found.place.shelfmark}: {name}' if found else name, noindex=True):
+        if not answered:
+            show_load_error(ui.column().classes('w-full'))
+        elif found:
+            create_correction_page(found, correction_id)
+        else:
+            create_missing_page()
+
+
+async def _community_post_page(post_id: int, edit: bool) -> None:
+    from web.client_guard import show_load_error
+    from web.community_feed import find_post
+    from web.pages.community import one_now
+    from web.pages.community_parts import plain
+    from web.pages.community_post import create_missing_page, create_post_page
+    from web.pages.community_share import create_edit_page
+    post, answered = await one_now(find_post, post_id)
+    # A page that shows no post is not for a search engine, and neither is the form
+    with _community_page(f'/discoveries/{post_id}', (post and post.title) or tr_in(_resolve_ui_language(), 'Community'),
+                         plain(post.text, 160) if post else None, noindex=edit or not post):
+        if not answered:
+            show_load_error(ui.column().classes('w-full'))
+        elif post:
+            (create_edit_page if edit else create_post_page)(post)
+        else:
+            create_missing_page()
+
+
+@ui.page('/discoveries/{post_id}', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
+async def community_post_route(post_id: int):
+    await _community_post_page(post_id, edit=False)
+
+
+@ui.page('/discoveries/{post_id}/edit', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
+async def community_edit_route(post_id: int):
+    await _community_post_page(post_id, edit=True)
+
 
 @ui.page('/admin', title='Admin — Dicta Genizah Search', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
 async def admin_page_route():
@@ -3740,7 +3802,7 @@ async def _oauth_complete_login(user, profile, session, status_label, show_error
     posthog_capture('login_success', {'method': 'google_oauth'})
     status_label.text = 'Login successful! Redirecting...'
     await asyncio.sleep(0.5)
-    ui.navigate.to('/')
+    ui.navigate.to(take_return())
 
 
 @ui.page('/auth/callback', response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)

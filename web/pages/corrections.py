@@ -7,7 +7,8 @@ User corrections and comments system: view, edit, and manage your contributions.
 
 import asyncio
 import logging
-from typing import Dict, List
+from datetime import datetime, timezone
+from typing import Dict
 
 from nicegui import run, ui
 from web.translations import tr
@@ -16,9 +17,7 @@ from web.supabase_client import (
     get_corrections,
     update_correction,
     get_comments,
-    get_client,
     get_user_client,
-    get_user_corrections_count,
     # Aliased: the page has closures of the same names, and calling the helper
     # by its own name from inside such a closure would recurse forever.
     delete_correction as sb_delete_correction,
@@ -26,44 +25,12 @@ from web.supabase_client import (
     update_comment as sb_update_comment,
 )
 from web.state import state
-from web.bounded_io import bounded_io_bound
 from web.client_guard import client_gone, show_load_error
+from web.community_feed import page_url
+from web.components.changed_words import draw_changes
 from web.components.typography import h1, h2, h3
 
 logger = logging.getLogger(__name__)
-
-# Max simultaneous leaderboard count queries. `run.io_bound` shares ONE
-# process-wide thread pool with every other offloaded call in the app, so an
-# unbounded fan-out of ~20 would crowd it out for concurrent visitors.
-_LEADERBOARD_COUNT_CONCURRENCY = 4
-
-# MODULE-LEVEL on purpose: the bound has to be process-wide. Constructing the
-# semaphore inside `fetch_leaderboard_users` gave every concurrent visitor their
-# own 4 slots, so the real ceiling was 4 x visitors -- which can still fill the
-# shared pool and delay search and image work. Do NOT move it back into the
-# function.
-#
-# Safe to build at import time (Python 3.10+ dropped the `loop` argument, and
-# `Semaphore.acquire` only touches the loop when it actually has to wait). Note
-# the flip side: `_LoopBoundMixin._get_loop` caches the loop on first CONTENDED
-# use and then raises if reused from a different loop. Production has one
-# long-lived loop so that is fine, but a test driving this through several
-# `asyncio.run()` calls must inject a fresh semaphore per loop.
-_LEADERBOARD_COUNT_SEMAPHORE = asyncio.Semaphore(_LEADERBOARD_COUNT_CONCURRENCY)
-
-
-def _fetch_top_profiles(limit: int) -> List[Dict]:
-    """Fetch the top-reputation profiles. Blocking -- call inside ``run.io_bound``.
-
-    Uses the anonymous module singleton client (`get_client`), which reads no
-    per-user storage, so it is safe off the event loop. Do NOT switch this to
-    `get_user_client()`: that reads `safe_user_get('auth_session')`, which
-    degrades to anonymous in a worker thread (see web/safe_storage.py).
-    """
-    client = get_client()
-    response = client.table('profiles').select('*').order('reputation', desc=True).limit(limit).execute()
-    return response.data or []
-
 
 # ---------------------------------------------------------------------------
 # Write actions behind the page's click handlers.
@@ -124,65 +91,10 @@ def _save_comment_action(comment_id: int, content: str, dialog) -> None:
     ui.navigate.reload()
 
 
-async def fetch_leaderboard_users(limit: int = 20) -> List[Dict]:
-    """Top contributors with their approved-correction counts, fetched OFF the event loop.
-
-    PERF: this replaces a sequential in-render fanout -- one
-    profiles query followed by up to `limit` `get_user_corrections_count`
-    queries, all executed synchronously ON the event loop while the page was
-    being constructed. uvicorn runs a SINGLE worker, so that stalled every
-    other concurrent request (static assets, `/api/*`) for the duration, which
-    is why `/corrections` was the slowest route. The counts now fan out
-    concurrently in the thread pool, so wall time is ~2 round trips instead of
-    ~21, and none of it occupies the loop.
-
-    Counts are exact (per-user `count='exact'`), deliberately not collapsed into
-    one `in_()` query: a single fetch of author_id rows would be subject to
-    PostgREST's default row cap and could silently undercount a prolific author.
-    A server-side aggregate RPC (as `get_list_item_counts` does for lists) would
-    be the better long-term fix, but that needs a Supabase migration.
-
-    Concurrency is BOUNDED by the module-level `_LEADERBOARD_COUNT_SEMAPHORE`.
-    `run.io_bound` submits to NiceGUI's single process-wide `ThreadPoolExecutor`,
-    so firing all ~20 counts at once would occupy most of that shared pool;
-    several concurrent visitors could then starve unrelated offloaded work (image
-    resolution, search execution) and pile load onto Supabase. The semaphore is
-    shared across requests deliberately -- a per-call one would bound each visitor
-    to 4 but leave the process ceiling at 4 x visitors.
-    """
-    # The profiles query is offloaded too, so it sits under the SAME process-wide
-    # bound -- otherwise the real ceiling is "one unbounded profile read per
-    # visitor, plus 4 counts", and enough simultaneous visitors can still occupy
-    # the shared pool.
-    #
-    # `bounded_io_bound` rather than `async with ...: run.io_bound(...)`: the
-    # latter releases the permit when THIS coroutine unwinds, but `run.io_bound`
-    # swallows CancelledError and returns while its thread keeps working, so a
-    # teardown mid-fetch would free the slot with the request still in flight.
-    users = await bounded_io_bound(_LEADERBOARD_COUNT_SEMAPHORE, _fetch_top_profiles, limit)
-    if not users:
-        return []
-    ids = [u.get('id') for u in users]
-    countable = [uid for uid in ids if uid]
-
-    async def _count(uid):
-        return await bounded_io_bound(_LEADERBOARD_COUNT_SEMAPHORE, get_user_corrections_count, uid)
-
-    results = await asyncio.gather(
-        *[_count(uid) for uid in countable],
-        return_exceptions=True,
-    )
-    counts: Dict[str, int] = {}
-    for uid, result in zip(countable, results):
-        if isinstance(result, BaseException) or result is None:
-            # get_user_corrections_count already degrades to 0; None means the
-            # app is shutting down mid-flight. Either way show 0, never crash.
-            counts[uid] = 0
-        else:
-            counts[uid] = int(result)
-    for u in users:
-        u['_corrections_count'] = counts.get(u.get('id'), 0)
-    return users
+def _review_stamp() -> Dict:
+    """Who reviewed, and when. The database fills it in for reviewers and editors but not for an admin, and
+    without it the correction's author is not told (web/community_notices.py)."""
+    return {'reviewed_by': GlobalAuthState.get_user_id(), 'reviewed_at': datetime.now(timezone.utc).isoformat()}
 
 
 def get_shelfmark_for_id(sys_id: str) -> tuple:
@@ -247,7 +159,7 @@ async def create_corrections_page():
                         with ui.column().classes('gap-0'):
                             # Changed to H3
                             h3(user.get('full_name') or user.get('username') or '', classes='font-bold')
-                            ui.label(f"{tr('Role')}: {user.get('role', 'contributor').title()} | {tr('Reputation')}: {user.get('reputation', 0)}").classes('text-sm').style('color: var(--text-secondary);')
+                            ui.label(f"{tr('Role')}: {user.get('role', 'contributor').title()}").classes('text-sm').style('color: var(--text-secondary);')
 
                     def handle_logout():
                         do_logout()
@@ -257,13 +169,11 @@ async def create_corrections_page():
                     ui.button(tr('Logout'), on_click=handle_logout).props('flat color=negative')
 
             # Tabs for different views
-            leaderboard_tab_name = tr('Leaderboard')
             with ui.tabs().classes('w-full') as tabs:
                 my_edits_tab = ui.tab(tr('My Edits'))
                 my_comments_tab = ui.tab(tr('My Comments'))
                 if user.get('role') in ('reviewer', 'editor', 'admin'):
                     review_tab = ui.tab(tr('Review'))
-                leaderboard_tab = ui.tab(leaderboard_tab_name)  # noqa: F841 -- panel key below
 
             with ui.tab_panels(tabs, value=my_edits_tab).classes('w-full'):
                 # My Edits panel
@@ -278,28 +188,6 @@ async def create_corrections_page():
                 if user.get('role') in ('reviewer', 'editor', 'admin'):
                     with ui.tab_panel(review_tab):
                         create_review_view()
-
-                # Leaderboard panel — builds the spinner and returns its loader;
-                # the fetch starts on first activation of the tab (below).
-                with ui.tab_panel(leaderboard_tab):
-                    load_leaderboard = create_leaderboard_view()
-
-            leaderboard_started = False
-
-            async def _on_tab_change(event):
-                """Start the leaderboard fetch once, the first time its tab is shown.
-
-                `ui.tabs`'s value is the tab NAME (a str), not the Tab element --
-                `ui.tab(name)` stores it in `_props['name']` -- so compare against
-                the name we passed in.
-                """
-                nonlocal leaderboard_started
-                if leaderboard_started or event.value != leaderboard_tab_name:
-                    return
-                leaderboard_started = True
-                await load_leaderboard()
-
-            tabs.on_value_change(_on_tab_change)
 
         def create_my_edits_view():
             """View user's own corrections/edits."""
@@ -330,6 +218,7 @@ async def create_corrections_page():
                                 'document_id': c.get('sys_id'),
                                 'system_id': c.get('sys_id'),
                                 'page_number': c.get('page_number'),
+                                'ie_id': c.get('ie_id'),
                                 'original_text': c.get('original_text'),
                                 'corrected_text': c.get('corrected_text'),
                                 'notes': c.get('notes'),
@@ -413,8 +302,8 @@ async def create_corrections_page():
                             ui.icon('description').classes('text-lg').style('color: var(--primary-600);')
 
                             # Link to browse page
-                            def go_to_browse(sid=doc_id, pnum=page_num):
-                                ui.navigate.to(f'/browse?sys_id={sid}&page={pnum}')
+                            def go_to_browse(url=page_url(corr)):
+                                ui.navigate.to(url)
 
                             with ui.element('a').classes('cursor-pointer hover:underline').on('click', go_to_browse):
                                 ui.label(f"{shelfmark}").classes('font-medium text-primary')
@@ -424,59 +313,29 @@ async def create_corrections_page():
                         if title:
                             ui.label(title).classes('text-sm').style('color: var(--text-tertiary);')
 
-                        # Expandable text sections
-                        if corr.get('original_text'):
-                            with ui.expansion(tr('Original'), icon='article').classes('w-full').props('dense'):
-                                ui.label(corr['original_text']).classes('font-mono text-sm whitespace-pre-wrap').style('direction: rtl; text-align: right;')
-
+                        # What the correction changed, drawn when it is opened
                         if corr.get('corrected_text'):
-                            with ui.expansion(tr('Corrected'), icon='edit').classes('w-full').props('dense'):
-                                ui.label(corr['corrected_text']).classes('font-mono text-sm whitespace-pre-wrap').style('direction: rtl; text-align: right;')
+                            with ui.expansion(tr('See the changes'), icon='difference').classes('w-full').props(
+                                    'dense') as changes:
+                                shown = ui.element('div').classes('w-full')
+
+                            def show_changes(event, row=corr, host=shown):
+                                if event.value and not host.default_slot.children:
+                                    with host:
+                                        draw_changes(row.get('original_text'), row['corrected_text'])
+                            changes.on_value_change(show_changes)
 
                         if corr.get('notes'):
                             ui.label(f"{tr('Notes')}: {corr['notes']}").classes('text-sm').style('color: var(--text-secondary);')
 
-                    # Right side - votes, date and actions
+                    # Right side - date and actions
                     with ui.column().classes('items-end gap-2'):
-                        # Voting section
-                        upvotes = corr.get('upvotes', 0)
-                        downvotes = corr.get('downvotes', 0)
-                        user_vote = corr.get('user_vote')  # 1, -1, or None
-                        corr_id = corr.get('id')
-
-                        with ui.row().classes('items-center gap-1'):
-                            def do_vote(vote_val: int, cid=corr_id):
-                                # Voting feature not yet migrated to Supabase
-                                ui.notify(tr('Voting feature coming soon'), type='info')
-
-                            def upvote(cid=corr_id):
-                                do_vote(1, cid)
-
-                            def downvote(cid=corr_id):
-                                do_vote(-1, cid)
-
-                            # Upvote button
-                            upvote_btn = ui.button(icon='thumb_up', on_click=upvote).props('flat round dense size=sm')
-                            if user_vote == 1:
-                                upvote_btn.props('color=primary')
-                            upvote_btn.tooltip(tr('Upvote'))
-
-                            ui.label(str(upvotes)).classes('text-sm min-w-[20px] text-center').style('color: var(--success);')
-
-                            # Downvote button
-                            downvote_btn = ui.button(icon='thumb_down', on_click=downvote).props('flat round dense size=sm')
-                            if user_vote == -1:
-                                downvote_btn.props('color=negative')
-                            downvote_btn.tooltip(tr('Downvote'))
-
-                            ui.label(str(downvotes)).classes('text-sm min-w-[20px] text-center').style('color: var(--danger);')
-
                         ui.label(corr.get('created_at', '')[:10]).classes('text-sm').style('color: var(--text-tertiary);')
 
                         with ui.row().classes('gap-1'):
                             # View in browse
-                            def view_in_browse(sid=doc_id, pnum=page_num):
-                                ui.navigate.to(f'/browse?sys_id={sid}&page={pnum}')
+                            def view_in_browse(url=page_url(corr)):
+                                ui.navigate.to(url)
 
                             ui.button(icon='visibility', on_click=view_in_browse).props('flat round dense').tooltip(tr('View in Browse'))
 
@@ -595,6 +454,7 @@ async def create_corrections_page():
                                 'id': c.get('id'),
                                 'document_id': c.get('sys_id'),
                                 'page_number': c.get('page_number'),
+                                'ie_id': c.get('ie_id'),
                                 'content': c.get('content', ''),
                                 'comment_type': c.get('scope', 'general'),
                                 'created_at': c.get('created_at', '')
@@ -654,10 +514,7 @@ async def create_corrections_page():
                         with ui.row().classes('items-center gap-2'):
                             ui.icon('description').classes('text-lg').style('color: var(--primary-600);')
 
-                            def go_to_browse(sid=doc_id, pnum=page_num):
-                                url = f'/browse?sys_id={sid}'
-                                if pnum:
-                                    url += f'&page={pnum}'
+                            def go_to_browse(url=page_url(comment)):
                                 ui.navigate.to(url)
 
                             with ui.element('a').classes('cursor-pointer hover:underline').on('click', go_to_browse):
@@ -680,10 +537,7 @@ async def create_corrections_page():
 
                         with ui.row().classes('gap-1'):
                             # View in browse
-                            def view_in_browse(sid=doc_id, pnum=page_num):
-                                url = f'/browse?sys_id={sid}'
-                                if pnum:
-                                    url += f'&page={pnum}'
+                            def view_in_browse(url=page_url(comment)):
                                 ui.navigate.to(url)
 
                             ui.button(icon='visibility', on_click=view_in_browse).props('flat round dense').tooltip(tr('View in Browse'))
@@ -746,6 +600,7 @@ async def create_corrections_page():
                         'document_id': c.get('sys_id'),
                         'system_id': c.get('sys_id'),
                         'page_number': c.get('page_number'),
+                        'ie_id': c.get('ie_id'),
                         'original_text': c.get('original_text'),
                         'corrected_text': c.get('corrected_text'),
                         'notes': c.get('notes'),
@@ -777,8 +632,8 @@ async def create_corrections_page():
                         with ui.column().classes('w-full gap-3'):
                             with ui.row().classes('w-full items-center justify-between'):
                                 with ui.row().classes('items-center gap-2'):
-                                    def go_to_browse(sid=doc_id, pnum=page_num):
-                                        ui.navigate.to(f'/browse?sys_id={sid}&page={pnum}')
+                                    def go_to_browse(url=page_url(corr)):
+                                        ui.navigate.to(url)
 
                                     with ui.element('a').classes('cursor-pointer hover:underline').on('click', go_to_browse):
                                         ui.label(f"{shelfmark}").classes('font-bold text-primary')
@@ -803,14 +658,7 @@ async def create_corrections_page():
                                             score_color = 'var(--success)' if vote_score > 0 else 'var(--danger)'
                                             ui.label(f"({'+' if vote_score > 0 else ''}{vote_score})").classes('text-sm ml-2').style(f'color: {score_color};')
 
-                            with ui.row().classes('w-full gap-4'):
-                                with ui.column().classes('flex-1'):
-                                    ui.label(tr('Original')).classes('font-medium text-sm')
-                                    ui.label(corr.get('original_text', '-')).classes('font-mono text-sm p-2 rounded whitespace-pre-wrap').style('background: var(--surface-secondary); direction: rtl; text-align: right;')
-
-                                with ui.column().classes('flex-1'):
-                                    ui.label(tr('Corrected')).classes('font-medium text-sm')
-                                    ui.label(corr.get('corrected_text', '-')).classes('font-mono text-sm p-2 rounded whitespace-pre-wrap').style('background: var(--surface-secondary); direction: rtl; text-align: right;')
+                            draw_changes(corr.get('original_text'), corr.get('corrected_text'))
 
                             if corr.get('notes'):
                                 ui.label(f"{tr('Notes')}: {corr['notes']}").style('color: var(--text-secondary);')
@@ -821,7 +669,8 @@ async def create_corrections_page():
                                 try:
                                     result = update_correction(c['id'], {
                                         'status': 'approved',
-                                        'notes': notes.value or None
+                                        'notes': notes.value or None,
+                                        **_review_stamp(),
                                     })
                                     if "error" in result:
                                         ui.notify(result["error"], type='negative')
@@ -836,7 +685,8 @@ async def create_corrections_page():
                                     rejection_text = notes.value or tr('Rejected by reviewer')
                                     result = update_correction(c['id'], {
                                         'status': 'rejected',
-                                        'notes': rejection_text
+                                        'notes': rejection_text,
+                                        **_review_stamp(),
                                     })
                                     if "error" in result:
                                         ui.notify(result["error"], type='negative')
@@ -849,77 +699,6 @@ async def create_corrections_page():
                             with ui.row().classes('gap-2'):
                                 ui.button(tr('Approve'), on_click=approve).props('color=positive')
                                 ui.button(tr('Reject'), on_click=reject).props('color=negative flat')
-
-        def create_leaderboard_view():
-            """Show top contributors.
-
-            The fetch is deferred and runs off the event loop (see
-            `fetch_leaderboard_users`); only rendering happens on the loop.
-            """
-            leaderboard_container = ui.column().classes('w-full')
-
-            with leaderboard_container:
-                with ui.column().classes('w-full items-center py-8'):
-                    ui.spinner('dots', size='lg', color='primary')
-                    ui.label(tr('Loading leaderboard...')).classes('mt-2').style('color: var(--text-secondary);')
-
-            def render_leaderboard(users: List[Dict]) -> None:
-                leaderboard_container.clear()
-                with leaderboard_container:
-                    # Changed to H3
-                    h3(tr('Top Contributors'), classes='text-xl font-bold mb-4')
-
-                    if not users:
-                        ui.label(tr('No contributors yet')).style('color: var(--text-secondary);')
-                    else:
-                        for i, contributor in enumerate(users, 1):
-                            with ui.card().classes('w-full p-3 mb-2'):
-                                with ui.row().classes('w-full items-center justify-between'):
-                                    with ui.row().classes('items-center gap-3'):
-                                        if i == 1:
-                                            ui.icon('emoji_events').style('color: gold;')
-                                        elif i == 2:
-                                            ui.icon('emoji_events').style('color: silver;')
-                                        elif i == 3:
-                                            ui.icon('emoji_events').style('color: #cd7f32;')
-                                        else:
-                                            ui.label(f"#{i}").classes('w-6 text-center')
-
-                                        ui.label(contributor.get('full_name') or contributor.get('username') or 'Unknown').classes('font-medium')
-
-                                    with ui.row().classes('items-center gap-4'):
-                                        ui.label(f"{contributor.get('_corrections_count', 0)} {tr('corrections')}").style('color: var(--text-secondary);')
-                                        ui.badge(f"{contributor.get('reputation', 0)} pts").props('color=primary')
-
-            async def load_leaderboard():
-                """Fetch + render. Started on first activation of the tab, not on page build."""
-                try:
-                    users = await fetch_leaderboard_users()
-                    if users is None:
-                        return  # app shutting down mid-flight
-                    if client_gone(leaderboard_container):
-                        return  # navigated away while fetching
-                    render_leaderboard(users)
-                except RuntimeError as e:
-                    logger.debug("leaderboard render skipped (client gone): %s", e)
-                except Exception as e:
-                    logger.warning("leaderboard load failed: %s", e, exc_info=False)
-                    # The error path mutates the UI too, so it needs the same guard.
-                    if client_gone(leaderboard_container):
-                        return
-                    try:
-                        leaderboard_container.clear()
-                        with leaderboard_container:
-                            ui.label(f"{tr('Error loading leaderboard')}: {str(e)}").style('color: var(--danger);')
-                    except RuntimeError:
-                        pass
-
-            # Hand the loader back to the caller, which wires it to tab activation.
-            # Deliberately NOT started here: this panel is built while the page is
-            # constructed but the Leaderboard tab is NOT the default, so eagerly
-            # firing the fan-out would spend up to `limit` Supabase queries and
-            # occupy the shared thread pool for a tab most visitors never open.
-            return load_leaderboard
 
         # Initial render
         refresh_page()

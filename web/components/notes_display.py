@@ -12,12 +12,14 @@ Supports:
 
 import logging
 import re
+import unicodedata
 import asyncio
 from nicegui import run, ui
 from web.tool_icons import tool_icon
 from web.translations import tr
 from web.auth_state import GlobalAuthState
 from web.supabase_client import get_comments, get_user_client
+from web.components.readers_line import draw_readers_line
 from web.components.translate_button import detect_language, translate_text
 from typing import Optional, List
 
@@ -27,6 +29,12 @@ logger = logging.getLogger(__name__)
 # Pattern to match shelfmark mentions: [[shelfmark:xxx|id:yyy]]
 SHELFMARK_MENTION_PATTERN = re.compile(r'\[\[shelfmark:([^\]|]+)\|id:([^\]]+)\]\]')
 _CONTEXT_UNSET = object()
+
+
+def _direction(text: str) -> str:
+    """The way a comment reads: its first letter's."""
+    first = next((d for d in map(unicodedata.bidirectional, text or '') if d in ('L', 'R', 'AL')), 'R')
+    return 'ltr' if first == 'L' else 'rtl'
 
 
 def render_content_with_mentions(content: str, container_classes: str = '', container_style: str = '', show_translate: bool = False):
@@ -356,7 +364,7 @@ def create_comment_card(comment: dict):
         # Content with shelfmark mentions rendered as links + translate button
         render_content_with_mentions(
             content,
-            container_style='direction: rtl; text-align: right; color: var(--text-secondary);',
+            container_style=f'direction: {_direction(content)}; text-align: start; color: var(--text-secondary);',
             show_translate=True
         )
 
@@ -400,7 +408,7 @@ def create_reply_item(reply: dict):
             render_content_with_mentions(
                 content,
                 container_classes='text-xs',
-                container_style='direction: rtl; text-align: right; color: var(--text-tertiary);',
+                container_style=f'direction: {_direction(content)}; text-align: start; color: var(--text-tertiary);',
                 show_translate=True
             )
 
@@ -437,19 +445,28 @@ def create_notes_button(
             )
             dialog = ui.dialog()
 
-            with dialog, ui.card().classes('w-96 max-h-96'):
+            with dialog, ui.card().classes('w-96').style('max-height: 85vh;'):
                 with ui.row().classes('w-full items-center justify-between p-4 border-b'):
                     ui.label(tr('Notes & Comments')).classes('font-bold')
                     ui.button(icon='close', on_click=dialog.close).props('flat round dense')
 
                 with ui.scroll_area().classes('w-full').style('height: 300px;'):
                     with ui.column().classes('w-full gap-2 p-4'):
+                        draw_readers_line(document_id)
                         if not comments:
                             with ui.row().classes('w-full justify-center'):
                                 ui.label(tr('No comments yet')).classes('text-sm').style('color: var(--text-muted);')
                         else:
                             for comment in comments:
                                 create_comment_card(comment)
+
+                def write():
+                    from web.components.comment_dialog import create_comment_dialog
+                    dialog.close()
+                    with container:
+                        create_comment_dialog(document_id, page_number, shelfmark, on_submit=check_comments,
+                                              ie_id=ie_id).open()
+                ui.button(tr('Comment or ask'), icon='comment', on_click=write).props('flat no-caps color=primary')
 
             dialog.open()
 

@@ -137,7 +137,7 @@ from web.passage_assets import (passage_available, get_passage_searcher,
 # one dedicated ThreadPoolExecutor, one timeout ceiling, for BOTH surfaces.
 from web.research_jobs import ResearchJobError, run_research_call, with_request_settings
 from web.pages import parallels_cues, parallels_stages
-from web.pages.search_results import page_browse_url
+from web.pages.search_results import page_browse_url, result_page_ids
 from web.components.results_trail import (MAX_ITEMS as TRAIL_MAX_ITEMS, TrailItem, get_trail, keep_trail,
                                          short_text, short_title, trail_params)
 from web import variant_preferences
@@ -250,6 +250,14 @@ def _match_url(item, sys_id) -> str:
     A bare ``/browse?sys_id=`` opens page 1 of the first volume, which in a manuscript of many
     pages is rarely the page that matched."""
     return page_browse_url(sys_id, item, state.meta_mgr, item.get('text', ''))
+
+
+def _match_page(item) -> dict:
+    """The page a parallel matched, for what is written about it there: its number as Browse counts
+    them (None when it is not known) and its volume."""
+    _fl_id, ie_id, p_num = result_page_ids(item, state.meta_mgr)
+    return {'page_number': int(p_num) if str(p_num or '').isdigit() else None, 'ie_id': ie_id or None}
+
 
 def _best_item(items):
     """The group's highest-scoring match: the one its shelfmark link and its place in the
@@ -6432,14 +6440,14 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                             from web.components import create_edit_button, create_comment_button
                             create_edit_button(
                                 document_id=sys_id,
-                                page_number=1,  # Page unknown in parallels
+                                page_number=_match_page(item)['page_number'] or 1, ie_id=_match_page(item)['ie_id'],
                                 original_text=ms_text_clean,
                                 shelfmark=shelfmark,
                                 size='sm'
                             )
                             create_comment_button(
                                 document_id=sys_id,
-                                page_number=1,
+                                **_match_page(item),
                                 shelfmark=shelfmark,
                                 size='sm'
                             )
@@ -6662,14 +6670,14 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                     from web.components import create_edit_button, create_comment_button
                     create_edit_button(
                         document_id=sys_id,
-                        page_number=1,  # Page unknown in parallels
+                        page_number=_match_page(item)['page_number'] or 1, ie_id=_match_page(item)['ie_id'],
                         original_text=ms_text_clean,
                         shelfmark=shelfmark,
                         size='sm'
                     )
                     create_comment_button(
                         document_id=sys_id,
-                        page_number=1,
+                        **_match_page(item),
                         shelfmark=shelfmark,
                         size='sm'
                     )

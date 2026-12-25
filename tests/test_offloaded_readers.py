@@ -8,13 +8,11 @@ static assets -- while burning no CPU (hence prod showing `load average: 0.03`
 during multi-second responses).
 
 A first fix removed the invalid `await <sync fn>()` but left the blocking
-reads on the loop. Four issues remained; these tests pin the corrections:
+reads on the loop. These tests pin the corrections:
 
   - blocking reads now run in a worker AND keep their auth context, via an
       explicit `client=` threaded from the event loop (a bare `run.io_bound`
       would degrade to anonymous and silently drop user-scoped rows).
-  - the leaderboard fan-out is bounded (shared thread pool) and deferred until
-      its tab is actually opened.
   - post-I/O rendering is guarded against client teardown.
   - slow-request timing is genuinely outermost, so a short-circuited crawler
       403 is still counted.
@@ -206,223 +204,6 @@ def test_offloaded_read_does_not_stall_an_event_loop_ticker():
 
 
 # ---------------------------------------------------------------------------
-# Leaderboard: bounded concurrency + lazy start + guarded render
-# ---------------------------------------------------------------------------
-
-def _instrument_leaderboard(monkeypatch, corrections, n_profiles=20):
-    """Wire fakes and return a live peak-concurrency counter.
-
-    Counts concurrency INSIDE the blocking functions, on the worker threads, so
-    the real `bounded_io_bound` + real semaphore + real thread pool are all
-    exercised. (An earlier version faked `run.io_bound` and skipped the profiles
-    call -- which is precisely why it could not see the unbounded profile read.)
-
-    Injects a FRESH module-level semaphore: `_LoopBoundMixin._get_loop` caches the
-    loop on first contended use and raises if reused from another loop, and each
-    test drives its own `asyncio.run`.
-    """
-    import threading
-    import time as real_time
-
-    profiles = [{'id': f'u{i}', 'reputation': i} for i in range(n_profiles)]
-    monkeypatch.setattr(
-        corrections, '_LEADERBOARD_COUNT_SEMAPHORE',
-        asyncio.Semaphore(corrections._LEADERBOARD_COUNT_CONCURRENCY),
-    )
-
-    stats = {'in_flight': 0, 'peak': 0}
-    lock = threading.Lock()
-
-    def _enter():
-        with lock:
-            stats['in_flight'] += 1
-            stats['peak'] = max(stats['peak'], stats['in_flight'])
-
-    def _exit():
-        with lock:
-            stats['in_flight'] -= 1
-
-    def fake_profiles(limit):
-        _enter()
-        try:
-            real_time.sleep(0.02)
-            return list(profiles)
-        finally:
-            _exit()
-
-    def fake_count(uid):
-        _enter()
-        try:
-            real_time.sleep(0.02)
-            return 1
-        finally:
-            _exit()
-
-    monkeypatch.setattr(corrections, '_fetch_top_profiles', fake_profiles)
-    monkeypatch.setattr(corrections, 'get_user_corrections_count', fake_count)
-    return stats
-
-
-def test_leaderboard_concurrency_is_bounded(monkeypatch):
-    """No more than _LEADERBOARD_COUNT_CONCURRENCY counts may run at once.
-
-    `run.io_bound` shares ONE process-wide thread pool with the rest of the app,
-    so an unbounded ~20-wide fan-out could starve unrelated offloaded work.
-    """
-    corrections = pytest.importorskip('web.pages.corrections')
-    limit = corrections._LEADERBOARD_COUNT_CONCURRENCY
-    assert limit <= 8, 'bound should stay small relative to the shared pool'
-
-    stats = _instrument_leaderboard(monkeypatch, corrections)
-    users = asyncio.run(corrections.fetch_leaderboard_users(limit=20))
-
-    assert len(users) == 20
-    assert stats['peak'] <= limit, f"peak {stats['peak']} exceeded the bound {limit}"
-
-
-def test_leaderboard_bound_holds_across_concurrent_visitors(monkeypatch):
-    """The bound must be PROCESS-wide, not per-invocation.
-
-    Regression: the semaphore was built inside
-    `fetch_leaderboard_users`, so every concurrent visitor got their own 4 slots
-    and the real ceiling was 4 x visitors -- enough to fill NiceGUI's shared
-    thread pool and delay search and image work. Three simultaneous visitors on
-    ONE event loop (which is all production has) must still total <= 4.
-    """
-    corrections = pytest.importorskip('web.pages.corrections')
-    limit = corrections._LEADERBOARD_COUNT_CONCURRENCY
-    stats = _instrument_leaderboard(monkeypatch, corrections)
-
-    async def three_visitors():
-        return await asyncio.gather(*[
-            corrections.fetch_leaderboard_users(limit=20) for _ in range(3)
-        ])
-
-    results = asyncio.run(three_visitors())
-
-    assert [len(r) for r in results] == [20, 20, 20]
-    assert stats['peak'] <= limit, (
-        f"combined peak {stats['peak']} exceeded the process-wide bound {limit} -- "
-        'the semaphore is per-invocation again'
-    )
-
-
-def test_leaderboard_profile_reads_are_also_bounded(monkeypatch):
-    """The initial profiles query must sit under the bound too.
-
-    Regression: `_fetch_top_profiles` was offloaded
-    BEFORE acquiring the semaphore, so the true ceiling was "one unbounded profile
-    read per visitor, plus 4 counts".
-
-    Uses 8 simultaneous visitors deliberately: their profile reads all start at
-    once, so an unbounded version peaks at 8 while the bounded one cannot exceed
-    4. Three visitors would NOT discriminate -- 3 unbounded profile reads stay
-    under the bound by luck.
-    """
-    corrections = pytest.importorskip('web.pages.corrections')
-    limit = corrections._LEADERBOARD_COUNT_CONCURRENCY
-    stats = _instrument_leaderboard(monkeypatch, corrections, n_profiles=2)
-
-    async def many_visitors():
-        return await asyncio.gather(*[
-            corrections.fetch_leaderboard_users(limit=2) for _ in range(8)
-        ])
-
-    results = asyncio.run(many_visitors())
-
-    assert len(results) == 8
-    assert stats['peak'] <= limit, (
-        f"combined peak {stats['peak']} exceeded {limit} -- the profiles read is "
-        'outside the shared bound'
-    )
-
-
-def test_every_leaderboard_offload_goes_through_the_bounded_helper():
-    """Both offloaded calls must use `bounded_io_bound` with the shared semaphore.
-
-    A bare `async with semaphore: await run.io_bound(...)` releases the permit
-    when the CALLER unwinds, and `run.io_bound` swallows CancelledError and
-    returns while its thread keeps working -- so a teardown mid-fetch frees the
-    slot with the request still in flight.
-    """
-    corrections = pytest.importorskip('web.pages.corrections')
-    src = inspect.getsource(corrections.fetch_leaderboard_users)
-
-    assert 'async with _LEADERBOARD_COUNT_SEMAPHORE' not in src, \
-        'raw `async with` on the semaphore releases the permit too early'
-    assert src.count('bounded_io_bound(_LEADERBOARD_COUNT_SEMAPHORE') == 2, \
-        'expected exactly two bounded offloads (profiles + counts)'
-    # Look at CODE only -- the docstring legitimately discusses `run.io_bound`.
-    code = '\n'.join(
-        line for line in src.splitlines() if not line.lstrip().startswith('#')
-    )
-    assert 'await run.io_bound(' not in code, 'an unbounded run.io_bound call remains'
-
-
-def test_discovery_responses_use_the_bounded_helper():
-    import pathlib
-    src = pathlib.Path('web/pages/discoveries.py').read_text(encoding='utf-8')
-    assert 'bounded_io_bound(\n' in src or 'bounded_io_bound(' in src
-    assert 'async with _RESPONSES_FETCH_SEMAPHORE' not in src, \
-        'raw `async with` releases the permit before the worker finishes'
-
-
-def test_leaderboard_semaphore_is_module_level():
-    """Pins the fix structurally as well as behaviourally."""
-    corrections = pytest.importorskip('web.pages.corrections')
-    assert isinstance(corrections._LEADERBOARD_COUNT_SEMAPHORE, asyncio.Semaphore)
-    src = inspect.getsource(corrections.fetch_leaderboard_users)
-    assert 'asyncio.Semaphore(' not in src, \
-        'fetch_leaderboard_users constructs its own semaphore -- the bound must be shared'
-    assert '_LEADERBOARD_COUNT_SEMAPHORE' in src, 'the shared semaphore is not acquired'
-
-
-def test_leaderboard_view_returns_loader_and_does_not_fetch_eagerly():
-    """create_leaderboard_view must hand back a loader, not start the fetch itself.
-
-    The Leaderboard tab is not the default, so building the panel must not spend
-    up to `limit` Supabase queries for a tab most visitors never open.
-    """
-    corrections = pytest.importorskip('web.pages.corrections')
-    src = inspect.getsource(corrections.create_corrections_page)
-
-    assert 'return load_leaderboard' in src, 'view no longer returns its loader'
-    assert 'load_leaderboard = create_leaderboard_view()' in src, 'caller does not capture the loader'
-    assert 'tabs.on_value_change(_on_tab_change)' in src, 'loader is not wired to tab activation'
-    assert 'asyncio.ensure_future(_deferred_load_leaderboard' not in src, \
-        'leaderboard is still started eagerly at page build'
-
-
-def test_leaderboard_tab_gate_compares_against_the_tab_name():
-    """`ui.tabs`'s value is the tab NAME (str), not the Tab element.
-
-    `ui.tab(name)` stores it in `_props['name']`, so comparing the event value to
-    the Tab object would never match and the leaderboard would never load.
-    """
-    corrections = pytest.importorskip('web.pages.corrections')
-    src = inspect.getsource(corrections.create_corrections_page)
-    assert 'event.value != leaderboard_tab_name' in src, \
-        'tab gate must compare the event value to the tab NAME string'
-
-
-def test_leaderboard_render_is_inside_the_teardown_guard():
-    """Rendering happens after lengthy I/O, so it needs the teardown guard.
-
-    Without it, a user closing the tab mid-fetch produces an unhandled NiceGUI
-    RuntimeError from mutating a torn-down client.
-    """
-    corrections = pytest.importorskip('web.pages.corrections')
-    src = inspect.getsource(corrections.create_corrections_page)
-    loader = src.split('async def load_leaderboard()', 1)[1].split('return load_leaderboard', 1)[0]
-
-    assert 'client_gone(' in loader, 'no teardown guard around leaderboard render'
-    assert 'except RuntimeError' in loader, 'teardown RuntimeError is not handled'
-    # The error branch mutates the UI too and must be guarded as well.
-    error_branch = loader.split('except Exception', 1)[1]
-    assert 'client_gone(' in error_branch, 'error-render path lacks the teardown guard'
-
-
-# ---------------------------------------------------------------------------
 # Every deferred loader guards its render and threads a client
 # ---------------------------------------------------------------------------
 
@@ -437,7 +218,6 @@ DEFERRED_LOADERS = [
     ('web.pages.corrections', '_deferred_load_edits'),
     ('web.pages.corrections', '_deferred_load_comments'),
     ('web.pages.home', '_deferred_load_recent'),
-    ('web.pages.discoveries', '_deferred_responses'),
 ]
 
 
@@ -552,36 +332,19 @@ def test_home_passes_the_auth_decision_into_the_worker():
 
 
 # ---------------------------------------------------------------------------
-# Discovery responses: gated + bounded
+# The Community pages: every read bounded, no answers read by the front page
 # ---------------------------------------------------------------------------
 
-def test_discovery_responses_are_gated_on_expansion_open():
-    """A 50-card feed must not fire 50 Supabase reads on load.
-
-    NiceGUI builds expansion content eagerly, so an unconditional
-    `ensure_future` per card ran one read per card regardless of whether the
-    visitor ever opened it.
-    """
+def test_the_community_pages_read_through_one_small_bound():
     import pathlib
-    src = pathlib.Path('web/pages/discoveries.py').read_text(encoding='utf-8')
-    assert 'as content_expansion' in src, 'expansion is not captured'
-    assert 'content_expansion.on_value_change(_on_expansion_change)' in src, \
-        'responses loader is not wired to expansion activation'
-    assert 'asyncio.ensure_future(_deferred_responses())' not in src, \
-        'responses are still loaded eagerly for every card'
-
-
-def test_discovery_responses_fetch_is_bounded():
-    discoveries = pytest.importorskip('web.pages.discoveries')
-    sem = discoveries._RESPONSES_FETCH_SEMAPHORE
-    assert isinstance(sem, asyncio.Semaphore)
-    # Small relative to NiceGUI's shared pool.
-    assert sem._value <= 8, f'bound {sem._value} is too loose for the shared executor'
-
-    import pathlib
-    src = pathlib.Path('web/pages/discoveries.py').read_text(encoding='utf-8')
-    assert 'bounded_io_bound(' in src and '_RESPONSES_FETCH_SEMAPHORE,' in src, \
-        'the responses read does not go through the bounded helper'
+    from web.pages import community
+    assert isinstance(community.READS, asyncio.Semaphore) and community.READS._value <= 8
+    pages = [pathlib.Path(p).read_text(encoding='utf-8') for p in (
+        'web/pages/community.py', 'web/pages/community_post.py', 'web/components/readers_line.py')]
+    assert all('bounded_io_bound(READS,' in page for page in pages)
+    assert not any('async with READS' in page for page in pages), \
+        'raw `async with` releases the permit before the worker finishes'
+    assert 'get_discovery_responses' not in pages[0], 'the front page reads no answers, only their number'
 
 
 def test_expansion_gate_only_fires_on_open_and_only_once():

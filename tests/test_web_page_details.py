@@ -2,9 +2,7 @@
 """Small things a reader sees on Community, Joins Lab, My Edits and the pages that ask for a sign-in.
 
 - Community: an item's title is laid out in the language it is written in (a Hebrew title that opens
-  with a shelfmark had its quotation marks and colon misplaced on the English page); a join's badge
-  reads "Join", not the dictionary key that tells the noun from the verb; "Details" opens an item with
-  one arrow.
+  with a shelfmark had its quotation marks and colon misplaced on the English page).
 - A heading its page centres is centred in Hebrew too, over the Hebrew pages' own rule.
 - Joins Lab with no anchor: the start block takes the page's middle.
 - A library code's chip has the theme's own ground (``gs-chip-primary``); --primary-100 stays pale in
@@ -23,7 +21,8 @@ from nicegui.client import Client
 from nicegui.testing.general import prepare_simulation
 
 from web.components import shelfmark_picker
-from web.pages import corrections, discoveries, profile
+from web.community_feed import Author, Post
+from web.pages import community, corrections, profile
 
 ROOT = Path(__file__).resolve().parents[1]
 CSS = (ROOT / 'web' / 'static' / 'common.css').read_text(encoding='utf-8')
@@ -60,24 +59,11 @@ def hebrew(request, monkeypatch):
 
 
 @pytest.mark.parametrize('title, direction', [
-    (HEBREW_TITLE, 'rtl'), ('T-S AS 172.83: a leaf of the Aleppo style', 'ltr'), ('', 'ltr')])
-def test_a_title_runs_in_its_own_language_at_the_pages_side(hebrew, title, direction):
-    heading, = _heading(_elements(lambda: discoveries._title(title)), 'h3')
-    side = 'right' if hebrew else 'left'
-    assert f'direction: {direction} !important; text-align: {side} !important;' in heading
-
-
-def test_a_joins_badge_reads_join(hebrew):
-    assert discoveries._join_noun() == ('צירוף' if hebrew else 'Join')
-
-
-def test_an_items_details_open_with_one_arrow():
-    item = {'id': 'discovery_1', 'item_type': 'identification', 'title': HEBREW_TITLE, 'content_preview': 'x',
-            'author': {}, 'created_at': '2026-12-20T00:00:00'}
-    details = [e for e in _elements(lambda: discoveries.create_feed_item(item)) if isinstance(e, ui.expansion)]
-    assert len(details) == 1 and 'discovery-details' in details[0].classes
-    assert not details[0].props.get('icon'), "Quasar draws an arrow of its own"
-    assert details[0].props.get('label')
+    (HEBREW_TITLE, 'rtl'), ('T-S AS 172.83: a leaf of the Aleppo style', 'ltr')])
+def test_a_title_runs_in_its_own_language(hebrew, title, direction):
+    assert f'dir="{direction}"' in community.post_html(Post(
+        id=1, kind='identification', title=title, text='x', author=Author(name='A Reader'), anonymous=False,
+        created_at='2026-12-20', places=(), helpful=0, replies=0, pinned=False, answered=False))
 
 
 @pytest.mark.parametrize('draw', [profile.create_profile_page, corrections.create_corrections_page],

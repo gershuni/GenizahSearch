@@ -157,8 +157,8 @@ def test_the_browse_buttons_zoom_in_the_browser_and_keep_their_hooks():
     # Both /browse viewers put their adjustments on a redrawn image (their sliders follow
     # them); the search Quick View's, whose sliders start neutral, does not.
     assert browse.count('keepAdjustments: true,') == 2
-    search = (REPO / 'web' / 'pages' / 'search.py').read_text(encoding='utf-8')
-    assert 'createManuscriptViewer(' in search and 'keepAdjustments' not in search
+    quick_view = (REPO / 'web' / 'pages' / 'quick_view_bars.py').read_text(encoding='utf-8')
+    assert 'createManuscriptViewer(' in quick_view and 'keepAdjustments' not in quick_view
     # The <script> URL is stamped, so a page built after a deploy never runs an hour-old cached viewer.
     assert 'manuscript_viewer.js?v=__VIEWER_JS_VERSION__' in browse
     assert "'''.replace('__VIEWER_JS_VERSION__', _viewer_js_version())" in browse

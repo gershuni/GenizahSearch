@@ -935,7 +935,7 @@ Find a manuscript where it stands on its library's shelf, the way a reader walks
 **Opening it:** the shelf button (**Pick from the shelf**) is beside **Go** on Browse by Shelfmark,
 beside the go-to box in the header, by the search box on the home page, and wherever a page asks
 for a manuscript: the Fragment Puzzle, the Reading Desk, the Joins Lab, a new join, Share a
-Discovery and a comment's shelfmark reference. It opens at the manuscript you are on.
+finding and a comment's shelfmark reference. It opens at the manuscript you are on.
 
 **The columns:** libraries, then collections, volumes and shelfmarks, each column with its count and
 a filter box. The library filter also takes a library's code (CUL, RNL, LON). A collection's filter
@@ -1145,7 +1145,7 @@ _SHORTCUTS_HELP = {
         'body': '''
 **The side menu:** the **Collapse menu** button (‹) at its top narrows it to a column of icons. Point at an icon to see its name; › widens it again. The site remembers your choice. On a phone the menu opens from ☰, as before.
 
-**Signing in:** the **Sign in** button at the top of the page opens a window for signing in or registering. Once you are signed in, the account icon opens your menu: **My Profile**, **My Lists**, **My Corrections** and **Logout**.
+**Signing in:** the **Sign in** button at the top of the page opens a window for signing in or registering. Once you are signed in, the account icon opens your menu. It starts with what is new for you: an answer to your question or post, another answer in a discussion you joined, and a correction of yours that was approved or not accepted. A number on the icon says how many are new, and goes when you open the menu. Below are the ways to share a finding or ask a question, **My contributions**, **My Profile**, **My Lists**, **My Edits & Comments** and **Logout**.
 
 **Keyboard shortcuts:** press **?** on any page, or choose **Keyboard shortcuts** in the side menu, for the full list. The ones used most:
 - **/** — jump to the search box.
@@ -1161,7 +1161,7 @@ The keys do nothing while you type in a box or while a window is open.
         'body': '''
 **תפריט הצד:** הכפתור **כיווץ התפריט** (<bdi dir="ltr">‹</bdi>) שבראשו מצמצם אותו לעמודה של סמלים. הצבעה על סמל מציגה את שמו, ו-<bdi dir="ltr">›</bdi> מרחיב את התפריט שוב. האתר זוכר את הבחירה. בטלפון התפריט נפתח מ-☰, כמו קודם.
 
-**התחברות:** הכפתור **התחברות** שבראש העמוד פותח חלון להתחברות או להרשמה. אחרי ההתחברות, סמל החשבון פותח את התפריט שלכם: **הפרופיל שלי**, **הרשימות שלי**, **התיקונים שלי** ו**התנתקות**.
+**התחברות:** הכפתור **התחברות** שבראש העמוד פותח חלון להתחברות או להרשמה. אחרי ההתחברות, סמל החשבון פותח את התפריט שלכם. בראשו מה שחדש בשבילכם: תשובה לשאלה או לרשומה שלכם, תשובה נוספת בדיון שהשתתפתם בו, ותיקון שלכם שאושר או לא התקבל. מספר על הסמל אומר כמה חדשים יש, ונעלם כשפותחים את התפריט. מתחתיו שיתוף תגלית ושאלה לקהילה, **התרומות שלי**, **הפרופיל שלי**, **הרשימות שלי**, **העריכות וההערות שלי** ו**התנתקות**.
 
 **קיצורי מקלדת:** הקישו **?** בכל עמוד, או בחרו **קיצורי מקלדת** בתפריט הצד, כדי לראות את הרשימה המלאה. השימושיים ביותר:
 - **/** — מעבר לתיבת החיפוש.
@@ -1857,13 +1857,14 @@ Share your puzzle join reconstructions with the research community and browse jo
 - Deleting a local join document also automatically removes it from the community if it was published
 
 **Browsing Published Joins:**
-- The **Discoveries Center** (**Community** in the menu) shows published puzzle joins from all users, displayed with thumbnail previews
-- Use the type filter to show only **Puzzle Joins** in the feed
-- Click **View Details** to see full-resolution image, notes, and fragment list
+- **Joins** on the **Community** page shows the published puzzles of all users, each with its picture, notes and shelfmarks
+- Click a puzzle to open it in the Fragment Puzzle; a copy of your own is made only when you press **Save**, and the published one does not change
 
-**Opening a Published Join:**
-- Click **Open in Puzzle** on any published join to fork a copy into your local workspace
-- This creates an independent copy you can modify without affecting the original publication
+**The rest of the Community page:**
+- **Findings** and **Questions**: press **Share a finding** or **Ask a question**, choose the manuscript, and write. Or start where you are reading: **Comment or ask**, beside the text in Browse, in a search result and in Parallels Search, and in the Joins Lab and the Fragment Puzzle, asks the other readers or shares a finding with the manuscript already filled in (from the Joins Lab with the fragments you marked as fitting, from the puzzle with all that lie on it). Each has a page of its own, with a link to send, a citation to copy, and the answers under it. A question or a finding about a manuscript is also named on its page in Browse
+- **Corrected readings**: what each reader changed in the automatic reading. Taken out words are struck through in red and the new ones are green; **Side by side** shows the two readings in full
+- **Joins** and **Notes** come from the Joins Lab and from the comments on manuscript pages
+- **Mine** (when you are signed in): the answers you received, the corrections of yours that were reviewed, and everything you added
 
 **Community Puzzle Joins Panel:**
 - When browsing a manuscript, a panel shows any published joins that contain that fragment
@@ -1919,7 +1920,7 @@ See the manuscripts by what they are, as the scholarly catalogue describes them:
 - **Scholarly transcription:** with or without one
 - **Manuscript features:** the script, period, size and more
 
-Everything that is on has a chip under them; press a chip to remove it. A red chip leaves manuscripts out.
+Everything that is on has a tag under them; press a tag to remove it. A red tag leaves manuscripts out.
 
 **The list:** The line over it says how many shelfmarks there are, its arrows turn the pages, and three buttons choose how the list looks: **Image and text**, **Images** (with buttons for smaller and larger images) or **Table**. The shelf opens a manuscript in Browse by Shelfmark, and the star adds it to a list. Press a library or a domain on a manuscript to see only what belongs to it. **Search in these** and **Parallels** search only in the manuscripts of the list; when a filter does not apply there, the button's tooltip says which.
 
@@ -2653,13 +2654,14 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - מחיקת מסמך צירוף מקומי מסירה אותו אוטומטית גם מהקהילה אם היה מפורסם
 
 **עיון בצירופים שהתפרסמו:**
-- **מרכז התגליות** (**קהילה** בתפריט) מציג צירופי פאזל שפורסמו על ידי כל המשתמשים, עם תמונות ממוזערות
-- השתמשו בסינון הסוג כדי להציג רק **צירופי פאזל** בפיד
-- לחצו על **הצג פרטים** לצפייה בתמונה ברזולוציה מלאה, הערות ורשימת קטעים
+- **צירופים** בעמוד **קהילה** מציג את הפאזלים שפרסמו כל המשתמשים, כל אחד עם תמונתו, הערותיו ומספרי המדף שלו
+- לחצו על פאזל כדי לפתוח אותו בפאזל הקטעים; עותק משלכם נוצר רק בלחיצה על **שמור**, והפאזל שפורסם אינו משתנה
 
-**פתיחת צירוף מפורסם:**
-- לחצו על **פתח בפאזל** בכל צירוף מפורסם כדי ליצור עותק מקומי בסביבת העבודה שלכם
-- נוצר עותק עצמאי שתוכלו לערוך מבלי להשפיע על הפרסום המקורי
+**שאר עמוד הקהילה:**
+- **תגליות** ו**שאלות**: לחצו על **שיתוף תגלית** או על **שאלה לקהילה**, בחרו כתב יד וכתבו. אפשר גם להתחיל מן המקום שבו אתם קוראים: **הערה או שאלה**, ליד הטקסט בעיון, בתוצאת חיפוש ובחיפוש מקבילות, וגם במעבדת הצירופים ובפאזל הקטעים, פותח שאלה לקוראים אחרים או שיתוף תגלית, וכתב היד כבר רשום בהם (ממעבדת הצירופים עם הקטעים שסימנתם כמתאימים, ומן הפאזל עם כל הקטעים שעליו). לכל אחת עמוד משלה, עם קישור לשליחה, ציטוט להעתקה והתשובות מתחתיה. שאלה או תגלית על כתב יד מוזכרת גם בעמוד שלו בעיון
+- **תיקוני קריאה**: מה שינה כל קורא בקריאה האוטומטית. מילים שהוצאו מסומנות באדום עם קו חוצה, והמילים החדשות בירוק; **זה לצד זה** מציג את שתי הקריאות במלואן
+- **צירופים** ו**הערות** מגיעים ממעבדת הצירופים ומן ההערות שבעמודי כתבי היד
+- **שלי** (אחרי התחברות): התשובות שקיבלתם, התיקונים שלכם שנבדקו, וכל מה שהוספתם
 
 **פאנל צירופי קהילה:**
 - בעת עיון בכתב יד, מוצג פאנל עם צירופים שהתפרסמו הכוללים את הקטע הנוכחי

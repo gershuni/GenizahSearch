@@ -1,6 +1,6 @@
 # GenizahSearch - Backlog
 
-> **Last Updated:** 2026-12-13 (added GS-337 (fold Title mode into Catalog on the website, an idea)). 120 items.
+> **Last Updated:** 2026-12-24 (added GS-339 (an email about answers and reviews, an idea)). 122 items.
 
 What is not an open defect: deferred defects, code debt, test gaps, ideas and extensions,
 and server or owner tasks. Same row form and the same ID space as
@@ -18,11 +18,11 @@ move one to the tracker by moving its row and changing its section to a priority
 | Desktop app | 2 | 10 | 1 | 9 | 0 | 22 |
 | Website | 0 | 7 | 0 | 3 | 2 | 12 |
 | Discovery | 0 | 3 | 0 | 2 | 2 | 7 |
-| Accounts and community | 3 | 7 | 3 | 5 | 3 | 21 |
+| Accounts and community | 3 | 7 | 3 | 7 | 3 | 23 |
 | Data and sidecars | 2 | 0 | 0 | 0 | 4 | 6 |
 | Build, CI and tests | 0 | 6 | 24 | 0 | 0 | 30 |
 | Server and operations | 0 | 0 | 0 | 0 | 4 | 4 |
-| **Total** | **7** | **38** | **28** | **30** | **17** | **120** |
+| **Total** | **7** | **38** | **28** | **32** | **17** | **122** |
 
 ## Deferred defects
 
@@ -219,6 +219,8 @@ move one to the tracker by moving its row and changing its section to a priority
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-338](ISSUE_DETAILS.md#gs-338) | An identification a reader posted, once approved, becomes part of the manuscript's record | `web/community_feed.py`; `web/pages/community_post.py`; `web/components/readers_line.py`; `discoveries` table | 2026-12-24 | ❌ Open |
+| [GS-339](ISSUE_DETAILS.md#gs-339) | An email to a reader when their post is answered or their correction reviewed | `web/community_notices.py`; `web/components/user_menu.py` | 2026-12-24 | ❌ Open |
 | [GS-250](ISSUE_DETAILS.md#gs-250) | While lists.pkl cannot be saved, the log-out notice does not name what did not upload | `genizah_app.py::_logout_notice_paragraphs` | 2026-09-27 | ❌ Open |
 | [GS-251](ISSUE_DETAILS.md#gs-251) | A removal left unsent at log-out gets the general notice, not the list's name | `genizah_app.py::_logout_notice_paragraphs` | 2026-09-27 | ❌ Open |
 | [GS-252](ISSUE_DETAILS.md#gs-252) | Feature request: comment category and anonymous comments (both apps) | comments table; `web/components/comment_dialog.py`; `desktop/corrections_ui.py::CommentDialog` | 2026-09-25 | ❌ Open |

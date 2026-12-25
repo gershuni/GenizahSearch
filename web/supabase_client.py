@@ -14,6 +14,7 @@ the in-process `/api/*` routes.
 """
 
 import asyncio as _asyncio_memo
+import functools
 import logging
 import os
 import threading
@@ -1723,6 +1724,20 @@ def get_corrections(sys_id: str = None, author_id: str = None, status: str = Non
         return []
 
 
+def _changes_the_community(write):
+    """A write that the Community page shows: that page then reads its data again
+    (web/community_feed.py keeps it for a while)."""
+    @functools.wraps(write)
+    def writes(*args, **kwargs):
+        try:
+            return write(*args, **kwargs)
+        finally:
+            from web.community_feed import forget
+            forget()
+    return writes
+
+
+@_changes_the_community
 def create_correction(author_id: str, sys_id: str, shelfmark: str, page_number: int,
                       original_text: str, corrected_text: str, notes: str = '',
                       status: str = 'pending', ie_id: str = None, *, client=None) -> Dict:
@@ -1750,6 +1765,7 @@ def create_correction(author_id: str, sys_id: str, shelfmark: str, page_number: 
         return {'error': str(e)}
 
 
+@_changes_the_community
 def update_correction(correction_id: int, data: Dict, *, client=None) -> Dict:
     """Update a correction. `client`: see `create_list`."""
     try:
@@ -1763,6 +1779,7 @@ def update_correction(correction_id: int, data: Dict, *, client=None) -> Dict:
         return {'error': str(e)}
 
 
+@_changes_the_community
 def update_comment(comment_id: int, content: str) -> Dict:
     """Update a comment's text as the logged-in user.
 
@@ -1872,6 +1889,7 @@ def get_comments(sys_id: str = None, author_id: str = None, is_public: bool = Tr
         return []
 
 
+@_changes_the_community
 def create_comment(author_id: str, sys_id: str, content: str, shelfmark: str = None,
                    page_number: int = None, scope: str = 'page', is_public: bool = True,
                    parent_id: int = None, ie_id: str = None, *, client=None) -> Dict:
@@ -1925,56 +1943,39 @@ def get_discoveries(user_id: str = None, type: str = None, status: str = None) -
         return []
 
 
+def discovery_shelfmarks(entries: List[Dict]) -> List[Dict]:
+    """Manuscripts as the ``shelfmarks`` column of a discovery keeps them: ``document_id``,
+    ``shelfmark``, ``page_number`` and ``ie_id`` (the volume, where there are several), each only when
+    known; an entry with neither of the first two is left out. The table has no other column for them."""
+    out = []
+    for entry in entries:
+        kept = {key: entry[key] for key in ('document_id', 'shelfmark', 'page_number', 'ie_id',
+                                               'relationship_type', 'notes')
+                if entry.get(key)}
+        if kept.get('document_id') or kept.get('shelfmark'):
+            out.append(kept)
+    return out
+
+
+@_changes_the_community
 def create_discovery(user_id: str, title: str, content: str, type: str = 'discovery',
-                     document_id: str = None, shelfmark: str = None, page_number: int = None,
-                     is_anonymous: bool = False, additional_shelfmarks: List[Dict] = None,
-                     related_manuscripts: List[Dict] = None) -> Dict:
-    """Create a new discovery.
-
-    Note: The database schema uses a 'shelfmarks' JSONB array field.
-    The document_id, shelfmark, page_number and additional entries are
-    stored in this array.
-    """
+                     shelfmarks: List[Dict] = None, is_anonymous: bool = False) -> Dict:
+    """Post a discovery or a question. ``shelfmarks``: the manuscripts it is about, the first the main
+    one, as ``discovery_shelfmarks`` takes them. {'success': True, 'discovery': row} or {'error': <for the log>}."""
     try:
-        client = get_user_client()
-
-        # Build shelfmarks array from the various inputs
-        shelfmarks = []
-
-        # Add primary shelfmark/document if provided
-        if document_id or shelfmark:
-            primary = {}
-            if document_id:
-                primary['document_id'] = document_id
-            if shelfmark:
-                primary['shelfmark'] = shelfmark
-            if page_number is not None:
-                primary['page_number'] = page_number
-            if primary:
-                shelfmarks.append(primary)
-
-        # Add additional shelfmarks
-        if additional_shelfmarks:
-            shelfmarks.extend(additional_shelfmarks)
-
-        # Add related manuscripts
-        if related_manuscripts:
-            shelfmarks.extend(related_manuscripts)
-
-        data = {
+        response = get_user_client().table('discoveries').insert({
             'user_id': user_id,
             'title': title,
             'content': content,
             'type': type,
             'is_anonymous': is_anonymous,
-            'shelfmarks': shelfmarks
-        }
-
-        response = client.table('discoveries').insert(data).execute()
+            'shelfmarks': discovery_shelfmarks(shelfmarks or []),
+        }).execute()
         if response.data:
             return {'success': True, 'discovery': response.data[0]}
         return {'error': 'Failed to create discovery'}
     except Exception as e:
+        logger.warning("Posting a discovery failed: %s", e)
         return {'error': str(e)}
 
 
@@ -2051,6 +2052,7 @@ def _fragment_join_row(user_id: str, fragment_a_sys_id: str, fragment_a_shelfmar
     }
 
 
+@_changes_the_community
 def create_fragment_join(user_id: str, fragment_a_sys_id: str, fragment_a_shelfmark: str,
                          fragment_b_sys_id: str, fragment_b_shelfmark: str,
                          join_type: str = 'uncertain', confidence: str = 'possible',
@@ -2068,6 +2070,7 @@ def create_fragment_join(user_id: str, fragment_a_sys_id: str, fragment_a_shelfm
         return {'error': str(e)}
 
 
+@_changes_the_community
 def create_fragment_joins(user_id: str, fragment_a_sys_id: str, fragment_a_shelfmark: str,
                           fragments_b: List[Tuple[str, str]], join_type: str = 'uncertain',
                           confidence: str = 'possible', notes: str = '', evidence: str = '') -> Dict:
@@ -2090,6 +2093,7 @@ def create_fragment_joins(user_id: str, fragment_a_sys_id: str, fragment_a_shelf
         return {'error': str(e)}
 
 
+@_changes_the_community
 def delete_fragment_join(join_id: int) -> Dict:
     """Delete a fragment join.
 
@@ -2113,6 +2117,7 @@ def delete_fragment_join(join_id: int) -> Dict:
 # DELETE OPERATIONS
 # ============================================================================
 
+@_changes_the_community
 def delete_comment(comment_id: int) -> Dict:
     """Delete a comment.
 
@@ -2132,6 +2137,7 @@ def delete_comment(comment_id: int) -> Dict:
         return {'error': str(e)}
 
 
+@_changes_the_community
 def delete_correction(correction_id: int) -> Dict:
     """Delete a correction.
 
@@ -2151,25 +2157,48 @@ def delete_correction(correction_id: int) -> Dict:
         return {'error': str(e)}
 
 
+def _changed(response) -> Dict:
+    """A write's answer: {'success': True, 'row': the first row}, or {'error': ..., 'no_rows': True} when
+    nothing was changed. RLS filters a write the caller may not make to 0 rows and PostgREST answers 200
+    with ``[]``. The error strings are English and for logs; pages show their own translated message."""
+    if response.data:
+        return {'success': True, 'row': response.data[0]}
+    return {'error': 'Nothing was changed', 'no_rows': True}
+
+
+@_changes_the_community
 def delete_discovery(discovery_id: int) -> Dict:
-    """Delete a discovery."""
+    """Delete a discovery: ``_changed``'s answer, or {'error': <for the log>}."""
     try:
-        client = get_user_client()
-        client.table('discoveries').delete().eq('id', discovery_id).execute()
-        return {'success': True}
+        return _changed(get_user_client().table('discoveries').delete().eq('id', discovery_id).execute())
     except Exception as e:
+        logger.warning("Deleting discovery %s failed: %s", discovery_id, e)
         return {'error': str(e)}
 
 
+#: What an author may change of a discovery; the flags have their own functions below.
+DISCOVERY_EDITABLE = ('title', 'content', 'type', 'shelfmarks', 'is_anonymous')
+
+
 def update_discovery(discovery_id: int, data: Dict) -> Dict:
-    """Update a discovery."""
+    """Change a discovery: ``_changed``'s answer, or {'error': <for the log>}.
+
+    Only ``DISCOVERY_EDITABLE`` keys are sent. The page once sent document_id, shelfmark and
+    page_number, columns the table does not have, and every edit failed."""
+    unknown = sorted(set(data) - set(DISCOVERY_EDITABLE))
+    if unknown:
+        return {'error': f'not columns an author may change: {", ".join(unknown)}'}
+    if 'shelfmarks' in data:
+        data = {**data, 'shelfmarks': discovery_shelfmarks(data['shelfmarks'] or [])}
+    return _set_discovery(discovery_id, data)
+
+
+@_changes_the_community
+def _set_discovery(discovery_id: int, data: Dict) -> Dict:
     try:
-        client = get_user_client()
-        response = client.table('discoveries').update(data).eq('id', discovery_id).execute()
-        if response.data:
-            return {'success': True, 'discovery': response.data[0]}
-        return {'error': 'Failed to update discovery'}
+        return _changed(get_user_client().table('discoveries').update(data).eq('id', discovery_id).execute())
     except Exception as e:
+        logger.warning("Changing discovery %s failed: %s", discovery_id, e)
         return {'error': str(e)}
 
 
@@ -2289,10 +2318,16 @@ def get_discovery_responses(discovery_id: int, *, client=None) -> List[Dict]:
     try:
         if client is None:
             client = get_user_client()
-        response = client.table('discovery_responses').select(DISCOVERY_RESPONSE_COLUMNS).eq(
-            'discovery_id', discovery_id
-        ).order('created_at', desc=False).execute()
-        rows = response.data or []
+        rows: List[Dict] = []
+        for _page in range(_RESPONSE_COUNT_MAX_PAGES):
+            # The server may cap one answer below what was asked, so its own total says when to stop
+            answer = client.table('discovery_responses').select(DISCOVERY_RESPONSE_COLUMNS, count='exact').eq(
+                'discovery_id', discovery_id
+            ).order('created_at', desc=False).order('id').range(
+                len(rows), len(rows) + _RESPONSE_COUNT_PAGE - 1).execute()
+            rows += answer.data or []
+            if not answer.data or (answer.count is not None and len(rows) >= answer.count):
+                break
         _discovery_responses_ready = True
         return _enrich_with_profiles(client, rows, id_field='public_user_id')
     except Exception as e:
@@ -2302,6 +2337,7 @@ def get_discovery_responses(discovery_id: int, *, client=None) -> List[Dict]:
         return []
 
 
+@_changes_the_community
 def create_discovery_response(discovery_id: int, user_id: str, content: str,
                                is_anonymous: bool = False) -> Dict:
     """Post a reply as `user_id`. {'success': True}, or {'error': <for the log>}.
@@ -2352,6 +2388,7 @@ def get_my_discovery_response_ids(discovery_id: int, *, client=None) -> Set[int]
         return set()
 
 
+@_changes_the_community
 def delete_discovery_response(response_id: int) -> Dict:
     """Delete one of the signed-in visitor's own replies.
 
@@ -2397,6 +2434,7 @@ def get_my_discovery_vote(discovery_id: int, user_id: str, *, client=None) -> Op
     return rows[0].get('vote') if rows else None
 
 
+@_changes_the_community
 def vote_discovery(discovery_id: int, vote_type: str) -> Dict:
     """The signed-in visitor votes 'up' or 'down'; the same vote again takes it back.
 
@@ -2433,252 +2471,40 @@ def vote_discovery(discovery_id: int, vote_type: str) -> Dict:
     }
 
 
-def toggle_discovery_answered(discovery_id: int, answered: bool) -> Dict:
-    """Toggle answered status of a discovery."""
+def set_discovery_answered(discovery_id: int, answered: bool) -> Dict:
+    """Mark a question answered, or open again: ``status``, as the desktop app keeps it. (The page
+    wrote a column is_answered, which the table does not have, and said nothing when that failed.)"""
+    return _set_discovery(discovery_id, {'status': 'answered' if answered else 'active'})
+
+
+def set_discovery_pinned(discovery_id: int, pinned: bool) -> Dict:
+    """Pin a discovery to the top, or unpin it (admins)."""
+    return _set_discovery(discovery_id, {'is_pinned': pinned})
+
+
+@_changes_the_community
+def hide_discovery(discovery_id: int) -> Dict:
+    """Hide a discovery from everyone (admins). It leaves every reader's view, the admin's too: the
+    only SELECT policy shows is_hidden = false (GS-33), so nothing here can show it again.
+
+    Asks for no row back: a hidden row can no longer be read, so the answer cannot be told from a
+    write that changed nothing. Whether it is gone is what the next read shows."""
+    from postgrest import ReturnMethod
     try:
-        client = get_user_client()
-        response = client.table('discoveries').update({
-            'is_answered': answered
-        }).eq('id', discovery_id).execute()
-        if response.data:
-            return {'success': True}
-        return {'error': 'Failed to update'}
+        get_user_client().table('discoveries').update(
+            {'is_hidden': True}, returning=ReturnMethod.minimal).eq('id', discovery_id).execute()
+        return {'success': True}
     except Exception as e:
+        logger.warning("Hiding discovery %s failed: %s", discovery_id, e)
         return {'error': str(e)}
 
 
-def toggle_discovery_pin(discovery_id: int, pinned: bool) -> Dict:
-    """Toggle pinned status of a discovery."""
+@_changes_the_community
+def hide_published_join(join_id: str) -> Dict:
+    """Take a published puzzle off the Community page (admins): ``_changed``'s answer, or {'error': <for the log>}."""
     try:
-        client = get_user_client()
-        response = client.table('discoveries').update({
-            'is_pinned': pinned
-        }).eq('id', discovery_id).execute()
-        if response.data:
-            return {'success': True}
-        return {'error': 'Failed to update'}
+        return _changed(get_user_client().table('published_joins').update(
+            {'is_published': False}).eq('id', join_id).execute())
     except Exception as e:
+        logger.warning("Hiding published puzzle %s failed: %s", join_id, e)
         return {'error': str(e)}
-
-
-def toggle_discovery_hidden(discovery_id: int, hidden: bool) -> Dict:
-    """Toggle hidden status of a discovery."""
-    try:
-        client = get_user_client()
-        response = client.table('discoveries').update({
-            'is_hidden': hidden
-        }).eq('id', discovery_id).execute()
-        if response.data:
-            return {'success': True}
-        return {'error': 'Failed to update'}
-    except Exception as e:
-        return {'error': str(e)}
-
-
-# ============================================================================
-# FEED OPERATIONS
-# ============================================================================
-
-def get_feed_items(item_type: str = None, period: str = None,
-                   limit: int = 50, offset: int = 0, include_hidden: bool = False) -> Dict:
-    """Get activity feed items combining discoveries, corrections, comments, and joins."""
-    try:
-        # Uses get_client(): RLS evidence
-        # verified at docs/guides/SUPABASE_GUIDE.md:498-502 + scripts/fix_rls_policies.sql:60-95
-        # -- the ONLY SELECT policy on `discoveries` is `TO public USING (is_hidden = false)`;
-        # admin policies exist for UPDATE/DELETE only, NOT for SELECT. Hidden rows are
-        # invisible to BOTH anon and authenticated client roles under RLS. The Python-side
-        # `.eq('is_hidden', False)` filter at line 1587 is SKIPPED when `include_hidden=True`
-        # (callers: web/pages/discoveries.py:423 + :588-593 pass `include_hidden=is_admin`),
-        # but the database still filters server-side -- so get_client() and get_user_client()
-        # return IDENTICAL rows for this query regardless of include_hidden. Migration would
-        # NOT surface hidden rows; it would only add per-request Client build cost. The
-        # corrections branch is `.eq('status', 'approved')` (line 1622) -- the TO public
-        # USING (status='approved') branch handles both roles identically. The comments
-        # branch is `.eq('is_public', True)` (line 1644) -- the TO public USING (is_public=true)
-        # branch ditto. MUST migrate to get_user_client if a `TO authenticated USING (role=
-        # 'admin')` SELECT policy is ever added to discoveries (then admin-visible hidden
-        # rows would actually appear in this query when called with include_hidden=True),
-        # OR if any branch is extended to return user-private rows (e.g., user's own pending
-        # corrections in the feed).
-        client = get_client()
-        items = []
-
-        # Get discoveries
-        if not item_type or item_type in ('discovery', 'question', 'identification', 'note'):
-            try:
-                query = client.table('discoveries').select('*')
-                if not include_hidden:
-                    query = query.eq('is_hidden', False)
-                if item_type:
-                    query = query.eq('type', item_type)
-                discoveries = query.order('created_at', desc=True).limit(limit).execute()
-                reply_counts = count_discovery_responses(
-                    [d.get('id') for d in (discoveries.data or [])], client=client)
-                for d in (discoveries.data or []):
-                    items.append({
-                        'id': f"{d.get('type', 'discovery')}_{d.get('id')}",
-                        'item_type': d.get('type', 'discovery'),
-                        'title': d.get('title', ''),
-                        'content_preview': d.get('content', '')[:500] if d.get('content') else '',
-                        'document_id': d.get('document_id'),
-                        'shelfmark': d.get('shelfmark'),
-                        'page_number': d.get('page_number'),
-                        'created_at': d.get('created_at'),
-                        'is_pinned': d.get('is_pinned', False),
-                        'is_featured': d.get('is_featured', False),
-                        'is_answered': d.get('is_answered', False),
-                        'is_hidden': d.get('is_hidden', False),
-                        'upvotes': d.get('upvotes', 0),
-                        'downvotes': d.get('downvotes', 0),
-                        'response_count': reply_counts.get(d.get('id'), 0),
-                        'additional_shelfmarks': d.get('additional_shelfmarks'),
-                        'related_manuscripts': d.get('related_manuscripts'),
-                        'author': {
-                            'id': d.get('user_id'),
-                            'is_anonymous': d.get('is_anonymous', False)
-                        }
-                    })
-            except Exception as e:
-                logger.error(f"Error loading discoveries: {e}")
-
-        # Get corrections
-        if not item_type or item_type == 'correction':
-            try:
-                corrections = client.table('corrections').select('*').eq(
-                    'status', 'approved'
-                ).order('created_at', desc=True).limit(limit).execute()
-                for c in (corrections.data or []):
-                    items.append({
-                        'id': f"correction_{c.get('id')}",
-                        'item_type': 'correction',
-                        'title': '',
-                        'original_text': c.get('original_text', ''),
-                        'corrected_text': c.get('corrected_text', ''),
-                        'document_id': c.get('sys_id'),
-                        'shelfmark': c.get('shelfmark'),
-                        'page_number': c.get('page_number'),
-                        'created_at': c.get('created_at'),
-                        'author': {'id': c.get('author_id')}  # corrections uses author_id
-                    })
-            except Exception as e:
-                logger.error(f"Error loading corrections: {e}")
-
-        # Get comments
-        if not item_type or item_type == 'comment':
-            try:
-                comments = client.table('comments').select('*').eq(
-                    'is_public', True
-                ).order('created_at', desc=True).limit(limit).execute()
-                for c in (comments.data or []):
-                    items.append({
-                        'id': f"comment_{c.get('id')}",
-                        'item_type': 'comment',
-                        'title': '',
-                        'content_preview': c.get('content', '')[:500] if c.get('content') else '',
-                        'document_id': c.get('sys_id'),
-                        'shelfmark': c.get('shelfmark'),
-                        'page_number': c.get('page_number'),
-                        'created_at': c.get('created_at'),
-                        'author': {'id': c.get('author_id')}  # comments uses author_id
-                    })
-            except Exception as e:
-                logger.error(f"Error loading comments: {e}")
-
-        # Get joins
-        if not item_type or item_type == 'join':
-            try:
-                joins = client.table('fragment_joins').select('*').order(
-                    'created_at', desc=True
-                ).limit(limit).execute()
-                for j in (joins.data or []):
-                    # Normalize column names for consumers (author resolved in second pass below)
-                    normalized_join = {
-                        'id': j.get('id'),
-                        'fragment_a': j.get('fragment_a_shelfmark', ''),
-                        'fragment_b': j.get('fragment_b_shelfmark', ''),
-                        'document_id_a': j.get('fragment_a_sys_id'),
-                        'document_id_b': j.get('fragment_b_sys_id'),
-                        'relationship_type': j.get('join_type'),
-                        'notes': j.get('notes', ''),
-                        'created_by_username': '',  # Resolved in second-pass profile lookup
-                        'created_at': j.get('created_at'),
-                    }
-                    items.append({
-                        'id': f"join_{j.get('id')}",
-                        'item_type': 'join',
-                        'title': f"{j.get('fragment_a_shelfmark', '')} ↔ {j.get('fragment_b_shelfmark', '')}",
-                        'content_preview': j.get('notes', ''),
-                        'document_id': j.get('fragment_a_sys_id'),
-                        'shelfmark': j.get('fragment_a_shelfmark'),
-                        'created_at': j.get('created_at'),
-                        'cluster_fragments': [j.get('fragment_a_shelfmark'), j.get('fragment_b_shelfmark')],
-                        'cluster_joins': [normalized_join],
-                        'author': {'id': j.get('user_id')}
-                    })
-            except Exception as e:
-                logger.error(f"Error loading joins: {e}")
-
-        # Get published puzzle joins
-        if not item_type or item_type == 'puzzle_join':
-            try:
-                pj_resp = client.table('published_joins').select(
-                    'id, user_id, title, notes, shelfmarks, thumbnail_path, created_at'
-                ).eq('is_published', True).order('created_at', desc=True).limit(limit).execute()
-                for pj in (pj_resp.data or []):
-                    thumb_url = ''
-                    if pj.get('thumbnail_path'):
-                        thumb_url = client.storage.from_('puzzle-images').get_public_url(pj['thumbnail_path'])
-                    items.append({
-                        'id': f"puzzle_join_{pj['id']}",
-                        'item_type': 'puzzle_join',
-                        'title': pj.get('title', ''),
-                        'content_preview': pj.get('notes', '')[:500] if pj.get('notes') else '',
-                        'shelfmarks': pj.get('shelfmarks', []),
-                        'thumbnail_url': thumb_url,
-                        'created_at': pj.get('created_at'),
-                        'author': {'id': pj.get('user_id')},
-                    })
-            except Exception as e:
-                logger.error(f"Error loading published puzzle joins: {e}")
-
-        # Sort by created_at descending
-        items.sort(key=lambda x: x.get('created_at', '') or '', reverse=True)
-
-        # Apply offset and limit
-        total = len(items)
-        items = items[offset:offset + limit]
-
-        # Fetch profile data for authors (to get full_name and username)
-        try:
-            user_ids = set()
-            for item in items:
-                author_id = item.get('author', {}).get('id')
-                if author_id:
-                    user_ids.add(author_id)
-
-            if user_ids:
-                profiles_response = client.table('profiles').select('id, full_name, username, affiliation').in_('id', list(user_ids)).execute()
-                profiles_map = {p['id']: p for p in (profiles_response.data or [])}
-
-                # Merge profile data into author dicts and cluster_joins
-                for item in items:
-                    author = item.get('author', {})
-                    author_id = author.get('id')
-                    if author_id and author_id in profiles_map:
-                        profile = profiles_map[author_id]
-                        author['full_name'] = profile.get('full_name')
-                        author['username'] = profile.get('username')
-                        author['affiliation'] = profile.get('affiliation')
-                        # Propagate into cluster_joins for join feed items
-                        display_name = profile.get('full_name') or profile.get('username') or ''
-                        for cj in item.get('cluster_joins', []):
-                            if isinstance(cj, dict) and not cj.get('created_by_username'):
-                                cj['created_by_username'] = display_name
-        except Exception as e:
-            logger.error(f"Error fetching profiles for feed: {e}")
-
-        return {'items': items, 'total': total}
-    except Exception as e:
-        logger.exception(f"Error getting feed items: {e}")
-        return {'items': [], 'total': 0, 'error': str(e)}

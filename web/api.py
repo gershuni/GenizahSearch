@@ -549,7 +549,7 @@ def init_api_routes(app_override=None):
             "- [Help](https://genizahsearch.com/help): user guide and search tips\n"
             "- [Catalog browse](https://genizahsearch.com/catalog-browse): structured browse by domain, author, work\n"
             "- [Browse manuscript](https://genizahsearch.com/browse): per-manuscript view (e.g. /browse?sys_id=...)\n"
-            "- [Discoveries](https://genizahsearch.com/discoveries): community-shared joins and findings\n"
+            "- [Community](https://genizahsearch.com/discoveries): what readers found, asked, joined and corrected\n"
             "- [Download desktop](https://genizahsearch.com/download): Windows desktop application\n"
             "\n"
             f"{llms_sections()}"

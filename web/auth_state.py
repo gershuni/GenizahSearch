@@ -13,6 +13,7 @@ from nicegui import app, ui
 import asyncio
 import logging
 import os
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -468,6 +469,24 @@ def create_forgot_password_dialog():
     return dialog
 
 
+#: Where to go after signing in: the page asked for a sign-in, and when.
+_RETURN_KEY = 'return_after_sign_in'
+_RETURN_SECONDS = 1800
+
+
+def return_here(path: str) -> None:
+    """Come back to *path*, a page of this site, after signing in with Google (which leaves the page;
+    signing in with a password reloads it)."""
+    safe_user_set(_RETURN_KEY, {'path': path, 'at': time.time()})
+
+
+def take_return() -> str:
+    """The page a sign-in was asked from in the last half hour, once; else the home page."""
+    kept = safe_user_pop(_RETURN_KEY, None)
+    path = kept.get('path') if isinstance(kept, dict) and time.time() - (kept.get('at') or 0) < _RETURN_SECONDS else ''
+    return path if isinstance(path, str) and path.startswith('/') and not path.startswith('//') else '/'
+
+
 def create_login_dialog():
     """
     Create and return a login/register dialog.
@@ -721,35 +740,10 @@ def create_auth_buttons():
     from web.translations import tr
 
     if GlobalAuthState.is_logged_in():
-        profile = GlobalAuthState.get_profile()
-        username = GlobalAuthState.get_username()
-        role = GlobalAuthState.get_role() or 'user'
-
-        # The account icon alone: the name is the menu's first line
-        # and the icon's tooltip, so the header keeps its room at every width.
-        with ui.button(icon='account_circle').props(
-            f'flat round text-color=white aria-label="{tr("Account")}"'
-        ).classes('auth-account-btn'):
-            name_tip = ui.tooltip(username)
-            with ui.menu().classes('min-w-40').style('background: var(--bg-card); color: var(--text-primary);'):
-                name_label = ui.label(username).classes('auth-menu-name')
-                ui.menu_item(f"Role: {role.title()}", auto_close=False).props('disable')
-                ui.separator()
-                if GlobalAuthState.is_admin():
-                    ui.menu_item(tr('Admin Panel'), lambda: ui.navigate.to('/admin'))
-                ui.menu_item(tr('My Profile'), lambda: ui.navigate.to('/profile'))
-                ui.menu_item(tr('My Lists'), lambda: ui.navigate.to('/lists'))
-                ui.menu_item(tr('My Corrections'), lambda: ui.navigate.to('/corrections'))
-                ui.separator()
-
-                def handle_logout():
-                    do_logout()
-                    ui.notify(tr('Logged out'), type='info')
-                    ui.navigate.reload()
-
-                ui.menu_item(tr('Logout'), handle_logout)
+        from web.components.user_menu import UserMenu
+        menu = UserMenu()
         # Where the header shows the name: the menu's first line and the icon's tooltip.
-        name_button = _ShownName(name_label, name_tip)
+        name_button = _ShownName(menu.name, menu.tip)
 
         # Once per account: how should the name appear (an alias until answered)?
         try:

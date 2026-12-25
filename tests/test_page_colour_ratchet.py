@@ -7,7 +7,7 @@ test's count, before the pass:
 =======================================  ===  ========  ======  ===
 file                                     hex  Tailwind  Quasar  rgb
 =======================================  ===  ========  ======  ===
-web/pages/discoveries.py (Community)      12        11      16    0
+the Community page (since replaced)       12        11      16    0
 web/pages/parallels.py (Parallels)        13         2       9    2
 web/components/text_editor.py              7        24       1    0
 web/components/anchor_viewer.py           23         0      10    1
@@ -47,7 +47,11 @@ CSS = ROOT / 'web' / 'static' / 'common.css'
 
 #: (hex, Tailwind, Quasar by name, rgb) left in each file.
 PINNED = {
-    'web/pages/discoveries.py': (2, 0, 0, 0),
+    'web/pages/community.py': (0, 0, 0, 0),
+    'web/pages/community_parts.py': (0, 0, 0, 0),
+    'web/pages/community_post.py': (0, 0, 0, 0),
+    'web/pages/community_share.py': (0, 0, 0, 0),
+    'web/components/changed_words.py': (0, 0, 0, 0),
     'web/pages/parallels.py': (0, 0, 0, 0),
     'web/components/text_editor.py': (0, 0, 0, 0),
     'web/components/anchor_viewer.py': (5, 0, 0, 0),

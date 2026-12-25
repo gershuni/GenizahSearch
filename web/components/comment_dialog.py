@@ -8,6 +8,11 @@ Provides functionality to add comments to:
 
 Comments can be public or private.
 Supports shelfmark mentions in format: [[shelfmark:T-S 8J6.1|id:123456]]
+
+The same window is the way to the Community page from every tool: beside a comment, the reader can choose
+a question or a finding, and goes on to the Community form (web/pages/community_share.py) with the
+manuscripts and the words already in it. Where the page is about several manuscripts at once (the Fragment
+Puzzle) there is no comment, only these two.
 """
 
 import asyncio
@@ -19,8 +24,16 @@ from web.ux_timing import ux_done
 from web.auth_state import GlobalAuthState
 from web.components.shelf_pick import shelf_pick_button
 from web.supabase_client import create_comment, get_user_client
+from web.community_feed import FINDING, QUESTION, Place, volume_of
 from web.state import state
-from typing import Optional, Callable
+from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from typing import Iterable, Optional, Callable
+
+COMMENT = 'comment'
+#: What can be written, in the window's order: its icon, its name, what it is for, and its text box.
+CHOICES = ((COMMENT, 'chat_bubble_outline', 'A comment', 'Beside the manuscript', 'Your comment'),
+           (QUESTION, 'help_outline', 'A question', 'Ask other readers', 'Your question'),
+           (FINDING, 'lightbulb', 'A finding', 'Tell what you found', 'What you found'))
 
 
 def insert_shelfmark_mention(textarea, shelfmark: str, sys_id: str) -> None:
@@ -32,45 +45,83 @@ def insert_shelfmark_mention(textarea, shelfmark: str, sys_id: str) -> None:
     textarea.value = current + ' ' + mention + ' '
 
 
+def _choices(names: list, choose: Callable[[str], None]) -> Callable[[str], None]:
+    """What to write, one button each; returns the function that marks the chosen one."""
+    buttons = {}
+    with ui.element('div').classes('cm-kinds comment-choices').props(f'role=group aria-label="{tr("Type")}"'):
+        for key, icon, name, what, _box in CHOICES:
+            if key not in names:
+                continue
+            with ui.element('button').props(f'type=button data-testid=comment-choice-{key}').classes(
+                    'cm-kind-choice').on('click', lambda _e=None, k=key: choose(k)) as buttons[key]:
+                with ui.element('div').classes('comment-choice-name'):
+                    ui.icon(icon).props('aria-hidden="true"')
+                    ui.label(tr(name)).classes('cm-kind-name')
+                ui.label(tr(what)).classes('cm-soft')
+
+    def mark(chosen: str) -> None:
+        for key, button in buttons.items():
+            on = key == chosen
+            button.classes(add='is-on' if on else None, remove=None if on else 'is-on')
+            button.props(f'aria-pressed={"true" if on else "false"}')
+    return mark
+
+
 def create_comment_dialog(
     document_id: str,
     page_number: Optional[int] = None,
     shelfmark: str = "",
     on_submit: Optional[Callable] = None,
-    ie_id: str = None
+    ie_id: str = None,
+    others: Iterable[tuple] = (),
+    can_comment: bool = True,
 ):
     """
-    Create a comment submission dialog.
+    Create the window that writes a comment, a question or a finding.
 
     Args:
         document_id: System ID of the document/manuscript
         page_number: Page number (None for manuscript-level comment)
         shelfmark: Display name for the document
         on_submit: Optional callback when comment is submitted
+        others: ``(sys_id, shelfmark)`` of the other manuscripts a question or a finding is also about
+        can_comment: False where there is no one manuscript to comment on
 
     Returns:
         The dialog object
     """
     dialog = ui.dialog()
+    # A question or a finding names manuscripts of the corpus only, each once; a reader's own scan has none.
+    named = {document_id: Place(document_id, shelfmark, page_number, ie_id and volume_of(document_id, ie_id) or '')}
+    for other_id, other_shelfmark in others:
+        named.setdefault(other_id, Place(other_id, other_shelfmark))
+    places = [p for p in named.values() if CORPUS_SYS_ID_RE.fullmatch(str(p.sys_id or ''))]
+    offered = ([COMMENT] if can_comment else []) + ([QUESTION, FINDING] if places else [])
+    writing = {'what': offered[0] if offered else COMMENT}
 
-    with dialog, ui.card().classes('w-[450px] p-6'):
+    with dialog, ui.card().classes('w-[480px] max-w-full p-6'):
         # Header
-        ui.label(tr('Send Comment')).classes('text-xl font-bold mb-4')
+        ui.label(tr('Comment or ask') if can_comment else tr('Share with the community')).classes('text-xl font-bold')
 
         with ui.column().classes('w-full gap-4'):
             # Document info
-            ui.label(f"{shelfmark}").classes('text-sm gs-muted')
+            document_label = ui.label(f"{shelfmark}").classes('text-sm gs-muted')
+            names_label = ui.label(' + '.join(p.shelfmark or p.sys_id for p in places)).classes(
+                'text-sm gs-muted').props('dir=ltr translate=no')
+            mark_choice = _choices(offered, lambda what: choose(what)) if len(offered) > 1 else None
 
             # Scope selection
-            ui.label(tr('Comment Scope')).classes('font-medium text-sm')
-            scope_options = {
-                'page': tr('This page only'),
-                'manuscript': tr('Entire manuscript')
-            }
-            scope_select = ui.radio(
-                scope_options,
-                value='page' if page_number else 'manuscript'
-            ).props('inline')
+            scope_box = ui.column().classes('w-full gap-1')
+            with scope_box:
+                ui.label(tr('Comment Scope')).classes('font-medium text-sm')
+                scope_options = {
+                    'page': tr('This page only'),
+                    'manuscript': tr('Entire manuscript')
+                }
+                scope_select = ui.radio(
+                    scope_options,
+                    value='page' if page_number else 'manuscript'
+                ).props('inline')
 
             # If no page number provided, only allow manuscript scope
             if not page_number:
@@ -79,7 +130,7 @@ def create_comment_dialog(
 
             # Comment text
             comment_text = ui.textarea(
-                label=tr('Comment'),
+                label=tr('Your comment'),
                 placeholder=tr('Write your comment here...')
             ).classes('w-full').props('outlined rows=4').style('direction: rtl; text-align: right;')
 
@@ -206,6 +257,9 @@ def create_comment_dialog(
             # Private comment option
             private_check = ui.checkbox(tr('Private comment (only visible to me)'), value=False).classes('text-sm')
 
+            post_note = ui.label(tr('You go on to the Community form, with the manuscript and your words in it.')
+                                 ).classes('text-sm gs-muted')
+
             # Error message
             error_label = ui.label('').classes('text-negative text-sm hidden')
 
@@ -281,10 +335,39 @@ def create_comment_dialog(
                                 on_submit()
 
                 submit_btn = ui.button(tr('Submit'), on_click=submit_comment).props('color=primary data-ux=save_comment')
-
+                login_note = None
                 if not GlobalAuthState.is_logged_in():
                     submit_btn.props('disable')
-                    ui.label(tr('Login to submit comments')).classes('text-xs text-warning')
+                    login_note = ui.label(tr('Login to submit comments')).classes('text-xs text-warning')
+
+                def go_on():
+                    from web.pages.community_share import write_about
+                    dialog.close()
+                    write_about(writing['what'], places, (comment_text.value or '').strip())
+
+                continue_btn = ui.button(tr('Continue'), on_click=go_on).props('color=primary')
+
+            def choose(what: str) -> None:
+                """A comment is sent from here; a question or a finding goes on to the Community form."""
+                writing['what'] = what
+                comment = what == COMMENT
+                for element in (document_label, scope_box, private_check, submit_btn, login_note):
+                    if element is not None:
+                        element.set_visibility(comment)
+                for element in (names_label, post_note, continue_btn):
+                    element.set_visibility(not comment)
+                error_label.classes('hidden', remove='visible')
+                words = tr(next(box for key, *_words, box in CHOICES if key == what))
+                comment_text.props(f'label="{words}"')
+                comment_text.props['placeholder'] = tr(
+                    'Write your comment here...' if comment else
+                    'What do you want to know, and what did you check?' if what == QUESTION else
+                    'What did you find, and how do you know?')
+                comment_text.update()
+                if mark_choice is not None:
+                    mark_choice(what)
+
+            choose(writing['what'])
 
     return dialog
 
@@ -298,7 +381,7 @@ def create_comment_button(
     ie_id: str = None
 ):
     """
-    Create a comment button that opens the comment dialog.
+    Create the button that opens the window for a comment, a question or a finding.
 
     Args:
         document_id: System ID of the document
@@ -322,7 +405,7 @@ def create_comment_button(
 
     # `browse-icon-collapse`: icon-only on a phone, the name kept in aria-label.
     return ui.button(
-        tr('Send Comment'),
+        tr('Comment or ask'),
         icon='comment',
         on_click=open_comment_dialog
-    ).props(f'flat dense size={size} aria-label="{tr("Send Comment")}"').classes('text-xs browse-icon-collapse')
+    ).props(f'flat dense size={size} aria-label="{tr("Comment or ask")}"').classes('text-xs browse-icon-collapse')

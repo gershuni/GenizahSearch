@@ -181,19 +181,14 @@ def test_owner_key_is_the_account_when_signed_in_else_the_browser(monkeypatch):
         sj.for_current_visitor()
 
 
-def test_open_in_puzzle_saves_nothing_and_opens_the_published_join(shared_svc, monkeypatch):
-    """'Open in Puzzle' on the community joins saves no copy: it opens the
-    published join itself, and /puzzle shows it as an unsaved canvas (a copy is
-    saved only on Save; see test_page_shows_and_saves_only_the_visitors_own_joins)."""
-    import web.pages.discoveries as disc
-
-    navigated = []
-    monkeypatch.setattr(disc.ui.navigate, 'to', lambda url: navigated.append(url))
-
-    disc._open_published_join_in_puzzle('pub-1')
-
-    assert navigated == ['/puzzle?doc=pub-1']
-    assert shared_svc.list_documents() == []
+def test_a_published_puzzle_on_the_community_page_links_to_the_puzzle_itself():
+    """The Community page saves no copy: its puzzle is a link to the published join, and /puzzle shows it
+    as an unsaved canvas (a copy is saved only on Save; see
+    test_page_shows_and_saves_only_the_visitors_own_joins)."""
+    from web.community_feed import Author, Puzzle
+    from web.pages.community import puzzle_html
+    assert 'href="/puzzle?doc=pub-1"' in puzzle_html(
+        Puzzle(id='pub-1', title='A puzzle', author=Author(), created_at='2026-11-01'))
 
 
 def test_move_owner_moves_only_the_listed_rows_of_that_owner(svc):

@@ -13,7 +13,7 @@ from web.components.joins_fragment_panel import IMAGE, JOINS, TEXT, TEXT_SIZES, 
 def _panel():
     changed = []
     with ui.column():
-        panel = FragmentPanel(on_change=lambda: changed.append(1))
+        panel = FragmentPanel(on_change=lambda: changed.append(1), on_write=lambda: changed.append('write'))
     return panel, changed
 
 

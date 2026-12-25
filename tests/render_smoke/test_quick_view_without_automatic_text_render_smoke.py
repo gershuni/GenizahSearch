@@ -266,7 +266,7 @@ def _edition_shown(user):
 def _assert_reading_view(user):
     assert _history_buttons(user), 'no version chooser'
     assert _button(user, 'Edit'), 'no Edit button'
-    assert _button(user, 'Send Comment'), 'no Comment button'
+    assert _button(user, 'Comment or ask'), 'no Comment button'
 
 
 def test_paging_to_a_page_without_automatic_text_shows_its_edition_and_the_chooser():
@@ -323,7 +323,7 @@ def test_a_catalogue_only_record_still_gets_no_chooser():
         assert _page_shown(user) == 'Page 1'  # the dialog has rendered the page (its one page: no pager)
         await asyncio.sleep(0.3)  # past a chooser's deferred default
         assert not _history_buttons(user)
-        assert not _button(user, 'Edit') and not _button(user, 'Send Comment')
+        assert not _button(user, 'Edit') and not _button(user, 'Comment or ask')
 
     _run(driver)
 

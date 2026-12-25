@@ -196,9 +196,9 @@ def test_signed_in_the_header_shows_the_account_icon_and_my_lists_in_its_menu():
         assert 'Reader Name' in tips
         names = [el for el in _all_elements(user) if 'auth-menu-name' in _classes(el)]
         assert [n.text for n in names] == ['Reader Name']
-        items = [t for el in _all_elements(user) if isinstance(el, ui.menu_item)
+        items = [t for el in _all_elements(user) if 'acc-item' in _classes(el)
                  for t in _descendant_texts(el)]
-        assert items.index('My Profile') < items.index('My Lists') < items.index('My Corrections'), items
+        assert items.index('My Profile') < items.index('My Lists') < items.index('My Edits & Comments'), items
         # The public-name prompt renames what the header shows: the menu line and the tooltip.
         [shown] = asked
         shown.text = 'Chosen Name'

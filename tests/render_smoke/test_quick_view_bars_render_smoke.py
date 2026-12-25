@@ -157,7 +157,7 @@ def test_the_text_head_holds_the_version_and_what_is_done_with_the_text():
         assert copy in _inside(acts)
         [edit] = [b for b in _buttons_in(acts) if b.text == 'Edit']
         assert qv.ICON_COLLAPSE in edit.classes
-        assert [b for b in _buttons_in(acts) if b.text == 'Send Comment']
+        assert [b for b in _buttons_in(acts) if b.text == 'Comment or ask']
         assert _button(user, 'Toggle line numbers')[0] in _inside(_one_by_class(user, 'qv-text-lines'))
         # one group, so a narrow head wraps them together, never the line numbers' button alone at the
         # next line's other end (owner's UAT, 2026-12-22); the CSS lets go of it where the numbers are

@@ -3719,7 +3719,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                                         f'flat round dense aria-label="{tr("Copy Text")}"').tooltip(tr('Copy Text'))
                                     # Edit starts from the automatic text -- empty on a page without
                                     # one -- and is saved as the reader's version, as in Browse (GS-277).
-                                    # Edit and Send Comment keep their words where there is room; a phone
+                                    # Edit and Comment or ask keep their words where there is room; a phone
                                     # has their icons, each keeping its name.
                                     if reading_view:
                                         ui.button(tr('Edit'), icon='edit', on_click=lambda: toggle_edit_mode(current_text or '')).props(

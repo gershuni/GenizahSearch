@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Guard + unit tests for the 2026-07-30 event-loop blocking fixes.
+"""Guard for the 2026-07-30 event-loop blocking fixes.
 
-Part 1 -- AST guard (mirrors tests/test_no_raw_storage_access.py):
+AST guard (mirrors tests/test_no_raw_storage_access.py):
     Forbid ``await some_function()`` where ``some_function`` is defined in the
     SAME module with a plain ``def`` (not ``async def``).
 
@@ -20,27 +20,20 @@ Part 1 -- AST guard (mirrors tests/test_no_raw_storage_access.py):
     almost idle box (load average 0.03) could still serve multi-second TTFBs.
 
     Five occurrences existed on 2026-07-30: web/pages/corrections.py (x2),
-    web/pages/home.py, web/pages/discoveries.py, web/components/joins_panel.py.
-
-Part 2 -- unit tests for ``web.pages.corrections.fetch_leaderboard_users``,
-    which replaced a sequential in-render fanout (1 profiles query + up to 20
-    correction-count queries, all on the loop, all before the page's HTML was
-    returned) with an off-loop concurrent fetch.
+    web/pages/home.py, the Community page, web/components/joins_panel.py.
 """
 
 import ast
-import asyncio
 import textwrap
 from pathlib import Path
 
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = REPO_ROOT / "web"
 
 
 # --------------------------------------------------------------------------
-# Part 1: AST guard
+# AST guard
 # --------------------------------------------------------------------------
 
 def _find_awaited_sync_calls(source: str):
@@ -146,87 +139,3 @@ def test_detector_ignores_run_io_bound_offload():
         """
     )
     assert _find_awaited_sync_calls(good) == []
-
-
-# --------------------------------------------------------------------------
-# Part 2: leaderboard fetch
-# --------------------------------------------------------------------------
-
-@pytest.fixture()
-def corrections_module():
-    return pytest.importorskip("web.pages.corrections")
-
-
-def _patch_io_bound(monkeypatch, module):
-    """Replace run.io_bound with a passthrough so no executor/loop plumbing is needed."""
-    async def fake_io_bound(fn, *args, **kwargs):
-        return fn(*args, **kwargs)
-    monkeypatch.setattr(module.run, "io_bound", fake_io_bound)
-
-
-def test_leaderboard_attaches_counts_and_queries_each_user_once(monkeypatch, corrections_module):
-    profiles = [
-        {"id": "u1", "full_name": "A", "reputation": 30},
-        {"id": "u2", "full_name": "B", "reputation": 20},
-        {"id": "u3", "full_name": "C", "reputation": 10},
-    ]
-    calls: list[str] = []
-
-    monkeypatch.setattr(corrections_module, "_fetch_top_profiles", lambda limit: list(profiles))
-    monkeypatch.setattr(
-        corrections_module,
-        "get_user_corrections_count",
-        lambda uid: calls.append(uid) or {"u1": 7, "u2": 0, "u3": 4}[uid],
-    )
-    _patch_io_bound(monkeypatch, corrections_module)
-
-    result = asyncio.run(corrections_module.fetch_leaderboard_users(limit=3))
-
-    assert [u["_corrections_count"] for u in result] == [7, 0, 4]
-    # Exactly one count query per user -- no duplicate fanout.
-    assert sorted(calls) == ["u1", "u2", "u3"]
-
-
-def test_leaderboard_empty_profiles_skips_count_queries(monkeypatch, corrections_module):
-    called = []
-    monkeypatch.setattr(corrections_module, "_fetch_top_profiles", lambda limit: [])
-    monkeypatch.setattr(
-        corrections_module, "get_user_corrections_count", lambda uid: called.append(uid) or 0
-    )
-    _patch_io_bound(monkeypatch, corrections_module)
-
-    assert asyncio.run(corrections_module.fetch_leaderboard_users()) == []
-    assert called == []
-
-
-def test_leaderboard_count_failure_degrades_to_zero(monkeypatch, corrections_module):
-    """One failing count must not lose the whole leaderboard."""
-    monkeypatch.setattr(
-        corrections_module,
-        "_fetch_top_profiles",
-        lambda limit: [{"id": "ok", "reputation": 5}, {"id": "boom", "reputation": 4}],
-    )
-
-    def flaky(uid):
-        if uid == "boom":
-            raise RuntimeError("supabase down")
-        return 3
-
-    monkeypatch.setattr(corrections_module, "get_user_corrections_count", flaky)
-    _patch_io_bound(monkeypatch, corrections_module)
-
-    result = asyncio.run(corrections_module.fetch_leaderboard_users())
-    assert [u["_corrections_count"] for u in result] == [3, 0]
-
-
-def test_leaderboard_tolerates_profile_without_id(monkeypatch, corrections_module):
-    monkeypatch.setattr(
-        corrections_module,
-        "_fetch_top_profiles",
-        lambda limit: [{"id": "u1", "reputation": 5}, {"reputation": 4}],
-    )
-    monkeypatch.setattr(corrections_module, "get_user_corrections_count", lambda uid: 2)
-    _patch_io_bound(monkeypatch, corrections_module)
-
-    result = asyncio.run(corrections_module.fetch_leaderboard_users())
-    assert [u["_corrections_count"] for u in result] == [2, 0]

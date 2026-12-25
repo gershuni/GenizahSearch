@@ -115,6 +115,7 @@ from web.supabase_client import create_correction, update_correction, get_correc
 from web.components.typography import SemanticHeading, h1, h2, h3
 from web.tool_icons import tool_icon  # the site's drawn icons: Parallels Search, Puzzle, the shelf
 from web.components.joins_panel import peek_connected_fragments, load_connected_fragments_into
+from web.components.readers_line import draw_readers_line
 from web.components.shelfmark_picker import items_from_manuscripts, open_shelfmark_picker
 from web.components.shelfmark_tree_picker import open_shelf_picker
 from web.client_guard import client_gone
@@ -5451,6 +5452,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                 # The reading mode's bar (shown while it is on): web/pages/browse_reading.py
                 reading.bar(page, single_page=_is_single_page, load_page=load_page, has_image=has_image)
+                draw_readers_line(page.sys_id)  # the Community posts about this manuscript
 
                 # === SIDE-BY-SIDE LAYOUT: Image (left) + Text (right) ===
                 # State for image panel visibility
@@ -6098,7 +6100,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         f'flat round dense aria-label="{tr("Copy text")}" data-testid="browse-copy-text"'
                                     ).tooltip(tr('Copy text'))
                                     _print_button()
-                                    # Edit and Send Comment keep their words where there is room; a phone has
+                                    # Edit and Comment or ask keep their words where there is room; a phone has
                                     # their icons, each keeping its name (browse-icon-collapse).
                                     if not is_synthetic_sys_id(page.sys_id):
                                         ui.button(tr('Edit'), icon='edit', on_click=toggle_edit_mode).props(
@@ -6111,7 +6113,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         shelfmark=page.shelfmark or page.sys_id,
                                         on_submit=refresh_notes_after_comment,
                                         ie_id=state.volume_ie
-                                    ).classes('browse-icon-collapse').props(f'aria-label="{tr("Send Comment")}"')
+                                    ).classes('browse-icon-collapse').props(f'aria-label="{tr("Comment or ask")}"')
 
                                 # Line-number toggle, above the numbers (design review 2026-12).
                                 # Always visible when text is present, regardless of enrichment state.

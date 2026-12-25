@@ -12183,8 +12183,8 @@ class GenizahGUI(QMainWindow):
         """The domain tree's "No catalogue record (N)" entry, after "Unclassified"; the domains'
         numbers without the manuscripts *outside* the corpus."""
         from PyQt6 import sip
-        tree = getattr(self, 'catalog_domain_tree', None)
-        if tree is None or sip.isdeleted(tree):
+        tree = self.catalog_domain_tree
+        if sip.isdeleted(tree):
             return
         catalog_browse.lower_numbers(self, outside or {})
         if count <= 0:

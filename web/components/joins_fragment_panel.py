@@ -31,9 +31,10 @@ NO_TEXT = 'This page has no transcription here.'
 
 
 class FragmentPanel:
-    """Builds itself into the current slot. ``on_change``: the reader wants another fragment."""
+    """Builds itself into the current slot. ``on_change``: the reader wants another fragment.
+    ``on_write``: a comment on it, or a question about it to the other readers."""
 
-    def __init__(self, *, on_change: Callable[[], Any]) -> None:
+    def __init__(self, *, on_change: Callable[[], Any], on_write: Callable[[], Any]) -> None:
         self.viewer: Optional[Any] = None
         self.tab = IMAGE
         self.joins_count: Optional[int] = None
@@ -46,6 +47,7 @@ class FragmentPanel:
                 with ui.element('div').classes('jl-frag-names'):
                     self._heading = ui.label('').classes('jl-frag-shelfmark').props(f'dir=ltr {VERBATIM_PROPS}')
                     self._line = ui.label('').classes('jl-frag-line').props('dir=auto')
+                self._icon('comment', 'Comment or ask', on_write).mark('joins-comment-or-ask')
                 self.change_btn = ui.button(tr('Change'), icon='swap_horiz', on_click=on_change).props(
                     'flat dense no-caps').classes('jl-link').mark('joins-change-fragment').tooltip(
                     tr('Choose another fragment'))

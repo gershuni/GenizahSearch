@@ -326,7 +326,8 @@ SHARED_HOOKS = {
     'web/pages/quick_view_bars.py': ['qv-phone-only', 'qv-wide-only', 'qv-icon-collapse', 'qv-more-menu',
                                      'qv-menu-icon', 'qv-text-version', 'qv-text-display', 'qv-text-head-grow',
                                      'qv-text-acts', 'qv-text-lines'],
-    'web/auth_state.py': ['phone-icon-only', 'auth-account-btn', 'auth-menu-name'],
+    'web/auth_state.py': ['phone-icon-only'],
+    'web/components/user_menu.py': ['auth-account-btn', 'auth-menu-name', 'acc-menu', 'acc-item', 'acc-badge'],
 }
 
 

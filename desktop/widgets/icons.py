@@ -93,7 +93,7 @@ EMOJI_OF = {
 #: corrections.py); none for the ink. Anything else is an empty circle.
 STATUS_ICONS = {"draft": ("edit_note", None), "pending": ("schedule", theme.ICON_AMBER),
                 "approved": ("check_circle", theme.ICON_GREEN), "rejected": ("cancel", theme.ICON_RED)}
-#: A Community post's kind, as the website shows it (web/pages/discoveries.py).
+#: A Community post's kind, as the website shows it (web/pages/community_parts.py).
 KIND_ICONS = {"discovery": ("lightbulb", theme.LIST_STAR), "question": ("help_outline", theme.ICON_PURPLE),
               "identification": ("search", theme.ICON_GREEN), "note": ("note", None)}
 #: An emoji's square, as a share of the icon's side (as the side menu drew its glyphs).

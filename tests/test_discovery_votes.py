@@ -13,17 +13,12 @@ caller's vote in one transaction. The fake database here behaves as that functio
 """
 from __future__ import annotations
 
-import asyncio
-import functools
 import itertools
 import re
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from nicegui import ui
-from nicegui.client import Client
-from nicegui.testing.general import prepare_simulation
 from postgrest.exceptions import APIError
 
 import web.supabase_client as supabase_client
@@ -31,17 +26,6 @@ import web.supabase_client as supabase_client
 ROOT = Path(__file__).resolve().parent.parent
 MIGRATION = ROOT / "migrations" / "add_discovery_vote_counts.sql"
 SETUP = ROOT / "supabase_setup.sql"
-
-_paths = itertools.count()
-
-
-def _sync(test):
-    """Runs an async test on its own event loop (the suite has no asyncio plugin)."""
-    @functools.wraps(test)
-    def run(*args, **kwargs):
-        return asyncio.run(test(*args, **kwargs))
-    return run
-
 
 # ---------------------------------------------------------------------------
 # A fake Supabase: discovery_votes, the discoveries' counts, cast_discovery_vote
@@ -188,179 +172,6 @@ def test_a_vote_on_a_discovery_the_caller_cannot_see_is_an_error(db):
 def test_an_unknown_direction_is_refused_before_the_database(db):
     assert set(supabase_client.vote_discovery(7, 'sideways')) == {'error'}
     assert db.rpc_calls == []
-
-
-# ---------------------------------------------------------------------------
-# The feed card's buttons
-# ---------------------------------------------------------------------------
-
-@pytest.fixture
-def card(monkeypatch):
-    """Builds a discovery card on the fake database and opens it; returns the harness."""
-    import web.auth_state as auth_state
-    import web.pages.discoveries as discoveries
-
-    harness = SimpleNamespace(db=_FakeSupabase(), signed_in=True, notes=[], logins=[])
-
-    async def run_now(_semaphore, fn, *args, **kwargs):
-        return fn(*args, **kwargs)
-
-    monkeypatch.setattr(discoveries, 'bounded_io_bound', run_now)
-    monkeypatch.setattr(discoveries, 'get_user_client', lambda: harness.db)
-    monkeypatch.setattr(supabase_client, 'get_user_client', lambda: harness.db)
-    monkeypatch.setattr(supabase_client, '_discovery_responses_ready', None)
-    monkeypatch.setattr(auth_state.GlobalAuthState, 'is_logged_in',
-                        staticmethod(lambda: harness.signed_in))
-    monkeypatch.setattr(auth_state.GlobalAuthState, 'get_user_id', staticmethod(lambda: 'u1'))
-    monkeypatch.setattr(discoveries, 'create_login_dialog',
-                        lambda: SimpleNamespace(open=lambda: harness.logins.append(True)))
-    monkeypatch.setattr(discoveries.ui, 'notify',
-                        lambda message, **kw: harness.notes.append((message, kw.get('type'))))
-    monkeypatch.setenv('GENIZAH_STORAGE_SECRET', 'x' * 40)
-    prepare_simulation()
-
-    async def open_card(upvotes=0, downvotes=0):
-        item = {'id': 'discovery_7', 'item_type': 'discovery', 'title': 'A find',
-                'content_preview': 'Some text', 'created_at': '2026-12-01T09:00:00Z',
-                'author': {'id': 'u2', 'is_anonymous': False},
-                'upvotes': upvotes, 'downvotes': downvotes}
-        with Client(ui.page(f'/_discovery_votes_probe_{next(_paths)}')) as client:
-            discoveries.create_feed_item(item)
-        expansions = [e for e in client.elements.values()
-                      if isinstance(e, ui.expansion) and e._change_handlers]
-        with client:
-            for expansion in expansions:
-                for handler in expansion._change_handlers:
-                    await handler(SimpleNamespace(value=True))
-        return client
-
-    harness.open_card = open_card
-    return harness
-
-
-def _button(client, icon):
-    [button] = [e for e in client.elements.values()
-                if isinstance(e, ui.button) and e.props.get('icon') == icon]
-    return button
-
-
-def _count_beside(client, icon):
-    """The number shown right after the button with this icon."""
-    button = _button(client, icon)
-    siblings = list(button.parent_slot.children)
-    [count] = [e for e in siblings[siblings.index(button) + 1:]
-               if type(e) is ui.label]   # not the tooltip, which is a label too
-    return count.text
-
-
-def _handler(client, name):
-    """The callback named `name` behind a button (``on_click`` wraps it in a lambda)."""
-    for e in client.elements.values():
-        if isinstance(e, ui.button):
-            for listener in e._event_listeners.values():
-                for cell in getattr(listener.handler, '__closure__', None) or ():
-                    fn = cell.cell_contents
-                    if getattr(fn, '__name__', '') == name:
-                        return fn
-    raise AssertionError(f'no button calls {name}')
-
-
-@_sync
-async def test_pressing_thumb_up_saves_the_vote_and_shows_the_new_count(card):
-    from web.translations import tr
-    client = await card.open_card(upvotes=0, downvotes=2)
-    card.db.votes = [{'id': 1, 'discovery_id': 7, 'user_id': 'u2', 'vote': -1},
-                     {'id': 2, 'discovery_id': 7, 'user_id': 'u3', 'vote': -1}]
-    with client:
-        _handler(client, 'do_vote_up')()
-        assert (tr('Vote recorded'), 'positive') in card.notes
-    assert (_count_beside(client, 'thumb_up'), _count_beside(client, 'thumb_down')) == ('1', '2')
-    assert _button(client, 'thumb_up').props.get('color') == 'primary'
-
-
-@_sync
-async def test_pressing_it_again_takes_the_vote_back(card):
-    from web.translations import tr
-    client = await card.open_card()
-    with client:
-        _handler(client, 'do_vote_down')()
-        assert _count_beside(client, 'thumb_down') == '1'
-        assert _button(client, 'thumb_down').props.get('color') == 'negative'
-        _handler(client, 'do_vote_down')()
-        assert card.notes[-1] == (tr('Vote removed'), 'positive')
-    assert _count_beside(client, 'thumb_down') == '0'
-    assert 'color' not in _button(client, 'thumb_down').props
-    assert card.db.votes == []
-
-
-@_sync
-async def test_before_any_vote_neither_thumb_is_coloured(card):
-    # ui.button is 'primary' by default, the colour of the visitor's own up vote.
-    card.signed_in = False
-    client = await card.open_card()
-    for icon in ('thumb_up', 'thumb_down'):
-        assert 'color' not in _button(client, icon).props
-
-
-@_sync
-async def test_a_failed_vote_says_so_and_leaves_the_numbers(card):
-    from web.translations import tr
-    client = await card.open_card(upvotes=3)
-    card.db.errors['cast_discovery_vote'] = APIError({'code': '42501', 'message': 'permission denied for table'})
-    with client:
-        _handler(client, 'do_vote_up')()
-        assert card.notes == [(tr('Could not record your vote. Try again later.'), 'negative')]
-    assert _count_beside(client, 'thumb_up') == '3'
-    assert not any('permission denied' in str(message) for message, _t in card.notes)
-
-
-@_sync
-async def test_a_visitor_who_is_not_signed_in_is_asked_to_sign_in(card):
-    card.signed_in = False
-    client = await card.open_card()
-    with client:
-        _handler(client, 'do_vote_up')()
-    assert card.logins == [True]
-    assert card.db.rpc_calls == [] and card.notes == []
-
-
-# The same thumb again takes a vote back, so a saved vote must show when the card
-# opens: an uncoloured thumb over it would retract it unseen on the first press.
-
-@_sync
-async def test_opening_a_card_colours_the_visitors_saved_vote(card):
-    card.db.votes = [{'id': 1, 'discovery_id': 7, 'user_id': 'u1', 'vote': 1},
-                     {'id': 2, 'discovery_id': 7, 'user_id': 'u2', 'vote': -1}]
-    client = await card.open_card(upvotes=1, downvotes=1)
-    assert _button(client, 'thumb_up').props.get('color') == 'primary'
-    assert 'color' not in _button(client, 'thumb_down').props
-    assert _button(client, 'thumb_up').enabled and _button(client, 'thumb_down').enabled
-
-
-@_sync
-async def test_someone_elses_vote_colours_nothing(card):
-    card.db.votes = [{'id': 2, 'discovery_id': 7, 'user_id': 'u2', 'vote': -1}]
-    client = await card.open_card(downvotes=1)
-    assert 'color' not in _button(client, 'thumb_up').props
-    assert 'color' not in _button(client, 'thumb_down').props
-
-
-@_sync
-async def test_a_failed_read_of_the_saved_vote_leaves_the_thumbs_usable(card):
-    card.db.errors['discovery_votes'] = APIError({'code': '57014', 'message': 'timeout'})
-    client = await card.open_card()
-    for icon in ('thumb_up', 'thumb_down'):
-        assert 'color' not in _button(client, icon).props
-        assert _button(client, icon).enabled
-
-
-@_sync
-async def test_no_vote_is_read_for_a_visitor_who_is_not_signed_in(card, monkeypatch):
-    card.signed_in = False
-    read = []
-    monkeypatch.setattr(card.db, 'table', lambda name: read.append(name) or _Query(card.db, name))
-    await card.open_card()
-    assert 'discovery_votes' not in read
 
 
 def test_the_saved_vote_is_the_visitors_own(db):

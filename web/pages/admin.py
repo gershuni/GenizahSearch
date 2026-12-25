@@ -12,6 +12,7 @@ from nicegui import run, ui
 from web.translations import get_language, tr
 from web.auth_state import GlobalAuthState
 from web.state import state
+from web.community_feed import page_url
 from web.components.typography import h1, h2, h3
 from web.components import discovery_links
 from web.components.identification_review import (
@@ -243,6 +244,8 @@ def update_correction_status(correction_id: int, status: str, review_notes: str 
             data['reviewed_at'] = datetime.now(timezone.utc).isoformat()
 
         response = client.table('corrections').update(data).eq('id', correction_id).execute()
+        from web.community_feed import forget
+        forget()                    # an approved correction shows on the Community page
 
         # Increment author reputation when approving correction
         if status == 'approved' and response.data:
@@ -740,8 +743,8 @@ async def create_pending_correction_card(corr):
             # Header row
             with ui.row().classes('w-full items-center justify-between'):
                 with ui.row().classes('items-center gap-2'):
-                    def go_to_browse(sid=doc_id, pnum=page_num):
-                        ui.navigate.to(f'/browse?sys_id={sid}&page={pnum}')
+                    def go_to_browse(url=page_url(corr)):
+                        ui.navigate.to(url)
 
                     with ui.element('a').classes('cursor-pointer hover:underline').on('click', go_to_browse):
                         ui.label(f"{shelfmark}").classes('font-bold text-primary')

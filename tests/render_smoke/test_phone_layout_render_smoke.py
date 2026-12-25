@@ -25,12 +25,12 @@ from tests.render_smoke.test_browse_button_icons_render_smoke import (
 # tests/render_smoke/test_browse_phone_top_render_smoke.py.
 # The green card's are short: "Parallels Search", "Metadata" (whose name says the
 # action, "Show Metadata": tests/render_smoke/test_browse_phone_top_render_smoke.py).
-FOLDING = ('Parallels Search', 'Edit', 'Send Comment')
+FOLDING = ('Parallels Search', 'Edit', 'Comment or ask')
 
 
 def test_the_long_buttons_fold_to_named_icons_on_a_phone():
     async def driver(user):
-        await _open_browse(user, lambda texts: {'Edit', 'Send Comment'} <= set(texts))
+        await _open_browse(user, lambda texts: {'Edit', 'Comment or ask'} <= set(texts))
         for text in FOLDING:
             [button] = _button(user, text)
             assert button.props.get('icon'), text

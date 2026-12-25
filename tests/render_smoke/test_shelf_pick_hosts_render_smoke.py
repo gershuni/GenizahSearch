@@ -246,7 +246,8 @@ def test_joins_lab_anchors_the_pick_as_load_anchor_does(picker, monkeypatch):
         assert picker.opened[-1]['pick_label'] == 'Load Anchor'     # the host's own words
         await picker.pick(user, sys_id=STUB_ANCHOR_SID, shelfmark='T-S 12.001')
         await _until(lambda: built)
-        assert built == [STUB_ANCHOR_SID]
+        # once or twice: a pick this early is also what the page, still opening, restores
+        assert set(built) == {STUB_ANCHOR_SID}
 
     run_joins_lab_smoke(driver)
 
