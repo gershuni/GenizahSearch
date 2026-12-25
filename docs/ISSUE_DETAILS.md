@@ -1987,9 +1987,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-149
 
-**Write helpers that still report success when RLS changed 0 rows** · P3 · Accounts and community · ❌ Open · opened 2026-09-25
+**Un-hiding an identification reports success when RLS changed 0 rows** · P3 · Accounts and community · ❌ Open · opened 2026-09-25
 
-Where: `web/supabase_client.py::delete_discovery`; `web/discovery_suppression.py::unsuppress`; `discoveries.py`
+Where: `web/discovery_suppression.py::unsuppress`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1999,6 +1999,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** Same shape as the corrections-page fix (2026-09-25): check `response.data` and return `{'error': ..., 'no_rows': True}`. All use the user client already; only the row check is missing. `delete_list` (both variants), `delete_list_item`, `empty_trash` and `delete_project` got theirs on 2026-09-25 (Codex review of the hotfix PR).
 
 *Triage 2026-10-25:* still open. web/supabase_client.py:1994-2001 returns {'success': True} after .delete().execute() without reading response.data; web/discovery_suppression.py:333-336 returns True the same way; web/pages/discoveries.py:1103-1106 notifies 'Puzzle join hidden' without checking the update result. None has the no_rows check.
+
+*2026-12-25:* posts, joins and puzzles are fixed (02785da6: each write reads what the server answered, and says so
+when nothing changed). `web/discovery_suppression.py::unsuppress` still returns True without reading the answer.
 
 ## GS-150
 
@@ -4273,36 +4276,6 @@ the slot. Fix sketch: build the shelfmark index from a snapshot (`list(self.csv_
 wait for the catalogue's ready flag that `_check_shelfmark_completer_ready` already polls, and say
 "still loading" until then. Unrelated to the shelf picker; found by it.
 
-## GS-305
-
-**The discovery dialogs never offer the image of a linked document** · P3 · Accounts and community · ❌ Open · opened 2026-11-20
-
-Where: `web/pages/discoveries.py::create_new_discovery_dialog`, `open_edit_discovery_dialog` (`select_document`)
-
-Both dialogs build their "Image number" selector from `state.meta_mgr.get_browse_page(sys_id,
-p_num=1)`, but `state.meta_mgr` is a `MetadataManager` (`web/main.py`, `state.meta_mgr =
-MetadataManager(...)`), which has no `get_browse_page` (`shared/metadata_manager.py`; the method is
-on `web/services.py` and `shared/search_engine.py`). The `AttributeError` is swallowed by the
-surrounding `except Exception: pass`, so no image can be chosen and a new discovery's
-`page_number` is never set from the dialog. Found by Codex's pre-flight of picker PR 7 (web) and
-confirmed by grep. Fix sketch: ask the page count through the web service's `get_browse_page` off
-the event loop (it is blocking), then build the selector.
-
-## GS-306
-
-**The feed reads a discovery's document and additional shelfmarks from keys the web never writes** · P3 · Accounts and community · ⏳ Needs a check of the live `discoveries` table · opened 2026-11-20
-
-Where: `web/supabase_client.py::create_discovery`, `get_community_feed`
-
-`create_discovery` stores the linked document, its page and the additional shelfmarks as
-dictionaries in the `shelfmarks` JSONB array (the only such column in `supabase_setup.sql`), while
-`get_community_feed` reads top-level `document_id`, `shelfmark`, `page_number` and
-`additional_shelfmarks` and never unpacks `shelfmarks`; the edit dialog writes the top-level
-columns through `update_discovery`. Unless the live table has those columns filled by a trigger
-(not in any tracked SQL), a discovery shared on the web shows no linked document and no additional
-shelfmarks in the feed. Not checked against the live database. Fix sketch: in the feed, fall back
-to `shelfmarks[0]` and `shelfmarks[1:]` when the top-level keys are empty.
-
 ## GS-308
 
 **The scholarly-filter panel test fails now and then on a busy machine** · P3 · Build, CI and tests · ❌ Open · opened 2026-11-22
@@ -4501,21 +4474,6 @@ document's heading, and a document's recto can be on the fragment's verso. FGP w
 no longer placed by `page_num` (a page of the PDF the transcription came from). Fix sketch: an NLI
 canvas names its page's FL id directly; for the others, read each manifest's canvas order once and keep
 a canvas -> image number table beside the sidecar, used only where the manifest is this fragment's.
-
-## GS-326
-
-**A discovery with more replies than the server's row cap shows only the oldest ones** · P3 · Accounts and community · ❌ Open · opened 2026-12-01
-
-Where: `web/supabase_client.py::get_discovery_responses`
-
-The card reads a discovery's replies in one request, oldest first, with no paging,
-so the server's cap on rows per request (Supabase's default is 1000) cuts the list
-off. The newest replies are the ones lost, including a reply just posted, since the
-list is read again after a post. `count_discovery_responses` already pages against
-the server's exact total, so the count on a closed card would disagree with the
-list. Nothing reaches this yet: replies had never worked before this fix. Fix
-sketch: page the same way the count does, or read a bounded newest set and say how
-many are older.
 
 ## GS-327
 

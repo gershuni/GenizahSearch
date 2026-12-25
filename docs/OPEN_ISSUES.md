@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-24 (archived GS-284). 179 open: P1 0, P2 30, P3 149.
+> **Last Updated:** 2026-12-25 (archived GS-305, GS-306, GS-326). 176 open: P1 0, P2 30, P3 146.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -28,12 +28,12 @@ the private repository; grep only).
 | Website | 0 | 5 | 30 | 35 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
-| Accounts and community | 0 | 7 | 26 | 33 |
+| Accounts and community | 0 | 7 | 23 | 30 |
 | Data and sidecars | 0 | 2 | 12 | 14 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 1 | 1 |
 | Server and operations | 0 | 1 | 1 | 2 |
-| **Total** | **0** | **30** | **149** | **179** |
+| **Total** | **0** | **30** | **146** | **176** |
 
 ## P1 - Critical
 
@@ -257,9 +257,6 @@ _None open._
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
 | [GS-336](ISSUE_DETAILS.md#gs-336) | List sync scenario seed 17173 loses a removal: the entry stays in the cloud list after a settle | `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 11, removal-lost) | 2026-12-10 | ❌ Open |
-| [GS-326](ISSUE_DETAILS.md#gs-326) | A discovery with more replies than the server's row cap shows only the oldest ones | `web/supabase_client.py::get_discovery_responses` | 2026-12-01 | ❌ Open |
-| [GS-305](ISSUE_DETAILS.md#gs-305) | The discovery dialogs never offer the image of a linked document | `web/pages/discoveries.py::create_new_discovery_dialog`, `open_edit_discovery_dialog` (`select_document`) | 2026-11-20 | ❌ Open |
-| [GS-306](ISSUE_DETAILS.md#gs-306) | The feed reads a discovery's document and additional shelfmarks from keys the web never writes | `web/supabase_client.py::create_discovery`, `get_community_feed` | 2026-11-20 | ⏳ Needs a check of the live `discoveries` table |
 | [GS-125](ISSUE_DETAILS.md#gs-125) | Hardening: narrow `profiles` column grants | `supabase_setup.sql` (profiles SELECT grants); every profiles select('*') | 2026-10-21 | ❌ Open |
 | [GS-126](ISSUE_DETAILS.md#gs-126) | Closing while an upload request is unanswered can bring a removed or moved entry back later | `desktop/lists_sync_runner.py::shutdown`, `shared/lists_manager.py::abandon_upload` | 2026-09-27 | ❌ Open |
 | [GS-127](ISSUE_DETAILS.md#gs-127) | An entry removed at the moment the upload sends it is still inserted or moved | `shared/lists_manager.py` (`withdrawn_now`, `finish_upload`) | 2026-09-27 | ❌ Open |
@@ -280,7 +277,7 @@ _None open._
 | [GS-146](ISSUE_DETAILS.md#gs-146) | Web /corrections shows the raw English scope badge | `web/pages/corrections.py` (comment card badge) | 2026-09-25 | ❌ Open |
 | [GS-147](ISSUE_DETAILS.md#gs-147) | get_user_client() silently returns the anonymous client when a token refresh fails, so user-scoped reads can look empty | `web/supabase_client.py::get_user_client` (lines 466-475), empty_trash | 2026-09-25 | ❌ Open |
 | [GS-148](ISSUE_DETAILS.md#gs-148) | Star icons show as outline for everyone, signed-in users included | `web/user_lists.py:752-765`; `web/components/add_to_list_dialog.py::get_star_icon` | 2026-09-25 | ❌ Open |
-| [GS-149](ISSUE_DETAILS.md#gs-149) | Write helpers that still report success when RLS changed 0 rows | `web/supabase_client.py::delete_discovery`; `web/discovery_suppression.py::unsuppress`; `discoveries.py` | 2026-09-25 | ❌ Open |
+| [GS-149](ISSUE_DETAILS.md#gs-149) | Un-hiding an identification reports success when RLS changed 0 rows | `web/discovery_suppression.py::unsuppress` | 2026-09-25 | ❌ Open |
 | [GS-150](ISSUE_DETAILS.md#gs-150) | Hardening: desktop sign-in token storage | `desktop/supabase_corrections_client.py` | — | ❌ Open |
 
 ### Data and sidecars
