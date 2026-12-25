@@ -70,6 +70,7 @@ from web.components.findings_rows import (
     _plural,
     _work_title,
 )
+from web.export_service import LINKS_MAX, link_cell
 
 logger = logging.getLogger(__name__)
 
@@ -693,11 +694,15 @@ def build_findings_workbook(
     _apply_widths(ws, keys, rtl)
     ws.append([_header_cell(ws, _column_label(key, label, lang), rtl)
                for key, label in _COLUMNS])
-    for item in items:
+    link_at = keys.index("link")
+    for at, item in enumerate(items):
         values = _row_values(item, lang, base_url=base_url,
                              catalogue_title=catalogue_title, strings=strings)
-        ws.append([(_passage_cell if k in _PASSAGE_KEYS else _body_cell)(
-            ws, values[k], rtl) for k in keys])
+        cells = [(_passage_cell if k in _PASSAGE_KEYS else _body_cell)(
+            ws, values[k], rtl) for k in keys]
+        if at < LINKS_MAX:
+            link_cell(cells[link_at], values["link"])
+        ws.append(cells)
 
     # ---- sheet 2: what this file is ----------------------------------------
     #
@@ -714,8 +719,9 @@ def build_findings_workbook(
     ws3.sheet_view.rightToLeft = bool(rtl)
 
     def _about(label: str, value: Any) -> None:
-        ws3.append([_header_cell(ws3, _text(label), rtl),
-                    _body_cell(ws3, _text(value), rtl)])
+        cell = _body_cell(ws3, _text(value), rtl)
+        link_cell(cell, _text(value))
+        ws3.append([_header_cell(ws3, _text(label), rtl), cell])
 
     _about(_pick({"en": "What this file contains", "he": "מה מכיל הקובץ"}, lang),
            _pick({

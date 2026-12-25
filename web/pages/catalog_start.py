@@ -3,9 +3,11 @@
 
 Under the card of filters, which stays where it is:
 
-* what to do here, and the way back to the last list this browser listed;
-* the subjects, each with a piece of a manuscript of its kind and how many there are, and after them
-  the whole tree of domains and the whole list;
+* what to do here, and the way back to the last list this browser listed. It is for a new visit: in a
+  tab that had a list already the page's bare address opens that list again (``RESUME_HEAD``);
+* the subjects, each with a piece of a manuscript of its kind (a file of the site's own:
+  ``catalog_start.picture_file``) and how many there are, and after them the whole tree of domains and
+  the whole list;
 * three panels: works and authors, each a box to find one in and a few to press, and the manuscripts
   that are out of the ordinary.
 
@@ -15,10 +17,12 @@ the reader's own saved filters narrow the page, for those.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
 import threading
+from functools import lru_cache
 from typing import Any, Callable, Optional
 from urllib.parse import quote
 
@@ -35,8 +39,10 @@ PATH = '/catalog-browse'
 WHOLE_LIST = 'all=1'
 #: Where the browser keeps the last list: its address after the path, what it is of, and in which language.
 LAST_KEY = 'gs-catalog-last'
-#: How wide an image a tile asks for.
-TILE_WIDTH = 400
+#: Where a tab keeps the list it shows: its address after the path.
+HERE_KEY = 'gs-catalog-here'
+#: Where the site serves the subjects' pictures (web/main.py).
+PICTURES_PATH = '/static/subjects'
 
 # ── The numbers ─────────────────────────────────────────────────────
 
@@ -71,6 +77,30 @@ def remember_js(query: str, label: str, lang: str) -> str:
     return f'try {{ localStorage.setItem({json.dumps(LAST_KEY)}, {json.dumps(value)}) }} catch (e) {{}}'
 
 
+def here_js(query: str) -> str:
+    """The script that keeps, for this tab, the address of the list it shows."""
+    return f'try {{ sessionStorage.setItem({json.dumps(HERE_KEY)}, {json.dumps(query)}) }} catch (e) {{}}'
+
+
+#: This tab begins again: the bare address is the start page.
+FORGET_JS = f'try {{ sessionStorage.removeItem({json.dumps(HERE_KEY)}) }} catch (e) {{}}'
+#: In the start page's head, before anything of it is drawn: a reader who went to another page and came
+#: back (the menu, the home page, any link) goes on with the list this tab had. The browser's Back, and
+#: the menu pressed on this very page, do open the start page, and the tab is then at it.
+RESUME_HEAD = '''<script>(() => {
+  const url = new URL(location.href), lang = url.searchParams.get('lang');
+  url.searchParams.delete('lang');
+  if (url.search) return;
+  let query = '', from = '';
+  try { query = sessionStorage.getItem(KEY) || ''; sessionStorage.removeItem(KEY); } catch (e) {}
+  try { const was = new URL(document.referrer); from = was.origin === location.origin ? was.pathname : ''; } catch (e) {}
+  const how = performance.getEntriesByType('navigation')[0];
+  if (query[0] !== '?' || from === url.pathname || !how || how.type !== 'navigate') return;
+  const to = new URL(query, url);
+  if (lang) to.searchParams.set('lang', lang);
+  location.replace(to.href);
+})();</script>'''.replace('KEY', json.dumps(HERE_KEY))
+
 LAST_JS = f'(() => {{ try {{ return localStorage.getItem({json.dumps(LAST_KEY)}) }} catch (e) {{ return null }} }})()'
 
 
@@ -91,6 +121,13 @@ def address(choice) -> str:
     """The list a choice opens."""
     query = criteria_to_params(choice.criteria) if choice.criteria else {choice.kind: choice.value}
     return f'{PATH}?' + '&'.join(f"{name}={quote(value, safe=',:!.')}" for name, value in query.items())
+
+
+@lru_cache(maxsize=None)
+def picture_src(choice) -> str:
+    """The address of a subject's picture, stamped with its content, so that a browser keeps it."""
+    file = catalog_start.picture_file(choice)
+    return f'{PICTURES_PATH}/{file.name}?v={hashlib.sha256(file.read_bytes()).hexdigest()[:10]}'
 
 
 # ── Drawing ─────────────────────────────────────────────────────────
@@ -117,6 +154,7 @@ class StartPage:
                 for choice in catalog_start.SUBJECTS:
                     self._tile(choice)
             with ui.element('div').classes('cat-start-all'):
+                ui.label(tr('Images: Cambridge University Library')).classes('cat-start-credit')
                 ui.button(tr('All the subjects'), on_click=on_subjects, color=None).props('flat dense no-caps').classes(
                     'cat-start-link').mark('catalog-all-subjects')
                 ui.label('·').props('aria-hidden=true')
@@ -136,16 +174,9 @@ class StartPage:
                             self._row(choice)
 
     def _tile(self, choice) -> None:
-        from web.components.candidate_grid import build_thumbnail_url
         with ui.link(target=address(choice)).classes('cat-start-tile').mark('catalog-subject'):
             with ui.element('div').classes('cat-start-pic'):
-                left, top, right, _bottom = choice.crop
-                src = build_thumbnail_url(choice.sample, 1, library_code='CUL', width=TILE_WIDTH)
-                # The crop: the image as wide as makes [left, right] the tile's width (a phone's small
-                # picture shows less of it: common.css), moved up and aside by its own size.
-                ui.element('img').props(
-                    f'src="{src}" alt="" loading=lazy onerror="this.remove()"').style(
-                    f'--wide: {100 / (right - left):.1f}%; transform: translate(-{left:.0%}, -{top:.0%})')
+                ui.element('img').props(f'src="{picture_src(choice)}" alt=""')
             with ui.element('div').classes('cat-start-words'):
                 ui.label(tr(choice.label)).classes('cat-start-name')
                 self._count(choice)

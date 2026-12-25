@@ -149,14 +149,14 @@ def shown_columns(columns: list, view: str, has_leaves: bool, wide: int) -> list
     return list(columns[-1:] if folds_columns(view, has_leaves) else columns[-wide:])
 
 
-def _one_line(text: str) -> str:
+def _one_line(text: str, chars: int = SNIPPET_CHARS) -> str:
     """A page's text on one line: its lines joined by ``LINE_MARK``, the blank inside a line kept to
-    one space, cut at ``SNIPPET_CHARS`` (at a space where there is one near) with an ellipsis."""
+    one space, cut at ``chars`` (at a space where there is one near) with an ellipsis."""
     lines = [' '.join(line.split()) for line in (text or '').replace('\r', '\n').split('\n')]
     line = LINE_MARK.join(x for x in lines if x)
-    if len(line) <= SNIPPET_CHARS:
+    if len(line) <= chars:
         return line
-    return _cut(line, SNIPPET_CHARS).rstrip(' ‖') + '…'
+    return _cut(line, chars).rstrip(' ‖') + '…'
 
 
 def _cut(line: str, chars: int) -> str:
@@ -166,12 +166,13 @@ def _cut(line: str, chars: int) -> str:
     return cut[:space] if space > chars * 2 // 3 else cut
 
 
-def snippet(page_texts: Iterable[str], pages: Optional[int] = None) -> str:
+def snippet(page_texts: Iterable[str], pages: Optional[int] = None, chars: int = SNIPPET_CHARS) -> str:
     """A manuscript's snippet, from its pages in Browse's order (read one at a time, at most
     ``SNIPPET_PAGES``): the first page that reads (``readable``, with the short manuscript's floor
     when ``pages`` says it has at most ``LONG_MANUSCRIPT_PAGES``), the details pane's rule
     (``read_pages``): a long manuscript's first page -- a microfilm's title page -- only when no
-    other page read has text; none reads: the first with any text; none has text: ''. On one line."""
+    other page read has text; none reads: the first with any text; none has text: ''. On one line, of
+    at most ``chars``."""
     long = pages is not None and pages > LONG_MANUSCRIPT_PAGES
     floor = SHORT_MANUSCRIPT_LETTERS if pages is not None and 0 < pages <= LONG_MANUSCRIPT_PAGES else READABLE_LETTERS
     first_page, first_any = None, None
@@ -183,11 +184,11 @@ def snippet(page_texts: Iterable[str], pages: Optional[int] = None) -> str:
             first_page = text                       # a title page: the last resort
             continue
         if readable(text, floor):
-            return _one_line(text)
+            return _one_line(text, chars)
         if first_any is None:
             first_any = text
     chosen = first_any if first_any is not None else first_page
-    return _one_line(chosen) if chosen is not None else ''
+    return _one_line(chosen, chars) if chosen is not None else ''
 
 
 def wanted(sys_ids: Iterable[str], known: Mapping, size: int = PAGE_SIZE) -> list:
@@ -258,13 +259,14 @@ def _call(name: str, ids: list):
 def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = None,
                 page_count: Optional[Callable[[str], int]] = None,
                 page_texts: Optional[Callable[[str], Iterable[str]]] = None,
-                thumb_of: Optional[Callable[[str], str]] = None) -> dict:
+                thumb_of: Optional[Callable[[str], str]] = None, chars: int = SNIPPET_CHARS) -> dict:
     """``{sys_id: {title, snippet, description, domains, pages, printed, pgp, edition, thumb}}`` for a
     page of shelfmarks (each id once): ``title``, ``snippet`` and ``description`` text (the last ''
     where PGP has none, shortened to ``DESCRIPTION_CHARS``), ``domains`` the names in ``lang``,
     ``pages`` an int, ``printed``, ``pgp`` and ``edition`` booleans, ``thumb`` the image's address
     (``thumb_of(sys_id)``: only an app that names it without the network passes one). A field is None
-    when its source is missing or failed. See the module docstring for the sources."""
+    when its source is missing or failed. ``chars``: how much of the text the snippet has. See the module
+    docstring for the sources."""
     ids = list(dict.fromkeys(str(s) for s in sys_ids if s))
     out = {sid: dict.fromkeys(FIELDS) for sid in ids}
     if not ids:
@@ -307,7 +309,7 @@ def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = Non
             row['snippet'] = ''
         elif page_texts is not None:
             try:
-                row['snippet'] = snippet(page_texts(sid) or (), row['pages'])
+                row['snippet'] = snippet(page_texts(sid) or (), row['pages'], chars)
             except Exception as exc:   # noqa: BLE001 -- no snippet, never a crash
                 logger.debug("shelf rows: no snippet for %s: %s", sid, exc)
         if thumb_of is not None:

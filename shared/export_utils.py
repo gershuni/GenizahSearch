@@ -168,6 +168,10 @@ def site_name(lang: str = 'en') -> str:
 # Text Sanitization for Excel
 # ============================================================================
 
+#: What an Excel cell does not take (sanitize_text_for_excel).
+_NOT_IN_XML = re.compile("[^\\t\\x20-\\x7e\\x80-\\ud7ff\\ue000-\\ufffd]")
+
+
 def sanitize_text_for_excel(text: Optional[str], max_length: int = 32700) -> str:
     """
     Sanitize text for safe use in Excel cells.
@@ -195,10 +199,7 @@ def sanitize_text_for_excel(text: Optional[str], max_length: int = 32700) -> str
     # Whitelist approach: Keep only printable characters valid in XML 1.0
     # Ranges: tab (\t), U+0020-U+007E (printable ASCII, excluding DEL 0x7F),
     # U+0080-U+D7FF (extended chars including Hebrew), U+E000-U+FFFD
-    t = "".join(
-        ch for ch in t
-        if ch == "\t" or (0x20 <= ord(ch) <= 0x7E) or (0x80 <= ord(ch) <= 0xD7FF) or (0xE000 <= ord(ch) <= 0xFFFD)
-    )
+    t = _NOT_IN_XML.sub("", t)
 
     # Handle malicious formulas that could execute when opened in Excel
     # Prefix with single quote to prevent formula interpretation

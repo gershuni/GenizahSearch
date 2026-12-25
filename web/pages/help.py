@@ -1909,7 +1909,7 @@ This page enables convenient continuous reading of a full manuscript, synchroniz
         _md('''
 See the manuscripts by what they are, as the scholarly catalogue describes them: by domain, author or work.
 
-**Where to start:** The page opens with subjects, works, authors and unusual manuscripts to choose from, each with how many manuscripts it has. **All the subjects** opens the whole tree of domains, and **Back to your last list** opens the list you left. You can also type words from the catalogue's description in the card at the top.
+**Where to start:** The page opens with subjects, works, authors and unusual manuscripts to choose from, each with how many manuscripts it has. **All the subjects** opens the whole tree of domains, and **Back to your last list** opens the list you left on an earlier visit. When you go to another page of the site and come back in the same tab, you return to your list, at the place where you were; **Start over**, beside the page's title, opens the first page again. You can also type words from the catalogue's description in the card at the top.
 
 **Domain, Author, Work:** On a list, these are in the column beside it. Press a domain to see its manuscripts, and again to let it go; the arrow beside it opens the domains under it. The number is how many manuscripts the domain has. Under the tree, type part of a name to find an author or a work.
 
@@ -1922,13 +1922,15 @@ See the manuscripts by what they are, as the scholarly catalogue describes them:
 
 Everything that is on has a tag under them; press a tag to remove it. A red tag leaves manuscripts out.
 
-**The list:** The line over it says how many shelfmarks there are, its arrows turn the pages, and three buttons choose how the list looks: **Image and text**, **Images** (with buttons for smaller and larger images) or **Table**. The shelf opens a manuscript in Browse by Shelfmark, and the star adds it to a list. Press a library or a domain on a manuscript to see only what belongs to it. **Search in these** and **Parallels** search only in the manuscripts of the list; when a filter does not apply there, the button's tooltip says which.
+**The list:** The line over it says how many shelfmarks there are, its arrows turn the pages, and three buttons choose how the list looks: **Image and text**, **Images** (with buttons for smaller and larger images) or **Table**. On each manuscript, **Catalog** and **Bibliography** show its catalogue records and the studies that mention it, with how many there are; the eye opens it in a window, the book opens it in Browse, and the star adds it to a list. One press on a manuscript marks it, and a bar over the list shows what you can do with it: open it in Browse, search in it, add it to a list or to the Puzzle, or export it to Excel. The arrow keys move the mark to the next manuscript or the previous one, Enter opens the window and Space selects. A right click on a manuscript opens a menu with all of these and more: the Puzzle, Joins Lab, a comment, Ktiv, and its link or shelfmark to copy. Press a library or a domain on a manuscript to see only what belongs to it. **Search in these** and **Parallels** search only in the manuscripts of the list; when a filter does not apply there, the button's tooltip says which.
 
-**One after another:** Press a manuscript to look at it in a window, its text and its image side by side. The arrows there, or the arrow keys, go to the next one and the previous one, and the strip at the foot shows the ones around it.
+**One after another:** Double-click a manuscript, or press its eye, to look at it in a window, its text and its image side by side. It opens on the image you saw in the list. The band at the top of the window is the list: what it is of, your place in it, the arrows to the next manuscript and the previous one (or the arrow keys), and pictures of the ones around it. The ^ button puts away the pictures and the manuscript's bars, to give more room to the text and the image, and brings them back. The box selects the manuscript shown, and the ones selected are marked in green. Below it is the manuscript itself, with its own page numbers.
 
-**Several at once:** Mark the boxes of the manuscripts you want, or the box over the list for the whole page. The marks stay as you turn the pages. A bar then offers what to do with them: **Side by side** opens them in the Reading Desk, **Go through them** shows them one by one in the window, **Add to List** and **Puzzle** take them there, and **Excel** gives a file with their details.
+**Several at once:** Mark the boxes of the manuscripts you want, or the box over the list for the whole list, all its pages. The selection stays as you turn the pages, choose another domain, or go to Browse and back. A bar over the list then says how many are selected; press the number to see the shelfmark and the title of each, and in which list you selected it, and to unselect one, a whole list or all. The bar also offers what to do with them: **Browse** opens a single manuscript, and **Reading Desk** opens several together; **Go through** shows them one by one in the window, **Search in them** searches the text of these manuscripts only, **To list** and **Puzzle** take them there, and **Excel** gives a file: you choose its name, and it has the details of each manuscript, the beginning of its text, a link that opens it in Browse and, if you like, its bibliography.
 
-On a phone, the Filters button opens the filters; the two searches and the three looks of the list are in the ⋮ menu.
+**From Browse back to the list:** A manuscript opened from here in Browse has a bar above it with what the list is of. Its arrows go to the previous manuscript of the list and to the next one, its count opens the manuscripts around this one, and **Back to the list** returns to the list at the manuscript you were reading.
+
+On a phone, one press on a manuscript opens it. The Filters button opens the filters; the two searches and the three looks of the list are in the ⋮ menu.
 
 The page's address keeps your choices, so you can save it or share it. Libraries you left out are not in it.
         ''').style('color: var(--text-secondary);')
@@ -2706,7 +2708,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
         _md('''
 כתבי היד לפי מה שהם, כפי שהקטלוג המדעי מתאר אותם: לפי תחום, מחבר או חיבור.
 
-**מאיפה מתחילים:** הדף נפתח בתחומים, בחיבורים, במחברים ובכתבי יד מיוחדים שאפשר לבחור מהם, וליד כל אחד מספר כתבי היד שלו. **כל התחומים** פותח את עץ התחומים כולו, ו**חזרה לרשימה האחרונה** פותח את הרשימה שיצאתם ממנה. אפשר גם להקליד מילים מתיאור הקטלוג בכרטיס שבראש הדף.
+**מאיפה מתחילים:** הדף נפתח בתחומים, בחיבורים, במחברים ובכתבי יד מיוחדים שאפשר לבחור מהם, וליד כל אחד מספר כתבי היד שלו. **כל התחומים** פותח את עץ התחומים כולו, ו**חזרה לרשימה האחרונה** פותח את הרשימה שיצאתם ממנה בביקור קודם. כשעוברים לדף אחר באתר וחוזרים באותה לשונית, חוזרים לרשימה, אל המקום שבו הייתם; **התחל מחדש**, ליד כותרת הדף, פותח שוב את הדף הראשון. אפשר גם להקליד מילים מתיאור הקטלוג בכרטיס שבראש הדף.
 
 **תחום, מחבר, חיבור:** ברשימה, אלה נמצאים בטור שלידה. לחיצה על תחום מציגה את כתבי היד שלו, ולחיצה נוספת מבטלת את הבחירה; החץ שלידו פותח את התחומים שתחתיו. המספר הוא מספר כתבי היד בתחום. מתחת לעץ אפשר להקליד חלק משם כדי למצוא מחבר או חיבור.
 
@@ -2719,13 +2721,15 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
 לכל מסנן פעיל יש תגית מתחתיהם; לחיצה על התגית מסירה אותו. תגית אדומה מוציאה כתבי יד מהרשימה.
 
-**הרשימה:** בשורה שמעליה כתוב כמה מספרי מדף יש בה, החצים שם מעבירים בין העמודים, ושלושה כפתורים קובעים איך הרשימה נראית: **תמונה וטקסט**, **תמונות** (עם כפתורים להקטנה ולהגדלה) או **טבלה**. המדף פותח את כתב היד בעיון לפי מספר מדף, והכוכב מוסיף אותו לרשימה שלכם. לחיצה על ספרייה או על תחום שליד כתב יד מציגה רק את מה ששייך אליהם. **חיפוש באלה** ו**מקבילות** מחפשים רק בכתבי היד שברשימה; אם מסנן כלשהו לא חל שם, כתוב איזה כשעומדים על הכפתור.
+**הרשימה:** בשורה שמעליה כתוב כמה מספרי מדף יש בה, החצים שם מעבירים בין העמודים, ושלושה כפתורים קובעים איך הרשימה נראית: **תמונה וטקסט**, **תמונות** (עם כפתורים להקטנה ולהגדלה) או **טבלה**. ליד כל כתב יד, **קטלוג** ו**ביבליוגרפיה** מציגים את הרשומות הקטלוגיות שלו ואת המחקרים שמזכירים אותו, עם מספרם; העין פותחת אותו בחלון, הספר פותח אותו בעיון, והכוכב מוסיף אותו לרשימה שלכם. לחיצה אחת על כתב יד מסמנת אותו, ופס מעל הרשימה מראה מה אפשר לעשות בו: לפתוח אותו בעיון, לחפש בו, להוסיף אותו לרשימה או לפאזל, או לייצא אותו ל־Excel. מקשי החיצים מעבירים את הסימון לכתב היד הבא או הקודם, Enter פותח את החלון ומקש הרווח בוחר. לחיצה ימנית על כתב יד פותחת תפריט עם כל אלה ועוד: הפאזל, מעבדת הצירופים, הערה, כתיב, והעתקה של הקישור או של מספר המדף. לחיצה על ספרייה או על תחום שליד כתב יד מציגה רק את מה ששייך אליהם. **חיפוש באלה** ו**מקבילות** מחפשים רק בכתבי היד שברשימה; אם מסנן כלשהו לא חל שם, כתוב איזה כשעומדים על הכפתור.
 
-**אחד אחרי השני:** לחיצה על כתב יד פותחת אותו בחלון, הטקסט והתמונה זה לצד זה. החצים שם, או מקשי החיצים, מעבירים לכתב היד הבא ולקודם, והרצועה שלמטה מראה את אלה שסביבו.
+**אחד אחרי השני:** לחיצה כפולה על כתב יד, או לחיצה על העין שלו, פותחת אותו בחלון, הטקסט והתמונה זה לצד זה. הוא נפתח בתמונה שראיתם ברשימה. הפס שבראש החלון הוא הרשימה: מה יש בה, המקום שלכם בה, חצים לכתב היד הבא ולקודם (וגם מקשי החיצים), ותמונות של כתבי היד הסמוכים. הכפתור ^ מסתיר את התמונות ואת הסרגלים של כתב היד, כדי לתת יותר מקום לטקסט ולתמונה, וגם מחזיר אותם. התיבה שם בוחרת את כתב היד המוצג, ומה שנבחר מסומן בירוק. מתחת לפס כתב היד עצמו, עם מספרי העמודים שלו.
 
-**כמה יחד:** סמנו את התיבות של כתבי היד הרצויים, או את התיבה שמעל הרשימה כדי לסמן את כל העמוד. הסימונים נשמרים כשעוברים עמוד. אז מופיע פס עם מה שאפשר לעשות בהם: **זה לצד זה** פותח אותם בשולחן הקריאה, **דפדוף בנבחרים** מציג אותם בחלון אחד אחרי השני, **הוספה לרשימה** ו**פאזל** מעבירים אותם לשם, ו**Excel** נותן קובץ עם הפרטים שלהם.
+**כמה יחד:** סמנו את התיבות של כתבי היד הרצויים, או את התיבה שמעל הרשימה כדי לבחור את הרשימה כולה, על כל עמודיה. הבחירה נשמרת כשעוברים עמוד, כשבוחרים תחום אחר וכשהולכים לעיון וחוזרים. מעל הרשימה מופיע אז פס שכתוב בו כמה נבחרו; לחיצה על המספר מראה את מספר המדף ואת הכותרת של כל אחד, ומאיזו רשימה נבחר, ושם אפשר לבטל בחירה של אחד, של רשימה או של הכול. בפס יש גם מה שאפשר לעשות בהם: **עיון** פותח כתב יד יחיד, ו**שולחן עיון** פותח כמה יחד; **דפדוף בנבחרים** מציג אותם בחלון אחד אחרי השני, **חיפוש בהם** מחפש רק בטקסט של כתבי היד האלה, **לרשימה** ו**פאזל** מעבירים אותם לשם, ו**Excel** נותן קובץ: אתם בוחרים את שמו, ויש בו הפרטים של כל כתב יד, תחילת הטקסט שלו, ואם תרצו גם הביבליוגרפיה.
 
-בטלפון, הכפתור "סינון" פותח את המסננים; שני החיפושים ושלוש התצוגות של הרשימה נמצאים בתפריט ⋮.
+**מהעיון בחזרה לרשימה:** מעל כתב יד שנפתח מכאן בעיון יש פס שכתוב בו מה יש ברשימה. החצים שלו עוברים לכתב היד הקודם ברשימה ולבא אחריו, לחיצה על המניין פותחת את כתבי היד הסמוכים, ו**חזרה לרשימה** מחזירה לרשימה, במקום של כתב היד שקראתם.
+
+בטלפון, לחיצה אחת על כתב יד פותחת אותו. הכפתור "סינון" פותח את המסננים; שני החיפושים ושלוש התצוגות של הרשימה נמצאים בתפריט ⋮.
 
 כתובת הדף שומרת את הבחירות, ולכן אפשר לשמור אותה או לשתף אותה. ספריות שהוצאתם מהרשימה אינן בכתובת.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')

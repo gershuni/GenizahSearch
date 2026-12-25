@@ -198,9 +198,10 @@ Curated pointers, not a listing.
 - **The website's Browse by Identification.** `web/pages/catalog_browse.py` (the page, its filters and
   its address), `catalog_start.py` (what it opens with; the choices and their numbers are
   [shared/catalog_start.py](../../shared/catalog_start.py), for both apps), `catalog_filters.py` (the chips,
-  the tree of domains, the line over the list), `catalog_rows.py` (the list's three looks and the ticks),
-  `catalog_chosen.py` (what is done with the ticked ones) and `catalog_window.py` (Quick View going
-  through the list: `search_results.py::open_advanced_dialog` with a `host`).
+  the tree of domains, the line over the list), `catalog_rows.py` (the list's three looks, its boxes and the place in it),
+  `catalog_row_menu.py` (the menu of a right click on one), `catalog_selection.py` (which are selected and
+  in which list, kept for the tab), `catalog_chosen.py` (what is done with them) and `catalog_window.py` (Quick View going through the list:
+  `search_results.py::open_advanced_dialog` with a `host`).
 - **The website's Joins Lab.** `web/pages/joins_lab.py` (the page), `joins_ways.py`, `joins_fill.py`,
   `joins_sentence.py`, `joins_start.py`; `web/components/joins_fragment_panel.py`, `joins_builder.py`,
   `joins_simple.py`, `joins_live.py`, `candidate_cards.py`, `candidate_grid.py`, `compare_modal.py`.

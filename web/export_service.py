@@ -12,6 +12,8 @@ Author: GenizahSearch Team
 """
 
 import io
+import re
+from datetime import datetime
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
 
@@ -635,6 +637,18 @@ def add_excel_credits(ws) -> None:
         cell.font = credits_font
 
 
+#: How many links a sheet may have: Excel's own limit.
+LINKS_MAX = 65_530
+
+
+def link_cell(cell, url: str) -> None:
+    """*cell*, which shows the address *url*, opens it; one that is no address stays as it is."""
+    from shared.export_dossier import LINK_LOOK
+    if url.startswith(('http://', 'https://')):
+        cell.hyperlink = url
+        cell.font = Font(**LINK_LOOK)
+
+
 def save_workbook_to_bytes(wb) -> bytes:
     """Save workbook to a bytes buffer and return the content."""
     stream = io.BytesIO()
@@ -643,21 +657,67 @@ def save_workbook_to_bytes(wb) -> bytes:
     return stream.read()
 
 
-def manuscripts_excel(rows: List[Dict[str, Any]], say, *, hebrew: bool) -> bytes:
-    """The manuscripts chosen in Browse by Identification (``web/pages/catalog_rows.py``'s rows), one
-    line each, with the credits. ``say``: the page's ``tr``, for the names of the columns."""
-    columns = (('Shelfmark', 'shelfmark', 24, 'ltr'), ('Library', 'library', 12, 'ltr'),
-               ('System ID', 'sys_id', 22, 'ltr'), ('Domain', 'domain', 36, ''), ('Identification', 'identification', 40, ''),
-               ('Date', 'date', 14, 'ltr'), ('Description', 'about', 80, ''), ('Text', 'text', 60, 'rtl'),
-               ('Link', 'link', 50, 'ltr'))
+#: ``manuscripts_excel``'s columns: the name, the row's key, how wide, how it is aligned ('': the reader's way).
+_MANUSCRIPT_COLUMNS = (
+    ('Shelfmark', 'shelfmark', 24, 'ltr'), ('Library', 'library_name', 34, ''), ('Domain', 'domain', 36, ''),
+    ('Identification', 'identification', 40, ''), ('Date', 'date', 14, 'ltr'), ('Description', 'about', 70, ''),
+    ('Text', 'text', 80, 'rtl'), ('Pages', 'pages', 8, 'ltr'), ('Printed', 'printed', 9, ''), ('PGP', 'pgp', 7, ''),
+    ('Scholarly transcription', 'edition', 14, ''), ('Catalog Records', 'catalog', 12, 'ltr'),
+    ('Bibliography', 'bib', 12, 'ltr'), ('Link', 'link', 50, 'ltr'), ('System ID', 'sys_id', 22, 'ltr'))
+#: Every word it asks ``say`` for.
+MANUSCRIPTS_EXCEL_WORDS = (*(name for name, *_rest in _MANUSCRIPT_COLUMNS), 'Shelfmarks', 'Yes', 'About this file',
+                           'Selected in', 'Exported on')
+
+
+def manuscripts_excel(rows: List[Dict[str, Any]], say, *, lang: str, lists=(), bibliography: bool = False) -> bytes:
+    """The manuscripts selected in Browse by Identification (``web/pages/catalog_rows.py::read_rows``), one
+    line each; their *bibliography* on a sheet of its own; and on the last, the *lists* they were selected
+    in (name, how many), the date and the credits. ``say``: ``MANUSCRIPTS_EXCEL_WORDS`` in the page's language."""
+    from genizah_core import get_library_display as library_name
+    from shared.export_dossier import bibliography_header_row, build_bibliography_rows, sheet_titles
+    hebrew = lang == 'he'
+    aligned = {way: get_cell_alignment(way or ('rtl' if hebrew else 'ltr')) for way in ('', 'ltr', 'rtl')}
+
+    last = {}                       # sheet -> its last line (asking openpyxl reads every cell of the sheet)
+
+    def add(ws, values, ways):
+        if ws.title not in last:
+            last[ws.title] = ws.max_row if ws['A1'].value else 0
+        last[ws.title] = row = last[ws.title] + 1
+        for column, (value, way) in enumerate(zip(values, ways), 1):
+            ws.cell(row, column, sanitize_text_for_excel(value) if isinstance(value, str) else value).alignment = aligned[way]
+
     wb, ws = create_excel_workbook(say('Shelfmarks'), rtl_sheet=hebrew)
-    style_excel_header(ws, [say(name) for name, *_rest in columns])
+    style_excel_header(ws, [say(name) for name, *_rest in _MANUSCRIPT_COLUMNS])
+    ways = [way for *_rest, way in _MANUSCRIPT_COLUMNS]
+    link_at = [key for _name, key, *_rest in _MANUSCRIPT_COLUMNS].index('link') + 1
     for row in rows:
-        row = {**row, 'link': f'https://genizahsearch.com/browse?sys_id={row["sys_id"]}'}
-        ws.append([sanitize_text_for_excel(row[key]) for _name, key, _width, _align in columns])
-        for col, (_name, _key, _width, align) in enumerate(columns, 1):
-            ws.cell(row=ws.max_row, column=col).alignment = get_cell_alignment(align or ('rtl' if hebrew else 'ltr'))
-    set_excel_column_widths(ws, {chr(ord('A') + i): width for i, (_n, _k, width, _a) in enumerate(columns)})
+        row = {**row, 'link': f'https://genizahsearch.com/browse?sys_id={row["sys_id"]}',
+               'library_name': library_name(row['library'], short=False, lang=lang) if row['library'] else '',
+               **{name: say('Yes') if row[name] else '' for name in ('printed', 'pgp', 'edition')},
+               **{name: row[name] or None for name in ('pages', 'catalog', 'bib')}}
+        add(ws, [row[key] for _name, key, _width, _way in _MANUSCRIPT_COLUMNS], ways)
+        link_cell(ws.cell(last[ws.title], link_at), row['link'])
+    set_excel_column_widths(ws, {chr(ord('A') + i): width for i, (_n, _k, width, _w) in enumerate(_MANUSCRIPT_COLUMNS)})
+    ws.freeze_panes = 'B2'
+
+    if bibliography and any(row['bib'] for row in rows):
+        ws = wb.create_sheet(excel_sheet_title(sheet_titles(lang)['bibliography']))
+        ws.sheet_view.rightToLeft = hebrew
+        style_excel_header(ws, bibliography_header_row(lang))
+        for row in rows:
+            if row['bib']:
+                for entry in build_bibliography_rows(row['sys_id'], lambda _sid, r=row: {'shelfmark': r['shelfmark']}, lang):
+                    add(ws, entry, ['ltr', 'ltr'] + [''] * (len(entry) - 2))
+        set_excel_column_widths(ws, dict(zip('ABCDEFGH', (22, 24, 28, 50, 40, 12, 14, 14))))
+        ws.freeze_panes = 'A2'
+
+    ws = wb.create_sheet(excel_sheet_title(say('About this file')))
+    ws.sheet_view.rightToLeft = hebrew
+    for name, count in lists:
+        add(ws, [say('Selected in'), re.sub('[\u2066-\u2069]', '', name), count], ['', '', 'ltr'])
+    add(ws, [say('Exported on'), datetime.now().strftime('%Y-%m-%d')], ['', ''])
+    set_excel_column_widths(ws, {'A': 24, 'B': 80, 'C': 10})
     add_excel_credits(ws)
     return save_workbook_to_bytes(wb)
 

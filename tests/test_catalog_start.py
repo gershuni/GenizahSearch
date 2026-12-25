@@ -27,6 +27,17 @@ def test_every_choice_is_one_filter_and_has_a_name_in_hebrew():
         assert subject.sample and 0 <= left < right <= 1 and 0 <= top < bottom <= 1
 
 
+def test_every_subject_has_its_picture_with_the_code():
+    """``scripts/build_subject_pictures.py`` writes them; the part of the image each shows keeps its shape."""
+    from PIL import Image
+    files = {catalog_start.picture_file(c) for c in catalog_start.SUBJECTS}
+    assert files == set(catalog_start.PICTURES.iterdir())            # none missing, none left over
+    for file in files:
+        with Image.open(file) as image:
+            assert image.format == 'JPEG' and image.width == 640 and image.height > 250, file.name
+        assert file.stat().st_size < 120_000, file.name
+
+
 def test_the_numbers_are_the_lists_own_under_what_the_reader_has_on():
     asked = []
 

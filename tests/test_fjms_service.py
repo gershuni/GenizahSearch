@@ -716,6 +716,13 @@ def test_get_bibliography_empty(service):
     assert service.get_bibliography("999999") == []
 
 
+def test_get_bibliography_counts(service):
+    """As many as get_bibliography has of each; one with none is left out."""
+    assert service.get_bibliography_counts(["990001", "999999"]) == {"990001": len(service.get_bibliography("990001"))}
+    assert service.get_bibliography_counts([]) == {}
+    assert FjmsService(db_path="nonexistent.db").get_bibliography_counts(["990001"]) == {}
+
+
 def test_get_bibliography_missing_table(tmp_path):
     """get_bibliography returns [] when bibliography table doesn't exist (old sidecar)."""
     db_path = str(tmp_path / "old_sidecar.db")
@@ -1244,6 +1251,34 @@ def test_get_browse_results_pagination(test_db):
     assert page1["results"][0]["sys_id"] != page2["results"][0]["sys_id"]
 
     svc.close()
+
+
+def test_the_whole_list_and_the_records_of_some_are_those_the_pages_have(test_db):
+    """get_browse_sys_ids is every page's ids, in their order; get_browse_records, the pages' records."""
+    svc = FjmsService(db_path=test_db)
+    universe = ["990001", "990002", "990003", "990007", "990008", "990009", "990010", "990555", "990556"]
+    for filters in ({}, {"domain": "Piyyut"}, {"author": "Maimonides"},
+                    {"library_codes": ["CUL"], "library_sys_ids": {"990002", "990555"}},
+                    {"library_codes": ["CUL"], "library_sys_ids": {"990002", "990555"}, "library_mode": "hide"},
+                    {"pgp_filter": "no_pgp", "pgp_sys_ids": {"990001"}}):
+        listed = svc.get_browse_results(limit=100, universe=universe, **filters)
+        ids = [r["sys_id"] for r in listed["results"]]
+        assert svc.get_browse_sys_ids(universe=universe, **filters) == ids and len(ids) == listed["total"], filters
+        assert svc.get_browse_records(ids) == listed["results"]
+        backwards = list(reversed(ids))
+        assert [r["sys_id"] for r in svc.get_browse_records(backwards + backwards)] == backwards
+    assert "990555" in ids and svc.get_browse_records(["990555"])[0]["catalogued"] is False
+    assert svc.get_browse_records([]) == []
+    svc.close()
+
+
+def test_the_whole_list_without_the_sidecar_is_an_error_not_an_empty_list():
+    from shared.fjms_service import FilterUnavailable
+    svc = FjmsService(db_path="nonexistent.db")
+    with pytest.raises(FilterUnavailable):
+        svc.get_browse_sys_ids()
+    with pytest.raises(FilterUnavailable):
+        svc.get_browse_records(["990001"])
 
 
 def test_get_unclassified_count(test_db):

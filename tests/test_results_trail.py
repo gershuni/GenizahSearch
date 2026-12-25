@@ -205,6 +205,30 @@ def test_a_list_knows_the_page_it_came_from():
         rt.keep_trail(_items(1), owner='o', source='nowhere')
 
 
+def _of_a_list(**more):
+    return rt.get_trail(rt.keep_trail(_items(6), owner='o', source='catalog', **{
+        'name': 'Domain: Letters', 'start': 98, 'total': 1234, 'back': '/catalog-browse?domain=Letters', 'page_size': 50,
+        **more}), owner='o')
+
+
+def test_a_list_of_browse_by_identification_says_what_it_is_and_the_place_in_all_of_it():
+    trail = _of_a_list()
+    assert rt.bar_label(trail) == 'Domain: Letters' and rt.back_path(trail) == '/catalog-browse'
+    assert rt.count_label(trail, 0) == rt.tr('Shelfmark {index} of {total}').format(index='99', total='1,234')
+    assert rt.step_labels(trail) == (rt.tr('Previous shelfmark'), rt.tr('Next shelfmark'))
+    assert rt.step_labels(rt.get_trail(rt.keep_trail(_items(1), owner='o'), owner='o'))[1] == rt.tr('Next result')
+
+
+def test_the_way_back_to_the_list_is_the_page_that_has_the_one_shown():
+    trail = _of_a_list()
+    assert rt.list_address(trail, 1) == '/catalog-browse?domain=Letters&page=2'      # the hundredth
+    assert rt.list_address(trail, 2) == '/catalog-browse?domain=Letters&page=3'
+    assert rt.list_address(_of_a_list(start=0), 3) == '/catalog-browse?domain=Letters'
+    assert rt.list_address(_of_a_list(back='/catalog-browse'), 2) == '/catalog-browse?page=3'
+    js = rt._back_to_list_js(trail, 2)
+    assert '990002' in js and '/catalog-browse?domain=Letters&page=3' in js and rt.AT_KEY in js
+
+
 def test_the_way_back_accepts_only_its_own_page():
     js = rt._back_js('tok12345', '/parallels')
     assert "let u = \"/parallels\"" in js and 'v.startsWith("/parallels")' in js

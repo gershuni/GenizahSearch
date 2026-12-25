@@ -979,6 +979,9 @@ register_health_route(app)
 
 # Serve static files for SEO images
 STATIC_DIR = os.path.join(os.path.dirname(__file__), 'static')
+# The pictures of Browse by Identification's start page, which both apps carry (before /static, which would take them)
+from web.pages.catalog_start import PICTURES_PATH, catalog_start as _start_choices
+app.add_static_files(PICTURES_PATH, _start_choices.PICTURES)
 app.add_static_files('/static', STATIC_DIR)
 
 # Load the baked Visual Atlas Preview asset ONCE at
@@ -3001,7 +3004,7 @@ def search_page_route(
     mode: str = None, variants: int = None,
     ja: int = None, flex_spaces: int = None,
     bidirectional: int = None, domain: str = None,
-    from_browse: int = None,
+    from_browse: int = None, chosen: str = None,
     vs_src: str = None, vs_mode: str = None, vs_browse: int = None,
     run: str = None, near: int = None, translations: int = None, qv: str = None,
 ):
@@ -3026,7 +3029,7 @@ def search_page_route(
             initial_mode=mode, initial_variants=variants,
             initial_ja=ja, initial_flex_spaces=flex_spaces,
             initial_bidirectional=bidirectional, initial_domain=domain,
-            from_browse=from_browse,
+            from_browse=from_browse, chosen=chosen,
             vs_src=vs_src, vs_mode=vs_mode, vs_browse=vs_browse,
             initial_run=run, initial_near=near, initial_translations=translations, initial_quick_view=qv,
         )

@@ -448,26 +448,27 @@ class ReadingMode:
 
     def _results(self, trail, index: int, *, back: str, forward: str) -> None:
         """The search's Previous / Next result, as its bar's; the next result opens in the mode."""
-        from web.components.results_trail import bar_label, count_label, item_url
+        from web.components.results_trail import bar_label, count_label, item_url, step_labels
 
         def _go_js(i: int) -> str:
             return f'() => location.replace({json.dumps(item_url(trail, i) + f"&{PARAM}=1")})'
 
         last = len(trail.items) - 1
-        total = f'{len(trail.items):,}' + ('+' if trail.more else '')
+        total = f'{trail.total or len(trail.items):,}' + ('+' if trail.more else '')
+        previous, following = step_labels(trail)
         with ui.row(wrap=False).classes('items-center browse-reading-group').props(
                 'data-testid="reading-results"'):
             # its own sign: the page's arrows are beside it
             ui.icon('manage_search', size='sm').style('color: var(--text-secondary);').tooltip(bar_label(trail))
             prev_btn = ui.button(icon=back).props(
-                f'flat round dense aria-label="{tr("Previous result")}" {NO_RESUME_ATTR}').tooltip(tr('Previous result'))
+                f'flat round dense aria-label="{previous}" {NO_RESUME_ATTR}').tooltip(previous)
             if index > 0:
                 prev_btn.on('click', js_handler=_go_js(index - 1))
             else:
                 prev_btn.disable()
-            ui.label(f'{index + 1:,} / {total}').classes('browse-reading-count').tooltip(count_label(trail, index))
+            ui.label(f'{trail.start + index + 1:,} / {total}').classes('browse-reading-count').tooltip(count_label(trail, index))
             next_btn = ui.button(icon=forward).props(
-                f'flat round dense aria-label="{tr("Next result")}" {NO_RESUME_ATTR}').tooltip(tr('Next result'))
+                f'flat round dense aria-label="{following}" {NO_RESUME_ATTR}').tooltip(following)
             if index < last:
                 next_btn.on('click', js_handler=_go_js(index + 1))
             else:

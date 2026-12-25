@@ -7,8 +7,9 @@ gets by pressing it is what the page's own filters would list. The numbers are t
 (``numbers``), never written here: they follow the catalogue file.
 
 A subject has a manuscript to show for it (``sample``, its first image) and the part of that image
-worth showing (``crop``: left, top, right, bottom, as shares of the image). An app that has no image
-at hand draws the subject without one.
+worth showing (``crop``: left, top, right, bottom, as shares of the image). That part is kept with the
+code, so it is there at once and with no network: ``picture_file``, which
+``scripts/build_subject_pictures.py`` writes. A tile of another shape shows its middle.
 
 Labels are English, the keys of ``shared/genizah_translations.py``.
 
@@ -18,12 +19,15 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 #: ``numbers``'s key for the whole list.
 ALL = ('all', '')
+#: The subjects' pictures, a JPEG each. The manuscripts are Cambridge University Library's.
+PICTURES = Path(__file__).resolve().parent / 'subject_pictures'
 
 
 @dataclass(frozen=True)
@@ -97,6 +101,11 @@ FEATURES = (
     _feature('palimpsest', 'Palimpsests', 'layers', attributes={'values': ['palimpsest']}),
 )
 CHOICES = SUBJECTS + WORKS + AUTHORS + FEATURES
+
+
+def picture_file(choice: StartChoice) -> Path:
+    """The file of a subject's picture: the part of its manuscript's image worth showing."""
+    return PICTURES / f'{choice.sample}.jpg'
 
 
 def numbers(service: Any, narrowed: Optional[dict] = None, *, universe: Any = None) -> dict:

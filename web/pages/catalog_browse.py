@@ -8,13 +8,16 @@ filters, and what to begin with. Whatever is chosen there goes to a list, an add
 A list has the card over it, which narrows it (the words of the description, library, PGP, scholarly
 transcription, manuscript features), and beside it the column: the domain, author and work
 (``catalog_filters.py``). The manuscripts themselves, in three views, with a box to tick each, are
-``catalog_rows.py``; what is done with the ticked ones ``catalog_chosen.py``; the window that goes
-through them ``catalog_window.py``. Here are the filters, the address they live in, and what is read.
+``catalog_rows.py``; which are ticked ``catalog_selection.py`` and what is done with them
+``catalog_chosen.py``; the window that goes through them ``catalog_window.py``. Here are the filters, the address they live in, and what is read.
 A list whose last filter is taken away goes back to the start page; ``?all=1`` is the whole list.
+
+Browse opened from a list has a bar to the manuscripts beside it and back to it (``results_trail.py``);
+the list is then at the manuscript the reader was at, with the same ones ticked.
 """
 
 from nicegui import ui, run
-from web.safe_storage import safe_user_get, safe_user_set
+from web.safe_storage import get_persisted_session_uuid, safe_user_get, safe_user_set
 from web.language_address import PARAM as LANGUAGE_PARAM
 from web.translations import tr, is_rtl, get_language
 from web.components.typography import h1
@@ -22,13 +25,17 @@ from shared.catalog_criteria import clean_criteria, criteria_from_params, criter
 from shared.fjms_service import get_fjms_service, resolve_library_sys_ids
 from web.components.choice import Choice, choice_button, say
 from web.components.criteria_panel import CriteriaControl, drop_unsupported
+from web.components.results_trail import keep_trail
 from web.feature_flags import WEB_PUZZLE_ENABLED
-from web.pages import catalog_chosen, catalog_start, catalog_window
+from web.pages import catalog_chosen, catalog_row_menu, catalog_selection, catalog_start, catalog_window
+from web.pages.browse_start import START_OVER
 from web.pages.catalog_filters import (
-    Chip, EDITION_STATES, PGP_STATES, TEXT_MODES, DomainTree, ResultsLine, add_words, domains_now,
-    draw_chips, library_chip, library_words, list_name, named_chip, state_chip, word_chips,
+    CARD_JS, Chip, EDITION_STATES, PGP_STATES, TEXT_MODES, DomainTree, ResultsLine, add_words, domains_now,
+    draw_chips, library_chip, library_words, list_name, list_title, named_chip, state_chip, word_chips,
 )
-from web.pages.catalog_rows import ManuscriptList, ViewSwitch, name_domains, read_rows
+from web.pages.catalog_rows import (
+    BROWSE_ICON, COUNTED, ManuscriptList, ViewSwitch, name_domains, read_counts, read_rows, trail_items,
+)
 from shared.title_filter import PHRASE, WORD_MODES_HINT
 from shared.browse_map_utils import LIBRARY_CODES, get_library_display, sanitize_library_codes, library_codes_with_manuscripts
 
@@ -39,6 +46,11 @@ import threading
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 50
+# How much of the list Browse's bar goes through: this many before the page shown, and this many from
+# its first on.
+TRAIL_BEFORE, TRAIL_ON = 200, 300
+# How much of each text the Excel file has.
+EXCEL_TEXT_CHARS = 1_000
 
 # The page's own address parameters; every other one is a criterion
 # (shared/catalog_criteria.py) or is reported as not understood.
@@ -294,6 +306,9 @@ def create_catalog_browse_page(
     # UI element references (assigned during layout build)
     listed = {'ref': None}          # the manuscripts (catalog_rows.ManuscriptList); None on the start page
     list_total = {'value': 0}
+    window = {'ref': None}          # the window over the list (catalog_window.WindowHost), while it is open
+    tab = {'id': None}              # this tab's code, which its selection is kept under
+    titles = {}                     # sys_id -> what it is, for the panel of the selected (read_titles)
     start_page = {'ref': None}      # catalog_start.StartPage; None on a list
     chips_container = {'ref': None}
     pagination_container = {'ref': None}
@@ -323,8 +338,8 @@ def create_catalog_browse_page(
                   .format(names=', '.join(address_problems)), type='warning')
 
     # ── The address ────────────────────────────────────────────────
-    def list_query() -> str:
-        """The list of these filters, as its address after the path."""
+    def list_query(*, paged: bool = True) -> str:
+        """The list of these filters, as its address after the path; ``paged``: at the page shown."""
         from urllib.parse import quote
         params = [f"{name}={quote(str(chosen['value']), safe='')}" for name, chosen in (
             ('domain', current_domain), ('author', current_author), ('work', current_work)) if chosen['value']]
@@ -332,15 +347,15 @@ def create_catalog_browse_page(
         params.extend(availability_to_query(current_library_filter['value'], current_library_mode['value'],
                                             current_pgp_filter['value'], current_editions_filter['value']))
         params.extend(criteria_to_query(current_criteria['value']))
-        if current_page['value'] > 1:
+        if paged and current_page['value'] > 1:
             params.append(f"page={current_page['value']}")
         return '?' + ('&'.join(params) or catalog_start.WHOLE_LIST)
 
     def update_url():
-        """The browser's address says the list shown (no reload), and the start page's way back to
-        it is kept in this browser."""
+        """The browser's address says the list shown (no reload). The tab keeps it, to open here again,
+        and the browser keeps the start page's way back to it."""
         query = list_query()
-        script = f"history.replaceState(null, '', '{catalog_start.PATH}{query}');"
+        script = f"history.replaceState(null, '', '{catalog_start.PATH}{query}');" + catalog_start.here_js(query)
         chips = _chips()
         if chips:
             script += catalog_start.remember_js(query, list_name(chips), lang)
@@ -362,6 +377,7 @@ def create_catalog_browse_page(
             show_filters()
             await show_numbers()
         elif not _anything_on():
+            page_client.run_javascript(catalog_start.FORGET_JS)
             ui.navigate.to(catalog_start.PATH)
             return
         else:
@@ -462,8 +478,18 @@ def create_catalog_browse_page(
 
     def _fetch_results_blocking(offset, domain, author, work, narrowing):
         """Blocking browse fetch (runs in io_bound), so the count and the pages are of the FULL
-        filtered set, the manuscripts with no catalogue record after the catalogued ones."""
-        return fjms.get_browse_results(domain, author, work, offset, PAGE_SIZE, **_narrowing_blocking(**narrowing))
+        filtered set, the manuscripts with no catalogue record after the catalogued ones. With the
+        page (``results``), the part of the list around it that Browse's bar goes through (``around``,
+        from the place ``start`` on): reading ten pages takes no longer than reading one."""
+        start = max(0, offset - TRAIL_BEFORE)
+        data = fjms.get_browse_results(domain, author, work, start, offset - start + TRAIL_ON,
+                                       **_narrowing_blocking(**narrowing))
+        around = data['results']
+        return {**data, 'around': around, 'start': start, 'results': around[offset - start:][:PAGE_SIZE]}
+
+    def _ids_blocking(domain, author, work, narrowing) -> list:
+        """Every manuscript of the list."""
+        return fjms.get_browse_sys_ids(domain=domain, author=author, work=work, **_narrowing_blocking(**narrowing))
 
     def _availability_blocking(pgp_state, ed_state, library_codes, library_mode) -> dict:
         """What get_browse_results is asked for the PGP, transcription and library filters. Resolves
@@ -533,13 +559,28 @@ def create_catalog_browse_page(
             logger.warning("catalog_browse: facet fetch failed: %s", e)
             return {}
 
-    def _read_rows_blocking(results, chosen_domain):
-        """What the list says of each of *results* (catalog_rows.read_rows). Runs in io_bound."""
+    def _read_rows_blocking(results, chosen_domain='', kept=None, **detail):
+        """What the list says of each of *results* (catalog_rows.read_rows, *detail* too). ``kept``: what
+        Browse's bar is to have (``_trail_of``). Runs in io_bound."""
         from web.components.shelfmark_tree_picker import _page_count, _page_texts
         from web.state import state
+        trail = None
+        if kept:
+            around, first, of_the_list = kept
+            token = keep_trail(trail_items(around, lang, state.meta_mgr), source='catalog', **of_the_list)
+            trail = token and (token, first)
         name_domains(results, fjms)
         return read_rows(results, lang, domain_name=domain_tree['ref'].name, chosen_domain=chosen_domain,
-                         meta_mgr=state.meta_mgr, page_count=_page_count(), page_texts=_page_texts())
+                         meta_mgr=state.meta_mgr, page_count=_page_count(), page_texts=_page_texts(),
+                         counts=read_counts([r['sys_id'] for r in results], fjms), trail=trail, **detail)
+
+    def _trail_of(data) -> tuple:
+        """What Browse's bar has of the list read: the manuscripts around this page, the place of the page
+        among them, and what the list is."""
+        first = (current_page['value'] - 1) * PAGE_SIZE
+        return data.get('around') or [], first - data.get('start', first), dict(
+            owner=get_persisted_session_uuid(), name=title_of_list(), start=data.get('start', first),
+            total=data.get('total', 0), back=catalog_start.PATH + list_query(paged=False), page_size=PAGE_SIZE)
 
     # ── Refresh results table ──────────────────────────────────────
     async def refresh_results():
@@ -598,7 +639,7 @@ def create_catalog_browse_page(
         if this_refresh != refresh_serial['value']:
             return
 
-        rows = await run.io_bound(_read_rows_blocking, results, current_domain['value'])
+        rows = await run.io_bound(_read_rows_blocking, results, current_domain['value'], _trail_of(data))
         if this_refresh != refresh_serial['value']:
             return  # superseded
         if rows is None:
@@ -615,7 +656,7 @@ def create_catalog_browse_page(
         elif not rows:
             listed['ref'].say('search_off', tr('No shelfmarks match the current filters'))
         else:
-            listed['ref'].show(rows)
+            listed['ref'].show(rows, total)
         render_pagination(total)
         update_url()
 
@@ -633,6 +674,10 @@ def create_catalog_browse_page(
         elif act == 'domain':
             if value != current_domain['value']:
                 return on_domain_selected(value)
+        elif act in COUNTED:
+            if row[act]:
+                show = catalog_row_menu.show_catalog if act == 'catalog' else catalog_row_menu.show_bibliography
+                return show(row, fjms, page_root)
         else:
             open_window(row)
         return None
@@ -652,19 +697,115 @@ def create_catalog_browse_page(
             await _in_page(turn(direction))
             return listed['ref'].rows
 
-        catalog_window.WindowHost(listed['ref'], rows, place=place, more=more, turn=turn_list,
-                                  dictionaries=dictionaries).open(rows.index(row))
+        open_host(rows, rows.index(row), place=place, title=title_of_list(), more=more, turn=turn_list)
 
-    def go_through_chosen():
-        """The window on the ticked ones alone, in the order they were ticked."""
-        rows = list(listed['ref'].chosen.values())
+    # ── The ones selected ──────────────────────────────────────────
+    def list_of() -> tuple:
+        """What the list is of, whole and in a few words, and the address it is known by (the libraries
+        left out, which are not in the address, with it)."""
+        return title_of_list(), list_name(_chips()) or tr('All the shelfmarks'), list_query(paged=False) + (
+            f" -{','.join(current_library_filter['value'])}" if current_library_mode['value'] == 'hide' else '')
+
+    async def ids_of_list():
+        results_line['ref'].busy(True)
+        try:
+            return await run.io_bound(_ids_blocking, current_domain['value'], current_author['value'],
+                                      current_work['value'], _narrowing())
+        except Exception:
+            logger.warning('catalog_browse: the whole list was not read', exc_info=True)
+            return None
+        finally:
+            results_line['ref'].busy(False)
+
+    def shelfmark_of(sys_id) -> str:
+        from web.state import state
+        return (state.meta_mgr.get_meta_for_id(sys_id)[0] if state.meta_mgr else '') or sys_id
+
+    async def read_titles(ids) -> None:
+        """What each of *ids* is, as its card says it."""
+        try:
+            for row in await run.io_bound(_chosen_rows_blocking, ids):
+                titles[row['sys_id']] = ' · '.join(dict.fromkeys(filter(None, (row['identification'], row['about']))))
+        except Exception:
+            logger.warning('catalog_browse: the titles of the selected ones were not read', exc_info=True)
+
+    def _chosen_rows_blocking(ids, around=None, of_the_list=None, **detail) -> list:
+        """The rows of *ids*; ``around``: the ones with them in Browse's bar, which *of_the_list* names."""
+        kept = around and (fjms.get_browse_records(around), around.index(ids[0]), of_the_list)
+        return _read_rows_blocking(fjms.get_browse_records(ids), kept=kept, **detail)
+
+    def selection_changed():
+        marked = listed['ref'].marked()
+        selection.show(len(listed['ref'].chosen), marked['shelfmark'] if marked else '')
+        if window['ref'] is not None:
+            window['ref'].say_chosen()
+        catalog_selection.keep(tab['id'], get_persisted_session_uuid(), listed['ref'].chosen)
+
+    async def selection_again():
+        """What this tab had selected, before Browse or another page."""
+        try:
+            await page_client.connected(timeout=10)
+        except TimeoutError:
+            return
+        tab['id'] = page_client.tab_id
+        kept, since = catalog_selection.kept_for(tab['id'], get_persisted_session_uuid()), listed['ref'].chosen
+        if kept is not None and kept is not since:
+            for name, ids in since.lists.items():
+                kept.add(ids, name, since.short[name])
+            listed['ref'].chosen = kept
+            listed['ref'].set_boxes()
+        if len(listed['ref'].chosen):
+            selection_changed()
+
+    def chosen_button(actions=(), on_open=None) -> catalog_selection.ChosenButton:
+        return catalog_selection.ChosenButton(
+            lambda: listed['ref'].chosen, shelfmark_of=shelfmark_of, titles=titles, read_titles=read_titles,
+            on_drop=listed['ref'].drop, on_open=on_open or go_through_chosen, actions=actions)
+
+    def browse_chosen():
+        marked = listed['ref'].marked()
+        ui.navigate.to(marked['url'] if marked else f"/browse?sys_id={next(iter(listed['ref'].chosen))}")
+
+    def search_in_chosen():
+        marked = listed['ref'].marked()
+        if marked:                              # the search takes a selection
+            listed['ref'].tick(marked, True)
+        ui.navigate.to(f"/search?from_browse=1&chosen={listed['ref'].chosen.code}")
+
+    async def go_through_chosen(first=None):
+        """The window on the ones selected alone, as they are listed in the panel, from *first* on."""
+        ids = list(listed['ref'].chosen)
+        if not ids:
+            return
+        at = ids.index(first) if first in listed['ref'].chosen else 0
+        part = {'first': at - at % PAGE_SIZE}
+        of_the_list = dict(owner=get_persisted_session_uuid(), name=tr('The shelfmarks you selected'),
+                           back=catalog_start.PATH + list_query())
+
+        async def read_part():
+            first, start = part['first'], max(0, part['first'] - TRAIL_BEFORE)
+            return await run.io_bound(_chosen_rows_blocking, ids[first:first + PAGE_SIZE], ids[start:first + TRAIL_ON],
+                                      dict(of_the_list, start=start, total=len(ids)))
+
+        async def turn_part(direction):
+            part['first'] += direction * PAGE_SIZE
+            return await read_part()
+
+        def place(idx):
+            return tr('{n} of {total} selected').format(n=f"{part['first'] + idx + 1:,}", total=f'{len(ids):,}')
+
+        rows = await read_part()
         if rows:
-            catalog_window.WindowHost(
-                listed['ref'], rows, dictionaries=dictionaries,
-                place=lambda idx: tr('{n} of {total} selected').format(n=f'{idx + 1:,}', total=f'{len(rows):,}')).open(0)
+            open_host(rows, at - part['first'], place=place, title=tr('The shelfmarks you selected'), turn=turn_part,
+                      more=lambda direction: 0 <= part['first'] + direction * PAGE_SIZE < len(ids))
 
-    def chosen_rows() -> list:
-        return list(listed['ref'].chosen.values())
+    def open_host(rows, index, **of_the_list):
+        with page_root:
+            window['ref'] = catalog_window.WindowHost(
+                listed['ref'], rows, dictionaries=dictionaries, draw_chosen=lambda **on: chosen_button(
+                    [action for action in chosen_actions if action.name != 'window'], **on),
+                open_chosen=go_through_chosen, on_closed=lambda: window.update(ref=None), **of_the_list)
+            window['ref'].open(index)
 
     # ── Render: Pagination ─────────────────────────────────────────
     def render_pagination(total):
@@ -759,6 +900,14 @@ def create_catalog_browse_page(
                             lambda kept_in, term: _in_page(remove_text_term(kept_in, term)))
         if current_library_filter['value']:
             chips.append(library_chip(current_library_filter['value'], current_library_mode['value'], clear('library')))
+        return chips + _chips_of_what_it_has()
+
+    def _chips_of_what_it_has() -> list:
+        """The chips of what a manuscript has: a PGP record, a transcription, its features."""
+        def clear(kind):
+            return lambda: _in_page(clear_filter(kind))
+
+        chips = []
         if current_pgp_filter['value'] != 'all':
             chips.append(state_chip(PGP_STATES, current_pgp_filter['value'], clear('pgp')))
         if current_editions_filter['value'] != 'all':
@@ -767,6 +916,14 @@ def create_catalog_browse_page(
         for key, text in control.chips if control is not None else ():
             chips.append(Chip(text, lambda k=key: _in_page(control.remove(k))))
         return chips
+
+    def title_of_list() -> str:
+        """What the list is of, as the window over it says."""
+        domain, author, work = current_domain['value'], current_author['value'], current_work['value']
+        return list_title(
+            domain_tree['ref'].name(domain) if domain else '', _resolve_author_display(author) if author else '',
+            _resolve_work_display(work) if work else '', description_words, current_library_filter['value'],
+            current_library_mode['value'], [chip.text for chip in _chips_of_what_it_has()])
 
     def show_filters():
         """The buttons, the chips and the domain tree say the filters; the searches in these results
@@ -1372,7 +1529,14 @@ def create_catalog_browse_page(
 
     with ui.element('div').classes('cat-page' + (' is-start' if starting else '')).style(
             f'direction: {dir_attr}') as page_root:
-        h1(tr('Browse by Identification'), classes='cat-title', style='color: var(--primary-700)')
+        with ui.element('div').classes('cat-head'):
+            h1(tr('Browse by Identification'), classes='cat-title', style='color: var(--primary-700)')
+            if starting:
+                ui.add_head_html(catalog_start.RESUME_HEAD)
+            else:
+                ui.button(tr(START_OVER), icon='restart_alt', on_click=lambda: _in_page(clear_all_filters()), color=None).props(
+                    f'flat dense no-caps aria-label="{tr(START_OVER)}"').classes('cat-start-over').tooltip(
+                    tr('To the opening page. Your last list can be opened from there.')).mark('catalog-start-over')
 
         # ── The card: what narrows any list, and what is on ────────
         with ui.element('div').classes('cat-card'):
@@ -1446,25 +1610,35 @@ def create_catalog_browse_page(
                 # ── The list ───────────────────────────────────────────
                 with ui.element('div').classes('catalog-main'):
                     listed['ref'] = ManuscriptList(
-                        on_press=row_pressed, on_chosen=lambda: selection.show(len(listed['ref'].chosen)))
+                        on_press=row_pressed, on_chosen=lambda: selection_changed(), list_of=list_of, ids_of=ids_of_list,
+                        on_menu=lambda row: catalog_row_menu.draw_menu(row, listed['ref'], row_pressed, page_root))
                     views = {}
                     results_line['ref'] = ResultsLine(
                         rtl=rtl, on_turn=turn, on_search=_search_in_results, on_parallels=_parallels_in_results,
-                        on_filters=toggle_filters, on_all=listed['ref'].tick_page,
+                        on_filters=toggle_filters, on_all=listed['ref'].tick_all,
                         draw_views=lambda: views.update(switch=ViewSwitch(listed['ref'])))
                     with results_line['ref'].menu:
                         ui.separator()
                         views['switch'].menu_entries()
-                    selection = catalog_chosen.SelectionBar([
-                        ('desk', 'Side by side', 'Side by side', 'view_column',
-                         lambda: catalog_chosen.side_by_side(chosen_rows(), page_root)),
-                        ('window', 'Go through them', '', 'slideshow', go_through_chosen),
-                        ('list', 'Add to List', 'To list', 'star_border',
-                         lambda: catalog_chosen.to_list(chosen_rows(), listed['ref'].starred)),
-                        *([('puzzle', 'Puzzle', '', 'extension', lambda: catalog_chosen.to_puzzle(chosen_rows()))]
-                          if WEB_PUZZLE_ENABLED else []),
-                        ('excel', 'Excel', '', 'download', lambda: catalog_chosen.to_excel(chosen_rows(), page_root)),
-                    ], on_clear=listed['ref'].clear)
+                    of_chosen = lambda act, *args: (lambda: act(list(listed['ref'].acted_on()), *args))
+                    # A press may come when the one it is for has just left the list: it does nothing then.
+                    on_some = lambda act: (lambda: act() if len(listed['ref'].acted_on()) else None)
+                    chosen_actions = [catalog_selection.Action(*action[:4], on_some(action[4]), **fits) for action, fits in (
+                        (('browse', 'Browse', 'Browse', BROWSE_ICON, browse_chosen), {'most': 1, 'phone': True}),
+                        (('desk', 'Open in the Reading Desk', 'Reading Desk', 'auto_stories', lambda: catalog_chosen.to_desk(
+                            listed['ref'].chosen, shelfmark_of, page_root)), {'least': 2, 'phone': True}),
+                        (('window', 'Go through them', 'Go through', 'slideshow', go_through_chosen), {'least': 2}),
+                        (('search', 'Search in them', 'Search in them', 'search', search_in_chosen), {'one': 'Search in it'}),
+                        (('list', 'Add to List', 'To list', 'star_border',
+                          of_chosen(catalog_chosen.to_list, listed['ref'].starred)), {'phone': True}),
+                        (('puzzle', 'Puzzle', 'Puzzle', 'extension', of_chosen(catalog_chosen.to_puzzle)), {}),
+                        (('excel', 'Export to Excel', 'Excel', 'download', lambda: catalog_chosen.ask_excel(
+                            listed['ref'].acted_on(), shelfmark_of,
+                            lambda ids: _chosen_rows_blocking(ids, chars=EXCEL_TEXT_CHARS), page_root)), {}),
+                    ) if action[0] != 'puzzle' or WEB_PUZZLE_ENABLED]
+                    selection = catalog_chosen.SelectionBar(
+                        chosen_actions, chosen_button, on_clear=lambda: listed['ref'].drop(None),
+                        on_unmark=listed['ref'].unmark)
                     listed['ref'].build()
                     pagination_container['ref'] = ui.element('div').classes('cat-foot')
     chips_container['ref'] = chips
@@ -1495,6 +1669,10 @@ def create_catalog_browse_page(
             start_page['ref'].show(found)
 
     async def _load_start_page():
+        try:
+            await page_client.connected(timeout=10)
+        except TimeoutError:                    # left at once for the tab's list (RESUME_HEAD)
+            return
         try:
             start_page['ref'].show_last(catalog_start.read_last(
                 await ui.run_javascript(catalog_start.LAST_JS, timeout=2.0), lang))
@@ -1536,12 +1714,16 @@ def create_catalog_browse_page(
             # The list first: reading every author and work for the two selectors takes seconds
             # on the first visit after a start. A chosen author or work needs their names.
             named = bool(current_author['value'] or current_work['value'])
+            ui.run_javascript(CARD_JS)
+            asyncio.ensure_future(_in_page(selection_again()))
             if not named:
                 await refresh_results()
+                listed['ref'].come_back()
             await fetch_authors()
             await fetch_works()
             if named:
                 await refresh_results()
+                listed['ref'].come_back()
             await _load_uncatalogued_count()
         finally:
             initial_load_complete['value'] = True

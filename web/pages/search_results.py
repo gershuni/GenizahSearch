@@ -228,7 +228,8 @@ def quick_view_trail_params(search_state, results, index, result) -> str:
     """The part Quick View's Browse address gains to show the bar to the search's other results,
     as the card's Browse link does (keep_results_trail): the result's place in the list the bar
     was kept for. Quick View may still hold an older list (or this result alone): then its place
-    is found in the kept one; a result not in it shows no bar."""
+    is found in the kept one; a result not in it shows no bar. ``trail_first``: the place of the first
+    of them in a host's longer list."""
     kept, token = getattr(search_state, 'trail_results', None), getattr(search_state, 'trail_token', None)
     if not token or not kept:       # no list kept (a host without the bar)
         return ''
@@ -236,7 +237,7 @@ def quick_view_trail_params(search_state, results, index, result) -> str:
         index = next((i for i, other in enumerate(kept) if other is result), -1)
     if not 0 <= index < search_state.trail_size:
         return ''
-    return trail_params(token, index)
+    return trail_params(token, getattr(search_state, 'trail_first', 0) + index)
 
 
 def _snippet_match_phrase(snippet: str) -> str:
@@ -1943,7 +1944,8 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
     uses index=0, and disables navigation. This is used for excluded results and tag search.
 
     ``host``: another page's list to go through (web/pages/catalog_window.py::WindowHost): what the
-    header says, what is added to it and under the panes, and the way past the list's ends.
+    header says, what is added to it and under it, the page a manuscript opens on, and the way past
+    the list's ends.
     """
     standalone = (index is None)
     # A way back to Quick View still waiting (reopen_quick_view) is overtaken.
@@ -2000,7 +2002,7 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                             f"{tr('Result')} {index + 1} / {len(adv_state.results)}"
                         ).classes('text-sm font-medium')
                     if host is not None:
-                        host.draw_head()
+                        host.draw_head(close=dialog.close, card=qv_card)
 
                 # Center: Score badge (will be updated in-place)
                 adv_state.score_badge = ui.element('div').classes('flex items-center gap-2')
@@ -2053,6 +2055,9 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                         fullscreen_tip.text = f'{label} (F)'
                         render_content(adv_state.results[adv_state.current_result_idx])
 
+            if host is not None:
+                host.draw_strip(go=lambda idx: _go_to(idx))
+
             # === Info Bar (shelfmark, buttons, chips — rendered in render_content) ===
             adv_state.info_bar_container = ui.element('div').classes('w-full shrink-0 adv-info-bar').style(
                 'background: var(--bg-primary); border-bottom: 1px solid var(--border-light);'
@@ -2070,8 +2075,6 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
             # card beside the scroll area. Not inside it: Quasar's scroll area has `contain: strict`,
             # which clips a fixed child and places it against the area, while the click script
             # places the popover in window coordinates. It outlives `render_content`, which hides it.
-            if host is not None:
-                host.draw_foot(go=lambda idx: _go_to(idx), step=lambda by: navigate_result(by))
             dictionaries = getattr(search_state, 'dictionaries', None)
             dict_popover = dictionaries.popover() if dictionaries is not None and dictionaries.on else None
 
@@ -2381,12 +2384,15 @@ def open_advanced_dialog(search_state, refs, index, result, host=None):
                 ext_deadline = asyncio.get_running_loop().time() + QUICK_VIEW_EXTERNAL_WAIT_S
 
             if sys_id:
-                page = await run.io_bound(in_visitor_language(lambda: _quick_view_browse_page(
-                    service, sys_id, p_num=p_num, volume_ie=volume_ie
-                )))
+                def first_page():
+                    at = dict(p_num=p_num, volume_ie=volume_ie) if host is None else host.opens_on(service, sys_id)
+                    return _quick_view_browse_page(service, sys_id, **at), at.get('volume_ie')
+                page, opened_ie = await run.io_bound(in_visitor_language(first_page)) or (None, None)
                 await count_pages_without_text(page)
                 if superseded():
                     return
+                if host is not None and page:
+                    adv_state.current_p_num, adv_state.volume_ie = page.p_num, opened_ie
                 adv_state.current_page = page
                 if page:
                     adv_state.total_pages = page.total_pages

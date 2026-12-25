@@ -189,6 +189,9 @@ BIBLIOGRAPHY_HEADERS: List[str] = [
 # GenizahSearch URL = 13. Used by :func:`apply_manuscript_row_hyperlinks`.
 MANUSCRIPT_URL_COLUMN_INDICES: tuple = (4, 12, 13)
 
+#: How a link looks in every export: the arguments of openpyxl's ``Font``.
+LINK_LOOK = {'color': '0563C1', 'underline': 'single'}
+
 
 def apply_manuscript_row_hyperlinks(ws, excel_row: int, row_values: List[Any]) -> None:
     """Mark URL cells in a Manuscripts-sheet data row as clickable.
@@ -207,7 +210,7 @@ def apply_manuscript_row_hyperlinks(ws, excel_row: int, row_values: List[Any]) -
     """
     from openpyxl.styles import Font
 
-    hyperlink_font = Font(color="0563C1", underline="single")
+    hyperlink_font = Font(**LINK_LOOK)
     for idx in MANUSCRIPT_URL_COLUMN_INDICES:
         if idx >= len(row_values):
             continue
@@ -356,7 +359,7 @@ def apply_main_row_image_url_hyperlink(ws, excel_row: int, url: str) -> None:
     from openpyxl.styles import Font
     cell = ws.cell(row=excel_row, column=MAIN_IMAGE_URL_COLUMN_INDEX + 1)
     cell.hyperlink = url
-    cell.font = Font(color="0563C1", underline="single")
+    cell.font = Font(**LINK_LOOK)
 
 _MANUSCRIPT_HEADERS_HE: List[str] = [
     "מספר מערכת",
@@ -715,7 +718,7 @@ def build_credits_info_sheet(
     link_cell = ws.cell(row=row, column=2, value=GENIZAHSEARCH_URL)
     link_cell.hyperlink = Hyperlink(ref=link_cell.coordinate, target=GENIZAHSEARCH_URL)
     # Style the link cell so users see it as a hyperlink.
-    link_cell.font = Font(color="0563C1", underline="single")
+    link_cell.font = Font(**LINK_LOOK)
 
     # Column widths: A holds labels, B holds values. Make A wider so labels
     # line up nicely; B comfortably wide for long values (queries, URLs).

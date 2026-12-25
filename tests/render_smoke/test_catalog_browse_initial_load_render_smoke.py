@@ -34,6 +34,12 @@ class _FakeFjms:
     def __init__(self):
         self.browse_calls = 0
 
+    def get_catalog_source_counts(self, sys_ids):
+        return {}
+
+    def get_bibliography_counts(self, sys_ids):
+        return {}
+
     def is_available(self):
         return True
 

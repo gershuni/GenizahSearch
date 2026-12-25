@@ -599,12 +599,15 @@ def _candidates_csv(headers: list, rows: list) -> bytes:
 def _candidates_xlsx(headers: list, rows: list) -> bytes:
     """The candidates as a workbook, with the credits on a sheet of their own."""
     import openpyxl  # noqa: PLC0415 (late import, avoids optional-dep cost at module load)
+    from web.export_service import link_cell  # noqa: PLC0415
     lang = 'he' if is_rtl() else 'en'
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = tr('Candidates')
-    for row in (headers, *rows):
+    ws.append(headers)
+    for at, row in enumerate(rows, 2):
         ws.append(row)
+        link_cell(ws.cell(at, len(row)), str(row[-1]))      # the last column: the image's address
     credits = wb.create_sheet(sheet_titles(lang)['credits_info'])
     for line in credits_lines(lang):
         credits.append([line])

@@ -114,6 +114,7 @@ from shared.config import Config
 from web import variant_preferences
 from web import search_defaults  # what a new search opens with (Settings)
 from web.pages.search_words_bar import SearchWordsBar, shown_words
+from web.pages.catalog_selection import narrow_search
 from shared.fgp_service import get_sys_ids_with_fgp_sources
 from shared.search_regex import SearchBudgetExceeded
 from shared.transcription_service import union_manual_transcriptions
@@ -224,7 +225,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                        initial_mode: str = None, initial_variants: int = None,
                        initial_ja: int = None, initial_flex_spaces: int = None,
                        initial_bidirectional: int = None, initial_domain: str = None,
-                       from_browse: int = None,
+                       from_browse: int = None, chosen: str = None,
                        vs_src: str = None, vs_mode: str = None, vs_browse: int = None,
                        initial_run: str = None, initial_near: int = None,
                        initial_translations: int = None, initial_quick_view: str = None):
@@ -459,6 +460,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     _filters_from_browse = False
     if from_browse:
         _filters_from_browse = consume_incoming_filters(search_state, 'search', require_from_browse=False)
+        narrow_search(search_state, chosen)     # its "Search in them"
 
     # Restore filter state from session only when the request itself is not explicit
     if restore_saved_filters and not _filters_from_browse:

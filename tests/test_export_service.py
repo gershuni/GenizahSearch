@@ -768,6 +768,11 @@ class TestExportService:
 class TestGetExportService:
     """Test the singleton getter function."""
 
+    @pytest.fixture(autouse=True)
+    def _put_back(self, monkeypatch):
+        """The service made with a mock here is not the one the next file's tests get."""
+        monkeypatch.setattr('web.export_service._export_service', None)
+
     def test_returns_export_service(self):
         """Should return ExportService instance."""
         svc = get_export_service()
@@ -985,19 +990,3 @@ class TestParallelsWitnessExport:
             sample_parallels_results, [])
         text = '\n'.join(p.text for p in Document(BytesIO(content)).paragraphs)
         assert 'Searched with' not in text
-
-
-@pytest.mark.parametrize('hebrew', [False, True])
-def test_the_manuscripts_chosen_one_line_each(hebrew):
-    from web.export_service import manuscripts_excel
-    row = {'sys_id': '990001', 'shelfmark': 'T-S 1.1', 'library': 'CUL', 'domain': 'Letters', 'identification': '',
-           'date': '1100', 'about': '=HYPERLINK("x")', 'text': 'שלום רב', 'printed': False}
-    book = openpyxl.load_workbook(io.BytesIO(manuscripts_excel([row], lambda name: f'<{name}>', hebrew=hebrew)))
-    sheet = book.active
-    assert bool(sheet.sheet_view.rightToLeft) is hebrew
-    names, values = [[c.value for c in line] for line in sheet.iter_rows(min_row=1, max_row=2)]
-    assert names == [f'<{n}>' for n in ('Shelfmark', 'Library', 'System ID', 'Domain', 'Identification', 'Date',
-                                        'Description', 'Text', 'Link')]
-    assert values[:4] == ['T-S 1.1', 'CUL', '990001', 'Letters'] and values[7] == 'שלום רב'
-    assert not str(values[6]).startswith('=')                 # words of the catalogue, never a formula
-    assert values[8] == 'https://genizahsearch.com/browse?sys_id=990001'

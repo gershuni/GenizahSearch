@@ -21,6 +21,11 @@ their manuscript (``TrailItem.group``): the list then shows each shelfmark once,
 with its matches under it, and the bar gains a second pair of arrows, to the previous / next
 shelfmark, as the desktop's result viewer has. A list with no groups (Search) is as before.
 
+Browse by Identification keeps the part of its list around the page shown (``source="catalog"``,
+``web/pages/catalog_browse.py``): the bar is named by what the list is of, its numbers are the places in the
+whole list (``start``, ``total``), and the way back is the list's address (``back``), at the page and the
+manuscript shown last (``AT_KEY``).
+
 The search page's address (its ``run=`` code restores that exact search) is not known to the
 server, so the click on a result's link writes it in the browser, under the list's code
 (``SEARCH_PAGE_JS``); Browse's "Back to the search results" reads it there, else opens /search,
@@ -55,7 +60,11 @@ TEXT_CHARS = 90
 TITLE_CHARS = 40
 
 #: The pages a list can come from: the way back to each, and the name the bar gives its results.
-SOURCES = {"search": ("/search", "Search results"), "parallels": ("/parallels", "Parallels Search")}
+SOURCES = {"search": ("/search", "Search results"), "parallels": ("/parallels", "Parallels Search"),
+           "catalog": ("/catalog-browse", "Browse by Identification")}
+#: Where a tab keeps the manuscript its reader was at in Browse by Identification: the list
+#: (``list_key_js``) and the manuscripts, the last one shown first.
+AT_KEY = "gs-cat-at"
 #: The search page's parameter that opens Quick View on a result (``<place>:<sys_id>``,
 #: web/pages/search_results.py::reopen_quick_view): the bar's way back to Quick View.
 QUICK_VIEW_PARAM = "qv"
@@ -82,6 +91,11 @@ class Trail:
     more: bool        # the search found more than the list holds (a capped count, or cut here)
     touched: float
     source: str = "search"  # a key of SOURCES: the page the list came from
+    name: str = ""          # what the list is of, for a source that says it (catalog)
+    start: int = 0          # the place of the first item in the whole list ...
+    total: int = 0          # ... of so many (0: the items are all of it)
+    back: str = ""          # the list's own address, without its page
+    page_size: int = 0      # how many of them the list shows on a page
 
 
 _trails: "OrderedDict[str, Trail]" = OrderedDict()
@@ -115,9 +129,10 @@ def _prune(now: float) -> None:
 
 
 def keep_trail(items: Iterable[TrailItem], *, owner: Optional[str], more: bool = False,
-               source: str = "search") -> Optional[str]:
+               source: str = "search", **of_the_list) -> Optional[str]:
     """Keep a search's results for its Browse links; their code, or None when there is no owner
-    to keep them for (no session) or no result. ``source``: the page they came from (SOURCES)."""
+    to keep them for (no session) or no result. ``source``: the page they came from (SOURCES).
+    *of_the_list*: ``name``, ``start``, ``total``, ``back`` and ``page_size``, as ``Trail`` has them."""
     if source not in SOURCES:
         raise ValueError(f"unknown results source: {source!r}")
     if not owner:
@@ -134,7 +149,7 @@ def keep_trail(items: Iterable[TrailItem], *, owner: Optional[str], more: bool =
     now = time.monotonic()
     with _lock:
         _trails[token] = Trail(token=token, owner=owner, items=tuple(kept), more=more, touched=now,
-                               source=source)
+                               source=source, **of_the_list)
         _prune(now)
     return token
 
@@ -211,6 +226,9 @@ def group_step(trail: Trail, index: int, step: int) -> Optional[int]:
 
 def count_label(trail: Trail, index: int) -> str:
     """"Result 7 of 143" ("143+" when the search found more than the list holds)."""
+    if trail.source == "catalog":
+        return tr("Shelfmark {index} of {total}").format(
+            index=f"{trail.start + index + 1:,}", total=f"{trail.total or len(trail.items):,}")
     total = f"{len(trail.items):,}" + ("+" if trail.more else "")
     label = tr("Result {index} of {total}").format(index=f"{index + 1:,}", total=total)
     if is_grouped(trail):
@@ -262,7 +280,49 @@ def back_path(trail: Trail) -> str:
 
 def bar_label(trail: Trail) -> str:
     """The bar's name for the list's results: "Search results", or the search it came from."""
-    return tr(SOURCES.get(trail.source, SOURCES["search"])[1])
+    return trail.name or tr(SOURCES.get(trail.source, SOURCES["search"])[1])
+
+
+def step_labels(trail: Trail) -> tuple:
+    """What the arrows are called: to the previous one, and to the next."""
+    if trail.source == "catalog":
+        return tr("Previous shelfmark"), tr("Next shelfmark")
+    return tr("Previous result"), tr("Next result")
+
+
+# --- Browse by Identification: the way back to the manuscript ------------------------------------
+
+def list_key_js() -> str:
+    """A JavaScript function: an address of Browse by Identification as the list it is of, whatever its page
+    and its language."""
+    return ("((href) => { const u = new URL(href, location.origin); ['page', 'lang'].forEach(p => u.searchParams.delete(p));"
+            " return u.pathname + u.search; })")
+
+
+def _sys_id_of(trail: Trail, index: int) -> str:
+    return parse_qs(urlsplit(trail.items[index].url).query).get("sys_id", [""])[0]
+
+
+def _shown_js(trail: Trail, index: int) -> str:
+    """Browse shows this one of the list: a list that is gone back to with the browser's Back is at it,
+    or, where it is on another page of the list, at the one Browse was opened from."""
+    return ("(() => { try { const kept = JSON.parse(sessionStorage.getItem(" + json.dumps(AT_KEY) + ")); if (!kept) return;"
+            f" const id = {json.dumps(_sys_id_of(trail, index))};"
+            " kept.ids = [id, ...kept.ids.filter(other => other !== id).slice(-1)];"
+            f" sessionStorage.setItem({json.dumps(AT_KEY)}, JSON.stringify(kept)); }} catch (err) {{}} }})()")
+
+
+def list_address(trail: Trail, index: int) -> str:
+    """The list at the page that has the one at ``index``."""
+    page = (trail.start + index) // trail.page_size + 1 if trail.page_size else 1
+    return trail.back + (f"{'&' if '?' in trail.back else '?'}page={page}" if page > 1 else "")
+
+
+def _back_to_list_js(trail: Trail, index: int) -> str:
+    address, sid = json.dumps(list_address(trail, index)), json.dumps(_sys_id_of(trail, index))
+    return (f"(() => {{ try {{ sessionStorage.setItem({json.dumps(AT_KEY)},"
+            f" JSON.stringify({{list: {list_key_js()}({address}), ids: [{sid}]}})); }} catch (err) {{}}"
+            f" location.href = {address}; }})()")
 
 
 def _back_js(token: str, path: str = "/search", quick_view: str = "") -> str:
@@ -433,6 +493,10 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
 
     ui.add_head_html(_STYLE)
     rtl = is_rtl()
+    of_a_list = trail.source == "catalog"
+    previous, following = step_labels(trail)
+    if of_a_list:
+        ui.context.client.on_connect(lambda: ui.run_javascript(_shown_js(trail, index)))
 
     def _go(i: Optional[int]) -> None:
         if i is not None and 0 <= i < len(trail.items):
@@ -447,6 +511,11 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
         ui.button(icon='close', on_click=_close).props(
             f'flat round dense size=sm aria-label="{tr("Close")}" data-testid="results-trail-close"'
         ).tooltip(tr('Close'))
+        if of_a_list:
+            ui.button(tr('Back to the list'), icon='arrow_forward' if rtl else 'arrow_back',
+                      on_click=lambda: ui.run_javascript(_back_to_list_js(trail, index))).props(
+                f'flat dense no-caps size=sm aria-label="{tr("Back to the list")}" data-testid="results-trail-back"').classes(
+                'results-trail-to-list')
         grouped = is_grouped(trail)
         if grouped:
             prev_group = group_step(trail, index, -1)
@@ -457,8 +526,8 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
             if prev_group is None:
                 prev_sm.disable()
         prev_btn = ui.button(icon='chevron_right' if rtl else 'chevron_left', on_click=lambda: _go(index - 1)).props(
-            f'flat round dense size=sm aria-label="{tr("Previous result")}" data-testid="results-trail-prev"'
-        ).tooltip(tr('Previous result'))
+            f'flat round dense size=sm aria-label="{previous}" data-testid="results-trail-prev"'
+        ).tooltip(previous)
         if index <= 0:
             prev_btn.disable()
         with ui.button(on_click=lambda: None).props(
@@ -468,11 +537,12 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
             # The list scrolls, not the menu: room for the list and the way back above it.
             with ui.menu().props('max-height=80vh max-width=92vw') as menu:
                 with ui.column().classes('gap-0 no-wrap'):
-                    with ui.link(target=back_path(trail)).classes('results-trail-item').props(
-                            'data-testid="results-trail-back"') as back:
-                        ui.icon('arrow_forward' if rtl else 'arrow_back').classes('text-sm')
-                        ui.label(tr('Back to the search results'))
-                    back.on('click.prevent', lambda: ui.run_javascript(_back_js(trail.token, back_path(trail))))
+                    if not of_a_list:       # a list has its way back in the bar itself
+                        with ui.link(target=back_path(trail)).classes('results-trail-item').props(
+                                'data-testid="results-trail-back"') as back:
+                            ui.icon('arrow_forward' if rtl else 'arrow_back').classes('text-sm')
+                            ui.label(tr('Back to the search results'))
+                        back.on('click.prevent', lambda: ui.run_javascript(_back_js(trail.token, back_path(trail))))
                     to_quick_view = quick_view_value(trail, index)
                     if to_quick_view:
                         with ui.link(target=back_path(trail)).classes('results-trail-item').props(
@@ -489,8 +559,8 @@ def place_results_bar(trail: Trail, index: int, *, on_close: Callable[[], None])
                     ui.run_javascript(_LIST_JS)
                 menu.on('show', _on_show)
         next_btn = ui.button(icon='chevron_left' if rtl else 'chevron_right', on_click=lambda: _go(index + 1)).props(
-            f'flat round dense size=sm aria-label="{tr("Next result")}" data-testid="results-trail-next"'
-        ).tooltip(tr('Next result'))
+            f'flat round dense size=sm aria-label="{following}" data-testid="results-trail-next"'
+        ).tooltip(following)
         if index >= len(trail.items) - 1:
             next_btn.disable()
         if grouped:

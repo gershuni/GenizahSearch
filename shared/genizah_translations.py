@@ -8634,6 +8634,7 @@ TRANSLATIONS.update({
     "({n} selected)": "(נבחרו {n})",
     "Side by side": "זה לצד זה",
     "Go through them": "דפדוף בנבחרים",
+    "Go through": "דפדוף בנבחרים",
     "To list": "לרשימה",
     "Only this library": "רק הספרייה הזאת",
     "Only this domain": "רק התחום הזה",
@@ -8662,4 +8663,41 @@ TRANSLATIONS.update({
     "Choose a domain, author, work, words or manuscript features first. Search cannot use the other filters.":
         "בחרו קודם תחום, מחבר, חיבור, מילים או מאפיינים. שאר המסננים אינם פועלים בחיפוש.",
     "Not applied to Search or Parallels Search: {}": "לא חל על חיפוש ועל חיפוש מקבילות: {}",
+    "The manuscripts around this one": "כתבי היד הסמוכים",
+    "Text filter": "מסנן טקסט",
+    "Without the library": "בלי הספרייה",
+    "The shelfmarks you selected": "מספרי המדף שבחרתם",
+    "Cat.": "קטלוג",
+    "Bib.": "ביבל׳",
+    "Double-click or Enter to open, Space to select": "לחיצה כפולה או Enter לפתיחה, רווח לבחירה",
+    "Select the whole list": "בחירת כל הרשימה",
+    "This list has {total} shelfmarks. Up to {n} can be selected at once. Narrow the list first.":
+        "ברשימה הזאת {total} מספרי מדף. אפשר לבחור עד {n} בבת אחת. צמצמו קודם את הרשימה.",
+    "Clear the selection": "ניקוי הבחירה",
+    "Unselect {}": "ביטול הבחירה של {}",
+    "Unselect these": "ביטול הבחירה באלה",
+    "Search in them": "חיפוש בהם",
+    "Searching only in the shelfmarks you selected": "חיפוש רק במספרי המדף שבחרתם",
+    "This selection is no longer kept. Select the shelfmarks again.": "הבחירה הזאת כבר אינה שמורה. בחרו שוב את מספרי המדף.",
+    "Up to {n} shelfmarks can go to the Puzzle at once. {chosen} are selected.":
+        "אפשר להוסיף לפאזל עד {n} מספרי מדף בבת אחת. נבחרו {chosen}.",
+    "Search in it": "חיפוש בו",
+    "To the opening page. Your last list can be opened from there.": "לדף הפתיחה. משם אפשר לחזור לרשימה האחרונה.",
+    "Images: Cambridge University Library": "התמונות: ספריית אוניברסיטת קיימברידג׳",
+    "Hide the toolbars": "הסתרת סרגלי הכלים",
+    "Show the toolbars": "הצגת סרגלי הכלים",
+    "Export to Excel": "ייצוא ל-Excel",
+    "File name": "שם הקובץ",
+    "A file has up to {n} shelfmarks. This one will have the first {n}.":
+        "בקובץ אחד יש עד {n} מספרי מדף. בקובץ הזה יהיו {n} הראשונים.",
+    "For each shelfmark: library, domain, author and work, date, description, the beginning of its text, number of pages, "
+    "whether it is printed, in PGP or has a scholarly transcription, how many catalog records and bibliography entries it "
+    "has, and a link.":
+        "לכל מספר מדף: ספרייה, תחום, מחבר וחיבור, תאריך, תיאור, תחילת הטקסט, מספר העמודים, אם הוא דפוס, אם הוא ב-PGP ואם "
+        "יש לו תעתיק מדעי, כמה רשומות קטלוג ופריטי ביבליוגרפיה יש לו, וקישור.",
+    "The bibliography too, on a sheet of its own": "גם הביבליוגרפיה, בגיליון נפרד",
+    "The file could not be made. Try again in a moment.": "הקובץ לא נוצר. נסו שוב בעוד רגע.",
+    "About this file": "על הקובץ",
+    "Selected in": "נבחרו מתוך",
+    "Exported on": "תאריך הייצוא",
 })

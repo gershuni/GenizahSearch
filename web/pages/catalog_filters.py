@@ -21,10 +21,11 @@ from typing import Callable
 
 from nicegui import ui
 
+from shared.browse_map_utils import get_library_display
 from shared.fjms_service import qualify_domain_name
 from shared.title_filter import ALL_WORDS, ANY_WORD, MODE_LABELS, PHRASE, title_terms
 from web.tool_icons import tool_icon
-from web.translations import tr
+from web.translations import get_language, tr
 
 #: How the words of the catalogue's description are read. Exact phrase is first, and the default.
 WITHOUT = 'not'
@@ -36,7 +37,7 @@ EDITION_STATES = {'all': 'Scholarly transcription: all', 'has_edition': 'Scholar
 #: The letters a chip shows of a word or a name (its tooltip has it whole), the libraries it names.
 CHIP_LETTERS, CHIP_LIBRARIES = 32, 3
 #: What keeps the numbers of a range in order inside a Hebrew line.
-LTR, END = '\u2066', '\u2069'
+LTR, ANY_WAY, END = '\u2066', '\u2068', '\u2069'
 
 
 # ── The description's words ─────────────────────────────────────────
@@ -123,6 +124,28 @@ def list_name(chips: list) -> str:
     """What a list is of, in a few words: "Letters · CUL"."""
     return ' · '.join(chip.value if chip.value and not chip.out else chip.text for chip in chips[:3]) + (
         ' …' if len(chips) > 3 else '')
+
+
+def list_title(domain: str, author: str, work: str, words: dict, libraries, library_mode: str, others=()) -> str:
+    """What a list is of, whole, each filter by its name: "Domain: Letters, Library: Bodleian Library".
+    ``others``: what the rest of the chips say."""
+    leaves_out, parts = library_mode != 'show_only', []
+
+    def named(name: str, values, between: str = ', '):
+        if values:
+            parts.append(f'{tr(name)}: {between.join(f"{ANY_WAY}{value}{END}" for value in values)}')
+    named('Domain', [domain] if domain else ())
+    named('Author', [author] if author else ())
+    named('Work / Title', [work] if work else ())
+    if len(libraries) > CHIP_LIBRARIES:
+        parts.append(library_words(libraries, library_mode))
+    else:
+        named('Without the library' if leaves_out else 'Library',
+              [get_library_display(code, short=False, lang=get_language()) for code in libraries])
+    named('Text filter', words['all'], ' + ')
+    named('Any of the words', words['any'])
+    named('Without the words', words[WITHOUT])
+    return ', '.join([*parts, *others]) or tr('All the shelfmarks')
 
 
 def draw_chips(row: ui.element, chips: list, clear_all: Callable) -> None:
@@ -228,10 +251,17 @@ class DomainTree:
         self.tree.client.run_javascript(_CHOSEN_IN_VIEW_JS)
 
 
+#: The filters stay over the list as it scrolls; what stays under them has to know their height.
+CARD_JS = '''(() => {
+  const card = document.querySelector('.cat-card'), page = card && card.closest('.cat-page'); if (!page) return;
+  new ResizeObserver(() => page.style.setProperty('--cat-card', card.offsetHeight + 'px')).observe(card);
+})()'''
+
+
 # ── The line over the list ──────────────────────────────────────────
 
 class ResultsLine:
-    """A box that ticks the page's manuscripts, how many there are, which are shown with the arrows to
+    """A box that ticks the whole list, how many there are, which are shown with the arrows to
     the page beside, what ``draw_views`` draws, and what is done with all of them. A phone has Filters
     there, and the views and the two searches in a menu (``menu``)."""
 
@@ -240,8 +270,8 @@ class ResultsLine:
         back, on = ('chevron_right', 'chevron_left') if rtl else ('chevron_left', 'chevron_right')
         self.root = ui.element('div').classes('cat-line')
         with self.root:
-            self.all = ui.html(f'<input type="checkbox" class="cat-tick-all" aria-label="{tr("Select all on this page")}" '
-                               f'title="{tr("Select all on this page")}">', sanitize=False).classes('cat-all').mark('catalog-tick-all')
+            self.all = ui.html(f'<input type="checkbox" class="cat-tick-all" aria-label="{tr("Select the whole list")}" '
+                               f'title="{tr("Select the whole list")}">', sanitize=False).classes('cat-all').mark('catalog-tick-all')
             self.all.on('change', lambda e: on_all(bool(e.args)), js_handler='(e) => emit(e.target.checked)')
             self.count = ui.label(tr('Loading...')).classes('cat-count').props('role=status').mark('catalog-count')
             with ui.element('div').classes('cat-pages') as self.pages:

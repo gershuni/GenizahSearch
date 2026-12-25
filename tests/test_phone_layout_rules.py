@@ -348,7 +348,7 @@ def test_catalog_browse_opens_its_filters_from_one_button_under_768px():
     for cls in ('cat-page', 'cat-card', 'cat-card-line', 'cat-hint', 'cat-chips', 'cat-line', 'cat-list', 'cat-foot',
                 'cat-row', 'cat-cell-second', 'cat-wide-only', 'cat-phone-only', 'catalog-layout', 'catalog-main',
                 'catalog-sidebar', 'cat-start', 'cat-start-tiles', 'cat-start-panels', 'cat-item', 'cat-grid', 'cat-views',
-                'cat-sizes', 'cat-sel', 'cat-strip', 'cat-win-tick', 'cat-win-count'):
+                'cat-sizes', 'cat-sel', 'cat-strip', 'cat-win-tick', 'cat-win-chosen', 'cat-win-title'):
         assert cls in src, cls
         assert f'.{cls}' in rules, cls
     assert '.cat-page:not(.is-open) .catalog-sidebar { display: none !important; }' in rules

@@ -3021,64 +3021,14 @@ class FjmsService:
             if total == 0:
                 return empty
 
-            rows = []
-            if offset < catalogued_total:
-                # Results query -- pick first non-empty value per grouped AlmaId
-                # Use GROUP BY + aggregation to deduplicate
-                span = self._copy_span_columns()
-                results_sql = (
-                    f"SELECT c.AlmaId, "
-                    f"  MAX(CASE WHEN c.Title IS NOT NULL AND c.Title != '' THEN c.Title END) as Title, "
-                    f"  MAX(CASE WHEN c.TitleHeb IS NOT NULL AND c.TitleHeb != '' THEN c.TitleHeb END) as TitleHeb, "
-                    f"  MAX(CASE WHEN c.AuthorText IS NOT NULL AND c.AuthorText != '' THEN c.AuthorText END) as AuthorText, "
-                    f"  MAX(CASE WHEN c.CopyDate IS NOT NULL AND c.CopyDate != '' THEN c.CopyDate END) as CopyDate, "
-                    f"  {span}, "
-                    f"  MAX(CASE WHEN c.TextualFrameHeb IS NOT NULL AND c.TextualFrameHeb != '' THEN c.TextualFrameHeb END) as TextualFrameHeb, "
-                    f"  MAX(CASE WHEN c.TextualFrameEng IS NOT NULL AND c.TextualFrameEng != '' THEN c.TextualFrameEng END) as TextualFrameEng "
-                    f"FROM catalog c{where} "
-                    f"GROUP BY c.AlmaId "
-                    f"ORDER BY c.AlmaId "
-                    f"LIMIT ? OFFSET ?"
-                )
-                result_params = list(params) + [limit, offset]
-                rows = self._conn.execute(results_sql, result_params).fetchall()
-
-            # Batch-fetch domains for result sys_ids
-            sys_ids = [row["AlmaId"] for row in rows]
-            domains_map = self._batch_domains(sys_ids)
-
             results = []
-            for row in rows:
-                sid = row["AlmaId"]
-                dom_info = domains_map.get(sid, [])
-                results.append({
-                    "sys_id": sid,
-                    "title": row["Title"] or "",
-                    "title_heb": row["TitleHeb"] or "",
-                    "author": row["AuthorText"] or "",
-                    "copy_date": row["CopyDate"] or "",
-                    "copy_span": span_label((row["SpanFrom"], row["SpanTo"])
-                                            if row["SpanFrom"] else None),
-                    "textual_frame_heb": row["TextualFrameHeb"] or "",
-                    "textual_frame_eng": row["TextualFrameEng"] or "",
-                    # Each name once, in the catalogue's order: a set's order
-                    # is another one at each start of the program.
-                    "domains": list(dict.fromkeys(d["domain"] for d in dom_info)),
-                    "domains_heb": list(dict.fromkeys(
-                        d["domain_heb"] for d in dom_info if d.get("domain_heb"))),
-                    "catalogued": True,
-                })
+            if offset < catalogued_total:
+                results = self._browse_records(where, params, "LIMIT ? OFFSET ?", [limit, offset])
 
             room = limit - len(results)
             if room > 0 and uncatalogued:
                 first = max(0, offset - catalogued_total)
-                for sid in uncatalogued[first:first + room]:
-                    results.append({
-                        "sys_id": sid, "title": "", "title_heb": "", "author": "",
-                        "copy_date": "", "copy_span": "", "textual_frame_heb": "",
-                        "textual_frame_eng": "", "domains": [], "domains_heb": [],
-                        "catalogued": False,
-                    })
+                results += [self._no_record(sid) for sid in uncatalogued[first:first + room]]
 
             return {"results": results, "total": total}
         except FilterUnavailable:
@@ -3089,6 +3039,64 @@ class FjmsService:
             # An empty list would read as "nothing matches" (rule 9).
             logger.error("FjmsService.get_browse_results error: %s", e, exc_info=True)
             raise FilterUnavailable('query_failed', 'the catalog browse query failed') from e
+
+    def get_browse_records(self, sys_ids: list[str]) -> list[dict]:
+        """What ``get_browse_results`` says of these manuscripts, in the order given (each once)."""
+        ids, found = list(dict.fromkeys(sys_ids)), {}
+        if self._conn is None:
+            raise FilterUnavailable('sidecar_unavailable', 'the FJMS catalog sidecar is not available')
+        for i in range(0, len(ids), 500):
+            batch = ids[i:i + 500]
+            where = f" WHERE c.AlmaId IN ({','.join('?' * len(batch))})"
+            found.update((record["sys_id"], record) for record in self._browse_records(where, batch))
+        return [found.get(sid) or self._no_record(sid) for sid in ids]
+
+    @staticmethod
+    def _no_record(sys_id: str) -> dict:
+        """A listed manuscript with no catalogue record."""
+        return {"sys_id": sys_id, "title": "", "title_heb": "", "author": "", "copy_date": "", "copy_span": "",
+                "textual_frame_heb": "", "textual_frame_eng": "", "domains": [], "domains_heb": [],
+                "catalogued": False}
+
+    def _browse_records(self, where: str, params: list, tail: str = "", tail_params: list = ()) -> list[dict]:
+        """The browse list's record of each manuscript under *where*: the first value that is not
+        empty over its catalogue rows."""
+        span = self._copy_span_columns()
+        rows = self._conn.execute(
+            f"SELECT c.AlmaId, "
+            f"  MAX(CASE WHEN c.Title IS NOT NULL AND c.Title != '' THEN c.Title END) as Title, "
+            f"  MAX(CASE WHEN c.TitleHeb IS NOT NULL AND c.TitleHeb != '' THEN c.TitleHeb END) as TitleHeb, "
+            f"  MAX(CASE WHEN c.AuthorText IS NOT NULL AND c.AuthorText != '' THEN c.AuthorText END) as AuthorText, "
+            f"  MAX(CASE WHEN c.CopyDate IS NOT NULL AND c.CopyDate != '' THEN c.CopyDate END) as CopyDate, "
+            f"  {span}, "
+            f"  MAX(CASE WHEN c.TextualFrameHeb IS NOT NULL AND c.TextualFrameHeb != '' THEN c.TextualFrameHeb END) as TextualFrameHeb, "
+            f"  MAX(CASE WHEN c.TextualFrameEng IS NOT NULL AND c.TextualFrameEng != '' THEN c.TextualFrameEng END) as TextualFrameEng "
+            f"FROM catalog c{where} "
+            f"GROUP BY c.AlmaId "
+            f"ORDER BY c.AlmaId {tail}", [*params, *tail_params]).fetchall()
+        domains_map = self._batch_domains([row["AlmaId"] for row in rows])
+
+        results = []
+        for row in rows:
+            dom_info = domains_map.get(row["AlmaId"], [])
+            results.append({
+                "sys_id": row["AlmaId"],
+                "title": row["Title"] or "",
+                "title_heb": row["TitleHeb"] or "",
+                "author": row["AuthorText"] or "",
+                "copy_date": row["CopyDate"] or "",
+                "copy_span": span_label((row["SpanFrom"], row["SpanTo"])
+                                        if row["SpanFrom"] else None),
+                "textual_frame_heb": row["TextualFrameHeb"] or "",
+                "textual_frame_eng": row["TextualFrameEng"] or "",
+                # Each name once, in the catalogue's order: a set's order
+                # is another one at each start of the program.
+                "domains": list(dict.fromkeys(d["domain"] for d in dom_info)),
+                "domains_heb": list(dict.fromkeys(
+                    d["domain_heb"] for d in dom_info if d.get("domain_heb"))),
+                "catalogued": True,
+            })
+        return results
 
     # -- Catalog Browse over the corpus -------------------
 
@@ -3227,45 +3235,15 @@ class FjmsService:
         if self._conn is None:
             raise FilterUnavailable('sidecar_unavailable',
                                     'the FJMS catalog sidecar is not available')
-        universe = _resolve_universe(universe)
-
+        # The library filter is intentionally NOT asked here.
+        ids = self.get_browse_sys_ids(
+            domain=domain, author=author, work=work, date_from=date_from, date_to=date_to,
+            include_undated=include_undated, text_all=text_all, text_any=text_any, text_not=text_not,
+            pgp_filter=pgp_filter, pgp_sys_ids=pgp_sys_ids, editions_filter=editions_filter,
+            edition_sys_ids=edition_sys_ids, criteria=criteria, universe=universe)
+        # Each manuscript's library by the caller-supplied CALLABLE (the surface passes the
+        # full-corpus get_library_for_id bound method, so off-page libraries appear).
         try:
-            # The library filter is intentionally NOT included here.
-            where, params, matched, _library = self._browse_where(
-                domain=domain,
-                author=author,
-                work=work,
-                date_from=date_from,
-                date_to=date_to,
-                include_undated=include_undated,
-                text_all=text_all,
-                text_any=text_any,
-                text_not=text_not,
-                pgp_filter=pgp_filter,
-                pgp_sys_ids=pgp_sys_ids,
-                editions_filter=editions_filter,
-                edition_sys_ids=edition_sys_ids,
-                criteria=criteria,
-                universe=universe,
-            )
-
-            # Single SQL-bounded DISTINCT query — mirrors COUNT(DISTINCT c.AlmaId)
-            # from get_browse_results so a manuscript with multiple catalog rows
-            # is counted once.  The DB does the DISTINCT work, not Python.
-            facet_sql = f"SELECT DISTINCT c.AlmaId FROM catalog c{where}"
-            rows = self._conn.execute(facet_sql, params).fetchall()
-
-            # Map each distinct AlmaId to a library_code via the caller-supplied
-            # CALLABLE (the surface passes the full-corpus get_library_for_id bound
-            # method — NOT page-local _resolve_all — so off-page libraries appear).
-            ids = [row["AlmaId"] if hasattr(row, "keys") else row[0] for row in rows]
-            ids += self._browse_uncatalogued(
-                universe, matched,
-                inclusion=self._browse_inclusion_active(
-                    domain, author, work, date_from, date_to, text_all, text_any),
-                pgp_filter=pgp_filter, pgp_sys_ids=pgp_sys_ids,
-                editions_filter=editions_filter, edition_sys_ids=edition_sys_ids,
-            )
             counts: dict[str, int] = {}
             for alma_id in ids:
                 lib = sys_id_to_library(alma_id)
@@ -3274,13 +3252,35 @@ class FjmsService:
                 counts[lib] = counts.get(lib, 0) + 1
 
             return counts
+        except Exception as e:
+            logger.error("FjmsService.get_browse_library_facets error: %s", e, exc_info=True)
+            raise FilterUnavailable('query_failed', 'the library counts could not be read') from e
+
+    def get_browse_sys_ids(self, *, criteria=None, universe=None, library_codes=None, library_sys_ids=None,
+                           library_mode='show_only', **filters) -> list[str]:
+        """Every manuscript that ``get_browse_results`` lists under these filters, each once, in the
+        list's order. Raises FilterUnavailable as it does."""
+        if self._conn is None:
+            raise FilterUnavailable('sidecar_unavailable', 'the FJMS catalog sidecar is not available')
+        universe = _resolve_universe(universe)
+        try:
+            where, params, matched, library_active = self._browse_where(
+                criteria=criteria, universe=universe, library_codes=library_codes, library_sys_ids=library_sys_ids,
+                library_mode=library_mode, **filters)
+            rows = self._conn.execute(f"SELECT DISTINCT c.AlmaId FROM catalog c{where} ORDER BY c.AlmaId", params).fetchall()
+            return [row["AlmaId"] for row in rows] + self._browse_uncatalogued(
+                universe, matched,
+                inclusion=self._browse_inclusion_active(*(filters.get(name) for name in (
+                    'domain', 'author', 'work', 'date_from', 'date_to', 'text_all', 'text_any'))),
+                **{name: filters.get(name) for name in ('pgp_filter', 'pgp_sys_ids', 'editions_filter', 'edition_sys_ids')},
+                library_sys_ids=library_sys_ids if library_active else None, library_mode=library_mode)
         except FilterUnavailable:
             raise
         except CriteriaUnavailable as e:
             raise FilterUnavailable(e.reason, e.message, filters=e.filters) from e
         except Exception as e:
-            logger.error("FjmsService.get_browse_library_facets error: %s", e, exc_info=True)
-            raise FilterUnavailable('query_failed', 'the library counts could not be read') from e
+            logger.error("FjmsService.get_browse_sys_ids error: %s", e, exc_info=True)
+            raise FilterUnavailable('query_failed', 'the catalog browse query failed') from e
 
     def _batch_domains(self, sys_ids: list[str]) -> dict:
         """Fetch domains for a batch of sys_ids efficiently.
@@ -3826,6 +3826,23 @@ class FjmsService:
         except Exception as e:
             logger.error(f"FjmsService.get_catalog_source_counts error: {e}")
             return {}
+
+    def get_bibliography_counts(self, sys_ids: list[str]) -> dict[str, int]:
+        """How many entries ``get_bibliography`` has for each of several manuscripts, in one query a
+        batch; one with none is not in the result. {} without the sidecar or its table."""
+        if not self._conn or not sys_ids:
+            return {}
+        counts: dict[str, int] = {}
+        try:
+            for i in range(0, len(sys_ids), 500):
+                batch = sys_ids[i:i + 500]
+                counts.update(self._conn.execute(
+                    f"SELECT AlmaId, COUNT(*) FROM bibliography WHERE AlmaId IN ({','.join('?' * len(batch))}) "
+                    "GROUP BY AlmaId", batch).fetchall())
+        except Exception as e:
+            logger.error(f"FjmsService.get_bibliography_counts error: {e}")
+            return {}
+        return counts
 
     def get_catalog_detail(self, sys_id: str, *, strict: bool = False) -> dict:
         """
