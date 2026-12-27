@@ -15,7 +15,7 @@ import pytest  # noqa: E402
 from PyQt6.QtWidgets import QAbstractButton, QApplication, QLabel  # noqa: E402
 
 from desktop import empty_search_offers as offers  # noqa: E402
-from desktop import search_idle as idle  # noqa: E402
+from desktop import search_idle as idle, start_page  # noqa: E402
 from desktop.catalog_search import MODE_INDEX_CATALOG, MODE_VALUES  # noqa: E402
 from genizah_core import load_app_config, save_app_config, tr  # noqa: E402
 from shared import session_persistence  # noqa: E402
@@ -145,7 +145,7 @@ def test_dont_show_again_is_kept_and_can_be_undone(tab):
     w.search_empty.hide_menu().actions()[1].trigger()
     assert load_app_config().get(idle.SHOW_RECENT) is False
     assert 'one' not in _buttons(w)
-    assert tr("Recent searches will not be shown here. You can turn them back on in Settings.") in _said(w)
+    assert tr("Recent searches and manuscripts will not be shown here. You can turn them back on in Settings.") in _said(w)
     assert [e['query'] for e in session_persistence.get_history('regular')] == ['one'], "the history is kept"
     _buttons(w)[tr("Undo")].click()
     assert load_app_config().get(idle.SHOW_RECENT) is True and 'one' in _buttons(w)
@@ -212,5 +212,5 @@ def test_results_all_hidden_offer_what_shows_them(tab, monkeypatch, excluded, st
 def test_a_long_search_is_shortened_and_said_whole_by_its_tooltip():
     text = 'אבגד ' * 20
     button = idle.pill(text.strip(), "history", lambda: None)
-    assert len(button.text()) <= idle.LONGEST + 1 and button.text().endswith('…')
+    assert len(button.text()) <= start_page.LONGEST + 1 and button.text().endswith('…')
     assert text.strip() in button.toolTip()

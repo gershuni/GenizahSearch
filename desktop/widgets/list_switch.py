@@ -8,17 +8,44 @@ QComboBox does, by the same names (``addItem``, ``itemData``, ``findData``, ``se
 
 A row's button shows the row without the note in brackets at its end ("Cambridge (12 pages)" is
 "Cambridge"); the whole row is its tooltip and its name for a screen reader.
+
+One outline goes round the buttons of a choice, so that they read as one; ``Switch`` gives it to
+buttons made elsewhere (Browse's Page, All pages and Reading Desk).
 """
 from __future__ import annotations
 
 import re
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import QRectF, pyqtSignal
+from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from desktop import theme
+from desktop.widgets.flow_layout import FlowWidget
 
 _NOTE = re.compile(r"\s*\([^()]*\)$")
+
+
+def paint_outline(widget) -> None:
+    """One outline around all of *widget*, whose buttons are the faces of one choice."""
+    tones = theme.shades(theme.is_dark(widget.palette()))
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor(tones.quiet_border)))
+    painter.drawRoundedRect(QRectF(widget.rect()).adjusted(0.5, 0.5, -0.5, -0.5), theme.RADIUS + 1, theme.RADIUS + 1)
+    painter.end()
+
+
+class Switch(FlowWidget):
+    """Flat buttons made elsewhere, one of them on, in one outline."""
+
+    def __init__(self, *buttons):
+        super().__init__(margin=1, h_spacing=0, v_spacing=0)
+        for button in buttons:
+            self.add_widget(button)
+
+    def paintEvent(self, _event):  # noqa: N802 - Qt API
+        paint_outline(self)
 
 
 class ListSwitch(QWidget):
@@ -30,8 +57,11 @@ class ListSwitch(QWidget):
         super().__init__(parent)
         self._rows, self._current = [], -1          # (text, data, button)
         self._row = QHBoxLayout(self)
-        self._row.setContentsMargins(0, 0, 0, 0)
+        self._row.setContentsMargins(1, 1, 1, 1)   # the outline's
         self._row.setSpacing(0)
+
+    def paintEvent(self, _event):  # noqa: N802 - Qt API
+        paint_outline(self)
 
     def addItem(self, text, data=None):  # noqa: N802 - QComboBox's name
         button = QPushButton(_NOTE.sub("", text))

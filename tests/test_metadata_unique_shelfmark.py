@@ -135,6 +135,34 @@ def test_a_resolver_index_from_a_partly_read_catalogue_names_none():
     assert mm.unique_shelfmark_sys_id('T-S 12.123') is None
 
 
+def test_the_resolver_index_is_built_while_the_catalogue_is_being_read(monkeypatch):
+    """The first seconds after the program starts: rows are added on the loading thread as the index is
+    built from them. It raised "dictionary changed size during iteration", out of the reader's Go to."""
+    mm = _manager(ROWS, loaded=False)
+    seen = []
+
+    def one_more_row(shelf):
+        seen.append(shelf)
+        mm.csv_bank[f'99{len(seen):016d}'] = {'shelfmark': f'Other {len(seen)}'}
+        return normalize_shelfmark(shelf)
+    monkeypatch.setattr('shared.metadata_manager.normalize_shelfmark', one_more_row)
+    index = mm._get_shelfmark_index()
+    assert {sys_id for sys_id, *_rest in index} == set(ROWS) and mm._shelfmark_index is index
+
+
+def test_an_index_the_load_ended_during_is_used_once_and_not_kept(monkeypatch):
+    mm = _manager({B: ROWS[B]}, loaded=False)
+
+    def the_load_ends(shelf):
+        mm.csv_bank[A], mm._csv_bank_loaded, mm._shelfmark_index = dict(ROWS[A]), True, None
+        return normalize_shelfmark(shelf)
+    monkeypatch.setattr('shared.metadata_manager.normalize_shelfmark', the_load_ends)
+    assert {sys_id for sys_id, *_rest in mm._get_shelfmark_index()} == {B}
+    monkeypatch.undo()
+    monkeypatch.setattr(bridge, 'lookup_cudl', lambda text: None)
+    assert mm.resolve_system_by_shelfmark('T-S 12.123')['sys_id'] == A
+
+
 def test_a_resolver_index_of_the_whole_catalogue_is_used():
     mm = _manager(ROWS)
     mm._get_shelfmark_index()

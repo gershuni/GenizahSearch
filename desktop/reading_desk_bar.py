@@ -174,10 +174,15 @@ class _Follow(QObject):
 def show_desk(win, shown):
     """The desk's bar in the place of the card and the page bar, or they again. Over the text only
     Find, the letters' size and "#" stay: the desk's texts are each chosen in their own line."""
+    start = getattr(win, "browse_empty", None)      # Browse's page for when nothing is open
+    if start is not None and shown:
+        start.leave()
     for part in win.browse_page_parts:
         part.setVisible(not shown)
     win.browse_rd_bar.setVisible(shown)
     win.browse_rd_shelf_input.clear()
+    if start is not None and not shown:
+        start.sync()
 
 
 def ask_for_one(win):

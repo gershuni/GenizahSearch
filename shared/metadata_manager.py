@@ -2873,8 +2873,8 @@ class MetadataManager:
     def _iter_shelfmark_sources(self, cached=None):
         """Yield shelfmark candidates from CSV bank and cached metadata (``cached``: a
         ``_cached_shelfmarks()`` copy; the live cache when None)."""
-        # CSV bank
-        for sys_id, data in self.csv_bank.items():
+        # CSV bank: as it is now, for the load may still be adding to it on another thread
+        for sys_id, data in list(self.csv_bank.items()):
             title = data.get('title', '')
             variants = data.get('call_numbers_raw') or [data.get('shelfmark', '')]
             for shelf in variants:
@@ -2930,7 +2930,10 @@ class MetadataManager:
                 seen.add((sys_id, norm_shelf))
                 index.append((sys_id, shelf, title, norm_shelf, norm_shelf.replace('.', '')))
 
-            self._shelfmark_index = index
+            # One begun while the catalogue was being read is not kept past the load's end, which
+            # drops the index for the next lookup to build whole.
+            if index.catalogue[2] or not self._csv_bank_loaded:
+                self._shelfmark_index = index
         return index
 
     def prewarm_browse_resolver(self):

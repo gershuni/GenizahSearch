@@ -147,7 +147,10 @@ Curated pointers, not a listing.
   What works on the results is on their own line
   ([desktop/search_results_line.py](../../desktop/search_results_line.py)); a passing message goes to
   the status bar (`search_results_line.tell`), never over the count. Where the table has no rows,
-  [desktop/search_idle.py](../../desktop/search_idle.py) says what to do next; what a search added by
+  [desktop/search_idle.py](../../desktop/search_idle.py) says what to do next, as
+  [desktop/browse_idle.py](../../desktop/browse_idle.py) does in Browse with nothing open; both are a
+  [desktop/start_page.py](../../desktop/start_page.py), which owns the reader's choice to hide what was
+  searched or opened last. What a search added by
   itself is said in [desktop/search_hints.py](../../desktop/search_hints.py).
   Browse by Identification is [desktop/catalog_browse.py](../../desktop/catalog_browse.py): what narrows
   any list is on the card, what a manuscript is (domain, author, work) in the column, and what is said

@@ -67,7 +67,7 @@ from desktop.search_row1 import fit_search_slot, tabular_search_button
 from desktop.regex_switch import REGEX_CHOICE, SyntaxChoice, advanced_row_shown
 from desktop.variant_choice import DEFAULT_LEVEL, FUZZY_CHOICE, FuzzyChoice, show_level, variant_row_shown
 import desktop.result_view as rv
-from desktop import all_pages, browse_bars, browse_hit, browse_toolbar, edit_mode, reading_desk_bar, readings_view
+from desktop import all_pages, browse_bars, browse_hit, browse_idle, browse_toolbar, edit_mode, reading_desk_bar, readings_view
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
 from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
@@ -6548,11 +6548,8 @@ class GenizahGUI(QMainWindow):
         in_l.addLayout(top_row)
 
         # Pre-search filter chip bar for composition tab
-        self.comp_filter_chip_bar = QWidget()
-        self.comp_filter_chip_bar_layout = QHBoxLayout(self.comp_filter_chip_bar)
-        self.comp_filter_chip_bar_layout.setContentsMargins(0, 2, 0, 2)
-        self.comp_filter_chip_bar_layout.setSpacing(4)
-        self.comp_filter_chip_bar_layout.addStretch()
+        self.comp_filter_chip_bar = FlowWidget(margin=0, h_spacing=search_chips.CHIP_GAP, v_spacing=browse_bars.LINE_GAP)
+        self.comp_filter_chip_bar_layout = self.comp_filter_chip_bar.flow
         self.comp_filter_chip_bar.setVisible(False)
         in_l.addWidget(self.comp_filter_chip_bar)
         self.comp_text_area = QPlainTextEdit(); self.comp_text_area.setPlaceholderText(tr("Paste source text..."))
@@ -7554,6 +7551,7 @@ class GenizahGUI(QMainWindow):
         self._browse_ms_tips = [shelf_picker.LiveToolTip(self.btn_prev_ms, lambda: self._browse_ms_tooltip(-1)),
                                 shelf_picker.LiveToolTip(self.btn_next_ms, lambda: self._browse_ms_tooltip(1))]
 
+        browse_idle.follow(self)
         return panel
 
     def browse_toggle_lists_panel(self):
@@ -14534,9 +14532,12 @@ class GenizahGUI(QMainWindow):
 
     def _land_after_click(self):
         """A click on Search's or Composition Search's tab or side-menu entry
-        lands as its key does: in the results, else in the search box.
+        lands as its key does: in the results, else in the search box; on Browse's
+        with nothing open, in its Go to box.
         A click on another section leaves the cursor to Qt."""
         current = self.tabs.currentWidget()
+        if current is getattr(self, 'browse_tab', None) and browse_idle.shown(self):
+            return self._focus_section_field()
         if current is not getattr(self, 'search_tab', None) and current is not getattr(self, 'composition_tab', None):
             return None
         landed = self._land_in_results()
@@ -30378,6 +30379,7 @@ class GenizahGUI(QMainWindow):
         shelf follow what it answers."""
         offered = shelf_picker.shelf_tree_service() is not None
         self.btn_browse_shelf.setVisible(data_manager.shelf_button_shown(offered))   # missing: offers to install
+        browse_idle.redraw(self)
         search_idle.refresh(self)
         # the chips name a manuscript's library by its own code (#80's code_of); the tooltips carry
         # its title and the details pane reads the catalogue and the text index
@@ -30719,6 +30721,7 @@ class GenizahGUI(QMainWindow):
         return self.searcher.get_browse_page(current, p_num=p_arg, next_prev=d, absolute_index=idx_arg,
                                              allow_cross=True, volume_ie=self.current_browse_volume_ie)
 
+    @browse_idle.follows
     def browse_load(self):
         keep_search = browse_hit.take_keep_search(self)  # opened from a result: its search stays
         if not self.searcher or not edit_mode.leave_browse(self): return

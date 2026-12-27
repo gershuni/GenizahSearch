@@ -16,6 +16,9 @@ text 279 px down in a window 1,280 px wide. Now:
 * the image's own bar is the image viewer's (``desktop/viewers.py``); ``image_toggle`` puts Hide Image
   there.
 
+With nothing open, the first line alone is shown, over a page that says how to start
+(``desktop/browse_idle.py``).
+
 While the Reading Desk is open its bar (``desktop/reading_desk_bar.py``) takes the place of the first
 two, and the text's head keeps what the desk uses (``browse_page_parts``).
 
@@ -33,7 +36,7 @@ The functions take the main window, whose methods and buttons they place.
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QObject, QRectF, Qt
+from PyQt6.QtCore import QEvent, QObject, QRectF, QTimer, Qt
 from PyQt6.QtGui import QColor, QPainter, QPalette, QPen
 from PyQt6.QtWidgets import (
     QApplication, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
@@ -44,6 +47,7 @@ from desktop.ui_widgets import ElidingLabel
 from desktop.widgets import FittedLabel, grow_with_text
 from desktop.widgets.flow_layout import FlowWidget, flow_group
 from desktop.widgets.icons import set_icon
+from desktop.widgets.list_switch import Switch
 from desktop.widgets.tab_order import chain_layouts
 from genizah_core import CURRENT_LANG, tr
 from shared.quick_open import quick_open_target
@@ -61,6 +65,8 @@ ARROW_SIDE = 18
 GO_WIDTH, FIND_WIDTH = 160, 120
 #: The shelfmark in the card: points over the program's text.
 NAME_OFFSET = 4
+#: How often the first seconds' reading of the catalogue is looked at, in milliseconds.
+CATALOGUE_LOOK_MS = 200
 #: The fewest digits read as an FL number typed without its letters.
 FL_DIGITS = 5
 
@@ -347,6 +353,9 @@ def show_record(win, name, about="", tip=""):
     win.browse_info_lbl.setVisible(bool(about))
     win.browse_name_row.setVisible(bool(name))
     win.browse_named.setVisible(bool(name))
+    page = getattr(win, "browse_empty", None)       # what stood here while nothing was open
+    if page is not None:
+        page.leave()
 
 
 def _show_number(win, number):
@@ -441,11 +450,55 @@ def go_target(text, has_shelfmark=None):
     return "shelfmark", typed
 
 
+def when_catalogue_read(win, then) -> bool:
+    """*then*, called once libraries.csv has been read, while it is being read (the first seconds after
+    the program starts); False, and no call, when it was read already or no reading is under way."""
+    meta = getattr(win, "meta_mgr", None)
+    read, pending = getattr(meta, "catalogue_loaded", None), getattr(meta, "catalogue_pending", None)
+    if read is None or pending is None or read() or not pending():
+        return False
+    timer = QTimer(win.browse_go_box)
+
+    def look():
+        if read() or not pending():
+            timer.stop()
+            timer.deleteLater()
+            then()
+    timer.timeout.connect(look)
+    timer.start(CATALOGUE_LOOK_MS)
+    return True
+
+
+def _wait_for_catalogue(win) -> bool:
+    """A shelfmark typed before the catalogue is read opens when it is, if it is still in the box and
+    Browse in front: looked for at once, it would not be found."""
+    typed = win.browse_go_box.text()
+    if getattr(win, "_browse_go_waits", None) == typed:
+        return True
+
+    def say(waits):
+        win._browse_go_waits = waits
+        page = getattr(win, "browse_empty", None)
+        if page is not None and not page.isHidden():
+            page.refresh()
+
+    def again():
+        say(None)
+        if win.browse_go_box.text() == typed and win.browse_go_box.isVisible():
+            go(win)
+    if not when_catalogue_read(win, again):
+        return False
+    say(typed)
+    return True
+
+
 def go(win):
     """Open what the box names. It is emptied once a manuscript opened, and keeps what was not found."""
     target = go_target(win.browse_go_box.text(), win._catalogue_has_shelfmark)
     if target is None:
         win.browse_go_box.setFocus(Qt.FocusReason.OtherFocusReason)
+        return
+    if target[0] == "shelfmark" and _wait_for_catalogue(win):
         return
     # The question about an unsaved edit comes first: "Keep editing" leaves the page as it is.
     if not win.searcher or not edit_mode.leave_browse(win):
@@ -455,6 +508,9 @@ def go(win):
         win.browse_go_box.clear()
         # Out of the box: there Ctrl+Shift+arrow, the next manuscript's key, selects a word.
         win.browse_text.setFocus(Qt.FocusReason.OtherFocusReason)
+    else:
+        win.browse_go_box.setFocus(Qt.FocusReason.OtherFocusReason)
+        win.browse_go_box.selectAll()
 
 
 # -- the page bar -------------------------------------------------------------------------------
@@ -512,7 +568,7 @@ def page_bar(win):
         flow_group(win.btn_b_prev, win.lbl_browse_folio, win.combo_browse_page, win.lbl_browse_page_count,
                    win.btn_b_next, spacing=2),
         win.combo_browse_volume,
-        flow_group(win.btn_b_all.page, win.btn_b_all, win.btn_b_desk, spacing=0),
+        Switch(win.btn_b_all.page, win.btn_b_all, win.btn_b_desk),
         Group(win.btn_b_cite, win.btn_b_print, gap=0),
         Group(win.browse_open_file_btn, win.browse_open_file_location_btn,
               watch=(win.browse_open_file_btn, win.browse_open_file_location_btn)),

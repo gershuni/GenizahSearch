@@ -8322,9 +8322,12 @@ TRANSLATIONS.update({
     "Hide the recent searches": "הסתרת החיפושים האחרונים",
     "Hide for now": "הסתרה לעת עתה",
     "Don't show again": "לא להציג שוב",
-    "Recent searches will not be shown here. You can turn them back on in Settings.":
-        "החיפושים האחרונים לא יוצגו כאן. אפשר להחזיר אותם בהגדרות.",
-    "Show recent searches in the Search tab": "הצגת חיפושים אחרונים בלשונית החיפוש",
+    "Hide what was viewed recently": "הסתרת מה שנצפה לאחרונה",
+    "Recent searches and manuscripts will not be shown here. You can turn them back on in Settings.":
+        "חיפושים אחרונים וכתבי יד שנצפו לאחרונה לא יוצגו כאן. אפשר להחזיר אותם בהגדרות.",
+    "Show recent searches and manuscripts on the opening pages": "הצגת חיפושים וכתבי יד אחרונים בדפי הפתיחה",
+    "The catalogue is still loading. {shelfmark} will open in a moment.":
+        "הקטלוג עדיין נטען. {shelfmark} ייפתח בעוד רגע.",
     "Type words or a phrase to search My Library": "הזינו מילים או ביטוי לחיפוש בספרייה שלי",
     "Clear the filters": "ניקוי המסננים",
     "The filters hide the only result.": "המסננים מסתירים את התוצאה היחידה.",

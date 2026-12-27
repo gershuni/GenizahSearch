@@ -101,10 +101,22 @@ def _catalog(_mp):
     return w, w.create_catalog_browse_tab()
 
 
-def _browse(_mp):
+def _browse_start(_mp):
+    """Browse with nothing open: how to start (desktop/browse_idle.py)."""
     w = _bare()
     w._local_filter_state_parallels = "all"
+    w.lists_mgr = MagicMock(get_item=lambda i: {"sys_id": f"99000000000000000{i}"})
+    w._go_to_recent_items = lambda limit: [(f"T-S AS 190.28{i} \u2014 Letters", i) for i in range(1, 7)]
     return w, w.create_browse_tab()
+
+
+def _browse(_mp):
+    from desktop import browse_bars
+    w = _bare()
+    w._local_filter_state_parallels = "all"
+    panel = w.create_browse_tab()
+    browse_bars.show_record(w, "", "")                # a manuscript's bars and panes
+    return w, panel
 
 
 def _composition(_mp):
@@ -207,7 +219,7 @@ def _help(mp):
     return dlg, dlg
 
 
-_BUILDERS = {"catalog": _catalog, "browse": _browse, "composition": _composition, "search": _search,
+_BUILDERS = {"catalog": _catalog, "browse": _browse, "browse start": _browse_start, "composition": _composition, "search": _search,
              "lists": _lists, "community": _community, "viewer": _viewer, "settings": _settings,
              "help": _help}
 
@@ -533,7 +545,7 @@ def _outside(root):
 
 #: Tabs with buttons or labels of a fixed or capped size, at the time of writing: at least these
 #: many are measured, so a builder that stops showing them fails here rather than passes empty.
-_AT_LEAST = {"browse": 10, "search": 4, "lists": 4, "community": 5, "viewer": 3, "settings": 4}
+_AT_LEAST = {"browse": 10, "browse start": 3, "search": 4, "lists": 4, "community": 5, "viewer": 3, "settings": 4}
 
 
 @pytest.mark.parametrize("lang", ["en", "he"])
@@ -606,6 +618,7 @@ def test_the_search_and_browse_toolbars_follow_the_text_size(monkeypatch, tab):
     from desktop import browse_toolbar
     theme.set_text_level(_APP, 0, 9.0)
     owner, panel = _BUILDERS[tab](monkeypatch)
+    panel.resize(1400, 900)            # the room a box's greatest width asks for
     panel.show()
     _turns()
     try:
@@ -659,6 +672,40 @@ def test_the_filter_count_follows_the_text_size_as_the_filters_change(monkeypatc
                 assert [label.text() for label in shown] == [text], [label.text() for label in shown]
                 assert shown[0].font().pointSizeF() == theme.text_pt(-0.75), (text, level, shown[0].font().pointSizeF())
     finally:
+        _closed(owner, panel)
+
+
+@pytest.mark.parametrize("panel_name", ["search", "composition"])
+def test_many_filter_chips_wrap_and_none_is_cut(monkeypatch, panel_name):
+    """Eight filters at the largest text: the chips take more lines, each whole, and the window no
+    more width than without them. (On one line they needed a wider window, or were cut.)"""
+    from desktop.search_scope import COMPOSITION, SEARCH, scope_of
+    from desktop.widgets.flow_layout import FlowWidget
+    owner, panel = _BUILDERS[panel_name](monkeypatch)
+    mine, other = ("", "comp_") if panel_name == "search" else ("comp_", "")
+    spare = FlowWidget()                              # the other tab's chips, which the same call draws
+    setattr(owner, other + "filter_chip_bar", spare)
+    setattr(owner, other + "filter_chip_bar_layout", spare.flow)
+    panel.resize(1280, 800)
+    panel.show()
+    _turns()
+    try:
+        least = panel.minimumSizeHint().width()
+        scope = scope_of(owner, SEARCH if panel_name == "search" else COMPOSITION)
+        scope.filters = {"text_any": ["Babylonian Talmud", "Palestinian Talmud", "Mishnah", "Tosefta",
+                                      "Halakhic Midrash", "Aggadic Midrash", "Rabbinic Literature", "Responsa"]}
+        scope.restrict_sys_ids, scope.error = None, "query_failed"
+        owner._update_filter_chip_bar()
+        _turns()
+        bar = getattr(owner, mine + "filter_chip_bar")
+        chips = [w for w in bar.findChildren(QWidget) if w.parentWidget() is bar and not w.isHidden()]
+        assert len(chips) >= 8 and len({w.y() for w in chips}) > 1
+        for chip in chips:
+            assert chip.width() >= chip.sizeHint().width(), (chip.width(), chip.sizeHint().width())
+            assert bar.rect().contains(chip.geometry()), (chip.geometry(), bar.rect())
+        assert panel.minimumSizeHint().width() == least
+    finally:
+        spare.deleteLater()
         _closed(owner, panel)
 
 

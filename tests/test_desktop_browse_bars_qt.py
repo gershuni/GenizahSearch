@@ -16,11 +16,12 @@ from types import SimpleNamespace  # noqa: E402
 
 import pytest  # noqa: E402
 from PyQt6.QtCore import QPoint, Qt  # noqa: E402
+from PyQt6.QtGui import QColor  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QPushButton, QWidget  # noqa: E402
 
 from desktop import browse_bars, theme  # noqa: E402
 from desktop.widgets.flow_layout import FlowText, FlowWidget  # noqa: E402
-from desktop.widgets.list_switch import ListSwitch  # noqa: E402
+from desktop.widgets.list_switch import ListSwitch, Switch  # noqa: E402
 from genizah_app import GenizahGUI  # noqa: E402
 from genizah_core import tr  # noqa: E402
 
@@ -352,6 +353,7 @@ def test_the_line_number_button_is_over_the_line_numbers(monkeypatch, lang, dire
     tab.setLayoutDirection(direction)
     w.setCentralWidget(tab)
     w.show()
+    browse_bars.show_record(w, "Cambridge University Library | T-S AS 110.20", "")
     try:
         for width in (1400, 700):
             _at(w, width)
@@ -446,6 +448,39 @@ def test_the_image_sources_are_side_by_side():
     switch.clear()
     switch.blockSignals(False)
     assert (switch.count(), switch.currentIndex(), switch.currentData(), heard) == (0, -1, None, [0, 1])
+
+
+def _outlined(widget):
+    """Whether a line runs all round *widget*, between its buttons and its edge."""
+    widget.resize(widget.sizeHint())
+    widget.show()
+    _settle()
+    image = widget.grab().toImage()
+    far = image.devicePixelRatio()
+    right, bottom = int(widget.width() * far) - 1, int(widget.height() * far) - 1
+    room = image.pixelColor(right // 2, bottom // 2)
+    line = QColor(theme.shades(theme.is_dark(widget.palette())).quiet_border)
+
+    def near(color):
+        return sum(abs(a - b) for a, b in zip(color.getRgb()[:3], line.getRgb()[:3], strict=True)) < 60
+    assert not near(room), "the line is not told from the room inside it"
+    return all(near(image.pixelColor(x, y)) for x, y in (
+        (0, bottom // 2), (right, bottom // 2), (right // 2, 0), (right // 2, bottom)))
+
+
+def test_the_buttons_of_one_choice_stand_in_one_outline(browse):
+    w, _tab = browse
+    switch = ListSwitch()
+    switch.addItem("Cambridge", "ext")
+    switch.addItem("NLI", "nli")
+    views = w.btn_b_desk.parentWidget()
+    assert isinstance(views, Switch) and views is w.btn_b_all.parentWidget() is w.btn_b_all.page.parentWidget()
+    made = Switch(QPushButton("one"), QPushButton("two"))
+    for button in made.findChildren(QPushButton):
+        browse_bars.flat(button)
+    for widget in (switch, made):
+        assert _outlined(widget)
+        widget.close()
 
 
 def test_a_flow_text_takes_one_line_where_it_fits_and_wraps_where_it_does_not():
