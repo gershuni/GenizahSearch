@@ -230,6 +230,13 @@ class WordPositionsService:
     def has_page(self, sys_id: str, ie: Any, p_num: int) -> bool:
         return self.is_available() and bool(self._page(sys_id, ie, p_num))
 
+    def page_numbers(self, sys_id: str, most: int) -> list[int]:
+        """The first *most* pages of a manuscript that are in the file; [] where the file has several series of
+        them, whose page numbers do not tell them apart."""
+        rows = self._conn.execute("SELECT p_num, ie FROM page WHERE sys_id = ? ORDER BY p_num", (str(sys_id),)
+                                  ).fetchall() if self.is_available() else []
+        return [p_num for p_num, _ie in rows[:most]] if len({ie for _p_num, ie in rows}) == 1 else []
+
     def _page(self, sys_id: str, ie: Any, p_num: int) -> Optional[int]:
         """The page's row. Without an *ie* (a manuscript with one series names none), only where
         the file has one series for that page number."""

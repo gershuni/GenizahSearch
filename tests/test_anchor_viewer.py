@@ -24,6 +24,8 @@ from unittest.mock import MagicMock, patch
 import re
 import pytest
 
+from web.components.anchor_viewer import shorter_turn, slider_angle
+
 
 # ─── Fake page helpers ────────────────────────────────────────────────────────
 
@@ -113,6 +115,8 @@ def _make_viewer(
     mock_element.set_text = MagicMock()
     mock_element.set_content = MagicMock()
     mock_element.clear = MagicMock()
+    mock_element.mark = MagicMock(return_value=mock_element)
+    mock_element.value = 0
 
     with (
         patch("web.components.anchor_viewer.ui") as mock_ui,
@@ -121,7 +125,7 @@ def _make_viewer(
         # Wire every ui.* factory to return the mock_element
         for attr in (
             "column", "row", "element", "html", "button", "icon",
-            "label", "tooltip", "add_head_html", "run_javascript",
+            "label", "tooltip", "add_head_html", "run_javascript", "slider",
         ):
             factory = MagicMock(return_value=mock_element)
             factory.__enter__ = lambda s: s
@@ -135,6 +139,13 @@ def _make_viewer(
             external_resolver=external_resolver,
         )
     return viewer
+
+
+def test_the_page_on_show_in_browse():
+    viewer = _make_viewer(browse_resolver=lambda *a, **kw: None, external_resolver=_noop_external)
+    assert viewer.browse_url == "/browse?sys_id=990025143260205171"
+    viewer._p_num, viewer._volume_ie = 3, "IE77"
+    assert viewer.browse_url == "/browse?sys_id=990025143260205171&page=3&volume_ie=IE77"
 
 
 # ─── Zoom arithmetic tests (no NiceGUI needed) ────────────────────────────────
@@ -526,7 +537,8 @@ class TestViewerAssetInjection:
         mock_element = MagicMock()
         mock_element.__enter__ = lambda s: s
         mock_element.__exit__ = MagicMock(return_value=False)
-        for m in ("classes", "props", "style"):
+        mock_element.value = 0
+        for m in ("classes", "props", "style", "mark"):
             setattr(mock_element, m, MagicMock(return_value=mock_element))
         with (
             patch("web.components.anchor_viewer.ui") as mock_ui,
@@ -563,7 +575,8 @@ class TestFolioBoundary:
         mock_element = MagicMock()
         mock_element.__enter__ = lambda s: s
         mock_element.__exit__ = MagicMock(return_value=False)
-        for m in ("classes", "props", "style"):
+        mock_element.value = 0
+        for m in ("classes", "props", "style", "mark"):
             setattr(mock_element, m, MagicMock(return_value=mock_element))
 
         async def _fake_io_bound(fn, *a, **k):
@@ -576,7 +589,7 @@ class TestFolioBoundary:
         mock_run.io_bound = _fake_io_bound
         for attr in (
             "column", "row", "element", "html", "button", "icon",
-            "label", "tooltip", "add_head_html", "run_javascript", "notify",
+            "label", "tooltip", "add_head_html", "run_javascript", "notify", "slider",
         ):
             factory = MagicMock(return_value=mock_element)
             factory.__enter__ = lambda s: s
@@ -849,7 +862,7 @@ class TestHighlightPattern:
 
         for attr in (
             "column", "row", "element", "html", "button", "icon",
-            "label", "tooltip", "add_head_html", "run_javascript", "notify",
+            "label", "tooltip", "add_head_html", "run_javascript", "notify", "slider",
         ):
             factory = MagicMock(return_value=mock_element)
             factory.__enter__ = lambda s: s
@@ -917,7 +930,7 @@ class TestHighlightPattern:
 
         for attr in (
             "column", "row", "element", "html", "button", "icon",
-            "label", "tooltip", "add_head_html", "run_javascript", "notify",
+            "label", "tooltip", "add_head_html", "run_javascript", "notify", "slider",
         ):
             factory = MagicMock(return_value=mock_element)
             factory.__enter__ = lambda s: s
@@ -1085,7 +1098,7 @@ class TestSuppressShelfmarkHeader:
 
         for attr in (
             "column", "row", "element", "html", "button", "icon",
-            "label", "tooltip", "add_head_html", "run_javascript", "notify",
+            "label", "tooltip", "add_head_html", "run_javascript", "notify", "slider",
         ):
             factory = MagicMock(return_value=mock_element)
             factory.__enter__ = lambda s: s
@@ -1373,3 +1386,42 @@ class TestFullscreenControls:
         from shared.genizah_translations import TRANSLATIONS
         for key in ("Rotate left", "Rotate right", "Fullscreen"):
             assert key in TRANSLATIONS, f"{key!r} must be translated (Hebrew UI would leak English)"
+
+
+class TestFreeRotation:
+    """The rotation slider: the angle the image has, by half degrees; what the browser does with it is
+    tests/test_image_scale_pair_browser.py's."""
+
+    def _viewer(self) -> "Any":
+        v = _make_viewer(browse_resolver=lambda *a, **kw: None, external_resolver=_noop_external)
+        v._turn_slider = SimpleNamespace(value=0)
+        return v
+
+    @pytest.mark.parametrize("rotation, shown", [
+        (0, 0), (90, 90), (-90, -90), (180, 180), (-180, 180), (270, -90), (360, 0), (-450, -90), (187.5, -172.5)])
+    def test_the_slider_shows_the_images_angle_whatever_its_turns(self, rotation, shown):
+        assert slider_angle(rotation) == shown
+
+    @pytest.mark.parametrize("angle, near, turned", [
+        (2.5, 0, 2.5), (2.5, 360, 362.5), (-172.5, 180, 187.5), (180, -180, -180), (-1, 359, 359)])
+    def test_the_image_turns_by_the_shorter_way(self, angle, near, turned):
+        assert shorter_turn(angle, near) == turned
+
+    def test_the_buttons_and_reset_move_the_slider(self):
+        v = self._viewer()
+        with patch("web.components.anchor_viewer.ui"):
+            v._on_turn_slider(SimpleNamespace(value=2.5))
+            assert v._rotation == 2.5
+            v.rotate_right()
+            assert (v._rotation, v._turn_slider.value) == (92.5, 92.5)
+            v.rotate_right()
+            assert (v._rotation, v._turn_slider.value) == (182.5, -177.5)
+            v._on_turn_slider(SimpleNamespace(value=-177.5))        # the slider says so when it is set
+            assert v._rotation == 182.5, "the image does not go round"
+            v.zoom_reset()
+            assert (v._rotation, v._turn_slider.value) == (0, 0)
+
+    def test_the_image_is_drawn_at_its_half_degree(self):
+        v = self._viewer()
+        v._rotation = -2.5
+        assert "rotate(-2.5deg)" in v._build_img_html("/api/nli_image_by_sysid/990025143260205171?page=0")

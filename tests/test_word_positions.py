@@ -281,6 +281,19 @@ def served(tmp_path, monkeypatch):
 PAGE = ("990000000010205171", "IE77", 3)
 
 
+def test_the_pages_of_a_manuscript(served, tmp_path):
+    service = served([(reading(RIGHT), "")], {"nli": wp.Fit.same_photo(2000, 1000)})
+    assert service.page_numbers(PAGE[0], 5) == [3] and service.page_numbers("990000000020205171", 5) == []
+    with sqlite3.connect(tmp_path / "p.db") as con:
+        con.executemany("INSERT INTO page(sys_id, ie, p_num) VALUES(?, 77, ?)", [(PAGE[0], 2), (PAGE[0], 1)])
+    con.close()
+    assert service.page_numbers(PAGE[0], 2) == [1, 2]
+    with sqlite3.connect(tmp_path / "p.db") as con:
+        con.execute("INSERT INTO page(sys_id, ie, p_num) VALUES(?, 78, 1)", (PAGE[0],))
+    con.close()
+    assert service.page_numbers(PAGE[0], 5) == [], "two series: a page number does not say which"
+
+
 def test_the_shown_image_must_have_a_fit(served):
     r = reading(RIGHT)
     service = served([(r, "")], {"nli": wp.Fit.same_photo(2000, 1000)})

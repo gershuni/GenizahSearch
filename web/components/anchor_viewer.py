@@ -29,6 +29,7 @@ from __future__ import annotations
 import html as _html_module
 import inspect
 import logging
+import math
 import re
 from contextlib import nullcontext
 from typing import Any, Callable, Optional
@@ -89,6 +90,22 @@ _VIEWER_HEAD = '''
                 });
             }
             window.__msViewers[vid].init();
+        };
+        // The rotation slider's angle, -180 to 180, at once: by the shorter way from the angle the image has
+        // (the 90° buttons may have gone round), and about the middle of what is seen, so that a line laid level
+        // at the tear stays there however far the image is zoomed in.
+        window.__msTurn = function(vid, angle) {
+            var mv = window.__msViewers[vid];
+            if (!mv || !mv.el || !mv.container || typeof angle !== 'number') return;
+            var by = angle - mv.state.rotation, box = mv.container.getBoundingClientRect(), at = mv._layoutCentre();
+            by -= 360 * Math.round(by / 360);
+            var a = by * Math.PI / 180, offX = at.x - box.left - box.width / 2, offY = at.y - box.top - box.height / 2;
+            var x = offX + mv.state.x, y = offY + mv.state.y;
+            mv._follow(true);           // no transition: the image goes with the slider
+            mv.setTransform(x * Math.cos(a) - y * Math.sin(a) - offX, x * Math.sin(a) + y * Math.cos(a) - offY,
+                            mv.state.scale, mv.state.rotation + by);
+            clearTimeout(mv._turned);
+            mv._turned = setTimeout(function() { mv._follow(false); }, 200);
         };
         // Back-compat global (consistent with /browse; some fallbacks reference it).
         window.manuscriptViewer = createManuscriptViewer({
@@ -167,6 +184,36 @@ _VIEWER_HEAD = '''
         background: color-mix(in srgb, var(--image-frame) 92%, transparent);
         backdrop-filter: blur(6px);
         border-radius: 0 0 8px 8px;
+        position: relative;
+    }
+    .compare-panes .anchor-controls-bar > .nicegui-row { gap: 0; }     /* one line, on a small laptop too */
+    /* Free rotation, opened by its button in the bar: a line under the tools, over the text. */
+    .anchor-turn { order: 1; flex: 1 1 100%; min-width: 0; min-height: 36px; display: flex; align-items: center;
+        justify-content: center; gap: 8px; padding-inline: 8px; }
+    .anchor-turn .q-slider { flex: 0 1 420px; min-width: 60px; transition: none; color: inherit !important; }
+    .anchor-turn .q-slider__track { background: color-mix(in srgb, currentColor 40%, transparent); color: inherit; }
+    .anchor-turn .q-slider__selection { background: transparent; }
+    .anchor-turn-angle { flex: none; min-width: 3.6em; text-align: center; direction: ltr; unicode-bidi: isolate;
+        font-variant-numeric: tabular-nums; }
+    .anchor-turn .q-btn { display: none; }
+    .anchor-turn-button[aria-expanded="true"] { background: color-mix(in srgb, currentColor 22%, transparent) !important; }
+    /* Full screen has room for it between the two groups. */
+    .anchor-image-pane:fullscreen .anchor-controls-bar > :first-child { order: -2; }
+    .anchor-image-pane:fullscreen .anchor-turn { order: -1; flex: 1 1 200px; max-width: 420px; margin-inline: auto; }
+    /* Where a line more would take the image's room -- a phone, and the lab's own fragment -- it lies on the bar
+       while it is open, with the 90° buttons and one that closes it; on a phone those two are only there. */
+    .jl-frag .anchor-image-pane:not(:fullscreen) .anchor-turn { position: absolute; inset: 0; background: var(--bg-card); }
+    .jl-frag .anchor-image-pane:not(:fullscreen) .anchor-turn .q-btn { display: inline-flex; }
+    @media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
+        .anchor-controls-bar .anchor-quarter.q-btn { display: none; }
+        .anchor-image-pane .anchor-turn { position: absolute; inset: 0; max-width: none; background: var(--image-frame); }
+        .anchor-image-pane .anchor-turn .q-btn { display: inline-flex; }
+    }
+    /* A phone on its side, where the height is short: Compare's bars are one line, as on the upright phone. */
+    @media (max-height: 520px) and (orientation: landscape) {
+        .compare-panes .anchor-image-pane .anchor-controls-bar { padding: 4px; gap: 2px; }
+        .compare-panes .anchor-image-pane .anchor-controls-bar .q-btn { min-width: 36px !important; padding: 0; }
+        .compare-panes .anchor-image-pane .anchor-controls-bar .zoom-level-label { display: none; }
     }
 
     /* SEED-017 (#10): the image + controls bar live inside .anchor-image-pane so
@@ -246,6 +293,17 @@ _VIEWER_HEAD = '''
   </filter>
 </svg>
 '''
+
+
+def shorter_turn(angle: float, near: float) -> float:
+    """*angle*, with as many full turns as bring it nearest to *near* (``__msTurn`` counts the same way)."""
+    return angle - 360 * math.floor((angle - near) / 360 + 0.5)
+
+
+def slider_angle(rotation: float) -> float:
+    """The image's *rotation*, any number of turns, as the slider has it: over -180, up to 180."""
+    angle = rotation % 360
+    return angle - 360 if angle > 180 else angle
 
 
 def inject_viewer_assets() -> None:
@@ -432,10 +490,10 @@ class AnchorViewer:
 
         # Per-instance zoom state (mirrors browse.py state.zoom_level)
         self._zoom: float = 1.0
-        # Per-instance rotation in degrees (0/90/180/270), mirrors
+        # Per-instance rotation in degrees, mirrors
         # browse.py state.rotation. Pushed to the JS viewer via _apply_transform;
         # reset to 0 on zoom-reset and on folio change.
-        self._rotation: int = 0
+        self._rotation: float = 0
         # Per-instance image source (persisted across folio nav so the
         # chosen provider sticks) + a unique container CLASS so this viewer's
         # zoom/pan is scoped to ITS OWN image, not the first .zoomable-image on
@@ -464,6 +522,9 @@ class AnchorViewer:
         self._prev_btn: Optional[Any] = None
         self._next_btn: Optional[Any] = None
         self._zoom_label: Optional[Any] = None
+        self._turn: Optional[Any] = None         # free rotation: the line with the slider, its slider, its button
+        self._turn_slider: Optional[Any] = None
+        self._turn_btn: Optional[Any] = None
         # Info header (shelfmark + library + title) — populated by update_content.
         # When suppress_shelfmark_header=True, all three are left as None.
         self._info_header: Optional[Any] = None
@@ -502,6 +563,7 @@ class AnchorViewer:
         # mv.reset() already zeroes the JS rotation; sync the
         # Python state so the next rotate starts from 0 and the % label is right.
         self._rotation = 0
+        self._sync_turn_slider()
         if self._scaled:
             ui.run_javascript(
                 f"(function(){{ var mv=(window.__msViewers||{{}})['{self._viewer_id}']; if(mv) mv.reset();"
@@ -531,11 +593,57 @@ class AnchorViewer:
         """
         self._rotation -= 90
         self._apply_rotation()
+        self._sync_turn_slider()
 
     def rotate_right(self) -> None:
         """Rotate the image 90° clockwise (signed accumulation; see rotate_left)."""
         self._rotation += 90
         self._apply_rotation()
+        self._sync_turn_slider()
+
+    def _on_turn_slider(self, e: Any) -> None:
+        """Free rotation, by half degrees. The browser has turned the image already (``__msTurn``)."""
+        if e.value is not None:
+            self._rotation = shorter_turn(float(e.value), self._rotation)
+
+    def _sync_turn_slider(self) -> None:
+        """The slider shows the image's angle. Set here it calls ``_on_turn_slider``, which finds that angle."""
+        angle = slider_angle(self._rotation)
+        if self._turn_slider is not None and slider_angle(self._turn_slider.value or 0) != angle:
+            self._turn_slider.value = angle
+
+    @property
+    def turn_open(self) -> bool:
+        """Whether the free rotation is open."""
+        return self._turn is not None and self._turn.visible
+
+    def open_turn(self, on: bool) -> None:
+        self._turn.set_visibility(on)
+        self._turn_btn.props(f'aria-expanded={"true" if on else "false"}')
+
+    def _on_turn_button(self) -> None:
+        self.open_turn(not self.turn_open)
+        if self.turn_open:          # on a small laptop the line would be under the edge of Compare's panes
+            ui.run_javascript(f"setTimeout(() => getHtmlElement({self._turn.id})?.scrollIntoView({{ block: 'nearest' }}), 50)")
+
+    def _build_turn(self) -> None:
+        """Free rotation: the slider and its angle, as Browse's, closed. The 90° buttons and the one that closes it
+        show where it lies on the bar (the styles above)."""
+        def button(icon: str, label: str, on_click: Callable[[], None]) -> None:
+            ui.button(icon=icon, on_click=on_click, color=None).props(
+                f'flat round dense aria-label="{tr(label)}"').classes("gs-on-frame").tooltip(tr(label))
+
+        with ui.element("div").classes("anchor-turn gs-on-frame").mark("anchor-turn") as self._turn:
+            button("rotate_left", "Rotate left", self.rotate_left)
+            self._turn_slider = ui.slider(min=-180, max=180, step=0.5, value=0, on_change=self._on_turn_slider).props(
+                f'dense aria-label="{tr("Rotation")}"').mark("anchor-turn-slider")
+            self._turn_slider.on("update:model-value", js_handler=(
+                f"(angle) => {{ if (window.__msTurn) window.__msTurn('{self._viewer_id}', angle); }}"))
+            ui.label().bind_text_from(self._turn_slider, "value", backward=lambda v: f"{v or 0:g}°").classes(
+                "anchor-turn-angle text-sm")
+            button("rotate_right", "Rotate right", self.rotate_right)
+            button("close", "Close", lambda: self.open_turn(False))
+        self.open_turn(False)
 
     def _apply_rotation(self) -> None:
         """Push ONLY rotation, preserving the LIVE client scale (P2 review fix).
@@ -845,16 +953,22 @@ class AnchorViewer:
                         _rotate_left_btn = (
                             ui.button(icon="rotate_left", on_click=self.rotate_left, color=None)
                             .props(f'flat round dense aria-label="{tr("Rotate left")}"')
-                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px] anchor-quarter")
                         )
                         ui.tooltip(tr("Rotate left")).bind_visibility_from(_rotate_left_btn)
 
                         _rotate_right_btn = (
                             ui.button(icon="rotate_right", on_click=self.rotate_right, color=None)
                             .props(f'flat round dense aria-label="{tr("Rotate right")}"')
-                            .classes("gs-on-frame min-h-[44px] min-w-[44px]")
+                            .classes("gs-on-frame min-h-[44px] min-w-[44px] anchor-quarter")
                         )
                         ui.tooltip(tr("Rotate right")).bind_visibility_from(_rotate_right_btn)
+
+                        self._turn_btn = ui.button(
+                            icon="crop_rotate", on_click=self._on_turn_button, color=None).props(
+                            f'flat round dense aria-label="{tr("Rotation")}"').classes(
+                            "gs-on-frame min-h-[44px] min-w-[44px] anchor-turn-button").mark("anchor-turn-button").tooltip(
+                            tr("Rotation"))
 
                         # Reset icon matches the /browse viewer (restart_alt "Reset View")
                         # and resets zoom + rotation + pan.
@@ -881,6 +995,7 @@ class AnchorViewer:
                         )
                         _fullscreen_btn.on("click", js_handler=self._fullscreen_js_handler())
                         ui.tooltip(tr("Fullscreen")).bind_visibility_from(_fullscreen_btn)
+                    self._build_turn()
 
             # Transcription area.
             # .mark("anchor-viewer-transcription-pane") enables render-smoke tests
@@ -949,6 +1064,7 @@ class AnchorViewer:
         if direction != 0:
             self._zoom = 1.0
             self._rotation = 0
+            self._sync_turn_slider()
 
         # Capture resolution params for the worker closure.
         #
@@ -1174,6 +1290,13 @@ class AnchorViewer:
 
     def _folio_tip(self, text: str, forward: bool) -> str:
         return tr(text) + (f' ({result_key_hint(is_rtl(), forward, page=True)})' if self._arrow_keys else '')
+
+    @property
+    def browse_url(self) -> str:
+        """The page on show, in Browse."""
+        page = f'&page={self._p_num}' if self._p_num else ''
+        volume = f'&volume_ie={self._volume_ie}' if self._volume_ie else ''
+        return f'/browse?sys_id={self._sys_id}{page}{volume}'
 
     async def show_folio(self, direction: int) -> None:
         """The page before (-1) or after (+1), for arrows drawn outside the viewer."""

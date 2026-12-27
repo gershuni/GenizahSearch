@@ -22,7 +22,8 @@ def _viewer(**kw):
 
     async def _show(direction):
         turned.append(direction)
-    given = dict(heading='T-S 1.1', subheading='CUL', folio=1, folios=2, page_text='aa\nbb')
+    given = dict(heading='T-S 1.1', subheading='CUL', folio=1, folios=2, page_text='aa\nbb',
+                 browse_url='/browse?sys_id=990000000000000001&page=1')
     return SimpleNamespace(**{**given, **kw}, show_folio=_show, set_text_size=sizes.append,
                            turned=turned, sizes=sizes)
 
@@ -55,6 +56,17 @@ def test_the_page_on_show():
     assert not panel._prev.enabled and panel._next.enabled
     panel.show_page(_viewer(folio=2))
     assert panel._prev.enabled and not panel._next.enabled
+
+
+def test_the_page_on_show_opens_in_browse():
+    panel, _changed = _panel()
+    assert not panel._browse.visible
+    for page in (1, 2):
+        url = f'/browse?sys_id=990000000000000001&page={page}'
+        panel.show_page(_viewer(folio=page, browse_url=url))
+        assert panel._browse.visible and panel._browse.props['href'] == url and panel._browse.props['target'] == '_blank'
+    panel.new_fragment()
+    assert not panel._browse.visible, 'not the one before'
 
 
 def test_a_page_without_text_says_so():

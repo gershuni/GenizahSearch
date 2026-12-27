@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """The arrow keys of a window that goes through results: Quick View (web/pages/search_results.py) and the Joins
 Lab's Compare (web/components/compare_modal.py). An arrow is the next or previous result, with Shift the next or
-previous page. The keys press the window's own buttons, which carry ``RESULT_KEY_ATTR``.
+previous page. Esc closes Compare, which does not close by itself. The keys press the window's own buttons, which
+carry ``RESULT_KEY_ATTR``.
 
 A window sends ``result_keys_js`` with its dialog's ``show`` and ``RESULT_KEYS_OFF_JS`` with its ``hide``, and
 names each key in its button's tooltip (``result_key_hint``). The keys are listed on the shortcuts card
@@ -10,7 +11,7 @@ names each key in its button's tooltip (``result_key_hint``). The keys are liste
 from __future__ import annotations
 
 #: The attribute on the buttons the arrows press: ``prev-result`` / ``next-result`` (the
-#: header's), ``prev-page`` / ``next-page`` (beside the text, and in full screen).
+#: header's), ``prev-page`` / ``next-page`` (beside the text, and in full screen), ``close``.
 RESULT_KEY_ATTR = 'data-qv-key'
 #: The listener the dialog's ``show`` adds, on ``window`` so that there is never more than one.
 RESULT_KEYS_WINDOW = '__gsQuickViewKeys'
@@ -25,7 +26,8 @@ RESULT_KEYS_WINDOW = '__gsQuickViewKeys'
 #: button, a link, a tab: Enter presses it), the window's own key buttons excepted, the ones a
 #: reader moving with the mouse leaves the focus on (on an inner part of the button, as Quasar
 #: focuses it). Enter is caught before it reaches the control: Quasar's button takes Enter for
-#: itself and stops it there. The listeners
+#: itself and stops it there. Esc presses the window's Close, whatever has the focus but a text field; over a
+#: menu, another dialog or an image's full screen it closes that. The listeners
 #: goes with the dialog's ``hide`` (``RESULT_KEYS_OFF_JS``), and takes itself off at the
 #: next key if the card is no longer on the page (the page rebuilt without a hide).
 _RESULT_KEYS_JS = r'''() => {
@@ -49,9 +51,10 @@ _RESULT_KEYS_JS = r'''() => {
     }
     // F, as on /browse: by its place on the keyboard too (a Hebrew layout types another letter there).
     const isF = e.code === 'KeyF' || e.key === 'f' || e.key === 'F';
-    const isEnter = e.key === 'Enter';
+    const isEnter = e.key === 'Enter', isEsc = e.key === 'Escape';
     if (isEnter !== capture) return;
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && !isF && !isEnter) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && !isF && !isEnter && !isEsc) return;
+    if (isEsc && (document.fullscreenElement || document.webkitFullscreenElement)) return;
     if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || (isEnter && e.shiftKey)) return;
     if (document.querySelector('.q-menu')) return;
     const dialogs = document.querySelectorAll('.q-dialog');
@@ -60,12 +63,12 @@ _RESULT_KEYS_JS = r'''() => {
     if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA'
                    || active.isContentEditable)) return;
     // A focused slider owns the arrow keys only.
-    if (!isF && e.target.closest && e.target.closest('.q-slider, [role="slider"]')) return;
+    if (!isF && !isEsc && e.target.closest && e.target.closest('.q-slider, [role="slider"]')) return;
     if (isEnter && active && active !== document.body && !active.closest('[__QV_ATTR__]')
         && active.closest('button, a, select, [role="button"], [role="tab"], [role="menuitem"], '
                           + '[role="checkbox"], [role="switch"], [tabindex]:not([tabindex="-1"])')) return;
     const forward = (e.key === 'ArrowLeft') === rtl;
-    const name = isF ? 'fullscreen' : isEnter ? 'browse'
+    const name = isF ? 'fullscreen' : isEnter ? 'browse' : isEsc ? 'close'
                : (forward ? 'next' : 'prev') + (e.shiftKey ? '-page' : '-result');
     const button = card.querySelector('[__QV_ATTR__="' + name + '"]');
     if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;

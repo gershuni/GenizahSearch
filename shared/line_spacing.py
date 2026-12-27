@@ -20,12 +20,28 @@ How often that pair is within each bound (2026-12-27; pages as above):
     two manuscripts at random (30,000)               43.3   57.7   68.7   80.0
     ==============================================  =====  =====  =====  =====
 
+Where FGP has no steady page, the distance is computed as well (``computed_spacings``): the lines the automatic
+reading found on the page, by the size of its photograph. A computed page is steady when another says the same,
+computed or FGP's (one page measured by both counts, two columns of one page do not). On 1,937 pages the computed
+distance was the closest steady one of FGP's times 0.96-1.02 in 8 cases of 10. Pairs with such a page on one side at least:
+
+    ==============================================  =====  =====  =====  =====
+    pairs                                            15%    25%    35%    50%
+    ==============================================  =====  =====  =====  =====
+    known physical joins (474)                       95.8   97.9   98.9   99.2
+    leaves of one codex (299)                        90.3   92.3   94.6   98.0
+    two manuscripts at random (11,179)               44.0   57.6   67.8   78.7
+    ==============================================  =====  =====  =====  =====
+
+One page alone does not do, computed or not: some 20 of 100 physical joins would be called different. FGP's pages are
+steady in 27% of the manuscripts, and with the computed ones 34%.
+
 So "similar" says little and is no more than a sign, and "different" is kept for what joins almost never are:
 of 100 true joins it is wrong for 3. Between the two there is no verdict, only the numbers. The height of the
 letters separates no better, and asking for both loses more joins; the length of the lines, the width of the
 page and the number of lines are not used at all, for a torn leaf has less of each.
 
-Where the reader's own fragment has no steady page they may measure it themselves, over a few gaps between its
+Where the reader's own fragment has no steady page at all they may measure it themselves, over a few gaps between its
 lines. On 1,684 pages the average of 2, 3, 5 and 10 gaps in a row was off the page's own by more than 20, 15, 11
 and 6% in one case of 50, and there is one page to compare, not the closest of several. So the bounds are wider:
 similar within 20%, different past 45%, which is wrong for as few of the true joins as above (2-3 of 100 physical
@@ -39,6 +55,9 @@ from functools import lru_cache
 from typing import Any, Iterable, Mapping, Optional
 
 MIN_LINES = 8
+MIN_COMPUTED_LINES = 5  # of a page whose lines the automatic reading found
+MOST_PAGES = 12         # of a manuscript, that are computed
+_SAME_SHAPE = 0.015     # the image the lines are on is the photograph itself: its proportions, within this
 STEADY = 1.15           # two pages of one manuscript say the same: by this factor at most
 SIMILAR = 1.15          # two manuscripts: similar up to here,
 DIFFERENT = 1.35        # different from here on
@@ -75,9 +94,27 @@ def possible_spacing(mm: Any) -> Optional[float]:
     return round(float(mm), 2) if good else None
 
 
-def steady_spacings(rows: Iterable[Mapping[str, Any]]) -> list[float]:
+def computed_spacings(sys_id: str, *, lines: Any, nli: Any, fjms: Any) -> tuple[tuple[float, ...], ...]:
+    """The line spacings, in millimetres, of a manuscript's first pages, page by page (one for each column), from
+    the lines of its automatic reading and the size of their photographs; a page where either is not known is left
+    out. *lines*: the ``WordPositionsService``. Reads
+    the three sidecars, some 6 ms a page: off the event loop."""
+    from shared.image_scale import page_photo_size
+    found = []
+    for p_num in lines.page_numbers(sys_id, MOST_PAGES):
+        size = page_photo_size(sys_id, p_num, nli=nli, fjms=fjms)
+        same = [on for on in lines.lines(sys_id, None, p_num)
+                if abs(on.aspect * size.height_mm / size.width_mm - 1) <= _SAME_SHAPE] if size else []
+        columns = tuple(mm for block in (same[0].page.blocks if same else ()) if block.lines >= MIN_COMPUTED_LINES
+                        and (mm := possible_spacing((block.spacing or 0) * size.width_mm)))
+        found += [columns] if columns else []
+    return tuple(found)
+
+
+def steady_spacings(rows: Iterable[Mapping[str, Any]], computed: Iterable[Iterable[float]] = ()) -> list[float]:
     """The line spacings, in millimetres, of a manuscript's steady pages (*rows*:
-    ``FjmsService.get_line_pages_batch``), each once, from the smallest."""
+    ``FjmsService.get_line_pages_batch``), each once, from the smallest. *computed*: its ``computed_spacings``,
+    which count where FGP's pages alone say nothing; two columns of one page do not bear each other out."""
     pages = sorted(page for page in map(page_writing, rows) if page)
 
     def agree(a: tuple[float, float], b: tuple[float, float]) -> bool:
@@ -90,6 +127,11 @@ def steady_spacings(rows: Iterable[Mapping[str, Any]]) -> list[float]:
                 break
             if agree(page, other):
                 steady.update((page[0], other[0]))
+    if not steady:
+        ours = [tuple(page) for page in computed]
+        every = [*ours, *((spacing,) for spacing, _letters in pages)]
+        steady.update(mm for i, page in enumerate(ours) for other in every[i + 1:] for a in page for b in other
+                      if max(a, b) <= min(a, b) * STEADY for mm in (a, b))
     return sorted({round(spacing, 2) for spacing in steady})
 
 

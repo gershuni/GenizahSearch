@@ -625,6 +625,7 @@ def create_compare_modal(
                 )
             # Replace the stored viewer ref
             if _cand_viewer_ref:
+                new_viewer.open_turn(_cand_viewer_ref[0].turn_open)     # the reader's slider stays from one to the next
                 _cand_viewer_ref[0] = new_viewer
             else:
                 _cand_viewer_ref.append(new_viewer)
@@ -947,8 +948,8 @@ def create_compare_modal(
                     )
 
                 ui.button(icon="close", on_click=_handle_close).props(
-                    "flat dense round"
-                ).classes("text-white")
+                    f'flat dense round {RESULT_KEY_ATTR}=close aria-label="{tr("Close")}"'
+                ).classes("text-white").mark("compare-close").tooltip(f'{tr("Close")} (Esc)')
 
             if scaled:
                 with ui.element("div").classes("w-full compare-scale"):
@@ -1311,76 +1312,9 @@ def create_compare_modal(
             return  # NiceGUI client disconnected
 
     dialog.on("show", _on_show)
-    # The arrow keys: the next and previous result; with Shift, the images of the one shown.
+    # The arrow keys: the next and previous result; with Shift, the images of the one shown. Esc: close.
     dialog.on("show", js_handler=result_keys_js(str(card.html_id), is_rtl()))
     dialog.on("hide", js_handler=RESULT_KEYS_OFF_JS)
-
-    # Escape-key handler — close the modal when Escape is pressed (keydown only).
-    # The dialog is props("persistent") so the built-in Esc-close is DISABLED;
-    # we install a ui.keyboard listener scoped to this dialog's open state.
-    # Guard: only act when THIS dialog is currently open (dialog.value truthy) so
-    # a stale hidden-dialog keyboard from a prior _open_compare call cannot fire
-    # globally.
-    def _has_nested_dialog_open() -> bool:
-        """True when ANOTHER dialog is open on top of Compare.
-
-        A child dialog opened over Compare (e.g. the Add-as-Join confirm dialog,
-        or the Add-to-List picker) registers as a separate ui.dialog with a truthy
-        ``.value``.  When such a dialog is open, Compare's Esc handler must NOT fire
-        — Esc should dismiss only the TOPMOST dialog.  The nested dialog is itself
-        non-persistent, so NiceGUI's built-in q-dialog handles its own Esc-close
-        client-side; we just have to stop Compare from also closing underneath it.
-
-        We scan THIS dialog's client for other open dialogs.  At the instant the
-        server-side keyboard handler runs, the nested dialog's ``.value`` is still
-        truthy (its client-side close has not round-tripped yet), so this guard sees
-        it and correctly suppresses Compare's close.
-        """
-        try:
-            from nicegui.elements.dialog import Dialog
-            # Scan THIS dialog's client elements directly so the guard works whether
-            # or not it is called inside an ambient client/slot context (ElementFilter
-            # relies on the ambient context and would find nothing off-context).
-            client = getattr(dialog, "client", None)
-            elements = getattr(client, "elements", None)
-            if not elements:
-                return False
-            for el in list(elements.values()):
-                if el is dialog:
-                    continue
-                if isinstance(el, Dialog) and getattr(el, "value", False):
-                    return True
-        except Exception:
-            return False
-        return False
-
-    def _on_escape(e: object) -> None:
-        """Close the Compare modal on Escape keydown.
-
-        No-op when a nested dialog (Add-as-Join / Add-to-List) is
-        open on top — Esc dismisses only the topmost dialog, never Compare beneath it.
-        """
-        # Guard: only act when this dialog instance is currently open
-        if not getattr(dialog, "value", False):
-            return
-        # A child dialog over Compare owns Esc — leave Compare open.
-        if _has_nested_dialog_open():
-            return
-        # Guard: keydown only (avoid double-fire on keyup)
-        action = getattr(e, "action", None)
-        if action is not None and not getattr(action, "keydown", True):
-            return
-        key = getattr(e, "key", None)
-        key_name = getattr(key, "name", None) if key is not None else str(getattr(e, "key", ""))
-        if key_name == "Escape":
-            _handle_close()
-
-    with dialog:
-        _kb = ui.keyboard(on_key=_on_escape)
-
-    # Expose Esc handler for tests (test seam: invoke directly with a synthetic Escape event).
-    dialog._on_escape = _on_escape  # type: ignore[attr-defined]
-    dialog._keyboard = _kb  # type: ignore[attr-defined]
 
     # Expose show-loader for behavioral tests (Task 2 test seam):
     # A test can call _on_show directly via asyncio.run with stub viewers.

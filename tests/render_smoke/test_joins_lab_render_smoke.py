@@ -414,71 +414,28 @@ def test_a_mark_in_compare_shows_on_the_result_and_goes_to_the_next(joins_lab_sm
 # ---------------------------------------------------------------------------
 
 def test_esc_closes_compare(joins_lab_smoke_runner):
-    """Pressing Escape closes the Compare modal.
+    """Esc presses Compare's Close button (web/components/result_keys.py: the key itself runs in Chromium in
+    tests/test_quick_view_keys_browser.py), so the button has the key's name, and it closes the window."""
+    from web.components.result_keys import RESULT_KEY_ATTR
 
-    The dialog scope has a ui.keyboard handler that
-    calls _handle_close() when Escape is pressed (keydown only).  The dialog is
-    persistent (backdrop click won't close it) — Esc is the keyboard exit path.
-
-    The handler is exposed as dialog._on_escape for in-process testing.
-    We locate it via the dialog's test seam and invoke it with a synthetic
-    Escape keydown event, then assert the dialog is no longer open.
-
-    Note: AnchorViewer.update_content is mocked (AsyncMock) so the test
-    focuses purely on the Esc-close behavior, not image loading.
-    """
     async def driver(user):
         await user.open('/joins-lab')
         await _load_anchor_and_search(user)
-
-        # Open Compare via image click
         from nicegui import ElementFilter, ui
-        img_els = _result_images(user)
 
-        if not img_els:
-            pytest.fail("No images found — skipping (needs candidate images)")
+        def _open() -> list:
+            with user._client:
+                return [e for e in ElementFilter(kind=ui.dialog) if e.visible and e._props.get('model-value')]
 
-        _click_element(user, img_els[0])
+        _click_element(user, _result_images(user)[0])
         await asyncio.sleep(0.5)
-
-        # Confirm the Compare dialog is open
+        [dialog] = _open()
         with user._client:
-            open_dialogs = [
-                e for e in ElementFilter(kind=ui.dialog)
-                if e.visible and e._props.get('model-value')
-            ]
-        assert open_dialogs, (
-            "PRE-CONDITION: Compare dialog did not open after clicking the image."
-        )
-
-        dialog = open_dialogs[0]
-
-        # Locate the _on_escape handler via the test seam set by compare_modal.py
-        on_escape = getattr(dialog, '_on_escape', None)
-        if on_escape is None:
-            pytest.skip("dialog._on_escape test seam not found — handler not set")
-
-        # Synthesize an Escape keydown event (matches NiceGUI KeyEventArguments shape)
-        from types import SimpleNamespace
-        escape_event = SimpleNamespace(
-            action=SimpleNamespace(keydown=True),
-            key=SimpleNamespace(name="Escape"),
-        )
-
-        # Invoke the handler — should call _handle_close() → dialog.close()
-        on_escape(escape_event)
+            [close] = [b for b in ElementFilter(kind=ui.button).within(instance=dialog)
+                       if b._props.get(RESULT_KEY_ATTR) == 'close']
+        _click_element(user, close)
         await asyncio.sleep(0.2)
-
-        # Assert the dialog is no longer open
-        with user._client:
-            still_open = [
-                e for e in ElementFilter(kind=ui.dialog)
-                if e.visible and e._props.get('model-value')
-            ]
-        assert not still_open, (
-            "FAIL: Compare dialog is still open after firing the Escape handler. "
-            "Check compare_modal.py _on_escape and _handle_close."
-        )
+        assert not _open()
 
     joins_lab_smoke_runner(driver)
 
@@ -850,6 +807,7 @@ def test_card_browse_icon_is_a_new_tab_link(joins_lab_smoke_runner):
             browse_btns = [
                 e for e in ElementFilter(kind=ui.button)
                 if e.visible and e._props.get('icon') == 'menu_book'
+                and e.parent_slot.parent.visible       # the fragment's own waits for its page
             ]
             assert browse_btns, "no Browse icon on the rendered cards"
             for btn in browse_btns:
@@ -1457,66 +1415,6 @@ def test_compare_outer_body_scrolls(joins_lab_smoke_runner):
         assert scroll_rows, (
             "FAIL: the two-pane body row must be overflow-y:auto so the outer "
             "layout above the navigation scrolls as one unit."
-        )
-
-    joins_lab_smoke_runner(driver)
-
-
-# --- Issue 4: Esc over a nested dialog must NOT close Compare -----------------
-
-def test_esc_with_nested_dialog_keeps_compare_open(joins_lab_smoke_runner):
-    """When a nested dialog is open over Compare, Compare's
-    Esc handler no-ops (Esc dismisses only the topmost dialog)."""
-    async def driver(user):
-        await user.open('/joins-lab')
-        await _load_anchor_and_search(user)
-
-        from nicegui import ElementFilter, ui
-        from types import SimpleNamespace
-        img_els = _result_images(user)
-        if not img_els:
-            pytest.fail("Issue 4: no images — skipping (depends on G4)")
-
-        _click_element(user, img_els[0])
-        await asyncio.sleep(0.5)
-
-        with user._client:
-            open_dialogs = [
-                e for e in ElementFilter(kind=ui.dialog)
-                if e.visible and e._props.get('model-value')
-            ]
-        assert open_dialogs, "Issue 4 PRE: Compare dialog did not open."
-        compare_dialog = next(
-            (d for d in open_dialogs if getattr(d, '_on_escape', None) is not None),
-            None,
-        )
-        if compare_dialog is None:
-            pytest.skip("Issue 4: Compare _on_escape seam not found")
-
-        # Open a SECOND dialog on top of Compare (simulates the Add-as-Join confirm).
-        with user._client:
-            with ui.dialog() as nested:
-                with ui.card():
-                    ui.label('nested')
-            nested.open()
-        await asyncio.sleep(0.1)
-
-        escape_event = SimpleNamespace(
-            action=SimpleNamespace(keydown=True),
-            key=SimpleNamespace(name="Escape"),
-        )
-        compare_dialog._on_escape(escape_event)
-        await asyncio.sleep(0.1)
-
-        with user._client:
-            still_open = [
-                e for e in ElementFilter(kind=ui.dialog)
-                if e is compare_dialog and e._props.get('model-value')
-            ]
-        assert still_open, (
-            "Issue 4 FAIL: Compare closed on Esc while a nested dialog was open. "
-            "Compare's _on_escape must no-op when another dialog is open on top "
-            "(_has_nested_dialog_open guard in compare_modal.py)."
         )
 
     joins_lab_smoke_runner(driver)
@@ -2627,7 +2525,7 @@ def test_the_missing_words_are_marked_in_compare_and_its_arrows_have_keys(joins_
         with user._client:
             inside = list(ElementFilter(kind=ui.button).within(instance=dialog))
         named = [b._props[RESULT_KEY_ATTR] for b in inside if RESULT_KEY_ATTR in b._props]
-        assert sorted(named) == ['next-page', 'next-result', 'prev-page', 'prev-result']
+        assert sorted(named) == ['close', 'next-page', 'next-result', 'prev-page', 'prev-result']
         [card] = [c for c in dialog.default_slot.children if isinstance(c, ui.card)]
         handlers = {(e.type, e.js_handler) for e in dialog._event_listeners.values() if e.js_handler}
         assert ('hide', RESULT_KEYS_OFF_JS) in handlers

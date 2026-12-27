@@ -4789,7 +4789,9 @@ html.blau-armed [data-blau-pane] { cursor: help; }
 .jl-frag .anchor-image-pane:not(:fullscreen) .anchor-controls-bar { background: none; backdrop-filter: none;
   height: 46px; padding: 0 8px; flex-wrap: nowrap; }
 .jl-frag .anchor-controls-bar > .nicegui-row { gap: 0; flex-wrap: nowrap; }
-.jl-frag .anchor-controls-bar .q-btn { min-width: 36px !important; min-height: 36px !important; }
+.jl-frag .anchor-controls-bar .q-btn { min-width: 33px !important; min-height: 36px !important; width: 33px; }
+.jl-frag .anchor-controls-bar .text-sm { white-space: nowrap; }
+.jl-frag .anchor-image-pane:not(:fullscreen) .zoom-level-label { display: none; }     /* it shows on the image as it changes, as on a phone */
 .jl-frag .anchor-image-pane:not(:fullscreen) .gs-on-frame { color: var(--text-secondary) !important; }
 .jl-text-scroll { height: var(--jl-pane); overflow-y: auto; }
 .jl-frag .anchor-transcription-panel { max-height: none; overflow: visible; border: 0; border-radius: 0;
@@ -5070,8 +5072,12 @@ html.blau-armed [data-blau-pane] { cursor: help; }
   .jl-ways { gap: 7px; }
   .jl-bar-toggle.q-btn { display: inline-flex; }
   .jl-bar-alike { order: 1; flex: 1 1 100%; }      /* under the count and Filter, always in sight */
-  .jl-bar-filters { display: none; flex: 1 1 100%; order: 2; }
-  .jl-bar.is-open .jl-bar-filters { display: flex; }
+  .jl-bar-filters, .jl-bar-spacing { display: none; flex: 1 1 100%; order: 2; }
+  .jl-bar.is-open :is(.jl-bar-filters, .jl-bar-spacing) { display: flex; }
+  @media (min-width: 641px) {                       /* a narrow column, but no phone: the two boxes, side by side if they fit */
+    .jl-bar:has(.jl-bar-alike)::before { content: ''; order: 1; flex: 0 0 100%; margin-bottom: -8px; }
+    .jl-bar-alike, .jl-bar-spacing { display: flex; order: 1; flex: 0 1 auto; }
+  }
   .jl-bar-filters .q-field { flex: 1 1 40%; }
   .jl-lines { --jl-no: 18px; }
   .jl-line { gap: 5px; }

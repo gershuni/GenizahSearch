@@ -5,14 +5,14 @@ import re
 import pytest
 
 from shared.genizah_translations import TRANSLATIONS
-from web.pages.help_joins_lab import JOINS_LAB_HELP
+from web.pages.help_joins_lab import JOINS_LAB_HELP, SCALE_HELP, joins_lab_help
 
 # In bold, but the section's own words: the page's name in a sentence, and the tip's title.
 OWN = {'Tip: the start and the end of a line.', 'מעבדת הצירופים', 'טיפ: תחילת שורה וסוף שורה.'}
 
 
 def _names(lang):
-    text = '\n'.join(body for _title, body in JOINS_LAB_HELP[lang])
+    text = '\n'.join(body for _title, body in (*JOINS_LAB_HELP[lang], SCALE_HELP[lang]))
     return [re.sub(r'^\d\. ', '', name) for name in re.findall(r'\*\*(.+?)\*\*', text)]
 
 
@@ -25,7 +25,7 @@ def test_a_name_in_bold_is_a_name_the_site_uses(lang, known):
 
 
 def test_both_languages_have_the_same_sections_and_name_the_same_things():
-    en, he = JOINS_LAB_HELP['en'], JOINS_LAB_HELP['he']
+    en, he = ((*JOINS_LAB_HELP[lang], SCALE_HELP[lang]) for lang in ('en', 'he'))
     assert len(en) == len(he)
     for (_t, a), (_u, b) in zip(en, he):
         assert a.count('\n- ') == b.count('\n- ')
@@ -72,3 +72,11 @@ def test_the_desktops_section_names_the_same_things_in_both_languages():
     en, he = _desktop_names('en'), _desktop_names('he')
     assert [TRANSLATIONS[n] for n in en if n in TRANSLATIONS and n != 'Joins Lab'] == [
         n for n in he if n not in DESKTOP_OWN and n != TRANSLATIONS['Joins Lab']]
+
+
+@pytest.mark.parametrize('lang', ['en', 'he'])
+def test_the_scale_is_described_only_while_the_images_have_one(lang, monkeypatch):
+    monkeypatch.delenv('IMAGE_SCALE_ENABLED', raising=False)
+    assert joins_lab_help(lang) == JOINS_LAB_HELP[lang]
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+    assert SCALE_HELP[lang] in joins_lab_help(lang) and joins_lab_help(lang)[-1] == JOINS_LAB_HELP[lang][-1]

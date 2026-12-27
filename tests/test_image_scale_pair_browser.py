@@ -11,10 +11,13 @@ and the site's stylesheet; the images are from test_image_scale_browser.py's sma
 * what belongs to one image (its bar, its row, its line) is not another's;
 * a switch draws the lines of writing on to the edge of each image, and they go with it; where they are not
   known the image says so;
+* free rotation turns one image, at once and about the middle of what is seen; the pair keeps its scale, and the
+  lines and the bar follow;
 * ``scaleOf`` gives the millimetres an image's width covers, and who said so.
 """
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 
 import pytest
@@ -122,7 +125,7 @@ def at(tab, name) -> dict:
                  fills: Math.max(box.width / frame.width, box.height / frame.height),
                  middle: [box.x + box.width / 2 - frame.x - frame.width / 2, box.y + box.height / 2 - frame.y - frame.height / 2],
                  bar: seen(bar) ? bar.querySelector('span').textContent : null, credit: seen(bar) ? bar.querySelector('small').textContent : null,
-                 ask: seen(ask) ? ask.innerText.replace(/\\s+/g, ' ') : null, row: seen(root.querySelector('.image-scale-row')),
+                 ask: seen(ask) ? [ask.children[0], ask.children[1]].map((e) => e.innerText).join(' ').replace(/\\s+/g, ' ') : null, row: seen(root.querySelector('.image-scale-row')),
                  label: root.querySelector('.zoom-level-label').textContent,
                  result: root.querySelector('output').textContent }; }''', name)
 
@@ -212,6 +215,78 @@ def test_a_rotated_leaf_still_fits(open_pair):
     # on its side, the 200 mm stand upright: the image's width on the screen is its 150 mm
     assert one['width'] / 150 == pytest.approx(two['per'], rel=0.005)
     assert two['per'] < before['per']
+
+
+def tilt(tab, name, angle):
+    """What the rotation slider sends as it moves."""
+    tab.evaluate('([name, angle]) => window.__msTurn(name, angle)', [name, angle])
+
+
+def turned(tab, name) -> tuple:
+    """The angle on the screen, the viewer's own, and the scale."""
+    return tuple(tab.evaluate('''(name) => { const viewer = window.__msViewers[name], m = new DOMMatrix(getComputedStyle(viewer.el).transform);
+        return [Math.atan2(m.b, m.a) * 180 / Math.PI, viewer.state.rotation, Math.hypot(m.a, m.b)]; }''', name))
+
+
+def test_the_slider_turns_one_image_at_once_and_no_size(open_pair):
+    tab = open_pair()
+    tab.add_style_tag(content='.zoomable-image { transition: transform 0.2s ease-out; }')
+    before, other = turned(tab, ONE), at(tab, TWO)
+    assert before[:2] == (0, 0)
+    for angle in (0.5, -2.5, 30.5):
+        tilt(tab, ONE, angle)
+        assert turned(tab, ONE) == pytest.approx((angle, angle, before[2]), abs=0.001), 'with the slider, not after it'
+    tab.wait_for_timeout(500)
+    assert turned(tab, ONE) == pytest.approx((30.5, 30.5, before[2]), abs=0.001), 'nor does the pair fit it anew'
+    assert at(tab, TWO) == other, 'the other image is its own'
+    assert tab.evaluate(f"() => window.__msViewers['{ONE}'].el.style.transition") == '', 'the buttons\' steps glide as before'
+
+
+def test_the_slider_goes_the_shorter_way(open_pair):
+    """After the 90° buttons went round: the slider's -170 is 190 there."""
+    tab = open_pair()
+    zoom(tab, ONE, 'setRotation(180)')
+    tilt(tab, ONE, -170)
+    assert turned(tab, ONE)[1] == 190
+    zoom(tab, ONE, 'setRotation(-360)')
+    tilt(tab, ONE, 2.5)
+    assert turned(tab, ONE)[1] == -357.5
+
+
+def test_what_is_in_the_middle_stays_there_as_the_image_turns(open_pair):
+    tab = open_pair()
+    zoom(tab, ONE, 'zoomBy(3)')
+    box = tab.locator(f'.{ONE} .image-container').bounding_box()
+    tab.mouse.move(box['x'] + 200, box['y'] + 100)
+    tab.mouse.down()
+    tab.mouse.move(box['x'] + 330, box['y'] + 160, steps=4)
+    tab.mouse.up()
+    tab.wait_for_timeout(400)
+    seen = '''(name) => { const el = window.__msViewers[name].el, m = new DOMMatrix(getComputedStyle(el).transform).inverse(),
+        box = el.getBoundingClientRect(), frame = el.closest('.image-container').getBoundingClientRect();
+        const x = frame.x + frame.width / 2 - box.x - box.width / 2, y = frame.y + frame.height / 2 - box.y - box.height / 2;
+        return [m.a * x + m.c * y, m.b * x + m.d * y]; }'''
+    before = tab.evaluate(seen, ONE)
+    assert max(map(abs, before)) > 20, 'the image was moved'
+    for angle in (10, 25.5, -40):
+        tilt(tab, ONE, angle)
+    tab.wait_for_timeout(400)
+    assert tab.evaluate(seen, ONE) == pytest.approx(before, abs=0.6)
+
+
+def test_the_lines_and_the_bar_follow_the_slider(open_pair):
+    tab = open_pair()
+    writing(tab, ONE)
+    tab.click('.is-guides')
+    tab.wait_for_timeout(100)
+    bar = pair(tab)['px']
+    for angle in (4.5, -12):
+        tilt(tab, ONE, angle)
+        tab.wait_for_timeout(60)
+        (begin, end), *_ = guides(tab, ONE)['lines']
+        assert math.degrees(math.atan2(end[1] - begin[1], end[0] - begin[0])) == pytest.approx(angle, abs=0.5)
+    tab.wait_for_timeout(400)
+    assert pair(tab)['px'] == pytest.approx(bar, rel=0.005)
 
 
 def test_the_switch_parts_them_and_joins_them_again(open_pair):
@@ -456,7 +531,7 @@ def guides(tab, name) -> dict:
         const svg = over.querySelector('.image-scale-guides'), note = over.querySelector('.image-scale-note');
         const d = getComputedStyle(svg).display === 'none' ? '' : svg.querySelector('.is-line').getAttribute('d') || '';
         return { lines: d.split('M').slice(1).map(l => l.split('L').map(p => { const [x, y] = p.split(' ').map(Number); return [x - frame.width / 2, y - frame.height / 2]; })),
-                 half: frame.width / 2, note: note.offsetParent ? note.textContent : null }; }''', name)
+                 half: frame.width / 2, note: note.offsetParent ? note.firstChild.textContent : null }; }''', name)
 
 
 def test_the_lines_are_drawn_on_to_the_edge_when_the_reader_asks(open_pair):
@@ -479,6 +554,28 @@ def test_the_lines_are_drawn_on_to_the_edge_when_the_reader_asks(open_pair):
     tab.click('.is-guides')
     tab.wait_for_timeout(100)
     assert guides(tab, ONE)['lines'] == guides(tab, TWO)['lines'] == []
+
+
+def test_what_is_said_on_the_images_can_be_closed(open_pair):
+    tab = open_pair(one=None, two=None)
+    writing(tab, ONE, lines=())
+    writing(tab, TWO, lines=())
+    tab.click('.is-guides')
+    tab.wait_for_timeout(100)
+    assert all(at(tab, name)['ask'] and guides(tab, name)['note'] for name in (ONE, TWO))
+    assert tab.locator(f'.{ONE} .image-scale-ask .image-scale-shut').get_attribute('aria-label') == 'Close'
+    tab.click(f'.{ONE} .image-scale-ask .image-scale-shut')
+    assert [at(tab, name)['ask'] for name in (ONE, TWO)] == [None, None], 'once for both'
+    assert guides(tab, ONE)['note'] and not at(tab, ONE)['row']
+    tab.click(f'.{TWO} .image-scale-note .image-scale-shut')
+    assert [guides(tab, name)['note'] for name in (ONE, TWO)] == [None, None]
+    turn(tab, TWO, None, 2, '/api/image?page=6')
+    writing(tab, TWO, p_num=2, lines=())
+    assert (at(tab, TWO)['ask'], guides(tab, TWO)['note']) == (None, None), 'nor on the next image'
+    for _ in range(2):
+        tab.click('.is-guides')
+        tab.wait_for_timeout(100)
+    assert guides(tab, ONE)['note'], 'asked for again'
 
 
 def test_the_lines_pass_under_the_bar_and_the_words(open_pair):

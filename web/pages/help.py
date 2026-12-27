@@ -20,7 +20,7 @@ from web.passage_assets import (
     passage_multi_witness_available,
 )
 from web.components.typography import h1, h2, h3
-from web.pages.help_joins_lab import JOINS_LAB_HELP
+from web.pages.help_joins_lab import joins_lab_help
 from shared import option_help  # what each search option does, the same as its "?" says
 from shared.genizah_translations import TRANSLATIONS
 from shared.discovery_band_labels import (
@@ -1733,7 +1733,7 @@ libraries or **Hide selected** ones. Your choice is kept for later searches.
             ui.icon('join_inner').classes('text-2xl text-primary')
             h2('Joins Lab', classes='text-xl font-bold', style='color: var(--text-primary);')
 
-        for title, text in JOINS_LAB_HELP['en']:
+        for title, text in joins_lab_help('en'):
             if title:
                 h3(title, classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
             _md(text).style('color: var(--text-secondary);')
@@ -2531,7 +2531,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
             ui.icon('join_inner').classes('text-2xl text-primary')
             h2('מעבדת צירופים', classes='text-xl font-bold', style='color: var(--text-primary);')
 
-        for title, text in JOINS_LAB_HELP['he']:
+        for title, text in joins_lab_help('he'):
             if title:
                 h3(title, classes='text-lg font-semibold mb-2 mt-4',
                    style='color: var(--text-primary); direction: rtl; text-align: right;')

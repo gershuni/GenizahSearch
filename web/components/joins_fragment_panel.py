@@ -8,7 +8,8 @@ number of known joins on its tab.
 * ``image_host`` holds the viewer (web/components/anchor_viewer.py), built again for each fragment
   with ``text_host=panel.text_host``: its transcription is the Text tab.
 * ``joins_host`` holds the known joins (web/components/known_joins_group.py).
-* ``show_page(viewer)`` follows the page on show: the heading, the Text tab's arrows and page number.
+* ``show_page(viewer)`` follows the page on show: the heading, its link to Browse, the Text tab's arrows
+  and page number.
 
 The panel fetches nothing and keeps nothing between visits. Styles: ``.jl-frag`` in
 web/static/common.css. Tests: tests/test_joins_fragment_panel.py.
@@ -47,6 +48,11 @@ class FragmentPanel:
                 with ui.element('div').classes('jl-frag-names'):
                     self._heading = ui.label('').classes('jl-frag-shelfmark').props(f'dir=ltr {VERBATIM_PROPS}')
                     self._line = ui.label('').classes('jl-frag-line').props('dir=auto')
+                # A real link to a new tab, as on the results' cards: Ctrl- and middle-click work.
+                self._browse = ui.link(target='', new_tab=True).classes('no-underline').mark('joins-fragment-browse')
+                with self._browse:
+                    self._icon('menu_book', 'View in Browse')
+                self._browse.set_visibility(False)
                 self._icon('comment', 'Comment or ask', on_write).mark('joins-comment-or-ask')
                 self.change_btn = ui.button(tr('Change'), icon='swap_horiz', on_click=on_change).props(
                     'flat dense no-caps').classes('jl-link').mark('joins-change-fragment').tooltip(
@@ -88,7 +94,7 @@ class FragmentPanel:
         self.show(IMAGE)
 
     @staticmethod
-    def _icon(icon: str, label: str, on_click: Callable[[], Any]):
+    def _icon(icon: str, label: str, on_click: Optional[Callable[[], Any]] = None):
         return ui.button(icon=icon, on_click=on_click, color=None).props(
             f'flat dense round aria-label="{tr(label)}"').classes('jl-icon').tooltip(tr(label))
 
@@ -104,6 +110,7 @@ class FragmentPanel:
     def new_fragment(self) -> None:
         """Another fragment is on its way: the image first, and nothing of the one before."""
         self.viewer = None
+        self._browse.set_visibility(False)
         self._heading.set_text('')
         self._line.set_text('')
         self.set_joins_count(None)
@@ -115,6 +122,9 @@ class FragmentPanel:
     def show_page(self, viewer: Any) -> None:
         """The page the viewer has just drawn: its names, and the Text tab's arrows."""
         self.viewer = viewer
+        self._browse.props['href'] = viewer.browse_url
+        self._browse.update()
+        self._browse.set_visibility(True)
         self._heading.set_text(viewer.heading)
         self._line.set_text(viewer.subheading)
         self._page.set_text(f'{viewer.folio} / {viewer.folios}' if viewer.folios else str(viewer.folio or ''))

@@ -95,7 +95,7 @@ def test_the_quick_view_rows_match_its_key_script():
     assert "const forward = (e.key === 'ArrowLeft') === rtl;" in script
     assert "(forward ? 'next' : 'prev') + (e.shiftKey ? '-page' : '-result')" in script
     assert "e.code === 'KeyF'" in script and "isF ? 'fullscreen'" in script
-    assert "const isEnter = e.key === 'Enter';" in script and "isEnter ? 'browse'" in script
+    assert "const isEnter = e.key === 'Enter'," in script and "isEnter ? 'browse'" in script
     for name in ('next-result', 'prev-result', 'next-page', 'prev-page', 'fullscreen', 'browse'):
         assert f'{{QUICK_VIEW_KEY_ATTR}}={name}' in SEARCH_RESULTS, f'no Quick View button is {name}'
 

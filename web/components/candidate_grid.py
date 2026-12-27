@@ -50,7 +50,7 @@ from web.services import is_oxford_manuscript, get_oxford_image_src
 from web.components.candidate_cards import (
     CardActions, MARK_WORDS, MarkBook, candidate_card, candidate_row, torn_lines_text,
 )
-from web.components.line_spacing import page_cell, spacing_cell
+from web.components.line_spacing import hide_box, page_cell, spacing_cell
 from web.translations import tr, get_language
 
 
@@ -99,6 +99,7 @@ class ResultsLook:
     no box to show only them. alike_on: only they are on show. on_alike(bool): the box.
     spacing(sys_id): how that manuscript's line spacing stands to the fragment's (None: nothing is known of
     it); without it the results have no line spacing, no such order and no such filter.
+    own_spacing: the fragment's own; [] when it was not measured, None while that is not known.
     """
     rows: bool = False
     table: bool = False
@@ -113,6 +114,7 @@ class ResultsLook:
     alike_on: bool = False
     on_alike: Optional[Callable[[bool], None]] = None
     spacing: Optional[Callable[[str], Optional[SpacingMatch]]] = None
+    own_spacing: Optional[list] = None
 
 
 def normalize_card_size(value) -> str:
@@ -372,16 +374,24 @@ def facet_options(all_candidates: list, filter_state: dict, enrichment: dict,
                       lambda c: domain_path_of(enrichment.get(c.sys_id)), hebrew)
 
 
+def different_spacing_count(all_candidates: list, filter_state: dict, enrichment: dict, triage, *,
+                            criteria_matched: Optional[set] = None, spacing_of: Callable) -> int:
+    """How many of the results the other filters keep have another line spacing than the fragment: what that
+    filter hides, or would."""
+    kept = _filter_parts({**filter_state, "hide_spacing": False}, enrichment, triage, criteria_matched)
+    return sum(1 for c in all_candidates if all(ok(c) for ok in kept)
+               and (match := spacing_of(c.sys_id)) is not None and match.verdict == DIFFERENT_SPACING)
+
+
 def more_filters_count(filter_state: dict) -> int:
     """How many of the "More filters…" dialog's filters are on.
 
-    Library and Domain are in the toolbar, where the visitor sees them, so they
+    Library, Domain and the line spacing are in the toolbar, where the visitor sees them, so they
     do not count. Each Manuscript feature counts as one filter."""
     triage_states = set(filter_state.get("triage_states") or [])
     return len(filter_state.get("criteria") or {}) + sum((
         bool(triage_states) and "All" not in triage_states,
         bool((filter_state.get("text_q") or "").strip()),
-        bool(filter_state.get("hide_spacing")),
     ))
 
 
@@ -629,11 +639,10 @@ def open_filter_dialog(
     fjms: Optional[Callable] = None,
     corpus=None,
     within: Optional[Callable] = None,
-    spacing: Optional[str] = None,
 ) -> None:
     """Open the "More filters…" dialog.
 
-    Library and Domain are not here: they sit in the results toolbar
+    Library, Domain and the line spacing are not here: they sit in the results toolbar
     because nobody found them in the dialog, and Reset leaves them as they are.
     Material and size are Manuscript features (one place for
     each filter): the dialog's "Manuscript features" button opens their window.
@@ -647,7 +656,6 @@ def open_filter_dialog(
                           filter_panel.corpus_universe).
         within:           Returns the candidates' manuscripts: the features' total
                           counts among them.
-        spacing:          What is said under the line spacing's box; None: no such box.
     """
     # The features chosen in their window wait here until Apply.
     draft = {"criteria": dict(filter_state.get("criteria") or {})}
@@ -680,16 +688,7 @@ def open_filter_dialog(
             multiple=True,
         ).props("dense outlined use-chips").classes("w-full")
 
-        # 3. Another line spacing
-        spacing_box = None
-        if spacing is not None:
-            with ui.column().classes("w-full gap-0"):
-                spacing_box = ui.checkbox(
-                    tr("Hide fragments with a different line spacing"), value=bool(filter_state.get("hide_spacing")),
-                ).props("dense").mark("joins-hide-spacing")
-                ui.label(spacing).classes("text-xs").style("color: var(--text-muted); padding-inline-start: 28px;")
-
-        # 4. Text filter
+        # 3. Text filter
         text_inp = ui.input(
             placeholder=tr("Filter by shelfmark…"),
             value=filter_state.get("text_q", ""),
@@ -701,7 +700,6 @@ def open_filter_dialog(
                     "criteria": {},
                     "triage_states": [],
                     "text_q": "",
-                    **({"hide_spacing": False} if spacing_box is not None else {}),
                 })
                 dlg.close()
                 on_reset()
@@ -710,8 +708,6 @@ def open_filter_dialog(
                 filter_state["criteria"] = dict(draft["criteria"])
                 filter_state["triage_states"] = list(tri_sel.value or [])
                 filter_state["text_q"] = text_inp.value or ""
-                if spacing_box is not None:
-                    filter_state["hide_spacing"] = bool(spacing_box.value)
                 dlg.close()
                 on_apply()
 
@@ -1036,9 +1032,9 @@ def _facet_select(filter_state: dict, key: str, rows: list, label: str,
 
 
 def filters_on(filter_state: dict) -> int:
-    """How many filters are on, Library and Domain among them (the phone's one Filter button)."""
+    """How many filters are on, the toolbar's own among them (the phone's one Filter button)."""
     return more_filters_count(filter_state) + sum(
-        bool(filter_state.get(key)) for key in ("libraries", "domains"))
+        bool(filter_state.get(key)) for key in ("libraries", "domains", "hide_spacing"))
 
 
 def results_count_text(total: int) -> str:
@@ -1100,8 +1096,8 @@ def candidates_toolbar(total: int, *, all_candidates: list, filter_state: dict,
                        criteria_matched: Optional[set] = None, catalogue_ok: bool = True,
                        notices: tuple = (), look: Optional[ResultsLook] = None) -> None:
     """The bar above the results, one line where it fits: how many there are, only those that look
-    alike, then Library, Domain, Sort, More filters… and the view. On a phone what follows waits behind
-    one Filter button.
+    alike, without those of another line spacing, then Library, Domain, Sort, More filters… and the view. On a
+    phone what follows the look-alikes' box waits behind one Filter button.
     Under it, *notices* (filters not applied yet, or that could not be applied): each a text, or what draws it.
 
     A single result has nothing to filter or sort, so it stands alone, unless a filter made it so.
@@ -1112,6 +1108,16 @@ def candidates_toolbar(total: int, *, all_candidates: list, filter_state: dict,
         ui.label(look.count_text or results_count_text(total)).classes("jl-bar-count").mark("joins-count")
         if len(all_candidates) > 1 or look.alike_on:
             look_alike_box(look)
+        if on_filter_change is not None and look.spacing is not None and (len(all_candidates) > 1 or n_filters):
+            def _on_hide_spacing(on: bool) -> None:
+                filter_state["hide_spacing"] = on
+                on_filter_change()
+
+            unread = not catalogue_ok or (enrichment_ready and look.own_spacing is None)
+            hides = None if unread or not enrichment_ready else different_spacing_count(
+                all_candidates, filter_state, enrichment, triage, criteria_matched=criteria_matched,
+                spacing_of=look.spacing)
+            hide_box(look.own_spacing, hides, bool(filter_state.get("hide_spacing")), _on_hide_spacing, unread=unread)
         if len(all_candidates) > 1 or n_filters:
             ui.button(tr("Filter") + (f" ({n_filters})" if n_filters else ""), icon="filter_list").props(
                 "outline dense no-caps").classes("jl-bar-toggle").mark("joins-filter-toggle").on(

@@ -13,6 +13,8 @@ Quasar slider and an ARIA one -- and the dialog's ``show`` handler runs as NiceG
 * a text field, a textarea, an editable text or a slider with the focus keeps its arrows (the caret
   moves), and so do Alt, Ctrl and Cmd;
 * a disabled button (the first or last result or page) is not pressed;
+* Esc presses the window's Close (Compare has one; Quick View closes by itself), whatever button has the
+  focus; a text field keeps it, and an image in full screen leaves that first;
 * nothing while another dialog or a menu is over Quick View;
 * nothing before ``show`` or after ``hide``; a card gone from the page (rebuilt without a hide) takes the
   listener off at the next key; ``show`` twice still presses once.
@@ -38,6 +40,7 @@ _PAGE = f"""<!doctype html><html><head><meta charset="utf-8"></head><body>
   <button {QUICK_VIEW_KEY_ATTR}="next-page">next page</button>
   <button {QUICK_VIEW_KEY_ATTR}="fullscreen">full screen</button>
   <a href="#browse" {QUICK_VIEW_KEY_ATTR}="browse">browse</a>
+  <button {QUICK_VIEW_KEY_ATTR}="close">close</button>
   <button id="copy">copy</button>
   <a href="#elsewhere" id="other-link">another link</a>
   <button {QUICK_VIEW_KEY_ATTR}="quasar-next" id="qbtn"><span tabindex="-1" id="qbtn-inner"></span>Quasar's Next</button>
@@ -228,20 +231,43 @@ def test_a_disabled_button_is_not_pressed(browser):
     page.close()
 
 
+@pytest.mark.parametrize('focus', ['#text', '#copy', '#qbtn', '#qbtn-inner', '#other-link', '#thumb', '#aria-slider'])
+def test_esc_closes_whatever_button_was_pressed_last(browser, focus):
+    page = _page(browser)
+    assert _press(page, 'Escape', focus=focus) == ['close']
+    page.close()
+
+
+@pytest.mark.parametrize('focus', ['#field', '#area', '#editable'])
+def test_esc_in_a_text_field_closes_nothing(browser, focus):
+    page = _page(browser)
+    assert _press(page, 'Escape', focus=focus) == []
+    page.close()
+
+
+def test_esc_is_the_full_screens_first(browser):
+    page = _page(browser)
+    page.evaluate("() => Object.defineProperty(document, 'fullscreenElement', { value: document.body, configurable: true })")
+    assert _press(page, 'Escape') == []
+    page.evaluate("() => { delete document.fullscreenElement; }")
+    assert _press(page, 'Escape') == ['close']
+    page.close()
+
+
 def test_nothing_while_another_dialog_or_a_menu_is_over_quick_view(browser):
     page = _page(browser)
     page.evaluate("""() => {
         const d = document.createElement('div'); d.className = 'q-dialog'; d.id = 'over';
         d.innerHTML = '<button id="ok">OK</button>'; document.body.appendChild(d);
     }""")
-    assert _press(page, 'ArrowRight') == [], 'a dialog over Quick View'
+    assert _press(page, 'ArrowRight') == _press(page, 'Escape') == [], 'a dialog over Quick View'
     page.evaluate("() => { document.getElementById('over').remove(); }")
     assert _press(page, 'ArrowRight') == ['next-result'], 'the dialog closed: the keys are back'
     page.evaluate("""() => {
         const m = document.createElement('div'); m.className = 'q-menu'; m.id = 'menu';
         document.body.appendChild(m);
     }""")
-    assert _press(page, 'ArrowRight') == [], 'a menu open'
+    assert _press(page, 'ArrowRight') == _press(page, 'Escape') == [], 'a menu open'
     page.close()
 
 

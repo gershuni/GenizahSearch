@@ -442,7 +442,7 @@ def test_compare_modal_imports_headlessly():
 
 
 # ---------------------------------------------------------------------------
-# Source assertions: counter label, verdict glyphs, pane border, viewers, Esc handler
+# Source assertions: counter label, verdict glyphs, pane border, viewers
 # ---------------------------------------------------------------------------
 
 class TestPlan11R2Features:
@@ -554,157 +554,6 @@ class TestPlan11R2Features:
         assert count >= 2, (
             f"expected at least 2 occurrences of image_max_height= "
             f"(one per pane) but found {count}. Both panes must cap the image height."
-        )
-
-    def test_esc_handler_defined(self):
-        """compare_modal.py must define an Escape-key handler that closes the dialog."""
-        import pathlib
-        source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
-        assert "_on_escape" in source, (
-            "compare_modal.py must define an _on_escape key handler for Esc-to-close"
-        )
-        assert "ui.keyboard" in source, (
-            "compare_modal.py must use ui.keyboard(on_key=...) for the Esc handler"
-        )
-
-    def test_esc_handler_guards_dialog_value(self):
-        """the Escape handler must guard dialog.value to avoid firing on hidden modals."""
-        import pathlib
-        source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
-        # The guard checks dialog.value (or getattr(dialog, 'value', False))
-        assert "dialog" in source and "value" in source, (
-            "Esc handler must guard with dialog.value check"
-        )
-
-    def test_esc_handler_noop_when_dialog_closed(self):
-        """BEHAVIORAL: invoking _on_escape on a closed dialog does NOT call _handle_close."""
-        from unittest.mock import MagicMock, patch
-
-        anchor = _Cand(sys_id="ANCHOR01", page=1, shelfmark="T-S Anchor")
-        cand = _Cand(sys_id="CAND01", page=2, shelfmark="T-S Cand")
-        triage: dict = {}
-
-        mock_element = MagicMock()
-        mock_element.__enter__ = lambda s: s
-        mock_element.__exit__ = MagicMock(return_value=False)
-        for m in ("classes", "props", "style", "mark", "tooltip", "on"):
-            setattr(mock_element, m, MagicMock(return_value=mock_element))
-
-        dialog_obj = None
-        close_calls: list = []
-
-        def _make_dialog():
-            d = MagicMock()
-            d.__enter__ = lambda s: s
-            d.__exit__ = MagicMock(return_value=False)
-            d.props = MagicMock(return_value=d)
-            d.on = MagicMock(return_value=d)
-            d.value = False  # dialog is CLOSED
-            d.close = MagicMock(side_effect=lambda: close_calls.append("close"))
-            return d
-
-        with (
-            patch("web.components.compare_modal.ui") as mock_ui,
-            patch("web.components.compare_modal.AnchorViewer"),
-        ):
-            mock_ui.dialog.side_effect = _make_dialog
-            mock_ui.keyboard = MagicMock(return_value=mock_element)
-            for attr in ("card", "row", "column", "label", "button", "icon", "badge"):
-                factory = MagicMock(return_value=mock_element)
-                factory.__enter__ = lambda s: s
-                factory.__exit__ = MagicMock(return_value=False)
-                setattr(mock_ui, attr, factory)
-
-            from web.components.compare_modal import create_compare_modal
-            dialog = create_compare_modal(
-                anchor_cand=anchor,
-                initial_candidate=cand,
-                filtered_candidates=[cand],
-                triage=triage,
-                on_verdict=lambda sid, v: None,
-            )
-
-        # Simulate an Escape keydown on the CLOSED dialog
-        on_escape = getattr(dialog, "_on_escape", None)
-        assert on_escape is not None, "dialog._on_escape test seam not set"
-
-        # Build a synthetic Escape keydown event
-        from types import SimpleNamespace
-        escape_event = SimpleNamespace(
-            action=SimpleNamespace(keydown=True),
-            key=SimpleNamespace(name="Escape"),
-        )
-
-        # dialog.value is False (closed) → handler must be a no-op
-        on_escape(escape_event)
-
-        # _handle_close calls dialog.close() — must NOT have been called
-        assert not close_calls, (
-            "_on_escape must be a no-op when dialog.value is False "
-            f"(stale hidden-dialog keyboard guard). close() was called {len(close_calls)} times"
-        )
-
-    def test_esc_handler_closes_when_dialog_open(self):
-        """BEHAVIORAL: invoking _on_escape on an OPEN dialog calls _handle_close (dialog.close)."""
-        from unittest.mock import MagicMock, patch
-
-        anchor = _Cand(sys_id="ANCHOR01", page=1, shelfmark="T-S Anchor")
-        cand = _Cand(sys_id="CAND01", page=2, shelfmark="T-S Cand")
-        triage: dict = {}
-
-        mock_element = MagicMock()
-        mock_element.__enter__ = lambda s: s
-        mock_element.__exit__ = MagicMock(return_value=False)
-        for m in ("classes", "props", "style", "mark", "tooltip", "on"):
-            setattr(mock_element, m, MagicMock(return_value=mock_element))
-
-        close_calls: list = []
-
-        def _make_dialog():
-            d = MagicMock()
-            d.__enter__ = lambda s: s
-            d.__exit__ = MagicMock(return_value=False)
-            d.props = MagicMock(return_value=d)
-            d.on = MagicMock(return_value=d)
-            d.value = True  # dialog is OPEN
-            d.close = MagicMock(side_effect=lambda: close_calls.append("close"))
-            return d
-
-        with (
-            patch("web.components.compare_modal.ui") as mock_ui,
-            patch("web.components.compare_modal.AnchorViewer"),
-        ):
-            mock_ui.dialog.side_effect = _make_dialog
-            mock_ui.keyboard = MagicMock(return_value=mock_element)
-            for attr in ("card", "row", "column", "label", "button", "icon", "badge"):
-                factory = MagicMock(return_value=mock_element)
-                factory.__enter__ = lambda s: s
-                factory.__exit__ = MagicMock(return_value=False)
-                setattr(mock_ui, attr, factory)
-
-            from web.components.compare_modal import create_compare_modal
-            dialog = create_compare_modal(
-                anchor_cand=anchor,
-                initial_candidate=cand,
-                filtered_candidates=[cand],
-                triage=triage,
-                on_verdict=lambda sid, v: None,
-            )
-
-        on_escape = getattr(dialog, "_on_escape", None)
-        assert on_escape is not None, "dialog._on_escape test seam not set"
-
-        from types import SimpleNamespace
-        escape_event = SimpleNamespace(
-            action=SimpleNamespace(keydown=True),
-            key=SimpleNamespace(name="Escape"),
-        )
-
-        # dialog.value is True (open) → handler must call dialog.close()
-        on_escape(escape_event)
-
-        assert close_calls, (
-            "_on_escape must call dialog.close() when dialog.value is True (open)"
         )
 
 
@@ -1677,17 +1526,11 @@ def test_info_rows_built_in_header_block():
     assert "_cand_info_row_ref.append" in source
 
 
-def test_compare_esc_guarded_by_nested_dialog():
-    """Compare's Esc handler must no-op when a nested dialog is open."""
+def test_esc_presses_the_close_button():
+    """The key is the window's own script's (web/components/result_keys.py), which works after a click on a button
+    in it too, unlike ui.keyboard; tests/test_quick_view_keys_browser.py runs it in a browser."""
     source = _cm_source()
-    assert "_has_nested_dialog_open" in source, (
-        "Issue 4: compare_modal.py must define _has_nested_dialog_open and call it "
-        "from _on_escape so Esc dismisses only the topmost dialog."
-    )
-    # The guard must be invoked inside _on_escape before closing.
-    assert "if _has_nested_dialog_open():" in source, (
-        "Issue 4: _on_escape must early-return when a nested dialog is open."
-    )
+    assert "{RESULT_KEY_ATTR}=close" in source and "ui.keyboard" not in source
 
 
 def test_compare_has_add_to_puzzle_param_and_button():

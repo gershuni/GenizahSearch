@@ -278,8 +278,8 @@
           + '<svg class="image-scale-tool" aria-hidden="true"><path class="is-under"/><path class="is-line"/><circle/><circle/></svg>'
           + '<div class="image-scale-length" dir="auto" aria-hidden="true"></div>'
           + '<div class="image-scale-bar" role="img"><span dir="auto"></span><i></i>' + (root === document ? '' : '<small dir="auto"></small>') + '</div>'
-          + (pair ? '<div class="image-scale-ask" hidden><span></span><button type="button" data-scale-do="mark"></button></div>'
-            + '<div class="image-scale-note" hidden></div>' : '');
+          + (pair ? '<div class="image-scale-ask" hidden><span></span><button type="button" data-scale-do="mark"></button>' + shutter('ask') + '</div>'
+            + '<div class="image-scale-note" hidden><span></span>' + shutter('note') + '</div>' : '');
       }
       if (S.over.parentNode !== S.frame) S.frame.appendChild(S.over);
       return S.over;
@@ -304,15 +304,24 @@
       if (whose && S.by && whose.textContent !== words()[S.by]) whose.textContent = words()[S.by];
     }
 
+    function shutter(what) {
+      return '<button type="button" class="image-scale-shut" data-scale-do="shut" data-what="' + what + '"><i class="material-icons" aria-hidden="true">close</i></button>';
+    }
+
+    function say(el, text) {
+      if (el.firstChild.textContent) return;
+      el.firstChild.textContent = text;
+      el.lastChild.setAttribute('aria-label', words().close);
+    }
+
     // Compare says on the image itself that its scale is not known, and offers to set it.
     function drawAsk() {
       var el = S.over.querySelector('.image-scale-ask');
       if (!el) return;
-      el.hidden = S.unsure || !!S.mm || S.on;
-      if (el.hidden || el.dataset.said) return;
-      el.dataset.said = 'yes';
-      el.firstChild.textContent = words().unknown;
-      el.lastChild.textContent = words().ask;
+      el.hidden = S.unsure || !!S.mm || S.on || !!shut.ask;
+      if (el.hidden) return;
+      say(el, words().unknown);
+      if (!el.children[1].textContent) el.children[1].textContent = words().ask;
     }
 
     // The ends of the lines of writing on the image that is there now (line_guides.py): [] where they are not
@@ -341,8 +350,8 @@
       var known = pair.guides() ? ends() : null, note = S.over.querySelector('.image-scale-note');
       var path = known ? guidesPath(v, known, S.frame.clientWidth, S.frame.clientHeight) : '';
       set(svg.children[0], 'd', path); set(svg.children[1], 'd', path);
-      note.hidden = !known || !!known.length;
-      if (!note.hidden && !note.textContent) note.textContent = pair.noLines();
+      note.hidden = !known || !!known.length || !!shut.note;
+      if (!note.hidden) say(note, pair.noLines());
     }
 
     function drawLine(v) {
@@ -551,7 +560,8 @@
       var viewer = (window.__msViewers || {})[name], v = S.mm && S.img.isConnected ? view() : null;
       if (!v || !viewer) return null;
       if (viewer.el !== S.img) viewer.init();
-      var turn = (viewer.state.rotation || 0) * Math.PI / 180, cos = Math.abs(Math.cos(turn)), sin = Math.abs(Math.sin(turn));
+      // The room it needs is found by the quarter turn: a tilt, by which a line is laid level, zooms and moves neither.
+      var turned = Math.round((viewer.state.rotation || 0) / 90) % 2 !== 0, cos = turned ? 0 : 1, sin = turned ? 1 : 0;
       return { image: S.at + ' ' + S.mm, one: v.w / S.mm, zoom: viewer.state.scale,
                fit: Math.min(S.frame.clientWidth / (v.w * cos + v.h * sin), S.frame.clientHeight / (v.w * sin + v.h * cos)),
                least: viewer.clampZoom(0), most: viewer.clampZoom(Infinity) };
@@ -654,6 +664,7 @@
     this.noLines = function () { return el.querySelector('[data-none]').dataset.none; };
     this.toggleGuides = function () {
       P.guides = !P.guides;
+      shut.note = false;
       el.querySelectorAll('[data-scale-do="guides"]').forEach(function (b) { set(b, 'aria-pressed', P.guides ? 'true' : 'false'); });
       members().forEach(function (one) { one.draw(); });
     };
@@ -702,9 +713,14 @@
     return all.filter(function (one) { return one.has(el); })[0] || all.filter(function (one) { return one.is(document); })[0];
   }
 
+  // What the reader closed of the words on Compare's images. It is not said again on the next image either: the lines',
+  // till their switch is turned again; the scale's, till the page is loaded again.
+  var shut = {};
+
   document.addEventListener('click', function (event) {
     var button = event.target.closest && event.target.closest('[data-scale-do]');
     if (!button) return;
+    if (button.dataset.scaleDo === 'shut') { shut[button.dataset.what] = true; all.forEach(function (one) { one.draw(); }); return; }
     if (button.dataset.scaleDo === 'guides') { pairOf(button.closest(PAIR)).toggleGuides(); return; }
     if (button.dataset.scaleDo === 'same') { pairOf(button.closest(PAIR)).toggle(); return; }
     var one = owner(button);

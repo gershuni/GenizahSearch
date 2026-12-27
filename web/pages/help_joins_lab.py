@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """The Help Center's Joins Lab section, in English and in Hebrew: (heading, Markdown) pairs, the first
-without a heading. Drawn by web/pages/help.py.
+without a heading (``joins_lab_help``). Drawn by web/pages/help.py.
 
 A name in bold is what the page itself says on that button, card or box, so it changes with it
 (tests/test_help_joins_lab.py)."""
+from shared.image_scale import image_scale_enabled
 
 JOINS_LAB_HELP = {
     'en': (
@@ -41,7 +42,8 @@ Your fragment has three tabs: **Image**, **Text** and **Known joins**, the joins
         ('Go through the results', '''
 The first results appear while the search is still running. **Stop** ends it and keeps what was found. The form folds into one line; **Change the search** opens it again.
 
-- **Compare** shows a result side by side with your fragment, with the words found marked. The arrow keys ← and → go to the previous or the next result, and with Shift to the previous or the next image of the result.
+- **Compare** shows a result side by side with your fragment, with the words found marked. The arrow keys ← and → go to the previous or the next result, and with Shift to the previous or the next image of the result. Esc closes it.
+- **Rotation**, under each image, turns it by any angle, so that the lines of the two fragments lie level with each other. With the slider chosen, the arrow keys turn it by half a degree.
 - **Fits**, **Maybe** and **No** are your own marks. They stay from one search to the next.
 - The small buttons open the fragment in Browse, let you work from it instead, record it as a join (you need to sign in, and everyone will see it), or open both in the Fragment Puzzle.
 - **Only visual similarity suggestions** keeps the results that are also suggested by their images.
@@ -87,7 +89,8 @@ The first results appear while the search is still running. **Stop** ends it and
         ('מעבר על התוצאות', '''
 התוצאות הראשונות מופיעות עוד בזמן החיפוש. **עצור** מפסיק את החיפוש ומשאיר את מה שנמצא. הטופס מתקפל לשורה אחת, ו**שינוי החיפוש** פותח אותו שוב.
 
-- **השוואה** מציגה תוצאה זה לצד זה עם הקטע שלכם, והמילים שנמצאו מסומנות. מקשי החיצים ← ו־→ עוברים לתוצאה הבאה או הקודמת, ועם Shift לתמונה הבאה או הקודמת של התוצאה.
+- **השוואה** מציגה תוצאה זה לצד זה עם הקטע שלכם, והמילים שנמצאו מסומנות. מקשי החיצים ← ו־→ עוברים לתוצאה הבאה או הקודמת, ועם Shift לתמונה הבאה או הקודמת של התוצאה. Esc סוגר.
+- **סיבוב**, מתחת לכל תמונה, מסובב אותה בכל זווית, כדי ליישר את השורות של שני הקטעים זו מול זו. כשהמחוון נבחר, מקשי החיצים מסובבים בחצי מעלה.
 - **מתאים**, **אולי** ו**לא** הם הסימונים שלכם. הם נשמרים מחיפוש לחיפוש.
 - הכפתורים הקטנים פותחים את הקטע בעיון, עוברים לעבוד ממנו, רושמים אותו כצירוף (נדרשת התחברות, והרישום גלוי לכולם), או פותחים את שני הקטעים בפאזל הקטעים.
 - **רק הצעות דמיון חזותי** משאיר את התוצאות שהוצעו גם לפי התמונות.
@@ -99,3 +102,25 @@ The first results appear while the search is still running. **Stop** ends it and
 '''),
     ),
 }
+
+#: After the results, while the images have a scale (``IMAGE_SCALE_ENABLED``).
+SCALE_HELP = {
+    'en': ('Size and line spacing', '''
+- **Same scale**, in **Compare**, shows the two fragments at their true sizes beside each other, where the scale of both photographs is known.
+- **Line spacing** is the distance from one line of writing to the next. Pieces of one manuscript usually have the same, but so do many others. It is known for about a third of the Genizah fragments at most: one that was not measured may match too. Where your fragment was not measured, **Measure it on the image** lets you do it yourself.
+- **Similar page: perhaps the same book** marks a page whose written area, lines and letters are close to those of your fragment's page. Only whole pages have it, about a sixth of the Genizah fragments.
+- **Sort** can put either first. A box over the results hides the fragments with a different line spacing. Fragments that were not measured stay.
+'''),
+    'he': ('גודל ומרווח בין השורות', '''
+- **אותו קנה מידה**, ב**השוואה**, מציג את שני הקטעים בגודלם האמיתי זה לצד זה, כשקנה המידה של שני התצלומים ידוע.
+- **מרווח בין השורות** הוא המרחק משורת כתב אחת לבאה אחריה. בחלקים של כתב יד אחד הוא בדרך כלל זהה, אבל כך גם בהרבה קטעים אחרים. הוא ידוע לכל היותר בכשליש מקטעי הגניזה: גם קטע שלא נמדד יכול להתאים. אם הקטע שלכם לא נמדד, **למדידה בתצלום** מאפשר לכם למדוד בעצמכם.
+- **עמוד דומה: אולי מאותו ספר** מסמן עמוד ששטח הכתב, השורות והאותיות בו קרובים לאלה של העמוד בקטע שלכם. הסימון קיים רק בעמודים שלמים, כשישית מקטעי הגניזה.
+- **מיון** יכול להציג את אלה תחילה. תיבת סימון מעל התוצאות מסתירה קטעים שהמרווח בין השורות בהם שונה. קטעים שלא נמדדו נשארים.
+'''),
+}
+
+
+def joins_lab_help(lang: str) -> tuple:
+    """The section as the page stands: (heading, Markdown) pairs."""
+    sections = JOINS_LAB_HELP[lang]
+    return (*sections[:-1], SCALE_HELP[lang], sections[-1]) if image_scale_enabled() else sections

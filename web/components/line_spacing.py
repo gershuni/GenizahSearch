@@ -3,27 +3,37 @@
 table and in Compare, and what the page says of its sort and its filter; and, for a fragment FGP did not
 measure, the reader's own measurement, taken on the image (``image_scale.js``) and kept with the filters, so
 that a link and the session carry it. Beside it, the sign that a result may be from the same book. What is
-similar and what is different: ``shared/line_spacing.py``, ``shared/same_book.py``. Nothing of it is there while ``IMAGE_SCALE_ENABLED`` is off."""
+similar and what is different: ``shared/line_spacing.py``, ``shared/same_book.py``. Neither is known of every
+fragment, which the page says where it sorts or filters by them, as it does of visual similarity. Nothing of it is there while ``IMAGE_SCALE_ENABLED`` is off."""
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
+from functools import lru_cache
 from typing import Any, Callable, Optional
 
 from nicegui import ui
 
 from shared.image_scale import image_scale_enabled
 from shared.line_spacing import (
-    DIFFERENT_SPACING, NO_VERDICT, NOT_MEASURED, SIMILAR_SPACING, SpacingMatch, compare_spacings, possible_spacing,
-    steady_spacings,
+    DIFFERENT_SPACING, NO_VERDICT, NOT_MEASURED, SIMILAR_SPACING, SpacingMatch, compare_spacings, computed_spacings,
+    possible_spacing, steady_spacings,
 )
 from shared.same_book import similar_page, whole_pages
 from web.translations import tr
 
+logger = logging.getLogger(__name__)
+
+#: How many of a search's results are computed where FGP has no line spacing: the first ones. Most searches have
+#: fewer; the computing holds the others' answers back, some 10 ms a manuscript.
+MOST_COMPUTED = 300
 _WORDS = {SIMILAR_SPACING: 'Similar line spacing', NO_VERDICT: 'Line spacing',
           DIFFERENT_SPACING: 'Different line spacing', NOT_MEASURED: 'Line spacing not measured'}
 #: Said once, for all the results: with nothing to compare them with they have no marks.
 OWN_NOT_MEASURED = 'Line spacing was not measured on your fragment.'
 _UNREAD = 'The catalogue data could not be read: the filters that need it are not applied.'
+#: The filter's box, with how many of the results it hides, or would (the desktop app's words too).
+HIDE = 'Hide a different line spacing ({n})'
 #: The measuring tool, open on the fragment's own image.
 _MEASURE_JS = """() => {
   const box = document.querySelector('.jl-frag'), tab = box && box.querySelector('[data-testid="joins-tab-image"]');
@@ -34,6 +44,12 @@ _MEASURE_JS = """() => {
 }"""
 #: What an order by similar page says where there is nothing to order by.
 NO_WHOLE_PAGE = 'No whole page of your fragment was measured: there is no similar page to sort by.'
+#: How much of the Genizah has them, for whoever sorts or filters by them: about a third at most (34% of the fragments
+#: with the computed ones, 27% without), and 17%. The first is also each mark's tooltip.
+SPACING_NOTE = ('Line spacing is the distance from one line of writing to the next. It is known for about a third of '
+                'the Genizah fragments at most: one that was not measured may match too.')
+PAGE_NOTE = ('Similar pages are looked for only among the fragments with a whole page that was measured, about a sixth of '
+             'the Genizah fragments.')
 # In a manuscript's enrichment: its steady pages' spacings, and its whole pages' written areas; [] when it has none.
 _KEY, _PAGES = 'line_spacings', 'whole_pages'
 
@@ -72,6 +88,7 @@ def spacing_mark(match: Optional[SpacingMatch]) -> None:
     if match is None:
         return
     with ui.element('div').classes(f'jl-spacing is-{match.verdict}').mark('joins-spacing'):
+        ui.tooltip(tr(SPACING_NOTE)).classes('jl-tip')
         ui.icon('format_line_spacing').props('aria-hidden=true')
         ui.label(spacing_text(match))
     if match.similar_page:
@@ -80,14 +97,54 @@ def spacing_mark(match: Optional[SpacingMatch]) -> None:
             ui.label(tr('Similar page: perhaps the same book'))
 
 
+def hide_box(own: Optional[list], hides: Optional[int], on: bool, on_change: Callable[[bool], None], *,
+             unread: bool = False) -> None:
+    """The filter, in the bar over the results. *own*: the fragment's (``LineSpacings.own``). *hides*: how many of the
+    results it hides or would hide; None while that is not known, which is not 0. With none to hide it cannot be
+    checked, but it can always be unchecked. *unread*: the measurements could not be read."""
+    label = tr(HIDE).format(n=hides) if hides is not None else tr(HIDE).replace(' ({n})', '')
+    box = ui.checkbox(label, value=on).props('dense').classes('jl-bar-alike jl-bar-spacing').mark('joins-hide-spacing')
+    with box:
+        ui.tooltip(tr(_UNREAD) if unread else tr(OWN_NOT_MEASURED) if own == [] else
+                   f"{tr('Hide fragments with a different line spacing')}. {tr('Fragments that were not measured stay.')}"
+                   ).classes('jl-tip')
+    box.set_enabled(bool(hides or on))
+    box.on_value_change(lambda e: on_change(bool(e.value)))
+
+
+@lru_cache(maxsize=8192)
+def _computed(sys_id: str, lines: Any, nli: Any, fjms: Any) -> tuple[tuple[float, ...], ...]:
+    return computed_spacings(sys_id, lines=lines, nli=nli, fjms=fjms)
+
+
+def _computed_ones(sys_ids: list, fjms: Any) -> dict:
+    """sys_id → its computed spacings; {} where the lines are not served or cannot be read."""
+    from shared.nli_crossref_service import get_nli_crossref_service
+    from shared.word_positions_service import get_word_positions_service
+    try:
+        lines = get_word_positions_service()
+        if not sys_ids or not lines.is_available():
+            return {}
+        nli = get_nli_crossref_service(thread_safe=True)
+        return {sys_id: _computed(sys_id, lines, nli, fjms) for sys_id in sys_ids}
+    except Exception:
+        logger.warning('line spacing: the lines could not be read', exc_info=True)
+        return {}
+
+
 def add_line_spacings(enrichment: dict, sys_ids: list, fjms: Any) -> None:
-    """Put each manuscript's line spacings in its enrichment (off the event loop). Where the measurements
-    cannot be read nobody has them, which the page tells from "not measured"."""
+    """Put each manuscript's line spacings in its enrichment (off the event loop): FGP's, and where it has none
+    the computed ones, the reader's own fragment's first (the last of *sys_ids*). Where the measurements cannot be
+    read nobody has them, which the page tells from "not measured"."""
     pages = fjms.get_line_pages_batch(sys_ids) if image_scale_enabled() else None
-    if pages is not None:
-        for sys_id in sys_ids:
-            rows = pages.get(sys_id, ())
-            enrichment.setdefault(sys_id, {}).update({_KEY: steady_spacings(rows), _PAGES: whole_pages(rows)})
+    if pages is None:
+        return
+    own = {sys_id: steady_spacings(pages.get(sys_id, ())) for sys_id in sys_ids}
+    computed = _computed_ones([sys_id for sys_id in [*sys_ids[-1:], *sys_ids[:-1]] if not own[sys_id]][:MOST_COMPUTED], fjms)
+    for sys_id in sys_ids:
+        rows = pages.get(sys_id, ())
+        enrichment.setdefault(sys_id, {}).update({
+            _KEY: own[sys_id] or steady_spacings(rows, computed.get(sys_id, ())), _PAGES: whole_pages(rows)})
 
 
 class LineSpacings:
@@ -186,13 +243,6 @@ class LineSpacings:
         """The filter, off: among the page's other filters."""
         return {'hide_spacing': False} if self.on else {}
 
-    @property
-    def filter_note(self) -> Optional[str]:
-        """What stands under the filter's box; None: no such filter."""
-        if not self.on:
-            return None
-        return tr(OWN_NOT_MEASURED if self.own == [] else 'Fragments that were not measured stay.')
-
     def notices(self, filter_state: dict, *, ready: bool, failed: bool, count: Callable[[dict], int]) -> list:
         """What is said over the results: a text, or what draws its own line (``draw_own``). *ready*, *failed*: whether the enrichment landed, or could not be
         read; *count*: how many results a set of filters keeps."""
@@ -202,12 +252,14 @@ class LineSpacings:
         if failed or (ready and own is None):
             return [tr(_UNREAD)] if hides or filter_state.get('order') in ('spacing', 'book') else []
         said: list = [self.draw_own] if own == [] or self.by_hand else []
-        if own is not None and filter_state.get('order') == 'book' and not self._whole_pages:
-            said.append(tr(NO_WHOLE_PAGE))
+        if own is not None and filter_state.get('order') == 'book':
+            said.append(tr(PAGE_NOTE if self._whole_pages else NO_WHOLE_PAGE))
+        if own and (hides or filter_state.get('order') == 'spacing'):
+            said.append(tr(SPACING_NOTE))
         if own and hides:
             hidden = count({**filter_state, 'hide_spacing': False}) - count(filter_state)
             said.append(tr('Hidden for a different line spacing: {n}').format(n=hidden))
         return said
 
 
-__all__ = ['LineSpacings', 'OWN_NOT_MEASURED', 'add_line_spacings', 'spacing_cell', 'spacing_mark', 'spacing_text']
+__all__ = ['LineSpacings', 'OWN_NOT_MEASURED', 'add_line_spacings', 'hide_box', 'spacing_cell', 'spacing_mark', 'spacing_text']

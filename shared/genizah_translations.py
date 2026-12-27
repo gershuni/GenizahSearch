@@ -3147,28 +3147,36 @@ TRANSLATIONS = {
     # ... and in the Joins Lab, whose Compare shows two fragments at one scale
     "The lines of this photograph are not known.": "השורות בתצלום הזה אינן ידועות.",
     # ... and the line spacing of its results beside that of the reader's fragment (web/components/line_spacing.py)
-    "Line spacing": "מרחק שורות",
-    "Similar line spacing": "מרחק שורות דומה",
-    "Different line spacing": "מרחק שורות שונה",
-    "Line spacing not measured": "מרחק השורות לא נמדד",
+    "Line spacing": "מרווח בין השורות",
+    "Similar line spacing": "מרווח דומה בין השורות",
+    "Different line spacing": "מרווח שונה בין השורות",
+    "Line spacing not measured": "המרווח בין השורות לא נמדד",
     "Similar": "דומה",
     "Different": "שונה",
     "{n} mm, yours {own}": '{n} מ"מ, בקטע שלך {own}',
-    "Line spacing was not measured on your fragment.": "מרחק השורות בקטע שלך לא נמדד.",
+    "Line spacing was not measured on your fragment.": "המרווח בין השורות בקטע שלך לא נמדד.",
+    "Line spacing is the distance from one line of writing to the next. It is known for about a third of the "
+    "Genizah fragments at most: one that was not measured may match too.":
+        "המרווח בין השורות הוא המרחק משורת כתב אחת לבאה אחריה. הוא ידוע לכל היותר בכשליש מקטעי הגניזה: גם קטע שלא נמדד "
+        "יכול להתאים.",
+    "Similar pages are looked for only among the fragments with a whole page that was measured, about a sixth of "
+    "the Genizah fragments.":
+        "עמודים דומים מחפשים רק בקטעים שנמדד בהם עמוד שלם, כשישית מקטעי הגניזה.",
     "Similar page: perhaps the same book": "עמוד דומה: אולי מאותו ספר",
     "Similar page": "עמוד דומה",
     "Same book?": "אותו ספר?",
     "No whole page of your fragment was measured: there is no similar page to sort by.":
         "לא נמדד עמוד שלם של הקטע שלך, ולכן אין לפי מה למיין.",
     "Measure it on the image": "למדידה בתצלום",
-    "Your fragment's line spacing: {n} mm, measured by you.": 'מרחק השורות בקטע שלך: {n} מ"מ, לפי מדידה שלך.',
+    "Your fragment's line spacing: {n} mm, measured by you.": 'המרווח בין השורות בקטע שלך: {n} מ"מ, לפי מדידה שלך.',
     "Measure again": "מדידה חוזרת",
     "Drag straight down across ten lines or fewer, and type the number of gaps between them.":
         "גוררים ישר למטה על פני עשר שורות או פחות, ומקלידים כמה רווחים יש ביניהן.",
     "Number of gaps": "מספר הרווחים",
-    "Hide fragments with a different line spacing": "הסתרת קטעים שמרחק השורות בהם שונה",
+    "Hide a different line spacing ({n})": "הסתרת מרווח שורות שונה ({n})",
+    "Hide fragments with a different line spacing": "הסתרת קטעים שהמרווח בין השורות בהם שונה",
     "Fragments that were not measured stay.": "קטעים שלא נמדדו נשארים.",
-    "Hidden for a different line spacing: {n}": "הוסתרו בגלל מרחק שורות שונה: {n}",
+    "Hidden for a different line spacing: {n}": "הוסתרו בגלל מרווח שונה בין השורות: {n}",
     "The scale of this photograph is not known.": "אין נתון קנה מידה לתצלום הזה.",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",

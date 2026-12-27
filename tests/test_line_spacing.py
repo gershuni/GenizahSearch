@@ -5,15 +5,17 @@ from __future__ import annotations
 
 import sqlite3
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
 from shared.fjms_service import FjmsService
 from shared.joins_lab import order_candidates
-from shared.line_spacing import SpacingMatch, compare_spacings, possible_spacing, steady_spacings
+from shared.image_scale import PhotoSize
+from shared.line_spacing import SpacingMatch, compare_spacings, computed_spacings, possible_spacing, steady_spacings
 from web.components import line_spacing
 from web.components.candidate_grid import (
-    _make_table_rows, compute_filtered, facet_options, get_table_columns, more_filters_count,
+    _make_table_rows, compute_filtered, different_spacing_count, facet_options, filters_on, get_table_columns, more_filters_count,
 )
 from web.joins_lab_link import clean_share_state
 
@@ -33,6 +35,41 @@ def test_only_pages_that_another_page_bears_out_count():
     assert steady_spacings([_page(8), _page(8, lines=7)]) == [], 'too few lines'
     assert steady_spacings([_page(8), _page(8, flagged=True)]) == []
     assert steady_spacings([_page(8), _page(8.4), _page(14), _page(5), _page(5.1)]) == [5.0, 5.1, 8.0, 8.4]
+
+
+def test_a_computed_page_bears_out_another_where_fgp_has_no_steady_one():
+    assert steady_spacings([_page(8)], [[8.3]]) == [8.0, 8.3], 'one of each'
+    assert steady_spacings([], [[8], [12], [8.4]]) == [8, 8.4]
+    assert steady_spacings([_page(8)], [[10]]) == steady_spacings([], [[8]]) == [], 'one alone, or two that differ'
+    assert steady_spacings([_page(8), _page(8.4)], [[12], [12]]) == [8.0, 8.4], "FGP's own come first"
+    assert steady_spacings([_page(8), _page(8, letters=4)], [[12]]) == [], 'it bears out no other two'
+
+
+def test_two_columns_of_one_page_do_not_bear_each_other_out():
+    assert steady_spacings([], [[8.0, 8.2]]) == steady_spacings([], [[8.0, 8.2], [12]]) == []
+    assert steady_spacings([], [[8.0, 14], [8.2, 5]]) == [8.0, 8.2], 'only the columns that another page has'
+    assert steady_spacings([_page(8)], [[8.2, 8.3]]) == [8.0, 8.2, 8.3]
+
+
+def _lines(**pages):
+    """The lines' service: pN=[(the image's aspect, [(lines, spacing in widths), ...]), ...]."""
+    def on(shown):
+        aspect, blocks = shown
+        return SimpleNamespace(aspect=aspect, page=SimpleNamespace(
+            blocks=[SimpleNamespace(lines=n, spacing=wide) for n, wide in blocks]))
+    kept = {int(name[1:]): [on(shown) for shown in images] for name, images in pages.items()}
+    return SimpleNamespace(page_numbers=lambda sys_id, most: sorted(kept)[:most], lines=lambda sys_id, ie, p_num: kept[p_num])
+
+
+def test_the_computed_spacing_is_the_lines_by_the_photographs_width(monkeypatch):
+    sizes = {1: PhotoSize(200, 100), 2: PhotoSize(100, 100), 4: PhotoSize(200, 100)}
+    monkeypatch.setattr('shared.image_scale.page_photo_size', lambda sys_id, p_num, **_: sizes.get(p_num))
+
+    def found(**pages):
+        return computed_spacings(OWN, lines=_lines(**pages), nli=None, fjms=None)
+    assert found(p1=[(2.0, [(12, 0.04), (5, 0.05), (4, 0.06), (1, None)])], p2=[(1.0, [(9, 0.081)])]) == ((8.0, 10.0), (8.1,))
+    assert found(p1=[(1.4, [(12, 0.04)]), (2.02, [(12, 0.05)])]) == ((10.0,),), 'the image that is the photograph, not a cropped one'
+    assert found(p1=[(1.9, [(12, 0.04)])]) == found(p3=[(2.0, [(12, 0.04)])]) == found(p4=[]) == ()
 
 
 @pytest.mark.parametrize('broken', [
@@ -141,7 +178,16 @@ def test_the_filter_hides_the_different_ones_only(lab):
     assert _kept(lab, hide_spacing=False) == [c.sys_id for c in CANDS]
     libraries, _domains = facet_options(CANDS, {'hide_spacing': True}, lab[0], {}, False, spacing_of=lab[1].of)
     assert [(row[0], row[2]) for row in libraries if row[2]] == [('CUL', 4)]
-    assert more_filters_count({'hide_spacing': True}) == 1
+    assert (more_filters_count({'hide_spacing': True}), filters_on({'hide_spacing': True})) == (0, 1)
+
+
+def test_how_many_it_hides_or_would_hide(lab):
+    def hides(**filters):
+        return different_spacing_count(CANDS, filters, lab[0], {}, spacing_of=lab[1].of)
+
+    different = len(CANDS) - len(_kept(lab, hide_spacing=True))
+    assert different and hides() == hides(hide_spacing=True) == different
+    assert hides(libraries=['no such library']) == 0, 'of what the other filters keep'
 
 
 def test_the_filter_stands_down_where_the_data_could_not_be_read(lab):
@@ -152,7 +198,7 @@ def test_the_filter_stands_down_where_the_data_could_not_be_read(lab):
 def test_a_fragment_not_measured_hides_and_sorts_nothing(lab):
     lab[0][OWN]['line_spacings'] = []
     assert _kept(lab, hide_spacing=True, order='spacing') == [c.sys_id for c in CANDS]
-    assert lab[1].filter_note == line_spacing.OWN_NOT_MEASURED
+    assert different_spacing_count(CANDS, {}, lab[0], {}, spacing_of=lab[1].of) == 0
 
 
 def _said(lab, *, ready=True, failed=False, **filters) -> list:
@@ -162,8 +208,9 @@ def _said(lab, *, ready=True, failed=False, **filters) -> list:
 
 def test_what_the_page_says(lab):
     assert _said(lab) == []
-    assert _said(lab, hide_spacing=True) == ['Hidden for a different line spacing: 2']
-    assert _said(lab, hide_spacing=True, libraries=['CUL']) == ['Hidden for a different line spacing: 1']
+    assert _said(lab, hide_spacing=True) == [line_spacing.SPACING_NOTE, 'Hidden for a different line spacing: 2']
+    assert _said(lab, hide_spacing=True, libraries=['CUL'])[1:] == ['Hidden for a different line spacing: 1']
+    assert _said(lab, order='spacing') == [line_spacing.SPACING_NOTE], 'not known of every fragment'
     unread = ['The catalogue data could not be read: the filters that need it are not applied.']
     assert _said(lab, failed=True) == []
     assert _said(lab, failed=True, order='spacing') == unread
@@ -193,7 +240,8 @@ def test_the_reader_measures_the_fragment(lab):
     assert (lab[1].by_hand, lab[1].own) == (7.0, [7.0])
     # mid, 10.0 mm, is 43% from it: "different" beside a measurement of FGP's, no verdict beside this one
     assert _kept(lab, **filters) == ['near', 'mid', 'far2', 'none', 'unread']
-    assert _said(lab, **filters) == [lab[1].draw_own, 'Hidden for a different line spacing: 1']
+    assert _said(lab, **filters) == [
+        lab[1].draw_own, line_spacing.SPACING_NOTE, 'Hidden for a different line spacing: 1']
     lab[1]._forget()
     assert 'own_spacing' not in filters and lab[1].own == [] and again == [1, 1]
 
@@ -222,14 +270,14 @@ def test_a_similar_page_is_marked_and_sorted_and_hides_nothing(lab, monkeypatch)
     assert _kept(lab, order='book') == ['near', 'far', 'none', 'mid', 'far2', 'unread'], 'the others as they stood'
     rows = _make_table_rows(CANDS, {}, lab[0], sort_mode='given', spacing_of=lab[1].of)
     assert [row['book'] for row in rows] == ['—', '—', 'Similar page', '—', '—', '—']
-    assert _said(lab, order='book') == []
+    assert _said(lab, order='book') == [line_spacing.PAGE_NOTE]
 
 
 def test_a_torn_fragment_has_no_similar_page(lab):
     _with_pages(lab, near=LEAF)
     lab[0][OWN]['whole_pages'] = []
     assert not lab[1].of('near').similar_page
-    assert _said(lab, order='book') == [line_spacing.NO_WHOLE_PAGE] and _said(lab, order='spacing') == []
+    assert _said(lab, order='book') == [line_spacing.NO_WHOLE_PAGE]
     assert _kept(lab, order='book') == [c.sys_id for c in CANDS]
     # measured by the reader: its line spacing is known, its page is not
     lab[0][OWN]['line_spacings'] = []
@@ -273,10 +321,35 @@ def test_the_enrichment_gets_them_only_while_it_is_on(tmp_path, monkeypatch):
     assert unread == {}
 
 
+def test_where_fgp_has_none_they_are_computed_the_fragments_own_first(tmp_path, monkeypatch):
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+    service = _fjms(tmp_path, *[('steady', 20, 15.5, 3.0, 0, 0, 0)] * 2, ('one', 20, 15.5, 3.0, 0, 0, 0))
+    asked, lines = [], Mock(is_available=lambda: True)
+    monkeypatch.setattr('shared.word_positions_service.get_word_positions_service', lambda: lines)
+    monkeypatch.setattr('shared.nli_crossref_service.get_nli_crossref_service', lambda **_: None)
+    monkeypatch.setattr(line_spacing, 'computed_spacings', lambda sys_id, **_: asked.append(sys_id) or ((8.3,),))
+    monkeypatch.setattr(line_spacing, 'MOST_COMPUTED', 2)
+    line_spacing._computed.cache_clear()
+
+    def added() -> dict:
+        got = {}
+        line_spacing.add_line_spacings(got, ['steady', 'one', 'late', OWN], service)
+        return {sys_id: entry['line_spacings'] for sys_id, entry in got.items()}
+    assert added() == {'steady': [8.0], 'one': [8.0, 8.3], 'late': [], OWN: []}
+    assert asked == [OWN, 'one'], 'not what FGP has, and no more than the first ones'
+    assert added()['one'] == [8.0, 8.3] and len(asked) == 2, 'kept'
+
+    line_spacing._computed.cache_clear()
+    monkeypatch.setattr(line_spacing, 'computed_spacings', lambda sys_id, **_: 1 / 0)
+    assert added() == {'steady': [8.0], 'one': [], 'late': [], OWN: []}, "FGP's stay where the lines cannot be read"
+    lines.is_available = lambda: False
+    assert added()['one'] == []
+
+
 def test_off_there_is_nothing_of_it(monkeypatch):
     monkeypatch.delenv('IMAGE_SCALE_ENABLED', raising=False)
     off = line_spacing.LineSpacings({OWN: {'line_spacings': [8.0]}}, lambda: OWN)
-    assert (off.of, off.draw, off.filter_note, off.no_filter(), off.missing) == (None, None, None, {}, False)
+    assert (off.of, off.draw, off.no_filter(), off.missing) == (None, None, {}, False)
     assert off.notices({'hide_spacing': True}, ready=True, failed=True, count=len) == []
 
 

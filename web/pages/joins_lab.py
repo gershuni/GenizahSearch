@@ -1398,7 +1398,7 @@ def create_joins_lab_page(
             on_table=_on_view_change, on_size=_on_card_size_change,
             # Counted among the results the filters keep, as Library and Domain are.
             alike=sum(c.sys_id in known for c in _filtered_candidates) if known and not look_alikes else None,
-            alike_on=_only_alike(), on_alike=_on_only_alike, spacing=_spacings.of)
+            alike_on=_only_alike(), on_alike=_on_only_alike, spacing=_spacings.of, own_spacing=_spacings.own)
 
     async def _search_again(drop) -> None:
         drop()
@@ -1570,7 +1570,7 @@ def create_joins_lab_page(
         _re_render_candidates_surface()
 
     def _on_toolbar_filter_change() -> None:
-        """The toolbar's Library or Domain filter changed _filter_state in place."""
+        """The toolbar's Library, Domain or line spacing filter changed _filter_state in place."""
         _current_page['value'] = 0
         _re_render_candidates_surface()
         _persist_state()
@@ -1591,7 +1591,7 @@ def create_joins_lab_page(
         _re_render_candidates_surface()
 
     def _on_filter_open() -> None:
-        """Open the More filters… dialog (Library and Domain are in the toolbar)."""
+        """Open the More filters… dialog (Library, Domain and the line spacing are in the toolbar)."""
         # The on_apply contract is no-arg (filter_state is mutated in place by
         # the dialog's _do_apply before calling on_apply()).
 
@@ -1623,7 +1623,6 @@ def create_joins_lab_page(
                 fjms=lambda: get_fjms_service(thread_safe=True),
                 corpus=corpus_universe,
                 within=lambda: _criteria_universe(_all_candidates),
-                spacing=_spacings.filter_note,
             )
 
     # One WebSearchExecutor per page render (used for SEARCH only —
