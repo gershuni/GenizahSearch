@@ -2394,6 +2394,13 @@ def init_api_routes(app_override=None):
         from web.components.puzzle_true_size import answer
         return answer(sys_id, fl_id, provider, page, fl_ids_of=fetch_fl_ids_from_nli, images_of=_ensure_images_ext)
 
+    @target_app.get('/api/puzzle_lines/{sys_id}')
+    def puzzle_lines(sys_id: str, fl_id: str = '', provider: str = '', page: int = 0):
+        """The lines of writing on the photograph the puzzle canvas shows, named as above."""
+        from web.components.puzzle_line_guides import answer
+        return answer(sys_id, fl_id, provider, page, fl_ids_of=fetch_fl_ids_from_nli, images_of=_ensure_images_ext,
+                      pages_of=lambda sid: state.searcher.page_count(sid))
+
     # === Puzzle Export
     # Saved joins are read and written only by the Fragment Puzzle page,
     # through web/saved_joins.py (kept per visitor); there are no document

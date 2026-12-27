@@ -15,6 +15,8 @@ Behind `IMAGE_SCALE_ENABLED`, off by default, with the scale bar of Browse's ima
 - **A scale bar** on the canvas and under the exported picture.
 - **A mark under a fragment** whose size is not known, or that was sized by hand, with a button that gives it its
   true size back; and one line on the canvas while not all fragments are at one scale, with the switch.
+- **Each of these texts can be closed**, and then does not come back for the same fragments until "Same scale" is turned
+  on or a puzzle is opened.
 - **A saved puzzle opens exactly as it was saved.** `join_documents` has a new column, `same_scale`, and a published
   puzzle the same key while it is on; a desktop app without them reads and saves both as before.
 - `/api/puzzle_photo_size/{sys_id}`: how many millimetres the photograph covers that the canvas asks for; an answer only

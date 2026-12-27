@@ -15,7 +15,7 @@ import json
 from nicegui import ui, app, run
 from web import io_bound_result
 from web.client_guard import client_gone
-from web.components import puzzle_true_size
+from web.components import puzzle_line_guides, puzzle_true_size
 from web.components.shelf_pick import shelf_pick_button
 from shared.image_scale import image_scale_enabled
 from shared.shelfmark_tree_limits import PUZZLE_MAX_ITEMS, limit_for, refusal_message
@@ -2819,7 +2819,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
     _install_text = 'התקינו את התוסף' if is_he else 'Install Extension'
     ui.add_body_html(f'<script>if(window.puzzleCanvas){{window.puzzleCanvas._bannerTexts={json.dumps({"banner": _banner_text, "indicator": _indicator_text, "install": _install_text})};}}</script>')
     if true_size := puzzle_true_size.body_html():
-        ui.add_body_html(true_size)
+        ui.add_body_html(true_size + puzzle_line_guides.body_html())
 
     # Track fragment metadata (Python-side)
     # NOTE: app.storage.tab requires client connection, so start empty
@@ -4518,6 +4518,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 schedule_auto_save()
             scale_slider.on('update:model-value', on_scale_change)
             same_scale.draw()
+            puzzle_line_guides.draw_switch()
 
             ui.separator().props('vertical').style('height: 20px')
 

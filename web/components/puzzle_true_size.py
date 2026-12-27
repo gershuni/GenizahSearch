@@ -56,12 +56,17 @@ _STYLE = '''<style>
     }
     .puzzle-size button:hover { background: rgba(255, 255, 255, 0.15); }
     .puzzle-size button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .puzzle-size .puzzle-size-close { flex: none; width: 26px; padding: 0; border-color: transparent; }
+    .puzzle-size .puzzle-size-close::before { content: '\\00d7'; font-size: 1.25rem; line-height: 1; }
     .puzzle-toolbar .puzzle-same-scale .q-toggle__label { color: #fff; font-size: 0.8125rem; }
     /* on: green, over the toolbar's grey for all that is in it */
     .puzzle-toolbar .puzzle-same-scale .q-toggle__inner--truthy .q-toggle__track,
     .puzzle-toolbar .puzzle-same-scale .q-toggle__inner--truthy .q-toggle__thumb { color: #7ddc9a !important; }
     .puzzle-toolbar .puzzle-same-scale .q-toggle__inner--truthy .q-toggle__track { background: currentColor; }
-    @media (pointer: coarse) { .puzzle-size button { min-height: 40px; padding: 1px 12px; } }
+    @media (pointer: coarse) {
+        .puzzle-size button { min-height: 40px; padding: 1px 12px; }
+        .puzzle-size .puzzle-size-close { width: 40px; padding: 0; }
+    }
     /* In the narrow toolbar, after the sliders: between them it parts one from its icon. */
     @media (max-width: 767px) { .puzzle-toolbar .puzzle-same-scale { order: 1; } }
 </style>
@@ -76,7 +81,7 @@ def _words() -> dict[str, str]:
         'done': tr('Brought to true size'), 'undo': tr('Undo'), 'same': tr('Same scale'),
         'aligned': tr('Brought to one scale.'), 'left': tr('Size not known, left as they are: {n}'),
         'nothing': tr('No fragment here has a known size, so there is nothing to align by.'),
-        'together': tr('All were resized together.'),
+        'together': tr('All were resized together.'), 'close': tr('Close'),
     }
 
 
@@ -155,7 +160,7 @@ class SameScale:
                               f'window.puzzleCanvas.trueSize.{how}({json.dumps(self.on)})')
 
 
-def _place(fl_id: str, fl_ids: list) -> int:
+def place_of(fl_id: str, fl_ids: list) -> int:
     digits = [''.join(c for c in str(one) if c.isdigit()) for one in fl_ids]
     return digits.index(fl_id) if fl_id in digits else -1
 
@@ -189,7 +194,7 @@ def answer(sys_id: str, fl_id: str, provider: str, page: int, *,
         images, place = images_of(sys_id), page
     else:
         images = fl_ids_of(sys_id)
-        place = _place(fl_id, images)
+        place = place_of(fl_id, images)
     if not images:
         return {'size': None, 'again': True}
     try:

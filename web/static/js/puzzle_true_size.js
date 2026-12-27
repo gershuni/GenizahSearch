@@ -16,6 +16,10 @@
  * Turned off it changes nothing, and each is resized alone. The page keeps it with the puzzle: *open* is the
  * page saying how it is, *same* the reader turning it, and 'puzzle-same-scale' tells the page of a turn made
  * here.
+ *
+ * What is said over the canvas can be closed. Closed, the line of a common resize is not said again, nor a
+ * fragment's mark, nor the line that the scales differ while no other fragment is off them; until the reader
+ * turns the switch on, or a puzzle is opened.
  */
 (function () {
   'use strict';
@@ -79,13 +83,15 @@
   if (typeof window === 'undefined' || !window.puzzleCanvas) return;
 
   // ---- the canvas ----
-  // On a fragment: _mmPerPx, the millimetres of one pixel of its picture (null: not known); _lastMmPerPx, the
+  // On a fragment: _photoOf, what its picture was asked for as (askFor; '' when another stands in for it, for
+  // puzzle_line_guides.js); _mmPerPx, the millimetres of one pixel of its picture (null: not known); _lastMmPerPx, the
   // same of the last picture of it that was known, which its scale still goes by; _kept, it came with a
   // saved arrangement.
 
   var pc = window.puzzleCanvas, words = window.puzzleTrueSizeWords || {};
   var perMm = null, watched = null, undo = null, box = null, sizes = {};
   var same = true, grip = null;             // the switch; what the resize now under way began from
+  var quiet = false;                        // the reader closed the line of a common resize
 
   function sizeOf(address) {
     if (!address) return Promise.resolve(null);
@@ -104,9 +110,10 @@
 
   var load = pc._loadImageWithFallbacks;
   pc._loadImageWithFallbacks = function (flId, meta, key) {
-    var size = sizeOf(askFor(flId, meta, key));
+    var address = askFor(flId, meta, key), size = sizeOf(address);
     return load.call(this, flId, meta, key).then(function (result) {
       if (!isAsked(result, meta)) return result;
+      result.of = address;
       var enough = new Promise(function (resolve) { setTimeout(resolve, PATIENCE, null); });
       return Promise.race([size, enough]).then(function (one) {
         result.photo = one;
@@ -204,7 +211,7 @@
       did.dy += did.by * before.dy;
       did.by *= before.by;
     }
-    undo = { said: words.together, until: Date.now() + UNDO_FOR, steps: steps && Date.now(), held: did.held.o, by: did.by, dx: did.dx, dy: did.dy,
+    undo = { said: words.together, quiet: quiet, until: Date.now() + UNDO_FOR, steps: steps && Date.now(), held: did.held.o, by: did.by, dx: did.dx, dy: did.dy,
              holds: function () { return true; },
              take: function () {
                spread(fragments().map(placeOf), 1 / did.by, -did.dx / did.by, -did.dy / did.by);
@@ -231,6 +238,7 @@
     function known(mm) { var before = o._lastMmPerPx; o._mmPerPx = o._lastMmPerPx = mm; return before; }
     var mm = mmPerPxOf(o, result.photo), scale = o.scaleX;
     o._mmPerPx = null;
+    o._photoOf = result.of || '';
     if (mm) { take(known(mm), function (x, y) { o.set({ scaleX: x, scaleY: y }); o.setCoords(); }); return; }
     if (result.late) result.late.then(function (photo) {
       mm = mmPerPxOf(o, photo);
@@ -272,6 +280,7 @@
   // canvas pixels to a millimetre as before. *o* has the scale of the one it replaces.
   function swapped(old, o, result) {
     o._kept = old._kept;
+    o._closed = old._closed;
     o._lastMmPerPx = old._lastMmPerPx;
     measure(o, result, function (before, set) {
       var now = o._mmPerPx;
@@ -316,15 +325,32 @@
     }
     var off = known.filter(function (o) { return !isAt(o, perMm); });
     if (undo && !(Date.now() < undo.until && undo.holds())) undo = null;
+    var unknown = all.filter(function (o) { return !isKnown(o); });
+    var mixed = all.length > 1 && known.length > 0 && (known.length < all.length || off.length > 0);
     return {
       perMm: known.length > off.length ? perMm : null,
-      unknown: all.filter(function (o) { return !isKnown(o); }),
+      unknown: unknown,
       off: off,
-      mixed: all.length > 1 && known.length > 0 && (known.length < all.length || off.length > 0),
-      said: undo ? undo.said : '',
-      undo: !!(undo && undo.take),
+      mixed: mixed,
+      warn: mixed && unknown.concat(off).some(function (o) { return !isClosed(o, 'line'); }),
+      said: undo && !undo.quiet ? undo.said : '',
+      undo: !!(undo && !undo.quiet && undo.take),
       same: same
     };
+  }
+
+  function isClosed(o, what) { return !!(o._closed && o._closed[what]); }
+
+  function close(o, what) { o._closed = o._closed || {}; o._closed[what] = true; }
+
+  function closeLine() {
+    var now = look();
+    if (now.said) {
+      quiet = quiet || now.said === words.together;
+      undo = null;
+    }
+    now.unknown.concat(now.off).forEach(function (o) { close(o, 'line'); });
+    pc.canvas.requestRenderAll();
   }
 
   function edited(o) {
@@ -364,6 +390,10 @@
   function open(on) {
     same = !!on;
     undo = null;
+    if (same) {
+      quiet = false;
+      fragments().forEach(function (o) { o._closed = null; });
+    }
     handles();
     if (watched && watched === pc.canvas) watched.requestRenderAll();
   }
@@ -417,6 +447,14 @@
     return el;
   }
 
+  function closer(parent, act) {
+    var el = button(parent, '', act);
+    el.className = 'puzzle-size-close';
+    el.title = words.close;
+    el.setAttribute('aria-label', words.close);
+    return el;
+  }
+
   function build() {
     box = { el: make('div', 'puzzle-size', watched.wrapperEl), tags: {} };
     box.bar = make('div', 'puzzle-size-bar', box.el);
@@ -430,6 +468,7 @@
     box.text.setAttribute('role', 'status');
     box.fix = button(box.line, words.same, turnHere);
     box.undo = button(box.line, words.undo, takeBack);
+    closer(box.line, closeLine);
   }
 
   function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
@@ -447,13 +486,14 @@
       box.bar.setAttribute('aria-label', words.bar.replace('{length}', length));
       box.rule.style.width = bar.px.toFixed(1) + 'px';
     }
-    setText(box.text, now.said || (now.mixed ? words.mixed : ''));
-    box.fix.hidden = !(now.mixed && now.off.length);
+    setText(box.text, now.said || (now.warn ? words.mixed : ''));
+    box.fix.hidden = !(now.warn && now.off.length);
     box.undo.hidden = !now.undo;
-    box.line.hidden = !(now.mixed || now.said);
+    box.line.hidden = !(now.warn || now.said);
     var tags = {}, taken = [];
-    now.unknown.forEach(function (o) { tags[o._fragmentKey] = tag(o, 'unknown', taken); });
-    now.off.forEach(function (o) { tags[o._fragmentKey] = tag(o, 'off', taken); });
+    [['unknown', now.unknown], ['off', now.off]].forEach(function (one) {
+      one[1].forEach(function (o) { if (!isClosed(o, 'mark')) tags[o._fragmentKey] = tag(o, one[0], taken); });
+    });
     Object.keys(box.tags).forEach(function (key) { if (box.tags[key] !== tags[key]) box.tags[key].remove(); });
     box.tags = tags;
   }
@@ -466,6 +506,7 @@
       el.dataset.kind = kind;
       make('span', '', el, words[kind]);
       if (kind === 'off') button(el, words.one, function () { restore(key); });
+      closer(el, function () { if (pc.fragments[key]) close(pc.fragments[key], 'mark'); pc.canvas.requestRenderAll(); });
     }
     var b = onScreen(o), wide = watched.getWidth(), high = watched.getHeight();
     el.hidden = b.right < 0 || b.left > wide || b.bottom < 0 || b.top > high;

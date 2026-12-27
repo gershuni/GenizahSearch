@@ -9,6 +9,7 @@ the images and their sizes come from a small server on this machine.
 * a fragment of unknown size, or sized by hand, is marked, with a way back;
 * "Same scale" on: one that is resized takes the others with it; turned on, it brings them to one scale;
   off: each is resized alone. One Undo takes back a whole step;
+* what is said over the canvas can be closed;
 * the scale follows the image: the other side, the background, a crop;
 * a saved arrangement is drawn as it was saved, and is brought to size only on request;
 * the exported picture has the bar.
@@ -363,6 +364,55 @@ def test_the_steps_of_the_slider_are_one_step_to_take_back(open_page):
     tab.click('.puzzle-size-line button:visible')
     tab.wait_for_timeout(100)
     _near(places(tab), before)
+
+
+def close(tab, where):
+    tab.click(f'{where} .puzzle-size-close')
+    tab.wait_for_timeout(100)
+
+
+def test_what_is_said_can_be_closed(open_page):
+    tab = open_page()
+    add(tab, A, B, U)
+    switch(tab, False)
+    tab.evaluate('() => { const pc = window.puzzleCanvas; pc.canvas.setActiveObject(pc.fragments["B,1r"]); pc.setSelectedScale(0.5); }')
+    tab.wait_for_timeout(100)
+    before = places(tab)
+    assert (len(seen(tab)['tags']), seen(tab)['line']) == (2, MIXED + ' Same scale')
+    assert tab.get_attribute('.puzzle-size-line .puzzle-size-close', 'aria-label') == 'Close'
+    close(tab, '.puzzle-size-line')
+    assert (len(seen(tab)['tags']), seen(tab)['line']) == (2, '')
+    close(tab, '.puzzle-size-tag[data-kind=off]')
+    assert seen(tab)['tags'] == ['Size not known']
+    close(tab, '.puzzle-size-tag')
+    at = seen(tab)
+    assert (at['tags'], at['line'], at['bar']) == ([], '', '10 cm') and places(tab) == before
+    assert tab.evaluate('() => window.puzzleCanvas.trueSize.forServer().mixed')     # the file still says it
+    tab.evaluate('() => window.puzzleCanvas.setSelectedScale(0.4)')                 # the same fragment: not again
+    tab.wait_for_timeout(100)
+    assert (seen(tab)['tags'], seen(tab)['line']) == ([], '')
+    add(tab, M)                                                                     # another one
+    assert (seen(tab)['tags'], seen(tab)['line']) == (['Size not known'], MIXED + ' Same scale')
+    close(tab, '.puzzle-size-line')
+    switch(tab, True, opened=False)                                                 # what was closed is said again
+    at = seen(tab)
+    assert at['tags'] == ['Size not known', 'Size not known'] and at['line'].startswith(ALIGNED)
+    close(tab, '.puzzle-size-line')
+    assert seen(tab)['line'] == ''                                                  # one press, whatever it had to say
+
+
+def test_a_common_resize_is_not_said_again_once_that_was_closed(open_page):
+    tab = open_page()
+    add(tab, A, B)
+    drag_corner(tab, 40)
+    assert seen(tab)['line'] == TOGETHER + ' Undo'
+    close(tab, '.puzzle-size-line')
+    assert seen(tab)['line'] == ''
+    drag_corner(tab, 40)
+    assert seen(tab)['line'] == ''
+    switch(tab, True)                                                               # another puzzle
+    drag_corner(tab, -40)
+    assert seen(tab)['line'] == TOGETHER + ' Undo'
 
 
 def test_a_selection_resized_takes_the_rest_with_it_and_nothing_is_stretched(open_page):

@@ -3138,6 +3138,11 @@ TRANSLATIONS = {
     "Size not known, left as they are: {n}": "גודל לא ידוע, לא שונו: {n}",
     "No fragment here has a known size, so there is nothing to align by.": "לאף קטע כאן אין גודל ידוע, ולכן אין לפי מה להשוות.",
     "All were resized together.": "כל הקטעים שינו גודל יחד.",
+    "Extend the lines": "הארכת השורות",
+    "Each line of writing goes on, as a thin line, past the fragment's edges.": "כל שורת כתב נמשכת בקו דק אל מעבר לשולי הקטע.",
+    "Fragments whose lines are not known: {n}": "קטעים ששורותיהם לא ידועות: {n}",
+    "Draw a line": "סימון שורה",
+    "Drag along a line of writing.": "גוררים לאורך שורת כתב.",
 
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",

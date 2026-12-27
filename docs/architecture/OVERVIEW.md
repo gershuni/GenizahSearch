@@ -115,12 +115,15 @@ Curated pointers, not a listing.
   [shared/image_scale.py](../../shared/image_scale.py) says how many millimetres a page's photograph
   covers (FGP's measurements in `fjms_enrichment.db`, joined through `nli_crossref.db`), where they were
   found reliable; Browse draws a scale bar and measures with it
-  ([web/components/image_scale.py](../../web/components/image_scale.py) with `web/static/js/image_scale.js`),
-  and the Fragment Puzzle lays measured fragments at one scale
+  ([web/components/image_scale.py](../../web/components/image_scale.py) with `web/static/js/image_scale.js`).
+  The Fragment Puzzle lays measured fragments at one scale
   ([web/components/puzzle_true_size.py](../../web/components/puzzle_true_size.py) with
   `web/static/js/puzzle_true_size.js`, which the canvas script calls at three points; only the switch "Same
   scale" is saved with a puzzle).
-  While that tool is on, a press on a line of writing measures the line, and the page is given in figures:
+  Its switch "Extend the lines" draws a photograph's lines of writing on past each fragment's edges
+  ([web/components/puzzle_line_guides.py](../../web/components/puzzle_line_guides.py) with
+  `web/static/js/puzzle_line_guides.js`), from the outlines in `word_positions.db`; nothing of them is kept with a puzzle.
+  While Browse's measuring tool is on, a press on a line of writing measures the line, and the page is given in figures:
   [shared/line_measure.py](../../shared/line_measure.py) is the geometry alone (lines, columns, spacing, written
   area, from the outlines in `word_positions.db`), and [shared/fgp_writing.py](../../shared/fgp_writing.py) has
   FGP's own figures for a page without outlines
