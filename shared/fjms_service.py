@@ -4207,6 +4207,29 @@ class FjmsService:
             logger.error(f"FjmsService.get_photo_writing error for {fgp}: {e}")
             return []
 
+    def get_line_pages_batch(self, sys_ids: list[str]) -> Optional[dict[str, list[dict]]]:
+        """The writing of every measured page of *sys_ids*: {AlmaId: [{lines, written_height_cm,
+        letter_height_mm, flagged}]}; a manuscript that was not measured is not in it. None when the
+        sidecar cannot be read, which is not the same. What they are good for: shared/line_spacing.py."""
+        if self._conn is None:
+            return None
+        ids, out = list(dict.fromkeys(sys_ids)), {}
+        try:
+            for i in range(0, len(ids), 500):
+                chunk = ids[i:i + 500]
+                for row in self._conn.execute(
+                        "SELECT AlmaId, Num_Lines, Written_Height_cm, Avg_Line_Height_Text_mm, "
+                        "Flag_DPI_High OR Flag_DPI_Low OR Flag_Negative_Margin FROM computed_measurements "
+                        f"WHERE AlmaId IN ({','.join('?' * len(chunk))})", chunk):
+                    sys_id, lines, written, letters, flagged = tuple(row)
+                    out.setdefault(str(sys_id), []).append(
+                        {"lines": lines, "written_height_cm": written, "letter_height_mm": letters,
+                         "flagged": bool(flagged)})
+        except Exception as e:
+            logger.error(f"FjmsService.get_line_pages_batch error: {e}")
+            return None
+        return out
+
     def get_measurement_summaries_batch(self, sys_ids: list[str]) -> dict[str, dict]:
         """Batch fetch measurement summaries for post-search filtering.
 

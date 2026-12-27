@@ -1,0 +1,187 @@
+# -*- coding: utf-8 -*-
+"""The line spacing of the Joins Lab's results beside that of the reader's fragment: on the cards, in the
+table and in Compare, and what the page says of its sort and its filter; and, for a fragment FGP did not
+measure, the reader's own measurement, taken on the image (``image_scale.js``) and kept with the filters, so
+that a link and the session carry it. What is similar and what is different: ``shared/line_spacing.py``. Nothing of it is there while ``IMAGE_SCALE_ENABLED`` is off."""
+from __future__ import annotations
+
+from typing import Any, Callable, Optional
+
+from nicegui import ui
+
+from shared.image_scale import image_scale_enabled
+from shared.line_spacing import (
+    DIFFERENT_SPACING, NO_VERDICT, NOT_MEASURED, SIMILAR_SPACING, SpacingMatch, compare_spacings, possible_spacing,
+    steady_spacings,
+)
+from web.translations import tr
+
+_WORDS = {SIMILAR_SPACING: 'Similar line spacing', NO_VERDICT: 'Line spacing',
+          DIFFERENT_SPACING: 'Different line spacing', NOT_MEASURED: 'Line spacing not measured'}
+#: Said once, for all the results: with nothing to compare them with they have no marks.
+OWN_NOT_MEASURED = 'Line spacing was not measured on your fragment.'
+_UNREAD = 'The catalogue data could not be read: the filters that need it are not applied.'
+#: The measuring tool, open on the fragment's own image.
+_MEASURE_JS = """() => {
+  const box = document.querySelector('.jl-frag'), tab = box && box.querySelector('[data-testid="joins-tab-image"]');
+  if (!window.imageScale || !tab) return;
+  tab.click();
+  box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  window.imageScale.lines(box);
+}"""
+_KEY = 'line_spacings'      # in a manuscript's enrichment: its steady pages' spacings; [] when it has none
+
+
+def _numbers(match: SpacingMatch) -> str:
+    first, *middle, last = tr('{n} mm, yours {own}').format(
+        n=f'{match.other_mm:.1f}', own=f'{match.own_mm:.1f}').split(' ')
+    # On a narrow card the line breaks between the two, not inside one.
+    return f"{first}\u00a0{' '.join(middle)}\u00a0{last}"
+
+
+def spacing_text(match: Optional[SpacingMatch]) -> str:
+    """"Similar line spacing: 8.1 mm, yours 7.9"; '' while nothing is known."""
+    if match is None:
+        return ''
+    words = tr(_WORDS[match.verdict])
+    return words if match.verdict == NOT_MEASURED else f'{words}: {_numbers(match)}'
+
+
+def spacing_cell(match: Optional[SpacingMatch]) -> str:
+    """The same under the table's own heading "Line spacing": "Similar: 8.1 mm, yours 7.9"."""
+    if match is None or match.verdict == NOT_MEASURED:
+        return '—'
+    words = {SIMILAR_SPACING: tr('Similar') + ': ', DIFFERENT_SPACING: tr('Different') + ': '}
+    return words.get(match.verdict, '') + _numbers(match)
+
+
+def spacing_mark(match: Optional[SpacingMatch]) -> None:
+    """One line that says it, its icon coloured by the verdict; nothing while nothing is known."""
+    text = spacing_text(match)
+    if text:
+        with ui.element('div').classes(f'jl-spacing is-{match.verdict}').mark('joins-spacing'):
+            ui.icon('format_line_spacing').props('aria-hidden=true')
+            ui.label(text)
+
+
+def add_line_spacings(enrichment: dict, sys_ids: list, fjms: Any) -> None:
+    """Put each manuscript's line spacings in its enrichment (off the event loop). Where the measurements
+    cannot be read nobody has them, which the page tells from "not measured"."""
+    pages = fjms.get_line_pages_batch(sys_ids) if image_scale_enabled() else None
+    if pages is not None:
+        for sys_id in sys_ids:
+            enrichment.setdefault(sys_id, {})[_KEY] = steady_spacings(pages.get(sys_id, ()))
+
+
+class LineSpacings:
+    """One page's: *enrichment* is the page's own dict, *fragment* gives the sys_id of the reader's. *changed* is
+    called when the reader has measured it, or takes that back."""
+
+    def __init__(self, enrichment: dict, fragment: Callable[[], Optional[str]],
+                 changed: Callable[[], None] = lambda: None) -> None:
+        self.on = image_scale_enabled()
+        self._enrichment, self._fragment, self._changed = enrichment, fragment, changed
+        self._filters: dict = {}
+        if self.on:
+            ui.on('line_spacing', self._measured)
+
+    def keep_in(self, filter_state: dict) -> dict:
+        """The page's filters, among which the reader's own measurement is kept: ``own_spacing``, [sys_id, mm]."""
+        self._filters = filter_state
+        return filter_state
+
+    def _measured(self, event: Any) -> None:
+        """The browser: {page: image_scale.page_key, mm}."""
+        said = event.args if isinstance(event.args, dict) else {}
+        mm, fragment = possible_spacing(said.get('mm')), self._fragment()
+        if mm and fragment and str(said.get('page') or '').split('/')[0] == fragment:
+            self._filters['own_spacing'] = [fragment, mm]
+            ui.notify(self._own_text(mm), type='positive')
+            self._changed()
+
+    def _forget(self) -> None:
+        self._filters.pop('own_spacing', None)
+        self._changed()
+
+    @property
+    def by_hand(self) -> Optional[float]:
+        """The reader's own measurement of the fragment, in millimetres; only where there is no other."""
+        sys_id, mm = self._filters.get('own_spacing') or (None, None)
+        return mm if self.on and sys_id and sys_id == self._fragment() and self._stored == [] else None
+
+    @property
+    def _stored(self) -> Optional[list]:
+        return self._enrichment.get(self._fragment() or '', {}).get(_KEY)
+
+    @property
+    def own(self) -> Optional[list]:
+        """The fragment's own: [] when it was not measured, None while that is not known."""
+        return [self.by_hand] if self.by_hand else self._stored
+
+    @property
+    def missing(self) -> bool:
+        """The enrichment at hand came without them."""
+        return self.on and self.own is None
+
+    @property
+    def of(self) -> Optional[Callable[[str], Optional[SpacingMatch]]]:
+        """sys_id → how its line spacing stands to the fragment's (None: nothing to say of it); None while off."""
+        return self._of if self.on else None
+
+    def _of(self, sys_id: str) -> Optional[SpacingMatch]:
+        own, theirs = self.own, self._enrichment.get(sys_id, {}).get(_KEY)
+        return compare_spacings(own, theirs, by_hand=bool(self.by_hand)) if own and theirs is not None else None
+
+    @property
+    def draw(self) -> Optional[Callable[[str], None]]:
+        """Draws the same in Compare, which has no line above it to say that the fragment was not measured."""
+        return self._draw if self.on else None
+
+    def _draw(self, sys_id: str) -> None:
+        if self.own == []:
+            ui.label(tr(OWN_NOT_MEASURED)).classes('jl-spacing').mark('joins-spacing')
+        else:
+            spacing_mark(self._of(sys_id))
+
+    @staticmethod
+    def _own_text(mm: float) -> str:
+        return tr("Your fragment's line spacing: {n} mm, measured by you.").format(n=f'{mm:.1f}')
+
+    def draw_own(self) -> None:
+        """Over the results: the fragment was not measured, and the reader can; or what they measured."""
+        mm = self.by_hand
+        with ui.row().classes('items-center gap-x-3 gap-y-0 text-sm').style('color: var(--text-secondary);'):
+            ui.label(self._own_text(mm) if mm else tr(OWN_NOT_MEASURED)).mark('joins-filter-notice')
+            ui.button(tr('Measure again') if mm else tr('Measure it on the image'), icon='straighten').props(
+                'flat dense no-caps').classes('jl-link').mark('joins-measure-spacing').on('click', js_handler=_MEASURE_JS)
+            if mm:
+                ui.button(tr('Remove'), on_click=self._forget).props('flat dense no-caps').classes('jl-link').mark(
+                    'joins-forget-spacing')
+
+    def no_filter(self) -> dict:
+        """The filter, off: among the page's other filters."""
+        return {'hide_spacing': False} if self.on else {}
+
+    @property
+    def filter_note(self) -> Optional[str]:
+        """What stands under the filter's box; None: no such filter."""
+        if not self.on:
+            return None
+        return tr(OWN_NOT_MEASURED if self.own == [] else 'Fragments that were not measured stay.')
+
+    def notices(self, filter_state: dict, *, ready: bool, failed: bool, count: Callable[[dict], int]) -> list:
+        """What is said over the results: a text, or what draws its own line (``draw_own``). *ready*, *failed*: whether the enrichment landed, or could not be
+        read; *count*: how many results a set of filters keeps."""
+        hides, own = filter_state.get('hide_spacing'), self.own
+        if not self.on:
+            return []
+        if failed or (ready and own is None):
+            return [tr(_UNREAD)] if hides or filter_state.get('order') == 'spacing' else []
+        said: list = [self.draw_own] if own == [] or self.by_hand else []
+        if own and hides:
+            hidden = count({**filter_state, 'hide_spacing': False}) - count(filter_state)
+            said.append(tr('Hidden for a different line spacing: {n}').format(n=hidden))
+        return said
+
+
+__all__ = ['LineSpacings', 'OWN_NOT_MEASURED', 'add_line_spacings', 'spacing_cell', 'spacing_mark', 'spacing_text']

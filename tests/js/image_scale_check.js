@@ -53,6 +53,8 @@ assert.deepEqual([1, 5, 10, 100].map((mm) => s.barText(mm, words)), ['1 mm', '5 
 assert.deepEqual(['5', ' 2.5 ', '2,5', '.5', '0', '', '-1', '5cm', '1e3', '1.2.3', '1,000,000'].map(s.typedMm),
                  [50, 25, 25, 5, null, null, null, null, null, null, null]);
 
+assert.deepEqual(['10', ' 2 ', '1', '0', '', '-3', '2.5', '100', 'x'].map(s.typedGaps), [10, 2, 0, 0, 0, 0, 0, 0, 0]);
+
 // Two images at one scale: the pixels to the millimetre at which both are whole, or those asked for, within
 // what the viewers can show.
 const side = (one, fit, least = 0.1, most = 8) => ({ one, fit, least, most });

@@ -5003,6 +5003,12 @@ html.blau-armed [data-blau-pane] { cursor: help; }
 .jl-card-badge { font-size: 17px; color: var(--primary-600); }
 .jl-card-line { font-size: 13px; line-height: 1.4; margin-top: 3px; color: var(--text-secondary); overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; min-height: 1.4em; text-align: start; }
+/* the line spacing beside the reader's fragment's */
+.jl-spacing { display: flex; align-items: flex-start; gap: 4px; margin-top: 3px; font-size: 12.5px; line-height: 1.4;
+  color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.jl-spacing .q-icon { flex: none; font-size: 16px; margin-top: 1px; }
+.jl-spacing.is-similar .q-icon { color: var(--success); }
+.jl-spacing.is-different .q-icon { color: var(--warning); }
 .jl-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; }
 .jl-action-icons { display: flex; align-items: center; justify-content: space-between; flex: 1; max-width: 150px; }
 .jl-actions .jl-icon.q-btn { font-size: 11px; min-width: 28px; min-height: 28px; }

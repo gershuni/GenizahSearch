@@ -3145,6 +3145,24 @@ TRANSLATIONS = {
     "Drag along a line of writing.": "גוררים לאורך שורת כתב.",
 
     # ... and in the Joins Lab, whose Compare shows two fragments at one scale
+    # ... and the line spacing of its results beside that of the reader's fragment (web/components/line_spacing.py)
+    "Line spacing": "מרחק שורות",
+    "Similar line spacing": "מרחק שורות דומה",
+    "Different line spacing": "מרחק שורות שונה",
+    "Line spacing not measured": "מרחק השורות לא נמדד",
+    "Similar": "דומה",
+    "Different": "שונה",
+    "{n} mm, yours {own}": '{n} מ"מ, בקטע שלך {own}',
+    "Line spacing was not measured on your fragment.": "מרחק השורות בקטע שלך לא נמדד.",
+    "Measure it on the image": "למדידה בתצלום",
+    "Your fragment's line spacing: {n} mm, measured by you.": 'מרחק השורות בקטע שלך: {n} מ"מ, לפי מדידה שלך.',
+    "Measure again": "מדידה חוזרת",
+    "Drag straight down across ten lines or fewer, and type the number of gaps between them.":
+        "גוררים ישר למטה על פני עשר שורות או פחות, ומקלידים כמה רווחים יש ביניהן.",
+    "Number of gaps": "מספר הרווחים",
+    "Hide fragments with a different line spacing": "הסתרת קטעים שמרחק השורות בהם שונה",
+    "Fragments that were not measured stay.": "קטעים שלא נמדדו נשארים.",
+    "Hidden for a different line spacing: {n}": "הוסתרו בגלל מרחק שורות שונה: {n}",
     "The scale of this photograph is not known.": "אין נתון קנה מידה לתצלום הזה.",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",

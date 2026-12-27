@@ -117,6 +117,10 @@ Curated pointers, not a listing.
   found reliable; Browse draws a scale bar and measures with it
   ([web/components/image_scale.py](../../web/components/image_scale.py) with `web/static/js/image_scale.js`).
   The same script serves each viewer of the Joins Lab, and keeps Compare's two images at one scale.
+  [shared/line_spacing.py](../../shared/line_spacing.py) compares two manuscripts by how far apart their
+  lines stand (FGP's measurements in `fjms_enrichment.db`, or the reader's own of their fragment, taken on the
+  image): the lab's mark, sort and filter
+  ([web/components/line_spacing.py](../../web/components/line_spacing.py)).
   The Fragment Puzzle lays measured fragments at one scale
   ([web/components/puzzle_true_size.py](../../web/components/puzzle_true_size.py) with
   `web/static/js/puzzle_true_size.js`, which the canvas script calls at three points; only the switch "Same

@@ -20,7 +20,7 @@ import pytest
 from shared.genizah_translations import TRANSLATIONS
 from shared.image_scale import PhotoSize
 from tests.test_image_scale_browser import _Site, browser, mm, site  # noqa: F401  (two of them fixtures)
-from web.components import anchor_viewer, image_scale
+from web.components import anchor_viewer, image_scale, line_spacing
 
 ONE, TWO, ALONE = 'avc901', 'avc902', 'avc903'
 #: The photographs, 800 x 600 pixels each: 20 cm by 15, and one half as wide.
@@ -63,7 +63,8 @@ def open_pair(browser, site, monkeypatch):  # noqa: F811
             <div class="compare-panes" style="display:flex;flex-wrap:wrap;align-items:flex-start">
               <div class="nicegui-column" style="flex:1 1 0%">{_viewer(ONE, src_one)}</div>
               <div class="nicegui-column" style="flex:1 1 0%" id="two">{_viewer(TWO, src_two)}</div></div></div>
-          <div style="width:380px">{_viewer(ALONE, src_alone, '300px')}</div></body></html>'''
+          <div class="jl-frag" style="width:380px"><button data-testid="joins-tab-image"></button>{_viewer(ALONE, src_alone, '300px')}</div>
+          <script>window.sent = []; window.emitEvent = (name, said) => window.sent.push([name, said]);</script></body></html>'''
         if context is None:
             context = browser.new_context(viewport={'width': 390, 'height': 844} if phone else {'width': 1280, 'height': 800})
             contexts.append(context)
@@ -307,6 +308,76 @@ def test_a_scale_by_hand_reaches_the_same_photograph_in_another_viewer(open_pair
     tab.click(f'.{ONE} [data-scale-do="forget"]')
     tab.wait_for_timeout(300)
     assert (at(tab, ONE)['known'], at(tab, ALONE)['known']) == (None, None)
+
+
+def _lines_down(tab, name, share=0.5):
+    """A line straight down over that share of the image's height."""
+    box = tab.locator(f'.{name} img').bounding_box()
+    x = box['x'] + box['width'] / 2
+    tab.mouse.move(x, box['y'] + box['height'] * 0.25)
+    tab.mouse.down()
+    tab.mouse.move(x, box['y'] + box['height'] * (0.25 + share), steps=3)
+    tab.mouse.up()
+
+
+def _row(tab, name) -> str:
+    return ' '.join(tab.locator(f'.{name} .image-scale-row').inner_text().split())
+
+
+@pytest.mark.parametrize('phone', [False, True])
+def test_the_reader_measures_the_line_spacing_of_the_fragment(open_pair, phone):
+    tab = open_pair(phone=phone)
+    tell(tab, ALONE, LARGE)
+    tab.wait_for_timeout(600)
+    tab.evaluate(line_spacing._MEASURE_JS)
+    tab.wait_for_timeout(700)
+    assert 'Number of gaps' in _row(tab, ALONE) and 'Length in cm' not in _row(tab, ALONE)
+    assert [at(tab, name)['row'] for name in (ONE, TWO)] == [False, False], "the fragment's own image only"
+    sum_up = tab.locator(f'.{ALONE} [data-scale-do="lines"]')
+    assert sum_up.is_disabled()
+    _lines_down(tab, ALONE)                    # half of 150 mm
+    tab.keyboard.type('1')
+    assert sum_up.is_disabled(), 'one gap alone may be a third off'
+    tab.keyboard.type('0')
+    assert at(tab, ALONE)['result'] == '7.5 mm'
+    tab.keyboard.press('Enter')
+    [[name, said]] = tab.evaluate('window.sent')
+    assert (name, said['page'], said['mm']) == ('line_spacing', image_scale.page_key(_page(ALONE)), pytest.approx(7.5, rel=0.01))
+    assert not at(tab, ALONE)['row']
+    assert at(tab, ALONE)['known'] == {'mm': 200, 'by': 'fgp'}, 'the scale is as it was'
+
+
+def test_with_no_scale_known_it_is_set_first(open_pair):
+    tab = open_pair()
+    tell(tab, ALONE, None)
+    tab.wait_for_timeout(600)
+    tab.evaluate(line_spacing._MEASURE_JS)
+    tab.wait_for_timeout(700)
+    assert 'Length in cm' in _row(tab, ALONE) and 'Number of gaps' not in _row(tab, ALONE)
+    drag_half(tab, ALONE)
+    tab.keyboard.type('5')                     # half the image: 5 cm, so it is 100 mm by 75
+    tab.keyboard.press('Enter')
+    tab.wait_for_timeout(200)
+    assert 'Number of gaps' in _row(tab, ALONE) and at(tab, ALONE)['result'] == ''
+    assert tab.evaluate('window.sent') == []
+    _lines_down(tab, ALONE)
+    tab.keyboard.type('5')
+    tab.click(f'.{ALONE} [data-scale-do="lines"]')
+    assert tab.evaluate('window.sent')[0][1]['mm'] == pytest.approx(7.5, rel=0.01)
+
+
+def test_the_measuring_of_lines_can_be_left(open_pair):
+    tab = open_pair()
+    tell(tab, ALONE, LARGE)
+    tab.wait_for_timeout(600)
+    tab.evaluate(line_spacing._MEASURE_JS)
+    tab.wait_for_timeout(500)
+    tab.click(f'.{ALONE} .image-scale-close')
+    assert not at(tab, ALONE)['row']
+    tab.click(f'.{ALONE} [data-action="measure"]')
+    _lines_down(tab, ALONE)
+    assert at(tab, ALONE)['result'] == '7.5 cm · 90.0°', 'the ordinary measurement again'
+    assert tab.evaluate('window.sent') == []
 
 
 def test_what_is_measured_on_one_image_is_not_on_another(open_pair):

@@ -49,7 +49,9 @@ from typing import Any, Optional
 from urllib.parse import urlencode
 
 from shared.catalog_criteria import clean_criteria
+from shared.image_scale import image_scale_enabled
 from shared.joins_lab import normalize_filter_mode, normalize_order
+from shared.line_spacing import possible_spacing
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.joins_lab_storage import _cap_rows, clean_fill, clean_text_search, clean_way
 
@@ -144,7 +146,8 @@ def _clean_filter(f: Any) -> dict:
     q = f.get("text_q", "")
     out["text_q"] = q[:_MAX_FILTER_TEXT] if isinstance(q, str) else ""
     # Library / Domain filters (each shows only its values, or hides them) and
-    # the Sort (shared.joins_lab.order_candidates)
+    # the Sort (shared.joins_lab.order_candidates). By line spacing, and hiding those with
+    # another one, only where the lab has them.
     for key in ("libraries", "domains"):
         vals = f.get(key)
         if isinstance(vals, list):
@@ -152,6 +155,13 @@ def _clean_filter(f: Any) -> dict:
                         if isinstance(v, str)]
         out[f"{key}_mode"] = normalize_filter_mode(f.get(f"{key}_mode"))
     out["order"] = normalize_order(f.get("order"))
+    if image_scale_enabled():
+        out["hide_spacing"] = f.get("hide_spacing") is True
+        own = f.get("own_spacing")       # the sender's own measurement of the fragment: [sys_id, millimetres]
+        if isinstance(own, (list, tuple)) and len(own) == 2 and _is_sys_id(own[0]) and possible_spacing(own[1]):
+            out["own_spacing"] = [own[0], possible_spacing(own[1])]
+    elif out["order"] == "spacing":
+        out["order"] = "rank"
     return out
 
 

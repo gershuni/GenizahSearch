@@ -67,8 +67,8 @@ _STYLE = '''<style>
     .image-scale-bar small { font-size: 0.6875rem; line-height: 1.2; opacity: 0.85; }
     .image-scale-bar small:empty { display: none; }
     /* the pair's strip, over the two images: the switch, one bar for both, whose the scale is */
-    .image-scale-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 40px; padding: 4px 16px;
-        border-bottom: 1px solid var(--border-light); background: var(--bg-secondary); color: var(--text-secondary); font-size: 0.875rem; }
+    .image-scale-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 40px; padding-block: 4px;
+        color: var(--text-secondary); font-size: 0.875rem; }
     .image-scale-pair .image-scale-bar { position: static; padding: 0; background: none; color: var(--text-primary); }
     .image-scale-pair .image-scale-bar i { border-color: currentColor; }
     .image-scale-same { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 12px; border-radius: 16px;
@@ -88,7 +88,9 @@ _STYLE = '''<style>
     @media (max-width: 380px) {
         .jl-frag .anchor-image-pane:not(:fullscreen) .anchor-controls-bar .q-btn { min-width: 29px !important; width: 29px; }
     }
-    .compare-scale { flex: none; margin-block: -8px; }
+    .compare-scale { flex: none; margin-block: -8px; padding-inline: 16px; display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 0 20px; border-bottom: 1px solid var(--border-light); background: var(--bg-secondary); }
+    .compare-spacing .jl-spacing { margin: 0; padding-block: 4px; font-size: 0.875rem; }
     .compare-same-scale.q-btn { display: none; }
     .compare-same-scale[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18) !important; }
     /* where Compare shows the two images alone (common.css, "Compare on a phone") their space is not taken */
@@ -117,11 +119,12 @@ _STYLE = '''<style>
     }
     .image-scale-row[hidden], .image-scale-row [data-in]:not([data-in~="any"]) { display: none; }
     .image-scale-row[data-state="fgp"] [data-in~="fgp"], .image-scale-row[data-state="hand"] [data-in~="hand"],
-    .image-scale-row[data-state="none"] [data-in~="none"], .image-scale-row[data-state="mark"] [data-in~="mark"] { display: inline-flex; }
+    .image-scale-row[data-state="none"] [data-in~="none"], .image-scale-row[data-state="mark"] [data-in~="mark"],
+    .image-scale-row[data-state="lines"] [data-in~="lines"] { display: inline-flex; }
     .image-scale-row p { margin: 0; flex: 0 1 auto; }
     /* the result has its room before it comes: a row that grew would move the image under the pointer */
     .image-scale-row output { flex: none; min-width: 9.5em; min-height: 1.4em; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .image-scale-row[data-state="none"] output { min-width: 3.5em; }
+    .image-scale-row[data-state="none"] output, .image-scale-row[data-state="lines"] output { min-width: 3.5em; }
     .image-scale-row[data-state="mark"] output { display: none; }
     .image-scale-row label { align-items: center; gap: 6px; }
     .image-scale-row input {
@@ -184,8 +187,9 @@ def image_attr(page: Any) -> str:
 
 def row_html(*, named: bool = False) -> str:
     """The row under the image's tools: what is known of the scale, the measurement, and the scale by
-    hand. ``data-in``: the states of the script that show each part. *named*: the page has no credit of
-    its own for the scale, so the bar on the image names whose it is."""
+    hand. ``data-in``: the states of the script that show each part. *named*: a viewer of the Joins Lab, where
+    the bar on the image names whose the scale is, for the page has no credit of its own, and where the
+    distance between lines of writing can be measured (``line_spacing.py``)."""
     def say(states: str, text: str) -> str:
         return f'<p data-in="{states}">{escape(tr(text))}</p>'
 
@@ -196,6 +200,9 @@ def row_html(*, named: bool = False) -> str:
     more = ''.join(f' data-{key}="{escape(tr(text), quote=True)}"' for key, text in (
         ('fgp', 'Scale: FGP measurements'), ('hand', 'Scale: set by hand'),
         ('unknown', 'The scale of this photograph is not known.'), ('ask', 'Set the scale by hand'))) if named else ''
+    lines = (say('lines', 'Drag straight down across ten lines or fewer, and type the number of gaps between them.')
+             + f'<label data-in="lines">{escape(tr("Number of gaps"))}<input type="text" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="2"></label>'
+             + button('lines', 'lines', 'OK')) if named else ''
     return (
         f'<div class="image-scale-row browse-frame print-hide" hidden data-state="wait" role="group" '
         f'aria-label="{escape(tr("Measure"), quote=True)}" data-cm="{escape(tr("cm"), quote=True)}" '
@@ -207,7 +214,7 @@ def row_html(*, named: bool = False) -> str:
         + '<output aria-live="polite" dir="auto"></output>'
         + button('none', 'mark', 'Set the scale by hand')
         + f'<label data-in="mark">{length}<input type="text" inputmode="decimal" autocomplete="off" dir="ltr" maxlength="6"></label>'
-        + button('mark', 'set', 'OK') + button('mark', 'cancel', 'Cancel') + button('hand', 'forget', 'Remove')
+        + button('mark', 'set', 'OK') + lines + button('mark', 'cancel', 'Cancel') + button('hand', 'forget', 'Remove')
         + f'<button type="button" class="image-scale-close" data-scale-do="close" aria-label="{escape(tr("Close"), quote=True)}">'
           '<i class="material-icons" aria-hidden="true">close</i></button></div>')
 

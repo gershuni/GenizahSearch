@@ -44,11 +44,13 @@ from shared.joins_lab import (
     TRIAGE_ICONS, domain_label, domain_path_of, facet_rows, filter_passes,
     normalize_filter_mode, normalize_order, order_candidates, path_passes,
 )
+from shared.line_spacing import DIFFERENT_SPACING, SpacingMatch
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from web.services import is_oxford_manuscript, get_oxford_image_src
 from web.components.candidate_cards import (
     CardActions, MARK_WORDS, MarkBook, candidate_card, candidate_row, torn_lines_text,
 )
+from web.components.line_spacing import spacing_cell
 from web.translations import tr, get_language
 
 
@@ -95,6 +97,8 @@ class ResultsLook:
     on_table(bool), on_size(key): the view switch and the picture size; without them, no controls.
     alike: how many of a search's results look like the fragment too; None: nothing is known of that, so
     no box to show only them. alike_on: only they are on show. on_alike(bool): the box.
+    spacing(sys_id): how that manuscript's line spacing stands to the fragment's (None: nothing is known of
+    it); without it the results have no line spacing, no such order and no such filter.
     """
     rows: bool = False
     table: bool = False
@@ -108,6 +112,7 @@ class ResultsLook:
     alike: Optional[int] = None
     alike_on: bool = False
     on_alike: Optional[Callable[[bool], None]] = None
+    spacing: Optional[Callable[[str], Optional[SpacingMatch]]] = None
 
 
 def normalize_card_size(value) -> str:
@@ -233,6 +238,7 @@ def compute_filtered(
     *,
     criteria_matched: Optional[set] = None,
     catalogue_ok: bool = True,
+    spacing_of: Optional[Callable] = None,
 ) -> list:
     """Apply filter_state predicates to all_candidates and return the filtered list.
 
@@ -251,7 +257,10 @@ def compute_filtered(
                             parent takes in its branch (domain_path)
                           - libraries_mode / domains_mode: 'show_only' (the
                             default) shows only those; 'hide' leaves them out
-                          - order: 'rank' | 'library' | 'domain' — see below
+                          - order: 'rank' | 'library' | 'domain' | 'spacing' — see below
+                          - hide_spacing: leaves out the manuscripts whose line
+                            spacing is different (*spacing_of*), never one that
+                            was not measured
         enrichment:     dict[sys_id → {width_cm, height_cm, material, domain, ...}]
         triage:         dict[sys_id → 'yes'|'maybe'|'no'] (or TriageState)
         criteria_matched: the manuscripts the features keep (FjmsService.
@@ -260,28 +269,31 @@ def compute_filtered(
                           checking, or failed: the page says so) -- nothing is
                           filtered by them then, never everything (rule 9)
         catalogue_ok:   False when the catalogue data could not be read: the
-                          Domain filter, which reads it, is not applied then,
-                          rather than hiding every candidate (the page says so)
+                          Domain and line spacing filters, which read it, are not
+                          applied then, rather than hiding every candidate (the page says so)
+        spacing_of:     sys_id → line_spacing.SpacingMatch, or None while nothing
+                          is known of it; without it there is no line spacing
 
     Returns:
         Filtered list of Candidate objects: in the order of all_candidates, or
-        grouped by library or by domain (shared.joins_lab.order_candidates; each
+        grouped by library, by domain or by line spacing (shared.joins_lab.order_candidates; each
         group keeps that order) when filter_state['order'] asks for it.
     """
     library_ok, domain_ok, rest_ok = _filter_parts(
-        filter_state, enrichment, triage, criteria_matched, catalogue_ok)
+        filter_state, enrichment, triage, criteria_matched, catalogue_ok, spacing_of)
     out = [c for c in all_candidates if rest_ok(c) and library_ok(c) and domain_ok(c)]
 
     order = normalize_order(filter_state.get("order"))
     if order != "rank":
         if hebrew is None:
             hebrew = get_language() == "he"
-        out = order_candidates(out, order, lambda c: candidate_domain_label(c, enrichment, hebrew))
+        out = order_candidates(out, order, lambda c: candidate_domain_label(c, enrichment, hebrew), spacing_of)
     return out
 
 
 def _filter_parts(filter_state: dict, enrichment: dict, triage,
-                  criteria_matched: Optional[set] = None, catalogue_ok: bool = True):
+                  criteria_matched: Optional[set] = None, catalogue_ok: bool = True,
+                  spacing_of: Optional[Callable] = None):
     """compute_filtered's filters as three predicates on a candidate: Library,
     Domain, and the rest (the Manuscript features among them). Apart, so each
     of Library and Domain can be counted among the candidates the other
@@ -294,6 +306,7 @@ def _filter_parts(filter_state: dict, enrichment: dict, triage,
     # could not be read: an empty enrichment would hide every candidate.
     domains = set(filter_state.get("domains") or []) if catalogue_ok else set()
     domains_mode = filter_state.get("domains_mode")
+    hide_spacing = spacing_of is not None and catalogue_ok and bool(filter_state.get("hide_spacing"))
 
     def library_ok(c) -> bool:
         # Shown only, or hidden
@@ -324,6 +337,12 @@ def _filter_parts(filter_state: dict, enrichment: dict, triage,
             verdict_key = verdict.capitalize() if verdict else "Not triaged"
             if verdict_key not in triage_states:
                 return False
+
+        # Another line spacing: checked per manuscript, by its closest page
+        if hide_spacing:
+            match = spacing_of(c.sys_id)
+            if match is not None and match.verdict == DIFFERENT_SPACING:
+                return False
         return True
 
     return library_ok, domain_ok, rest_ok
@@ -337,17 +356,18 @@ def candidate_domain_label(cand, enrichment: dict, hebrew: bool) -> str:
 
 def facet_options(all_candidates: list, filter_state: dict, enrichment: dict,
                   triage, hebrew: bool, *,
-                  criteria_matched: Optional[set] = None, catalogue_ok: bool = True) -> tuple:
+                  criteria_matched: Optional[set] = None, catalogue_ok: bool = True,
+                  spacing_of: Optional[Callable] = None) -> tuple:
     """The Library and Domain filter options, each [(value, label, count, depth)].
 
     Every library and domain in the results keeps its row; each counts the
-    candidates the OTHER filters keep (the features among them: *criteria_matched*
-    and *catalogue_ok* as for compute_filtered), so choosing domains updates the
+    candidates the OTHER filters keep (the features among them: *criteria_matched*,
+    *catalogue_ok* and *spacing_of* as for compute_filtered), so choosing domains updates the
     library counts and the other way round. Libraries in code order; domains as a
     tree (shared.joins_lab.domain_tree_options), a parent counting its branch.
     """
     library_ok, domain_ok, rest_ok = _filter_parts(
-        filter_state, enrichment, triage, criteria_matched, catalogue_ok)
+        filter_state, enrichment, triage, criteria_matched, catalogue_ok, spacing_of)
     return facet_rows(all_candidates, library_ok, domain_ok, rest_ok,
                       lambda c: domain_path_of(enrichment.get(c.sys_id)), hebrew)
 
@@ -361,6 +381,7 @@ def more_filters_count(filter_state: dict) -> int:
     return len(filter_state.get("criteria") or {}) + sum((
         bool(triage_states) and "All" not in triage_states,
         bool((filter_state.get("text_q") or "").strip()),
+        bool(filter_state.get("hide_spacing")),
     ))
 
 
@@ -368,11 +389,12 @@ def more_filters_count(filter_state: dict) -> int:
 # Table configuration
 # ---------------------------------------------------------------------------
 
-def get_table_columns(text_results: bool = True) -> list:
+def get_table_columns(text_results: bool = True, spacing: bool = False) -> list:
     """The table's columns, after the box that selects a row. *text_results*: a search's pages, which
-    have a matched text, a page and a score; fragments that look alike have none of these.
+    have a matched text, a page and a score; fragments that look alike have none of these. *spacing*: the
+    line spacing beside the fragment's.
 
-    All but the mark sort; the rows come in the results' own order."""
+    All but the mark and the line spacing (it has its place in the bar's Sort) sort; the rows come in the results' own order."""
     def column(name: str, label: str, sortable: bool = True) -> dict:
         return {"name": name, "label": tr(label), "field": name, "sortable": sortable, "align": "left"}
 
@@ -380,6 +402,7 @@ def get_table_columns(text_results: bool = True) -> list:
         column("shelfmark", "Shelfmark"), {**column("holds", "Contents"), "classes": "jl-table-holds"},
         *([column("snippet", "Snippet")] if text_results else []),
         column("material", "Material"), {**column("dimensions", "Dimensions"), "classes": "jl-table-size"},
+        *([column("spacing", "Line spacing", sortable=False)] if spacing else []),
         *([column("page", "Page"), column("score", "Score")] if text_results else []),
         column("triage", "Your marks", sortable=False),
     ]
@@ -403,6 +426,7 @@ def _make_table_rows(
     enrichment: dict,
     sort_mode: str = "score",
     fits: Optional[dict] = None,
+    spacing_of: Optional[Callable] = None,
 ) -> list:
     """Build row dicts for the ui.table from a candidate list.
 
@@ -413,6 +437,7 @@ def _make_table_rows(
         sort_mode:   'score' (default, desc), 'vs_rank' (asc when 👁 ON), or
                      'given' (keep the candidates' order: grouped by library/domain).
         fits:        candidate_cards.fits_of: a page's lines at the tear are its snippet.
+        spacing_of:  ResultsLook.spacing.
 
     Returns:
         List of row dicts — each has every column's field plus 'uid' for row identity.
@@ -456,6 +481,7 @@ def _make_table_rows(
             "snippet": snippet,
             "material": material,
             "dimensions": dims,
+            **({"spacing": spacing_cell(spacing_of(c.sys_id))} if spacing_of else {}),
             "page": c.page if c.page is not None else "—",
             "triage": triage_glyph,
             "vs_rank": vs_rank_val if vs_rank_val is not None else 9999,
@@ -603,6 +629,7 @@ def open_filter_dialog(
     fjms: Optional[Callable] = None,
     corpus=None,
     within: Optional[Callable] = None,
+    spacing: Optional[str] = None,
 ) -> None:
     """Open the "More filters…" dialog.
 
@@ -620,6 +647,7 @@ def open_filter_dialog(
                           filter_panel.corpus_universe).
         within:           Returns the candidates' manuscripts: the features' total
                           counts among them.
+        spacing:          What is said under the line spacing's box; None: no such box.
     """
     # The features chosen in their window wait here until Apply.
     draft = {"criteria": dict(filter_state.get("criteria") or {})}
@@ -652,7 +680,16 @@ def open_filter_dialog(
             multiple=True,
         ).props("dense outlined use-chips").classes("w-full")
 
-        # 3. Text filter
+        # 3. Another line spacing
+        spacing_box = None
+        if spacing is not None:
+            with ui.column().classes("w-full gap-0"):
+                spacing_box = ui.checkbox(
+                    tr("Hide fragments with a different line spacing"), value=bool(filter_state.get("hide_spacing")),
+                ).props("dense").mark("joins-hide-spacing")
+                ui.label(spacing).classes("text-xs").style("color: var(--text-muted); padding-inline-start: 28px;")
+
+        # 4. Text filter
         text_inp = ui.input(
             placeholder=tr("Filter by shelfmark…"),
             value=filter_state.get("text_q", ""),
@@ -664,6 +701,7 @@ def open_filter_dialog(
                     "criteria": {},
                     "triage_states": [],
                     "text_q": "",
+                    **({"hide_spacing": False} if spacing_box is not None else {}),
                 })
                 dlg.close()
                 on_reset()
@@ -672,6 +710,8 @@ def open_filter_dialog(
                 filter_state["criteria"] = dict(draft["criteria"])
                 filter_state["triage_states"] = list(tri_sel.value or [])
                 filter_state["text_q"] = text_inp.value or ""
+                if spacing_box is not None:
+                    filter_state["hide_spacing"] = bool(spacing_box.value)
                 dlg.close()
                 on_apply()
 
@@ -698,12 +738,14 @@ def create_candidate_table(
     on_add_as_join: Optional[Callable] = None,
     on_triage_change: Optional[Callable] = None,
     fits: Optional[dict] = None,
+    spacing_of: Optional[Callable] = None,
 ) -> ui.element:
     """Render the multi-select sortable table view of candidates.
 
     Args:
         fits:              How the pages found from the missing words stand at the tear
                            (candidate_cards.fits_of): their lines are the snippet.
+        spacing_of:        ResultsLook.spacing: a column with it.
         candidates:        Filtered (not paginated) list of Candidate objects.
         triage:            TriageState or dict[sys_id → verdict].
         enrichment:        dict[sys_id → {material, width_cm, height_cm, ...}]
@@ -745,8 +787,8 @@ def create_candidate_table(
     if enrichment is None:
         enrichment = {}
 
-    rows = _make_table_rows(candidates, triage, enrichment, sort_mode=sort_mode, fits=fits)
-    columns = get_table_columns(any(row["snippet"] for row in rows))
+    rows = _make_table_rows(candidates, triage, enrichment, sort_mode=sort_mode, fits=fits, spacing_of=spacing_of)
+    columns = get_table_columns(any(row["snippet"] for row in rows), spacing=spacing_of is not None)
 
     with ui.column().classes("w-full gap-2") as outer:
         # Bulk-triage bar — appears when rows are selected
@@ -1060,7 +1102,7 @@ def candidates_toolbar(total: int, *, all_candidates: list, filter_state: dict,
     """The bar above the results, one line where it fits: how many there are, only those that look
     alike, then Library, Domain, Sort, More filters… and the view. On a phone what follows waits behind
     one Filter button.
-    Under it, *notices* (filters not applied yet, or that could not be applied).
+    Under it, *notices* (filters not applied yet, or that could not be applied): each a text, or what draws it.
 
     A single result has nothing to filter or sort, so it stands alone, unless a filter made it so.
     """
@@ -1079,7 +1121,7 @@ def candidates_toolbar(total: int, *, all_candidates: list, filter_state: dict,
                     lib_opts, dom_opts = facet_options(
                         all_candidates, filter_state, enrichment, triage,
                         get_language() == "he", criteria_matched=criteria_matched,
-                        catalogue_ok=catalogue_ok)
+                        catalogue_ok=catalogue_ok, spacing_of=look.spacing)
                     # Each shows only the chosen values, or hides them, and counts
                     # the candidates the other filters keep.
                     _facet_select(filter_state, "libraries", lib_opts, tr("Library"),
@@ -1091,7 +1133,8 @@ def candidates_toolbar(total: int, *, all_candidates: list, filter_state: dict,
                                   mode_key="domains_mode")
                 if on_order_change is not None:
                     order_sel = ui.select(
-                        {"rank": tr(look.own_order), "library": tr("Library"), "domain": tr("Domain")},
+                        {"rank": tr(look.own_order), "library": tr("Library"), "domain": tr("Domain"),
+                         **({"spacing": tr("Line spacing")} if look.spacing else {})},
                         value=normalize_order(order), label=tr("Sort"),
                     ).props("dense outlined options-dense").classes("jl-bar-select").mark("joins-order")
                     order_sel.on_value_change(lambda e: on_order_change(normalize_order(e.value)))
@@ -1103,6 +1146,9 @@ def candidates_toolbar(total: int, *, all_candidates: list, filter_state: dict,
                         tr("Filter candidates"))
                 _view_controls(look)
     for notice in notices:
+        if callable(notice):
+            notice()
+            continue
         ui.label(notice).classes("text-sm").style("color: var(--text-secondary);").mark(
             "joins-filter-notice")
 
@@ -1137,7 +1183,7 @@ def create_candidate_grid(
     # WITHOUT this the grid mutates the triage dict locally but never persists, so
     # Y/?/X verdicts are lost on a session restore.
     on_triage_change: Optional[Callable] = None,
-    # The Sort control beside the Filter button: 'rank' | 'library' | 'domain'.
+    # The Sort control beside the Filter button: 'rank' | 'library' | 'domain' | 'spacing'.
     # The candidates arrive already in that order (compute_filtered).
     order: str = "rank",
     on_order_change: Optional[Callable] = None,
@@ -1244,7 +1290,8 @@ def create_candidate_grid(
                              cand.sys_id, cand.page, shelfmark=cand.shelfmark,
                              library_code=cand.library_code, width=width),
                          browse_url=build_browse_url(cand),
-                         line=line, tip=tip, px=px, selected=cand.sys_id in chosen)
+                         line=line, tip=tip, px=px, selected=cand.sys_id in chosen,
+                         spacing=look.spacing(cand.sys_id) if look.spacing else None)
 
             # Pagination controls: ‹ Prev | Page N of M | Next ›
             if total_pages > 1:

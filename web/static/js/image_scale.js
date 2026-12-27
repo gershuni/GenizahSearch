@@ -76,6 +76,13 @@
 
   function barText(mm, words) { return mm < 10 ? mm + ' ' + words.mm : mm / 10 + ' ' + words.cm; }
 
+  // How many gaps between lines a line drawn over them covers, as typed: two at least, for one alone may be
+  // a third off. 0 for anything else.
+  function typedGaps(text) {
+    var typed = String(text).trim();
+    return /^\d{1,2}$/.test(typed) && +typed >= 2 ? +typed : 0;
+  }
+
   // A typed length in centimetres, as millimetres; null for anything else.
   function typedMm(text) {
     var typed = String(text).trim().replace(',', '.');
@@ -124,7 +131,7 @@
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { together: together, widthOf: widthOf, barFor: barFor, toFrame: toFrame, toImage: toImage, zoomOf: zoomOf, lineOf: lineOf,
-                       lengthText: lengthText, barText: barText, typedMm: typedMm, addressOf: addressOf, saidOf: saidOf, Kept: Kept };
+                       lengthText: lengthText, barText: barText, typedMm: typedMm, typedGaps: typedGaps, addressOf: addressOf, saidOf: saidOf, Kept: Kept };
   }
   if (typeof document === 'undefined') return;
 
@@ -163,7 +170,7 @@
   // class, by which its viewer is known (anchor_viewer.py); '' on Browse.
   function Scale(root, name) {
     var S = { page: null, size: null, img: null, frame: null, at: '', aspect: 0, unsure: true, mm: null, by: '',
-              on: false, marking: false, asked: false, line: null, drag: null, over: null, until: 0, following: false,
+              on: false, marking: false, asked: false, counting: false, line: null, drag: null, over: null, until: 0, following: false,
               settling: null, watch: null, sizes: null };
     var flags = root === document ? document.documentElement : root;
     var pair = root === document ? null : pairOf(root.closest(PAIR));
@@ -197,6 +204,17 @@
         if (S.mm) S.marking = false;
       }
       changed();
+    }
+
+    // The reader draws along a known length, to set the scale. Before the gaps between lines are measured (counting)
+    // it has to be known.
+    function marking() { return S.marking || (S.counting && !S.mm); }
+
+    // The distance between two lines of writing, in millimetres: the line drawn, over the gaps typed; or null.
+    function spacingOf(v, row) {
+      var input = row.querySelector('[data-in="lines"] input'), gaps = input ? typedGaps(input.value) : 0;
+      var mm = gaps && v && S.line && S.mm ? lineOf(v, S.line).share * S.mm / gaps : 0;
+      return mm > 1 && mm < 40 ? mm : null;
     }
 
     // Where the image is in its frame, as the browser has it now; null while there is none to be seen.
@@ -279,7 +297,7 @@
     function drawLine(v) {
       var svg = S.over.firstChild, label = svg.nextSibling, line = S.on ? S.line : null;
       svg.style.display = line ? '' : 'none';
-      label.hidden = !line || S.marking;        // its length is the reader's to say
+      label.hidden = !line || marking();        // its length is the reader's to say
       if (!line) return;
       var a = toFrame(v, line[0]), b = toFrame(v, line[1]), path = 'M' + a.join(' ') + 'L' + b.join(' ');
       svg.children[0].setAttribute('d', path); svg.children[1].setAttribute('d', path);
@@ -303,13 +321,16 @@
     // The row of the image's tools: what to do, the measurement, and the scale by hand. During a drag its
     // height must not change, for on Browse the image is under it: it keeps its state, and the result has its room.
     function drawRow(v) {
-      var state = S.unsure ? 'wait' : S.marking ? 'mark' : S.by || 'none';
+      var state = S.unsure ? 'wait' : marking() ? 'mark' : S.counting ? 'lines' : S.by || 'none';
       root.querySelectorAll('[data-action="measure"]').forEach(function (b) { set(b, 'aria-pressed', S.on ? 'true' : 'false'); });
       root.querySelectorAll(ROW).forEach(function (row) {
         row.hidden = !(S.on && v);
         if (!S.drag) set(row, 'data-state', state);
-        var out = row.querySelector('output'), text = S.on && v && S.line && !S.marking ? resultText(v, S.line) : '';
+        var spacing = S.counting && spacingOf(v, row), sum = row.querySelector('[data-scale-do="lines"]');
+        var out = row.querySelector('output'), text = !(S.on && v && S.line) || marking() ? ''
+          : !S.counting ? resultText(v, S.line) : spacing ? spacing.toFixed(1) + ' ' + words().mm : '';
         if (out.textContent !== text) out.textContent = text;
+        if (sum) sum.disabled = !spacing;
         row.querySelector('[data-scale-do="set"]').disabled = !(S.line && typedMm(row.querySelector('input').value));
       });
     }
@@ -318,8 +339,17 @@
 
     function setOn(on) {
       S.on = on;
-      S.line = S.drag = null; S.marking = S.asked = false;
+      S.line = S.drag = null; S.marking = S.asked = S.counting = false;
       follow();
+    }
+
+    // The tool opens to measure how far apart the lines of writing stand, and the page hears of it (line_spacing.py).
+    this.lines = function () { setOn(true); S.counting = true; clearInput(); follow(); };
+    function sendSpacing(row) {
+      var mm = S.counting && spacingOf(view(), row);
+      if (!mm) return;
+      window.emitEvent('line_spacing', { page: S.page, mm: mm });
+      setOn(false);
     }
 
     function clearInput() { root.querySelectorAll(ROW + ' input').forEach(function (i) { i.value = ''; }); }
@@ -330,6 +360,7 @@
       if (!mm || !v || !S.line || S.unsure) return;
       store().set(key(), mm / lineOf(v, S.line).share, S.aspect);
       clearInput();
+      if (S.counting) S.line = null;        // it was the ruler's
       if (pair) pair.want(true);
       kept();
       if (asked) setOn(false);              // the offer on the image opened the tool: its work is done
@@ -342,17 +373,18 @@
     }
     this.reread = function (which) { if (S.img && !S.unsure && key() === which) read(); };
 
-    function leaveMarking() { if (S.asked) setOn(false); else { S.marking = false; follow(); } }
+    function leaveMarking() { if (S.asked || S.counting) setOn(false); else { S.marking = false; follow(); } }
 
     this.act = function (act, button) {
       if (act === 'close') setOn(false);
-      else if (act === 'mark') { S.asked = !S.on; S.on = S.marking = true; S.line = null; clearInput(); follow(); }
+      else if (act === 'mark') { S.asked = !S.on; S.on = S.marking = true; S.counting = false; S.line = null; clearInput(); follow(); }
       else if (act === 'cancel') leaveMarking();
       else if (act === 'set') setByHand(button.closest(ROW));
+      else if (act === 'lines') sendSpacing(button.closest(ROW));
       else if (act === 'forget') { store().drop(key()); kept(); }
     };
     this.key = function (row, pressed) {
-      if (pressed === 'Enter') setByHand(row); else leaveMarking();
+      if (pressed !== 'Enter') leaveMarking(); else if (marking()) setByHand(row); else sendSpacing(row);
     };
     this.toggle = function () { setOn(!S.on); };
     this.draw = draw;
@@ -395,10 +427,10 @@
 
     this.pointerup = function (event) {
       if (!S.drag || event.pointerId !== S.drag.id) return;
-      var moved = S.drag.moved, input = root.querySelector(ROW + ':not([hidden]) input');
+      var moved = S.drag.moved, input = root.querySelector(ROW + ':not([hidden]) [data-in="' + (marking() ? 'mark' : 'lines') + '"] input');
       S.drag = null;
       draw();
-      if (moved && S.marking && input) input.focus();
+      if (moved && (marking() || S.counting) && input) input.focus();
     };
     this.pointercancel = function (event) { if (S.drag && event.pointerId === S.drag.id) dropDrag(); };
 
@@ -447,6 +479,7 @@
     this.said = function (names) { if (S.img && names[source()] && S.img.complete) settle(); };
     this.has = function (el) { return root !== document && root.contains(el); };
     this.is = function (el) { return root === el; };
+    this.inside = function (el) { return el.contains(root); };
     this.gone = function () { return !root.isConnected; };
     this.leave = function () { disconnect(); clearTimeout(S.settling); };
     this.scaleOf = function (img) { return S.img === img && S.mm ? { mm: S.mm, by: S.by } : null; };
@@ -459,7 +492,7 @@
     // The page has no image: nothing is on its way.
     this.none = function () {
       disconnect(); clearTimeout(S.settling);
-      S.img = null; S.page = null; S.mm = null; S.by = ''; S.unsure = false; S.on = false;
+      S.img = null; S.page = null; S.mm = null; S.by = ''; S.unsure = false; S.on = S.counting = false;
       changed();
     };
     // What `together` asks of a side, and the zoom it has now; null while its scale is not known.
@@ -648,6 +681,8 @@
   window.imageScale = {
     show: function (payload) { show(payload, 20); },
     toggle: function (name) { var root = rootOf(name); if (root) scaleIn(root, name).toggle(); },
+    // Measure the distance between the lines of writing on the image inside *el*.
+    lines: function (el) { all.filter(function (one) { return one.inside(el); }).forEach(function (one) { one.lines(); }); },
     scaleOf: function (img) {
       return all.reduce(function (found, one) { return found || one.scaleOf(img); }, null);
     },

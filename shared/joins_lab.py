@@ -19,6 +19,7 @@ import dataclasses
 import html
 import re
 from collections import Counter
+from shared.line_spacing import NOT_MEASURED, VERDICTS
 from shared.search_regex import compile as compile_search_regex, SearchBudgetExceeded, search_budget
 from shared.responsa_match import ResponsaQueryRefused
 from dataclasses import dataclass
@@ -875,11 +876,11 @@ def compose(side: SideQuery) -> tuple:
 # branch); each counts the candidates the other filters keep.
 # ---------------------------------------------------------------------------
 
-ORDERS = ("rank", "library", "domain")
+ORDERS = ("rank", "library", "domain", "spacing")
 
 
 def normalize_order(value) -> str:
-    """'library' or 'domain'; anything else is 'rank' (the order the search gave)."""
+    """'library', 'domain' or 'spacing'; anything else is 'rank' (the order the search gave)."""
     return value if isinstance(value, str) and value in ORDERS else "rank"
 
 
@@ -1080,12 +1081,14 @@ def facet_rows(candidates, library_ok, domain_ok, rest_ok, path_of,
     return [(value, label, n, 0) for value, label, n in libraries], domains
 
 
-def order_candidates(candidates, order, domain_of) -> list:
-    """The candidates in the search's order, or grouped by library or by domain.
+def order_candidates(candidates, order, domain_of, spacing_of=None) -> list:
+    """The candidates in the search's order, or grouped by library, by domain or by line spacing.
 
     'rank' keeps the search's order; 'library' groups by library code and 'domain'
     by ``domain_of(candidate)`` (the label shown). Stable, so each group keeps the
-    search's order, and a candidate with no library or domain comes last.
+    search's order, and a candidate with no library or domain comes last. 'spacing'
+    puts those whose lines stand as the fragment's do first (``spacing_of(sys_id)``:
+    a line_spacing.SpacingMatch, or None while nothing is known of it).
     """
     order = normalize_order(order)
     if order == "library":
@@ -1095,4 +1098,9 @@ def order_candidates(candidates, order, domain_of) -> list:
             label = domain_of(c) or ""
             return (not label, label)
         return sorted(candidates, key=_key)
+    if order == "spacing" and spacing_of is not None:
+        def _place(c):
+            match = spacing_of(c.sys_id)
+            return VERDICTS.index(match.verdict if match else NOT_MEASURED)
+        return sorted(candidates, key=_place)
     return list(candidates)

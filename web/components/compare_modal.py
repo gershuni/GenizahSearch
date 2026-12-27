@@ -282,6 +282,7 @@ def create_compare_modal(
     on_copy_link: Optional[Callable] = None,
     details_fetcher: Optional[Callable] = None,
     reading_of: Optional[Callable] = None,
+    draw_spacing: Optional[Callable[[str], None]] = None,
 ) -> ui.dialog:
     """Full-screen two-pane Compare modal.
 
@@ -332,6 +333,8 @@ def create_compare_modal(
                              show, spans): the words found, marked in the candidate's
                              transcription.  When None the candidate's own highlight_pattern
                              marks it.
+        draw_spacing:        Optional callback(sys_id) that draws, over the two images, how the
+                             candidate's line spacing stands to the anchor's.
 
     Returns:
         The ui.dialog() instance (caller opens it with dialog.open()).
@@ -426,6 +429,15 @@ def create_compare_modal(
     # Candidate title row ref — cleared+rebuilt in _fill_candidate
     # so the title tracks the flipped candidate (was previously missing entirely).
     _cand_title_row_ref: list = []     # [row_element] — set during UI build
+
+    # How the candidate's line spacing stands to the anchor's: drawn again on each flip.
+    _spacing_box_ref: list = []        # [div_element]
+
+    def _show_spacing(cand: Candidate) -> None:
+        for box in _spacing_box_ref:
+            box.clear()
+            with box:
+                draw_spacing(cand.sys_id)
 
     def _update_counter() -> None:
         """Update the flip-through counter label (e.g. '3 / 47')."""
@@ -559,6 +571,8 @@ def create_compare_modal(
         if _cand_title_row_ref:
             _render_title(_cand_title_row_ref[0], getattr(cand, "title", None) or "",
                           "compare-candidate-title")
+
+        _show_spacing(cand)
 
         # Badge row — rebuild (clear + repopulate)
         if _cand_badge_row_ref:
@@ -732,6 +746,7 @@ def create_compare_modal(
                     enrichment.get(cand.sys_id),
                     details,
                 )
+                _show_spacing(cand)     # Compare may open before the measurements are at hand
         except RuntimeError:
             return  # NiceGUI client disconnected
 
@@ -934,7 +949,10 @@ def create_compare_modal(
                 ).classes("text-white")
 
             if scaled:
-                ui.html(image_scale.pair_html(), sanitize=False).classes("w-full compare-scale")
+                with ui.element("div").classes("w-full compare-scale"):
+                    ui.html(image_scale.pair_html(), sanitize=False)
+                    if draw_spacing is not None:
+                        _spacing_box_ref.append(ui.element("div").classes("compare-spacing"))
 
             # ── Two-pane body ─────────────────────────────────────────────────
             # The WHOLE area above the navigation scrolls as ONE

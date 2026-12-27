@@ -101,6 +101,7 @@ from web.components.joins_simple import SimpleForm, lines_state, simple_sentence
 from web.components.joins_fragment_panel import FragmentPanel
 from web.components.joins_panel import fetch_connected_fragments, show_add_join_form
 from web.components.known_joins_group import render_known_joins_group
+from web.components.line_spacing import LineSpacings, add_line_spacings
 from web.joins_executor import WebSearchExecutor
 from web.pages.joins_fill import FillForm, FillOptions, fill_sentence
 from web.pages.joins_sentence import hit_lines, search_sentence
@@ -575,6 +576,7 @@ async def _enrich_candidates(sys_ids: list) -> dict:
             primary = primary_domain(domains, hebrew_names)
             if primary:
                 out.setdefault(sid, {}).update(primary)
+        add_line_spacings(out, sys_ids, fjms_svc)
         return out
 
     try:
@@ -701,6 +703,10 @@ def create_joins_lab_page(
     _triage: dict = {}            # sys_id → 'yes'|'maybe'|'no'
     _selected: set = set()        # table multi-select sys_ids
 
+    _enrichment: dict = {}        # sys_id → {width_cm, height_cm, material,...}
+    _spacings = LineSpacings(_enrichment, lambda: _anchor_state.get('sys_id'), lambda: (
+        _current_page.update(value=0), _re_render_candidates_surface(), _persist_state()))
+
     def _no_filters() -> dict:
         return {
             'criteria': {},               # Manuscript features (shared.catalog_criteria)
@@ -710,11 +716,10 @@ def create_joins_lab_page(
             'libraries_mode': 'show_only',  # 'show_only' | 'hide' those libraries
             'domains': [],                # English domains (empty = all)
             'domains_mode': 'show_only',  # 'show_only' | 'hide' those domains
-            'order': 'rank',              # 'rank' | 'library' | 'domain' (the Sort control)
+            'order': 'rank',              # 'rank' | 'library' | 'domain' | 'spacing' (the Sort control)
+            **_spacings.no_filter(),      # hide_spacing: leave out another line spacing
         }
-
-    _filter_state: dict = _no_filters()   # the filters line and the More filters dialog
-    _enrichment: dict = {}        # sys_id → {width_cm, height_cm, material,...}
+    _filter_state: dict = _spacings.keep_in(_no_filters())   # the filters line and the More filters dialog
     _enrichment_ready: dict = {'value': False}
     # The catalogue data could not be read: the filters that read the enrichment
     # are not applied (compute_filtered's catalogue_ok), and the page says so.
@@ -1224,6 +1229,7 @@ def create_joins_lab_page(
             on_add_to_puzzle=_on_add_candidate_to_puzzle_click,
             on_copy_link=_copy_share_link,
             details_fetcher=_details_fetcher_sync,
+            draw_spacing=_spacings.draw,
             reading_of=lambda shown, text, page: found_reading(
                 text, shown, _way['hits'], _way['fits'].get(shown.key),
                 getattr(state.searcher, 'get_page_readings', None))
@@ -1332,12 +1338,13 @@ def create_joins_lab_page(
         except RuntimeError:
             return  # the tab is gone
 
-    def _filtered(candidates) -> list:
+    def _filtered(candidates, filter_state: Optional[dict] = None) -> list:
         """compute_filtered with the features' answer and the catalogue data's state."""
         return compute_filtered(
-            candidates, _filter_state, _enrichment, _triage,
+            candidates, filter_state or _filter_state, _enrichment, _triage,
             criteria_matched=_criteria_matched_for(candidates),
             catalogue_ok=not _catalogue_failed['value'],
+            spacing_of=_spacings.of,
         )
 
     def _filter_notices() -> tuple:
@@ -1350,7 +1357,10 @@ def create_joins_lab_page(
         if _catalogue_failed['value'] and _filter_state.get('domains'):
             notices.append(tr('The catalogue data could not be read: the filters that '
                               'need it are not applied.'))
-        return tuple(notices)
+        notices += _spacings.notices(
+            _filter_state, ready=_enrichment_ready['value'], failed=_catalogue_failed['value'],
+            count=lambda filters: len(_filtered(_all_candidates, filters)))
+        return tuple(dict.fromkeys(notices))
 
     def _re_render_candidates_surface() -> None:
         """Re-render the candidate grid/table into candidates_container in-place.
@@ -1388,7 +1398,7 @@ def create_joins_lab_page(
             on_table=_on_view_change, on_size=_on_card_size_change,
             # Counted among the results the filters keep, as Library and Domain are.
             alike=sum(c.sys_id in known for c in _filtered_candidates) if known and not look_alikes else None,
-            alike_on=_only_alike(), on_alike=_on_only_alike)
+            alike_on=_only_alike(), on_alike=_on_only_alike, spacing=_spacings.of)
 
     async def _search_again(drop) -> None:
         drop()
@@ -1498,7 +1508,7 @@ def create_joins_lab_page(
                 on_add_to_puzzle=_on_add_to_puzzle_click,
                 on_add_to_list=_on_add_to_list_click,
                 on_add_as_join=_on_add_as_join_click,
-                fits=_way['fits'],
+                fits=_way['fits'], spacing_of=look.spacing,
                 # Persist triage verdicts so they survive a session restore
                 # (the table mutates _triage locally; this is the persist hook).
                 on_triage_change=lambda *_a: _persist_state(),
@@ -1613,6 +1623,7 @@ def create_joins_lab_page(
                 fjms=lambda: get_fjms_service(thread_safe=True),
                 corpus=corpus_universe,
                 within=lambda: _criteria_universe(_all_candidates),
+                spacing=_spacings.filter_note,
             )
 
     # One WebSearchExecutor per page render (used for SEARCH only —
@@ -4372,7 +4383,7 @@ def create_joins_lab_page(
             _re_render_candidates_surface()
             # If enrichment wasn't captured (navigated away before it landed),
             # fetch it now so dims/material populate.
-            if not _enrichment_ready['value']:
+            if not _enrichment_ready['value'] or _spacings.missing:
                 _enrich_all()
             return True
         except Exception:

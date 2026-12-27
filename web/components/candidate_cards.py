@@ -21,7 +21,9 @@ from typing import Any, Callable, Optional
 from nicegui import ui
 
 from shared.joins_lab import TRIAGE_ICONS, badge_and_tooltip, normalize_candidate, snippet_html
+from shared.line_spacing import SpacingMatch
 from shared.snippet_hit import snippet_hit_span
+from web.components.line_spacing import spacing_mark
 from web.hit_marks import merge_spans, pattern_spans, whole_words_first
 from web.translations import get_language, tr
 from web.verbatim import PROPS as VERBATIM_PROPS
@@ -208,8 +210,8 @@ def _image(url: Optional[str], px: int, on_click: Callable[[], Any]) -> None:
                 'error', js_handler="(e) => e.target.parentNode.classList.add('no-image')")
 
 
-def _names(cand: Any, line: str, tip: str, badge: bool) -> None:
-    """The shelfmark with its library, and one line on what the manuscript holds."""
+def _names(cand: Any, line: str, tip: str, badge: bool, spacing: Optional[SpacingMatch]) -> None:
+    """The shelfmark with its library, one line on what the manuscript holds, and its line spacing."""
     with ui.element('div').classes('jl-card-names'):
         ui.label(cand.shelfmark or '?').classes('jl-card-shelfmark').props(f'dir=ltr {VERBATIM_PROPS}')
         if cand.library_code:
@@ -221,6 +223,7 @@ def _names(cand: Any, line: str, tip: str, badge: bool) -> None:
             ui.icon(icon).classes('jl-card-badge').mark('joins-card-badge').tooltip(tr(why))
     if line:
         ui.label(line).classes('jl-card-line').props('dir=auto').mark('joins-card-line').tooltip(tip or line)
+    spacing_mark(spacing)
 
 
 def _select_box(cand: Any, actions: CardActions, selected: bool) -> None:
@@ -278,14 +281,16 @@ def _mark_row(cand: Any, box: Any, book: MarkBook, actions: CardActions) -> None
 
 
 def candidate_card(cand: Any, *, book: MarkBook, actions: CardActions, thumb_url: Optional[str], browse_url: str,
-                   line: str = '', tip: str = '', px: int = 200, selected: bool = False) -> None:
-    """A fragment that looks alike: its image, large."""
+                   line: str = '', tip: str = '', px: int = 200, selected: bool = False,
+                   spacing: Optional[SpacingMatch] = None) -> None:
+    """A fragment that looks alike: its image, large. *spacing*: how its line spacing stands to the reader's
+    fragment's; None: nothing is said of it."""
     with ui.element('div').classes('jl-card').mark('joins-card') as box:
         _image(thumb_url, px, lambda: actions.on_compare and actions.on_compare(cand))
         with ui.element('div').classes('jl-card-body'):
             with ui.element('div').classes('jl-card-head'):
                 with ui.element('div').classes('jl-card-heading'):
-                    _names(cand, line, tip, badge=False)
+                    _names(cand, line, tip, badge=False, spacing=spacing)
                 _select_box(cand, actions, selected)
             _action_row(cand, actions, browse_url)
             _mark_row(cand, box, book, actions)
@@ -322,14 +327,14 @@ def _torn_lines_html(fit: dict) -> str:
 
 def candidate_row(cand: Any, *, book: MarkBook, actions: CardActions, thumb_url: Optional[str], browse_url: str,
                   line: str = '', tip: str = '', px: int = 120, selected: bool = False, hits: Any = (),
-                  fits: Any = None) -> None:
+                  fits: Any = None, spacing: Optional[SpacingMatch] = None) -> None:
     """A page the search for words found: the lines that matched, beside its image. *fits* (fits_of): how the
-    pages found from the missing words stand at the tear."""
+    pages found from the missing words stand at the tear. *spacing*: as for a card."""
     fit = (fits or {}).get(cand.key)
     with ui.element('div').classes('jl-row').mark('joins-row') as box:
         _image(thumb_url, px, lambda: actions.on_compare and actions.on_compare(cand))
         with ui.element('div').classes('jl-row-names'):
-            _names(cand, line, tip, badge=True)
+            _names(cand, line, tip, badge=True, spacing=spacing)
             _action_row(cand, actions, browse_url)
             _mark_row(cand, box, book, actions)
         with ui.element('div').classes('jl-row-text').props(f'dir=rtl {VERBATIM_PROPS}'):
