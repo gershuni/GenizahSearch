@@ -191,6 +191,23 @@ def test_the_bar_is_the_images_length_at_every_zoom_and_rotation(open_page):
     assert len(seen) >= 4, seen
 
 
+def test_a_slow_page_does_not_leave_the_bar_behind(open_page):
+    """The zoom moves the image over a moment that begins with the first frame, however late that is."""
+    tab = open_page()
+    tab.add_style_tag(content='.zoomable-image { transition: transform 0.1s ease-out; }')
+    assert shown(tab)['px'] == pytest.approx(140, abs=0.5)
+    tab.evaluate('''() => new Promise((done) => {
+        const img = document.querySelector('.zoomable-image');
+        new MutationObserver(() => setTimeout(() => {
+            for (const from = performance.now(); performance.now() - from < 700;);
+            setTimeout(done, 600);
+        }, 0)).observe(img, { attributes: true });
+        img.style.transform = 'translate(0px, 0px) rotate(0deg) scale(2)';
+    })''')
+    at = shown(tab)
+    assert at['px'] == pytest.approx(mm(at['bar']) * 2.8 * 2, rel=0.01), at
+
+
 def test_the_bar_follows_the_frame(open_page):
     tab = open_page()
     tab.evaluate("() => { document.querySelector('.image-container').style.height = '210px'; }")

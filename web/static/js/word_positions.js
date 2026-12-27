@@ -358,23 +358,33 @@
     return { x: q.left + q.width / 2, y: q.top + q.height / 2 };
   }
 
+  // As standing(), for the image on the page. 1 where its pixels cannot be read: the fit is all there is.
+  function wayUp(marks, img) {
+    try {
+      var canvas = document.createElement('canvas'), w = canvas.width = 400;
+      var h = canvas.height = Math.max(1, Math.round(w * img.naturalHeight / img.naturalWidth));
+      var pen = canvas.getContext('2d', { willReadFrequently: true });
+      pen.drawImage(img, 0, 0, w, h);
+      var rgba = pen.getImageData(0, 0, w, h).data, grey = new Float64Array(w * h);
+      for (var i = 0; i < grey.length; i++) grey[i] = 0.299 * rgba[4 * i] + 0.587 * rgba[4 * i + 1] + 0.114 * rgba[4 * i + 2];
+      return standing(marks, grey, w, h);
+    } catch (e) { return 1; }
+  }
+
   function upright(places, img) {
     var src = img.currentSrc || img.src;
     if (places.of !== src) {
       places.of = src;
-      places.right = places.marks;
-      try {
-        var canvas = document.createElement('canvas'), w = canvas.width = 400;
-        var h = canvas.height = Math.max(1, Math.round(w * img.naturalHeight / img.naturalWidth));
-        var pen = canvas.getContext('2d', { willReadFrequently: true });
-        pen.drawImage(img, 0, 0, w, h);
-        var rgba = pen.getImageData(0, 0, w, h).data, grey = new Float64Array(w * h);
-        for (var i = 0; i < grey.length; i++) grey[i] = 0.299 * rgba[4 * i] + 0.587 * rgba[4 * i + 1] + 0.114 * rgba[4 * i + 2];
-        var way = standing(places.marks, grey, w, h);
-        if (way < 1) places.right = way ? turnedRound(places.marks) : [];
-      } catch (e) { /* the pixels cannot be read: the fit is all there is */ }
+      var way = wayUp(places.marks, img);
+      places.right = way > 0 ? places.marks : way ? turnedRound(places.marks) : [];
     }
     return places.right;
+  }
+
+  // Whose image of the page *img* shows now (*page*: {src, from}, the one Browse chose), or null.
+  function whose(img, page) {
+    var src = img.currentSrc || img.src;
+    return providerOf(src, page, { src: img.dataset.turnedTo, from: img.dataset.turnedToOf }, records.said(src));
   }
 
   var SETTLE = 300;                 // milliseconds in which a load's record comes, if there is one
@@ -408,7 +418,7 @@
     var was = S.marks, img = S.img, p = S.payload, provider = null, places = null;
     S.marks = [];
     if (img && p && !S.unsure && img.complete && img.naturalWidth) {
-      provider = providerOf(address(), p.image, { src: img.dataset.turnedTo, from: img.dataset.turnedToOf }, records.said(address()));
+      provider = whose(img, p.image);
       places = provider && Object.prototype.hasOwnProperty.call(p.images, provider) ? p.images[provider] : null;
       if (places && aspectAgrees(places.aspect, img.naturalWidth, img.naturalHeight)) S.marks = upright(places, img);
     }
@@ -774,6 +784,8 @@
     show: function (payload) { show(payload, 0); },
     clear: clear,
     setLook: function (look) { S.look = look; if (S.active.length) draw(); },
-    setOn: function (on) { S.on = !!on; mark([]); readImage(); }
+    setOn: function (on) { S.on = !!on; mark([]); readImage(); },
+    whose: whose,                     // these two: for line_measure.js
+    wayUp: wayUp
   };
 })();

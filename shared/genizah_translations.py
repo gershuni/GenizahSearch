@@ -3073,6 +3073,22 @@ TRANSLATIONS = {
     "Scale: {length}": "קנה מידה: {length}",
     "Scale: FGP measurements": "קנה מידה: מדידות FGP",
     "Scale: set by hand": "קנה מידה: כיול ידני",
+
+    # A press on a line of writing, while the measuring tool is on (web/components/line_measure.py)
+    "Press a line of writing: its length, the height of its letters and the distance to the next line.":
+        "לוחצים על שורת כתב: אורכה, גובה האותיות והמרחק לשורה הבאה.",
+    "Set the scale by hand, and a press on a line of writing shows its length.":
+        "אחרי כיול ידני, לחיצה על שורת כתב מראה את אורכה.",
+    "The lines of writing are not marked on this image.": "שורות הכתב אינן מסומנות בתמונה הזאת.",
+    "Length {cm} cm": 'אורך {cm} ס"מ',
+    "Letters {mm} mm high": 'גובה האותיות {mm} מ"מ',
+    "Next line {mm} mm away": 'המרחק לשורה הבאה {mm} מ"מ',
+    "The size is not known": "הגודל לא ידוע",
+    "1 line": "שורה אחת",
+    "Line spacing {mm} mm": 'מרווח בין השורות {mm} מ"מ',
+    "Written area {width} cm wide, {height} cm high": 'שטח הכתיבה: רוחב {width} ס"מ, גובה {height} ס"מ',
+    "Lines: Kraken, with the PP-OCRv6 model": "השורות: Kraken, במודל PP-OCRv6",
+    "Measured by the Friedberg Genizah Project": "המדידות: פרויקט הגניזה של פרידברג",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",
 

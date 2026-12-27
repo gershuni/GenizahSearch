@@ -394,6 +394,9 @@
     S.sizes = new ResizeObserver(follow);
     S.sizes.observe(img); S.sizes.observe(S.frame);
     img.addEventListener('load', loaded);
+    // A zoom's movement begins with the first frame after it, which on a busy page comes later than FOLLOW.
+    img.addEventListener('transitionrun', follow);
+    img.addEventListener('transitionend', follow);
     S.unsure = true;
     if (img.complete && img.naturalWidth) loaded(); else read();
   }
@@ -406,6 +409,9 @@
 
   window.imageScale = {
     show: function (payload) { show(payload, 20); },
-    toggle: function () { setOn(!S.on); }
+    toggle: function () { setOn(!S.on); },
+    // How many millimetres the width of the image shown now covers, and who says so ('fgp' or 'hand'); null
+    // where that is not known.
+    scaleOf: function (img) { return img && img === S.img && S.mm ? { mm: S.mm, by: S.by } : null; }
   };
 })();

@@ -4189,6 +4189,24 @@ class FjmsService:
             logger.error(f"FjmsService.get_photo_measurements error for {fgp}: {e}")
             return None
 
+    def get_photo_writing(self, fgp: str) -> list[dict]:
+        """The writing FGP measured on one photograph (``fgp``: 'C' and its number), a dict for each page
+        of it, the right one of two first: {lines, letters_mm, width_cm, height_cm, flagged}. What the
+        numbers are good for: shared/fgp_writing.py."""
+        if self._conn is None or not fgp:
+            return []
+        try:
+            rows = self._conn.execute(
+                "SELECT Num_Lines, Avg_Line_Height_Text_mm, Written_Width_cm, Written_Height_cm, "
+                "COALESCE(Flag_Negative_Margin, 0) OR COALESCE(Flag_BifolioLoc_Error, 0) "
+                "FROM computed_measurements WHERE FGP = ? ORDER BY Component_Num, Bifolio_Side = 'Left'",
+                (fgp,)).fetchall()
+            names = ("lines", "letters_mm", "width_cm", "height_cm", "flagged")
+            return [dict(zip(names, tuple(row))) for row in rows]
+        except Exception as e:
+            logger.error(f"FjmsService.get_photo_writing error for {fgp}: {e}")
+            return []
+
     def get_measurement_summaries_batch(self, sys_ids: list[str]) -> dict[str, dict]:
         """Batch fetch measurement summaries for post-search filtering.
 

@@ -116,6 +116,12 @@ Curated pointers, not a listing.
   covers (FGP's measurements in `fjms_enrichment.db`, joined through `nli_crossref.db`), where they were
   found reliable; Browse draws a scale bar and measures with it
   ([web/components/image_scale.py](../../web/components/image_scale.py) with `web/static/js/image_scale.js`).
+  While that tool is on, a press on a line of writing measures the line, and the page is given in figures:
+  [shared/line_measure.py](../../shared/line_measure.py) is the geometry alone (lines, columns, spacing, written
+  area, from the outlines in `word_positions.db`), and [shared/fgp_writing.py](../../shared/fgp_writing.py) has
+  FGP's own figures for a page without outlines
+  ([web/components/line_measure.py](../../web/components/line_measure.py) with `web/static/js/line_measure.js`,
+  which measures the height of the letters on the image).
   [shared/bodleian_images.py](../../shared/bodleian_images.py) is the one client of the Bodleian's
   image host (GS-255): only the web server asks it, named, rate-capped and with a copy on disk;
   pages load `/api/bodleian_image/...` (`web/services.py::get_oxford_image_src`) and the desktop

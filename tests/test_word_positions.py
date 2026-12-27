@@ -317,11 +317,48 @@ def test_an_editions_two_columns_are_one_page(served):
     assert len(overlay.marks) == len(a.words) + len(b.words)
 
 
+def test_a_pages_lines_are_measured_on_each_image(served):
+    """In shares of the shown image's width, from the automatic reading, whatever text is on the page."""
+    r = reading(RIGHT)
+    crop = wp.Fit(1 / 1000, 0, -0.1, 0, 1 / 500, 0, 2.0)            # 1000 by 500 pixels of the photograph
+    service = served([(r, ""), (wp.Reading("fgp", None, r.lines[:2], ()), "x")],
+                     {"cambridge": crop, "nli": wp.Fit.same_photo(2000, 1000)})
+    cut, whole = service.lines(*PAGE)
+    assert (cut.provider, cut.aspect, whole.provider, whole.aspect) == ("cambridge", 2.0, "nli", 2.0)
+    assert [len(one.page.lines) for one in (cut, whole)] == [5, 5]
+    assert whole.page.lines[0].length == pytest.approx(400 / 2000)
+    assert cut.page.lines[0].length == pytest.approx(400 / 1000)
+    assert (whole.page.blocks[0].spacing, cut.page.blocks[0].spacing) == (pytest.approx(0.05), pytest.approx(0.1))
+    assert whole.page.lines[1].middle[0] == (pytest.approx(0.05), pytest.approx(140 / 2000))
+    assert service.lines(PAGE[0], "IE78", 3) == []
+    readings = service.readings(*PAGE)
+    assert [(provider, fit.aspect, got.origin, got.text) for provider, fit, got in readings] == \
+        [("cambridge", 2.0, "kraken", r.text), ("nli", 2.0, "kraken", r.text)]
+    assert readings[0][1] == crop and len(readings[0][2].words) == len(r.words)
+    assert service.readings(PAGE[0], "IE78", 3) == []
+
+
+def test_a_second_automatic_reading_does_not_add_lines(served):
+    """Two models' readings of one photograph are of the same writing: the first counts, as for the words shown."""
+    service = served([(reading(RIGHT), ""), (reading(OTHER), "")], {"nli": wp.Fit.same_photo(2000, 1000)})
+    (one,) = service.lines(*PAGE)
+    assert len(one.page.lines) == len(RIGHT)
+    assert [got.text for _provider, _fit, got in service.readings(*PAGE)] == [reading(RIGHT).text]
+
+
+def test_the_editors_lines_are_not_measured(served):
+    """They run on where the paper is torn away."""
+    r = reading(RIGHT)
+    service = served([(wp.Reading("fgp", r.text, r.lines, r.words), "x")], {"nli": wp.Fit.same_photo(2000, 1000)})
+    assert service.lines(*PAGE) == []
+
+
 def test_off_or_refused_serves_nothing(served, monkeypatch, tmp_path):
     r = reading(RIGHT)
     service = served([(r, "")], {"nli": wp.Fit.same_photo(2000, 1000)})
     monkeypatch.setenv(wps.ENV_ENABLED, "0")
     assert service.is_ready() and not service.is_available() and service.overlays(*PAGE, r.text) == []
+    assert service.lines(*PAGE) == service.readings(*PAGE) == []
     monkeypatch.setenv(wps.ENV_ENABLED, "1")
     service.close()
     (tmp_path / "p.db").unlink()

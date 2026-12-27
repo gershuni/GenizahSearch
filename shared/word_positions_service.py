@@ -33,11 +33,12 @@ import zlib
 from dataclasses import dataclass
 from itertools import accumulate
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from shared import data_location
+from shared.line_measure import Page, Strip, measure, strips_of
 from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
-from shared.word_positions import (Fit, Mark, PlacedLine, PlacedWord, Polygon, Reading, marks_for,
+from shared.word_positions import (Fit, Mark, PlacedLine, PlacedWord, Point, Polygon, Reading, marks_for,
                                    on_image, straightened)
 
 logger = logging.getLogger(__name__)
@@ -102,6 +103,14 @@ class Overlay:
     origin: str
     aspect: float
     marks: tuple[Mark, ...]
+
+
+@dataclass(frozen=True)
+class PageLines:
+    """The page's lines of writing on one provider's image, measured in shares of that image's width."""
+    provider: str
+    aspect: float
+    page: Page
 
 
 def pack_reading(reading: Reading) -> bytes:
@@ -275,6 +284,41 @@ class WordPositionsService:
                 out[provider] = Overlay(provider, origin, fit.aspect,
                                         tuple(sorted(kept + tuple(placed), key=lambda m: (m.start, m.end))))
         return list(out.values())
+
+    def readings(self, sys_id: str, ie: Any, p_num: int) -> list[tuple[str, Fit, Reading]]:
+        """The page's automatic readings, their words made even, on each image the page may show: whose image
+        it is (provider), the way from the photograph's pixels to it, and the reading; [] when it has none."""
+        page = self._page(sys_id, ie, p_num) if self.is_available() else None
+        if page is None:
+            return []
+        read: dict[int, list[Reading]] = {}      # one a photograph: a second is another model's, of the same writing
+        out = []
+        for photo, provider, *numbers in self._conn.execute(
+                "SELECT photo, provider, a, b, c, d, e, f, aspect FROM fit WHERE page = ? "
+                "ORDER BY provider, photo", (page,)).fetchall():
+            if photo not in read:
+                read[photo] = [straightened(unpack_reading(KRAKEN, body)) for (body,) in self._conn.execute(
+                    "SELECT body FROM reading WHERE photo = ? AND origin = ? ORDER BY id LIMIT 1", (photo, KRAKEN)).fetchall()]
+            out += [(provider, Fit(*numbers), reading) for reading in read[photo]]
+        return out
+
+    def lines(self, sys_id: str, ie: Any, p_num: int) -> list[PageLines]:
+        """The page's lines of writing on each image it may show, whatever text is shown with it, from its
+        automatic reading; [] when it has none. The editors' lines do not end where the writing does
+        (``line_measure.strips_of``)."""
+        strips: dict[str, tuple[Fit, list[Strip]]] = {}
+        for provider, fit, reading in self.readings(sys_id, ie, p_num):
+            strips.setdefault(provider, (fit, []))[1].extend(strips_of(reading, _in_widths(fit)))
+        found = [PageLines(provider, fit.aspect, measure(its)) for provider, (fit, its) in strips.items()]
+        return [one for one in found if one.page.lines]
+
+
+def _in_widths(fit: Fit) -> Callable[[float, float], Point]:
+    """From the photograph's pixels to shares of the shown image's width, as long down as across."""
+    def place(x: float, y: float) -> Point:
+        u, v = fit.point(x, y)
+        return u, v / fit.aspect
+    return place
 
 
 _service: Optional[WordPositionsService] = None
