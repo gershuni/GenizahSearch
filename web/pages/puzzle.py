@@ -19,6 +19,7 @@ from web.components.shelf_pick import shelf_pick_button
 from shared.shelfmark_tree_limits import PUZZLE_MAX_ITEMS, limit_for, refusal_message
 from web.components.shelfmark_picker import items_from_options, open_shelfmark_picker
 from web.translations import tr, get_language
+from web.puzzle_folios import folios_of_last_resort, library_folios
 from web.puzzle_js import (
     add_fragment_js, apply_crop_js, fragment_fl_id_js, navigate_folio_js, open_browse_js,
     puzzle_ext_image_url, puzzle_image_url, reload_fragment_js, select_fragment_js,
@@ -1272,6 +1273,11 @@ window.puzzleCanvas = {
             folioMeta.external_provider = folio.external_provider;
             folioMeta.page_index = folio.page_index;
             folioMeta.image_url = folio.image_url || '';
+        } else if (folio.fl_id) {
+            // One of NLI's: the library's address would show the page left behind.
+            folioMeta.external_provider = '';
+            folioMeta.page_index = -1;
+            folioMeta.image_url = '';
         }
 
         // The folio the canvas still shows if this load does not draw.
@@ -1850,6 +1856,7 @@ window.puzzleCanvas = {
         var active = this.canvas.getActiveObject();
         if (active) {
             active.set({ scaleX: scale, scaleY: scale });
+            active.setCoords();         // its handles are at its corners
             this.canvas.requestRenderAll();
         }
     },
@@ -1858,6 +1865,7 @@ window.puzzleCanvas = {
         var active = this.canvas.getActiveObject();
         if (active) {
             active.rotate(degrees);
+            active.setCoords();
             this.canvas.requestRenderAll();
         }
     },
@@ -1915,14 +1923,9 @@ window.puzzleCanvas = {
         var centerX = (minX + maxX) / 2;
         var centerY = (minY + maxY) / 2;
 
-        this.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-        this.canvas.zoomToPoint(
-            { x: canvasWidth / 2, y: canvasHeight / 2 },
-            zoom
-        );
-        var vpt = this.canvas.viewportTransform;
-        vpt[4] = canvasWidth / 2 - centerX * zoom;
-        vpt[5] = canvasHeight / 2 - centerY * zoom;
+        // Set whole, not written into: setting it is what moves the selected fragment's handles too.
+        this.canvas.setViewportTransform([zoom, 0, 0, zoom,
+            canvasWidth / 2 - centerX * zoom, canvasHeight / 2 - centerY * zoom]);
         this.canvas.requestRenderAll();
     },
 
@@ -2483,72 +2486,14 @@ def _resolve_folios(sys_id: str, suffix: int = 1) -> list:
     import requests as _requests
     from shared.puzzle_image_service import RedirectNotFollowed, get_with_checked_redirects
 
-    # Check enrich_metadata to detect external provider. Manchester/Oxford/JTS have
-    # NLI FL IDs that are catalog stubs (return 503) — prefer images_ext for those.
-    # Cambridge external_provider = CUL at CUDL; NLI FL IDs are real images — use NLI.
+    # Another library's own images, where the puzzle shows those (web/puzzle_folios.py).
     meta_data = None
     try:
         if state.meta_mgr:
             meta_data = state.meta_mgr.enrich_metadata(sys_id)
-            images_ext = (meta_data or {}).get('images_ext', [])
-            external_provider = (meta_data or {}).get('external_provider', '')
-
-            # Oxford: enrich_metadata populates images_ext but may leave external_provider empty
-            lib_code = state.meta_mgr.get_library_for_id(sys_id) or ''
-            if lib_code == 'Oxford' and images_ext and not external_provider:
-                external_provider = 'oxford'
-            # Oxford fallback: if no images_ext, try shelfmark-based part lookup
-            if lib_code == 'Oxford' and not images_ext:
-                codico = getattr(state.meta_mgr, 'codico_mgr', None)
-                if codico and getattr(codico, '_loaded', False):
-                    part_id = codico.get_part_for_folio(sys_id)
-                    if not part_id:
-                        shelfmark = (state.meta_mgr.get_meta_for_id(sys_id) or ('',))[0]
-                        if shelfmark:
-                            part_id, is_part = codico.parse_part_identifier(shelfmark)
-                            if not is_part:
-                                part_id = None
-                    if part_id:
-                        part_images = codico.get_part_images(part_id)
-                        if part_images:
-                            # Filter to matching folio (e.g., "d.41/10" → folio 10)
-                            import re as _re_ox
-                            shelfmark_ox = shelfmark if shelfmark else (state.meta_mgr.get_meta_for_id(sys_id) or ('',))[0]
-                            folio_match = _re_ox.search(r'/(\d+)', shelfmark_ox) if shelfmark_ox else None
-                            if folio_match:
-                                folio_num = int(folio_match.group(1))
-                                folio_filtered = [img for img in part_images if img.get('folio_num') == folio_num]
-                                if folio_filtered:
-                                    part_images = folio_filtered
-                            images_ext = [{'label': img.get('label', ''), 'url': img.get('full_url', ''),
-                                           'folio_num': img.get('folio_num')} for img in part_images]
-                            external_provider = 'oxford'
-
-            # For Cambridge: CUL T-S records have real NLI images — skip images_ext
-            # and let them fall through to the NLI path below. But Mosseri/Gaster/etc.
-            # private collections at CUDL have NLI stubs (503) — use images_ext.
-            use_images_ext = (
-                images_ext and external_provider
-                and (external_provider != 'cambridge' or lib_code != 'CUL')
-            )
-            if use_images_ext:
-                result = []
-                for i, img in enumerate(images_ext):
-                    label = img.get('label', '') or str(i + 1)
-                    result.append({
-                        'fl_id': '',
-                        'label': label,
-                        'image_url': img.get('url', ''),
-                        'page_index': i,
-                        'external_provider': external_provider,
-                    })
-                if suffix > 1 and external_provider == 'manchester':
-                    from genizah_core import get_volumes_for_sys_id
-                    from shared.search_serializer import canvas_offset
-                    offset = canvas_offset(get_volumes_for_sys_id(sys_id), suffix)
-                    # An earlier volume without its page count: no image rather than another page's.
-                    return result[offset:] if offset is not None else []
-                return result
+            folios = library_folios(state.meta_mgr, sys_id, meta_data, suffix)
+            if folios is not None:
+                return folios
     except Exception as e:
         logger.warning(f"_resolve_folios enrich_metadata for {sys_id}: {e}")
 
@@ -2613,17 +2558,7 @@ def _resolve_folios(sys_id: str, suffix: int = 1) -> list:
     # else: breaker open -> skip NLI fetch entirely, fall through to images_ext fallback
 
     # Last fallback: images_ext without external_provider (shouldn't normally happen)
-    if meta_data:
-        images_ext = meta_data.get('images_ext', [])
-        if images_ext:
-            return [
-                {'fl_id': '', 'label': img.get('label', '') or str(i + 1),
-                 'image_url': img.get('url', ''), 'page_index': i,
-                 'external_provider': meta_data.get('external_provider', '')}
-                for i, img in enumerate(images_ext)
-            ]
-
-    return []
+    return folios_of_last_resort(meta_data)
 
 
 def _refresh_image_ids(fragments, browser_key=None) -> int:
@@ -4799,6 +4734,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             for field in ('external_provider', 'page_index', 'image_url'):
                 if meta.get(field) not in (None, ''):
                     puzzle_meta[key][field] = meta[field]
+            if meta.get('fl_id') and meta.get('external_provider') == '':      # turned to an image of NLI's
+                puzzle_meta[key].update(external_provider='', page_index=-1, image_url='')
             if meta.get('folio_label'):
                 puzzle_meta[key]['folio_label'] = meta.get('folio_label')
             app.storage.tab['puzzle_fragments'] = puzzle_meta

@@ -89,9 +89,10 @@ let holdFolios = false;
 global.fetch = (url) => {
     if (url.startsWith('/api/puzzle_folios/')) {
         const sys = url.split('/').pop();
-        const answer = { ok: true, json: async () => [
+        const theirs = (n, label) => ({ fl_id: '', label, page_index: n, external_provider: 'cambridge', image_url: 'u' + n });
+        const answer = { ok: true, json: async () => (sys === 'LIBRARY' ? [theirs(0, '1r'), theirs(1, '1v')] : [
             { fl_id: sys + 'r', label: '1r' }, { fl_id: sys + 'v', label: '1v' },
-        ] };
+        ]) };
         if (!holdFolios) return Promise.resolve(answer);
         return new Promise((resolve) => folioWaiting.push(() => resolve(answer)));
     }
@@ -322,6 +323,21 @@ const fresh = async () => {
     out.addedTwice = shown().map((o) => [o.key, o.x]);
     out.addResults = events.filter((e) => e.name === 'puzzle-add-result').length;
 
+    // Turned from a library's own image: to the library's next one, or to NLI's where the list is NLI's.
+    out.turned = {};
+    for (const sys of ['LIBRARY', 'NLI']) {
+        pc.clearAll(); waiting.length = 0; events.length = 0;
+        pc.addFragment(sys + ',1r', '', 100, 200, 0, 0.5, false, false,
+            { fl_id: '', sys_id: sys, external_provider: 'cambridge', page_index: 0, image_url: 'u0' }, false, true);
+        await releaseAll();
+        pc.navigateFolio(sys + ',1r', 1);
+        const url = waiting[0].url;
+        await releaseAll();
+        const meta = events.filter((e) => e.name === 'puzzle-fragment-meta').map((e) => e.detail.meta).pop();
+        out.turned[sys] = { asked: /page=(\d+)/.exec(url) ? 'page ' + /page=(\d+)/.exec(url)[1] : /fl_id=(\w+)/.exec(url)[1],
+            kept: [meta.fl_id, meta.external_provider, meta.page_index, meta.image_url, meta.folio_label] };
+    }
+
     // Fragments queued before the canvas existed go with the canvas they were for.
     const canvas = pc.canvas; pc.canvas = null;
     add('QUEUED', 100, 100, 0);
@@ -453,6 +469,13 @@ def test_a_picture_for_a_cleared_canvas_is_not_drawn_on_the_next_one(played):
 def test_a_fragment_asked_for_twice_while_loading_is_drawn_once(played):
     assert played['addedTwice'] == [['A,1r', 400]]
     assert played['addResults'] == 1
+
+
+def test_a_turned_page_is_asked_for_by_its_own_address(played):
+    assert played['turned'] == {
+        'LIBRARY': {'asked': 'page 1', 'kept': ['', 'cambridge', 1, 'u1', '1v']},
+        'NLI': {'asked': 'NLIv', 'kept': ['NLIv', '', -1, '', '1v']},      # not the library's first page again
+    }
 
 
 def test_the_one_time_address_parameters_are_dropped_by_name():

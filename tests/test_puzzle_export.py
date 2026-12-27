@@ -10,6 +10,7 @@ import base64
 import io
 from unittest.mock import MagicMock
 
+import pytest
 from PIL import Image
 
 from shared.puzzle_model import PuzzleFragment
@@ -257,3 +258,79 @@ def test_export_external_fragment_image_url_passed_to_service():
     args = call_kwargs[0] if call_kwargs[0] else ()
     # image_url should be in kwargs
     assert kwargs.get('image_url') == "https://luna.manchester.ac.uk/iiif/canvas_xyz"
+
+
+# ── Test 12: the size of another library's image on the canvas ───────
+
+class _Library:
+    """An image service whose library answers with an image as wide as it was asked for, up to *widest*."""
+
+    def __init__(self, widest=10_000):
+        self.widest = widest
+        self.asked = []
+
+    def resolve_fragment_image(self, fl_id, size=800, threshold=30.0, processed=True, is_cul=False, image_url='', **_):
+        self.asked.append(size)
+        width = min(size, self.widest)
+        return _png_bytes(width, width)
+
+
+def _drawn_width(service, export_size=400, **frag):
+    frag = {'fl_id': '', 'image_url': 'https://images.example/iiif/a', 'scale': 0.5, 'processed': True, **frag}
+    return compose_puzzle_export([_make_fragment(**frag)], service, export_size=export_size, margin=0).width
+
+
+def _on_the_website(service):
+    from shared.puzzle_image_service import BrowserImageView
+    return BrowserImageView(service, None)
+
+
+def test_another_librarys_image_is_drawn_as_wide_as_it_was_on_the_websites_canvas():
+    # Export pixels to a canvas pixel at export_size 400: a half.
+    assert _drawn_width(_on_the_website(_Library())) == 2000 * 0.5 * 0.5
+    assert _drawn_width(_on_the_website(_Library(widest=1400))) == 1400 * 0.5 * 0.5
+    assert _drawn_width(_on_the_website(_Library()), fl_id='FL1', image_url='') == 800 * 0.5 * 0.5     # NLI's
+
+
+def test_on_the_desktop_it_was_the_usual_width_but_for_a_file_of_one_size():
+    assert _drawn_width(_Library()) == 800 * 0.5 * 0.5
+
+    class _OneSize(_Library):
+        def resolve_fragment_image(self, *args, **kwargs):
+            return _png_bytes(1600, 1600)
+    whole = 'https://images.example/fragments/full/a.jpg'
+    assert _drawn_width(_OneSize(), image_url=whole, processed=False) == 1600 * 0.5 * 0.5
+
+
+def test_an_unprocessed_image_is_drawn_from_a_larger_one_at_the_size_it_had():
+    service = _Library()
+    assert _drawn_width(service, export_size=1600, processed=False) == 800 * 0.5 * 2
+    assert _drawn_width(_on_the_website(service), export_size=1600, processed=False) == 2000 * 0.5 * 2
+    assert _drawn_width(_on_the_website(service), export_size=3000, processed=False) == 2000 * 0.5 * 3.75
+    assert _drawn_width(_on_the_website(service), export_size=400, processed=False) == 2000 * 0.5 * 0.5      # a thumbnail
+    assert service.asked == [1600, 2000, 3000, 2000]
+
+
+@pytest.mark.parametrize('export_size', [400, 3000])
+def test_an_original_narrower_than_was_asked_is_drawn_at_its_own_width(export_size):
+    for processed in (True, False):
+        service = _on_the_website(_Library(widest=1660))
+        assert _drawn_width(service, export_size=export_size, processed=processed) == int(1660 * 0.5 * export_size / 800)
+
+
+def test_a_crop_counts_the_pixels_of_the_image_the_canvas_had():
+    website = _on_the_website(_Library())
+    assert _drawn_width(website, crop_left=500, crop_right=500) == 1000 * 0.5 * 0.5
+
+
+def test_the_websites_canvas_asks_its_proxies_for_the_width_the_drawing_counts_on():
+    import ast
+    from pathlib import Path
+    from shared.puzzle_image_service import BrowserImageView
+    source = (Path(__file__).resolve().parents[1] / 'web' / 'api.py').read_text(encoding='utf-8')
+    asked = {}
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.FunctionDef) and node.name in ('_cambridge_image', 'manchester_image', 'jts_image', 'katz_image'):
+            named = dict(zip([a.arg for a in node.args.args][-len(node.args.defaults):], node.args.defaults))
+            asked[node.name] = named['width'].value
+    assert set(asked.values()) == {BrowserImageView.EXTERNAL_CANVAS_WIDTH} and len(asked) == 4

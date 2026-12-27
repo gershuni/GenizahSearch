@@ -366,6 +366,10 @@ def _browser_dir_name(browser_key: str) -> str:
 class PuzzleImageService:
     """Resolves fragment images: IIIF fetch -> background removal -> disk cache."""
 
+    # The width the desktop's canvas asks of another library for its image; the website's is on
+    # BrowserImageView. The image that comes may be wider or narrower still (shared/puzzle_export.py).
+    EXTERNAL_CANVAS_WIDTH = 800
+
     def __init__(self, cache_dir: Optional[Path] = None):
         self._cache_dir = cache_dir or _get_default_cache_dir()
         self._cache_dir.mkdir(parents=True, exist_ok=True)
@@ -859,6 +863,10 @@ class BrowserImageView:
     ``resolve_fragment_image`` applies the web's rules and also finds that
     browser's own uploads; every other attribute is the underlying service's.
     """
+
+    # The website's canvas shows another library's image as the site's own proxies serve it, whatever
+    # width it asks for (web/api.py::puzzle_ext_image).
+    EXTERNAL_CANVAS_WIDTH = 2000
 
     def __init__(self, service: PuzzleImageService, browser_key: Optional[str]):
         self._service = service

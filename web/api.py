@@ -2366,60 +2366,26 @@ def init_api_routes(app_override=None):
     def puzzle_folios(sys_id: str):
         """Get ordered folio list for a manuscript (for prev/next navigation).
 
-        For NLI-hosted manuscripts: uses IIIF manifest FL IDs.
-        For external libraries (Manchester, Oxford, JTS, Cambridge): uses enrich_metadata images_ext.
-
-        Manchester/Oxford/JTS NLI FL IDs are catalog stubs (return 503) — prefer images_ext.
-        Cambridge external_provider = CUL at CUDL; NLI FL IDs are real images — use NLI.
+        Another library's own images where the puzzle shows those, as the page that added the
+        fragment does (web/puzzle_folios.py); else NLI's, from the manuscript's IIIF manifest.
         """
-        # Check enrich_metadata for external provider
+        from web.puzzle_folios import folios_of_last_resort, library_folios
         ext_data = None
         if state.meta_mgr:
             try:
                 ext_data = state.meta_mgr.enrich_metadata(sys_id)
-                images_ext = (ext_data or {}).get('images_ext', [])
-                external_provider = (ext_data or {}).get('external_provider', '')
-                # Oxford: enrich_metadata populates images_ext but may leave external_provider empty
-                if not external_provider and images_ext:
-                    lib_code = state.meta_mgr.get_library_for_id(sys_id) or ''
-                    if lib_code == 'Oxford':
-                        external_provider = 'oxford'
-                if images_ext and external_provider and external_provider != 'cambridge':
-                    result = []
-                    for i, img in enumerate(images_ext):
-                        label = img.get('label', '') or str(i + 1)
-                        result.append({
-                            'fl_id': '',
-                            'label': label,
-                            'image_url': img.get('url', ''),
-                            'page_index': i,
-                            'external_provider': external_provider,
-                        })
-                    return result
+                folios = library_folios(state.meta_mgr, sys_id, ext_data)
+                if folios is not None:
+                    return folios
             except Exception as e:
                 logger.warning(f"puzzle_folios enrich_metadata failed for {sys_id}: {e}")
 
         # NLI path: use IIIF manifest FL IDs
         fl_ids = fetch_fl_ids_from_nli(sys_id)
         if fl_ids:
-            result = []
-            for i, fid in enumerate(fl_ids):
-                leaf = (i // 2) + 1
-                side = 'r' if i % 2 == 0 else 'v'
-                result.append({'fl_id': fid, 'label': f'{leaf}{side}'})
-            return result
-
-        # Last fallback: images_ext without external_provider
-        if ext_data:
-            images_ext = ext_data.get('images_ext', [])
-            if images_ext:
-                return [
-                    {'fl_id': '', 'label': img.get('label', '') or str(i + 1),
-                     'image_url': img.get('url', ''), 'page_index': i,
-                     'external_provider': ext_data.get('external_provider', '')}
-                    for i, img in enumerate(images_ext)
-                ]
-        return []
+            return [{'fl_id': fid, 'label': f'{(i // 2) + 1}{"r" if i % 2 == 0 else "v"}'}
+                    for i, fid in enumerate(fl_ids)]
+        return folios_of_last_resort(ext_data)
 
     # === Puzzle Export
     # Saved joins are read and written only by the Fragment Puzzle page,

@@ -9,7 +9,8 @@ Provides functions to:
 
 Coordinate system (matching both Fabric.js and PyQt):
 - x/y = top-left corner of the unrotated image in canvas space (pixels)
-- scale = display scale factor applied to the ~800px canvas image
+- scale = display scale factor applied to the image as the canvas has it: 800 px wide from NLI,
+  as wide as it came from another library
 - Rotation pivots around the center of the (scaled, flipped) image
 - PIL.rotate is counter-clockwise, so we negate the angle (apps use clockwise-positive)
 
@@ -32,7 +33,7 @@ from shared.puzzle_model import PuzzleFragment
 
 logger = logging.getLogger(__name__)
 
-# Canvas images are loaded at approximately this width for interaction
+# The width NLI's images are loaded at for the canvas
 CANVAS_IMAGE_WIDTH = 800
 
 
@@ -175,6 +176,43 @@ def add_metadata_banner(composite: Image.Image,
     return result
 
 
+def _width_of(data: Optional[bytes]) -> int:
+    """The width of an encoded image, or 0 where it is none."""
+    try:
+        return open_jpeg_or_png(data).width if data else 0
+    except Exception:
+        return 0
+
+
+def _image_and_canvas_width(frag: PuzzleFragment, image_service, export_size: int) -> Tuple[Optional[bytes], int]:
+    """The image to draw a fragment from, and how wide its image was on the canvas it was laid out on.
+
+    A fragment's place, scale and crop count that image's pixels. Another library's is not always the
+    usual 800 px wide: the website's canvas asks for 2000, an original narrower than that comes as it is,
+    and the Bodleian's files come in one size, whatever is asked.
+    """
+    # For processed fragments, reuse the same canvas-sized processed image that the
+    # researcher already approved visually. This keeps export output faithful to the
+    # on-canvas appearance instead of re-running background removal at a new size.
+    asked = CANVAS_IMAGE_WIDTH
+    if frag.image_url:
+        asked = getattr(type(image_service), 'EXTERNAL_CANVAS_WIDTH', CANVAS_IMAGE_WIDTH)
+        size = asked if frag.processed else max(asked, export_size)
+    else:
+        size = asked if frag.processed else export_size
+    data = image_service.resolve_fragment_image(
+        frag.fl_id, size=size,
+        threshold=frag.bg_removal_threshold,
+        processed=frag.processed,
+        is_cul=bool(frag.shelfmark and frag.shelfmark.upper().startswith(('T-S', 'OR.', 'ADD.'))),
+        image_url=frag.image_url,
+    )
+    own = _width_of(data) if frag.image_url else 0
+    if not own:
+        return data, asked
+    return data, own if '/full/' in frag.image_url else min(own, asked)
+
+
 def compose_puzzle_export(fragments: List[PuzzleFragment],
                           image_service,
                           export_size: int = 3000,
@@ -211,25 +249,13 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
         if check_cancel and check_cancel():
             raise InterruptedError("Puzzle export cancelled")
 
-        display_size = CANVAS_IMAGE_WIDTH if frag.processed else export_size
         if progress_callback:
             progress_callback(idx - 1, total, f"Loading {frag.shelfmark or frag.fl_id}")
 
-        # For processed fragments, reuse the same canvas-sized processed image that the
-        # researcher already approved visually. This keeps export output faithful to the
-        # on-canvas appearance instead of re-running background removal at a new size.
-        frag_is_cul = bool(frag.shelfmark and frag.shelfmark.upper().startswith(('T-S', 'OR.', 'ADD.')))
-        frag_image_url = getattr(frag, 'image_url', '')
-        img_bytes = image_service.resolve_fragment_image(
-            frag.fl_id, size=display_size,
-            threshold=frag.bg_removal_threshold,
-            processed=frag.processed,
-            is_cul=frag_is_cul,
-            image_url=frag_image_url
-        )
+        img_bytes, canvas_width = _image_and_canvas_width(frag, image_service, export_size)
         if img_bytes is None:
             logger.warning("compose_puzzle_export: no image for %s, skipping",
-                           frag.fl_id or frag_image_url or frag.shelfmark)
+                           frag.fl_id or frag.image_url or frag.shelfmark)
             continue
 
         try:
@@ -239,9 +265,9 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
             continue
 
         # Per-fragment image scale: ratio of actual loaded width to canvas width
-        img_scale = export_img.width / float(CANVAS_IMAGE_WIDTH)
+        img_scale = export_img.width / float(canvas_width)
 
-        # Apply crop (crop values are in ~800px canvas-pixel space)
+        # Apply crop (crop values are in the pixels of the canvas's image)
         ct = int(frag.crop_top * img_scale)
         cb = int(frag.crop_bottom * img_scale)
         cl = int(frag.crop_left * img_scale)
