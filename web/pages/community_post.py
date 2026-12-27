@@ -23,7 +23,7 @@ from web.auth_state import GlobalAuthState, create_login_dialog, return_here
 from web.bounded_io import bounded_io_bound
 from web.client_guard import client_gone, show_load_error
 from web.clipboard import copy_text_to_clipboard
-from web.community_feed import QUESTION, CorrectedManuscript, Place, Post
+from web.community_feed import QUESTION, CorrectedManuscript, Place, Post, volume_of
 from web.components.changed_words import draw_changes
 from web.components.typography import h1, h2
 from web.pages.community import READS
@@ -46,10 +46,16 @@ _KEPT_ANSWER = 'community_answer'
 
 
 def pages_of(sys_id: str, volume: str = '') -> int:
-    """How many images the manuscript, or this volume of it, has; 0 when it is not known. Blocking."""
-    from web.services import get_service
-    page = get_service().get_browse_page(sys_id, p_num=1, volume_ie=volume or None)
-    return page.total_pages if page else 0
+    """How many images the manuscript, or this volume of it, has; 0 when it is not known now, so not to be
+    kept. With several volumes and none named, the first's. Blocking (the index; the library, where there is
+    no transcription): on a thread."""
+    from genizah_core import resolve_volume_suffix
+    from shared.shelfmark_tree_details import image_count
+    from web.state import state
+    if not state.is_ready():
+        return 0
+    volume = volume or volume_of(sys_id, None)
+    return image_count(sys_id, state.meta_mgr, state.searcher, volume, resolve_volume_suffix(sys_id, volume))
 
 
 class PictureBox:
@@ -114,7 +120,7 @@ class PictureBox:
         except Exception as e:
             logger.info('the images of %s could not be counted: %s', sys_id, e)
             return
-        if sys_id == self._place.sys_id and not client_gone(self._frame):
+        if (sys_id, volume) == (self._place.sys_id, self._place.volume) and not client_gone(self._frame):
             self._total = total or 0
             self._draw()
 

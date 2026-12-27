@@ -15,12 +15,14 @@ from postgrest.exceptions import APIError
 
 import web.auth_state as auth_state
 import web.supabase_client as supabase_client
+from tests.image_count_fakes import SYS, VOLUMES, Library, index_of
 from tests.test_discovery_replies import _MISSING_TABLE, _FakeSupabase
 from web.community_feed import Author, CorrectedManuscript, CorrectedPage, Place, Post
 from web.pages import community_parts, community_post
 from web.translations import tr
 
 _paths = itertools.count()
+PAGES_OF = community_post.pages_of           # the ``site`` fixture puts a stand-in in its place
 QUESTION = Post(id=7, kind='question', title='What is this text?', text='First part\n\nSecond part',
                 author=Author('u1', 'Ruth Example', 'A Library'), created_at='2026-11-19T10:00:00+00:00')
 REPLIES = [
@@ -46,7 +48,7 @@ def site(monkeypatch):
     monkeypatch.setattr(supabase_client, '_discovery_responses_ready', None)
     monkeypatch.setattr(community_post, 'get_user_client', lambda: s.db)
     monkeypatch.setattr(community_post, 'bounded_io_bound', run_now)
-    monkeypatch.setattr(community_post, 'pages_of', lambda _sys_id: 0)
+    monkeypatch.setattr(community_post, 'pages_of', lambda _sys_id, _volume='': 0)
     monkeypatch.setattr(auth_state.GlobalAuthState, 'is_logged_in', staticmethod(lambda: bool(s.user)))
     monkeypatch.setattr(auth_state.GlobalAuthState, 'get_user_id', staticmethod(lambda: s.user))
     monkeypatch.setattr(auth_state.GlobalAuthState, 'is_admin', staticmethod(lambda: s.admin))
@@ -237,6 +239,41 @@ def test_a_change_that_changed_nothing_says_so_and_stays(site):
     ('Part 12 of the book, from "חלילה ליוצרם" to "להכניע היקר לזולל", with added clauses', 'ltr'), ('', 'ltr')])
 def test_a_text_runs_as_most_of_its_letters_do(text, direction):
     assert community_parts.direction(text) == direction
+
+
+@pytest.mark.parametrize('pages,volume,last', [({}, '', 3), ({'IE10': (1, 2, 4)}, '', 4),
+                                               ({'IE10': range(1, 9), 'IE20': (2, 3)}, 'IE20', 3),
+                                               ({'IE10': (1, 2, 3, 4), 'IE20': (1, 2)}, '', 4)])
+def test_the_arrows_reach_the_last_image(site, monkeypatch, pages, volume, last):
+    """Without a transcription, past an image the index skips, in a volume, and in the first where none is named."""
+    from web.state import state
+    library = Library({1: 3})
+    monkeypatch.setattr(community_post, 'pages_of', PAGES_OF)
+    monkeypatch.setattr('genizah_core.get_volumes_for_sys_id', lambda _s: VOLUMES)
+    monkeypatch.setattr(state, 'searcher', index_of(pages, library))
+    monkeypatch.setattr(state, 'meta_mgr', library)
+
+    async def forward(box):
+        await box._count_pages()
+        assert box._arrows.visible
+        for _press in range(12):
+            box._step(1)
+        assert (box._place.page, box._total, box._next.enabled) == (last, last, False)
+    site.draw(community_post.PictureBox, (Place(SYS, 'T-S AS 9.9', None, volume),), then=forward)
+
+
+def test_a_count_that_comes_after_the_reader_went_to_another_volume_is_not_its_count(site, monkeypatch):
+    first, second = (Place(SYS, 'T-S AS 9.9', 1, ie) for ie in ('IE10', 'IE20'))
+    monkeypatch.setattr('genizah_core.get_volumes_for_sys_id', lambda _s: VOLUMES)
+
+    async def go_on(box):
+        def slow(_sys_id, _volume):
+            box._place = second                         # chosen while the first is counted
+            return 9
+        monkeypatch.setattr(community_post, 'pages_of', slow)
+        await box._count_pages()
+        assert box._total == 0
+    site.draw(community_post.PictureBox, (first, second), then=go_on)
 
 
 # --- what a reader wrote, as HTML -------------------------------------------------------------------

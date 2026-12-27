@@ -23,7 +23,7 @@ from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web import community_feed as feed
 from web.auth_state import GlobalAuthState, create_login_dialog, return_here
 from web.client_guard import client_gone
-from web.community_feed import FINDING, IDENTIFICATION, QUESTION, Author, Place, Post
+from web.community_feed import FINDING, IDENTIFICATION, QUESTION, Author, Place, Post, volume_of
 from web.components.shelf_pick import shelf_pick_button
 from web.components.typography import h1, h2
 from web.io_bound_result import INTERRUPTED, io_bound
@@ -72,7 +72,8 @@ class ShareForm:
         self.kind = kept.get('kind') or (post.kind if post else kind if kind in KIND_WORDS else IDENTIFICATION)
         self.places: list[Place] = list(post.places) if post else places or [
             Place(*entry) for entry in kept.get('places') or ()]
-        self.totals: dict[tuple, int] = {}      # (manuscript, volume) -> its images
+        self.totals: dict[tuple, int] = {}      # (manuscript, volume) -> its images, once known
+        self.counting: set[tuple] = set()
         with ui.element('div').classes('cm-form'):
             h1(tr('Edit the post') if post else tr('Share with the community'), classes='cm-h1')
             self._draw_kinds()
@@ -233,11 +234,12 @@ class ShareForm:
                         ui.label(record_library(get_language(), describe(place.sys_id)[2])).classes('cm-soft')
                         if place.volume:
                             ui.label(f'{tr("Volume")} {place.volume_number}').classes('cm-soft')
-                        total = self.totals.get((place.sys_id, place.volume), 0)
-                        if total > 1:
-                            ui.select({None: tr('The whole manuscript'),
-                                       **{n: f'{tr("Image")} {n}' for n in range(1, total + 1)}},
-                                      value=place.page if (place.page or 0) <= total else None,
+                        numbers = list(range(1, self.totals.get((place.sys_id, place.volume), 0) + 1))
+                        if (place.page or 0) > len(numbers):
+                            numbers.append(place.page)          # it is posted, so it is shown
+                        if numbers not in ([], [1]):
+                            ui.select({None: tr('The whole manuscript'), **{n: f'{tr("Image")} {n}' for n in numbers}},
+                                      value=place.page if place.page in numbers else None,
                                       on_change=lambda e, p=place: self._set_page(p, e.value)).props(
                                 f'outlined dense options-dense aria-label="{tr("Image number")}"')
                     ui.button(tr('Remove'), icon='close', on_click=lambda _e, p=place: self._remove(p)).props(
@@ -245,17 +247,23 @@ class ShareForm:
         ui.timer(0, self._count_images, once=True)
 
     async def _count_images(self) -> None:
-        """How many images each manuscript has, for its choice of one; asked once each."""
+        """How many images each manuscript has, for its choice of one. One that is not known now is asked for
+        again when the manuscripts are next drawn."""
         news = False
         for key in [(p.sys_id, p.volume) for p in self.places if p.sys_id]:
-            if key in self.totals:
+            if key in self.totals or key in self.counting:
                 continue
-            self.totals[key] = 0
+            self.counting.add(key)
             try:
-                self.totals[key] = await run.io_bound(pages_of, *key) or 0
+                total = await run.io_bound(pages_of, *key)
             except Exception as e:
                 logger.info('the images of %s could not be counted: %s', key[0], e)
-            news = news or self.totals[key] > 1
+                continue
+            finally:
+                self.counting.discard(key)
+            if total:
+                self.totals[key] = total
+                news = news or total > 1
         if news and not client_gone(self.manuscripts):
             self._draw_manuscripts()
 
@@ -299,8 +307,12 @@ class ShareForm:
             return_here(SHARE_URL)
             create_login_dialog().open()
             return
+        # An image chosen here is the first volume's where none is named; one that was in the post stays as it was
+        there = self.post.places if self.post else ()
+        places = [replace(p, volume=p.volume or volume_of(p.sys_id, None)) if p.page and p not in there else p
+                  for p in self.places]
         shelfmarks = [{'document_id': p.sys_id, 'shelfmark': p.shelfmark, 'page_number': p.page,
-                       **({'ie_id': p.volume} if p.volume else {})} for p in self.places]
+                       **({'ie_id': p.volume} if p.volume else {})} for p in places]
         self.send.disable()             # a second press while the first is on its way posted it twice
         try:
             if self.post:

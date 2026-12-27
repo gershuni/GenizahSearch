@@ -137,7 +137,7 @@ def test_the_form_opens_with_what_the_window_handed_over(served, monkeypatch):  
     monkeypatch.setattr(share, 'safe_user_pop', lambda key, default=None: kept.pop(key, default))
     monkeypatch.setattr(share.ui.navigate, 'to', lambda _url: None)
     share.write_about(QUESTION, [Place(MS_A, 'T-S AS 2.1', 2)], 'Who wrote this?')
-    monkeypatch.setattr(share, 'pages_of', lambda _sys_id: 1)
+    monkeypatch.setattr(share, 'pages_of', lambda _sys_id, _volume='': 1)
 
     async def steps(user):
         await _open(user, '/_test/share')

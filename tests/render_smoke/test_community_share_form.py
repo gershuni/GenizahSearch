@@ -3,9 +3,13 @@
 User simulation. What it would write is recorded by a stand-in; nothing here reaches the database."""
 from __future__ import annotations
 
+import threading
+from dataclasses import replace
+
 import pytest
 from nicegui import ui
 
+from tests.image_count_fakes import SYS, VOLUMES, Library, index_of
 from tests.render_smoke.test_search_url_open_dispatch import _app, _run
 from tests.render_smoke.test_shelf_pick_discovery_comment_hosts import (
     ANSWER, PICK, PICKED_SYS, _all, _button, _by_testid, _click, _open, _until, served)  # noqa: F401 (a fixture)
@@ -26,9 +30,10 @@ def _share_page(kind: str = '', sys_id: str = '', page: int | None = None):
 
 
 @ui.page('/_test/edit')
-def _edit_page():
+def _edit_page(sys_id: str = '', page: int | None = None):
+    """``POST``, or the same about another manuscript."""
     from web.pages.community_share import create_edit_page
-    create_edit_page(POST)
+    create_edit_page(replace(POST, places=(Place(sys_id, 'T-S AS 9.9', page),)) if sys_id else POST)
 
 
 @pytest.fixture
@@ -75,9 +80,12 @@ def _preview(user):
     return next(e.content for e in _all(user) if isinstance(e, ui.html) and 'cm-title' in (e.content or ''))
 
 
-def _go(steps):
+def _go(steps, engine=None):
     async def go():
-        async with _app(object()) as user:
+        async with _app(engine or object()) as user:
+            if engine:
+                from web.state import state
+                state.meta_mgr = engine.meta_mgr        # _app puts the site's own back
             await steps(user)
     _run(go)
 
@@ -188,6 +196,118 @@ def test_only_the_author_gets_the_edit_form(form, monkeypatch):
         await _open(user, '/_test/edit')
         assert not [e for e in _all(user) if isinstance(e, (ui.input, ui.textarea))]
     _go(steps)
+
+
+# --- which image: as many as the manuscript has -------------------------------------------------------
+
+@pytest.fixture
+def counted(form, monkeypatch):
+    """The form with the real count of images, on the index and the library a test gives it."""
+    from web.pages import community_post
+    monkeypatch.setattr(form, 'pages_of', community_post.pages_of)
+    monkeypatch.setattr('genizah_core.get_volumes_for_sys_id', lambda sys_id: VOLUMES if sys_id == SYS else [])
+    return form
+
+
+def _images(user):
+    """The numbers of the images offered for the first manuscript, and the one chosen; None without a choice."""
+    choices = [e for e in _all(user) if isinstance(e, ui.select) and e.props.get('aria-label') == 'Image number']
+    return ([n for n in choices[0].options if n], choices[0].value) if choices else None
+
+
+def _offered(engine, images, path=f'/_test/share?sys_id={SYS}'):
+    async def steps(user):
+        await _open(user, path)
+        await _until(lambda: _images(user) == images, timeout=2)
+        assert _images(user) == images
+    _go(steps, engine)
+
+
+def test_an_image_can_be_chosen_without_a_transcription(counted):
+    library = Library({1: 3})
+    _offered(index_of({}, library), ([1, 2, 3], None))
+    assert library.asked == [1] and threading.main_thread() not in library.threads      # off the event loop
+
+
+def test_the_last_image_is_offered_where_the_index_skips_one(counted):
+    _offered(index_of({'IE10': (1, 2, 4)}, Library({})), ([1, 2, 3, 4], None))
+
+
+@pytest.mark.parametrize('volume,images', [('IE20', [1, 2, 3]), ('IE30', [1, 2])])
+def test_the_images_of_a_volume_are_that_volumes(counted, volume, images):
+    """The second has a page the index skips; the third is not in the index at all."""
+    KEPT[counted._KEPT] = {'places': [[SYS, 'T-S AS 9.9', 2, volume]]}
+    _offered(index_of({'IE10': range(1, 9), 'IE20': (2, 3)}, Library({1: 8, 2: 3, 3: 2})), (images, 2), '/_test/share')
+
+
+THREE_VOLUMES = {'IE10': (1, 2, 3, 4), 'IE20': (1, 2), 'IE30': (1, 2, 3)}
+
+
+def _choose(user, image):
+    next(e for e in _all(user) if isinstance(e, ui.select) and e.props.get('aria-label') == 'Image number').value = image
+
+
+@pytest.mark.parametrize('image,saved', [(3, {'page_number': 3, 'ie_id': 'IE10'}), (None, {'page_number': None})])
+def test_without_a_volume_the_images_are_the_firsts_and_are_posted_with_it(counted, image, saved):
+    """Each volume has its own image 1, so they are not offered as one run."""
+    library = Library({1: 4, 2: 2, 3: 3})
+
+    async def steps(user):
+        await _open(user, f'/_test/share?sys_id={SYS}')
+        assert await _until(lambda: _images(user) == ([1, 2, 3, 4], None))
+        _choose(user, image)
+        title, text = _fields(user)
+        title.value, text.value = 'a letter', 'It names the sender.'
+        _click(user, _button(user, 'Post it'))
+        assert await _until(lambda: 'create' in SAVED)
+    _go(steps, index_of(THREE_VOLUMES, library))
+    [(args, _more)] = SAVED['create']
+    assert args[4] == [{'document_id': SYS, 'shelfmark': 'T-S AS 9.9', **saved}] and library.asked == []
+
+
+@pytest.mark.parametrize('image,saved', [(2, {'page_number': 2}), (3, {'page_number': 3, 'ie_id': 'IE10'})])
+def test_editing_names_a_volume_only_for_an_image_chosen_now(counted, image, saved):
+    """Which volume an older post meant only its writer knew."""
+    async def steps(user):
+        await _open(user, f'/_test/edit?sys_id={SYS}&page=2')
+        assert await _until(lambda: _images(user) == ([1, 2, 3, 4], 2))
+        _choose(user, image)
+        _click(user, _button(user, 'Save'))
+        assert await _until(lambda: 'update' in SAVED)
+    _go(steps, index_of(THREE_VOLUMES, Library({})))
+    assert SAVED['update'][1]['shelfmarks'] == [{'document_id': SYS, 'shelfmark': 'T-S AS 9.9', **saved}]
+
+
+@pytest.mark.parametrize('failing', ['index', 'library'])
+def test_a_count_that_failed_is_asked_for_again(counted, failing):
+    library = Library({1: 3}, down=1 if failing == 'library' else 0)
+    engine, asked = index_of({} if failing == 'library' else {'IE10': (1, 2, 3)}, library), []
+    answer = engine.get_browse_page
+
+    def get_browse_page(sys_id, **which):
+        asked.append(sys_id)
+        if failing == 'index' and len(asked) == 1:
+            raise OSError('the index is being replaced')
+        return answer(sys_id, **which)
+    engine.get_browse_page = get_browse_page
+
+    async def steps(user):
+        await _open(user, f'/_test/share?sys_id={SYS}')
+        assert await _until(lambda: asked)
+        await _until(lambda: _images(user), timeout=0.3)
+        assert _images(user) is None
+        ANSWER['selection'] = {'sys_id': PICKED_SYS, 'shelfmark': 'T-S AS 2.2', 'placement_id': 'x'}
+        _click(user, _by_testid(user, 'community-shelf-pick')[0])       # the manuscripts are drawn again
+        assert await _until(lambda: _images(user) == ([1, 2, 3], None))
+    _go(steps, engine)
+
+
+@pytest.mark.parametrize('pages,page,images', [
+    ({}, 3, ([3], 3)), ({'IE10': (1, 2)}, 9999999, ([1, 2, 9999999], 9999999)), ({'IE10': (1, 2)}, 0, ([1, 2], None))])
+def test_the_image_the_form_was_opened_on_is_shown_though_it_was_not_counted(counted, pages, page, images):
+    """It is posted, so the reader sees it and can take it back. Its number is from the address: it does not
+    say how many images there are."""
+    _offered(index_of(pages, Library({})), images, f'/_test/share?sys_id={SYS}&page={page}')
 
 
 def test_the_insert_keeps_every_manuscripts_id(monkeypatch):

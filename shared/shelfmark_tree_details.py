@@ -18,8 +18,8 @@ What only the community database knows -- the joins readers made and their comme
 reads with its own client, off the UI thread, and adds: ``add_joins`` (one partner once, its
 sources named) and ``details['comments']``.
 
-``thumbnail_url`` and ``page_image_urls`` are apart: finding a manuscript's images may ask NLI for
-its image ids, so a picker shows the text first and the image when it comes.
+``thumbnail_url``, ``page_image_urls`` and ``image_count`` are apart: finding a manuscript's images may
+ask NLI for its image ids, so a picker shows the text first and the image when it comes.
 
 Pure: no Qt, no NiceGUI.
 """
@@ -330,19 +330,39 @@ def thumbnail_url(sys_id: str, meta_mgr: Any, width: int = 400) -> str:
         return ''
 
 
-def page_image_urls(sys_id: str, meta_mgr: Any, width: int = 400) -> list:
+def page_image_urls(sys_id: str, meta_mgr: Any, width: int = 400, volume: int = 1) -> list:
     """Every image of the manuscript, in its order, ``width`` pixels wide, from NLI's image server (the
     list Browse shows: ``MetadataManager.fetch_volume_manifest``); [] when it has none or the lookup
-    fails. Asks NLI for the manifest when it is not kept: call it off the UI thread."""
+    fails. *volume*: which one, as readers count them (each has its own images). Asks NLI for the manifest
+    when it is not kept: call it off the UI thread."""
     if not sys_id or meta_mgr is None:
         return []
     try:
-        images = (meta_mgr.fetch_volume_manifest(sys_id, 1) or {}).get('images_nli') or []
+        images = (meta_mgr.fetch_volume_manifest(sys_id, volume) or {}).get('images_nli') or []
     except Exception as exc:   # noqa: BLE001 -- the first image alone, never a crash
         logger.debug("shelf details: no image list for %s: %s", sys_id, exc)
         return []
     return [f"{image['url']}/full/{int(width)},/0/default.jpg" for image in images
             if isinstance(image, dict) and image.get('url')]
+
+
+def image_count(sys_id: str, meta_mgr: Any, searcher: Any, volume_ie: str = '', volume: int = 1) -> int:
+    """How many images the manuscript has, or its volume *volume_ie* (*volume*: which one, as readers count
+    them), numbered as Browse numbers them. 0: not known now, so not to be kept. Each volume has its own
+    image 1: with none named, the first is counted, and the caller names it where it is known
+    (``volume_of(sys_id, None)``). *searcher*: the index (``SearchEngine.get_browse_page``). Reads the index,
+    and asks NLI where that does not say: call it off the UI thread."""
+    def page(**which: Any) -> dict:
+        return searcher.get_browse_page(sys_id, volume_ie=volume_ie or None, **which) or {} if searcher else {}
+    first = page(p_num=1)
+    pages = first.get('total_pages') or 0
+    if volume_ie and first.get('volume_ie', volume_ie) != volume_ie:
+        pages = 0                       # the index lacks this volume, and answered with the others' pages
+    last = page(absolute_index=pages - 1).get('p_num') or 0 if pages else 0
+    # No transcription, or numbers that repeat (volumes nobody named, run together): the library's list
+    if not pages or (last < pages and not volume_ie):
+        return len(page_image_urls(sys_id, meta_mgr, volume=volume or 1))
+    return max(pages, last)             # an image without text has no page
 
 
 #: The quick look's picture: asked for at a width that fills its box, in steps (an address seen again
