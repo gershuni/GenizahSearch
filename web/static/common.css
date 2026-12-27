@@ -106,6 +106,11 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [tabindex=
     outline-color: var(--primary-400) !important;
 }
 
+/* The ring is the keyboard's. After a tap Quasar moves the focus by script, to the button's inside, to a menu
+   that opened or back from it, and the browser would frame that in green. shortcuts.js marks the page while the
+   last thing used was a finger, and takes the mark off when a key moves the focus. */
+:root[data-by-touch] :focus-visible { outline: none !important; }
+
 /* ========================================================================
    Link Color Override — WCAG AA contrast (4.5:1 on white)
    Quasar default #5898d4 is 3.06:1 on white — fails AA.

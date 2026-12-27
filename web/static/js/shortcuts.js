@@ -15,6 +15,9 @@
  * or with Ctrl, Alt or Cmd (those are the browser's). Both answer the key's
  * character and its physical key, so they work on a Hebrew layout too: there
  * the "/" key types ".", and "/" is on the Q key.
+ *
+ * It also marks the page `data-by-touch` while the last thing the reader used was a finger or a pen:
+ * common.css then draws no keyboard ring on what a script gives the focus.
  */
 (function () {
   'use strict';
@@ -22,6 +25,15 @@
   var TRIGGER = '.gs-shortcuts-trigger';
   var EVENT = 'gs-shortcuts';
   var PRIMARY = '[data-gs-primary-search]';
+
+  var root = document.documentElement;
+  document.addEventListener('pointerdown', function (event) {
+    root.toggleAttribute('data-by-touch', event.pointerType === 'touch' || event.pointerType === 'pen');
+  }, { capture: true, passive: true });
+  // In a box the keys may be a phone's own keyboard, which moves nothing: only the ones that do count there.
+  document.addEventListener('keydown', function (event) {
+    if (!inABox(event.target) || /^(Tab|Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/.test(event.key)) root.removeAttribute('data-by-touch');
+  }, true);
 
   function inABox(el) {
     if (!el || el.nodeType !== 1) return false;
