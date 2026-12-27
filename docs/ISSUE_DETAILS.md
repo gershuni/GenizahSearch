@@ -371,26 +371,6 @@ Where: `docs/guides/SUPABASE_GUIDE.md`
 
 Details are kept in the private tracker.
 
-## GS-32
-
-**Desktop discovery responses are stubs** · P2 · Accounts and community · ❌ Open · opened 2026-09-25
-
-Where: `desktop/supabase_corrections_client.py::add_discovery_response/get_discovery_responses`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
-
-- **Issue:** **Desktop discovery responses are stubs**
-- **File:** `desktop/supabase_corrections_client.py::add_discovery_response`/`get_discovery_responses`, `desktop/corrections_ui.py::DiscoveryDetailDialog`
-- **Status:** ❌ Open (2026-09-25)
-- **Notes:** Posting a response always fails with an untranslated English error; the header always says "Responses (0)" and "No responses yet" shows even when web users replied (the web reads and writes `discovery_responses`, `web/supabase_client.py`). Reachable from the discoveries list (double-click, context-menu Edit) and the feed dialog. Fix: mirror the web client after checking the live table's columns and RLS (no DDL in the repo).
-
-*Triage 2026-10-25:* still open. desktop/supabase_corrections_client.py:1981-1995: add_discovery_response returns (None, 'Discovery responses not implemented in Supabase schema') and get_discovery_responses returns [] unconditionally.
-
-*Recheck 2026-12-10:* still stubs (`add_discovery_response` / `get_discovery_responses`). The table now exists in the
-repository (`migrations/create_discovery_responses_table.sql`, v11.5.3), so the stub's reason
-and the "no DDL in the repo" above are out of date, and mirroring the web client is now
-straightforward.
-
 ## GS-33
 
 **Admins cannot see or un-hide another user's hidden discovery, and both apps report success** · P2 · Accounts and community · ❌ Open · opened 2026-09-25
@@ -1029,23 +1009,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** On every corner-button update while logged in (none after a log-out), and on a Logout click, before the log-out starts. Pre-existing.
 
 *Triage 2026-10-25:* still open. supabase_corrections_client.py:586-595 calls client.auth.get_user() (an HTTP call); genizah_app.py:2687 (_update_corner_login_state) and 2779 (_corner_login_clicked, now the account menu) call it directly on the UI thread. No change since e051d29e.
-
-## GS-79
-
-**After a log-out a panel with nothing cached says "Offline - no cached data available"** · P3 · Desktop app · ❌ Open · opened 2026-09-27
-
-Where: `desktop/community_refresh.py::_show_cached` (via `refresh_community_panels(cached_only=True)` from `genizah_app.py::_finish_logout`)
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **After a log-out a panel with nothing cached says "Offline - no cached data available"**
-- **File:** `genizah_app.py::_refresh_community_panels` (`cached_only`)
-- **Status:** ❌ Open (2026-09-27)
-- **Notes:** Although the computer may be online; the next ordinary refresh replaces it.
-
-*Triage 2026-10-25:* still open. genizah_app.py:2941 (_finish_logout) calls _refresh_community_panels(cached_only=True) -> skip_api_calls=True; each panel then shows the 'Offline - no cached data available' item when it has no cache (15466, 15614, 15735, 16030 and the else branches).
-
-*Recheck 2026-12-10:* still real; the logic moved to `desktop/community_refresh.py::_show_cached`.
 
 ## GS-80
 
@@ -1924,23 +1887,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Recheck 2026-12-10:* moved to the backlog's deferred defects. Only renames made before 9.4.0 and never uploaded:
 `take_name` takes the website's name when `list_name_unsent` is not set. An upgrade leftover.
-
-## GS-145
-
-**Desktop discovery authors cannot edit or delete their own discovery** · P3 · Accounts and community · ❌ Open · opened 2026-09-25
-
-Where: `desktop/supabase_corrections_client.py::_parse_discovery` (no `author_id`), `User.id = hash(user_id)`; `desktop/corrections_ui.py:1607`, `:1747`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
-
-- **Issue:** **Desktop discovery authors cannot edit or delete their own discovery**
-- **File:** `desktop/supabase_corrections_client.py::_parse_discovery`, `desktop/corrections_ui.py` (`is_author`)
-- **Status:** ❌ Open (2026-09-25)
-- **Notes:** `_parse_discovery` never sets `author_id`, so `is_author` is always False for non-admins; `User.id` is also `hash(uuid) % 10**9`, which is not stable across runs. Compare UUIDs.
-
-*Triage 2026-10-25:* still open. _parse_discovery (1397-1416) still builds Discovery with no author_id (dataclass default None, line 176); User.id is still hash(user_id) % 10**9 (779, 793); corrections_ui.py:1606 still compares current_user.id == d.author_id. 624d173f (10-21) fixed Correction.author_id only, not Discovery.
-
-*Recheck 2026-12-10:* still open; `_parse_discovery` is now :1543-1567 (the row's :1392 is `_parse_comment`), and the comparisons are at `corrections_ui.py:1607` and :1747.
 
 ## GS-146
 

@@ -17,9 +17,9 @@ from PyQt6.QtWidgets import QCheckBox, QComboBox, QDialog, QLabel, QMainWindow, 
 import genizah_app
 import genizah_core
 from desktop import community_actions as actions
-from desktop import community_pictures as pictures
 from desktop import community_share as share_module
 from desktop import corrections_ui, result_dialog
+from shared import shelfmark_tree_details
 from shared.community import FINDING, IDENTIFICATION, QUESTION, Place, places_of
 from shared.community_words import COMMENT
 from tests.community_fakes import ME, MS_A, MS_B, NAMES, OTHER, Db, note, post, refuse_real_clients
@@ -466,7 +466,7 @@ def test_a_manuscript_without_a_transcription_offers_its_images_too(window, monk
     """The index has no page of it: no image could be chosen, or none past the one Browse was on."""
     window.searcher.numbers = {MS_A: ()}
     asked = []
-    monkeypatch.setattr(pictures, 'page_image_urls', lambda sys_id, _meta, _width, volume: (
+    monkeypatch.setattr(shelfmark_tree_details, 'page_image_urls', lambda sys_id, _meta, volume: (
         asked.append((sys_id, volume, threading.current_thread() is UI)), [f'https://example.org/{n}' for n in range(5)])[1])
     images = _images(form(window, places=(Place(MS_A, NAMES[MS_A], page),)))
     assert images.count() == 6 and images.currentIndex() == (page or 0) and asked == [(MS_A, 1, False)]
@@ -511,12 +511,19 @@ def test_the_last_image_is_offered_where_the_index_skips_one(window):
     assert _images(form(window, places=(Place(MS_A, NAMES[MS_A]),))).itemText(4) == 'Image 4'
 
 
+def test_volumes_nobody_named_offer_the_images_of_the_first(window, monkeypatch):
+    """The list of volumes does not know them all: their pages come in one run, and five images were offered for three."""
+    window.searcher.numbers = {MS_A: (1, 1, 2, 2, 3)}
+    monkeypatch.setattr(shelfmark_tree_details, 'page_image_urls', lambda _sys_id, _meta, volume: ['https://example.org/1'] * 3)
+    assert _images(form(window, places=(Place(MS_A, NAMES[MS_A]),))).count() == 1 + 3
+
+
 def test_images_that_could_not_be_counted_are_asked_for_again(window, monkeypatch):
     window.searcher.numbers = {MS_A: ()}
-    monkeypatch.setattr(pictures, 'page_image_urls', lambda *_a: [])
+    monkeypatch.setattr(shelfmark_tree_details, 'page_image_urls', lambda *_a, **_k: [])
     dialog = form(window, places=(Place(MS_A, NAMES[MS_A], 2),))
     assert _images(dialog).count() == 3 and dialog.totals == {}
-    monkeypatch.setattr(pictures, 'page_image_urls', lambda *_a: ['https://example.org/1'] * 4)
+    monkeypatch.setattr(shelfmark_tree_details, 'page_image_urls', lambda *_a, **_k: ['https://example.org/1'] * 4)
     dialog._draw_manuscripts()
     settle()
     assert _images(dialog).count() == 5

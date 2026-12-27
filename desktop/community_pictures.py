@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import QApplication
 
 import desktop.widgets.shelfmark_tree_picker as shelf_picker
 from shared.community import Place, volume_of
-from shared.shelfmark_tree_details import page_image_urls
+from shared.shelfmark_tree_details import image_count, page_image_urls
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
 AT_ONCE = 3
@@ -62,14 +62,9 @@ def images_of(place: Place, meta: Any, searcher: Any) -> int:
     """How many images the manuscript of *place* has, or its volume, as Browse numbers them; 0 when not known.
     Where there are several volumes and none is named, the first: each has its own image 1.
     Blocking (the index; network where there is no transcription): on a thread."""
+    from genizah_core import resolve_volume_suffix
     volume = place.volume or volume_of(place.sys_id, None)
-
-    def page(**which: Any) -> dict:
-        return searcher.get_browse_page(place.sys_id, volume_ie=volume or None, **which) or {} if searcher else {}
-    pages = page(p_num=1).get('total_pages') or 0
-    if not pages:                       # no transcription: the library's list
-        return len(page_image_urls(place.sys_id, meta, ROW, place.volume_number or 1))
-    return max(pages, page(absolute_index=pages - 1).get('p_num') or 0)     # an image without text has no page
+    return image_count(place.sys_id, meta, searcher, volume, resolve_volume_suffix(place.sys_id, volume))
 
 
 class Pictures(QObject):

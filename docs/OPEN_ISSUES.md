@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-25 (archived GS-304, GS-305, GS-306, GS-326). 175 open: P1 0, P2 30, P3 145.
+> **Last Updated:** 2026-12-27 (archived GS-32, GS-79, GS-145). 172 open: P1 0, P2 29, P3 143.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -24,16 +24,16 @@ the private repository; grep only).
 |------|------|------|------|------|
 | Search | 0 | 4 | 21 | 25 |
 | Browse and viewer | 0 | 3 | 7 | 10 |
-| Desktop app | 0 | 4 | 32 | 36 |
+| Desktop app | 0 | 4 | 31 | 35 |
 | Website | 0 | 5 | 30 | 35 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
-| Accounts and community | 0 | 7 | 23 | 30 |
+| Accounts and community | 0 | 6 | 22 | 28 |
 | Data and sidecars | 0 | 2 | 12 | 14 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 1 | 1 |
 | Server and operations | 0 | 1 | 1 | 2 |
-| **Total** | **0** | **30** | **145** | **175** |
+| **Total** | **0** | **29** | **143** | **172** |
 
 ## P1 - Critical
 
@@ -98,7 +98,6 @@ _None open._
 | [GS-28](ISSUE_DETAILS.md#gs-28) | List sync: an edit made during an upload can settle differently from the same edit made just after it, losing a website entry | `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 14) | 2026-10-25 | ❌ Open |
 | [GS-30](ISSUE_DETAILS.md#gs-30) | Hardening follow-up (community data) | `supabase_setup.sql` | 2026-10-20 | ❌ Open |
 | [GS-31](ISSUE_DETAILS.md#gs-31) | Hardening follow-up (joins policies) | `docs/guides/SUPABASE_GUIDE.md` | 2026-10-20 | ❌ Open |
-| [GS-32](ISSUE_DETAILS.md#gs-32) | Desktop discovery responses are stubs | `desktop/supabase_corrections_client.py::add_discovery_response/get_discovery_responses` | 2026-09-25 | ❌ Open |
 | [GS-33](ISSUE_DETAILS.md#gs-33) | Admins cannot see or un-hide another user's hidden discovery, and both apps report success | `supabase_setup.sql` discoveries SELECT policy | 2026-09-25 | ❌ Open |
 | [GS-34](ISSUE_DETAILS.md#gs-34) | The `/corrections` Review tab only works for admins: reviewers and editors cannot approve or reject someone else's correction | `web/pages/corrections.py` (Review tab), `supabase_setup.sql` corrections UPDATE policy | 2026-09-25 | ❌ Open |
 | [GS-35](ISSUE_DETAILS.md#gs-35) | A resubmitted identification review replaces the published one: it disappears until approved again, and the earlier text is lost | `scripts/create_identification_reviews_beta.sql:201-217` | 2026-09-25 | ❌ Open |
@@ -183,7 +182,6 @@ _None open._
 | [GS-75](ISSUE_DETAILS.md#gs-75) | Fragment Puzzle follow-ups after the 2026-09-27 work-loss fix | `desktop/puzzle.py`, `desktop/corrections_ui.py`, `web/pages/puzzle.py` | 2026-09-27 | ❌ Open |
 | [GS-76](ISSUE_DETAILS.md#gs-76) | Desktop threads: browse PGP/enrich/volume workers replaced while running, worker-capturing finished lambdas, Compare/card image races, Lab close leaves search/enrich running, unbounded quit | `genizah_app.py` (`enrich_browse_worker`, `_browse_pgp_worker`, `_volume_manifest_worker`, `closeEvent`); `desktop/join_workbench.py`; `desktop/viewers.py::stop_threads`; `desktop/browse_prefetch.py`, `desktop/catalog_search.py`, `desktop/empty_search_offers.py` | 2026-09-27 | ❌ Partly fixed |
 | [GS-77](ISSUE_DETAILS.md#gs-77) | `is_logged_in()` is a network request on the UI thread | `desktop/supabase_corrections_client.py::is_logged_in`; `genizah_app.py::_update_corner_login_state` | 2026-09-27 | ❌ Open |
-| [GS-79](ISSUE_DETAILS.md#gs-79) | After a log-out a panel with nothing cached says "Offline - no cached data available" | `desktop/community_refresh.py::_show_cached` (via `refresh_community_panels(cached_only=True)` from `genizah_app.py::_finish_logout`) | 2026-09-27 | ❌ Open |
 | [GS-80](ISSUE_DETAILS.md#gs-80) | The "already in sync" check at log-in ignores whose cloud ids the lists hold | `genizah_app.py::_on_lists_preview` | 2026-09-27 | ❌ Open |
 | [GS-81](ISSUE_DETAILS.md#gs-81) | "Notes that differ" also counts entries whose tags differ | `genizah_app.py::_sync_note_lines`, `shared/lists_sync.py::count_differing_notes` | 2026-09-27 | ❌ Open |
 | [GS-82](ISSUE_DETAILS.md#gs-82) | The desktop note field is one line, so a note holding both versions shows as one | `genizah_app.py` (`lists_detail_note`, a `QLineEdit`) | 2026-09-27 | ❌ Open |
@@ -272,7 +270,6 @@ _None open._
 | [GS-138](ISSUE_DETAILS.md#gs-138) | A list Move made on another computer becomes a copy: this computer's next upload re-inserts the entry in the old list | `shared/lists_sync.py` | 2026-09-27 | ❌ Open |
 | [GS-139](ISSUE_DETAILS.md#gs-139) | Duplicate list names stay duplicated on the website | `shared/lists_manager.py::merge_duplicate_group`, `shared/lists_sync.py::_map_lists` | 2026-09-27 | ❌ Open |
 | [GS-140](ISSUE_DETAILS.md#gs-140) | Rows the desktop never records come back, marked, after their text is deleted here | `shared/lists_sync.py::_reconcile` | 2026-09-27 | ❌ Open |
-| [GS-145](ISSUE_DETAILS.md#gs-145) | Desktop discovery authors cannot edit or delete their own discovery | `desktop/supabase_corrections_client.py::_parse_discovery` (no `author_id`), `User.id = hash(user_id)`; `desktop/corrections_ui.py:1607`, `:1747` | 2026-09-25 | ❌ Open |
 | [GS-146](ISSUE_DETAILS.md#gs-146) | Web /corrections shows the raw English scope badge | `web/pages/corrections.py` (comment card badge) | 2026-09-25 | ❌ Open |
 | [GS-147](ISSUE_DETAILS.md#gs-147) | get_user_client() silently returns the anonymous client when a token refresh fails, so user-scoped reads can look empty | `web/supabase_client.py::get_user_client` (lines 466-475), empty_trash | 2026-09-25 | ❌ Open |
 | [GS-148](ISSUE_DETAILS.md#gs-148) | Star icons show as outline for everyone, signed-in users included | `web/user_lists.py:752-765`; `web/components/add_to_list_dialog.py::get_star_icon` | 2026-09-25 | ❌ Open |
