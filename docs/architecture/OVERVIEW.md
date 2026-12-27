@@ -123,7 +123,9 @@ Curated pointers, not a listing.
   table below). The look is decided in [desktop/theme.py](../../desktop/theme.py): one
   stylesheet built from named colours and sizes, and the button roles (`set_role`: primary, danger,
   quiet), set on each role button and not on the application (an application stylesheet makes Qt
-  size every spin box differently). A new button takes a role, not a style string of its own:
+  size every spin box differently). The application's style is Fusion with check boxes and radio
+  buttons that show in a dark window ([desktop/box_style.py](../../desktop/box_style.py)). A new
+  button takes a role, not a style string of its own:
   [tests/test_desktop_stylesheet_ratchet.py](../../tests/test_desktop_stylesheet_ratchet.py) pins
   the number of `setStyleSheet` calls, which may fall and never rise.
   The text size is decided there too (`set_text_level`, `TEXT_STEPS`): one level, the application

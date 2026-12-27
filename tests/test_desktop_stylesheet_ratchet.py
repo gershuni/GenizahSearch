@@ -39,7 +39,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: (desktop/search_{bars,chips,idle,results_line}.py).
 #: 314: the Community tab is drawn in the window's own theme (desktop/community_*.py), and its eleven
 #: dialogs with their styles are gone.
-PINNED = 314
+#: 313: the Parallels Search results had boxes of their own, on which a tick could not be seen.
+PINNED = 313
 
 
 def _files():

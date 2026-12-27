@@ -14,7 +14,9 @@ How it is used:
   selector when a widget is polished and not again, so a role that changes while the window is
   open (Search becoming Stop, and back) has to go through ``set_role``, which polishes the button
   again.
-* ``apply(app)`` is called once by ``genizah_app.py``, right after ``app.setStyle("Fusion")``: it
+* ``fusion()`` is the style ``genizah_app.py`` gives the application: Fusion, whose check boxes and
+  radio buttons show in a dark window too (``desktop/box_style.py``).
+* ``apply(app)`` is called once by ``genizah_app.py``, right after ``app.setStyle(fusion())``: it
   notes whether the windows are light or dark, and restyles the role buttons when Windows switches
   its app theme while the program is open.
 * The notification bars over the tabs (``desktop/widgets/info_bar.py``) take their look from
@@ -217,6 +219,12 @@ DARK = Shades(
     chip=("#1e3a5f", "#cfe0fd", "#3b6ea5", "#27496f"), chip_not=("#5c1f1f", "#fbd5d5", "#a35050", "#702828"),
     pill_border="#3f7f68",
 )
+
+#: The edge of a check box and of a radio button in a dark window, and of a disabled one, which is the
+#: disabled text's grey (``desktop/box_style.py``). Each is 3:1 or more on the window, on a card, in
+#: a list and in a menu. A light window keeps Fusion's own edge.
+BOX_EDGE = "#9ca3af"
+BOX_EDGE_OFF = DARK.disabled_text
 
 #: The line-break mark (``‖``) inside a results snippet: a grey that reads on either ground.
 LINE_BREAK_MARK = "#888888"
@@ -659,10 +667,16 @@ def is_dark(palette) -> bool:
 _scheme = {"dark": False}
 
 
+def fusion():
+    """The application's style: Fusion, with check boxes and radio buttons that show in a dark window."""
+    from desktop.box_style import BoxStyle
+    return BoxStyle()
+
+
 def apply(app) -> None:
     """Note whether the windows are light or dark, give the role buttons that exist that look,
     and do so again when Windows switches between its light and dark app theme while the program
-    is open. Called once, right after ``app.setStyle("Fusion")``."""
+    is open. Called once, right after ``app.setStyle(fusion())``."""
     _use(app, is_dark(app.palette()))
     changed = getattr(app.styleHints(), "colorSchemeChanged", None)   # Qt 6.5 and later
     if changed is not None and not getattr(app, "_theme_follows_scheme", False):

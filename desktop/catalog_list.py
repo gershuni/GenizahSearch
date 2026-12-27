@@ -358,7 +358,7 @@ class Drawn(QStyledItemDelegate):
 
     def _box(self, painter, option, rect, sys_id, backed=False) -> None:
         box = QStyleOptionViewItem(option)
-        box.rect, box.palette = rect, shelf.box_palette(option.palette)
+        box.rect = rect
         box.state = (box.state & ~QStyle.StateFlag.State_Selected & ~QStyle.StateFlag.State_HasFocus) | (
             QStyle.StateFlag.State_On if sys_id in self.view.chosen else QStyle.StateFlag.State_Off)
         if backed:
@@ -557,7 +557,6 @@ class Boxes(QStyledItemDelegate):
 
     def initStyleOption(self, option, index):  # noqa: N802 - Qt API
         super().initStyleOption(option, index)
-        option.palette = shelf.box_palette(option.palette)
 
 
 class Titled(Boxes):

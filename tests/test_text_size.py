@@ -54,8 +54,8 @@ class _Window:
             self.results_table.setCellWidget(r, 1, MatchCentredSnippet("a <b>b</b> c"))
         self.comp_tree = QTreeWidget()
         self.comp_tree.setColumnCount(2)
-        # The Composition tree's own kind of style sheet: it stops Qt passing a
-        # font on to the cells.
+        # A style sheet on the view itself stops Qt passing a font on to the cells: the harder case,
+        # kept here though the Parallels Search tree has none now.
         self.comp_tree.setStyleSheet("QTreeWidget::indicator { width: 16px; height: 16px; }")
         node = QTreeWidgetItem(self.comp_tree, ["12"])
         self.comp_tree.setItemWidget(node, 1, ContextSnippet("x *y* z"))

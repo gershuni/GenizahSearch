@@ -503,8 +503,8 @@ class MatchCentredSnippet(QWidget):
         super().changeEvent(event)
         if event.type() == QEvent.Type.FontChange:
             # The cell takes the table's font on insertion; measure in it. The
-            # label is given it outright: under a view with a style sheet (the
-            # Composition tree's) Qt does not pass a font on to a cell's children.
+            # label is given it outright: under a view with a style sheet of its own
+            # Qt does not pass a font on to a cell's children.
             if self._label.font() != self.font():
                 self._label.setFont(self.font())
             self._metrics = None

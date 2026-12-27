@@ -444,8 +444,8 @@ def _blocks(tree):
 def test_the_theme_is_applied_right_after_the_fusion_style():
     for block in _blocks(_app_tree()):
         texts = [_dotted(stmt) for stmt in block]
-        if "app.setStyle('Fusion')" in texts:
-            at = texts.index("app.setStyle('Fusion')")
+        if "app.setStyle(theme.fusion())" in texts:
+            at = texts.index("app.setStyle(theme.fusion())")
             assert texts[at + 1] == "theme.apply(app)", texts[at + 1]
             break
     else:

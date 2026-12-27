@@ -1113,19 +1113,6 @@ class _FilterBox(QLineEdit):
             self.setText('')
 
 
-def box_palette(palette: QPalette) -> QPalette:
-    """``palette`` with an unticked box that shows. Fusion (the desktop's style) draws a box's outline
-    in the window's colour, darkened: on a dark theme that is near black on near black, and a box was
-    invisible until ticked (the exclusion pickers' node boxes, the shelfmarks'). On a dark theme the
-    outline is drawn from the text's colour instead; a light theme keeps its own. For the boxes in the
-    lists (``_RowDelegate``): a check box of its own is filled on a dark theme and shows already."""
-    if palette.color(QPalette.ColorRole.Base).lightness() >= 128:
-        return palette
-    out = QPalette(palette)
-    out.setColor(QPalette.ColorRole.Window, palette.color(QPalette.ColorRole.Text))
-    return out
-
-
 class _RowDelegate(QStyledItemDelegate):
     """Rows are chosen whole, and their choice is drawn here: a selected row's cells get the
     highlight behind them, and the style is not told a cell is selected or current. It would mark
@@ -1148,8 +1135,6 @@ class _RowDelegate(QStyledItemDelegate):
             opt.palette.setColor(QPalette.ColorRole.Text, opt.palette.color(QPalette.ColorRole.HighlightedText))
             opt.state &= ~QStyle.StateFlag.State_Selected
         opt.state &= ~QStyle.StateFlag.State_HasFocus
-        if index.data(Qt.ItemDataRole.CheckStateRole) is not None:
-            opt.palette = box_palette(opt.palette)    # an unticked box shows on a dark theme
         marks = index.data(_SIGNS_ROLE)
         if not marks:
             super().paint(painter, opt, index)
@@ -1208,7 +1193,6 @@ class _TileDelegate(QStyledItemDelegate):
         check = index.data(Qt.ItemDataRole.CheckStateRole)
         if check is not None:
             box = QStyleOptionViewItem(option)
-            box.palette = box_palette(palette)
             size = option.widget.style().pixelMetric(QStyle.PixelMetric.PM_IndicatorWidth) if option.widget else 16
             rtl = option.direction == Qt.LayoutDirection.RightToLeft
             box.rect = QRect(pic.right() - size - 4 if rtl else pic.left() + 4, pic.top() + 4, size, size)

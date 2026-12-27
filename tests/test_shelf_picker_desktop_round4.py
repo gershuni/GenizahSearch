@@ -18,10 +18,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication, QListWidget, QListWidgetItem, QStyleFactory, QTableWidget, QTableWidgetItem
+from PyQt6.QtWidgets import QApplication, QListWidget, QListWidgetItem, QTableWidget, QTableWidgetItem
 
 import genizah_core
 import desktop.widgets.shelfmark_tree_picker as picker
+from desktop import theme
 from shared.shelfmark_tree_service import ShelfLeaf, ShelfmarkTreeService
 from tests.shelfmark_tree_fixture import SYS, build_fixture
 
@@ -194,8 +195,8 @@ def _palette(dark):
 
 def _box_contrast(view_kind, dark):
     """The most a pixel of an unticked, unlabelled box differs in lightness from the list's background,
-    drawn by the picker's delegate in Fusion, the desktop's style."""
-    fusion = QStyleFactory.create("Fusion")
+    drawn by the picker's delegate in the desktop's style."""
+    fusion = theme.fusion()
     if view_kind == "table":
         view = QTableWidget(1, 1)
         item = QTableWidgetItem("")
@@ -226,15 +227,14 @@ def _box_contrast(view_kind, dark):
 @pytest.mark.parametrize("view_kind", ["table", "list"])
 def test_an_unticked_box_shows_on_a_dark_theme(view_kind):
     # Seen in the app: the exclusion picker's node boxes (a table) and the shelfmarks' (a list) were
-    # invisible until ticked; Fusion draws the outline in the window's colour, darkened
+    # invisible until ticked; Fusion draws the outline in the window's colour, darkened. The program's
+    # style draws it (desktop/box_style.py): the picker has no colour of its own for it
     most, _style = _box_contrast(view_kind, dark=True)
     assert most >= 100, f"the box's outline is {most} from the background"
 
 
 @pytest.mark.parametrize("view_kind", ["table", "list"])
 def test_a_light_theme_keeps_its_own_box(view_kind):
-    light = _palette(dark=False)
-    assert picker.box_palette(light) is light                             # left as it is
     most, _style = _box_contrast(view_kind, dark=False)
     assert most >= 50
 

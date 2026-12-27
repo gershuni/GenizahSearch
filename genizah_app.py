@@ -6898,12 +6898,6 @@ class GenizahGUI(QMainWindow):
         self.comp_tree.itemExpanded.connect(self.on_comp_tree_item_expanded)
         self.comp_tree.itemCollapsed.connect(self.on_comp_tree_item_collapsed)
         self.comp_tree_updating = False
-        self.comp_tree.setStyleSheet(
-            "QTreeWidget::indicator { width: 16px; height: 16px; }"
-            "QTreeWidget::indicator:unchecked { border: 1px solid #9b9b9b; background: transparent; }"
-            "QTreeWidget::indicator:checked { border: 1px solid #9b9b9b; background: rgba(255, 255, 255, 0.35); }"
-            "QTreeWidget::indicator:indeterminate { border: 1px solid #9b9b9b; background: rgba(255, 255, 255, 0.18); }"
-        )
 
         self.comp_tree.itemDoubleClicked.connect(self.on_comp_item_double_clicked)
         parallels_tab.add_results_menu(self)  # right-click: Open, Search again with the ticked results
@@ -15006,10 +15000,10 @@ class GenizahGUI(QMainWindow):
             font = QFont(view.font())
             font.setPointSizeF(base + self.RESULTS_TEXT_STEPS[level])
             view.setFont(font)
-            # Under a view with a style sheet (the Composition tree) Qt passes
-            # the font on to neither its viewport nor the snippet cells already
-            # in it: the viewport is given it for cells still to come, and the
-            # cells now showing are given it one by one.
+            # Under a view with a style sheet of its own Qt passes the font on to
+            # neither its viewport nor the snippet cells already in it: the
+            # viewport is given it for cells still to come, and the cells now
+            # showing are given it one by one.
             view.viewport().setFont(font)
             for cell in self._snippet_cells(view):
                 cell.setFont(font)
@@ -35016,7 +35010,7 @@ if __name__ == "__main__":
         pass
 
     app = QApplication(sys.argv)
-    app.setStyle("Fusion")
+    app.setStyle(theme.fusion())
     theme.apply(app)   # light or dark, for the button roles (desktop/theme.py)
     # Qt's own buttons (the Yes / No of every QMessageBox.question) in
     # Hebrew; before any dialog, including the "already open" one below.

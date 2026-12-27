@@ -12,6 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
 from PyQt6.QtCore import Qt  # noqa: E402
+from PyQt6.QtGui import QColor  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
     QApplication, QMainWindow, QPushButton, QTabWidget, QTreeWidgetItem, QWidget)
 
@@ -19,6 +20,8 @@ import genizah_app  # noqa: E402
 from desktop import parallels_tab, theme  # noqa: E402
 from genizah_app import GenizahGUI  # noqa: E402
 from genizah_core import tr  # noqa: E402
+from tests.test_box_style_qt import (  # noqa: E402
+    DARK, HALF, LIGHT, OFF, ON, _contrast, _pixels, program_in)
 
 pytestmark = pytest.mark.gui
 
@@ -197,3 +200,26 @@ def test_without_a_hover_the_former_name_is_the_whole_hover():
 
     assert tabs.tabToolTip(0) == tr("Formerly Composition Search")
     assert button.toolTip() == tr("Formerly Composition Search")
+
+
+@pytest.mark.parametrize("colours", [LIGHT, DARK], ids=["light", "dark"])
+def test_a_ticked_result_does_not_look_like_an_unticked_one(colours):
+    """The ticks decide what "Search again" and the exports take. The list had boxes of its own, whose
+    tick was a wash of white: nothing to see on a light window, a grey square on a dark one."""
+    with program_in(colours):
+        w = _window()
+        w.comp_tree_updating = True              # only the drawing is tried here
+        row = QTreeWidgetItem(w.comp_tree, [''])
+        row.setFlags(row.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        w.resize(1200, 800)
+        pictures = {}
+        for state in (OFF, ON, HALF):
+            row.setCheckState(0, state)
+            picture = w.comp_tree.viewport().grab(w.comp_tree.visualItemRect(row)).toImage()
+            assert QColor(picture.pixel(100, 5)).name() == colours["Base"]
+            pictures[state] = _pixels(picture)
+        w.close()
+        w.deleteLater()
+    for one, other, least in ((OFF, ON, 4.5), (OFF, HALF, 3), (HALF, ON, 3)):
+        most = max(_contrast(a, b) for a, b in zip(pictures[one], pictures[other]))
+        assert most >= least, f"{one.name} against {other.name}: {most:.2f}:1"
