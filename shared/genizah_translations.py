@@ -2250,6 +2250,7 @@ TRANSLATIONS = {
     "Visit our website": "בקר באתר שלנו",
     "Download App": "הורד אפליקציה",
     "Get Dicta Genizah Search Pro": "הורדת Dicta Genizah Search Pro",
+    "Download Desktop App": "הורדת Dicta Genizah Search Pro",       # the page's title in the browser's tab
     "Desktop Application": "אפליקציית שולחן עבודה",
     "Download for Windows": "הורד לחלונות",
     "Download for offline research": "הורד למחקר ללא אינטרנט",

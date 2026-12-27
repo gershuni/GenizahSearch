@@ -14,6 +14,7 @@ Now, through web/api.py's own routes (TestClient on init_api_routes, NLI's hosts
 - a manuscript NLI did not answer for is remembered as an outage (503) for as long as it is
   remembered at all, and one NLI has no images for as a miss (404);
 - the same for Cambridge's fallback to NLI's image, and for /api/proxy_image on NLI's hosts;
+- a small image NLI does not give, for either reason, is Cambridge's own where it has the page;
 - a library host (Cambridge, Manchester, JTS, Katz) that times out answers 503 with
   Retry-After, as it does once its breaker is open (it was 500, or 502 for Katz);
 - shared/nli_circuit_breaker.py notes, per thread, the trouble a request met (watch_trouble).
@@ -179,6 +180,64 @@ def test_cambridges_fallback_to_nli_is_404_when_nli_has_none(client, monkeypatch
     entries['entry'] = {}
     _hosts_answer(monkeypatch, _Resp(404))
     assert client.get(f'/api/cambridge_image/{SYS}?page=0').status_code == 404
+
+
+#: NLI's answer of 2026-12-26 for images it has.
+NO_RECORD = _Resp(500, 'text/xml', b'<error><parameter>identifier</parameter><text>The referenced record does not '
+                                   b'exist in our database</text></error>')
+
+
+@pytest.fixture
+def held_by(monkeypatch, client):
+    def set_library(code):
+        monkeypatch.setattr(api.state.meta_mgr, 'csv_bank', {SYS: {'library_code': code}}, raising=False)
+    return set_library
+
+
+def _nli_knows_the_page_but_not_its_image(url):
+    if 'manifest' in url:
+        manifest = _Resp(200, 'application/json')
+        manifest.json = lambda: {'sequences': [{'canvases': [{'images': [{'resource': {'service': {
+            '@id': 'https://iiif.nli.org.il/IIIFv21/FL123456789'}}}]}]}]}
+        return manifest
+    if 'cam.ac.uk' in url:
+        return _Resp(200, 'image/jpeg', b'\xff\xd8' + b'c' * 6000)
+    return _Resp(403) if 'rosetta' in url else NO_RECORD
+
+
+def test_a_small_image_nli_does_not_give_is_cambridges(client, monkeypatch, entries, held_by):
+    held_by('CUL')
+    entries['entry'] = {'images_ext': [{'url': CANVAS['cambridge']}]}
+    _hosts_answer(monkeypatch, _nli_knows_the_page_but_not_its_image)
+    asked = client.get(f'/api/nli_image_by_sysid/{SYS}?page=0&width=300')
+    assert asked.status_code == 307 and asked.headers['cache-control'] == 'no-store'
+    there = asked.headers['location']
+    assert there == f'/api/cambridge_image/{SYS}?page=0&width=300&nli=false'
+    image = client.get(there)
+    assert image.status_code == 200 and image.content.endswith(b'c')
+
+    # A large image is shown as NLI's: it is never another library's; and no other library is asked for one
+    assert client.get(f'/api/nli_image_by_sysid/{SYS}?page=0&width=2000').status_code == 404
+    held_by('RNL')
+    assert client.get(f'/api/nli_image_by_sysid/{SYS}?page=0&width=300').status_code == 404
+
+
+def test_a_small_image_is_cambridges_while_nli_is_closed_off(client, monkeypatch, held_by):
+    held_by('CUL')
+    _hosts_answer(monkeypatch, AssertionError('nothing is asked of NLI while it is closed off'))
+    _open_nli()
+    assert client.get(f'/api/nli_image_by_sysid/{SYS}?page=0&width=300').status_code == 307
+    _is_outage(client.get(f'/api/nli_image_by_sysid/{SYS}?page=0&width=300&suffix=2'))   # another volume's page
+
+
+def test_cambridge_does_not_send_a_small_image_back_to_nli(client, monkeypatch, entries):
+    calls = _hosts_answer(monkeypatch, _Resp(404))
+    entries['entry'] = {}
+    assert client.get(f'/api/cambridge_image/{SYS}?page=0&width=300&nli=false').status_code == 404
+    entries['entry'] = {'images_ext': [{'url': CANVAS['cambridge']}]}
+    monkeypatch.setattr('shared.nli_crossref_service.resolve_cambridge_canvas_for_page', lambda *a, **k: None)
+    assert client.get(f'/api/cambridge_image/{SYS}?page=0&width=300&nli=false').status_code == 404
+    assert calls == []
 
 
 def test_proxy_image_names_its_wait_for_nli(client, monkeypatch):

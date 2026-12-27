@@ -133,3 +133,17 @@ def test_both_readers_get_one_heading_and_the_main_links(site, tmp_path):
             assert plain['h1'] == [heading], (lang, path, plain['h1'])
             assert MAIN - {path} <= set(plain['hrefs']), (lang, path)
             assert rendered['lang'] == plain['lang'] == lang
+
+
+def test_the_download_page_is_titled_in_the_readers_language(site):
+    from web.site_head import titled, tr_in
+    titles = {}
+    for lang in ('en', 'he'):
+        asked = urllib.request.Request(site + '/download', headers={'Accept-Language': lang})
+        with urllib.request.urlopen(asked, timeout=60) as answer:
+            head = answer.read().decode('utf-8').split('</head>')[0]
+        titles[lang] = titled(lang, tr_in(lang, 'Download Desktop App'))
+        assert f'<title>{titles[lang]}</title>' in head, lang
+        assert f'<meta property="og:title" content="{titles[lang]}">' in head, lang
+        assert tr_in(lang, 'The desktop app for Windows: the same Genizah, searched on your own computer.') in head, lang
+    assert titles['he'] != titles['en']

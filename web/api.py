@@ -4,6 +4,7 @@ import json
 
 from nicegui import app
 from fastapi import Body, Response
+from fastapi.responses import RedirectResponse
 from starlette.requests import Request
 from typing import Optional
 from web.state import state
@@ -22,7 +23,7 @@ from collections import OrderedDict
 from shared.synthetic_sys_id import is_synthetic_sys_id
 from web import nli_image_store
 from shared import nli_metadata_store
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from web.crawler_visibility import (
     ARCHIVE_DISALLOWED_PATHS,
     ARCHIVE_USER_AGENT_TOKENS,
@@ -308,6 +309,26 @@ def _nli_image_missing(trouble) -> Response:
     if trouble.seen or _nli_circuit_is_open():
         return _nli_not_answering()
     return Response(content="Image not found", status_code=404)
+
+
+#: Up to this width an image is a small one in a list, which says nothing of whose it is.
+SMALL_IMAGE_WIDTH = 400
+
+
+def _library_image_instead(sys_id: str, page: int, width: int) -> Optional[RedirectResponse]:
+    """To Cambridge's own image of the page, for a small image NLI did not give; None where Cambridge does
+    not hold the manuscript.
+
+    NLI's server can say of an image it has that the record does not exist, which reads as no image and opens
+    no breaker; a list of results then had none, though Cambridge has them. The route told to is the one that
+    pairs pages by leaf and side; ``nli=false``, as NLI has just been asked."""
+    if not 0 < width <= SMALL_IMAGE_WIDTH:
+        return None
+    row = (getattr(state.meta_mgr, 'csv_bank', None) or {}).get(sys_id) or {}
+    if row.get('library_code') != 'CUL':
+        return None
+    return RedirectResponse(f'/api/cambridge_image/{quote(sys_id, safe="")}?page={int(page)}&width={int(width)}&nli=false',
+                            status_code=307)
 
 
 def _image_cache_headers(route):
@@ -1370,7 +1391,8 @@ def init_api_routes(app_override=None):
                 whole = _fl_ids_complete(sys_id, suffix)
             got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=suffix, with_kept=True)
         if got is None:
-            return _nli_image_missing(trouble)   # 503 when NLI did not answer, else 404
+            instead = _library_image_instead(sys_id, page, width) if suffix == 1 and not middle else None
+            return instead or _nli_image_missing(trouble)   # 503 when NLI did not answer, else 404
         content, content_type, _fl_id, kept = got
         kept = kept and whole         # the middle of a list that is not the whole one: not kept
         # A stand-in (Rosetta, or another page's image) is not kept: a week in the
@@ -1432,7 +1454,7 @@ def init_api_routes(app_override=None):
     @target_app.get('/api/cambridge_image/{sys_id}')
     @host_admitted(fixed_upstream('cambridge'))
     @_image_cache_headers
-    def cambridge_image(sys_id: str, page: int = 0, width: int = 2000):
+    def cambridge_image(sys_id: str, page: int = 0, width: int = 2000, nli: bool = True):
         """
         Fetch Cambridge IIIF image by System ID with folio+side matching.
 
@@ -1449,10 +1471,12 @@ def init_api_routes(app_override=None):
 
         All responses carry X-Image-Resolver-Version and ETag headers so
         downstream caches (browser + CDN) can revalidate after a deploy.
-        """
-        return _cambridge_image(sys_id, page, width)
 
-    def _cambridge_image(sys_id: str, page: int = 0, width: int = 2000, entry=None):
+        ``nli=false``: a page Cambridge has no image of is a 404, never NLI's.
+        """
+        return _cambridge_image(sys_id, page, width, nli=nli)
+
+    def _cambridge_image(sys_id: str, page: int = 0, width: int = 2000, entry=None, nli: bool = True):
         """cambridge_image's body. ``entry``: the nli_cache entry the caller took its
         Cambridge decision from (the Puzzle names its disk copy after it); without one,
         _external_entry. The canvases come from that same entry, and bytes are kept in
@@ -1478,7 +1502,7 @@ def init_api_routes(app_override=None):
             return headers
 
         cached_entry = _cambridge_image_cache.get(cache_key)
-        if cached_entry is not None:
+        if cached_entry is not None:            # with NLI's in it, NLI gave one earlier: right in either case
             content, content_type, headers_extra = cached_entry
             resp_headers = _base_headers()
             if headers_extra:
@@ -1496,6 +1520,8 @@ def init_api_routes(app_override=None):
         # is kept, so a later request decides and fetches again.
         cacheable = not entry_decision_stale(state.meta_mgr, entry)
 
+        if not images_ext and not nli:
+            return Response(content="No Cambridge images available", status_code=404)
         if not images_ext:
             # No CUDL canvases for this manuscript — fall back to the NLI image
             # (a hard 404 here broke CUL grid thumbnails when
@@ -1566,6 +1592,8 @@ def init_api_routes(app_override=None):
                 # as NLI fallback. Shouldn't happen with well-formed data.
                 fallback_to_nli = True
 
+        if fallback_to_nli and not nli:
+            return Response(content="No Cambridge image of this page", status_code=404)
         if fallback_to_nli:
             # KNOWN LIMITATION: suffix=1 is
             # hardcoded here because the /api/cambridge_image endpoint

@@ -3486,10 +3486,15 @@ def about_page_route():
 @ui.page('/download', title='Download Desktop App | Dicta Genizah Search')
 def download_page_route():
     safe_user_set('current_page', '/download')
+    _lang = _resolve_ui_language()
+    _title = titled(_lang, tr_in(_lang, 'Download Desktop App'))
+    ui.page_title(_title)
     ui.add_head_html(page_meta(
         '/download',
-        title='Download Desktop App | Dicta Genizah Search',
-        description='Download the Dicta Genizah Search Pro desktop application for Windows. Full offline search across Cairo Genizah manuscripts.',
+        title=_title,
+        # The page's own first sentence
+        description=tr_in(_lang, 'The desktop app for Windows: the same Genizah, searched on your own computer.'),
+        lang=_lang,
     ))
     ui.add_head_html(ANALYTICS_SCRIPT)
     ui.add_head_html(POSTHOG_SCRIPT)
