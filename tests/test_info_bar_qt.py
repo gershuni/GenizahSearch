@@ -16,8 +16,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
-from PyQt6.QtCore import Qt  # noqa: E402
-from PyQt6.QtGui import QColor  # noqa: E402
+from PyQt6.QtCore import QCoreApplication, QEvent, Qt  # noqa: E402
+from PyQt6.QtGui import QColor, QFontMetrics  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget  # noqa: E402
 
 from desktop import index_download, theme  # noqa: E402
@@ -95,10 +95,11 @@ def bars():
 
 
 def _question_on_one_line(host):
-    """The usage question wraps (a question answered with Enable is shown whole), so the bars
-    are compared with a short one, as with a short tip: its full text is longer than a 1280 px
-    row in some fonts (the offscreen platform's)."""
+    """The usage question wraps (a question answered with Enable is shown whole), and so does the
+    tip, so the bars are compared with a short text in both: their full ones are longer than their
+    room in a 1280 px row in some fonts (the offscreen platform's)."""
     host.telemetry.lbl_msg.setText("Help improve the program?")
+    host.tip.lbl_msg.setText("A short tip.")
     _settle()
 
 
@@ -281,6 +282,55 @@ def _whole_message_shown(bar) -> bool:
     return label.wordWrap() and label.height() >= label.heightForWidth(label.width())
 
 
+def test_a_message_that_grows_is_shown_whole_and_a_bar_that_goes_leaves_no_band():
+    """Also in a window whose layout waits for a request that was lost, as the main window's is after a search."""
+    host = _window(width=700, tip="cross_paragraph")
+    host.resize(700, 900)
+    _settle()
+
+    def lose_a_request():
+        host.update.updateGeometry()
+        QCoreApplication.removePostedEvents(host, QEvent.Type.LayoutRequest.value)
+    try:
+        before, below = host.tip.height(), host.index.y()
+        lose_a_request()
+        host.tip.lbl_msg.setText(host.tip.lbl_msg.text() + " and more words" * 4)
+        _settle()
+        assert host.tip.height() > before and _whole_message_shown(host.tip)
+        lose_a_request()
+        host.tip.hide()
+        _settle()
+        assert host.index.y() < below
+    finally:
+        host.close()
+        host.deleteLater()
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_the_tips_buttons_leave_room_for_the_tip_in_the_narrowest_window(lang, monkeypatch):
+    """With letters about as wide as a real font's at the program's largest text (the offscreen
+    platform's are twice that), and the longest label of the first button."""
+    import genizah_core
+    monkeypatch.setattr(genizah_core, "CURRENT_LANG", lang)
+    before, font = _APP.font(), _APP.font()
+    while QFontMetrics(font).averageCharWidth() > 8 and font.pointSizeF() > 1:
+        font.setPointSizeF(font.pointSizeF() - 0.5)
+        _APP.setFont(font)
+    strip = TipStrip()
+    try:
+        strip.set_tip(TIPS_BY_KEY["cross_paragraph"], genizah_core.tr("Build the index"), has_next=True, has_previous=True)
+        buttons = (strip.btn_show, strip.btn_previous, strip.btn_next, strip.btn_off, strip.btn_close)
+        assert len({b.text() for b in buttons}) == 5
+        strip.resize(800, 200)
+        _settle()
+        assert strip.minimumSizeHint().width() <= 700
+        assert all(b.width() >= b.minimumSizeHint().width() for b in buttons)
+        assert strip.lbl_msg.width() >= 180
+    finally:
+        strip.deleteLater()
+        _APP.setFont(before)
+
+
 @pytest.mark.parametrize("rtl", [False, True], ids=["ltr", "rtl"])
 def test_the_usage_question_is_shown_whole_in_the_narrowest_window(rtl):
     """At the main window's least width (800 px) the question is longer than its room on one
@@ -294,7 +344,7 @@ def test_the_usage_question_is_shown_whole_in_the_narrowest_window(rtl):
         assert _whole_message_shown(bar)
         assert bar.height() > host.update.height()              # a line more than a one-line bar
         assert bar.btn_enable.isVisible() and bar.btn_dismiss.isVisible()
-        assert host.minimumSizeHint().width() < 800             # it does not hold the window wide
+        assert bar.minimumSizeHint().width() < 800              # it does not hold the window wide
     finally:
         host.close()
         host.deleteLater()

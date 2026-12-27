@@ -14,6 +14,8 @@ Behind `IMAGE_SCALE_ENABLED`, off by default, as on the website.
   (`desktop/image_measure.py`).
 - **A press on a line of writing**, while Measure is on, shows the line's length, the height of its letters and the distance to the
   next line, and the row under the image gives the page in figures. This needs the file of the words' places.
+- What was measured is said on the image where it hides the least writing, can be dragged elsewhere, and is closed with × until it
+  is asked for again; the row under the image says it either way (`desktop/image_tag.py`, `shared/image_tag.py`).
 - **Where the size of the photograph is not known** there is no bar: Measure says so, still shows angles, and offers to set the scale
   by a known length on the ruler in the photograph. It is kept in the program's settings for that photograph only, and every
   window that shows the photograph has it at once.

@@ -1901,9 +1901,9 @@ class SettingsDialog(QDialog):
         self.chk_startup_tips.blockSignals(True)
         self.chk_startup_tips.setChecked(True)
         self.chk_startup_tips.blockSignals(False)
-        show_next = getattr(self.main_win, '_show_next_tip', None)
-        if show_next is not None:
-            show_next()
+        show = getattr(self.main_win, '_show_all_tips', None)
+        if show is not None:
+            show()
 
     def _ask_data_move(self):
         """"Move to another drive...": the questions (desktop/data_move_ask.py); a move asked for

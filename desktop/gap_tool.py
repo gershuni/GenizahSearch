@@ -12,6 +12,8 @@ it is learned from a stretch of clear writing the reader marks. The sums are ``s
 The photograph is never changed: a copy is its ink in another colour, there while the tool is on. What was laid on an
 image is kept for that image alone, in a small file of the program's own (``Keeping``).
 
+The number on the image is a tag (``desktop/image_tag.py``): the reader may drag it elsewhere, or close it.
+
 Tests: tests/test_desktop_gap_tool_qt.py.
 """
 from __future__ import annotations
@@ -30,15 +32,17 @@ from PyQt6.QtWidgets import QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QW
 
 from desktop import theme
 from desktop.browse_bars import Group, QuietLabel, flat
-from desktop.image_scale import ImageScale, said
+from desktop.image_scale import ImageScale
+from desktop.image_tag import SHOW
 from desktop.image_tool import ImageTool, grey_of
 from desktop.widgets import _right_to_left
 from desktop.widgets.flow_layout import FlowText, FlowWidget
 from genizah_core import Config, tr
 from shared.atomic_io import read_bytes, write_bytes_atomic
 from shared.gap_letters import FITS, Fitting, Hand
-from shared.gap_tool import (FONT, INK, PALE, WORDS, Gap, KeptGaps, Laid, Marked, Outline, Piece, Place, Stretch, as_shown, count_text, covered, fit_text, gap_of, grown, ink_of, inside, is_dark, laid, marked, mean,
-                             middle_of, off_line, page_hands, piece_now, under, word_at, words_from)
+from shared.gap_tool import (FONT, INK, PALE, WORDS, Gap, KeptGaps, Laid, Marked, Outline, Piece, Place, Stretch, as_shown, box_of,
+                             count_text, covered, fit_text, gap_of, grown, ink_of, inside, is_dark, laid, marked, mean, middle_of,
+                             off_line, page_hands, piece_now, under, word_at, words_from)
 from shared.word_positions import aspect_agrees
 
 logger = logging.getLogger("genizah." + __name__)
@@ -279,6 +283,7 @@ class Row(QWidget):
         self.cut.clicked.connect(tool.set_boxing)
         self.other, self.another = button("Measure by other writing", tool.start_marking), button("Mark other writing", tool.start_marking)
         self.forget, self.clear = button("Remove the mark", tool.forget_mark), button("Remove the copies", tool.clear)
+        self.number = button(SHOW, tool.tag.show)
         self.left, self.right = turning("Turn the copy left", -STEP, "rotate_left"), turning("Turn the copy right", STEP, "rotate_right")
         self.remove = button("Remove the copy", tool.remove, "delete")
         self.copy = Group(self.left, self.right, self.remove, gap=0)
@@ -288,7 +293,7 @@ class Row(QWidget):
         first.flow.addWidget(self.hint, 1)
         first.add_widget(self.close_button)
         second = FlowWidget(margin=0, h_spacing=8, v_spacing=2)
-        for part in (self.trying, self.marking, self.copy, self.cut, self.other, self.another, self.forget, self.clear):
+        for part in (self.trying, self.marking, self.copy, self.cut, self.other, self.another, self.forget, self.clear, self.number):
             second.add_widget(part)
         column = QVBoxLayout(self)
         column.setContentsMargins(6, 2, 6, 2)
@@ -303,7 +308,7 @@ class Row(QWidget):
 class GapTool(ImageTool):
     """The tool, its ``button`` and its ``row``, which the host places."""
 
-    name = "gap"
+    name, number = "gap", "gap_number_hidden"
 
     def __init__(self, scale: ImageScale, make_room: Optional[Callable[[int], None]] = None) -> None:
         super().__init__(scale, make_room)
@@ -376,6 +381,7 @@ class GapTool(ImageTool):
         if name != self._of:
             self._of, self.page, self._page_on, self._ground, self.waiting = name, None, None, None, True
             self.stretch = self._drag = self._box = None
+            self.tag.anew()
             self.showing = self.boxing = False
             self.picked, self.laid = -1, keeping().get(name) if name else Laid()
             self.row.shown.clear()
@@ -480,7 +486,8 @@ class GapTool(ImageTool):
                  row.fit: bool(texts[row.fit]), row.trying: there and not marking, row.marking: there and marking,
                  row.cancel: self.showing and self.hand is not None, row.copy: there and self.picked >= 0, row.cut: there,
                  row.other: there and not marking and laid_here.hand is None, row.another: there and not marking and laid_here.hand is not None,
-                 row.forget: there and not marking and laid_here.hand is not None, row.clear: there and bool(laid_here.pieces)}
+                 row.forget: there and not marking and laid_here.hand is not None, row.clear: there and bool(laid_here.pieces),
+                 row.number: self.tag.quiet and gap is not None}
         row.cut.setChecked(self.boxing)
         row.ok.setEnabled(self.stretch is not None and self._from_mark() is not None)
         if row.isVisibleTo(row.parentWidget()) and all(label.text() == text for label, text in texts.items()) \
@@ -632,7 +639,8 @@ class GapTool(ImageTool):
         if self.scale.on_screen() is None or self.waiting:
             return
         place = self.scale.to_image(at)
-        self._drag = drag = {"from": QPointF(at), "moved": False, "kind": "box", "laid": self.laid, "stretch": self.stretch, "picked": self.picked}
+        self._drag = drag = {"from": QPointF(at), "moved": False, "kind": "box", "laid": self.laid, "stretch": self.stretch,
+                             "picked": self.picked, "place": self.tag.place}
         n = -1 if self.boxing else self._piece_at(self.scale.to_image(at, inside=False))
         if n >= 0:
             pieces = self.laid.pieces
@@ -670,6 +678,8 @@ class GapTool(ImageTool):
             line = (drag["start"], self.scale.to_image(at)) if hypot(back.x(), back.y()) < drag["anew"] \
                 else (drag["fixed"], self.scale.to_image(at + drag["off"]))
             if drag["kind"] == "gap":
+                if drag["start"] is None:                   # another gap: its number finds its own place
+                    self.tag.place = None
                 self._set(keep=False, gap=line)
             else:
                 self.stretch = line
@@ -703,7 +713,7 @@ class GapTool(ImageTool):
 
     def _undo(self) -> None:
         """The drag is taken back."""
-        self.laid, self.stretch, self.picked = (self._drag[name] for name in ("laid", "stretch", "picked"))
+        self.laid, self.stretch, self.picked, self.tag.place = (self._drag[name] for name in ("laid", "stretch", "picked", "place"))
         self._drag = self._box = None
         self._draw()
 
@@ -717,7 +727,9 @@ class GapTool(ImageTool):
         fit, full = self.fitting(gap), covered(gap, self.laid.pieces)
         for n, piece in enumerate(self.laid.pieces):
             self._paint_copy(painter, piece, n == self.picked)
-        self._paint_line(painter, gap, full or fit is not None, full)
+        self._paint_line(painter, gap, full or fit is not None)
+        if gap is not None and not full:
+            self._paint_count(painter, gap)
         if gap is not None and fit is not None and not full:
             self._paint_words(painter, gap, fit)
 
@@ -755,16 +767,19 @@ class GapTool(ImageTool):
             self._copies[key] = cut_out(pixmap, piece.outline, PALE if dark else INK)
         return self._copies[key]
 
-    def _paint_line(self, painter: QPainter, gap: Optional[Gap], full: bool, bare: bool) -> None:
+    def _stroke(self, gap: Optional[Gap]) -> float:
+        """Half as high as a line of writing there, on the screen: the stroke across an end of the gap."""
+        return max(7.0, gap.tall * self.scale.pixels() / 2 if gap is not None else 10.0)
+
+    def _paint_line(self, painter: QPainter, gap: Optional[Gap], full: bool) -> None:
         """The gap, or the stretch being marked: a line with a stroke across each end; the strokes alone when the gap is
-        *full*. Its number is left to the row when copies lie there (*bare*). And the box being drawn."""
+        *full*. And the box being drawn."""
         line = self.stretch if self.marking else self.laid.gap
         if line is not None:
             a, b = map(self.scale.to_view, line)
             far = hypot(b.x() - a.x(), b.y() - a.y())
             way = QPointF((b.x() - a.x()) / far, (b.y() - a.y()) / far) if far else QPointF(1, 0)
-            high = max(7.0, gap.tall * self.scale.pixels() / 2 if gap is not None else 10.0)
-            up, path = QPointF(way.y(), -way.x()) * high, QPainterPath()
+            up, path = QPointF(way.y(), -way.x()) * self._stroke(gap), QPainterPath()
             for end in (a, b):
                 path.moveTo(end + up)
                 path.lineTo(end - up)
@@ -776,8 +791,6 @@ class GapTool(ImageTool):
                 pen.setCapStyle(Qt.PenCapStyle.RoundCap)
                 painter.setPen(pen)
                 painter.drawPath(path)
-            if gap is not None and not bare:
-                self._paint_count(painter, gap, (a + b) / 2, way, high)
         if self._box is not None:
             painter.setBrush(QColor(255, 255, 255, 31))
             painter.setPen(QPen(QColor(0, 0, 0, 150), 3))
@@ -787,14 +800,18 @@ class GapTool(ImageTool):
             painter.setPen(pen)
             painter.drawRect(QRectF(*self._box).normalized())
 
-    def _paint_count(self, painter: QPainter, gap: Gap, middle: QPointF, way: QPointF, high: float) -> None:
-        """Beside the middle of the gap, on its upper side."""
-        x, y = (way.y(), -way.x()) if way.x() > 0 or (way.x() == 0 and way.y() > 0) else (-way.y(), way.x())
+    def _paint_count(self, painter: QPainter, gap: Gap) -> None:
+        """The gap's number, beside it."""
+        words = self._words_near(gap, painter.fontMetrics().horizontalAdvance(text := count_text(gap.letters(), tr)) + 60)
+        self.tag.paint(painter, text, [*map(self.scale.to_view, self.laid.gap)], self._stroke(gap), words,
+                       drawing=self._drag is not None and self._drag["kind"] == "gap")
 
-        def at(width: float, height: float) -> QPointF:
-            off = high + 6 + abs(x) * width / 2 + abs(y) * height / 2
-            return self._inside(middle.x() + x * off - width / 2, middle.y() + y * off - height / 2, width, height)
-        said(painter, count_text(gap.letters(), tr), at, self.scale.over.width() - 8)
+    def _words_near(self, gap: Gap, away: float) -> list[tuple[float, float, float, float]]:
+        """The boxes, in the view, of the page's words that a label so many pixels long could hide."""
+        far, (x, y) = gap.width + (away + 40) / (self.scale.pixels() or 1.0), gap.left
+        return [box_of([(p.x(), p.y()) for p in map(self.scale.to_view, outline)])
+                for outline, _line, _word in (self.page.words if self.page is not None else ())
+                if abs(outline[0][0] - x) < far + 0.1 and abs(outline[0][1] - y) < far + 0.1]
 
     def _paint_words(self, painter: QPainter, gap: Gap, fit: Fitting) -> None:
         """The typed words as wide as this hand would write them, from the gap's right end."""

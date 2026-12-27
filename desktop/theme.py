@@ -39,7 +39,7 @@ The roles:
 * ``primary``: the main action of a tab, a window or a bar. One per row of buttons. Outlined:
   the quiet button's background with a green border and green semibold text.
 * ``danger``: stops a running job or discards something.
-* ``quiet``: the other choice beside a primary button (Cancel, Later, Not now, Next tip).
+* ``quiet``: the other choice beside a primary button (Cancel, Later, Not now, Previous tip, Next tip).
 * ``toggle``: a button that is on or off (Translations, Visual Similarity). Off, it looks like a
   quiet button; on, it is outlined in green on a pale green. Its label is the same weight both
   ways, so the button does not change width when it is pressed.

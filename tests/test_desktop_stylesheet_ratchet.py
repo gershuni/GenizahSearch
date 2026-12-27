@@ -42,7 +42,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 279: the Joins Lab is rebuilt from the theme's roles and named colours (desktop/joins_*.py).
 #: 272: What's New, the version history and the ring are the theme's (desktop/whats_new_*.py, show_me.py).
 #: 271: the Parallels Search results had boxes of their own, on which a tick could not be seen.
-PINNED = 271
+#: 268: the icons beside the tabs have one look, from one place (desktop/top_go_to.py::as_row_icon).
+PINNED = 268
 
 
 def _files():

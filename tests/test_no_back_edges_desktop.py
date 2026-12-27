@@ -107,6 +107,7 @@ DESKTOP_MODULES = [
     "desktop/widgets/shelfmark_tree_picker.py",  # Pick from the shelf (shelf tree picker)
     "desktop/widgets/shelf_pick_button.py",  # the hosts' "Pick from the shelf" button
     "desktop/go_to_dialog.py",           # the Go to box (Ctrl+G)
+    "desktop/top_go_to.py",              # Go to beside the tabs
     "desktop/shortcuts_dialog.py",       # the keyboard shortcuts card (Ctrl+/)
     "desktop/help_window.py",            # Help.html beside the program: contents, Find, A-/A+
     "desktop/startup_tips.py",           # one tip at each start
@@ -121,6 +122,7 @@ DESKTOP_MODULES = [
     "desktop/image_turn.py",  # the slider that turns an image
     "desktop/measure_spacing.py",  # the reader's own measurement of the lab's fragment
     "desktop/image_tool.py",     # a tool of one image: on and off, the pointer, and the image stays where it is
+    "desktop/image_tag.py",      # what a tool says on the image: off the writing, moved, closed
     "desktop/gap_tool.py",       # what fits in a gap: a drag, words to try, copies of the scribe's own
     "desktop/help_button.py",            # the "?" opening Help at a section; F1 in a window of its own
     "desktop/version_history.py",        # a version's changes in words + update notes

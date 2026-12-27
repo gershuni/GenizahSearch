@@ -378,6 +378,11 @@ class OverflowLayout(QLayout):
             return 0
         return sum(widths) + self._spacing * (len(widths) - 1)
 
+    def width_without(self, *widgets) -> int:
+        """The least the row takes with every button in it, those with an icon shown as icons, leaving *widgets* out."""
+        entries = [e for e in self._applicable() if e.item.widget() not in widgets]
+        return self._row_width(entries, compact=True) + self._margins_w()[0]
+
     def _height(self, entries):
         return max([self._height_of(e.item.widget()) for e in entries] + [self._height_of(self._more)])
 
@@ -713,6 +718,10 @@ class OverflowRow(QWidget):
 
     def label_of(self, widget) -> str:
         return self.row.label_of(widget)
+
+    def width_without(self, *widgets) -> int:
+        own = self.contentsMargins()
+        return self.row.width_without(*widgets) + own.left() + own.right()
 
     _width_cap = None
 

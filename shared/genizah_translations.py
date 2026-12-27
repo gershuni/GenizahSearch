@@ -1409,6 +1409,7 @@ TRANSLATIONS = {
     "Searches more candidates for comprehensive results": "מחפש יותר מועמדים לתוצאות מקיפות",
     "Export Word": "יצא Word",
     "Print / Save as PDF": "הדפסה / שמירה כ-PDF",
+    "Show facing pages": "הצג שני עמודים זה לצד זה",
     "Print this page": "הדפסת הדף הנוכחי",
     # the print menu by the text
     "Print this page image and text": "הדפסת תמונה וטקסט של הדף הנוכחי",
@@ -3182,6 +3183,8 @@ TRANSLATIONS = {
     "Remove the mark": "הסרת הסימון",
     "Remove the copies": "הסרת העותקים",
     "Copy {n}: the arrow keys move it, Delete removes it": "עותק {n}: מקשי החיצים מזיזים אותו, ומקש Delete מסיר אותו",
+    "Hide the number on the image": "הסתרת המספר שעל התמונה",
+    "Show the number on the image": "הצגת המספר על התמונה",
     "Turn the copy left": "סיבוב העותק שמאלה",
     "Turn the copy right": "סיבוב העותק ימינה",
     "Remove the copy": "הסרת העותק",
@@ -6187,6 +6190,7 @@ TRANSLATIONS.update({
 # marks a name on screen, as Hebrew has no capitals to mark one.
 TRANSLATIONS.update({
     "Show me": "הראו לי",
+    "Previous tip": "הטיפ הקודם",
     "Next tip": "הטיפ הבא",
     "Don't show tips": "לא להציג טיפים",
     "Build the index": "בניית האינדקס",
@@ -6311,7 +6315,7 @@ TRANSLATIONS.update({
     "The ruler among the image's tools, **Measure**, shows sizes in centimetres: drag between two points, or press a line of writing for its length, the height of its letters and the distance to the next line.":
         "הסרגל שבין כלי התמונה, **מדידה**, מראה גדלים בסנטימטרים: גררו בין שתי נקודות, או לחצו על שורת כתב כדי לראות את אורכה, את גובה האותיות ואת המרחק לשורה הבאה.",
     "What stood in the hole? **What fits in a gap**, among the image's tools, says about how many letters are missing, and whether the words you type would fit there in this scribe's hand. You can also lay copies of words from the page over the hole.":
-        "מה היה כתוב בחור? **מה נכנס בפער**, בין כלי התמונה, מראה כמה אותיות חסרות בערך, ואם המילים שתקלידו היו נכנסות שם בכתיבתו של הסופר הזה. אפשר גם להניח על החור עותקים של מילים מהעמוד.",
+        "מה היה כתוב בקרע או בקטע לא קריא? **מה נכנס בפער**, בין כלי התמונה, מראה כמה אותיות חסרות בערך, ואם המילים שתקלידו היו נכנסות שם בכתיבתו של הסופר הזה. אפשר גם להניח על הקרע או על הקטע הלא קריא עותקים של מילים מהעמוד.",
     "Can you guess what stood at the tear? In the **Joins Lab**, **Fill in the missing words** finds pages that have your words at that place. Two words beside each of three or four lines work best.":
         "אפשר לנחש מה היה כתוב במקום הקרע? בחלון **מעבדת צירופים**, **השלמת המילים החסרות** מוצאת עמודים שהמילים שלכם נמצאות בהם באותו מקום. הכי טוב לכתוב שתי מילים ליד כל אחת משלוש או ארבע שורות.",
     "Do two pieces fit together? In the **Joins Lab**, press **Compare**: **Same scale** shows both at their true sizes, and **Extend the lines** draws the lines of writing of each on into the other, to see which of them meet.":
@@ -8754,6 +8758,12 @@ TRANSLATIONS.update({
     "Open a manuscript to see this.": "כדי לראות את זה, פתחו כתב יד.",
     "Run a search to see this.": "כדי לראות את זה, הריצו חיפוש.",
     "Choose a subject to see this.": "כדי לראות את זה, בחרו תחום.",
+    "To see this, search the texts with All chosen in Transcriptions.": "כדי לראות את זה, חפשו בטקסטים כשבתיבה \"תעתיקים\" נבחר \"הכל\".",
+    "This will be here in a few minutes, when the scholarly transcriptions are ready for search.":
+        "זה יוצג כאן בעוד כמה דקות, כשהתעתיקים המדעיים יהיו מוכנים לחיפוש.",
+    "To see this, search again.": "כדי לראות את זה, חפשו שוב.",
+    "The scholarly transcriptions cannot be searched now, so this is not shown.":
+        "אי אפשר לחפש כרגע בתעתיקים המדעיים, ולכן זה לא מוצג.",
     "An example is opening, one moment.": "דוגמה נפתחת, רק רגע.",
     "Sign in to see this.": "כדי לראות את זה, התחברו.",
 })

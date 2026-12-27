@@ -23,6 +23,7 @@ from nicegui import background_tasks, context, run, ui
 from shared.fgp_writing import Writing, page_writing
 from shared.image_scale import image_scale_enabled
 from shared.word_positions_service import PageLines, get_word_positions_service, word_positions_enabled
+from web.components import image_tag
 from web.components.image_scale import page_key
 from web.components.word_positions import page_image
 from web.translations import tr
@@ -40,12 +41,6 @@ _STYLE = '''<style>
     .line-measure .is-line { stroke: #fff; stroke-width: 1.75; }
     .line-measure .is-next { stroke: #fff; stroke-width: 1.75; stroke-dasharray: 2 6; filter: drop-shadow(0 0 1px #000); }
     .line-measure .is-over { fill: rgba(255, 255, 255, 0.16); stroke: rgba(255, 255, 255, 0.7); stroke-width: 1; }
-    .line-measure > div {
-        position: absolute; box-sizing: border-box; padding: 3px 8px; border-radius: 4px; max-width: calc(100% - 8px); width: max-content;
-        background: rgba(0, 0, 0, 0.8); color: #fff; font-size: 0.8125rem; line-height: 1.4; text-align: center;
-        font-variant-numeric: tabular-nums;
-    }
-    .line-measure > div[hidden] { display: none; }
     .line-measure-row { padding: 6px 12px; border-top: 1px solid var(--image-frame-line); font-size: 0.875rem; line-height: 1.4; }
     .line-measure-row[hidden], .line-measure-row [data-in], .line-measure-row [data-by] { display: none; }
     .line-measure-row p, .line-measure-page { margin: 0; }
@@ -55,6 +50,10 @@ _STYLE = '''<style>
     .line-measure-row[data-state="none"] [data-in~="none"] { display: block; }
     .line-measure-row[data-by="kraken"] small[data-by="kraken"], .line-measure-row[data-by="fgp"] small[data-by="fgp"] { display: block; }
     .line-measure-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    /* the tag on the image is closed: what a press measured stands where the row said what a press does */
+    html[data-image-scale-number="off"] .line-measure-said:not(:empty) { position: static; display: block; width: auto; height: auto;
+        overflow: visible; clip-path: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+    html[data-image-scale-number="off"] .line-measure-said:not(:empty) ~ p[data-in] { display: none; }
     @media print { .line-measure { display: none !important; } }
 </style>
 '''
@@ -95,13 +94,14 @@ def row_html(key: str, name: str) -> str:
     words = ' '.join(f'data-{name}="{escape(tr(text), quote=True)}"' for name, text in _WORDS.items())
     return (
         f'<div class="line-measure-row browse-frame print-hide" hidden data-page="{escape(key, quote=True)}" data-row="{name}" {words}>'
+        '<span class="line-measure-said" role="status" dir="auto"></span>'
         f'<p data-in="lines">{escape(tr("Press a line of writing: its length, the height of its letters and the distance to the next line."))}</p>'
         f'<p data-in="unknown">{escape(tr("Set the scale by hand, and a press on a line of writing shows its length."))}</p>'
         f'<p data-in="none">{escape(tr("The lines of writing are not marked on this image."))}</p>'
         '<div class="line-measure-page"></div>'
         f'<small data-by="kraken">{escape(tr("Lines: Kraken, with the PP-OCRv6 model"))}</small>'
         f'<small data-by="fgp">{escape(tr("Measured by the Friedberg Genizah Project"))}</small>'
-        '<span class="line-measure-said" role="status"></span></div>')
+        + image_tag.close_html('data-scale-do="hide"', tr(image_tag.HIDE)) + '</div>')
 
 
 def row(page: Any, resolved: dict[str, Any]) -> None:

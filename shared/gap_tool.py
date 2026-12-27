@@ -441,7 +441,7 @@ class KeptGaps:
         self._write({name: kept[name] for name in list(kept)[-MOST_KEPT:]})
 
 
-__all__ = ['ENV_ENABLED', 'FONT', 'INK', 'PALE', 'WORDS', 'Gap', 'KeptGaps', 'Laid', 'Marked', 'Piece', 'Place', 'as_shown',
-           'box_of', 'count_text', 'covered', 'fit_text', 'gap_of', 'gap_tool_enabled', 'grown', 'ink_of', 'inside', 'is_dark',
-           'laid', 'line_of', 'marked', 'mean', 'middle_of', 'off_line', 'on_image', 'page_hands', 'piece_now', 'turned_round',
-           'under', 'word_at', 'words_from']
+__all__ = ['ENV_ENABLED', 'FONT', 'INK', 'PALE', 'WORDS', 'Gap', 'KeptGaps', 'Laid', 'Marked', 'Piece', 'Place',
+           'as_shown', 'box_of', 'count_text', 'covered', 'fit_text', 'gap_of', 'gap_tool_enabled', 'grown', 'ink_of',
+           'inside', 'is_dark', 'laid', 'line_of', 'marked', 'mean', 'middle_of', 'off_line', 'on_image', 'page_hands',
+           'piece_now', 'turned_round', 'under', 'word_at', 'words_from']

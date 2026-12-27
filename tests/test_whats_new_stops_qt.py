@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from desktop.show_me import NOT_IN_SIGHT, NOT_NOW, OPEN_FIRST, WAY_THERE
+from desktop.show_me import NOT_IN_SIGHT, NOT_NOW, NOT_OFFERED, OPEN_FIRST, WAITS, WAY_THERE
 from desktop.tour_examples import LIST, MANUSCRIPT, WORDS
 from desktop.whats_new_tour import EXAMPLE_COMES
 from shared.genizah_translations import TRANSLATIONS
@@ -154,6 +154,21 @@ def test_the_tour_runs_a_search_of_its_own_and_keeps_no_record_of_it(window):
     assert not said.endswith(tuple(_tr(text, lang) for text in (EXAMPLE_COMES, *OPEN_FIRST.values())))
     assert seen['again'] == [WORDS]
     assert seen['modes'] == [0, 4]      # its own, and then the user's again
+
+
+def test_the_tour_searches_again_when_the_scholarly_transcriptions_are_ready(window):
+    """What is new is not known without them, and their index is built again after an update of their data."""
+    (lang, _menu), seen = window
+    seen = seen['examples']
+    ran, ringed, said = seen['not_ready']
+    assert ran == [] and not ringed and said.endswith(_tr(NOT_OFFERED['preparing'], lang))
+    tall, asked, line = seen['whole']                   # its second line is not cut off
+    assert tall >= asked > line
+    ran, said = seen['ready']
+    assert ran == [WORDS] and said.endswith(_tr(EXAMPLE_COMES, lang))
+    ringed, said = seen['with_them']
+    assert ringed and not said.endswith(tuple(_tr(text, lang) for text in (EXAMPLE_COMES, NOT_IN_SIGHT, *WAITS)))
+    assert seen['at_most'] <= 3
 
 
 def test_the_tour_makes_a_list_of_its_own_and_puts_the_start_page_back(window):

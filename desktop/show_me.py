@@ -19,6 +19,7 @@ What is ringed is what the reader sees (``where``):
 * a table's headings for a table: what can be done with it starts there;
 * the way there, for a control that waits for a search's results, a manuscript or a list of them: the
   search box, Browse's Go to box, or the page where a subject is chosen, until there are some;
+* the way there too for "Matched in" over results that do not offer it (``result_filters.why_not_offered``);
 * nothing for a control that is disabled. ``why_not`` is what to say of it.
 """
 from __future__ import annotations
@@ -28,7 +29,7 @@ from PyQt6.QtCore import QRect, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import QScrollArea, QTableView, QWidget
 
-from desktop import theme
+from desktop import result_filters, theme
 from desktop.catalog_search import MODE_INDEX_CATALOG
 from desktop.widgets.overflow_row import OverflowRow
 from genizah_core import tr
@@ -57,6 +58,16 @@ LEAST_SEEN = 6
 OPEN_FIRST = {'page': "Open a manuscript to see this.", 'results': "Run a search to see this.",
               'list': "Choose a subject to see this."}
 WAY_THERE = {'page': 'browse_go_box', 'results': 'query_input', 'list': '_catalog_start'}
+#: The same for "Matched in / What's new" over results without it.
+NOT_OFFERED = {
+    result_filters.OTHER_SEARCH: "To see this, search the texts with All chosen in Transcriptions.",
+    result_filters.PREPARING: "This will be here in a few minutes, when the scholarly transcriptions are ready for search.",
+    result_filters.SEARCH_AGAIN: "To see this, search again.",
+    result_filters.NOT_SEARCHED: "The scholarly transcriptions cannot be searched now, so this is not shown.",
+}
+THE_WAY_TO_IT = {result_filters.OTHER_SEARCH: 'sources_combo', result_filters.SEARCH_AGAIN: 'btn_search'}
+#: All that is said of a control until what it waits for is there.
+WAITS = (*OPEN_FIRST.values(), *NOT_OFFERED.values())
 #: What is said of a control that waits for none of them: it is out of sight, or it is there but off.
 NOT_IN_SIGHT = "This is not on the screen right now."
 NOT_NOW = "This cannot be used right now."
@@ -75,6 +86,7 @@ class Place:
     def __init__(self, window, name: str, tab: QWidget | None = None, state: str = ''):
         self._window, self._name, self._tab, self.state = window, name, tab, state
         self._no_results = state == 'results' and not getattr(window, 'last_results', None)
+        self._not_offered = ''
 
     def missing(self) -> bool:
         """What the control waits for is not there."""
@@ -89,11 +101,21 @@ class Place:
             self._no_results = not getattr(self._window, 'last_results', None)
         return self._no_results
 
-    def way_there(self) -> Place:
-        name = WAY_THERE[self.state]
-        if self.state == 'results' and getattr(self._window, name).isHidden():
-            name = 'tag_search_combo'       # PGP Tags has a search box of its own
-        return Place(self._window, name, self._tab)
+    def not_offered(self) -> str:
+        """Why the results that are there do not have "Matched in", where that is the control; '' for the rest."""
+        if self._name == 'matched_in_combo' and not getattr(self._window, 'is_searching', False):
+            self._not_offered = result_filters.why_not_offered(self._window)
+        return self._not_offered
+
+    def shown_by(self) -> Place:
+        """What is ringed for it: itself, or the way there until what it waits for is there."""
+        if self.missing():
+            name = WAY_THERE[self.state]
+            if self.state == 'results' and getattr(self._window, name).isHidden():
+                name = 'tag_search_combo'       # PGP Tags has a search box of its own
+        else:
+            name = THE_WAY_TO_IT.get(self.not_offered())
+        return Place(self._window, name, self._tab) if name else self
 
     def control(self) -> QWidget | None:
         """The control that is meant, None when it is gone."""
@@ -149,6 +171,8 @@ def why_not(place: Place) -> str:
         return NOT_IN_SIGHT
     if place.missing():
         return OPEN_FIRST[place.state]
+    if place.not_offered():
+        return NOT_OFFERED[place.not_offered()]
     control = place.control()
     return NOT_NOW if control is not None and control.isVisible() and not control.isEnabled() else NOT_IN_SIGHT
 
@@ -210,13 +234,13 @@ class Ring(QWidget):
             return
         # Until what the control waits for is there, the way to it is shown in its place.
         # The empty results table is in sight before the first search: what is missing decides.
-        shown = place.way_there() if place.on_its_tab() and place.missing() else place
+        shown = place.shown_by() if place.on_its_tab() else place
         if self._settling:
             self._settling -= 1
             scroll_to(shown)
         seen = where(window, shown)
         said = '' if seen is not None and shown is place else why_not(place)
-        if self._said in OPEN_FIRST.values() and said not in OPEN_FIRST.values():
+        if self._said in WAITS and said not in WAITS:
             self._settling = 2                  # what it waited for has come: into sight, once
         if seen is None:
             self.hide()

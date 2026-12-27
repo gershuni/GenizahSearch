@@ -108,7 +108,7 @@ WEB = (
          ('What fits in a gap', 'מה נכנס בפער'),
          ('Among the image\'s tools: drag across a hole to see about how many letters are missing, and type words '
           'to see if they fit.',
-          'בין כלי התמונה: גררו על פני חור כדי לראות כמה אותיות חסרות בערך, והקלידו מילים כדי לראות אם הן נכנסות.'),
+          'בין כלי התמונה: גררו על פני קרע או קטע לא קריא כדי לראות כמה אותיות חסרות בערך, והקלידו מילים כדי לראות אם הן נכנסות.'),
          needs='gap_tool', state='page', mark=('gap',)),
     Stop('identification-list', NEXT_WEB, 'identification', '/catalog-browse?library=JTS',
          ('See and select manuscripts in a list', 'תמונות וסימון ברשימת כתבי היד'),
@@ -270,7 +270,7 @@ DESKTOP = (
          ('What fits in a gap', 'מה נכנס בפער'),
          ('Among the image\'s tools: drag across a hole to see about how many letters are missing, and type words '
           'to see if they fit.',
-          'בין כלי התמונה: גררו על פני חור כדי לראות כמה אותיות חסרות בערך, והקלידו מילים כדי לראות אם הן נכנסות.'),
+          'בין כלי התמונה: גררו על פני קרע או קטע לא קריא כדי לראות כמה אותיות חסרות בערך, והקלידו מילים כדי לראות אם הן נכנסות.'),
          needs='gap_tool', state='page', mark=('btn_b_gap',)),
     Stop('joins-three-ways', NEXT_DESKTOP, 'joins', 'window:corner_joins_btn',
          ('Three ways to find a missing piece', 'שלוש דרכים למצוא את החלק החסר'),

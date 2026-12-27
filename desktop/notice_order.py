@@ -3,7 +3,9 @@
 
 The tour comes first, then a version to install, What's New, the usage-statistics question and the
 tip. A bar that is shown while an earlier one is up waits, hidden, and comes when that one goes
-(``OneAtATime``); its owner shows and hides it as if it were alone. For as long as a
+(``OneAtATime``); its owner shows and hides it as if it were alone. The tip is the exception: at a start
+with another bar up none is asked for, and it comes when What's New is closed; asked for in Settings, it is
+in sight at once, before the others (``put_first``). For as long as a
 double-click takes after a change, no bar heeds the mouse: the new one's close button is where the
 other's was, and the second click would hit it. The new one is there at once all the same, or the
 window's own buttons would move up under that click.
@@ -37,6 +39,7 @@ class OneAtATime(QObject):
         self._asked: set = set()
         self._arranging = False
         self._up = None                     # the bar in sight
+        self._ahead = None                  # the one the user has just asked for (put_first)
         self._deaf = QTimer(self, singleShot=True)
         self._deaf.timeout.connect(self._heed_mouse)
         for bar in bars:
@@ -44,9 +47,25 @@ class OneAtATime(QObject):
 
     def eventFilter(self, bar, event):  # noqa: N802 - Qt API
         if not self._arranging and event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
-            (self._asked.add if event.type() == QEvent.Type.ShowToParent else self._asked.discard)(bar)
+            if event.type() == QEvent.Type.ShowToParent:
+                if bar not in self._asked:
+                    self._ahead = None      # what is asked for later takes its own place again
+                self._asked.add(bar)
+            else:
+                self._gone(bar)
             self._arrange()
         return False
+
+    def _gone(self, bar) -> None:
+        self._asked.discard(bar)
+        if bar is self._ahead:
+            self._ahead = None
+
+    def put_first(self, bar) -> None:
+        """*bar*, just asked for by the user, is in sight now, until it goes or another bar is asked for:
+        those that are up or wait come after it."""
+        self._ahead = bar
+        self._arrange()
 
     def any(self) -> bool:
         """Some bar is up, or waits."""
@@ -54,10 +73,12 @@ class OneAtATime(QObject):
 
     def drop(self, bar) -> None:
         """Hide *bar*, also when it waits: hiding a hidden widget says nothing to anyone."""
-        self._asked.discard(bar)
+        self._gone(bar)
         self._arrange()
 
     def _first(self):
+        if self._ahead in self._asked:
+            return self._ahead
         return next((bar for bar in self._bars if bar in self._asked), None)
 
     def _arrange(self) -> None:

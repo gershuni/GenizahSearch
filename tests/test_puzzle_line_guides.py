@@ -117,7 +117,8 @@ def _ask(fl_id='', provider='', page=0, images=(), ids=('FL9', 'FL10', '11'), pa
 
 def _volumes(monkeypatch, *volumes):
     import genizah_core
-    monkeypatch.setattr(genizah_core, 'get_volumes_for_sys_id', lambda _: [{'ie_id': ie, 'suffix': n} for ie, n in volumes])
+    monkeypatch.setattr(genizah_core, 'get_volumes_for_sys_id', lambda _: [
+        {'ie_id': ie, 'suffix': n, 'page_count': 3 * pages, 'transcription_pages': pages} for ie, n, pages in volumes])
 
 
 def test_nlis_image_by_its_place_in_the_first_volumes_list(service, monkeypatch):
@@ -134,10 +135,12 @@ def test_another_librarys_by_its_place_as_browse_shows_it(service):
 
 
 def test_of_several_volumes_nlis_first_only(service, monkeypatch):
-    _volumes(monkeypatch, ('IE8', 2), ('IE7', 1))
+    _volumes(monkeypatch, ('IE8', 2, 37), ('IE7', 1, 3))
     assert _ask('11', pages=40)['lines']                 # the pages counted are those of all the volumes
     assert _ask(provider='cambridge', images=[{}, {}]) == {'lines': []}
     assert service.asked == [(SYS_ID, 'IE7', 3)]
+    _volumes(monkeypatch, ('IE8', 2, 37), ('IE7', 1, 4))     # the first volume's list lacks an image
+    assert _ask('11', pages=41) == {'lines': []}
 
 
 def test_no_lines_where_the_list_lacks_images(service):

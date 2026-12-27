@@ -7,6 +7,7 @@ GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 from __future__ import annotations
 
 import os
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -304,6 +305,42 @@ def test_a_search_that_runs_leaves_the_ring_where_it_was(waiting):
     waiting.is_searching = False                # it found nothing
     _look()
     assert place.missing() and ring_of(waiting).geometry() == _around(waiting, waiting.query_input)
+
+
+def test_results_without_the_kinds_of_text_say_why_and_ring_the_way_there(waiting):
+    """Matched in / What's new needs a search of the scholarly transcriptions too, whose index is built again after an
+    update of their data."""
+    window = waiting
+    window.matched_in_combo, window.sources_combo, window.btn_search = window.table, window.first, window.off
+    window.first.show()
+    window.off.setEnabled(True)
+    window.matched_in_combo.hide()
+    window.last_results, sources, index = [1], ['automatic'], ['preparing']
+    window._search_sources = lambda: sources[0]
+    window.searcher = SimpleNamespace(editions_ready=lambda: index[0] == 'ready')
+    window._editions_index = SimpleNamespace(preparing=lambda: index[0] == 'preparing')
+    said = []
+    ring = ring_of(window)
+    ring.told.connect(said.append)
+    ring.point_at(open_place(window, 'search:matched_in_combo', 'results'))
+    assert ring.geometry() == _around(window, window.sources_combo)
+    sources[0] = 'all'
+    _look()
+    assert not ring.isVisible()
+    index[0] = 'gone'
+    _look()
+    assert not ring.isVisible()
+    index[0] = 'ready'
+    _look()
+    assert ring.geometry() == _around(window, window.btn_search)
+    window.is_searching, window.last_results = True, []
+    _look()
+    assert ring.geometry() == _around(window, window.btn_search)        # until the search ends
+    window.is_searching, window.last_results = False, [1]
+    window.matched_in_combo.show()
+    _look()
+    assert ring.geometry() == _around(window, window.table.horizontalHeader())
+    assert said == [show_me.NOT_OFFERED[why] for why in ('other', 'preparing', 'not searched', 'again')] + ['']
 
 
 def test_pgp_tags_has_a_search_box_of_its_own(waiting):

@@ -24,6 +24,7 @@ from typing import Any, Optional
 from nicegui import background_tasks, context, run, ui
 
 from shared.image_scale import PhotoSize, image_scale_enabled, page_photo_size
+from web.components import image_tag
 from web.translations import tr
 
 logger = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ _STYLE = '''<style>
     .image-scale circle { r: 6px; fill: rgba(255, 255, 255, 0.25); stroke: #fff; stroke-width: 2;
         filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
     @media (pointer: coarse) { .image-scale circle { r: 10px; } }
-    .image-scale-length, .image-scale-bar {
+    .image-scale-bar {
         position: absolute; padding: 3px 8px; border-radius: 4px; white-space: nowrap;
         background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 0.8125rem; line-height: 1.3;
         font-variant-numeric: tabular-nums;
@@ -60,8 +61,8 @@ _STYLE = '''<style>
     /* the left corner in both languages: Cambridge's label, with its own ruler, is at the lower right */
     .image-scale-bar { left: 10px; bottom: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-bottom: 6px; }
     .image-scale-bar i { height: 7px; border: 2px solid #fff; border-top: 0; box-sizing: border-box; }
-    .image-scale-length[hidden], .image-scale-bar[hidden] { display: none; }
-    [data-image-scale-on="yes"] .image-container, [data-image-scale-on="yes"] .image-container * {
+    .image-scale-bar[hidden] { display: none; }
+    [data-image-scale-on="yes"] .image-container, [data-image-scale-on="yes"] .image-container :not(.image-tag, .image-tag *) {
         cursor: crosshair !important; touch-action: none !important;
     }
     .image-scale-bar small { font-size: 0.6875rem; line-height: 1.2; opacity: 0.85; }
@@ -134,6 +135,7 @@ _STYLE = '''<style>
     .image-scale-row[data-state="fgp"] [data-in~="fgp"], .image-scale-row[data-state="hand"] [data-in~="hand"],
     .image-scale-row[data-state="none"] [data-in~="none"], .image-scale-row[data-state="mark"] [data-in~="mark"],
     .image-scale-row[data-state="lines"] [data-in~="lines"] { display: inline-flex; }
+    html:not([data-image-scale-number="off"]) .image-scale-row [data-scale-do="number"] { display: none !important; }
     .image-scale-row p { margin: 0; flex: 0 1 auto; }
     /* the result has its room before it comes: a row that grew would move the image under the pointer */
     .image-scale-row output { flex: none; min-width: 9.5em; min-height: 1.4em; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -185,7 +187,7 @@ def head_html() -> str:
     except OSError:
         logger.warning('image_scale: %s is missing', _JS_PATH)
         return ''
-    return f'{_STYLE}<script src="/static/js/image_scale.js?v={version}" defer></script>\n'
+    return f'{image_tag.head_html()}{_STYLE}<script src="/static/js/image_scale.js?v={version}" defer></script>\n'
 
 
 def page_key(page: Any) -> str:
@@ -229,6 +231,7 @@ def row_html(*, named: bool = False) -> str:
         + button('none', 'mark', 'Set the scale by hand')
         + f'<label data-in="mark">{length}<input type="text" inputmode="decimal" autocomplete="off" dir="ltr" maxlength="6"></label>'
         + button('mark', 'set', 'OK') + lines + button('mark', 'cancel', 'Cancel') + button('hand', 'forget', 'Remove')
+        + button('fgp hand none lines', 'number', image_tag.SHOW) + image_tag.close_html('data-scale-do="hide"', tr(image_tag.HIDE))
         + f'<button type="button" class="image-scale-close" data-scale-do="close" aria-label="{escape(tr("Close"), quote=True)}">'
           '<i class="material-icons" aria-hidden="true">close</i></button></div>')
 

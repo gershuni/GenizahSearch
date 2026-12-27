@@ -18,6 +18,7 @@ from PyQt6.QtGui import QImage, QPainter
 from PyQt6.QtWidgets import QGraphicsView, QWidget
 
 from desktop.image_scale import ImageScale
+from desktop.image_tag import Tag
 
 
 def grey_of(image: QImage, width: int) -> Any:
@@ -35,6 +36,7 @@ class ImageTool(QObject):
 
     on = False              # also of one that Python has emptied while Qt still sends it events
     name = ""               # as What's New knows it
+    number = ""             # the setting that keeps its tag closed
     row: QWidget
 
     def __init__(self, scale: ImageScale, make_room: Optional[Callable[[int], None]] = None) -> None:
@@ -45,11 +47,16 @@ class ImageTool(QObject):
         self._space = False
         self._window: Any = None
         self._told: set[str] = set()                        # the hints the reader has followed
+        self.tag = Tag(self, self.number)                   # what it says on the image, which has the pointer first
         scale.tools.append(self)
-        scale.over.layers.append(self.paint)
+        scale.over.layers.append(self._paint)
         for watched in (self.view, self.view.viewport()):
             watched.installEventFilter(self)
         self.view.viewport().setMouseTracking(True)
+
+    def _paint(self, painter: QPainter) -> None:
+        self.tag.rub_out()
+        self.paint(painter)
 
     # -- the tool's own --
 
@@ -76,7 +83,7 @@ class ImageTool(QObject):
         """The pointer moved with no button down."""
 
     def _leave(self) -> None:
-        """The pointer left the image."""
+        """The pointer left the image, or went on to the tag."""
 
     # -- on and off --
 
@@ -84,6 +91,7 @@ class ImageTool(QObject):
         if self.on:
             return
         self.on = True
+        self.tag.read()
         self._told.clear()
         self.view.take_tool(self)                           # the tool before this one is put down
         self.view.setDragMode(QGraphicsView.DragMode.NoDrag)
@@ -100,6 +108,7 @@ class ImageTool(QObject):
         """``ZoomableScrollArea.take_tool``: the pointer is another tool's now, or moves the image again."""
         self.on = self._space = False
         self._drag = self._moving = None
+        self.tag.put_down()
         if self._window is not None and not sip.isdeleted(self._window) and self._window is not self.view:
             self._window.removeEventFilter(self)
         self._window = None
@@ -153,7 +162,7 @@ class ImageTool(QObject):
             if kind == QEvent.Type.ShortcutOverride:
                 event.accept()
             elif kind == QEvent.Type.KeyPress:
-                self.escape()
+                self.escape() if self.tag.held is None else self.tag.undo()
             return True
         if event.key() == Qt.Key.Key_Space and watched is self.view and kind != QEvent.Type.ShortcutOverride:
             if not event.isAutoRepeat():
@@ -164,11 +173,12 @@ class ImageTool(QObject):
 
     def _cursor(self) -> None:
         shape = Qt.CursorShape.ClosedHandCursor if self._moving is not None else \
-            Qt.CursorShape.OpenHandCursor if self._space else Qt.CursorShape.CrossCursor
+            Qt.CursorShape.OpenHandCursor if self._space else self.tag.cursor() or Qt.CursorShape.CrossCursor
         self.view.viewport().setCursor(shape)
 
     def _pointer(self, kind: QEvent.Type, event: Any) -> bool:
         if kind == QEvent.Type.Leave:
+            self.tag.look(None)
             self._leave()
             return False
         if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
@@ -177,16 +187,18 @@ class ImageTool(QObject):
                 self._moving = event.position().toPoint()
                 self._cursor()
                 return True
-            if left:
+            if left and not self.tag.press(event.position()):
                 self._begin(event.position())
             return left
         if kind == QEvent.Type.MouseMove:
             if self._moving is not None:
                 self._move_image(event.position().toPoint())
+            elif self.tag.held is not None:
+                self.tag.move(event.position())
             elif self._drag is not None:
                 self._go_on(event.position())
             elif not event.buttons():
-                self._look_under(event.position())
+                self._leave() if self.tag.look(event.position()) else self._look_under(event.position())
             return False                    # the view keeps where the pointer is, and zooms about it
         if kind == QEvent.Type.MouseButtonRelease:
             if self._moving is not None:
@@ -194,6 +206,9 @@ class ImageTool(QObject):
                 self._told.add("move")
                 self._cursor()
                 self._draw()
+                return True
+            if self.tag.held is not None and event.button() == Qt.MouseButton.LeftButton:
+                self.tag.let_go()
                 return True
             if self._drag is not None and event.button() == Qt.MouseButton.LeftButton:
                 self._end(event.position())

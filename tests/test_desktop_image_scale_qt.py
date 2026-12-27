@@ -13,7 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
 from PyQt6.QtGui import QImage, QKeySequence, QMouseEvent, QPixmap, QShortcut
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDialog, QGraphicsView, QMainWindow, QPushButton
@@ -613,6 +613,104 @@ def test_without_the_file_of_places_there_is_no_word_of_lines(monkeypatch, reque
     _press(h, (0.5, 0.20))
     assert not world.lines.asked and h.measure.picked == -1
     assert "line of writing" not in h.measure.row.hint.text() + h.measure.button.toolTip()
+
+
+# ---- what is said on the image: off the writing, moved, closed ----
+
+def _tag(h):
+    h.view.repaint()
+    h.scale.over.repaint()
+    return QRectF(h.measure.tag.box)
+
+
+def _hides(h, box):
+    """How many of the lines of writing are under it, by their letters."""
+    rows = [QRectF(h.scale.to_view((0.1, y - 0.008)), h.scale.to_view((0.9, y + 0.008))).normalized() for y in TOPS]
+    return sum(row.intersects(box) for row in rows)
+
+
+def test_what_was_measured_hides_no_writing_where_there_is_room(browse):
+    host = browse
+    host.window.resize(1900, 1500)           # room between the lines and under them, in any font
+    QTest.qWait(80)
+    host.view.fit_zoom()
+    _on(host)
+    bar = lambda: host.scale.over.bar_box          # noqa: E731
+    for y in TOPS:
+        _press(host, (0.5, y))
+        box = _tag(host)
+        assert not box.isEmpty() and _hides(host, box) == 0 and not box.intersects(bar()), y
+    _drag(host, (0.2, 0.24), (0.7, 0.24))
+    box = _tag(host)
+    assert not box.isEmpty() and _hides(host, box) == 0 and not box.intersects(bar())
+
+
+@pytest.mark.parametrize("kind", ["pressed", "drawn"])
+def test_the_tag_is_dragged_elsewhere_and_another_line_has_its_own(browse, kind):
+    h, tool = browse, browse.measure
+    _on(h)
+
+    def measured(y):
+        _press(h, (0.5, y)) if kind == "pressed" else _drag(h, (0.3, y), (0.6, y))
+        return tool.row.result.text(), tool.picked, tool.line
+    before = measured(TOPS[1])
+    box = _tag(h)
+    start, by = QPointF(box.left() + 12, box.center().y()), QPointF(-30, 200)            # under the writing
+    _send(h.view, QEvent.Type.MouseMove, start, held=Qt.MouseButton.NoButton)
+    assert h.view.viewport().cursor().shape() == Qt.CursorShape.SizeAllCursor and tool.over == -1
+    _drag(h, start, start + by)
+    moved = _tag(h)
+    assert (moved.center().x(), moved.center().y()) == (pytest.approx(box.center().x() + by.x(), abs=1), pytest.approx(box.center().y() + by.y(), abs=1))
+    assert (tool.row.result.text(), tool.picked, tool.line) == before       # nothing was drawn or pressed under it
+    place = tool.tag.place
+    _drag(h, QPointF(moved.left() + 12, moved.center().y()), QPointF(60, 60), release=False)
+    assert tool.tag.place != place
+    QTest.keyClick(h.view, Qt.Key.Key_Escape)                                # Esc in a drag takes it back, and no more
+    assert tool.tag.place == place and tool.on
+    _send(h.view, QEvent.Type.MouseButtonRelease, QPointF(60, 60))
+    if kind == "drawn":                                                      # an end that is moved leaves it there
+        _drag(h, tool.line[1], (0.62, TOPS[1]))
+        assert tool.tag.place == place
+    measured(TOPS[3])
+    assert tool.tag.place is None and _hides(h, _tag(h)) == 0
+
+
+def test_the_tag_is_closed_and_asked_for_again(host, world):
+    from desktop.image_tag import HIDE
+    _on(host)
+    tool = host.measure
+    _press(host, (0.5, 0.20))
+    _tag(host)
+    said, cross = tool.row.result.text(), tool.tag.cross.center()
+    assert tool.row.number.isHidden()
+    _send(host.view, QEvent.Type.MouseMove, cross, held=Qt.MouseButton.NoButton)
+    assert host.view.viewport().cursor().shape() == Qt.CursorShape.PointingHandCursor and host.view.viewport().toolTip() == HIDE
+    _drag(host, cross, cross)
+    assert _tag(host).isEmpty() and tool.picked == 1 and tool.row.result.text() == said and tool.row.number.isVisible()
+    assert host.view.viewport().toolTip() == "" and world.settings == {"measure_number_hidden": True}
+    # for good, and for a drawn line too, but for the time it is drawn
+    tool.turn_off()
+    _on(host)
+    _drag(host, (0.2, 0.6), (0.7, 0.6), release=False)
+    assert not _tag(host).isEmpty()
+    _send(host.view, QEvent.Type.MouseButtonRelease, host.scale.to_view((0.7, 0.6)))
+    assert _tag(host).isEmpty() and tool.row.result.text().startswith("12.0 cm")
+    tool.row.number.click()
+    assert not _tag(host).isEmpty() and tool.row.number.isHidden() and world.settings == {"measure_number_hidden": False}
+
+
+def test_the_tag_goes_while_the_scale_is_set_and_when_it_is_off(browse, world):
+    world.size = None
+    browse.scale.reader._read.clear()
+    browse.scale.look()
+    _on(browse)
+    _press(browse, (0.5, 0.20))
+    assert not _tag(browse).isEmpty()                                        # that the size is not known
+    browse.measure.start_marking()
+    _drag(browse, (0.2, 0.6), (0.7, 0.6))
+    assert _tag(browse).isEmpty()                                            # its length is the reader's to say
+    browse.measure.turn_off()
+    assert _tag(browse).isEmpty()
 
 
 # ---- beside the places of the words ----

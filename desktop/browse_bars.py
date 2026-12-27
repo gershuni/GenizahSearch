@@ -219,7 +219,7 @@ def _tinted(widget):
         widget.setPalette(palette)
 
 
-class _ArrowKeysToTheWindow(QObject):
+class ArrowKeysToTheWindow(QObject):
     """An empty box has no word to move over or select: Ctrl+arrow and Ctrl+Shift+arrow there go to
     the next page and the next manuscript, as everywhere else in Browse."""
 
@@ -279,7 +279,7 @@ def manuscript_card(win):
 
     # The way to another manuscript.
     box = win.browse_go_box
-    box.installEventFilter(_ArrowKeysToTheWindow(box))
+    box.installEventFilter(ArrowKeysToTheWindow(box))
     box.setPlaceholderText(tr("For example T-S 12.123"))
     box.setAccessibleName(tr("Go to"))
     box.setToolTip(f"{tr('Shelfmark')}, {tr('System ID')}, {tr('FL')}")

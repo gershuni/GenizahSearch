@@ -57,7 +57,7 @@ def test_every_word_of_the_row_is_in_both_languages():
         hebrew = line_measure.row_html('a/"1/3', 'r1')
     assert 'data-page="a/&quot;1/3" data-row="r1"' in english
     assert 'data-long="Length {cm} cm"' in english and 'data-lines="{n} lines"' in english
-    texts = re.findall(r' data-[a-z]+="([^"]*[ {][^"]*)"', hebrew) + [re.sub('<[^>]*>', ' ', hebrew)]
+    texts = re.findall(r' data-[a-z]+="([^"]*[ {][^"]*)"', hebrew) + [re.sub('<i class="material-icons.*?</i>|<[^>]*>', ' ', hebrew)]
     assert len(texts) == 9
     for text in texts:
         said = re.sub(r'\{\w+\}|Kraken|PP-OCRv6', '', unescape(text))

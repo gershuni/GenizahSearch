@@ -109,10 +109,13 @@ class _Places:
 @pytest.fixture(autouse=True)
 def world(monkeypatch, tmp_path):
     """The switches as each test wants them (at first this tool's own, and the words' places), and a folder of its own."""
+    import genizah_core
     from desktop import gap_tool as desktop_tool, image_scale
     from shared import word_positions_service
     english(monkeypatch)
-    out = SimpleNamespace(places=_Places(), folder=tmp_path, sized=[])
+    out = SimpleNamespace(places=_Places(), folder=tmp_path, sized=[], settings={})
+    monkeypatch.setattr(genizah_core, "load_app_config", lambda: dict(out.settings))
+    monkeypatch.setattr(genizah_core, "save_app_config", out.settings.update)
     monkeypatch.setenv("GAP_TOOL_ENABLED", "1")
     monkeypatch.setenv("WORD_POSITIONS_ENABLED", "1")
     monkeypatch.delenv("IMAGE_SCALE_ENABLED", raising=False)
@@ -383,6 +386,116 @@ def test_every_text_of_it_is_the_websites(browse):
     mine |= {part.accessibleName() or part.text() for part in browse.tool.row.findChildren(QPushButton)}
     assert [text for text in mine if text not in row and text.rstrip(".") not in row] == []
     assert mine | {desktop_tool.MOVE, desktop_tool.TITLE} <= set(TRANSLATIONS)
+
+
+# ---- the number on the image ----
+
+def _row_of(line, first, last):
+    """The ends of a drag over some words of a line, from its right end."""
+    row = _row(line)[first:last + 1]
+    return (row[0].polygon[3][0] / W, _middle(row[0])[1]), (row[-1].polygon[0][0] / W, _middle(row[-1])[1])
+
+
+def _hidden_words(h):
+    """How many of the leaf's words the number is on."""
+    boxes = [QRectF(h.scale.to_view((w.polygon[0][0] / W, (w.polygon[0][1] + 8) / W)), h.scale.to_view((w.polygon[2][0] / W, (w.polygon[2][1] - 8) / W)))
+             for w in READING.words]
+    return sum(box.normalized().intersects(h.tool.tag.box) for box in boxes)
+
+
+def test_the_number_on_the_image_hides_no_writing_where_there_is_room(host):
+    host.window.resize(host.window.width(), 1100)            # room over the leaf and under it, in any font
+    QTest.qWait(30)
+    _on(host)
+    last = max(w.line for w in READING.words)
+    for line, under in ((last, True), (0, False)):
+        ends = _row_of(line, 3, 5)
+        _drag(host, *ends)
+        _seen(host)
+        box = host.tool.tag.box
+        assert not box.isEmpty() and (box.center().y() > host.scale.to_view(ends[0]).y()) is under and _hidden_words(host) == 0
+
+
+def test_the_number_is_dragged_elsewhere_and_another_gap_has_its_own(host):
+    _on(host)
+    _drag_hole(host)
+    _seen(host)
+    tool, laid = host.tool, host.tool.laid
+    box = QRectF(tool.tag.box)
+    by = QPointF(-35, 60)                                  # away from the image's edge, which holds it
+    start = box.center() - QPointF(20, 0)
+    _send(host.view, QEvent.Type.MouseMove, start, held=Qt.MouseButton.NoButton)
+    assert host.view.viewport().cursor().shape() == Qt.CursorShape.SizeAllCursor
+    _drag(host, start, start + by)
+    _seen(host)
+    assert tool.tag.box.center().x() == pytest.approx(box.center().x() + by.x(), abs=1)
+    assert tool.tag.box.center().y() == pytest.approx(box.center().y() + by.y(), abs=1)
+    assert tool.laid == laid and tool.row.result.text()      # the gap is as it was, and no word was copied
+    place = tool.tag.place
+    _send(host.view, QEvent.Type.MouseMove, QPointF(3, 3), held=Qt.MouseButton.NoButton)
+    assert host.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
+    # it is at that place of the image when that is larger; Esc in a drag takes it back
+    host.view.zoom_in()
+    _seen(host)
+    want = host.scale.to_view(place)
+    over = host.scale.over
+    if box.width() < want.x() < over.width() - box.width() and box.height() < want.y() < over.height() - box.height():
+        assert tool.tag.box.center().x() == pytest.approx(want.x(), abs=1)
+    host.view.zoom_out()
+    _seen(host)
+    _drag(host, tool.tag.box.center() - QPointF(20, 0), QPointF(60, 60), release=False)
+    assert tool.tag.place != place
+    QTest.keyClick(host.view, Qt.Key.Key_Escape)
+    assert tool.tag.place == place and tool.on
+    _send(host.view, QEvent.Type.MouseButtonRelease, QPointF(60, 60))
+    # an end that is moved leaves it there; a gap that is drawn elsewhere has its number beside it
+    left = _hole()[1]
+    _drag(host, left, (left[0] - 0.03, left[1]))
+    assert tool.tag.place == place
+    _drag(host, *_row_of(0, 3, 5))
+    assert tool.tag.place is None
+
+
+def test_the_number_is_closed_and_asked_for_again(host, world):
+    from desktop.gap_tool import GapTool
+    from desktop.image_tag import HIDE
+    _on(host)
+    tool = host.tool
+    said = _drag_hole(host)
+    _seen(host)
+    assert tool.row.number.isHidden() and not tool.tag.cross.isEmpty()
+    cross = tool.tag.cross.center()
+    _send(host.view, QEvent.Type.MouseMove, cross, held=Qt.MouseButton.NoButton)
+    assert host.view.viewport().cursor().shape() == Qt.CursorShape.PointingHandCursor and host.view.viewport().toolTip() == HIDE
+    laid = tool.laid
+    _drag(host, cross, cross)
+    _seen(host)
+    assert tool.tag.box.isEmpty() and _range(host) == said and tool.laid == laid and tool.row.number.isVisible()
+    assert host.view.viewport().toolTip() == "" and world.settings == {GapTool.number: True}
+    # for good, but for the time a gap is drawn
+    tool.turn_off()
+    _on(host)
+    _seen(host)
+    assert tool.tag.box.isEmpty() and _range(host) == said
+    _drag(host, *_row_of(0, 3, 5), release=False)
+    _seen(host)
+    assert not tool.tag.box.isEmpty()
+    _send(host.view, QEvent.Type.MouseButtonRelease, host.scale.to_view(_row_of(0, 3, 5)[1]))
+    _seen(host)
+    assert tool.tag.box.isEmpty()
+    tool.row.number.click()
+    _seen(host)
+    assert not tool.tag.box.isEmpty() and tool.row.number.isHidden() and world.settings == {GapTool.number: False}
+
+
+def test_in_hebrew_its_cross_is_at_the_left(monkeypatch, request):
+    english(monkeypatch, "he")
+    h = request.getfixturevalue("browse")
+    h.window.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    _on(h)
+    _drag_hole(h)
+    _seen(h)
+    assert h.tool.tag.cross.left() == h.tool.tag.box.left() and h.tool.tag.cross.right() < h.tool.tag.box.center().x()
 
 
 # ---- copies ----
@@ -848,7 +961,7 @@ def test_every_control_has_a_name_a_tooltip_and_the_keyboard(browse):
     from PyQt6.QtWidgets import QLineEdit
     _on(browse)
     controls = [browse.tool.button, *browse.tool.row.findChildren(QPushButton)]
-    assert len(controls) == 12
+    assert len(controls) == 13
     for control in controls:
         assert control.toolTip() and (control.accessibleName() or control.text()), control.text()
         assert control.focusPolicy() & Qt.FocusPolicy.TabFocus and not control.autoDefault()

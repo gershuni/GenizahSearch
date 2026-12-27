@@ -9,6 +9,7 @@ citation strip follow them, with their sizes as offsets from the base and the fi
 heights growing with the text; Browse's Reset button is as wide as its label.
 """
 
+import inspect
 import os
 import re
 from pathlib import Path
@@ -22,6 +23,7 @@ from PyQt6.QtWidgets import (
 )
 
 from desktop import theme
+from desktop.top_go_to import as_row_icon
 
 pytestmark = pytest.mark.gui
 
@@ -163,9 +165,11 @@ def test_the_corner_buttons_and_version_labels_take_no_pixel_size_or_fixed_width
     corner = _block("        # Corner widget, at the other end", "        # Expand tab bar so corner widget")
     assert "font-size" not in corner
     assert "setFixedWidth(" not in corner
-    for name in ("corner_website_btn", "corner_shortcuts_btn",
-                 "corner_puzzle_btn", "corner_joins_btn", "corner_settings_btn"):
-        assert f"theme.follow_text_size(self.{name}," in corner, name
+    assert "theme.follow_text_size(self.corner_website_btn," in corner
+    for name in ("corner_shortcuts_btn", "corner_puzzle_btn", "corner_joins_btn", "corner_settings_btn"):
+        assert f"as_row_icon(self.{name})" in corner, name
+    look = inspect.getsource(as_row_icon)
+    assert "theme.follow_text_size(button, 3, width=30)" in look and "font-size" not in look
     assert "theme.follow_text_size(btn, 0.75, width=30)" in corner     # A- and A+
     nav_version = _block("        self.nav_version_btn = QPushButton(", "        self.side_nav.add_widget(self.nav_version_btn)")
     assert "font-size" not in nav_version

@@ -9,6 +9,7 @@ widths are known (``tests/test_gap_letters.py``), with a hole in one line.
   the image itself does not change or move;
 * a page without words asks for some clear writing first, and then measures by it;
 * what was laid is there when the page is drawn anew, and on that page alone;
+* the number on the image hides as little writing as it can, is dragged elsewhere, and closed for good;
 * one tool at a time: Measure and this one turn each other off.
 """
 from __future__ import annotations
@@ -176,7 +177,7 @@ def shown(tab) -> dict:
         const seen = (e) => !!e && e.offsetParent !== null, row = document.querySelector('.gap-tool-row');
         const text = (s) => { const e = document.querySelector(s); return seen(e) ? e.textContent : null; };
         return { row: seen(row) ? row.dataset.state : null, letters: text('.gap-tool-letters'), fit: text('.gap-tool-fit'), typed: text('.gap-tool-text'),
-                 count: text('.gap-tool-count'), pieces: document.querySelectorAll('.gap-tool-piece').length, tools: seen(document.querySelector('.gap-tool .gap-tool-tools')),
+                 count: text('.gap-tool-count span'), pieces: document.querySelectorAll('.gap-tool-piece').length, tools: seen(document.querySelector('.gap-tool .gap-tool-tools')),
                  pressed: document.querySelector('[data-action="gap"]').getAttribute('aria-pressed'), says: [...row.querySelectorAll('p')].filter(seen).map(p => p.innerText).join(' '),
                  ruler: seen(document.querySelector('.image-scale-row')), transform: document.querySelector('.zoomable-image').style.transform,
                  image: document.querySelector('.zoomable-image').getBoundingClientRect().toJSON() }; }''')
@@ -236,6 +237,109 @@ def test_the_letters_of_a_gap_and_the_words_that_fit_it(open_page, hebrew):
     assert ('ארוך מדי' if hebrew else 'Too long') in shown(tab)['fit']
     tab.fill('.gap-tool-typed', short)
     assert ('קצר מדי' if hebrew else 'Too short') in shown(tab)['fit']
+
+
+def tag(tab):
+    """The number on the image: [left, top, right, bottom] on the screen, None while it is not seen."""
+    return tab.evaluate('''() => { const e = document.querySelector('.gap-tool-count'), b = e && e.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom] : null; }''')
+
+
+def hidden_words(tab, box):
+    """How many of the leaf's words are under a box of the screen."""
+    out = 0
+    for word in READING.words:
+        (x0, y0), _, (x1, y1), _ = word.polygon
+        (left, top), (right, foot) = spot(tab, x0, y0 + 8), spot(tab, x1, y1 - 8)
+        out += left < box[2] and right > box[0] and top < box[3] and foot > box[1]
+    return out
+
+
+def of_line(n, first, last):
+    """The ends of a drag over some words of a line, from its right end."""
+    row = sorted((w for w in READING.words if w.line == n), key=lambda w: w.start)[first:last + 1]
+    return (row[0].polygon[3][0], middle(row[0])[1]), (row[-1].polygon[0][0], middle(row[-1])[1])
+
+
+def test_the_number_on_the_image_hides_no_writing_where_there_is_room(open_page):
+    tab = open_page()
+    last = max(w.line for w in READING.words)
+    drag(tab, *of_line(last, 3, 5))                                  # under the last line there is none
+    under, line = tag(tab), spot(tab, *of_line(last, 3, 5)[0])[1]
+    assert under[1] > line and hidden_words(tab, under) == 0
+    drag(tab, *of_line(0, 3, 5))                                     # and over the first
+    over = tag(tab)
+    assert over[3] < spot(tab, *of_line(0, 3, 5)[0])[1] and hidden_words(tab, over) == 0
+
+
+def test_the_number_is_dragged_elsewhere_and_another_gap_has_its_own(open_page):
+    tab = open_page()
+    drag(tab, *hole())
+    before, box = shown(tab), tag(tab)
+    x, y = box[0] + 12, (box[1] + box[3]) / 2
+    assert tab.evaluate("([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor", [x, y]) == 'move'
+    tab.mouse.move(x, y)
+    tab.mouse.down()
+    tab.mouse.move(x + 30, y + 60)
+    tab.mouse.move(x + 60, y + 90)
+    tab.mouse.up()
+    tab.wait_for_timeout(50)
+    moved = tag(tab)
+    assert moved == pytest.approx([box[0] + 60, box[1] + 90, box[2] + 60, box[3] + 90], abs=1.5)
+    assert shown(tab) == before                                      # the gap is as it was, and no word was copied
+    # it is at that place of the image, whatever is done to the image
+    middle_was = spot(tab, *hole()[0])
+    tab.evaluate("() => { document.querySelector('.zoomable-image').style.transform = 'translate(25px, 15px) rotate(0deg) scale(1)'; }")
+    tab.wait_for_timeout(500)
+    now = spot(tab, *hole()[0])
+    assert (now[0] - middle_was[0], now[1] - middle_was[1]) == pytest.approx((25, 15), abs=0.5)
+    assert tag(tab) == pytest.approx([moved[0] + 25, moved[1] + 15, moved[2] + 25, moved[3] + 15], abs=1.5)
+    # an end that is moved leaves it there; a gap that is drawn elsewhere has its number beside it
+    a, b = hole()
+    drag(tab, b, (b[0] - 60, b[1]))
+    assert (tag(tab)[0] + tag(tab)[2]) / 2 == pytest.approx((moved[0] + moved[2]) / 2 + 25, abs=2)
+    drag(tab, *of_line(0, 3, 5))
+    assert tag(tab)[3] < spot(tab, *of_line(0, 3, 5)[0])[1]
+
+
+@pytest.mark.parametrize('hebrew', [False, True])
+def test_the_number_is_closed_and_asked_for_again(open_page, hebrew):
+    tab = open_page(hebrew=hebrew)
+    said = (lambda text: TRANSLATIONS[text]) if hebrew else str
+    drag(tab, *hole())
+    letters = shown(tab)['letters']
+    again = tab.get_by_role('button', name=said('Show the number on the image'))
+    assert not again.is_visible()
+    tab.get_by_role('button', name=said('Hide the number on the image')).click()
+    tab.wait_for_timeout(50)
+    got = shown(tab)
+    assert tag(tab) is None and got['letters'] == letters and got['pieces'] == 0 and again.is_visible()
+    # for good, but for the time a gap is drawn
+    tab.reload()
+    press(tab, 'gap')
+    assert shown(tab)['letters'] == letters and tag(tab) is None
+    a, b = (spot(tab, *p) for p in of_line(0, 3, 5))
+    tab.mouse.move(*a)
+    tab.mouse.down()
+    tab.mouse.move((a[0] + b[0]) / 2, a[1])
+    tab.mouse.move(*b)
+    assert tag(tab) is not None
+    tab.mouse.up()
+    tab.wait_for_timeout(50)
+    assert tag(tab) is None
+    again.click()
+    tab.wait_for_timeout(50)
+    assert tag(tab) is not None and not again.is_visible()
+    tab.reload()
+    press(tab, 'gap')
+    assert tag(tab) is not None
+
+
+def test_the_number_of_a_gap_out_of_sight_covers_nothing(open_page):
+    tab = open_page()
+    drag(tab, *hole())
+    tab.evaluate("() => { document.querySelector('.zoomable-image').style.transform = 'translate(0px, 900px) rotate(0deg) scale(2)'; }")
+    tab.wait_for_timeout(500)
+    assert tag(tab) is None and shown(tab)['letters']
 
 
 @pytest.mark.parametrize('turn', [0, 180, 37])

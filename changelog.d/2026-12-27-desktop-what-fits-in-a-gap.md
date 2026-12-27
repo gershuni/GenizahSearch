@@ -15,6 +15,8 @@ Behind `GAP_TOOL_ENABLED`, off by default, as on the website. It needs no `IMAGE
   turn and remove with the mouse or the keyboard; the next goes beside the one before it. The photograph is not changed.
 - What was laid on an image is there when the image is opened again, in any window, also after the program was closed. It is kept
   in a small file of the program's own (`gaps.json`), for the last 40 images, and is in no list, note or export.
+- The number on the image stands where it hides the least writing, can be dragged elsewhere, and is closed with × until it is asked
+  for again; the row under the image says it either way.
 - A page without word places is measured by an edition whose words were placed, else by clear writing the reader marks; on any page
   the reader may measure by other writing.
 - One tool at a time: this one and Measure turn each other off. The image keeps its size when the row opens, changes and closes.

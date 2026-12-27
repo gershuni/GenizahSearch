@@ -56,8 +56,8 @@ def test_every_word_of_the_row_is_in_both_languages():
     text = unescape(re.sub(r'<i class="material-icons.*?</i>|<[^>]*>', '', hebrew))
     assert not re.search('[A-Za-z]', text), text
     assert TRANSLATIONS['Scale: FGP measurements'] == 'קנה מידה: מדידות FGP'
-    assert re.sub('data-[a-z]+="[^"]*"|aria-label="[^"]*"|>[^<]*<', '', english) == \
-           re.sub('data-[a-z]+="[^"]*"|aria-label="[^"]*"|>[^<]*<', '', hebrew)
+    assert re.sub('data-[a-z]+="[^"]*"|(aria-label|title)="[^"]*"|>[^<]*<', '', english) == \
+           re.sub('data-[a-z]+="[^"]*"|(aria-label|title)="[^"]*"|>[^<]*<', '', hebrew)
 
 
 def _sent(monkeypatch, answer):

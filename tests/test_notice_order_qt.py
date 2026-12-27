@@ -72,6 +72,29 @@ def test_a_later_bar_waits_from_the_start(host):
     assert _up(host) == ['update']
 
 
+def test_a_bar_the_user_asks_for_is_up_at_once_and_the_others_come_after_it(host):
+    host.news.show()
+    host.update.show()
+    host.tip.show()
+    assert _up(host) == ['update']
+    host.notices.put_first(host.tip)
+    assert _up(host) == ['tip']
+    host.tip.show()                             # its text changes: still there
+    assert _up(host) == ['tip']
+    host.tip.hide()
+    assert _up(host) == ['update']
+    host.update.hide()
+    host.tip.show()                             # asked for by the program: in its place again
+    assert _up(host) == ['news']
+    host.notices.put_first(host.tip)
+    host.tour.show()                            # begun since: it comes first, as always
+    assert _up(host) == ['tour']
+    host.notices.drop(host.tour)
+    assert _up(host) == ['news']
+    host.notices.put_first(host.question)       # one that is not asked for changes nothing
+    assert _up(host) == ['news']
+
+
 def _under_the_mouse(host, bar):
     host.layout().activate()
     return host.childAt(bar.geometry().center())

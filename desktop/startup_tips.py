@@ -3,7 +3,7 @@
 thin strip under the top bars, for the features people miss.
 
 Each tip is in English, and its Hebrew is that text's TRANSLATIONS
-entry. The order: the strongest first, then the newest tools, a tip
+entry. The order: the newest tools first, then the strongest, a tip
 at every start, the strip rather than a window, and tips that need the
 letter-level index or an account shown to everyone as invitations (their
 button then builds the index or opens the login).
@@ -11,9 +11,11 @@ button then builds the index or opens the login).
 **bold** in a tip is a name on screen (a button, tab or menu item): Hebrew has
 no capitals to mark one.
 
-What is kept, in config.pkl: the tips already shown (each is shown once a
+What is kept, in config.pkl: the tips already shown, in their order (each is shown once a
 round; when all have been, a new round starts, pick_tip; Settings > Show all
-tips again starts a round of every tip, show_all_again), the features already used (a tip whose feature is in use is skipped: see
+tips again starts a round of every tip, show_all_again; Previous tip goes back along them, also to
+those of earlier starts), the tips this user's program has known (a version with new ones starts the
+round again, from them: record_start), the features already used (a tip whose feature is in use is skipped: see
 mark_used and GenizahGUI._tip_features_in_use), the number of starts
 (the first start shows no tip), the closes in a row (after
 CLOSES_BEFORE_OFF the tips turn themselves off) and the off switch
@@ -38,6 +40,7 @@ TIPS_STARTS_KEY = 'tips_starts'
 TIPS_CLOSED_KEY = 'tips_closed_in_row'
 FEATURES_USED_KEY = 'features_used'
 TIPS_ALL_KEY = 'tips_all_round'   # this round shows every tip, in use or not (show_all_again)
+TIPS_KNOWN_KEY = 'tips_known'     # the keys of TIPS when the program last started
 CLOSES_BEFORE_OFF = 5
 
 
@@ -52,25 +55,10 @@ class Tip:
     requires: str = ''        # checks of What's New (whats_new.is_ready): shown only where all of them are met
 
 
-# The strongest five first, then the newest tools, then the rest in the review sheet's order.
+# The newest first, then the strongest five, then the rest in the review sheet's order. A release's new
+# tips go at the top: its first start begins the tips again from there (record_start).
 TIPS = (
-    Tip('go_to',
-        "Ctrl+G opens any manuscript from anywhere: type a shelfmark or system number, or pick one of the last ten you opened.",
-        show='go_to', used='go_to'),
-    Tip('saved_searches',
-        "The arrow at the end of the query box reruns a recent search; ☆ keeps it at the top of the list for good.",
-        show='history', used='saved_search'),
-    Tip('letter_level',
-        "**Letter-level search** finds parallels much faster than chunk search, with fewer unrelated results. Its index is built once, from **Settings**.",
-        show='composition:comp_method_combo', used='letter_level', needs='letter_index'),
-    Tip('witnesses',
-        "Have several textual witnesses of the work you are looking for? Add each one in the **Witnesses** window: each copy is searched separately and the results are merged, which finds more than any single copy.",
-        show='composition:btn_comp_witnesses', used='witness', needs='letter_index'),
-    Tip('responsa_star',
-        "In **Advanced** search, * stands for any letters inside a word: כהנ* גדו* finds both כהן גדול and כהנים גדולים.",
-        show='responsa', used='responsa_search'),
-    # The measuring tools, the improved transcriptions and the rebuilt Joins Lab: right after the
-    # strongest five, so people who have seen the earlier tips get them next.
+    # The improved transcriptions, the measuring tools and the rebuilt Joins Lab.
     Tip('new_results',
         "The improved transcriptions, MiDRASH-Dicta, are searched too. **Matched in / What's new**, beside the count of results, can show only what was found in them and not in the earlier version, which is useful for running past searches again.",
         show='search:matched_in_combo', used='matched_in_combo', requires='readings'),
@@ -85,6 +73,9 @@ TIPS = (
         show='browse:btn_b_gap', used='btn_b_gap', requires='gap_tool'),
     Tip('joins_fill',
         "Can you guess what stood at the tear? In the **Joins Lab**, **Fill in the missing words** finds pages that have your words at that place. Two words beside each of three or four lines work best.",
+        show='joins_lab', used=None),
+    Tip('joins_compare',
+        "In the **Joins Lab**, **Compare** shows a result beside your fragment, and the arrow keys go to the next one. **Rotation** turns either image by any angle, to set the lines of the two against each other.",
         show='joins_lab', used=None),
     Tip('joins_scale',
         "Do two pieces fit together? In the **Joins Lab**, press **Compare**: **Same scale** shows both at their true sizes, and **Extend the lines** draws the lines of writing of each on into the other, to see which of them meet.",
@@ -101,7 +92,23 @@ TIPS = (
     Tip('print_page',
         "**Print**, on the Browse tab, prints the page's image and text together, either of them alone, or the text of the whole manuscript, with how to cite it. A preview opens first.",
         show='browse:btn_b_print', used=None),
-    # The catalogue search and Title's Fuzzy search, which were new before them. The catalogue's two only where the catalogue search is offered.
+    # The strongest five.
+    Tip('go_to',
+        "Ctrl+G opens any manuscript from anywhere: type a shelfmark or system number, or pick one of the last ten you opened.",
+        show='go_to', used='go_to'),
+    Tip('saved_searches',
+        "The arrow at the end of the query box reruns a recent search; ☆ keeps it at the top of the list for good.",
+        show='history', used='saved_search'),
+    Tip('letter_level',
+        "**Letter-level search** finds parallels much faster than chunk search, with fewer unrelated results. Its index is built once, from **Settings**.",
+        show='composition:comp_method_combo', used='letter_level', needs='letter_index'),
+    Tip('witnesses',
+        "Have several textual witnesses of the work you are looking for? Add each one in the **Witnesses** window: each copy is searched separately and the results are merged, which finds more than any single copy.",
+        show='composition:btn_comp_witnesses', used='witness', needs='letter_index'),
+    Tip('responsa_star',
+        "In **Advanced** search, * stands for any letters inside a word: כהנ* גדו* finds both כהן גדול and כהנים גדולים.",
+        show='responsa', used='responsa_search'),
+    # The catalogue search and Title's Fuzzy search. The catalogue's two only where the catalogue search is offered.
     Tip('catalog_search',
         "**Catalog** mode searches what the catalogues say about each manuscript: the FJMS catalogue, PGP's descriptions and the library titles, in Hebrew and English. Type % and a space to switch to it.",
         show='catalog_mode', used='catalog_search', requires='catalogue'),
@@ -111,9 +118,7 @@ TIPS = (
     Tip('title_fuzzy',
         "In **Title** search, **Fuzzy search** finds each word anywhere in the title, in any order, and in plene or defective spelling.",
         show='title_fuzzy', used='title_fuzzy'),
-    # The Manuscript features: right after the
-    # strongest five, so people who have seen the earlier tips get them next.
-    # Applying a feature in either place retires all three.
+    # The Manuscript features. Applying a feature in either place retires all three.
     Tip('features_search',
         '**Focus Search** > **Manuscript features** searches only manuscripts of the kind you choose: script, region, period of copy, number of lines, size, material and more.',
         show='search:btn_pre_search_filters', used='features'),
@@ -266,9 +271,6 @@ TIPS = (
     Tip('edit_comment',
         "You can edit the transcription or post comments with the matching buttons on the Browse tab or in the results viewer.",
         show='browse:btn_b_edit', used='edit_comment'),
-    Tip('joins_compare',
-        "In the **Joins Lab**, **Compare** shows a result beside your fragment, and the arrow keys go to the next one. **Rotation** turns either image by any angle, to set the lines of the two against each other.",
-        show='joins_lab', used=None),
     Tip('other_side',
         "Can you guess what the missing piece says on both of its sides? In the **Joins Lab**, tick **The other side of the leaf too** and describe both.",
         show='joins_lab', used=None),
@@ -324,6 +326,17 @@ def pick_tip(seen, used, current=None, tips=TIPS):
     return tip, tip is not None
 
 
+def shown_beside(seen, current, back: bool, tips=TIPS):
+    """The tip that was shown just before *current* (a key) in this round, or with ``back`` false the one
+    just after it, which is there once Previous tip was pressed. None where there is none."""
+    seen = list(seen or ())
+    if current not in seen:
+        return None
+    at, there = seen.index(current), {t.key: t for t in tips}
+    keys = reversed(seen[:at]) if back else seen[at + 1:]
+    return next((there[key] for key in keys if key in there), None)
+
+
 def has_other_tip(tip, used, tips=TIPS) -> bool:
     """Whether Next tip has anything to show after *tip*, in this round or the next."""
     used = set(used or ())
@@ -354,9 +367,14 @@ def mark_used(feature: str) -> None:
 
 
 def record_start() -> int:
-    """Count this start of the program; returns the count (1 = the first start)."""
-    starts = int(load_app_config().get(TIPS_STARTS_KEY) or 0) + 1
-    save_app_config({TIPS_STARTS_KEY: starts})
+    """Count this start of the program; returns the count (1 = the first start). At the first start of a
+    version with new tips the round begins again, from them. Tips that were turned off stay off."""
+    cfg = load_app_config()
+    starts = int(cfg.get(TIPS_STARTS_KEY) or 0) + 1
+    kept = {TIPS_STARTS_KEY: starts}
+    if set(TIPS_BY_KEY) - set(cfg.get(TIPS_KNOWN_KEY) or ()):
+        kept.update({TIPS_KNOWN_KEY: list(TIPS_BY_KEY), TIPS_SEEN_KEY: [], TIPS_CLOSED_KEY: 0})
+    save_app_config(kept)
     return starts
 
 
@@ -410,10 +428,11 @@ def note_engaged() -> None:
 
 class TipStrip(InfoBar):
     """The strip (desktop/widgets/info_bar.py: info, its message wrapped): the tip, Show me (or
-    the invitation), Next tip, Don't show tips and x. It holds the tip; the window decides what
-    the buttons do."""
+    the invitation), Previous tip, Next tip, Don't show tips and x. It holds the tip; the window
+    decides what the buttons do."""
 
     show_me = pyqtSignal(object)
+    previous_requested = pyqtSignal()
     next_requested = pyqtSignal()
     closed = pyqtSignal()
     turned_off = pyqtSignal()
@@ -426,17 +445,22 @@ class TipStrip(InfoBar):
         self.btn_show = QPushButton(tr("Show me"))
         theme.set_role(self.btn_show, theme.PRIMARY_ROLE)
         self.add_button(self.btn_show)
+        self.btn_previous = QPushButton(tr("Previous tip"))
+        theme.set_role(self.btn_previous, theme.QUIET_ROLE)
+        self.add_button(self.btn_previous)
         self.btn_next = QPushButton(tr("Next tip"))
         theme.set_role(self.btn_next, theme.QUIET_ROLE)
         self.add_button(self.btn_next)
         self.btn_off = self.add_link(tr("Don't show tips"))
         self.btn_close = self.add_close(tr("Close"))
         self.btn_show.clicked.connect(lambda: self.show_me.emit(self.tip))
+        self.btn_previous.clicked.connect(self.previous_requested.emit)
         self.btn_next.clicked.connect(self.next_requested.emit)
         self.btn_off.clicked.connect(self.turned_off.emit)
         self.btn_close.clicked.connect(self.closed.emit)
 
-    def set_tip(self, tip: Tip, action_label: str | None = None, has_next: bool = True):
+    def set_tip(self, tip: Tip, action_label: str | None = None, has_next: bool = True,
+                has_previous: bool = False):
         """Show *tip*. *action_label* names the main button (an invitation's
         "Build the index" / "Login"); None hides it, for a tip with nothing
         to point at."""
@@ -445,5 +469,37 @@ class TipStrip(InfoBar):
         self.btn_show.setVisible(action_label is not None)
         if action_label is not None:
             self.btn_show.setText(action_label)
+        self.btn_previous.setVisible(has_next or has_previous)
+        self.btn_previous.setEnabled(has_previous)
         self.btn_next.setVisible(has_next)
         self.show()
+
+    def step(self, tips, in_use, label, back: bool = False):
+        """Show the next of *tips*: after Previous tip, the one that was shown after this one; otherwise
+        one not shown yet whose feature is not in use (*in_use* says which are). It counts as shown at
+        once. When all have been shown a new round starts (pick_tip). After Settings > Show all tips
+        again the round shows the tips for features in use too, and the next skips them again.
+        With *back*, the one that was shown before this one. *label* says what the tip's button says.
+        None, and the strip hidden, when no tip is left."""
+        seen, every_tip = list(load_app_config().get(TIPS_SEEN_KEY) or []), all_round()
+        used = set() if every_tip else in_use()
+        current = getattr(self.tip, 'key', None)
+        tip, new_round = shown_beside(seen, current, back, tips), False
+        if tip is None and back:
+            return self.tip
+        if tip is None:
+            tip, new_round = pick_tip(seen, used, current, tips=tips)
+            if new_round and every_tip:
+                used = in_use()
+                tip, _ = pick_tip([t.key for t in tips], used, current, tips=tips)
+        if tip is None:
+            self.hide()
+            return None
+        if new_round:
+            start_round()
+        mark_seen(tip)
+        seen = load_app_config().get(TIPS_SEEN_KEY)
+        later, earlier = (shown_beside(seen, tip.key, way, tips) for way in (False, True))
+        self.set_tip(tip, label(tip), has_next=later is not None or has_other_tip(tip, used, tips=tips),
+                     has_previous=earlier is not None)
+        return tip

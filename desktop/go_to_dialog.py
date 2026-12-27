@@ -70,7 +70,7 @@ class GoToDialog(QDialog):
         self.input.setPlaceholderText(tr("For example T-S 12.123"))
         self.input.setClearButtonEnabled(True)
         if completer is not None:
-            self.input.setCompleter(self._own_completer(completer))
+            self.input.setCompleter(own_completer(completer, self))
         # the shelf: an icon button at the end of the box (DX27), and its key, Ctrl+W, here too
         self.shelf_button = None
         row = QHBoxLayout()
@@ -205,21 +205,22 @@ class GoToDialog(QDialog):
             return True
         return super().eventFilter(obj, event)
 
-    def _own_completer(self, shared):
-        """A completer of its own on the shared one's model and settings. A
-        QCompleter serves one widget at a time: borrowing Browse's left it
-        attached to nothing once this box closed, and typing in Browse's
-        shelfmark field then crashed."""
-        from desktop.widgets import ShelfmarkCompleter
-        if isinstance(shared, ShelfmarkCompleter):
-            own = ShelfmarkCompleter(shared.model(), self, valid_keys=shared.valid_keys)
-        else:
-            own = QCompleter(shared.model(), self)
-        own.setCompletionRole(shared.completionRole())
-        own.setCaseSensitivity(shared.caseSensitivity())
-        own.setCompletionMode(shared.completionMode())
-        own.setFilterMode(shared.filterMode())
-        return own
+
+def own_completer(shared, parent):
+    """A completer of *parent*'s own on the shared one's model and settings. A
+    QCompleter serves one widget at a time: borrowing Browse's left it
+    attached to nothing once this box closed, and typing in Browse's
+    shelfmark field then crashed."""
+    from desktop.widgets import ShelfmarkCompleter
+    if isinstance(shared, ShelfmarkCompleter):
+        own = ShelfmarkCompleter(shared.model(), parent, valid_keys=shared.valid_keys)
+    else:
+        own = QCompleter(shared.model(), parent)
+    own.setCompletionRole(shared.completionRole())
+    own.setCaseSensitivity(shared.caseSensitivity())
+    own.setCompletionMode(shared.completionMode())
+    own.setFilterMode(shared.filterMode())
+    return own
 
 
 def _letters(text: str) -> str:

@@ -44,7 +44,8 @@ class Window(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.sent = []
+        self.sent, self.tips_asked = [], []
+        self._offer_startup_tip = lambda: self.tips_asked.append(self.notices.any())
         self.tabs = QTabWidget()
         self.whats_new = WhatsNew(self)
         self.other_bar = QPushButton("a version to install")
@@ -148,6 +149,7 @@ def test_hiding_the_bar_ends_the_news(window, cfg):
     assert window.whats_new.bar.isHidden() and not window.notices.any()
     assert _kept(cfg)['seen'] == '12.7.0'
     assert window.sent == [{'feature_name': 'whats_new', 'action': 'dismiss'}]
+    assert window.tips_asked == [False]                 # the start's tip can come now, with the line gone
 
 
 # -- the tour -------------------------------------------------------------------------------------

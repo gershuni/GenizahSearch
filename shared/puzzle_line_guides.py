@@ -30,11 +30,12 @@ def page_of(sys_id: str, fl_id: str, provider: str, page: int, *, fl_ids_of: Cal
             volumes: Sequence[Mapping[str, Any]]) -> Optional[tuple[Any, int]]:
     """The page an image is of, as the transcriptions number their pages: (volume, number). None: not known. As
     Browse pairs them, by place: page n is shown with the n-th image. NLI's list and the transcriptions have different
-    ids for one photograph. Not where the list has fewer images than there are pages: then it lacks some."""
+    ids for one photograph. Not where the list has fewer images than its volume has pages: then it lacks some."""
     at = place_in_list(sys_id, fl_id, provider, page, fl_ids_of=fl_ids_of, images_of=images_of, volumes=volumes)
-    if at is None or (not volumes and at[1] < pages_of(sys_id)):
+    first = next((v for v in volumes if v.get('suffix') == 1), {})
+    if at is None or at[1] < (first.get('transcription_pages') or 0 if volumes else pages_of(sys_id)):
         return None
-    return next((v['ie_id'] for v in volumes if v.get('suffix') == 1), None), at[0] + 1
+    return first.get('ie_id'), at[0] + 1
 
 
 def written_on(service: Any, sys_id: str, fl_id: str, provider: str, page: int, **lists: Any) -> Any:

@@ -24,6 +24,7 @@ from nicegui import background_tasks, context, run, ui
 
 from shared.gap_letters import MODEL, Hand
 from shared.gap_tool import WORDS, gap_tool_enabled, page_hands
+from web.components import image_tag
 from web.components.image_scale import page_key
 from web.components.word_positions import page_image
 from web.translations import tr
@@ -54,10 +55,6 @@ _STYLE = '''<style>
     .gap-tool .is-under { stroke: rgba(0, 0, 0, 0.75); stroke-width: 5; }
     .gap-tool .is-line { stroke: #fff; stroke-width: 2; }
     .gap-tool .is-box { stroke: #fff; stroke-width: 1.5; stroke-dasharray: 5 4; fill: rgba(255, 255, 255, 0.12) !important; filter: drop-shadow(0 0 1px #000); }
-    .gap-tool-count {
-        position: absolute; padding: 3px 8px; border-radius: 4px; white-space: nowrap;
-        background: rgba(0, 0, 0, 0.78); color: #fff; font-size: 0.8125rem; line-height: 1.3;
-    }
     /* the reader's words, and a copy of the scribe's: blue, as nothing on the photograph is */
     .gap-tool-text {
         position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: pre; line-height: 1; color: #123abc;
@@ -82,7 +79,7 @@ _STYLE = '''<style>
     .gap-tool-tools .material-icons { font-size: 20px; }
     @media (pointer: coarse) { .gap-tool-tools button { width: 42px; height: 42px; } }
     .gap-tool [hidden] { display: none !important; }
-    html[data-gap-tool-on="yes"] .browse-image-card .image-container, html[data-gap-tool-on="yes"] .browse-image-card .image-container :not(.gap-tool-tools, .gap-tool-tools *) {
+    html[data-gap-tool-on="yes"] .browse-image-card .image-container, html[data-gap-tool-on="yes"] .browse-image-card .image-container :not(.gap-tool-tools, .gap-tool-tools *, .image-tag, .image-tag *) {
         cursor: crosshair !important; touch-action: none !important;
     }
     .gap-tool-row {
@@ -92,7 +89,7 @@ _STYLE = '''<style>
     .gap-tool-row[hidden], .gap-tool-row [data-in] { display: none; }
     .gap-tool-row[data-state="page"] [data-in~="page"], .gap-tool-row[data-state="hand"] [data-in~="hand"],
     .gap-tool-row[data-state="show"] [data-in~="show"], .gap-tool-row[data-state="check"] [data-in~="check"] { display: inline-flex; }
-    .gap-tool-row:not(.is-asked) [data-gap-do="cancel"], .gap-tool-row:not(.has-pieces) [data-gap-do="clear"],
+    .gap-tool-row:not(.is-asked) [data-gap-do="cancel"], .gap-tool-row:not(.has-pieces) [data-gap-do="clear"], .gap-tool-row:not(.is-quiet) [data-gap-do="number"],
     .gap-tool-row:not(.has-words) .gap-tool-press { display: none !important; }
     .gap-tool-row p { margin: 0; flex: 1 1 calc(100% - 60px); }
     .gap-tool-row output { font-weight: 600; min-height: 1.4em; }
@@ -134,7 +131,7 @@ def head_html() -> str:
     script, font = _address(_JS), _address(_FONT)
     if not script:
         return ''
-    return f'{_FACE % font if font else ""}{_STYLE}<script src="{script}" defer></script>\n'
+    return f'{image_tag.head_html()}{_FACE % font if font else ""}{_STYLE}<script src="{script}" defer></script>\n'
 
 
 def _address(name: str) -> str:
@@ -191,9 +188,9 @@ def row_html(key: str, name: str) -> str:
         + f'<button type="button" data-in="page hand show check" data-gap-do="cut" aria-pressed="false">{escape(tr("Copy a piece"))}</button>'
         + button('page', 'show', 'Measure by other writing') + button('hand', 'show', 'Mark other writing')
         + button('hand', 'forget', 'Remove the mark')
-        + button('page hand show check', 'clear', 'Remove the copies')
+        + button('page hand show check', 'clear', 'Remove the copies') + button('page hand', 'number', image_tag.SHOW)
         + '<template>' + icon('left', 'rotate_left', 'Turn the copy left') + icon('right', 'rotate_right', 'Turn the copy right')
-        + icon('remove', 'delete', 'Remove the copy') + '</template></div>')
+        + icon('remove', 'delete', 'Remove the copy') + '</template>' + image_tag.close_html('data-gap-do="hide"', tr(image_tag.HIDE)) + '</div>')
 
 
 def row(page: Any, resolved: dict[str, Any]) -> None:

@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import html
 
-from PyQt6.QtCore import QMarginsF, QSize, Qt, QUrl
+from PyQt6.QtCore import QCoreApplication, QMarginsF, QSize, Qt, QUrl
 from PyQt6.QtGui import (
-    QPageLayout, QPageSize, QPaintEngine, QPen, QTextCharFormat, QTextCursor, QTextDocument,
+    QAction, QPageLayout, QPageSize, QPaintEngine, QPen, QTextCharFormat, QTextCursor, QTextDocument,
 )
 from PyQt6.QtWidgets import QMessageBox
 
@@ -150,10 +150,32 @@ def _preview(win, body, picture=None, alone=False):
     printer.setDocName(win.browse_name_lbl.full_text.strip("\u2066\u2069") or "Genizah")
     dialog = QPrintPreviewDialog(printer, win)
     dialog.setWindowTitle(tr("Print / Save as PDF"))
+    if dialog.isRightToLeft():
+        _from_the_right(dialog)
     dialog.resize(min(1100, win.width()), min(900, win.height()))
     dialog.paintRequested.connect(lambda target: draw(target, body, picture, alone))
     dialog.exec()
     dialog.deleteLater()        # with its sheets, some MB each
+
+
+def _from_the_right(dialog):
+    """Qt's preview in Hebrew. Its buttons run from the right, so the next page is at the left, but its arrows are drawn as
+    in English: the two of each pair change places. Of its Hebrew texts one was left half in English. And Windows lays a
+    window's title out from the left, which puts a Latin word at its end before its beginning: marked, it runs whole."""
+    buttons = {action.text(): action for action in dialog.findChildren(QAction)}
+
+    def button(text):
+        return buttons.get(QCoreApplication.translate("QPrintPreviewDialog", text))
+    for pair in (("Next page", "Previous page"), ("First page", "Last page")):
+        one, other = map(button, pair)
+        if one is not None and other is not None:
+            icons = one.icon(), other.icon()
+            one.setIcon(icons[1])
+            other.setIcon(icons[0])
+    facing = button("Show facing pages")
+    if facing is not None:
+        facing.setText(tr("Show facing pages"))
+    dialog.setWindowTitle(f"\u202b{dialog.windowTitle()}\u202c")
 
 
 def print_page(win, image=True, text=True):

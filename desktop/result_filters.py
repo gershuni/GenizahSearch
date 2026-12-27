@@ -192,6 +192,27 @@ def update_matched_in_visibility(window):
             widget.setVisible(shown)
 
 
+#: Why the results do not offer "Matched in": the search was not one of all the texts; the scholarly
+#: transcriptions' index is not ready yet; it has become ready since; it cannot be used now.
+OTHER_SEARCH, PREPARING, SEARCH_AGAIN, NOT_SEARCHED = 'other', 'preparing', 'again', 'not searched'
+
+
+def why_not_offered(window):
+    """One of the four above for results that are there without the filter, '' for the rest. What is new is
+    known only where the scholarly transcriptions were searched too (shared.new_readings.is_new), and after
+    an update of their data the desktop builds their index again, for some minutes."""
+    combo = getattr(window, 'matched_in_combo', None)
+    if combo is None or not combo.isHidden() or not getattr(window, 'last_results', None):
+        return ''
+    if window._search_sources() in (None, 'automatic'):
+        return OTHER_SEARCH
+    ready = getattr(getattr(window, 'searcher', None), 'editions_ready', None)
+    if callable(ready) and ready():
+        return SEARCH_AGAIN
+    index = getattr(window, '_editions_index', None)
+    return PREPARING if index is not None and index.preparing() else NOT_SEARCHED
+
+
 def matched_in_counts(window):
     """``{'automatic': n, 'scholarly': n, 'translation': n}`` over the whole result list
     (shared.editions_search.matched_in) -- the same base as the Domains filter's own counts

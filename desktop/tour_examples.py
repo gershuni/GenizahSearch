@@ -5,7 +5,8 @@ point at.
 
 What the user has is not lost. A search is run only when there are no results and nothing is typed in the
 box. A manuscript is opened when none is, or when the one that is open does not have the control; that one
-is opened again when the tour ends. A list is made only where nothing is chosen, and the page to choose in
+is opened again when the tour ends. Its own search is run once more when the scholarly transcriptions, which the
+new results are told by, were not ready for the first. A list is made only where nothing is chosen, and the page to choose in
 comes back at the next stop. An edit, a Reading Desk and a file of My Library are never left: there
 the strip says what to do, as it does when the program has no data.
 
@@ -17,6 +18,7 @@ from __future__ import annotations
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 from desktop import catalog_browse
+from desktop.result_filters import PREPARING, SEARCH_AGAIN
 from desktop.show_me import Place
 
 #: T-S 18J3.2, a letter of two pages, with both automatic texts and words that have places.
@@ -61,7 +63,7 @@ class Examples(QObject):
 
     def __init__(self, whats_new):
         super().__init__(whats_new)
-        self._window, self._place, self._asked = whats_new._window, None, False
+        self._window, self._place, self._asked, self._again = whats_new._window, None, False, False
         self._theirs: tuple | None = None           # the manuscript that was open: its number, page and volume
         self._modes: tuple | None = None            # the search mode that was chosen, and the search's own
         self.coming = False
@@ -72,7 +74,7 @@ class Examples(QObject):
         """Open what *place* waits for: now, or when the program has loaded."""
         if place is None or place.state != 'list':
             self._unlist()
-        self._place, self._asked = place, False
+        self._place, self._asked, self._again = place, False, False
         self._look()
 
     def leave(self) -> None:
@@ -115,7 +117,7 @@ class Examples(QObject):
         if place is None:
             return False
         if place.state == 'results':
-            return place.missing() and not window.query_input.text().strip()
+            return place.missing() and not window.query_input.text().strip() or self._lacks(SEARCH_AGAIN)
         if place.state == 'list':
             return place.missing()
         if place.state != 'page' or getattr(window, 'browse_edit_mode', False) or window.browse_reading_desk_active:
@@ -123,10 +125,18 @@ class Examples(QObject):
         return place.missing() or not (place.usable() or window.current_browse_sid == MANUSCRIPT
                                        or window._is_browsing_local())
 
+    def _lacks(self, why: str) -> bool:
+        """The results of the tour's own words are there without "Matched in", because of *why*."""
+        return (self._place is not None and self._place.state == 'results' and self._place.not_offered() == why
+                and self._window.query_input.text().strip() == WORDS)
+
     def _look(self) -> None:
         window = self._window
+        searching = bool(getattr(window, 'is_searching', False))
+        if self._asked and not self._again and not searching and self._lacks(SEARCH_AGAIN):
+            self._asked, self._again = False, True
         if self._asked:
-            coming = self._place is not None and self._place.missing() and bool(getattr(window, 'is_searching', False))
+            coming = self._place is not None and searching and bool(self._place.missing() or self._place.not_offered())
         elif not self._wanted():
             coming = False
         elif _loading(window) or (self._place.state == 'list' and catalog_browse.domains_come(window)):
@@ -134,8 +144,9 @@ class Examples(QObject):
         else:
             self._asked = True
             coming = window.searcher is not None and self._bring()
-        if coming != self._timer.isActive():
-            self._timer.start() if coming else self._timer.stop()
+        looking = coming or self._lacks(PREPARING)
+        if looking != self._timer.isActive():
+            self._timer.start() if looking else self._timer.stop()
         if coming != self.coming:
             self.coming = coming
             self.changed.emit()

@@ -114,6 +114,7 @@ from desktop.widgets.side_nav import (
     LayoutProofShortcuts, LinkedButton, SideNav, ltr, popup_point, windows_virtual_key,
 )
 from desktop.go_to_dialog import GoToDialog
+from desktop.top_go_to import TopGoTo, as_row_icon
 from desktop.shortcuts_dialog import ShortcutsDialog, arrow_keys, key_label
 from desktop.help_button import help_button, shape_help_button
 # Pick from the shelf, the place on the shelf, previous / next in shelf order.
@@ -2067,6 +2068,8 @@ def _offer_shelfmarks(win):
     for box in (getattr(win, 'browse_go_box', None), getattr(win, 'browse_rd_shelf_input', None)):
         if box is not None:
             box.setCompleter(win.shelf_completer)
+    if hasattr(win, 'top_go_to'):
+        win.top_go_to.offer(win.shelf_completer)
 
 
 def _new_shelfmark_completer(model, keys, parent):
@@ -3069,13 +3072,14 @@ class GenizahGUI(QMainWindow):
         # Qt mirrors corner positions in RTL: the "left" corner is the start edge.
         self.tabs.setCornerWidget(self.corner_menu_holder, Qt.Corner.TopLeftCorner)
 
-        # Corner widget, at the other end — order: Login | Language | Website |
+        # Corner widget, at the other end — order: Go to | Login | Language | Website |
         # Puzzle | Joins | Settings. An overflow row: on a narrow window the extras
         # move into "More" instead of taking half the tab row (at 300% zoom). The
         # language switch and Settings always stay. No version: the window's title,
         # About and Settings show it, and Settings offers the update check.
         corner_widget = self.corner_row = OverflowRow(tr("More"), spacing=4)
         corner_widget.setContentsMargins(5, 0, 5, 0)
+        self.top_go_to = TopGoTo(self, corner_widget)      # Go to and the shelf, first: beside the tabs
 
         # Login, or the account's name, which opens the account menu. A
         # LinkedButton: its side-menu twin follows its text and enabled state.
@@ -3117,12 +3121,8 @@ class GenizahGUI(QMainWindow):
         # its own entry.
         self.corner_shortcuts_btn = QPushButton()
         set_icon(self.corner_shortcuts_btn, "keyboard", label=False, side=18)
-        self.corner_shortcuts_btn.setFlat(True)
-        self.corner_shortcuts_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_shortcuts_btn.setToolTip(f"{tr('Keyboard shortcuts')} ({ltr('Ctrl+/')})")
-        self.corner_shortcuts_btn.setStyleSheet("padding: 1px 2px;")
-        # The symbols are drawn at 16 px beside 9 pt (12 px) text, in a button 30 px wide.
-        theme.follow_text_size(self.corner_shortcuts_btn, 3, width=30)
+        as_row_icon(self.corner_shortcuts_btn)
         self.corner_shortcuts_btn.clicked.connect(self.open_shortcuts)
         corner_widget.add(self.corner_shortcuts_btn, 3)
 
@@ -3143,33 +3143,24 @@ class GenizahGUI(QMainWindow):
         # Puzzle canvas button
         self.corner_puzzle_btn = QPushButton()
         set_icon(self.corner_puzzle_btn, "tool:puzzle", label=False, side=18)
-        self.corner_puzzle_btn.setFlat(True)
-        self.corner_puzzle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_puzzle_btn.setToolTip(f"{tr('Fragment Puzzle')} ({ltr('Ctrl+8')})")
-        self.corner_puzzle_btn.setStyleSheet("padding: 1px 2px;")
-        theme.follow_text_size(self.corner_puzzle_btn, 3, width=30)
+        as_row_icon(self.corner_puzzle_btn)
         self.corner_puzzle_btn.clicked.connect(self._open_puzzle_window)
         corner_widget.add(self.corner_puzzle_btn, 3)
 
         # Joins Lab button (Feature 6)
         self.corner_joins_btn = QPushButton()
         set_icon(self.corner_joins_btn, "tool:joins", label=False, side=18)
-        self.corner_joins_btn.setFlat(True)
-        self.corner_joins_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_joins_btn.setToolTip(f"{tr('Joins Lab')} ({ltr('Ctrl+9')})")
-        self.corner_joins_btn.setStyleSheet("padding: 1px 2px;")
-        theme.follow_text_size(self.corner_joins_btn, 3, width=30)
+        as_row_icon(self.corner_joins_btn)
         self.corner_joins_btn.clicked.connect(self.open_join_workbench)
         corner_widget.add(self.corner_joins_btn, 3)
 
         # Settings gear
         self.corner_settings_btn = QPushButton()
         set_icon(self.corner_settings_btn, "settings", label=False, side=18)
-        self.corner_settings_btn.setFlat(True)
-        self.corner_settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.corner_settings_btn.setToolTip(f"{tr('Settings')} ({ltr('Ctrl+,')})")
-        self.corner_settings_btn.setStyleSheet("padding: 1px 2px;")
-        theme.follow_text_size(self.corner_settings_btn, 3, width=30)
+        as_row_icon(self.corner_settings_btn)
         self.corner_settings_btn.clicked.connect(self._open_settings_dialog)
         corner_widget.add(self.corner_settings_btn, -1)
 
@@ -3318,6 +3309,7 @@ class GenizahGUI(QMainWindow):
         self.tip_strip = TipStrip()
         self.tip_strip.show_me.connect(self._tip_show_me)
         self.tip_strip.next_requested.connect(self._tip_next)
+        self.tip_strip.previous_requested.connect(lambda: self._tip_next(back=True))
         self.tip_strip.closed.connect(self._tip_closed)
         self.tip_strip.turned_off.connect(self._tip_turn_off)
         main_layout.addWidget(self.tip_strip)
@@ -14607,7 +14599,8 @@ class GenizahGUI(QMainWindow):
 
     # -- startup tips (desktop/startup_tips.py) --------------
     # One tip at each start, in the strip under the notice bars: not on the
-    # first start, not while another notice bar is up, and not once turned off.
+    # first start, not while another notice bar is up (it comes when the reader
+    # closes What's New's), and not once turned off.
     _MODE_INDEX_RESPONSA = 2
     _MODE_INDEX_TITLE = 5
     _MODE_INDEX_PGP_TAGS = 7
@@ -14640,42 +14633,33 @@ class GenizahGUI(QMainWindow):
         """A feature was used: its startup tip is no longer needed."""
         startup_tips.mark_used(feature)
 
+    _tip_due = False                     # this start's tip was not shown yet
+
     def _maybe_show_startup_tip(self):
+        return self._offer_startup_tip(starting=True)
+
+    def _offer_startup_tip(self, starting=False):
         try:
-            starts = startup_tips.record_start()
-            if starts < 2 or startup_tips.tips_off():
+            if starting:
+                self._tip_due = startup_tips.record_start() >= 2
+            if not self._tip_due or startup_tips.tips_off() or self.notices.any():
                 return None
-            if self.notices.any():       # another notice bar is up
-                return None
+            self._tip_due = False
             return self._show_next_tip()
         except Exception:
             logger.exception("Startup tip failed")
             return None
 
-    def _show_next_tip(self):
-        """Show the next tip not shown yet whose feature is not in use; it
-        counts as shown at once. When all have been shown a new round starts
-        (startup_tips.pick_tip). After Settings > Show all tips again the round
-        shows the tips for features in use too, and the next skips them again.
-        None (and the strip hidden) when none is left."""
-        seen = list(load_app_config().get(startup_tips.TIPS_SEEN_KEY) or [])
-        every_tip = startup_tips.all_round()
-        used = set() if every_tip else self._tip_features_in_use()
-        current = getattr(self.tip_strip.tip, 'key', None)
-        tips = self._tips_offered()
-        tip, new_round = startup_tips.pick_tip(seen, used, current, tips=tips)
-        if new_round and every_tip:
-            used = self._tip_features_in_use()
-            tip, _ = startup_tips.pick_tip([t.key for t in tips], used, current, tips=tips)
-        if tip is None:
-            self.tip_strip.hide()
-            return None
-        if new_round:
-            startup_tips.start_round()
-        startup_tips.mark_seen(tip)
-        has_next = startup_tips.has_other_tip(tip, used, tips=tips)
-        self.tip_strip.set_tip(tip, self._tip_action_label(tip), has_next=has_next)
-        return tip
+    def _show_next_tip(self, back=False):
+        """The next tip on the strip, or with *back* the one before it (TipStrip.step)."""
+        return self.tip_strip.step(self._tips_offered(), self._tip_features_in_use, self._tip_action_label, back)
+
+    def _show_all_tips(self):
+        """Settings > Show all tips again: the first is in sight at once, before any other bar."""
+        self._tip_due = False
+        self.whats_new.finish()
+        self._show_next_tip()
+        self.notices.put_first(self.tip_strip)
 
     def _tip_invitation(self, tip):
         """'letter_index' / 'account' when the tip needs what is not set up
@@ -14707,9 +14691,9 @@ class GenizahGUI(QMainWindow):
         else:
             self._run_tip_action(tip.show)
 
-    def _tip_next(self):
+    def _tip_next(self, back=False):
         startup_tips.note_engaged()
-        self._show_next_tip()
+        self._show_next_tip(back)
 
     def _tip_closed(self):
         self.tip_strip.hide()
@@ -15010,6 +14994,8 @@ class GenizahGUI(QMainWindow):
         holder = getattr(self, 'corner_menu_holder', None)
         left = self.width() - names - (holder.sizeHint().width() if holder is not None else 0)
         share = int(self.width() * self._CORNER_WIDTH_SHARE)
+        if hasattr(self, 'top_go_to'):
+            share += self.top_go_to.fit(left, share)
         row.set_width_cap(max(row.minimumSizeHint().width(), min(share, left)))
 
     def _open_settings_dialog(self):

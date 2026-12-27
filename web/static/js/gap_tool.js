@@ -12,6 +12,9 @@
  * copy is the ink of its place in another colour, in a dashed outline, and is there while the tool is on. What
  * the reader laid is kept in this browser until the tab is closed, for that image alone.
  *
+ * The number on the image is a tag (image_tag.js): the reader may drag it elsewhere, or close it, and then it is in
+ * the row alone, on every page, until it is asked for there.
+ *
  * One tool at a time holds the drag: this one turns Measure (image_scale.js) off, and closes when that opens.
  */
 (function () {
@@ -293,7 +296,8 @@
 
   var S = { on: false, payload: null, img: null, frame: null, of: '', key: '', aspect: 0, page: null, hand: null, wait: true, showing: false, boxing: false,
             gap: null, stretch: null, filled: '', typed: '', pieces: [], picked: -1, drag: null, box: null, over: null, until: 0, following: false, waiting: null,
-            watch: null, sizes: null, model: null, ground: null };
+            watch: null, sizes: null, model: null, ground: null,
+            tag: new window.imageTag.Tag(), closed: new window.imageTag.Closed('gs-gap-number') };       // the number on the image
 
   function row() { return document.querySelector(ROW); }
   function words() { return row().dataset; }
@@ -341,7 +345,7 @@
 
   function forget() {
     S.of = ''; S.wait = true; S.page = S.hand = S.gap = S.stretch = S.drag = S.box = S.ground = null;
-    S.pieces = []; S.picked = -1; S.showing = S.boxing = false;
+    S.pieces = []; S.picked = -1; S.showing = S.boxing = false; S.tag.anew();
   }
 
   // The image that is there now: the hand of the page on it, where the website knows whose image it is and the
@@ -409,12 +413,15 @@
       S.over = document.createElement('div');
       S.over.className = 'gap-tool';
       S.over.innerHTML = '<div class="gap-tool-pieces"></div><svg aria-hidden="true"><path class="is-under"/><path class="is-line"/><path class="is-box"/></svg>'
-        + '<div class="gap-tool-text" dir="rtl" aria-hidden="true"></div><div class="gap-tool-count" dir="auto" aria-hidden="true"></div>'
+        + '<div class="gap-tool-text" dir="rtl" aria-hidden="true"></div><div class="gap-tool-count image-tag"><span dir="auto" aria-hidden="true"></span></div>'
         + '<div class="gap-tool-tools" role="toolbar" hidden></div>';
     }
     if (S.over.parentNode !== S.frame) {
       S.frame.appendChild(S.over);
       S.over.querySelector('.gap-tool-tools').innerHTML = row().querySelector('template').innerHTML;
+      var tag = S.over.querySelector('.gap-tool-count');
+      while (tag.children.length > 1) tag.lastChild.remove();
+      tag.insertAdjacentHTML('beforeend', row().querySelector('template.image-tag-hide').innerHTML);
     }
     return S.over;
   }
@@ -440,7 +447,8 @@
     drawRow(here, gap, fit);
     over();
     var full = covered(gap);
-    drawLine(v, gap, full || !!fit, full);
+    drawLine(v, gap, full || !!fit);
+    drawTag(v, gap, full);
     drawText(v, gap, full ? null : fit);
     drawPieces(v);
   }
@@ -450,6 +458,7 @@
     here.classList.toggle('is-asked', S.showing && !!hand());                       // there is a hand to go back to
     here.classList.toggle('has-pieces', S.pieces.length > 0);
     here.classList.toggle('has-words', known());
+    here.classList.toggle('is-quiet', S.closed.on && !!gap);
     write(here.querySelector('.gap-tool-letters'), gap ? countText(lettersIn(S.model, gap.width, gap.hand), here.dataset) : '');
     write(here.querySelector('.gap-tool-fit'), fitText(fit, here.dataset));
     set(here.querySelector('.gap-tool-fit'), 'data-how', fit ? fit.sure ? fit.how : 'may' : '');
@@ -457,27 +466,41 @@
     here.querySelector('[data-gap-do="shown"]').disabled = !(S.stretch && handBy(S.model, 1, here.querySelector('.gap-tool-shown').value));
   }
 
+  // Half as high as a line of writing there, on the screen: the stroke across an end of the gap.
+  function strokeOf(v, gap) { return Math.max(7, (gap ? gap.tall * v.w * zoomOf(v) : 20) / 2); }
+
   // The gap, or the stretch the reader shows: a line with a stroke across each end; the strokes alone when the gap
-  // is *full*. Its number is left to the row when copies lie there (*bare*). And the box being drawn.
-  function drawLine(v, gap, full, bare) {
-    var paths = S.over.querySelectorAll('svg path'), line = S.showing || !hand() ? S.stretch : S.gap, label = S.over.querySelector('.gap-tool-count'), d = '';
-    label.hidden = !gap || bare;
+  // is *full*. And the box being drawn.
+  function drawLine(v, gap, full) {
+    var paths = S.over.querySelectorAll('svg path'), line = S.showing || !hand() ? S.stretch : S.gap, d = '';
     if (line) {
-      var a = toFrame(v, line[0]), b = toFrame(v, line[1]), way = unit(minus(b, a)), high = Math.max(7, (gap ? gap.tall * v.w * zoomOf(v) : 20) / 2);
+      var a = toFrame(v, line[0]), b = toFrame(v, line[1]), way = unit(minus(b, a)), high = strokeOf(v, gap);
       [[a, high], [b, high]].forEach(function (end) {
         d += 'M' + plus(end[0], [-way[1], way[0]], end[1]).join(' ') + 'L' + plus(end[0], [-way[1], way[0]], -end[1]).join(' ');
       });
       if (!full) d += 'M' + a.join(' ') + 'L' + b.join(' ');
-      if (gap) {
-        write(label, countText(lettersIn(S.model, gap.width, gap.hand), words()));
-        var w = label.offsetWidth, h = label.offsetHeight, n = way[0] > 0 || (way[0] === 0 && way[1] > 0) ? [way[1], -way[0]] : [-way[1], way[0]];
-        var off = high + 6 + Math.abs(n[0]) * w / 2 + Math.abs(n[1]) * h / 2, at = plus(mean([a, b]), n, off);
-        label.style.left = Math.max(4, Math.min(S.frame.clientWidth - w - 4, at[0] - w / 2)) + 'px';
-        label.style.top = Math.max(4, Math.min(S.frame.clientHeight - h - 4, at[1] - h / 2)) + 'px';
-      }
     }
     set(paths[0], 'd', d); set(paths[1], 'd', d);
     set(paths[2], 'd', S.box ? 'M' + corners(S.box).map(function (p) { return p.join(' '); }).join('L') + 'Z' : '');
+  }
+
+  // The gap's number, beside it. It is left to the row when copies lie there (*bare*), when the gap is out of sight, and
+  // where the reader closed it, but for the time the gap is drawn.
+  function drawTag(v, gap, bare) {
+    var tag = S.over.querySelector('.gap-tool-count'), frame = [S.frame.clientWidth, S.frame.clientHeight];
+    var ends = gap && S.gap.map(function (p) { return toFrame(v, p); }), high = strokeOf(v, gap);
+    tag.hidden = !gap || bare || (S.closed.on && !(S.drag && S.drag.kind === 'line')) || !window.imageTag.inSight(ends, high, frame);
+    if (tag.hidden) return;
+    window.imageTag.say(tag.firstChild, countText(lettersIn(S.model, gap.width, gap.hand), words()));
+    S.tag.put(tag, ends, high, { frame: frame, toFrame: function (p) { return toFrame(v, p); }, words: (S.page ? S.page.words : []).map(function (w) {
+      return boxOf(w.poly.map(function (p) { return toFrame(v, p); }));
+    }) });
+  }
+
+  // The number on the image is closed, or asked for again: on every page, and the next time too.
+  function setQuiet(on) {
+    S.closed.set(on);
+    S.tag.anew();
   }
 
   function corners(box) { return [box[0], [box[0][0], box[1][1]], box[1], [box[1][0], box[0][1]]]; }
@@ -610,6 +633,8 @@
     shown: show,
     forget: function () { S.hand = null; keep(); },
     clear: function () { S.pieces = []; S.picked = -1; keep(); },
+    hide: function () { setQuiet(true); },
+    number: function () { setQuiet(false); },
     left: function () { turn(-STEP); },
     right: function () { turn(STEP); },
     remove: function () { if (S.pieces[S.picked]) drop(S.picked); }
@@ -693,9 +718,12 @@
     if (!event.isPrimary) { undo(); return; }                 // a second finger: a pinch
     if (event.button !== 0) return;
     event.stopPropagation();
-    var p = at(event), q = toImage(v, p[0], p[1]), n = S.boxing ? -1 : pieceAt(q), showing = S.showing || !hand();
-    S.drag = { id: event.pointerId, from: p, moved: false, kind: S.boxing ? 'box' : n >= 0 ? 'piece' : 'line' };
-    if (n >= 0) {
+    var tag = event.target.closest('.gap-tool-count');
+    var p = at(event), q = toImage(v, p[0], p[1]), n = tag || S.boxing ? -1 : pieceAt(q), showing = S.showing || !hand();
+    S.drag = { id: event.pointerId, from: p, moved: false, kind: tag ? 'tag' : S.boxing ? 'box' : n >= 0 ? 'piece' : 'line', tag: S.tag.at };
+    if (tag) {
+      S.drag.off = window.imageTag.grip(tag, p);
+    } else if (n >= 0) {
       S.pieces.push(S.pieces.splice(n, 1)[0]);                 // on top of the others
       S.picked = S.pieces.length - 1;
       S.drag.off = minus(S.pieces[S.picked].at, q); S.drag.before = S.pieces[S.picked].at;
@@ -719,7 +747,9 @@
     event.stopPropagation();
     var v = view(), p = at(event);
     if (!v || !(drag.moved = drag.moved || long(minus(p, drag.from)) > STILL)) return;
+    if (drag.name === 'gap' && !drag.start) { S.tag.at = null; if (!S.gap) S.tag.anew(); }     // another gap: its number finds its own place
     if (drag.kind === 'box') S.box = [drag.from, p];
+    else if (drag.kind === 'tag') S.tag.at = toImage(v, p[0] + drag.off[0], p[1] + drag.off[1]);
     else if (drag.kind === 'piece') S.pieces[S.picked].at = onImage(plus(toImage(v, p[0], p[1]), drag.off, 1), S.aspect);
     else if (long(minus(p, toFrame(v, drag.fixed))) < drag.anew) S[drag.name] = [drag.start, onImage(toImage(v, p[0], p[1]), S.aspect)];
     else S[drag.name] = [drag.fixed, onImage(toImage(v, p[0] + drag.off[0], p[1] + drag.off[1]), S.aspect)];
@@ -759,6 +789,7 @@
     if (!S.drag) return;
     if (S.drag.kind === 'piece') S.pieces[S.picked].at = S.drag.before;
     else if (S.drag.kind === 'line') S[S.drag.name] = S.drag.before;
+    S.tag.at = S.drag.tag;
     S.drag = S.box = null;
     draw();
   }

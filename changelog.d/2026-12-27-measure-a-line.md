@@ -9,6 +9,8 @@ Behind `IMAGE_SCALE_ENABLED` and `WORD_POSITIONS_ENABLED` together, both off by 
   (`web/static/js/line_measure.js`, `web/components/line_measure.py`).
 - **The page in figures**, under the image: the number of lines, the average line spacing, the height of the letters, and the
   width and height of the written area; for two columns or two pages, each one's lines and area.
+- What was measured is said on the image where it hides the least writing, can be dragged elsewhere, and is closed with × until it
+  is asked for again; it is said outside the image either way (`web/static/js/image_tag.js`, for a line that is drawn too).
 - Where the size of the photograph is not known the row says so and points to the scale set by hand; where the lines are not
   marked it says that, and gives the Friedberg Genizah Project's figures for the page where there are any
   (`shared/fgp_writing.py`, `FjmsService.get_photo_writing`).

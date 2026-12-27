@@ -597,7 +597,7 @@ def test_the_lines_pass_under_the_bar_and_the_words(open_pair):
     assert len(guides(tab, ONE)['lines']) == 4
     painted = tab.evaluate("""(name) => [...document.querySelector('.' + name + ' .image-scale').children].map((el) => {
         const css = getComputedStyle(el);
-        return [el.getAttribute('class'), css.position, css.zIndex];
+        return [el.getAttribute('class').split(' ')[0], css.position, css.zIndex];
     })""", ONE)
     assert [css for _, *css in painted] == [['absolute', 'auto']] * len(painted), 'their order in the page decides'
     names = [name for name, *_ in painted]

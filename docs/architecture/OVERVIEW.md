@@ -158,6 +158,10 @@ Curated pointers, not a listing.
   [shared/gap_tool.py](../../shared/gap_tool.py) (`tests/test_gap_tool_shared.py`), the font in
   `shared/fonts/keter-aram-tsova/`, and the copies in `gaps.json`. What it shares with Measure (the pointer, the keys, an
   image that keeps its size) is [desktop/image_tool.py](../../desktop/image_tool.py).
+  What either tool says on the image is a tag, which hides the least writing, can be dragged and can be closed:
+  [web/components/image_tag.py](../../web/components/image_tag.py) with `web/static/js/image_tag.js`, and
+  [desktop/image_tag.py](../../desktop/image_tag.py) with the same sums in [shared/image_tag.py](../../shared/image_tag.py)
+  (`tests/test_image_tag_shared.py`).
   [shared/bodleian_images.py](../../shared/bodleian_images.py) is the one client of the Bodleian's
   image host (GS-255): only the web server asks it, named, rate-capped and with a copy on disk;
   pages load `/api/bodleian_image/...` (`web/services.py::get_oxford_image_src`) and the desktop

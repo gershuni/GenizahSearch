@@ -6,6 +6,9 @@
  * the width covers is asked of window.imageScale.scaleOf(img); whose image it is, and whether it is the right
  * way up, of window.wordPositions. In any doubt no line is marked, and the row under the image says so.
  *
+ * What it measured is a tag on the image (image_tag.js), dragged and closed as image_scale.js's is, and with it: then it
+ * is said in the row.
+ *
  * The height of the letters is measured here, on the image's own pixels: the outlines the lines come from
  * run from the highest stroke to the lowest.
  */
@@ -78,6 +81,19 @@
       up.push([p[0] - nx, p[1] - ny]); down.unshift([p[0] + nx, p[1] + ny]);
     });
     return up.concat(down);
+  }
+
+  // The lines in short straight pieces, each the four corners round it: what a tag on the image keeps off.
+  function piecesOf(lines) {
+    return [].concat.apply([], lines.map(function (l) {
+      return l.path.slice(1).map(function (p, i) { return bandOf([l.path[i], p], l.tall / 2); });
+    }));
+  }
+
+  // How far the corners of a band are from the straight line between *ends*.
+  function reachOf(ends, band) {
+    var x = ends[1][0] - ends[0][0], y = ends[1][1] - ends[0][1], far = Math.hypot(x, y) || 1;
+    return Math.max.apply(null, band.map(function (p) { return Math.abs((p[0] - ends[0][0]) * y - (p[1] - ends[0][1]) * x) / far; }));
   }
 
   // Where the distance to the next line is shown: from a point of this one to the nearest of that one, near
@@ -184,7 +200,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { lineOf: lineOf, turnedRound: turnedRound, lineAt: lineAt, along: along, bandOf: bandOf, stepTo: stepTo,
+    module.exports = { lineOf: lineOf, turnedRound: turnedRound, lineAt: lineAt, along: along, bandOf: bandOf, piecesOf: piecesOf, reachOf: reachOf, stepTo: stepTo,
                        lettersHeight: lettersHeight, lineText: lineText, pageFigures: pageFigures, UNIT: UNIT };
   }
   if (typeof document === 'undefined') return;
@@ -193,8 +209,9 @@
 
   var ROW = '.line-measure-row', SCALE_ROW = '.image-scale-row', ROOT = document.documentElement;
   var FOLLOW = 400;                 // for how long after a change the image may still be moving (its transition)
-  var S = { payload: null, img: null, frame: null, of: '', lines: [], blocks: [], letters: [], picked: -1, over: -1,
-            press: null, drawn: null, until: 0, following: false, waiting: null, tries: 0, watch: null, sizes: null };
+  var S = { payload: null, img: null, frame: null, of: '', lines: [], pieces: [], blocks: [], letters: [], picked: -1, over: -1,
+            press: null, drawn: null, until: 0, following: false, waiting: null, tries: 0, watch: null, sizes: null,
+            tag: new window.imageTag.Tag(), held: null };       // what is said on the image; where the reader holds it
 
   function row() { return document.querySelector(ROW); }
   function scaleRow() { return document.querySelector(SCALE_ROW + ':not([hidden])'); }
@@ -253,7 +270,7 @@
     });
   }
 
-  function forget() { S.of = ''; S.lines = []; S.blocks = []; S.letters = []; pick(-1); }
+  function forget() { S.of = ''; S.lines = []; S.pieces = []; S.blocks = []; S.letters = []; pick(-1); }
 
   // The lines of the image that is there now.
   function readImage() {
@@ -266,6 +283,7 @@
     var lines = places.lines.map(lineOf), way = words.wayUp(boxes(lines, aspect), S.img);
     if (!way) return;
     S.lines = way < 0 ? turnedRound(lines, aspect) : lines;
+    S.pieces = piecesOf(S.lines);
     S.blocks = places.blocks;
     var of = S.of;
     setTimeout(function () { if (of === S.of) readLetters(); }, 0);
@@ -356,58 +374,92 @@
 
   function pick(i) {
     if (S.picked === i && S.over === -1) return;
+    if (S.picked !== i) { S.tag.anew(); S.held = null; }
     S.picked = i; S.over = -1;
     draw();
-    var said = document.querySelector(ROW + ' [role="status"]');
-    if (said) said.textContent = i < 0 || !S.drawn ? '' : S.drawn.lastChild.textContent;
+  }
+
+  // What was measured, in the row: read out, and in sight where the tag is closed.
+  function tell(here, text) {
+    var said = here.querySelector('[role="status"]');
+    if (said.textContent !== text) said.textContent = text;
   }
 
   function draw() {
     var m = isOn() && !byHand() && (S.picked >= 0 || S.over >= 0) ? place() : null, here = row();
-    if (!m || !here) { if (S.drawn) S.drawn.remove(); return; }
+    if (!m || !here) { if (S.drawn) S.drawn.remove(); if (here) tell(here, ''); return; }
     if (!S.drawn) {
       S.drawn = document.createElement('div');
       S.drawn.className = 'line-measure';
-      S.drawn.innerHTML = '<svg aria-hidden="true"><path class="is-over"/><path class="is-under"/><path class="is-line"/><path class="is-next"/></svg><div dir="auto" aria-hidden="true"></div>';
+      S.drawn.innerHTML = '<svg aria-hidden="true"><path class="is-over"/><path class="is-under"/><path class="is-line"/><path class="is-next"/></svg><div class="image-tag"><span dir="auto" aria-hidden="true"></span></div>';
     }
+    if (S.drawn.lastChild.children.length < 2) S.drawn.lastChild.insertAdjacentHTML('beforeend', here.querySelector('.image-tag-hide').innerHTML);
     if (S.drawn.parentNode !== S.frame) S.frame.appendChild(S.drawn);
     function pixel(p) { var q = m.transformPoint(new DOMPoint(p[0], p[1])); return [q.x, q.y]; }
     function path(points) { return 'M' + points.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L'); }
     var svg = S.drawn.firstChild.children, label = S.drawn.lastChild, line = S.lines[S.picked], over = S.over !== S.picked && S.lines[S.over];
     svg[0].setAttribute('d', over ? path(bandOf(over.path, over.tall / 2).map(pixel)) + 'Z' : '');
-    label.hidden = !line;
-    if (!line) { [1, 2, 3].forEach(function (k) { svg[k].setAttribute('d', ''); }); return; }
+    label.hidden = !line || ROOT.getAttribute('data-image-scale-number') === 'off';
+    if (!line) { [1, 2, 3].forEach(function (k) { svg[k].setAttribute('d', ''); }); tell(here, ''); return; }
     var band = bandOf(line.path, line.tall / 2).map(pixel), next = line.next && S.lines[line.below], step = next ? stepTo(line.path, next.path) : null, d = path(band) + 'Z';
     if (step) d += path(step.map(pixel));
     svg[1].setAttribute('d', d); svg[2].setAttribute('d', d);
     svg[3].setAttribute('d', step ? path(next.path.map(pixel)) : '');
-    var known = scale();
-    label.textContent = lineText(line, S.letters[S.picked], known ? known.mm : 0, here.dataset);
-    // Above the line, or under it and the next one where there is no room; inside the frame.
-    var ys = band.map(function (p) { return p[1]; }), w = label.offsetWidth, h = label.offsetHeight, c = pixel(along(line.path, 0.5));
-    var top = Math.min.apply(null, ys) - h - 8, foot = Math.max.apply(null, ys.concat(step ? next.path.map(function (p) { return pixel(p)[1]; }) : [])) + 12;
-    if (top < 4) top = foot;
-    label.style.left = Math.max(4, Math.min(S.frame.clientWidth - w - 4, c[0] - w / 2)) + 'px';
-    label.style.top = Math.max(4, Math.min(S.frame.clientHeight - h - 4, top)) + 'px';
+    var known = scale(), text = lineText(line, S.letters[S.picked], known ? known.mm : 0, here.dataset);
+    tell(here, text);
+    var ends = [pixel(line.path[0]), pixel(line.path[line.path.length - 1])], high = reachOf(ends, band) + 2, frame = [S.frame.clientWidth, S.frame.clientHeight];
+    if (label.hidden || (label.hidden = !window.imageTag.inSight(ends, high, frame))) return;
+    window.imageTag.say(label.firstChild, text);
+    // It keeps off the writing, off the scale bar, and most of all off the next line, which is drawn too.
+    function boxed(places) { return window.imageTag.boxOf(places.map(pixel)); }
+    var words = S.pieces.map(boxed).concat(step ? piecesOf([next]).map(boxed) : []), bar = S.frame.querySelector('.image-scale-bar:not([hidden])');
+    if (bar) words.push([bar.offsetLeft, bar.offsetTop, bar.offsetLeft + bar.offsetWidth, bar.offsetTop + bar.offsetHeight]);
+    S.tag.put(label, ends, high, { frame: frame, toFrame: pixel, words: words, past: 8, far: true, parts: true });
   }
 
   // ---- the reader ----
 
-  function hit(event) {
-    var m = S.lines.length ? place() : null, frame = S.frame && S.frame.getBoundingClientRect();
-    if (!m) return -1;
-    var p = m.inverse().transformPoint(new DOMPoint(event.clientX - frame.left - S.frame.clientLeft, event.clientY - frame.top - S.frame.clientTop));
-    return lineAt(S.lines, p.x, p.y);
+  function at(event) {
+    var frame = S.frame.getBoundingClientRect();
+    return [event.clientX - frame.left - S.frame.clientLeft, event.clientY - frame.top - S.frame.clientTop];
   }
 
-  function armed(event) { return isOn() && !byHand() && S.frame && S.frame.isConnected && S.frame.contains(event.target); }
+  // A point of the frame as a place of the image; null while there is no image to be seen.
+  function placeOf(p) {
+    var m = place(), q = m && m.inverse().transformPoint(new DOMPoint(p[0], p[1]));
+    return q && [q.x, q.y];
+  }
+
+  function hit(event) {
+    var p = S.lines.length ? placeOf(at(event)) : null;
+    return p ? lineAt(S.lines, p[0], p[1]) : -1;
+  }
+
+  // A press on a tag, this one's or image_scale.js's, is not one on the writing under it.
+  function armed(event) {
+    return isOn() && !byHand() && S.frame && S.frame.isConnected && S.frame.contains(event.target) && !event.target.closest('.image-tag');
+  }
 
   // Heard before image_scale.js, whose listeners are the document's, and never kept from it.
   window.addEventListener('pointerdown', function (event) {
+    var tag = S.drawn && S.drawn.contains(event.target) && event.target.closest('.image-tag');
+    if (S.held && !event.isPrimary) { S.tag.at = S.held.before; S.held = null; draw(); }       // a second finger: a pinch
+    if (tag && event.isPrimary && event.button === 0 && !event.target.closest('button')) {
+      S.held = { id: event.pointerId, off: window.imageTag.grip(tag, at(event)), before: S.tag.at };
+      S.press = null;
+      event.stopPropagation();
+      return;
+    }
     S.press = armed(event) && event.isPrimary && event.button === 0 ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
   }, true);
   window.addEventListener('pointermove', function (event) {
     var press = S.press;
+    if (S.held && event.pointerId === S.held.id) {
+      var p = at(event), to = placeOf([p[0] + S.held.off[0], p[1] + S.held.off[1]]);
+      if (to) { S.tag.at = to; draw(); }
+      event.stopPropagation();
+      return;
+    }
     if (press && event.pointerId === press.id) {
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > STILL) { S.press = null; pick(-1); }       // a drag
     } else if (event.pointerType === 'mouse' && !event.buttons) {
@@ -418,6 +470,7 @@
   window.addEventListener('pointerup', function (event) {
     var press = S.press;
     S.press = null;
+    if (S.held && event.pointerId === S.held.id) { S.held = null; event.stopPropagation(); return; }
     if (!press || event.pointerId !== press.id || !armed(event)) return;
     var line = hit(event), dragged = document.querySelector(SCALE_ROW + ':not([hidden]) output');
     if (line >= 0 && dragged && dragged.textContent) {        // one result at a time: off and on again drops the drag's line
@@ -426,17 +479,22 @@
     }
     pick(line);
   }, true);
-  window.addEventListener('pointercancel', function () { S.press = null; }, true);
+  window.addEventListener('pointercancel', function () { S.press = S.held = null; }, true);
 
   window.addEventListener('click', function (event) {         // the scale is to be set by hand: after image_scale.js
     if (event.target.closest && event.target.closest('[data-scale-do="mark"]')) pick(-1);
   });
 
   new MutationObserver(function () { if (isOn()) later(0); else close(); })
-    .observe(ROOT, { attributes: true, attributeFilter: ['data-image-scale', 'data-image-scale-on'] });
+    .observe(ROOT, { attributes: true, attributeFilter: ['data-image-scale', 'data-image-scale-on', 'data-image-scale-number'] });
 
   window.lineMeasure = {
     drawn: function () { later(0); },                         // a page was drawn
+    // The pieces of the lines on *img*, in shares of its width and height: what image_scale.js's tag keeps off.
+    places: function (img) {
+      var aspect = img === S.img && S.of && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0;
+      return !aspect ? [] : S.pieces.map(function (piece) { return piece.map(function (p) { return [p[0], p[1] * aspect]; }); });
+    },
     set: function (payload) {                                 // an answer to a row that is gone is late: another image, or page
       var here = row();
       if (!here || payload.row !== here.dataset.row) return;

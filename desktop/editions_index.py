@@ -414,6 +414,11 @@ class EditionsIndex(QObject):
         """A pass of its own runs, or a build of its own waits to be put in place."""
         return self._worker is not None or self._pending is not None
 
+    def preparing(self) -> bool:
+        """It is not open yet and is on its way: not checked yet, being checked or built, or waiting to be
+        put in place. False once it is open, and when nothing more will be tried now."""
+        return not self._closed and self.status not in ("ready", FAILED, UNAVAILABLE, CANCELLED, INPUTS_CHANGED)
+
     def live_dir(self) -> str:
         return self._live_dir or default_generation_dir()
 

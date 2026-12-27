@@ -70,6 +70,17 @@ def test_what_is_drawn_round_a_line():
     assert press.step_to(*pairs[-1]) is None
 
 
+def test_what_a_tag_keeps_off():
+    [theirs] = _script(("piecesOf", [[_theirs(line) for line in LINES]]))
+    ours = press.pieces_of(LINES)
+    assert len(ours) == sum(len(line.path) - 1 for line in LINES) and np.allclose(ours, theirs)
+    asked = [((line.path[0], line.path[-1]), press.band_of(line.path, line.tall / 2)) for line in LINES]
+    asked.append((((0.3, 0.3), (0.3, 0.3)), [(0.3, 0.5)]))          # a line without a length
+    reach = [press.reach_of(*one) for one in asked]
+    assert np.allclose(reach, _script(*(("reachOf", one) for one in asked)))
+    assert reach[0] > reach[2] == pytest.approx(0.02, abs=1e-6)     # the first one is bent
+
+
 def _writing(slope, high=20, noise=0):
     """Rows of letters *high* pixels high, with strokes above and below them."""
     w, h = 600, 200

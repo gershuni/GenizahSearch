@@ -102,6 +102,7 @@ EXTRACTED_MODULES = [
     "shared/image_ruler.py",             # the scale bar's and the measuring line's sums, as the website's
     "shared/line_press.py",              # a line of writing pressed on the image: which, its letters, its words
     "shared/gap_letters.py",             # how many letters of a page's hand fit a gap in it
+    "shared/image_tag.py",               # where a tag on an image stands, off the writing
     "shared/gap_tool.py",                # what fits in a gap: what the two apps' tools have in common
     "shared/shelfmark_tree_view.py",     # shelf tree names, starts, places for both apps
     "shared/shelfmark_tree_columns.py",  # the picker columns both apps draw

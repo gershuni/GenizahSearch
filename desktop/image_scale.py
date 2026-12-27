@@ -34,7 +34,7 @@ from math import hypot, inf
 from typing import Any, Callable, Hashable, Iterator, Optional, Sequence
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSizeF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QTransform
 from PyQt6.QtWidgets import QWidget
 
@@ -53,6 +53,7 @@ FGP, HAND = "fgp", "hand"
 CREDITS = {FGP: "Scale: FGP measurements", HAND: "Scale: set by hand"}
 
 _GROUND, _INK = QColor(0, 0, 0, 184), QColor("white")
+DOT = " \u00b7 "              # between the parts of what is said on an image
 _EDGE = 10                  # the bar's distance from the view's corner, in pixels
 _ROOM = 220                 # the longest a bar is drawn
 
@@ -195,24 +196,38 @@ class Reader(QObject):
 
 # ---- what is drawn over the image ----
 
-def said(painter: QPainter, text: str, at: Callable[[float, float], QPointF], room: float = inf) -> QRectF:
-    """*text* on a dark ground. *at(width, height)*: where its top left corner goes. In less *room* than it needs,
-    each of its parts is on a row of its own, or on several."""
+def _set_in(painter: QPainter, text: str, room: float) -> tuple[str, int, QSizeF]:
+    """*text* as it is written in so much *room*, how, and its size."""
     measure, how = QFontMetricsF(painter.font()), int(Qt.AlignmentFlag.AlignCenter)
     size = measure.size(0, text)
     if size.width() + 16 > room:
-        text = text.replace(" \u00b7 ", "\n")
+        text = text.replace(DOT, "\n")
         size = measure.size(0, text)
     if size.width() + 16 > room:
         how |= int(Qt.TextFlag.TextWordWrap)
         size = measure.boundingRect(QRectF(0, 0, max(1.0, room - 17), 1e4), how, text).size()
-    box = QRectF(0, 0, size.width() + 16, size.height() + 6)
+    return text, how, size
+
+
+def size_of(painter: QPainter, text: str, room: float = inf, aside: float = 0.0) -> tuple[float, float]:
+    """The width and the height of what ``said`` draws."""
+    size = _set_in(painter, text, room - aside)[2]
+    return size.width() + 16 + aside, size.height() + 6
+
+
+def said(painter: QPainter, text: str, at: Callable[[float, float], QPointF], room: float = inf, *, aside: float = 0.0,
+         mirrored: bool = False) -> QRectF:
+    """*text* on a dark ground. *at(width, height)*: where its top left corner goes. In less *room* than it needs,
+    each of its parts is on a row of its own, or on several. *aside*: so many pixels are left free after it, at its right
+    or, *mirrored*, at its left."""
+    text, how, size = _set_in(painter, text, room - aside)
+    box = QRectF(0, 0, size.width() + 16 + aside, size.height() + 6)
     box.moveTopLeft(at(box.width(), box.height()))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(_GROUND)
     painter.drawRoundedRect(box, 4, 4)
     painter.setPen(_INK)
-    painter.drawText(box, how, text)
+    painter.drawText(box.adjusted(aside if mirrored else 0, 0, 0 if mirrored else -aside, 0), how, text)
     return box
 
 
@@ -225,6 +240,7 @@ class Over(QWidget):
         self._scale = scale
         self.layers: list[Callable[[QPainter], None]] = []      # the first is the lowest
         self.bar: Optional[tuple[int, QRectF]] = None           # the bar as drawn: its millimetres and its line
+        self.bar_box: Optional[QRectF] = None                   # its whole ground, also while the layers under it are drawn
         self.drawn_at: Optional[QTransform] = None
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
@@ -253,6 +269,7 @@ class Over(QWidget):
         """At the left corner in both languages: Cambridge's label, with its own ruler, is at the lower right."""
         scale, wide = self._scale, self.width()
         bar = bar_for(scale.pixels() / scale.mm, min(wide * 0.4, _ROOM), wide * 0.8) if scale.mm and scale.with_bar else None
+        self.bar_box = None
         if bar is None:
             return
         mm, long = bar
@@ -276,7 +293,7 @@ class Over(QWidget):
         if whose:
             painter.setFont(small)
             painter.drawText(QRectF(box.left(), there.bottom() + 2, width, under.height()), int(Qt.AlignmentFlag.AlignCenter), whose)
-        self.bar = mm, there
+        self.bar, self.bar_box = (mm, there), box
         name = tr("Scale: {length}").format(length=text)
         if self.accessibleName() != name:
             self.setAccessibleName(name)

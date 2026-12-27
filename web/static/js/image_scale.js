@@ -10,6 +10,10 @@
  * two), each stands in an element of its own, named by its class, with its own row and Measure button, and
  * has a Scale of its own here. Two of them inside one [data-scale-pair] are shown at one scale (Pair).
  *
+ * What a line measures is a tag on the image (image_tag.js): the reader may drag it elsewhere, or close it. Then it is
+ * in the row alone, on every page, until it is asked for there: <html data-image-scale-number="off">, for
+ * line_measure.js too, whose tag it closes with this one.
+ *
  * window.imageScale.scaleOf(img): {mm, by}, the millimetres the image's width covers now and who said so
  * ('fgp', or 'hand': the reader), or null.
  *
@@ -53,12 +57,15 @@
     return [view.x + view.a * x + view.c * y, view.y + view.b * x + view.d * y];
   }
 
-  // The point of the image, as fractions of it, under a point of the frame; the nearest one from outside.
-  function toImage(view, x, y) {
+  // The point of the image, as fractions of it, under a point of the frame: over 1 or under 0 beside the image.
+  function beside(view, x, y) {
     var dx = x - view.x, dy = y - view.y, det = view.a * view.d - view.b * view.c;
-    function inside(v) { return Math.min(1, Math.max(0, v)); }
-    return [inside((view.d * dx - view.c * dy) / det / view.w + 0.5),
-            inside((view.a * dy - view.b * dx) / det / view.h + 0.5)];
+    return [(view.d * dx - view.c * dy) / det / view.w + 0.5, (view.a * dy - view.b * dx) / det / view.h + 0.5];
+  }
+
+  // The same, or the nearest point of the image from outside.
+  function toImage(view, x, y) {
+    return beside(view, x, y).map(function (v) { return Math.min(1, Math.max(0, v)); });
   }
 
   function zoomOf(view) { return Math.sqrt(Math.abs(view.a * view.d - view.b * view.c)); }
@@ -158,6 +165,7 @@
   var SETTLE = 300;                 // milliseconds in which a load's record comes, if there is one
   var UNIT = 10000;                 // as UNIT in line_guides.py
   var FOLLOW = 400;                 // for how long after a change the image may still be moving (its transition)
+  var COARSE = window.matchMedia('(pointer: coarse)');
   var REACH = { mouse: 12, touch: 30 };         // how near an end of the line takes hold of it, in pixels
 
   var memory = {}, inMemory = { getItem: function (k) { return memory[k] || null; }, setItem: function (k, v) { memory[k] = v; } };
@@ -181,6 +189,14 @@
 
   function set(el, name, value) { if (el.getAttribute(name) !== value) el.setAttribute(name, value); }
 
+  var number = new window.imageTag.Closed('gs-scale-number'), OFF = 'data-image-scale-number';     // the tags on the images
+  if (number.on) document.documentElement.setAttribute(OFF, 'off');
+  function closeNumber(on) {
+    number.set(on);
+    if (on) document.documentElement.setAttribute(OFF, 'off'); else document.documentElement.removeAttribute(OFF);
+    all.forEach(function (one) { one.untie(); one.draw(); });
+  }
+
   // ---- one image ----
 
   // *root*: the element with the image, its row and its Measure button; the document on Browse. *name*: its
@@ -188,7 +204,7 @@
   function Scale(root, name) {
     var S = { page: null, size: null, img: null, frame: null, at: '', aspect: 0, unsure: true, mm: null, by: '',
               on: false, marking: false, asked: false, counting: false, line: null, drag: null, over: null, until: 0, following: false,
-              settling: null, watch: null, sizes: null, writing: {}, ends: null, endsOf: '' };
+              settling: null, watch: null, sizes: null, writing: {}, ends: null, endsOf: '', boxes: [], tag: new window.imageTag.Tag() };
     var flags = root === document ? document.documentElement : root;
     var pair = root === document ? null : pairOf(root.closest(PAIR));
 
@@ -276,11 +292,13 @@
         // The lines first: they pass under the bar, the measuring line and what is said on the image.
         S.over.innerHTML = (pair ? '<svg class="image-scale-guides" aria-hidden="true"><path class="is-under"/><path class="is-line"/></svg>' : '')
           + '<svg class="image-scale-tool" aria-hidden="true"><path class="is-under"/><path class="is-line"/><circle/><circle/></svg>'
-          + '<div class="image-scale-length" dir="auto" aria-hidden="true"></div>'
+          + '<div class="image-scale-length image-tag"><span dir="auto" aria-hidden="true"></span></div>'
           + '<div class="image-scale-bar" role="img"><span dir="auto"></span><i></i>' + (root === document ? '' : '<small dir="auto"></small>') + '</div>'
           + (pair ? '<div class="image-scale-ask" hidden><span></span><button type="button" data-scale-do="mark"></button>' + shutter('ask') + '</div>'
             + '<div class="image-scale-note" hidden><span></span>' + shutter('note') + '</div>' : '');
       }
+      var tag = S.over.querySelector('.image-scale-length'), hide = root.querySelector(ROW + ' .image-tag-hide');
+      if (hide && tag.children.length < 2) tag.insertAdjacentHTML('beforeend', hide.innerHTML);
       if (S.over.parentNode !== S.frame) S.frame.appendChild(S.over);
       return S.over;
     }
@@ -331,7 +349,7 @@
       var got = S.writing[S.page], words = window.wordPositions, now = S.page + ' ' + source();
       if (!got || S.unsure || !S.img.complete || !S.img.naturalWidth) return null;
       if (S.endsOf === now) return S.ends;
-      S.endsOf = now; S.ends = [];
+      S.endsOf = now; S.ends = []; S.boxes = [];
       var from = whose() === 'own' ? got.from : whose(), one = from && Object.prototype.hasOwnProperty.call(got.images, from) ? got.images[from] : null;
       if (!one || !words || Math.abs(S.aspect / one.aspect - 1) > 0.015) return S.ends;
       var way = words.wayUp(one.boxes.map(function (b, n) {
@@ -339,6 +357,11 @@
       }), S.img);
       var there = one.ends.map(function (e) { return e.map(function (n) { return n / UNIT; }); });
       S.ends = way > 0 ? there : way ? turnedRound(there, S.aspect) : [];
+      S.boxes = !way ? [] : one.boxes.map(function (b) {
+        return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(function (p) {
+          return p.map(function (n) { return way > 0 ? n / UNIT : 1 - n / UNIT; });
+        });
+      });
       return S.ends;
     }
     // Kept by page: the answers come in any order, and may come before the page itself is known here.
@@ -354,24 +377,31 @@
       if (!note.hidden) say(note, pair.noLines());
     }
 
+    // The boxes on the frame of the lines of writing that are known, which the tag keeps off, and of the bar.
+    function written(v) {
+      var known = pair ? ends() && S.boxes : window.lineMeasure ? window.lineMeasure.places(S.img) : null, bar = S.over.querySelector('.image-scale-bar');
+      var out = (known || []).map(function (places) { return window.imageTag.boxOf(places.map(function (p) { return toFrame(v, p); })); });
+      return bar.hidden ? out : out.concat([[bar.offsetLeft, bar.offsetTop, bar.offsetLeft + bar.offsetWidth, bar.offsetTop + bar.offsetHeight]]);
+    }
+
+    function drawing() { return !!S.drag && S.drag.moved && !S.drag.tag; }
+
     function drawLine(v) {
       var svg = S.over.querySelector('.image-scale-tool'), label = svg.nextSibling, line = S.on ? S.line : null;
       svg.style.display = line ? '' : 'none';
-      label.hidden = !line || marking();        // its length is the reader's to say
+      label.hidden = !line || marking() || (number.on && !drawing());       // marking: its length is the reader's to say
       if (!line) return;
       var a = toFrame(v, line[0]), b = toFrame(v, line[1]), path = 'M' + a.join(' ') + 'L' + b.join(' ');
       svg.children[0].setAttribute('d', path); svg.children[1].setAttribute('d', path);
       [a, b].forEach(function (p, i) {
         svg.children[2 + i].setAttribute('cx', p[0]); svg.children[2 + i].setAttribute('cy', p[1]);
       });
-      label.textContent = resultText(v, line);
-      // Beside the middle of the line, on its upper side, and inside the frame.
-      var far = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / far, ny = -(b[0] - a[0]) / far;
-      if (ny > 0) { nx = -nx; ny = -ny; }
-      var w = label.offsetWidth, h = label.offsetHeight, off = 10 + Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2;
-      label.style.left = Math.max(4, Math.min(S.frame.clientWidth - w - 4, (a[0] + b[0]) / 2 + nx * off - w / 2)) + 'px';
-      label.style.top = Math.max(4, Math.min(S.frame.clientHeight - h - 4, (a[1] + b[1]) / 2 + ny * off - h / 2)) + 'px';
+      var end = COARSE.matches ? 10 : 6, frame = [S.frame.clientWidth, S.frame.clientHeight];       // the circle at an end
+      if (label.hidden || (label.hidden = !window.imageTag.inSight([a, b], end, frame))) return;
+      window.imageTag.say(label.firstChild, resultText(v, line));
+      S.tag.put(label, [a, b], end, { frame: frame, toFrame: function (p) { return toFrame(v, p); }, words: written(v), past: end + 6, far: !drawing() });
     }
+    this.untie = function () { S.tag.anew(); };
 
     function resultText(v, line) {
       var got = lineOf(v, line), angle = got.angle.toFixed(1) + '°';
@@ -467,13 +497,17 @@
       if (!event.isPrimary) { dropDrag(); return; }          // a second finger: a pinch
       if (event.button !== 0) return;
       event.stopPropagation();
-      var p = at(event), reach = event.pointerType === 'mouse' ? REACH.mouse : REACH.touch, held = -1, off = [0, 0];
+      var p = at(event), reach = event.pointerType === 'mouse' ? REACH.mouse : REACH.touch, held = -1, off = [0, 0], tag = event.target.closest('.image-scale-length');
+      if (tag) {
+        S.drag = { id: event.pointerId, from: p, off: window.imageTag.grip(tag, p), before: S.line, moved: false, tag: true, at: S.tag.at };
+        return;
+      }
       (S.line || []).forEach(function (end, i) {
         var q = toFrame(v, end), far = Math.hypot(q[0] - p[0], q[1] - p[1]);
         if (far <= reach) { reach = far; held = i; off = [q[0] - p[0], q[1] - p[1]]; }
       });
       S.drag = { id: event.pointerId, from: p, off: off, before: S.line, moved: false,
-                 fixed: held < 0 ? toImage(v, p[0], p[1]) : S.line[1 - held], first: held === 0 };
+                 fixed: held < 0 ? toImage(v, p[0], p[1]) : S.line[1 - held], first: held === 0, anew: held < 0, at: S.tag.at };
     };
 
     this.pointermove = function (event) {
@@ -483,6 +517,8 @@
       event.stopPropagation();
       var v = view(), p = at(event);
       if (!v || !(drag.moved = drag.moved || Math.hypot(p[0] - drag.from[0], p[1] - drag.from[1]) > 4)) return;
+      if (drag.tag) { S.tag.at = beside(v, p[0] + drag.off[0], p[1] + drag.off[1]); draw(); return; }
+      if (drag.anew) { S.tag.anew(); drag.anew = false; }       // another line: what is said of it finds its own place
       var end = toImage(v, p[0] + drag.off[0], p[1] + drag.off[1]);
       S.line = drag.first ? [end, drag.fixed] : [drag.fixed, end];
       draw();
@@ -490,14 +526,14 @@
 
     this.pointerup = function (event) {
       if (!S.drag || event.pointerId !== S.drag.id) return;
-      var moved = S.drag.moved, input = root.querySelector(ROW + ':not([hidden]) [data-in="' + (marking() ? 'mark' : 'lines') + '"] input');
+      var moved = S.drag.moved && !S.drag.tag, input = root.querySelector(ROW + ':not([hidden]) [data-in="' + (marking() ? 'mark' : 'lines') + '"] input');
       S.drag = null;
       draw();
       if (moved && (marking() || S.counting) && input) input.focus();
     };
     this.pointercancel = function (event) { if (S.drag && event.pointerId === S.drag.id) dropDrag(); };
 
-    function dropDrag() { if (S.drag) { S.line = S.drag.before; S.drag = null; draw(); } }
+    function dropDrag() { if (S.drag) { S.line = S.drag.before; S.tag.at = S.drag.at; S.drag = null; draw(); } }
 
     this.press = function (event) {
       if (event.button !== 0 || !measuring(event)) return;
@@ -724,6 +760,7 @@
     var button = event.target.closest && event.target.closest('[data-scale-do]');
     if (!button) return;
     if (button.dataset.scaleDo === 'shut') { shut[button.dataset.what] = true; all.forEach(function (one) { one.draw(); }); return; }
+    if (button.dataset.scaleDo === 'hide' || button.dataset.scaleDo === 'number') { closeNumber(button.dataset.scaleDo === 'hide'); return; }
     if (button.dataset.scaleDo === 'guides') { pairOf(button.closest(PAIR)).toggleGuides(); return; }
     if (button.dataset.scaleDo === 'same') { pairOf(button.closest(PAIR)).toggle(); return; }
     var one = owner(button);

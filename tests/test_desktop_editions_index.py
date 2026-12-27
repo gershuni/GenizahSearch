@@ -137,7 +137,7 @@ class _BuildSpy:
 def test_nothing_is_built_or_opened_at_construction(world):
     life = _lifecycle(world)
     _APP.processEvents()
-    assert not life.busy() and life.status == "idle"
+    assert not life.busy() and life.status == "idle" and life.preparing()
     assert not os.path.exists(world["live"]) and not os.path.exists(world["live"] + ".new")
     assert not world["engine"].editions_ready()
 
@@ -604,7 +604,7 @@ def test_a_later_try_is_dropped_when_another_pass_puts_the_build_in_place(world,
     while life.status != "retrying" and time.monotonic() < deadline:
         _APP.processEvents()
         time.sleep(0.01)
-    assert life.status == "retrying"
+    assert life.status == "retrying" and life.preparing()
     if intervening == "check":
         life.check()
     else:
@@ -617,7 +617,7 @@ def test_a_later_try_is_dropped_when_another_pass_puts_the_build_in_place(world,
         _APP.processEvents()
         time.sleep(0.02)
     assert world["engine"]._editions is child and child.searcher is not None
-    assert len(calls) == ei.PROMOTE_ATTEMPTS + 1 and life.status == "ready"
+    assert len(calls) == ei.PROMOTE_ATTEMPTS + 1 and life.status == "ready" and not life.preparing()
 
 
 def test_a_promotion_that_keeps_failing_leaves_the_editions_unavailable(world, monkeypatch):
@@ -648,7 +648,7 @@ def test_the_exit_stops_the_build_and_installs_nothing(world, held_build):
     life.close()                                          # closeEvent
     go.set()
     _settle(life)
-    assert life.status != "ready"
+    assert life.status != "ready" and not life.preparing()          # nothing more is tried now
     assert not os.path.exists(world["live"] + ".new") and not os.path.exists(world["live"])
     assert not world["engine"].editions_ready()
     life.check()

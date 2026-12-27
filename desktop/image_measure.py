@@ -8,6 +8,9 @@ row under the image says what to do, what was measured, and sets the scale by ha
 tool is on, and the image keeps its size when it comes and goes. The website's side:
 ``web/static/js/image_scale.js`` and ``web/static/js/line_measure.js``.
 
+What it measured is a tag on the image (``desktop/image_tag.py``), off the writing where there is room: the reader may
+drag it elsewhere, or close it, and then it is in the row alone, on every image, until it is asked for there.
+
 The lines of writing are ``word_positions.db``'s, so a press measures one only where that file is, and the image
 shown is the one they were found on, the right way up. Their letters are measured on the image itself. All of it
 is read off the window's thread, when the tool is first turned on for a page.
@@ -26,14 +29,16 @@ from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygonF
 from PyQt6.QtWidgets import QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from desktop.browse_bars import Group, QuietLabel, flat
-from desktop.image_scale import FGP, HAND, ImageScale, Photo, said, suffix_of
+from desktop.image_scale import FGP, HAND, ImageScale, Photo, suffix_of
+from desktop.image_tag import SHOW
 from desktop.image_tool import ImageTool, grey_of
 from desktop.widgets.flow_layout import FlowText, FlowWidget
 from genizah_core import tr
 from shared.fgp_writing import page_writing
 from shared.image_ruler import Place, angle, fixed, length_text, share, typed_mm
-from shared.line_press import (Figures, PressLine, along, as_words, band_of, fgp_figures, figures_of, letters_of, line_at,
-                               line_text, page_figures, press_lines, reading_width, step_to, turned_round)
+from shared.image_tag import Box, box_of
+from shared.line_press import (Figures, PressLine, as_words, band_of, fgp_figures, figures_of, letters_of, line_at, line_text,
+                               page_figures, pieces_of, press_lines, reach_of, reading_width, step_to, turned_round)
 from shared.word_positions import aspect_agrees, standing
 from shared.word_positions_service import PageLines, file_is_here, get_word_positions_service, word_positions_enabled
 
@@ -152,12 +157,12 @@ class Row(QWidget):
         self.typed.textChanged.connect(lambda _text: tool.typed())
         self.ok = button("OK", tool.set_by_hand)
         self.length = Group(QuietLabel(tr("Length in cm"), whole=True), self.typed, self.ok, button("Cancel", tool.leave_marking), gap=4)
-        self.forget = button("Remove", tool.forget)
+        self.forget, self.number = button("Remove", tool.forget), button(SHOW, tool.tag.show)
         self.close_button = button("Close", tool.turn_off, "close")
         first = FlowWidget(margin=0, h_spacing=10, v_spacing=2)
         first.flow.addWidget(self.result, 1)
         first.flow.addWidget(self.hint, 1)
-        self.buttons = Group(self.mark, self.length, self.forget, self.close_button, gap=4)
+        self.buttons = Group(self.mark, self.length, self.forget, self.number, self.close_button, gap=4)
         first.add_widget(self.buttons)
         self.figures, self.source = FlowText(), QuietLabel(whole=True)
         self.second = FlowWidget(margin=0, h_spacing=10, v_spacing=0)
@@ -176,7 +181,7 @@ class Row(QWidget):
 class Measure(ImageTool):
     """The tool, its ``button`` and its ``row``, which the host places."""
 
-    name = "measure"
+    name, number = "measure", "measure_number_hidden"
 
     def __init__(self, scale: ImageScale, make_room: Optional[Callable[[int], None]] = None) -> None:
         super().__init__(scale, make_room)
@@ -223,6 +228,7 @@ class Measure(ImageTool):
         if name != self._of:
             self._of, self.line, self._drag, self.marking = name, None, None, False
             self.picked = self.over = -1
+            self.tag.anew()
             self.row.typed.clear()
         if self.scale.mm:
             self.marking = False
@@ -313,7 +319,8 @@ class Measure(ImageTool):
         texts = {row.result: result, row.hint: "" if result else hint, row.more: hint if result else "",
                  row.figures: "   ".join(page_figures(blocks, tr)), row.source: tr(whose) if whose else ""}
         shown = {**{part: bool(texts[part]) for part in (row.result, row.hint, row.more)}, row.mark: scale.sure and not scale.mm and not self.marking,
-                 row.length: self.marking, row.forget: scale.by == HAND, row.second: bool(blocks)}
+                 row.length: self.marking, row.forget: scale.by == HAND, row.number: self.tag.quiet and not self.marking,
+                 row.second: bool(blocks)}
         row.ok.setEnabled(self.line is not None and typed_mm(row.typed.text()) is not None)
         if row.isVisibleTo(row.parentWidget()) and all(label.text() == text for label, text in texts.items()) \
                 and all(part.isHidden() != on for part, on in shown.items()):
@@ -396,13 +403,15 @@ class Measure(ImageTool):
             to = self.scale.to_view(end) - at
             if hypot(to.x(), to.y()) <= reach:
                 held, reach, off = n, hypot(to.x(), to.y()), to
-        self._drag = {"from": QPointF(at), "off": off, "moved": False, "first": held == 0,
+        self._drag = {"from": QPointF(at), "off": off, "moved": False, "first": held == 0, "anew": held < 0,
                       "fixed": self.scale.to_image(at) if held < 0 else self.line[1 - held]}
 
     def _go_on(self, at: QPointF) -> None:
         drag, far = self._drag, at - self._drag["from"]
         if self.scale.on_screen() is None or not (drag["moved"] or hypot(far.x(), far.y()) > STILL):
             return
+        if drag["anew"] and not drag["moved"]:
+            self.tag.anew()
         drag["moved"], self.picked, self.over = True, -1, -1
         end = self.scale.to_image(at + drag["off"])
         self.line = (end, drag["fixed"]) if drag["first"] else (drag["fixed"], end)
@@ -414,8 +423,10 @@ class Measure(ImageTool):
         if moved:
             self._told.add("drag")
         elif not self.marking and self.scale.on_screen() is not None:
-            self.picked = self._line_under(at)
+            picked, self.picked = self.picked, self._line_under(at)
             if self.picked >= 0:            # one result at a time
+                if self.picked != picked:
+                    self.tag.anew()
                 self.line = None
                 self._told.add("press")
         self._draw()
@@ -464,19 +475,15 @@ class Measure(ImageTool):
             painter.setBrush(QColor(255, 255, 255, 64))
             painter.setPen(QPen(QColor("white"), 2))
             painter.drawEllipse(end, _END, _END)
-        text = self.result()
-        if not text:                        # its length is the reader's to say
-            return
-        # Beside the middle of the line, on its upper side.
-        far = hypot(b.x() - a.x(), b.y() - a.y()) or 1.0
-        nx, ny = (b.y() - a.y()) / far, -(b.x() - a.x()) / far
-        if ny > 0:
-            nx, ny = -nx, -ny
+        text, drawing = self.result(), self._drag is not None and self._drag["moved"]
+        if text:                            # else its length is the reader's to say
+            self.tag.paint(painter, text, (a, b), _END, self._written(self.lines.lines), past=_END + 6, far=not drawing, drawing=drawing)
 
-        def at(width: float, height: float) -> QPointF:
-            off = 10 + abs(nx) * width / 2 + abs(ny) * height / 2
-            return self._inside((a.x() + b.x()) / 2 + nx * off - width / 2, (a.y() + b.y()) / 2 + ny * off - height / 2, width, height)
-        said(painter, text, at, self.scale.over.width() - 8)
+    def _written(self, lines: Any) -> list[Box]:
+        """The boxes in the view of these lines of writing, in pieces, and of the scale bar: what the tag keeps off."""
+        boxes = [box_of([(p.x(), p.y()) for p in map(self.scale.to_view, piece)]) for piece in pieces_of(lines)]
+        bar = self.scale.over.bar_box
+        return boxes if bar is None else [*boxes, (bar.left(), bar.top(), bar.right(), bar.bottom())]
 
     def _paint_picked(self, painter: QPainter, lines: tuple[PressLine, ...], line: PressLine) -> None:
         band = self._polygon(band_of(line.path, line.tall / 2))
@@ -499,14 +506,10 @@ class Measure(ImageTool):
                 pen.setDashPattern(dashes)
             painter.setPen(pen)
             painter.drawPath(shape)
-        # Above the line, or under it and the next one where there is no room.
-        middle = self.scale.to_view(along(line.path, 0.5))
-        foot = max(band.boundingRect().bottom(), next_line.boundingRect().bottom() if step is not None else 0.0) + 12
-
-        def at(width: float, height: float) -> QPointF:
-            top = band.boundingRect().top() - height - 8
-            return self._inside(middle.x() - width / 2, top if top >= 4 else foot, width, height)
-        said(painter, self.result(), at, self.scale.over.width() - 8)
+        # Most of all it keeps off the next line, which is drawn too.
+        a, b = self.scale.to_view(line.path[0]), self.scale.to_view(line.path[-1])
+        high = reach_of(((a.x(), a.y()), (b.x(), b.y())), [(p.x(), p.y()) for p in band]) + 2
+        self.tag.paint(painter, self.result(), (a, b), high, self._written([*lines, *([below] if step is not None else [])]), past=8, far=True)
 
 
 __all__ = ["Lines", "Measure", "Row", "Written"]

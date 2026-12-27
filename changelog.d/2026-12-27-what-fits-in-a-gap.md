@@ -22,4 +22,6 @@ Behind `GAP_TOOL_ENABLED`, off by default.
   to guess gets a wider range.
 - `WordPositionsService.readings` gives a page's automatic readings, and `editions` the editors' with their text; `lines` is
   built on the first.
+- The number on the image stands where it hides the least writing: over the gap, under it, or past one of its ends. It can be
+  dragged elsewhere, or closed with ×; the row under the image keeps saying it, and has a button that brings it back.
 - One tool at a time: this one and Measure turn each other off.

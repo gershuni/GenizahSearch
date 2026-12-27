@@ -217,6 +217,33 @@ def main(lang: str, menu: str, folder: str) -> dict:
     QTest.qWait(3 * tour_examples.LOOK_MS)
     look()
     seen["found"] = [ring.isVisible(), news.strip.lbl_msg.text(), news.strip.isAncestorOf(QApplication.focusWidget() or window), list(saved)]
+    # The scholarly transcriptions' index is built again after an update: the search ends without them, and is run
+    # once more when they are ready.
+    window._editions_index = SimpleNamespace(preparing=lambda: True)
+    has_them = []
+    window.searcher.editions_ready = lambda: bool(has_them)
+    window.matched_in_combo.hide()
+    del ran[:]
+    news._begin([stop_of["new-results"]])
+    QTest.qWait(3 * tour_examples.LOOK_MS)
+    seen["not_ready"] = [list(ran), ring.isVisible(), news.strip.lbl_msg.text()]
+    seen["whole"] = [news.strip.lbl_msg.height(), news.strip.lbl_msg.heightForWidth(news.strip.lbl_msg.width()), news.strip.lbl_msg.fontMetrics().height()]
+    has_them.append(True)
+    QTest.qWait(3 * tour_examples.LOOK_MS)
+    look()
+    seen["ready"] = [list(ran), news.strip.lbl_msg.text()]
+    window.is_searching = False
+    search()
+    QTest.qWait(3 * tour_examples.LOOK_MS)
+    look()
+    seen["with_them"] = [ring.isVisible(), news.strip.lbl_msg.text()]
+    window.matched_in_combo.hide()                                  # and never over and over
+    news._begin([stop_of["new-results"]])
+    for _ in range(4):
+        window.is_searching = False
+        QTest.qWait(2 * tour_examples.LOOK_MS)
+    seen["at_most"] = len(ran)
+    window.is_searching, window._editions_index, window._tour_search = False, None, None
     window._add_regular_search_to_history()                         # the same words, searched by the user
     seen["again"] = list(saved)
     news.finish()

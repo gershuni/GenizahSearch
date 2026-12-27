@@ -269,7 +269,7 @@ def test_a_line_is_measured_on_the_image(open_page):
     assert shown(tab)['result'] == '5.1 cm · 45.0°'
     change(tab, 'update(2, 45)')
     assert shown(tab)['result'] == '5.1 cm · 0.0°'
-    assert tab.inner_text('.image-scale-length') == '5.1 cm · 0.0°'
+    assert tab.inner_text('.image-scale-length span') == '5.1 cm · 0.0°'
 
 
 WHERE = """() => [document.querySelector('.image-container').getBoundingClientRect().top,
@@ -359,7 +359,8 @@ def test_the_viewer_stays_where_it_is_while_measuring_and_moves_again_after(open
     tab.mouse.dblclick(x, y)
     assert shown(tab)['transform'] == before
     tab.mouse.move(x, y)
-    tab.mouse.wheel(0, -200)                  # the wheel still zooms
+    assert tab.evaluate("([x, y]) => !!document.elementFromPoint(x, y).closest('.image-tag')", [x, y])
+    tab.mouse.wheel(0, -200)                  # the wheel still zooms, also over what is said on the image
     tab.wait_for_timeout(400)
     zoomed = shown(tab)['transform']
     assert zoomed != before

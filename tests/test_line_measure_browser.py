@@ -8,6 +8,7 @@ styles and rows -- with the lines of a photograph drawn here, whose sizes are kn
 * the page in figures, one page or two, from the lines or, without them, from FGP;
 * without a scale the line is marked and the size said not to be known, and a scale by hand gives it;
 * without lines, or on an image they were not found on, nothing is marked and the row says so;
+* what is said on the image keeps off the writing, can be moved and closed, and is then in the row alone;
 * nothing under the image moves it, and with Measure off nothing of this is there.
 """
 from __future__ import annotations
@@ -170,7 +171,7 @@ def seen(tab) -> dict:
         return { row: shown(row) ? row.dataset.state : null,
                  says: [...row.querySelectorAll('p, small')].filter(shown).map(e => e.textContent),
                  page: [...row.querySelectorAll('.line-measure-page span')].map(e => e.textContent),
-                 label: label && !label.hidden ? label.textContent : null, said: row.querySelector('[role=status]').textContent,
+                 label: label && !label.hidden ? label.firstChild.textContent : null, said: row.querySelector('[role=status]').textContent,
                  box: label && !label.hidden ? [line.left, line.top, line.right, line.bottom] : null,
                  over: !!over && over.querySelector('.is-over').getAttribute('d') !== '' }; }''')
 
@@ -241,7 +242,7 @@ def test_a_drag_is_what_it_was(open_page):
     assert seen(tab)['label']
     drag(tab, (-140, -80), (140, -80))                # it starts on a line
     assert (shown(tab)['result'], seen(tab)['label']) == ('10.0 cm · 0.0°', None)
-    assert tab.inner_text('.image-scale-length') == '10.0 cm · 0.0°'
+    assert tab.inner_text('.image-scale-length span') == '10.0 cm · 0.0°'
     press(tab, 4)                                     # and a press puts the drag's line away
     assert (shown(tab)['result'], bool(seen(tab)['label'])) == ('', True)
     assert (shown(tab)['row'], shown(tab)['pressed']) == ('fgp', 'true')
@@ -478,3 +479,156 @@ def test_no_word_is_enlarged_while_measure_is_on(open_page, enlarged):
         tab.evaluate("(on) => document.documentElement.setAttribute('data-gap-tool-on', on)", on)
         tab.wait_for_timeout(100)
         assert tab.evaluate(drawn) == [shown, True]
+
+
+# ---- what is said on the image: off the writing, moved, closed ----
+
+def tag(tab, of='.line-measure > .image-tag'):
+    """A tag on the image, [left, top, right, bottom] on the screen; None while it is not seen."""
+    return tab.evaluate("(s) => { const e = document.querySelector(s), b = e && e.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom] : null; }", of)
+
+
+DRAWN = '.image-scale-length'
+
+
+def hides(tab, box, scale=2.8):
+    """How many lines of writing are under a box of the screen, by their letters."""
+    x, y = middle(tab)
+    left, right = x + (LEFT - 400) / 4 * scale, x + (RIGHT - 400) / 4 * scale
+    return sum(left < box[2] and right > box[0] and y + (top - 312) / 4 * scale + 1 < box[3] and y + (top - 288) / 4 * scale - 1 > box[1] for top in TOPS)
+
+
+def test_what_was_measured_hides_no_writing_where_there_is_room(open_page):
+    tab = open_page()
+    for n in range(6):                                  # a press on any line, also one between two others
+        press(tab, n)
+        assert hides(tab, tag(tab)) == 0, n
+    drag(tab, (-160, -28 * 3), (100, -28 * 3))          # and a line drawn over the writing
+    assert hides(tab, tag(tab, DRAWN)) == 0
+    bar = tag(tab, '.image-scale-bar')
+    for box in (tag(tab, DRAWN), (press(tab, 5), tag(tab))[1]):
+        assert box[2] <= bar[0] or box[0] >= bar[2] or box[3] <= bar[1] or box[1] >= bar[3]
+
+
+@pytest.mark.parametrize('kind', ['pressed', 'drawn'])
+def test_the_tag_is_dragged_elsewhere_and_another_line_has_its_own(open_page, kind):
+    tab = open_page()
+    of = DRAWN if kind == 'drawn' else '.line-measure > .image-tag'
+
+    def measured(n):
+        if kind == 'pressed':
+            press(tab, n)
+        else:
+            drag(tab, (-100, (TOPS[n] - 300) * 0.7), (40, (TOPS[n] - 300) * 0.7))
+        return seen(tab)['label'], shown(tab)['result']
+    before, box = measured(1), tag(tab, of)
+    x, y = box[0] + 12, (box[1] + box[3]) / 2
+    assert tab.evaluate("([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor", [x, y]) == 'move'
+    tab.mouse.move(x, y)
+    assert not seen(tab)['over']                        # the line under it is not the one it points at
+    tab.mouse.down()
+    tab.mouse.move(x + 20, y + 40)
+    tab.mouse.move(x + 40, y + 80)
+    tab.mouse.up()
+    tab.wait_for_timeout(50)
+    moved = tag(tab, of)
+    assert moved == pytest.approx([box[0] + 40, box[1] + 80, box[2] + 40, box[3] + 80], abs=1.5)
+    assert (seen(tab)['label'], shown(tab)['result']) == before          # nothing was drawn or pressed under it
+    tab.evaluate("() => { document.querySelector('.zoomable-image').style.transform = 'translate(25px, 15px) rotate(0deg) scale(1)'; }")
+    tab.wait_for_timeout(500)
+    assert tag(tab, of) == pytest.approx([moved[0] + 25, moved[1] + 15, moved[2] + 25, moved[3] + 15], abs=1.5)
+    change(tab, 'update(1, 0)')
+    tab.evaluate("() => { document.querySelector('.zoomable-image').style.transform = 'translate(0px, 0px) rotate(0deg) scale(1)'; }")
+    tab.wait_for_timeout(500)
+    if kind == 'drawn':                                 # an end that is moved leaves it there
+        drag(tab, (40, (TOPS[1] - 300) * 0.7), (60, (TOPS[1] - 300) * 0.7))
+        now = tag(tab, of)
+        assert ((now[0] + now[2]) / 2, now[1]) == (pytest.approx((moved[0] + moved[2]) / 2, abs=1.5), pytest.approx(moved[1], abs=1.5))
+    measured(4)
+    fresh = tag(tab, of)
+    assert hides(tab, fresh) == 0
+    press(tab, 2)
+    assert measured(4) and tag(tab, of) == pytest.approx(fresh, abs=1.5)
+
+
+@pytest.mark.parametrize('hebrew', [False, True])
+def test_the_tag_is_closed_and_asked_for_again(open_page, hebrew):
+    tab = open_page(hebrew=hebrew)
+    says = (lambda text: TRANSLATIONS[text]) if hebrew else str
+    again = tab.get_by_role('button', name=says('Show the number on the image'))
+    press(tab, 1)
+    label = seen(tab)['label']
+    assert not again.is_visible() and not tab.locator('.line-measure-said').bounding_box()['height'] > 2
+    tab.locator('.line-measure .image-tag').get_by_role('button', name=says('Hide the number on the image')).click()
+    tab.wait_for_timeout(100)
+    got = seen(tab)
+    # the line stays marked, and what it measured is in the row, in sight
+    assert (got['label'], got['said'], got['says'][0] if got['says'] else '') == (None, label, got['says'][0]) and 'cm' not in got['says'][0]
+    assert tag(tab) is None and tab.locator('.line-measure-said').bounding_box()['height'] > 10 and again.is_visible()
+    assert tab.evaluate("() => document.querySelector('.line-measure .is-line').getAttribute('d')")
+    press(tab, 3)
+    assert tag(tab) is None and seen(tab)['said'].split()[1] == '12.0'
+    # so is a line that is drawn, but for the time it is drawn
+    x, y = middle(tab)
+    tab.mouse.move(x - 140, y)
+    tab.mouse.down()
+    tab.mouse.move(x, y)
+    tab.mouse.move(x + 140, y)
+    assert tag(tab, DRAWN) is not None
+    tab.mouse.up()
+    tab.wait_for_timeout(50)
+    assert tag(tab, DRAWN) is None and shown(tab)['result'].startswith('10.0') and seen(tab)['said'] == ''
+    # for good
+    tab.reload()
+    tell(tab, PAGE, SIZE)
+    tab.click('[data-action="measure"]')
+    tab.wait_for_function('() => window.wanted > 0')
+    answer(tab, _lines())
+    press(tab, 1)
+    assert tag(tab) is None and seen(tab)['said'] == label
+    again.click()
+    tab.wait_for_timeout(100)
+    assert tag(tab) is not None and seen(tab)['label'] == label and not again.is_visible()
+
+
+def test_the_tag_of_a_line_out_of_sight_covers_nothing(open_page):
+    tab = open_page()
+    press(tab, 1)
+    said = seen(tab)['said']
+    tab.evaluate("() => { document.querySelector('.zoomable-image').style.transform = 'translate(0px, 900px) rotate(0deg) scale(2)'; }")
+    tab.wait_for_timeout(500)
+    assert tag(tab) is None and seen(tab)['said'] == said
+
+
+def test_a_finger_drags_the_tag_and_closes_it(open_page):
+    tab = open_page(phone=True)
+    scale, (x, y) = 390 / 200, middle(tab)
+    cdp = tab.context.new_cdp_session(tab)
+
+    def touch(kind, *points):
+        cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': px, 'y': py, 'id': i} for i, (px, py) in enumerate(points)]})
+    tab.touchscreen.tap(x, y + (TOPS[1] - 300) / 4 * scale)
+    tab.wait_for_timeout(100)
+    tab.add_style_tag(content='@media (max-width: 768px) { button { min-height: 44px; } }')         # the site's own rule
+    label, box = seen(tab)['label'], tag(tab)
+    assert box[0] >= 0 and box[2] <= 390 and tab.locator('.line-measure .image-tag button').bounding_box()['height'] < 20
+    at = box[0] + 20, (box[1] + box[3]) / 2
+    touch('touchStart', at)
+    touch('touchMove', (at[0], at[1] + 30))
+    touch('touchMove', (at[0], at[1] + 60))
+    touch('touchEnd')
+    tab.wait_for_timeout(100)
+    moved = tag(tab)
+    assert moved[1] == pytest.approx(box[1] + 60, abs=2) and seen(tab)['label'] == label
+    # a second finger is a pinch: the tag is where it was, and the line stays
+    at = moved[0] + 20, (moved[1] + moved[3]) / 2
+    touch('touchStart', at)
+    touch('touchMove', (at[0], at[1] - 30))
+    touch('touchStart', (at[0], at[1] - 30), (at[0] + 90, at[1] + 40))
+    touch('touchEnd')
+    tab.wait_for_timeout(500)
+    assert seen(tab)['label'] == label
+    cross = tab.locator('.line-measure .image-tag button').bounding_box()
+    tab.touchscreen.tap(cross['x'] + cross['width'] / 2, cross['y'] + cross['height'] / 2)
+    tab.wait_for_timeout(100)
+    assert tag(tab) is None and seen(tab)['said'] == label

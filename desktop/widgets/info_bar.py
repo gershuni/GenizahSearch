@@ -20,7 +20,7 @@ bar says and does is its own (``desktop/update_ui.py``, ``desktop/whats_new_tour
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt
+from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
 
@@ -116,6 +116,17 @@ class InfoBar(QFrame):
         bottom = self.height() - theme.BORDER
         p.drawLine(0, bottom, self.width(), bottom)
         p.end()
+
+    def event(self, event):  # noqa: D102 - Qt API
+        """A message that asks for another height, or a bar that goes, has the window laid out again at once.
+        Left to itself the window's layout can miss it: after a search it waits for a request that was already
+        lost, and the second line of a message stayed cut off until the window was resized."""
+        done = super().event(event)
+        if event.type() in (QEvent.Type.LayoutRequest, QEvent.Type.HideToParent):
+            around = self.parentWidget()
+            if around is not None and around.isVisible() and around.layout() is not None:
+                around.layout().activate()
+        return done
 
     def set_kind(self, kind: str) -> None:
         """Another kind's look, now (the index bar: action needed with no index, info while it

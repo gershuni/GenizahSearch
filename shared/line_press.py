@@ -136,6 +136,19 @@ def band_of(path: Sequence[Place], half: float) -> list[Place]:
     return up + down
 
 
+def pieces_of(lines: Iterable[PressLine]) -> list[list[Place]]:
+    """The lines in short straight pieces, each the four corners round it: what a tag on the image keeps off."""
+    return [band_of(two, line.tall / 2) for line in lines for two in zip(line.path, line.path[1:])]
+
+
+def reach_of(ends: Sequence[Place], band: Iterable[Place]) -> float:
+    """How far the corners of a band are from the straight line between *ends*."""
+    (x, y), end = ends[0], ends[1]
+    dx, dy = end[0] - x, end[1] - y
+    far = hypot(dx, dy) or 1.0
+    return max(abs((p[0] - x) * dy - (p[1] - y) * dx) / far for p in band)
+
+
 def step_to(path: Sequence[Place], other: Sequence[Place]) -> Optional[tuple[Place, Place]]:
     """Where the distance to the next line is shown: from a point of this one to the nearest of that one, near
     the start of the line, where that one stands under it. None where it hardly does."""

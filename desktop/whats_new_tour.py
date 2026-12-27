@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import QApplication, QPushButton, QWidget
 
 import genizah_core
 from desktop import new_controls, show_me, theme
-from desktop.show_me import NOT_IN_SIGHT, OPEN_FIRST
+from desktop.show_me import NOT_IN_SIGHT, WAITS
 from desktop.tour_examples import Examples
 from desktop.whats_new import News
 from desktop.widgets.info_bar import InfoBar
@@ -230,6 +230,7 @@ class WhatsNew(QObject):
     def _dismissed(self) -> None:
         self._acknowledge()
         self._window._emit_feature_opened(feature_name='whats_new', action='dismiss')
+        self._window._offer_startup_tip()       # it was not asked for under this line
 
     # -- the window -----------------------------------------------------------------------------
     def open_window(self, _checked: bool = False, since: str | None = None) -> None:
@@ -308,7 +309,7 @@ class WhatsNew(QObject):
         """*why* the control itself is not ringed, "" when it is."""
         self._why = why
         if self._stops:                         # else a tip's ring
-            said = EXAMPLE_COMES if self.examples.coming and why in OPEN_FIRST.values() else why
+            said = EXAMPLE_COMES if self.examples.coming and why in WAITS else why
             self.strip.set_hint(tr(said) if said else "")
 
     def _next(self) -> None:
