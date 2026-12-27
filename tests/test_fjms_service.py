@@ -716,6 +716,13 @@ def test_get_bibliography_empty(service):
     assert service.get_bibliography("999999") == []
 
 
+def test_get_bibliography_counts_are_the_lists_lengths(service):
+    """Beside each manuscript of a list: the number its window will have, and none where there is none."""
+    ids = ["990001", "999999"] + [str(n) for n in range(1200)]              # more than one batch
+    assert service.get_bibliography_counts(ids) == {"990001": len(service.get_bibliography("990001"))}
+    assert service.get_bibliography_counts([]) == {}
+
+
 def test_get_bibliography_counts(service):
     """As many as get_bibliography has of each; one with none is left out."""
     assert service.get_bibliography_counts(["990001", "999999"]) == {"990001": len(service.get_bibliography("990001"))}
@@ -732,7 +739,7 @@ def test_get_bibliography_missing_table(tmp_path):
     conn.commit()
     conn.close()
     svc = FjmsService(db_path=db_path)
-    assert svc.get_bibliography("990001") == []
+    assert svc.get_bibliography("990001") == [] and svc.get_bibliography_counts(["990001"]) == {}
     svc.close()
 
 

@@ -7231,6 +7231,15 @@ class SearchEngine:
         for p in (pages if limit is None else pages[:max(0, limit)]):
             yield self.get_full_text_by_id(p['uid']) or ''
 
+    def page_at(self, sys_id, at: int) -> Optional[dict]:
+        """The page at a place in a manuscript (0 the first, ``page_texts``'s order): its ``uid``,
+        ``p_num`` and the manuscript's ``total_pages``, as ``get_browse_page`` gives them, with no
+        text read. None when the index has no such page."""
+        pages = (self._load_browse_map() or {}).get(sys_id) or ()
+        if not 0 <= at < len(pages):
+            return None
+        return {'uid': pages[at]['uid'], 'p_num': pages[at]['p_num'], 'total_pages': len(pages)}
+
     def get_full_manuscript(self, sys_id):
         """Fetch ALL pages for a system ID, sorted by page number."""
         browse_map = self._load_browse_map()

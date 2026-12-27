@@ -201,10 +201,12 @@ class OverflowLayout(QLayout):
 
     # --- QLayout plumbing ------------------------------------------------------
     def add(self, widget: QWidget, priority: int = 0, stretch: bool = False,
-            short_text=AUTO, group=None):
+            short_text=AUTO, group=None, after=None):
         self.addChildWidget(widget)
         from PyQt6.QtWidgets import QWidgetItem
-        self._entries.append(_Entry(QWidgetItem(widget), priority, stretch, short_text, group))
+        at = next((i + 1 for i, e in enumerate(self._entries) if after is not None and e.item.widget() is after),
+                  len(self._entries))
+        self._entries.insert(at, _Entry(QWidgetItem(widget), priority, stretch, short_text, group))
         self.invalidate()
 
     def addItem(self, item):  # noqa: N802 - Qt API
@@ -668,8 +670,8 @@ class OverflowRow(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
     def add(self, widget: QWidget, priority: int = 0, stretch: bool = False,
-            short_text=AUTO, group=None):
-        """Append ``widget``. When the row is tight a button shows ``short_text``
+            short_text=AUTO, group=None, after=None):
+        """Append ``widget`` (or put it right after the row's ``after``). When the row is tight a button shows ``short_text``
         instead of its label -- by default (AUTO) the icon its label starts or
         ends with; None never shortens it. The full label is the tooltip
         meanwhile. A button that opens a group menu keeps its label.
@@ -692,7 +694,7 @@ class OverflowRow(QWidget):
             self._group_buttons[group] = btn
             self.row.set_group_button(group, btn)
         reparent_keeping_state(widget, self)
-        self.row.add(widget, priority, stretch, short_text, group)
+        self.row.add(widget, priority, stretch, short_text, group, after)
         return widget
 
     def group_button(self, group):

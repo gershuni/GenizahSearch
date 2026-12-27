@@ -38,7 +38,7 @@ def _isolated_profile(tmp_path, monkeypatch):
         monkeypatch.setenv(var, str(folder))
     monkeypatch.setattr(genizah_core, "CURRENT_LANG", "en")
     monkeypatch.delenv("SHELFMARK_TREE_ENABLED", raising=False)
-    for hook in ("title_of", "catalogue", "page_count_of", "library_code_of", "page_texts_of", "community", "signs"):
+    for hook in ("title_of", "catalogue", "page_count_of", "library_code_of", "page_texts_of", "best_texts", "community", "signs"):
         monkeypatch.setattr(picker, hook, None)
     yield
     _APP.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
@@ -362,6 +362,30 @@ def test_the_text_box_holds_each_page_as_stored_under_its_number(svc, monkeypatc
         assert 10 <= lines <= 13                                            # about 10-12 lines high
         assert _field(pane, "pages") == "Pages: 3 · With text: 2"
         assert "<b>Pages:</b>" in pane.lines_box.findChild(type(pane.links), "field_pages").text()
+    finally:
+        _close(dialog)
+
+
+def test_the_text_box_says_whose_each_pages_text_is(svc, monkeypatch):
+    from types import SimpleNamespace
+    from shared.best_text import BestText, TextCredit
+    texts, asked = {0: BestText(HEBREW, TextCredit("pgp", "S. D. Goitein")), 1: BestText(ENGLISH, TextCredit("V0.8"))}, []
+    one = SimpleNamespace(page=lambda at, _text: texts.get(at), better=lambda at, *_a: at in texts)
+    monkeypatch.setattr(picker, "best_texts", SimpleNamespace(manuscript=lambda sid, lang: asked.append(sid) or one,
+                                                              beginnings=lambda read, lang: {}))
+    monkeypatch.setattr(picker, "page_count_of", lambda sid: 2)
+    monkeypatch.setattr(picker, "page_texts_of", lambda sid: iter(["", ENGLISH]))
+    dialog = _open(svc, start="vol:100")
+    try:
+        pane = dialog.details
+        _click_item(dialog, SYS["as2"][0])
+        assert _wait(lambda: pane.text is not None and pane.textbox.isVisibleTo(dialog))
+        text = pane.textbox.toPlainText()
+        assert "Page 1 · PGP edition (\u2068S. D. Goitein\u2069)\n" + HEBREW in text
+        assert "Page 2 · Automatic transcription (\u2068MiDRASH-v0.8\u2069)\n" + ENGLISH in text
+        assert asked == [SYS["as2"][0]]
+        pane._draw_text([{"page": None, "text": HEBREW, "credit": TextCredit("fgp", "Ezra Fleischer")}])
+        assert pane.textbox.toPlainText().startswith("FGP edition (\u2068Ezra Fleischer\u2069)\n")      # the index has no page of it
     finally:
         _close(dialog)
 

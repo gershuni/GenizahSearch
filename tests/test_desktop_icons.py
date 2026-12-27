@@ -439,7 +439,12 @@ def test_the_results_tables_give_their_row_buttons_drawn_icons():
     is named, none is an emoji."""
     src = (ROOT / "genizah_app.py").read_text(encoding="utf-8")
     given = re.findall(r'_create_action_button\(\s*"([^"]*)"', src)
-    assert len(given) >= 10, given
+    assert len(given) >= 8, given
+    from desktop import catalog_browse, catalog_list  # Browse by Identification's: the table's are the lists'
+    table = (ROOT / "desktop/catalog_browse.py").read_text(encoding="utf-8").split("def fill(window")[1]
+    assert re.findall(r'_create_action_button\(([^,]+),', table) == ["BUTTONS[name][0]"]
+    assert set(catalog_browse.TABLE_BUTTONS) <= set(catalog_list.BUTTONS)
+    given += [drawing for drawing, _name in catalog_list.BUTTONS.values()]
     assert all(icons.known(n) for n in given), given
     for name in ("visibility", "auto_stories", "content_copy", "tool:puzzle", "delete", "star_border"):
         assert name in given, name

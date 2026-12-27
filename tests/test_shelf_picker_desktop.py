@@ -569,7 +569,7 @@ class _Host:
 
 def _served(monkeypatch, service):
     monkeypatch.setattr(picker, "shelf_tree_service", lambda: service)
-    for hook in ("library_code_of", "title_of", "catalogue", "page_count_of", "page_texts_of", "community", "signs"):
+    for hook in ("library_code_of", "title_of", "catalogue", "page_count_of", "page_texts_of", "best_texts", "community", "signs"):
         monkeypatch.setattr(picker, hook, None)                    # the window sets them: restored after
 
 

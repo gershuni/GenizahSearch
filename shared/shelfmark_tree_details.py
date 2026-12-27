@@ -43,6 +43,9 @@ JOIN_SOURCES = ('pgp', 'fjms', 'community')
 #: The text box: the pages it shows at most, and the characters (a longer page is cut there).
 TEXT_BOX_PAGES = 3
 TEXT_BOX_CHARS = 6000
+#: How many pages with no text in the index are asked for a better one, and how many that open on an
+#: edition shown already are passed over for one that does not.
+TEXT_BOX_TRIED = 8
 #: A manuscript longer than this is a microfilm whose first image is a title page: the text box
 #: starts there only when no other page has text.
 LONG_MANUSCRIPT_PAGES = 20
@@ -92,14 +95,19 @@ def _as_is(text: str) -> str:
     return (text or '').replace('\r\n', '\n').replace('\r', '\n').strip()
 
 
-def read_pages(page_texts: Iterable[str], pages: Optional[int] = None) -> dict:
+def read_pages(page_texts: Iterable[str], pages: Optional[int] = None, best: Any = None) -> dict:
     """One reading of a manuscript's pages (``page_texts``: all of them, in Browse's order) for the
     pane: ``text_pages``, how many have text (None when fewer pages came than ``pages``, the count
-    the browse map gives); and ``text``, the text box, ``[{'page': its place in Browse, 1 up,
+    the browse map gives); and ``text``, the text box, ``[{'page': its place in Browse, 1 up (None: the
+    index has none of the manuscript),
     'text': as stored}]``. The box starts at the first page that reads
     (``readable``; a long manuscript's first page, a microfilm's title page, only when no other page
     has text) or, when none reads, at the first with any text -- shown as is, whatever it holds --
-    and goes on with the next pages with text, ``TEXT_BOX_PAGES`` and ``TEXT_BOX_CHARS`` at most."""
+    and goes on with the next pages with text, ``TEXT_BOX_PAGES`` and ``TEXT_BOX_CHARS`` at most.
+
+    With ``best`` (``shared.best_text.Manuscript``) each page has the text it opens on and ``credit``,
+    whose it is; the box starts earlier where one of the first pages has a better text than the
+    index's, and an edition of the whole document, or of a few of its pages, is there once."""
     texts = [text or '' for text in page_texts]
     count = pages if pages is not None else len(texts)
     with_text = [i for i, text in enumerate(texts) if text.strip()]
@@ -107,18 +115,33 @@ def read_pages(page_texts: Iterable[str], pages: Optional[int] = None) -> dict:
     candidates = [i for i in with_text if not (i == 0 and count > LONG_MANUSCRIPT_PAGES)] or with_text
     floor = SHORT_MANUSCRIPT_LETTERS if 0 < count <= LONG_MANUSCRIPT_PAGES else READABLE_LETTERS
     start = next((i for i in candidates if readable(texts[i], floor)), candidates[0] if candidates else None)
+    if best is not None:
+        texts = texts or ['']                      # none in the index: an edition may stand alone
+        title_page = count > LONG_MANUSCRIPT_PAGES and start != 0
+        before = range(int(title_page), min(len(texts) if start is None else start, TEXT_BOX_TRIED))
+        start = next((i for i in before if best.better(i, texts[i], floor)), start)
     if start is None:
         return out
-    used = 0
-    for i in with_text:
-        if i < start:
-            continue
+    used, editions, again = 0, set(), 0
+    for i in range(start, len(texts)):
         if len(out['text']) >= TEXT_BOX_PAGES or used >= TEXT_BOX_CHARS:
             break
-        text = _as_is(texts[i])
+        if not texts[i].strip() and (best is None or i >= start + TEXT_BOX_TRIED):
+            continue
+        shown, credit = (texts[i], None) if best is None else best.page(i, texts[i]) or ('', None)
+        text = _as_is(shown)
+        if not text:
+            continue
+        if credit is not None and credit.edition:
+            if text in editions:
+                again += 1
+                if again >= TEXT_BOX_TRIED:
+                    break
+                continue
+            editions.add(text)
         if len(text) > TEXT_BOX_CHARS - used:
             text = text[:TEXT_BOX_CHARS - used].rstrip() + '…'
-        out['text'].append({'page': i + 1, 'text': text})
+        out['text'].append({'page': i + 1 if count else None, 'text': text, **({'credit': credit} if credit else {})})
         used += len(text)
     return out
 
@@ -233,11 +256,12 @@ def _catalogue_counts(details: dict) -> None:
 
 def item_details(service, leaf, lang: str = 'en', *, meta_mgr: Any = None,
                  page_count: Optional[Callable[[str], int]] = None,
-                 page_texts: Optional[Callable[[str], Iterable[str]]] = None) -> dict:
+                 page_texts: Optional[Callable[[str], Iterable[str]]] = None, best: Any = None) -> dict:
     """The pane's contents for a shelfmark (a ``ShelfLeaf``): ``sys_id``, ``shelfmark`` (as the
     picker shows it), ``others``, ``part``, ``title``, ``subjects``, ``date``, ``pages`` (what the
     text index holds; None when not known), ``text_pages`` and ``text`` (``read_pages`` of
-    ``page_texts(sys_id)``, all the index's pages in order), ``transcriptions`` (the scholarly
+    ``page_texts(sys_id)``, all the index's pages in order, and of ``best``,
+    ``shared.best_text.BestTexts``), ``transcriptions`` (the scholarly
     ones, ``TRANSCRIPTION_SOURCES`` present),
     ``joins`` (``sys_id``, ``shelfmark``, ``sources``), ``comments`` (None: the app's community
     client fills it), ``catalogue`` and ``bibliography`` (FJMS's entries; None when not known) and
@@ -260,11 +284,12 @@ def item_details(service, leaf, lang: str = 'en', *, meta_mgr: Any = None,
             out['pages'] = max(0, int(page_count(leaf.sys_id) or 0))
         except Exception as exc:   # noqa: BLE001 -- unknown, not none
             logger.debug("shelf details: no page count for %s: %s", leaf.sys_id, exc)
-    if out['pages'] == 0:
+    if out['pages'] == 0 and best is None:
         out['text_pages'] = 0
     elif page_texts is not None:
         try:
-            out.update(read_pages(page_texts(leaf.sys_id) or (), out['pages']))
+            out.update(read_pages((page_texts(leaf.sys_id) or ()) if out['pages'] != 0 else (), out['pages'],
+                                  best.manuscript(leaf.sys_id, lang) if best is not None else None))
         except Exception as exc:   # noqa: BLE001 -- no text, never a crash
             logger.debug("shelf details: no text for %s: %s", leaf.sys_id, exc)
     out['transcriptions'] = _transcriptions(leaf.sys_id)

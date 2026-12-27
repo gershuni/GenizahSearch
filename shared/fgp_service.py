@@ -458,6 +458,19 @@ def fgp_image_number_for_displayed_page(
     return str(v).strip() if v not in (None, "") else ""
 
 
+def displayed_images(sys_id: str) -> List[Dict[str, Any]]:
+    """The manuscript's images as the two functions below read them (LOCAL NLI crossref, no network);
+    ``[]`` when unavailable. A caller that asks about several pages reads them once."""
+    try:
+        from shared.nli_crossref_service import get_nli_crossref_service
+        svc = get_nli_crossref_service(thread_safe=True)
+        if not sys_id or not svc or not svc.is_available():
+            return []
+        return svc.get_folio_images(sys_id) or []
+    except Exception:
+        return []
+
+
 def displayed_folio_label(sys_id: str, page_num: int, total_pages: int = 0) -> str:
     """Folio label ('1r','2v',…) of the displayed image at 1-based ``page_num``.
 
@@ -471,12 +484,7 @@ def displayed_folio_label(sys_id: str, page_num: int, total_pages: int = 0) -> s
     if not sys_id or not page_num:
         return ""
     try:
-        from shared.nli_crossref_service import get_nli_crossref_service
-        svc = get_nli_crossref_service(thread_safe=True)
-        if not svc or not svc.is_available():
-            return ""
-        imgs = svc.get_folio_images(sys_id) or []
-        return folio_label_for_displayed_page(imgs, page_num, total_pages)
+        return folio_label_for_displayed_page(displayed_images(sys_id), page_num, total_pages)
     except Exception:
         return ""
 
@@ -495,12 +503,7 @@ def displayed_fgp_image_number(sys_id: str, page_num: int, total_pages: int = 0)
     if not sys_id or not page_num:
         return ""
     try:
-        from shared.nli_crossref_service import get_nli_crossref_service
-        svc = get_nli_crossref_service(thread_safe=True)
-        if not svc or not svc.is_available():
-            return ""
-        imgs = svc.get_folio_images(sys_id) or []
-        return fgp_image_number_for_displayed_page(imgs, page_num, total_pages)
+        return fgp_image_number_for_displayed_page(displayed_images(sys_id), page_num, total_pages)
     except Exception:
         return ""
 
@@ -599,7 +602,7 @@ def _heb_letter_count(text: Optional[str]) -> int:
     while KEEPING letters inside editorial brackets (they are still text)."""
     if not text:
         return 0
-    return sum(len(w) for w in _HEBWORD_RE.findall(strip_nikud(text)))
+    return len("".join(_HEBWORD_RE.findall(text)))   # a point is not a letter: nothing to strip first
 
 
 @functools.lru_cache(maxsize=8)
@@ -613,6 +616,26 @@ def _heb_letter_count_cached(text: Optional[str]) -> int:
     string per manuscript; a few manuscripts' counts cover a browsing session.
     """
     return _heb_letter_count(text)
+
+
+#: What the cataloguers of the Firkovich manuscripts copied out of one stands under "Copies" or
+#: "Opening words". It is a transcription of the manuscript only when it is about as long as it:
+#: shorter, it is excerpts; much longer, it is of the codex that this shelfmark is a part of.
+_EXCERPTS_RE = re.compile(r"^\s*(?:העתקות|אתחלתא)\b", re.M)
+_EXCERPTS_COVER = (0.8, 1.5)
+
+
+def _fgp_is_excerpts(source: Dict[str, Any]) -> bool:
+    """An FGP row of what a cataloguer copied out of the manuscript (see ``_EXCERPTS_RE``)."""
+    return bool(_EXCERPTS_RE.search((source.get("content") or "")[:400]))
+
+
+def _too_partial(source: Dict[str, Any], ratio: Optional[float]) -> bool:
+    """Does the row have too little of what it is measured against to open by itself? *ratio*: None
+    where there is nothing reliable to measure against; then only excerpts are."""
+    if _fgp_is_excerpts(source):
+        return ratio is None or not _EXCERPTS_COVER[0] <= ratio <= _EXCERPTS_COVER[1]
+    return ratio is not None and ratio < _min_coverage()
 
 
 def _fgp_is_whole_doc(source: Dict[str, Any]) -> bool:
@@ -679,6 +702,9 @@ def choose_default_source(
         MS) is demoted. Comparing it against a single folio would spuriously keep
         it. When no getter is supplied, whole-doc rows fall back to the folio
         baseline (degraded — callers SHOULD pass a getter; see fgp_needs_full_htr).
+
+    Excerpts -- what a cataloguer copied out of a Firkovich manuscript (``_fgp_is_excerpts``) opens by
+    itself only when it is about as long as the whole manuscript (``_EXCERPTS_COVER``).
 
     Text-match demotion (D, MS heb. g.2 case) — a whole-doc row clearing the
     coverage bar (comprehensive relative to the whole MS, or an unmeasurable
@@ -748,17 +774,16 @@ def choose_default_source(
         # so returning here unconditionally promoted exactly the partial
         # transcription ordinary browsing demotes. Below the bar we prefer the
         # V0.8 text that also contains it.
-        _threshold = _min_coverage()
         for ed in eds:
             if needle not in _normalize_for_contains(ed.get("content")):
                 continue
             _baseline = (_full_htr_len() or folio_htr_len) if _fgp_is_whole_doc(ed) else folio_htr_len
             if _baseline >= _COVERAGE_MIN_HTR_LETTERS:
                 _ratio = _heb_letter_count(ed.get("content")) / _baseline
-                if _ratio < _threshold:
-                    continue                      # too partial to default to
             else:
-                _ratio = None                     # unmeasurable -> keep-eligible
+                _ratio = None                     # unmeasurable -> keep-eligible, unless excerpts
+            if _too_partial(ed, _ratio):
+                continue
             return {"source": ed, "reason": "must_contain_match", "ratio": _ratio,
                     "eligible": True, "provider": "fgp", "must_contain_matched": True}
         if needle in _normalize_for_contains(htr_text):
@@ -779,17 +804,20 @@ def choose_default_source(
     # whose baseline is too short to trust (blank/garbled folio, or a whole-doc row
     # with no full-HTR available) is "unknown" → keep-eligible (fail toward FGP).
     best_known, best_ratio = None, -1.0
-    unknown_ed = None
+    unknown_ed = excerpts_ratio = None
     for ed in eds:
         if _fgp_is_whole_doc(ed):           # whole-doc → whole-MS HTR (else folio)
             baseline_len = _full_htr_len() or folio_htr_len
         else:                               # foliated / c-numbered → this folio's HTR
             baseline_len = folio_htr_len
         if baseline_len < _COVERAGE_MIN_HTR_LETTERS:
-            if unknown_ed is None:
+            if unknown_ed is None and not _too_partial(ed, None):
                 unknown_ed = ed
             continue
         ratio = _heb_letter_count(ed.get("content")) / baseline_len
+        if _fgp_is_excerpts(ed) and _too_partial(ed, ratio):
+            excerpts_ratio = ratio
+            continue
         if ratio > best_ratio:
             best_known, best_ratio = ed, ratio
 
@@ -801,8 +829,9 @@ def choose_default_source(
         # baseline → keep it rather than demote on an unknown.
         candidate, reason, ratio_out = unknown_ed, "htr_too_short", None
     else:
-        logger.debug("FGP default coverage: ratio=%.3f threshold=%.2f -> demote", best_ratio, threshold)
-        return {"source": None, "reason": "demote_low_coverage", "ratio": best_ratio,
+        ratio_out = best_ratio if best_known is not None else excerpts_ratio
+        logger.debug("FGP default coverage: ratio=%s threshold=%.2f -> demote", ratio_out, threshold)
+        return {"source": None, "reason": "demote_low_coverage", "ratio": ratio_out,
                 "eligible": False, "provider": None, "must_contain_matched": False}
 
     # ── (D) text-match demotion for whole-document FGP rows ────────────────
@@ -838,8 +867,8 @@ def choose_default_source(
                     ed_ratio = None                      # unknown -> keep-eligible
                 else:
                     ed_ratio = _heb_letter_count(ed.get("content")) / ed_baseline
-                    if ed_ratio < threshold:
-                        continue                          # too partial to default to
+                if _too_partial(ed, ed_ratio):
+                    continue
                 best_match, best_sim, best_match_ratio = ed, sim, ed_ratio
             if best_match is None:
                 return {"source": None, "reason": "demote_no_text_match", "ratio": ratio_out,

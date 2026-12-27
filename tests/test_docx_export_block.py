@@ -109,7 +109,9 @@ def test_genizah_block_fields():
     combined = ' '.join(texts)
     assert 'T-S 12.1' in combined
     assert 'Letter' in combined
-    assert any(text == 'https://genizahsearch.com/?sys_id=990001234567890' for text in texts)
+    url = 'https://genizahsearch.com/?sys_id=990001234567890'
+    where = next(p for p in doc.paragraphs if p.text == url)
+    assert [link.address for link in where.hyperlinks] == [url]      # a press opens it
 
 
 # ---------------------------------------------------------------------------

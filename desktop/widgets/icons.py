@@ -88,6 +88,7 @@ EMOJI_OF = {
     # Marks hold the page arrows to the side they point to: alone, right to left, they are mirrored.
     "chevron_left": "\u200E\u2039\u200E", "chevron_right": "\u200E\u203A\u200E",
     "skip_previous": "\u25C0", "skip_next": "\u25B6", "zoom_out": "\u2212", "zoom_in": "+",
+    "expand_less": "\u25B4", "expand_more": "\u25BE",
 }
 #: A correction's status, as an icon and its own colour (the website's: version_selector.py,
 #: corrections.py); none for the ink. Anything else is an empty circle.

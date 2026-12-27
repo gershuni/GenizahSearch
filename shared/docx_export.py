@@ -127,6 +127,21 @@ def _genizah_url_for(sys_id):
     return f"{_GENIZAH_URL_BASE}/?sys_id={sys_id}"
 
 
+def _add_link(paragraph, url):
+    """*url* at the end of *paragraph*, blue and underlined, opened by a press."""
+    from docx.opc.constants import RELATIONSHIP_TYPE
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import RGBColor
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), paragraph.part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True))
+    run = paragraph.add_run(url)
+    run.font.underline = True
+    run.font.color.rgb = RGBColor(0x05, 0x63, 0xC1)
+    link.append(run._r)
+    paragraph._p.append(link)
+
+
 def _page_label(result_dict):
     """Use ``chunk_locator`` VERBATIM (already e.g. 'p. 3'); only the raw
     ``p_num`` fallback gets a synthesized 'p. ' label. Never double-prefix."""
@@ -206,7 +221,10 @@ def write_docx_result_block(doc, result_dict, filepath: str = "", lang: str = "e
     _add_highlighted_runs(body, raw_hl)  # raw_hl already sanitized above
     paras.append(body)
     if url_text:
-        paras.append(doc.add_paragraph(strip_xml_illegal_chars(url_text)))
+        where = doc.add_paragraph("" if not is_local else strip_xml_illegal_chars(url_text))
+        if not is_local:
+            _add_link(where, url_text)
+        paras.append(where)
     sep = doc.add_paragraph("_" * 40)
     paras.append(sep)
 

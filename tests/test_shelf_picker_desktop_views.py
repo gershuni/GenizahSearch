@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import QApplication
 
 import genizah_core
 import desktop.widgets.shelfmark_tree_picker as picker
+from shared.best_text import TextCredit  # noqa: E402
 from shared.shelfmark_tree_rows import FIELDS, STORAGE_KEY
 from shared.shelfmark_tree_selection import members_function
 from shared.shelfmark_tree_service import ShelfmarkTreeService
@@ -53,7 +54,7 @@ def _isolated_profile(tmp_path, monkeypatch):
     monkeypatch.setattr(genizah_core, "save_app_config", lambda new: config.update(new))
     monkeypatch.setattr(genizah_core, "CURRENT_LANG", "en")
     monkeypatch.delenv("SHELFMARK_TREE_ENABLED", raising=False)
-    for hook in ("title_of", "catalogue", "page_count_of", "library_code_of", "page_texts_of", "community", "signs"):
+    for hook in ("title_of", "catalogue", "page_count_of", "library_code_of", "page_texts_of", "best_texts", "community", "signs"):
         monkeypatch.setattr(picker, hook, None)
     # the run's caches (thumbnails, the table's widths) start empty in every test and leave nothing behind
     monkeypatch.setattr(picker, '_thumb_cache', picker.OrderedDict())
@@ -109,7 +110,8 @@ def _fake_rows(sys_ids, lang='en', **_kw):
     for n, sid in enumerate(ids):
         row = dict.fromkeys(FIELDS)
         row.update({'title': f'Title of {sid}', 'snippet': f'snippet {sid}', 'domains': ['Letters', 'Bible'],
-                    'pages': n + 1, 'printed': n == 0, 'pgp': n == 1, 'edition': n == 2})
+                    'pages': n + 1, 'printed': n == 0, 'pgp': n == 1, 'edition': n == 2,
+                    'credit': TextCredit('pgp', 'S. D. Goitein') if n == 1 else None})
         out[sid] = row
     return out
 
@@ -159,6 +161,8 @@ def test_the_table_keeps_the_last_column_its_details_read_once_off_the_ui_thread
             r = panel.table_rows[sid][0]
             return panel.table.item(r, cols[key])
         assert cell(first, 'title').text() == f'Title of {first}' and cell(first, 'snippet').text() == f'snippet {first}'
+        assert cell(first, 'snippet').toolTip() == f'snippet {first}'
+        assert cell(second, 'snippet').toolTip() == f'snippet {second}\n\nPGP edition (\u2068S. D. Goitein\u2069)'      # whose it is
         assert cell(first, 'domain').text() == 'Letters, Bible' and cell(first, 'pages').text() == '1'
         assert cell(first, 'printed').text() == 'Printed' and cell(second, 'printed').text() == ''
         assert cell(second, 'pgp').text() == 'PGP' and cell(first, 'pgp').text() == ''

@@ -31,7 +31,7 @@ NAMES = (
     "account_circle", "add_link", "anchor", "arrow_downward", "arrow_upward", "auto_stories", "block",
     "brightness_6", "cancel", "category", "check_circle", "chevron_left", "chevron_right", "close", "comment", "compare", "compare_arrows",
     "content_copy", "contrast", "crop", "delete", "description", "download", "edit", "edit_note",
-    "explore", "fact_check", "filter_alt", "flip_to_back", "flip_to_front", "folder", "format_quote", "fullscreen",
+    "expand_less", "expand_more", "explore", "fact_check", "filter_alt", "flip_to_back", "flip_to_front", "folder", "format_quote", "fullscreen",
     "grid_view", "help_center", "help_outline", "highlight_alt", "history", "home", "hourglass_top", "image", "info", "invert_colors",
     "keyboard", "language", "library_add", "library_books", "lightbulb", "link", "lock", "menu", "menu_book",
     "new_releases", "note", "note_add", "open_in_new", "palette", "pause", "play_arrow", "print",

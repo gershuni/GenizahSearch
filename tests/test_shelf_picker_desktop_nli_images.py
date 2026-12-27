@@ -73,7 +73,7 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(genizah_core, "save_app_config", lambda new: config.update(new))
     monkeypatch.setattr(genizah_core, "CURRENT_LANG", "en")
     monkeypatch.delenv("SHELFMARK_TREE_ENABLED", raising=False)
-    for hook in ("title_of", "catalogue", "page_count_of", "library_code_of", "page_texts_of", "community", "signs"):
+    for hook in ("title_of", "catalogue", "page_count_of", "library_code_of", "page_texts_of", "best_texts", "community", "signs"):
         monkeypatch.setattr(picker, hook, None)
     monkeypatch.setattr(picker, '_thumb_cache', picker.OrderedDict())
     monkeypatch.setattr(picker, '_table_widths', {})
@@ -320,6 +320,21 @@ def test_a_microfilm_s_tile_is_its_middle_image(monkeypatch):
     monkeypatch.setattr(picker, 'page_image_urls', lambda *_a, **_kw: pytest.fail('a list for a tile'))
     picker._thumbnail_image('1', object())
     assert asked == [NLI.format(fl=1)]
+
+
+def test_which_image_a_tile_is_comes_with_a_microfilm_s_and_is_read_for_another_s(monkeypatch):
+    pages, listed = [NLI.format(fl=n) for n in range(1, 8)], []
+    monkeypatch.setattr(picker, '_tile_numbers', {})
+    monkeypatch.setattr(picker, 'page_image_urls', lambda sid, meta, width=400: (listed.append(sid), list(pages))[1])
+    monkeypatch.setattr(picker, 'thumbnail_url', lambda sid, meta, width=400: NLI.format(fl=2 if sid == '2' else 99))
+    monkeypatch.setattr(picker, 'library_code_of', lambda sid: 'RNL' if sid == '1' else 'JTS')
+    assert picker.tile_number('1') == 0
+    picker._tile_url('1', object())
+    assert picker.tile_number('1') == picker.read_tile_number('1', object()) == 4 and listed == ['1']
+    assert picker.read_tile_number('2', object()) == picker.tile_number('2') == 2
+    for _ in range(2):                                              # its picture is in no list: asked again
+        assert picker.read_tile_number('3', object()) == picker.tile_number('3') == 0
+    assert listed == ['1', '2', '3', '3']
 
 
 def test_a_microfilm_s_details_fetch_no_second_picture(svc, monkeypatch):

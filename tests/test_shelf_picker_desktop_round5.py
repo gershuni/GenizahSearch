@@ -33,7 +33,7 @@ def _isolated_profile(tmp_path, monkeypatch):
         monkeypatch.setenv(var, str(folder))
     monkeypatch.setattr(genizah_core, "CURRENT_LANG", "en")
     monkeypatch.delenv("SHELFMARK_TREE_ENABLED", raising=False)
-    for hook in ("title_of", "catalogue", "page_count_of", "library_code_of", "page_texts_of", "community", "signs"):
+    for hook in ("title_of", "catalogue", "page_count_of", "library_code_of", "page_texts_of", "best_texts", "community", "signs"):
         monkeypatch.setattr(picker, hook, None)
 
 

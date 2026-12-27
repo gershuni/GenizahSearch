@@ -40,7 +40,7 @@ from shared.shelfmark_tree_view import display_name
 READING_DESK_MAX_PAGES = 1000
 READING_DESK_MAX_ITEMS = 30
 PUZZLE_MAX_ITEMS = 30
-#: Shelfmarks a selection sends to the Puzzle in one go: more are not laid out usefully together.
+#: How many selected shelfmarks a list hands the Puzzle together (Browse by Identification).
 PUZZLE_AT_ONCE = 15
 JOIN_MAX_ITEMS = 30
 LIST_MAX_ITEMS = 2000

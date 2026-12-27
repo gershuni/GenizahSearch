@@ -102,7 +102,9 @@ def test_every_construction_site_routes_through_the_helper():
                     sites.append(node.name)
     assert sites == ['_show_result_dialog'], sites
     assert not re.search(r'ResultDialog\([^)]*\)\s*\.exec\(\)', src)
-    assert src.count('self._show_result_dialog(') >= 6, (
+    # Browse by Identification's is in desktop/catalog_window.py.
+    through = _source(os.path.join(ROOT, 'desktop', 'catalog_window.py'))
+    assert src.count('self._show_result_dialog(') + through.count('._show_result_dialog(') >= 6, (
         "the six former exec() sites must all call the helper")
 
 

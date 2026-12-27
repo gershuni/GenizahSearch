@@ -10,9 +10,9 @@ import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
+from PyQt6.QtCore import QEvent, QObject, QPoint, QPointF, Qt  # noqa: E402
 from PyQt6.QtGui import QMouseEvent  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QComboBox, QLineEdit, QMainWindow, QTabWidget, QWidget  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLineEdit, QMainWindow, QPushButton, QTabWidget, QWidget  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from criteria_sidecar import A, B, UNIVERSE, build_criteria_sidecar  # noqa: E402
@@ -21,6 +21,7 @@ import genizah_app  # noqa: E402
 import genizah_core  # noqa: E402
 from desktop import catalog_browse, theme  # noqa: E402
 from desktop.search_scope import scope_of  # noqa: E402
+from desktop.widgets import shelfmark_tree_picker  # noqa: E402
 from genizah_app import GenizahGUI  # noqa: E402
 from shared import fjms_service  # noqa: E402
 from shared.fjms_service import FjmsService  # noqa: E402
@@ -54,6 +55,8 @@ def svc(tmp_path, monkeypatch):
     monkeypatch.setattr(genizah_app.QMessageBox, "warning", staticmethod(lambda *a, **k: pytest.fail(f"warned: {a[1:]}")))
     for module in (genizah_core, genizah_app, catalog_browse):
         monkeypatch.setattr(module, "CURRENT_LANG", "en")
+    # No picture is fetched.
+    monkeypatch.setattr(shelfmark_tree_picker, "_thumbnail_image", lambda sid, meta, width=0: None)
     yield service
     service.close()
 
@@ -66,13 +69,17 @@ class _Refreshes(list):
 def asked(monkeypatch):
     made = _Refreshes()
 
-    class _Worker:
+    class _Worker(QObject):
         def __init__(self, parent, **kwargs):
+            super().__init__()
             made.append(kwargs)
             self.done = SimpleNamespace(connect=lambda fn: setattr(made, "answer", fn))
 
         def start(self):
             pass
+
+        def read(self):                                              # off the UI thread, where a list is read whole
+            return made.whole()
     monkeypatch.setattr(genizah_app, "_CatalogRefreshWorker", _Worker)
     return made
 
@@ -87,13 +94,15 @@ def _turns():
 def tab():
     w = GenizahGUI.__new__(GenizahGUI)
     QMainWindow.__init__(w)
-    w.meta_mgr = _Meta()
+    w.meta_mgr, w.lists_mgr = _Meta(), None
     w.open_help_center = lambda anchor=None: None
     w._schedule_session_save = lambda: None
     w.pre_search_filters, w.pre_search_restrict_sys_ids = {}, None
     w.panel = w.create_catalog_browse_tab()
     w.panel.resize(1240, 760)
     w.panel.show()
+    _turns()
+    w.panel.resize(1240, 760)                                        # Windows can show a new window at half its size
     _turns()
     yield w
     w.panel.close()
@@ -186,6 +195,30 @@ def test_the_words_are_read_as_the_list_beside_the_box_says(tab, asked):
     assert len(asked) == before
     _chip(tab, "Fustat").click()
     assert asked[-1]["text_all"] == ["ketubba", "bill of sale"]
+
+
+def _title(w):
+    return catalog_browse.title_of(w).replace(chr(0x2068), "").replace(chr(0x2069), "")
+
+
+def test_the_title_says_what_the_list_is_of(tab, asked, monkeypatch):
+    """Over the Manuscript Viewer: each filter by its name, the libraries in full."""
+    monkeypatch.setattr(catalog_browse, "domain_name", lambda _w, key: "Polemics")
+    monkeypatch.setattr(catalog_browse, "name_of", lambda _w, kind, _key: {"author": "Saadia", "work": "Emunot"}[kind])
+    assert _title(tab) == "All the shelfmarks"
+    tab._catalog_current_domain = "d"
+    tab._catalog_library_filter, tab._catalog_library_mode = ["RNL"], "show_only"
+    tab._catalog_text_all = ["Karaites"]
+    assert _title(tab) == "Domain: Polemics, Library: The National Library of Russia, Text filter: Karaites"
+    tab._catalog_library_filter, tab._catalog_library_mode = ["CUL", "RNL"], "exclude"
+    tab._catalog_text_all, tab._catalog_text_any, tab._catalog_text_not = ["a", "b c"], ["d", "e"], ["f"]
+    tab._catalog_current_author, tab._catalog_current_work, tab._catalog_pgp_filter = "a", "w", "no_pgp"
+    title = _title(tab)
+    assert title.startswith("Domain: Polemics, Author: Saadia, Work / Title: Emunot, Without the library: ")
+    assert title.endswith("The National Library of Russia, Text filter: a + b c, Any of the words: d, e, "
+                          "Without the words: f, PGP: without a record")
+    tab._catalog_library_filter = ["CUL", "RNL", "JTS", "BL"]
+    assert "Library: 4 left out" in _title(tab)
 
 
 def test_an_exact_phrase_is_the_first_choice_and_the_default(tab, asked):
@@ -348,9 +381,15 @@ def test_a_number_that_is_no_domain_cannot_be_chosen(tab, asked):
     assert not asked
 
 
+def _drawn(widget, rect=None):
+    """As it is drawn, one pixel to each of its own at any scale of the screen."""
+    rect = rect or widget.rect()
+    return widget.grab(rect).toImage().scaled(rect.size())
+
+
 def _painted(view, item):
     """The columns of *item*'s row that are not its background."""
-    image = view.viewport().grab(view.visualItemRect(item)).toImage()
+    image = _drawn(view.viewport(), view.visualItemRect(item))
     ground = image.pixel(1, 1)
     return [x for x in range(image.width()) if any(image.pixel(x, y) != ground for y in range(image.height()))]
 
@@ -500,8 +539,14 @@ def _line(w):
     return w._catalog_count_label.text(), w._catalog_page_label.text().strip("\u2066\u2069")
 
 
+def _table(tab):
+    """The whole list, as a table."""
+    tab._catalog_list.choose_view("table")
+    tab._catalog_list_again(whole=True)
+
+
 def test_one_line_says_how_many_there_are_and_which_are_shown(tab, asked):
-    tab._catalog_start_async_refresh()
+    tab._catalog_list_again(whole=True)
     assert _line(tab)[0] == "Loading..." and not tab._catalog_pages.isVisible()
     _answer(asked, _rows(50), 1234)
     assert _line(tab) == ("1,234 shelfmarks", "1\u201350")
@@ -518,7 +563,7 @@ def test_one_line_says_how_many_there_are_and_which_are_shown(tab, asked):
     tab._catalog_prev_btn.click()
     assert asked[-1]["offset"] == 0
     for rows, total, said in ((_rows(3), 3, "3 shelfmarks"), (_rows(1), 1, "1 shelfmark"), ([], 0, "No results")):
-        tab._catalog_list_again()
+        tab._catalog_list_again(whole=True)
         _answer(asked, rows, total)
         assert _line(tab)[0] == said and not tab._catalog_pages.isVisible()     # all of them are shown
 
@@ -538,12 +583,12 @@ def test_a_catalogue_that_could_not_be_read_offers_to_try_again(tab, asked):
 
 
 def test_a_rows_buttons_are_in_sight_without_the_mouse_over_it(tab, asked):
-    tab._catalog_start_async_refresh()
+    _table(tab)
     _answer(asked, _rows(3), 3)
     for row in range(3):
         cell = tab.catalog_results_table.cellWidget(row, tab._CAT_COL_ACTIONS)
         buttons = [b for b in cell.findChildren(QWidget) if b.isVisible() and hasattr(b, "clicked")]
-        assert len(buttons) == 2, row
+        assert len(buttons) == 4 and all(b.x() + b.width() <= cell.width() for b in buttons), row
 
 
 def _drag_border(table, column, by):
@@ -562,9 +607,9 @@ def _drag_border(table, column, by):
 
 def test_domain_and_identification_share_the_room_until_a_border_is_moved(tab, asked):
     table, domain, ident = tab.catalog_results_table, tab._CAT_COL_DOMAIN, tab._CAT_COL_IDENT
-    tab._catalog_start_async_refresh()
+    _table(tab)
     _answer(asked, _rows(3), 3)
-    for rows, width in ((3, 1240), (50, 1240), (50, 1000), (3, 1500)):          # 50 rows: a scroll bar
+    for rows, width in ((3, 1240), (50, 1240), (50, 1100), (3, 1500)):          # 50 rows: a scroll bar
         tab._catalog_start_async_refresh()
         _answer(asked, _rows(rows), rows)
         tab.panel.resize(width, 760)
@@ -635,6 +680,35 @@ def test_the_hand_off_carries_the_words(tab, asked, sync_handoff):
     assert scope.restrict_sys_ids == {A} and scope.filters["text_all"] == ["10205171"]
     assert scope.filters["text_all"] is not tab._catalog_text_all    # its own: a chip's press takes words out
     assert opened == [0, 0]
+
+
+@pytest.mark.parametrize("bar, index", (("filter_chip_bar", 0), ("comp_filter_chip_bar", 1)))
+def test_a_press_of_a_hand_offs_chip_takes_its_filter_away(tab, asked, sync_handoff, monkeypatch, bar, index):
+    """One subject, author or work is kept by another name than several are: its press did nothing. The
+    chip says the author's name, not the number it is asked by."""
+    for name in ("filter_chip_bar", "comp_filter_chip_bar"):
+        setattr(tab, name, QWidget(tab))
+        setattr(tab, f"{name}_layout", QHBoxLayout(getattr(tab, name)))
+    monkeypatch.setattr(genizah_app, "FilterCountWorker", lambda *_a, **_k: SimpleNamespace(start=lambda: None))
+    monkeypatch.setattr(tab, "_connect_filter_worker", lambda *_a: tab._update_filter_chip_bar(), raising=False)
+    monkeypatch.setattr(tab, "_schedule_session_save", lambda: None, raising=False)
+    monkeypatch.setattr(tab, "_set_active_tab", lambda _index: None, raising=False)
+    tab._catalog_authors_cache = [{"person_id": 660, "eng_desc": "Maimonides", "heb_desc": "", "count": 3}]
+    tab._catalog_works_cache = [{"title_id": 7267, "eng_title": "Mishneh Torah", "org_title": "", "count": 3}]
+    tab._catalog_current_domain, tab._catalog_current_author, tab._catalog_current_work = "Letters", "660", "7267"
+    tab._catalog_hand_off(index)
+
+    def chips():
+        return [chip for chip in getattr(tab, bar).findChildren(QPushButton) if not chip.isHidden()]
+    said = [" ".join(chip.shown_label().split()) for chip in chips()]
+    assert len(said) == 3 and "Maimonides" in said[1] and "Mishneh Torah" in said[2]
+    tab.last_results = [{}]
+    for left in (2, 1, 0):
+        chips()[0].click()
+        assert len(chips()) == left
+    scope = scope_of(tab, ("search", "composition")[index])
+    assert scope.filters == {} and scope.restrict_sys_ids is None
+    assert ("next search" in tab.statusBar().currentMessage()) == (index == 0)
 
 
 def test_the_hand_offs_wait_for_a_filter_they_carry_and_say_what_they_do_not(tab, asked, sync_handoff):

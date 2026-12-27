@@ -396,7 +396,8 @@ class ReadingDeskImagePane(QWidget):
         self._document_desk = False
         self._loaders: List[ImageLoaderThread] = []
         self._thumb_queue: List[tuple] = []
-        self._thumb_running = 0
+        #: Thumbnails on their way, by image; and who else waits for that image (what to do with it, or without).
+        self._thumbs_going: Dict[str, Optional[tuple]] = {}
         self._thumb_items: Dict[str, QListWidgetItem] = {}
         self._main_loader: Optional[ImageLoaderThread] = None
         self._stack_scroll: Optional[QScrollArea] = None
@@ -407,6 +408,11 @@ class ReadingDeskImagePane(QWidget):
         self._still.setSingleShot(True)
         self._still.setInterval(STILL)
         self._still.timeout.connect(self._fill_in_sight)
+        self._reader: Optional[tuple] = None    # all images: where the reader is (_place)
+        self._kept: Optional[list] = None       # the same and the list's, until a redrawn desk is laid out
+        self._settling = QTimer(self)
+        self._settling.setSingleShot(True)
+        self._settling.timeout.connect(self._settle)
         self._places: Dict[str, tuple] = {}   # sys_id -> its line in the list, its card in the stack
         self._to_reveal = ''
         self.viewers: List[ZoomableScrollArea] = []
@@ -531,6 +537,7 @@ class ReadingDeskImagePane(QWidget):
     def shutdown(self) -> None:
         """Let every loader go (the desk is being left)."""
         self._still.stop()
+        self._settling.stop()
         self._waiting = {}
         self._retire_loaders()
         if self.puzzle_view is not None and not sip.isdeleted(self.puzzle_view):
@@ -560,13 +567,13 @@ class ReadingDeskImagePane(QWidget):
             _retire_worker(loader, 'image_loaded', 'load_failed')
         self._loaders = []
         self._thumb_queue = []
-        self._thumb_running = 0
+        self._thumbs_going = {}
         self._main_loader = None
 
     def _rebuild(self, another_view: bool = False) -> None:
         # A redraw for something that arrived leaves the reader where they were.
-        kept = None if another_view else [area and area.verticalScrollBar().value()
-                                          for area in (self.strip, self._stack_scroll)]
+        self._kept = None if another_view else self._kept or [self._place(self.strip), self._place(self._stack_scroll)]
+        self._reader = None
         self._retire_loaders()
         if self.puzzle_view is not None and not sip.isdeleted(self.puzzle_view):
             self.puzzle_view.shutdown()
@@ -597,14 +604,43 @@ class ReadingDeskImagePane(QWidget):
         else:
             self._build_all(images)
         self.images_changed.emit()      # those that were here are gone
-        QTimer.singleShot(0, lambda: self._settle(kept))    # once it is laid out
+        self._settling.start(0)     # once it is laid out
 
-    def _settle(self, kept: Optional[list]) -> None:
-        if sip.isdeleted(self):
-            return
-        for area, value in zip((self.strip, self._stack_scroll), kept or ()):
-            if area is not None and value and not sip.isdeleted(area):
-                area.verticalScrollBar().setValue(value)
+    def _tops(self, area: Any) -> Dict[str, int]:
+        """How far down each manuscript begins in the list, and each and its images in the stack of them all."""
+        if area is self.strip:
+            at = area.verticalScrollBar().value()
+            return {sid: area.visualItemRect(item).top() + at for sid, (item, _card) in self._places.items()}
+        return {key: part.y() for key, part in (*((sid, card) for sid, (_item, card) in self._places.items()),
+                                                *self._slots.items()) if part is not None}
+
+    def _place(self, area: Any) -> tuple:
+        """Where the reader is in *area*: how far down, what is there, and how far into it. What stands above
+        may grow, or its images come later, and then the same height is another place."""
+        at = 0 if area is None or sip.isdeleted(area) else area.verticalScrollBar().value()
+        above = [(top, key) for key, top in self._tops(area).items() if top <= at] if at else []
+        top, key = max(above, default=(0, ''))
+        return at, key, at - top
+
+    def _go_to(self, area: Any, place: Optional[tuple]) -> None:
+        """Back to what ``_place`` found there."""
+        if area is not None and place and place[0] and not sip.isdeleted(area):
+            at, key, into = place
+            top = self._tops(area).get(key)
+            area.verticalScrollBar().setValue(at if top is None else top + into)
+
+    def _stack_moved(self, _value: int) -> None:
+        self._reader = self._place(self._stack_scroll)
+        self._still.start()
+
+    def _stack_grew(self, _least: int, _most: int) -> None:
+        self._go_to(self._stack_scroll, self._reader)
+        self._still.start()
+
+    def _settle(self) -> None:
+        kept, self._kept = self._kept, None
+        for area, place in zip((self.strip, self._stack_scroll), kept or ()):
+            self._go_to(area, place)
         self._bring_into_sight()
         self._fill_in_sight()
 
@@ -707,8 +743,8 @@ class ReadingDeskImagePane(QWidget):
         layout.addStretch()
         scroll.setWidget(container)
         # Its range changes as it is laid out and as the window does.
-        scroll.verticalScrollBar().valueChanged.connect(lambda _value: self._still.start())
-        scroll.verticalScrollBar().rangeChanged.connect(lambda _least, _most: self._still.start())
+        scroll.verticalScrollBar().valueChanged.connect(self._stack_moved)
+        scroll.verticalScrollBar().rangeChanged.connect(self._stack_grew)
         self._stack_scroll = scroll
         self._fill(self.main_cell, scroll)
 
@@ -722,8 +758,9 @@ class ReadingDeskImagePane(QWidget):
         column = QVBoxLayout(slot)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(slot.parentWidget().layout().spacing())
-        column.addWidget(line(flow_group(_side_label(image['label'])), after=(image_tools(viewer),)))
-        column.addWidget(viewer)
+        for part in (line(flow_group(_side_label(image['label'])), after=(image_tools(viewer),)), viewer):
+            column.addWidget(part)
+            part.show()     # the layout shows it later, and until then the room is closed and the list jumps
         slot.setMinimumHeight(0)            # its content's, which grows with the letters
         self.viewers.append(viewer)
         self._stack_viewers[key] = viewer
@@ -734,7 +771,13 @@ class ReadingDeskImagePane(QWidget):
             viewer.set_image(QPixmap.fromImage(img))
             self._set_thumb(key, img)
 
-        self._load(image['url'], loaded, lambda: viewer.set_status_message(tr("No Image")))
+        def failed() -> None:
+            viewer.set_status_message(tr("No Image"))
+
+        if key in self._thumbs_going:       # its thumbnail's load is on its way, and brings the same image
+            self._thumbs_going[key] = (loaded, failed)
+        else:
+            self._load(image['url'], loaded, failed)
 
     def _fill_in_sight(self) -> None:
         """All images: those in sight and a window's height around them; then the list's thumbnails.
@@ -752,7 +795,8 @@ class ReadingDeskImagePane(QWidget):
             for key in [key for key in self._waiting if self._slots[key].y() < most
                         and self._slots[key].geometry().bottom() > least]:
                 self._fill_slot(self._waiting.pop(key))
-        self._next_thumbs()
+        if not self._still.isActive():      # else more may come into sight, and be fetched twice
+            self._next_thumbs()
 
     def _scroll_to(self, image: Dict[str, Any]) -> None:
         """All images: a thumbnail brings its image into view."""
@@ -810,13 +854,16 @@ class ReadingDeskImagePane(QWidget):
 
     def _next_thumbs(self) -> None:
         """Start thumbnail loads up to THUMB_LOADS_AT_ONCE."""
-        while self._thumb_queue and self._thumb_running < THUMB_LOADS_AT_ONCE:
+        while self._thumb_queue and len(self._thumbs_going) < THUMB_LOADS_AT_ONCE:
             key, url = self._thumb_queue.pop(0)
-            self._thumb_running += 1
+            self._thumbs_going[key] = None
             self._load(url, lambda img, k=key: self._thumb_done(k, img), lambda k=key: self._thumb_done(k, None))
 
     def _thumb_done(self, key: str, image: Any) -> None:
-        self._thumb_running = max(0, self._thumb_running - 1)
+        large = self._thumbs_going.pop(key, None)       # its large image came into sight meanwhile
+        if large is not None:
+            on_image, on_failed = large
+            on_failed() if image is None else on_image(image)
         self._set_thumb(key, image)
         self._next_thumbs()
 

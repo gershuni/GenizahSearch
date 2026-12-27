@@ -1151,6 +1151,7 @@ class SettingsDialog(QDialog):
         theme.follow_text_size(self.main_win.spin_history_limit, 0, width=80)
         layout.addLayout(self._pref_row(tr("History Limit:"), self.main_win.spin_history_limit))
         self.chk_recent_searches = QCheckBox(tr("Show recent searches in the Search tab"))
+        self.chk_recent_searches.setToolTip(tr("Also the last list in Browse by Identification."))
         self.chk_recent_searches.setChecked(bool(load_app_config().get(search_idle.SHOW_RECENT, True)))
         self.chk_recent_searches.toggled.connect(self._set_recent_searches)
         recent_row = QHBoxLayout()

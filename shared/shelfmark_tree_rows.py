@@ -14,7 +14,9 @@ app can name it without the network, its thumbnail's address. The sources are ba
 
 - title: the app's catalogue row (``libraries.csv``, as the rows' tooltips have it);
 - snippet: ``snippet`` of the first pages the text index holds (read one at a time, at most
-  ``SNIPPET_PAGES`` a manuscript);
+  ``SNIPPET_PAGES`` a manuscript); with ``best`` (``shared.best_text.BestTexts``) the text the page
+  opens on, a scholarly edition or the newer transcription where there is one, and ``credit``, whose
+  it is;
 - description: what the Princeton Geniza Project says the manuscript is (English), its start;
 - pages: the text index's count (``SearchEngine.page_count``: the browse map, no text read);
 - printed and domains: FJMS (``get_printed_sys_ids``, ``get_domains_for_sys_ids``), the domains named
@@ -38,6 +40,7 @@ import re
 from itertools import islice
 from typing import Any, Callable, Iterable, Mapping, Optional
 
+from shared.best_text import Beginning
 from shared.shelfmark_tree_details import (
     LONG_MANUSCRIPT_PAGES, READABLE_LETTERS, SHORT_MANUSCRIPT_LETTERS, readable,
 )
@@ -81,7 +84,7 @@ SNIPPET_CHARS = 160
 LINE_MARK = ' ‖ '
 
 #: The fields of a row's details; None is "not known".
-FIELDS = ('title', 'snippet', 'description', 'domains', 'pages', 'printed', 'pgp', 'edition', 'thumb')
+FIELDS = ('title', 'snippet', 'credit', 'description', 'domains', 'pages', 'printed', 'pgp', 'edition', 'thumb')
 #: How much of a description a row keeps (it shows two lines of it).
 DESCRIPTION_CHARS = 360
 
@@ -159,6 +162,14 @@ def _one_line(text: str, chars: int = SNIPPET_CHARS) -> str:
     return _cut(line, chars).rstrip(' ‖') + '…'
 
 
+def _from_its_letters(text: str) -> str:
+    """*text* from its first line with a letter in it: an edition may begin with lines of nothing but
+    the marks of what is lost ("[......]"). The whole of it when no line has one."""
+    lines = text.split('\n')
+    first = next((i for i, line in enumerate(lines) if any(ch.isalpha() for ch in line)), 0)
+    return '\n'.join(lines[first:])
+
+
 def _cut(line: str, chars: int) -> str:
     """The first ``chars`` of a longer line, to a space where there is one near."""
     cut = line[:chars]
@@ -166,29 +177,38 @@ def _cut(line: str, chars: int) -> str:
     return cut[:space] if space > chars * 2 // 3 else cut
 
 
-def snippet(page_texts: Iterable[str], pages: Optional[int] = None, chars: int = SNIPPET_CHARS) -> str:
-    """A manuscript's snippet, from its pages in Browse's order (read one at a time, at most
+def beginning(page_texts: Iterable[str], pages: Optional[int] = None) -> Beginning:
+    """Where a manuscript's text begins, from its pages in Browse's order (read one at a time, at most
     ``SNIPPET_PAGES``): the first page that reads (``readable``, with the short manuscript's floor
     when ``pages`` says it has at most ``LONG_MANUSCRIPT_PAGES``), the details pane's rule
     (``read_pages``): a long manuscript's first page -- a microfilm's title page -- only when no
-    other page read has text; none reads: the first with any text; none has text: ''. On one line, of
-    at most ``chars``."""
+    other page read has text; none reads: the first with any text; none has text: None."""
     long = pages is not None and pages > LONG_MANUSCRIPT_PAGES
     floor = SHORT_MANUSCRIPT_LETTERS if pages is not None and 0 < pages <= LONG_MANUSCRIPT_PAGES else READABLE_LETTERS
-    first_page, first_any = None, None
+    texts, first_page, first_any, reads = [], None, None, None
     for i, text in enumerate(islice(page_texts or (), SNIPPET_PAGES)):
         text = text or ''
+        texts.append(text)
         if not text.strip():
             continue
         if i == 0 and long:
-            first_page = text                       # a title page: the last resort
+            first_page = i                          # a title page: the last resort
             continue
         if readable(text, floor):
-            return _one_line(text, chars)
+            reads = i
+            break
         if first_any is None:
-            first_any = text
-    chosen = first_any if first_any is not None else first_page
-    return _one_line(chosen, chars) if chosen is not None else ''
+            first_any = i
+    at = next((i for i in (reads, first_any, first_page) if i is not None), None)
+    tried = list(range(1 if long and len(texts) > 1 else 0, len(texts))) or [0]
+    return Beginning(texts, at, tried if at is None or at in tried else [*tried, at], floor)
+
+
+def snippet(page_texts: Iterable[str], pages: Optional[int] = None, chars: int = SNIPPET_CHARS) -> str:
+    """A manuscript's snippet: the page its text begins on (``beginning``), on one line, of at most
+    ``chars``; '' when it has no text."""
+    found = beginning(page_texts, pages)
+    return _one_line(found.texts[found.at], chars) if found.at is not None else ''
 
 
 def wanted(sys_ids: Iterable[str], known: Mapping, size: int = PAGE_SIZE) -> list:
@@ -259,10 +279,12 @@ def _call(name: str, ids: list):
 def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = None,
                 page_count: Optional[Callable[[str], int]] = None,
                 page_texts: Optional[Callable[[str], Iterable[str]]] = None,
-                thumb_of: Optional[Callable[[str], str]] = None, chars: int = SNIPPET_CHARS) -> dict:
-    """``{sys_id: {title, snippet, description, domains, pages, printed, pgp, edition, thumb}}`` for a
-    page of shelfmarks (each id once): ``title``, ``snippet`` and ``description`` text (the last ''
-    where PGP has none, shortened to ``DESCRIPTION_CHARS``), ``domains`` the names in ``lang``,
+                thumb_of: Optional[Callable[[str], str]] = None, chars: int = SNIPPET_CHARS,
+                best: Any = None) -> dict:
+    """``{sys_id: {title, snippet, credit, description, domains, pages, printed, pgp, edition, thumb}}``
+    for a page of shelfmarks (each id once): ``title``, ``snippet`` and ``description`` text (the last ''
+    where PGP has none, shortened to ``DESCRIPTION_CHARS``), ``credit`` whose the snippet's text is
+    (``shared.best_text.TextCredit``; asked for with ``best``), ``domains`` the names in ``lang``,
     ``pages`` an int, ``printed``, ``pgp`` and ``edition`` booleans, ``thumb`` the image's address
     (``thumb_of(sys_id)``: only an app that names it without the network passes one). A field is None
     when its source is missing or failed. ``chars``: how much of the text the snippet has. See the module
@@ -298,6 +320,7 @@ def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = Non
             row['edition'] = True
         elif all(found is not None for found in editions):
             row['edition'] = False
+    begin = {}
     for sid in ids:
         row = out[sid]
         if page_count is not None:
@@ -305,11 +328,11 @@ def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = Non
                 row['pages'] = max(0, int(page_count(sid) or 0))
             except Exception as exc:   # noqa: BLE001 -- unknown, not none
                 logger.debug("shelf rows: no page count for %s: %s", sid, exc)
-        if row['pages'] == 0:
-            row['snippet'] = ''
-        elif page_texts is not None:
+        if row['pages'] == 0 or page_texts is not None:
             try:
-                row['snippet'] = snippet(page_texts(sid) or (), row['pages'], chars)
+                found = beginning((page_texts(sid) or ()) if row['pages'] != 0 else (), row['pages'])
+                row['snippet'] = _one_line(found.texts[found.at], chars) if found.at is not None else ''
+                begin[sid] = found._replace(edited=row['edition'])
             except Exception as exc:   # noqa: BLE001 -- no snippet, never a crash
                 logger.debug("shelf rows: no snippet for %s: %s", sid, exc)
         if thumb_of is not None:
@@ -317,4 +340,10 @@ def row_details(sys_ids: Iterable[str], lang: str = 'en', *, meta_mgr: Any = Non
                 row['thumb'] = thumb_of(sid) or ''
             except Exception as exc:   # noqa: BLE001 -- no image
                 logger.debug("shelf rows: no thumbnail address for %s: %s", sid, exc)
+    if best is not None and begin:
+        try:
+            for sid, (text, credit) in best.beginnings(begin, lang).items():
+                out[sid].update(snippet=_one_line(_from_its_letters(text), chars), credit=credit)
+        except Exception:   # noqa: BLE001 -- the index's own texts stay, with no name beside them
+            logger.warning("shelf rows: the best texts could not be read", exc_info=True)
     return out

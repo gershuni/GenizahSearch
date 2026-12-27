@@ -116,6 +116,30 @@ class TestChooseDefaultSource:
         assert d["reason"] == "htr_too_short"
         assert d["source"] is ed
 
+    @pytest.mark.parametrize("heading", ("העתקות:", "\u05d0\u05ea\u05d7\u05dc\u05ea\u05d0:"))
+    @pytest.mark.parametrize("words, opens", ((40, False), (75, False), (80, True), (110, True), (145, True), (160, False)))
+    def test_excerpts_open_only_when_they_are_the_whole_manuscript(self, heading, words, opens):
+        # What a cataloguer copied out of a Firkovich manuscript: 40% of it is over the usual bar.
+        ed = _edition(f"{heading}\n1א: " + "אבגד " * words)
+        d = choose_default_source([ed], "אבגד " * 5, full_htr_getter=lambda: _HTR)
+        assert d["eligible"] is opens
+        assert d["source"] is (ed if opens else None) and d["ratio"] == pytest.approx(words / 100, abs=0.03)
+        if not opens:
+            assert d["reason"] == "demote_low_coverage"
+
+    def test_excerpts_with_nothing_to_measure_them_by_do_not_open(self):
+        ed = _edition("העתקות:\n1א: " + "אבגד " * 90)
+        assert choose_default_source([ed], "", full_htr_getter=lambda: "")["eligible"] is False
+        # one copied text is a transcription, and so is an edition that has the word further on
+        for text in ("העתקה\n", "אבגד " * 90 + "\nהעתקות: "):
+            assert choose_default_source([_edition(text + "אבגד " * 90)], "", full_htr_getter=lambda: "")["eligible"] is True
+
+    def test_excerpts_do_not_stand_in_the_way_of_an_edition(self):
+        short, full = _edition("העתקות:\n" + "אבגד " * 60), _edition("אבגד " * 50)
+        assert choose_default_source([short, full], _HTR)["source"] is full
+        assert choose_default_source([short, full], _HTR, must_contain="אבגד אבגד")["source"] is full
+        assert choose_default_source([short], _HTR, must_contain="אבגד אבגד")["provider"] == "v08"
+
     def test_translation_only_never_coverage_demoted(self):
         # A translation is a different language — no length ratio; not an edition.
         d = choose_default_source(

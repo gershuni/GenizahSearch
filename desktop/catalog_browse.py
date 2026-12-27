@@ -10,8 +10,10 @@
   manuscripts each has at the other (``Counted``). The authors and works are those the other filters
   leave, each with the number of manuscripts it lists; a domain's number is the whole catalogue's.
 * **The results** (``_results``): one line that says how many shelfmarks there are, which of them the
-  page shows with the arrows to the pages beside it, and what is done with all of them; then the
-  table, a row's two buttons always in sight.
+  page shows with the arrows to the pages beside it, how they are shown, and what is done with all of
+  them, the box that ticks them all, on every page, among it; under it, only while some are ticked, what
+  is done with those (``desktop/catalog_chosen.py``); then the manuscripts in one of three views (``desktop/catalog_list.py``). While nothing is chosen,
+  the page where to begin is in their place (``desktop/catalog_start.py``).
 
 Loading, an empty list and a catalogue that could not be read are said on that line
 (``say_loading``, ``say_turning``, ``say_found``, ``say_failed``).
@@ -21,22 +23,32 @@ The functions take the main window, which keeps the filters (``_catalog_current_
 """
 from __future__ import annotations
 
+import copy
+
 from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer
 from PyQt6.QtGui import QActionGroup, QPalette
 from PyQt6.QtWidgets import (
-    QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton,
-    QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableWidget, QTreeWidget, QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+    QPushButton, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableWidget,
+    QTableWidgetItem, QTreeWidget, QVBoxLayout, QWidget,
 )
 
+from desktop import catalog_start, theme
 from desktop.browse_bars import GROUP_GAP, LINE_GAP, Group, Panel, QuietLabel, flat, line
+from desktop.catalog_chosen import ChosenBar
+from desktop.catalog_excel import ExcelFile
+from desktop.catalog_list import _FSI, _PDI, BUTTONS, COUNTED, TICK_MOST, VIEWS, Boxes, ManuscriptList
 from desktop.help_button import help_button
+from desktop.result_table import ACTION_BUTTON_SIZE
 from desktop.search_chips import CHIP_GAP, chip, plain
 from desktop.title_helpers import _truncate_title
-from desktop.widgets import ElidingButton, FittedLabel
+from desktop.widgets import ActionsHoverWidget, ElidingButton, FittedLabel
 from desktop.widgets.flow_layout import CappedScroll, FlowText, FlowWidget
-from desktop.widgets.icons import icon
+from desktop.widgets.icons import icon, set_icon
 from genizah_core import CURRENT_LANG, tr
+from shared.browse_map_utils import get_library_display
 from shared.fjms_service import unqualify_domain_name
+from shared.shelfmark_tree_rows import SIZES
 from shared.title_filter import ALL_WORDS, ANY_WORD, MODE_LABELS, PHRASE, WORD_MODES_HINT, title_terms
 
 #: How the words of the catalogue's description are read, and the window's list of each.
@@ -53,9 +65,13 @@ COLUMN_LEAST = 220
 NAMES_MOST = 50
 #: A word's or a name's letters on its chip; the tooltip has it whole. How many libraries a chip names.
 CHIP_LETTERS, CHIP_LIBRARIES = 32, 3
+#: How many of its filters the last list is named by.
+LABEL_PARTS = 3
 #: The side of an arrow to the page beside this one.
 ARROW_SIDE = 16
-SHELFMARK_WIDTH = 170
+SHELFMARK_WIDTH = 190
+#: The buttons of a manuscript in the table.
+TABLE_BUTTONS = ("view", "browse", "catalog", "bib")
 
 
 # -- the parts --------------------------------------------------------------------------------
@@ -393,19 +409,84 @@ def _results(window):
     w._catalog_wait_label = QuietLabel(tr("Loading..."), whole=True)
     w._catalog_retry_btn = flat(QPushButton(tr("Retry")), "refresh")
     w._catalog_retry_btn.clicked.connect(lambda _checked=False: w._catalog_start_async_refresh())
-    w._catalog_search_within_btn = flat(ElidingButton(tr("Search in these results")), "search")
+    w._catalog_search_within_btn = flat(ElidingButton(tr("Search in these")), "search")
     w._catalog_search_within_btn.clicked.connect(w._catalog_search_in_results)
-    w._catalog_parallels_within_btn = flat(ElidingButton(tr("Parallel search in these results")), "tool:parallels")
+    w._catalog_parallels_within_btn = flat(ElidingButton(tr("Parallels in these")), "tool:parallels")
     w._catalog_parallels_within_btn.clicked.connect(w._catalog_parallels_in_results)
+    table = _table(w)
+    w._catalog_list = listed = ManuscriptList(w, table, w._CAT_COL_SHELF)
+    w._catalog_every_box = every = _EveryBox(listed)
+    listed.reading.connect(lambda: w._catalog_wait_label.setVisible(listed.reads_whole()))
     right = QWidget()
     column = QVBoxLayout(right)
     column.setContentsMargins(1, 0, 1, 0)
     column.setSpacing(4)
-    column.addWidget(line(w._catalog_count_label, w._catalog_retry_btn, w._catalog_pages, w._catalog_wait_label,
+    column.addWidget(line(Group(every, w._catalog_count_label, gap=8), w._catalog_retry_btn, w._catalog_pages,
+                          w._catalog_wait_label, _views(listed),
                           after=(Group(w._catalog_search_within_btn, w._catalog_parallels_within_btn),)))
-    column.addWidget(_table(w), 1)
+    listed.excel = ExcelFile(listed)
+    listed.bar = ChosenBar(listed)
+    column.addWidget(listed.bar)
+    column.addWidget(listed, 1)
+    w._catalog_start = catalog_start.StartPage(w)
+    w._catalog_place = place = QStackedWidget()
+    place.addWidget(w._catalog_start)
+    place.addWidget(right)
     _say(w, "")
-    return right
+    return place
+
+
+class _EveryBox(QCheckBox):
+    """Ticks every manuscript of the list, on all its pages, or none: it shows whether all, some or none
+    are ticked, and a press leaves its state to them, not to Qt's cycle."""
+
+    def __init__(self, listed):
+        super().__init__()
+        self._listed = listed
+        self.setTristate(True)
+        for signal in (listed.chosen.changed, listed.rows.modelReset, listed.reading):
+            signal.connect(self.sync)
+        self.sync()
+
+    def nextCheckState(self):  # noqa: N802 - Qt API
+        self._listed.tick_all()
+
+    def sync(self):
+        listed, total = self._listed, self._listed.main._catalog_total
+        self.setCheckState(Qt.CheckState.Checked if listed.all_ticked() else
+                           Qt.CheckState.PartiallyChecked if listed.ticked_here() else Qt.CheckState.Unchecked)
+        self.setVisible(len(listed.rows.rows) > 0)
+        self.setEnabled(total <= TICK_MOST and not listed.reads_whole())
+        words = (tr("Select the whole list") if total <= TICK_MOST else
+                 tr("This list has {total} shelfmarks. Up to {n} can be selected at once. Narrow the list first.").format(
+                     total=f"{total:,}", n=f"{TICK_MOST:,}"))
+        self.setToolTip(words)
+        self.setAccessibleName(words)
+
+
+def _views(listed):
+    """How the manuscripts are shown: a button a view, and for the images how large."""
+    one, buttons = QButtonGroup(listed), {}
+    for key, drawing, name in VIEWS:
+        button = buttons[key] = QPushButton(tr(name))
+        button.setCheckable(True)
+        set_icon(button, drawing, label=True)
+        theme.set_role(button, theme.TOGGLE_ROLE)
+        button.clicked.connect(lambda _checked=False, k=key: listed.choose_view(k))
+        one.addButton(button)
+    smaller = flat(QPushButton(), "zoom_out", tip=tr("Smaller images"), side=ARROW_SIDE)
+    larger = flat(QPushButton(), "zoom_in", tip=tr("Larger images"), side=ARROW_SIDE)
+    for button, by in ((smaller, -1), (larger, 1)):
+        button.clicked.connect(lambda _checked=False, step=by: listed.step_size(step))
+
+    def say():
+        buttons[listed.view].setChecked(True)
+        for button, end in ((smaller, SIZES[0]), (larger, SIZES[-1])):
+            button.setVisible(listed.view == "gallery")
+            button.setEnabled(listed.size_key != end)
+    listed.turned.connect(say)
+    say()
+    return Group(*buttons.values(), smaller, larger, gap=4)
 
 
 def _table(window):
@@ -421,9 +502,10 @@ def _table(window):
                          (w._CAT_COL_LIBRARY, by.ResizeToContents), (w._CAT_COL_DOMAIN, by.Interactive),
                          (w._CAT_COL_IDENT, by.Stretch), (w._CAT_COL_DATE, by.ResizeToContents)):
         header.setSectionResizeMode(column, mode)
-    table.setColumnWidth(w._CAT_COL_ACTIONS, 65)
+    table.setColumnWidth(w._CAT_COL_ACTIONS, len(TABLE_BUTTONS) * (ACTION_BUTTON_SIZE[0] + 4) + 1)
     table.setColumnWidth(w._CAT_COL_SHELF, SHELFMARK_WIDTH)
     _DomainColumn(table, w._CAT_COL_DOMAIN, w._CAT_COL_IDENT)
+    table.setItemDelegateForColumn(w._CAT_COL_SHELF, Boxes(table))
     table.setAlternatingRowColors(True)
     table.setStyleSheet("QTableWidget::item { padding: 3px; }")
     table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -432,8 +514,40 @@ def _table(window):
     table.verticalHeader().setVisible(False)
     table.setSortingEnabled(True)
     table.setAccessibleName(tr("Browse by Identification"))
-    table.doubleClicked.connect(w._catalog_view_result)
+    table.activated.connect(w._catalog_view_result)       # a double click, but not on the box; and Enter
     return table
+
+
+def fill(window, listed, came=True):
+    """The manuscripts of the page, *listed* (``get_browse_results``), in the three views. *came*: False
+    empties them while the page is asked for."""
+    w = window
+    w._catalog_list.show_page(listed, came, read=not begins(w))
+    table = w.catalog_results_table
+    table.setSortingEnabled(False)
+    table.setRowCount(len(listed))
+    w._catalog_list.table_buttons = {}
+    # the buttons keep to the shelfmark's side
+    align = Qt.AlignmentFlag.AlignLeft if CURRENT_LANG == "he" else Qt.AlignmentFlag.AlignRight
+    for i, row in enumerate(w._catalog_list.rows.rows):
+        buttons = ActionsHoverWidget(alignment=align)
+        buttons.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        made = {name: w._create_action_button(BUTTONS[name][0], tr(BUTTONS[name][1]), lambda _checked=False, do=name, r=row:
+                                              w._catalog_list.act(do, r), parent=table) for name in TABLE_BUTTONS}
+        for button in made.values():
+            buttons.add_btn(button, always_visible=True)
+        w._catalog_list.table_buttons[row["sys_id"]] = {name: made[name] for name in COUNTED}
+        table.setCellWidget(i, w._CAT_COL_ACTIONS, buttons)
+        shelfmark = QTableWidgetItem(row["shelfmark"])
+        shelfmark.setData(Qt.ItemDataRole.UserRole, row["sys_id"])
+        w._catalog_list.table_box(shelfmark, row["sys_id"])
+        table.setItem(i, w._CAT_COL_SHELF, shelfmark)
+        for column, text in ((w._CAT_COL_LIBRARY, row["library"]), (w._CAT_COL_DOMAIN, row["domain"]),
+                             (w._CAT_COL_IDENT, row["identification"] if row["catalogued"] else tr("No catalogue record")),
+                             (w._CAT_COL_DATE, row["date"])):
+            table.setItem(i, column, QTableWidgetItem(text))
+    w._catalog_list.say_counts()
+    table.setSortingEnabled(True)
 
 
 # -- what is said of the results ----------------------------------------------------------------
@@ -441,13 +555,15 @@ def _table(window):
 def _say(window, text, *, first=0, last=0, total=0, turning=False, failed=False):
     """*text*, and the page's place among *total* shelfmarks (nothing while the page has them all)."""
     w = window
+    w._catalog_failed = failed
     w._catalog_count_label.setText(text)
     w._catalog_page_label.setText(f"\u2066{first:,}\u2013{last:,}\u2069")
     w._catalog_prev_btn.setEnabled(first > 1 and not turning)
     w._catalog_next_btn.setEnabled(last < total and not turning)
     w._catalog_pages.setVisible(last - first + 1 < total)
-    w._catalog_wait_label.setVisible(turning)
+    w._catalog_wait_label.setVisible(turning or w._catalog_list.reads_whole())
     w._catalog_retry_btn.setVisible(failed)
+    w._catalog_every_box.sync()
 
 
 def say_loading(window):
@@ -462,6 +578,10 @@ def say_found(window, first, last, total):
     """*total* shelfmarks, of which the page shows the ones from *first* to *last*."""
     window._catalog_total = total
     _say(window, _shelfmarks(total), first=first, last=last, total=total)
+    if not filters_of(window):
+        window._catalog_start.say_whole(total)
+    elif total:
+        catalog_start.remember(window)
 
 
 def say_turning(window):
@@ -480,7 +600,8 @@ def _shelfmarks(total):
 # -- what is on ---------------------------------------------------------------------------------
 
 def show_filters(window):
-    """The buttons and the chips say the window's filters; the hand-offs are for a list they narrow."""
+    """The buttons and the chips say the window's filters; the hand-offs are for a list they narrow.
+    With none on, the page where to begin is shown, unless the whole list was asked for."""
     w = window
     for button, states, value in ((w._catalog_pgp_filter_btn, PGP_STATES, w._catalog_pgp_filter),
                                   (w._catalog_editions_filter_btn, EDITION_STATES, w._catalog_editions_filter)):
@@ -506,12 +627,98 @@ def show_filters(window):
         for i, (text, pressed, tip, out) in enumerate(on):
             row.insertWidget(i, chip(text, pressed, tip=tip, leaves_out=out))
         holder.setVisible(bool(on))
+    if begins(w):
+        w._catalog_start.say_domains(domain_numbers(w))
+    w._catalog_place.setCurrentIndex(0 if begins(w) else 1)
 
     carried = bool(w._catalog_build_browse_filters())
     why = tr("Choose a domain, author, work, words or manuscript features first. Search cannot use the other filters.")
     for button in (w._catalog_search_within_btn, w._catalog_parallels_within_btn):
         button.setEnabled(carried)
         button.setToolTip("" if carried else why)
+
+
+def begins(window):
+    """Whether the page where to begin is in the list's place."""
+    return not filters_of(window) and not window._catalog_whole and not window._catalog_failed
+
+
+#: The window's filters: their name in what is kept of a list, the attribute, and what it is when off.
+_FILTERS = (("domain", "_catalog_current_domain", None), ("author", "_catalog_current_author", None),
+            ("work", "_catalog_current_work", None), ("text_all", "_catalog_text_all", []),
+            ("phrases", "_catalog_text_phrases", []), ("text_any", "_catalog_text_any", []),
+            ("text_not", "_catalog_text_not", []), ("library", "_catalog_library_filter", []),
+            ("library_mode", "_catalog_library_mode", "hide"), ("pgp", "_catalog_pgp_filter", "all"),
+            ("editions", "_catalog_editions_filter", "all"), ("criteria", "_catalog_criteria", {}))
+
+
+def filters_of(window):
+    """What is on now, by name: plain values, equal for equal lists. Empty when nothing is."""
+    out = {}
+    for name, attribute, off in _FILTERS:
+        value = getattr(window, attribute)
+        value = sorted(value) if isinstance(value, set) else copy.deepcopy(value)
+        if value != off and not (name == "library_mode" and not window._catalog_library_filter):
+            out[name] = value
+    if "text_all" not in out:
+        out.pop("phrases", None)
+    return out
+
+
+def set_filters(window, filters):
+    """Make *filters* (``filters_of``) what is on, and nothing else, and list what they leave."""
+    w = window
+    for name, attribute, off in _FILTERS:
+        value = filters.get(name)
+        value = copy.deepcopy(off if type(value) is not type(off) and off is not None else value)
+        setattr(w, attribute, set(value) if name == "phrases" else value)
+    for box in (w.catalog_author_input, w.catalog_work_input, w._catalog_text_input):
+        box.clear()
+    w.catalog_domain_tree.clearSelection()
+    if w._catalog_current_domain:
+        select_domain(w, w._catalog_current_domain)
+    w._catalog_list_again()
+
+
+def label_of(window):
+    """What the list is of, in a few words: "Letters · CUL". What has a name of its own is said by it,
+    the rest as their chips say them."""
+    w, own = window, []
+    if w._catalog_current_domain:
+        own.append(domain_name(w, w._catalog_current_domain))
+    for kind, key in (("author", w._catalog_current_author), ("work", w._catalog_current_work)):
+        if key:
+            own.append(name_of(w, kind, key))
+    own += [*w._catalog_text_all, *w._catalog_text_any]
+    if w._catalog_library_mode == "show_only":
+        own += w._catalog_library_filter
+    said = own or [text for text, _pressed, _tip, _out in _on(w)]
+    shown = " · ".join(_truncate_title(one, CHIP_LETTERS)[0] for one in said[:LABEL_PARTS])
+    return shown + (" …" if len(said) > LABEL_PARTS else "")
+
+
+def title_of(window):
+    """What the list is of, whole, each filter by its name: "Domain: Polemics, Library: Bodleian Library"."""
+    w, parts = window, []
+
+    def named(name, values, between=", "):
+        if values:
+            parts.append(f"{name}: {between.join(f'{_FSI}{one}{_PDI}' for one in values)}")
+    domain, author, work = w._catalog_current_domain, w._catalog_current_author, w._catalog_current_work
+    named(tr("Domain"), [domain_name(w, domain)] if domain else ())
+    named(tr("Author"), [name_of(w, "author", author)] if author else ())
+    named(tr("Work / Title"), [name_of(w, "work", work)] if work else ())
+    codes, names = w._catalog_library_filter, [get_library_display(code, short=False) for code in w._catalog_library_filter]
+    leaves_out = w._catalog_library_mode != "show_only"
+    if len(codes) > CHIP_LIBRARIES:
+        parts.append((tr("Library: {} left out") if leaves_out else tr("Library: only {}")).format(len(codes)))
+    else:
+        named(tr("Without the library") if leaves_out else tr("Library"), names)
+    named(tr("Text filter"), w._catalog_text_all, " + ")
+    named(tr("Any of the words"), w._catalog_text_any)
+    named(tr("Without the words"), w._catalog_text_not)
+    parts += [text for text, _pressed, _tip, _out in _what_it_has(w)]
+    return ", ".join(parts) or tr("All the shelfmarks")
 
 
 def _on(window):
@@ -545,29 +752,44 @@ def _on(window):
         counted = tr("Library: {} left out") if leaves_out else tr("Library: only {}")
         said = f"{tr('Library:')} {', '.join(codes)}" if few else counted.format(len(codes))
         yield said, take("library"), None if few else ", ".join(codes), leaves_out
+    yield from _what_it_has(w)
+
+
+def _what_it_has(window):
+    """The part of ``_on`` that is of what a manuscript has: PGP, a transcription, its features."""
+    w = window
     if w._catalog_pgp_filter != "all":
-        yield tr(dict(PGP_STATES)[w._catalog_pgp_filter]), take("pgp"), None, w._catalog_pgp_filter == "no_pgp"
+        yield (tr(dict(PGP_STATES)[w._catalog_pgp_filter]), lambda: w._catalog_remove_filter("pgp"), None,
+               w._catalog_pgp_filter == "no_pgp")
     if w._catalog_editions_filter != "all":
-        yield (tr(dict(EDITION_STATES)[w._catalog_editions_filter]), take("editions"), None,
+        yield (tr(dict(EDITION_STATES)[w._catalog_editions_filter]), lambda: w._catalog_remove_filter("editions"), None,
                w._catalog_editions_filter == "no_edition")
     from desktop.dialogs_filter import criteria_chip_texts
     for key, text in criteria_chip_texts(w._catalog_criteria):
         yield text, lambda k=key: w._catalog_remove_criterion(k), None, False
 
 
-def _domain_item(window, key):
-    """The domain's item in the tree, or None."""
+def _domain_items(window):
+    """The tree's domains, the upper ones first."""
     from PyQt6 import sip
     tree = getattr(window, "catalog_domain_tree", None)
     if tree is None or sip.isdeleted(tree):
-        return None
+        return
     waiting = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
     while waiting:
         item = waiting.pop(0)
-        if item.data(0, Qt.ItemDataRole.UserRole) == key:
-            return item
+        yield item
         waiting.extend(item.child(i) for i in range(item.childCount()))
-    return None
+
+
+def _domain_item(window, key):
+    """The domain's item in the tree, or None."""
+    return next((item for item in _domain_items(window) if item.data(0, Qt.ItemDataRole.UserRole) == key), None)
+
+
+def domain_numbers(window):
+    """``{domain: its number}`` as the tree says it."""
+    return {item.data(0, Qt.ItemDataRole.UserRole): item.text(1) for item in reversed(list(_domain_items(window)))}
 
 
 def domain_name(window, key):
@@ -584,6 +806,18 @@ def lower_numbers(window, less):
     for key, number in less.items():
         if (item := _domain_item(window, key)) is not None:
             item.setText(1, f"{int(item.text(1).replace(',', '')) - number:,}")
+    show_filters(window)                           # where to begin says them too
+
+
+def focus_results(window):
+    """The cursor in the view shown (Ctrl+R): that view, or None where there is no list."""
+    listed = window._catalog_list
+    if not listed.rows.rows:                       # nor on the page it begins with
+        return None
+    if listed.view == "table":
+        return window._focus_results_view(listed.table)
+    listed.shown().setFocus(Qt.FocusReason.ShortcutFocusReason)
+    return listed.shown()
 
 
 def select_domain(window, key):

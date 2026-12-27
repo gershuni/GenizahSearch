@@ -178,6 +178,9 @@ class ResultDialog(QDialog):
     metadata_loaded = pyqtSignal(int, dict)
     thumb_resolved = pyqtSignal(str, object)
 
+    #: What a list gone through adds: Browse by Identification's (desktop/catalog_window.py::Through).
+    through = None
+
     def __init__(self, parent, all_results, current_index, meta_mgr, searcher):
         # The viewer is an INDEPENDENT top-level window: no Qt
         # parent, non-modal, its own taskbar button. Parented to the main
@@ -355,11 +358,11 @@ class ResultDialog(QDialog):
         # ensures Enter inside spin_page only triggers the spinbox's own signal.
         self.btn_res_prev.setAutoDefault(False)
         self.lbl_res_count = QLabel(); self.lbl_res_count.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.btn_compact_toggle = QPushButton("⏶")
-        self.btn_compact_toggle.setToolTip(tr("Compact"))
+        self.btn_compact_toggle = QPushButton(tr("Hide the toolbars"))
+        self.btn_compact_toggle.setToolTip(tr("More room for the manuscript"))
         self.btn_compact_toggle.setCheckable(True)
         self.btn_compact_toggle.setChecked(False)
-        theme.follow_text_size(self.btn_compact_toggle, 0, width=36)
+        set_icon(self.btn_compact_toggle, "expand_less")
         self.btn_compact_toggle.clicked.connect(lambda checked: self._toggle_compact_mode(checked))
         self.btn_res_next = QPushButton(tr("Next Result ▶")); self.btn_res_next.clicked.connect(lambda: self.navigate_results(1))
         self.btn_res_next.setAutoDefault(False)
@@ -415,7 +418,7 @@ class ResultDialog(QDialog):
         self.nav_bar.add(self.lbl_res_count, PINNED, stretch=True)
         self.nav_bar.add(self.btn_res_filters, 2)
         self.nav_bar.add(self.btn_back_to_results, 2)
-        self.nav_bar.add(self.btn_compact_toggle, 1)
+        self.nav_bar.add(self.btn_compact_toggle, PINNED)
         self.nav_bar.add(self.btn_res_next, PINNED, short_text="▶")
         self.nav_bar.add(self.btn_res_next_ms, 3)
         self.nav_bar.add(self.btn_close, 6)
@@ -1103,8 +1106,8 @@ class ResultDialog(QDialog):
         self.compact_bar.setVisible(compact)
         self.header_widget.setVisible(not compact)
         self.btn_compact_toggle.setChecked(compact)
-        self.btn_compact_toggle.setText("⏷" if compact else "⏶")
-        self.btn_compact_toggle.setToolTip(tr("Expand") if compact else tr("Compact"))
+        self.btn_compact_toggle.setText(tr("Show the toolbars") if compact else tr("Hide the toolbars"))
+        set_icon(self.btn_compact_toggle, "expand_more" if compact else "expand_less", label=True)
 
         if compact:
             # Sync compact bar state from full header
@@ -1250,7 +1253,10 @@ class ResultDialog(QDialog):
 
     def navigate_results(self, direction):
         new_idx = self.current_result_idx + direction
-        if 0 <= new_idx < len(self.all_results) and edit_mode.leave_viewer(self):
+        if self.through is not None and self.through.goes_on(new_idx):
+            if edit_mode.leave_viewer(self):
+                self.through.turn(direction)
+        elif 0 <= new_idx < len(self.all_results) and edit_mode.leave_viewer(self):
             self.current_result_idx = new_idx
             self.load_result_by_index(new_idx)
 
@@ -1470,8 +1476,11 @@ class ResultDialog(QDialog):
         return shelfmark_of(self.meta_mgr, sid)
 
     def _sync_lookalikes_button(self):
-        """"Visual Similarity (N)" follows the manuscript: called wherever current_sys_id is set."""
+        """"Visual Similarity (N)" follows the manuscript: called wherever current_sys_id is set. So does the
+        box of a list gone through."""
         self.btn_rd_lookalikes.show_for(self.current_sys_id)
+        if self.through is not None:
+            self.through.another_shown()
 
     def _rd_search_visual_similarity(self):
         """The "Visual Similarity (N)" button (btn_rd_lookalikes): open the Joins Lab on the
@@ -3176,6 +3185,8 @@ class ResultDialog(QDialog):
         self.btn_res_prev.setEnabled(idx > 0)
         self.btn_res_next.setEnabled(idx < len(self.all_results) - 1)
         self._update_manuscript_nav()
+        if self.through is not None:
+            self.through.shown(idx)
 
         # Parse Meta
         ids = self.meta_mgr.parse_full_id_components(data.get('raw_header', ''))

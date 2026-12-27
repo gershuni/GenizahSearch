@@ -242,6 +242,7 @@ def _catalog_tab():
     from genizah_app import GenizahGUI
     w = GenizahGUI.__new__(GenizahGUI)
     QMainWindow.__init__(w)
+    w.meta_mgr = w.lists_mgr = None
     w.open_help_center = lambda anchor=None: None
     panel = w.create_catalog_browse_tab()
     panel.resize(1200, 700)
@@ -567,7 +568,7 @@ def test_every_widget_of_the_tab_lies_within_it_at_the_largest_text(monkeypatch,
         must = {*_filter_buttons(w), w._catalog_text_mode, w._catalog_text_input, w._catalog_clear_all_btn,
                 w._catalog_search_within_btn, w._catalog_parallels_within_btn, w._catalog_count_label,
                 w._catalog_retry_btn, w.catalog_domain_tree, w.catalog_author_input, w.catalog_author_list,
-                w.catalog_work_input, w.catalog_work_list, w.catalog_results_table}
+                w.catalog_work_input, w.catalog_work_list, w._catalog_list.shown()}
         assert must <= set(seen), [m.accessibleName() or type(m).__name__ for m in must - set(seen)]
         assert len(_chip_buttons(w)) >= 21
         for item in seen:                                   # what is shortened says so, whole in its tooltip

@@ -203,6 +203,27 @@ def cached_thumbnail(sys_id: str) -> Optional[QImage]:
     return image
 
 
+#: Which of its images a manuscript's tile shows, from 1 (by sys_id): where its image list was read.
+_tile_numbers: dict = {}
+
+
+def tile_number(sys_id: str) -> int:
+    """Which of its images the manuscript's tile shows, from 1; 0 when not known yet (``read_tile_number``)."""
+    return _tile_numbers.get(sys_id, 0)
+
+
+def read_tile_number(sys_id: str, meta_mgr) -> int:
+    """``tile_number``, from NLI's image list when it is not known; 0 when that does not say. BLOCKING:
+    off the UI thread."""
+    if sys_id not in _tile_numbers:
+        pages, tile, _start = _image_list(sys_id, meta_mgr)
+        at = image_index(pages, tile)
+        if at is None:
+            return 0
+        _tile_numbers[sys_id] = at + 1
+    return _tile_numbers[sys_id]
+
+
 def cached_width(sys_id: str) -> int:
     """The width the kept picture of a manuscript was asked for at (0: none kept)."""
     return _thumb_width.get(sys_id, 0) if sys_id in _thumb_cache else 0
@@ -491,6 +512,9 @@ page_count_of: Optional[Callable[[str], int]] = None
 #: signed out too), both set by the main window; None: the pane goes without them.
 page_texts_of: Optional[Callable[[str], object]] = None
 community = None
+#: The best text of a page and whose it is (``shared.best_text.BestTexts``), set by the main window;
+#: None: the text index's own, with no name beside it.
+best_texts = None
 #: The signs on the shelfmarks' rows (``shared.shelfmark_tree_signs.shelf_signs()``), set by the main
 #: window. Loaded off the UI thread when a picker opens (once a process), the rows marked once they
 #: are ready; None: no signs.
@@ -697,12 +721,15 @@ class _ThumbPool(QObject):
     ``on_image(sys_id, QImage or None, width)`` gets each answer on the UI thread; ``width()`` is the
     width to ask at now (the gallery's size), read as each load starts. ``stop()`` (the dialog
     closing): nothing more is started or delivered, the running loads are asked to stop and none is
-    waited for (a network call)."""
+    waited for (a network call). Browse by Identification has a pool of its own
+    (``desktop/catalog_list.py``): ``meta()`` is its catalogue."""
 
     def __init__(self, on_image: Callable[[str, object, int], None], parent=None,
-                 skip: Optional[Callable[[str], bool]] = None, width: Optional[Callable[[], int]] = None):
+                 skip: Optional[Callable[[str], bool]] = None, width: Optional[Callable[[], int]] = None,
+                 meta: Optional[Callable[[], object]] = None):
         super().__init__(parent)
         self._on_image = on_image
+        self._meta = meta
         self._width = width or (lambda: THUMB_WIDTH)
         self._skip = skip                          # an image known already: not fetched
         self._queue: list = []
@@ -738,7 +765,7 @@ class _ThumbPool(QObject):
                 sid = self._queue.pop(0)
             if sid in self.running() or (self._skip is not None and self._skip(sid)):
                 continue
-            meta, width = catalogue, self._width()
+            meta, width = self._meta() if self._meta is not None else catalogue, self._width()
             job = _Job(self._gen, lambda s=sid, m=meta, w=width: (s, _thumbnail_image(s, m, w), w),
                        QApplication.instance())
             job.done.connect(self._done)
@@ -1996,7 +2023,8 @@ class _LeafPanel(QWidget):
         title = det.get('title') or ''
         put('title', own_direction(title, rtl), title)
         snippet = det.get('snippet') or ''
-        put('snippet', snippet, snippet)
+        whose = f"\n\n{det['credit'].in_words(tr, on_screen=True)}" if snippet and det.get('credit') else ''
+        put('snippet', snippet, snippet + whose)
         domains = det.get('domains') or []
         put('domain', ', '.join(domains), ', '.join(domains), TABLE_MARKS['domain'][1])
         pages = det.get('pages')
@@ -2244,7 +2272,9 @@ def _tile_url(sys_id: str, meta_mgr, width: int = THUMB_WIDTH) -> str:
     if is_microfilm(_library_of(sys_id)):
         pages = page_image_urls(sys_id, meta_mgr, width=width)
         if pages:
-            return pages[_opening_of(sys_id, len(pages))]
+            at = _opening_of(sys_id, len(pages))
+            _tile_numbers[sys_id] = at + 1
+            return pages[at]
     return thumbnail_url(sys_id, meta_mgr, width=width)
 
 
@@ -2564,8 +2594,9 @@ class _DetailsPane(QFrame):
         self.scroll.verticalScrollBar().setValue(0)
         service, lang = self.dialog._service, self.dialog._lang
         meta, pages_of, texts_of = catalogue, page_count_of, page_texts_of
+        best = best_texts
         self._text_loads.request(gen, lambda: item_details(service, leaf, lang, meta_mgr=meta, page_count=pages_of,
-                                                           page_texts=texts_of))
+                                                           page_texts=texts_of, best=best))
 
     def clear(self) -> None:
         """No shelfmark: the hint again, as at the opening. What is still being read for the one that
@@ -2627,8 +2658,8 @@ class _DetailsPane(QFrame):
         label.setVisible(True)
 
     def _draw_text(self, pages: list) -> None:
-        """Each page's text as stored (no line folded or cut), under a small "Page N", in its own
-        direction; the box scrolls."""
+        """Each page's text as stored (no line folded or cut), under a small "Page N" and whose text it
+        is, in its own direction; the box scrolls."""
         box = self.textbox
         box.clear()
         if not pages:
@@ -2649,7 +2680,10 @@ class _DetailsPane(QFrame):
                 cursor.insertBlock(heading)
             else:
                 cursor.setBlockFormat(heading)
-            cursor.insertText(tr('Page {n}').format(n=page.get('page')), head)
+            said = [tr('Page {n}').format(n=page['page'])] if page.get('page') else []
+            if page.get('credit'):
+                said.append(page['credit'].in_words(tr, on_screen=True))
+            cursor.insertText(' · '.join(said), head)
             body = QTextBlockFormat()
             body.setLayoutDirection(_direction_of(page.get('text') or ''))
             cursor.insertBlock(body, plain)
@@ -4680,8 +4714,9 @@ class ShelfPickerDialog(QDialog):
         meta, pages_of, texts_of = catalogue, page_count_of, page_texts_of
         self._rows_gen += 1
         self._rows_batch = batch
+        best = best_texts
         job = _Job(self._rows_gen, lambda: row_details(batch, lang, meta_mgr=meta, page_count=pages_of,
-                                                       page_texts=texts_of), QApplication.instance())
+                                                       page_texts=texts_of, best=best), QApplication.instance())
         job.done.connect(self._rows_done)
         job.finished.connect(self._rows_finished)
         self._rows_job = job

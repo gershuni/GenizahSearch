@@ -166,6 +166,11 @@ DESKTOP_MODULES = [
     "desktop/browse_toolbar.py",
     "desktop/browse_bars.py",           # Browse's card, page bar and text head
     "desktop/catalog_browse.py",        # Browse by Identification: its card, column, results line, table
+    "desktop/catalog_list.py",          # the manuscripts it lists, in three views, and the ones ticked
+    "desktop/catalog_chosen.py",        # what is done with a manuscript of the list and with the ticked
+    "desktop/catalog_excel.py",         # the Excel file of the ones ticked
+    "desktop/catalog_window.py",        # the list gone through in the Manuscript Viewer
+    "desktop/catalog_start.py",         # the page it begins with
     "desktop/catalog_warmup.py",        # what that tab and the criteria chips read ahead at start-up
     # the search mode combo's rows and the catalogue text search.
     "desktop/catalog_search.py",

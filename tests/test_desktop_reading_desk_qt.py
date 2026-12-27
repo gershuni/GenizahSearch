@@ -377,6 +377,41 @@ def test_all_images_draws_a_viewer_per_image_with_its_controls():
     pane.hide()
 
 
+def test_all_images_fetches_none_twice_while_the_desk_is_still_laid_out():
+    """The first images are chosen by a height that is not the last: those that come into sight with it had
+    their thumbnails on the way, and were fetched again."""
+    pane = _pane(*_desk(12), document_desk=False)
+    pane.resize(420, 200)
+    pane.show()
+    _wait(lambda: pane._stack_viewers)
+    pane.resize(420, 1400)
+    _wait(lambda: not pane._still.isActive() and len(pane._loaders) > len(pane._stack_viewers))
+    urls = [loader.url for loader in pane._loaders]
+    assert len(urls) == len(set(urls)) == len(pane._stack_viewers) + rdi.THUMB_LOADS_AT_ONCE
+    pane.shutdown()
+    pane.hide()
+
+
+def test_an_image_that_comes_into_sight_takes_its_thumbnails_load():
+    pane = _pane(*_desk(12), document_desk=False)
+    pane.resize(420, 200)
+    pane.show()
+    _wait(lambda: len(pane._loaders) > len(pane._stack_viewers) > 0)            # the list's thumbnails began
+    going = dict(zip(pane._thumbs_going, pane._loaders[-rdi.THUMB_LOADS_AT_ONCE:]))
+    for key in going:
+        pane._stack_scroll.verticalScrollBar().setValue(pane._slots[key].y())
+        _wait(lambda key=key: key in pane._stack_viewers)
+    urls = [loader.url for loader in pane._loaders]
+    assert len(going) == rdi.THUMB_LOADS_AT_ONCE and len(urls) == len(set(urls))
+    came, none = list(going)[:2]
+    going[came].image_loaded.emit(_image())
+    going[none].load_failed.emit()
+    assert not pane._stack_viewers[came]._pixmap.isNull() and not pane._thumb_items[came].icon().isNull()
+    assert pane._stack_viewers[none]._pixmap is None and pane._thumb_items[none].icon().isNull()
+    pane.shutdown()
+    pane.hide()
+
+
 def test_all_images_fetches_what_is_in_sight_and_the_rest_as_it_is_reached():
     """A desk of three manuscripts may have 130 images."""
     state, lists = _desk(12)
@@ -1292,11 +1327,58 @@ def test_a_manuscript_added_is_brought_into_sight(view):
     assert 0 <= pane.strip.visualItemRect(heading).top() < 40
     if view == 'all':
         assert pane.stack_scroll_bar().value() == pane.stack_marks()[0][4] > 0
+        _wait(lambda: not pane._still.isActive())                               # and with the images around it
+        APP.processEvents()
+        assert pane.stack_scroll_bar().value() == pane.stack_marks()[0][4]
     pane.strip.verticalScrollBar().setValue(3)                                  # the reader went elsewhere
     at = pane.strip.verticalScrollBar().value()
     pane.set_desk(state, lists)                                                 # a later redraw moves nothing
     APP.processEvents()
     assert 0 < at == pane.strip.verticalScrollBar().value()
+    pane.hide()
+
+
+def test_a_redraw_keeps_the_manuscript_at_the_top_and_not_the_height():
+    """The images of a manuscript above came later than those of the one the reader is on."""
+    state, lists = _desk(8)
+    state.image_view = 'all'
+    fewer = dict(lists, **{'990002': [], '990003': []})
+    pane = _pane(state, fewer, pending=['990002', '990003'])
+    pane.resize(700, 500)
+    pane.show()
+    APP.processEvents()
+    at = lambda: pane.stack_scroll_bar().value() - pane._places['990006'][1].y()  # noqa: E731
+    in_the_list = lambda: pane.strip.visualItemRect(pane._places['990006'][0]).top()  # noqa: E731
+    pane.stack_scroll_bar().setValue(pane._places['990006'][1].y() + 30)
+    pane.strip.scrollToItem(pane._places['990006'][0], pane.strip.ScrollHint.PositionAtTop)
+    before = in_the_list()
+    pane.set_desk(state, dict(lists, **{'990003': []}), pending=['990003'])      # two at once: one redraw
+    pane.set_desk(state, lists)
+    APP.processEvents()
+    assert at() == 30 and in_the_list() == before
+    _wait(lambda: not pane._still.isActive())
+    APP.processEvents()
+    assert at() == 30
+    pane.hide()
+
+
+def test_the_rooms_above_grow_and_the_manuscript_stays():
+    """In a narrow pane the controls stand under the image's name, which the first image filled shows."""
+    state, lists = _desk(10)
+    state.image_view = 'all'
+    for image in (image for one in lists.values() for image in one):
+        image['label'] = 'n' * (170 // QLabel().fontMetrics().horizontalAdvance('n'))
+    pane = _pane(state, lists)
+    pane.resize(330, 500)
+    pane.show()
+    pane.reveal('990009')
+    APP.processEvents()
+    room, empty = pane._slots['990001:0'], pane._slots['990001:0'].minimumHeight()
+    _wait(lambda: room.height() == pane._slots['990009:0'].height() > empty
+          and not pane._still.isActive())
+    APP.processEvents()
+    assert '990001:0' in pane._waiting and '990009:0' in pane._stack_viewers
+    assert pane.stack_scroll_bar().value() == pane._places['990009'][1].y()
     pane.hide()
 
 

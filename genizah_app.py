@@ -119,6 +119,7 @@ from desktop.help_button import help_button, shape_help_button
 # Pick from the shelf, the place on the shelf, previous / next in shelf order.
 # The module, not its names: tests replace pick_from_shelf and shelf_tree_service on it.
 import desktop.widgets.shelfmark_tree_picker as shelf_picker
+from shared.best_text import BestTexts
 from shared.puzzle_image_ids import use_searcher_of as use_puzzle_searcher_of
 from shared.shelfmark_tree_limits import (LIST_MAX_ITEMS, READING_DESK_MAX_ITEMS, UNTRANSCRIBED_DESK_PAGES,
                                           SelectionLimit, desk_pages_function, limit_for, refusal_message)
@@ -693,52 +694,56 @@ class _CatalogRefreshWorker(QThread):
         self._library_mode = library_mode          # 'show_only' | 'hide'
         self._meta_mgr = meta_mgr
 
+    def read(self) -> dict:
+        """What was asked for. BLOCKING; raises where it cannot be read."""
+        from shared.fjms_service import get_fjms_service
+        fjms = get_fjms_service(thread_safe=True)
+        result = {}
+        # Availability filters (desktop parity): resolve the
+        # corpus-wide sets (cached) only when a filter is active, so the
+        # count + pagination apply to the FULL filtered set.
+        pgp_active = self._pgp_filter in ('has_pgp', 'no_pgp')
+        ed_active = self._editions_filter in ('has_edition', 'no_edition')
+        pgp_ids = ed_ids = None
+        if pgp_active or ed_active:
+            pgp_ids, ed_ids = _get_catalog_filter_sets()
+        # desktop parity — library filter.
+        # Resolution runs here (background thread) via the explicit self._meta_mgr
+        # ctor arg — never on the UI thread.  Empty list → None for both args
+        # (Pitfall 5: empty must pass None, never an empty set that returns 0 rows).
+        library_sys_ids = None
+        if self._library_filter:
+            from shared.fjms_service import resolve_library_sys_ids
+            library_sys_ids = resolve_library_sys_ids(self._library_filter, self._meta_mgr)
+        filters = dict(
+            text_all=self._text_all, text_any=self._text_any,
+            text_not=self._text_not,
+            pgp_filter=(self._pgp_filter if pgp_active else None),
+            pgp_sys_ids=(pgp_ids if pgp_active else None),
+            editions_filter=(self._editions_filter if ed_active else None),
+            edition_sys_ids=(ed_ids if ed_active else None),
+            library_codes=(self._library_filter or None),
+            library_sys_ids=(library_sys_ids or None),
+            library_mode=self._library_mode,   # 'show_only' | 'hide'
+            criteria=self._criteria,
+            # The whole corpus, catalogued manuscripts first. Waits for
+            # libraries.csv; raises rather than list part of it (rule 9).
+            universe=_catalog_corpus_ids(self._meta_mgr),
+        )
+        # The same filters for the names beside the list, so that a name's number is what it lists.
+        if self._refresh_authors:
+            result['authors'] = fjms.get_browse_authors(self._domain, chosen=self._author, **filters)
+        if self._refresh_works:
+            result['works'] = fjms.get_browse_works(
+                self._domain, self._author, chosen=self._work, **filters)
+        result['data'] = fjms.get_browse_results(
+            domain=self._domain, author=self._author, work=self._work,
+            offset=self._offset, limit=self._limit, **filters)
+        return result
+
     def run(self):
         try:
-            from shared.fjms_service import get_fjms_service
-            fjms = get_fjms_service(thread_safe=True)
-            result = {}
-            # Availability filters (desktop parity): resolve the
-            # corpus-wide sets (cached) only when a filter is active, so the
-            # count + pagination apply to the FULL filtered set.
-            pgp_active = self._pgp_filter in ('has_pgp', 'no_pgp')
-            ed_active = self._editions_filter in ('has_edition', 'no_edition')
-            pgp_ids = ed_ids = None
-            if pgp_active or ed_active:
-                pgp_ids, ed_ids = _get_catalog_filter_sets()
-            # desktop parity — library filter.
-            # Resolution runs here (background thread) via the explicit self._meta_mgr
-            # ctor arg — never on the UI thread.  Empty list → None for both args
-            # (Pitfall 5: empty must pass None, never an empty set that returns 0 rows).
-            library_sys_ids = None
-            if self._library_filter:
-                from shared.fjms_service import resolve_library_sys_ids
-                library_sys_ids = resolve_library_sys_ids(self._library_filter, self._meta_mgr)
-            filters = dict(
-                text_all=self._text_all, text_any=self._text_any,
-                text_not=self._text_not,
-                pgp_filter=(self._pgp_filter if pgp_active else None),
-                pgp_sys_ids=(pgp_ids if pgp_active else None),
-                editions_filter=(self._editions_filter if ed_active else None),
-                edition_sys_ids=(ed_ids if ed_active else None),
-                library_codes=(self._library_filter or None),
-                library_sys_ids=(library_sys_ids or None),
-                library_mode=self._library_mode,   # 'show_only' | 'hide'
-                criteria=self._criteria,
-                # The whole corpus, catalogued manuscripts first. Waits for
-                # libraries.csv; raises rather than list part of it (rule 9).
-                universe=_catalog_corpus_ids(self._meta_mgr),
-            )
-            # The same filters for the names beside the list, so that a name's number is what it lists.
-            if self._refresh_authors:
-                result['authors'] = fjms.get_browse_authors(self._domain, chosen=self._author, **filters)
-            if self._refresh_works:
-                result['works'] = fjms.get_browse_works(
-                    self._domain, self._author, chosen=self._work, **filters)
-            result['data'] = fjms.get_browse_results(
-                domain=self._domain, author=self._author, work=self._work,
-                offset=self._offset, limit=self._limit, **filters)
-            self.done.emit(result)
+            self.done.emit(self.read())
         except Exception:
             # Rule 9: a list that could not be read is an error, never "no results".
             self.done.emit({'data': {'results': [], 'total': 0, 'error': True}})
@@ -11477,7 +11482,10 @@ class GenizahGUI(QMainWindow):
         self._catalog_works_cache = []
         self._catalog_tree_loaded = False
         self._CATALOG_PAGE_SIZE = 50
-        self._catalog_results_data = []  # Store result dicts for ResultDialog
+        # The whole list was asked for (with no filter on, the page where to begin shows instead);
+        # the list could not be read; how many it has.
+        self._catalog_whole = self._catalog_failed = False
+        self._catalog_total = 0
         return catalog_browse.build(self)
 
     # --- Catalog Browse: Refresh & Data Methods ---
@@ -11496,10 +11504,11 @@ class GenizahGUI(QMainWindow):
         self.catalog_work_input.clear()
         self._catalog_list_again()
 
-    def _catalog_list_again(self, authors=True, works=True):
+    def _catalog_list_again(self, authors=True, works=True, whole=False):
         """List from the first page, after a filter changed. The authors and the works are those the
-        filters leave: *authors* is False after a choice in their own list or the works', *works* in the works'."""
-        self._catalog_current_page = 0
+        filters leave: *authors* is False after a choice in their own list or the works', *works* in the works'.
+        *whole*: the whole list is asked for."""
+        self._catalog_current_page, self._catalog_whole = 0, whole
         self._catalog_start_async_refresh(refresh_authors=authors, refresh_works=works)
 
     def _catalog_start_async_refresh(self, refresh_authors=True, refresh_works=True):
@@ -11518,35 +11527,38 @@ class GenizahGUI(QMainWindow):
         self._catalog_sidebar_pending = (refresh_authors, refresh_works)
 
         # What is on and that it loads are said at once.
-        self.catalog_results_table.setRowCount(0)
+        catalog_browse.fill(self, [], came=False)
         catalog_browse.say_loading(self)
         self._catalog_update_chips()
 
-        self._catalog_refresh_worker = _CatalogRefreshWorker(
-            self,
-            domain=self._catalog_current_domain,
-            author=self._catalog_current_author,
-            work=self._catalog_current_work,
-            offset=self._catalog_current_page * self._CATALOG_PAGE_SIZE,
-            limit=self._CATALOG_PAGE_SIZE,
-            text_all=list(self._catalog_text_all) or None,       # its own: a chip's press takes a word out
-            text_any=list(self._catalog_text_any) or None,
-            text_not=list(self._catalog_text_not) or None,
-            refresh_authors=refresh_authors,
-            refresh_works=refresh_works,
-            pgp_filter=self._catalog_pgp_filter,
-            editions_filter=self._catalog_editions_filter,
-            library_filter=list(self._catalog_library_filter),
-            library_mode=self._catalog_library_mode,
-            meta_mgr=self.meta_mgr,
-            criteria=dict(self._catalog_criteria),
-        )
+        self._catalog_refresh_worker = self._catalog_asker(
+            offset=self._catalog_current_page * self._CATALOG_PAGE_SIZE, limit=self._CATALOG_PAGE_SIZE,
+            refresh_authors=refresh_authors, refresh_works=refresh_works)
         # Only the latest refresh paints: an earlier one that answers later
         # would show its rows under the newer chips.
         self._catalog_refresh_gen = getattr(self, '_catalog_refresh_gen', 0) + 1
         self._catalog_refresh_worker.done.connect(
             lambda result, gen=self._catalog_refresh_gen: self._catalog_on_async_refresh_done(result, gen))
         self._catalog_refresh_worker.start()
+
+    def _catalog_asker(self, **what):
+        """The worker that lists what the filters leave now; *what*: which part, and the names beside it."""
+        return _CatalogRefreshWorker(
+            self,
+            domain=self._catalog_current_domain,
+            author=self._catalog_current_author,
+            work=self._catalog_current_work,
+            text_all=list(self._catalog_text_all) or None,       # its own: a chip's press takes a word out
+            text_any=list(self._catalog_text_any) or None,
+            text_not=list(self._catalog_text_not) or None,
+            pgp_filter=self._catalog_pgp_filter,
+            editions_filter=self._catalog_editions_filter,
+            library_filter=list(self._catalog_library_filter),
+            library_mode=self._catalog_library_mode,
+            meta_mgr=self.meta_mgr,
+            criteria=dict(self._catalog_criteria),
+            **what,
+        )
 
     def _catalog_on_async_refresh_done(self, result, generation=None):
         """Handle results from background refresh thread (``generation``: of the
@@ -11572,59 +11584,13 @@ class GenizahGUI(QMainWindow):
         data = result.get('data', {})
         results = data.get("results", [])
         total = data.get("total", 0)
-        self._catalog_results_data = results
         if data.get('error'):
-            self.catalog_results_table.setRowCount(0)
             catalog_browse.say_failed(self)
+            catalog_browse.fill(self, [])
             self._catalog_update_chips()
             return
-        self.catalog_results_table.setSortingEnabled(False)
-        self.catalog_results_table.setRowCount(len(results))
-        is_hebrew = (CURRENT_LANG == 'he')
         offset = self._catalog_current_page * self._CATALOG_PAGE_SIZE
-        for row_idx, r in enumerate(results):
-            sys_id = r.get("sys_id", "")
-            shelfmark = "Unknown"
-            library = ""
-            if self.meta_mgr:
-                shelfmark, _ = self.meta_mgr.get_meta_for_id(sys_id)
-                library = self.meta_mgr.get_library_for_id(sys_id)
-            domains = r.get("domains_heb", []) if is_hebrew else r.get("domains", [])
-            domain_str = ", ".join(domains) if domains else ""
-            author_str = r.get("author", "")
-            title = r.get("title_heb", "") if is_hebrew else r.get("title", "")
-            if not title:
-                title = r.get("title", "") or r.get("title_heb", "")
-            ident = f"{author_str} - {title}" if author_str and title else (author_str or title or "")
-            if r.get("catalogued") is False:
-                ident = tr("No catalogue record")
-            # The copy span over the records ('944–1100'); a row from
-            # before the span existed keeps its start year.
-            date_str = r["copy_span"] if "copy_span" in r else r.get("copy_date", "")
-            align = Qt.AlignmentFlag.AlignLeft if is_hebrew else Qt.AlignmentFlag.AlignRight
-            actions_widget = ActionsHoverWidget(alignment=align)
-            actions_widget.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-            view_btn = self._create_action_button(
-                "visibility", tr("View result"),
-                lambda _, ri=row_idx: self._catalog_view_result_by_row(ri),
-                parent=self.catalog_results_table,
-            )
-            browse_btn = self._create_action_button(
-                "auto_stories", tr("Browse manuscript"),
-                lambda _, ri=row_idx: self._catalog_browse_manuscript_by_row(ri),
-                parent=self.catalog_results_table,
-            )
-            actions_widget.add_btn(view_btn, always_visible=True)
-            actions_widget.add_btn(browse_btn, always_visible=True)
-            self.catalog_results_table.setCellWidget(row_idx, self._CAT_COL_ACTIONS, actions_widget)
-            item_shelf = QTableWidgetItem(shelfmark)
-            item_shelf.setData(Qt.ItemDataRole.UserRole, sys_id)
-            self.catalog_results_table.setItem(row_idx, self._CAT_COL_SHELF, item_shelf)
-            self.catalog_results_table.setItem(row_idx, self._CAT_COL_LIBRARY, QTableWidgetItem(library))
-            self.catalog_results_table.setItem(row_idx, self._CAT_COL_DOMAIN, QTableWidgetItem(domain_str))
-            self.catalog_results_table.setItem(row_idx, self._CAT_COL_IDENT, QTableWidgetItem(ident))
-            self.catalog_results_table.setItem(row_idx, self._CAT_COL_DATE, QTableWidgetItem(date_str))
-        self.catalog_results_table.setSortingEnabled(True)
+        catalog_browse.fill(self, results)
         catalog_browse.say_found(self, offset + 1, offset + len(results), total)
         self._catalog_update_chips()
 
@@ -11810,12 +11776,11 @@ class GenizahGUI(QMainWindow):
     def _catalog_build_browse_filters(self) -> dict:
         """Build pre_search_filters dict from all active catalog browse filters."""
         filters = {}
-        if self._catalog_current_domain:
-            filters['domain'] = self._catalog_current_domain
-        if self._catalog_current_author:
-            filters['author'] = self._catalog_current_author
-        if self._catalog_current_work:
-            filters['work'] = self._catalog_current_work
+        for kind in ('domain', 'author', 'work'):
+            if value := getattr(self, f'_catalog_current_{kind}'):
+                filters[kind] = value
+                if kind != 'domain':                         # asked by its number: the chip says its name
+                    filters[f'{kind}_name'] = catalog_browse.name_of(self, kind, value)
         for key in ('text_all', 'text_any', 'text_not'):     # the catalogue description's words
             if words := list(getattr(self, f'_catalog_{key}', None) or ()):
                 filters[key] = words
@@ -11913,47 +11878,10 @@ class GenizahGUI(QMainWindow):
         self._set_active_tab(tab)
 
     def _catalog_view_result(self, index):
-        """Double-click result row: open ResultDialog with prev/next navigation."""
-        self._catalog_view_result_by_row(index.row())
-
-    def _catalog_view_result_by_row(self, row):
-        """Open ResultDialog for the catalog browse result at the given row."""
-        item = self.catalog_results_table.item(row, self._CAT_COL_SHELF)
-        if not item:
-            return
-        sys_id = item.data(Qt.ItemDataRole.UserRole)
-        if not sys_id:
-            return
-
-        # Build ResultDialog-compatible result dicts from stored catalog data
-        adapted_results = []
-        target_index = 0
-        for i, r in enumerate(self._catalog_results_data):
-            sid = r.get("sys_id", "")
-            shelfmark = ""
-            if self.meta_mgr:
-                shelfmark, _ = self.meta_mgr.get_meta_for_id(sid)
-            adapted_results.append({
-                'display': {'id': sid, 'shelf': shelfmark or sid, 'img': '1'},
-                'full_text': '',
-                'raw_header': '',
-            })
-            if sid == sys_id:
-                target_index = i
-
-        if adapted_results:
-            self._show_result_dialog(adapted_results, target_index)
-
-    def _catalog_browse_manuscript_by_row(self, row):
-        """Navigate to Browse by Shelfmark tab for the given row."""
-        item = self.catalog_results_table.item(row, self._CAT_COL_SHELF)
-        if not item:
-            return
-        sys_id = item.data(Qt.ItemDataRole.UserRole)
-        if sys_id:
-            self._set_active_tab(self.browse_tab)
-            self.browse_sys_input.setText(str(sys_id))
-            self.browse_load()
+        """Double-click on a row of the table, or Enter: the viewer, to go on from there through the list."""
+        item = self.catalog_results_table.item(index.row(), self._CAT_COL_SHELF)
+        if item is not None:
+            self._catalog_list.act("open", {"sys_id": item.data(Qt.ItemDataRole.UserRole)})
 
     def _catalog_next_page(self):
         """Go to next page of results."""
@@ -14049,7 +13977,7 @@ class GenizahGUI(QMainWindow):
         self._puzzle_window.raise_()
         self._puzzle_window.activateWindow()
 
-    def _show_result_dialog(self, results, index, filter_summary=None):
+    def _show_result_dialog(self, results, index, filter_summary=None, through=None):
         """Open the Manuscript Viewer (ResultDialog) as an independent,
         non-modal window, and keep the one reference that owns it.
 
@@ -14092,6 +14020,9 @@ class GenizahGUI(QMainWindow):
             # Composition: the frozen summary of the result-list filters that shaped
             # this list (the viewer keeps its snapshot; reopen for a new one).
             dlg.set_results_filter_summary(filter_summary)
+        if through is not None:                  # a list gone through (desktop/catalog_window.py)
+            dlg.through = through
+            through.attach(dlg)
         if not nested:
             self._result_dialog = dlg
         dlg.finished.connect(
@@ -14596,7 +14527,6 @@ class GenizahGUI(QMainWindow):
 
     # The results list of each section (Ctrl+R).
     _SECTION_RESULTS = (('search_tab', 'results_table'), ('composition_tab', 'comp_tree'),
-                        ('catalog_browse_tab', 'catalog_results_table'),
                         ('lists_tab', 'lists_items_table'))
 
     def _land_in_results(self):
@@ -14623,6 +14553,8 @@ class GenizahGUI(QMainWindow):
         its current row -- the first shown one when there is none. Nothing when
         the section has no list or its list shows no row."""
         current = self.tabs.currentWidget()
+        if current is self.catalog_browse_tab:
+            return catalog_browse.focus_results(self)          # one of three views
         for tab, name in self._SECTION_RESULTS:
             view = getattr(self, name, None)
             if getattr(self, tab, None) is current and view is not None:
@@ -20210,7 +20142,7 @@ class GenizahGUI(QMainWindow):
             if filters.get('domain') and not filters.get('domains'):
                 _d_legacy = str(filters['domain'])
                 display = domain_display_map.get(_d_legacy, _d_legacy)
-                add_chip(tr("Domain") + ": " + display, ('domains', filters['domain']))
+                add_chip(tr("Domain") + ": " + display, 'domain')
 
             # Author chips (multi-select: per-item)
             for a in filters.get('authors', []):
@@ -20218,7 +20150,7 @@ class GenizahGUI(QMainWindow):
                 add_chip(tr("Author") + ": " + display, ('authors', a))
             if filters.get('author') and not filters.get('authors'):
                 author_display = filters.get('author_name') or str(filters['author'])
-                add_chip(tr("Author") + ": " + author_display, ('authors', filters['author']))
+                add_chip(tr("Author") + ": " + author_display, 'author')
 
             # Work chips (multi-select: per-item)
             for w in filters.get('works', []):
@@ -20226,7 +20158,7 @@ class GenizahGUI(QMainWindow):
                 add_chip(tr("Work") + ": " + display, ('works', w))
             if filters.get('work') and not filters.get('works'):
                 work_display = filters.get('work_name') or str(filters['work'])
-                add_chip(tr("Work") + ": " + work_display, ('works', filters['work']))
+                add_chip(tr("Work") + ": " + work_display, 'work')
 
             # Library chip: collapse the per-code chips into a
             # SINGLE summary chip "Library (N)" — a catalog handoff can carry many libraries
@@ -20295,7 +20227,8 @@ class GenizahGUI(QMainWindow):
             else:
                 filters.pop(field, None)
         else:
-            filters.pop(filter_key, None)
+            for name in (filter_key, f'{filter_key}_name'):     # an author's and a work's, as the chip says it
+                filters.pop(name, None)
 
         # Check if any real filters remain (not just include_mode)
         if scope.has_filters():
@@ -20312,6 +20245,8 @@ class GenizahGUI(QMainWindow):
             scope.restrict_sys_ids = None
             self._update_filter_chip_bar()
             self._schedule_session_save()
+        if tab == SEARCH and getattr(self, 'last_results', None):
+            search_results_line.tell(self, tr('Scope changed — results will update on next search'))
 
     # ---- #17: pre-search filter lookups that cannot run ----
 
@@ -30457,6 +30392,7 @@ class GenizahGUI(QMainWindow):
         shelf_picker.catalogue = getattr(self, 'meta_mgr', None)
         shelf_picker.page_count_of = self._shelf_page_count
         shelf_picker.page_texts_of = self._shelf_page_texts
+        shelf_picker.best_texts = BestTexts(lambda: getattr(self, 'searcher', None))
         shelf_picker.community = getattr(self, 'corrections_client', None)
         # the rows' signs (PGP, scholarly transcription, joins): read off the UI thread by the first
         # picker that opens, once a process

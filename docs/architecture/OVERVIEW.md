@@ -146,8 +146,17 @@ Curated pointers, not a listing.
   itself is said in [desktop/search_hints.py](../../desktop/search_hints.py).
   Browse by Identification is [desktop/catalog_browse.py](../../desktop/catalog_browse.py): what narrows
   any list is on the card, what a manuscript is (domain, author, work) in the column, and what is said
-  of the results on the line over the table. The window keeps the filters; `show_filters` is the one
-  place that shows them. What it reads ahead at start-up is in
+  of the results on the line over them. The window keeps the filters; `show_filters` is the one
+  place that shows them. The manuscripts, in three views, and the ones ticked are
+  [desktop/catalog_list.py](../../desktop/catalog_list.py); what is done with them,
+  [desktop/catalog_chosen.py](../../desktop/catalog_chosen.py), and their Excel file
+  [desktop/catalog_excel.py](../../desktop/catalog_excel.py); going through them in the Manuscript
+  Viewer, [desktop/catalog_window.py](../../desktop/catalog_window.py); the page it begins with,
+  [desktop/catalog_start.py](../../desktop/catalog_start.py), whose choices both apps share
+  ([shared/catalog_start.py](../../shared/catalog_start.py)) with their pictures, which come with the code
+  (`shared/subject_pictures/`, written by `scripts/build_subject_pictures.py`). The text shown of a
+  manuscript, there, in its Excel file and in the shelf picker's details, is the one its page opens on,
+  with whose it is ([shared/best_text.py](../../shared/best_text.py)). What it reads ahead at start-up is in
   [desktop/catalog_warmup.py](../../desktop/catalog_warmup.py).
   [desktop/all_pages.py](../../desktop/all_pages.py) is Browse's All pages: it reads the manuscript's
   pages, puts their images beside their text, each the one the page alone shows, and keeps the two
