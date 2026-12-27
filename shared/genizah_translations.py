@@ -3144,6 +3144,8 @@ TRANSLATIONS = {
     "Draw a line": "סימון שורה",
     "Drag along a line of writing.": "גוררים לאורך שורת כתב.",
 
+    # ... and in the Joins Lab, whose Compare shows two fragments at one scale
+    "The scale of this photograph is not known.": "אין נתון קנה מידה לתצלום הזה.",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",
 

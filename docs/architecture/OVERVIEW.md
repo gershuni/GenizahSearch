@@ -116,6 +116,7 @@ Curated pointers, not a listing.
   covers (FGP's measurements in `fjms_enrichment.db`, joined through `nli_crossref.db`), where they were
   found reliable; Browse draws a scale bar and measures with it
   ([web/components/image_scale.py](../../web/components/image_scale.py) with `web/static/js/image_scale.js`).
+  The same script serves each viewer of the Joins Lab, and keeps Compare's two images at one scale.
   The Fragment Puzzle lays measured fragments at one scale
   ([web/components/puzzle_true_size.py](../../web/components/puzzle_true_size.py) with
   `web/static/js/puzzle_true_size.js`, which the canvas script calls at three points; only the switch "Same

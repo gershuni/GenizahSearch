@@ -36,6 +36,7 @@ from typing import Any, Callable, Optional
 from nicegui import run, ui
 
 from shared.joins_lab import MARK_A, MARK_B
+from web.components import image_scale
 from web.components.image_resolution import resolve_external_images, resolve_image_url
 from web.components.result_keys import RESULT_KEY_ATTR, result_key_hint
 from web.components.typography import render_line_numbered_html
@@ -75,7 +76,11 @@ _VIEWER_HEAD = '''
         window.__msInitViewer = function(vid) {
             if (typeof createManuscriptViewer !== 'function') return;
             if (!window.__msViewers[vid]) {
+                // Two images at one scale (image_scale.js): a scrap beside a large leaf goes far below a quarter.
+                var pair = document.querySelector('.' + vid);
+                pair = pair && pair.closest && pair.closest('[data-scale-pair]');
                 window.__msViewers[vid] = createManuscriptViewer({
+                    minZoom: pair ? 0.02 : undefined,
                     imageSelector: '.' + vid + ' .zoomable-image',
                     containerSelector: '.' + vid + ' .image-container',
                     zoomLabelSelector: '.' + vid + ' .zoom-level-label',
@@ -435,6 +440,10 @@ class AnchorViewer:
         self._source_user_override: bool = bool(source_user_override)
         AnchorViewer._instance_seq += 1
         self._viewer_id: str = f"avc{AnchorViewer._instance_seq}"
+        # The scale bar and the measuring tool (web/components/image_scale.py). With them the zoom is the
+        # browser's alone: two images at one scale are zoomed there, so the server keeps 100% and pushes none.
+        self._scaled: bool = image_scale.image_scale_enabled()
+        self._scale_page: Optional[Any] = None   # the page whose image is shown
 
         # Latest-wins folio-navigation generation: a newer
         # update_content() supersedes any in-flight one so rapid prev/next
@@ -488,10 +497,20 @@ class AnchorViewer:
         # mv.reset() already zeroes the JS rotation; sync the
         # Python state so the next rotate starts from 0 and the % label is right.
         self._rotation = 0
+        if self._scaled:
+            ui.run_javascript(
+                f"(function(){{ var mv=(window.__msViewers||{{}})['{self._viewer_id}']; if(mv) mv.reset();"
+                f" if(window.imageScale) window.imageScale.reset('{self._viewer_id}'); }})();"
+            )
+            return
         ui.run_javascript(
             f"(function(){{ var mv=(window.__msViewers||{{}})['{self._viewer_id}']; if(mv) mv.reset(); }})();"
         )
         self._apply_transform()
+
+    def _zoom_js(self, call: str) -> str:
+        """A zoom button's click with the image scale on, in the browser. *call*: ``zoomIn`` or ``zoomOut``."""
+        return f"() => {{ const mv = (window.__msViewers || {{}})['{self._viewer_id}']; if (mv) mv.{call}(); }}"
 
     # ──────────────────────────────────────────────────────────────────────────
     # Rotation + fullscreen (parity with /browse + desktop)
@@ -683,6 +702,7 @@ class AnchorViewer:
             f'class="zoomable-image" '
             f'style="transform: translate(0px,0px) rotate({self._rotation}deg) scale({self._zoom}); cursor: grab;" '
             f'draggable="false" '
+            f'{image_scale.image_attr(self._scale_page) + " " if self._scale_page is not None else ""}'
             f'onload="this.classList.add(\'is-loaded\');if(window.__msInitViewer) window.__msInitViewer(\'{self._viewer_id}\')" '
             f'onerror="this.classList.add(\'is-loaded\')" '
             f'/>'
@@ -752,6 +772,7 @@ class AnchorViewer:
                     self._skeleton = ui.element("div").classes("anchor-viewer-skeleton")
                     self._img_html_elem: Optional[Any] = None
                     self._error_elem: Optional[Any] = None
+                image_scale.row(named=True)
 
                 # Controls bar (below image, full width).
                 # #41: folio arrows follow the UI reading direction, mirroring the
@@ -796,7 +817,7 @@ class AnchorViewer:
                     # bring the Lab/Compare viewer to parity with /browse + desktop).
                     with ui.row().classes("gap-1 items-center"):
                         _zoom_out_btn = (
-                            ui.button(icon="remove", on_click=self.zoom_out, color=None)
+                            ui.button(icon="remove", on_click=None if self._scaled else self.zoom_out, color=None)
                             .props(f'flat round dense aria-label="{tr("Zoom out")}"')
                             .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
@@ -807,11 +828,14 @@ class AnchorViewer:
                         )
 
                         _zoom_in_btn = (
-                            ui.button(icon="add", on_click=self.zoom_in, color=None)
+                            ui.button(icon="add", on_click=None if self._scaled else self.zoom_in, color=None)
                             .props(f'flat round dense aria-label="{tr("Zoom in")}"')
                             .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Zoom in")).bind_visibility_from(_zoom_in_btn)
+                        if self._scaled:
+                            _zoom_out_btn.on("click", js_handler=self._zoom_js("zoomOut"))
+                            _zoom_in_btn.on("click", js_handler=self._zoom_js("zoomIn"))
 
                         _rotate_left_btn = (
                             ui.button(icon="rotate_left", on_click=self.rotate_left, color=None)
@@ -835,6 +859,12 @@ class AnchorViewer:
                             .classes("gs-on-frame min-h-[44px] min-w-[44px]")
                         )
                         ui.tooltip(tr("Reset View")).bind_visibility_from(_zoom_reset_btn)
+
+                        if self._scaled:
+                            ui.button(icon="straighten", color=None).props(
+                                f'flat round dense aria-label="{tr("Measure")}" data-action="measure"'
+                            ).classes("gs-on-frame min-h-[44px] min-w-[44px]").on(
+                                "click", js_handler=image_scale.toggle_js(self._viewer_id)).tooltip(tr("Measure"))
 
                         # Fullscreen is bound CLIENT-SIDE (js_handler, no on_click) so the
                         # Fullscreen API call stays inside the browser's user-activation
@@ -996,6 +1026,7 @@ class AnchorViewer:
             )
 
         # Render image or error placeholder
+        self._scale_page = page
         if resolved.get("has_image") and resolved.get("img_url"):
             self._show_image(resolved["img_url"])
         else:
@@ -1079,6 +1110,16 @@ class AnchorViewer:
             # the <img> onload (covers a cached image whose onload already fired).
             img_html = self._build_img_html(img_url)
             ui.html(img_html, sanitize=False)
+            if self._scaled:
+                # init() takes the new element's transform for its state; pushing it again 50 ms later, as
+                # below, would undo the zoom the pair has set meanwhile (image_scale.js).
+                ui.run_javascript(
+                    "(function(){ function start(){ if(window.__msInitViewer)"
+                    f" window.__msInitViewer('{self._viewer_id}'); }} start(); setTimeout(start, 50); }})();"
+                )
+                if self._scale_page is not None:
+                    image_scale.show(self._scale_page, self._viewer_id)
+                return
             # State-sync: the per-instance viewer
             # object is reused across folios, so after re-init we MUST push the
             # current Python (rotation, zoom, pan) into mv.state — otherwise a
@@ -1103,6 +1144,7 @@ class AnchorViewer:
 
     def _show_image_error(self) -> None:
         """Show inline broken-image placeholder (no external fetch, no NLI fallback)."""
+        image_scale.show_none(self._viewer_id)
         self._image_container.clear()
         with self._image_container:
             with ui.column().classes("anchor-image-error w-full").style("height:65vh"):
@@ -1111,6 +1153,7 @@ class AnchorViewer:
 
     def _show_boundary(self) -> None:
         """Show 'not found' when browse_resolver returns None (boundary or bad sys_id)."""
+        image_scale.show_none(self._viewer_id)
         self._image_container.clear()
         with self._image_container:
             with ui.column().classes("anchor-image-error w-full").style("height:65vh"):

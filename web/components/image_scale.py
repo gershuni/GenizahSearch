@@ -1,11 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Browse: a scale bar on the image, and a tool that measures on it.
+"""A scale bar on the image, and a tool that measures on it: Browse, and the Joins Lab, whose Compare shows
+two fragments at one scale.
 
 The page is drawn first and the photograph's size, two sidecar reads, comes after it (``show``): off the
 event loop, from ``shared/image_scale.py``, to ``web/static/js/image_scale.js``, which decides whether
 the image that loaded is that photograph and draws the bar and the line. Here is what it draws with: the
 row under the image's tools, the credit, the styles. Nothing of it is on the page while
 ``IMAGE_SCALE_ENABLED`` is off.
+
+Browse has one image. In the Joins Lab each viewer (``web/components/anchor_viewer.py``) names its own: *root*,
+the class of the element with its image, its row and its Measure button. Two viewers inside one element with
+``PAIR_ATTR`` are a pair: at one scale while the size of both photographs is known (``pair_html``).
 """
 from __future__ import annotations
 
@@ -28,6 +33,16 @@ _JS_PATH = Path(__file__).resolve().parents[1] / 'static' / 'js' / 'image_scale.
 #: The tool's button on the image's head, run in the browser.
 TOGGLE_JS = '() => { if (window.imageScale) window.imageScale.toggle(); }'
 
+#: The element that holds two viewers to be shown at one scale, their strip and their switches.
+PAIR_ATTR = 'data-scale-pair'
+#: The switch "Same scale": any button inside that element.
+SAME_ATTR = 'data-scale-do=same'
+
+
+def toggle_js(root: str) -> str:
+    """The Measure button of the viewer *root*."""
+    return f"() => {{ if (window.imageScale) window.imageScale.toggle('{root}'); }}"
+
 _STYLE = '''<style>
     .image-scale { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
     .image-scale > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -46,9 +61,56 @@ _STYLE = '''<style>
     .image-scale-bar { left: 10px; bottom: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-bottom: 6px; }
     .image-scale-bar i { height: 7px; border: 2px solid #fff; border-top: 0; box-sizing: border-box; }
     .image-scale-length[hidden], .image-scale-bar[hidden] { display: none; }
-    html[data-image-scale-on="yes"] .image-container, html[data-image-scale-on="yes"] .image-container * {
+    [data-image-scale-on="yes"] .image-container, [data-image-scale-on="yes"] .image-container * {
         cursor: crosshair !important; touch-action: none !important;
     }
+    .image-scale-bar small { font-size: 0.6875rem; line-height: 1.2; opacity: 0.85; }
+    .image-scale-bar small:empty { display: none; }
+    /* the pair's strip, over the two images: the switch, one bar for both, whose the scale is */
+    .image-scale-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 40px; padding: 4px 16px;
+        border-bottom: 1px solid var(--border-light); background: var(--bg-secondary); color: var(--text-secondary); font-size: 0.875rem; }
+    .image-scale-pair .image-scale-bar { position: static; padding: 0; background: none; color: var(--text-primary); }
+    .image-scale-pair .image-scale-bar i { border-color: currentColor; }
+    .image-scale-same { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 12px; border-radius: 16px;
+        border: 1px solid var(--border-medium, var(--border-light)); background: transparent; color: var(--text-secondary); font: inherit; cursor: pointer; }
+    .image-scale-same .material-icons { font-size: 18px; }
+    .image-scale-same[aria-pressed="true"] { background: var(--primary-ground); border-color: var(--primary-ground); color: var(--text-on-masthead); }
+    .image-scale-same:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+    [data-scale-do="same"]:disabled { opacity: 0.5; cursor: default; }
+    [data-scale-pair]:not([data-scale-same="fgp"]) .image-scale-pair .is-fgp,
+    [data-scale-pair]:not([data-scale-same="hand"]) .image-scale-pair .is-hand { display: none; }
+    /* the Joins Lab's image tab: with one more button its bar keeps its one line; the zoom shows on the image
+       as it changes, as on a phone */
+    .jl-frag .anchor-image-pane:not(:fullscreen) .anchor-controls-bar .zoom-level-label { display: none; }
+    .jl-frag .anchor-image-pane:not(:fullscreen) .anchor-controls-bar .q-btn { min-width: 33px !important; width: 33px; }
+    .jl-frag .image-scale-row .image-scale-close { order: -1; }
+    .jl-frag .image-scale-row p { order: -2; flex: 1 1 calc(100% - 60px); }
+    @media (max-width: 380px) {
+        .jl-frag .anchor-image-pane:not(:fullscreen) .anchor-controls-bar .q-btn { min-width: 29px !important; width: 29px; }
+    }
+    .compare-scale { flex: none; margin-block: -8px; }
+    .compare-same-scale.q-btn { display: none; }
+    .compare-same-scale[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18) !important; }
+    /* where Compare shows the two images alone (common.css, "Compare on a phone") their space is not taken */
+    @media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
+        .compare-same-scale.q-btn { display: inline-flex; }
+        .compare-scale:not(:has(+ .compare-panes.compare-text-shown)) { display: none; }
+        /* one more button, and the viewers' bars keep the lines they had */
+        .compare-panes .anchor-controls-bar .q-btn { min-width: 36px !important; }
+    }
+    @media (max-width: 640px) { .compare-panes .anchor-controls-bar .q-btn { min-width: 29px !important; width: 29px; } }
+    /* the head has no room for one more: the switch is in the strip, with the text */
+    @media (max-width: 379px) { .compare-same-scale.q-btn { display: none; } }
+    /* one of the two whose scale is not known says so where its bar would be */
+    .image-scale-ask { position: absolute; inset-inline: 8px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: center; gap: 4px 10px; margin-inline: auto; width: fit-content; max-width: calc(100% - 16px); padding: 4px 6px 4px 10px;
+        border-radius: 4px; background: rgba(0, 0, 0, 0.78); color: #fff; font-size: 0.8125rem; line-height: 1.3; pointer-events: auto; }
+    .image-scale-ask[hidden] { display: none; }
+    .image-scale-ask button { min-height: 28px; padding: 2px 10px; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 4px;
+        background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    .image-scale-ask button:hover { background: rgba(255, 255, 255, 0.14); }
+    .image-scale-ask button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .image-scale-row { background: var(--image-frame); color: var(--text-on-image-frame); flex: none; }
     .image-scale-row {
         display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px;
         border-top: 1px solid var(--image-frame-line); font-size: 0.875rem; line-height: 1.4;
@@ -120,9 +182,10 @@ def image_attr(page: Any) -> str:
     return f'data-scale-page="{escape(page_key(page), quote=True)}"' if image_scale_enabled() else ''
 
 
-def row_html() -> str:
+def row_html(*, named: bool = False) -> str:
     """The row under the image's tools: what is known of the scale, the measurement, and the scale by
-    hand. ``data-in``: the states of the script that show each part."""
+    hand. ``data-in``: the states of the script that show each part. *named*: the page has no credit of
+    its own for the scale, so the bar on the image names whose it is."""
     def say(states: str, text: str) -> str:
         return f'<p data-in="{states}">{escape(tr(text))}</p>'
 
@@ -130,10 +193,13 @@ def row_html() -> str:
         return f'<button type="button" data-in="{states}" data-scale-do="{act}">{escape(tr(text))}</button>'
 
     length = escape(tr('Length in cm'))
+    more = ''.join(f' data-{key}="{escape(tr(text), quote=True)}"' for key, text in (
+        ('fgp', 'Scale: FGP measurements'), ('hand', 'Scale: set by hand'),
+        ('unknown', 'The scale of this photograph is not known.'), ('ask', 'Set the scale by hand'))) if named else ''
     return (
         f'<div class="image-scale-row browse-frame print-hide" hidden data-state="wait" role="group" '
         f'aria-label="{escape(tr("Measure"), quote=True)}" data-cm="{escape(tr("cm"), quote=True)}" '
-        f'data-mm="{escape(tr("mm"), quote=True)}" data-bar="{escape(tr("Scale: {length}"), quote=True)}">'
+        f'data-mm="{escape(tr("mm"), quote=True)}" data-bar="{escape(tr("Scale: {length}"), quote=True)}"{more}>'
         + say('fgp', 'Drag between two points on the image: the distance, and the angle to the horizontal.')
         + say('none', 'The scale of this photograph is not known. A drag between two points shows the angle to the horizontal.')
         + say('mark', 'Drag along a known length on the ruler in the photograph, and type that length.')
@@ -146,10 +212,23 @@ def row_html() -> str:
           '<i class="material-icons" aria-hidden="true">close</i></button></div>')
 
 
-def row() -> None:
+def row(*, named: bool = False) -> None:
     """Draw the row, closed: the script opens it."""
     if image_scale_enabled():
-        ui.html(row_html(), sanitize=False).classes('w-full')
+        ui.html(row_html(named=named), sanitize=False).classes('w-full')
+
+
+def pair_html() -> str:
+    """The strip of a pair: the switch, one bar for the two images, and whose the scale is."""
+    credit = ''.join(f'<span class="{source}">{escape(tr(text))}</span>' for source, text in (
+        ('is-fgp', 'Scale: FGP measurements'), ('is-hand', 'Scale: set by hand')))
+    return (
+        f'<div class="image-scale-pair print-hide" data-cm="{escape(tr("cm"), quote=True)}" '
+        f'data-mm="{escape(tr("mm"), quote=True)}" data-bar="{escape(tr("Scale: {length}"), quote=True)}">'
+        '<button type="button" class="image-scale-same" data-scale-do="same" aria-pressed="false" disabled>'
+        f'<i class="material-icons" aria-hidden="true">straighten</i>{escape(tr("Same scale"))}</button>'
+        '<div class="image-scale-bar" role="img" hidden><span dir="auto"></span><i></i></div>'
+        f'{credit}</div>')
 
 
 def credit() -> None:
@@ -164,20 +243,30 @@ def payload(page: Any, size: Optional[PhotoSize]) -> dict[str, Any]:
             'size': {'w': round(size.width_mm, 2), 'h': round(size.height_mm, 2)} if size else None}
 
 
-def show(page: Any) -> None:
+def show(page: Any, root: str = '') -> None:
     """The page's image is drawn: find its photograph's size and hand it to the script."""
     if image_scale_enabled():
-        background_tasks.create(_show(page, context.client), name='browse-image-scale')
+        background_tasks.create(_show(page, context.client, root), name='browse-image-scale')
 
 
-async def _show(page: Any, client: Any) -> None:
+def show_none(root: str) -> None:
+    """The viewer *root* has no image to show."""
+    if image_scale_enabled():
+        _send(context.client, {'page': None, 'root': root})
+
+
+async def _show(page: Any, client: Any, root: str = '') -> None:
     try:
         size = await run.io_bound(page_photo_size, page.sys_id, page.p_num, page.total_pages or 0,
                                   volume_suffix=page.volume_suffix or 1)
     except Exception:
         logger.warning('image scale failed for %s p. %s', page.sys_id, page.p_num, exc_info=True)
         size = None
-    data = json.dumps(payload(page, size), ensure_ascii=False)
+    _send(client, {**payload(page, size), **({'root': root} if root else {})})
+
+
+def _send(client: Any, said: dict[str, Any]) -> None:
+    data = json.dumps(said, ensure_ascii=False)
     try:
         client.run_javascript('(function go(n) { if (window.imageScale) window.imageScale.show(' + data + ');'
                               ' else if (n) setTimeout(function () { go(n - 1); }, 100); })(30)')

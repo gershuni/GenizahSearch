@@ -1,0 +1,361 @@
+# -*- coding: utf-8 -*-
+"""Several images with a scale on one page, and two of them at one scale: the Joins Lab's viewer and its
+Compare, in a real browser, headless. The page plays Compare: the viewer's own head and image
+(``web/components/anchor_viewer.py``), the script, the rows and the strip (``web/components/image_scale.py``)
+and the site's stylesheet; the images are from test_image_scale_browser.py's small server.
+
+* two images whose sizes are known are drawn at one scale, both whole; a zoom of one is a zoom of both, and a
+  drag is its own;
+* the switch parts them; another page or another candidate finds the scale anew;
+* where a size is not known the image says so, and a scale set by hand turns the pair on;
+* what belongs to one image (its bar, its row, its line) is not another's;
+* ``scaleOf`` gives the millimetres an image's width covers, and who said so.
+"""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from shared.genizah_translations import TRANSLATIONS
+from shared.image_scale import PhotoSize
+from tests.test_image_scale_browser import _Site, browser, mm, site  # noqa: F401  (two of them fixtures)
+from web.components import anchor_viewer, image_scale
+
+ONE, TWO, ALONE = 'avc901', 'avc902', 'avc903'
+#: The photographs, 800 x 600 pixels each: 20 cm by 15, and one half as wide.
+LARGE, SMALL = PhotoSize(200.0, 150.0), PhotoSize(100.0, 75.0)
+
+
+def _page(name, p_num=1):
+    return SimpleNamespace(sys_id=f'9900000000{name[3:]}0205171', volume_ie='IE1', p_num=p_num, total_pages=2, volume_suffix=1)
+
+
+def _img(name, p_num, src):
+    viewer = anchor_viewer.AnchorViewer.__new__(anchor_viewer.AnchorViewer)
+    viewer._viewer_id, viewer._rotation, viewer._zoom, viewer._scale_page = name, 0, 1.0, _page(name, p_num)
+    return viewer._build_img_html(src)
+
+
+def _viewer(name, src, height='40vh'):
+    return f'''<div class="anchor-viewer-container {name}"><div class="anchor-image-pane">
+      <div class="image-container relative" style="max-height:{height};min-height:0"><div>{_img(name, 1, src)}</div></div>
+      {image_scale.row_html(named=True)}
+      <div class="anchor-controls-bar"><span class="zoom-level-label">100%</span>
+        <button data-action="measure" onclick="({image_scale.toggle_js(name)})()">Measure</button></div></div></div>'''
+
+
+@pytest.fixture
+def open_pair(browser, site, monkeypatch):  # noqa: F811
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+    contexts = []
+
+    def _open(one=LARGE, two=SMALL, *, src_one='/api/image?page=1', src_two='/api/image?page=2', phone=False, hebrew=False,
+              src_alone='/api/image?page=3', context=None):
+        monkeypatch.setattr(image_scale, 'tr', (lambda text: TRANSLATIONS.get(text, text)) if hebrew else str)
+        _Site.page = f'''<!doctype html><html lang="{'he' if hebrew else 'en'}" dir="{'rtl' if hebrew else 'ltr'}"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width"><style>{(_Site_css())}
+            * {{ box-sizing: border-box; }} body {{ margin: 0; font: 14px sans-serif; }}</style>
+          {image_scale.head_html()}{anchor_viewer._VIEWER_HEAD}</head><body>
+          <div id="compare" {image_scale.PAIR_ATTR} style="height:100vh;display:flex;flex-direction:column">
+            <div class="compare-header"><button class="q-btn compare-same-scale" data-scale-do="same">=</button></div>
+            <div class="compare-scale">{image_scale.pair_html()}</div>
+            <div class="compare-panes" style="display:flex;flex-wrap:wrap;align-items:flex-start">
+              <div class="nicegui-column" style="flex:1 1 0%">{_viewer(ONE, src_one)}</div>
+              <div class="nicegui-column" style="flex:1 1 0%" id="two">{_viewer(TWO, src_two)}</div></div></div>
+          <div style="width:380px">{_viewer(ALONE, src_alone, '300px')}</div></body></html>'''
+        if context is None:
+            context = browser.new_context(viewport={'width': 390, 'height': 844} if phone else {'width': 1280, 'height': 800})
+            contexts.append(context)
+        tab = context.new_page()
+        tab.errors = []
+        tab.on('pageerror', lambda e: tab.errors.append(str(e)))
+        tab.goto(site)
+        tell(tab, ONE, one)
+        tell(tab, TWO, two)
+        tab.wait_for_timeout(700)
+        return tab
+
+    yield _open
+    for context in contexts:
+        for tab in context.pages:
+            assert getattr(tab, 'errors', []) == []
+        context.close()
+
+
+def _Site_css():
+    from tests.test_image_scale_browser import STATIC
+    return (STATIC / 'common.css').read_text(encoding='utf-8')
+
+
+def tell(tab, name, size, p_num=1):
+    tab.evaluate('(p) => window.imageScale.show(p)', {**image_scale.payload(_page(name, p_num), size), 'root': name})
+
+
+def turn(tab, name, size, p_num, src):
+    """The viewer goes to another page: its skeleton, then the new image, then what is known of it."""
+    tab.evaluate('''([name, html]) => { const frame = document.querySelector('.' + name + ' .image-container');
+        frame.firstElementChild.remove(); frame.insertAdjacentHTML('afterbegin', '<div class="anchor-viewer-skeleton"></div>');
+        setTimeout(() => { frame.firstElementChild.remove(); frame.insertAdjacentHTML('afterbegin', '<div>' + html + '</div>'); }, 60); }''',
+                 [name, _img(name, p_num, src)])
+    tab.wait_for_timeout(150)
+    if src:
+        tell(tab, name, size, p_num)
+    tab.wait_for_timeout(700)
+
+
+def at(tab, name) -> dict:
+    """The image of *name* as it is on the screen: its width there, its pixels to the millimetre, its bar."""
+    return tab.evaluate('''(name) => { const root = document.querySelector('.' + name), img = root.querySelector('img');
+        const box = img.getBoundingClientRect(), frame = root.querySelector('.image-container').getBoundingClientRect();
+        const seen = (e) => !!e && e.offsetParent !== null, bar = root.querySelector('.image-scale-bar');
+        const known = window.imageScale.scaleOf(img), ask = root.querySelector('.image-scale-ask');
+        return { width: box.width, known, per: known ? box.width / known.mm : null,
+                 whole: box.left >= frame.left - 2 && box.right <= frame.right + 2 && box.top >= frame.top - 2 && box.bottom <= frame.bottom + 2,
+                 fills: Math.max(box.width / frame.width, box.height / frame.height),
+                 middle: [box.x + box.width / 2 - frame.x - frame.width / 2, box.y + box.height / 2 - frame.y - frame.height / 2],
+                 bar: seen(bar) ? bar.querySelector('span').textContent : null, credit: seen(bar) ? bar.querySelector('small').textContent : null,
+                 ask: seen(ask) ? ask.innerText.replace(/\\s+/g, ' ') : null, row: seen(root.querySelector('.image-scale-row')),
+                 label: root.querySelector('.zoom-level-label').textContent,
+                 result: root.querySelector('output').textContent }; }''', name)
+
+
+def pair(tab) -> dict:
+    return tab.evaluate('''() => { const root = document.getElementById('compare'), strip = root.querySelector('.image-scale-pair');
+        const seen = (e) => !!e && e.offsetParent !== null, bar = strip.querySelector('.image-scale-bar');
+        const buttons = [...root.querySelectorAll('[data-scale-do="same"]')], shown = buttons.filter(seen);
+        return { on: shown.map(b => b.getAttribute('aria-pressed')), can: shown.map(b => !b.disabled),
+                 bar: seen(bar) ? bar.querySelector('span').textContent : null, px: bar.querySelector('i').getBoundingClientRect().width,
+                 credit: [...strip.querySelectorAll('.is-fgp, .is-hand')].filter(seen).map(e => e.textContent).join() }; }''')
+
+
+def zoom(tab, name, call):
+    tab.evaluate(f"() => window.__msViewers['{name}'].{call}")
+    tab.wait_for_timeout(500)
+
+
+def drag_half(tab, name):
+    """A level line over half the image's width."""
+    box = tab.locator(f'.{name} img').bounding_box()
+    y = box['y'] + box['height'] / 2
+    tab.mouse.move(box['x'] + box['width'] * 0.25, y)
+    tab.mouse.down()
+    tab.mouse.move(box['x'] + box['width'] * 0.75, y, steps=3)
+    tab.mouse.up()
+
+
+def same_scale(tab):
+    one, two = at(tab, ONE), at(tab, TWO)
+    assert one['per'] == pytest.approx(two['per'], rel=0.005), (one, two)
+    return one, two
+
+
+def test_both_are_drawn_at_one_scale_and_whole(open_pair):
+    tab = open_pair()
+    one, two = same_scale(tab)
+    assert one['width'] == pytest.approx(2 * two['width'], rel=0.005)
+    assert one['whole'] and two['whole']
+    assert one['fills'] == pytest.approx(1, abs=0.02), 'the one that needs the greater reduction fills its frame'
+    now = pair(tab)
+    assert (now['on'], now['can'], now['credit']) == (['true'], [True], 'Scale: FGP measurements')
+    assert now['px'] == pytest.approx(mm(now['bar']) * one['per'], rel=0.01)
+    assert (one['bar'], two['bar']) == (None, None), 'one bar for both'
+
+
+def test_a_zoom_of_one_is_a_zoom_of_both_and_a_drag_is_its_own(open_pair):
+    tab = open_pair()
+    before, _ = same_scale(tab)
+    zoom(tab, TWO, 'zoomIn()')
+    one, two = same_scale(tab)
+    assert one['per'] == pytest.approx(1.5 * before['per'], rel=0.005)
+    box = tab.locator(f'.{ONE} .image-container').bounding_box()
+    tab.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    tab.mouse.wheel(0, -300)
+    tab.wait_for_timeout(500)
+    wheeled, _ = same_scale(tab)
+    assert wheeled['per'] > one['per']
+    assert wheeled['label'] == f"{round(tab.evaluate('() => window.__msViewers.%s.state.scale' % ONE) * 100)}%"
+    still = at(tab, TWO)['middle']
+    tab.mouse.down()
+    tab.mouse.move(box['x'] + box['width'] / 2 + 40, box['y'] + box['height'] / 2 + 10, steps=4)
+    tab.mouse.up()
+    tab.wait_for_timeout(400)
+    assert at(tab, ONE)['middle'][0] == pytest.approx(wheeled['middle'][0] + 40, abs=1.5)
+    assert at(tab, TWO)['middle'] == still
+    same_scale(tab)
+
+
+def test_reset_shows_both_whole_again(open_pair):
+    tab = open_pair()
+    first, _ = same_scale(tab)
+    zoom(tab, ONE, 'zoomBy(4)')
+    tab.evaluate(f"() => {{ window.__msViewers['{TWO}'].reset(); window.imageScale.reset('{TWO}'); }}")
+    tab.wait_for_timeout(500)
+    one, two = same_scale(tab)
+    assert one['per'] == pytest.approx(first['per'], rel=0.005) and one['whole'] and two['whole']
+    assert tab.evaluate(f"() => window.imageScale.reset('{ALONE}')") is False
+
+
+def test_a_rotated_leaf_still_fits(open_pair):
+    tab = open_pair()
+    before, _ = same_scale(tab)
+    zoom(tab, ONE, 'setRotation(90)')
+    one, two = at(tab, ONE), at(tab, TWO)
+    assert one['whole'] and two['whole']
+    # on its side, the 200 mm stand upright: the image's width on the screen is its 150 mm
+    assert one['width'] / 150 == pytest.approx(two['per'], rel=0.005)
+    assert two['per'] < before['per']
+
+
+def test_the_switch_parts_them_and_joins_them_again(open_pair):
+    tab = open_pair()
+    first, _ = same_scale(tab)
+    tab.click('.image-scale-same')
+    tab.wait_for_timeout(500)
+    one, two = at(tab, ONE), at(tab, TWO)
+    assert pair(tab)['on'] == ['false'] and pair(tab)['bar'] is None
+    assert two['width'] == pytest.approx(one['width'], rel=0.005), 'each as it is without the other'
+    assert one['bar'] and two['bar'], 'and each with its own bar'
+    assert two['credit'] == 'Scale: FGP measurements'
+    zoom(tab, ONE, 'zoomIn()')
+    assert at(tab, TWO)['width'] == pytest.approx(two['width'], rel=0.005)
+    tab.click('.image-scale-same')
+    tab.wait_for_timeout(500)
+    again, _ = same_scale(tab)
+    assert again['per'] == pytest.approx(first['per'], rel=0.005)
+
+
+def test_another_page_finds_the_scale_anew(open_pair):
+    tab = open_pair()
+    zoom(tab, ONE, 'zoomIn()')
+    turn(tab, TWO, PhotoSize(400.0, 300.0), 2, '/api/image?page=4')
+    one, two = same_scale(tab)
+    assert two['known'] == {'mm': pytest.approx(400), 'by': 'fgp'}
+    assert one['whole'] and two['whole'] and two['fills'] == pytest.approx(1, abs=0.02)
+
+
+def test_a_page_of_unknown_size_leaves_the_other_as_it_is_alone(open_pair):
+    tab = open_pair(two=PhotoSize(400.0, 300.0))
+    assert at(tab, ONE)['fills'] < 0.6
+    turn(tab, TWO, None, 2, '/api/image?page=5')
+    one, two = at(tab, ONE), at(tab, TWO)
+    assert one['label'] == '100%' and one['bar']
+    assert two['known'] is None and two['bar'] is None
+    assert two['ask'] == 'The scale of this photograph is not known. Set the scale by hand'
+    assert (pair(tab)['on'], pair(tab)['can'], pair(tab)['credit']) == (['false'], [False], '')
+    zoom(tab, ONE, 'zoomIn()')
+    assert at(tab, TWO)['width'] == pytest.approx(two['width'], rel=0.005), 'the zoom is separate'
+    turn(tab, TWO, SMALL, 1, '/api/image?page=2')
+    same_scale(tab)
+
+
+def test_a_page_with_no_image_leaves_the_other_as_it_is_alone(open_pair):
+    tab = open_pair(two=PhotoSize(400.0, 300.0))
+    tab.evaluate(f"() => {{ document.querySelector('.{TWO} img').remove(); }}")
+    tab.evaluate('(p) => window.imageScale.show(p)', {'page': None, 'root': TWO})
+    tab.wait_for_timeout(500)
+    assert at(tab, ONE)['label'] == '100%'
+    assert tab.locator(f'.{TWO} .image-scale').count() == 0
+
+
+@pytest.mark.parametrize('hebrew', [False, True])
+def test_a_scale_by_hand_turns_the_pair_on(open_pair, hebrew):
+    tab = open_pair(two=None, hebrew=hebrew)
+    tab.click(f'.{TWO} .image-scale-ask button')
+    assert at(tab, TWO)['row'] and not at(tab, ONE)['row']
+    assert at(tab, TWO)['ask'] is None
+    drag_half(tab, TWO)
+    tab.keyboard.type('5')                    # half the image: 5 cm
+    tab.keyboard.press('Enter')
+    tab.wait_for_timeout(600)
+    one, two = same_scale(tab)
+    assert two['known'] == {'mm': pytest.approx(100, rel=0.01), 'by': 'hand'}
+    assert not two['row'], 'the tool closes once it has done what it was opened for'
+    now = pair(tab)
+    assert now['on'] == ['true'] and now['credit'] == ('קנה מידה: כיול ידני' if hebrew else 'Scale: set by hand')
+
+
+def test_a_scale_by_hand_turns_the_switch_on_that_was_off(open_pair):
+    tab = open_pair()
+    tab.click('.image-scale-same')
+    turn(tab, TWO, None, 2, '/api/image?page=6')
+    tab.click(f'.{TWO} .image-scale-ask button')
+    drag_half(tab, TWO)
+    tab.keyboard.type('4')
+    tab.keyboard.press('Enter')
+    tab.wait_for_timeout(600)
+    assert pair(tab)['on'] == ['true']
+    same_scale(tab)
+
+
+def test_a_scale_by_hand_reaches_the_same_photograph_in_another_viewer(open_pair):
+    """The lab's own image is Compare's first, in another size: what is set or removed there holds here at once."""
+    tab = open_pair(one=None, src_alone='/api/image?page=1&w=400&h=300')
+    tell(tab, ALONE, None)
+    tab.wait_for_timeout(600)
+    assert at(tab, ALONE)['known'] is None
+    tab.click(f'.{ONE} .image-scale-ask button')
+    drag_half(tab, ONE)
+    tab.keyboard.type('5')
+    tab.keyboard.press('Enter')
+    tab.wait_for_timeout(300)
+    known = {'mm': pytest.approx(100, rel=0.01), 'by': 'hand'}
+    assert (at(tab, ONE)['known'], at(tab, ALONE)['known']) == (known, known)
+    assert at(tab, ALONE)['credit'] == 'Scale: set by hand'
+    assert at(tab, TWO)['known'] == {'mm': 100, 'by': 'fgp'}, 'another photograph'
+    tab.click(f'.{ONE} [data-action="measure"]')
+    tab.click(f'.{ONE} [data-scale-do="forget"]')
+    tab.wait_for_timeout(300)
+    assert (at(tab, ONE)['known'], at(tab, ALONE)['known']) == (None, None)
+
+
+def test_what_is_measured_on_one_image_is_not_on_another(open_pair):
+    tab = open_pair()
+    tell(tab, ALONE, LARGE)
+    tab.wait_for_timeout(600)
+    tab.click(f'.{ONE} [data-action="measure"]')
+    drag_half(tab, ONE)
+    assert at(tab, ONE)['result'] == '10.0 cm · 0.0°'
+    for other in (TWO, ALONE):
+        assert (at(tab, other)['row'], at(tab, other)['result']) == (False, '')
+        assert tab.evaluate(f"() => getComputedStyle(document.querySelector('.{other} img')).cursor") != 'crosshair'
+    same_scale(tab)
+    # the image that stands alone has a bar of its own, and says whose the scale is
+    assert (at(tab, ALONE)['bar'], at(tab, ALONE)['credit']) == ('5 cm', 'Scale: FGP measurements')
+    tab.click(f'.{ONE} .image-scale-close')
+    assert not at(tab, ONE)['row']
+
+
+def test_a_scrap_beside_a_large_leaf(open_pair):
+    """The scrap goes far below a quarter of its frame, where a viewer alone would stop."""
+    tab = open_pair(one=PhotoSize(600.0, 450.0), two=PhotoSize(60.0, 45.0))
+    one, two = same_scale(tab)
+    assert one['whole'] and two['width'] == pytest.approx(one['width'] / 10, rel=0.01)
+    zoom(tab, ONE, 'zoomIn()')
+    same_scale(tab)
+
+
+def test_on_a_phone_the_images_keep_their_room(open_pair):
+    tab = open_pair(phone=True)
+    one, two = same_scale(tab)
+    assert not tab.locator('.image-scale-pair').is_visible(), 'the strip would take the images\' room'
+    assert (pair(tab)['on'], pair(tab)['can']) == (['true'], [True]), 'its switch is in the head'
+    assert one['bar'] and one['credit'] == two['credit'] == 'Scale: FGP measurements'
+    tab.click('.compare-same-scale')
+    tab.wait_for_timeout(500)
+    assert at(tab, ONE)['width'] == pytest.approx(at(tab, TWO)['width'], rel=0.005)
+
+
+def test_the_window_can_change_its_size(open_pair):
+    tab = open_pair()
+    tab.set_viewport_size({'width': 900, 'height': 500})
+    tab.wait_for_timeout(600)
+    one, two = same_scale(tab)
+    assert one['whole'] and one['fills'] == pytest.approx(1, abs=0.02)
+
+
+def test_scale_of_gives_the_image_its_millimetres(open_pair):
+    tab = open_pair(two=None)
+    assert at(tab, ONE)['known'] == {'mm': pytest.approx(200), 'by': 'fgp'}
+    assert at(tab, TWO)['known'] is None
+    assert tab.evaluate('() => [window.imageScale.scaleOf(null), window.imageScale.scaleOf(document.createElement("img"))]') == [None, None]

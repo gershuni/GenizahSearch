@@ -39,6 +39,7 @@ from nicegui import run, ui
 from shared.fragment_details import domain_labels, info_line
 from shared.joins_lab import Candidate, TRIAGE_ICONS, badge_and_tooltip
 from web.clipboard import copy_text_to_clipboard
+from web.components import image_scale
 from web.components.anchor_viewer import AnchorViewer
 from web.components.candidate_grid import build_browse_url
 from web.components.candidate_cards import MARK_WORDS
@@ -823,6 +824,10 @@ def create_compare_modal(
             "height:100vh; max-height:100vh;"
             " display:flex; flex-direction:column; overflow:hidden;"
         ) as card:
+            # The two images at one scale (web/components/image_scale.py): nothing while it is off.
+            scaled = image_scale.image_scale_enabled()
+            if scaled:
+                card.props(image_scale.PAIR_ATTR)
             # ── Header bar ───────────────────────────────────────────────────
             # compare-header: on a phone its two icon-only buttons go dense so
             # the row stays one row (common.css, "Compare on a phone").
@@ -905,6 +910,15 @@ def create_compare_modal(
                     .tooltip(tr("Show text"))
                 )
 
+                # A phone has no room for the strip under the head: its switch is here.
+                if scaled:
+                    (
+                        ui.button(icon="straighten", color=None)
+                        .props(f'flat dense round {image_scale.SAME_ATTR} aria-label="{tr("Same scale")}"')
+                        .classes("text-white compare-same-scale")
+                        .tooltip(tr("Same scale"))
+                    )
+
                 # Copy a link to this screen with this pair open (the Lab builds it).
                 if on_copy_link is not None:
                     (
@@ -918,6 +932,9 @@ def create_compare_modal(
                 ui.button(icon="close", on_click=_handle_close).props(
                     "flat dense round"
                 ).classes("text-white")
+
+            if scaled:
+                ui.html(image_scale.pair_html(), sanitize=False).classes("w-full compare-scale")
 
             # ── Two-pane body ─────────────────────────────────────────────────
             # The WHOLE area above the navigation scrolls as ONE

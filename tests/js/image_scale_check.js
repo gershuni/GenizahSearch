@@ -53,6 +53,15 @@ assert.deepEqual([1, 5, 10, 100].map((mm) => s.barText(mm, words)), ['1 mm', '5 
 assert.deepEqual(['5', ' 2.5 ', '2,5', '.5', '0', '', '-1', '5cm', '1e3', '1.2.3', '1,000,000'].map(s.typedMm),
                  [50, 25, 25, 5, null, null, null, null, null, null, null]);
 
+// Two images at one scale: the pixels to the millimetre at which both are whole, or those asked for, within
+// what the viewers can show.
+const side = (one, fit, least = 0.1, most = 8) => ({ one, fit, least, most });
+near(s.together([side(4, 1), side(2, 1)]), 2);             // the second needs the greater reduction
+near(s.together([side(4, 0.25), side(2, 1)]), 1);          // the first: at 1 it is larger than its frame
+near(s.together([side(4, 1), side(2, 1)], 6), 6);          // the reader's zoom
+near(s.together([side(4, 1), side(2, 1)], 40), 16);        // the second is at its most
+near(s.together([side(4, 1), side(2, 1)], 0.01), 0.4);     // the first at its least
+
 // The same image in another size, and another image.
 const at = (more) => s.addressOf('/api/nli_image_by_sysid/990000000010205171?' + more);
 assert.equal(at('page=2&w=400'), at('page=2&w=2000&v=3'));
