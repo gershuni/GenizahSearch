@@ -76,6 +76,13 @@ _STYLE = '''<style>
     .image-scale-same .material-icons { font-size: 18px; }
     .image-scale-same[aria-pressed="true"] { background: var(--primary-ground); border-color: var(--primary-ground); color: var(--text-on-masthead); }
     .image-scale-same:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+    /* the lines of writing drawn on to the edge of each image; one above the other the two have no edge to meet at */
+    .image-scale-guides .is-under { stroke: rgba(0, 0, 0, 0.5); stroke-width: 3; }
+    .image-scale-guides .is-line { stroke: #7fdcff; stroke-width: 1.25; }
+    .image-scale-note { position: absolute; inset-inline: 8px; top: 8px; margin-inline: auto; width: fit-content; max-width: calc(100% - 16px);
+        padding: 4px 10px; border-radius: 4px; background: rgba(0, 0, 0, 0.78); color: #fff; font-size: 0.8125rem; line-height: 1.3; }
+    .image-scale-note[hidden] { display: none; }
+    @media (max-width: 640px) { .is-guides, .image-scale-guides, .image-scale-note { display: none !important; } }
     [data-scale-do="same"]:disabled { opacity: 0.5; cursor: default; }
     [data-scale-pair]:not([data-scale-same="fgp"]) .image-scale-pair .is-fgp,
     [data-scale-pair]:not([data-scale-same="hand"]) .image-scale-pair .is-hand { display: none; }
@@ -92,8 +99,8 @@ _STYLE = '''<style>
         justify-content: space-between; gap: 0 20px; border-bottom: 1px solid var(--border-light); background: var(--bg-secondary); }
     .compare-spacing { display: flex; flex-wrap: wrap; gap: 0 20px; }
     .compare-spacing .jl-spacing { margin: 0; padding-block: 4px; font-size: 0.875rem; }
-    .compare-same-scale.q-btn { display: none; }
-    .compare-same-scale[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18) !important; }
+    :is(.compare-same-scale, .compare-extend-lines).q-btn { display: none; }
+    :is(.compare-same-scale, .compare-extend-lines)[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18) !important; }
     /* where Compare shows the two images alone (common.css, "Compare on a phone") their space is not taken */
     @media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
         .compare-same-scale.q-btn { display: inline-flex; }
@@ -104,6 +111,8 @@ _STYLE = '''<style>
     @media (max-width: 640px) { .compare-panes .anchor-controls-bar .q-btn { min-width: 29px !important; width: 29px; } }
     /* the head has no room for one more: the switch is in the strip, with the text */
     @media (max-width: 379px) { .compare-same-scale.q-btn { display: none; } }
+    /* a phone on its side has the two images side by side, and no strip */
+    @media (min-width: 641px) and (max-height: 520px) and (orientation: landscape) { .compare-extend-lines.q-btn { display: inline-flex; } }
     /* one of the two whose scale is not known says so where its bar would be */
     .image-scale-ask { position: absolute; inset-inline: 8px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center;
         justify-content: center; gap: 4px 10px; margin-inline: auto; width: fit-content; max-width: calc(100% - 16px); padding: 4px 6px 4px 10px;
@@ -226,15 +235,15 @@ def row(*, named: bool = False) -> None:
         ui.html(row_html(named=named), sanitize=False).classes('w-full')
 
 
-def pair_html() -> str:
-    """The strip of a pair: the switch, one bar for the two images, and whose the scale is."""
+def pair_html(more: str = '') -> str:
+    """The strip of a pair: the switch, *more* switches, one bar for the two images, and whose the scale is."""
     credit = ''.join(f'<span class="{source}">{escape(tr(text))}</span>' for source, text in (
         ('is-fgp', 'Scale: FGP measurements'), ('is-hand', 'Scale: set by hand')))
     return (
         f'<div class="image-scale-pair print-hide" data-cm="{escape(tr("cm"), quote=True)}" '
         f'data-mm="{escape(tr("mm"), quote=True)}" data-bar="{escape(tr("Scale: {length}"), quote=True)}">'
         '<button type="button" class="image-scale-same" data-scale-do="same" aria-pressed="false" disabled>'
-        f'<i class="material-icons" aria-hidden="true">straighten</i>{escape(tr("Same scale"))}</button>'
+        f'<i class="material-icons" aria-hidden="true">straighten</i>{escape(tr("Same scale"))}</button>{more}'
         '<div class="image-scale-bar" role="img" hidden><span dir="auto"></span><i></i></div>'
         f'{credit}</div>')
 

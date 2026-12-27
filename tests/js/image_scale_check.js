@@ -55,6 +55,19 @@ assert.deepEqual(['5', ' 2.5 ', '2,5', '.5', '0', '', '-1', '5cm', '1e3', '1.2.3
 
 assert.deepEqual(['10', ' 2 ', '1', '0', '', '-3', '2.5', '100', 'x'].map(s.typedGaps), [10, 2, 0, 0, 0, 0, 0, 0, 0]);
 
+// A line of writing drawn on past the edge of its frame, 400 by 300, whichever way the image lies in it.
+const ends = [[0.7, 0.25, 1, 0], [0.1, 0.25, -1, 0]];
+const onFrame = (view) => s.guidesPath(view, ends, 400, 300).split('M').slice(1).map((l) => l.split('L').map((p) => p.split(' ').map(Number)));
+let [[a, b], [c, d]] = onFrame({ x: 200, y: 150, w: 200, h: 100, a: 1, b: 0, c: 0, d: 1 });
+assert.deepEqual([a, c], [[240, 150], [120, 150]]);            // 0.25 of its width down is half its height
+assert.ok(b[0] > 400 && b[1] === 150 && d[0] < 0 && d[1] === 150);
+[[a, b]] = onFrame({ x: 200, y: 150, w: 200, h: 100, a: 0, b: 2, c: -2, d: 0 });        // a quarter turn, twice as large
+assert.deepEqual(a, [200, 230]);
+assert.ok(b[0] === 200 && b[1] > 300);
+[[a, b]] = onFrame({ x: -900, y: 150, w: 200, h: 100, a: 1, b: 0, c: 0, d: 1 });         // dragged out of the frame: still across it
+assert.ok(a[0] < 0 && b[0] > 400);
+s.turnedRound(ends, 2)[0].forEach((v, i) => near(v, [0.3, 0.25, -1, 0][i]));
+
 // Two images at one scale: the pixels to the millimetre at which both are whole, or those asked for, within
 // what the viewers can show.
 const side = (one, fit, least = 0.1, most = 8) => ({ one, fit, least, most });

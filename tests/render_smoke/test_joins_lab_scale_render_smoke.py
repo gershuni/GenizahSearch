@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Render-smoke: the scale of the images in the Joins Lab: the lab's own image and Compare's two each have
-their Measure button, their row and an image the script finds; Compare is a pair with its switches; and none
+their Measure button, their row and an image the script finds; Compare is a pair with its switches, "Extend the lines" among them where there is a file of the lines; and none
 of it is there while ``IMAGE_SCALE_ENABLED`` is off. What the browser does with them:
 ``tests/test_image_scale_pair_browser.py``.
 """
@@ -15,7 +15,7 @@ from nicegui import ElementFilter, ui
 
 from shared.image_scale import PhotoSize
 from tests.render_smoke.test_joins_lab_render_smoke import _click_element, _load_anchor_and_search, _result_images
-from web.components import anchor_viewer, image_scale
+from web.components import anchor_viewer, image_scale, line_guides
 from web.services import get_service
 
 _UPDATE = anchor_viewer.AnchorViewer.update_content     # the fixture puts a stand-in for it
@@ -39,6 +39,8 @@ def _drawn(user) -> dict:
         'strips': sum('class="image-scale-pair' in text for text in html),
         'pairs': sum(image_scale.PAIR_ATTR in e.props for e in elements),
         'same': [e.props.get('aria-label') for e in elements if e.props.get('data-scale-do') == 'same'],
+        'guides': (sum('data-scale-do="guides"' in text for text in html),
+                   [e.props.get('aria-label') for e in elements if e.props.get('data-scale-do') == 'guides']),
         'images': [text for text in html if 'zoomable-image' in text],
         'server zoom': sum(any(l.type == 'click' and l.handler for l in e._event_listeners.values())
                            for e in elements if e.props.get('aria-label') in ('Zoom in', 'Zoom out')),
@@ -112,3 +114,33 @@ def test_the_script_is_in_the_labs_head_only_while_it_is_on(joins_lab_smoke_runn
         assert ('/static/js/image_scale.js' in user._client._head_html) is on
 
     joins_lab_smoke_runner(driver)
+
+
+class _Places:
+    """The file of the lines, and who asked it for a page."""
+    def __init__(self, there=True):
+        self.there, self.asked = there, []
+
+    def is_available(self):
+        return self.there
+
+    def lines(self, sys_id, ie, p_num):
+        self.asked.append(sys_id)
+        return []
+
+
+@pytest.mark.parametrize('scale, there', [('1', True), ('1', False), ('0', True)])
+def test_compare_can_draw_the_lines_on_where_they_are_known(joins_lab_smoke_runner, monkeypatch, scale, there):
+    """Compare's two images ask for their lines, the lab's own does not; without the file nothing is there."""
+    monkeypatch.setenv('IMAGE_SCALE_ENABLED', scale)
+    places, sent = _Places(there), []
+    monkeypatch.setattr(line_guides, 'get_word_positions_service', lambda: places)
+    monkeypatch.setattr(line_guides, 'payload', lambda page, image, lines: sent.append(image) or {})
+
+    def check(drawn, asked, told):
+        on = scale == '1' and there
+        assert drawn['guides'] == ((1, ['Extend the lines']) if on else (0, []))
+        assert (len(places.asked), len(set(places.asked))) == ((2, 2) if on else (0, 0))
+        assert sent == [{'src': _IMAGE['img_url'], 'from': 'nli'}] * len(places.asked)
+
+    _run(joins_lab_smoke_runner, check)

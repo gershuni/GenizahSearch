@@ -84,7 +84,7 @@ from web.joins_lab_link import (
     same_inputs, share_inputs_from_full_state,
 )
 from web.auth_state import GlobalAuthState, create_login_dialog
-from web.components import image_scale
+from web.components import image_scale, line_guides
 from web.components.anchor_viewer import AnchorViewer, inject_viewer_assets
 from web.components.candidate_grid import (
     ResultsLook, TriageState, build_thumbnail_url, candidates_toolbar, compute_filtered,
@@ -665,7 +665,7 @@ def create_joins_lab_page(
     # goes into the head here for the same reason; it waits for the elements.
     ui.add_head_html(_ANCHOR_STRIP_HEAD)
     # The scale of the images, and Compare's two at one scale: '' while IMAGE_SCALE_ENABLED is off.
-    if scale_head := image_scale.head_html():
+    if scale_head := image_scale.head_html() + line_guides.head_html():
         ui.add_head_html(scale_head)
 
     # -----------------------------------------------------------------------

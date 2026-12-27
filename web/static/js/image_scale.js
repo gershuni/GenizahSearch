@@ -83,6 +83,22 @@
     return /^\d{1,2}$/.test(typed) && +typed >= 2 ? +typed : 0;
   }
 
+  // The lines of writing drawn on to the edge of the frame *wide* by *high*, as an SVG path. *ends*: where each
+  // line's writing ends and the way it goes on, [x, y, dx, dy] in shares of the image's width.
+  function guidesPath(view, ends, wide, high) {
+    var aspect = view.w / view.h;
+    return ends.map(function (e) {
+      var a = toFrame(view, [e[0], e[1] * aspect]), b = toFrame(view, [e[0] + e[2], (e[1] + e[3]) * aspect]);
+      var far = (wide + high + Math.hypot(a[0] - wide / 2, a[1] - high / 2)) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
+      return 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + 'L' + (a[0] + (b[0] - a[0]) * far).toFixed(1) + ' ' + (a[1] + (b[1] - a[1]) * far).toFixed(1);
+    }).join('');
+  }
+
+  // The same ends on the image turned upside down.
+  function turnedRound(ends, aspect) {
+    return ends.map(function (e) { return [1 - e[0], 1 / aspect - e[1], -e[2], -e[3]]; });
+  }
+
   // A typed length in centimetres, as millimetres; null for anything else.
   function typedMm(text) {
     var typed = String(text).trim().replace(',', '.');
@@ -131,7 +147,7 @@
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { together: together, widthOf: widthOf, barFor: barFor, toFrame: toFrame, toImage: toImage, zoomOf: zoomOf, lineOf: lineOf,
-                       lengthText: lengthText, barText: barText, typedMm: typedMm, typedGaps: typedGaps, addressOf: addressOf, saidOf: saidOf, Kept: Kept };
+                       lengthText: lengthText, barText: barText, typedMm: typedMm, typedGaps: typedGaps, guidesPath: guidesPath, turnedRound: turnedRound, addressOf: addressOf, saidOf: saidOf, Kept: Kept };
   }
   if (typeof document === 'undefined') return;
 
@@ -140,6 +156,7 @@
   var FRAME = '.image-container', IMAGE = '.image-container img[data-scale-page]', ROW = '.image-scale-row';
   var PAIR = '[data-scale-pair]';
   var SETTLE = 300;                 // milliseconds in which a load's record comes, if there is one
+  var UNIT = 10000;                 // as UNIT in line_guides.py
   var FOLLOW = 400;                 // for how long after a change the image may still be moving (its transition)
   var REACH = { mouse: 12, touch: 30 };         // how near an end of the line takes hold of it, in pixels
 
@@ -171,7 +188,7 @@
   function Scale(root, name) {
     var S = { page: null, size: null, img: null, frame: null, at: '', aspect: 0, unsure: true, mm: null, by: '',
               on: false, marking: false, asked: false, counting: false, line: null, drag: null, over: null, until: 0, following: false,
-              settling: null, watch: null, sizes: null };
+              settling: null, watch: null, sizes: null, writing: {}, ends: null, endsOf: '' };
     var flags = root === document ? document.documentElement : root;
     var pair = root === document ? null : pairOf(root.closest(PAIR));
 
@@ -256,10 +273,13 @@
       if (!S.over) {
         S.over = document.createElement('div');
         S.over.className = 'image-scale';
-        S.over.innerHTML = '<svg aria-hidden="true"><path class="is-under"/><path class="is-line"/><circle/><circle/></svg>'
+        // The lines first: they pass under the bar, the measuring line and what is said on the image.
+        S.over.innerHTML = (pair ? '<svg class="image-scale-guides" aria-hidden="true"><path class="is-under"/><path class="is-line"/></svg>' : '')
+          + '<svg class="image-scale-tool" aria-hidden="true"><path class="is-under"/><path class="is-line"/><circle/><circle/></svg>'
           + '<div class="image-scale-length" dir="auto" aria-hidden="true"></div>'
           + '<div class="image-scale-bar" role="img"><span dir="auto"></span><i></i>' + (root === document ? '' : '<small dir="auto"></small>') + '</div>'
-          + (pair ? '<div class="image-scale-ask" hidden><span></span><button type="button" data-scale-do="mark"></button></div>' : '');
+          + (pair ? '<div class="image-scale-ask" hidden><span></span><button type="button" data-scale-do="mark"></button></div>'
+            + '<div class="image-scale-note" hidden></div>' : '');
       }
       if (S.over.parentNode !== S.frame) S.frame.appendChild(S.over);
       return S.over;
@@ -274,6 +294,7 @@
       over();
       drawBar(v);
       drawAsk();
+      drawGuides(v);
       drawLine(v);
     }
 
@@ -294,8 +315,38 @@
       el.lastChild.textContent = words().ask;
     }
 
+    // The ends of the lines of writing on the image that is there now (line_guides.py): [] where they are not
+    // known, null while that is not known yet. Another library's photograph, or one in other proportions, is
+    // not the one they were found on.
+    function ends() {
+      var got = S.writing[S.page], words = window.wordPositions, now = S.page + ' ' + source();
+      if (!got || S.unsure || !S.img.complete || !S.img.naturalWidth) return null;
+      if (S.endsOf === now) return S.ends;
+      S.endsOf = now; S.ends = [];
+      var from = whose() === 'own' ? got.from : whose(), one = from && Object.prototype.hasOwnProperty.call(got.images, from) ? got.images[from] : null;
+      if (!one || !words || Math.abs(S.aspect / one.aspect - 1) > 0.015) return S.ends;
+      var way = words.wayUp(one.boxes.map(function (b, n) {
+        return { word: true, key: String(n), p: [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]] };
+      }), S.img);
+      var there = one.ends.map(function (e) { return e.map(function (n) { return n / UNIT; }); });
+      S.ends = way > 0 ? there : way ? turnedRound(there, S.aspect) : [];
+      return S.ends;
+    }
+    // Kept by page: the answers come in any order, and may come before the page itself is known here.
+    this.writing = function (payload) { S.writing[payload.page] = payload; S.endsOf = ''; follow(); };
+
+    function drawGuides(v) {
+      var svg = S.over.querySelector('.image-scale-guides');
+      if (!svg) return;
+      var known = pair.guides() ? ends() : null, note = S.over.querySelector('.image-scale-note');
+      var path = known ? guidesPath(v, known, S.frame.clientWidth, S.frame.clientHeight) : '';
+      set(svg.children[0], 'd', path); set(svg.children[1], 'd', path);
+      note.hidden = !known || !!known.length;
+      if (!note.hidden && !note.textContent) note.textContent = pair.noLines();
+    }
+
     function drawLine(v) {
-      var svg = S.over.firstChild, label = svg.nextSibling, line = S.on ? S.line : null;
+      var svg = S.over.querySelector('.image-scale-tool'), label = svg.nextSibling, line = S.on ? S.line : null;
       svg.style.display = line ? '' : 'none';
       label.hidden = !line || marking();        // its length is the reader's to say
       if (!line) return;
@@ -539,7 +590,7 @@
   function Pair(el) {
     // k: pixels to the millimetre. whole: as first shown, both images whole; the reader has not zoomed. of, ones:
     // the images k was found for, and the room they had.
-    var P = { on: true, linked: false, k: 0, whole: true, of: '', ones: '', busy: false };
+    var P = { on: true, linked: false, k: 0, whole: true, of: '', ones: '', busy: false, guides: false };
 
     function members() { return all.filter(function (one) { return one.pair === self; }); }
 
@@ -598,6 +649,15 @@
       two.forEach(function (one) { one.draw(); });
     }
 
+    // The lines of writing drawn on to the edge of each image: the reader's switch.
+    this.guides = function () { return P.guides; };
+    this.noLines = function () { return el.querySelector('[data-none]').dataset.none; };
+    this.toggleGuides = function () {
+      P.guides = !P.guides;
+      el.querySelectorAll('[data-scale-do="guides"]').forEach(function (b) { set(b, 'aria-pressed', P.guides ? 'true' : 'false'); });
+      members().forEach(function (one) { one.draw(); });
+    };
+
     this.want = function (on) { P.on = on; };
     this.toggle = function () {
       P.on = !P.on;
@@ -645,6 +705,7 @@
   document.addEventListener('click', function (event) {
     var button = event.target.closest && event.target.closest('[data-scale-do]');
     if (!button) return;
+    if (button.dataset.scaleDo === 'guides') { pairOf(button.closest(PAIR)).toggleGuides(); return; }
     if (button.dataset.scaleDo === 'same') { pairOf(button.closest(PAIR)).toggle(); return; }
     var one = owner(button);
     if (one) one.act(button.dataset.scaleDo, button);
@@ -681,6 +742,8 @@
   window.imageScale = {
     show: function (payload) { show(payload, 20); },
     toggle: function (name) { var root = rootOf(name); if (root) scaleIn(root, name).toggle(); },
+    // Where the lines of writing are on the image of the viewer *payload.root* (line_guides.py).
+    writing: function (payload) { var root = rootOf(payload.root); if (root) scaleIn(root, payload.root).writing(payload); },
     // Measure the distance between the lines of writing on the image inside *el*.
     lines: function (el) { all.filter(function (one) { return one.inside(el); }).forEach(function (one) { one.lines(); }); },
     scaleOf: function (img) {

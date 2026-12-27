@@ -3145,6 +3145,7 @@ TRANSLATIONS = {
     "Drag along a line of writing.": "גוררים לאורך שורת כתב.",
 
     # ... and in the Joins Lab, whose Compare shows two fragments at one scale
+    "The lines of this photograph are not known.": "השורות בתצלום הזה אינן ידועות.",
     # ... and the line spacing of its results beside that of the reader's fragment (web/components/line_spacing.py)
     "Line spacing": "מרחק שורות",
     "Similar line spacing": "מרחק שורות דומה",

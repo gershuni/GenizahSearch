@@ -36,10 +36,11 @@ from typing import Any, Callable, Optional
 from nicegui import run, ui
 
 from shared.joins_lab import MARK_A, MARK_B
-from web.components import image_scale
+from web.components import image_scale, line_guides
 from web.components.image_resolution import resolve_external_images, resolve_image_url
 from web.components.result_keys import RESULT_KEY_ATTR, result_key_hint
 from web.components.typography import render_line_numbered_html
+from web.components.word_positions import page_image
 from web.first_hit import reveal_first_hit_js
 from web.hit_marks import marked_html, marked_lines
 from web.translations import in_visitor_language, is_rtl, tr
@@ -368,6 +369,7 @@ class AnchorViewer:
         text_host: Optional[Any] = None,
         reading_of: Optional[Callable[[str, Optional[int]], tuple]] = None,
         arrow_keys: bool = False,
+        line_ends: bool = False,
     ) -> None:
         self._sys_id = sys_id
         self._fl_id = fl_id
@@ -401,6 +403,9 @@ class AnchorViewer:
         # Compare: Shift with an arrow key presses this viewer's folio buttons
         # (web/components/result_keys.py), and their tooltips say so. Default False.
         self._arrow_keys: bool = arrow_keys
+        # Compare: its switch draws the lines of writing on to the image's edge (web/components/line_guides.py).
+        self._line_ends: bool = line_ends
+        self._shown_image: dict = {}             # whose image is shown (word_positions.page_image)
         # What the page on show is, for a caller that draws its own heading, folio arrows
         # or text beside the image: set before on_page_loaded is called.
         self.page_text: str = ""
@@ -1028,6 +1033,7 @@ class AnchorViewer:
         # Render image or error placeholder
         self._scale_page = page
         if resolved.get("has_image") and resolved.get("img_url"):
+            self._shown_image = page_image(page, resolved) if self._line_ends else {}
             self._show_image(resolved["img_url"])
         else:
             self._show_image_error()
@@ -1119,6 +1125,8 @@ class AnchorViewer:
                 )
                 if self._scale_page is not None:
                     image_scale.show(self._scale_page, self._viewer_id)
+                    if self._line_ends:
+                        line_guides.show(self._scale_page, self._shown_image, self._viewer_id)
                 return
             # State-sync: the per-instance viewer
             # object is reused across folios, so after re-init we MUST push the

@@ -39,7 +39,7 @@ from nicegui import run, ui
 from shared.fragment_details import domain_labels, info_line
 from shared.joins_lab import Candidate, TRIAGE_ICONS, badge_and_tooltip
 from web.clipboard import copy_text_to_clipboard
-from web.components import image_scale
+from web.components import image_scale, line_guides
 from web.components.anchor_viewer import AnchorViewer
 from web.components.candidate_grid import build_browse_url
 from web.components.candidate_cards import MARK_WORDS
@@ -621,6 +621,7 @@ def create_compare_modal(
                     on_page_loaded=_make_cand_page_hook(cand),
                     reading_of=partial(reading_of, cand) if reading_of is not None else None,
                     arrow_keys=True,
+                    line_ends=True,
                 )
             # Replace the stored viewer ref
             if _cand_viewer_ref:
@@ -933,6 +934,7 @@ def create_compare_modal(
                         .classes("text-white compare-same-scale")
                         .tooltip(tr("Same scale"))
                     )
+                    line_guides.head_switch()
 
                 # Copy a link to this screen with this pair open (the Lab builds it).
                 if on_copy_link is not None:
@@ -950,7 +952,7 @@ def create_compare_modal(
 
             if scaled:
                 with ui.element("div").classes("w-full compare-scale"):
-                    ui.html(image_scale.pair_html(), sanitize=False)
+                    ui.html(image_scale.pair_html(line_guides.switch_html()), sanitize=False)
                     if draw_spacing is not None:
                         _spacing_box_ref.append(ui.element("div").classes("compare-spacing"))
 
@@ -1052,6 +1054,7 @@ def create_compare_modal(
                             suppress_shelfmark_header=True,
                             image_max_height="40vh",
                             on_page_loaded=_on_anchor_page_loaded,
+                            line_ends=True,
                         )
                         _anchor_viewer_ref.append(anchor_viewer)
 

@@ -125,9 +125,10 @@ Curated pointers, not a listing.
   ([web/components/puzzle_true_size.py](../../web/components/puzzle_true_size.py) with
   `web/static/js/puzzle_true_size.js`, which the canvas script calls at three points; only the switch "Same
   scale" is saved with a puzzle).
-  Its switch "Extend the lines" draws a photograph's lines of writing on past each fragment's edges
-  ([web/components/puzzle_line_guides.py](../../web/components/puzzle_line_guides.py) with
-  `web/static/js/puzzle_line_guides.js`), from the outlines in `word_positions.db`; nothing of them is kept with a puzzle.
+  [shared/line_guides.py](../../shared/line_guides.py) says where a photograph's lines go on past the writing,
+  for Compare's switch "Extend the lines" ([web/components/line_guides.py](../../web/components/line_guides.py));
+  the Puzzle's own is [web/components/puzzle_line_guides.py](../../web/components/puzzle_line_guides.py) with
+  `web/static/js/puzzle_line_guides.js`.
   While Browse's measuring tool is on, a press on a line of writing measures the line, and the page is given in figures:
   [shared/line_measure.py](../../shared/line_measure.py) is the geometry alone (lines, columns, spacing, written
   area, from the outlines in `word_positions.db`), and [shared/fgp_writing.py](../../shared/fgp_writing.py) has

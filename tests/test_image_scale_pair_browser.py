@@ -9,6 +9,8 @@ and the site's stylesheet; the images are from test_image_scale_browser.py's sma
 * the switch parts them; another page or another candidate finds the scale anew;
 * where a size is not known the image says so, and a scale set by hand turns the pair on;
 * what belongs to one image (its bar, its row, its line) is not another's;
+* a switch draws the lines of writing on to the edge of each image, and they go with it; where they are not
+  known the image says so;
 * ``scaleOf`` gives the millimetres an image's width covers, and who said so.
 """
 from __future__ import annotations
@@ -20,7 +22,7 @@ import pytest
 from shared.genizah_translations import TRANSLATIONS
 from shared.image_scale import PhotoSize
 from tests.test_image_scale_browser import _Site, browser, mm, site  # noqa: F401  (two of them fixtures)
-from web.components import anchor_viewer, image_scale, line_spacing
+from web.components import anchor_viewer, image_scale, line_guides, line_spacing
 
 ONE, TWO, ALONE = 'avc901', 'avc902', 'avc903'
 #: The photographs, 800 x 600 pixels each: 20 cm by 15, and one half as wide.
@@ -48,18 +50,22 @@ def _viewer(name, src, height='40vh'):
 @pytest.fixture
 def open_pair(browser, site, monkeypatch):  # noqa: F811
     monkeypatch.setenv('IMAGE_SCALE_ENABLED', '1')
+    monkeypatch.setenv('WORD_POSITIONS_ENABLED', '1')
+    monkeypatch.setattr(line_guides, 'get_word_positions_service', lambda: SimpleNamespace(is_available=lambda: True))
     contexts = []
 
     def _open(one=LARGE, two=SMALL, *, src_one='/api/image?page=1', src_two='/api/image?page=2', phone=False, hebrew=False,
               src_alone='/api/image?page=3', context=None):
-        monkeypatch.setattr(image_scale, 'tr', (lambda text: TRANSLATIONS.get(text, text)) if hebrew else str)
+        for module in (image_scale, line_guides):
+            monkeypatch.setattr(module, 'tr', (lambda text: TRANSLATIONS.get(text, text)) if hebrew else str)
         _Site.page = f'''<!doctype html><html lang="{'he' if hebrew else 'en'}" dir="{'rtl' if hebrew else 'ltr'}"><head><meta charset="utf-8">
           <meta name="viewport" content="width=device-width"><style>{(_Site_css())}
             * {{ box-sizing: border-box; }} body {{ margin: 0; font: 14px sans-serif; }}</style>
-          {image_scale.head_html()}{anchor_viewer._VIEWER_HEAD}</head><body>
+          {image_scale.head_html()}{line_guides.head_html()}{anchor_viewer._VIEWER_HEAD}</head><body>
           <div id="compare" {image_scale.PAIR_ATTR} style="height:100vh;display:flex;flex-direction:column">
-            <div class="compare-header"><button class="q-btn compare-same-scale" data-scale-do="same">=</button></div>
-            <div class="compare-scale">{image_scale.pair_html()}</div>
+            <div class="compare-header"><button class="q-btn compare-same-scale" data-scale-do="same">=</button>
+              <button class="q-btn compare-extend-lines" data-scale-do="guides">=</button></div>
+            <div class="compare-scale">{image_scale.pair_html(line_guides.switch_html())}</div>
             <div class="compare-panes" style="display:flex;flex-wrap:wrap;align-items:flex-start">
               <div class="nicegui-column" style="flex:1 1 0%">{_viewer(ONE, src_one)}</div>
               <div class="nicegui-column" style="flex:1 1 0%" id="two">{_viewer(TWO, src_two)}</div></div></div>
@@ -430,3 +436,164 @@ def test_scale_of_gives_the_image_its_millimetres(open_pair):
     assert at(tab, ONE)['known'] == {'mm': pytest.approx(200), 'by': 'fgp'}
     assert at(tab, TWO)['known'] is None
     assert tab.evaluate('() => [window.imageScale.scaleOf(null), window.imageScale.scaleOf(document.createElement("img"))]') == [None, None]
+
+
+# ---- the lines of writing, drawn on to the edge ----
+
+def writing(tab, name, *, p_num=1, whose='own', aspect=4 / 3, lines=(0.2, 0.3)):
+    """What the website sends of the lines on the image of *name*: level ones, from 0.2 to 0.8 of its width."""
+    ends = [e for y in lines for e in ([8000, round(y * 10000), 10000, 0], [2000, round(y * 10000), -10000, 0])]
+    images = {'nli': {'aspect': aspect, 'boxes': [], 'ends': ends}} if lines else {}
+    tab.evaluate('(p) => window.imageScale.writing(p)',
+                 {'root': name, 'page': image_scale.page_key(_page(name, p_num)), 'from': 'nli' if whose == 'own' else whose, 'images': images})
+    tab.wait_for_timeout(500)
+
+
+def guides(tab, name) -> dict:
+    """The guides of *name*: each line's beginning and end, and what the image says instead; from the
+    middle of its frame, as ``at``'s ``middle``."""
+    return tab.evaluate('''(name) => { const over = document.querySelector('.' + name + ' .image-scale'), frame = over.getBoundingClientRect();
+        const svg = over.querySelector('.image-scale-guides'), note = over.querySelector('.image-scale-note');
+        const d = getComputedStyle(svg).display === 'none' ? '' : svg.querySelector('.is-line').getAttribute('d') || '';
+        return { lines: d.split('M').slice(1).map(l => l.split('L').map(p => { const [x, y] = p.split(' ').map(Number); return [x - frame.width / 2, y - frame.height / 2]; })),
+                 half: frame.width / 2, note: note.offsetParent ? note.textContent : null }; }''', name)
+
+
+def test_the_lines_are_drawn_on_to_the_edge_when_the_reader_asks(open_pair):
+    tab = open_pair()
+    writing(tab, ONE)
+    writing(tab, TWO)
+    assert (guides(tab, ONE)['lines'], guides(tab, ONE)['note']) == ([], None), 'off at first'
+    tab.click('.is-guides')
+    tab.wait_for_timeout(100)
+    assert tab.locator('.is-guides').get_attribute('aria-pressed') == 'true'
+    for name in (ONE, TWO):
+        got = guides(tab, name)
+        begins = [begin for begin, _ in got['lines']]
+        shown = at(tab, name)
+        left = shown['middle'][0] - shown['width'] / 2
+        assert [x for x, _ in begins] == pytest.approx([left + shown['width'] * share for share in (0.8, 0.2, 0.8, 0.2)], abs=1.5)
+        assert begins[2][1] - begins[0][1] == pytest.approx(shown['width'] * 0.1, abs=1)
+        assert got['lines'][0][1][0] >= got['half'] and got['lines'][1][1][0] <= -got['half']
+        assert got['note'] is None
+    tab.click('.is-guides')
+    tab.wait_for_timeout(100)
+    assert guides(tab, ONE)['lines'] == guides(tab, TWO)['lines'] == []
+
+
+def test_the_lines_pass_under_the_bar_and_the_words(open_pair):
+    """What is painted later lies above: nothing said on the image is struck through."""
+    tab = open_pair()
+    writing(tab, ONE)
+    tab.click('.is-guides')
+    tab.wait_for_timeout(100)
+    assert len(guides(tab, ONE)['lines']) == 4
+    painted = tab.evaluate("""(name) => [...document.querySelector('.' + name + ' .image-scale').children].map((el) => {
+        const css = getComputedStyle(el);
+        return [el.getAttribute('class'), css.position, css.zIndex];
+    })""", ONE)
+    assert [css for _, *css in painted] == [['absolute', 'auto']] * len(painted), 'their order in the page decides'
+    names = [name for name, *_ in painted]
+    assert names[0] == 'image-scale-guides'
+    assert {'image-scale-tool', 'image-scale-length', 'image-scale-bar', 'image-scale-ask', 'image-scale-note'} == set(names[1:])
+
+
+def test_the_lines_go_with_the_image_until_they_meet(open_pair):
+    tab = open_pair()
+    writing(tab, ONE)
+    writing(tab, TWO)
+    tab.click('.is-guides')
+    tab.wait_for_timeout(100)
+    want, have = guides(tab, ONE)['lines'][0][0][1], guides(tab, TWO)['lines'][0][0][1]
+    assert abs(want - have) > 5
+    box = tab.locator(f'.{TWO} .image-container').bounding_box()
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    tab.mouse.move(x, y)
+    tab.mouse.down()
+    tab.mouse.move(x, y + want - have, steps=4)
+    tab.mouse.up()
+    tab.wait_for_timeout(500)
+    assert guides(tab, TWO)['lines'][0][0][1] == pytest.approx(want, abs=1.5)
+    assert guides(tab, ONE)['lines'][0][0][1] == pytest.approx(want, abs=0.5)
+    zoom(tab, ONE, 'setRotation(90)')
+    (begin, end), *_ = guides(tab, ONE)['lines']
+    assert begin[0] == pytest.approx(end[0], abs=1) and end[1] > begin[1], 'and they turn with it'
+
+
+@pytest.mark.parametrize('why', ['no lines', 'another photograph', 'other proportions', 'no one said whose'])
+def test_an_image_whose_lines_are_not_known_says_so(open_pair, why):
+    tab = open_pair(src_two='/api/image?page=2&said=cambridge' if why == 'another photograph' else
+                    '/api/image?page=2&said=' if why == 'no one said whose' else '/api/image?page=2')
+    writing(tab, ONE)
+    writing(tab, TWO, lines=() if why == 'no lines' else (0.2, 0.3), aspect=0.7 if why == 'other proportions' else 4 / 3)
+    assert guides(tab, TWO)['note'] is None, 'not before the reader asks'
+    tab.click('.is-guides')
+    tab.wait_for_timeout(100)
+    assert (guides(tab, TWO)['lines'], guides(tab, TWO)['note']) == ([], 'The lines of this photograph are not known.')
+    assert len(guides(tab, ONE)['lines']) == 4 and guides(tab, ONE)['note'] is None
+
+
+def test_another_page_has_its_own_lines(open_pair):
+    """The switch stays as it was; nothing is drawn, or said, till the new page's lines come."""
+    tab = open_pair()
+    writing(tab, TWO)
+    tab.click('.is-guides')
+    turn(tab, TWO, SMALL, 2, '/api/image?page=4')
+    assert (guides(tab, TWO)['lines'], guides(tab, TWO)['note']) == ([], None)
+    writing(tab, TWO, p_num=1)
+    assert guides(tab, TWO)['lines'] == [], 'an answer that comes late is not this page\'s'
+    writing(tab, TWO, p_num=2, lines=(0.5,))
+    assert len(guides(tab, TWO)['lines']) == 2
+    writing(tab, TWO, p_num=1)
+    assert len(guides(tab, TWO)['lines']) == 2, 'nor does it take this page\'s away'
+    writing(tab, TWO, p_num=3, lines=(0.1, 0.2, 0.3))
+    turn(tab, TWO, SMALL, 3, '/api/image?page=5')
+    assert len(guides(tab, TWO)['lines']) == 6, 'and one may come before its page'
+
+
+def test_an_image_that_hangs_upside_down_has_its_lines_turned(open_pair):
+    tab = open_pair()
+    tab.click('.is-guides')
+    tab.evaluate('() => { window.wordPositions.wayUp = () => -1; }')
+    writing(tab, ONE, lines=(0.2,))
+    shown, (begin, end) = at(tab, ONE), guides(tab, ONE)['lines'][0]
+    assert begin[0] == pytest.approx(shown['middle'][0] - 0.3 * shown['width'], abs=1.5) and end[0] < begin[0]
+    assert begin[1] == pytest.approx(shown['middle'][1] + (0.375 - 0.2) * shown['width'], abs=1.5)
+    tab.evaluate('() => { window.wordPositions.wayUp = () => 0; }')
+    writing(tab, ONE)
+    assert guides(tab, ONE)['note'] == 'The lines of this photograph are not known.', 'and in doubt there are none'
+
+
+@pytest.mark.parametrize('hebrew', [False, True])
+def test_on_a_phone_the_switch_is_there_only_where_the_images_stand_side_by_side(open_pair, hebrew):
+    tab = open_pair(phone=True, hebrew=hebrew)
+    writing(tab, ONE)
+    seen = "() => [...document.querySelectorAll('[data-scale-do=\"guides\"]')].filter(e => e.offsetParent).map(e => e.className)"
+    assert tab.evaluate(seen) == []
+    tab.set_viewport_size({'width': 844, 'height': 390})
+    tab.wait_for_timeout(300)
+    assert tab.evaluate(seen) == ['q-btn compare-extend-lines']
+    tab.click('.compare-extend-lines')
+    tab.wait_for_timeout(300)
+    assert len(guides(tab, ONE)['lines']) == 4
+    tab.set_viewport_size({'width': 390, 'height': 844})
+    tab.wait_for_timeout(300)
+    assert guides(tab, ONE)['lines'] == [], 'one above the other they have no edge to meet at'
+
+
+def test_a_slow_page_does_not_leave_the_lines_behind(open_pair):
+    """The zoom moves the image over a moment that begins with the first frame, however late that is."""
+    tab = open_pair()
+    writing(tab, ONE)
+    tab.click('.is-guides')
+    tab.add_style_tag(content='.zoomable-image { transition: transform 0.1s ease-out !important; }')
+    tab.wait_for_timeout(500)
+    tab.evaluate('''(name) => new Promise((done) => {
+        new MutationObserver((_all, self) => { self.disconnect(); setTimeout(() => {
+            for (const from = performance.now(); performance.now() - from < 700;);
+            setTimeout(done, 600);
+        }, 0); }).observe(document.querySelector('.' + name + ' img'), { attributes: true });
+        window.__msViewers[name].zoomIn();
+    })''', ONE)
+    shown, ((begin, _end), *_) = at(tab, ONE), guides(tab, ONE)['lines']
+    assert begin[0] == pytest.approx(shown['middle'][0] + 0.3 * shown['width'], abs=1.5)
