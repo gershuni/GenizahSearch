@@ -10,6 +10,8 @@ A comprehensive search interface with:
 - Export capabilities
 """
 
+from functools import partial
+
 from nicegui import ui, run
 from web import io_bound_result
 from web.lists_reads import load_lists_with_items  # the exclusion dialog's "From List" reads, off the loop
@@ -25,7 +27,7 @@ from web.components.typography import h2, h3, h4
 from web.clipboard import copy_text_to_clipboard
 from web.components.filter_panel import (
     build_domain_options, build_author_options, build_work_options,
-    build_filter_summary, has_active_filters, load_history_labels_then, persist_value,
+    build_filter_summary, has_active_filters, load_history_labels_then,
     load_filter_state, consume_incoming_filters, recompute_filter_count,
     corpus_universe, create_filter_handlers, filter_unavailable_message,
     apply_criteria, retire_old_saved_filters, restore_saved_criteria,
@@ -42,7 +44,7 @@ from web.pages.search_state import (
     get_search_history, add_to_search_history,
     delete_search_history_entry, clear_search_history,
     domain_display_name,
-    persist_search_snapshot, clear_search_snapshot, clear_search_filters,
+    persist_page_value, persist_search_snapshot, clear_search_snapshot, clear_search_filters,
     get_search_active_snapshot, drop_results_of_other_readings, restore_search_snapshot, responsa_note_of,
     compact_result_rows, preview_shows_final_rows, engine_mode,
     run_filter_state, apply_run_filter_state, save_post_filters_with_run,
@@ -236,6 +238,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     PAGE_SIZE = 50  # Results per page for pagination
 
     search_state = SearchUIState()
+    persist_value = partial(persist_page_value, search_state)
 
     # Readiness flag for the filter chip bar. `_update_chip_bar` is defined far
     # below (after chip_bar_container is created), but early render-time callbacks
@@ -267,7 +270,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # Resolve which persisted search state, if any, should be reused for this request.
     # Route through safe_user_get so a fresh page handler racing with
     # prune_user_storage degrades to defaults instead of returning 500.
-    from web.safe_storage import safe_user_get as _safe_get, safe_user_set as _safe_set
+    from web.safe_storage import box_saver, page_leaves_no_trace, safe_user_get as _safe_get, safe_user_set as _safe_set
     raw_saved_mode = _safe_get('search_mode', 'exact')
     raw_saved_query = _safe_get('search_query', '')
     saved_preset = _safe_get('search_preset', 30)
@@ -817,7 +820,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             hk_toggle = ui.button(
                                 icon='keyboard', on_click=lambda: _toggle_hebrew_keyboard()
                             ).classes(hebrew_keyboard.NO_CAPTURE_CLASS).props(
-                                f'flat round dense size=sm aria-expanded="false"'
+                                f'flat round dense size=sm aria-expanded="false" data-tour=hebrew-keyboard'
                                 f' aria-label="{tr("Hebrew keyboard")}"'
                             ).tooltip(tr('Hebrew keyboard'))
                         hk_panel = ui.element('div').classes(
@@ -849,9 +852,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         # box's value is saved: on_value_change runs after the value is set
                         # (a raw 'update:model-value' listener and the panel's event both
                         # still see the value before the key).
+                        keep_query = box_saver('search_query', query_input.value or '')
+
                         def _save_query_while_keys_open(_e=None):
                             if hk_state['open']:
-                                _safe_set('search_query', query_input.value or '')
+                                keep_query(query_input.value or '')
                         query_input.on_value_change(_save_query_while_keys_open)
 
                         # --- Live shortcut detection: switch mode when user types prefix + space ---
@@ -879,7 +884,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
                         # Save query on change
                         def save_query():
-                            _safe_set('search_query', query_input.value or '')
+                            keep_query(query_input.value or '')
                         query_input.on('blur', save_query)
 
                     # Refine mode badge + cancel
@@ -937,7 +942,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         mode_select = ui.select(
                             mode_options,
                             value=saved_mode
-                        ).classes('w-64').props(f'outlined dense label="{tr("Mode")}"')
+                        ).classes('w-64').props(f'outlined dense data-tour=catalogue-search label="{tr("Mode")}"')
                         # The Catalog item's tooltip says what it searches, where it is served; the
                         # levels, Fuzzy and Regex are not in the menu (chosen beside it); smaller
                         # lines under Variants and Advanced name what is in them; a line above Title.
@@ -982,7 +987,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                style='color: var(--text-secondary);')
                             sources_select = ui.select(
                                 {k: tr(v) for k, v in _sources_options.items()}, value=saved_sources,
-                            ).classes('w-40').props(f'outlined dense label="{tr("Transcriptions")}"')
+                            ).classes('w-40').props(f'outlined dense data-tour=texts-to-search label="{tr("Transcriptions")}"')
                             ui.tooltip(sources_tooltip(_translations_served))
                         sources_col.set_visibility(saved_mode not in NO_SOURCES_MODES)
                         sources_select.on('update:model-value',
@@ -1030,8 +1035,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         gap_input = ui.number(value=saved_gap, min=0, max=10).classes('w-20').props(f'outlined dense label="{tr("Gap")}"')
                         ui.tooltip(tr('Gap description'))
 
+                        keep_gap = box_saver('search_gap', int(saved_gap or 0))
+
                         def save_gap():
-                            _safe_set('search_gap', int(gap_input.value or 0))
+                            keep_gap(int(gap_input.value or 0))
                         gap_input.on('blur', save_gap)
 
                     # Gap only where the search reads it; Tabular Search only where the text is searched.
@@ -5858,7 +5865,12 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         else:
             stamp = search_runs.new_stamp()
             search_state.last_run = {**search_state.last_run, 'url_stamp': stamp}
+            if of_tour := page_leaves_no_trace():
+                # Goes with its rows, whatever is done with them (persist_search_snapshot), also on the page
+                # a Back brings to the run: it reads the snapshot start_search_run takes.
+                search_state.last_run['of_tour'] = True
             search_run = start_search_run(search_state, stamp)
+            search_run.of_tour = of_tour
             if not search_run.scoped:
                 # A scoped run's address is stamped when it is saved (the end of the
                 # search): a Back before that returns to the address it was started from.
@@ -6356,11 +6368,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # Back to this address shows these rows, cut off ("+"), as the page did.
             if search_run.owner is search_state:
                 try:
-                    persist_search_snapshot(search_state)
-                    # Its query with its rows, as a completed search saves them: the
-                    # query-only Back pairs the two (it matched these rows to an older
-                    # query).
-                    _safe_set('search_query', clean_query)
+                    if not search_run.of_tour:
+                        persist_search_snapshot(search_state)
+                        # Its query with its rows, as a completed search saves them: the query-only
+                        # Back pairs the two (it matched these rows to an older query).
+                        _safe_set('search_query', clean_query)
                     if save_search_run(search_state) and search_run.scoped:
                         # Kept: a scoped run's address is stamped now (Back returns here).
                         _show_search_url(clean_query, mode, url_stamp_of(search_state))
@@ -6517,13 +6529,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         # PostHog event
         from web.analytics import posthog_capture
-        posthog_capture('search_executed', {
-            'query': clean_query[:100],
-            'mode': mode,
-            'result_count': len(results),
-            'duration_seconds': round(total_elapsed, 1),
-            'was_cancelled': False,
-        })
+        if not search_run.of_tour:
+            posthog_capture('search_executed', {
+                'query': clean_query[:100],
+                'mode': mode,
+                'result_count': len(results),
+                'duration_seconds': round(total_elapsed, 1),
+                'was_cancelled': False,
+            })
 
         # URL state persistence: the address the search got when it started, again
         # (a Back finds this run by its code: web/search_bootstrap.py). A scoped run's
@@ -6541,7 +6554,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # internally.
         if _owns_run:
             try:
-                persist_search_snapshot(search_state)
+                if not search_run.of_tour:
+                    persist_search_snapshot(search_state)
                 # The run's own save: its rows are on the page now (search_state).
                 if save_search_run(search_state) and search_run.scoped:
                     _show_search_url(clean_query, mode, url_stamp_of(search_state))
@@ -6553,10 +6567,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # blur-only write at search.py:~401 misses Enter-to-search flows, and the
             # is_back_navigation guard in resolve_search_bootstrap silently fails.
             # This mirrors the query that history.replaceState just stamped into the URL.
-            _safe_set('search_query', clean_query)
+            if not search_run.of_tour:
+                _safe_set('search_query', clean_query)
 
         # Search history -- Refined searches don't enter history
-        if _owns_run and not search_state.refinement_chain:
+        if _owns_run and not search_run.of_tour and not search_state.refinement_chain:
             try:
                 add_to_search_history(
                     query=query_input.value or '',

@@ -32,7 +32,7 @@ from web.home_query import catalogue_has_shelfmark, catalogue_search_target, hom
 from web.catalog_assets import catalog_available
 from web import hebrew_keyboard, video_tour
 from web.components.shelf_pick import browse_url_for_pick, shelf_pick_button
-from web.components import midrash_link
+from web.components import midrash_link, whats_new_sign
 from web.components.mode_list import CATALOG_MODE_TIP
 from web.reading_desk_handoff import choice_limit as desk_choice_limit, open_in_reading_desk
 from web.manuscript_indexing import BODLEIAN_URL, FGP_URL, NLI_URL, PGP_URL
@@ -434,6 +434,7 @@ def create_page():
     _discovery_ready = discovery_available()
     ui.add_css(TOOL_CARD_STYLES)
     ui.add_css(HOME_STYLES)
+    ui.add_css(whats_new_sign.LINE_STYLES)
 
     with ui.column().classes('w-full max-w-7xl mx-auto gap-4 fade-in').mark('home-page'):
 
@@ -526,6 +527,11 @@ def create_page():
 
             # === The corpus in numbers: what the box searches ===
             _corpus_numbers()
+
+        # === What is new, for a reader back after a release ===
+        _signs = whats_new_sign.page_signs()
+        if _signs is not None:
+            _signs.place(lambda: whats_new_sign.home_line(_signs))
 
         # === Two boxes for a visitor with no query ===
         # Each is a question and two answers, the main one first: what the site has (the Start

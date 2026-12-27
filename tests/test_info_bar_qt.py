@@ -23,8 +23,8 @@ from PyQt6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget  # n
 from desktop import index_download, theme  # noqa: E402
 from desktop.index_rebuild_bar import IndexRebuildBar  # noqa: E402
 from desktop.startup_tips import TIPS_BY_KEY, TipStrip  # noqa: E402
-from desktop.update_ui import (  # noqa: E402
-    WHATS_NEW_CONTENT_VERSION, TelemetryConsentBar, UpdateNotificationBar, WhatsNewBar)
+from desktop.update_ui import TelemetryConsentBar, UpdateNotificationBar  # noqa: E402
+from desktop.whats_new_tour import WhatsNewBar  # noqa: E402
 from desktop.widgets.info_bar import InfoBar  # noqa: E402
 
 pytestmark = pytest.mark.gui
@@ -73,7 +73,7 @@ def _window(width=1280, rtl=False, tip="flexible_shelfmark"):
         col.addWidget(getattr(host, name))
     col.addStretch(1)
     host.update.show_update("12.8.0", "https://example.invalid", "")
-    host.whats_new.show_whats_new(WHATS_NEW_CONTENT_VERSION)
+    host.whats_new.show_news(7, "12.7.0")
     host.telemetry.show_reask()
     host.tip.set_tip(TIPS_BY_KEY[tip], "Show me", has_next=True)
     host.index.begin("beside")
@@ -148,7 +148,7 @@ def test_the_text_links_and_close_button_are_the_kinds_text_colour(bars):
     for button in (bars.update.btn_notes, bars.update.btn_dismiss, bars.telemetry.btn_learn_more,
                    bars.telemetry.btn_never, bars.telemetry.btn_dismiss, bars.tip.btn_off, bars.tip.btn_close):
         assert button.palette().buttonText().color() == info_text, button.text()
-    assert bars.whats_new.btn_dismiss.palette().buttonText().color() == \
+    assert bars.whats_new.btn_close.palette().buttonText().color() == \
         QColor(theme.bar_tones(theme.SUCCESS_KIND).text)
     for link in (bars.update.btn_notes, bars.telemetry.btn_never, bars.tip.btn_off):
         assert not link.font().bold(), link.text()
@@ -167,7 +167,7 @@ def test_no_part_of_a_bar_carries_a_style_string_but_its_role_buttons(bars):
 
 
 def test_a_role_button_inside_a_bar_keeps_the_roles_look(bars):
-    for button in (bars.update.btn_download, bars.whats_new.btn_learn_more, bars.telemetry.btn_enable,
+    for button in (bars.update.btn_download, bars.whats_new.btn_tour, bars.telemetry.btn_enable,
                    bars.tip.btn_show):
         assert theme.role_of(button) == theme.PRIMARY_ROLE
         image = button.grab().toImage()
@@ -353,14 +353,15 @@ def test_each_button_of_the_usage_question_sends_its_own_signal_alone(bars, butt
     assert bar.isHidden() == hides
 
 
-@pytest.mark.parametrize("button, signal", [("btn_learn_more", "learn_more"), ("btn_dismiss", "dismissed")])
+@pytest.mark.parametrize("button, signal", [
+    ("btn_tour", "tour_requested"), ("btn_news", "window_requested"), ("btn_close", "dismissed")])
 def test_each_button_of_whats_new_sends_its_own_signal_alone(bars, button, signal):
     bar = bars.whats_new
-    got = _signals_heard(bar, ("learn_more", "dismissed"))
+    got = _signals_heard(bar, ("tour_requested", "window_requested", "dismissed"))
     getattr(bar, button).click()
     _settle()
     assert got == [signal]
-    assert bar.isHidden() == (signal == "dismissed")
+    assert not bar.isHidden()       # its owner takes it away (tests/test_whats_new_tour_qt.py)
 
 
 def test_a_plain_button_given_to_a_bar_takes_the_pointing_hand():

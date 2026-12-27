@@ -31,15 +31,60 @@ from __future__ import annotations
 import logging
 import re
 import uuid as _uuid
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from nicegui import app
+from nicegui.storage import request_contextvar
 
 logger = logging.getLogger(__name__)
 
 
 _SESSION_UUID_KEY = '_session_uuid'
 _SESSION_UUID_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+# Where a page view that must leave no trace keeps its own values: the request's scope, which the
+# page's event handlers share (NiceGUI gives them the page's request) and which goes with the page.
+_PAGE_ONLY = 'genizah_page_only'
+
+
+def keep_on_page(is_trace: Callable[[str], bool]) -> bool:
+    """From now on this page reads and writes the keys *is_trace* names in a store of its own,
+    empty now and gone with the page: the visitor's stored values are neither read nor changed
+    (a tour of What's New, ``web/whats_new.py``). False outside a request."""
+    request = request_contextvar.get()
+    if request is None:
+        return False
+    request.scope[_PAGE_ONLY] = (is_trace, {})
+    return True
+
+
+def end_keep_on_page() -> None:
+    """From now on this page is an ordinary one; what it kept to itself is dropped."""
+    if page_leaves_no_trace():
+        del request_contextvar.get().scope[_PAGE_ONLY]
+
+
+def page_leaves_no_trace() -> bool:
+    """Whether this page is under :func:`keep_on_page`, for the traces kept outside this storage."""
+    request = request_contextvar.get()
+    return isinstance(getattr(request, 'scope', None), dict) and _PAGE_ONLY in request.scope
+
+
+def opened_by_tour() -> Callable[[], bool]:
+    """Taken while a page is built; asked as each of its loads starts: whether the load is the tour's
+    own. The page's first is, though the reader may act before it starts; one they ask for is not."""
+    opening = [page_leaves_no_trace()]
+    return lambda: bool(opening and opening.pop()) or page_leaves_no_trace()
+
+
+def _store(key: str) -> Any:
+    """Where *key* lives for this page: the visitor's storage, or the page's own store."""
+    if page_leaves_no_trace():
+        is_trace, own = request_contextvar.get().scope[_PAGE_ONLY]
+        if is_trace(key):
+            return own
+    return app.storage.user
 
 
 def safe_user_get(key: str, default: Any = None) -> Any:
@@ -50,7 +95,7 @@ def safe_user_get(key: str, default: Any = None) -> Any:
     other exceptions at warning so unexpected breakage still surfaces.
     """
     try:
-        return app.storage.user.get(key, default)
+        return _store(key).get(key, default)
     except AssertionError as e:
         logger.debug("safe_user_get(%r): session storage unavailable: %s", key, e)
         return default
@@ -71,7 +116,7 @@ def safe_user_get(key: str, default: Any = None) -> Any:
 def safe_user_set(key: str, value: Any) -> bool:
     """Write ``app.storage.user[key] = value``. Return True on success."""
     try:
-        app.storage.user[key] = value
+        _store(key)[key] = value
         return True
     except AssertionError as e:
         logger.debug("safe_user_set(%r): session storage unavailable: %s", key, e)
@@ -84,7 +129,7 @@ def safe_user_set(key: str, value: Any) -> bool:
 def safe_user_pop(key: str, default: Any = None) -> Any:
     """``app.storage.user.pop(key, default)`` with the same protection."""
     try:
-        return app.storage.user.pop(key, default)
+        return _store(key).pop(key, default)
     except AssertionError as e:
         logger.debug("safe_user_pop(%r): session storage unavailable: %s", key, e)
         return default
@@ -99,7 +144,7 @@ def safe_user_remove(key: str) -> bool:
     its default for an absent key and for a failure alike -- so a caller that must know the value
     is gone (a cleared choice that must not come back on reopen) uses this."""
     try:
-        app.storage.user.pop(key, None)
+        _store(key).pop(key, None)
         return True
     except AssertionError as e:
         logger.debug("safe_user_remove(%r): session storage unavailable: %s", key, e)
@@ -107,6 +152,20 @@ def safe_user_remove(key: str) -> bool:
     except Exception as e:
         logger.warning("safe_user_remove(%r) unexpected failure: %s", key, e, exc_info=False)
         return False
+
+
+def box_saver(key: str, drawn: Any) -> Callable[[Any], None]:
+    """Saves under *key* what a box holds, *drawn* when the page is built. A tour's page draws it
+    without the visitor's own value, so there a box they left as it was saves nothing: a click in and
+    out of it would put the page's value in place of theirs."""
+    untouched = page_leaves_no_trace()
+
+    def save(value: Any) -> None:
+        nonlocal untouched
+        untouched = untouched and value == drawn
+        if page_leaves_no_trace() or not untouched:
+            safe_user_set(key, value)
+    return save
 
 
 def _is_valid_uuid(value: Any) -> bool:

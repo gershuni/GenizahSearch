@@ -194,7 +194,7 @@ class CriteriaControl:
         self._root = ui.column().classes('gap-1' if self._plain else 'w-full gap-1').mark(f'{self._mark}-control')
         with self._root:
             if self._plain:
-                self.button = choice_button(self.open, mark=f'{self._mark}-button')
+                self.button = choice_button(self.open, mark=f'{self._mark}-button').props('data-tour=manuscript-features')
             else:
                 self._button_with_badge()
             if self._show_chips:

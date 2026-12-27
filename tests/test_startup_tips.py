@@ -18,7 +18,8 @@ import pytest
 from PyQt6.QtWidgets import QApplication, QWidget
 
 import genizah_app
-from desktop import startup_tips
+from desktop import show_me, startup_tips
+from desktop.notice_order import OneAtATime
 from desktop.startup_tips import TIPS, TIPS_BY_KEY, TipStrip, next_tip, tip_html
 from genizah_app import GenizahGUI
 from shared.genizah_translations import TRANSLATIONS
@@ -27,6 +28,7 @@ pytestmark = pytest.mark.gui
 
 _APP = QApplication.instance() or QApplication([])
 _SRC = (Path(__file__).resolve().parent.parent / "genizah_app.py").read_text(encoding="utf-8")
+_SHOW_SRC = Path(show_me.__file__).read_text(encoding="utf-8")
 _CATALOG_SRC = (Path(__file__).resolve().parent.parent / "desktop" / "catalog_browse.py").read_text(encoding="utf-8")
 
 
@@ -131,6 +133,8 @@ class _Host:
     def __init__(self):
         self.tip_strip = TipStrip()
         self.whats_new_bar = QWidget()
+        self.whats_new_bar.hide()
+        self.notices = OneAtATime(None, self.whats_new_bar, self.tip_strip)
         self.actions = []
 
     def _run_tip_action(self, action):
@@ -273,14 +277,15 @@ def test_every_show_me_and_wire_names_what_the_window_has():
             assert f"w.{target} = " in _CATALOG_SRC, (tip.key, target)
         elif target and kind in ("tab", "search", "responsa", "composition", "browse"):
             assert f"self.{target} = " in _SRC, (tip.key, target)
-        assert f"elif kind == '{kind}'" in _SRC or kind in GenizahGUI._TIP_TABS, kind
+        assert f"elif kind == '{kind}'" in _SHOW_SRC or kind in show_me.TABS, kind
     for name, _signal, _feature, _cond in GenizahGUI._TIP_WIRES:
         assert f"self.{name} = " in _SRC, name
 
 
 def test_main_window_wiring():
     assert "main_layout.addWidget(self.tip_strip)" in _SRC
-    assert "QTimer.singleShot(1500, self._maybe_show_startup_tip)" in _SRC
+    # asked for with the other bars of a start, last (tests/test_notice_order_qt.py)
+    assert "notice_order.begin(self)" in _SRC
     assert "self._wire_tip_signals()" in _SRC
     settings = (Path(__file__).resolve().parent.parent / "desktop" / "settings_dialogs.py").read_text(encoding="utf-8")
     assert 'tr("Show a tip when the program starts")' in settings
@@ -295,6 +300,7 @@ def test_the_catalogue_tips_only_where_the_catalogue_is_offered(cfg, monkeypatch
     host = _Host()
     assert host._maybe_show_startup_tip().key == "catalog_search"
     host._catalog_offered = False
+    host.tip_strip.hide()                       # the next start
     assert [t.key for t in host._tips_offered()] == [
         t.key for t in TIPS if t.key not in ("catalog_search", "catalog_found")]
     cfg[startup_tips.TIPS_SEEN_KEY] = [t.key for t in TIPS[:5]]

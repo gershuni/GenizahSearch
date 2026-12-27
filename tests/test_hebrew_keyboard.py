@@ -110,7 +110,8 @@ def test_search_page_wires_it():
     handler = src[src.index('def _save_query_while_keys_open'):]
     handler = handler[:handler.index('\n\n')]
     assert "if hk_state['open']:" in handler
-    assert "_safe_set('search_query', query_input.value or '')" in handler
+    assert "keep_query(query_input.value or '')" in handler
+    assert "keep_query = box_saver('search_query', query_input.value or '')" in src
     assert 'query_input.on_value_change(_save_query_while_keys_open)' in src
 
 

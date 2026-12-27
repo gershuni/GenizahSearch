@@ -13,6 +13,7 @@ Updates:
     - CompileScriptGenizah.iss (#define MyAppVersion + OutputBaseFilename)
     - README.md               (header line; the installer file name unless --web-only)
     - tests/test_release_artifacts.py (_TARGET_VERSION)
+    - shared/whats_new_stops.py (the coming release's stops; with --web-only, the website's only)
     - CLAUDE.md               (no auto-update -- just reminds you)
     - CHANGELOG.md            (no auto-update -- just reminds you)
 """
@@ -28,6 +29,11 @@ ROOT = Path(__file__).resolve().parent.parent
 # release builds no installer, so --web-only leaves it alone (tests/test_release_artifacts.py
 # checks it against the newest desktop entry in shared/whats_new_data.py).
 README_INSTALLER = r"GenizahSearchPro_V[\d.]+_Setup\.exe"
+
+# What's New's stops for the coming release carry one of these names in place of a version
+# (shared/whats_new_tour.py), by app. A release may have none.
+STOPS_FILE = "shared/whats_new_stops.py"
+NEXT_WEB, NEXT_DESKTOP = "NEXT_WEB", "NEXT_DESKTOP"
 
 # Files and their replacement patterns
 # Each entry: (relative_path, [(pattern, replacement_template), ...])
@@ -85,8 +91,46 @@ def get_current_version() -> str:
     return m.group(1)
 
 
+def stamp_stops(new_version: str, names: tuple[str, ...], dry_run: bool = False) -> bool:
+    """Write the version into the coming release's stops that carry one of *names*. True when there
+    were any."""
+    fpath = ROOT / STOPS_FILE
+    if not fpath.exists():
+        print(f"  SKIP {STOPS_FILE} (not found)")
+        return False
+    text = fpath.read_text(encoding="utf-8")
+    stamped, count = re.subn(
+        rf"^(    Stop\('[a-z0-9-]+', )(?:{'|'.join(names)}),", rf"\g<1>'{new_version}',", text, flags=re.MULTILINE)
+    if not count:
+        print(f"  NO CHANGE {STOPS_FILE} (no stops for the coming release)")
+        return False
+    if not dry_run:
+        fpath.write_text(stamped, encoding="utf-8")
+    print(f"  {'WOULD UPDATE' if dry_run else 'UPDATED'} {STOPS_FILE} ({count} stops)")
+    return True
+
+
+def unfilled_stops(names: tuple) -> list[str]:
+    """The coming release's stops whose text still has ``{n}``, a number only the release knows."""
+    fpath = ROOT / STOPS_FILE
+    blocks = fpath.read_text(encoding="utf-8").split("\n    Stop(")[1:] if fpath.exists() else []
+    coming = ((re.match(rf"'([a-z0-9-]+)', (?:{'|'.join(names)}),", block), block) for block in blocks)
+    return [match[1] for match, block in coming if match and "{n}" in block]
+
+
 def bump(new_version: str, dry_run: bool = False, web_only: bool = False) -> list[str]:
+    """Write *new_version* everywhere. At the version already set, this is the desktop's half of a
+    release the website had first: the README's installer and the desktop's stops. A website stop
+    waiting then came after that release, and waits for the next one."""
     major, minor, patch = parse_version(new_version)
+    stops = ((NEXT_WEB,) if web_only else (NEXT_DESKTOP,) if new_version == get_current_version()
+             else (NEXT_WEB, NEXT_DESKTOP))
+    waiting = unfilled_stops(stops)
+    if waiting:
+        message = f"{STOPS_FILE}: write the number in place of {{n}} ({', '.join(waiting)})"
+        if not dry_run:
+            raise SystemExit(f"Nothing written. {message}")
+        print(f"  WARN {message}")
     fmt = {
         "version": new_version,
         "major": major,
@@ -124,6 +168,8 @@ def bump(new_version: str, dry_run: bool = False, web_only: bool = False) -> lis
         else:
             print(f"  NO CHANGE {rel_path}")
 
+    if stamp_stops(new_version, stops, dry_run=dry_run):
+        changes.append(STOPS_FILE)
     return changes
 
 
@@ -139,7 +185,7 @@ def main():
     current = get_current_version()
     parse_version(args.version)  # validate
 
-    if args.version == current:
+    if args.version == current and args.web_only:
         print(f"Version is already {current}, nothing to do.")
         sys.exit(0)
 

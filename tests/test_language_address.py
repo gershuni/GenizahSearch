@@ -115,6 +115,7 @@ def test_the_switch_script_keeps_the_address_and_names_the_language():
     script = la.switch_language_js('he')
     assert "searchParams.set('lang', 'he')" in script and 'location.href' in script
     assert "searchParams.set('lang', 'en')" in la.switch_language_js('anything')
+    assert 'if (window.gsTourKeep) window.gsTourKeep(u)' in script       # a tour of What's New goes on
     # A script the browser can run: every bracket closed, none left over
     for opening, closing in ('()', '{}'):
         assert script.count(opening) == script.count(closing), script

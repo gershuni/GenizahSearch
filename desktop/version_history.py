@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
-"""What's New in every version, on the desktop.
+"""The changes of each version in words, and the notice of a new one.
 
-Two uses of one dialog:
+``render_html`` is the changes as text, for the What's New window
+(``desktop/whats_new_window.py``) and for the dialog here.
 
-- **History**: the ☰ / side menu's "What's New in every version" lists every
-  release this copy knows (``shared/whats_new_history.py``, bundled), newest first.
-- **Update**: when a newer version is out, the update bar's "What's new?" and the
-  manual check show what changed between this copy's version and the new one.
-  An old copy cannot know newer entries, so they come from the website
-  (``GET /api/whats-new?since=&upto=&app=desktop``) in ``ReleaseNotesThread``;
-  if that fails the dialog says so and links the GitHub release page.
+``VersionHistoryDialog``: a newer version is out. The update bar's "What's new?" and the
+manual check show what changed between this copy's version and the new one. An old copy cannot
+know newer entries, so they come from the website (``GET /api/whats-new?since=&upto=&app=desktop``)
+in ``ReleaseNotesThread``; if that fails the dialog says so and links the GitHub release page.
 
 NO module-level ``import genizah_app`` -- tr / CURRENT_LANG come from
 ``genizah_core``.
@@ -18,9 +16,8 @@ from __future__ import annotations
 
 import html
 import logging
-from typing import Optional
 
-from PyQt6.QtCore import QSize, QThread, Qt, QUrl, pyqtSignal
+from PyQt6.QtCore import QEvent, QSize, QThread, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QApplication,
@@ -50,7 +47,9 @@ _FETCH_TIMEOUT = 8
 
 
 def render_html(releases: list[dict], lang: str) -> str:
-    """The releases as the dialog's HTML: a heading per version, then its categories."""
+    """The releases as HTML, in the colours of the window's scheme now: a heading per version,
+    then its categories."""
+    tones = theme.shades(theme.dark_now())
     rtl = lang == 'he'
     align = 'right' if rtl else 'left'
     # QTextBrowser does not inherit the wrapper's alignment into nested blocks.
@@ -62,16 +61,16 @@ def render_html(releases: list[dict], lang: str) -> str:
         heading = html.escape(tr('Version {version}').format(version=view['version']))
         parts.append(
             f'<h3 {block_attrs} style="margin:14px 0 2px 0;">{heading} '
-            f'<span style="color:#6b7280;font-weight:normal;font-size:12px;">'
+            f'<span style="color:{tones.muted_text};font-weight:normal;font-size:small;">'
             f'<span dir="ltr">{html.escape(view["date"])}</span></span></h3>')
         parts.append(f'<div {block_attrs} style="font-weight:bold;margin-bottom:4px;">{html.escape(view["title"])}</div>')
         for category, items in view['sections']:
-            parts.append(f'<div {block_attrs} style="color:#17634d;font-weight:bold;margin-top:6px;">'
+            parts.append(f'<div {block_attrs} style="color:{tones.toggle_on_text};font-weight:bold;margin-top:6px;">'
                          f'{html.escape(tr(CATEGORY_LABELS[category]))}</div>')
             parts.append('<ul style="margin-top:2px;">')
             for item in items:
                 note = app_note(item['apps'])
-                tag = (f' <span style="color:#6b7280;font-size:11px;">({html.escape(tr(note))})</span>'
+                tag = (f' <span style="color:{tones.muted_text};font-size:small;">({html.escape(tr(note))})</span>'
                        if note else '')
                 parts.append(f'<li {block_attrs}>{html.escape(item["text"])}{tag}</li>')
             parts.append('</ul>')
@@ -114,6 +113,8 @@ def _strip_v(version: str) -> str:
     return str(version or '').strip().lstrip('vV')
 
 
+#: The title: points over the program's text.
+TITLE_OFFSET = 3
 #: The size the dialog asks for, and the least it keeps: the list scrolls, the buttons stay.
 PREFERRED_SIZE = QSize(640, 640)
 SMALLEST_SIZE = QSize(300, 220)
@@ -135,15 +136,13 @@ def fit_size(available: QSize) -> tuple[QSize, QSize]:
 
 
 class VersionHistoryDialog(QDialog):
-    """The history (``releases`` given) or, with ``update_to``, the changes since this
-    copy's version, loaded from the website, with Update Now / Later."""
+    """The changes between this copy's version and *update_to*, loaded from the website, with
+    Update Now / Later."""
 
-    def __init__(self, parent=None, *, releases: Optional[list] = None,
-                 current_version: str = '', update_to: str = '', html_url: str = ''):
+    def __init__(self, parent=None, *, current_version: str, update_to: str, html_url: str = ''):
         super().__init__(parent)
         self._html_url = html_url
-        self._thread: Optional[ReleaseNotesThread] = None
-        self.update_mode = bool(update_to)
+        self._releases: list = []
         self.setModal(True)
         screen = (parent.screen() if parent is not None else None) or QApplication.primaryScreen()
         minimum, size = fit_size(screen.availableGeometry().size() if screen is not None
@@ -158,28 +157,26 @@ class VersionHistoryDialog(QDialog):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(10)
 
-        if self.update_mode:
-            title = tr("What's new since your version ({version})").format(version=_strip_v(current_version))
-        else:
-            title = tr("What's New in every version")
+        title = tr("What's new since your version ({version})").format(version=_strip_v(current_version))
         self.setWindowTitle(title)
         self.title_label = QLabel(title)
-        self.title_label.setStyleSheet('font-size: 16px; font-weight: bold; color: #065f46;')
+        font = self.title_label.font()
+        font.setBold(True)
+        self.title_label.setFont(font)
+        theme.follow_text_size(self.title_label, TITLE_OFFSET)
         self.title_label.setWordWrap(True)
         layout.addWidget(self.title_label)
-        if self.update_mode:
-            self.subtitle_label = QLabel(tr("A new version is available: {}").format(update_to))
-            self.subtitle_label.setStyleSheet('font-size: 13px;')
-            layout.addWidget(self.subtitle_label)
+        self.subtitle_label = QLabel(tr("A new version is available: {}").format(update_to))
+        self.subtitle_label.setWordWrap(True)
+        layout.addWidget(self.subtitle_label)
 
         self.browser = QTextBrowser()
         self.browser.setOpenExternalLinks(True)
         layout.addWidget(self.browser, 1)
 
         self.link_btn = QPushButton(tr('Release notes on GitHub'))
-        self.link_btn.setFlat(True)
+        theme.set_role(self.link_btn, theme.FLAT_ROLE)
         self.link_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.link_btn.setStyleSheet('color: #0c5460; text-decoration: underline; border: none;')
         self.link_btn.clicked.connect(self._open_release_page)
         self.link_btn.setVisible(False)
         layout.addWidget(self.link_btn, 0, Qt.AlignmentFlag.AlignLeft if _lang() != 'he'
@@ -187,34 +184,31 @@ class VersionHistoryDialog(QDialog):
 
         buttons = QHBoxLayout()
         buttons.addStretch()
-        if self.update_mode:
-            self.update_btn = QPushButton(tr('Update Now'))
-            theme.set_role(self.update_btn, theme.PRIMARY_ROLE)
-            self.update_btn.clicked.connect(self.accept)
-            later = QPushButton(tr('Later'))
-            theme.set_role(later, theme.QUIET_ROLE)
-            later.clicked.connect(self.reject)
-            buttons.addWidget(self.update_btn)
-            buttons.addWidget(later)
-        else:
-            close = QPushButton(tr('Close'))
-            close.clicked.connect(self.accept)
-            buttons.addWidget(close)
+        self.update_btn = QPushButton(tr('Update Now'))
+        theme.set_role(self.update_btn, theme.PRIMARY_ROLE)
+        self.update_btn.clicked.connect(self.accept)
+        later = QPushButton(tr('Later'))
+        theme.set_role(later, theme.QUIET_ROLE)
+        later.clicked.connect(self.reject)
+        buttons.addWidget(self.update_btn)
+        buttons.addWidget(later)
         layout.addLayout(buttons)
 
-        if self.update_mode:
-            self.set_loading()
-            self._thread = ReleaseNotesThread(_strip_v(current_version), _strip_v(update_to))
-            self._thread.finished_signal.connect(self._on_notes)
-            self._thread.start()
-        else:
-            self.set_releases(releases or [])
+        self.set_loading()
+        self._thread = ReleaseNotesThread(_strip_v(current_version), _strip_v(update_to))
+        self._thread.finished_signal.connect(self._on_notes)
+        self._thread.start()
+
+    def changeEvent(self, event):  # noqa: N802 - Qt API
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and getattr(self, '_releases', None):
+            self.set_releases(self._releases)
 
     def done(self, result):  # noqa: N802 - Qt API
         """Closing while the fetch still runs hands the thread to the keeper (a dropped
         running QThread aborts the process, 0xC0000409)."""
         thread = self._thread
-        if thread is not None and thread.isRunning():
+        if thread.isRunning():
             try:
                 thread.finished_signal.disconnect(self._on_notes)
             except (TypeError, RuntimeError):
@@ -224,6 +218,7 @@ class VersionHistoryDialog(QDialog):
         super().done(result)
 
     def set_releases(self, releases: list) -> None:
+        self._releases = releases
         self.browser.setHtml(render_html(releases, _lang()))
         self.link_btn.setVisible(False)
 

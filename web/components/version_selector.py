@@ -216,7 +216,7 @@ def create_version_selector(
         reading: the page's second automatic transcription (``{'text', 'batch', 'added'}``,
             shared/new_readings.py): the default ahead of V0.8, after a scholarly edition.
     """
-    container = ui.row().classes('items-center gap-2')
+    container = ui.row().classes('items-center gap-2').props('data-tour=improved-transcriptions')
     # The default is applied from a task started below, which has no page of
     # its own (NiceGUI keeps the current page per asyncio task): without this
     # client the caller's callback could not update the citation chip or

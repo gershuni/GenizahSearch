@@ -61,7 +61,8 @@ def launch_link():
 
 
 def listing_link(name, url):
-    with ui.link(target=url, new_tab=True).classes('gs-ai-launch').props('rel="noopener noreferrer"'):
+    with ui.link(target=url, new_tab=True).classes('gs-ai-launch').props(
+            f'rel="noopener noreferrer" data-tour=ai-{name.lower()}'):
         ui.label(text(f'Add to {name}', f'הוספה ל־{name}'))
         ui.icon('open_in_new', size='16px').props('aria-hidden=true')
 

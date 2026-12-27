@@ -1,8 +1,8 @@
 """Render-smoke: the Help Center links to /whats-new, in both languages (2026-12-12).
 
-Every line in the header's New Features! menu carries a date, and once they end the menu is
-empty and its button hides (tests/render_smoke/test_whats_new_banner.py). The Help Center's
-link, beside the video tour's, keeps every version's news reachable.
+The header's link to What's New is there only while there is news
+(tests/render_smoke/test_whats_new_render.py). The Help Center's link, beside the video tour's,
+keeps every version's news reachable.
 """
 
 from __future__ import annotations

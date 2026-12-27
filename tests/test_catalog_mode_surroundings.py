@@ -122,9 +122,10 @@ def test_the_found_records_retire_their_tip():
 
 
 def test_the_tips_show_me_opens_the_mode():
-    run = _function("_run_tip_action")
-    assert "elif kind == 'catalog_mode':" in run and "self.mode_combo.setCurrentIndex(MODE_INDEX_CATALOG)" in run
-    assert "elif kind == 'title_fuzzy':" in run and "self._flash_widget(self.chk_catalog_near)" in run
+    assert "show_me.run_tip(self, action)" in _function("_run_tip_action")
+    run = (_ROOT / "desktop" / "show_me.py").read_text(encoding="utf-8")
+    assert "elif kind == 'catalog_mode':" in run and "window.mode_combo.setCurrentIndex(MODE_INDEX_CATALOG)" in run
+    assert "elif kind == 'title_fuzzy':" in run and "_point(window, 'search:chk_catalog_near')" in run
 
 
 # -- the website (web/components/mode_list.py) ----------------------------------------------------

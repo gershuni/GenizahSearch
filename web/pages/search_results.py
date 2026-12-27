@@ -1336,7 +1336,7 @@ def create_result_card(search_state, refs, index, result):
             _content_col.on('keydown.enter.self', lambda idx=index, _ss=search_state, _r=refs: toggle_expansion(_ss, _r, idx))
             _content_col.on('keydown.space.self.prevent', lambda idx=index, _ss=search_state, _r=refs: toggle_expansion(_ss, _r, idx))
             with _content_col:
-                with ui.row().classes('items-center gap-2 flex-wrap result-badges'):
+                with ui.row().classes('items-center gap-2 flex-wrap result-badges').props('data-tour=result-badges'):
                     # Shelfmark first; the index chip
                     # goes last through CSS order (`result-index`).
                     _isolated_label(shelfmark, classes='font-bold break-all result-shelfmark', style='color: var(--primary-700);',

@@ -16,7 +16,7 @@ from nicegui import ui
 from nicegui.testing.user_interaction import UserInteraction
 
 import shared.shelfmark_tree_service as tree_module
-import web.pages.search as search_page
+from web.pages import search_state
 from shared.exclusion_service import deserialize_sources
 from shared.shelfmark_tree_service import ShelfmarkTreeService
 from tests.render_smoke.test_search_url_open_dispatch import _app, _connect, _get_page, _run
@@ -47,13 +47,13 @@ def _prop(user, name, value=None):
 
 def _open_exclusion_dialog(monkeypatch, svc, written, seen, after=None):
     monkeypatch.setattr(tree_module, '_default_service', svc)
-    real_persist = search_page.persist_value
+    real_persist = search_state.persist_value
 
     def _persist(key, value):
         written[key] = value
         return real_persist(key, value)
 
-    monkeypatch.setattr(search_page, 'persist_value', _persist)
+    monkeypatch.setattr(search_state, 'persist_value', _persist)
 
     async def go():
         async with _app(object()) as user:

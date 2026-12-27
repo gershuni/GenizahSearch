@@ -1048,17 +1048,18 @@ def test_without_a_restart_the_language_comes_at_the_next_start(disk, monkeypatc
 # ── What's New on a new installation ────────────────────────────────
 
 
-@pytest.mark.parametrize('index_here, seen, hidden', [(False, False, True), (False, True, False),
-                                                       (True, False, False)])
-def test_a_new_installation_does_not_show_whats_new_as_well(disk, monkeypatch, index_here, seen, hidden):
-    monkeypatch.setattr(fr, 'load_app_config', lambda: {fr.WHATS_NEW_KEY: 'x'} if seen else {})
-    win = Window()
-    dismissed = []
-    win.on_whats_new_dismissed = lambda: dismissed.append(1)
-    if index_here:
-        disk.put_index()
-    fr.offer_setup(win, data_dir=str(disk.data), run_box=lambda box: None)
-    assert bool(dismissed) == hidden
+@pytest.mark.parametrize('kept, seen', [({}, 'this one'), ({'tips_starts': 3}, 'not named'),
+                                        ({'whats_new_seen': '11.0.0'}, '11.0.0')])
+def test_a_new_installation_has_no_news_and_a_missing_index_marks_none_as_seen(disk, monkeypatch, kept, seen):
+    """The first-run window comes to a user who has run the program before too, when their index
+    is missing: what is new to them stays new."""
+    from desktop import whats_new
+    wanted = {'this one': whats_new.APP_VERSION, 'not named': whats_new.OTHERWISE}.get(seen, seen)
+    kept = dict(kept)
+    monkeypatch.setattr(whats_new, '_read_app_config', lambda: (dict(kept), None))
+    monkeypatch.setattr(whats_new, 'save_app_config', kept.update)
+    fr.offer_setup(Window(), data_dir=str(disk.data), run_box=lambda box: None)
+    assert kept[whats_new.STATE_KEY]['seen'] == wanted
 
 
 def test_a_database_the_run_has_installed_counts_at_once(disk, fakes):

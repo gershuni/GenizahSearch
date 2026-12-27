@@ -64,7 +64,7 @@ class Ways:
             self.include_marks = ui.checkbox(tr('Include my marks'), value=False).props('size=sm').classes(
                 'jl-include-marks').mark('joins-link-include-marks')
             self.include_marks.set_visibility(False)
-        with ui.element('div').classes('jl-ways').props(f'role=radiogroup aria-label="{tr("Find the other piece")}"'):
+        with ui.element('div').classes('jl-ways').props(f'role=radiogroup data-tour=joins-three-ways aria-label="{tr("Find the other piece")}"'):
             for key, icon, title, short, line in WAYS:
                 card = ui.element('button').classes('jl-way').props(
                     f'type=button role=radio data-testid=joins-way-{key}').mark(f'joins-way-{key}')

@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
-"""The desktop What's New in every version dialog and the update notes.
+"""The notice of a newer version: what changed since this one.
 
-Pinned: the history lists the bundled releases; in update mode the changes come from
-``ReleaseNotesThread`` (stubbed here: no network), a failure says so and offers the
-GitHub release page, Update Now accepts; the update bar's "What's new?" asks for the
-notes; the What's New dialog has "All versions".
+Pinned: the changes come from ``ReleaseNotesThread`` (stubbed here: no network), a failure says
+so and offers the GitHub release page, Update Now accepts; the update bar's "What's new?" asks
+for the notes. The history of this copy's own versions: tests/test_whats_new_window_qt.py.
 """
 import os
 
@@ -79,21 +78,13 @@ def test_the_update_dialog_keeps_its_buttons_on_a_short_screen(fake_thread, monk
     dlg.deleteLater()
 
 
-def test_the_history_dialog_lists_every_bundled_release():
-    dlg = vh.VersionHistoryDialog(None, releases=wnh.releases())
-    text = dlg.browser.toPlainText()
-    for release in wnh.releases():
-        assert f"Version {release['version']}" in text
-    assert not dlg.update_mode and not dlg.link_btn.isVisible()
-    dlg.deleteLater()
-
-
 @pytest.mark.parametrize('lang', ['he', 'en'])
-def test_release_notes_blocks_follow_interface_direction(monkeypatch, lang):
+def test_release_notes_blocks_follow_interface_direction(fake_thread, monkeypatch, lang):
     """Check Qt's parsed paragraphs, not just the HTML wrapper's CSS."""
     from PyQt6.QtCore import Qt
     monkeypatch.setattr(vh.genizah_core, 'CURRENT_LANG', lang)
-    dlg = vh.VersionHistoryDialog(None, releases=wnh.releases())
+    dlg = vh.VersionHistoryDialog(None, current_version='9.13.1', update_to='9.14.0')
+    dlg.set_releases(wnh.releases())
     alignment = Qt.AlignmentFlag.AlignRight if lang == 'he' else Qt.AlignmentFlag.AlignLeft
     direction = Qt.LayoutDirection.RightToLeft if lang == 'he' else Qt.LayoutDirection.LeftToRight
     block = dlg.browser.document().begin()
@@ -109,7 +100,6 @@ def test_release_notes_blocks_follow_interface_direction(monkeypatch, lang):
 def test_update_mode_asks_the_website_for_the_changes_and_shows_them(fake_thread):
     dlg = vh.VersionHistoryDialog(None, current_version='v9.13.1', update_to='v9.14.0',
                                   html_url='https://github.com/x/releases/tag/v9.14.0')
-    assert dlg.update_mode
     [thread] = fake_thread.made
     assert (thread.since, thread.upto, thread.started) == ('9.13.1', '9.14.0', True)
     assert 'Loading' in dlg.browser.toPlainText()
@@ -214,15 +204,18 @@ def test_the_window_wires_the_menu_entry_and_the_bar():
     import inspect
     from genizah_app import GenizahGUI
     src = inspect.getsource(GenizahGUI)
-    assert 'self.nav_history_btn.clicked.connect(self.show_version_history)' in src
+    assert 'self.nav_history_btn.clicked.connect(self.whats_new.open_window)' in src
     assert 'self.update_bar.notes_requested.connect(self.show_update_notes)' in src
 
 
-def test_the_whats_new_dialog_offers_all_versions(monkeypatch):
-    from desktop import update_ui
-    opened = []
-    monkeypatch.setattr(vh.VersionHistoryDialog, 'exec', lambda self: opened.append(self) or 0)
-    dlg = update_ui.WhatsNewDialog(None)
-    dlg.btn_all_versions.click()
-    assert len(opened) == 1 and not opened[0].update_mode
+def test_the_changes_follow_the_light_and_the_dark_window(fake_thread, monkeypatch):
+    from PyQt6.QtCore import QEvent
+    dlg = vh.VersionHistoryDialog(None, current_version='9.13.1', update_to='9.14.0')
+    monkeypatch.setitem(vh.theme._scheme, 'dark', False)
+    dlg.set_releases(wnh.releases()[:1])
+    assert vh.theme.LIGHT.toggle_on_text in dlg.browser.toHtml()
+    monkeypatch.setitem(vh.theme._scheme, 'dark', True)
+    QApplication.sendEvent(dlg, QEvent(QEvent.Type.PaletteChange))
+    assert vh.theme.DARK.toggle_on_text in dlg.browser.toHtml()
+    assert vh.theme.LIGHT.toggle_on_text not in dlg.browser.toHtml()
     dlg.deleteLater()

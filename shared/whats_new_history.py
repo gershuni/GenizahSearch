@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """What's New in every version since 9.0.0, in English and Hebrew.
 
-One list feeds four surfaces: the website's ``/whats-new`` page, its
+One list feeds three surfaces: the website's ``/whats-new`` page, its
 ``GET /api/whats-new`` (the desktop update notice reads it, so an installed copy
 can show what changed between its own version and the new one), and the desktop
-app's "What's New in each version" dialog. The entries themselves live in
+app's What's New window (``desktop/whats_new_window.py``). The entries themselves live in
 ``shared/whats_new_data.py``; this module checks and reads them.
 
 An entry is one release::

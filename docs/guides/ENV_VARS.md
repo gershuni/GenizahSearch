@@ -53,7 +53,7 @@ MANUSCRIPT_SITEMAP_CHUNKS=0   # web-only. How many 40,000-address files of the p
 OPENAI_APPS_CHALLENGE=   # web-only. The domain-verification value from OpenAI's plugin submission form, served as text/plain at /.well-known/openai-apps-challenge (web/public_pages.py). Unset/empty (the default) answers 404. Read per request. Set it only while submitting or re-verifying.
 AI_CHATGPT_PLUGIN_URL=   # web-only. The public ChatGPT plugin listing URL, set once OpenAI has approved AND it is published. Switches /ai to an "Add to ChatGPT" button and the home page's AI tools card to an "Add to ChatGPT" link, sends /chatgpt to it, and removes the GPT. Only https:// values count (anything else publishes nothing). Unset (the default): the site offers the GPT until 2026-12-11. Read per request; .env changes need a restart.
 AI_CLAUDE_CONNECTOR_URL=   # web-only. The public Claude directory listing URL for the connector, once listed. Adds an "Add to Claude" button to /ai and an "Add to Claude" link to the home page's AI tools card. https:// only. Unset: no Claude button.
-AI_LAUNCH_ANNOUNCE_UNTIL=   # web-only. A date (YYYY-MM-DD): through that day, while a listing is live, the home page's AI tools card says "New: GenizahSearch in ..." (typically four weeks from launch). The header's What's New entry for the listings does not depend on it.
+AI_LAUNCH_ANNOUNCE_UNTIL=   # web-only. A date (YYYY-MM-DD): through that day, while a listing is live, the home page's AI tools card says "New: GenizahSearch in ..." (typically four weeks from launch). What's New (the two listings' stops, shown while a listing is live) does not depend on it.
 PASSAGE_PARALLELS_ENABLED=false   # web-only. Gates method='passage' on /api/parallels + the parallels-page method selector. Necessary but NOT sufficient: web/passage_assets.py::passage_available() ANDs it with the passage index's startup-loaded readiness (shared/passage_index.py::open_index is itself fail-closed: manifest, layout/normalizer version, bit budgets, byte order, CSR sanity, declared-vs-actual file sizes). Flag-ON + index-missing/corrupt hides cleanly.
 GENIZAH_PASSAGE_DATA_DIR=/path/to/dir   # dev/CI-only. Overrides the dir web/passage_assets.py opens the passage index from (default: repo-root passage_index/current/, gitignored, multi-GB, machine-local). Read ONCE at import.
 GENIZAH_PRIVATE_DIR=/path/to/GenizahSearch-private   # dev-only (scripts and tests). The private repository's checkout. Unset = the folder GenizahSearch-private beside the MAIN checkout (also from a worktree); scripts/private_repo.py and tests/private_records.py decide it in one place. Tests that need a private record skip without it; scripts that need one stop with a clear message. Leave unset in CI.
@@ -390,3 +390,10 @@ directly.
 # private address, so it never sends -- a tunnel to a dev machine would). One event per
 # fingerprint per 10 minutes, at most 500 a UTC day (DAILY_CAP: under 16K a month).
 POSTHOG_SERVER_EXCEPTIONS=1           # 0/false/off stops them; nothing else changes
+
+# What's New before a release (2026-12-25; both apps, shared/whats_new_tour.py::preview_version)
+# GENIZAH_WHATS_NEW_PREVIEW=13.0.0   # show the coming release's stops (NEXT_WEB / NEXT_DESKTOP in
+#   shared/whats_new_stops.py) as if that version were out, to read their texts and take the tour in
+#   the running app before scripts/bump_version.py. What a reader has seen is neither read nor
+#   written while it is set. On the website it works only for a request to localhost, so a value
+#   left on the server shows readers nothing. Anything but X.Y.Z is ignored.

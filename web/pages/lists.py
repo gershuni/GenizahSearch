@@ -861,7 +861,7 @@ def create_lists_page():
                     except (TypeError, ValueError):
                         count = 0
                 project = projects.get(str(lst.get('project_id'))) if lst.get('project_id') else None
-                tile = ui.element('div').classes('lists-tile').props('role=button tabindex=0')
+                tile = ui.element('div').classes('lists-tile').props('role=button tabindex=0 data-tour=lists-preview')
                 tile.style(f'--list-colour: {colour};')
 
                 async def _open(_e=None, lid=list_id, mgr=lists_mgr, threaded=snap):
@@ -1348,7 +1348,7 @@ def create_lists_page():
                         ).props(f'dense aria-label="{tr("Choose")}: {view["shelfmark"]}"').classes('lists-item-check')
                         page_state.checks.append(check)
                         main = ui.element('div').classes('lists-item-main').props(
-                            f'role=button tabindex=0 aria-label="{tr("Preview")}: {view["shelfmark"]}"')
+                            f'role=button tabindex=0 data-tour=lists-preview aria-label="{tr("Preview")}: {view["shelfmark"]}"')
 
                         async def _preview(_e=None, i=index):
                             await show_preview(i)

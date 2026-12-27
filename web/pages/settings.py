@@ -184,7 +184,7 @@ def _search_section(defaults, variant_preferences, option_help):
             stored = defaults.checked_mode(safe_user_get(defaults.MODE_KEY, None), use_slider=use_slider)
             mode_select = ui.select(_translated(defaults.mode_choices(use_slider).items()),
                                     value=stored or defaults.LAST).style(_CONTROL).props(
-                                        'outlined dense').mark('settings-default-mode')
+                                        'outlined dense data-tour=search-defaults').mark('settings-default-mode')
             mode_select.on('update:model-value',
                            lambda: defaults.set_default(defaults.MODE_KEY, mode_select.value))
 

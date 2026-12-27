@@ -4,7 +4,7 @@ Each listing (the ChatGPT plugin, the Claude connector) is
 switched on by putting its public listing URL in production ``.env`` and restarting; with no
 setting the site shows what it showed before the listings existed. Settings are read per call, so
 a test can render every combination without a restart. No NiceGUI import: ``web/main.py`` reads
-this for the ``/chatgpt`` redirect and the What's New entry.
+this for the ``/chatgpt`` redirect, and ``web/whats_new.py`` for the two listings' What's New stops.
 """
 from __future__ import annotations
 
@@ -100,9 +100,3 @@ def page_description() -> str:
         names = ['ChatGPT'] + names
     lead = ' and '.join(names) + ', any MCP client' if names else 'any MCP client'
     return f'Research Cairo Genizah manuscripts with {lead}, a research skill, or the public API.'
-
-
-def whats_new_suffix() -> str:
-    """Appended to the What's New key, so each launch lights the unread dot again."""
-    names = [name.lower() for name, _ in current().live]
-    return '+ai-' + '-'.join(names) if names else ''

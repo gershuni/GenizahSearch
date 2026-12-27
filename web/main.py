@@ -24,6 +24,7 @@ load_dotenv()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from nicegui import ui, app, run
+from nicegui.storage import request_contextvar
 from web.framework_patches import apply_all_patches, versioned_static_cache_control
 from web.crawler_visibility import (
     is_slash_redirect,
@@ -31,7 +32,7 @@ from web.crawler_visibility import (
     should_block_seo_tool_request,
     should_mark_noindex,
 )
-from web.safe_storage import ensure_session_uuid, safe_user_get, safe_user_set, safe_user_pop
+from web.safe_storage import ensure_session_uuid, get_persisted_session_uuid, safe_user_get, safe_user_set, safe_user_pop
 from web.auth_state import GlobalAuthState, take_return
 from web.client_nav import make_link
 from web.perf_watch import SlowRequestTimingMiddleware, start_event_loop_lag_monitor
@@ -794,7 +795,6 @@ from web.home_query import catalogue_has_shelfmark, home_query_target  # the hea
 from web.catalog_assets import catalog_available  # and offers % where the catalogue search is served
 from web import hebrew_keyboard  # the on-screen keys in the header's box (and the script for every page's boxes)
 from web.components.shelf_pick import browse_url_for_pick, shelf_pick_button  # the header's shelf button
-from web.shelfmark_tree_assets import shelf_tree_available  # the 11.0.0 What's New key
 from web.reading_desk_handoff import choice_limit as desk_choice_limit, open_in_reading_desk  # ... and its several
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.atlas_assets import (
@@ -807,18 +807,12 @@ from web.atlas_assets import (
     atlas_manifest_etag,
 )
 from web.discovery_assets import load_discovery_state, discovery_available  # noqa: F401 -- discovery_available is the gating predicate, imported here so the discovery surfaces can use it from this module
-from web.passage_assets import load_passage_state, passage_available  # passage-matching parallels search
-from web.ai_listings import (current as ai_listings_current, page_description as ai_page_description,  # the live AI listings
-                             whats_new_suffix as ai_whats_new_suffix)
-from web.video_tour import TOUR_PATH as VIDEO_TOUR_PATH  # where the 12.2.0 line leads
+from web.passage_assets import load_passage_state  # passage-matching parallels search
+from web.ai_listings import page_description as ai_page_description  # the live AI listings
+from web import whats_new  # What's New since the reader's version
+from web.components import whats_new_sign, whats_new_tour
 from web.tool_icons import SITE_MARK, tool_icon  # the site's own icons: its tools in the menu, its mark
 from web.phone_bar import render_phone_bar
-from web.release_announcement import (shown as release_lines_shown,  # 12.0.0's What's New lines
-                                      bar_shown as parallels_bar_line_shown,  # 12.1.0's line
-                                      tour_shown as video_tour_line_shown,  # 12.2.0's line
-                                      settings_shown as settings_line_shown,  # 12.3.0's line
-                                      reading_shown as reading_line_shown,  # 12.4.0's line
-                                      whats_new_suffix as release_whats_new_suffix)
 from web.discovery import (  # /help methods-section wiring — noindex predicate + band-precision/claim-count readers (patched as web.main.* in the render-smoke test)
     discovery_methods_noindex,
     get_all_band_precision,
@@ -829,69 +823,6 @@ from genizah_core import MetadataManager, VariantManager, SearchEngine, LabEngin
 # App configuration
 APP_TITLE = "Dicta Genizah Search | חיפוש גניזת קהיר"
 from version import APP_VERSION
-# Pinned, NOT APP_VERSION. The desktop release line moved to 8.6.0
-# while this still describes the 9.0.0 WEB features, and the seen-check is a
-# STRING equality against the per-user 'whats_new_dismissed' value -- so
-# following a desktop bump would light the unread dot again for every web
-# reader who had already read it. Bump by hand when the web What's New
-# content itself changes.
-# Names the CONTENT wave, not a release: the seen flag is stored per browser
-# as this exact string, so it must change whenever the announcement does, and
-# "9.0.0" was already used by an earlier web release.
-WHATS_NEW_VERSION = "11.2.0-quicklook"
-# 11.6.0's key ("Also very short passages" and marked words), newer than WHATS_NEW_VERSION: its
-# line is about letter-level search, so it needs the letter-level index, the gate of 9.16.0's key.
-# Where the index is not served the key stays at the ones below, as before.
-WHATS_NEW_VERY_SHORT_VERSION = "11.6.0-very-short"
-# The keys before it, newest first. 11.2.0's key (Quick look) took the place of 11.0.0's
-# ("11.0.0-shelf"): both lines are about Pick from the shelf and share its gate, so one key
-# serves both, and a reader who dismissed 11.0.0's news gets the dot once for Quick look.
-# It needs the shelf tree served (the switch on and the file checked: it goes to the server
-# after the code); 10.1.0's needs the catalogue text
-# search served (switch and file); 10.0.0's needs the scholarly transcriptions served to every
-# reader (switch and index); 9.16.0's needs the letter-level index. Where a gate is off, the key
-# stays at the one before, so the unread dot lights only where the new entry is there to read.
-WHATS_NEW_PREVIOUS_VERSION = "10.1.0-catalogue"
-WHATS_NEW_EARLIER_VERSION = "10.0.0-scholarly"
-WHATS_NEW_OLDER_VERSION = "9.16.0-long-passages"
-WHATS_NEW_EARLIEST_VERSION = "9.15.0-friedman"
-
-
-def _whats_new_gates() -> list:
-    """The gated What's New lines, newest first: ``(name, the key it starts, shown now)``.
-    The dictionaries line came with 10.0.0 and starts no key of its own."""
-    from web.editions_assets import served_to as editions_served_to
-    from web.keyboard_shortcuts import served_dictionaries
-    return [
-        ('very_short', WHATS_NEW_VERY_SHORT_VERSION, passage_available()),
-        ('shelf', WHATS_NEW_VERSION, shelf_tree_available()),
-        ('catalogue', WHATS_NEW_PREVIOUS_VERSION, catalog_available()),
-        ('editions', WHATS_NEW_EARLIER_VERSION, editions_served_to(False)),
-        ('dictionaries', None, all(served_dictionaries().values())),
-        ('passages', WHATS_NEW_OLDER_VERSION, passage_available()),
-    ]
-
-
-def whats_new_content_key() -> str:
-    """The What's New content this deployment shows (before any AI-listing suffix).
-
-    The newest key whose line is shown, and ``-no-<line>`` for each older gated line that is
-    not (a sidecar that failed its check, a switch off). When that line comes back the key
-    changes, so a reader who dismissed What's New without it gets the unread dot again.
-    With every older line shown the key is the plain one, as before.
-    """
-    gates = _whats_new_gates()
-    for at, (_name, key, shown) in enumerate(gates):
-        if key and shown:
-            missing = [name for name, _key, on in gates[at + 1:] if not on]
-            return key + ''.join(f'-no-{name}' for name in missing)
-    return WHATS_NEW_EARLIEST_VERSION
-# The What's New entry for each combination of live AI listings (web/ai_listings.py).
-AI_LAUNCH_WHATS_NEW = {
-    ('ChatGPT', 'Claude'): "New: GenizahSearch in ChatGPT and Claude - ask about the manuscripts in your own words, from the AI tools page.",
-    ('ChatGPT',): "New: GenizahSearch in ChatGPT - ask about the manuscripts in your own words, from the AI tools page.",
-    ('Claude',): "New: GenizahSearch in Claude - ask about the manuscripts in your own words, from the AI tools page.",
-}
 APP_PORT = int(os.environ.get('GENIZAH_PORT', 8081))
 
 # Initialize API routes (Image Proxy, Export)
@@ -1276,6 +1207,9 @@ ui.add_head_html(_reconnect_backoff_head_html(), shared=True)
 # NiceGUI's "Connection lost" notice, in the page's language (web/connection_notice.py).
 from web.connection_notice import head_html as _connection_notice_head_html  # noqa: E402
 ui.add_head_html(_connection_notice_head_html(), shared=True)
+
+# What's New put aside: its small tab, on every page the reader goes on to (web/components/whats_new_tour.py).
+ui.add_head_html(whats_new_tour.tab_head_html(), shared=True)
 
 
 # posthog_capture moved to web/analytics.py to avoid circular imports
@@ -1791,11 +1725,14 @@ _HEADER_SEARCH_CLOSE_JS = (
 
 def create_layout():
     """Create the main application layout with modern Header and Sidebar."""
+    # Asked before the session id is minted: a page's own writes come before this, so storage that
+    # is not empty does not say the visitor was here before.
+    returning = get_persisted_session_uuid() is not None
     # Mint _session_uuid on first
     # page render of every session. ensure_session_uuid() is idempotent and
     # returns False harmlessly on prune-race. Downstream code
     # can rely on _session_uuid being present in storage after this point.
-    ensure_session_uuid()
+    kept = ensure_session_uuid()
 
     resolved_lang = _resolve_ui_language()
     set_language(resolved_lang)
@@ -1879,151 +1816,13 @@ def create_layout():
     # Reference dictionary to store UI elements accessible across function scopes
     refs = {}
 
-    # === "What's New" — the DATA, resolved before the header is built ===
-    #
-    # Resolved above `render_header_right`, because the header button that shows
-    # it has to exist by the time the header renders (a fixed-position toast would
-    # make the homepage show four overlays at once). The gating, the wording and
-    # the suppression rule decide whether it is shown; this is only where the result is drawn.
-    #
-    # v9.0.0 announces the two beta research surfaces, so they are resolved BEFORE
-    # the control is built rather than inside it. Three conditions, each load-bearing:
-    #
-    # 1. Each surface is gated on the SAME availability predicate as its own route
-    #    and nav entry (never a bare flag) — advertising one that clean-hides would
-    #    send the reader to a 404.
-    # 2. If NEITHER is reachable there is nothing to announce, and the control must
-    #    not render a heading followed by no links. A dev or flag-OFF environment
-    #    sees no button at all.
-    # 3. It SUPPRESSES ITSELF on the pages that already feature these
-    #    surfaces — `/help` documents both with their own anchors and `/parallels`
-    #    IS the feature. Repeating them there is duplication a reader reads as a
-    #    bug, and it is what made `/start`'s "exactly one /atlas href" render-smoke
-    #    guard fail: the guard was right, the second link was mine.
-    #
-    #    `/` is NOT suppressed. The announcement's whole point
-    #    is the reader ARRIVING at the site, and that arrival is normally the
-    #    homepage; a homepage suppression meant the one visitor it was written for
-    #    never saw it.
-    #
-    # The earlier entry listed the introduction, the atlas and
-    # the identifications, all three keep their
-    # own nav entry, and none of them is the news any more. The news is the
-    # parallels search, so it carries that and nothing else.
-    #
-    # Both entries lead to `/parallels`, unlike the old list where every name led
-    # somewhere different. They are two distinct features on one page, and naming
-    # them separately is what makes the second one discoverable at all.
-    #
-    # WATCH THE LENGTH HERE. These are approved wordings and they are
-    # sentences, not names. If the panel has to shrink, shorten the text; do not
-    # introduce a third entry.
-    # /whats-new is every version's news itself.
-    _WHATS_NEW_SUPPRESSED_ON = ('/parallels', '/help', '/whats-new')
-
-    _new_surfaces = []
-    # Every line here carries an end date. v12.0.0 (2026-12-09) dropped the lines before
-    # 10.1.0 and the GPT line; 2026-12-12 dropped the rest that had none: 10.1.0's catalogue,
-    # 11.0.0's Pick from the shelf, 11.2.0's Quick look and 11.6.0's "Also very short passages".
-    # /whats-new keeps every version, and the Help Center links to it. The dot's key is
-    # whats_new_content_key()'s, from _whats_new_gates(), not from this list, so dropping lines
-    # here lit no dot. Once the dated lines end the menu is empty and `bool(_new_surfaces)`
-    # below hides the button (tests/render_smoke/test_whats_new_banner.py).
-    # While a ChatGPT plugin or Claude connector launch is announced (AI_LAUNCH_ANNOUNCE_UNTIL,
-    # a production setting, with a listing live), the oldest entry names it.
-    _ai = ai_listings_current()
-    if _ai.announcing:
-        _new_surfaces.append((tr(AI_LAUNCH_WHATS_NEW[tuple(n for n, _ in _ai.live)]), '/ai'))
-    # v12.0.0 (2026-12-09), approved with the release texts, newest on top: the desktop app's
-    # lean installer and the simpler search modes, for 30 days (web/release_announcement.py).
-    if release_lines_shown():
-        _new_surfaces.insert(0, (tr('The search modes are simpler: Fuzzy is now an option inside '
-                                    'Variants, and Regex an option inside Advanced (formerly '
-                                    'Responsa); a search that finds nothing suggests what to try '
-                                    'next'),
-                                 '/search'))
-        _new_surfaces.insert(0, (tr('New in the desktop app (version 12.0): a lean, simple installer, '
-                                    'and the search indexes come ready to use, with no building and '
-                                    'no separate downloads'),
-                                 '/download'))
-    # v12.1.0 (2026-12-10), approved with the release texts, newest on top: the navigation bar
-    # for Parallels Search results on Browse, for 30 days (web/release_announcement.py).
-    if parallels_bar_line_shown():
-        _new_surfaces.insert(0, (tr('New: a navigation bar between results opened in Browse from '
-                                    'Parallels Search'),
-                                 '/parallels'))
-    # v12.2.0 (2026-12-11), approved with the release texts, newest on top: the video tour, its
-    # chapters on the Start page, for 30 days (web/release_announcement.py).
-    if video_tour_line_shown():
-        _new_surfaces.insert(0, (tr('New: a video tour of the site (25 min), chapter by chapter'),
-                                 VIDEO_TOUR_PATH))
-    # v12.3.0 (2026-12-12), approved with the release texts, newest on top: the new Settings page
-    # and its defaults for a new search, for 30 days (web/release_announcement.py).
-    if settings_line_shown():
-        _new_surfaces.insert(0, (tr('New: choose how a new search starts, on the rebuilt Settings page'),
-                                 '/settings'))
-    # v12.4.0 (2026-12-13), approved with the release texts, newest on top: Browse's reading mode
-    # and the Quick View improvements, for 30 days (web/release_announcement.py).
-    if reading_line_shown():
-        _new_surfaces.insert(0, (tr('New: a reading mode when browsing a manuscript, and Quick View '
-                                    'improvements - a better full screen, faster navigation, and '
-                                    'moving between Browse and Quick View'),
-                                 '/help#help-browse'))
-
-    _show_whats_new = bool(_new_surfaces) and current_page not in _WHATS_NEW_SUPPRESSED_ON
-    # Each listing launch lights the unread dot again (whats_new_suffix), and so did 12.0.0's
-    # lines (for good: their suffix stays when they leave, so leaving lights nothing).
-    _whats_new_key = whats_new_content_key() + ai_whats_new_suffix() + release_whats_new_suffix()
-    _whats_new_unseen = safe_user_get('whats_new_dismissed') != _whats_new_key
-
-    # Mutable, because `_whats_new_unseen` is captured by value and every opener (the header's
-    # button and panel; a phone's side menu row) fires on every open. Without it the button wrote
-    # the same storage key on every click for the rest of the session.
-    _whats_new_pending = {'unseen': _whats_new_unseen}
-
-    def _mark_whats_new_seen():
-        """Opening the panel clears the dot — the button remains.
-
-        The old toast persisted this from a close button AND from a
-        30s timer, and the timer had to be careful not to record
-        "seen" for a reader who had navigated away. There is no timer
-        now: the flag is written only when the reader actually opens
-        the panel.
-        """
-        if not _whats_new_pending['unseen']:
-            return
-        _whats_new_pending['unseen'] = False
-        safe_user_set('whats_new_dismissed', _whats_new_key)
-        # every dot: the header button's, and on a phone the bar's Menu and the side menu's row
-        ui.run_javascript(
-            'document.querySelectorAll(".whats-new-dot").forEach(dot => dot.remove());')
-
-    def _whats_new_body():
-        """The news: in the panel under the header's button, and on a phone in the card the side
-        menu's row opens (the header's button is the bar's Menu there: web/phone_bar.py)."""
-        with ui.column().classes('px-5 py-4 gap-0').style(
-            f'max-width: min(92vw, 26rem); '
-            f'direction: {"rtl" if rtl_mode else "ltr"};'
-        ):
-            with ui.element('div').classes(
-                'flex items-center justify-center gap-2'
-            ):
-                ui.icon('new_releases').classes('text-xl').style('color: #10b981;')
-                ui.label(tr("New Features!")).classes(
-                    'text-base font-bold'
-                ).style('color: var(--text-primary);')
-            # Claim-free, as on the homepage cards. No precision
-            # figure, no interval, no count, no accuracy rate.
-            for _surface_name, _surface_route in _new_surfaces:
-                ui.link(_surface_name, _surface_route).classes(
-                    'text-sm font-semibold text-primary hover:underline'
-                ).style('display: block; margin-top: 10px; line-height: 1.5; '
-                        'text-align: center; text-wrap: balance;')
-            # Every version's news, on its own page.
-            ui.link(tr("What's New in every version"), '/whats-new').classes(
-                'text-sm text-secondary hover:underline'
-            ).style('display: block; margin-top: 14px; text-align: center;').mark(
-                'whats-new-all-versions')
+    # What is new for this reader (web/whats_new.py): the sign's three places are the header, the
+    # side menu and a phone's bar here, and the home page's line. /whats-new itself shows none.
+    news = whats_new.open_page(request_contextvar.get(), returning=returning, kept=kept)
+    signs = whats_new_sign.open_signs(news)
+    if news.tour:
+        ui.add_head_html(whats_new_tour.head_html(news))
+    show_signs = current_page != whats_new.PAGE
 
     # === Modular Header Rendering Functions ===
     # These allow us to reverse DOM order for RTL without using CSS order or row-reverse
@@ -2035,7 +1834,7 @@ def create_layout():
         with ui.row().classes('items-center gap-4 header-left') as section:
             # header-menu-btn: a phone's bar has Menu instead (web/phone_bar.py, common.css)
             refs['menu_btn'] = ui.button(icon='menu').props(
-                f'flat round text-color=white aria-label="{tr("Open navigation menu")}"').classes('header-menu-btn')
+                f'flat round text-color=white data-tour-opener=shortcuts aria-label="{tr("Open navigation menu")}"').classes('header-menu-btn')
 
             # Logo - compact 2-line layout. A link: the browser goes home itself (web/client_nav.py).
             with make_link(ui.element('a').classes('row no-wrap items-center gap-3 cursor-pointer header-logo-link'), '/'):
@@ -2075,7 +1874,7 @@ def create_layout():
                 header_box = ui.input(
                     placeholder=tr('Search text or go to a shelfmark...')
                 ).props(
-                    f'dark dense outlined rounded aria-label="{tr("Search")}"'
+                    f'dark dense outlined rounded data-tour=goto-box aria-label="{tr("Search")}"'
                 ).classes('header-search-input').on('keydown.enter', _go).on(
                     'keydown.esc', js_handler=_HEADER_SEARCH_CLOSE_JS
                 ).mark('header-search')
@@ -2103,7 +1902,7 @@ def create_layout():
             if shelf_button is not None:
                 section.classes('has-shelf')
             ui.button(icon='search').props(
-                f'flat round text-color=white aria-label="{tr("Search")}"'
+                f'flat round text-color=white data-tour=goto-box aria-label="{tr("Search")}"'
             ).tooltip(tr('Search')).classes('header-search-toggle').on(
                 'click', js_handler=_HEADER_SEARCH_OPEN_JS
             ).mark('header-search-toggle')
@@ -2218,41 +2017,11 @@ def create_layout():
             with _theme_btn:
                 ui.tooltip(_theme_label)
 
-            # "What's New" — a header button with an unread dot, NOT a toast.
-            #
-            # This used to be a fixed-position card over the page. On a first
-            # visit the homepage stacked FOUR overlays at once (this, the OCR
-            # caveat, the citation footer, and a blocking citation modal), which
-            # is the popup overload.
-            # A header button costs no page area, never covers the hero, and —
-            # unlike the toast — the news stays REACHABLE after it is read
-            # instead of being destroyed by a 30-second timer.
-            #
-            # It keeps its own class rather than `help-btn-header`, which is
-            # `display:none` at 640px and under: this site skews mobile, and hiding the
-            # announcement from most of its readers is not a tidy-up.
-            #
-            # The `whats-new-banner` mark stays on the panel. It is the handle
-            # the render-smoke suite keys its presence/absence assertions to, and
-            # that contract (gating, suppression, prefilled links, translation)
-            # is unchanged by moving where the panel is drawn.
-            if _show_whats_new:
-                with ui.button(icon='new_releases').props(
-                    f'flat round text-color=white aria-label="{tr("New Features!")}"'
-                ).tooltip(tr('New Features!')).classes('whats-new-btn-header') as _whats_new_btn:
-                    if _whats_new_unseen:
-                        # Quasar badge, floating: a dot, not a count.
-                        ui.element('div').props('id=whats-new-dot').classes(
-                            'whats-new-dot'
-                        )
-
-                    with ui.menu().props('auto-close').classes(
-                        'whats-new-menu'
-                    ).mark('whats-new-banner') as _whats_new_menu:
-                        _whats_new_body()
-
-                _whats_new_menu.on('show', lambda: _mark_whats_new_seen())
-                _whats_new_btn.on('click', lambda: _mark_whats_new_seen())
+            # What's New: a link, with a dot until this reader has opened the news. Its class is its
+            # own: help-btn-header is not shown at 640px and under, where the side menu's row and
+            # the bar's Menu take this button's place (common.css).
+            if show_signs:
+                signs.place(lambda: whats_new_sign.header_button(signs))
 
             # Help Button (hidden on mobile via CSS)
             make_link(ui.button(icon='help_outline'), '/help').props(f'flat round text-color=white aria-label="{tr("Help")}"').tooltip(tr('Help')).classes('help-btn-header')
@@ -2361,23 +2130,8 @@ def create_layout():
         refs['menu_btn'].on('click', toggle_drawer)
 
     # A phone's bar at the screen's foot: Home, Search, Browse, Parallels and Menu (web/phone_bar.py).
-    render_phone_bar(on_menu=toggle_drawer, news_unseen=_show_whats_new and _whats_new_unseen)
-
-    # The card a phone's "New Features!" row opens (the panel under the header's button, which a
-    # phone does not show), built on its first opening.
-    _whats_new_card = {'dialog': None}
-    whats_new_holder = ui.element('div').classes('hidden')
-
-    def open_whats_new_card():
-        dialog = _whats_new_card['dialog']
-        if dialog is None or dialog.is_deleted:
-            with whats_new_holder:
-                with ui.dialog() as dialog, ui.card().classes('whats-new-card p-0'):
-                    _whats_new_body()
-            _whats_new_card['dialog'] = dialog
-        main_drawer.set_value(False)
-        dialog.open()
-        _mark_whats_new_seen()
+    render_phone_bar(on_menu=toggle_drawer, on_menu_icon=(
+        lambda: signs.place(lambda: signs.dot())) if show_signs else None)
 
     # The sidebar: no section titles, denser rows, and an icon rail
     # (Quasar's `mini`) the reader can collapse it to, remembered per visitor like
@@ -2509,21 +2263,24 @@ def create_layout():
                     ('/settings', 'o_settings', tr('Settings'), None),
                 ]
 
-                if _show_whats_new:
-                    # A phone's What's New: the header's button is the bar's Menu there
-                    # (web/phone_bar.py), so the news is the first row here, its dot with it.
-                    # Hidden above 640px (common.css), where the header has the button.
-                    _news_row = _nav_row('o_new_releases', tr('New Features!'),
-                                         on_click=lambda: open_whats_new_card(), mark='nav-whats-new')
-                    _news_row.classes('nav-phone-only')
-                    if _whats_new_unseen:
-                        with _news_row:
-                            ui.element('span').classes('whats-new-dot nav-news-dot')
+                def news_row():
+                    # A phone's What's New: the header has no button for it there. Hidden above
+                    # 640px (common.css).
+                    if not news.sign.button:
+                        return
+                    row = _nav_row('o_new_releases', tr("What's new"), href=whats_new.PAGE, mark='nav-whats-new')
+                    row.classes('nav-phone-only').props['aria-label'] = whats_new_sign.spoken_name(news)
+                    whats_new_sign.opened_from(row, 'menu')
+                    with row:
+                        signs.dot('nav-news-dot')
+
+                if show_signs:
+                    signs.place(news_row)
                 for path, icon, label, badge in tool_items:
                     _nav_row(icon, label, badge, active=current_page == path, href=path)
                 # Not a page: the card of keyboard shortcuts ("?" opens it too).
                 _nav_row('o_keyboard', tr('Keyboard shortcuts'), on_click=lambda: open_shortcuts_card(),
-                         mark='nav-shortcuts')
+                         mark='nav-shortcuts').props('data-tour=shortcuts')
 
             # Footer Section
             with ui.column().classes('sidebar-footer gap-2 nav-mini-hide'):
@@ -2956,8 +2713,9 @@ def ai_tools_route():
 
 
 @ui.page('/whats-new', title="What's New | מה חדש — Dicta Genizah Search")
-def whats_new_route():
-    """What's New in every version (shared/whats_new_history.py)."""
+def whats_new_route(since: str = None):
+    """What's new since a version, then every version's changes (web/pages/whats_new.py). The
+    canonical address is the plain one, whatever ``since`` says."""
     safe_user_set('current_page', '/whats-new')
     ui.add_head_html(page_meta(
         '/whats-new',
@@ -2971,7 +2729,7 @@ def whats_new_route():
     content = create_layout()
     with content:
         from web.pages.whats_new import create_whats_new_page
-        create_whats_new_page()
+        create_whats_new_page(since)
 
 
 @ui.page('/start', title='Start Here | התחילו כאן — Dicta Genizah Search')
@@ -3225,6 +2983,9 @@ def joins_lab_page_route(
     that come with a link are shown for that visit and never saved.
     """
     safe_user_set('current_page', '/joins-lab')
+    if whats_new.TOUR_PARAM in ui.context.client.request.query_params:
+        # This page names no canonical address, so a tour's would be a second page of it.
+        ui.add_head_html('<meta name="robots" content="noindex">')
     ui.add_head_html(ANALYTICS_SCRIPT)
     ui.add_head_html(POSTHOG_SCRIPT)
     ui.add_head_html(COMMON_STYLES)
@@ -3503,8 +3264,9 @@ def reset_hints_route():
     """Hidden utility route to reset all feature discovery hints."""
     ensure_session_uuid()  # mint UUID before storage pops
     from web.pages.browse_reading import SEEN_KEY as reading_mode_seen
-    for key in ('whats_new_dismissed', 'hint_responsa_seen', 'hint_tabular_seen', reading_mode_seen):
+    for key in (whats_new.STATE_KEY, whats_new.OLD_KEY, 'hint_responsa_seen', 'hint_tabular_seen', reading_mode_seen):
         safe_user_pop(key, None)
+    ui.add_head_html(f'<script>{whats_new.DROP_COPY_JS}</script>')
     ui.navigate.to('/')
 
 @ui.page('/settings', title='Settings | הגדרות — Dicta Genizah Search')

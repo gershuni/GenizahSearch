@@ -146,7 +146,7 @@ class WordPlaces:
         if not self._live:
             return
         self._button = ui.button(icon='highlight_alt', on_click=self._toggle).props(
-            f'flat round dense aria-label="{tr("Show words on the image")}" data-testid="browse-word-places"').classes('word-places-switch')
+            f'flat round dense aria-label="{tr("Show words on the image")}" data-testid="browse-word-places" data-tour=word-places').classes('word-places-switch')
         with self._button:
             self._tip = ui.tooltip('').style('white-space: pre-line')
         self._draw_switch()

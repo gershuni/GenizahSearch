@@ -1,22 +1,22 @@
 # -*- coding: utf-8 -*-
 """One notification bar for the lines over the tabs.
 
-The main window had five bars (a new version, What's New, the usage-statistics question, the tip
-and the search index's line), each with its own colours, height and buttons: five colour
+The main window's bars (a new version, What's New and its tour, the usage-statistics question, the
+tip and the search index's line) had each its own colours, height and buttons: five colour
 schemes and three heights. Each is now an ``InfoBar``: one height, one row of spacing, and one
 look per kind (``desktop/theme.py``: info, action needed, success), in a light and a dark
 window.
 
 A bar is a row: the kind's mark, the message, then the bar's own parts in the order it adds
 them (its main button with a role, links, a progress bar), and last the close button. What each
-bar says and does is its own (``desktop/update_ui.py``, ``desktop/startup_tips.py``,
-``desktop/index_rebuild_bar.py``).
+bar says and does is its own (``desktop/update_ui.py``, ``desktop/whats_new_tour.py``,
+``desktop/startup_tips.py``, ``desktop/index_rebuild_bar.py``).
 
 * A one-line bar (the default) is as tall as its row asks, at least ``theme.BAR_HEIGHT``; its
   message may be cut short and never holds the main window wide (a label that does not wrap
   asks for its whole line as its least width, and the bar would pass that on).
-* A bar made with ``wrap=True`` (the tip, and the usage-statistics question, which must be read
-  whole before Enable) wraps its message and grows a line at a time.
+* A bar made with ``wrap=True`` (the tip, What's New and its tour, and the usage-statistics
+  question, which must be read whole before Enable) wraps its message and grows a line at a time.
 """
 from __future__ import annotations
 

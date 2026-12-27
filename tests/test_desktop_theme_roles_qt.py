@@ -24,7 +24,7 @@ from PyQt6.QtWidgets import (  # noqa: E402
 
 import genizah_app as app  # noqa: E402
 from desktop import (  # noqa: E402
-    corrections_ui, reading_desk_puzzles, result_dialog, theme, update_ui)
+    corrections_ui, reading_desk_puzzles, result_dialog, theme, update_ui, whats_new_tour)
 from desktop.widgets.icons import without_icon  # noqa: E402
 from genizah_core import tr  # noqa: E402
 from shared.reading_desk_model import ReadingDeskState  # noqa: E402
@@ -312,7 +312,8 @@ def test_a_bars_own_colours_do_not_reach_the_role_button_inside_it(themed):
 
 @pytest.mark.parametrize("make, name", [
     (lambda: update_ui.UpdateNotificationBar(), "btn_download"),
-    (lambda: update_ui.WhatsNewBar(), "btn_learn_more"),
+    (lambda: whats_new_tour.WhatsNewBar(), "btn_tour"),
+    (lambda: whats_new_tour.TourStrip(), "btn_next"),
     (lambda: update_ui.TelemetryConsentBar(), "btn_enable"),
 ])
 def test_the_main_button_of_each_bar_is_the_one_main_colour(make, name):

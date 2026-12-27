@@ -49,6 +49,7 @@ class SearchRun:
     scoped: bool = False
     cancelled: bool = False           # Stop from any page following the run
     watchers: list = field(default_factory=list)   # search states shown this run's progress
+    of_tour: bool = False             # What's New's tour started it: kept for Back, never saved as the reader's
     owner: Any = None                 # the search state that saves the run (the last to take it)
     preview_rows: Any = None          # the early rows the job handed over (kept for a follower's Stop)
 

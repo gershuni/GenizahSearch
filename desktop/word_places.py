@@ -565,6 +565,7 @@ def browse_places(owner: Any) -> WordPlaces:
     """Browse's places, and their button beside "#", the line numbers' switch."""
     on_when_unset()
     places = WordPlaces(owner.browse_text, owner.browse_viewer, owner._browse_page_key, owner)
+    owner.btn_b_word_places = places.button             # What's New points at it (shared/whats_new_stops.py)
     for button in (places.button, places.options.button):
         beside_line_numbers(owner, button)
     return places

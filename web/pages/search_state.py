@@ -21,6 +21,7 @@ from nicegui import app
 from shared import new_readings
 from web.safe_storage import safe_user_get, safe_user_set, safe_user_pop
 from web.translations import tr, get_language
+from web.components.filter_panel import persist_value
 from web.services import BrowsePage
 from web import search_runs
 
@@ -844,13 +845,36 @@ def restore_search_snapshot(state: 'SearchUIState', stamp: Optional[str] = None)
         pass
 
 
+def _rows_are_a_tours(state: 'SearchUIState') -> bool:
+    """The rows shown are of a search that a tour of What's New ran, whatever the reader did with them
+    since. Their last search is still their own, so nothing about these rows is saved over it."""
+    return bool((state.last_run or {}).get('of_tour'))
+
+
+#: What goes with the rows shown: the filters of them, the exclusions, the search within.
+_ROWS_KEYS = frozenset({
+    'search_printed_filter', 'search_pgp_filter', 'search_scholarly_filter', 'search_matched_in_filter',
+    'search_library_filter', 'search_all_terms_filter', 'search_refinement_chain', 'search_exclusion_sources',
+    'search_excluded_reasons'})
+
+
+def persist_page_value(state: 'SearchUIState', key: str, value: Any) -> None:
+    """``persist_value`` for the search page."""
+    if key not in _ROWS_KEYS or not _rows_are_a_tours(state):
+        persist_value(key, value)
+
+
 def persist_search_snapshot(state: 'SearchUIState') -> None:
     """Serialize restorable fields of SearchUIState to app.storage.user.
 
     runtime_only and cross_page_preference fields are NOT written.
     Gated by session_persistence_enabled, mirroring filter_panel.persist_value.
+    The rows of a tour's search are kept with their run only (Back).
     """
     if not safe_user_get('session_persistence_enabled', True):
+        return
+    if _rows_are_a_tours(state):
+        persist_search_active_snapshot(state)
         return
     # Outer try-except kept:
     # covers list/dict construction (_compact_result_rows, list(state.domain_exclusions),

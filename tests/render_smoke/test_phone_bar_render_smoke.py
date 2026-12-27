@@ -3,7 +3,7 @@
 * The bar is Quasar's footer: Home, Search, Browse and Parallels, each a link with the side menu's
   name, the page shown marked as the current one; then Menu, which opens and closes the side menu.
 * What's New on a phone: its unread dot on Menu, and a row of the side menu (shown on a phone only,
-  common.css) that opens the news in a card and clears every dot.
+  common.css) that is a link to the news; opening the news clears every dot.
 * The header's side-menu button carries the class a phone's rule hides it by.
 
 Which of these a reader sees at which width is common.css's, checked in a real browser by
@@ -18,31 +18,39 @@ from unittest.mock import patch
 
 import httpx
 import pytest
-from nicegui import core, ui
+from nicegui import app, core, ui
 from nicegui.context import context as nicegui_context
 from nicegui.testing.general import prepare_simulation
 from nicegui.testing.user import User
 from nicegui.ui_run import set_storage_secret
+from shared.whats_new_tour import Stop
 from tests.render_smoke._bounded_run import run_user_driver
+
+
+def _stops(*stops):
+    """The site's stops, as shared/whats_new_stops.py holds them."""
+    return patch('shared.whats_new_stops.WEB', stops)
 
 
 @pytest.fixture(autouse=True)
 def _no_news():
-    """No dated What's New line unless a test turns one on (as tests/render_smoke/test_whats_new_banner.py)."""
-    with (patch('web.main.release_lines_shown', return_value=False),
-          patch('web.main.parallels_bar_line_shown', return_value=False),
-          patch('web.main.video_tour_line_shown', return_value=False),
-          patch('web.main.settings_line_shown', return_value=False),
-          patch('web.main.reading_line_shown', return_value=False),
-          patch('web.main.release_whats_new_suffix', return_value='')):
+    """No news unless a test has some (as tests/render_smoke/test_whats_new_render.py)."""
+    with _stops():
         yield
 
 
-_NEWS_LINE = 'New: choose how a new search starts, on the rebuilt Settings page'
-
-
 def _news():
-    return patch('web.main.settings_line_shown', return_value=True)
+    from shared.whats_new_history import current_version
+    return _stops(Stop('news', current_version(), 'search', '/search', ('News', 'חדשות'), ('Here.', 'כאן.')))
+
+
+async def _return(user):
+    """Open the home page as a reader who was here before their state was kept."""
+    await user.open('/')
+    with user._client:
+        app.storage.user.pop('whats_new', None)
+        app.storage.user['whats_new_dismissed'] = '12.0.0'      # what the earlier menu remembered
+    await user.open('/')
 
 
 @asynccontextmanager
@@ -168,39 +176,39 @@ def test_the_headers_menu_button_carries_the_phones_class():
 
 
 def test_news_is_a_row_of_the_side_menu_and_a_dot_on_menu():
-    """With news unread: a dot on Menu and on the side menu's row (shown on a phone only); the row
-    opens the news in a card and clears the dots, so the next page has none."""
+    """With news unread: one dot on Menu, and one row of the side menu (shown on a phone only), a
+    link to the news with its own dot. Opening the news clears the dots."""
     seen = {}
 
     async def driver(user):
+        await _return(user)
+        elements = _elements(user)
+        seen['bar_dots'] = sum('whats-new-dot' in _classes(e) for e in _bar(elements).descendants())
+        [row] = _marked(elements, 'nav-whats-new')
+        seen['row'] = ('nav-phone-only' in _classes(row), row.props.get('href'), row.props.get('aria-label'),
+                       sum('whats-new-dot' in _classes(e) for e in row.descendants()))
+        seen['dialogs'] = [e for e in elements if isinstance(e, ui.dialog) and e.value]
+        await user.open('/whats-new')
+        seen['on_the_page'] = _marked(_elements(user), 'nav-whats-new')
         await user.open('/')
         elements = _elements(user)
-        footer = _bar(elements)
-        seen['bar_dot'] = any('whats-new-dot' in _classes(e) for e in footer.descendants())
-        [row] = _marked(elements, 'nav-whats-new')
-        seen['row'] = ('nav-phone-only' in _classes(row), row.props.get('role'),
-                       any('whats-new-dot' in _classes(e) for e in row.descendants()))
-        user.find(marker='nav-whats-new').click()
-        dialogs = [e for e in _elements(user) if isinstance(e, ui.dialog)]
-        seen['card'] = [d.value for d in dialogs]
-        seen['card_text'] = ' '.join(str(getattr(e, 'text', '') or '') for d in dialogs for e in d.descendants())
-        await user.open('/')
-        seen['dots_after'] = [e for e in _elements(user) if 'whats-new-dot' in _classes(e)]
+        seen['dots_after'] = [e for e in elements if 'whats-new-dot' in _classes(e)]
+        seen['row_after'] = len(_marked(elements, 'nav-whats-new'))
 
     with _news():
         _run(driver)
-    assert seen['bar_dot']
-    assert seen['row'] == (True, 'button', True)
-    assert seen['card'] == [True], 'one card, open'
-    assert _NEWS_LINE in seen['card_text'] and "What's New in every version" in seen['card_text']
-    assert seen['dots_after'] == [], 'opening the news from the side menu marks it read'
+    assert seen['bar_dots'] == 1
+    assert seen['row'] == (True, '/whats-new', "What's new, not opened yet", 1)
+    assert seen['dialogs'] == [], 'nothing opens by itself'
+    assert seen['on_the_page'] == [] and seen['dots_after'] == []
+    assert seen['row_after'] == 1, 'the way back to the news stays for a while'
 
 
 def test_no_news_no_row_and_no_dot():
     seen = {}
 
     async def driver(user):
-        await user.open('/')
+        await _return(user)
         elements = _elements(user)
         seen['row'] = _marked(elements, 'nav-whats-new')
         seen['dots'] = [e for e in elements if 'whats-new-dot' in _classes(e)]

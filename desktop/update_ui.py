@@ -5,29 +5,25 @@ Provides PyQt6 widget / dialog subclasses moved out of the
 28K-line ``genizah_app.py`` god file:
 
   - UpdateNotificationBar(InfoBar)  — narrow top-of-screen update banner
-  - WhatsNewBar(InfoBar)            — "what's new" feature announcement bar
   - TelemetryConsentBar(InfoBar)    — the usage-statistics question, asked again
-  - WhatsNewDialog(QDialog)         — detailed "What's New" scrollable dialog
   - UpdateProgressDialog(QDialog)   — download progress + installer launch dialog
 
 ZERO behavior change vs. the originals. ``genizah_app.py`` re-exports these
 via a shim (MOVE-and-shim, mirroring genizah_core 122-125). The shim carries
-NO ``# noqa: F401`` because all four classes are instantiated by GenizahGUI.
+NO ``# noqa: F401`` because all three classes are instantiated by GenizahGUI.
 
 NO module-level ``import genizah_app`` — symbols come from
-``genizah_core`` (tr / CURRENT_LANG), ``gui_threads`` (lazy), PyQt6.
+``genizah_core`` (tr), ``gui_threads`` (lazy), PyQt6.
 """
 from __future__ import annotations
 
 from PyQt6.QtWidgets import (
-    QFrame,
     QDialog,
     QHBoxLayout,
     QVBoxLayout,
     QLabel,
     QPushButton,
     QProgressBar,
-    QScrollArea,
     QMessageBox,
 )
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QUrl
@@ -35,7 +31,7 @@ from PyQt6.QtGui import QDesktopServices
 
 from desktop import theme
 from desktop.widgets.info_bar import InfoBar
-from genizah_core import tr, CURRENT_LANG
+from genizah_core import tr
 
 
 class UpdateNotificationBar(InfoBar):
@@ -81,97 +77,10 @@ class UpdateNotificationBar(InfoBar):
         self.dismissed.emit(self.version_tag)
 
 
-# The What's New CONTENT the bar and dialog describe -- not APP_VERSION. The bar
-# shows until this content has been dismissed, so a release with no desktop news
-# keeps the value and shows nothing to whoever already read it.
-# Change it together with the bar and dialog
-# texts.
-WHATS_NEW_CONTENT_VERSION = "12.6.0"
-
-
-class WhatsNewBar(InfoBar):
-    """The bar that names the news after an update (desktop/widgets/info_bar.py: success).
-
-    Its message, like every one-line bar's, may be cut short rather than hold the main window
-    wide: 11.0.0's line (about 1,000 px) would have held the window that wide while the bar
-    showed. "Learn More" has the rest."""
-
-    dismissed = pyqtSignal()
-    learn_more = pyqtSignal()
-
-    def __init__(self, parent=None):
-        super().__init__(theme.SUCCESS_KIND, parent)
-
-        self.btn_learn_more = QPushButton(tr("Learn More"))
-        theme.set_role(self.btn_learn_more, theme.PRIMARY_ROLE)
-        self.add_button(self.btn_learn_more)
-        self.btn_learn_more.clicked.connect(self.on_learn_more)
-
-        self.btn_dismiss = self.add_close(tr("Dismiss"))
-        self.btn_dismiss.clicked.connect(self.on_dismiss)
-
-    def show_whats_new(self, version: str):
-        # Its OWN string, not the method selector's marker. They shared
-        # one while both said the same three words; the banner has a full
-        # sentence, and a sentence that long
-        # inside a QComboBox item would be unreadable. Different text on
-        # different surfaces is two entries, not one.
-        #
-        # v9.1.0: the bar names the witnesses and stops there. A draft
-        # also announced letter-level search becoming the default;
-        # that clause was cut. The release changes the
-        # default without advertising it, which is a choice about noise,
-        # not an oversight -- but note what it is NOT: the v9.0.0 text this
-        # replaces said "Chunk search stays the default", and leaving that
-        # in place would have asserted the opposite of what now happens.
-        # v9.2.0: the bar names the new control and the reason for it. The
-        # citation change is a correctness fix as much as a feature -- the app
-        # credited MiDRASH for Princeton and Friedberg editions, which are what
-        # the Browse tab shows by default -- so the bar says what it now does
-        # rather than announcing a button alone.
-        # v9.2.1: the window change is the
-        # one users notice on day one; everything else is "further improvements
-        # and fixes", which is what the dialog is for.
-        # v9.3.0: the bar's sentence.
-        # v9.4.0: the bar's sentence; the dialog says the rest.
-        # v9.5.0: speed first, and
-        # fuller results said plainly, with no before/after figures.
-        # v9.6.0: no desktop What's New.
-        # v9.6.1: the bar's sentence.
-        # v9.6.2: faster again -- the matcher changed, not the pattern -- so the bar
-        # says so in one line; the dialog adds the word-gap limit.
-        # v9.7.0: the bar's sentence.
-        # v9.8.0: the Joins Lab only -- the desktop half of the release.
-        # v9.10.0: the four features a user can reach at once.
-        # v9.11.0: the FGP transcriptions from FGP's own files.
-        # v9.12.0: keyboard shortcuts and the cursor in the search box.
-        # v9.13.0: the Manuscript features.
-        # v9.16.0: "Only long passages".
-        # v10.0.0: the scholarly transcriptions in the search.
-        # v10.1.0: the catalogue search and Title's Fuzzy search.
-        # v11.0.0: Pick from the shelf.
-        # v11.2.0: Quick look in Pick from the shelf.
-        # v11.4.0: the PGP refresh, the background export and the filters over every result.
-        # v11.5.0: the translations in the search.
-        # v11.6.0: very short passages and marked words in Composition Search.
-        # v12.0.0: upgrading users only (a new install sees the first-run window): the
-        # improvements and the data location, with no details in the line.
-        # v12.6.0: a result opens at its hit, in both of the desktop's text views.
-        self.lbl_msg.setText(tr("New: a search result opens at its hit, in the Manuscript Viewer and in Browse"))
-        self.show()
-
-    def on_learn_more(self):
-        self.learn_more.emit()
-
-    def on_dismiss(self):
-        self.hide()
-        self.dismissed.emit()
-
-
 class TelemetryConsentBar(InfoBar):
     """Non-modal re-invite bar for telemetry consent.
 
-    An InfoBar like WhatsNewBar (desktop/widgets/info_bar.py: info; tr() strings,
+    An InfoBar (desktop/widgets/info_bar.py: info; tr() strings,
     pyqtSignal slots, hidden until shown) rather than a new blocking modal. Shown at
     most ~3 times, throttled by desktop.telemetry.should_reask_consent — this
     class is purely the surface; the gate + bookkeeping live in telemetry.
@@ -232,131 +141,6 @@ class TelemetryConsentBar(InfoBar):
     def on_dismiss(self):
         self.hide()
         self.dismissed.emit()
-
-
-class WhatsNewDialog(QDialog):
-    """Dialog showing detailed What's New information."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(tr("New Features!"))
-        self.setModal(True)
-        # Resizable + scrollable body (set below) so the What's New bullets,
-        # some of them long, never clip on smaller displays.
-        self.setMinimumSize(520, 480)
-        self.resize(520, 600)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
-        if CURRENT_LANG == 'he':
-            self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(16)
-
-        title = QLabel(tr("New Features!"))
-        title.setStyleSheet("font-size: 18px; font-weight: bold; color: #065f46;")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(title)
-
-        is_heb = CURRENT_LANG == 'he'
-        # v9.13.0: five bullets: the
-        # Manuscript features window, its lists and counts, where it opens and Browse by
-        # Identification over the whole corpus, catalogue or measured sources, and the
-        # period's full date range with the restored catalogue sources.
-        # v9.13.1: a sixth, the features in the Joins Lab;
-        # WHATS_NEW_CONTENT_VERSION stays 9.13.0 (not shown again to its readers).
-        # v9.16.0: one bullet, "Only long
-        # passages"; the 9.13.x bullets stay in "All versions".
-        # v10.0.0: five bullets, the
-        # scholarly transcriptions in the search, a result opening on its edition, Find
-        # going from match to match, PGP editions of both sides, and the sign-in kept;
-        # 9.16.0's stays in "All versions".
-        # v10.1.0: four bullets, the
-        # catalogue search, Fuzzy search, the catalogue offer on an empty search, and the
-        # fixes ("Found in the catalogue records" left to the version history); 10.0.0's
-        # stay in "All versions".
-        # v11.0.0: eight bullets, Pick from the
-        # shelf, looking before opening, several at once, the shelf order on Browse, faster
-        # browsing, the table and thumbnails, the new Reading Desk, and
-        # Katz and the Bodleian; no fixes (they are in the version history). 10.1.0's stay in
-        # "All versions".
-        # v11.2.0:
-        # three bullets, Quick look with its keys, the Details tab with
-        # the same keys, and faster search; the fixes are in the version history. 11.0.0's
-        # stay in "All versions".
-        # v11.4.0: five bullets, the PGP refresh,
-        # filters and Export over every result, Stop / New / Close, Focus Search per tab, and
-        # the PGP join labels (released on the web in 11.3.0); the rest is in the version
-        # history. 11.2.0's stay in "All versions".
-        # v11.5.0:
-        # five bullets, the translations in the search, a result found in a
-        # translation, "Matched in", the counts in the filters, and the index the program rebuilds
-        # after the update. 11.4.0's stay in "All versions".
-        # v11.6.0: five bullets, "Also very
-        # short passages", marked words, more candidates at normal depth, the Quoted texts
-        # filter and the "(?)" buttons. 11.5.0's stay in "All versions".
-        # v12.0.0: eight bullets for upgrading users, the data on any drive, the simpler
-        # search modes, Fuzzy and Advanced's explanations, the Parallels Search name, the
-        # maqaf, the Data Manager, Settings in six tabs and Help beside the program; the
-        # installer itself is for new users (the first-run window, the release page).
-        # 11.6.0's stay in "All versions".
-        # v12.6.0: four bullets, the result opening at its hit, Browse's marks and chosen
-        # transcription, a hit that runs on to the next page, and the settings and filter
-        # names released on the website in 12.2.0 and 12.3.0. 12.0.0's stay in "All versions".
-        items = [
-            tr("A result opens at its hit: in the Manuscript Viewer and in Browse, the text scrolls by itself so the first hit sits a third of the way down. A hit already in view stays where it is."),
-            tr("Browse opened from a search or Parallels Search result marks the result's hits again, and the transcription it shows first is one that holds the hit."),
-            tr("A hit that runs on to the next page is marked on the page where it starts."),
-            tr('The settings say what they do, in plain Hebrew, and the two exclude filters are named for the text they read: "Exclude words in the text" and "Catalog description".'),
-        ]
-        bullet = "\u200f\u2022 " if is_heb else "\u2022 "
-        features_text = "\n\n".join(f"{bullet}{item}" for item in items)
-
-        features_label = QLabel()
-        features_label.setTextFormat(Qt.TextFormat.PlainText)
-        features_label.setWordWrap(True)
-        features_label.setStyleSheet("font-size: 14px; font-weight: bold;")
-        if is_heb:
-            features_label.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-            features_label.setAlignment(
-                Qt.AlignmentFlag.AlignAbsolute
-                | Qt.AlignmentFlag.AlignRight
-                | Qt.AlignmentFlag.AlignTop
-            )
-        else:
-            features_label.setAlignment(
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
-            )
-        features_label.setText(features_text)
-        # Wrap in a scroll area so the (sometimes long) bullets never clip on
-        # smaller displays; the dialog is resizable rather than fixed-size.
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setWidget(features_label)
-        layout.addWidget(scroll, 1)
-
-        btn_ok = QPushButton(tr("Got it!"))
-        theme.set_role(btn_ok, theme.PRIMARY_ROLE)
-        btn_ok.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_ok.clicked.connect(self.accept)
-        # Every version's news.
-        self.btn_all_versions = QPushButton(tr("All versions"))
-        self.btn_all_versions.setFlat(True)
-        self.btn_all_versions.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_all_versions.setStyleSheet("color: #065f46; text-decoration: underline; border: none;")
-        self.btn_all_versions.clicked.connect(self._open_all_versions)
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
-        btn_layout.addWidget(btn_ok)
-        btn_layout.addWidget(self.btn_all_versions)
-        btn_layout.addStretch()
-        layout.addLayout(btn_layout)
-
-    def _open_all_versions(self):
-        from desktop.version_history import VersionHistoryDialog
-        from shared.whats_new_history import releases
-        VersionHistoryDialog(self, releases=releases()).exec()
 
 
 class UpdateProgressDialog(QDialog):

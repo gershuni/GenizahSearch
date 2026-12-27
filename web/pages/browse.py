@@ -100,7 +100,7 @@ from web.pages.browse_all_pages import (  # All pages: each page's image beside 
 from web.puzzle_add_link import puzzle_add_param
 
 
-from web.safe_storage import safe_user_get, safe_user_set
+from web.safe_storage import opened_by_tour, safe_user_get, safe_user_set
 from web.services import (
     get_service,
     get_oxford_image_src,
@@ -1352,6 +1352,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     # If changed to a primitive, the alias would be a copy and stale checks break silently.
     slider_refs = refs.slider_refs
     enrichment_refs = refs.enrichment_refs
+    _is_tours_load = opened_by_tour()
     _load_generation = refs.load_generation  # dict alias -- safe, see BrowsePageRefs docstring
     refs.page_client = ui.context.client
     _page_client = refs.page_client
@@ -1658,6 +1659,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         # Generation guard: prevent stale updates from superseded loads
         _load_generation['value'] += 1
         my_gen = _load_generation['value']
+        # What a tour's page opens by itself is not the reader's, also if they act while it loads.
+        _of_tour = _is_tours_load()
         # A placement asked for from the shelf is for the manuscript opened right after it: once the
         # reader opens another, it is spent (a load by fl_id learns its manuscript later, and drops
         # it in _ensure_shelf_place).
@@ -1760,7 +1763,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 # Save position to storage for persistence (via helper).
                 # embed: skip — an embedded candidate must not overwrite a
                 # normal /browse tab's remembered position (shared cookie).
-                if not embedded:
+                if not embedded and not _of_tour:
                     persist_browse_snapshot(state, page)
 
                 # Expose synthetic-row flag to client-side JS
@@ -1891,9 +1894,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     img_selector='.img-loading-container img.zoomable-image', settle=True)
         # Only the current load: one overtaken during the title lookup above
         # would otherwise record its page after the newer one's.
-        if _recent and my_gen == _load_generation['value']:
+        if _recent and not _of_tour and my_gen == _load_generation['value']:
             background_tasks.create(_record_recent(*_recent), name='browse-recents')
-        elif _guest_recent and my_gen == _load_generation['value']:
+        elif _guest_recent and not _of_tour and my_gen == _load_generation['value']:
             remember_guest_view(_page_client, _guest_recent)
 
         # === Phase B: Background enrichment ===
@@ -6414,7 +6417,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         tr('Pick from the shelf'),
                         icon=tool_icon('shelf'),
                         on_click=lambda: open_shelf_picker_at(_shelf_start()),
-                    ).props(f'outline color=primary no-caps aria-label="{tr("Pick from the shelf")}" data-testid="shelf-picker-open"').classes('browse-icon-collapse')
+                    ).props(f'outline color=primary no-caps aria-label="{tr("Pick from the shelf")}" data-testid="shelf-picker-open" data-tour=shelf-picker').classes('browse-icon-collapse')
 
                 # Recently Viewed, a manuscript open on a phone (the start page lists them, so not there)
                 if not embedded:

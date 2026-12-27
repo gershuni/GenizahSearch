@@ -59,7 +59,7 @@ class Note(QLabel):
 
     def changeEvent(self, event):  # noqa: N802 - Qt API
         super().changeEvent(event)
-        if event.type() == QEvent.Type.ApplicationPaletteChange:
+        if event.type() == QEvent.Type.PaletteChange:
             _tinted(self)
 
 

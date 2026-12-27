@@ -62,7 +62,7 @@ def card_goto(go: Callable[[str], Awaitable[None]], pick: Optional[Callable[[], 
                 f'flat round dense size=sm aria-label="{tr("Go")}"').classes('browse-card-goto-go').tooltip(tr('Go'))
         if pick is not None:
             ui.button(tr('Pick from the shelf'), icon=tool_icon('shelf'), on_click=pick).props(
-                f'flat dense no-caps aria-label="{tr("Pick from the shelf")}" data-testid="browse-card-shelf"'
+                f'flat dense no-caps aria-label="{tr("Pick from the shelf")}" data-testid="browse-card-shelf" data-tour=shelf-picker'
             ).classes('browse-masthead-button browse-card-shelf').tooltip(tr('Pick from the shelf'))
         if recent is not None:
             recent()
@@ -146,7 +146,7 @@ def view_switch(view_all: bool, toggle_view_all: Callable, reading: Any,
     (``aria-pressed``). The Reading Desk adds this manuscript to the desk and opens it (``add_to_desk``;
     None: not offered). A phone has the reading mode on the green card (``reading.toggle_button``) and
     the desk in the card's ⋮."""
-    with ui.element('div').classes('browse-view-switch').props('role="group"'):
+    with ui.element('div').classes('browse-view-switch').props('role="group" data-tour=browse-views'):
         for label, all_pages, tip in ((tr('One page'), False, tr('Hide Full Manuscript')),
                                       (tr('All pages'), True, tr('Show Full Manuscript'))):
             on = view_all == all_pages

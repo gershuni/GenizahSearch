@@ -12,7 +12,7 @@ import urllib3
 import csv
 
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-                             QLabel, QLineEdit, QPushButton, QTabWidget, QTableWidget,
+                             QLabel, QLineEdit, QPushButton, QTabBar, QTabWidget, QTableWidget,
                              QTableWidgetItem, QListWidgetItem, QHeaderView, QComboBox, QCheckBox,
                              QTextEdit, QMessageBox, QProgressBar, QSplitter, QDialog,
                              QTextBrowser, QFileDialog, QMenu, QGroupBox, QSpinBox,
@@ -170,10 +170,11 @@ from desktop import passage_witnesses  # multi-witness state machine (pure)
 from shared import passage_witness_source  # witness resolution (pure, shared with web)
 from shared import passage_fusion  # RRF fusion (pure, shared with web + API)
 from shared import compound_query  # Composition Search conditions (pure)
-from desktop.update_ui import UpdateNotificationBar, WhatsNewBar, WhatsNewDialog, UpdateProgressDialog, TelemetryConsentBar, WHATS_NEW_CONTENT_VERSION  # update_ui; re-ask bar
+from desktop.update_ui import UpdateNotificationBar, UpdateProgressDialog, TelemetryConsentBar
 from desktop.index_rebuild_bar import IndexRebuildBar, remaining_phrase
-from desktop.version_history import VersionHistoryDialog  # What's New in every version
-from desktop import startup_tips
+from desktop.version_history import VersionHistoryDialog  # what a newer version changed
+from desktop import notice_order, show_me, startup_tips, tour_examples, whats_new
+from desktop.whats_new_tour import WhatsNew, is_pointing
 from desktop.startup_tips import TipStrip
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
 from desktop.visual_similarity_button import VisualSimilarityButton, shelfmark_of
@@ -2610,6 +2611,7 @@ class GenizahGUI(QMainWindow):
             self._report_lists_load_problem()
             self._watch_lists_saves()
 
+            whats_new.reader_state()   # before anything asks: a later step overwrites a setting it reads
             index_download.offer_index_setup(self)   # no index: Search off; download it or build it here
 
             # Automatic Update Check
@@ -2621,18 +2623,10 @@ class GenizahGUI(QMainWindow):
             self._shelf_tree_opener.opened.connect(self._on_shelf_tree_opened)
             self._shelf_tree_opener.start()
 
-            # Show What's New bar until its content has been dismissed
+            # What's New, the usage-statistics question or a tip, once the window has settled.
+            notice_order.begin(self)
+
             cfg = load_app_config()
-            self._maybe_show_whats_new(cfg)
-            # One startup tip, once the window has settled (desktop/startup_tips.py).
-            QTimer.singleShot(1500, self._maybe_show_startup_tip)
-
-            # gently re-invite not-yet-opted-in decliners (throttled,
-            # non-modal). Mutually exclusive with the first-run modal by
-            # construction — should_reask_consent returns False when
-            # FIRST_RUN_SHOWN_KEY is absent, so a fresh install never gets both.
-            self._maybe_show_telemetry_reask()
-
             # One-time citation reminder (shown once per installation)
             if not cfg.get('citation_reminder_seen', False):
                 QTimer.singleShot(500, self._show_citation_reminder)
@@ -2971,6 +2965,7 @@ class GenizahGUI(QMainWindow):
             QApplication.instance().setLayoutDirection(Qt.LayoutDirection.LeftToRight)
 
         self.tabs = QTabWidget()
+        self.tabs.setTabBar(QTabBar())   # made here: on Linux PyQt lets _fit_corner_row measure no other
         self.search_tab = self.create_search_tab()
         self.composition_tab = self.create_composition_tab()
         self.browse_tab = self.create_browse_tab()
@@ -3236,10 +3231,9 @@ class GenizahGUI(QMainWindow):
         self.nav_shortcuts_btn = self.side_nav.add_button(
             "keyboard", tr("Keyboard shortcuts"), footer=True, shortcut="Ctrl+/")
         self.nav_shortcuts_btn.clicked.connect(self.open_shortcuts)
-        # Every version's news; the ☰ menu lists it too (built from these).
+        # The ☰ menu lists it too (built from these); it opens desktop/whats_new_window.py.
         self.nav_history_btn = self.side_nav.add_button(
-            "new_releases", tr("What's New in every version"), footer=True)
-        self.nav_history_btn.clicked.connect(self.show_version_history)
+            "new_releases", tr("What's new"), footer=True)
         self.nav_settings_btn = self.side_nav.add_button(
             "settings", tr("Settings"), footer=True, shortcut="Ctrl+,")
         self.nav_settings_btn.clicked.connect(self._open_settings_dialog)
@@ -3303,11 +3297,11 @@ class GenizahGUI(QMainWindow):
         self.update_bar.notes_requested.connect(self.show_update_notes)
         main_layout.addWidget(self.update_bar)
 
-        # What's New Bar (Hidden by default)
-        self.whats_new_bar = WhatsNewBar()
-        self.whats_new_bar.dismissed.connect(self.on_whats_new_dismissed)
-        self.whats_new_bar.learn_more.connect(self.show_whats_new_dialog)
-        main_layout.addWidget(self.whats_new_bar)
+        # What's New: its bar after an update, and the tour's strip in the same row.
+        self.whats_new = WhatsNew(self)
+        main_layout.addWidget(self.whats_new.strip)
+        main_layout.addWidget(self.whats_new.bar)
+        self.nav_history_btn.clicked.connect(self.whats_new.open_window)
 
         # Telemetry re-ask Bar (hidden by default) — a throttled,
         # non-modal re-invite for not-yet-opted-in decliners. Gated by
@@ -3327,6 +3321,8 @@ class GenizahGUI(QMainWindow):
         self.tip_strip.closed.connect(self._tip_closed)
         self.tip_strip.turned_off.connect(self._tip_turn_off)
         main_layout.addWidget(self.tip_strip)
+        self.notices = notice_order.OneAtATime(
+            self, self.whats_new.strip, self.update_bar, self.whats_new.bar, self.telemetry_consent_bar, self.tip_strip)
 
         # The search-index rebuild's line (desktop/index_rebuild_bar.py): hidden until a
         # build runs. The Settings dialog keeps its own bar.
@@ -3442,7 +3438,7 @@ class GenizahGUI(QMainWindow):
             current_widget = self.tabs.widget(index)
             logger.debug("current_widget=%s", current_widget)
             if (hasattr(self, 'composition_tab')
-                    and current_widget is self.composition_tab):
+                    and current_widget is self.composition_tab and not is_pointing(self)):
                 # Arriving IS the first sight. The Witnesses marker is
                 # recomputed here so, if it is showing, it is spent now rather
                 # than during a construction the user never watched.
@@ -14647,10 +14643,8 @@ class GenizahGUI(QMainWindow):
             starts = startup_tips.record_start()
             if starts < 2 or startup_tips.tips_off():
                 return None
-            for name in ('whats_new_bar', 'telemetry_consent_bar', 'update_bar'):
-                bar = getattr(self, name, None)
-                if bar is not None and not bar.isHidden():
-                    return None
+            if self.notices.any():       # another notice bar is up
+                return None
             return self._show_next_tip()
         except Exception:
             logger.exception("Startup tip failed")
@@ -14727,70 +14721,8 @@ class GenizahGUI(QMainWindow):
         self.statusBar().showMessage(
             tr("Tips are off. You can turn them on again in Settings."), 8000)
 
-    _TIP_TABS = {'search': 'search_tab', 'responsa': 'search_tab',
-                 'composition': 'composition_tab', 'browse': 'browse_tab',
-                 'catalog': 'catalog_browse_tab'}
-
     def _run_tip_action(self, action):
-        """What a tip's Show me does: open the section and ring the control
-        ("search:btn_search"), switch the search mode first ("responsa:..."),
-        open a section ("tab:lists_tab"), Help at a section ("help:responsa"),
-        or one of the named actions below."""
-        if not action:
-            return
-        kind, _, target = action.partition(':')
-        if kind in self._TIP_TABS:
-            self._set_active_tab(getattr(self, self._TIP_TABS[kind]))
-            if kind == 'responsa':
-                self.mode_combo.setCurrentIndex(self._MODE_INDEX_RESPONSA)
-            widget = getattr(self, target, None)
-            if widget is not None:
-                QTimer.singleShot(80, lambda w=widget: self._flash_widget(w))
-        elif kind == 'tab':
-            self._set_active_tab(getattr(self, target))
-        elif kind == 'help':
-            self.open_help_center(anchor=target or None)
-        elif kind == 'query':
-            self._set_active_tab(self.search_tab)
-            self.query_input.setFocus(Qt.FocusReason.OtherFocusReason)
-            QTimer.singleShot(80, lambda: self._flash_widget(self.query_input))
-        elif kind == 'history':
-            self._set_active_tab(self.search_tab)
-            QTimer.singleShot(80, self._show_search_history_menu)
-        elif kind == 'go_to':
-            self.open_go_to()
-        elif kind == 'pgp_tags':
-            self._set_active_tab(self.search_tab)
-            self.mode_combo.setCurrentIndex(self._MODE_INDEX_PGP_TAGS)
-        elif kind == 'catalog_mode':
-            self._set_active_tab(self.search_tab)
-            if getattr(self, '_catalog_offered', False):
-                self.mode_combo.setCurrentIndex(MODE_INDEX_CATALOG)
-            QTimer.singleShot(80, lambda: self._flash_widget(self.mode_combo))
-        elif kind == 'title_fuzzy':
-            self._set_active_tab(self.search_tab)
-            self.mode_combo.setCurrentIndex(self._MODE_INDEX_TITLE)
-            QTimer.singleShot(80, lambda: self._flash_widget(self.chk_catalog_near))
-        elif kind == 'witness_dialog':
-            self._set_active_tab(self.composition_tab)
-            if self._comp_method() == 'passage':
-                self._open_witness_dialog()
-            else:
-                QTimer.singleShot(80, lambda: self._flash_widget(self.comp_method_combo))
-        elif kind == 'joins_lab':
-            self.open_join_workbench()
-        elif kind == 'settings':
-            self._open_settings_dialog()
-        elif kind == 'search_settings':
-            self.open_search_settings()
-        elif kind == 'menu':
-            if self.nav_layout == 'tabs':
-                self.corner_sections_btn.click()
-            else:
-                self._flash_widget(self.side_nav)
-        elif kind == 'recent_list':
-            self._set_active_tab(self.lists_tab)
-            self._select_recent_list()
+        show_me.run_tip(self, action)
 
     def _select_recent_list(self):
         tree = getattr(self, 'lists_tree', None)
@@ -14805,23 +14737,6 @@ class GenizahGUI(QMainWindow):
                 return True
             items.extend(item.child(i) for i in range(item.childCount()))
         return False
-
-    def _flash_widget(self, widget, ms=2500):
-        """Ring *widget* in orange for a moment: what a tip's Show me points at.
-        A frame laid over the window, not a style sheet on the widget, which
-        would fight the widget's own."""
-        if widget is None or not widget.isVisible():
-            return None
-        ring = QFrame(self)
-        ring.setObjectName("tip_ring")
-        ring.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        ring.setStyleSheet("#tip_ring { border: 3px solid #f39c12; border-radius: 6px; background: transparent; }")
-        corner = widget.mapTo(self, QPoint(0, 0))
-        ring.setGeometry(corner.x() - 4, corner.y() - 4, widget.width() + 8, widget.height() + 8)
-        ring.show()
-        ring.raise_()
-        QTimer.singleShot(ms, ring.deleteLater)
-        return ring
 
     # (widget, signal, feature, condition on the signal's argument or None)
     _TIP_WIRES = (
@@ -14869,7 +14784,8 @@ class GenizahGUI(QMainWindow):
                 lambda *a, f=feature, t=test: startup_tips.mark_used(f) if t(*a) else None)
         self.tabs.currentChanged.connect(
             lambda _i: startup_tips.mark_used('catalog_tab')
-            if self.tabs.currentWidget() is getattr(self, 'catalog_browse_tab', None) else None)
+            if self.tabs.currentWidget() is getattr(self, 'catalog_browse_tab', None)
+            and not is_pointing(self) else None)
         for shortcut in self._section_shortcuts[:self.tabs.count()]:
             shortcut.activated.connect(lambda: startup_tips.mark_used('section_key'))
         # The reader turning the Fuzzy search switch on in Title mode retires its tip.
@@ -15079,10 +14995,9 @@ class GenizahGUI(QMainWindow):
 
     def _fit_corner_row(self):
         """Cap the corner cluster's width: at most its share of the window, and no more than
-        the tab names leave whole, though never below its least width. The tab names come
-        before the cluster's extras (the version, the website, Puzzle, the Joins Lab), which
-        move into More: at the largest text size the share alone left Search as "S..." in a
-        window 1280 px wide. Called on a resize and when the text size changes."""
+        the tab names leave whole, though never below its least width. The tab names come before
+        its extras (the website, Puzzle, the Joins Lab), which move into More: the share alone left
+        Search as "S..." at the largest text size. Called on a resize and a change of text size."""
         row = getattr(self, 'corner_row', None)
         tabs = getattr(self, 'tabs', None)
         if row is None or tabs is None:
@@ -15669,7 +15584,8 @@ class GenizahGUI(QMainWindow):
 
         Shows the bar ONLY when desktop.telemetry.should_reask_consent allows it
         (not opted in, first-run already shown, not "never ask", under the ~3
-        lifetime cap, version differs, 30-day cooldown elapsed). Records THIS
+        lifetime cap, version differs, 30-day cooldown elapsed) and no other notice
+        bar is up (the ask counts as soon as it is recorded). Records THIS
         surfacing via record_consent_ask so the counter advances even if the
         user ignores the bar. Wrapped in try/except — a failure here must never
         block startup.
@@ -15677,7 +15593,7 @@ class GenizahGUI(QMainWindow):
         try:
             from desktop.telemetry import should_reask_consent, record_consent_ask
             from version import APP_VERSION
-            if not should_reask_consent(APP_VERSION):
+            if self.notices.any() or not should_reask_consent(APP_VERSION):
                 return
             record_consent_ask(APP_VERSION)  # counts this surfacing (cap + cooldown)
             self.telemetry_consent_bar.show_reask()
@@ -30871,7 +30787,7 @@ class GenizahGUI(QMainWindow):
         self.current_browse_volume_ie = None  # Reset volume on new manuscript
 
         # Add to Recently Viewed
-        if self.lists_mgr:
+        if self.lists_mgr and not tour_examples.opening(self):
             fl_id = self._normalize_fl_id(page_data.get('fl_id') if page_data else self.browse_fl_input.text().strip())
             img = page_data.get('p_num') if page_data else None
             self.lists_mgr.add_to_recent(sid, fl_id=fl_id, img=img)
@@ -31660,20 +31576,6 @@ class GenizahGUI(QMainWindow):
         """Save dismissed version to config."""
         save_app_config({'last_dismissed_version': version})
 
-    def _maybe_show_whats_new(self, cfg):
-        """Show the What's New bar unless its CONTENT was dismissed, whatever the version."""
-        if cfg.get('whats_new_seen') != WHATS_NEW_CONTENT_VERSION:
-            self.whats_new_bar.show_whats_new(WHATS_NEW_CONTENT_VERSION)
-
-    def on_whats_new_dismissed(self):
-        """Save that the user has seen this What's New content."""
-        save_app_config({'whats_new_seen': WHATS_NEW_CONTENT_VERSION})
-
-    def show_version_history(self):
-        """The side / ☰ menu's What's New in every version: the bundled history."""
-        from shared.whats_new_history import releases
-        VersionHistoryDialog(self, releases=releases()).exec()
-
     def show_update_notes(self, version, html_url, installer_url):
         """A newer version is out: what changed since this one (from the website), with
         Update Now / Later. Update Now starts the in-app update."""
@@ -31682,17 +31584,9 @@ class GenizahGUI(QMainWindow):
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self.start_in_app_update(version, html_url, installer_url)
 
-    def show_whats_new_dialog(self):
-        """Show detailed What's New dialog."""
-        dlg = WhatsNewDialog(self)
-        dlg.exec()
-        self.on_whats_new_dismissed()
-        self.whats_new_bar.hide()
-
     def start_in_app_update(self, version: str, html_url: str, installer_url: str):
         """Start the in-app update process with progress dialog."""
-        # Hide the notification bar if visible
-        self.update_bar.hide()
+        self.notices.drop(self.update_bar)
 
         # Create and show the update progress dialog
         # Store reference to prevent garbage collection
@@ -32930,7 +32824,7 @@ class GenizahGUI(QMainWindow):
         from shared.session_persistence import add_history_entry
         from datetime import datetime
         query = self.query_input.text().strip()
-        if not query:
+        if not query or tour_examples.searched(self, query):
             return
         results = getattr(self, 'last_results', [])
         cfg = load_app_config()
@@ -34268,8 +34162,13 @@ class GenizahGUI(QMainWindow):
         self._close_pending = False
         self._puzzle_quit_answered = False
         self._close_waiting_for_prompt = False
-        # The next start opens the window where, and as large as, it is now
-        #. Guarded on its own, like each step below.
+        # The next start opens on the tab the user was on before a tour, and the window where, and
+        # as large as, it is now. Each guarded on its own, like each step below.
+        try:
+            if hasattr(self, 'whats_new'):
+                self.whats_new.finish()
+        except Exception:
+            logger.exception("closeEvent: ending the tour failed")
         try:
             self.save_window_geometry()
         except Exception:

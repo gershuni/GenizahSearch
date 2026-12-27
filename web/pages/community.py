@@ -379,7 +379,7 @@ async def create_community_page(show: str = '') -> None:
             with ui.element('div').classes('cm-top-words'):
                 h1(tr('Community'), classes='cm-h1')
                 ui.label(tr('What readers of the Genizah found, asked and joined.')).classes('cm-soft')
-            with ui.element('div').classes('cm-top-buttons'):
+            with ui.element('div').classes('cm-top-buttons').props('data-tour=community-page'):
                 ui.button(tr('Ask a question'), icon='help_outline').props(
                     'href="/discoveries/share?kind=question" type=a outline color=primary no-caps')
                 ui.button(tr('Share a finding'), icon='add').props(

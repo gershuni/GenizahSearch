@@ -292,8 +292,9 @@ class ResultsLine:
                         f'flat dense no-caps aria-label="{tr(words)}"').classes('cat-act').mark(f'catalog-{name}-in-results')
                 self._searches[name] = (button, tip, words, icon, act)
             self.filters = ui.button(tr('Filters'), icon='tune', on_click=on_filters).props(
-                'outline dense no-caps').classes('cat-filters-button cat-phone-only').mark('catalog-filters-button')
-            with ui.button(icon='more_vert').props(f'flat round dense aria-label="{tr("More actions")}"').classes(
+                'outline dense no-caps data-tour-opener=manuscript-features').classes('cat-filters-button cat-phone-only').mark('catalog-filters-button')
+            with ui.button(icon='more_vert').props(
+                    f'flat round dense data-tour-opener=identification-list aria-label="{tr("More actions")}"').classes(
                     'cat-phone-only'):
                 with ui.menu().classes('cat-menu') as self.menu:
                     self._entries = {}

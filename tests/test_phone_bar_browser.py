@@ -44,7 +44,7 @@ _PAGE = """<!DOCTYPE html><html><head><style>{css}</style>
       <div class="phone-bar-name">Menu</div></button>
   </nav></footer>
 </div>
-<div class="q-drawer"><div class="nav-item nav-phone-only" id="news-row">New Features!</div></div>
+<div class="q-drawer"><div class="nav-item nav-phone-only" id="news-row">What's new</div></div>
 </body></html>"""
 
 

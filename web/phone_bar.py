@@ -47,10 +47,10 @@ def current_path() -> Optional[str]:
         return None
 
 
-def render_phone_bar(*, on_menu: Callable[[], object], news_unseen: bool = False,
+def render_phone_bar(*, on_menu: Callable[[], object], on_menu_icon: Optional[Callable[[], object]] = None,
                      path: Optional[str] = None) -> ui.footer:
     """Build the bar. ``on_menu``: what Menu does (opens and closes the side menu).
-    ``news_unseen``: What's New has news this reader has not opened (its dot on Menu).
+    ``on_menu_icon``: draws over Menu's icon (What's New's dot).
     ``path``: the page's address, its tab marked as the current one (default: the request's)."""
     here = current_path() if path is None else path
     footer = ui.footer(fixed=True).props('reveal').classes('phone-bar print-hide')
@@ -64,13 +64,14 @@ def render_phone_bar(*, on_menu: Callable[[], object], news_unseen: bool = False
                     with ui.element('span').classes('phone-bar-pill'):
                         ui.icon(icon).props('aria-hidden=true')
                     ui.label(tr(name)).classes('phone-bar-name')
-            menu = ui.element('button').classes('phone-bar-tab phone-bar-menu').props('type=button')
+            menu = ui.element('button').classes('phone-bar-tab phone-bar-menu').props(
+                'type=button data-tour-opener=shortcuts')
             menu.on('click', lambda: on_menu())
             menu.mark('phone-bar-menu')
             with menu:
                 with ui.element('span').classes('phone-bar-pill'):
                     ui.icon('menu').props('aria-hidden=true')
-                    if news_unseen:
-                        ui.element('span').classes('whats-new-dot phone-bar-dot')
+                    if on_menu_icon:
+                        on_menu_icon()
                 ui.label(tr('Menu')).classes('phone-bar-name')
     return footer

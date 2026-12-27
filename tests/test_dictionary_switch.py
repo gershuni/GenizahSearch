@@ -73,10 +73,10 @@ def test_the_card_and_help_ask_for_this_reader():
     assert "dictionaries=_shortcut_dictionaries_served(GlobalAuthState.is_editor())" in main
     assert "served_dictionaries(editor), expression_dictionaries(editor)" in help_src
     assert "dict_editor = GlobalAuthState.is_editor()" in browse
-    # What's New: the 10.0.0 dictionaries line left the New menu in v12.0.0 (/whats-new keeps it);
-    # the dot's key still counts the dictionaries only while all three are served to every reader,
+    # What's New: its dictionaries stop is shown only while all three are served to every reader,
     # without asking whether this reader is an editor.
-    assert "('dictionaries', None, all(served_dictionaries().values()))" in main
+    news = (repo / "web" / "whats_new.py").read_text(encoding="utf-8")
+    assert "all(served_dictionaries().values())" in news and "is_editor" not in news
     assert "_public_dictionaries" not in main and "_served_dictionaries()" not in main
 
 

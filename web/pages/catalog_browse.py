@@ -17,8 +17,9 @@ the list is then at the manuscript the reader was at, with the same ones ticked.
 """
 
 from nicegui import ui, run
-from web.safe_storage import get_persisted_session_uuid, safe_user_get, safe_user_set
+from web.safe_storage import get_persisted_session_uuid, opened_by_tour, safe_user_get, safe_user_set
 from web.language_address import PARAM as LANGUAGE_PARAM
+from web.whats_new import ALL_PARAM, SINCE_PARAM, TOUR_PARAM
 from web.translations import tr, is_rtl, get_language
 from web.components.typography import h1
 from shared.catalog_criteria import clean_criteria, criteria_from_params, criteria_to_params
@@ -55,7 +56,8 @@ EXCEL_TEXT_CHARS = 1_000
 # The page's own address parameters; every other one is a criterion
 # (shared/catalog_criteria.py) or is reported as not understood.
 _PAGE_PARAMS = frozenset({'domain', 'author', 'work', 'page', 'text_phrase', 'text_all', 'text_any',
-                          'text_not', 'library', 'pgp', 'editions', 'all', LANGUAGE_PARAM})
+                          'text_not', 'library', 'pgp', 'editions', 'all', LANGUAGE_PARAM, TOUR_PARAM, SINCE_PARAM,
+                          ALL_PARAM})
 # Parameters that links from elsewhere add (analytics), never reported.
 _IGNORED_PARAM_PREFIXES = ('utm_', 'fbclid', 'gclid', 'ref', '_')
 
@@ -297,6 +299,7 @@ def create_catalog_browse_page(
     # produced its first result set, ignore those synthetic events. A serial
     # also prevents a slower, older request from repainting over newer filters.
     initial_load_complete = {'value': False}
+    is_tours_load = opened_by_tour()
     refresh_serial = {'value': 0}
 
     # Cached lists for cross-filtering
@@ -351,13 +354,16 @@ def create_catalog_browse_page(
             params.append(f"page={current_page['value']}")
         return '?' + ('&'.join(params) or catalog_start.WHOLE_LIST)
 
-    def update_url():
+    def update_url(of_tour: bool = False):
         """The browser's address says the list shown (no reload). The tab keeps it, to open here again,
-        and the browser keeps the start page's way back to it."""
+        and the browser keeps the start page's way back to it: not of one that a tour of What's New opened."""
         query = list_query()
-        script = f"history.replaceState(null, '', '{catalog_start.PATH}{query}');" + catalog_start.here_js(query)
+        script = f"history.replaceState(null, '', '{catalog_start.PATH}{query}');"
+        keeps = not of_tour
+        if keeps:
+            script += catalog_start.here_js(query)
         chips = _chips()
-        if chips:
+        if chips and keeps:
             script += catalog_start.remember_js(query, list_name(chips), lang)
         page_client.run_javascript(script)
 
@@ -587,6 +593,7 @@ def create_catalog_browse_page(
         """Refresh the results table and pagination based on current filters."""
         refresh_serial['value'] += 1
         this_refresh = refresh_serial['value']
+        of_tour = is_tours_load()     # also if the reader acts while the list is read
         ui.run_javascript('window.__showLoadingBar && window.__showLoadingBar()')
         results_line['ref'].busy(True)
         show_filters()     # the choice is on its button and its chip at once, before the list is read
@@ -658,7 +665,7 @@ def create_catalog_browse_page(
         else:
             listed['ref'].show(rows, total)
         render_pagination(total)
-        update_url()
+        update_url(of_tour)
 
     # ── The rows pressed, and the window that goes through them ────
     def row_pressed(act, row, value):

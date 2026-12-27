@@ -150,7 +150,7 @@ class StartPage:
                          ).classes('cat-start-hint')
                 self.last = ui.link('', PATH).classes('cat-start-go').mark('catalog-last-list')
                 self.last.set_visibility(False)
-            with ui.element('div').classes('cat-start-tiles'):
+            with ui.element('div').classes('cat-start-tiles').props('data-tour=identification-start'):
                 for choice in catalog_start.SUBJECTS:
                     self._tile(choice)
             with ui.element('div').classes('cat-start-all'):

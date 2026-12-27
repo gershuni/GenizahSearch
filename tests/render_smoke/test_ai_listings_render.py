@@ -1,14 +1,14 @@
 """Server-render coverage for the AI listings launch.
 
-The /ai page, the home page's AI tools card (a strip of its own until 2026-12), the header's
-What's New entry and /chatgpt follow production settings (web/ai_listings.py). Pinned here, by
+The /ai page, the home page's AI tools card (a strip of its own until 2026-12), What's New and
+/chatgpt follow production settings (web/ai_listings.py). Pinned here, by
 rendering the real pages:
 
 1. With no setting the site is unchanged: the GPT is offered, with the "MCP · Planned" badge.
 2. Each live listing gets its own "Add to ..." button on the page and its own link on the card;
    the ChatGPT plugin replaces the GPT everywhere, including /chatgpt.
-3. During the announcement the card says "New: GenizahSearch in ...", naming only what is live,
-   and the What's New entry names the live listings, in Hebrew too.
+3. During the announcement the card says "New: GenizahSearch in ...", naming only what is live, in
+   Hebrew too; What's New has a card for each live listing, announcement or not.
 4. From the GPT's retirement it is never offered, listings or not.
 """
 from __future__ import annotations
@@ -114,22 +114,6 @@ def _strip_title(path='/', lang='en'):
     return _run(driver, lang)
 
 
-def _has_unread_dot(dismissed):
-    """Open '/', store a dismissed What's New key as an earlier visit would, reopen."""
-    async def driver(user, client):
-        from nicegui import app
-        await user.open('/')
-        if dismissed is not None:
-            with user._client:
-                app.storage.user['whats_new_dismissed'] = dismissed
-        await user.open('/')
-        with user._client:
-            return any('whats-new-dot' in (getattr(e, '_classes', None) or [])
-                       or (getattr(e, '_props', None) or {}).get('id') == 'whats-new-dot'
-                       for e in user._client.elements.values())
-    return _run(driver)
-
-
 def _redirect():
     async def driver(user, client):
         response = await client.get('/chatgpt', follow_redirects=False)
@@ -150,7 +134,7 @@ def test_the_homepage_strip_offers_the_gpt_with_no_setting(settings):
     settings()
     hrefs, text = _page('/')
     assert '/chatgpt' in hrefs and 'Open in ChatGPT' in text and 'New: GenizahSearch' not in text
-    assert 'the GenizahSearch GPT' not in text  # its What's New entry was dropped in v12.0.0
+    assert 'the GenizahSearch GPT' not in text
 
 
 def test_the_chatgpt_plugin_replaces_the_gpt_everywhere(settings):
@@ -162,13 +146,8 @@ def test_the_chatgpt_plugin_replaces_the_gpt_everywhere(settings):
     assert {'/ai/privacy', '/terms', '/support'} <= hrefs and '/api/chatgpt/privacy' not in hrefs
     home_hrefs, home_text = _page('/')
     assert PLUGIN in home_hrefs and '/chatgpt' not in home_hrefs
-    assert 'the GenizahSearch GPT' not in home_text  # the GPT's What's New entry is gone
-    # The What's New entry only while the launch is announced (2026-12-12: every line in that
-    # menu carries a date).
-    assert 'New: GenizahSearch in ChatGPT - ask about the manuscripts' not in home_text
+    assert 'the GenizahSearch GPT' not in home_text
     assert _redirect() == (307, PLUGIN)
-    settings(AI_CHATGPT_PLUGIN_URL=PLUGIN, AI_LAUNCH_ANNOUNCE_UNTIL='2026-11-30')
-    assert 'New: GenizahSearch in ChatGPT - ask about the manuscripts' in _page('/')[1]
 
 
 def test_claude_first_keeps_the_gpt_beside_it(settings):
@@ -187,9 +166,7 @@ def test_the_announcement_names_only_what_is_live(settings):
     settings(AI_CHATGPT_PLUGIN_URL=PLUGIN, AI_CLAUDE_CONNECTOR_URL=CONNECTOR,
              AI_LAUNCH_ANNOUNCE_UNTIL='2026-11-30')
     assert _strip_title() == 'New: GenizahSearch in ChatGPT and Claude'
-    hrefs, text = _page('/')
-    assert {PLUGIN, CONNECTOR} <= hrefs
-    assert 'New: GenizahSearch in ChatGPT and Claude - ask about the manuscripts' in text  # What's New
+    assert {PLUGIN, CONNECTOR} <= _page('/')[0]
 
 
 def test_after_the_announcement_the_strip_is_quiet_but_keeps_the_buttons(settings):
@@ -197,13 +174,10 @@ def test_after_the_announcement_the_strip_is_quiet_but_keeps_the_buttons(setting
     hrefs, text, classes = _render('/')
     assert 'gs-ai-new' not in classes and _strip_title() == 'Explore the Genizah with AI'
     assert PLUGIN in hrefs
-    # The header's What's New entry ends with the announcement (2026-12-12: every line in that
-    # menu carries a date).
     assert 'New: GenizahSearch in ChatGPT' not in text
     settings(AI_CHATGPT_PLUGIN_URL=PLUGIN, AI_LAUNCH_ANNOUNCE_UNTIL='2026-11-30')
     _, text, classes = _render('/')
     assert 'gs-ai-new' in classes
-    assert 'New: GenizahSearch in ChatGPT - ask about the manuscripts' in text
 
 
 def test_the_announcement_is_hebrew_in_the_hebrew_ui(settings):
@@ -211,7 +185,6 @@ def test_the_announcement_is_hebrew_in_the_hebrew_ui(settings):
              AI_LAUNCH_ANNOUNCE_UNTIL='2026-11-30')
     assert _strip_title(lang='he') == 'חדש: GenizahSearch ב־ChatGPT וב־Claude'
     _, text = _page('/', lang='he')
-    assert 'שאלו על כתבי היד במילים שלכם' in text  # the What's New entry
     assert 'New: GenizahSearch' not in text and 'Add to' not in text
 
 
@@ -233,21 +206,22 @@ def test_after_retirement_claude_alone_and_no_gpt(settings):
     assert _redirect() == (307, '/ai')
 
 
-def test_each_launch_lights_the_unread_dot_again(settings, monkeypatch):
-    """A reader who dismissed the 9.6.0 announcement sees the dot again when a listing goes
-    live; with the new key stored the dot stays off; the second listing lights it once more.
-    12.0.0's suffix (web/release_announcement.py, after the listings' in the key) is left out:
-    its own dot is tested in test_whats_new_banner.py."""
-    from web.main import whats_new_content_key
-    monkeypatch.setattr('web.main.release_whats_new_suffix', lambda: '')
+def test_each_live_listing_is_a_card_of_whats_new(settings, monkeypatch):
+    """Its button on /ai is what the card shows; a listing that is not live is not named."""
+    monkeypatch.setenv('GENIZAH_WHATS_NEW_PREVIEW', '13.0.0')      # the two stops wait for their release
+    monkeypatch.setattr('web.whats_new._previewed', lambda request: '13.0.0')
+
+    def cards():
+        links = _page('/whats-new')[0]
+        return {name for name in ('chatgpt', 'claude')
+                if any(link.startswith(f'/ai?tour=ai-{name}&') for link in links)}
+
     settings()
-    key = whats_new_content_key()
-    assert _has_unread_dot(key) is False          # control: dismissed, nothing new
+    assert cards() == set()
     settings(AI_CHATGPT_PLUGIN_URL=PLUGIN)
-    assert _has_unread_dot(key) is True
-    assert _has_unread_dot(key + '+ai-chatgpt') is False
+    assert cards() == {'chatgpt'}
     settings(AI_CHATGPT_PLUGIN_URL=PLUGIN, AI_CLAUDE_CONNECTOR_URL=CONNECTOR)
-    assert _has_unread_dot(key + '+ai-chatgpt') is True
+    assert cards() == {'chatgpt', 'claude'}
 
 
 # --- MCP-first /ai page (MCP_ENABLED on, as in production) -------------------------------------

@@ -117,7 +117,7 @@ from web.joins_lab_storage import (
     write_anchor,
     write_full_state,
 )
-from web.safe_storage import safe_user_get, safe_user_pop, safe_user_set
+from web.safe_storage import opened_by_tour, safe_user_get, safe_user_pop, safe_user_set
 from web.pages.search_state import engine_mode
 from web.services import get_service
 from web.tool_icons import tool_icon
@@ -616,6 +616,14 @@ def _candidates_xlsx(headers: list, rows: list) -> bytes:
     return buf.getvalue()
 
 
+def _criteria_universe(candidates) -> frozenset:
+    """The manuscripts of *candidates* the features are checked over:
+    corpus ones only -- a LOCAL id has no catalogue data, and as "not
+    recorded" it would pass every "all except"."""
+    return frozenset(c.sys_id for c in candidates
+                     if c.sys_id and CORPUS_SYS_ID_RE.fullmatch(c.sys_id))
+
+
 # ---------------------------------------------------------------------------
 # Main page factory
 # ---------------------------------------------------------------------------
@@ -666,6 +674,7 @@ def create_joins_lab_page(
     _search_generation: dict = {'value': 0}
     # Bumped on every anchor swap so a slow known-joins fetch for a prior anchor
     # cannot render under a newer one (MED, CR fire-and-forget guard).
+    is_tours_load = opened_by_tour()
     _anchor_generation: dict = {'value': 0}
     _is_running: dict = {'value': False}
     _current_task: dict = {'task': None}  # in-flight asyncio.Task (for cancel)
@@ -1277,13 +1286,6 @@ def create_joins_lab_page(
             _persist_results_snapshot()
         except RuntimeError:
             return  # client/tab deleted mid-fetch — benign teardown
-
-    def _criteria_universe(candidates) -> frozenset:
-        """The manuscripts of *candidates* the features are checked over:
-        corpus ones only -- a LOCAL id has no catalogue data, and as "not
-        recorded" it would pass every "all except"."""
-        return frozenset(c.sys_id for c in candidates
-                         if c.sys_id and CORPUS_SYS_ID_RE.fullmatch(c.sys_id))
 
     def _criteria_matched_for(candidates) -> Optional[set]:
         """Which of *candidates*' manuscripts the Manuscript features keep, or None:
@@ -2791,6 +2793,8 @@ def create_joins_lab_page(
         # (known_joins_group._render_member_row), so this is belt-and-braces.
         if not sys_id:
             return
+        # What a tour's page opens by itself is not the reader's, also if they act while it opens.
+        of_tour = is_tours_load()
         # An anchor swap supersedes any search in flight for the old
         # anchor (the candidate grid is cleared below; without this a slow prior
         # search could repopulate it under the new anchor).
@@ -2883,7 +2887,8 @@ def create_joins_lab_page(
             return      # another fragment was chosen while this one opened: the names and the session are its own
 
         # Persist the anchor — only identity fields, no blobs
-        write_anchor(sys_id, anchor_fl_id=fl_id, anchor_volume_ie=volume_ie)
+        if not of_tour:
+            write_anchor(sys_id, anchor_fl_id=fl_id, anchor_volume_ie=volume_ie)
 
         if show_restored_toast:
             ui.notify(tr('Restored your last anchor'), timeout=4000, type='info')

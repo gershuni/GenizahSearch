@@ -163,9 +163,11 @@ TRANSLATED_FALLBACK_MS = 5000
 def switch_language_js(lang: str) -> str:
     """The language switch's script: open the page in the address bar at ``lang``'s address,
     every other parameter and the fragment kept. Both directions name the language, so the switch
-    works even when the stored choice could not be written."""
+    works even when the stored choice could not be written. A tour of What's New goes on at its stop:
+    its script (``web/static/js/whats_new_tour.js``) took it out of the address, and puts it back here."""
     lang = lang if lang in LANGUAGES else 'en'
     return (f"(() => {{ const u = new URL(window.location.href); u.searchParams.set('{PARAM}', '{lang}');"
+            " if (window.gsTourKeep) window.gsTourKeep(u);"
             " window.location.assign(u.toString()); })()")
 
 

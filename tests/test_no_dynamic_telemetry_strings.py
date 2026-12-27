@@ -30,6 +30,8 @@ TARGET_FILES = [
     # Scan indexing telemetry call sites in my_library_tab.py.
     # track_performance(INDEXING_COMPLETE, ...) and accumulate_performance(...) are emitted there.
     REPO_ROOT / 'desktop' / 'my_library_tab.py',
+    # What's New: the bar, the tour and the window
+    REPO_ROOT / 'desktop' / 'whats_new_tour.py',
 ]
 
 # Forbidden method names that must never appear as ARGUMENTS to telemetry calls.

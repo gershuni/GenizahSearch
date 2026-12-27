@@ -1400,7 +1400,7 @@ def _render_head(lang: str) -> Any:
             tr("Computed Identifications"),
             classes="text-3xl font-bold text-center w-full",
             style="color: var(--primary-700);",
-        )
+        ).props("data-tour=computed-identifications")
         # The caveat IS this page's one line of description: it says what a row
         # is and what it is not, which is exactly what a reader needs before
         # anything else on the page.

@@ -276,7 +276,7 @@ class DictionaryLookup:
         # !important and would beat the state's
         # colour (common.css, .blau-switch).
         blau_switch = ui.button(color=None).props(
-            'flat dense no-caps').classes(
+            'flat dense no-caps data-tour=dictionaries').classes(
             f'{blau_panel.SWITCH_CLASS} print-hide'
             + (' active' if blau_lookup_on else ''))
         blau_switch.props(

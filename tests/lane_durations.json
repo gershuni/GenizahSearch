@@ -831,7 +831,6 @@
   "tests/test_regex_prefilter.py": 0.62,
   "tests/test_regex_switch_desktop_qt.py": 0.42,
   "tests/test_regex_tutorial.py": 1.0,
-  "tests/test_release_announcement.py": 0.42,
   "tests/test_release_artifacts.py": 0.64,
   "tests/test_requirements_pinned_like_lock.py": 0.59,
   "tests/test_research_api.py": 0.75,

@@ -730,7 +730,7 @@ def test_the_tab_names_come_before_the_corners_extras():
     window 1280 px wide: the cap is now what the tab names leave, never below the cluster's
     least width, never above the share."""
     from genizah_app import GenizahGUI
-    from PyQt6.QtWidgets import QTabWidget
+    from PyQt6.QtWidgets import QTabBar, QTabWidget
     from desktop.widgets.overflow_row import OverflowRow
 
     class _Win(QWidget):
@@ -739,6 +739,7 @@ def test_the_tab_names_come_before_the_corners_extras():
 
     win = _Win()
     win.tabs = QTabWidget(win)
+    win.tabs.setTabBar(QTabBar())
     for name in ("Search", "Parallels Search", "Browse by Shelfmark", "Personal Lists"):
         win.tabs.addTab(QWidget(), name)
     win.corner_row = OverflowRow("More", spacing=4)
@@ -776,7 +777,7 @@ class _TabsWindow(QWidget):
     def __init__(self):
         from genizah_app import GenizahGUI
         from PyQt6.QtCore import Qt
-        from PyQt6.QtWidgets import QHBoxLayout, QTabWidget
+        from PyQt6.QtWidgets import QHBoxLayout, QTabBar, QTabWidget
         from desktop.widgets import LabelWideButton
         from desktop.widgets.overflow_row import OverflowRow
         super().__init__()
@@ -787,6 +788,7 @@ class _TabsWindow(QWidget):
         cls._apply_results_text_level = GenizahGUI._apply_results_text_level
         cls._base_point_size = staticmethod(GenizahGUI._base_point_size)
         self.tabs = QTabWidget()
+        self.tabs.setTabBar(QTabBar())
         for name in ("Search", "Parallels Search", "Browse by Shelfmark", "Browse by Identification",
                      "Computed Identifications", "Personal Lists", "Community"):
             self.tabs.addTab(QWidget(), name)

@@ -2570,7 +2570,6 @@ TRANSLATIONS = {
         "הסרת הסימן # (קידומות דקדוקיות) ממונחים מסוימים.",
 
     # --- What's New notifications ---
-    "New Features!": "תכונות חדשות!",
     # v8.0.0 — Joins Lab & enhanced Local Library
     "v8.0: Joins Lab — hunt physical joins, plus an expanded Local Library: more file types and Composition Search (desktop app)": "v8.0: מעבדת צירופים — איתור צירופים פיזיים, והרחבת החיפוש בקבצים מקומיים לסוגי קבצים נוספים וגם לחיפוש חיבורים (אפליקציית שולחן העבודה)",
     "New: Joins Lab for hunting physical joins, plus an expanded Local Library — more file types and Composition Search": "חדש: מעבדת צירופים לאיתור צירופים פיזיים, והרחבת החיפוש בקבצים מקומיים לסוגי קבצים נוספים וגם לחיפוש חיבורים",
@@ -2665,8 +2664,6 @@ TRANSLATIONS = {
         "תרגומי קטלוג ומטא-נתונים: תרגומים עברית/אנגלית לכותרות, תיאורים ונתוני קטלוג באמצעות תרגום דיקטה",
     "Line-Boundary Search: find words at start/end of lines or text for join detection. Requires index rebuild.":
         "חיפוש לפי גבולות שורה: מציאת מילים בתחילת/סוף שורות או טקסט לזיהוי צירופים. דורש בניית אינדקס מחדש.",
-    "Got it!": "הבנתי!",
-    "Learn More": "למידע נוסף",
 
     # --- Feature discovery hints ---
     "Try the Responsa-project style search mode!": "נסו את מצב חיפוש בסגנון פרויקט השו\"ת!",
@@ -5893,23 +5890,6 @@ TRANSLATIONS.update({
         "„עצור\" מגיב מהר יותר בחיפוש איטי.",
 })
 
-# Web What's New banner, v9.2.1 (2026-09-18): the GPT pilot went live.
-TRANSLATIONS.update({
-    "New: ask the Genizah in ChatGPT - the GenizahSearch GPT, a research skill for other AI assistants, and the public API, from the AI tools page.":
-        "חדש: שאלו את הגניזה ב־ ChatGPT – ה־GPT של GenizahSearch, סקיל מחקר לעוזרי AI אחרים וה־API הציבורי, הכול מעמוד כלי ה־AI.",
-})
-
-# Web What's New banner: the AI listings launch (web/main.py AI_LAUNCH_WHATS_NEW),
-# one entry per combination of live listings.
-TRANSLATIONS.update({
-    "New: GenizahSearch in ChatGPT and Claude - ask about the manuscripts in your own words, from the AI tools page.":
-        "חדש: GenizahSearch ב־ChatGPT וב־Claude – שאלו על כתבי היד במילים שלכם, מעמוד כלי ה־AI.",
-    "New: GenizahSearch in ChatGPT - ask about the manuscripts in your own words, from the AI tools page.":
-        "חדש: GenizahSearch ב־ChatGPT – שאלו על כתבי היד במילים שלכם, מעמוד כלי ה־AI.",
-    "New: GenizahSearch in Claude - ask about the manuscripts in your own words, from the AI tools page.":
-        "חדש: GenizahSearch ב־Claude – שאלו על כתבי היד במילים שלכם, מעמוד כלי ה־AI.",
-})
-
 # Composition Manuscript Viewer: result category, the frozen result-list filter strip,
 # and the way back to the list.
 TRANSLATIONS.update({
@@ -6078,7 +6058,7 @@ TRANSLATIONS.update({
 # Startup tips (desktop/startup_tips.py). **bold**
 # marks a name on screen, as Hebrew has no capitals to mark one.
 TRANSLATIONS.update({
-    "Show me": "הראה לי",
+    "Show me": "הראו לי",
     "Next tip": "הטיפ הבא",
     "Don't show tips": "לא להציג טיפים",
     "Build the index": "בניית האינדקס",
@@ -6738,53 +6718,6 @@ TRANSLATIONS.update({
         'עזרה לצד התוכנה: העזרה נפתחת בחלון לצד התוכנה, שממשיכה לעבוד, עם תוכן עניינים, חיפוש בעזרה (Ctrl+F) וחזרה אחורה. בכל לשונית יש "?" שפותח אותה בסעיף המתאים.',
 })
 
-# v12.6.0 desktop What's New bar and dialog (2026-12-16).
-TRANSLATIONS.update({
-    'New: a search result opens at its hit, in the Manuscript Viewer and in Browse':
-        'חדש: תוצאת חיפוש נפתחת במקום ההתאמה, בצפייה בכתב יד ובעיון',
-    'A result opens at its hit: in the Manuscript Viewer and in Browse, the text scrolls by itself so the first hit sits a third of the way down. A hit already in view stays where it is.':
-        'תוצאה נפתחת במקום ההתאמה: בצפייה בכתב יד ובעיון, הטקסט נגלל מעצמו כך שההתאמה הראשונה נמצאת כשליש מראש החלון. התאמה שכבר נראית נשארת במקומה.',
-    "Browse opened from a search or Parallels Search result marks the result's hits again, and the transcription it shows first is one that holds the hit.":
-        'עיון שנפתח מתוצאה של חיפוש או של חיפוש מקבילות מסמן שוב את ההתאמות, והתעתיק שמוצג ראשון הוא תעתיק שההתאמה נמצאת בו.',
-    'A hit that runs on to the next page is marked on the page where it starts.':
-        'התאמה שנמשכת אל העמוד הבא מסומנת בעמוד שבו היא מתחילה.',
-    'The settings say what they do, in plain Hebrew, and the two exclude filters are named for the text they read: "Exclude words in the text" and "Catalog description".':
-        'ההגדרות מסבירות בעברית פשוטה מה הן עושות, ושני מסנני ההחרגה נקראים לפי הטקסט שהם בודקים: "החרג מילים בטקסט" ו"תיאור בקטלוג".',
-})
-
-# v12.4.0 the web What's New line, shown for 30 days (web/release_announcement.py).
-TRANSLATIONS.update({
-    'New: a reading mode when browsing a manuscript, and Quick View improvements - a better full '
-    'screen, faster navigation, and moving between Browse and Quick View':
-        'חדש: מצב קריאה בעיון בכתב יד, ושיפורים במבט המהיר - מסך מלא משופר, ניווט מהיר יותר, ומעבר בין עיון למבט מהיר',
-})
-
-# v12.3.0 the web What's New line, shown for 30 days (web/release_announcement.py).
-TRANSLATIONS.update({
-    'New: choose how a new search starts, on the rebuilt Settings page':
-        'חדש: בחירה איך חיפוש חדש נפתח, בדף ההגדרות החדש',
-})
-
-# v12.2.0 the web What's New line, shown for 30 days (web/release_announcement.py).
-TRANSLATIONS.update({
-    'New: a video tour of the site (25 min), chapter by chapter':
-        'חדש: סיור מודרך בווידאו באתר (25 דקות), פרק אחר פרק',
-})
-
-# v12.1.0 the web What's New line, shown for 30 days (web/release_announcement.py).
-TRANSLATIONS.update({
-    'New: a navigation bar between results opened in Browse from Parallels Search':
-        'חדש: סרגל ניווט בין תוצאות שנפתחו ב"עיון" מתוך חיפוש המקבילות',
-})
-
-# v12.0.0 the web What's New lines, shown for 30 days (web/release_announcement.py).
-TRANSLATIONS.update({
-    'New in the desktop app (version 12.0): a lean, simple installer, and the search indexes come ready to use, with no building and no separate downloads':
-        'חדש בתוכנה למחשב (גרסה 12.0): מתקין רזה ופשוט, והאינדקסים לחיפוש מגיעים מוכנים, בלי בנייה ובלי הורדות נפרדות',
-    'The search modes are simpler: Fuzzy is now an option inside Variants, and Regex an option inside Advanced (formerly Responsa); a search that finds nothing suggests what to try next':
-        'מצבי החיפוש עברו פישוט: חיפוש מקורב הוא כעת אופציה בתוך "וריאנטים", וביטוי רגולרי – אופציה בתוך "מתקדם" (לשעבר "פרויקט השו״ת"); וחיפוש שלא מצא דבר מציע מה לנסות',
-})
-
 # v11.6.0 desktop What's New bar and dialog, and the web What's New line (2026-12-04).
 TRANSLATIONS.update({
     'New in Composition Search: the search now also covers very short passages, and you can mark unique identifying words in your text':
@@ -6799,8 +6732,6 @@ TRANSLATIONS.update({
         'סינון מקורות מצוטטים פועל כעת בצורה טובה יותר והוא מסנן (ומעביר לנספח) גם כתבי יד שתואמים רק לציטוט קצר מתוך הטקסט שמחפשים.',
     'New "(?)" buttons give short explanations of the main features of the regular search and of Composition Search. Click them to learn more!':
         'נוספו כפתורי "(?)" להסברים קצרים על תכונות מרכזיות בחיפוש הרגיל ובחיפוש החיבורים. לחצו עליהם כדי לקבל מידע!',
-    'New in letter-level parallels search: "Also very short passages", and marked words (*word*) that single out the passages you are looking for':
-        'חדש בחיפוש מקבילות ברמת האות: "גם קטעים קצרים מאוד", ומילות זיהוי (*מילה*) שמסמנות את הקטעים שאתם מחפשים',
 })
 
 # v11.5.0 desktop What's New bar and dialog (2026-11-29).
@@ -7107,14 +7038,12 @@ TRANSLATIONS.update({
 # update notice).
 TRANSLATIONS.update({
     "What's New in every version": "מה חדש בכל גרסה",
-    "Every version since 9.0.0, newest first.": "כל הגרסאות מאז 9.0.0, מהחדשה לישנה.",
     "New features": "תכונות חדשות",
     "Improvements": "שיפורים",
     "Fixes": "תיקונים",
     "Website": "אתר",
     "Desktop app": "אפליקציית שולחן עבודה",
     "Version {version}": "גרסה {version}",
-    "All versions": "כל הגרסאות",
     "What's new?": "מה חדש?",
     "What's new since your version ({version})": "מה חדש מאז הגרסה שלכם ({version})",
     "Loading the list of changes...": "טוען את רשימת השינויים...",
@@ -8631,4 +8560,48 @@ TRANSLATIONS.update({
     "The file could not be made. Try again in a moment.": "הקובץ לא נוצר. נסו שוב בעוד רגע.",
     "About this file": "על הקובץ",
     "Exported on": "תאריך הייצוא",
+})
+# What's New since a version: its cards and its tour, in both apps (shared/whats_new_tour.py; the
+# stops' own words are in shared/whats_new_stops.py).
+TRANSLATIONS.update({
+    "AI tools": "כלי AI",
+    "Throughout the program": "בכל התוכנה",
+    "What's new, not opened yet": "מה חדש, עדיין לא נפתח",
+    "The changes you can see, each shown in its place, then every change.":
+        "השינויים שאפשר לראות, כל אחד במקומו, ואחריהם כל השינויים.",
+    "Since version": "מאז גרסה",
+    "Earlier": "מוקדם יותר",
+    "Minimize": "מזעור",
+    "Things to see": "מה אפשר לראות",
+    "Every change": "כל השינויים",
+    "Earlier versions": "גרסאות קודמות",
+    "The latest changes": "השינויים האחרונים",
+    "Nothing new to see since version {version}.": "אין דברים חדשים לראות מאז גרסה {version}.",
+    # The website's line on the home page, by the number of stops.
+    "New on the site: {a}.": "חדש באתר: {a}.",
+    "New on the site: {a}, {b}.": "חדש באתר: {a}, {b}.",
+    "New on the site: {a}, {b} and one more.": "חדש באתר: {a}, {b} ועוד אחד.",
+    "New on the site: {a}, {b} and {n} more.": "חדש באתר: {a}, {b} ועוד {n}.",
+    # The desktop's bar, by the number of stops.
+    "One new thing to see since version {version}.": "דבר חדש אחד מאז גרסה {version}.",
+    "Two new things to see since version {version}.": "שני דברים חדשים מאז גרסה {version}.",
+    "{n} new things to see since version {version}.": "{n} דברים חדשים מאז גרסה {version}.",
+    "Hide this line": "הסתרת השורה",
+    # The tour.
+    "Take the tour": "לסיור",
+    "Take the tour ({n} stops)": "סיור במה שהתחדש ({n} תחנות)",
+    "Show me: {title}": "הראו לי: {title}",
+    "What's new, {index} of {total}: {title}": "מה חדש, {index} מתוך {total}: {title}",
+    "Before: {place}": "קודם: {place}",
+    "Finish": "סיום",
+    "Finish and close": "סיום וסגירה",
+    "Back to where you were": "חזרה למקום שהייתם בו",
+    "{n} more in What's new": "עוד {n} ב\"מה חדש\"",
+    "One more in What's new": "עוד אחד ב\"מה חדש\"",
+    "This is not on the screen right now.": "זה לא מוצג כרגע במסך.",
+    "This cannot be used right now.": "אי אפשר להשתמש בזה כרגע.",
+    "Open a manuscript to see this.": "כדי לראות את זה, פתחו כתב יד.",
+    "Run a search to see this.": "כדי לראות את זה, הריצו חיפוש.",
+    "An example is opening, one moment.": "דוגמה נפתחת, רק רגע.",
+    "Sign in to see this.": "כדי לראות את זה, התחברו.",
 })

@@ -21,9 +21,9 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    the restart question follows when a database went in. Whatever is still missing afterwards
    (a pack that did not verify, an incomplete set) goes on to the steps below.
 3. With only databases missing and "Do not ask again" ticked earlier (app config
-   ``data_setup_declined``), nothing is shown. While the index is missing the window always shows,
-   and a new installation (the index missing, What's New never dismissed) does not show the What's
-   New bar as well: its news are about the version, not for someone who has not used it yet.
+   ``data_setup_declined``), nothing is shown. While the index is missing the window always shows.
+   Which version a user comes from is settled before it opens (``desktop/whats_new.py``): this
+   window may restart the program, and a new installation gets no What's New bar.
 4. The window (:class:`FirstRunDialog`), modal while the user chooses, reads the update list in a
    thread (``data_manager.ListThread``; a read of the last few minutes serves). One option, one
    panel (2026-12-07; there were two ways): **Indexes** (the missing search index the list offers,
@@ -93,7 +93,7 @@ from PyQt6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QL
                              QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 import genizah_core
-from desktop import data_manager, data_update, index_download, offline_pack, passage_download
+from desktop import data_manager, data_update, index_download, offline_pack, passage_download, whats_new
 from desktop.data_update import DISK_MARGIN_BYTES
 from desktop.data_wording import amount_text, ltr, size_text
 from desktop.gui_threads import _keep_until_finished
@@ -110,7 +110,6 @@ DECLINED_KEY = 'data_setup_declined'
 #: where the data is kept (the "Kept in:" row) and chose it. Pack files found beside the program
 #: install without a window; while this is unset, they ask first (data location, d3b).
 LOCATION_CONFIRMED_KEY = 'data_location_confirmed'
-WHATS_NEW_KEY = 'whats_new_seen'          # genizah_app.py's What's New bar
 INDEX_NAME = next(s.name for s in dc.SPECS if s.kind == dc.INDEX)
 LETTER_NAME = dc.LETTER_LEVEL_NAME        # the letter-level index (decision 0013, 2026-12-07)
 MIN_WIDTH = 640                           # the window's least width; wider when a row needs it
@@ -1570,11 +1569,7 @@ def offer_setup(win, *, data_dir: Optional[str] = None, index_dir: Optional[str]
         return None
     if index_absent:
         index_download.mark_no_index(win)
-        if WHATS_NEW_KEY not in load_app_config():
-            dismiss = getattr(win, 'on_whats_new_dismissed', None)
-            if callable(dismiss):
-                dismiss()            # a new installation: no What's New bar as well (see the docstring)
-                logger.info("First run: a new installation; the What's New bar is not shown")
+        whats_new.reader_state()     # a new installation has no news (see the docstring)
     found = beside_packs(packs_dir)
     packs = newest_generation(found)     # an earlier release's packs may still be there
     if len(packs) < len(found):

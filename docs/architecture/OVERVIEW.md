@@ -193,7 +193,16 @@ Curated pointers, not a listing.
   widths from the contents) is [desktop/result_table.py](../../desktop/result_table.py). The bars
   over the tabs (update, What's New, the usage-statistics question, the tip, the index line) are
   one widget, [desktop/widgets/info_bar.py](../../desktop/widgets/info_bar.py), with one look per
-  kind (info, action needed, success) named in `theme.py`.
+  kind (info, action needed, success) named in `theme.py`; all but the index line are shown one at
+  a time ([desktop/notice_order.py](../../desktop/notice_order.py)).
+- **What's New on the desktop.** [desktop/whats_new.py](../../desktop/whats_new.py) finds the version
+  the user comes from and keeps their state (`config.pkl`, `whats_new_state`);
+  [desktop/whats_new_tour.py](../../desktop/whats_new_tour.py) is the bar and the tour, which runs in
+  the bar's row; [desktop/whats_new_window.py](../../desktop/whats_new_window.py) is the window.
+  [desktop/show_me.py](../../desktop/show_me.py) opens the tab a control is in and rings it, for the
+  tour and the startup tips; [desktop/tour_examples.py](../../desktop/tour_examples.py) opens the
+  manuscript or the search a control waits for. What there is to see, and when that is said, is shared with the website:
+  "What's New since the reader's version", below.
 - **Discovery (computed identifications, live beta).**
   [shared/discovery_service.py](../../shared/discovery_service.py) is the async chokepoint for
   every read; [shared/discovery_relation_matrix.py](../../shared/discovery_relation_matrix.py) is
@@ -248,6 +257,21 @@ Curated pointers, not a listing.
   `community_refresh.py` (reads off the UI thread, and what was read last, for a start without a connection)
   and `community_share.py` (Comment or ask, and the form of a post). `desktop/corrections_ui.py` holds the
   sign-in window and a manuscript's own windows: its corrections, comments and joins.
+- **What's New since the reader's version.** Both apps share the changes that can be pointed at
+  ([shared/whats_new_stops.py](../../shared/whats_new_stops.py)) and the rules of what to show and when
+  ([shared/whats_new_tour.py](../../shared/whats_new_tour.py)); every version's notes are
+  `shared/whats_new_history.py`. The website's side is [web/whats_new.py](../../web/whats_new.py): which
+  data this server serves, the reader's state (one key of the visitor's storage, and a copy in
+  the browser's own storage, which outlives the 14-day session), and what a page view does with
+  them. `web/components/whats_new_sign.py` draws the sign (the home page's line, the header's button, the
+  dot), `web/pages/whats_new.py` the page `/whats-new?since=X.Y.Z`. The tour is an address
+  (`?tour=<key>&since=X.Y.Z`; `&all=1`, a card's "Show me", for all that is new and not a tour's
+  worth): only such a page gets the steps and the script
+  (`web/components/whats_new_tour.py`, `web/static/js/whats_new_tour.js`; minimized, its tab is on every
+  page of that browser tab, `whats_new_tab.js`), and what it does by
+  itself is neither restored nor saved, until the reader does something on it
+  (`web/safe_storage.py::keep_on_page`). A stop's control carries `data-tour="<key>"`; one that is
+  shown only after a menu is opened has `data-tour-opener` on the button that opens it.
 - **Visual Atlas** ([web/atlas_assets.py](../../web/atlas_assets.py), `web/pages/atlas.py`,
   bake-time tests under `tests/atlas_bake/`), the **browser extension** (`extension/`), the
   **public Search API** ([web/search_api.py](../../web/search_api.py),

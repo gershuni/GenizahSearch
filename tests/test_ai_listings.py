@@ -34,7 +34,6 @@ def test_with_no_setting_the_gpt_is_offered_until_it_retires(settings):
     now = listings.current()
     assert (now.live, now.gpt_available, now.announcing) == ([], True, False)
     assert listings.chatgpt_target() == listings.GPT_URL
-    assert listings.whats_new_suffix() == ''
     settings(today=AFTER)
     assert listings.current().gpt_available is False
     assert listings.chatgpt_target() == '/ai'
@@ -45,7 +44,6 @@ def test_the_chatgpt_plugin_replaces_the_gpt(settings):
     now = listings.current()
     assert now.live == [('ChatGPT', PLUGIN)] and now.gpt_available is False
     assert listings.chatgpt_target() == PLUGIN
-    assert listings.whats_new_suffix() == '+ai-chatgpt'
 
 
 def test_claude_alone_leaves_the_gpt_running(settings):
@@ -53,13 +51,11 @@ def test_claude_alone_leaves_the_gpt_running(settings):
     now = listings.current()
     assert now.live == [('Claude', CONNECTOR)] and now.gpt_available is True
     assert listings.chatgpt_target() == listings.GPT_URL
-    assert listings.whats_new_suffix() == '+ai-claude'
 
 
-def test_both_listings_chatgpt_first_and_a_new_key_for_each_launch(settings):
+def test_both_listings_chatgpt_first(settings):
     settings(AI_CHATGPT_PLUGIN_URL=PLUGIN, AI_CLAUDE_CONNECTOR_URL=CONNECTOR)
     assert listings.current().live == [('ChatGPT', PLUGIN), ('Claude', CONNECTOR)]
-    assert listings.whats_new_suffix() == '+ai-chatgpt-claude'
 
 
 @pytest.mark.parametrize('value', [
@@ -120,11 +116,3 @@ def test_the_announcement_runs_until_its_date(settings, until, today, expected):
 def test_no_announcement_without_a_live_listing(settings):
     settings(AI_LAUNCH_ANNOUNCE_UNTIL='2026-12-31')
     assert listings.current().announcing is False
-
-
-def test_every_whats_new_entry_is_translated():
-    from shared.genizah_translations import TRANSLATIONS
-    from web.main import AI_LAUNCH_WHATS_NEW
-    assert set(AI_LAUNCH_WHATS_NEW) == {('ChatGPT', 'Claude'), ('ChatGPT',), ('Claude',)}
-    for english in AI_LAUNCH_WHATS_NEW.values():
-        assert TRANSLATIONS.get(english, english) != english, english

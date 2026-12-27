@@ -113,7 +113,13 @@ DESKTOP_MODULES = [
     "desktop/word_places.py",  # Browse and the Manuscript Viewer: a word's place on the image, and the word at a place
     "desktop/word_places_views.py",  # the same on the Reading Desk and in All pages
     "desktop/help_button.py",            # the "?" opening Help at a section; F1 in a window of its own
-    "desktop/version_history.py",        # What's New in every version + update notes
+    "desktop/version_history.py",        # a version's changes in words + update notes
+    "desktop/show_me.py",                # the ring a tip and the tour point with
+    "desktop/notice_order.py",           # one notice bar at a time over the tabs
+    "desktop/whats_new.py",              # what is new to this user
+    "desktop/whats_new_tour.py",         # What's New: the bar and the tour
+    "desktop/tour_examples.py",          # the manuscript and the search the tour opens by itself
+    "desktop/whats_new_window.py",       # What's New: the window
     "desktop/search_scope.py",           # Focus Search, one scope per tab (GS-13)
     "desktop/search_run.py",             # the search worker's Stop / New / Close (GS-14)
     "desktop/regex_switch.py",           # the Advanced row's Regex switch (the mode list's hidden row)

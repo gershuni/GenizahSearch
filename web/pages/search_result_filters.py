@@ -108,7 +108,7 @@ class MatchedInChip:
         self._set_visible = set_visible
         self._persist = persist
         self._rerender = rerender
-        self.btn = ui.button(tr('Matched in')).classes('text-sm')
+        self.btn = ui.button(tr('Matched in')).classes('text-sm').props('data-tour=new-results')
         self.btn.tooltip(tr('Show only the results that matched in this kind of text'))
         style_chip(self.btn, False)
         menus.add(self.btn, matched_in_filter_options, self.choose, matched_in_filter_counts)

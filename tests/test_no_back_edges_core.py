@@ -253,6 +253,9 @@ EXTRACTED_MODULES = [
     # The website's drawings of its tools, and Material's outlined icons: both apps draw them.
     "shared/tool_drawings.py",
     "shared/material_icons.py",
+    # What's New as places to see, in both apps: the rules and the stops.
+    "shared/whats_new_tour.py",
+    "shared/whats_new_stops.py",
 ]
 
 # Compound statement types whose bodies run at import time

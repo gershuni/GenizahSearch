@@ -665,7 +665,8 @@ class ViewSwitch:
     def __init__(self, listed: ManuscriptList):
         self._list = listed
         self._buttons = {}
-        with ui.element('div').classes('cat-views cat-wide-only').props(f'role=group aria-label="{tr("View")}"'):
+        with ui.element('div').classes('cat-views cat-wide-only').props(
+                f'role=group data-tour=identification-list aria-label="{tr("View")}"'):
             for view, icon, name in VIEWS:
                 self._buttons[view] = ui.button(tr(name), icon=icon, on_click=lambda v=view: self.choose(v), color=None).props(
                     f'flat dense no-caps title="{tr(name)}" aria-label="{tr(name)}"').classes('cat-view').mark(f'catalog-view-{view}')

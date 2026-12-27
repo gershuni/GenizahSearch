@@ -14,7 +14,7 @@ import logging
 from nicegui import ui, run, app
 from web import io_bound_result
 from web.state import state
-from web.safe_storage import safe_user_get, safe_user_set
+from web.safe_storage import box_saver, safe_user_get, safe_user_set
 from web.translations import tr, get_language
 from web.verbatim import verbatim  # the texts and shelfmarks a browser's translation leaves alone
 from urllib.parse import unquote
@@ -1056,12 +1056,14 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                     # MiDRASH's Find parallels with this text, on its own site (web/components/midrash_link.py).
                     midrash_link.parallels_link(text_input)
 
+                    save_text = box_saver('parallels_source_text', decoded_text or "")
+
                     def update_word_count():
                         text = text_input.value or ""
                         words = len([w for w in text.split() if w])
                         word_count_label.text = f"{words} {tr('Words')}"
                         # Save text to storage for persistence
-                        safe_user_set('parallels_source_text', text)
+                        save_text(text)
 
                     text_input.on('update:model-value', update_word_count)
                     # Also update on blur to catch paste events
@@ -1190,7 +1192,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                                 'chunk': tr('Chunk search (slower)'),
                             },
                             value='passage',
-                        ).props('inline dense')
+                        ).props('inline dense data-tour=letter-level')
                         # What each method does, with the selected one ticked. A
                         # tooltip on `ui.radio` would fire for BOTH options (one
                         # QOptionGroup), so the help is a "?" beside it.
@@ -1542,7 +1544,7 @@ def create_parallels_page(initial_text: str = None, handoff: str = None):
                             },
                             value='normal',
                             label=tr('Passage length'),
-                        ).classes('w-72 max-w-full').props('outlined dense')
+                        ).classes('w-72 max-w-full').props('outlined dense data-tour=passage-length')
                         option_help.for_select(passage_length, 'passage_length')
                         # The THIRD axis: search depth. The
                         # engine's default budgets were tuned on short

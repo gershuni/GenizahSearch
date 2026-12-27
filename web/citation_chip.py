@@ -146,7 +146,7 @@ def render_citation_chip(*, lang: str = 'en') -> None:
 
     with chip:
         with ui.button(icon='format_quote').props(
-            f'no-caps unelevated dense aria-label="{tr("How to cite")}"'
+            f'no-caps unelevated dense data-tour=how-to-cite aria-label="{tr("How to cite")}"'
         ).classes('citation-chip-btn'):
             ui.label(tr('How to cite')).classes('citation-chip-label')
 

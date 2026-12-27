@@ -623,7 +623,7 @@ def test_only_the_runs_owner_saves_it():
     source = ast.unparse(_function(_search_page_tree(), 'execute_search'))
     assert 'search_run.owner = search_state' in source
     assert '_owns_run = search_run.owner is search_state' in source
-    assert 'if _owns_run and (not search_state.refinement_chain):' in source
+    assert 'if _owns_run and (not search_run.of_tour) and (not search_state.refinement_chain):' in source
 
 
 def test_restoring_a_history_entrys_rows_removes_the_code_from_the_address():

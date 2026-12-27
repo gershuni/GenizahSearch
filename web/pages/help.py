@@ -1206,8 +1206,8 @@ def create_help_page(precision=None, band_counts=None):
         )
 
         # The video tour's chapters are on the Start page (web/video_tour.py), and every version's
-        # news is on /whats-new: once the header's New Features! menu has no dated line left, its
-        # button hides, and this link is the way to the history.
+        # news is on /whats-new: once a reader has seen the news the header's button goes, and this
+        # link is the way to the history.
         with ui.row().classes('items-center gap-x-6 gap-y-0 self-start -mt-6 flex-wrap'):
             with ui.link(target=video_tour.TOUR_PATH).classes(
                 'no-underline inline-flex items-center gap-2'

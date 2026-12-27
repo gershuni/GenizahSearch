@@ -405,7 +405,7 @@ def _render_video_tour(lang: str) -> None:
                         video_tour.words("watch_on_youtube", lang),
                         video_tour.watch_url(),
                         new_tab=True,
-                    ).classes("start-action-primary").props('rel="noopener noreferrer"').on(
+                    ).classes("start-action-primary").props('rel="noopener noreferrer" data-tour=video-tour').on(
                         "click", lambda: _track_tour("video_tour")
                     ).mark("start-tour-watch")
                 h3(video_tour.words("chapters", lang), classes="text-base font-bold mt-2")

@@ -823,8 +823,8 @@ def test_no_bar_names_a_colour_of_its_own():
     """The five bars' colours are the theme's: none of their files carries a hex colour."""
     for rel in ("desktop/widgets/info_bar.py", "desktop/index_rebuild_bar.py"):
         assert not re.search(r"#[0-9a-fA-F]{6}\b", (ROOT / rel).read_text(encoding="utf-8")), rel
-    for rel, classes in (("desktop/update_ui.py", ("UpdateNotificationBar", "WhatsNewBar",
-                                                    "TelemetryConsentBar")),
+    for rel, classes in (("desktop/update_ui.py", ("UpdateNotificationBar", "TelemetryConsentBar")),
+                         ("desktop/whats_new_tour.py", ("WhatsNewBar", "TourStrip")),
                          ("desktop/startup_tips.py", ("TipStrip",))):
         tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
         for node in tree.body:

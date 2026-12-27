@@ -243,7 +243,7 @@ def _card(window):
     w._catalog_editions_filter_btn = _states(w, "_catalog_editions_filter", EDITION_STATES)
     w._catalog_criteria_btn = Choice()
     w._catalog_criteria_btn.clicked.connect(w._catalog_open_criteria_dialog)
-    first = line(
+    w._catalog_filters_line = first = line(
         Group(QLabel(f"{tr('Catalog description')}:"), modes, words, gap=4),
         Group(w._catalog_library_filter_btn, w._catalog_pgp_filter_btn, w._catalog_editions_filter_btn,
               w._catalog_criteria_btn, gap=6))

@@ -697,6 +697,14 @@ class OverflowRow(QWidget):
         self.row.add(widget, priority, stretch, short_text, group, after)
         return widget
 
+    def menu_button_for(self, widget):
+        """The menu button whose menu *widget* is in while the row has no room for it (its
+        group's, or More); None while it is in the row."""
+        for group, button in ((None, self.more_button), *self._group_buttons.items()):
+            if widget in self.row.overflowed_in(group):
+                return button
+        return None
+
     def group_button(self, group):
         return self._group_buttons.get(group)
 

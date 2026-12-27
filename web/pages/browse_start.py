@@ -317,7 +317,7 @@ def recent_button(starts: BrowseStarts, *, skip: Callable[[], Optional[str]] = l
     """The clock: Recently Viewed in a menu, read again each time it opens, the manuscript open
     (``skip()``) left out; a click opens one. Search has the same clock for its history."""
     button = ui.button(icon='history').props(
-        f'aria-label="{tr(RECENT)}" data-testid=browse-recent-open {props}'.strip()
+        f'aria-label="{tr(RECENT)}" data-testid=browse-recent-open data-tour=browse-recent {props}'.strip()
     ).classes(classes).tooltip(tr(RECENT))
     # it opens toward the page, not over the side menu: the clock is at the end of its line
     side = 'left' if is_rtl() else 'right'
